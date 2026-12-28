@@ -61,6 +61,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   that copied before is now headed *Continue this migration*, and *Start* is open as soon as the
   page is. The count is still taken and shown. The first start of a migration is as it was: it
   follows its count.
+- **On *Deleted in the old account* the rows come first, and keeping is one press** (0189 T14).
+  The page opened with three things that delete and 120 words before the first row. Now the rows
+  stand first, under *"Doing nothing is safe. The copy stays."* and a press *Keep all copies*.
+  What deletes stands under the rows, with *What a delete does* folded beside it. On *Could not
+  be copied* the answer for all rows stands under them, says *"This cannot be undone."* and asks
+  a second press, and each row says *"It is still in your old account."* The list and the summary
+  mail now say *deletions to look at*, where they said *to confirm*.
 
 ### Fixed
 

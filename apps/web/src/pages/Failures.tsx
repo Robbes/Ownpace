@@ -29,10 +29,12 @@
 
 import React from 'react';
 import { Link, useParams } from 'react-router';
+import { ListChecks } from 'lucide-react';
 import { referenceInFaultOnOurSide, type FailuresQueue, type ItemFailure } from '@openmig/shared';
 import { QueueScreen, type ItemOutcome } from '../components/queues/QueueScreen.tsx';
 import {
   ActionButton,
+  ConfirmButton,
   DomainTag,
   GuidancePanel,
   HashChip,
@@ -60,7 +62,14 @@ const Row: React.FC<{
   targetKind?: string;
   outcome?: ItemOutcome;
   actions?: React.ReactNode;
-}> = ({ f, sourceKind, targetKind, outcome, actions }) => {
+  /**
+   * Whether the row says the item is still in the old account (workplan 0189
+   * T14, F17). True until the migration is finished: an item that was not
+   * copied is where it was, and nothing here deletes in the old account. Not
+   * said after *Finish*, when the old account may have been closed.
+   */
+  stillThere?: boolean;
+}> = ({ f, sourceKind, targetKind, outcome, actions, stillThere = false }) => {
   const t = useT();
   return (
   <ItemRow>
@@ -85,6 +94,8 @@ const Row: React.FC<{
           )}
         </div>
       )}
+      {/* First the fact that takes the worry away, then what to do about it. */}
+      {stillThere && <div className="text-xs text-gray-700">{t('failures.stillThere')}</div>}
       {f.category && (
         // THE WAY OUT, FIRST — the same order the domain strip uses, and the
         // same sentence from the same map, so the customer and the operator who
@@ -206,29 +217,40 @@ const Failures: React.FC = () => {
                   sentence tracks domain-sync.ts's cursor comment. The section
                   draws its lead only when it has rows, so no guard here. */}
               <Hint className="mb-2" text={t('failures.retryCost')} why={t('failures.retryCost.why')} />
-              {/* One press for the whole group. A folder of Google Forms and Maps
-                  parks a dozen items at once, each with the same answer, and
-                  pressing "Migrate without it" twelve times on a phone is how a
-                  decision that was already made gets postponed. Same action as
-                  the per-item button, applied to every item still undecided —
-                  the server still answers per item, so a refusal on one leaves
-                  the others' outcomes intact. */}
-              {queue.needsDecision.length > 1 && (
-                <div>
-                  <ActionButton
-                    pending={queue.needsDecision.some((f) => outcomes[f.naturalKeyHash]?.state === 'pending')}
-                    onClick={() => {
-                      for (const f of queue.needsDecision) {
-                        if (outcomes[f.naturalKeyHash]?.state === 'done') continue;
-                        act(f.naturalKeyHash, () => acceptFailure(mappingId, f.naturalKeyHash));
-                      }
-                    }}
-                  >
-                    {t('failures.acceptAll', { count: String(queue.needsDecision.length) })}
-                  </ActionButton>
-                </div>
-              )}
             </>
+          }
+          after={
+            // THE ANSWER FOR EVERY ROW, UNDER THE ROWS, IN TWO PRESSES
+            // (workplan 0189 T14, finding F17). A folder of Google Forms and
+            // Maps parks a dozen items at once, each with the same answer,
+            // and pressing "Migrate without it" twelve times on a phone is
+            // how a decision that was already made gets postponed. So the
+            // press for all of them stays. It stood above the rows and was
+            // final at once, with *This cannot be undone* in a closed fold.
+            // It now follows the rows it answers for, says that beside it,
+            // and asks a second press. Blue and no bin: nothing is deleted,
+            // and the two red presses stay for what deletes. Same action as
+            // the per-item button, applied to every item still undecided: the
+            // server still answers per item, so a refusal on one leaves the
+            // others' outcomes intact.
+            queue.needsDecision.length > 1 ? (
+              <div className="space-y-1">
+                <ConfirmButton
+                  tone="outward"
+                  icon={<ListChecks className="w-3 h-3" />}
+                  pending={queue.needsDecision.some((f) => outcomes[f.naturalKeyHash]?.state === 'pending')}
+                  label={t('failures.acceptAll', { count: String(queue.needsDecision.length) })}
+                  armedLabel={t('failures.acceptAllArmed', { count: String(queue.needsDecision.length) })}
+                  onClick={() => {
+                    for (const f of queue.needsDecision) {
+                      if (outcomes[f.naturalKeyHash]?.state === 'done') continue;
+                      act(f.naturalKeyHash, () => acceptFailure(mappingId, f.naturalKeyHash));
+                    }
+                  }}
+                />
+                <p className="text-xs text-gray-600">{t('failures.acceptAll.final')}</p>
+              </div>
+            ) : undefined
           }
         >
           {queue.needsDecision.map((f) => {
@@ -240,6 +262,7 @@ const Failures: React.FC = () => {
                 {...(queue.sourceKind ? { sourceKind: queue.sourceKind } : {})}
                 {...(queue.targetKind ? { targetKind: queue.targetKind } : {})}
                 outcome={outcomes[f.naturalKeyHash]}
+                stillThere={queue.migrationStatus !== 'done'}
                 actions={
                   <>
                     <ActionButton
@@ -290,6 +313,7 @@ const Failures: React.FC = () => {
               f={f}
               {...(queue.sourceKind ? { sourceKind: queue.sourceKind } : {})}
               {...(queue.targetKind ? { targetKind: queue.targetKind } : {})}
+              stillThere={queue.migrationStatus !== 'done'}
             />
           ))}
         </QueueSection>

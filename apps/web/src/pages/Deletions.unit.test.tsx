@@ -1065,3 +1065,134 @@ describe('after cutover', () => {
     expect(screen.queryByText(/You have switched over for/)).not.toBeInTheDocument();
   });
 });
+
+/**
+ * THE SAFE ANSWER IS CHEAP, AND THE ROWS COME FIRST (workplan 0189 T14,
+ * finding F17).
+ *
+ * On a phone this page opened with the red-edged press for the automatic
+ * removal, about 120 words in amber and the red-edged *Delete all of these
+ * here too*, all before the first row. There was no *keep all*, and that
+ * keeping is usually the right answer stood in a closed fold at the foot.
+ * People delete mail every day during a move of weeks, so this list grows,
+ * and the cheapest way to empty it was the only act in the product that
+ * deletes. Nobody meant that. Effort steers anyway.
+ *
+ * What this holds: the rows stand before every press that deletes and before
+ * the long text. Keeping every copy is one press, which never calls a delete.
+ * The page says that doing nothing is safe. And what a delete does is a fold
+ * beside the press for all rows, which the first press on a delete opens.
+ */
+describe('the safe answer is cheap, and the rows come first (0189 T14, F17)', () => {
+  const EN = STRINGS.en;
+  const three = () =>
+    queue({
+      confirmed: [
+        deletion({ naturalKeyHash: 'h-a', displayName: 'Invoice March' }),
+        deletion({ naturalKeyHash: 'h-b', displayName: 'Invoice April' }),
+        deletion({ naturalKeyHash: 'h-c', displayName: 'A guess', evidence: 'inferred', absentPasses: 3 }),
+      ],
+    });
+  /** Whether `first` stands before `second` on the page. */
+  const before = (first: Element, second: Element): boolean =>
+    Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  beforeEach(() => {
+    keepDeletion.mockResolvedValue(decisionEffectFields(QUEUE_EFFECTS.deletionKept));
+  });
+
+  it('says that doing nothing is safe, above the rows', async () => {
+    fetchDeletions.mockResolvedValue(three());
+    renderScreen();
+
+    const safe = await screen.findByText(EN['deletions.safe']);
+    expect(EN['deletions.safe']).toBe('Doing nothing is safe. The copy stays.');
+    expect(before(safe, screen.getByText('Invoice March'))).toBe(true);
+  });
+
+  it('says it in Dutch', async () => {
+    fetchDeletions.mockResolvedValue(three());
+    renderDutch();
+
+    expect(await screen.findByText('Niets doen is veilig. De kopie blijft staan.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Behoud alle kopieën (3)' })).toBeInTheDocument();
+  });
+
+  it('keeps every copy in one press, the assumed row included, and never calls a delete', async () => {
+    fetchDeletions.mockResolvedValue(three());
+    renderScreen();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep all copies (3)' }));
+
+    await waitFor(() => expect(keepDeletion).toHaveBeenCalledTimes(3));
+    for (const hash of ['h-a', 'h-b', 'h-c']) expect(keepDeletion).toHaveBeenCalledWith('acme-mail', hash);
+    expect(applyDeletion).not.toHaveBeenCalled();
+  });
+
+  it('is the first press of the list: before every row, and so before every delete', async () => {
+    fetchDeletions.mockResolvedValue(three());
+    renderScreen();
+
+    const keepAll = await screen.findByRole('button', { name: 'Keep all copies (3)' });
+    const buttons = screen.getAllByRole('button');
+    const deletes = buttons.filter((b) => /Delete/.test(b.textContent ?? ''));
+    expect(deletes.length).toBeGreaterThan(0);
+    for (const press of deletes) expect(before(keepAll, press)).toBe(true);
+    expect(before(keepAll, screen.getByText('Invoice March'))).toBe(true);
+  });
+
+  it('offers no Keep all where one row waits: its own button says it', async () => {
+    fetchDeletions.mockResolvedValue(queue({ confirmed: [deletion({ naturalKeyHash: 'h-one' })] }));
+    renderScreen();
+
+    expect(await screen.findByText('Keep our copy')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Keep all copies/ })).toBeNull();
+  });
+
+  it('draws the rows before the press for all rows, before the long text and before the automatic removal', async () => {
+    fetchDeletions.mockResolvedValue(three());
+    renderScreen();
+
+    const lastRow = await screen.findByText('A guess');
+    expect(before(lastRow, screen.getByRole('button', { name: EN['deletions.all'] }))).toBe(true);
+    expect(before(lastRow, screen.getByText(DELETE_BY_HAND_WARNING))).toBe(true);
+    expect(before(lastRow, await screen.findByText(EN['autoApply.off']))).toBe(true);
+  });
+
+  it('folds what a delete does, closed, and the first press on a delete opens it', async () => {
+    fetchDeletions.mockResolvedValue(three());
+    renderScreen();
+
+    const fold = (await screen.findByText(DELETE_BY_HAND_WARNING)).closest('details')!;
+    expect(fold).not.toBeNull();
+    expect(fold.querySelector('summary')?.textContent).toBe(EN['deletions.whatADeleteDoes']);
+    expect(fold).not.toHaveAttribute('open');
+
+    // The first press on a row's delete arms it, as before, and opens the fold.
+    fireEvent.click(screen.getAllByText('Delete it here too')[0]!);
+    expect(screen.getByText('Confirm delete')).toBeInTheDocument();
+    expect(fold).toHaveAttribute('open');
+    expect(applyDeletion).not.toHaveBeenCalled();
+  });
+
+  it('opens it too at the press for all rows', async () => {
+    fetchDeletions.mockResolvedValue(three());
+    renderScreen();
+
+    const fold = (await screen.findByText(DELETE_BY_HAND_WARNING)).closest('details')!;
+    expect(fold).not.toHaveAttribute('open');
+    fireEvent.click(screen.getByRole('button', { name: EN['deletions.all'] }));
+    expect(fold).toHaveAttribute('open');
+    expect(applyDeletion).not.toHaveBeenCalled();
+  });
+
+  it('leaves it closed for a press that keeps', async () => {
+    fetchDeletions.mockResolvedValue(three());
+    renderScreen();
+
+    const fold = (await screen.findByText(DELETE_BY_HAND_WARNING)).closest('details')!;
+    fireEvent.click(screen.getAllByText('Keep our copy')[0]!);
+    await waitFor(() => expect(keepDeletion).toHaveBeenCalledTimes(1));
+    expect(fold).not.toHaveAttribute('open');
+  });
+});

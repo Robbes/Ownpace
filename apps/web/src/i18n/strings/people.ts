@@ -210,7 +210,7 @@ export const en = {
   'person.step.closed.many': 'No longer reported: these migrations are finished',
   // A migration's own link under a queue's step, when its count could not be read.
   'person.step.linkUnread': '{name} (could not be read)',
-  'person.step.deletions': '{n} to decide',
+  'person.step.deletions': '{n} to look at',
   'person.step.moves': '{n} reported',
   'person.step.failures.one': '1 could not be copied',
   'person.step.failures.many': '{n} could not be copied',
@@ -378,7 +378,7 @@ export const nl: Record<keyof typeof en, string> = {
   'person.step.closed': 'Wordt niet meer gemeld: deze migratie is afgerond',
   'person.step.closed.many': 'Wordt niet meer gemeld: deze migraties zijn afgerond',
   'person.step.linkUnread': '{name} (kon niet worden gelezen)',
-  'person.step.deletions': '{n} om te beslissen',
+  'person.step.deletions': '{n} om te bekijken',
   'person.step.moves': '{n} gemeld',
   'person.step.failures.one': '1 kon niet worden gekopieerd',
   'person.step.failures.many': '{n} konden niet worden gekopieerd',

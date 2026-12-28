@@ -122,9 +122,10 @@ describe('the aftermath asymmetry is stated (0036 T2)', () => {
 /**
  * A list holds its items, and only its items (the UX sweep, 2026-10-17: axe
  * 'list', serious). The cost sentence and the button for every row sat INSIDE
- * the section's <ul>, flush against its border. They stand above it now.
+ * the section's <ul>, flush against its border. Neither is inside it: the
+ * sentence stands above the list, and the button under it (0189 T14).
  */
-describe('the hint and the button for every row stand above the list', () => {
+describe('the hint and the button for every row stand outside the list', () => {
   const SECOND = { ...FAILURE, naturalKeyHash: 'h-2', collection: 'INBOX/Sent' };
 
   it('puts neither inside the <ul>', async () => {
@@ -462,5 +463,123 @@ describe('what a press did, on a Dutch page', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: nl['failures.accept'] }));
     expect(await screen.findByText(said.effectNl)).not.toHaveAttribute('lang');
+  });
+});
+
+/**
+ * THE ANSWER FOR ALL ROWS IS UNDER THEM, AND TAKES TWO PRESSES (workplan 0189
+ * T14, finding F17).
+ *
+ * *Migrate without all of these (3)* stood above the rows and was final in
+ * one press, and *"This cannot be undone"* was in a closed fold at the foot.
+ * So the page offered the answer that ends the matter before it had shown
+ * what the matter was. It now stands under the rows, says beside it that it
+ * cannot be undone, and asks a second press. One row's own *Migrate without
+ * it* is one press, as it was: it destroys nothing, and the two red presses
+ * stay for what deletes.
+ */
+describe('the answer for all rows is under them, and takes two presses (0189 T14, F17)', () => {
+  const en = STRINGS.en;
+  const three = () =>
+    queue({
+      needsDecision: [
+        { ...FAILURE, displayName: 'Invoice March' },
+        { ...FAILURE, naturalKeyHash: 'h-2', displayName: 'Invoice April' },
+        { ...FAILURE, naturalKeyHash: 'h-3', displayName: 'Invoice May' },
+      ],
+    });
+  const before = (first: Element, second: Element): boolean =>
+    Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const all = () => screen.getByRole('button', { name: 'Migrate without all of these (3)' });
+
+  beforeEach(() => {
+    acceptFailureMock.mockResolvedValue({ status: 'ok', action: 'accept', ...decisionEffectFields(failureEffect('accept')) });
+  });
+
+  it('stands under the last row, and says beside it that it cannot be undone', async () => {
+    fetchFailuresMock.mockResolvedValue(three());
+    renderScreen();
+
+    const lastRow = await screen.findByText('Invoice May');
+    expect(before(lastRow, all())).toBe(true);
+    const final = screen.getByText(en['failures.acceptAll.final']);
+    expect(en['failures.acceptAll.final']).toBe('This cannot be undone.');
+    expect(before(lastRow, final)).toBe(true);
+    // Not folded: it is read without a press.
+    expect(final.closest('details')).toBeNull();
+  });
+
+  it('asks nothing of the server at the first press, and names what the second one does', async () => {
+    fetchFailuresMock.mockResolvedValue(three());
+    renderScreen();
+    await screen.findByText('Invoice May');
+
+    await userEvent.click(all());
+
+    expect(acceptFailureMock).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Confirm for all 3' })).toBeInTheDocument();
+  });
+
+  it('answers for every row at the second press', async () => {
+    fetchFailuresMock.mockResolvedValue(three());
+    renderScreen();
+    await screen.findByText('Invoice May');
+
+    await userEvent.click(all());
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm for all 3' }));
+
+    expect(acceptFailureMock).toHaveBeenCalledTimes(3);
+    for (const hash of ['h-1', 'h-2', 'h-3']) expect(acceptFailureMock).toHaveBeenCalledWith('acme-mail', hash);
+  });
+
+  it('keeps one press for one row', async () => {
+    fetchFailuresMock.mockResolvedValue(three());
+    renderScreen();
+    await screen.findByText('Invoice May');
+
+    await userEvent.click(screen.getAllByRole('button', { name: en['failures.accept'] })[0]!);
+
+    expect(acceptFailureMock).toHaveBeenCalledTimes(1);
+    expect(acceptFailureMock).toHaveBeenCalledWith('acme-mail', 'h-1');
+  });
+
+  it('says under each row that it is still in the old account', async () => {
+    fetchFailuresMock.mockResolvedValue(three());
+    renderScreen();
+    await screen.findByText('Invoice May');
+
+    expect(en['failures.stillThere']).toBe('It is still in your old account.');
+    expect(screen.getAllByText(en['failures.stillThere'])).toHaveLength(3);
+    for (const line of screen.getAllByText(en['failures.stillThere'])) expect(line.closest('li')).not.toBeNull();
+  });
+
+  it('says both in Dutch', async () => {
+    fetchFailuresMock.mockResolvedValue(three());
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    render(
+      <LocaleProvider>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MemoryRouter>
+            <Failures />
+          </MemoryRouter>
+        </QueryClientProvider>
+      </LocaleProvider>,
+    );
+    await screen.findByText('Invoice May');
+
+    expect(screen.getAllByText('Staat nog in uw oude account.')).toHaveLength(3);
+    expect(screen.getByText('Dit kunt u niet terugdraaien.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Migreer zonder deze items (3)' }));
+    expect(screen.getByRole('button', { name: 'Bevestig voor alle 3' })).toBeInTheDocument();
+  });
+
+  afterEach(() => window.localStorage.removeItem('ownpace.locale'));
+
+  it('does not say it of a migration that is finished: its old account may be closed', async () => {
+    fetchFailuresMock.mockResolvedValue({ 'acme-mail': { ...three()['acme-mail']!, migrationStatus: 'done' } });
+    renderScreen();
+    await screen.findByText('Invoice May');
+
+    expect(screen.queryByText(en['failures.stillThere'])).toBeNull();
   });
 });

@@ -34,18 +34,38 @@ import { serverMessage } from '../../services/api.ts';
 import { useAuthStore } from '../../stores/auth-store.ts';
 
 /**
- * What a delete by hand does, above the rows that offer one (workplan 0173
- * T3). The Dutch lives beside its English source in @openmig/shared (ADR-0026:
- * one source of truth for destructive-path prose) — this only PICKS, it never
- * rephrases (workplan 0024 T1).
+ * What a delete by hand does (workplan 0173 T3). The Dutch lives beside its
+ * English source in @openmig/shared (ADR-0026: one source of truth for
+ * destructive-path prose) — this only PICKS, it never rephrases (workplan
+ * 0024 T1).
+ *
+ * A FOLD, UNDER THE ROWS (workplan 0189 T14, finding F17). It stood above
+ * them, about 120 words in amber, on every visit: on a phone the first row
+ * began a screen further down. It is now one line beside the press for all
+ * rows, closed, and the first press on a delete opens it (`open`). Under the
+ * rows, so that nothing moves beneath a finger between the press that arms a
+ * delete and the press that confirms it.
  */
-export const WhatADeleteDoes: React.FC = () => {
+export const WhatADeleteDoes: React.FC<{
+  /** Whether it stands open: the page opens it at the first press on a delete. */
+  open?: boolean;
+  /** The reader opened or closed it. */
+  onToggle?: (open: boolean) => void;
+}> = ({ open, onToggle }) => {
   const { locale } = useLocale();
+  const t = useT();
   return (
-    <p className="mb-4 flex items-start gap-2 text-sm text-amber-800">
-      <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" />
-      {locale === 'nl' ? DELETE_BY_HAND_WARNING_NL : DELETE_BY_HAND_WARNING}
-    </p>
+    <details
+      className="mb-3 text-sm text-amber-800"
+      open={open}
+      onToggle={(event) => onToggle?.(event.currentTarget.open)}
+    >
+      <summary className="cursor-pointer py-1 font-medium">{t('deletions.whatADeleteDoes')}</summary>
+      <p className="mt-1 flex items-start gap-2">
+        <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+        {locale === 'nl' ? DELETE_BY_HAND_WARNING_NL : DELETE_BY_HAND_WARNING}
+      </p>
+    </details>
   );
 };
 

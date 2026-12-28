@@ -197,8 +197,14 @@ export const QueueSection: React.FC<{
    * 'list'), and only when there are rows to say it about.
    */
   lead?: React.ReactNode;
+  /**
+   * What stands under the rows, and is drawn with or without them: an answer
+   * for all of them that is final, which a reader meets after the rows it is
+   * about and not before (workplan 0189 T14, finding F17).
+   */
+  after?: React.ReactNode;
   children: React.ReactNode;
-}> = ({ title, count, empty, lead, children }) => (
+}> = ({ title, count, empty, lead, after, children }) => (
   <div className="mb-6">
     <h4 className="text-sm font-semibold text-gray-900 mb-2">
       {title} <span className="text-gray-500 font-normal">({count})</span>
@@ -209,6 +215,7 @@ export const QueueSection: React.FC<{
     ) : (
       <ul className="divide-y divide-gray-100 border border-gray-200 rounded-lg">{children}</ul>
     )}
+    {after !== undefined && <div className="mt-3">{after}</div>}
   </div>
 );
 
@@ -268,7 +275,9 @@ export const ConfirmButton: React.FC<{
   armedLabel: string;
   tone?: 'destructive' | 'outward';
   icon?: React.ReactNode;
-}> = ({ onClick, pending, label, armedLabel, tone = 'destructive', icon }) => {
+  /** Told at the first press, the one that only arms it (workplan 0189 T14). */
+  onArm?: () => void;
+}> = ({ onClick, pending, label, armedLabel, tone = 'destructive', icon, onArm }) => {
   const [armed, setArmed] = React.useState(false);
   const armedAt = React.useRef(0);
 
@@ -293,6 +302,7 @@ export const ConfirmButton: React.FC<{
         if (!armed) {
           armedAt.current = Date.now();
           setArmed(true);
+          onArm?.();
           return;
         }
         if (event.detail > 1 || Date.now() - armedAt.current < confirmGuard.ms) return;
@@ -318,6 +328,7 @@ export const DestructiveButton: React.FC<{
   pending?: boolean;
   label: string;
   armedLabel: string;
+  onArm?: () => void;
 }> = (props) => <ConfirmButton {...props} tone="destructive" />;
 
 /**

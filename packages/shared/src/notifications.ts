@@ -439,7 +439,8 @@ const LINE: Record<NotificationLocale, DigestLines> = {
     migration: 'Migration',
     organisation: 'Your organisation',
     decisions: 'changes needing a decision',
-    deletions: 'deletions to confirm',
+    // *To look at*, as the screens count them (workplan 0189 T14, F17).
+    deletions: 'deletions to look at',
     moves: 'moves to acknowledge',
     failures: 'items that could not be copied',
     readyForCutover: 'checked and ready to finish',
@@ -458,7 +459,7 @@ const LINE: Record<NotificationLocale, DigestLines> = {
     migration: 'Migratie',
     organisation: 'Uw organisatie',
     decisions: 'wijzigingen die een beslissing vragen',
-    deletions: 'verwijderingen om te bevestigen',
+    deletions: 'verwijderingen om te bekijken',
     moves: 'verplaatsingen om te bevestigen',
     failures: 'items die niet gekopieerd konden worden',
     readyForCutover: 'gecontroleerd en klaar om af te ronden',

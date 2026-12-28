@@ -132,7 +132,7 @@ describe('what a digest says', () => {
     expect(msg?.body).toContain('3 changes needing a decision');
     expect(msg?.body).toContain('1 items that could not be copied');
     // Categories at zero are absent, not rendered as "0".
-    expect(msg?.body).not.toContain('deletions to confirm');
+    expect(msg?.body).not.toContain('deletions to look at');
     expect(msg?.body).not.toContain('moves to acknowledge');
   });
 
@@ -152,7 +152,7 @@ describe('what a digest says', () => {
   it('is Dutch end to end when the recipient is Dutch', () => {
     const msg = renderDigest([{ ...quiet, deletionsWaiting: 2 }], 'nl', 'daily');
     expect(msg?.subject).toContain('aandacht');
-    expect(msg?.body).toContain('verwijderingen om te bevestigen');
+    expect(msg?.body).toContain('verwijderingen om te bekijken');
     expect(msg?.body).toContain('Deze zaken wachten op uw beslissing.');
   });
 });

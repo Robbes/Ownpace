@@ -112,7 +112,7 @@ describe('the line the owner came looking for', () => {
     const href = (label: RegExp) =>
       screen.getByText(label).closest('a')?.getAttribute('href');
     expect(href(/items that could not be copied/)).toBe(`/mappings/${UUID}/failures`);
-    expect(href(/deletions to confirm/)).toBe(`/mappings/${UUID}/deletions`);
+    expect(href(/deletions to look at/)).toBe(`/mappings/${UUID}/deletions`);
     expect(href(/move to acknowledge/)).toBe(`/mappings/${UUID}/moves`);
     expect(href(/sharing checklist/)).toBe(`/mappings/${UUID}/sharing`);
   });
@@ -291,7 +291,7 @@ describe('a count of one is said in the singular', () => {
     for (const label of [
       'change needing a decision',
       'item that could not be copied',
-      'deletion to confirm',
+      'deletion to look at',
       'move to acknowledge',
       'row open on the sharing checklist',
     ]) {
