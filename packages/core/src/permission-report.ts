@@ -136,7 +136,7 @@ const WORDS = {
       'of het nieuwe account.',
     breaksQuietly:
       'Rechten zijn het deel van een migratie dat stil misgaat. E-mail, agenda\'s en bestanden ' +
-      'worden gemigreerd, en u ziet dat ze er zijn. Een recht dat niet is meegegaan, merkt u ' +
+      'worden gekopieerd, en u ziet dat ze er zijn. Een recht dat niet is meegegaan, merkt u ' +
       'pas als iemand op de eerste maandag nadat u bent overgestapt zijn werk niet kan doen.',
     conduct: '## Wat de nieuwe aanbieder doet met wat wij schrijven',
     conductInEnglish: 'Deze metingen staan nog in het Engels.',

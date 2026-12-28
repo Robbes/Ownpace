@@ -45,11 +45,11 @@ describe('Microsoft files: OneDrive, and only OneDrive', () => {
     const r = row('SharePoint and Teams files');
     expect(r.appliesTo).toEqual(['microsoft']);
     expect(r.domains).toEqual(['file']);
-    expect(r.detail).toMatch(/not migrated yet/i);
+    expect(r.detail).toMatch(/not copied yet/i);
     expect(r.detail).toMatch(/OneDrive/);
     expect(r.more).toMatch(/Only the OneDrive of the account that signs in is read/);
     expect(r.more).toMatch(/Teams channel/);
-    expect(r.nl?.detail).toMatch(/nog niet gemigreerd/);
+    expect(r.nl?.detail).toMatch(/nog niet gekopieerd/);
     expect(r.nl?.more).toMatch(/OneDrive/);
     expect(r.guide).toBe('microsoft#not-yet');
   });
@@ -67,12 +67,12 @@ describe('the online archive: named, and not migrated yet', () => {
     const r = row('Online archive');
     expect(r.appliesTo).toEqual(['microsoft']);
     expect(r.domains).toEqual(['email']);
-    expect(r.detail).toMatch(/not migrated yet/i);
+    expect(r.detail).toMatch(/not copied yet/i);
     expect(r.detail).toMatch(/into the mailbox/);
     expect(r.more).toMatch(/older than two years/);
     expect(r.more).toMatch(/Archive folder in your mailbox is something else, and does come across/);
     expect(r.nl?.item).toBe('Onlinearchief');
-    expect(r.nl?.detail).toMatch(/nog niet gemigreerd/);
+    expect(r.nl?.detail).toMatch(/nog niet gekopieerd/);
     expect(r.nl?.more).toMatch(/twee jaar/);
     expect(r.guide).toBe('microsoft#not-yet');
   });
@@ -99,11 +99,12 @@ describe('who is shown the two rows', () => {
 });
 
 describe('the Dutch speaks the way the dictionary does', () => {
-  it('says u and migratie, in both new rows', () => {
+  // *gemigreerd* until workplan 0189 T8 (question 3: *"Yes, kopiëren"*): what happens to files and mail is copying.
+  it('says u and kopiëren, in both new rows', () => {
     for (const item of ['SharePoint and Teams files', 'Online archive']) {
       const dutch = `${row(item).nl?.detail} ${row(item).nl?.more}`;
       expect(dutch).toMatch(/\bu\b|\buw\b/);
-      expect(dutch).toMatch(/gemigreerd/);
+      expect(dutch).toMatch(/gekopieerd/);
     }
   });
 });

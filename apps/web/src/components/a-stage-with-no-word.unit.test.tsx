@@ -27,7 +27,7 @@ const WORDS = {
     'Nog niet gestart',
     'Mislukt',
     'Gepauzeerd',
-    'Wordt gemigreerd',
+    'Wordt gekopieerd',
     'Wordt bijgehouden',
     'Klaar om over te stappen',
     'Bezig met overstappen',

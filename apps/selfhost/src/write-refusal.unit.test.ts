@@ -163,10 +163,10 @@ describe('a sentence that was the code, and a hint folded into it (0182 §3)', (
   it('says the sentence, then what to do instead, as the API says Finish (operating-routes.ts)', () => {
     expect(
       sentenceThenHint(
-        '1 item(s) could not be migrated and are awaiting a decision',
+        '1 item(s) could not be copied and are awaiting a decision',
         'Resolve them first — retry each item, or accept it to leave it behind.',
       ),
-    ).toBe('1 item(s) could not be migrated and are awaiting a decision. Resolve them first — retry each item, or accept it to leave it behind.');
+    ).toBe('1 item(s) could not be copied and are awaiting a decision. Resolve them first — retry each item, or accept it to leave it behind.');
     expect(sentenceThenHint('Starting is its own door, not a status update.', 'Use Start. Nothing was changed.')).toBe(
       'Starting is its own door, not a status update. Use Start. Nothing was changed.',
     );

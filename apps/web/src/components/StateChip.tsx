@@ -164,10 +164,12 @@ export type StateOf<E extends StateEntity> = keyof (typeof STATE_TABLE)[E] & str
 
 /**
  * A STAGE IN A PERSON'S OWN WORDS (workplan 0176 D14 (a), the owner,
- * 2026-11-26; `GLOSSARY.md`'s Stage row). On a person's own page a stage says
- * *kopiëren*: *Wordt gekopieerd* where the member reads *Wordt gemigreerd*,
- * about the same numbers. Total, so a new stage says nothing on that page
- * until it has a person's word too. The colours are the table's.
+ * 2026-11-26; `GLOSSARY.md`'s Stage row). On a person's own page a stage has a
+ * word of its own: *Ligt stil* where the member reads *Gepauzeerd*, about
+ * the same numbers. The member read *Wordt gemigreerd* where a person read
+ * *Wordt gekopieerd* until workplan 0189 T8, and both read *Wordt gekopieerd*
+ * now. Total, so a new stage says nothing on that page until it has a
+ * person's word too. The colours are the table's.
  */
 export const PERSON_STAGE_KEY: Readonly<Record<ChipStage, StringKey>> = {
   not_started: 'view.person.stage.not_started',

@@ -52,7 +52,7 @@ export const NEW_MAILBOX_ANSWER = {
 /** A mailbox on the old system that no migration covers. */
 export function newMailboxSummary(address: string, lang: DecisionLanguage): string {
   return lang === 'nl'
-    ? `${address} staat in het oude account, en geen migratie omvat het. Er wordt niets van gemigreerd.`
+    ? `${address} staat in het oude account, en geen migratie omvat het. Er wordt niets van gekopieerd.`
     : `${address} is in the old account, and no migration covers it. Nothing is copied from it.`;
 }
 

@@ -518,7 +518,7 @@ describe('a hold with no sentence', () => {
     expect(res.body.message).toMatch(/Nothing was started/);
     // The default is ours, so it is said in both languages; what an operator
     // typed is said as they typed it, and has no second one (above).
-    expect(res.body.messageNl).toMatch(/migreren gepauzeerd.*Er is niets gestart/);
+    expect(res.body.messageNl).toMatch(/het kopiëren gepauzeerd.*Er is niets gestart/);
     expect(res.body).not.toHaveProperty('reason');
     expect(enqueued).toEqual([]);
   });
@@ -570,7 +570,7 @@ describe('which hold a door says, and to whom (0143 T2d)', () => {
     expect(res.status).toBe(409);
     expect(res.body.error).toBe('organisation_held');
     expect(res.body.message).toMatch(/paused copying for your organisation.*Nothing was started/);
-    expect(res.body.messageNl).toMatch(/migreren voor uw organisatie gepauzeerd.*Er is niets gestart/);
+    expect(res.body.messageNl).toMatch(/het kopiëren voor uw organisatie gepauzeerd.*Er is niets gestart/);
     expect(res.body.message, 'nothing is updated while one organisation is held').not.toMatch(/update/);
   });
 

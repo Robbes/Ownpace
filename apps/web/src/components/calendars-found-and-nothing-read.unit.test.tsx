@@ -87,7 +87,7 @@ describe('a person’s card', () => {
     window.localStorage.setItem('ownpace.locale', 'nl');
     render(<MigrationLines migration={MIGRATION} progress={lines()} />);
     expect(screen.getByText(/4 agenda's gevonden, maar er is geen enkele afspraak uit gelezen/)).toBeTruthy();
-    expect(screen.queryByText(/niets gevonden om te migreren/)).toBeNull();
+    expect(screen.queryByText(/niets gevonden om te kopiëren/)).toBeNull();
   });
 });
 

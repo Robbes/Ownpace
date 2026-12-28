@@ -46,7 +46,7 @@ describe('a new mailbox', () => {
       'info@acme.nl is in the old account, and no migration covers it. Nothing is copied from it.',
     );
     expect(newMailboxSummary('info@acme.nl', 'nl')).toBe(
-      'info@acme.nl staat in het oude account, en geen migratie omvat het. Er wordt niets van gemigreerd.',
+      'info@acme.nl staat in het oude account, en geen migratie omvat het. Er wordt niets van gekopieerd.',
     );
   });
 
@@ -58,7 +58,7 @@ describe('a new mailbox', () => {
       detail: { address: 'info@acme.nl' },
     });
     expect(decisionSummary(old, 'nl')).toEqual({
-      text: 'info@acme.nl staat in het oude account, en geen migratie omvat het. Er wordt niets van gemigreerd.',
+      text: 'info@acme.nl staat in het oude account, en geen migratie omvat het. Er wordt niets van gekopieerd.',
       lang: 'nl',
     });
     expect(decisionSummary(old, 'en').text).toBe(

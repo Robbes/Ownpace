@@ -329,24 +329,24 @@ export function pathEndingRefusalReason(refusal: PathEndingRefusal, domain: Disc
           'is nu gepauzeerd of nog niet begonnen. Kies eerst Controleer en start.',
       };
     case 'not_a_path':
-      return { en: `This migration does not carry ${domain}.`, nl: `Deze migratie migreert geen ${name}.` };
+      return { en: `This migration does not carry ${domain}.`, nl: `Deze migratie kopieert geen ${name}.` };
     case 'stopped':
       return {
         en: `${domain} is stopped. Resume it first to keep copying it, or end it.`,
-        nl: `Het migreren van ${name} is gestopt. Hervat het eerst om het te laten doorgaan, of beëindig het.`,
+        nl: `Het kopiëren van ${name} is gestopt. Hervat het eerst om het te laten doorgaan, of beëindig het.`,
       };
     case 'recent_only':
       return A_RECENT_ONLY_MIGRATION_IS_NOT_FINISHED;
     case 'unresolved_failures':
       return {
         en:
-          `${refusal.count} item(s) of ${domain} could not be migrated and are awaiting a decision. ` +
+          `${refusal.count} item(s) of ${domain} could not be copied and are awaiting a decision. ` +
           'Resolve them first (retry each item, or accept it to leave it behind), or end it anyway, ' +
-          'which leaves them unmigrated, knowingly.',
+          'which leaves them uncopied, knowingly.',
         nl:
           (refusal.count === 1
-            ? `1 item (${name}) kon niet worden gemigreerd en wacht op uw beslissing. `
-            : `${refusal.count} items (${name}) konden niet worden gemigreerd en wachten op uw beslissing. `) +
+            ? `1 item (${name}) kon niet worden gekopieerd en wacht op uw beslissing. `
+            : `${refusal.count} items (${name}) konden niet worden gekopieerd en wachten op uw beslissing. `) +
           'Beslis eerst per item: probeer het opnieuw, of migreer zonder dit item. Of beëindig het toch: ' +
           `dan laat u ${refusal.count === 1 ? 'dit' : 'ze'} bewust achter.`,
       };

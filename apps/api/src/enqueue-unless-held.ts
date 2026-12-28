@@ -156,16 +156,16 @@ export type Enqueue = (
 export const HELD_DEFAULT: Bilingual = {
   en: 'We have paused copying while we update the platform. Nothing was started. Try again when copying resumes.',
   nl:
-    'We hebben het migreren gepauzeerd terwijl we het platform bijwerken. Er is niets gestart. Probeer het ' +
-    'opnieuw zodra het migreren verdergaat.',
+    'We hebben het kopiëren gepauzeerd terwijl we het platform bijwerken. Er is niets gestart. Probeer het ' +
+    'opnieuw zodra het kopiëren verdergaat.',
 };
 
 /** What a held organisation's door says when the operator typed no sentence (0143 T2d). */
 export const ORGANISATION_HELD_DEFAULT: Bilingual = {
   en: 'We have paused copying for your organisation while we check something. Nothing was started. Try again when copying resumes.',
   nl:
-    'We hebben het migreren voor uw organisatie gepauzeerd terwijl we iets nakijken. Er is niets gestart. ' +
-    'Probeer het opnieuw zodra het migreren verdergaat.',
+    'We hebben het kopiëren voor uw organisatie gepauzeerd terwijl we iets nakijken. Er is niets gestart. ' +
+    'Probeer het opnieuw zodra het kopiëren verdergaat.',
 };
 
 /** The organisation's close, its own hold and the platform's, read in one transaction, in the order they are said. */

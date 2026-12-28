@@ -4,6 +4,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **What happens to mail and files is *kopiëren*, on a member's screens too** (0189 T8). One
+  screen said *er wordt niets gemigreerd vóór Starten* beside *3,2 GB te kopiëren*, and a reader
+  hears in *gemigreerd* that the mail goes away. The stage reads *Wordt gekopieerd*, the count
+  *gekopieerd*, the page of failures *Kon niet worden gekopieerd*. *De migratie* stays the name
+  of the thing, and *migreren* what a person does as a whole. English says *copied* where it
+  still said *migrated*. Billing's own numbers keep the conditions' word. The home page's
+  picture of the app is taken again, with the new word.
+
 ## [0.2.0-alpha.52] - 2026-12-28
 
 The first release after a review of the site and the app as a family tester meets them, in Dutch

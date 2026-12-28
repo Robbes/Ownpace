@@ -1783,7 +1783,7 @@ describe('what migrates, for each source on the check screen', () => {
     expect(rows.queryByText(/Google Tasks:/)).not.toBeInTheDocument();
   });
 
-  it('tells a Google calendar-and-contacts migration nothing about mail, files or tasks, under What migrates', async () => {
+  it('tells a Google calendar-and-contacts migration nothing about mail, files or tasks, under What is copied', async () => {
     // Narrowed by family alone, it was told its mail, Drive and Google Tasks
     // would move, and that its Docs are converted (the UX sweep, 2026-10-17).
     renderCheck(plan('google', 'google', ['calendar', 'contact']));
@@ -1799,7 +1799,7 @@ describe('what migrates, for each source on the check screen', () => {
     // What does not migrate from Google is said whatever was ticked.
     expect(rows.getByText('Google Keep')).toBeInTheDocument();
     // Under its heading, as on Review and start.
-    const heading = screen.getByRole('heading', { level: 3, name: 'What migrates' });
+    const heading = screen.getByRole('heading', { level: 3, name: 'What is copied' });
     expect(heading.closest('section')).toContainElement(region);
   });
 

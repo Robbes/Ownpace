@@ -460,13 +460,13 @@ const LINE: Record<NotificationLocale, DigestLines> = {
     decisions: 'wijzigingen die een beslissing vragen',
     deletions: 'verwijderingen om te bevestigen',
     moves: 'verplaatsingen om te bevestigen',
-    failures: 'items die niet gemigreerd konden worden',
+    failures: 'items die niet gekopieerd konden worden',
     readyForCutover: 'gecontroleerd en klaar om af te ronden',
     autoApplied:
       'oude kopieën van verplaatste of hernoemde bestanden automatisch verwijderd (automatisch toepassen)',
     sharingOpen: 'regels open op de Delen-checklist',
     graceEnded:
-      'overgangsperiode voorbij en geen keuze gemaakt, dus het migreren staat uit (Op de afrondingspagina: beëindig alles, of laat de migratie actief):',
+      'overgangsperiode voorbij en geen keuze gemaakt, dus het kopiëren staat uit (Op de afrondingspagina: beëindig alles, of laat de migratie actief):',
     failing: 'mislukt, en gaat niet verder zonder u (op de pagina van de migratie staat wat u kunt doen):',
     couldNotRead: 'deze samenvatting is onvolledig, want dit is niet gelezen:',
     footer:

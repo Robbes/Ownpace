@@ -537,8 +537,8 @@ function notShownToBeOne(role: string, change: AskedChange): Bilingual {
   // Begun, since the ledger holds an item that failed as it holds one that was copied.
   const begun =
     role === 'source'
-      ? { en: 'copying from it has already begun', nl: 'het migreren uit dit account is al begonnen' }
-      : { en: 'copying into it has already begun', nl: 'het migreren naar dit account is al begonnen' };
+      ? { en: 'copying from it has already begun', nl: 'het kopiëren uit dit account is al begonnen' }
+      : { en: 'copying into it has already begun', nl: 'het kopiëren naar dit account is al begonnen' };
   if (change.box === 'tenantId') return notWithAnotherTenant(begun, change);
   const { box, from, to } = change;
   if (box === 'mailUsername') {
@@ -549,7 +549,7 @@ function notShownToBeOne(role: string, change: AskedChange): Bilingual {
         `that ${to} is the same mailbox, so nothing was changed. To keep the login it has, leave Mailbox address and ` +
         `Mailbox password empty. To use ${to}, add the account again with it and start a new migration.`,
       nl:
-        'De mailbox van dit account heeft een eigen aanmelding, en het migreren ernaartoe is al begonnen. Nergens ' +
+        'De mailbox van dit account heeft een eigen aanmelding, en het kopiëren ernaartoe is al begonnen. Nergens ' +
         `blijkt uit dat ${to} dezelfde mailbox is. Daarom is er niets gewijzigd. Wilt u de aanmelding houden die er is, ` +
         `laat Adres van de mailbox en Wachtwoord van de mailbox dan leeg. Wilt u ${to} gebruiken, voeg het account ` +
         'dan daarmee opnieuw toe en start een nieuwe migratie.',
@@ -617,7 +617,7 @@ const PASS_RUNNING: Bilingual = {
     'it is.',
   nl:
     'Er loopt nu een ronde van een migratie met dit account. Daarom is er niets gewijzigd: een ronde mag geen ' +
-    'twee accounts door elkaar halen. Probeer het opnieuw als die ronde klaar is. Is er dan al iets gemigreerd, ' +
+    'twee accounts door elkaar halen. Probeer het opnieuw als die ronde klaar is. Is er dan al iets gekopieerd, ' +
     'dan moet het account misschien blijven zoals het is.',
 };
 

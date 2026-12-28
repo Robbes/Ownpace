@@ -3,7 +3,7 @@
  * THE SCOPE MANIFEST, READ AT A GLANCE (owner, 2026-09-17).
  *
  * *"the explaining tekst about 'Migrates' in green, 'Partial' in orange and
- * 'Does not migrate' in grey contain alot of tekst. Please compres/rewrite to
+ * 'Not copied' in grey contain alot of tekst. Please compres/rewrite to
  * contain the Essentials."*
  *
  * Four rows had grown to five and six lines each, so the screen where somebody
@@ -148,7 +148,7 @@ describe('in the reader\'s language (2026-10-14)', () => {
 
 describe('a column with nothing in it (UX sweep, 2026-10-17)', () => {
   /**
-   * The shared mailbox's Review screen showed *Does not migrate* with nothing
+   * The shared mailbox's Review screen showed *Not copied* with nothing
    * under it, which reads as unfinished. An empty list says only that it is
    * empty for this source: not that nothing at all is left behind, which the
    * list cannot prove.
@@ -170,7 +170,7 @@ describe('a column with nothing in it (UX sweep, 2026-10-17)', () => {
     const said = screen.getAllByText('Nothing listed for this provider.');
     expect(said).toHaveLength(1);
     // Under the column it belongs to, beside its title.
-    expect(said[0]!.parentElement).toHaveTextContent(/^Does not migrate/);
+    expect(said[0]!.parentElement).toHaveTextContent(/^Not copied/);
   });
 
   it('says it in Dutch under nl', () => {
@@ -180,14 +180,14 @@ describe('a column with nothing in it (UX sweep, 2026-10-17)', () => {
         <ScopeManifestPanel manifest={manifest({ migrates: [{ item: 'Email', detail: 'Every folder.' }] })} />
       </LocaleProvider>,
     );
-    // Partial and Does not migrate are both empty here.
+    // Partial and Not copied are both empty here.
     expect(screen.getAllByText('Voor deze aanbieder is hier niets vermeld.')).toHaveLength(2);
   });
 });
 
 describe('a column’s guide, after its rows (the UX sweep’s follow-ups)', () => {
   /**
-   * On step 6 of Start a migration, *Does not migrate* for Google showed
+   * On step 6 of Start a migration, *Not copied* for Google showed
    * Google Photos' guide link between its *More* and the next row, *Google
    * Sites and Forms*, which then read as if it belonged under the link. The
    * guide is the column's to offer: after every row, once.
@@ -202,7 +202,7 @@ describe('a column’s guide, after its rows (the UX sweep’s follow-ups)', () 
   });
 
   for (const locale of ['en', 'nl'] as const) {
-    it(`${locale}: renders Google's Does not migrate rows first, then the guide`, () => {
+    it(`${locale}: renders Google's Not copied rows first, then the guide`, () => {
       window.localStorage.setItem('ownpace.locale', locale);
       render(
         <MemoryRouter>
@@ -244,6 +244,6 @@ describe('a column’s guide, after its rows (the UX sweep’s follow-ups)', () 
     );
     const guides = screen.getAllByRole('link', { name: /^Guide: / });
     expect(guides).toHaveLength(1);
-    expect(guides[0]!.closest('div')).toHaveTextContent(/^Does not migrate/);
+    expect(guides[0]!.closest('div')).toHaveTextContent(/^Not copied/);
   });
 });

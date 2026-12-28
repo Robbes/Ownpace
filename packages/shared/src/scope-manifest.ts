@@ -724,13 +724,13 @@ export const SCOPE_MANIFEST: ScopeManifest = {
       guide: 'microsoft#application',
       nl: {
         item: 'Gedeelde mailboxen',
-        detail: 'Vraagt om uw eigen appregistratie; nog nooit uit een echte gedeelde mailbox gemigreerd.',
+        detail: 'Vraagt om uw eigen appregistratie; nog nooit uit een echte gedeelde mailbox gekopieerd.',
         more:
-          'Hij wordt gemigreerd zoals elke andere mailbox: elke map, ook Verzonden, Concepten en ' +
+          'Hij wordt gekopieerd zoals elke andere mailbox: elke map, ook Verzonden, Concepten en ' +
           'Archief, elk bericht één keer, met dezelfde verificatie achteraf. Een beheerder moet ' +
           'uw eigen appregistratie toepassingsmachtigingen in Microsoft 365 geven. De knop Microsoft ' +
           '365 account leest alleen de eigen mailbox van wie zich aanmeldt, dus daarmee kan geen ' +
-          'gedeelde mailbox worden gemigreerd.',
+          'gedeelde mailbox worden gekopieerd.',
       },
     },
     {
@@ -757,22 +757,22 @@ export const SCOPE_MANIFEST: ScopeManifest = {
       // In plain words since 2026-10-18 (the owner): it was *Mail with no
       // Message-ID*, and the header keeps its name once, in the fold.
       item: 'Mail without a message identifier',
-      detail: 'Migrated with an identifier of our own on the copy, where the connection allows it.',
+      detail: 'Copied with an identifier of our own on the copy, where the connection allows it.',
       // Email's families: a source that carries no mail has none without one.
       appliesTo: ['google', 'microsoft', 'standards', 'imap'],
       domains: ['email'],
       more:
         'We need one to copy each message exactly once; its technical name is Message-ID. The ' +
         'original in your old account is never modified. The count before you start says how many ' +
-        'messages get one, and how many this connection cannot give one, which are not migrated.',
+        'messages get one, and how many this connection cannot give one, which are not copied.',
       nl: {
         item: 'Mail zonder berichtkenmerk',
-        detail: 'Gemigreerd met een eigen kenmerk op de kopie, waar de verbinding dat toelaat.',
+        detail: 'Gekopieerd met een eigen kenmerk op de kopie, waar de verbinding dat toelaat.',
         more:
-          'We hebben er een nodig om elk bericht precies één keer te migreren; de technische naam ' +
+          'We hebben er een nodig om elk bericht precies één keer te kopiëren; de technische naam ' +
           'is Message-ID. Het origineel in uw oude account wordt nooit gewijzigd. De telling voordat u ' +
           'start, zegt hoeveel berichten er een krijgen, en hoeveel deze verbinding er geen kan ' +
-          'geven; die worden niet gemigreerd.',
+          'geven; die worden niet gekopieerd.',
       },
     },
     // Corrected 2026-08-04 (workplan 0029 T1–T3). The old wording — "only the
@@ -877,7 +877,7 @@ export const SCOPE_MANIFEST: ScopeManifest = {
           'niet gelezen: u vindt dat in Gmail onder Instellingen → Alle instellingen bekijken → Accounts en ' +
           'import, en voor een Workspace-account in de Admin-console bij de Gmail-instellingen ' +
           'van de gebruiker. Noteer het met de hand voordat u overstapt, want het werkt niet meer ' +
-          'zodra de mailbox is gemigreerd.',
+          'zodra u bent overgestapt.',
       },
     },
   ],
@@ -919,7 +919,7 @@ export const SCOPE_MANIFEST: ScopeManifest = {
       item: 'SharePoint and Teams files',
       appliesTo: ['microsoft'],
       domains: ['file'],
-      detail: 'Not migrated yet; copy them into your OneDrive first.',
+      detail: 'Not copied yet; put them in your OneDrive yourself first.',
       more:
         'Only the OneDrive of the account that signs in is read. The libraries of a ' +
         'SharePoint site, and the files of a Teams channel, which are kept in such a library, ' +
@@ -929,7 +929,7 @@ export const SCOPE_MANIFEST: ScopeManifest = {
       guide: 'microsoft#not-yet',
       nl: {
         item: 'Bestanden in SharePoint en Teams',
-        detail: 'Worden nog niet gemigreerd; kopieer ze eerst naar uw OneDrive.',
+        detail: 'Worden nog niet gekopieerd; zet ze eerst zelf in uw OneDrive.',
         more:
           'Alleen de OneDrive van het account dat zich aanmeldt, wordt gelezen. De ' +
           'bibliotheken van een SharePoint-site, en de bestanden van een Teams-kanaal, die in ' +
@@ -946,14 +946,14 @@ export const SCOPE_MANIFEST: ScopeManifest = {
       domains: ['file'],
       detail: 'Version history, permissions, metadata, lists and pages stay behind.',
       more:
-        "Your OneDrive's files and folders themselves are migrated: see Files, under Migrates. " +
+        "Your OneDrive's files and folders themselves are copied: see Files, under Copied. " +
         "A SharePoint site's files are not yet: see SharePoint and Teams files.",
       nl: {
         item: 'Extra’s van SharePoint',
         detail: 'Versiegeschiedenis, rechten, metagegevens, lijsten en pagina’s blijven achter.',
         more:
-          'De bestanden en mappen in uw OneDrive zelf worden wel gemigreerd: zie Bestanden, ' +
-          'onder Migreert. Die van een SharePoint-site nog niet: zie Bestanden in SharePoint en Teams.',
+          'De bestanden en mappen in uw OneDrive zelf worden wel gekopieerd: zie Bestanden, ' +
+          'onder Wordt gekopieerd. Die van een SharePoint-site nog niet: zie Bestanden in SharePoint en Teams.',
       },
     },
     {
@@ -964,11 +964,11 @@ export const SCOPE_MANIFEST: ScopeManifest = {
       item: 'Online archive',
       appliesTo: ['microsoft'],
       domains: ['email'],
-      detail: 'Not migrated yet; move its folders into the mailbox first.',
+      detail: 'Not copied yet; move its folders into the mailbox first.',
       more:
         'Exchange can keep older mail in a separate online archive, and under Microsoft’s ' +
         'default policy mail older than two years moves there by itself. Only the mailbox ' +
-        'itself is read, so mail in the online archive is not migrated and not counted. The ' +
+        'itself is read, so mail in the online archive is not copied and not counted. The ' +
         'Archive folder in your mailbox is something else, and does come across. Before you ' +
         'start, move the online archive’s folders into the mailbox in Outlook, if it has room, ' +
         'and ask an administrator to pause the policy that moves mail to the archive, or it ' +
@@ -976,12 +976,12 @@ export const SCOPE_MANIFEST: ScopeManifest = {
       guide: 'microsoft#not-yet',
       nl: {
         item: 'Onlinearchief',
-        detail: 'Wordt nog niet gemigreerd; zet de mappen eerst terug in het postvak.',
+        detail: 'Wordt nog niet gekopieerd; zet de mappen eerst terug in het postvak.',
         more:
           'Exchange kan oudere mail in een apart onlinearchief bewaren, en volgens het ' +
           'standaardbeleid van Microsoft gaat mail van meer dan twee jaar oud daar vanzelf ' +
           'naartoe. Alleen het postvak zelf wordt gelezen, dus mail in het onlinearchief wordt ' +
-          'niet gemigreerd en niet geteld. De map Archief in uw postvak is iets anders, en gaat ' +
+          'niet gekopieerd en niet geteld. De map Archief in uw postvak is iets anders, en gaat ' +
           'wel mee. Zet voordat u start de mappen van het onlinearchief in Outlook terug in het ' +
           'postvak, als daar ruimte is, en vraag een beheerder het beleid dat mail naar het ' +
           'archief zet even stop te zetten, anders gaat de mail terug.',
@@ -990,46 +990,46 @@ export const SCOPE_MANIFEST: ScopeManifest = {
     {
       appliesTo: ['microsoft'],
       item: 'Teams chat & calls',
-      detail: 'Not migrated.',
-      nl: { item: 'Teams-chats en -gesprekken', detail: 'Wordt niet gemigreerd.' },
+      detail: 'Not copied.',
+      nl: { item: 'Teams-chats en -gesprekken', detail: 'Wordt niet gekopieerd.' },
     },
     {
       appliesTo: ['microsoft'],
       item: 'Planner',
-      detail: 'Not migrated.',
-      nl: { item: 'Planner', detail: 'Wordt niet gemigreerd.' },
+      detail: 'Not copied.',
+      nl: { item: 'Planner', detail: 'Wordt niet gekopieerd.' },
     },
     {
       appliesTo: ['microsoft'],
       item: 'Power Automate',
-      detail: 'Not migrated.',
-      nl: { item: 'Power Automate', detail: 'Wordt niet gemigreerd.' },
+      detail: 'Not copied.',
+      nl: { item: 'Power Automate', detail: 'Wordt niet gekopieerd.' },
     },
     {
       appliesTo: ['microsoft'],
       item: 'InfoPath',
-      detail: 'Not migrated.',
-      nl: { item: 'InfoPath', detail: 'Wordt niet gemigreerd.' },
+      detail: 'Not copied.',
+      nl: { item: 'InfoPath', detail: 'Wordt niet gekopieerd.' },
     },
     {
       appliesTo: ['microsoft'],
       item: 'OneNote',
-      detail: 'Not migrated unless set up separately.',
-      nl: { item: 'OneNote', detail: 'Wordt niet gemigreerd, tenzij apart ingesteld.' },
+      detail: 'Not copied unless set up separately.',
+      nl: { item: 'OneNote', detail: 'Wordt niet gekopieerd, tenzij apart ingesteld.' },
     },
     {
       appliesTo: ['microsoft'],
       item: 'Retention holds',
-      detail: 'Not migrated.',
-      nl: { item: 'Bewaarblokkeringen', detail: 'Worden niet gemigreerd.' },
+      detail: 'Not copied.',
+      nl: { item: 'Bewaarblokkeringen', detail: 'Worden niet gekopieerd.' },
     },
     {
       appliesTo: ['microsoft'],
       item: 'Other O365 apps',
-      detail: 'Not migrated: there is no European equivalent to move them to.',
+      detail: 'Not copied: there is no European equivalent to copy them to.',
       nl: {
         item: 'Andere Office 365-apps',
-        detail: 'Worden niet gemigreerd: er is geen Europees alternatief voor.',
+        detail: 'Worden niet gekopieerd: er is geen Europees alternatief voor.',
       },
     },
     // ---- Google -----------------------------------------------------------
@@ -1038,9 +1038,9 @@ export const SCOPE_MANIFEST: ScopeManifest = {
     // the screen was somebody else's.
     {
       item: 'Google Keep',
-      detail: 'Not migrated.',
+      detail: 'Not copied.',
       appliesTo: ['google'],
-      nl: { item: 'Google Keep', detail: 'Wordt niet gemigreerd.' },
+      nl: { item: 'Google Keep', detail: 'Wordt niet gekopieerd.' },
     },
     {
       // Not through the account: since 31 March 2025 Google lets no app read
@@ -1070,9 +1070,9 @@ export const SCOPE_MANIFEST: ScopeManifest = {
     },
     {
       item: 'Google Sites, Forms',
-      detail: 'Not migrated.',
+      detail: 'Not copied.',
       appliesTo: ['google'],
-      nl: { item: 'Google Sites en Formulieren', detail: 'Worden niet gemigreerd.' },
+      nl: { item: 'Google Sites en Formulieren', detail: 'Worden niet gekopieerd.' },
     },
     {
       item: 'Revision history',

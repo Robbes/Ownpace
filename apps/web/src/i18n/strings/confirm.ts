@@ -34,17 +34,17 @@ export const en = {
     'message arrived without a Message-ID; we generate one and add it to',
   'discovery.generatedId.pre.many':
     'messages arrived without a Message-ID; we generate one and add it to',
-  'discovery.generatedId.strong': 'the copy on your new server',
+  'discovery.generatedId.strong': 'the copy in your new account',
   'discovery.generatedId.post':
-    '— the original on your old server is not changed; they migrate with the rest.',
+    '— the original in your old account is not changed; they are copied with the rest.',
   // The other half of the same absence (ADR-0020's amendment of 2026-10-03):
   // a source that cannot give a message an id, Microsoft 365 through Graph,
   // leaves it behind. Said here, before Start, and never as a generated id.
   'discovery.unlisted.pre.one': 'message has no Message-ID, and this connection cannot give it one, so it',
   'discovery.unlisted.pre.many': 'messages have no Message-ID, and this connection cannot give them one, so they',
-  'discovery.unlisted.strong.one': 'will not be migrated',
-  'discovery.unlisted.strong.many': 'will not be migrated',
-  'discovery.unlisted.post': '— nothing on your old server changes.',
+  'discovery.unlisted.strong.one': 'will not be copied',
+  'discovery.unlisted.strong.many': 'will not be copied',
+  'discovery.unlisted.post': '— nothing in your old account changes.',
   // Mail in Trash and Spam (2026-12-23): counted, never copied, and said
   // here. {folders} is each folder's own name with its count.
   'discovery.leftOut.one': '{count} message stays behind: {folders}.',
@@ -53,7 +53,7 @@ export const en = {
   'discovery.leftOut.trash': 'Trash',
   'discovery.leftOut.junk': 'Spam',
   'discovery.leftOut.how':
-    'These folders are not migrated. To bring a message along, move it to another folder in your old account.',
+    'These folders are not copied. To bring a message along, move it to another folder in your old account.',
   // Gmail's own count beside ours (the owner, 2026-11-24): All Mail holds
   // every message once, so the Check has a figure no copy can make up.
   'discovery.gmailTotal':
@@ -114,12 +114,12 @@ export const en = {
   'autoApply.ownerOnly': "Only the organisation's owner can turn this on or off.",
   'confirm.nextSteps': 'Next, in cutover order:',
   'confirm.title': 'Review & confirm your migration',
-  'confirm.intro': 'Nothing has been copied yet. Review what will migrate, then start it.',
+  'confirm.intro': 'Nothing has been copied yet. Review what will be copied, then start it.',
   // The same screen, reached by Review and start on a paused migration that
   // already copied (UX sweep, 2026-10-17): 'confirm.intro' is true only
   // before the first pass.
   'confirm.introResume':
-    'This migration is paused. What was already migrated stays, and starting it again carries on where it stopped.',
+    'This migration is paused. What was already copied stays, and starting it again carries on where it stopped.',
   'confirm.readError': 'Could not read the migrations.',
   'confirm.noMappings': 'No mappings configured.',
   'confirm.noMappings.how': 'The appliance reads mappings from JSON files in its config directory.',
@@ -142,12 +142,12 @@ export const en = {
     'The count did not finish within 15 minutes. You can start anyway: anything that cannot be copied is listed on the migration’s page once it is found.',
   // The manifest that could not be read (0153 T1 (a)): the reason follows,
   // verbatim, so this is the frame and not the finding.
-  'confirm.manifestError': 'The list of what migrates could not be read:',
+  'confirm.manifestError': 'The list of what is copied could not be read:',
   // Under a column of that list with nothing in it (UX sweep, 2026-10-17): it
   // says the list is empty for this source, not that nothing is left behind.
   'scope.noneListed': 'Nothing listed for this provider.',
   'confirm.openConsole': 'Open the migration console',
-  'confirm.whatMigrates': 'What migrates',
+  'confirm.whatMigrates': 'What is copied',
   // What this service holds a migration to, before Start (2026-12-23). The
   // numbers are the server's, never typed here (`LimitsBeforeStart.tsx`).
   // *Usually*, because a pass somebody starts by hand is not held back.
@@ -202,7 +202,7 @@ export const en = {
   // is what was wrong: its copies stopped following the source without a word.
   'confirm.progress.stopped': 'Switched off: these copies stay, but no longer follow the old account.',
   'confirm.progress.stopped.why':
-    'Nothing was removed. What was migrated and their records stay where they are, as they were when it stopped. Switching it back on continues where it stopped: new items are copied, edits are picked up, and deletions in the old account are reported.',
+    'Nothing was removed. What was copied and their records stay where they are, as they were when it stopped. Switching it back on continues where it stopped: new items are copied, edits are picked up, and deletions in the old account are reported.',
   // One its owner stopped (0128 T4): the same state, and Resume is the way back.
   'confirm.progress.stoppedByYou':
     'Stopped by you: these copies stay, but no longer follow the old account until resumed.',
@@ -210,7 +210,7 @@ export const en = {
     "Nothing was removed. The copies and their record stay as they were when you stopped it. Resuming it, on the migration's page, continues where it stopped. New items are copied, edits are picked up, and deletions in the old account are reported.",
   'confirm.snapshot.heading': 'Pre-start scan (snapshot)',
   'confirm.snapshot.more':
-    'Counted once before the start, to show what would migrate. The old account keeps changing afterwards and these numbers do not update; live progress above is the ledger speaking.',
+    'Counted once before the start, to show what would be copied. The old account keeps changing afterwards and these numbers do not update; live progress above is the ledger speaking.',
   'confirm.state.pending': 'Pending',
   'confirm.state.in_progress': 'Syncing',
   'confirm.state.completed': 'Completed',
@@ -223,7 +223,7 @@ export const en = {
   'decisions.presets.intro':
     'Categories set to answer themselves are still recorded here, but need nothing from you.',
   'decisions.presets.intro.more': 'You can see what was noticed and what closed it.',
-  'decisions.presets.newMailbox': 'When a mailbox appears that nothing migrates',
+  'decisions.presets.newMailbox': 'When a mailbox appears that no migration covers',
   'decisions.presets.ask': 'Ask me',
   'decisions.presets.auto': 'Answer automatically',
   'decisions.presets.saved': 'Saved.',
@@ -238,11 +238,11 @@ export const en = {
   'permissions.body':
     'Sharing rights do not move with the mail; work the list before delivery moves.',
   'permissions.body.more':
-    'Who could see whose calendar, who had access to which shared files: none of that migrated. Get the list, work through it in the new account, and do it before delivery moves; rights added afterwards were missing for however long that took. The list starts with naming what it could not read.',
+    'Who could see whose calendar, who had access to which shared files: none of that came along. Get the list, work through it in the new account, and do it before delivery moves; rights added afterwards were missing for however long that took. The list starts with naming what it could not read.',
   'permissions.body.noMail':
-    'Sharing rights are not migrated; work through the list in the new account before you switch.',
+    'Sharing rights do not come along; work through the list in the new account before you switch.',
   'permissions.body.noMail.more':
-    'Who had access to which shared files and folders: none of that migrated. Get the list and work through it in the new account before you switch; rights added afterwards are missing until then. The list starts with naming what it could not read.',
+    'Who had access to which shared files and folders: none of that came along. Get the list and work through it in the new account before you switch; rights added afterwards are missing until then. The list starts with naming what it could not read.',
   // In step with the managed report's own sentence for the second blind spot
   // (`DRIVE_SHARING_NOT_INVENTORIED_FOR_A_TESTER` in connectors, the owner,
   // 2026-10-14): a permission that reaches every file in the organisation,
@@ -251,7 +251,7 @@ export const en = {
   'permissions.blindSpot':
     "Two blind spots: who could open or send from someone else's mailbox, and sharing on OneDrive and SharePoint.",
   'permissions.blindSpot.more':
-    "Who had full access to someone else's mailbox or could send as it: Microsoft does not give us that to migrate, so you set it up again yourself in the new account. Sharing on OneDrive and SharePoint is read only if Ownpace was given an extra permission that reaches every file in your organisation, and Ownpace does not ask for it. Where it was not read, note your file and folder sharing by hand before you switch over. The document says which of the two it actually read, and how to cover the rest.",
+    "Who had full access to someone else's mailbox or could send as it: Microsoft does not give us that, so you set it up again yourself in the new account. Sharing on OneDrive and SharePoint is read only if Ownpace was given an extra permission that reaches every file in your organisation, and Ownpace does not ask for it. Where it was not read, note your file and folder sharing by hand before you switch over. The document says which of the two it actually read, and how to cover the rest.",
   // A Microsoft account connected with one person's own sign-in (the `microsoft`
   // kind, as an Outlook.com account is connected; the owner, 2026-10-16). The
   // two lines above are an organisation's: someone else's mailbox, and every
@@ -350,20 +350,20 @@ export const nl: Record<keyof typeof en, string> = {
     'bericht kwam aan zonder Message-ID; we genereren er een en voegen die toe aan',
   'discovery.generatedId.pre.many':
     'berichten kwamen aan zonder Message-ID; we genereren er een en voegen die toe aan',
-  'discovery.generatedId.strong': 'de kopie op uw nieuwe server',
+  'discovery.generatedId.strong': 'de kopie in uw nieuwe account',
   'discovery.generatedId.post':
-    '— het origineel op uw oude server verandert niet; ze migreren met de rest mee.',
+    '— het origineel in uw oude account verandert niet; ze worden met de rest gekopieerd.',
   'discovery.unlisted.pre.one': 'bericht heeft geen Message-ID, en deze verbinding kan het er geen geven, dus het',
   'discovery.unlisted.pre.many': 'berichten hebben geen Message-ID, en deze verbinding kan ze er geen geven, dus ze',
-  'discovery.unlisted.strong.one': 'wordt niet gemigreerd',
-  'discovery.unlisted.strong.many': 'worden niet gemigreerd',
-  'discovery.unlisted.post': '— er verandert niets op uw oude server.',
+  'discovery.unlisted.strong.one': 'wordt niet gekopieerd',
+  'discovery.unlisted.strong.many': 'worden niet gekopieerd',
+  'discovery.unlisted.post': '— er verandert niets in uw oude account.',
   'discovery.leftOut.one': '{count} bericht blijft achter: {folders}.',
   'discovery.leftOut.many': '{count} berichten blijven achter: {folders}.',
   'discovery.leftOut.trash': 'Prullenbak',
   'discovery.leftOut.junk': 'Spam',
   'discovery.leftOut.how':
-    'Deze mappen worden niet gemigreerd. Wilt u een bericht toch meenemen, verplaats het dan in uw oude account naar een andere map.',
+    'Deze mappen worden niet gekopieerd. Wilt u een bericht toch meenemen, verplaats het dan in uw oude account naar een andere map.',
   'discovery.gmailTotal':
     'Gmail telt zelf {count} berichten, zonder Spam en Prullenbak. De verificatie vergelijkt met dit aantal.',
   'discovery.errorWithheld.cell': 'Gestopt op een fout',
@@ -381,10 +381,10 @@ export const nl: Record<keyof typeof en, string> = {
   'discovery.refusedNative.kind.drawing': 'Google Tekeningen',
   'discovery.refusedNative.kind.paper': 'Dropbox Paper-documenten',
   'discovery.refusedNative.kind.other': 'Google-bestanden',
-  'discovery.refusedNative.strong': 'worden niet gemigreerd',
+  'discovery.refusedNative.strong': 'worden niet gekopieerd',
   'discovery.refusedNative.post':
     'met dit exportformaat. Kies er een die wel zou passen, of laat ze achter.',
-  'confirm.refusedAck': 'Ik begrijp dat {kinds} ({n} bestanden) niet worden gemigreerd.',
+  'confirm.refusedAck': 'Ik begrijp dat {kinds} ({n} bestanden) niet worden gekopieerd.',
   'applyFlag.readFailed':
     'Kon niet lezen of het automatisch verwijderen van oude kopieën van inmiddels verplaatste bestanden aan staat:',
   'applyFlag.config.pre': 'Op deze appliance staat de waarde in het configuratiebestand van de mapping',
@@ -403,9 +403,9 @@ export const nl: Record<keyof typeof en, string> = {
   'autoApply.ownerOnly': 'Alleen de eigenaar van de organisatie kan dit aan- of uitzetten.',
   'confirm.nextSteps': 'Hierna, in volgorde nodig voor de overstap:',
   'confirm.title': 'Controleer en bevestig uw migratie',
-  'confirm.intro': 'Er is nog niets gemigreerd. Controleer wat er migreert en start het daarna.',
+  'confirm.intro': 'Er is nog niets gekopieerd. Controleer wat er wordt gekopieerd en start het daarna.',
   'confirm.introResume':
-    'Deze migratie is gepauzeerd. Wat al gemigreerd is, blijft staan. Als u haar opnieuw start, gaat ze verder waar ze gebleven was.',
+    'Deze migratie is gepauzeerd. Wat al gekopieerd is, blijft staan. Als u haar opnieuw start, gaat ze verder waar ze gebleven was.',
   'confirm.readError': 'De migraties konden niet worden gelezen.',
   'confirm.noMappings': 'Geen migraties geconfigureerd.',
   'confirm.noMappings.how':
@@ -419,11 +419,11 @@ export const nl: Record<keyof typeof en, string> = {
   'confirm.countAgain': 'Dit scherm gaat vanzelf verder zodra een migratie weer begint.',
   'confirm.startWaits': 'U kunt starten zodra de inventarisatie binnen is, of uiterlijk na 15 minuten.',
   'confirm.countUnfinished':
-    'De inventarisatie was na 15 minuten niet klaar. U kunt toch starten: wat niet gemigreerd kan worden, staat op de pagina van de migratie zodra het gevonden is.',
-  'confirm.manifestError': 'De lijst van wat er migreert kon niet worden gelezen:',
+    'De inventarisatie was na 15 minuten niet klaar. U kunt toch starten: wat niet gekopieerd kan worden, staat op de pagina van de migratie zodra het gevonden is.',
+  'confirm.manifestError': 'De lijst van wat er wordt gekopieerd kon niet worden gelezen:',
   'scope.noneListed': 'Voor deze aanbieder is hier niets vermeld.',
   'confirm.openConsole': 'Open de migratieconsole',
-  'confirm.whatMigrates': 'Wat migreert er',
+  'confirm.whatMigrates': 'Wat wordt er gekopieerd',
   'limits.title': 'Limieten',
   'limits.file':
     'Een bestand dat groter is dan {size}, of waarvan het kopiëren langer dan een uur duurt, wordt niet gekopieerd. U vindt het bij Mislukkingen en kopieert het met de hand.',
@@ -443,8 +443,8 @@ export const nl: Record<keyof typeof en, string> = {
     'Migraties hier zijn gestart. Live voortgang staat per migratie; de telling blijft als momentopname.',
   'confirm.progress.heading': 'Live voortgang',
   'confirm.progress.ofAbout': '{done} van ~{total}',
-  'confirm.progress.totalNotKnown': '{done} gemigreerd · totaal niet bekend',
-  'confirm.progress.noneFound': 'niets gevonden om te migreren',
+  'confirm.progress.totalNotKnown': '{done} gekopieerd · totaal niet bekend',
+  'confirm.progress.noneFound': 'niets gevonden om te kopiëren',
   'confirm.progress.listedButEmpty.one': '1 agenda gevonden, maar er is geen enkele afspraak uit gelezen',
   'confirm.progress.listedButEmpty.many': "{count} agenda's gevonden, maar er is geen enkele afspraak uit gelezen",
   'confirm.progress.failed': 'mislukt',
@@ -457,14 +457,14 @@ export const nl: Record<keyof typeof en, string> = {
   'confirm.progress.stopped':
     'Uitgeschakeld: deze kopieën blijven, maar blijven niet langer in sync met het oude account.',
   'confirm.progress.stopped.why':
-    'Er is niets verwijderd. De kopieën en hun migratie-administratie blijven zoals toen het stopte. Bij inschakelen worden nieuwe items weer gemigreerd, wijzigingen opgepakt en verwijderingen in het oude account gemeld.',
+    'Er is niets verwijderd. De kopieën en hun migratie-administratie blijven zoals toen het stopte. Bij inschakelen worden nieuwe items weer gekopieerd, wijzigingen opgepakt en verwijderingen in het oude account gemeld.',
   'confirm.progress.stoppedByYou':
     'Door u gestopt: deze kopieën blijven, maar volgen het oude account pas weer na hervatten.',
   'confirm.progress.stoppedByYou.why':
-    'Er is niets verwijderd. De kopieën en hun migratie-administratie blijven zoals ze waren toen u het stopte. Hervatten, op de pagina van de migratie, gaat verder waar het stopte: nieuwe items worden gemigreerd, wijzigingen opgepakt en verwijderingen in het oude account gemeld.',
+    'Er is niets verwijderd. De kopieën en hun migratie-administratie blijven zoals ze waren toen u het stopte. Hervatten, op de pagina van de migratie, gaat verder waar het stopte: nieuwe items worden gekopieerd, wijzigingen opgepakt en verwijderingen in het oude account gemeld.',
   'confirm.snapshot.heading': 'Scan van voor de start (momentopname)',
   'confirm.snapshot.more':
-    'Een eenmalige inventarisatie, vóór u start, zodat helder is wat we gaan migreren. U kunt gewoon blijven werken in het oude account. Deze aantallen wijzigen verder niet en de echte live voortgang hierboven komt uit de migratie-administratie.',
+    'Een eenmalige inventarisatie, vóór u start, zodat helder is wat we gaan kopiëren. U kunt gewoon blijven werken in het oude account. Deze aantallen wijzigen verder niet en de echte live voortgang hierboven komt uit de migratie-administratie.',
   'confirm.state.pending': 'In afwachting',
   'confirm.state.in_progress': 'Synchroniseert',
   'confirm.state.completed': 'Voltooid',
@@ -477,7 +477,7 @@ export const nl: Record<keyof typeof en, string> = {
   'decisions.presets.intro':
     'Categorieën die vanzelf worden opgelost via uw eerdere beslissingen, worden hier nog vastgelegd.',
   'decisions.presets.intro.more': 'U ziet wat is opgemerkt en waardoor het is afgesloten.',
-  'decisions.presets.newMailbox': 'Als er een postvak verschijnt waarvoor niets migreert',
+  'decisions.presets.newMailbox': 'Als er een postvak verschijnt dat geen migratie omvat',
   'decisions.presets.ask': 'Vraag het mij',
   'decisions.presets.auto': 'Automatisch beantwoorden',
   'decisions.presets.saved': 'Opgeslagen.',
@@ -486,12 +486,11 @@ export const nl: Record<keyof typeof en, string> = {
   'decisions.presets.readOnly': 'Een eigenaar of beheerder stelt dit in.',
   'permissions.heading': 'Zet de rechten over voordat u de e-mailbezorging omzet',
   'permissions.heading.noMail': 'Zet de rechten over voordat u overstapt',
-  'permissions.body':
-    'Deelrechten worden niet gemigreerd met e-mail; werk de lijst door vóór het omzetten.',
+  'permissions.body': 'Deelrechten gaan niet mee met de e-mail; werk de lijst door vóór het omzetten.',
   'permissions.body.more':
     'Wie wiens agenda kon zien, wie toegang had tot welke gedeelde bestanden: dat gaat niet mee. Haal de lijst op, werk hem door in het nieuwe account, en doe dat vóór het omzetten van de bezorging; rechten die daarna worden toegevoegd ontbreken. De lijst heeft bovenaan staan wat niet kon worden geraadpleegd.',
   'permissions.body.noMail':
-    'Deelrechten worden niet gemigreerd; werk de lijst door in het nieuwe account voordat u overstapt.',
+    'Deelrechten gaan niet mee; werk de lijst door in het nieuwe account voordat u overstapt.',
   'permissions.body.noMail.more':
     'Wie toegang had tot welke gedeelde bestanden en mappen: dat gaat niet mee. Haal de lijst op en werk hem door in het nieuwe account voordat u overstapt; rechten die daarna worden toegevoegd, ontbreken tot dan. De lijst heeft bovenaan staan wat niet kon worden geraadpleegd.',
   'permissions.blindSpot':
@@ -508,7 +507,7 @@ export const nl: Record<keyof typeof en, string> = {
   'permissions.download': 'Haal de lijst met deelrechten op',
   'permissions.failed': 'De lijst met deelrechten kon niet worden opgehaald.',
   'sharedAddresses.heading': 'Gevonden gedeelde adressen',
-  'sharedAddresses.pattern.shared_s': 'Gedeeld postvak — het postvak wordt gemigreerd',
+  'sharedAddresses.pattern.shared_s': 'Gedeeld postvak — het postvak wordt gekopieerd',
   'sharedAddresses.pattern.distribution_d': 'Distributielijst — de leden worden opnieuw aangemaakt',
   'sharedAddresses.pattern.unknown': 'Welke soort? Wacht op u',
   'sharedAddresses.members': 'leden',

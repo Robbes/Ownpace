@@ -6,8 +6,12 @@
  * A person who opens a link has no account of their own. *Migreren* tells
  * that reader their mail goes away; *kopiëren* tells them the original stays,
  * which is the fact they most need. So a person's two pages, their link page
- * and their progress page, say *kopiëren*, and the member's own screens keep
- * *migreren* (`GLOSSARY.md`, the row on how much has arrived).
+ * and their progress page, say *kopiëren* (`GLOSSARY.md`, the row on how much
+ * has arrived). The member's own screens kept *migreren* until workplan 0189
+ * T8: the owner answered question 3 with *"Yes, kopiëren"*, because the member
+ * who signs up is as easily frightened. What happens to mail and files is
+ * *kopiëren* on every screen now, and *de migratie* stays the name of the
+ * thing. A person's page still has its own forms, for the pass and the price.
  *
  * Until step A, 23 of the Dutch sentences those two pages say held a form of
  * *migr-* (§21.3 of the plan), the parts they share with the member's screens
@@ -245,8 +249,10 @@ describe('the parts a person’s page shares with the member’s screens (D14)',
     expect(saying(forms, RONDE)).toEqual([]);
   });
 
-  it('while the member’s screens keep their own words', () => {
-    expect(nl['state.stage.copying']).toBe('Wordt gemigreerd');
+  it('while the member’s screens keep the pass and the price, and say the stage as a person’s page does', () => {
+    // *Wordt gemigreerd* until workplan 0189 T8 (question 3: *"Yes, kopiëren"*).
+    expect(nl['state.stage.copying']).toBe('Wordt gekopieerd');
+    expect(nl['state.stage.copying']).toBe(nl['view.person.stage.copying']);
     expect(nl['people.line.lastPass']).toMatch(/laatste ronde/);
     expect(nl['pause.dataCeiling.moveUp']).toMatch(/€/);
   });
