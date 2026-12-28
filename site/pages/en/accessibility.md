@@ -85,5 +85,4 @@ We know of no problem that we have not fixed yet. If you run into one, please
 
 If something on this site or in the app stops you, or you need it in another form, write to
 **support@ownpace.eu**. Say which page you were on and what you were trying to do; please never
-send a password. A person reads what arrives there, and we aim to answer within five working
-days.
+send a password. We aim to answer within five working days.

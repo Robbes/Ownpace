@@ -64,14 +64,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   another account it said so in the reason, and again in the line under it. The line under it says
   the rest now: *"Your link still works."* Where the reason does not say it, the page says *"Nothing
   was stored. Your link still works."* The same in Dutch, formal and informal.
-- **The no mail, the recommendation card and the request page no longer say that a person reads
-  what you send** (0177, 0189). The mail closed *"Reply to this email. A person reads it."* and
-  *"Beantwoord dan deze e-mail. Een mens leest uw antwoord."* The owner: *"that is over the top:
-  ofcourse a human reads mail."* It now closes with the request to reply. The card's help line
-  reads *"Or write to {support}."* and *"Of schrijf naar {support}."* The page after *Send
-  request* said *"Een mens leest elke aanvraag, dus het kan een paar dagen duren."* It says, in
-  the owner's words, *"Uw aanvraag wordt beoordeeld, veelal binnen een dag."*, and in English
-  *"Your request is reviewed, usually within a day."*
+- **The no mail, the recommendation card, the request page and the accessibility page no longer
+  say that a person reads what you send** (0177, 0189). The mail closed *"Reply to this email. A
+  person reads it."* and *"Beantwoord dan deze e-mail. Een mens leest uw antwoord."* The owner:
+  *"that is over the top: ofcourse a human reads mail."* It now closes with the request to reply.
+  The card's help line reads *"Or write to {support}."* and *"Of schrijf naar {support}."* The
+  page after *Send request* said *"Een mens leest elke aanvraag, dus het kan een paar dagen
+  duren."* It says, in the owner's words, *"Uw aanvraag wordt beoordeeld, veelal binnen een
+  dag."*, and in English *"Your request is reviewed, usually within a day."* The accessibility
+  page keeps *"We aim to answer within five working days."* and *"We streven naar antwoord binnen
+  vijf werkdagen."*
 
 ## [0.2.0-alpha.53] - 2026-12-28
 

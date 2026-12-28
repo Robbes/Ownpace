@@ -90,5 +90,4 @@ We kennen geen probleem dat we nog niet hebben verholpen. Loopt u er toch tegena
 
 Houdt iets op deze site of in de app u tegen, of hebt u het in een andere vorm nodig, schrijf dan
 naar **support@ownpace.eu**. Vermeld op welke pagina u was en wat u probeerde te doen; stuur
-nooit een wachtwoord mee. Wat daar binnenkomt, leest een mens, en we streven naar antwoord
-binnen vijf werkdagen.
+nooit een wachtwoord mee. We streven naar antwoord binnen vijf werkdagen.
