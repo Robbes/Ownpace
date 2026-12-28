@@ -369,11 +369,14 @@ export function MigrationCountSection({
   onAcked,
   heading,
   ackId,
+  asksNoTick = false,
 }: {
   readonly mappingId: string;
   readonly count: MigrationCount;
   readonly acked: boolean;
   readonly onAcked: (next: boolean) => void;
+  /** A continue: the count's sentence is shown, and no tick is asked for it (0189 T14). */
+  readonly asksNoTick?: boolean;
   /** What the section is called; the confirm screen's own words when left out. */
   readonly heading?: string;
   /** Distinguishes the tick-boxes where a page draws one per migration. */
@@ -417,12 +420,14 @@ export function MigrationCountSection({
       <FormatBeforeStart mappingId={mappingId} count={count} onSaved={() => onAcked(false)} />
       {/* Beside the count it acknowledges, not in a dialog after the press:
           the thing being confirmed is a number on this screen. */}
-      <RefusedNativeAcknowledgement
-        domains={domains}
-        checked={acked}
-        onChange={onAcked}
-        {...(ackId === undefined ? {} : { id: ackId })}
-      />
+      {!asksNoTick && (
+        <RefusedNativeAcknowledgement
+          domains={domains}
+          checked={acked}
+          onChange={onAcked}
+          {...(ackId === undefined ? {} : { id: ackId })}
+        />
+      )}
       {/* What stays behind unless it is chosen, and the choice (0171 T6). */}
       <SharedCalendars mappingId={mappingId} domains={domains} />
     </section>
@@ -440,6 +445,27 @@ export function ConfirmMigration({ mappingId, onStarted }: ConfirmMigrationProps
   const count = useMigrationCount(mappingId);
   const { domains, stillCounting, countUnfinished } = count;
   const [refusedAcked, setRefusedAcked] = React.useState(false);
+  /**
+   * A CONTINUE DOES NOT WAIT FOR A COUNT (workplan 0189 T14, finding F18; the
+   * owner, 2026-12-27: a migration that copied before starts again at once).
+   *
+   * *Pause* is one press. The way back was this screen with Start greyed out
+   * for as long as the count took, fifteen minutes at most, and a tick-box
+   * after it. That is the owner's rule for a start (2026-09-28, 2026-10-03),
+   * and it guards the first one: the count names what a format leaves behind
+   * while that can still be chosen, and the tick says somebody read it.
+   *
+   * A migration that copied before has been through that. What it left behind
+   * stands on its Failures page by name, and its format can be changed on its
+   * own page. So it is headed *Continue this migration*, Start is open at
+   * once, and no tick is asked. The count is still taken and still shown.
+   *
+   * Only once the migration has said so: until it answers, `copiedBefore` is
+   * not known, and Start waits as it did.
+   */
+  const continues = count.copiedBefore === true;
+  const waitsForTheCount = stillCounting && !continues;
+  const waitsForTheTick = !continues && needsAcknowledgement(domains) && !refusedAcked;
   // Whether the question at Start stands (0109 T6, the path axis): the plain
   // Start gives way to its two ways on, since the server would refuse it.
   const [askingPaths, setAskingPaths] = React.useState(false);
@@ -508,16 +534,26 @@ export function ConfirmMigration({ mappingId, onStarted }: ConfirmMigrationProps
             first pass: *Review and start* opens this step on a paused
             migration too, and one that already copied is told so. Neither
             is said until the migration answers. */}
-        <h2 className="text-lg font-semibold text-gray-900">{t('confirm.title')}</h2>
+        {/* Neither is said until the migration answers: a heading that
+            changed under the reader would be the worse of the two. */}
         {count.copiedBefore !== undefined && (
-          <p className="text-sm text-gray-600">
-            {t(count.copiedBefore ? 'confirm.introResume' : 'confirm.intro')}
-          </p>
+          <>
+            <h2 className="text-lg font-semibold text-gray-900">
+              {t(continues ? 'confirm.titleResume' : 'confirm.title')}
+            </h2>
+            <p className="text-sm text-gray-600">{t(continues ? 'confirm.introResume' : 'confirm.intro')}</p>
+          </>
         )}
       </div>
 
       {/* Discovery counts — shared with the appliance's confirm screen. */}
-      <MigrationCountSection mappingId={mappingId} count={count} acked={refusedAcked} onAcked={setRefusedAcked} />
+      <MigrationCountSection
+        mappingId={mappingId}
+        count={count}
+        acked={refusedAcked}
+        onAcked={setRefusedAcked}
+        asksNoTick={continues}
+      />
       {/* Free space at the destination, once the count (the need) is in (0171 T9). */}
       <DestinationSpaceLines mappingId={mappingId} enabled={!stillCounting} onHolds={onSpaceHolds} />
 
@@ -550,12 +586,12 @@ export function ConfirmMigration({ mappingId, onStarted }: ConfirmMigrationProps
 
       {/* Beside Start, so the greyed-out button says why, and when it opens
           without the count, that it did. See `stillCounting`. */}
-      {stillCounting && (
+      {waitsForTheCount && (
         <p id={startWaitsId} className="text-right text-sm text-gray-500">
           {t('confirm.startWaits')}
         </p>
       )}
-      {countUnfinished && (
+      {countUnfinished && !continues && (
         <p className="text-right text-sm text-amber-700" role="note">
           {t('confirm.countUnfinished')}
         </p>
@@ -565,10 +601,10 @@ export function ConfirmMigration({ mappingId, onStarted }: ConfirmMigrationProps
       {!stillCounting && <CeilingAtStartNote bytes={measuredBytes(domains)} />}
       {/* More at the same time than the tier runs (0109 T6, the path axis):
           move up and start, side by side with what fits now. */}
-      {!stillCounting && (
+      {!waitsForTheCount && (
         <PathsAtStartNote
           mappingIds={[mappingId]}
-          disabled={startMutation.isPending || (needsAcknowledgement(domains) && !refusedAcked)}
+          disabled={startMutation.isPending || waitsForTheTick}
           onAsking={setAskingPaths}
           onStart={(only) => {
             if (only === undefined || only.includes(mappingId)) startMutation.mutate();
@@ -585,8 +621,8 @@ export function ConfirmMigration({ mappingId, onStarted }: ConfirmMigrationProps
             // actually refused. A migration with nothing to warn about starts
             // exactly as it did. The count, while it is coming, is the other
             // wait: fifteen minutes at most.
-            disabled={startMutation.isPending || stillCounting || (needsAcknowledgement(domains) && !refusedAcked)}
-            aria-describedby={stillCounting ? startWaitsId : undefined}
+            disabled={startMutation.isPending || waitsForTheCount || waitsForTheTick}
+            aria-describedby={waitsForTheCount ? startWaitsId : undefined}
             className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             {startMutation.isPending

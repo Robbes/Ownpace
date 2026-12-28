@@ -56,6 +56,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   kind behind. Where the last screen names a kind that stays behind, the choice now stands under
   that sentence, and a new choice counts the files again. A migration you already set up keeps
   the formats it has. Its own page can change them.
+- **A paused migration starts again at once** (0189 T14). *Pause* is one press, and the way back
+  was a page with *Start* greyed out until a count was in, fifteen minutes at most. A migration
+  that copied before is now headed *Continue this migration*, and *Start* is open as soon as the
+  page is. The count is still taken and shown. The first start of a migration is as it was: it
+  follows its count.
 
 ### Security
 

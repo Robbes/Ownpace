@@ -123,6 +123,9 @@ export const en = {
   // before the first pass.
   'confirm.introResume':
     'This migration is paused. What was already copied stays, and starting it again carries on where it stopped.',
+  // Its heading (workplan 0189 T14, F18): a migration that copied before is
+  // continued, and Start does not wait for the count.
+  'confirm.titleResume': 'Continue this migration',
   'confirm.readError': 'Could not read the migrations.',
   'confirm.noMappings': 'No mappings configured.',
   'confirm.noMappings.how': 'The appliance reads mappings from JSON files in its config directory.',
@@ -411,6 +414,7 @@ export const nl: Record<keyof typeof en, string> = {
   'confirm.intro': 'Er is nog niets gekopieerd. Controleer wat er wordt gekopieerd en start het daarna.',
   'confirm.introResume':
     'Deze migratie is gepauzeerd. Wat al gekopieerd is, blijft staan. Als u haar opnieuw start, gaat ze verder waar ze gebleven was.',
+  'confirm.titleResume': 'Verder gaan met deze migratie',
   'confirm.readError': 'De migraties konden niet worden gelezen.',
   'confirm.noMappings': 'Geen migraties geconfigureerd.',
   'confirm.noMappings.how':
