@@ -215,6 +215,20 @@ export const en = {
   // A way out of the last screen without starting (the UX sweep, 2026-10-17).
   'start.check.notNow': 'Not now',
   'start.check.notNow.line': "They stay set up and paused on {person}'s page.",
+  // WHAT HAPPENS WHEN YOU START (workplan 0189 T3, F12): above the Start button on
+  // the last screen of this flow and on Review and start. Each sentence is a
+  // promise and holds for every source. The one about mail stands only where
+  // mail is copied. The old account is said as the Finish page says it.
+  'start.happens.title': 'What happens when you start',
+  'start.happens.body':
+    'Ownpace copies what is listed above to the new account. You can close this page. The copying carries on. Nothing is deleted in the old account, and it keeps working until you close it yourself.',
+  'start.happens.mail':
+    'New mail keeps arriving there. Whoever writes to that address notices nothing until you switch over yourself.',
+  'start.happens.pause': 'You can pause whenever you like.',
+  // On the page a start lands on, once (`JustStarted.tsx`). Start runs the first
+  // pass itself, and a pass can wait its turn, so *usually*.
+  'start.started':
+    'Started. Copying begins by itself, usually within a few minutes. This page keeps itself up to date.',
   'start.company.question': 'Is this a company account with an administrator?',
   'start.company.no': 'No',
   'start.company.yes': 'Yes',
@@ -422,6 +436,14 @@ export const nl: Record<keyof typeof en, string> = {
     'U kunt deze pagina sluiten. De pagina van {person} bewaart deze migraties: start elke migratie via Details zodra de verbinding er is.',
   'start.check.notNow': 'Nu niet',
   'start.check.notNow.line': 'Ze blijven gepauzeerd klaarstaan op de pagina van {person}.',
+  'start.happens.title': 'Wat er gebeurt als u start',
+  'start.happens.body':
+    'Ownpace kopieert wat hierboven staat naar het nieuwe account. U kunt deze pagina sluiten. Het kopiëren gaat gewoon door. In het oude account wordt niets verwijderd, en het blijft werken tot u het zelf opzegt.',
+  'start.happens.mail':
+    'Nieuwe mail blijft daar binnenkomen. Wie naar dat adres schrijft, merkt niets tot u zelf overstapt.',
+  'start.happens.pause': 'U kunt altijd pauzeren.',
+  'start.started':
+    'Gestart. Het kopiëren begint vanzelf, meestal binnen een paar minuten. Deze pagina werkt zichzelf bij.',
   'start.company.question': 'Is dit een bedrijfsaccount met een beheerder?',
   'start.company.no': 'Nee',
   'start.company.yes': 'Ja',

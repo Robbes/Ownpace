@@ -134,6 +134,8 @@ import { PathsAtStartNote } from '../components/PathsAtStartNote.tsx';
 import { needsAcknowledgement } from '../components/confirm/native-refusals.tsx';
 import ScopeManifestPanel from '../components/confirm/ScopeManifestPanel.tsx';
 import { LimitsBeforeStart } from '../components/confirm/LimitsBeforeStart.tsx';
+import { WhatStartDoes } from '../components/confirm/WhatStartDoes.tsx';
+import { STARTED } from '../components/JustStarted.tsx';
 import AlphaGoogleLine from '../components/AlphaGoogleLine.tsx';
 import { PersonGrantLinkSection, isGoogleKind } from '../components/MappingLinksPanel.tsx';
 import { personLinkApi } from '../services/grant-link-service.ts';
@@ -1273,9 +1275,14 @@ const StartMigration: React.FC = () => {
               awaitsGrant={awaitsGrant}
               linkAsks={linkAsks}
               linkAsksGoogle={linkAsksGoogle}
-              onStarted={() => {
+              onStarted={(started) => {
                 void queryClient.invalidateQueries({ queryKey: ['people'] });
-                void navigate(made.personId === undefined ? '/mappings' : `/people/${made.personId}`);
+                // The page it lands on says that it started (`JustStarted`,
+                // workplan 0189 T3), unless nothing did: *Done*, for exports.
+                void navigate(
+                  made.personId === undefined ? '/mappings' : `/people/${made.personId}`,
+                  started ? { state: STARTED } : undefined,
+                );
               }}
             />
           )}
@@ -3231,7 +3238,8 @@ export const CheckStep: React.FC<{
   planned: ReadonlyArray<PlannedMigration>;
   made: Made;
   titles: Readonly<Record<string, string>>;
-  onStarted: () => void;
+  /** The flow is done. `started`: whether a migration was started, and not only set up (an export's *Done*). */
+  onStarted: (started: boolean) => void;
   /** Whose accounts they are, for the words that wait on them. */
   personName?: string;
   /** A migration whose account its person connects by a link, and has not yet. */
@@ -3365,14 +3373,14 @@ export const CheckStep: React.FC<{
     setStartFailed(failed);
     setStarting(false);
     if (now.size > 0) onAnyStarted?.();
-    if (Object.keys(failed).length === 0) onStarted();
+    if (Object.keys(failed).length === 0) onStarted(now.size > 0);
   };
   /** *Done*, where only exports were set up: it ends the flow as Start would, the address step's rows written first. */
   const done = async () => {
     setStarting(true);
     const saved = beforeStart === undefined || (await beforeStart());
     setStarting(false);
-    if (saved) onStarted();
+    if (saved) onStarted(false);
   };
   const addressLine = (line: AddressCheckLine): string => {
     const words = { old: line.old, new: line.new, person: line.person ?? '' };
@@ -3464,6 +3472,9 @@ export const CheckStep: React.FC<{
         </p>
       )}
       <LimitsBeforeStart carries={planned.flatMap((m) => m.types)} />
+      {/* What a start does and does not do, before the press (workplan 0189
+          T3). Not where only exports were set up: nothing starts there. */}
+      {!onlyExports && <WhatStartDoes carries={planned.flatMap((m) => m.types)} />}
       {/* The data ceiling, before the press (0109 T6): what Start starts, added
           to what has moved. A note, never a block. */}
       {allReady && <CeilingAtStartNote bytes={counted.reduce((sum, m) => sum + (measured[m.id] ?? 0), 0)} />}

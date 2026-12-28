@@ -1806,8 +1806,19 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
       await l.page.getByText('Your organisation can have 12 migrations at once', { exact: false }).waitFor();
       const start = l.page.getByRole('button', { name: 'Start', exact: true });
       await expect.poll(() => start.isEnabled(), { timeout: 15_000 }).toBe(true);
+      // What a start does and does not do, above the button (workplan 0189 T3, start.happens.*).
+      const happens = l.page.getByRole('region', { name: 'What happens when you start' });
+      const promised = await happens.innerText();
+      expect(promised).toContain('Nothing is deleted in the old account, and it keeps working until you close it yourself.');
+      expect(promised).toContain('New mail keeps arriving there.');
+      expect(promised).toContain('You can pause whenever you like.');
+      expect((await happens.boundingBox())!.y, 'what a start does stands under its button').toBeLessThan((await start.boundingBox())!.y);
       await start.click();
       await l.page.waitForURL(`**/people/${PERSON}`, { timeout: 15_000 });
+      // And the page it lands on says that it started (start.started).
+      await l.page
+        .getByText('Started. Copying begins by itself, usually within a few minutes. This page keeps itself up to date.', { exact: true })
+        .waitFor({ timeout: 10_000 });
       expect(apiHits).toContain(`/api/migrations/${NEW}/start`);
       expect(apiHits).toContain('/api/billing/paths');
       expect(apiMisses.slice(missesBefore), 'the flow called endpoints with no fixture').toEqual([]);

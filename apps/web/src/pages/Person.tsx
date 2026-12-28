@@ -80,6 +80,7 @@ import { fetchProgress } from '../services/progress-service.ts';
 import { progressRefetchInterval } from '../services/progress-poll.ts';
 import { leastAdvancedChip, linesProgressOf } from '../services/stage-line.ts';
 import { useBroughtIntoView } from '../components/BroughtIntoView.tsx';
+import { JustStarted } from '../components/JustStarted.tsx';
 import { FOR_THEM_ANCHOR } from '../components/SignInEnded.tsx';
 import { providerName } from '../components/ProviderTile.tsx';
 import { PersonGrantLinkSection, PersonViewLinkSection, isGoogleKind } from '../components/MappingLinksPanel.tsx';
@@ -441,6 +442,9 @@ const Person: React.FC = () => {
           </a>
         ) : null}
       </div>
+
+      {/* A start that landed here says so, once (workplan 0189 T3). */}
+      <JustStarted />
 
       {!selfHost && !person.implicit && <ThisIsMe person={person} />}
 

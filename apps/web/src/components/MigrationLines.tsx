@@ -228,6 +228,28 @@ export const WaitsForItsTurn: React.FC<{ progress?: LinesProgress; className?: s
   );
 };
 
+/**
+ * WHAT PAUSED MEANS (workplan 0189 T3, F18): one line under a paused migration
+ * that copied before. Pause is one press, and the card said the word and no
+ * more, so a person who pressed it could not tell whether what had arrived was
+ * kept. Not for a migration that never started, whose chip says *Not started*
+ * and which holds nothing yet. Not for a running migration with one data type
+ * stopped, whose own page says what that stop means.
+ */
+export const PausedNote: React.FC<{ migration: MigrationLineFacts; progress?: LinesProgress; className?: string }> = ({
+  migration,
+  progress,
+  className,
+}) => {
+  const t = useT();
+  if (migration.status !== 'paused' || !lineStages(migration, progress).includes('paused')) return null;
+  return (
+    <p className={className} data-paused>
+      {t('people.line.paused')}
+    </p>
+  );
+};
+
 const DataTypeLines: React.FC<{ migration: MigrationLineFacts; progress?: LinesProgress }> = ({
   migration: m,
   progress,
@@ -305,6 +327,7 @@ export const MigrationLines: React.FC<{ migration: MigrationLineFacts; progress?
   <>
     <DataTypeLines migration={migration} progress={progress} />
     <WaitsForItsTurn progress={progress} className="py-1 text-sm text-gray-700" />
+    <PausedNote migration={migration} progress={progress} className="py-1 text-sm text-gray-700" />
     {progress && waitsForASignIn(migration, progress) && (
       <SignInEnded mappingId={progress.report.mappingId} className="py-1 text-sm" />
     )}
