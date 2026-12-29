@@ -62,6 +62,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   lowered it. The picked plan rests now too, and counts from the first migration that starts. If
   you paid a year ahead for it, it counts all year, and the question above the order button says
   so. *Billing* says which it is, and *Start* says when a start makes your plan count.
+- **A long name or message that is cut ends in a whole character** (0178). Where Ownpace shortens
+  a text, an emoji at the very end could be cut in half. A mail's subject then ended in a
+  question mark in a box, the draft to unsubscribe from one sender could not be opened, and the
+  answer of an account's test could not be saved. A text is cut between two characters now. And a
+  request that holds half a character is refused as one the service cannot read, where it could
+  end as a fault on our side.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

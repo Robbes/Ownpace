@@ -29,6 +29,7 @@
 
 import { gdataRefusalWords, sabreRefusalWords } from './dav-refusal.ts';
 import type { Bilingual } from './link-holder-refusals.ts';
+import { shortened } from './whole-characters.ts';
 
 /** The longest the provider's own words may be in an answer. */
 export const PROVIDER_WORDS_CAP = 300;
@@ -68,7 +69,7 @@ export class RemoteRefusal extends Error {
 function capped(words: string): string | undefined {
   const flat = words.replace(/\s+/g, ' ').trim();
   if (flat === '') return undefined;
-  return flat.length > PROVIDER_WORDS_CAP ? `${flat.slice(0, PROVIDER_WORDS_CAP - 1)}…` : flat;
+  return shortened(flat, PROVIDER_WORDS_CAP);
 }
 
 /**

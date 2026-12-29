@@ -31,7 +31,10 @@
  * is the caller's 400 too, answered by `readingTheBody` before any handler:
  * Postgres stores no NUL in a `text` column and refused the statement, which
  * the API answered 500 (workplan 0178, A1). So is a body nested deeper than
- * `MAX_NESTING`, which the walk for a NUL does not go into (0006 §AD).
+ * `MAX_NESTING`, which the walk for a NUL does not go into (0006 §AD), and a
+ * text with half a character in it, half an emoji left alone (0178,
+ * 2026-12-29): JSON carries one as `\ud83d`, and Postgres refuses it in a
+ * `jsonb` column.
  * What is not the caller's goes on to `serverFault`: any error that is not
  * the parser's, and the parser's own 5xx (a stream it could not read). The
  * report route answers its own parser's refusals itself, in words for its
@@ -39,7 +42,7 @@
  */
 
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
-import { log } from '@openmig/shared';
+import { hasHalfACharacter, log } from '@openmig/shared';
 import { loggableUrl } from './access-log.ts';
 import { writeRefusal } from './write-refusal.ts';
 
@@ -119,6 +122,10 @@ export function readingTheBody(parser: RequestHandler): RequestHandler {
         writeRefusal(res, 400, { error: 'body_unreadable', message: A_BODY_NESTED_TOO_DEEP });
         return;
       }
+      if (found === 'half_a_character') {
+        writeRefusal(res, 400, { error: 'body_unreadable', message: A_TEXT_WITH_HALF_A_CHARACTER });
+        return;
+      }
       next();
     });
   };
@@ -139,21 +146,30 @@ export function readingTheBody(parser: RequestHandler): RequestHandler {
  */
 export const MAX_NESTING = 64;
 
+/** Why nothing here can store a text, or a body: what `unstorableText` found. */
+export type Unstorable = 'nul' | 'half_a_character' | 'too_deep';
+
+/** One text: a NUL in it, half a character in it, or neither. */
+function unstorable(text: string): Unstorable | undefined {
+  if (text.includes('\u0000')) return 'nul';
+  return hasHalfACharacter(text) ? 'half_a_character' : undefined;
+}
+
 /**
  * What a parsed body or query holds that nothing here can store: a NUL
- * (U+0000) in a string or a key (`nul`), or objects and arrays nested past
- * `MAX_NESTING` (`too_deep`), whichever the walk meets first; or neither.
+ * (U+0000) in a string or a key (`nul`), half a character in one
+ * (`half_a_character`), or objects and arrays nested past `MAX_NESTING`
+ * (`too_deep`), whichever the walk meets first; or none of them.
  */
-export function unstorableText(value: unknown, depth = 0): 'nul' | 'too_deep' | undefined {
-  if (typeof value === 'string') return value.includes('\u0000') ? 'nul' : undefined;
+export function unstorableText(value: unknown, depth = 0): Unstorable | undefined {
+  if (typeof value === 'string') return unstorable(value);
   if (value === null || typeof value !== 'object' || Buffer.isBuffer(value) || ArrayBuffer.isView(value)) return undefined;
   if (depth >= MAX_NESTING) return 'too_deep';
   const entries: Iterable<readonly [string | undefined, unknown]> = Array.isArray(value)
     ? value.map((v) => [undefined, v] as const)
     : Object.entries(value);
   for (const [key, v] of entries) {
-    if (key?.includes('\u0000')) return 'nul';
-    const found = unstorableText(v, depth + 1);
+    const found = (key === undefined ? undefined : unstorable(key)) ?? unstorableText(v, depth + 1);
     if (found !== undefined) return found;
   }
   return undefined;
@@ -224,6 +240,10 @@ export function unreadableBody(err: unknown, req: Request, res: Response, next: 
 
 /** Said for a text with a NUL byte, which nothing here can store (`readingTheBody`). */
 export const A_TEXT_WITH_A_NUL = 'A text in this request holds a NUL character, which cannot be stored.';
+
+/** Said for a text with half a character in it, under `body_unreadable` (`readingTheBody`). */
+export const A_TEXT_WITH_HALF_A_CHARACTER =
+  'A text in this request holds half of a character, such as half of an emoji, which cannot be stored.';
 
 /** Said for a body nested past `MAX_NESTING`, under `body_unreadable` (`readingTheBody`). */
 export const A_BODY_NESTED_TOO_DEEP =

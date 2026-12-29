@@ -534,7 +534,15 @@ describe('what it loads', () => {
     const source = readFileSync(join(HERE, 'operator-jobs.ts'), 'utf8');
     const imports = [...source.matchAll(/^import[^;]*? from '([^']+)';$/gms)].map((m) => m[1]);
     // ../job-runner.ts: the API's one parser of the switch and its JOBS_SCHEMA, which loads no pg-boss.
-    expect(imports.sort()).toEqual(['../job-runner.ts', '@openmig/managed', '@openmig/scheduler/pg-boss', 'drizzle-orm/node-postgres', 'pg']);
+    // @openmig/shared: the one rule that shortens a text, which @openmig/managed loads already.
+    expect(imports.sort()).toEqual([
+      '../job-runner.ts',
+      '@openmig/managed',
+      '@openmig/scheduler/pg-boss',
+      '@openmig/shared',
+      'drizzle-orm/node-postgres',
+      'pg',
+    ]);
   });
 
   it('operator.ts loads it only for `jobs`', () => {

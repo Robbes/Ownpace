@@ -85,6 +85,7 @@ import {
   type QueueOverview,
   type RunStatus,
 } from '@openmig/scheduler/pg-boss';
+import { shortened } from '@openmig/shared';
 import { JOBS_SCHEMA, jobRunner } from '../job-runner.ts';
 
 // One parser of the switch and one name for pg-boss's schema in apps/api: the
@@ -337,7 +338,7 @@ export function errorLine(error: unknown): string {
   }
   said = said.replace(/\s+/g, ' ').trim();
   if (said === '') return '(no error recorded)';
-  return said.length > 300 ? `${said.slice(0, 299)}…` : said;
+  return shortened(said, 300);
 }
 
 function overviewLines(found: readonly QueueOverview[]): string[] {

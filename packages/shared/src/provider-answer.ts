@@ -33,6 +33,7 @@
 import { PROVIDER_WORDS_CAP, RemoteRefusal, providerErrorWords, whatHappened } from './remote-refusal.ts';
 import type { Bilingual } from './link-holder-refusals.ts';
 import { withoutTrailing } from './runs-at-the-ends.ts';
+import { shortened } from './whole-characters.ts';
 
 /** The longest the provider's own words may be in a sentence a person reads. */
 export const PROVIDER_ANSWER_WORDS_CAP = PROVIDER_WORDS_CAP;
@@ -80,7 +81,7 @@ function looksLikeABody(text: string): boolean {
 function capped(text: string): string | undefined {
   const flat = text.replace(/\s+/g, ' ').trim();
   if (flat === '') return undefined;
-  return flat.length > PROVIDER_ANSWER_WORDS_CAP ? `${flat.slice(0, PROVIDER_ANSWER_WORDS_CAP - 1)}…` : flat;
+  return shortened(flat, PROVIDER_ANSWER_WORDS_CAP);
 }
 
 /** The words a sentence may carry from what came after the status: a known document's, or a short plain line. */

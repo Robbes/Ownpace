@@ -33,6 +33,7 @@
  * `moneybird-sales-invoices.ts`.
  */
 
+import { shortened } from '@openmig/shared';
 import { centsFromDecimal } from './line-price.ts';
 import {
   moneybirdRead,
@@ -57,7 +58,7 @@ type Failed = SlowDown | { readonly kind: 'unavailable'; readonly reason: string
 /** A few hundred bytes of Moneybird's own words, for a refusal a person reads. */
 function bodyText(body: unknown): string {
   const text = typeof body === 'string' ? body : JSON.stringify(body ?? '');
-  return text.length > 400 ? `${text.slice(0, 400)}…` : text;
+  return shortened(text, 400);
 }
 
 /** What every call does with no answer, a 429, and a refused token. */

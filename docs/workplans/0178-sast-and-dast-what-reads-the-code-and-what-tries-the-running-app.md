@@ -4,6 +4,21 @@
 
 ## Status — 2026-12-29 (update this block at the end of every session)
 
+**2026-12-29, at night: a text that is cut keeps whole characters (beside A1).** A1 made a text with
+a NUL the caller's `400`. Half a character is the same kind of text: JSON carries half an emoji as
+`\ud83d`, PostgreSQL refuses it in a `jsonb` column, and `encodeURIComponent` throws on it. These
+halves were our own. Ten places shortened a text by UTF-16 units, and an emoji is two of them. It was
+found while every new subject of 0189 T22 was sent through the mail library and read back: a name
+past sixty characters could end in a question mark in a box. The same cut stood in the draft to
+unsubscribe from a sender (0188), where building the link threw and the request ended as a fault of
+ours, and in a provider's own words, which the answer of an account's test keeps in a `jsonb` column.
+**Built:** `shortened` and `cutTo` (`packages/shared/src/whole-characters.ts`) cut between two
+characters, all ten places use them, and so do the three notes that go into a mail about a share.
+The door that refuses a NUL refuses half a character in a body too, as `body_unreadable`. **Held
+by** `a-text-cut-between-characters.unit.test.ts`, `half-a-character-is-not-stored.unit.test.ts`,
+which asks a real database, `a-text-with-a-nul-byte.unit.test.ts` and the guard
+`scripts/a-cut-that-keeps-whole-characters.unit.test.ts`.
+
 **2026-12-29: the scan's guard starts its fixture on a port that is free (T7, T10), tests only.**
 Two cases of `a-scan-that-tried-the-running-api` start the known-bad fixture for real. Each drew a
 port at random from a fixed range of its own. On 2026-12-29, in a run of the guards before

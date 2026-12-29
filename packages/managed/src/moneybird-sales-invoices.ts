@@ -78,6 +78,7 @@
  * Moneybird.
  */
 
+import { shortened } from '@openmig/shared';
 import { centsFromDecimal, decimalFromCents } from './line-price.ts';
 import {
   moneybirdRead,
@@ -91,7 +92,7 @@ import {
 /** A few hundred bytes of Moneybird's own words, for a refusal a person reads. */
 function bodyText(body: unknown): string {
   const text = typeof body === 'string' ? body : JSON.stringify(body ?? '');
-  return text.length > 400 ? `${text.slice(0, 400)}…` : text;
+  return shortened(text, 400);
 }
 
 /** What every outcome does with no answer, a 429, and a refused token. */
