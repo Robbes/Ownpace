@@ -50,6 +50,7 @@
  * count could not be read says so, and claims no state.
  */
 import React from 'react';
+import { usePageNamesTheTab } from '../components/tab-title.tsx';
 import { Link, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Clock, Plus } from 'lucide-react';
@@ -308,6 +309,10 @@ const Person: React.FC = () => {
   const forThemCard = React.useRef<HTMLElement>(null);
   const forThemHeading = React.useRef<HTMLHeadingElement>(null);
   useBroughtIntoView(FOR_THEM_ANCHOR, forThemCard, forThemHeading);
+  // The tab says whose page it is, once that is read (0189 T17, F37). Here,
+  // before the page's first way out: a hook is called on every draw.
+  const whose = peopleQuery.data?.people.find((p) => p.id === personId);
+  usePageNamesTheTab(whose ? (whose.displayName ?? t('people.implicit')) : null);
 
   // ONE HEADING ON EVERY STATE (the UX sweep's follow-ups). The frame's bar
   // says Migrations as a line of text here, because this page draws its own

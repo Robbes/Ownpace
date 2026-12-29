@@ -30,9 +30,12 @@ import { Link } from 'react-router';
 import { Compass } from 'lucide-react';
 import { useT } from '../i18n/index.tsx';
 import StatusLink from '../components/StatusLink.tsx';
+import { useTabTitle } from '../components/tab-title.tsx';
 
 const NotFound: React.FC = () => {
   const t = useT();
+  // The tab said *Ownpace - Sovereign Data Migration*, in English, in every language (0189 T17, F37).
+  useTabTitle(t('notFound.title'));
 
   return (
     // `main`: routed outside `Layout` (AppRoutes), so this is the page's only one.

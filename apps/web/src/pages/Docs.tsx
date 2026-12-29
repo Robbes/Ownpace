@@ -66,6 +66,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useParams, useLocation, Link } from 'react-router';
+import { usePageNamesTheTab } from '../components/tab-title.tsx';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import { GRANT_PROVIDERS, type GrantProvider } from '@openmig/shared';
@@ -507,6 +508,18 @@ export function guideTitle(body: string, slug: string): string {
 }
 
 /**
+ * A guide's name for the tab (workplan 0189 T17, F37): what stands in its
+ * title before the dash or the colon. *Google — Drive, Gmail, Calendar,
+ * Contacts and Tasks* is *Google* there, and *Your address changes: who to
+ * tell, and how* is *Your address changes*. A tab shows about twenty letters.
+ * A title without either is its own name.
+ */
+export function guideTabName(title: string): string {
+  const cut = /^(.+?)(?: — |: )/.exec(title);
+  return cut ? cut[1]! : title;
+}
+
+/**
  * A guide's `#` is the page's `<h2>`: the frame's `<h1>` names the screen,
  * `Layout`'s or, without a session, `PublicDocs`'s.
  * `###` and `####` both land on `<h4>`, the deepest level a guide has.
@@ -865,6 +878,12 @@ const Docs: React.FC = () => {
     enabled: provider !== undefined && signedIn,
   });
   const ownAppFolded = provider !== undefined && providerClients?.[provider] === 'deployment';
+
+  // THE TAB SAYS WHICH GUIDE (workplan 0189 T17, F37). *Setup steps* opens a
+  // guide in a tab of its own, so two guides open were two tabs called *Help*.
+  // Which guide comes first, because a tab shows its first letters. The list
+  // of guides, and an address that is no guide, keep the frame's name.
+  usePageNamesTheTab(picked && slug ? `${guideTabName(guideTitle(picked.body, slug))} — ${t('nav.docs')}` : null);
 
   // EACH VIEW IS ONE WHITE CARD (2026-10-05), as the app's other pages put
   // their content: the owner found Help drawn straight on the paper. The

@@ -69,6 +69,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { useTabTitle } from '../components/tab-title.tsx';
 import { Link, useNavigate } from 'react-router';
 import { Mail, Check, X } from 'lucide-react';
 import { answerInvitation, fetchMeSignedIn, type Invitation } from '../services/session.ts';
@@ -221,6 +222,9 @@ const Invitations: React.FC = () => {
       setBusy(null);
     }
   };
+
+  // The tab says what the page's heading says (0189 T17, F37).
+  useTabTitle(t('invite.title'));
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">

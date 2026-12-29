@@ -19,6 +19,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   (0189 T19). What you need, what you press, what you will see at the provider, what to do
   when it does not work, and how to stop. No code, and under 400 words. What an administrator
   needs comes after it, as it was.
+- **The tab says which page it is** (0189 T17). A page that does not exist, an invitation and
+  the screen with the conditions said *Ownpace - Sovereign Data Migration* or *Migrations* in
+  the tab, also in Dutch. Each says its own name now. So does each screen of *Start a
+  migration*, and a person's page and report. A guide's tab says which guide it is, where
+  each said *Help*.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

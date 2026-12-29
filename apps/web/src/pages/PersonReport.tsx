@@ -11,6 +11,7 @@
  * does not hold is said as that, never as a person with nothing moved.
  */
 import React from 'react';
+import { usePageNamesTheTab } from '../components/tab-title.tsx';
 import { Link, useParams } from 'react-router';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { AlertCircle } from 'lucide-react';
@@ -30,6 +31,10 @@ const PersonReport: React.FC = () => {
   const people = useQuery({ queryKey: ['people'], queryFn: fetchPeople });
   const person = people.data?.people.find((p) => p.id === personId);
   const ids = person?.migrations.map((m) => m.id) ?? [];
+  // The tab says whose report it is, once that is read (0189 T17, F37).
+  usePageNamesTheTab(
+    person ? t('migrationReport.person.title', { name: person.displayName ?? t('people.implicit') }) : null,
+  );
   const reports = useQueries({
     queries: ids.map((id) => ({
       queryKey: ['report', id],

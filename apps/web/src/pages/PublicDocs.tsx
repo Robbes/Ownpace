@@ -31,7 +31,8 @@
  *   (`scripts/a-version-you-can-see-before-you-sign-in.unit.test.ts`);
  * - a new page starts at the top, as it does in `Layout` (0145 T3 (a));
  * - the tab's title, *Setup guides — Ownpace* (0145 T3 (b)): the bundle's
- *   own title named no screen and no language.
+ *   own title named no screen and no language. A guide's own name stands
+ *   before it, *Google — Setup guides — Ownpace* (0189 T17).
  *
  * THE FRAME AROUND THE GUIDE (the UX sweep, 2026-10-17): the guide's card
  * starts below the mark instead of on it, and the block under it, the way in,
@@ -61,6 +62,7 @@ import SupportLine from '../components/SupportLine.tsx';
 import BuildStamp from '../components/BuildStamp.tsx';
 import { AlphaVisitorLine } from '../components/AlphaNote.tsx';
 import { useNewPageAtTheTop, useNewPageTakesFocus } from '../components/NewPageAtTheTop.tsx';
+import { TabNamedByThePage, tabTitle } from '../components/tab-title.tsx';
 
 const PublicDocs: React.FC = () => {
   const t = useT();
@@ -71,15 +73,18 @@ const PublicDocs: React.FC = () => {
   // its section's (0145 T3 (b)), as inside the app.
   const frame = React.useRef<HTMLDivElement>(null);
   useNewPageTakesFocus(frame);
+  // A guide names the tab, as it does inside the app's frame (workplan 0189
+  // T17, F37): which guide, then this page. The list keeps this page's name.
+  const [namedByThePage, setNamedByThePage] = React.useState<string | null>(null);
   React.useEffect(() => {
     // Put the tab's old title back on the way out, so a page that sets none
     // of its own does not go on calling itself the guides.
     const before = document.title;
-    document.title = `${t('nav.docs')} — Ownpace`;
+    document.title = tabTitle(namedByThePage ?? t('nav.docs'));
     return () => {
       document.title = before;
     };
-  }, [t]);
+  }, [t, namedByThePage]);
   /**
    * `?locale=` rides on the guide links of the site's Leaving pages
    * (`site/build.mjs`), so a reader of the Dutch page reads the Dutch guide.
@@ -113,7 +118,9 @@ const PublicDocs: React.FC = () => {
         </header>
 
         <main className="mt-6">
-          <Outlet />
+          <TabNamedByThePage value={setNamedByThePage}>
+            <Outlet />
+          </TabNamedByThePage>
         </main>
 
         <footer className="px-6 mt-8 text-center space-y-2">
