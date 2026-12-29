@@ -1,15 +1,61 @@
 # Dropbox — files and Paper documents
 
-A Dropbox migration authenticates with a Dropbox app — this service's, where it has one, or your own — and a refresh token consented by the account being migrated. Read-only by construction: the app asks only for the read scopes, so this service could not write to the Dropbox even if it wanted to — an enforced guarantee, not a promise in a document.
+Connecting one Dropbox account? What you need is in the first five parts. The rest follows.
 
 ## What you need {#before}
 
-- The Dropbox account whose files move, and its sign-in.
-- If only one folder should move: its path, such as `/Team Docs`.
+- The address of the Dropbox account, and its password.
+- Does only one folder move? Then the name of that folder.
+
+Is the account somebody else's? [Send a grant link](#somebody-else). They then sign in themselves, and you do not need the password.
+
+## What you press {#press}
+
+1. Go to **Accounts** and press **Add an account**.
+2. Choose the **Dropbox** card.
+3. Under **Username**, type the address of the account.
+4. Press **Connect with Dropbox**.
+
+Starting a migration? The same card and the same button are there.
+
+## What you will see at Dropbox {#at-the-provider}
+
+Dropbox opens in a window of its own, and asks whether Ownpace may reach the account. Ownpace only reads. It cannot change or delete anything in your Dropbox.
+
+Dropbox offers the account this browser is signed in with there. Look whether that is the account you typed.
+
+Then the window closes by itself. The page says the account is connected, and tests it.
+
+## If it does not work {#if-it-fails}
+
+- No window opens. Your browser stopped it. The page then shows a link to Dropbox. Press it.
+- Dropbox signed in another account. Then nothing was saved, and the page says which account it was. Sign out of Dropbox in this browser, and press the button again.
+- There is no **Connect with Dropbox** button. Then this service has no Dropbox app of its own. [With your own app](#own-app) says what to do then.
+- The test gives no answer. It waits twenty seconds and then says so. Test the account again.
+- The test reports something else. [When the test reports a problem](#when-test-says) says more.
+
+Still stuck? Press **Report a problem** in the menu.
+
+## Stopping {#leaving}
+
+You can always take the access away yourself. You do that at Dropbox, in the account's settings, under **Connected apps**. Ownpace can then no longer read the account.
+
+Delete the account on the **Accounts** page as well. Then Ownpace no longer keeps the sign-in.
+
+With [your own app](#own-app), deleting the app in the App Console withdraws every consent given to it.
 
 ## Connecting {#connect}
 
+A Dropbox migration authenticates with a Dropbox app — this service's, where it has one, or your own — and a refresh token consented by the account being migrated. Read-only by construction: the app asks only for the read scopes, so this service could not write to the Dropbox even if it wanted to — an enforced guarantee, not a promise in a document.
+
 ### Dropbox {#dropbox}
+
+Connecting this account for the first time? Then start at [What you press](#press).
+
+What to have ready, in more words:
+
+- The Dropbox account whose files move, and its sign-in.
+- If only one folder should move: its path, such as `/Team Docs`.
 
 On **Connect your accounts**, the Dropbox form asks for the account's address, under **Username**, and for a **Refresh token**, which the button fills in.
 
@@ -41,10 +87,6 @@ Deletions are read from Dropbox's own record of deleted files, and otherwise fou
 
 - A test that does not answer within 20 seconds says so and keeps the connection, so it can be tested again.
 - The shared-folder browse refuses with Dropbox's own words, naming the `sharing.read` scope, when the app was created without it, or when the token came from **Connect with Dropbox**, which does not ask for it. Migrations work unchanged; only the browse needs it.
-
-## Stopping {#leaving}
-
-A consent is withdrawn at Dropbox, in the account's settings under **Connected apps**. With [your own app](#own-app), deleting the app in the App Console withdraws every consent given to it.
 
 ## With your own app {#own-app}
 

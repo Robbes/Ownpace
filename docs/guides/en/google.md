@@ -67,6 +67,8 @@ One Google account, one sign-in. The line under the card's name says what it car
 
 ### Google Drive {#google-drive}
 
+Connecting a Google account for the first time? Then read [What you need](#before) first.
+
 The token asks for `https://www.googleapis.com/auth/drive.readonly`, and nothing else. A migration reads. The token this service receives cannot create, modify or delete anything in the old account's Drive, which is a stronger guarantee than a promise in a document — it is enforced by Google.
 
 It is a **delegated** credential: it reads the Drive of the person who consents, including the shared drives that person can see. For a whole Workspace there is a second, opt-in path — **[domain-wide delegation](#domain-wide-delegation)**, at the end of this guide. Per-user tokens stay the default: smallest access, revocable per person, no admin needed.
@@ -94,6 +96,8 @@ The exported file lands under the document's name **plus the extension of whatev
 
 ### Gmail {#gmail}
 
+Connecting a Google account for the first time? Then read [What you need](#before) first.
+
 **A large mailbox takes days.** Google lets a Gmail mailbox be read at up to 2.5 GB a day. This service keeps copying until all of it is in, and your old account works as usual meanwhile.
 
 **The scope is `https://mail.google.com/`, and there is no narrower choice.** Ownpace reads Gmail over IMAP (XOAUTH2 at `imap.gmail.com:993`), and that is the only scope Google's IMAP endpoint accepts — the granular `gmail.readonly` scopes belong to the REST API and are refused at the IMAP door. The scope reads as full mail access; this service never writes through it (the connection to the old account has no write path, and a migration never goes to Gmail), but unlike Drive's `drive.readonly` that is a property of this service, not one Google enforces. It is stated here because pretending otherwise is a lie an audit finds in a minute.
@@ -118,6 +122,8 @@ If it is used, the daily download ceiling is **exactly the same** — Google enf
 
 ### Google Calendar {#google-calendar}
 
+Connecting a Google account for the first time? Then read [What you need](#before) first.
+
 **Retired for new migrations.** The **Google account** card carries calendars, and **Start a migration** asks Google for only what you tick. This card stays on the **Accounts** page for accounts added with it, which keep working, and **Start a migration** offers such an account where Calendar is all you tick from Google.
 
 Google still speaks the protocols this service already implements, so this is the ordinary CalDAV connector aimed at Google's calendar endpoint, with one difference: **Google's DAV endpoints take OAuth only**, so requests carry a token minted from your refresh token instead of a password.
@@ -125,6 +131,8 @@ Google still speaks the protocols this service already implements, so this is th
 The token must be consented with the calendar scope, `https://www.googleapis.com/auth/calendar`. A token consented for Drive, mail or contacts answers `invalid_scope` here. Google Tasks are not on Google's CalDAV: the **Google account** card reads them, with `https://www.googleapis.com/auth/tasks.readonly`.
 
 ### Google Contacts {#google-contacts}
+
+Connecting a Google account for the first time? Then read [What you need](#before) first.
 
 **Retired for new migrations**, as Google Calendar is: the **Google account** card carries contacts, and a saved Google Contacts account is offered where Contacts is all you tick from Google.
 
