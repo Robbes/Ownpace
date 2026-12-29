@@ -692,7 +692,6 @@ a.verdict { text-decoration: underline; text-decoration-thickness: 1px; }
   border: 1px solid var(--line); border-radius: 12px; padding: 1.1rem;
   display: flex; flex-direction: column; position: relative;
 }
-.tier.featured { border-color: var(--teal); box-shadow: 0 0 0 1px var(--teal); }
 .tier h2 { font-size: 1.15rem; margin: 0 0 0.15rem; }
 /* Two lines reserved, so a one-line subtitle does not lift its card's price
    out of line with the others. A price column that does not line up reads as
@@ -1073,8 +1072,11 @@ function tierCards(locale) {
   const c = COPY[locale];
   return (
     '<div class="tiers">' +
+    // No plan is drawn as the chosen one (workplan 0189, small finding p; the
+    // owner, 2026-12-28: "Yearly, nothing pre-chosen"): Small had a coloured
+    // edge and the only filled button, on a page that says "We do not steer
+    // you either way." Every card and every card's button has one shape.
     TIERS.map((t, i) => {
-      const featured = t.id === 'small';
       // A free tier says so, and says where it ends: never "€0", which reads
       // as a price that could be billed (ADR-0014, 2026-09-24).
       const next = TIERS[i + 1];
@@ -1104,7 +1106,7 @@ function tierCards(locale) {
         ? `<li>${c.tierFreeEdge(c.tierName[next.id], t.paths)}</li>`
         : `<li>${c.tierNoSetup}</li>
     <li>${c.tierThree(money(total(t, 3), locale))}</li>`;
-      return `<div class="tier${featured ? ' featured' : ''}">
+      return `<div class="tier">
   <h2>${c.tierName[t.id]}</h2>
   <p class="who">${esc(c.tierText[t.id].who)}</p>
   ${prices}
@@ -1113,7 +1115,7 @@ function tierCards(locale) {
     <li>${c.tierData(size(t.dataGb, locale))}</li>
     ${terms}
   </ul>
-  <p class="start"><a class="btn ${featured ? 'btn-primary' : 'btn-ghost'}" href="${esc(orderHref(locale, t))}">${c.tierStart(c.tierName[t.id])}</a></p>
+  <p class="start"><a class="btn btn-primary" href="${esc(orderHref(locale, t))}">${c.tierStart(c.tierName[t.id])}</a></p>
 </div>`;
     }).join('') +
     '</div>'

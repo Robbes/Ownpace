@@ -35,6 +35,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   as the pricing decision says. What was copied counts again from the first migration that
   starts. *Billing* says how paying stops, and *Start* says what a start brings back before
   you press it. Nothing is charged during the Alpha, so no tester was billed.
+- **No plan is drawn as the chosen one** (0189, small finding p). The pricing page drew *Small*
+  with a coloured edge and the only filled button, on a page that says it does not steer you.
+  Every plan's card is drawn alike now, and the page still opens on yearly. Past your plan,
+  *Start* asks which way you want, and the way that costs money had the only filled button too.
+  Both ways have one shape. The order button after it is still the filled one.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 
