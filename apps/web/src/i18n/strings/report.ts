@@ -149,6 +149,12 @@ export const en = {
     'The credentials this appliance uses for this are in its own file: .env, or secrets.cmd on Windows. They stay there until you delete them.',
   'migrationReport.asOf': 'As it stood on {when}.',
   'migrationReport.download': 'Download the report',
+  // THE PAGE ON PAPER (workplan 0189 T16, finding F23), in the gift card's own
+  // words for the same press (`give.print`). And what a reader of Dutch needs
+  // to know of the file before saving it: the page is in their language, the
+  // file is not. Said in Dutch only, where it is news.
+  'migrationReport.print': 'Print or save as PDF',
+  'migrationReport.download.english': 'The file is in English.',
   // What a saved file is called: this word, the migration's name and the
   // day (download-name.ts), where it was `completion-report-<id>.md`.
   'download.report': 'Ownpace report',
@@ -274,6 +280,8 @@ export const nl: Record<keyof typeof en, string> = {
     'De inloggegevens die deze appliance hiervoor gebruikt, staan in haar eigen bestand: .env, of secrets.cmd op Windows. Daar blijven ze staan tot u ze verwijdert.',
   'migrationReport.asOf': 'Stand van {when}.',
   'migrationReport.download': 'Download het rapport',
+  'migrationReport.print': 'Printen of bewaren als pdf',
+  'migrationReport.download.english': 'Het bestand is in het Engels.',
   'download.report': 'Ownpace-rapport',
   'download.permissions': 'Ownpace-rechtenlijst',
   'download.confirmed': 'Ownpace bevestigde items',

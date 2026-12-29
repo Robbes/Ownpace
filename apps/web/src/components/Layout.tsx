@@ -689,7 +689,7 @@ const Layout: React.FC = () => {
       </aside>
 
       {/* Main content */}
-      <div className="lg:pl-64" inert={drawerOpen}>
+      <div className="lg:pl-64" inert={drawerOpen} data-beside-the-menu="">
         {/* Top bar */}
         {/* At least h-16, and taller when a migration's long name needs a
             second line: a fixed h-16 cut the title off at the top on a 360-px

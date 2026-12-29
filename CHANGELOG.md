@@ -91,6 +91,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   and for no network alike. A migration that is not there now says so, with the way back to
   *Migrations*, and offers nothing of it. Every other failure says the server's own sentence,
   with the reference to quote for a fault of ours.
+- **The report can be printed, or saved as a PDF** (0189 T16). The report's page offered a
+  Markdown file in English to keep. It now has *Print or save as PDF*, which prints the page as
+  you read it, in your language. The sheet carries the report alone, with no menu and no
+  buttons. The download stays beside it, and in Dutch it says that the file is in English. A
+  person's report has the same press, for every migration of that person at once.
 
 ### Fixed
 

@@ -12,13 +12,22 @@
  */
 
 import React from 'react';
-import { useT } from '../i18n/index.tsx';
+import { useLocale, useT } from '../i18n/index.tsx';
 import { useDownloadName } from '../i18n/download-name.ts';
 import { fetchCompletionReport } from '../services/operating-service.ts';
 import { serverMessage } from '../services/api.ts';
 
-export const CompletionReportDownload: React.FC<{ mappingId: string }> = ({ mappingId }) => {
+export const CompletionReportDownload: React.FC<{
+  mappingId: string;
+  /**
+   * On the report's own page (workplan 0189 T16, F23): the page is in the
+   * reader's language and the file is in English. Said after the press, to a
+   * reader of another language only, for whom it is news.
+   */
+  saysItsLanguage?: boolean;
+}> = ({ mappingId, saysItsLanguage = false }) => {
   const t = useT();
+  const { locale } = useLocale();
   const nameFor = useDownloadName();
   const [busy, setBusy] = React.useState(false);
   const [failed, setFailed] = React.useState<string | null>(null);
@@ -54,6 +63,9 @@ export const CompletionReportDownload: React.FC<{ mappingId: string }> = ({ mapp
       >
         {t('migrationReport.download')}
       </button>
+      {saysItsLanguage && locale !== 'en' && (
+        <span className="ml-2 text-xs text-gray-600">{t('migrationReport.download.english')}</span>
+      )}
       {failed && <span className="ml-2 text-sm text-amber-800">{failed}</span>}
     </span>
   );
