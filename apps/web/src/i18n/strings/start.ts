@@ -118,6 +118,10 @@ export const en = {
   'start.forPerson.save': 'Save for {person}',
   'start.forPerson.needed': 'Fill in the server and the account first.',
   'start.connect.exportNoSignIn': 'Photos need no sign-in: they come from the Takeout export.',
+  // Apple's export, in Apple's words (workplan 0189, small finding s): every
+  // sentence about an export is picked by whose export it is.
+  'start.connect.exportNoSignIn.apple-privacy':
+    "iCloud Drive and photos need no sign-in. They come from Apple's export.",
   'start.connect.folder.id': 'Which folder: its link or ID',
   'start.connect.folder.path': 'Which folder: its path',
   'start.connect.folder.google.hint': 'Open the folder in Google Drive and copy its address.',
@@ -167,6 +171,15 @@ export const en = {
     'After this you cannot come back to these screens. If something is not right, delete the migration on the Migrations page and set it up again.',
   'start.to.failed': 'Not set up: {migration}.',
   'start.to.exportFolder': 'Read from the folder {folder} in these files, once the export is put there.',
+  // Two exports on one row: each is named, with the folder of its own.
+  'start.to.exportFolder.named':
+    'The {export} export is read from the folder {folder} in these files, once it is put there.',
+  // What the export's row is called, and what its choice is called for a
+  // screen reader, where Apple's export is on it. Google's alone is *Photos*.
+  'start.to.export.apple-privacy': 'iCloud Drive and photos',
+  'start.to.export.both': 'Photos and iCloud Drive',
+  'start.to.exportRow.apple-privacy': 'Where iCloud Drive and photos go',
+  'start.to.exportRow.both': 'Where photos and iCloud Drive go',
   // WHERE THE COPIES LAND, per migration (0153 open question 5, item 4).
   'start.to.lands': 'Where the copies land',
   'start.to.ownFolder': 'Put it in a folder of its own',
@@ -235,6 +248,11 @@ export const en = {
     'When it arrives, put its .zip files, as Google sends them, in the folder {folder} of {destination}.',
   'start.check.export.start': 'Then start it on its page, with Review and start: it counts the export first.',
   'start.check.export.guide': 'Asking for a Takeout, step by step',
+  'start.check.export.waits.apple-privacy': "Set up, and waiting for Apple's export:",
+  'start.check.export.ask.apple-privacy': 'Ask Apple for it, with iCloud Drive and iCloud Photos ticked:',
+  'start.check.export.put.apple-privacy':
+    'When it arrives, put its .zip files, as Apple sends them, in the folder {folder} of {destination}.',
+  'start.check.export.guide.apple-privacy': 'Asking Apple for its export, step by step',
   'start.check.done': 'Done',
   'start.check.later':
     "You can close this page. {person}'s page keeps these migrations: once they have connected, start each one from its Details.",
@@ -374,6 +392,8 @@ export const nl: Record<keyof typeof en, string> = {
   'start.forPerson.save': 'Bewaren voor {person}',
   'start.forPerson.needed': 'Vul eerst de server en het account in.',
   'start.connect.exportNoSignIn': "Foto's hebben geen aanmelding nodig: deze komen via de Takeout-export.",
+  'start.connect.exportNoSignIn.apple-privacy':
+    "iCloud Drive en foto's hebben geen aanmelding nodig. Ze komen uit de export van Apple.",
   'start.connect.folder.id': 'Welke map: de link of het ID',
   'start.connect.folder.path': 'Welke map: het pad',
   'start.connect.folder.google.hint': 'Open de map in Google Drive en kopieer het adres.',
@@ -413,6 +433,12 @@ export const nl: Record<keyof typeof en, string> = {
     'Hierna kunt u niet meer terug naar deze schermen. Klopt er iets niet? Verwijder dan de migratie op de pagina Migraties en zet die opnieuw klaar.',
   'start.to.failed': 'Niet klaargezet: {migration}.',
   'start.to.exportFolder': 'Gelezen uit de map {folder} in deze bestanden, zodra de export daar staat.',
+  'start.to.exportFolder.named':
+    'De export van {export} wordt gelezen uit de map {folder} in deze bestanden, zodra hij daar staat.',
+  'start.to.export.apple-privacy': "iCloud Drive en foto's",
+  'start.to.export.both': "Foto's en iCloud Drive",
+  'start.to.exportRow.apple-privacy': "Waar iCloud Drive en foto's naartoe gaan",
+  'start.to.exportRow.both': "Waar foto's en iCloud Drive naartoe gaan",
   'start.to.lands': 'Waar de kopieën komen',
   'start.to.ownFolder': 'In een eigen map zetten',
   'start.to.ownFolder.label': 'Map',
@@ -467,6 +493,11 @@ export const nl: Record<keyof typeof en, string> = {
   'start.check.export.start':
     'Start daarna de migratie, met Controleer en start: eerst wordt de export geteld.',
   'start.check.export.guide': 'Een Takeout aanvragen, stap voor stap',
+  'start.check.export.waits.apple-privacy': 'Klaargezet, en wacht op de export van Apple:',
+  'start.check.export.ask.apple-privacy': "Vraag aan bij Apple, met iCloud Drive en iCloud-foto's aangevinkt:",
+  'start.check.export.put.apple-privacy':
+    'Zet de .zip-bestanden zoals bij Apple gedownload in de map {folder} van {destination}.',
+  'start.check.export.guide.apple-privacy': 'De export bij Apple aanvragen, stap voor stap',
   'start.check.done': 'Klaar',
   'start.check.later':
     'U kunt deze pagina sluiten. De pagina van {person} bewaart deze migraties: start elke migratie via Details zodra de verbinding er is.',

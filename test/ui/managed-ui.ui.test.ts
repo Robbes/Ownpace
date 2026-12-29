@@ -2480,6 +2480,108 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
   });
 
   /**
+   * APPLE'S EXPORT TO THE LAST SCREEN, IN APPLE'S WORDS (workplan 0189, small
+   * finding s). The case above stops at the tick box, and nothing walked on.
+   * So nobody saw that the migration it set up waited *for the Takeout
+   * export*, was to be asked of Google *with only Google Photos ticked*, and
+   * went into the folder *Takeout*, which Google's export has too.
+   */
+  it("walks Apple's export to the last screen: Apple's words, and a folder of its own (0189, small finding s)", async () => {
+    const { NEW, added } = startFlowFixtures();
+    // The export is read from files that can serve it: a Nextcloud, saved.
+    const CLOUD = 'c0000000-0000-4000-8000-000000000003';
+    const saved = (added['GET /api/connections'] as { connections: unknown[] }).connections;
+    added['GET /api/connections'] = {
+      connections: [
+        ...saved,
+        {
+          id: CLOUD,
+          role: 'target',
+          kind: 'nextcloud',
+          displayName: 'Anna Nextcloud',
+          status: 'connected',
+          createdAt: new Date().toISOString(),
+          usedByMigrations: 0,
+          knownValues: { username: 'anna' },
+        },
+      ],
+    };
+    const made = {
+      ...(added['POST /api/migrations'] as Record<string, unknown>),
+      name: 'Anna — Apple Data & Privacy to Nextcloud',
+      sourceType: 'archive',
+      targetType: 'nextcloud',
+      syncConfig: { domains: ['file'] },
+    };
+    // Answered from what was sent, so that the case can read the folder it was set up with.
+    added['POST /api/migrations'] = new FromBody(() => made);
+    added[`GET /api/migrations/${NEW}`] = made;
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    const bodiesBefore = apiBodies.length;
+    try {
+      const l = await open('/mappings');
+      const next = () => l.page.getByRole('button', { name: 'Next' }).click();
+      await l.page.getByRole('link', { name: 'Add a migration' }).click();
+      await l.page.waitForURL(`**/start?person=${PERSON}`, { timeout: 10_000 });
+      await next();
+      await l.page.getByRole('checkbox', { name: 'Apple iCloud' }).check();
+      await next();
+      await l.page.getByRole('heading', { level: 2, name: 'What moves?' }).waitFor({ timeout: 10_000 });
+      const apple = l.page.getByRole('group', { name: 'From Apple iCloud' });
+      const tick = apple.getByRole('checkbox', { name: /iCloud Drive and photos: from Apple's export/ });
+      await tick.waitFor({ timeout: 10_000 });
+      // The export, and nothing else of Apple's: no account to sign in to.
+      for (const box of await apple.getByRole('checkbox').all()) {
+        if (await box.isChecked()) await box.uncheck();
+      }
+      await tick.check();
+      await next();
+      await l.page.getByRole('heading', { level: 2, name: 'Connect your accounts' }).waitFor({ timeout: 10_000 });
+      // start.connect.exportNoSignIn.apple-privacy
+      await l.page
+        .getByText("iCloud Drive and photos need no sign-in. They come from Apple's export.", { exact: true })
+        .waitFor({ timeout: 10_000 });
+      expect(await l.page.getByText(/Takeout/).count(), 'Apple’s export is no Takeout').toBe(0);
+      await next();
+      await l.page.getByRole('heading', { level: 2, name: 'Where does it go?' }).waitFor({ timeout: 10_000 });
+      // start.to.exportRow.apple-privacy, start.to.exportFolder
+      const row = l.page.getByRole('combobox', { name: 'Where iCloud Drive and photos go', exact: true });
+      await expect.poll(() => row.inputValue(), { timeout: 10_000 }).toBe(CLOUD);
+      await l.page
+        .getByText('Read from the folder Apple-export in these files, once the export is put there.', { exact: true })
+        .waitFor({ timeout: 10_000 });
+      await l.page.getByRole('button', { name: 'Set up', exact: true }).click();
+      await l.page.getByRole('heading', { level: 2, name: 'Check, then start' }).waitFor({ timeout: 15_000 });
+      // The block that waits, in Apple's words (start.check.export.*.apple-privacy).
+      const waits = l.page.locator('[data-export-waits="apple-privacy"]');
+      await waits.waitFor({ timeout: 10_000 });
+      const said = await waits.innerText();
+      expect(said).toContain("Set up, and waiting for Apple's export:");
+      expect(said).toContain('Ask Apple for it, with iCloud Drive and iCloud Photos ticked:');
+      expect(said).toContain('put its .zip files, as Apple sends them, in the folder Apple-export of ');
+      expect(said, 'Apple’s export is asked of Apple, and is no Takeout').not.toMatch(/Google|Takeout/);
+      expect(await waits.getByRole('link', { name: 'Apple Data & Privacy', exact: true }).getAttribute('href')).toBe(
+        'https://privacy.apple.com',
+      );
+      // And the guide's own part for Apple's export, not the part about a Takeout.
+      expect(
+        await waits.getByRole('link', { name: /Asking Apple for its export, step by step/ }).getAttribute('href'),
+      ).toBe('/docs/archive#apple-request');
+      // What was set up: Apple's export, read from a folder of its own.
+      const created = apiBodies.slice(bodiesBefore).filter((b) => b.key === 'POST /api/migrations');
+      expect(created.map((b) => (b.body as { sourceConfig: unknown }).sourceConfig)).toEqual([
+        { username: '', provider: 'apple-privacy', path: 'Apple-export', where: 'target' },
+      ]);
+      expect(apiMisses.slice(missesBefore), 'the flow called endpoints with no fixture').toEqual([]);
+      expectClean(l, "Apple's export, to the last screen");
+      await l.page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+
+  /**
    * WHERE THE FOLD BESIDE *EXPERIMENTEEL* LEADS (0131 T2 (b), 0144 T2): to the
    * site's page of known limitations, in the reader's language and in a tab of
    * its own, because the form beside it is half filled in. The site is not

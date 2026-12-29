@@ -145,11 +145,13 @@ In de contact- en agendagegevens die Apple exporteert, zijn **e-mailadressen ged
 
 1. Vink het aan, en vraag de export meteen aan bij Google, zoals [Aanvragen](#takeout-request) beschrijft: het klaarzetten kan een paar dagen duren.
 2. Kies bij **Waar gaat het naartoe?** waar de foto's heen gaan: een Nextcloud, of een ander account waarvan de bestanden via WebDAV bereikbaar zijn. De export wordt gelezen uit een map `Takeout` bovenaan in diezelfde bestanden.
-3. Rond de stappen af. De migratie van de foto's wordt klaargezet en wacht op de export; de rest start zoals altijd. Tot u de migratie start, staat er **Wacht op de Takeout-export** bij.
+3. Rond de stappen af. De migratie van de foto's wordt klaargezet en wacht op de export; de rest start zoals altijd. Tot u de migratie start, staat er **Wacht op de export** bij.
 4. Is de export binnen, upload dan de `.zip`-bestanden, precies zoals Google ze leverde, naar die map `Takeout`. Zet er alle delen in, en niets anders.
 5. Open de migratie en druk op **Controleer en start**. Die telt eerst wat er in de export zit, zodat u de gevonden foto's ziet voordat er iets wordt gekopieerd.
 
 De map mag de `.zip`-delen bevatten of wat ze uitgepakt opleveren: allebei werkt. Staan er twee verschillende exports in, dan wordt dat geweigerd en worden ze allebei genoemd, zodat we nooit de ene lezen en de andere weglaten.
+
+**De export van Apple** gaat op dezelfde manier. Vink onder de tegel van Apple **iCloud Drive en foto's: uit de export van Apple** aan, en vraag de export aan zoals [Aanvragen](#apple-request) beschrijft. Zet de delen in een map `Apple-export`, bovenaan in dezelfde bestanden. Zo heeft elke export een eigen map.
 
 ### Op een eigen appliance: de pagina Accounts {#archive}
 
@@ -169,7 +171,7 @@ Druk dan op **Toevoegen en testen**. Testen verplaatst niets. Voor een export op
 - hoeveel mappen of albums,
 - en **welke datums de export beslaat**, zodat u in één oogopslag ziet of het de export is die u denkt.
 
-Elders biedt de pagina **Accounts** het niet aan: **Migratie starten** leest de foto's van Google uit de map `Takeout` in de bestanden van het nieuwe account, zoals [Vanuit Migratie starten](#from-the-flow) beschrijft. Een archief dat u hier toevoegt, vertelt u wat een export bevat.
+Elders biedt de pagina **Accounts** het niet aan: **Migratie starten** leest de foto's van Google uit de map `Takeout` in de bestanden van het nieuwe account, en de export van Apple uit de map `Apple-export`. [Vanuit Migratie starten](#from-the-flow) beschrijft dat. Een archief dat u hier toevoegt, vertelt u wat een export bevat.
 
 ### Uw export in uw eigen Nextcloud {#own-nextcloud}
 

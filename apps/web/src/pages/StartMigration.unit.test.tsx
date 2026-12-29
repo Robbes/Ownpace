@@ -784,7 +784,7 @@ describe('Where does it go? (screen 5)', () => {
                   destinationOf={() => 'new:nextcloud'}
                   onDestination={() => undefined}
                   onAddedFor={() => undefined}
-                  exportRow={{ choice: photos, onChoice: () => undefined }}
+                  exportRow={{ choice: photos, onChoice: () => undefined, archives: ['google-takeout'] }}
                 />
               </MemoryRouter>
             </QueryClientProvider>
@@ -2272,6 +2272,134 @@ describe('Google’s photos from a Takeout export (0153 open question 5, item 2)
     expect(startMock).toHaveBeenCalledWith('m-files');
     expect(startMock).not.toHaveBeenCalledWith('m-photos');
     expect(await screen.findByText('The person’s page')).toBeInTheDocument();
+  });
+
+  /**
+   * APPLE'S EXPORT, IN APPLE'S WORDS (workplan 0189, small finding s). Under
+   * Apple's tile the tick box set up a migration that waited *for the Takeout
+   * export*, said *Ask Google for it, with only Google Photos ticked* beside a
+   * link to Apple, and named the folder *Takeout*. Somebody who leaves Google
+   * and Apple ticks both, and both were sent to that one folder, where the
+   * reader refuses two different exports.
+   */
+  describe('Apple’s export, in Apple’s words (0189, small finding s)', () => {
+    /** Apple's export, and nothing else of Apple's. */
+    async function onlyTheExportFromApple(user: ReturnType<typeof userEvent.setup>) {
+      const apple = screen.getByRole('group', { name: 'From Apple iCloud' });
+      for (const box of within(apple).getAllByRole('checkbox')) {
+        if ((box as HTMLInputElement).checked) await user.click(box);
+      }
+      await user.click(within(apple).getByRole('checkbox', { name: /iCloud Drive and photos: from Apple's export/ }));
+    }
+
+    it('asks no sign-in for it, and reads it from a folder of its own', async () => {
+      const user = userEvent.setup();
+      renderAt();
+      await toWhatMoves(user, ['Apple iCloud', 'Dropbox']);
+      await onlyTheExportFromApple(user);
+      await onTo(user, 'Connect your accounts');
+      expect(
+        screen.getByText("iCloud Drive and photos need no sign-in. They come from Apple's export."),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Takeout/)).not.toBeInTheDocument();
+      await screen.findAllByText('Connected as anna@example.nl');
+      await onTo(user, 'Where does it go?');
+      // Apple's export holds iCloud Drive's files beside the photos, and the row says so.
+      const row = screen.getByRole('combobox', { name: 'Where iCloud Drive and photos go' });
+      expect(row).toHaveValue('c-cloud');
+      expect(
+        screen.getByText('Read from the folder Apple-export in these files, once the export is put there.'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Takeout/)).not.toBeInTheDocument();
+    });
+
+    it('sets it up in that folder, and the last screen says what to ask Apple for', async () => {
+      const user = userEvent.setup();
+      renderAt();
+      await toWhatMoves(user, ['Apple iCloud', 'Dropbox']);
+      await onlyTheExportFromApple(user);
+      await onTo(user, 'Connect your accounts');
+      await screen.findAllByText('Connected as anna@example.nl');
+      await onTo(user, 'Where does it go?');
+      await user.click(setUp());
+      await screen.findByRole('heading', { level: 2, name: 'Check, then start' });
+      expect(createMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sourceType: 'archive',
+          sourceConfig: { username: '', provider: 'apple-privacy', path: 'Apple-export', where: 'target' },
+        }),
+      );
+      const waits = screen.getByRole('heading', { level: 3, name: /Apple Data & Privacy → Nextcloud/ }).parentElement!;
+      expect(within(waits).getByText("Set up, and waiting for Apple's export:")).toBeInTheDocument();
+      expect(within(waits).getByText('Ask Apple for it, with iCloud Drive and iCloud Photos ticked:')).toBeInTheDocument();
+      expect(within(waits).getByRole('link', { name: 'Apple Data & Privacy' })).toHaveAttribute(
+        'href',
+        'https://privacy.apple.com',
+      );
+      expect(
+        within(waits).getByText(
+          'When it arrives, put its .zip files, as Apple sends them, in the folder Apple-export of Nextcloud.',
+        ),
+      ).toBeInTheDocument();
+      // And the way to the guide's own part for Apple's export.
+      expect(within(waits).getByRole('link', { name: /Asking Apple for its export, step by step/ })).toHaveAttribute(
+        'href',
+        '/docs/archive#apple-request',
+      );
+      expect(within(waits).queryByText(/Google|Takeout/)).not.toBeInTheDocument();
+    });
+
+    it('with both exports ticked, each is named with its own folder', async () => {
+      const user = userEvent.setup();
+      renderAt();
+      await toWhatMoves(user, ['Google', 'Apple iCloud']);
+      await onlyPhotosFromGoogle(user);
+      await onlyTheExportFromApple(user);
+      await onTo(user, 'Connect your accounts');
+      expect(screen.getByText('Photos need no sign-in: they come from the Takeout export.')).toBeInTheDocument();
+      expect(
+        screen.getByText("iCloud Drive and photos need no sign-in. They come from Apple's export."),
+      ).toBeInTheDocument();
+      await onTo(user, 'Where does it go?');
+      expect(screen.getByRole('combobox', { name: 'Where photos and iCloud Drive go' })).toBeInTheDocument();
+      expect(
+        screen.getByText('The Google Takeout export is read from the folder Takeout in these files, once it is put there.'),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          'The Apple Data & Privacy export is read from the folder Apple-export in these files, once it is put there.',
+        ),
+      ).toBeInTheDocument();
+      await user.click(setUp());
+      await screen.findByRole('heading', { level: 2, name: 'Check, then start' });
+      const folders = createMock.mock.calls
+        .map(([input]) => input)
+        .filter((input) => input.sourceType === 'archive')
+        .map((input) => [input.sourceConfig.provider, input.sourceConfig.path]);
+      expect(folders).toEqual([
+        ['google-takeout', 'Takeout'],
+        ['apple-privacy', 'Apple-export'],
+      ]);
+    });
+
+    it('still says of Google’s the words it had', async () => {
+      const user = userEvent.setup();
+      renderAt();
+      await toWhatMoves(user, ['Google', 'Dropbox']);
+      await onlyPhotosFromGoogle(user);
+      await onTo(user, 'Connect your accounts');
+      await screen.findAllByText('Connected as anna@example.nl');
+      await onTo(user, 'Where does it go?');
+      expect(screen.getByRole('combobox', { name: 'Where photos goes' })).toBeInTheDocument();
+      await user.click(setUp());
+      await screen.findByRole('heading', { level: 2, name: 'Check, then start' });
+      const waits = screen.getByRole('heading', { level: 3, name: 'Photos: Google Takeout → Nextcloud' }).parentElement!;
+      expect(within(waits).getByText('Ask Google for it, with only Google Photos ticked:')).toBeInTheDocument();
+      expect(within(waits).getByRole('link', { name: /Asking for a Takeout, step by step/ })).toHaveAttribute(
+        'href',
+        '/docs/archive#from-the-flow',
+      );
+    });
   });
 
   it('ends with Done where the photos are all that moves, and Next waits for the tick alone', async () => {

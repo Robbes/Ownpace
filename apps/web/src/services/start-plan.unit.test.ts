@@ -29,6 +29,8 @@ import {
   sharesItsDestination,
   type PlannedMigration,
   type Route,
+  exportFolderOf,
+  TAKEOUT_FOLDER,
 } from './start-plan.ts';
 
 /** What `/api/provider-accounts` answers where Google's restricted scopes are declared. */
@@ -99,6 +101,14 @@ describe('the export under a provider’s tile (step 3; 0153 open question 5, it
     expect(exportOf('apple')).toEqual({ archive: 'apple-privacy', readable: true });
     expect(exportOf('dropbox')).toBeUndefined();
     expect(exportOf('imap')).toBeUndefined();
+  });
+
+  it('has a folder of its own for each export, so that two exports never share one (0189, small finding s)', () => {
+    // The reader refuses two different exports in one folder, and a person who
+    // leaves Google and Apple ticks both. Each folder is named for its export.
+    expect(exportFolderOf('google-takeout')).toBe('Takeout');
+    expect(exportFolderOf('apple-privacy')).toBe('Apple-export');
+    expect(TAKEOUT_FOLDER).toBe('Takeout');
   });
 
   it('is read from destinations whose files serve byte ranges, and never from a JMAP destination', () => {

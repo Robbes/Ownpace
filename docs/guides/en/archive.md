@@ -143,11 +143,13 @@ In the contact and calendar information Apple exports, **email addresses are par
 
 1. Tick it, and ask Google for the export straight away, as [Asking for it](#takeout-request) describes: it can take a few days to prepare.
 2. On **Where does it go?**, choose where the photos go: a Nextcloud, or another account whose files are reached over WebDAV. The export is read from a folder called `Takeout` at the top of those same files.
-3. Finish the flow. The photos migration is set up, and waits for the export; the rest starts as usual. Its line says **Waiting for the Takeout export** until you start it.
+3. Finish the flow. The photos migration is set up, and waits for the export; the rest starts as usual. Its line says **Waiting for the export** until you start it.
 4. When the export arrives, upload its `.zip` files, exactly as Google delivered them, into that `Takeout` folder. Keep every part, and nothing else, in it.
 5. Open the migration and press **Review and start**. It counts what is in the export first, so you see the photos it found before anything moves.
 
 The folder can hold the `.zip` parts or what they extract to: either works. Two different exports in it is refused, with both named, so we never read one and leave the other out.
+
+**Apple's export** goes the same way. Under Apple's tile, tick **iCloud Drive and photos: from Apple's export**, and ask Apple for it as [Asking for it](#apple-request) describes. Put its parts in a folder called `Apple-export`, at the top of the same files. So each export has a folder of its own.
 
 ### On a self-hosted appliance: the Accounts page {#archive}
 
@@ -167,7 +169,7 @@ Then press **Add and test**. Testing does not move anything. For an export on a 
 - how many folders or albums,
 - and **the range of dates the export covers**, so you can see at a glance whether it is the export you think it is.
 
-Elsewhere, the **Accounts** page does not offer it: **Start a migration** reads Google's photos from the folder `Takeout` of the new account's files, as [From Start a migration](#from-the-flow) describes. An archive added here tells you what an export holds.
+Elsewhere, the **Accounts** page does not offer it: **Start a migration** reads Google's photos from the folder `Takeout` of the new account's files, and Apple's export from the folder `Apple-export`. [From Start a migration](#from-the-flow) describes that. An archive added here tells you what an export holds.
 
 ### Your export in your own Nextcloud {#own-nextcloud}
 

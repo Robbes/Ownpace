@@ -203,6 +203,24 @@ export function exportOf(provider: StartProvider): ProviderExport | undefined {
 export const TAKEOUT_FOLDER = 'Takeout';
 
 /**
+ * A FOLDER FOR EACH EXPORT (workplan 0189, small finding s). Every export was
+ * put in *Takeout*, Apple's too. A person who leaves Google and Apple ticks
+ * both, and the reader refuses two different exports in one folder. So each
+ * has its own, named for whose export it is. Apple gives its export no folder
+ * name of its own, so this one says what it is, in a word that is the same
+ * in English and in Dutch.
+ */
+const EXPORT_FOLDERS: Readonly<Record<ArchiveProvider, string>> = {
+  'google-takeout': TAKEOUT_FOLDER,
+  'apple-privacy': 'Apple-export',
+};
+
+/** The folder an export is put in and read from, at the top of the destination's files. */
+export function exportFolderOf(archive: ArchiveProvider): string {
+  return EXPORT_FOLDERS[archive];
+}
+
+/**
  * The destinations an export can be read from (0148 D11): files the reader can
  * ask for by byte range. Nextcloud and WebDAV today; a JMAP destination's
  * files cannot be, and the create door refuses it in those words.
