@@ -7,6 +7,18 @@
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
 
+  Still 1.0, edited in place on 2026-12-29, on the owner's word that day (workplan 0139). §4.6's
+  line "You, on the pages of the people you send a link to" named one place where a member gives
+  a name and a phone number of their own: Team & organisation. There are two. The form that
+  makes a link has asked for the name since workplan 0176, and since 2026-12-29 it asks for the
+  phone number too, where the member gave none (workplan 0189 T15). Both are saved where Team &
+  organisation saves them, shown on the same pages and kept as long, so nothing new is stored.
+  The line now says "under Team & organisation or where you make a link", and the Dutch "bij
+  Team & organisatie of waar u een link maakt". The owner was shown the sentence as it was and as
+  proposed, in both languages, to be changed in place under 1.0, and answered: "The privacy
+  policy sentence: ok". The Last updated line moved to 2026-12-29, in both languages;
+  ACCEPTED_WORDS re-pins both files under 1.0.
+
   Still 1.0, edited in place on 2026-12-28 once more, on the owner's word that day (workplan
   0139). Under the contact address the policy said "A person reads what arrives there." The
   owner had the same words taken out of the mail that says no, the recommendation card, the page
@@ -899,7 +911,7 @@
 
 **Applies to:** the Ownpace **managed service** at `ownpace.eu`, and this website.
 **Version:** 1.0
-**Last updated:** 2026-12-28
+**Last updated:** 2026-12-29
 
 > **If you run Ownpace yourself**, this policy does not apply to you and there is nothing for
 > us to state: the software runs on your infrastructure, your data never reaches us, and we
@@ -1285,12 +1297,12 @@ A migration touches people who never signed up with us. This is what we hold abo
   you delete the migration or your data is erased. To connect a Google account, its address must
   also be on Google's list of test users (§6).
 - **You, on the pages of the people you send a link to.** If you give a name and a phone number of
-  your own under *Team & organisation*, the pages of the people you send a link to show them: your
-  name, and your number as something to check, or your organisation's where you gave none. The link
-  page also shows the address you sign in with; the progress page shows no address of yours. For a
-  copy that goes to an account your organisation set up, the progress page says that you can open
-  the copy there too. Your name and number stay until you remove them, leave the organisation, or
-  its data is erased.
+  your own, under *Team & organisation* or where you make a link, the pages of the people you send a
+  link to show them: your name, and your number as something to check, or your organisation's where
+  you gave none. The link page also shows the address you sign in with; the progress page shows no
+  address of yours. For a copy that goes to an account your organisation set up, the progress page
+  says that you can open the copy there too. Your name and number stay until you remove them, leave
+  the organisation, or its data is erased.
 - **People you shared files, folders or calendars with.** When you ask the app to check your
   sharing, it keeps a list of who had access to what at your old provider: their address, the
   name of the file, folder or calendar, and their role. If you ask the app to tell them where

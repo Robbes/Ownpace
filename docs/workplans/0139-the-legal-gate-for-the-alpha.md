@@ -2,7 +2,22 @@
 
 > **In one line:** Legal gate for the alpha: `site/legal` placeholders filled and published, a lawyer's pass, alpha conditions, acceptance recorded at first sign-in, notices where data is collected, sub-processors, retention, account closure, breach procedure, `SECURITY.md`.
 
-## Status — 2026-12-28 (update this block at the end of every session)
+## Status — 2026-12-29 (update this block at the end of every session)
+
+**2026-12-29: the privacy policy names both places where a member gives a name and a number, in
+place under 1.0 (T3).** §4.6's line *You, on the pages of the people you send a link to* said
+that those pages show the name and phone number a member gave *under Team & organisation*. There
+are two places. The form that makes a link has asked for the name since 0176, and since
+2026-12-29 it asks for the phone number too, where the member gave none (0189 T15, #2622). Both
+are saved where *Team & organisation* saves them, shown on the same pages and kept as long, so
+nothing new is stored. That pull request changed no legal text and left the line for the owner.
+The owner was shown the line as it was and as proposed, in both languages, to be changed in
+place under 1.0, and answered that day: *"The privacy policy sentence: ok"*. The line now says
+*under Team & organisation or where you make a link*, and the Dutch *bij Team & organisatie of
+waar u een link maakt*. Nobody is asked to accept again. The *Last updated* line moved to
+2026-12-29 in both languages, and the legal README's row with it. The words pinned on 2026-12-29
+for this, by the start of their digest: `privacy.md` 6702711f247a, `privacy.nl.md` 3be88a362252.
+The Alpha conditions and the terms are unchanged.
 
 **2026-12-28: the privacy policy no longer says that a person reads what arrives, in place under
 1.0 (T3).** Under its contact address the policy said *A person reads what arrives there.* and

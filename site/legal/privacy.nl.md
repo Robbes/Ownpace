@@ -6,6 +6,11 @@
   texts. A change of words after the first tester accepts takes a new number again: 1.1, 1.2,
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
+  Still 1.0, edited in place on 2026-12-29: §4.6's line about the pages of the people you send a
+  link to says "bij Team & organisatie of waar u een link maakt", where it named Team &
+  organisatie alone, as the English says "under Team & organisation or where you make a link"
+  (the owner, that day: "The privacy policy sentence: ok"; workplan 0139). The Laatst bijgewerkt
+  line moved to 2026-12-29. privacy.md's briefing has why.
   Still 1.0, edited in place on 2026-12-28 once more: the sentence "Een mens leest wat daar
   binnenkomt." under the contact address is out, as "A person reads what arrives there." is in
   the English (the owner, that day: "Yes, remove it from both", and of the number: "Privacy
@@ -91,7 +96,7 @@
 
 **Geldt voor:** de **beheerde Ownpace-dienst** op `ownpace.eu`, en deze website.
 **Versie:** 1.0
-**Laatst bijgewerkt:** 2026-12-28
+**Laatst bijgewerkt:** 2026-12-29
 
 > **Draait u Ownpace zelf**, dan geldt deze verklaring niet voor u en valt er voor ons niets
 > te verklaren: de software draait op uw eigen infrastructuur, uw gegevens bereiken ons nooit,
@@ -495,13 +500,13 @@ Een migratie raakt mensen die zich nooit bij ons hebben aangemeld. Dit bewaren w
   het wat wij bewaren onbruikbaar, en verwijderen we haar wanneer u de migratie verwijdert of uw
   gegevens worden gewist. Om een Google-account te koppelen, moet het adres ook op de lijst van
   testgebruikers bij Google staan (§6).
-- **U, op de pagina's van de mensen naar wie u een link stuurt.** Geeft u bij *Team & organisatie*
-  een eigen naam en telefoonnummer op, dan tonen de pagina's van de mensen naar wie u een link
-  stuurt die: uw naam, en uw nummer om na te gaan, of dat van uw organisatie als u er geen opgaf.
-  De pagina van de link toont ook het adres waarmee u inlogt; de voortgangspagina toont geen adres
-  van u. Voor een kopie naar een account dat uw organisatie instelde, zegt de voortgangspagina dat u
-  de kopie daar ook kunt openen. Uw naam en nummer blijven tot u ze verwijdert, de organisatie
-  verlaat, of de gegevens ervan worden gewist.
+- **U, op de pagina's van de mensen naar wie u een link stuurt.** Geeft u een eigen naam en
+  telefoonnummer op, bij *Team & organisatie* of waar u een link maakt, dan tonen de pagina's van de
+  mensen naar wie u een link stuurt die: uw naam, en uw nummer om na te gaan, of dat van uw
+  organisatie als u er geen opgaf. De pagina van de link toont ook het adres waarmee u inlogt; de
+  voortgangspagina toont geen adres van u. Voor een kopie naar een account dat uw organisatie
+  instelde, zegt de voortgangspagina dat u de kopie daar ook kunt openen. Uw naam en nummer blijven
+  tot u ze verwijdert, de organisatie verlaat, of de gegevens ervan worden gewist.
 - **Mensen met wie u bestanden, mappen of agenda's deelde.** Laat u de app uw delingen
   nakijken, dan houdt die een lijst bij van wie bij uw oude aanbieder toegang had tot wat: hun
   adres, de naam van het bestand, de map of de agenda, en hun rol. Laat u de app hen vertellen

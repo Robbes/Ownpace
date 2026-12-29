@@ -11,6 +11,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - ***Sync now* and *Pause* say what they did** (0189 T17). *Sync now* on the Migrations list
   said nothing once you pressed it. It now says that a pass was asked for. *Pause* says that
   the migration is paused and what that means. Both keep the keyboard where you were.
+- **The privacy policy names both places where you give your name and number** (0139, 0189 T15).
+  It said that the pages of the people you send a link to show a name and a phone number you gave
+  under *Team & organisation*. The form that makes a link asks for both too, the number since
+  this release. They are saved in the same place and shown on the same pages, and nothing new is
+  stored. The line in §4.6 now says *under Team & organisation or where you make a link*, in both
+  languages. The policy stays version 1.0, on the owner's word (*"The privacy policy sentence:
+  ok"*), so nobody is asked to accept again.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

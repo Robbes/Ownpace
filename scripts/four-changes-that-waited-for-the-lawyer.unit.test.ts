@@ -163,14 +163,14 @@ describe('(c) privacy §4.6: a person’s own pages, and the member they show (0
   const SAID = {
     en: [
       '**The people you migrate for.** To group a person\'s migrations you give them a name, and if you like an email address for their grant links, and how their own pages speak to them: Dutch with *u*, Dutch with *je*, or English. We keep all three until you delete that person or your data is erased.',
-      "**You, on the pages of the people you send a link to.** If you give a name and a phone number of your own under *Team & organisation*, the pages of the people you send a link to show them: your name, and your number as something to check, or your organisation's where you gave none.",
+      "**You, on the pages of the people you send a link to.** If you give a name and a phone number of your own, under *Team & organisation* or where you make a link, the pages of the people you send a link to show them: your name, and your number as something to check, or your organisation's where you gave none.",
       'The link page also shows the address you sign in with; the progress page shows no address of yours.',
       'For a copy that goes to an account your organisation set up, the progress page says that you can open the copy there too.',
       'Your name and number stay until you remove them, leave the organisation, or its data is erased.',
     ],
     nl: [
       "**De mensen voor wie u migreert.** Om iemands migraties bij elkaar te houden, geeft u die persoon een naam, en als u wilt een e-mailadres voor de toegangslinks, en hoe de eigen pagina's die persoon aanspreken: Nederlands met *u*, Nederlands met *je*, of Engels. We bewaren alle drie tot u die persoon verwijdert of uw gegevens worden gewist.",
-      "**U, op de pagina's van de mensen naar wie u een link stuurt.** Geeft u bij *Team & organisatie* een eigen naam en telefoonnummer op, dan tonen de pagina's van de mensen naar wie u een link stuurt die: uw naam, en uw nummer om na te gaan, of dat van uw organisatie als u er geen opgaf.",
+      "**U, op de pagina's van de mensen naar wie u een link stuurt.** Geeft u een eigen naam en telefoonnummer op, bij *Team & organisatie* of waar u een link maakt, dan tonen de pagina's van de mensen naar wie u een link stuurt die: uw naam, en uw nummer om na te gaan, of dat van uw organisatie als u er geen opgaf.",
       'De pagina van de link toont ook het adres waarmee u inlogt; de voortgangspagina toont geen adres van u.',
       'Voor een kopie naar een account dat uw organisatie instelde, zegt de voortgangspagina dat u de kopie daar ook kunt openen.',
       'Uw naam en nummer blijven tot u ze verwijdert, de organisatie verlaat, of de gegevens ervan worden gewist.',
@@ -180,11 +180,19 @@ describe('(c) privacy §4.6: a person’s own pages, and the member they show (0
     en: 'We keep both until you delete that person',
     nl: 'We bewaren beide tot u die persoon',
   } as const;
+  // The line named one place where a member gives a name and a number, Team & organisation. The
+  // form that makes a link asks for both too (the name since 0176, the number since 0189 T15), so
+  // since 2026-12-29 the line names both places, on the owner's word (workplan 0139).
+  const ONE_PLACE = {
+    en: 'of your own under *Team & organisation*',
+    nl: 'Geeft u bij *Team & organisatie*',
+  } as const;
 
   it.each(['en', 'nl'] as const)('%s: says it, and no longer keeps "both"', (locale) => {
     const text = prose(PRIVACY[locale]);
     for (const sentence of SAID[locale]) expect(text, PRIVACY[locale]).toContain(sentence);
     expect(text, PRIVACY[locale]).not.toContain(GONE[locale]);
+    expect(text, PRIVACY[locale]).not.toContain(ONE_PLACE[locale]);
   });
 });
 
