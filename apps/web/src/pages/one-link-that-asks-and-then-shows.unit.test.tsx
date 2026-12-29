@@ -27,17 +27,23 @@
  * - In Dutch, with *u* and with *je*.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { LocaleProvider } from '../i18n/index.tsx';
 
-const { viewRead, grantRead, grantPassword, reportAvailableMock } = vi.hoisted(() => ({
+const { viewRead, grantRead, grantPassword, reportAvailableMock, stage } = vi.hoisted(() => ({
   viewRead: vi.fn(),
   grantRead: vi.fn(),
   grantPassword: vi.fn(),
   reportAvailableMock: vi.fn(async () => false),
+  stage: { alpha: false },
+}));
+
+vi.mock('../components/AlphaNote.tsx', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../components/AlphaNote.tsx')>()),
+  isAlpha: () => stage.alpha,
 }));
 
 vi.mock('../services/link-report-service.ts', () => ({
@@ -369,6 +375,115 @@ describe('with an account they stopped themselves', () => {
     await progressTitle();
     await answered();
     expect(steps()).toBeNull();
+  });
+});
+
+// §8.4 (D4, the owner's answer (a)): when a connection stopped by itself,
+// the person's own link offers the same steps again for that account. Nobody
+// has to make or send anything, and the page does not say that anybody asks.
+describe('with a connection that stopped by itself', () => {
+  /** Their page: the sign-in to the Google account ended, and the link asks for it again. */
+  const endedPage = (over: Record<string, unknown> = {}) =>
+    page(1, {
+      asks: { until: IN_A_MONTH, accounts: 1, again: 1 },
+      migrations: [
+        {
+          from: 'gmail',
+          to: 'soverin',
+          state: 'active' as const,
+          started: true,
+          domains: [{ ...row, state: 'failed' as const, lastErrorCategory: 'auth_expired', failedSide: 'source' }],
+          account: 'acct-1',
+        },
+      ],
+      ...over,
+    });
+  const ended = account('anna@gmail.com', { granted: true, again: true, ended: true });
+
+  afterEach(() => {
+    stage.alpha = false;
+  });
+
+  it('says on their page that it stopped and that it is mended here, with the press to it', async () => {
+    viewRead.mockResolvedValue(endedPage());
+    open('en', `/link/${LINK}/progress`);
+    await progressTitle();
+    const line = await stillWaiting();
+    expect(document.body.textContent).toContain(
+      'The connection to your Google account has stopped. You can connect it again on this page.',
+    );
+    expect(document.body.textContent).not.toContain('can send you a new link');
+    expect(within(line).getByText('1 account must be connected again.')).toBeInTheDocument();
+    expect(within(line).getByRole('link', { name: 'Connect it again' })).toHaveAttribute('href', `/link/${LINK}`);
+    expect(within(line).queryByText(/not connected yet/)).not.toBeInTheDocument();
+  });
+
+  it('says it of several, and in the plain words when one was never connected too', async () => {
+    viewRead.mockResolvedValue(endedPage({ asks: { until: IN_A_MONTH, accounts: 3, again: 3 } }));
+    open('en', `/link/${LINK}/progress`);
+    let line = await stillWaiting();
+    expect(within(line).getByText('3 accounts must be connected again.')).toBeInTheDocument();
+    expect(within(line).getByRole('link', { name: 'Connect them again' })).toBeInTheDocument();
+    cleanup();
+
+    viewRead.mockResolvedValue(endedPage({ asks: { until: IN_A_MONTH, accounts: 2, again: 1 } }));
+    open('en', `/link/${LINK}/progress`);
+    line = await stillWaiting();
+    expect(within(line).getByText('2 accounts are not connected yet.')).toBeInTheDocument();
+    expect(within(line).getByRole('link', { name: 'Connect them now' })).toBeInTheDocument();
+  });
+
+  it('opens on the steps, which say that the connection stopped, and not that anybody asks', async () => {
+    viewRead.mockResolvedValue(endedPage());
+    grantRead.mockResolvedValue(subject([ended]));
+    open();
+    await screen.findByRole('heading', { level: 1 });
+    await waitFor(() =>
+      expect(document.body.textContent).toContain(
+        'The connection to this account has stopped. Connect it again, and the copying carries on.',
+      ),
+    );
+    expect(document.body.textContent).not.toContain('asks you to connect it again');
+  });
+
+  it('says Google’s own reason during the Alpha, in the plan’s words', async () => {
+    stage.alpha = true;
+    viewRead.mockResolvedValue(endedPage());
+    grantRead.mockResolvedValue(subject([ended]));
+    open();
+    await screen.findByRole('heading', { level: 1 });
+    await waitFor(() =>
+      expect(document.body.textContent).toContain(
+        'Google asks for your permission again. During the Alpha that happens about once a week.',
+      ),
+    );
+  });
+
+  it('says it in Dutch, with u and with je', async () => {
+    viewRead.mockResolvedValue(endedPage());
+    open('nl', `/link/${LINK}/progress`);
+    const line = await stillWaiting();
+    expect(document.body.textContent).toContain(
+      'De verbinding met uw Google-account is gestopt. U kunt het op deze pagina opnieuw verbinden.',
+    );
+    expect(within(line).getByText('1 account moet opnieuw worden verbonden.')).toBeInTheDocument();
+    expect(within(line).getByRole('link', { name: 'Opnieuw verbinden' })).toBeInTheDocument();
+    cleanup();
+
+    viewRead.mockResolvedValue(endedPage({ language: 'nl', register: 'informal' }));
+    open('nl', `/link/${LINK}/progress`);
+    await stillWaiting();
+    expect(document.body.textContent).toContain(
+      'De verbinding met je Google-account is gestopt. Je kunt het op deze pagina opnieuw verbinden.',
+    );
+  });
+
+  it('keeps the old sentence on a progress link sent before, which cannot ask', async () => {
+    viewRead.mockResolvedValue(endedPage({ asks: undefined }));
+    open('en', `/link/${LINK}/progress`);
+    await progressTitle();
+    await answered();
+    expect(document.body.textContent).toContain('can send you a new link');
   });
 });
 

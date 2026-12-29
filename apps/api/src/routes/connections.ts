@@ -1471,7 +1471,7 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
     // D6). They connected this account themselves through their grant link;
     // a new secret from this door would be one the owner knows, and the
     // promise that their password never passes through the owner would hold
-    // only until the first rotation. The remedy is a new grant link.
+    // only until the first rotation. The remedy is the person's own link, which asks again.
     const theirs = row.connectedBy;
     if (theirs) {
       return void writeRefusal(res, 409, { error: 'connected_by_the_person', message: theirs.en, messageNl: theirs.nl });

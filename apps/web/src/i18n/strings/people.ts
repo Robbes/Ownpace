@@ -22,6 +22,17 @@ export const en = {
   'personLink.one.asksUntil': '{name} can connect until {date}.',
   'personLink.one.asksEnded': 'Connecting through it has ended.',
   'personLink.one.pageUntil': 'The page works until {date}.',
+  // Asking again on the same link, and extending its page (0176 §8.4, §8.2,
+  // §15): the two sentences after *Ask again* are the plan's own.
+  'personLink.one.askAgain': 'Ask again',
+  'personLink.one.askAgain.said': '{name}’s own link asks again, for 30 days. Tell {name} to open it.',
+  'personLink.one.askAgain.each':
+    'Every account of {name} was connected, so the link asks for each again, for 30 days. Tell {name} to open it.',
+  'personLink.one.askAgain.nothing': 'There is nothing to ask {name} for now.',
+  'personLink.one.asksNothing':
+    'Every account of {name} is connected, so the link asks nothing now. If a connection stops, the link asks again by itself.',
+  'personLink.one.extend': 'Extend the page',
+  'personLink.one.extended': 'The page now works until {date}.',
   'personLink.one.asksAfterAStop':
     '{name} stopped the copying for an account. This link asks for it again. Send it only if {name} agrees to continue.',
   'personLink.one.expiredNudge': 'Their link has stopped working. Create another if they still need it.',
@@ -167,8 +178,8 @@ export const en = {
   // An account its person signed in to through their link: its row on Accounts
   // has no button, and a new link asks them again (`person-link-routes.ts`).
   'people.signIn.newLink':
-    '{name} signed in to this account themselves, with a grant link. Make {name} a new link. After they sign in, it carries on where it was.',
-  'people.signIn.toTheirLink': 'A new grant link for {name}',
+    '{name} signed in to this account themselves, through their link. Tell {name} to open that link and sign in again there. If that does not work, make {name} a new link. After they sign in, it carries on where it was.',
+  'people.signIn.toTheirLink': 'The link for {name}',
   'people.loadFailed': 'Could not load who each migration is for.',
   'people.unassigned.title': 'Not with a person yet',
   'people.unassigned.hint': 'Add each to the person it is for; it joins their card.',
@@ -303,6 +314,16 @@ export const nl: Record<keyof typeof en, string> = {
   'personLink.one.asksUntil': '{name} kan verbinden tot {date}.',
   'personLink.one.asksEnded': 'Verbinden via deze link kan niet meer.',
   'personLink.one.pageUntil': 'De pagina werkt tot {date}.',
+  'personLink.one.askAgain': 'Opnieuw vragen',
+  'personLink.one.askAgain.said':
+    'De eigen link van {name} vraagt het opnieuw, 30 dagen lang. Vertel {name} dat de link weer open moet.',
+  'personLink.one.askAgain.each':
+    'Elk account van {name} was verbonden. De link vraagt daarom om elk account opnieuw, 30 dagen lang. Vertel {name} dat de link weer open moet.',
+  'personLink.one.askAgain.nothing': 'Er is nu niets om {name} om te vragen.',
+  'personLink.one.asksNothing':
+    'Elk account van {name} is verbonden. De link vraagt nu dus niets. Stopt een verbinding, dan vraagt de link er vanzelf opnieuw om.',
+  'personLink.one.extend': 'Pagina verlengen',
+  'personLink.one.extended': 'De pagina werkt nu tot {date}.',
   'personLink.one.asksAfterAStop':
     '{name} heeft het kopiëren voor een account gestopt. Deze link vraagt er opnieuw om. Stuur de link alleen als {name} verder wil.',
   'personLink.one.expiredNudge': 'De link werkt niet meer. Maak een nieuwe als dat nog nodig is.',
@@ -398,8 +419,8 @@ export const nl: Record<keyof typeof en, string> = {
   'people.signIn.onAccounts':
     'Op de pagina Accounts staat welk account het is en hoe u het opnieuw verbindt.',
   'people.signIn.newLink':
-    '{name} heeft zich bij dit account zelf aangemeld, met een toegangslink. Maak een nieuwe link voor {name}. Na het aanmelden gaat het verder waar het was.',
-  'people.signIn.toTheirLink': 'Een nieuwe toegangslink voor {name}',
+    '{name} heeft zich bij dit account zelf aangemeld, via de eigen link. Vertel {name} dat de link weer open moet. Daar meldt {name} zich opnieuw aan. Lukt dat niet, maak dan een nieuwe link voor {name}. Na het aanmelden gaat het verder waar het was.',
+  'people.signIn.toTheirLink': 'De link voor {name}',
   'people.loadFailed': 'Het is niet gelukt te laden bij wie elke migratie hoort.',
   'people.unassigned.title': 'Nog niet bij een persoon',
   'people.unassigned.hint': 'Voeg elke migratie toe aan de persoon voor wie ze is.',

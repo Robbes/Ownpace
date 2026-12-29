@@ -105,6 +105,7 @@ import {
   messagePair,
   microsoftDeploymentClient,
   microsoftTenant,
+  LINK_REFUSAL,
   notReady as notReadyBecause,
   reasonPair,
   registerOf,
@@ -148,7 +149,13 @@ import {
   type PersonGrantSubject,
 } from './migrations/person-grant-subject.ts';
 import { onePageUrl } from './migrations/progress-page-url.ts';
-import { STOPPED_BY_YOU, whatALinkAsksOf } from './migrations/what-a-link-asks.ts';
+import {
+  ASK_DATE_PASSED,
+  STOPPED_BY_YOU,
+  aLinkAsksFor,
+  theAskDatePassed,
+  whatALinkAsksOf,
+} from './migrations/what-a-link-asks.ts';
 import { sameNamedAccount } from './migrations/signed-in-account.ts';
 import {
   GRANT_PROVIDERS,
@@ -225,6 +232,11 @@ function refusedBecauseNotAsked(
   }
   if (ask === 'stopped') {
     writeRefusal(res, 409, { error: 'stopped_by_you', ...messagePair(STOPPED_BY_YOU, register) });
+    return true;
+  }
+  // Never connected, and the one link's ask date has passed: giving permission ends.
+  if (ask === 'closed') {
+    writeRefusal(res, 409, { error: 'ask_date_passed', ...messagePair(ASK_DATE_PASSED, register) });
     return true;
   }
   return false;
@@ -426,6 +438,15 @@ async function answerForAPerson(res: Response, link: PersonLink): Promise<void> 
   const voice = await withTenantDb(link.tenantId, pool(), (db) => readPersonVoice(db, link.tenantId, link.personId));
   const register = registerOf(voice);
   const subject = await readPersonSubject(link);
+  // PAST ITS ASK DATE the one link shows an address only while it asks for
+  // that account (workplan 0176 §8.2, §8.4): the accounts whose connection
+  // stopped by itself, and no other. With none, it asks nothing, and the door
+  // answers as it does for any link that cannot be used here.
+  const pastTheAskDate = theAskDatePassed(link);
+  const accounts = (subject?.accounts ?? []).filter((a) => !pastTheAskDate || aLinkAsksFor(link, a));
+  if (pastTheAskDate && accounts.length === 0) {
+    return void writeRefusal(res, 401, { error: 'link_unusable', message: LINK_REFUSAL.en, messageNl: LINK_REFUSAL.nl });
+  }
   if (!subject) return void writeRefusal(res, 409, { error: 'not_ready', ...messagePair(NOTHING_TO_GRANT, register) });
   const { sent, checkedCompany, addressChanges } = await withTenantDb(link.tenantId, pool(), async (db) => ({
     // Who sent it (workplan 0176 §7, T3): the member's address, as before,
@@ -439,7 +460,7 @@ async function answerForAPerson(res: Response, link: PersonLink): Promise<void> 
   // Where each password card's password goes, compared with the address's
   // own mail (0174 §5.8, D3): a warning for the page, never a refusal.
   const servers = await Promise.all(
-    subject.accounts.map((a) => (a.way === 'password' && a.server ? serverAgainstAddress(a.account, a.server) : null)),
+    accounts.map((a) => (a.way === 'password' && a.server ? serverAgainstAddress(a.account, a.server) : null)),
   );
   res.json({
     kind: 'person',
@@ -450,7 +471,7 @@ async function answerForAPerson(res: Response, link: PersonLink): Promise<void> 
     // number; the page shows the organisation's where they gave none (D11).
     sender: sent.sender,
     organisationPhone: subject.organisationPhone,
-    accounts: subject.accounts.map((a, i) => ({
+    accounts: accounts.map((a, i) => ({
       // The card's name on the page and in the password route (workplan 0174
       // §4.1): a hash, never the address.
       ref: a.ref,
@@ -465,8 +486,12 @@ async function answerForAPerson(res: Response, link: PersonLink): Promise<void> 
       // Connected within the hour (workplan 0189 T15, F24): the page thanks
       // somebody who comes back from the provider with more to connect.
       ...(a.justConnected ? { justConnected: true } : {}),
-      // Connected, and asked for again all the same (`asksAgain`).
-      again: whatALinkAsksOf(link, a) === 'again',
+      // Connected, and asked for again all the same: a member's link named
+      // it (`asksAgain`), or its connection stopped by itself.
+      again: whatALinkAsksOf(link, a) === 'again' || whatALinkAsksOf(link, a) === 'ended',
+      // The connection stopped by itself, and the one link asks again by
+      // itself (0176 §8.4): the page says that, and not that anybody asks.
+      ...(whatALinkAsksOf(link, a) === 'ended' ? { ended: true } : {}),
       // Stopped by the person, and the one link holds back (0176 §8.4): the
       // card has no button, and `notReady` below says why.
       ...(whatALinkAsksOf(link, a) === 'stopped' ? { stopped: true } : {}),
@@ -495,7 +520,9 @@ async function answerForAPerson(res: Response, link: PersonLink): Promise<void> 
     })),
     // Until when this link asks. For the one link that is its ask date, and
     // the page says when the page itself ends beside it (workplan 0176 T4).
-    expiresAt: (link.asksUntil ?? link.expiresAt).toISOString(),
+    // Past that date it asks only for a connection that stopped by itself,
+    // which it does for as long as its page lives.
+    expiresAt: (pastTheAskDate ? link.expiresAt : (link.asksUntil ?? link.expiresAt)).toISOString(),
     ...(link.asksUntil ? { oneLink: { pageUntil: link.expiresAt.toISOString() } } : {}),
     addressChanges,
     // The language and register the member chose for the person (0176 T7):

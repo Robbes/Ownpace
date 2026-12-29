@@ -59,7 +59,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, gt, isNull, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import {
   MAPPING_LINK_REFUSAL,
   hashLinkSecret,
@@ -195,11 +195,14 @@ export async function verifyPersonLink(
 
   if (!row) return refused;
   if (!linkSecretMatches(secret, row.secretHash)) return refused;
-  // The one link is a page that is taken where a link asks, until its ask
-  // date (managed migration 0082). Every other link is taken for its own
+  // The one link is a page that is taken where a link asks, for as long as
+  // it lives (managed migration 0082). Until its ask date it asks for each
+  // account not connected; after it, only for one whose connection stopped
+  // by itself (workplan 0176 §8.4), which the door decides account by
+  // account (`what-a-link-asks.ts`). Every other link is taken for its own
   // purpose only.
-  const asksNow = row.purpose === 'view' && row.asksUntil !== null && row.asksUntil.getTime() > now.getTime();
-  if (row.purpose !== expected.purpose && !(expected.purpose === 'grant' && asksNow)) return refused;
+  const theOneLink = row.purpose === 'view' && row.asksUntil !== null;
+  if (row.purpose !== expected.purpose && !(expected.purpose === 'grant' && theOneLink)) return refused;
   if (row.revokedAt) return refused;
   if (row.expiresAt.getTime() <= now.getTime()) return refused;
   // A grant link is spent once every account on it is granted; a progress
@@ -218,6 +221,22 @@ export async function verifyPersonLink(
       asksUntil: row.asksUntil,
     },
   };
+}
+
+/**
+ * WHETHER SOMETHING CAN STILL BE GIVEN THROUGH A PERSON'S LINK, as a `WHERE`
+ * for the table: a grant link that is not spent, or the one link, and never
+ * one that is revoked or past its end. Wider than `personLinkStillAsks`: past
+ * its ask date the one link still takes an account whose connection stopped
+ * by itself (workplan 0176 §8.4). The endings hold a link to this again when
+ * they write, and then ask the one rule about the account itself.
+ */
+export function personLinkStillTakes(now: Date) {
+  return and(
+    or(and(eq(personLink.purpose, 'grant'), isNull(personLink.usedAt)), and(eq(personLink.purpose, 'view'), isNotNull(personLink.asksUntil))),
+    isNull(personLink.revokedAt),
+    gt(personLink.expiresAt, now),
+  );
 }
 
 /**
@@ -313,6 +332,112 @@ export async function revokePersonLink(
     )
     .returning({ id: personLink.id });
   return updated.length > 0;
+}
+
+/** What a member's press on a person's link came to: its dates now, or why nothing changed. */
+export type OneLinkChanged =
+  | { readonly kind: 'changed'; readonly asksUntil: Date; readonly expiresAt: Date }
+  /** A grant link or a progress link sent before: only the one link asks again, or is extended. */
+  | { readonly kind: 'not_the_one_link' }
+  /** Not this person's, revoked, or past its end. */
+  | { readonly kind: 'no_such_link' };
+
+/** A person's link that still works, held for a member's change. */
+async function heldForAChange(
+  db: PgDatabase,
+  input: { tenantId: string; personId: string; linkId: string },
+  now: Date,
+): Promise<{ purpose: string; asksUntil: Date | null; expiresAt: Date } | null> {
+  const [row] = await db
+    .select({ purpose: personLink.purpose, asksUntil: personLink.asksUntil, expiresAt: personLink.expiresAt })
+    .from(personLink)
+    .where(
+      and(
+        eq(personLink.id, input.linkId),
+        eq(personLink.tenantId, input.tenantId),
+        eq(personLink.personId, input.personId),
+        isNull(personLink.revokedAt),
+        gt(personLink.expiresAt, now),
+      ),
+    )
+    .for('update');
+  return row ?? null;
+}
+
+/**
+ * Whether a person's link counts against the organisation's live links now,
+ * for the limit a member's *Ask again* is held to: null where there is no
+ * such link, or it is not the one link.
+ */
+export async function onePersonLinkAsksNow(
+  db: PgDatabase,
+  input: { tenantId: string; personId: string; linkId: string; now?: Date },
+): Promise<boolean | null> {
+  const now = input.now ?? new Date();
+  const row = await heldForAChange(db, input, now);
+  if (!row || row.purpose !== 'view' || row.asksUntil === null) return null;
+  return row.asksUntil.getTime() > now.getTime();
+}
+
+/**
+ * A MEMBER ASKS AGAIN, ON THE SAME LINK (workplan 0176 T4, §8.4; D4 (a)).
+ * After a person's own stop their link asks nothing for that account, and a
+ * page never undoes a stop by itself. A member's press does: the asking is
+ * open until `asksUntil`, the migrations named are asked for again, and the
+ * page is taken along where it would end sooner, since a link cannot ask
+ * past its own end (the table's check). What was named before is replaced:
+ * the press says what is asked now.
+ *
+ * Only the one link: a grant link sent before is spent or still asking, and
+ * a progress link never asked.
+ */
+export async function askAgainThroughPersonLink(
+  db: PgDatabase,
+  input: {
+    tenantId: string;
+    personId: string;
+    linkId: string;
+    asksUntil: Date;
+    asksAgain: readonly string[] | null;
+    now?: Date;
+  },
+): Promise<OneLinkChanged> {
+  const now = input.now ?? new Date();
+  const row = await heldForAChange(db, input, now);
+  if (!row) return { kind: 'no_such_link' };
+  if (row.purpose !== 'view' || row.asksUntil === null) return { kind: 'not_the_one_link' };
+  const expiresAt = row.expiresAt.getTime() < input.asksUntil.getTime() ? input.asksUntil : row.expiresAt;
+  await db
+    .update(personLink)
+    .set({
+      asksUntil: input.asksUntil,
+      expiresAt,
+      asksAgain: input.asksAgain && input.asksAgain.length > 0 ? [...input.asksAgain] : null,
+    })
+    .where(and(eq(personLink.id, input.linkId), eq(personLink.tenantId, input.tenantId)));
+  return { kind: 'changed', asksUntil: input.asksUntil, expiresAt };
+}
+
+/**
+ * A MEMBER EXTENDS THE PAGE (workplan 0176 §8.2): *"A member can extend its
+ * date. A link never extends itself."* The page ends at `expiresAt`, or
+ * where it already ended later: a press never brings an end forward. Until
+ * when it asks is left as it is.
+ */
+export async function extendPersonLinkPage(
+  db: PgDatabase,
+  input: { tenantId: string; personId: string; linkId: string; expiresAt: Date; now?: Date },
+): Promise<OneLinkChanged> {
+  const now = input.now ?? new Date();
+  const row = await heldForAChange(db, input, now);
+  if (!row) return { kind: 'no_such_link' };
+  if (row.purpose !== 'view' || row.asksUntil === null) return { kind: 'not_the_one_link' };
+  const expiresAt = row.expiresAt.getTime() < input.expiresAt.getTime() ? input.expiresAt : row.expiresAt;
+  await db
+    .update(personLink)
+    .set({ expiresAt })
+    .where(and(eq(personLink.id, input.linkId), eq(personLink.tenantId, input.tenantId)));
+  return { kind: 'changed', asksUntil: row.asksUntil, expiresAt };
 }
 
 /** Every link of one person, newest first, with its state and no secret. */

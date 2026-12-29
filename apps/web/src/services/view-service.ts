@@ -188,7 +188,12 @@ const PersonViewSchema = z.object({
   // accounts its button can be pressed now. The one address shows the steps
   // that ask while that is above none. Anything it cannot read is absent,
   // which is a page that asks nothing.
-  asks: z.object({ until: z.string(), accounts: z.number() }).optional().catch(undefined),
+  // `again`: how many of `accounts` are connected and asked for again, a
+  // connection that stopped by itself among them (workplan 0176 §8.4).
+  asks: z
+    .object({ until: z.string(), accounts: z.number(), again: z.number().optional().catch(undefined) })
+    .optional()
+    .catch(undefined),
 });
 export type PersonViewPayload = z.infer<typeof PersonViewSchema>;
 

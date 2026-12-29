@@ -25,16 +25,21 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { LocaleProvider } from '../i18n/index.tsx';
 
-const { issueMock, revokeMock, memberList, auth } = vi.hoisted(() => ({
+const { issueMock, revokeMock, askAgainMock, extendMock, memberList, auth } = vi.hoisted(() => ({
   issueMock: vi.fn(),
   revokeMock: vi.fn(),
+  askAgainMock: vi.fn(),
+  extendMock: vi.fn(),
   memberList: vi.fn(),
   auth: { user: { id: 'pat', email: 'pat@example.org', name: 'Pat', role: 'owner' }, tenantId: 'acme' },
 }));
 
 vi.mock('../services/grant-link-service.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../services/grant-link-service.ts')>();
-  return { ...actual, personLinkApi: { list: vi.fn(), issue: issueMock, revoke: revokeMock } };
+  return {
+    ...actual,
+    personLinkApi: { list: vi.fn(), issue: issueMock, revoke: revokeMock, askAgain: askAgainMock, extend: extendMock },
+  };
 });
 vi.mock('../services/mapping-service.ts', () => ({ memberApi: { list: memberList, setMine: vi.fn() } }));
 vi.mock('../stores/auth-store.ts', () => ({ useAuthStore: () => auth }));
@@ -248,5 +253,106 @@ describe('in Dutch', () => {
     renderSection({ locale: 'nl', links: [link({})] });
     const [row] = screen.getAllByRole('listitem');
     expect(row!.textContent).toMatch(/Anna kan verbinden tot .*28 jan 2027.*De pagina werkt tot .*29 mrt 2027/);
+  });
+});
+
+/**
+ * ASKING AGAIN, ON THE SAME LINK (workplan 0176 T4, §8.4, §15; D4 (a)). After
+ * a person stopped an account themselves, their page asks nothing for it. A
+ * member's press opens the asking on the link the person already has, for
+ * thirty days. And a member can extend the page; a link never extends itself.
+ */
+describe('asking again on the same link, and extending its page', () => {
+  const rows = () => screen.getAllByRole('listitem');
+
+  beforeEach(() => {
+    askAgainMock.mockResolvedValue({ id: 'l-one', asksUntil: ASKS_UNTIL, expiresAt: PAGE_UNTIL, asks: 2 });
+    extendMock.mockResolvedValue({ id: 'l-one', asksUntil: ASKS_UNTIL, expiresAt: PAGE_UNTIL });
+  });
+
+  it('offers both on the one link that still works, and on no other link', () => {
+    renderSection({
+      links: [
+        link({ id: 'l-one' }),
+        link({ id: 'l-grant', purpose: 'grant', asksUntil: undefined }),
+        link({ id: 'l-view', purpose: 'view', asksUntil: undefined }),
+        link({ id: 'l-gone', state: 'revoked', revokedAt: '2026-12-30T10:00:00.000Z' }),
+      ],
+    });
+    const [one, grant, view, gone] = rows();
+    expect(within(one!).getByRole('button', { name: 'Ask again' })).toBeInTheDocument();
+    expect(within(one!).getByRole('button', { name: 'Extend the page' })).toBeInTheDocument();
+    for (const row of [grant!, view!, gone!]) {
+      expect(within(row).queryByRole('button', { name: 'Ask again' })).not.toBeInTheDocument();
+      expect(within(row).queryByRole('button', { name: 'Extend the page' })).not.toBeInTheDocument();
+    }
+  });
+
+  it('asks again through the link the person has, and says what to tell them', async () => {
+    renderSection({ links: [link({ id: 'l-one' })] });
+    await userEvent.click(screen.getByRole('button', { name: 'Ask again' }));
+    await waitFor(() => expect(askAgainMock).toHaveBeenCalledWith('p-anna', 'l-one'));
+    expect(
+      await screen.findByText('Anna’s own link asks again, for 30 days. Tell Anna to open it.'),
+    ).toBeInTheDocument();
+    // Nothing was made, and nothing was sent.
+    expect(issueMock).not.toHaveBeenCalled();
+  });
+
+  it('says why connected accounts are asked, when every account was connected', async () => {
+    askAgainMock.mockResolvedValue({ id: 'l-one', asksUntil: ASKS_UNTIL, expiresAt: PAGE_UNTIL, asks: 2, asksEachAgain: true });
+    renderSection({ links: [link({ id: 'l-one' })] });
+    await userEvent.click(screen.getByRole('button', { name: 'Ask again' }));
+    expect(
+      await screen.findByText(
+        'Every account of Anna was connected, so the link asks for each again, for 30 days. Tell Anna to open it.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/own link asks again/)).not.toBeInTheDocument();
+  });
+
+  it('says so when there is nothing to ask for', async () => {
+    askAgainMock.mockResolvedValue({ id: 'l-one', asksUntil: ASKS_UNTIL, expiresAt: PAGE_UNTIL, asks: 0 });
+    renderSection({ links: [link({ id: 'l-one' })] });
+    await userEvent.click(screen.getByRole('button', { name: 'Ask again' }));
+    expect(await screen.findByText('There is nothing to ask Anna for now.')).toBeInTheDocument();
+    expect(screen.queryByText(/asks again, for 30 days/)).not.toBeInTheDocument();
+  });
+
+  it('says a refusal in the server’s words, on that row', async () => {
+    askAgainMock.mockRejectedValue(new Error('409'));
+    renderSection({ links: [link({ id: 'l-one' })] });
+    await userEvent.click(screen.getByRole('button', { name: 'Ask again' }));
+    expect(await within(rows()[0]!).findByText('a server sentence')).toBeInTheDocument();
+  });
+
+  it('extends the page, and says until when it works now', async () => {
+    extendMock.mockResolvedValue({ id: 'l-one', asksUntil: ASKS_UNTIL, expiresAt: '2027-06-27T10:00:00.000Z' });
+    renderSection({ links: [link({ id: 'l-one' })] });
+    await userEvent.click(screen.getByRole('button', { name: 'Extend the page' }));
+    await waitFor(() => expect(extendMock).toHaveBeenCalledWith('p-anna', 'l-one'));
+    expect(await screen.findByText(/^The page now works until Jun 27, 2027/)).toBeInTheDocument();
+  });
+
+  it('says both in Dutch', async () => {
+    renderSection({ locale: 'nl', links: [link({ id: 'l-one' })] });
+    expect(screen.getByRole('button', { name: 'Pagina verlengen' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Opnieuw vragen' }));
+    expect(
+      await screen.findByText('De eigen link van Anna vraagt het opnieuw, 30 dagen lang. Vertel Anna dat de link weer open moet.'),
+    ).toBeInTheDocument();
+  });
+
+  it('says of a link made while every account is connected that it asks nothing now', async () => {
+    issueMock.mockResolvedValue({ ...ISSUED, asksNothing: true });
+    renderSection();
+    await userEvent.click(tick());
+    await userEvent.click(screen.getByRole('button', { name: 'Create link' }));
+    expect(
+      await screen.findByText(
+        'Every account of Anna is connected, so the link asks nothing now. If a connection stops, the link asks again by itself.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/asks them to connect each one again/)).not.toBeInTheDocument();
   });
 });

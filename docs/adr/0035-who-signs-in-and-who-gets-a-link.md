@@ -28,12 +28,12 @@
   (decision 4). Organisation-held credentials (Box CCG, app-only Graph, DWD) **cannot be
   narrowed**: stated, not hidden (decision 3).
 - The owner decides who gets a link to manage and **grant** their own migration, and
-  **distributes it; we never do** (decision 2). A link asks for 1, 7 or 30 days; its page lives
+  **distributes it; we never do** (decision 2). A link asks 1, 7 or 30 days; its page lives
   longer, showing no content but a person's own new address (`migration-view.ts`, ADR-0055).
 - **One link per person** (owner, 2026-09-29, 2026-11-25, 2026-11-26; ADR-0050): it asks per
-  account, source or destination, until its ask date: a sign-in, or the person's own password,
-  tested before it is stored. Then it stays their progress page. It never asks by itself for
-  what they stopped. Links sent before work until they expire.
+  account, source or destination, until its ask date: a sign-in, or their own password, tested
+  before storing. Then it is their page. By itself it asks again only after a connection
+  stopped by itself, never after their stop. Older links work until expiry.
 - **Start when granted, per person** (owner, 2026-10-03): once the owner has started a person's
   move, each of their migrations awaiting a grant starts when it lands (`via: 'grant'`).
   Before then a grant starts nothing; a paused migration stays paused.
@@ -164,9 +164,28 @@ link**: one row (`person_link`, purpose `view`, with an `asks_until`) and one ad
 - **A person's own stop is never undone by a page that asks by itself** (D4 (a)). After *Stop
   copying* or *Remove my password*, their link lists that account with no button and says why,
   and a press that names it is refused (`stopped_by_you`, `what-a-link-asks.ts`). A member's act
-  opens it again. Today that is a new link, which names that account's migrations on it, and the
-  member is told so where they make it, to send it only if the person agrees. A grant link sent
-  before the one link asks as it did.
+  opens it again: *Ask again* on the link the person has, or a new link, which names that
+  account's migrations on it. The member is told so where they make one, to send it only if the
+  person agrees. A grant link sent before the one link asks as it did.
+- **When a connection stopped by itself, the link asks again by itself** (D4 (a)), for as long
+  as its page lives. A pass that failed because the sign-in ended, on the side the pass named,
+  after the person gave it, makes that account *ended*: their page says so and offers the same
+  steps again. Nobody makes or sends anything, and Ownpace mails nobody: the member tells the
+  person to look. This widens what an account connected through the link can do: it can be
+  connected again through it, by the same account, into the same destinations. Past the ask
+  date the half that asks shows such an account and no other, so an address is shown only while
+  it is asked for. Never for an account the organisation connected, whose remedy is the
+  member's on Accounts, and never where the pass could not tell the side.
+- ***Ask again* is a member's press on the same link.** It opens the asking for thirty days:
+  for an account never connected, and for one the person stopped. When every account is
+  connected it asks for each again, as a grant link made then did (managed migration 0036): a
+  connection can stop working before a pass has seen it fail. It is held to what making a link
+  that asks is held to: owner or admin, the texts, and the limit where the link no longer
+  counted. The page is taken along where it would end sooner.
+- **A member can extend the page**, to ninety days from the press. A link never extends itself.
+- **A new one link made while every account is connected asks nothing.** It is the person's
+  page, and what stops is asked for by the link itself. The rule of managed migration 0036
+  stays for a grant link sent before, and moved to *Ask again* for the one link.
 - **A link sent before keeps working** until it expires: a grant link at `/grant/…` asks and is
   spent as above, a progress link at `/view/…` shows. The member's one section, *A link for
   {name}*, lists each for what it is and can revoke it. Where nothing of a person's can be asked
@@ -180,11 +199,8 @@ link**: one row (`person_link`, purpose `view`, with an `asks_until`) and one ad
   link as used, so *gave access* is read from what the person holds
   (`links-a-removed-member-made.ts`).
 
-Not built with it, and so not true yet: asking again **by itself** when a connection stopped by
-itself, a member's *Ask again* on the same link, and a member extending the page's date (D4's
-other half, 0176 §8.4). Until then a link made while every account is connected asks each again,
-as the paragraph above says, and a sign-in that ended is answered by a new link. The guides, the
-site and the legal texts still say two links or *spent* in places (0176 §22.4). The legal texts
+Not built with it, and so not true yet: the guides, the site and the legal texts still say two
+links or *spent* in places (0176 §22.4), and the window on a stop (0176 §9.2). The legal texts
 change only with the owner's yes.
 
 **Start when granted, per person** (the owner, 2026-10-03: *"Yes, but after the move was started
@@ -489,8 +505,16 @@ The full record, word for word as it read before this consolidation:
   which asks until its ask date and is then the person's progress page (managed migration 0082).
   It is not spent. After the person's own stop it asks nothing for that account by itself, and a
   member's new link does. A link sent before keeps working. Asking again by itself when a
-  connection stopped by itself, a member's *Ask again* on the same link, and the texts that say two
-  links are not built yet. Record: *Decision* 2, *One link for the whole journey*, and
+  connection stopped by itself and a member's *Ask again* on the same link followed in a second
+  pull request the same day. The texts that say two links are not changed yet. Record: *Decision* 2,
+  *One link for the whole journey*, and
   *Operative rules*, the third and fourth bullets. The fourth names the dates of the decisions it
   now carries, so 2026-10-03 (*replaces the per-migration link*) made room for 2026-11-26: that
   decision stands, in *Decision* 2 and in this log.
+- **2026-12-29, after that** — The other half of that decision is built (workplan 0176 §8.4, D4
+  (a)): when a connection stopped by itself the person's link asks for that account again by
+  itself, for as long as its page lives; a member's *Ask again* opens the asking on the same link
+  for thirty days; and a member can extend the page. A new one link made while every account is
+  connected asks nothing, and managed migration 0036's rule moved to *Ask again* for it. Nothing
+  was decided. Record: *Decision* 2, *One link for the whole journey*, and *Operative rules*, the
+  fourth bullet, said in the words its budget leaves.

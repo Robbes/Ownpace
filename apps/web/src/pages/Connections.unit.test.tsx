@@ -270,7 +270,7 @@ describe('the connections screen', () => {
     expect(waits.querySelector('.text-red-600')).toBeNull();
     expect(within(waits).queryByText(/Unmeasured|Not measured|clientId|refreshToken/)).toBeNull();
     const theirs = screen.getByText('Family · Dropbox').closest('li') as HTMLElement;
-    expect(within(theirs).getByText('A family member connected this account themselves. Make them a new grant link to change it.')).toBeTruthy();
+    expect(within(theirs).getByText('A family member connected this account themselves. If the connection stops, they connect it again through their own link.')).toBeTruthy();
     expect(theirs.querySelector('.text-red-600')).toBeNull();
     // Test is there: it measures through their sign-in, on the server.
     expect(within(theirs).getByRole('button', { name: 'Test' })).toBeTruthy();
@@ -381,7 +381,7 @@ describe('the connections screen', () => {
     const hers = screen.getByText('Anna · Cirrux').closest('li') as HTMLElement;
     expect(within(hers).queryByRole('button', { name: 'Replace credentials' })).toBeNull();
     // The rotation door's own sentence (`connectedByThemselves`), so the page and the door say one thing.
-    expect(within(hers).getByText('Anna connected this account themselves. Make them a new grant link to change it.')).toBeTruthy();
+    expect(within(hers).getByText('Anna connected this account themselves. If the connection stops, they connect it again through their own link.')).toBeTruthy();
     const mine = screen.getByText('Mine').closest('li') as HTMLElement;
     expect(within(mine).getByRole('button', { name: 'Replace credentials' })).toBeTruthy();
   });
@@ -2336,17 +2336,17 @@ describe('what is standing against a connection (workplan 0094 T5)', () => {
 
     const line = (await screen.findByText('Acme mail')).closest('span')!;
     expect(line.textContent).toContain(
-      'The sign-in to this account has ended. Make Anna a new grant link. After they sign in, the migration carries on where it stopped, and nothing is lost.',
+      'The sign-in to this account has ended. Tell Anna to open their own link and sign in again there. If that does not work, make them a new link. After they sign in, the migration carries on where it stopped, and nothing is lost.',
     );
     expect(line.textContent).not.toContain('Press Reconnect');
     expect(screen.queryByRole('button', { name: 'Reconnect' })).toBeNull();
-    expect(within(line).getByRole('link', { name: 'A new grant link for Anna' })).toHaveAttribute(
+    expect(within(line).getByRole('link', { name: 'The link for Anna' })).toHaveAttribute(
       'href',
       '/people/p-anna#for-them',
     );
   });
 
-  it('in Dutch: een nieuwe toegangslink', async () => {
+  it('in Dutch: de eigen link vraagt er opnieuw om', async () => {
     globalThis.localStorage.setItem('ownpace.locale', 'nl');
     try {
       list.mockResolvedValue([
@@ -2372,9 +2372,9 @@ describe('what is standing against a connection (workplan 0094 T5)', () => {
       );
       const line = (await screen.findByText('Acme mail')).closest('span')!;
       expect(line.textContent).toContain(
-        'De aanmelding bij dit account is beëindigd. Maak een nieuwe toegangslink voor Anna. Na het aanmelden gaat de migratie verder waar die was gebleven. Er gaat niets verloren.',
+        'De aanmelding bij dit account is beëindigd. Vertel Anna dat de eigen link weer open moet. Daar meldt Anna zich opnieuw aan. Lukt dat niet, maak dan een nieuwe link voor Anna. Na het aanmelden gaat de migratie verder waar die was gebleven. Er gaat niets verloren.',
       );
-      expect(within(line).getByRole('link', { name: 'Een nieuwe toegangslink voor Anna' })).toBeInTheDocument();
+      expect(within(line).getByRole('link', { name: 'De link voor Anna' })).toBeInTheDocument();
     } finally {
       globalThis.localStorage.removeItem('ownpace.locale');
     }

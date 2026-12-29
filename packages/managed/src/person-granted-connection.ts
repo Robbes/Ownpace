@@ -18,7 +18,7 @@
  * - **Nobody else changes its way in** (D6, `rotationRefusal`). Otherwise an
  *   owner replaces the person's password with one they know, and the promise
  *   that it never passes through the owner holds only until the first
- *   rotation. The remedy is a new grant link.
+ *   rotation. The remedy is the person's own link, which asks again.
  * - **One person per account** (`recordPersonGrantedConnection`). A second
  *   person's grant on an account a first one connected is refused, as the
  *   key is the connection.
@@ -87,8 +87,8 @@ export function onlyTheirMigrations(name: string): Bilingual {
 /** The sentence for a new password or sign-in on an account a person connected (D6). */
 export function connectedByThemselves(name: string): Bilingual {
   return {
-    en: `${name} connected this account themselves. Make them a new grant link to change it.`,
-    nl: `${name} heeft dit account zelf verbonden. Maak een nieuwe toegangslink voor ${name} om het te wijzigen.`,
+    en: `${name} connected this account themselves. If the connection stops, they connect it again through their own link.`,
+    nl: `${name} heeft dit account zelf verbonden. Stopt de verbinding, dan verbindt ${name} het opnieuw via de eigen link.`,
   };
 }
 

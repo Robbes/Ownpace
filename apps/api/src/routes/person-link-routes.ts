@@ -8,6 +8,10 @@
  *  - `GET /api/people/:personId/links` lists them, with their states, never a
  *    secret;
  *  - `DELETE /api/people/:personId/links/:linkId` is the kill switch;
+ *  - `POST /api/people/:personId/links/:linkId/ask-again` opens the asking on
+ *    the person's one link again, for thirty days (workplan 0176 §8.4);
+ *  - `POST /api/people/:personId/links/:linkId/extend` extends its page to
+ *    ninety days from now (§8.2);
  *  - `GET /api/people/:personId/awaiting-grant` says which of their migrations
  *    wait for their grant, and what it does to each when it lands
  *    (`start-when-granted.ts`), for their page to say beside each.
@@ -71,7 +75,14 @@ import {
   expiryFromDays,
   type MappingLinkPurpose,
 } from '@openmig/ledger';
-import { listPersonLinks, readPerson, readPersonVoice, revokePersonLink, setPersonVoice } from '@openmig/managed';
+import {
+  extendPersonLinkPage,
+  listPersonLinks,
+  readPerson,
+  readPersonVoice,
+  revokePersonLink,
+  setPersonVoice,
+} from '@openmig/managed';
 import { DISCOVERY_DOMAINS, PERSON_NOT_FOUND, PERSON_VOICES, log, withoutTrailing, type DiscoveryDomain } from '@openmig/shared';
 import { authenticate, getDbPool, requireRole, withTenantDb } from '../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../types/api.ts';
@@ -81,7 +92,8 @@ import { refusedUntilAccepted } from '../conditions-not-accepted.ts';
 import { grantLinkAsk, viewLinkRefusal } from './migrations/grant-link-readiness.ts';
 import { grantReadiness, readGrantRows } from './migrations/grant-subject.ts';
 import { readPersonGrantSubject, type PersonGrantAccount } from './migrations/person-grant-subject.ts';
-import { atTheLimit, issuePersonLinkWithinTheLimit } from './migrations/live-link-limit.ts';
+import { askAgainWithinTheLimit, atTheLimit, issuePersonLinkWithinTheLimit } from './migrations/live-link-limit.ts';
+import { aLinkAsksFor } from './migrations/what-a-link-asks.ts';
 import { awaitingTheirGrant } from './migrations/start-when-granted.ts';
 import { onePageUrl } from './migrations/progress-page-url.ts';
 
@@ -289,7 +301,11 @@ router.post(
         // person stopped themselves, and is asked for again on it.
         const stopped = asked === 'one' ? askable.filter((a) => a.stopped) : [];
         asksAfterAStop = stopped.length > 0;
-        const again = everyConnected ? askable : stopped;
+        // A grant link made while every account is connected asks each again
+        // (managed migration 0036). The one link does not: a connection that
+        // stopped by itself is asked for by the link itself (§8.4), so a new
+        // one made then is the person's page, and says so to the member.
+        const again = asked === 'one' ? stopped : everyConnected ? askable : [];
         if (again.length > 0) asksAgain = again.flatMap((a) => a.migrations.map((m) => m.mappingId));
         copies = whatTheLinkCopies(askable);
       }
@@ -340,7 +356,10 @@ router.post(
         expiryDays: days,
         // Said, so the owner's screen can tell them why a link was made for
         // somebody whose accounts all read as connected.
-        asksAgain: everyConnected,
+        asksAgain: asked !== 'one' && everyConnected,
+        // The one link, made while every account is connected: it asks nothing
+        // now, and is the person's page. Said, so the member's screen can say it.
+        ...(asked === 'one' && everyConnected ? { asksNothing: true } : {}),
         // Said, so the member knows the new link asks again for an account
         // the person stopped themselves: theirs to send only if they agree.
         ...(asksAfterAStop ? { asksAfterAStop: true } : {}),
@@ -408,6 +427,137 @@ router.get('/:personId/awaiting-grant', authenticate, async (req: AuthenticatedR
     serverFault(res, 'person_awaiting_grant_failed', "reading what waits for this person's grant", error);
   }
 });
+
+/** How long a member's *Ask again* opens the asking for (workplan 0176 §8.4). */
+const ASK_AGAIN_DAYS = 30;
+
+/** When a member's press named a link that is not the one link. */
+const NOT_THE_ONE_LINK =
+  'Only a link made as "A link for" a person can ask again or be extended. A grant link or a progress link sent before cannot. Make this person a new link.';
+
+/**
+ * A MEMBER ASKS AGAIN, ON THE SAME LINK (workplan 0176 T4, §8.4; D4, the
+ * owner's answer (a)). The person keeps the address they have. From this
+ * press, for thirty days, their link asks for each account that is not
+ * connected: one never connected, and one they stopped themselves, which a
+ * page never asks for by itself. An account that is connected is not asked
+ * while another waits: one whose connection stopped by itself is asked by
+ * the link itself, with no press at all. When every account is connected,
+ * the press asks for each again, as making a grant link then did.
+ *
+ * Held to what making a link that asks is held to: owner or admin, the texts
+ * accepted (0139 T3), and the limit on live links where the link no longer
+ * counted. Ownpace sends nothing: the member tells the person to open their
+ * link.
+ */
+router.post(
+  '/:personId/links/:linkId/ask-again',
+  authenticate,
+  requireRole(...MAY_ISSUE),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const s = await scopedPerson(req, res);
+      if (!s) return;
+      const { linkId } = req.params;
+      if (typeof linkId !== 'string' || !ID.test(linkId)) {
+        return void writeRefusal(res, 404, { error: 'link_not_found', message: NO_SUCH_LINK });
+      }
+      if (await refusedUntilAccepted(res, s.tenantId, req.userId, pool())) return;
+
+      const now = new Date();
+      const asksUntil = expiryFromDays(ASK_AGAIN_DAYS);
+      const answer = await withTenantDb(s.tenantId, pool(), async (db) => {
+        const subject = await readPersonGrantSubject(db, s.tenantId, s.personId);
+        const askable = subject?.accounts.filter((a) => a.ask.ok) ?? [];
+        // What the person stopped is named on the link, so it is asked for
+        // again. What was never connected is asked by the date alone. And
+        // when every account is connected, each is named: a connection can
+        // stop working while its token is still held, before a pass has
+        // seen it fail (managed migration 0036's rule, which making a grant
+        // link applied; the press is where a member says it now).
+        const everyConnected = askable.length > 0 && askable.every((a) => a.granted);
+        const named = (everyConnected ? askable : askable.filter((a) => a.stopped)).flatMap((a) =>
+          a.migrations.map((m) => m.mappingId),
+        );
+        const outcome = await askAgainWithinTheLimit(db, {
+          tenantId: s.tenantId,
+          personId: s.personId,
+          linkId,
+          asksUntil,
+          asksAgain: named,
+          now,
+        });
+        if (outcome.kind !== 'changed') return outcome;
+        // For how many accounts the link can be pressed now, by the one rule.
+        const asks = askable.filter((a) => aLinkAsksFor({ asksUntil: outcome.asksUntil, asksAgain: named }, a, now)).length;
+        return { ...outcome, asks, everyConnected };
+      });
+      if (answer.kind === 'no_such_link') {
+        return void writeRefusal(res, 404, { error: 'link_not_found', message: NO_SUCH_LINK });
+      }
+      if (answer.kind === 'not_the_one_link') {
+        return void writeRefusal(res, 409, { error: 'not_the_one_link', message: NOT_THE_ONE_LINK });
+      }
+      if (answer.kind === 'at_the_limit') {
+        return void writeRefusal(
+          res,
+          409,
+          { error: 'grant_links_at_limit', message: atTheLimit(answer.live, answer.allowed) },
+          { live: answer.live, limit: answer.allowed.limit },
+        );
+      }
+      res.json({
+        id: linkId,
+        asksUntil: answer.asksUntil.toISOString(),
+        expiresAt: answer.expiresAt.toISOString(),
+        asks: answer.asks,
+        // Said, so the member's screen can say why connected accounts are asked.
+        ...(answer.everyConnected ? { asksEachAgain: true } : {}),
+      });
+    } catch (error) {
+      serverFault(res, 'person_link_ask_again_failed', "asking again through this person's link", error);
+    }
+  },
+);
+
+/**
+ * A MEMBER EXTENDS THE PAGE (workplan 0176 §8.2): *"A member can extend its
+ * date. A link never extends itself."* Ninety days from this press, the
+ * page's own lifetime, and never sooner than it already ended. It asks
+ * nobody for anything, so the texts and the limit are not asked.
+ */
+router.post(
+  '/:personId/links/:linkId/extend',
+  authenticate,
+  requireRole(...MAY_ISSUE),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const s = await scopedPerson(req, res);
+      if (!s) return;
+      const { linkId } = req.params;
+      if (typeof linkId !== 'string' || !ID.test(linkId)) {
+        return void writeRefusal(res, 404, { error: 'link_not_found', message: NO_SUCH_LINK });
+      }
+      const answer = await withTenantDb(s.tenantId, pool(), (db) =>
+        extendPersonLinkPage(db, {
+          tenantId: s.tenantId,
+          personId: s.personId,
+          linkId,
+          expiresAt: expiryFromDays(DEFAULT_MAPPING_VIEW_LINK_EXPIRY_DAYS),
+        }),
+      );
+      if (answer.kind === 'no_such_link') {
+        return void writeRefusal(res, 404, { error: 'link_not_found', message: NO_SUCH_LINK });
+      }
+      if (answer.kind === 'not_the_one_link') {
+        return void writeRefusal(res, 409, { error: 'not_the_one_link', message: NOT_THE_ONE_LINK });
+      }
+      res.json({ id: linkId, asksUntil: answer.asksUntil.toISOString(), expiresAt: answer.expiresAt.toISOString() });
+    } catch (error) {
+      serverFault(res, 'person_link_extend_failed', "extending this person's page", error);
+    }
+  },
+);
 
 router.delete(
   '/:personId/links/:linkId',

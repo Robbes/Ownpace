@@ -60,7 +60,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import * as schema from '@openmig/ledger';
 import type { PgDatabase } from '@openmig/ledger';
 import {
@@ -201,6 +201,17 @@ export interface PersonGrantAccount {
    */
   readonly stopped: boolean;
   /**
+   * Connected by the person, and the connection has stopped by itself since:
+   * a pass of a migration it serves failed because the sign-in ended
+   * (`auth_expired`), on this account's side, after they gave it. Google ends
+   * a sign-in after about seven days while its application is in testing.
+   * THE ONE LINK then asks for the account again by itself, for as long as
+   * its page lives (workplan 0176 §8.4, D4 (a)). Never for an account the
+   * organisation connected: its remedy is the member's, on Accounts. And
+   * never where the pass could not tell the side.
+   */
+  readonly endedByItself: boolean;
+  /**
    * An account the person signed in to, or a source they gave a password
    * for, within the last hour (workplan 0189 T15, F24; `givenJustNow`):
    * somebody who comes back from the provider with another account still to
@@ -311,6 +322,12 @@ interface Entry {
   readonly grantedAt?: Date | null;
   /** Sign-in sources only: the migration's own ask, and the connection whose pair it may use. */
   readonly signIn?: { readonly ask: GrantLinkAsk; readonly connectionSecretRef: string | null };
+  /**
+   * This side's way in is the person's own, given through a link, and since
+   * when (null: before that was kept). Absent where the organisation's own
+   * credential serves it. What `endedByItself` is read from.
+   */
+  readonly theirOwn?: { readonly since: Date | null };
 }
 
 interface Group {
@@ -446,6 +463,7 @@ export async function readPersonGrantSubject(
             },
             grantedAt,
             signIn: { ask: src.ask, connectionSecretRef: rows.source.secretRef },
+            ...(sourceSecretRef ? { theirOwn: { since: sourceGrantedAt } } : {}),
           },
           rows,
         );
@@ -468,7 +486,11 @@ export async function readPersonGrantSubject(
             accountKey,
             stored: shownValues('source', src.kind, rows.source, rows.sourceOverride),
           },
-          { migration: { mappingId, domains, to: where.to, from, granted: has, destinationIsTheOrganisations }, grantedAt },
+          {
+            migration: { mappingId, domains, to: where.to, from, granted: has, destinationIsTheOrganisations },
+            grantedAt,
+            ...(theirOwn ? { theirOwn: { since: sourceGrantedAt } } : {}),
+          },
           rows,
         );
       }
@@ -503,7 +525,10 @@ export async function readPersonGrantSubject(
             accountKey,
             stored: shownValues('target', kind, target, rows.targetOverride),
           },
-          { migration: { mappingId, domains, to: where.to, from, granted: has, destinationIsTheOrganisations: false } },
+          {
+            migration: { mappingId, domains, to: where.to, from, granted: has, destinationIsTheOrganisations: false },
+            ...(byThem ? { theirOwn: { since: connectedByThem.get(target.id) ?? null } } : {}),
+          },
           rows,
         );
       }
@@ -542,6 +567,7 @@ export async function readPersonGrantSubject(
           // They left the page for this sign-in and came back (workplan 0189
           // T15): when they connected it, once its grant is stored.
           grantedAt: grantStored ? (connectedByThem.get(target.id) ?? null) : null,
+          ...(byThem && grantStored ? { theirOwn: { since: connectedByThem.get(target.id) ?? null } } : {}),
         },
         rows,
       );
@@ -549,6 +575,39 @@ export async function readPersonGrantSubject(
   }
 
   if (groups.length === 0 || organisation === null) return null;
+
+  // Where a sign-in ended by itself, and when the pass last said so: the
+  // newest `auth_expired` row of each migration, per side the pass named.
+  const ended = new Map<string, Date>();
+  const mappingIds = theirs.map((m) => m.mappingId);
+  if (mappingIds.length > 0) {
+    const failures = await db
+      .select({
+        mappingId: schema.migrationStatus.mappingId,
+        side: schema.migrationStatus.failedSide,
+        at: schema.migrationStatus.updatedAt,
+      })
+      .from(schema.migrationStatus)
+      .where(
+        and(
+          eq(schema.migrationStatus.tenantId, tenantId),
+          inArray(schema.migrationStatus.mappingId, mappingIds),
+          eq(schema.migrationStatus.lastErrorCategory, 'auth_expired'),
+        ),
+      );
+    for (const f of failures) {
+      if (f.side !== 'source' && f.side !== 'target') continue;
+      const key = `${f.mappingId}:${f.side}`;
+      const seen = ended.get(key);
+      if (!seen || f.at > seen) ended.set(key, f.at);
+    }
+  }
+  /** This side of this migration stopped by itself after the person gave it. */
+  const stoppedByItself = (role: GrantRole, e: Entry): boolean => {
+    if (!e.theirOwn) return false;
+    const at = ended.get(`${e.migration.mappingId}:${role}`);
+    return at !== undefined && (e.theirOwn.since === null || at > e.theirOwn.since);
+  };
 
   const tries = new Map<string, { refused: number; locked: boolean }>();
   if (opts.linkId !== undefined) {
@@ -578,6 +637,7 @@ export async function readPersonGrantSubject(
       migrations,
       granted,
       stopped: !granted && migrations.some((m) => heldByTheirStop.has(m.mappingId)),
+      endedByItself: granted && g.entries.some((e) => stoppedByItself(g.role, e)),
       justConnected,
     };
 

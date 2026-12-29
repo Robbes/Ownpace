@@ -103,7 +103,7 @@ import {
 import { withTenantDb } from '../middleware/auth.ts';
 import { grantReadiness, namedAccount, readGrantRows, storedCredentials } from './migrations/grant-subject.ts';
 import { isTheOrganisationsDestination, readPersonGrantSubject, readPersonLinkSender } from './migrations/person-grant-subject.ts';
-import { aLinkAsksFor } from './migrations/what-a-link-asks.ts';
+import { whatALinkAsksOf } from './migrations/what-a-link-asks.ts';
 import { isGrantableSourceKind } from './migrations/grant-link-readiness.ts';
 import { googleAccountKey } from './migrations/signed-in-account.ts';
 import { GRANT_WITHDRAWN_ACTION, WITHDRAWAL_ACTOR, grantedToken } from './withdraw-grant.ts';
@@ -514,11 +514,17 @@ export async function readPersonView(
 
 /**
  * WHAT THE ONE LINK STILL ASKS (workplan 0176 T4, §8): until when, and for
- * how many of the person's accounts its button can be pressed now. The link
- * page's own reading decides which (`readPersonGrantSubject`): an account it
- * can ask for that is not connected, or one this link asks to connect again.
- * Undefined for a page that asks nothing, and for the one link after its ask
- * date, by the rule the doors refuse it by (`verifyPersonLink`).
+ * how many of the person's accounts its button can be pressed now. The one
+ * rule decides which (`what-a-link-asks.ts`), over the link page's own
+ * reading (`readPersonGrantSubject`). `again` says how many of those are
+ * connected and asked for again, a member's naming or a connection that
+ * stopped by itself (§8.4), so the page can say *again*; absent when none.
+ *
+ * Until its ask date the answer is there, with nought when nothing waits.
+ * Past it the link asks only for a connection that stopped by itself, which
+ * it does for as long as its page lives: `until` is then the page's end, and
+ * the answer is absent when there is none. Undefined for a page that asks
+ * nothing at all.
  */
 async function whatTheOneLinkAsks(
   db: PgDatabase,
@@ -526,21 +532,24 @@ async function whatTheOneLinkAsks(
     readonly tenantId: string;
     readonly personId: string;
     readonly linkId: string;
+    readonly expiresAt: Date;
     readonly asksUntil?: Date | null;
     readonly asksAgain?: readonly string[] | null;
   },
   now: Date,
-): Promise<{ until: string; accounts: number } | undefined> {
-  const until = input.asksUntil ?? null;
-  if (until === null || until.getTime() <= now.getTime()) return undefined;
+): Promise<{ until: string; accounts: number; again?: number } | undefined> {
+  const asksUntil = input.asksUntil ?? null;
+  if (asksUntil === null) return undefined;
   const subject = await readPersonGrantSubject(db, input.tenantId, input.personId, process.env, {
     linkId: input.linkId,
     now,
   });
-  // One rule with the page that asks (`what-a-link-asks.ts`): an account
-  // they stopped themselves is not counted, so their page stays their page.
-  const accounts = (subject?.accounts ?? []).filter((a) => a.ask.ok && aLinkAsksFor(input, a)).length;
-  return { until: until.toISOString(), accounts };
+  const asked = (subject?.accounts ?? []).filter((a) => a.ask.ok).map((a) => whatALinkAsksOf(input, a, now));
+  const again = asked.filter((ask) => ask === 'again' || ask === 'ended').length;
+  const accounts = asked.filter((ask) => ask === 'asks').length + again;
+  const past = asksUntil.getTime() <= now.getTime();
+  if (past && accounts === 0) return undefined;
+  return { until: (past ? input.expiresAt : asksUntil).toISOString(), accounts, ...(again > 0 ? { again } : {}) };
 }
 
 // ========================= A destination the person connected (workplan 0174 §4.3) =========================

@@ -479,9 +479,12 @@ export interface PersonView {
    * until when, and for how many of the person's accounts it can be pressed
    * now. The page shows the steps that ask while that number is above none,
    * and the progress otherwise. Absent on a page that asks nothing: one made
-   * before the one link, and the one link after its ask date.
+   * before the one link, and the one link after its ask date, unless a
+   * connection of theirs stopped by itself: the link then asks for that
+   * account again, for as long as the page lives (§8.4). `again` says how
+   * many of `accounts` are connected and asked for again; absent when none.
    */
-  readonly asks?: { readonly until: string; readonly accounts: number };
+  readonly asks?: { readonly until: string; readonly accounts: number; readonly again?: number };
 }
 
 /**

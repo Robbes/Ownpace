@@ -31,12 +31,16 @@ import { MAPPING_LINK_REFUSAL, pgliteDriver, runMigrations, withTenant } from '@
 import type { LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations } from './migrate-managed.ts';
 import { createPerson } from './people.ts';
+import { and, eq } from 'drizzle-orm';
+import { personLink } from './schema-managed.ts';
 import {
   connectedThroughPersonLink,
   countLivePersonGrantLinks,
   isPersonLinkToken,
   issuePersonLink,
   listPersonLinks,
+  personLinkStillAsks,
+  personLinkStillTakes,
   revokePersonLink,
   spendPersonLink,
   verifyPersonLink,
@@ -140,10 +144,36 @@ describe('the one link is a page with an ask date', () => {
     expect((await verifyPersonLink(driver, issued.token, { purpose: 'grant', now: inDays(6) })).ok).toBe(true);
   });
 
-  it('asks nothing after its ask date, and is still the page', async () => {
-    const issued = await oneLink({ asksUntil: inDays(7) });
-    expect(await verifyPersonLink(driver, issued.token, { purpose: 'grant', now: inDays(8) })).toEqual(refused);
+  // §8.4 (D4 (a)): past its ask date the link still takes an account whose
+  // connection stopped by itself, for as long as its page lives. Which
+  // account, the door decides (`what-a-link-asks.ts`); the store hands it
+  // the date to decide by. A page that never asked is still refused there.
+  it('is taken where a link asks for as long as it lives, with its ask date for the door to decide by', async () => {
+    const until = inDays(7);
+    const issued = await oneLink({ asksUntil: until });
+    const after = await verifyPersonLink(driver, issued.token, { purpose: 'grant', now: inDays(8) });
+    expect(after.ok).toBe(true);
+    expect(after.ok && after.link.asksUntil!.toISOString()).toBe(until.toISOString());
     expect((await verifyPersonLink(driver, issued.token, { purpose: 'view', now: inDays(8) })).ok).toBe(true);
+    const page = await sentBefore('view');
+    expect(await verifyPersonLink(driver, page.token, { purpose: 'grant' })).toEqual(refused);
+  });
+
+  it('can still be given through while it lives, by the rule the endings hold it to, and counts only while it asks', async () => {
+    const issued = await oneLink({ asksUntil: inDays(7) });
+    const taken = (now: Date) =>
+      withTenant(driver, OURS, (db) =>
+        db.select({ id: personLink.id }).from(personLink).where(and(eq(personLink.id, issued.id), personLinkStillTakes(now))),
+      );
+    const asking = (now: Date) =>
+      withTenant(driver, OURS, (db) =>
+        db.select({ id: personLink.id }).from(personLink).where(and(eq(personLink.id, issued.id), personLinkStillAsks(now))),
+      );
+    expect(await taken(inDays(8))).toHaveLength(1);
+    expect(await asking(inDays(8))).toHaveLength(0);
+    expect(await asking(inDays(1))).toHaveLength(1);
+    // Past its page's end, neither.
+    expect(await taken(inDays(91))).toHaveLength(0);
   });
 
   it('says the ask date of a page that asks when it is opened as a page, and none of one that never did', async () => {

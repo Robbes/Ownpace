@@ -132,6 +132,11 @@ export const en = {
   // A link made while an account was connected asks it again (workplan 0176 §15).
   'grant.person.again': 'This account was connected before. {who} asks you to connect it again.',
   'grant.person.again.alpha': 'During the Alpha, Google asks again about once a week.',
+  // A connection that stopped by itself, which the person's own link asks
+  // for again (workplan 0176 T4, §8.4). The Alpha's sentence is §15's.
+  'grant.person.ended': 'The connection to this account has stopped. Connect it again, and the copying carries on.',
+  'grant.person.ended.alphaGoogle':
+    'Google asks for your permission again. During the Alpha that happens about once a week.',
   'grant.connecting': 'Opening Google…',
   // A Microsoft account's link (workplan 0171 §3.3–3.4): the same page, in
   // Microsoft's words where Google's above name Google. The scope words say
@@ -410,6 +415,9 @@ export const nl: Record<keyof typeof en, string> = {
   'grant.person.left.one': 'Er is nog één account.',
   'grant.person.again': 'Dit account was al verbonden. {who} vraagt u het opnieuw te verbinden.',
   'grant.person.again.alpha': 'Tijdens de Alpha vraagt Google dit ongeveer één keer per week opnieuw.',
+  'grant.person.ended': 'De verbinding met dit account is gestopt. Verbind het opnieuw, dan gaat het kopiëren verder.',
+  'grant.person.ended.alphaGoogle':
+    'Google vraagt opnieuw om uw toestemming. Tijdens de Alpha gebeurt dat ongeveer één keer per week.',
   'grant.connecting': 'Google wordt geopend…',
   'grant.continue.microsoft': 'Doorgaan met Microsoft als {account}',
   'grant.connecting.microsoft': 'Microsoft wordt geopend…',

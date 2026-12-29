@@ -42,11 +42,10 @@
 import type { Pool } from 'pg';
 import { and, eq } from 'drizzle-orm';
 import { PgLedger, type LedgerDriver, type PgDatabase } from '@openmig/ledger';
-import { personLink, personMigration } from '@openmig/managed/schema-managed';
+import { personMigration } from '@openmig/managed/schema-managed';
 import {
   connectedThroughPersonLink,
   onlyTheirMigrations,
-  personLinkStillAsks,
   readOrganisationClosure,
   recordPersonGrantedConnection,
   spendPersonLink,
@@ -70,7 +69,8 @@ import { readGrantRows, storedCredentials } from './grant-subject.ts';
 import { credentialKeys, readPersonGrantSubject } from './person-grant-subject.ts';
 import { targetPasswordKeysNeeded } from './grant-link-readiness.ts';
 import { liftTheHold } from './withdrawal-hold.ts';
-import { NOTHING_LEFT_TO_GRANT, type PersonGrantTarget } from './person-grant-ending.ts';
+import { NOTHING_LEFT_TO_GRANT, holdTheLink, type PersonGrantTarget } from './person-grant-ending.ts';
+import { theAskDatePassed, whatALinkAsksOf } from './what-a-link-asks.ts';
 import { ANOTHER_CIRRUX_WORKSPACE } from './cirrux-consent.ts';
 
 /** The person's Drive consent, as the pending state recorded it when the button was pressed. */
@@ -152,20 +152,18 @@ export async function storePersonDriveGrant(
         return { ok: false, reason: refusal.en, reasonNl: refusal.nl, linkUnused: true };
       }
       const now = new Date();
-      const live = await db
-        .select({ id: personLink.id })
-        .from(personLink)
-        .where(
-          and(
-            eq(personLink.id, target.linkId),
-            eq(personLink.tenantId, target.tenantId),
-            eq(personLink.personId, target.personId),
-            // A grant link not spent, or the one link before its ask date (0176 T4).
-            personLinkStillAsks(now),
-          ),
-        )
-        .for('update');
-      if (live.length === 0) return { ok: false, ...reasonPair(LINK_SPENT, target.register) };
+      const link = await holdTheLink(db, target, now);
+      if (!link) return { ok: false, ...reasonPair(LINK_SPENT, target.register) };
+      // Past its ask date the one link takes only an account whose connection
+      // stopped by itself (0176 §8.4), as a source's sign-in does.
+      if (theAskDatePassed(link, now)) {
+        const listed = (await readPersonGrantSubject(db, target.tenantId, target.personId))?.accounts.find(
+          (a) => a.role === 'target' && a.way === 'sign-in' && a.migrations.some((m) => target.mappingIds.includes(m.mappingId)),
+        );
+        if (!listed || whatALinkAsksOf(link, listed, now) !== 'ended') {
+          return { ok: false, ...reasonPair(LINK_SPENT, target.register) };
+        }
+      }
 
       // Only what the page showed: still this person's, still into this account.
       const listed: { mappingId: string; domains: readonly string[] }[] = [];

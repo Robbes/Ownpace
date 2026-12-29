@@ -14,7 +14,12 @@
  *    the link while every account was connected (managed migration 0036), so
  *    one of its migrations is named on the link until it is connected through
  *    it. A connection can stop working while its token is still held.
+ *  - **`ended`**: connected by the person, and the connection stopped by
+ *    itself since. THE ONE LINK asks for it again by itself, for as long as
+ *    its page lives: nobody has to make or send anything (§8.4, D4 (a)).
  *  - **`connected`**: nothing more is needed for it.
+ *  - **`closed`**: not connected, and the one link's ask date has passed.
+ *    Giving permission ends; a member opens it again.
  *  - **`stopped`**: the person stopped it themselves, and THE ONE LINK holds
  *    back. §8.4 (D4, the owner's answer (a)): *"The person's own stop is never
  *    undone by a page that asks by itself."* The page lists the account with
@@ -35,23 +40,34 @@ export interface AskingLink {
   readonly asksAgain?: readonly string[] | null;
 }
 
-export type AskOfAnAccount = 'asks' | 'again' | 'connected' | 'stopped';
+export type AskOfAnAccount = 'asks' | 'again' | 'ended' | 'connected' | 'stopped' | 'closed';
 
-export function whatALinkAsksOf(
-  link: AskingLink,
-  account: Pick<PersonGrantAccount, 'granted' | 'stopped' | 'migrations'>,
-): AskOfAnAccount {
-  const named = account.migrations.some((m) => link.asksAgain?.includes(m.mappingId) ?? false);
-  if (account.granted) return named ? 'again' : 'connected';
-  if (link.asksUntil != null && account.stopped && !named) return 'stopped';
-  return 'asks';
+/** What of an account decides it. */
+export type AskedAccount = Pick<PersonGrantAccount, 'granted' | 'stopped' | 'endedByItself' | 'migrations'>;
+
+export function whatALinkAsksOf(link: AskingLink, account: AskedAccount, now: Date = new Date()): AskOfAnAccount {
+  const theOneLink = link.asksUntil != null;
+  // A grant link's own life is its door's to check; the one link asks until its date.
+  const open = link.asksUntil == null || link.asksUntil.getTime() > now.getTime();
+  // Named on the link by a member's act, which the ask date ends too.
+  const named = open && account.migrations.some((m) => link.asksAgain?.includes(m.mappingId) ?? false);
+  if (account.granted) {
+    if (theOneLink && account.endedByItself) return 'ended';
+    return named ? 'again' : 'connected';
+  }
+  if (theOneLink && account.stopped && !named) return 'stopped';
+  return open ? 'asks' : 'closed';
 }
 
 /** Whether the link can be pressed for this account now. */
-export const aLinkAsksFor = (link: AskingLink, account: Parameters<typeof whatALinkAsksOf>[1]): boolean => {
-  const ask = whatALinkAsksOf(link, account);
-  return ask === 'asks' || ask === 'again';
+export const aLinkAsksFor = (link: AskingLink, account: AskedAccount, now: Date = new Date()): boolean => {
+  const ask = whatALinkAsksOf(link, account, now);
+  return ask === 'asks' || ask === 'again' || ask === 'ended';
 };
+
+/** Whether the one link's ask date has passed: it then shows only what it still asks for. */
+export const theAskDatePassed = (link: AskingLink, now: Date = new Date()): boolean =>
+  link.asksUntil != null && link.asksUntil.getTime() <= now.getTime();
 
 /**
  * What the page says on the card of an account the person stopped, where a
@@ -67,4 +83,11 @@ export const STOPPED_BY_YOU: Bilingual = {
   nlJe:
     'Je hebt het kopiëren voor dit account gestopt. Deze pagina vraagt er niets meer voor. ' +
     'Later toch verder? Vraag het de persoon die je de link stuurde.',
+};
+
+/** What a press is answered with for an account never connected, once the one link's ask date has passed. */
+export const ASK_DATE_PASSED: Bilingual = {
+  en: 'The date to connect through this link has passed. Ask the person who sent you the link to ask again.',
+  nl: 'De datum om via deze link te verbinden is voorbij. Vraag de persoon die u de link stuurde het opnieuw te vragen.',
+  nlJe: 'De datum om via deze link te verbinden is voorbij. Vraag de persoon die je de link stuurde het opnieuw te vragen.',
 };

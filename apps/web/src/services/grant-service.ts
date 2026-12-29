@@ -167,6 +167,10 @@ const PersonSubjectSchema = z.object({
         // On the one link, an account the person stopped themselves (workplan
         // 0176 T4, §8.4): no button, and `notReady` says why. Absent otherwise.
         stopped: z.literal(true).optional().catch(undefined),
+        // On the one link, an account whose connection stopped by itself: the
+        // link asks for it again by itself (§8.4), and the page says that,
+        // and not that anybody asks. Absent otherwise.
+        ended: z.literal(true).optional().catch(undefined),
         domains: z.array(Domain),
         scope: z.string().nullable(),
         readOnlyAtProvider: z.boolean(),

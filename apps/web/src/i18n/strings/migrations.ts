@@ -134,7 +134,7 @@ export const en = {
   // "Ok"): a destination is written to, never read, so "nothing reads" was
   // the wrong verb for one.
   'hub.grantWithdrawn': 'The person being migrated withdrew their permission on {date}, so this migration copies nothing.',
-  'hub.grantWithdrawn.next': 'Send them a new grant link if they agree to continue. Links are made per person: see Links below.',
+  'hub.grantWithdrawn.next': 'If they agree to continue, press Ask again on their link, or make them a new link. Links are per person: see Links below.',
   'hub.deletions.name': 'Deletions',
   'hub.deletions.blurb': 'Deleted in the old account and still in the new one. You decide for each item.',
   'hub.moves.name': 'Moves',
@@ -311,6 +311,13 @@ export const en = {
   'view.person.connect': 'Connect them now',
   'view.person.first.nothingToDo': 'You do not have to do anything now. You may close this page.',
   'view.person.first.renew': 'The connection to your {provider} account has stopped. {who} can send you a new link.',
+  // Under the one link, which asks for it again by itself (0176 T4, §8.4).
+  'view.person.first.renewHere':
+    'The connection to your {provider} account has stopped. You can connect it again on this page.',
+  'view.person.again.one': '1 account must be connected again.',
+  'view.person.again': '{n} accounts must be connected again.',
+  'view.person.connectAgain.one': 'Connect it again',
+  'view.person.connectAgain': 'Connect them again',
   'view.person.first.stopped': 'Copying has stopped.',
   'view.refresh.at': 'Last updated at {time}. This page refreshes by itself.',
   'view.refresh.failed': 'Last updated at {time}. Refreshing did not work just now.',
@@ -742,7 +749,7 @@ export const nl: Record<keyof typeof en, string> = {
   'hub.grantWithdrawn':
     'De persoon van wie het account is, heeft op {date} de toegang ingetrokken, dus deze migratie kopieert niets meer.',
   'hub.grantWithdrawn.next':
-    'Stuur een nieuwe toegangslink als die persoon akkoord is om verder te gaan. Links worden per persoon gemaakt: zie Links hieronder.',
+    'Is die persoon akkoord om verder te gaan? Kies dan Opnieuw vragen bij de link van die persoon, of maak een nieuwe link. Links zijn per persoon: zie Links hieronder.',
   'hub.deletions.name': 'Verwijderingen',
   'hub.deletions.blurb':
     'Wat in het oude account is verwijderd en nog in het nieuwe staat. U beslist per item.',
@@ -867,6 +874,12 @@ export const nl: Record<keyof typeof en, string> = {
   'view.person.connect': 'Nu verbinden',
   'view.person.first.nothingToDo': 'U hoeft nu niets te doen. U mag deze pagina sluiten.',
   'view.person.first.renew': 'De verbinding met uw {provider}-account is gestopt. {who} kan u een nieuwe link sturen.',
+  'view.person.first.renewHere':
+    'De verbinding met uw {provider}-account is gestopt. U kunt het op deze pagina opnieuw verbinden.',
+  'view.person.again.one': '1 account moet opnieuw worden verbonden.',
+  'view.person.again': '{n} accounts moeten opnieuw worden verbonden.',
+  'view.person.connectAgain.one': 'Opnieuw verbinden',
+  'view.person.connectAgain': 'Opnieuw verbinden',
   'view.person.first.stopped': 'Het kopiëren is gestopt.',
   'view.refresh.at': 'Bijgewerkt om {time}. Deze pagina ververst vanzelf.',
   'view.refresh.failed': 'Bijgewerkt om {time}. Verversen lukte zojuist niet.',

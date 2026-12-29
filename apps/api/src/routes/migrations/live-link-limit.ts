@@ -20,11 +20,14 @@ import { sql } from 'drizzle-orm';
 import { countLiveGrantLinks } from '@openmig/ledger';
 import type { PgDatabase } from '@openmig/ledger/db';
 import {
+  askAgainThroughPersonLink,
   countLivePersonGrantLinks,
   issuePersonLink,
   lastDayOf,
   liveGrantLinkLimit,
+  onePersonLinkAsksNow,
   type LiveLinkLimit,
+  type OneLinkChanged,
 } from '@openmig/managed';
 
 /**
@@ -73,6 +76,29 @@ export async function issuePersonLinkWithinTheLimit(
     if (live >= allowed.limit) return { kind: 'at_the_limit', live, allowed };
   }
   return { kind: 'issued', issued: await issuePersonLink(db, input) };
+}
+
+/** What a member's *Ask again* came to: the link's new dates, why nothing changed, or the limit. */
+export type AskAgainOutcome = OneLinkChanged | { readonly kind: 'at_the_limit'; readonly live: number; readonly allowed: LiveLinkLimit };
+
+/**
+ * A member's *Ask again* on a person's one link (workplan 0176 §8.4), within
+ * the limit. A link that still asks counts already, and asking on is no new
+ * link. One whose ask date has passed counts again from this press, so it is
+ * held to the limit as a new link that asks would be, under the same lock.
+ */
+export async function askAgainWithinTheLimit(
+  db: PgDatabase,
+  input: Parameters<typeof askAgainThroughPersonLink>[1],
+): Promise<AskAgainOutcome> {
+  await db.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`grant-links:${input.tenantId}`}, 0))`);
+  const asksNow = await onePersonLinkAsksNow(db, input);
+  if (asksNow === false) {
+    const live = await liveGrantLinks(db, input.tenantId);
+    const allowed = await liveGrantLinkLimit(db, input.tenantId);
+    if (live >= allowed.limit) return { kind: 'at_the_limit', live, allowed };
+  }
+  return askAgainThroughPersonLink(db, input);
 }
 
 /**

@@ -536,7 +536,7 @@ export const en = {
   'connections.waitingForSignIn': 'Waiting for {person}: they sign in themselves, with their grant link.',
   // A destination the person connected themselves (0174 §4.3, D6): the
   // rotation door's own sentence (`connectedByThemselves`), word for word.
-  'connections.connectedBy': '{person} connected this account themselves. Make them a new grant link to change it.',
+  'connections.connectedBy': '{person} connected this account themselves. If the connection stops, they connect it again through their own link.',
   'connections.testing': 'Testing…',
   // A connection serves migrations, not mailboxes (owner remark 2026-09-02:
   // Dropbox is files, a Google account is four faces) — and none yet is a
@@ -566,7 +566,7 @@ export const en = {
   // row has no *Reconnect*, and the sentence above named one. A new link asks
   // them again.
   'connections.standing.authExpired.theirs':
-    'The sign-in to this account has ended. Make {person} a new grant link. After they sign in, the migration carries on where it stopped, and nothing is lost.',
+    'The sign-in to this account has ended. Tell {person} to open their own link and sign in again there. If that does not work, make them a new link. After they sign in, the migration carries on where it stopped, and nothing is lost.',
   // What a probe FOUND, rendered from its outcome code (workplan 0080).
   // Ours, so translated; the provider's own refusal is never in here — it
   // renders verbatim, because that string is what you paste into their
@@ -1250,7 +1250,7 @@ export const nl: Record<keyof typeof en, string> = {
   'connections.test': 'Testen',
   'connections.waitingFor': 'Wacht op {person}: die typt het wachtwoord zelf, met de toegangslink.',
   'connections.waitingForSignIn': 'Wacht op {person}: die meldt zich zelf aan, met de toegangslink.',
-  'connections.connectedBy': '{person} heeft dit account zelf verbonden. Maak een nieuwe toegangslink voor {person} om het te wijzigen.',
+  'connections.connectedBy': '{person} heeft dit account zelf verbonden. Stopt de verbinding, dan verbindt {person} het opnieuw via de eigen link.',
   'connections.testing': 'Bezig met testen…',
   'connections.usedBy.one': 'Gebruikt door 1 migratie',
   'connections.usedBy.other': 'Gebruikt door {count} migraties',
@@ -1265,7 +1265,7 @@ export const nl: Record<keyof typeof en, string> = {
   'connections.standing.authExpired':
     'De verbinding met dit account is verlopen. Druk hier op {button}. De migratie gaat dan verder waar die was gebleven. Er gaat niets verloren.',
   'connections.standing.authExpired.theirs':
-    'De aanmelding bij dit account is beëindigd. Maak een nieuwe toegangslink voor {person}. Na het aanmelden gaat de migratie verder waar die was gebleven. Er gaat niets verloren.',
+    'De aanmelding bij dit account is beëindigd. Vertel {person} dat de eigen link weer open moet. Daar meldt {person} zich opnieuw aan. Lukt dat niet, maak dan een nieuwe link voor {person}. Na het aanmelden gaat de migratie verder waar die was gebleven. Er gaat niets verloren.',
   'probe.connected': 'Verbonden.',
   'probe.connectedSession': 'Verbonden.',
   'probe.targetStatus': 'De server op {url} antwoordde {status}.',

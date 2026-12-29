@@ -284,7 +284,9 @@ const CHECKS_BY_FILE: Readonly<Record<string, number>> = {
   // Issuing a PERSON'S grant link (0153 T5 (b)): the member's door to what
   // that person's consent stores (`person-grant-ending.ts` and `grant-ending.ts`,
   // below). Since 2026-10-03 it is the only grant link issued.
-  'routes/person-link-routes.ts': 1,
+  // And asking again on the link a person has (0176 T4, §8.4): the same door
+  // to the same consent, opened a second time, so it asks the same.
+  'routes/person-link-routes.ts': 2,
 };
 
 /**

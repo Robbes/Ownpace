@@ -512,8 +512,8 @@ describe('an account a person connected themselves', () => {
     // The rotation door in the one shape too (0182 T3): its Dutch kept, as `messageNl`.
     expect(rotated.body).toEqual({
       error: 'connected_by_the_person',
-      message: 'Anna connected this account themselves. Make them a new grant link to change it.',
-      messageNl: 'Anna heeft dit account zelf verbonden. Maak een nieuwe toegangslink voor Anna om het te wijzigen.',
+      message: 'Anna connected this account themselves. If the connection stops, they connect it again through their own link.',
+      messageNl: 'Anna heeft dit account zelf verbonden. Stopt de verbinding, dan verbindt Anna het opnieuw via de eigen link.',
     });
     expect(await storedCreds(ANNAS_CIRRUX)).toEqual(before);
     const drive = await request(app).post('/api/migrations/cirrux/authorize').send({ connectionId: ANNAS_CIRRUX });
@@ -521,8 +521,8 @@ describe('an account a person connected themselves', () => {
     // The Cirrux door in the one shape (0182 T3): the same sentences, as `message` and `messageNl`.
     expect(drive.body).toEqual({
       error: 'connected_by_the_person',
-      message: 'Anna connected this account themselves. Make them a new grant link to change it.',
-      messageNl: 'Anna heeft dit account zelf verbonden. Maak een nieuwe toegangslink voor Anna om het te wijzigen.',
+      message: 'Anna connected this account themselves. If the connection stops, they connect it again through their own link.',
+      messageNl: 'Anna heeft dit account zelf verbonden. Stopt de verbinding, dan verbindt Anna het opnieuw via de eigen link.',
     });
   });
 });

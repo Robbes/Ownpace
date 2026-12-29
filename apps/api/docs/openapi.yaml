@@ -7849,6 +7849,14 @@ paths:
                   asksAgain:
                     type: boolean
                     description: A link that asks, made while every account of the person's was connected, which asks each again.
+                  asksNothing:
+                    type: boolean
+                    enum: [true]
+                    description: |
+                      The one link only. Present, and true, when it was made while every
+                      account of the person's was connected: it asks nothing now and is
+                      their page. A connection that stops by itself is asked for again by
+                      the link itself (workplan 0176 T4, §8.4). Absent otherwise.
                   asksAfterAStop:
                     type: boolean
                     enum: [true]
@@ -7963,6 +7971,93 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/people/{personId}/links/{linkId}/ask-again:
+    parameters:
+      - $ref: '#/components/parameters/PersonId'
+      - { name: linkId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Grant links]
+      summary: Ask again, on the person's own link
+      description: |
+        A member's press (workplan 0176 T4, §8.4; ADR-0035). The person keeps
+        the address they have. From this press, for thirty days, their one
+        link asks for each account that is not connected: one never
+        connected, and one they stopped themselves, which a page never asks
+        for by itself. An account that is connected is not asked while
+        another waits. One whose connection stopped by itself is asked for by
+        the link itself, with no press. When every account is connected, the
+        press asks for each again (`asksEachAgain`): a connection can stop
+        working before a pass has seen it fail. The page is taken along where it would end
+        before the thirty days are over.
+
+        Held to what making a link that asks is held to: owner or admin, the
+        texts accepted, and the limit on live links where the link no longer
+        counted. Only the one link: a grant link or a progress link sent
+        before answers `409` `not_the_one_link`. Nothing is sent to anybody.
+        Managed only.
+      responses:
+        '200':
+          description: The link asks again.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, asksUntil, expiresAt, asks]
+                properties:
+                  id: { type: string, format: uuid }
+                  asksUntil: { type: string, format: date-time, description: Until when it asks now. }
+                  expiresAt: { type: string, format: date-time, description: When its page ends. }
+                  asks:
+                    type: integer
+                    description: For how many of the person's accounts its button can be pressed now.
+                  asksEachAgain:
+                    type: boolean
+                    enum: [true]
+                    description: Present, and true, when every account was connected, so each is asked for again.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: |
+            `not_the_one_link`, `grant_links_at_limit`, or `conditions_not_accepted`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/people/{personId}/links/{linkId}/extend:
+    parameters:
+      - $ref: '#/components/parameters/PersonId'
+      - { name: linkId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Grant links]
+      summary: Extend the page of a person's one link
+      description: |
+        A member's press (workplan 0176 T4, §8.2): a member can extend the
+        page's date, and a link never extends itself. The page then works for
+        ninety days from the press, and never ends sooner than it already
+        did. Until when the link asks is left as it is. Only the one link.
+        Managed only.
+      responses:
+        '200':
+          description: The page's dates now.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, asksUntil, expiresAt]
+                properties:
+                  id: { type: string, format: uuid }
+                  asksUntil: { type: string, format: date-time }
+                  expiresAt: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`not_the_one_link`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /api/people/{personId}/awaiting-grant:
     parameters:
@@ -13058,6 +13153,17 @@ components:
                   connected and how many are left. Never on a destination's
                   password card, which is answered on the page itself. The
                   server's own record and clock. Absent otherwise.
+              ended:
+                type: boolean
+                enum: [true]
+                description: |
+                  Present, and true, on the one link, for an account the person
+                  connected whose connection has stopped by itself since
+                  (workplan 0176 T4, §8.4): a pass failed because the sign-in
+                  ended, on this account's side. `again` is true with it, and
+                  the link asks for it for as long as its page lives. Past the
+                  ask date the page lists these accounts and no other. Absent
+                  otherwise.
               stopped:
                 type: boolean
                 enum: [true]
@@ -13293,11 +13399,19 @@ components:
             person's accounts its button can be pressed now. The page shows
             the steps that ask while `accounts` is above 0, and the progress
             otherwise. Absent on a page that asks nothing: one made before the
-            one link, and the one link after its ask date.
+            one link, and the one link after its ask date. But a connection of
+            the person's that stopped by itself is asked for again for as long
+            as the page lives (workplan 0176 §8.4): then this is present past
+            the ask date too, and `until` is when the page ends.
           required: [until, accounts]
           properties:
             until: { type: string, format: date-time }
             accounts: { type: integer }
+            again:
+              type: integer
+              description: |
+                How many of `accounts` are connected and asked for again: named
+                on the link by a member, or stopped by itself. Absent when none.
         accounts:
           type: array
           items:

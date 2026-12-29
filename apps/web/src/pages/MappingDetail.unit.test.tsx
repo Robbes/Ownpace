@@ -464,7 +464,7 @@ describe('a grant the person took back (0108 T8 (c))', () => {
     // One verb for a source and a destination alike (the owner, 2026-11-25).
     expect(screen.getByText(/so this migration copies nothing\.$/)).toBeInTheDocument();
     expect(screen.queryByText(/Nothing reads/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Send them a new grant link if they agree to continue\. Links are made per person: see Links below/)).toBeInTheDocument();
+    expect(screen.getByText(/If they agree to continue, press Ask again on their link, or make them a new link\. Links are per person: see Links below/)).toBeInTheDocument();
   });
 
   it('says nothing about a migration whose grant stands', async () => {

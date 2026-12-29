@@ -4,9 +4,38 @@
 
 ## Status — 2026-12-29 (update this block at the end of every session)
 
+**2026-12-29, after that: the other half of T4. The link asks again on the same address,
+#2656** (`claude/0176-step-c-the-link-asks-again`). It stands on the first part, which is
+merged. It adds no migration. The owner wants both parts in alpha.54 (2026-12-29: *"2 and 3: Add
+those both in the alpha"*).
+
+- **By itself, when a connection stopped by itself** (§8.4, D4 (a)). A pass that failed because
+  the sign-in ended (`auth_expired`), on the side the pass named, after the person gave it,
+  makes that account *ended* (`person-grant-subject.ts`). The person's link then asks for it
+  again, for as long as its page lives, and their page says the connection has stopped and is
+  mended there. Past the ask date the half that asks shows such an account and no other. Never
+  for an account the organisation connected, and never where the pass could not tell the side.
+- ***Ask again*, a member's press on the same link** (§8.4, §15's words): thirty days, for what
+  was never connected and for what the person stopped. When every account is connected it asks
+  for each again, which is where managed migration 0036's rule went for the one link. Held to
+  the role, the texts and the limit.
+- **A member can extend the page** (§8.2), to ninety days from the press.
+- **A new one link made while every account is connected asks nothing**, and says so.
+- **Seven sentences that told a member to make a new grant link** send the person to their own
+  link first: on Accounts (two), on a person's card, on a migration's page, the refusal of
+  Start and of a new password, and the mail about a connection that ended. None says that the
+  link asks *by itself*. A link sent before the one link does not, so each says what to do when
+  opening it does not help: make a new link.
+- The doors that ask take the one link for as long as it lives. What it asks for is decided
+  account by account, by one rule (`what-a-link-asks.ts`): asks, again, ended, connected,
+  stopped, closed.
+
+**Still not built of step C:** T5's window on a stop, the integration proof of §16, and the
+texts of §22.4 on the site, in the guides and in the legal texts.
+
 **2026-12-29: step C, the first part of T4. One link that asks and is then the person's page,
-#2655** (`claude/0176-step-c-one-link-for-the-whole-journey`). Not merged: it adds managed
-migration 0082, so its managed E2E is the owner's to run.
+#2655** (`claude/0176-step-c-one-link-for-the-whole-journey`). It is merged, on 2026-12-29
+(`aa78fd256`). It adds managed migration 0082, so its managed E2E ran first, on the owner's side.
 
 - **The record first** (§23.3): ADR-0035 amended, *One link for the whole journey* under
   decision 2, its third and fourth operative bullets, its log, and `OPERATIVE.md` by its script.
@@ -37,15 +66,11 @@ migration 0082, so its managed E2E is the owner's to run.
   and `docs/google-workspace-setup.md`. The owner's runbook makes and opens the one link in
   Stage 8's steps 5 and 6. The guides' other words follow with the texts (§22.4).
 
-**Not built with it, and so step C is not done.** T4's other half: asking again **by itself**
-when a connection stopped by itself, the member's *Ask again* on the same link, and a member
-extending the page's date (§8.4). Until then a link made while every account is connected asks
-each again, as a grant link made then did, and a sign-in that ended is answered by a new link.
-T5's window on a stop. The integration proof of §16 for the one link. And the texts of §22.4:
-the guides, the site, the tester guide and the three legal texts still say two links or *spent*
-in places, and thirteen sentences on the member's screens still say *grant link* for the link
-that is now made as *a link*. `docs/grant-links.md` is brought along. The privacy text waits for
-the owner's yes (§14).
+**Not built with it.** T4's other half, which is the entry above. T5's window on a stop. The
+integration proof of §16 for the one link. And the texts of §22.4: the guides, the site, the
+tester guide and the three legal texts still say two links or *spent* in places, and sentences
+on the member's screens still say *grant link* for the link that is now made as *a link*.
+`docs/grant-links.md` is brought along. The privacy text waits for the owner's yes (§14).
 
 **For the owner to read:** the sentences are listed in the pull request. Three choices of mine
 are there too: the word on the button (*Create link* / *Link maken*), what a new link does after
@@ -422,7 +447,7 @@ only what it names. T13 and T14 are answered. T16 holds the website's three deci
 | T1 The link page in steps: who asks, the accounts, what to have ready, what Google shows | builder | ✅ **Merged** with step A, #2180 (`fdff4256`, 2026-11-26), in alpha.21; *Everything on one page* (D15 (a)) with #2189 (`deae2a1f`, 2026-11-26) | §5, §21.4. No schema. L. Every rule today's page keeps stays (§5.7). |
 | T2 The words, EN and NL, and the glossary rows they change | builder | ✅ **Merged** with step A, #2180 (`fdff4256`, 2026-11-26), in alpha.21 | §6, §15, §21.3. D1 and D2 are answered: *kopiëren*, and *Stop copying*. L, where it was M: 23 sentences, ten shared ones, and the tests that pin them. |
 | T3 Who asks: a name, a relation, and a number to check | builder | ✅ **Merged** with step B, #2196 (`b0f1e140`, 2026-11-27), in alpha.21; no relation kept (D7 reversed, Status) | §7. A managed migration. M. D7 and D11 are answered. |
-| T4 One link: it asks, and afterwards it is the person's page | builder | 🔄 First part **built**, #2655, not merged (managed 0082: the owner's E2E): one row and one address, the page, the member's one section, and the link holds back after a person's own stop. Asking again by itself, *Ask again* and extending the page are not built | §8. ADR-0035 amended first (2026-12-29). A managed migration. L. D4 and D5 are answered. |
+| T4 One link: it asks, and afterwards it is the person's page | builder | 🔄 **Built** in two parts. ✅ #2655, **merged** 2026-12-29 (`aa78fd256`; managed 0082, after its managed E2E): one row and one address, the page, the member's one section, and the link holds back after a person's own stop. #2656, on top of it, not merged: asking again by itself, *Ask again* and extending the page | §8. ADR-0035 amended first (2026-12-29). A managed migration. L. D4 and D5 are answered. |
 | T5 Stopping: its own screen, two equal answers, and ten minutes to take it back | builder | 🔄 First half **merged** with step A, #2180 (`fdff4256`, 2026-11-26), in alpha.21; the second half is step C's, not built | §9. First half (the screen) in step A; second half (the window) needs a ledger migration. L. D2 and D6 are answered; the lawyer reads the window before anybody outside the Alpha gets it. |
 | T6 The progress page: nothing to do, how far, how long | builder | ✅ **Merged**: step A's half with #2180 (`fdff4256`, 2026-11-26), step B's with #2196 (`b0f1e140`, 2026-11-27); both in alpha.21 | §10, §21.4. The total is there since 0154. Step A: the first line, the words, no price, the refresh. Step B: who can open the copy and the sender, two additions to the server's answer. M. |
 | T7 *Je* or *u*, and the page's language, chosen per person | builder | ✅ **Merged** with step B, #2196 (`b0f1e140`, 2026-11-27), in alpha.21, the *je* twins of #2188 merged into it | §11. After T2, so each sentence is written once. A managed migration. L. D8 is answered: per person. |

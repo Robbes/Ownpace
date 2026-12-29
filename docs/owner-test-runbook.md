@@ -507,10 +507,15 @@ one of them.
    person's page, under *Een link voor …* / *A link for …*, choose how long the person can
    connect and press *Link maken* / *Create link* ([`grant-links.md`](./grant-links.md),
    *Issuing one*).
+   Keep the link's address for the steps below and for the phones: it is shown once.
    **Expect:** the box with the link names two dates: until when the person can connect, and
-   until when the page works. The link's address is `/link/<link>`.
-6. **Connecting through the link, and the page after it (A only).** A's account was connected
-   in step 2, so a link made now asks for it again.
+   until when the page works. The link's address is `/link/<link>`. The account was connected
+   in step 2, so the box also says that the link asks nothing now (*"Elk account van … is
+   verbonden. De link vraagt nu dus niets."* / *"Every account of … is connected, so the link
+   asks nothing now."*).
+6. **Asking again, connecting through the link, and the page after it (A only).** On the
+   link's row press *Opnieuw vragen* / *Ask again*. **Expect:** the line under it says that the
+   link asks for each account again, for 30 days.
    - Open it in a private window, answer the page's first question, open the account's step,
      press the button that signs in with Google, and at Google sign in with the second Google
      account (*Before you start*).
@@ -682,11 +687,11 @@ The steps, on each phone:
    (T3 (a)). The six screens are *Voor wie?*, *Welk account verlaat u?*,
    *Wat wilt u migreren?*, *Uw accounts verbinden*, *Waar gaat het naartoe?* and
    *Controleren, dan starten*. The wizard's four steps retired with it (0153 D5).
-6. For each app on each phone, make a fresh link on the person's page (Stage 8's step 5,
-   *Link maken*). The account is connected, so a link made now asks for it again, which is what
+6. For each app on each phone, press *Opnieuw vragen* on the person's link (Stage 8's step 6).
+   The account is connected, so the link asks for it again only after that press, which is what
    this step needs. A link that was connected through shows the person's own page from then on.
-   Send it to the phone in that app, one in WhatsApp and one in your mail app, and open it from
-   there.
+   Send the same link to the phone in that app, one in WhatsApp and one in your mail app, and
+   open it from there.
    **Expect:** the link's page, Google's return and the page after it are all in Dutch (T6), and
    that last page fits the screen (#1137). Each app's browser goes in the table below.
 7. Open the same link once more.
