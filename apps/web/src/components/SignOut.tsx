@@ -26,6 +26,12 @@
  * because that address carries the token as `id_token_hint`. And a sign-out
  * that cannot reach the API shows the browser's own error, rather than a
  * sign-in page that says signed out over a cookie still live.
+ *
+ * AND WHAT WAS TYPED IN *START A MIGRATION* GOES (workplan 0189 T18; the owner,
+ * 2026-12-29: *"forget the Start a migration answers at sign out"*). The flow
+ * keeps its answers in the tab, a name and accounts' addresses among them. Only
+ * here: a sign-in that ends by itself brings the person back to the page, and
+ * `useSignInAgain` does too, so there the answers stay.
  */
 
 import React from 'react';
@@ -33,12 +39,14 @@ import { useAuthStore } from '../stores/auth-store.ts';
 import { leaveForIssuer } from '../services/oidc.ts';
 import { signOutAddress } from '../services/session.ts';
 import { forgetThePage, keepThePage } from '../services/sign-in-ended.ts';
+import { forgetKept } from '../pages/start-kept.ts';
 
 export function useSignOut(): () => void {
   const logout = useAuthStore((s) => s.logout);
   return React.useCallback(() => {
     // Signed out on purpose: the sign-in page does not say that it ended.
     forgetThePage();
+    forgetKept();
     logout();
     leaveForIssuer(signOutAddress());
   }, [logout]);

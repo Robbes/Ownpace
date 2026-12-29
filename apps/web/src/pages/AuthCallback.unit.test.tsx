@@ -364,6 +364,18 @@ describe('the page that stays, reloaded or come back to', () => {
     expect(navigateMock).not.toHaveBeenCalled();
   });
 
+  it('and so for a page loaded again, which has a sign-in’s mark and nobody’s name (0189 T18)', async () => {
+    signedInNowhere();
+    useAuthStore.setState({ isAuthenticated: false, user: null, tenantId: null });
+    fetchMeSignedInMock.mockResolvedValue(NOWHERE);
+
+    renderCallback(Passthrough, BARE);
+
+    expect(await screen.findByRole('heading', nowhere)).toBeInTheDocument();
+    expect(completeSignInMock).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().user).toMatchObject({ id: NOWHERE.userId, email: NOWHERE.email });
+  });
+
   it('takes somebody let in meanwhile on, with where they belong', async () => {
     signedInNowhere();
     fetchMeSignedInMock.mockResolvedValue(LET_IN);

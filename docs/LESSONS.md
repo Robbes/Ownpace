@@ -1219,6 +1219,10 @@ reading a file drops off its entry by itself.
 
 - [leaving-pages-say-what-the-app-says](../scripts/leaving-pages-say-what-the-app-says.unit.test.ts) — THE LEAVING… PAGES SAY WHAT THE APP SAYS (workplan 0152 T5).
 
+### `apps/web/src/services/sign-in-ended.ts`
+
+- [the-privacy-text-names-the-sign-in-cookie](../scripts/the-privacy-text-names-the-sign-in-cookie.unit.test.ts) — THE PRIVACY TEXT NAMES THE SIGN-IN COOKIE, AND THE CODE SETS NO OTHER (workplan 0158 T2).
+
 ### `apps/web/src/services/stage.ts`
 
 - [an-alpha-both-halves-know-about](../scripts/an-alpha-both-halves-know-about.unit.test.ts) — AN ALPHA BOTH HALVES KNOW ABOUT (workplan 0131 T1).
@@ -1245,6 +1249,10 @@ reading a file drops off its entry by itself.
 - [a-sentence-two-files-must-agree-on](../scripts/a-sentence-two-files-must-agree-on.unit.test.ts) — A SENTENCE TWO FILES MUST AGREE ON, AND NOTHING MADE THEM.
 
 ### `apps/web/src/stores/auth-store.ts`
+
+- [the-privacy-text-names-the-sign-in-cookie](../scripts/the-privacy-text-names-the-sign-in-cookie.unit.test.ts) — THE PRIVACY TEXT NAMES THE SIGN-IN COOKIE, AND THE CODE SETS NO OTHER (workplan 0158 T2).
+
+### `apps/web/src/stores/last-signed-in.ts`
 
 - [the-privacy-text-names-the-sign-in-cookie](../scripts/the-privacy-text-names-the-sign-in-cookie.unit.test.ts) — THE PRIVACY TEXT NAMES THE SIGN-IN COOKIE, AND THE CODE SETS NO OTHER (workplan 0158 T2).
 
@@ -3493,6 +3501,10 @@ reading a file drops off its entry by itself.
 ### `packages/managed/src/vies.ts`
 
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
+
+### `packages/managed/src/who-invited-leaves-with-its-member.ts`
+
+- [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
 
 ### `packages/orchestration/src/account-qualification.ts`
 
@@ -9318,6 +9330,7 @@ Reads:
 - `packages/managed/src/gift-store.ts`
 - `packages/managed/src/links-a-removed-member-made.ts`
 - `packages/managed/src/offboarding.ts`
+- `packages/managed/src/who-invited-leaves-with-its-member.ts`
 - `packages/scheduler/src/pg-boss/job-runner.ts`
 - `scripts/sast-guard-source.ts`
 
@@ -9623,7 +9636,9 @@ Reads:
 
 - `apps/api/src/routes/session.ts`
 - `apps/api/src/session-cookie.ts`
+- `apps/web/src/services/sign-in-ended.ts`
 - `apps/web/src/stores/auth-store.ts`
+- `apps/web/src/stores/last-signed-in.ts`
 - `site/legal/privacy.md`
 - `site/legal/privacy.nl.md`
 - `test/ui/managed-ui.ui.test.ts`

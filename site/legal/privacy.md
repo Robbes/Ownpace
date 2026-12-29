@@ -7,6 +7,17 @@
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
 
+  Still 1.0, edited in place on 2026-12-29 a third time, on the owner's word that day (workplan
+  0189 T18, small finding i). §4.6 said that everybody you invite gets a mail that says who
+  invited them. Since that day the page where they answer says it too: the address the inviter
+  signs in with, and before it the name they gave on the Team page where they gave one. The
+  review proposed one sentence for it, and the owner answered: "Yes, start the run, merge 2646
+  and add the sentence" (2646 is the pull request that built the page). So §4.6 gains "The page
+  where they answer says it too." and the Dutch "Op de pagina waar ze antwoorden staat het
+  ook.", and the list under the header says so in its line for that day. What is kept for it
+  stands on the open invitation alone, and goes when the invitation is answered or the member
+  who invited is removed. ACCEPTED_WORDS re-pins both files under 1.0.
+
   Still 1.0, edited in place on 2026-12-29 once more, on the owner's word that day (workplan
   0189 T18, small finding o). The words of this policy changed under 1.0 on five days after the
   launch of 2026-12-22, and the page said so nowhere: somebody who accepted it on the 22nd could
@@ -945,7 +956,8 @@
 - **2026-12-28.** §4.4 says *plan* where it used another word for the same thing. In §1, under
   the contact address, the sentence about who reads your message is gone.
 - **2026-12-29.** §4.6 names both places where you give a name and a phone number of your own.
-  This list is new.
+  It also says that the page where somebody answers an invitation says who invited them, as the
+  mail does. This list is new.
 
 > **If you run Ownpace yourself**, this policy does not apply to you and there is nothing for
 > us to state: the software runs on your infrastructure, your data never reaches us, and we
@@ -1350,8 +1362,9 @@ A migration touches people who never signed up with us. This is what we hold abo
   It is part of the count (§4.3), and goes with it.
 - **People you invite** into your organisation: their address, their role, and whether they
   joined. Each gets an email from support@ownpace.eu that says who invited them to which
-  organisation and where to sign in, and again only if you choose to send it again. A copy of
-  each such email stays in our support mailbox for as long as §9 says (§4.5).
+  organisation and where to sign in, and again only if you choose to send it again. The page
+  where they answer says it too. A copy of each such email stays in our support mailbox for as
+  long as §9 says (§4.5).
 - **The addresses that change.** When you tell us that an address moves to a new one, for you or
   someone moving with you, we keep both addresses, whose address it is, who added the change, who
   confirmed it, and who applied it to copies already made. We use them only to correct those

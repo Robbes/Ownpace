@@ -72,6 +72,12 @@ export interface Invitation {
    * own that holds nothing (2026-12-24): the page says so before *Join*.
    */
   readonly joining?: 'leavesOwn';
+  /**
+   * Who invited (workplan 0189 T18, small finding i): the address they sign
+   * in with, and the name they gave where they gave one. Absent for an
+   * invitation made before the server kept it: the page names nobody.
+   */
+  readonly invitedBy?: { readonly email: string; readonly name?: string };
 }
 
 /**
@@ -140,6 +146,8 @@ export function signOutAddress(): string {
 export async function fetchMe(): Promise<Me> {
   // `signInClient`, NOT `apiClient`: a 401 has to reach AuthCallback so it can
   // say why, rather than send the page to /login first. The cookie goes by itself.
+  // And it names no page's person, so it is also how a page asks who this browser
+  // is signed in as, whoever that is (`WhoIsSignedIn.tsx`, `SomebodyElse.tsx`).
   const response = await signInClient.get<Me>('/me');
   return response.data;
 }

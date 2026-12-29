@@ -305,6 +305,19 @@ export const tenantMember = pgTable(
      */
     displayName: text('display_name'),
     phone: text('phone'),
+    /**
+     * On an OPEN invitation: who invited, as the page where it is answered
+     * says it (workplan 0189 T18, small finding i; managed migration 0081).
+     * The inviter's sign-in address, and the name they gave on the Team page
+     * where they gave one: a copy on the invitation's own row, because the
+     * invited person may read no row but that one. Written when the
+     * invitation is made and when it is sent again; emptied when it is
+     * answered, and when the member who invited is removed. Each held to a
+     * shape (`whoInvitedFrom`) and by the migration's CHECKs, with no name
+     * without an address. NULL: the page names nobody.
+     */
+    invitedByEmail: text('invited_by_email'),
+    invitedByName: text('invited_by_name'),
   },
   (t) => [
     index('ix_tenant_member_tenant').on(t.tenantId),

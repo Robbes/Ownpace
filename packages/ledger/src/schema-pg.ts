@@ -291,6 +291,18 @@ export const mailboxMapping = pgTable(
      */
     grantWithdrawnAt: timestamp('grant_withdrawn_at', { withTimezone: true }),
     /**
+     * What the provider recorded for the grant on `source_secret_ref`, and
+     * when the person gave it (migration 0080, workplan 0189 T15, F24): the
+     * two facts a person's own page says of the access they gave, kept where
+     * the token is kept. The permission is one of the ending's three words
+     * (`RecordedPermission`, `@openmig/shared`), written by a sign-in through
+     * a link; a password typed on a link writes when, and no permission.
+     * Both are emptied with the token when the access is taken back. NULL is
+     * not known, and a page then says nothing of it.
+     */
+    sourceGrantPermission: text('source_grant_permission'),
+    sourceGrantedAt: timestamp('source_granted_at', { withTimezone: true }),
+    /**
      * The mapping's throttle choice (migration 0017) — same shape and same
      * shared parser as the appliance's `throttleConfig`. NULL = no throttling.
      */

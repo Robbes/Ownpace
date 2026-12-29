@@ -5,8 +5,8 @@
  * API's refusal of somebody else's page. The calls that start, read and end a
  * sign-in say nothing: they are about whoever signs in. Nor does a link's.
  *
- * And `last-signed-in.ts` reads what the store writes: whoever signed in last
- * in any tab, nobody, or not known, which is neither.
+ * And `last-signed-in.ts` reads what the store writes: the mark of the last
+ * sign-in in any tab, nobody, or not known, which is neither.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
@@ -94,9 +94,10 @@ it('the calls about a sign-in, and a link’s, say nothing of whose page it is',
   ]);
 });
 
-describe('who signed in last in this browser', () => {
-  it('is whoever the store wrote, and nobody once they signed out', () => {
-    expect(lastSignedIn()).toEqual({ id: MARIEKE.id, email: MARIEKE.email });
+describe('the last sign-in in this browser', () => {
+  it('is the mark the store wrote, and nobody once they signed out', () => {
+    expect(lastSignedIn()).toBe(useAuthStore.getState().signIn);
+    expect(lastSignedIn()).toMatch(/^[0-9a-f]{32}$/);
     useAuthStore.getState().logout();
     expect(lastSignedIn()).toBeNull();
     localStorage.clear();
@@ -104,13 +105,18 @@ describe('who signed in last in this browser', () => {
   });
 
   it('is not known where it cannot be read, which is not nobody', () => {
-    for (const kept of ['not json', '{"state":{"user":{"id":7,"email":"m@example.org"}}}', '{"state":{"user":{"id":"sub"}}}']) {
-      localStorage.setItem(KEPT_SIGN_IN, kept);
-      expect(lastSignedIn(), kept).toBeUndefined();
-    }
+    localStorage.setItem(KEPT_SIGN_IN, 'not json');
+    expect(lastSignedIn()).toBeUndefined();
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('refused');
     });
     expect(lastSignedIn()).toBeUndefined();
+  });
+
+  it('is a mark of no sign-in where a tab on an older version wrote the record, so it is asked about', () => {
+    for (const kept of ['{"state":{"user":{"id":"sub","email":"m@example.org"}},"version":1}', '{"state":{"user":null}}', '{}', '{"state":{"signIn":7}}']) {
+      localStorage.setItem(KEPT_SIGN_IN, kept);
+      expect(lastSignedIn(), kept).toBe('');
+    }
   });
 });

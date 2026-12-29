@@ -42,6 +42,17 @@
  * was, encrypted again through `SecretStore`, the one credential store
  * (ADR-0037). No token is logged, and no error text that could carry a
  * query's parameters.
+ *
+ * ## It is the same grant, so what was recorded of it stays
+ *
+ * A migration's row keeps beside the token what the provider recorded for
+ * the grant and when the person gave it (ledger 0080; workplan 0189 T15),
+ * and the person's own page says the first. The database empties both when a
+ * statement replaces the token and names neither: that is how a build from
+ * before those columns stores a NEW sign-in, and the two cannot be told
+ * apart by the statement. A rotation is the same grant under a new token, so
+ * both are read under the row's lock and written back in the same
+ * transaction, in a statement that does not name the token.
  */
 
 import { and, eq } from 'drizzle-orm';
@@ -120,7 +131,12 @@ export async function keepMicrosoftSuccessor(
   return withTenant(pool, tenantId, async (db) => {
     if (home.at === 'mapping') {
       const rows = await db
-        .select({ secretRef: mailboxMapping.sourceSecretRef, withdrawnAt: mailboxMapping.grantWithdrawnAt })
+        .select({
+          secretRef: mailboxMapping.sourceSecretRef,
+          withdrawnAt: mailboxMapping.grantWithdrawnAt,
+          permission: mailboxMapping.sourceGrantPermission,
+          grantedAt: mailboxMapping.sourceGrantedAt,
+        })
         .from(mailboxMapping)
         .where(and(eq(mailboxMapping.id, home.mappingId), eq(mailboxMapping.tenantId, tenantId)))
         .for('update');
@@ -139,7 +155,16 @@ export async function keepMicrosoftSuccessor(
           ),
         )
         .returning({ id: mailboxMapping.id });
-      return written.length === 1 ? 'stored' : 'moved_on';
+      if (written.length !== 1) return 'moved_on';
+      // The same grant under a new token: what was recorded of it is written
+      // back (the header's last section). Nothing to write where it had none.
+      if (row.permission !== null || row.grantedAt !== null) {
+        await db
+          .update(mailboxMapping)
+          .set({ sourceGrantPermission: row.permission, sourceGrantedAt: row.grantedAt })
+          .where(and(eq(mailboxMapping.id, home.mappingId), eq(mailboxMapping.tenantId, tenantId)));
+      }
+      return 'stored';
     }
     const rows = await db
       .select({ secretRef: connectionTable.secretRef })

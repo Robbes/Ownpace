@@ -60,28 +60,22 @@
 
 import React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useT } from '../i18n/index.tsx';
 import { isSelfHost } from '../services/edition.ts';
-import { acceptanceFailure, takeSignIn, type Acceptance as AcceptanceState } from '../services/acceptance.ts';
+import { takeSignIn, type Acceptance as AcceptanceState } from '../services/acceptance.ts';
 import { onConditionsNotAccepted } from '../services/conditions-refused.ts';
 import { fetchMeSignedIn } from '../services/session.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { isAlpha } from './AlphaNote.tsx';
-import { useSignOut } from './SignOut.tsx';
-import SupportLine from './SupportLine.tsx';
-import StatusLink from './StatusLink.tsx';
-import BuildStamp from './BuildStamp.tsx';
+import { AccountAsked, AccountUnread } from './AccountFront.tsx';
 import Acceptance from '../pages/Acceptance.tsx';
 
 /** One reading per organisation acted as: acceptance is recorded per organisation. */
 export const acceptanceQueryKey = (tenantId: string | null) => ['acceptance', tenantId ?? ''] as const;
 
 const AcceptanceGate: React.FC<{ readonly children: React.ReactNode }> = ({ children }) => {
-  const t = useT();
   const selfhost = isSelfHost();
   const tenantId = useAuthStore((s) => s.tenantId);
   const belongsNow = useAuthStore((s) => s.belongsNow);
-  const signOut = useSignOut();
   const queryClient = useQueryClient();
   const key = acceptanceQueryKey(tenantId);
 
@@ -122,44 +116,9 @@ const AcceptanceGate: React.FC<{ readonly children: React.ReactNode }> = ({ chil
   // What stands in front of the page, if anything.
   let front: React.ReactNode = null;
   if (asks && reading.isPending) {
-    front = (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-        <main>
-          <p role="status" className="text-sm text-gray-600">
-            {t('acceptance.checking')}
-          </p>
-        </main>
-      </div>
-    );
+    front = <AccountAsked />;
   } else if (asks && reading.isError) {
-    front = (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-        <main className="max-w-md w-full text-center space-y-4">
-          <p role="alert" className="text-sm text-red-600">
-            {t('acceptance.readFailed')} {acceptanceFailure(reading.error, 'read', t)}
-          </p>
-          <button
-            type="button"
-            onClick={() => void reading.refetch()}
-            className="text-sm text-blue-600 hover:text-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded"
-          >
-            {t('acceptance.retry')}
-          </button>
-          <button
-            type="button"
-            onClick={signOut}
-            className="block mx-auto text-sm text-gray-700 underline hover:text-gray-900"
-          >
-            {t('nav.signOut')}
-          </button>
-          <SupportLine />
-          <div>
-            <StatusLink />
-          </div>
-          <BuildStamp />
-        </main>
-      </div>
-    );
+    front = <AccountUnread error={reading.error} onRetry={() => void reading.refetch()} />;
   } else if (asks && reading.data?.due) {
     front = (
       <Acceptance

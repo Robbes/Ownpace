@@ -268,6 +268,49 @@ describe('the record of a removal at the machine', () => {
     expect(sent.at(-1)?.text).toBe('COMMIT');
   });
 
+  // Workplan 0189 T18 (i), managed 0081: an open invitation says who invited.
+  it('takes their name off the open invitations they made there, by the statement the Team page’s removal sends, before the row goes', async () => {
+    const { WHO_INVITED_FORGOTTEN } = await import('@openmig/managed');
+    const leave = async (status: 'active' | 'invited') => {
+      const sent: Array<{ text: string; values?: readonly unknown[] }> = [];
+      const pool = {
+        connect: async () => ({
+          query: async (text: string, values?: readonly unknown[]) => {
+            sent.push({ text, values });
+            return { rows: [], rowCount: text.trimStart().startsWith('DELETE') ? 1 : null };
+          },
+          release: () => undefined,
+        }),
+      } as unknown as Parameters<typeof removeMembership>[0];
+      const row: Parameters<typeof removeMembership>[1] = {
+        member_id: '01890000-e29b-41d4-a716-446655440001',
+        tenant_id: '01890000-e29b-41d4-a716-446655440002',
+        tenant_name: 'Acme Families',
+        email: 'Anna@Acme.test',
+        role: 'admin',
+        status,
+        other_members: 1,
+        other_owners: 1,
+        live_mappings: 0,
+      };
+      await removeMembership(pool, row, 'sub-anna-0189', false);
+      return { sent, row };
+    };
+
+    const { sent, row } = await leave('active');
+    const texts = sent.map((q) => q.text);
+    const forgot = sent.filter((q) => q.text === WHO_INVITED_FORGOTTEN);
+    expect(forgot.map((q) => q.values)).toEqual([[row.tenant_id, 'Anna@Acme.test']]);
+    // In the removal's own transaction, and before the row that says who they were is gone.
+    expect(texts.indexOf(WHO_INVITED_FORGOTTEN)).toBeGreaterThan(texts.indexOf('BEGIN'));
+    expect(texts.indexOf(WHO_INVITED_FORGOTTEN)).toBeLessThan(texts.findIndex((t) => t.trimStart().startsWith('DELETE FROM tenant_member')));
+    expect(texts.at(-1)).toBe('COMMIT');
+
+    // A withdrawn invitation invited nobody: nothing is asked for it.
+    const withdrawn = await leave('invited');
+    expect(withdrawn.sent.some((q) => q.text === WHO_INVITED_FORGOTTEN)).toBe(false);
+  });
+
   it('ends the links they made there, by the statements the Team page’s removal sends, and says how many', async () => {
     const { LINKS_MADE_BY_END } = await import('@openmig/managed');
     const sent: Array<{ text: string; values?: readonly unknown[] }> = [];

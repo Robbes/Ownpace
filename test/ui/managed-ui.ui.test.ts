@@ -186,6 +186,16 @@ const TYPED_IN_THE_BOX = 'ui-smoke-placeholder-typed';
  * has more than 30 characters and no hyphen: this one has 45.
  */
 const LONG_ADDRESS_GRANT_LINK = 'a0000000-0000-4000-8000-0000000000f7.ui-smoke-not-a-secret';
+/**
+ * THE PAGE A SIGN-IN LANDS ON (workplan 0189 T15, finding F24): a person's
+ * own page, with the thanks on top. Its link is of a real link's shape, a
+ * secret of 43 characters with no hyphen, so nothing in its address breaks a
+ * line of itself: the page shows that address, for keeping. NOT A CREDENTIAL,
+ * as the others are not.
+ */
+const LANDED_VIEW_LINK = 'p.a0000000-0000-4000-8000-0000000000f8.UiSmokeNotASecretOfARealLinksShape43Chars00';
+/** A person's link they come back to from the provider, with one account connected just now and one still to connect. */
+const BACK_ON_THE_LINK = 'a0000000-0000-4000-8000-0000000000f9.ui-smoke-not-a-secret';
 const LONG_ADDRESS = 'annemarieke.vandenheijden.janssen@example.com';
 const LONG_MAIL_ADDRESS = 'annemarieke.vandenheijden.janssen@example.net';
 const LONG_NEW_ADDRESS = 'annemarieke.vandenheijden.janssen@example.org';
@@ -798,6 +808,69 @@ const FIXTURES: Record<string, unknown> = {
     accounts: [{ ref: ACCOUNT_REF, grant: { state: 'granted' } }],
   },
   [`GET /api/view/${PERSON_VIEW_LINK}/report`]: { available: true },
+  /**
+   * Where a sign-in through a link lands (workplan 0189 T15, F24): the
+   * person's own page, with what the server says while the sign-in is recent
+   * (`justConnected`) and what the provider recorded (`permission`), both
+   * from what is kept with the grant (`person-progress.ts`).
+   */
+  [`GET /api/view/${LANDED_VIEW_LINK}`]: {
+    kind: 'person',
+    organisation: 'Acme Families',
+    expiresAt: new Date(Date.now() + 90 * 86_400_000).toISOString(),
+    migrations: [
+      { from: 'gmail', to: 'soverin', state: 'active', started: false, domains: [], account: ACCOUNT_REF },
+    ],
+    accounts: [{ ref: ACCOUNT_REF, grant: { state: 'granted', permission: 'allows-changes' } }],
+    justConnected: true,
+  },
+  [`GET /api/view/${LANDED_VIEW_LINK}/report`]: { available: true },
+  /**
+   * And where one lands with an account left on the link: back on the link,
+   * whose first account the server says was connected just now.
+   */
+  [`GET /api/grant/${BACK_ON_THE_LINK}`]: {
+    kind: 'person',
+    organisation: 'Acme Families',
+    checkedCompany: null,
+    askedBy: 'owner-a@demo.openmigrate.test',
+    organisationPhone: null,
+    accounts: [
+      {
+        ref: 'a0000000000000000000000000000f91',
+        account: LONG_ADDRESS,
+        granted: true,
+        justConnected: true,
+        again: false,
+        domains: ['email'],
+        scope: MAIL_AND_CALENDAR_SCOPE,
+        readOnlyAtProvider: false,
+        notReady: null,
+        migrations: [
+          { domains: ['email'], to: { provider: 'soverin', host: null, account: 'anna@soverin.example' }, granted: true },
+        ],
+      },
+      {
+        ref: 'a0000000000000000000000000000f92',
+        account: 'anna.files@example.com',
+        granted: false,
+        again: false,
+        domains: ['file'],
+        scope: `https://www.googleapis.com/auth/drive.readonly ${WHO_SIGNED_IN}`,
+        readOnlyAtProvider: true,
+        notReady: null,
+        migrations: [
+          {
+            domains: ['file'],
+            to: { provider: 'nextcloud', host: 'cloud.example.org', account: 'anna@example.org' },
+            granted: false,
+          },
+        ],
+      },
+    ],
+    expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+  },
+  [`GET /api/grant/${BACK_ON_THE_LINK}/report`]: { available: true },
 };
 
 /** Per-test failures: `METHOD /path` -> status. Cleared between tests. */
@@ -1387,6 +1460,125 @@ describe('the managed UI talks to its own origin', () => {
     await l.page.close();
   });
 
+  /**
+   * A RELOAD KNOWS WHO IS SIGNED IN, AND THE BROWSER'S STORAGE DOES NOT
+   * (workplan 0189 T18, F31; the owner, 2026-12-29: keep less). The storage kept
+   * the person, with name, address and role, until they signed out. On a phone,
+   * in Dutch, over the built bundle and a real browser's storage.
+   */
+  describe('A RELOAD KNOWS WHO IS SIGNED IN, AND THE BROWSER’S STORAGE DOES NOT (0189 T18)', () => {
+    const ME = FIXTURES['GET /api/me'] as { userId: string; email: string; tenantId: string; role: string };
+    const MARK = /^[0-9a-f]{32}$/;
+
+    /** Everything the browser keeps for this site: by key, of both storages. */
+    const storageOf = (page: Page): Promise<Record<string, string>> =>
+      page.evaluate(() => ({ ...window.localStorage, ...window.sessionStorage }));
+    /** The storage names nobody: no name, address, role or id, and the store keeps the mark alone. */
+    async function expectItNamesNobody(page: Page, when: string): Promise<void> {
+      const kept = await storageOf(page);
+      const all = JSON.stringify(kept);
+      for (const [what, value] of [
+        ['the address', ME.email],
+        ['the name', ME.email.split('@')[0]!],
+        ['the id', ME.userId],
+        ['the organisation', ME.tenantId],
+        ['the role', `"${ME.role}"`],
+      ] as const) {
+        expect(all.replaceAll('\\"', '"'), `${when}: the browser keeps ${what}`).not.toContain(value);
+      }
+      expect(all, `${when}: the browser keeps an address`).not.toContain('@');
+      const { state } = JSON.parse(kept['auth-storage'] ?? '{}') as { state: Record<string, unknown> };
+      expect(Object.keys(state), `${when}: what the store keeps`).toEqual(['signIn']);
+      expect(state.signIn, when).toMatch(MARK);
+    }
+    /** Who the app says is signed in, in its menu, opened with the keyboard. */
+    async function expectTheMenuNamesThem(page: Page): Promise<void> {
+      const menu = page.getByRole('button', { name: 'Menu', exact: true });
+      await menu.focus();
+      await page.keyboard.press('Enter');
+      await page.getByText(ME.email).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
+      await page.keyboard.press('Escape');
+    }
+    const onAPhone = () => browser.newContext({ ...PHONE, locale: 'nl-NL' });
+
+    it('after a sign-in and after a reload, which shows nothing of anybody until the server said who', async () => {
+      const l = await open('/mappings', { locale: 'nl', on: await onAPhone() });
+      const { page } = l;
+      await page.waitForSelector('[data-migration]', { timeout: 10_000 });
+      await expectItNamesNobody(page, 'signed in');
+
+      // The answer held back: what stands there meanwhile is neither the page nor the sign-in page.
+      let tell = (): void => {};
+      const told = new Promise<void>((resolve) => {
+        tell = resolve;
+      });
+      await page.route('**/api/me', async (route) => {
+        await told;
+        await route.continue();
+      });
+      const asks = page.waitForRequest('**/api/me', { timeout: 10_000 });
+      await page.reload({ waitUntil: 'commit' });
+      await asks;
+      await page.getByRole('status').filter({ hasText: 'Uw account wordt gecontroleerd…' }).waitFor({ timeout: 10_000 }); // acceptance.checking
+      expect(new URL(page.url()).pathname).toBe('/mappings');
+      expect(await page.locator('[data-migration], #token, nav').count(), 'a page before the server said whose').toBe(0);
+      expect(await page.innerText('body')).not.toContain(ME.email);
+      await expectItFitsAPhone(page, 'the page while it is asked who is signed in');
+
+      tell();
+      await page.waitForSelector('[data-migration]', { timeout: 10_000 });
+      await expectTheMenuNamesThem(page);
+      await expectItNamesNobody(page, 'after a reload');
+      await l.settled();
+      expectClean(l, 'a reload of /mappings');
+      await page.context().close();
+    });
+
+    it('nor what an older version kept, once this one has loaded, and nobody is signed out by that', async () => {
+      const l = await open('/mappings', { locale: 'nl', on: await onAPhone() });
+      const { page } = l;
+      await page.waitForSelector('[data-migration]', { timeout: 10_000 });
+      // As the version before this one wrote it.
+      await page.evaluate(({ userId, email, tenantId, role }) => {
+        const user = { id: userId, email, name: email.split('@')[0], role };
+        localStorage.setItem(
+          'auth-storage',
+          JSON.stringify({ state: { isAuthenticated: true, user, tenantId, operator: false, tenantCount: 1 }, version: 1 }),
+        );
+      }, ME);
+      await page.reload();
+      await page.waitForSelector('[data-migration]', { timeout: 10_000 });
+      await expectItNamesNobody(page, 'after the update');
+      await expectTheMenuNamesThem(page);
+      await l.settled();
+      expectClean(l, 'the first load of this version');
+      await page.context().close();
+    });
+
+    it('and a sign-in that ended meanwhile goes to the sign-in page, which says so and names nobody', async () => {
+      const l = await open('/mappings?status=active', { locale: 'nl', on: await onAPhone() });
+      const { page } = l;
+      await l.settled();
+      failures.set('GET /api/me', { status: 401, body: { error: 'not_signed_in', message: 'You are not signed in.' } });
+      try {
+        await page.reload();
+        await page.waitForURL((u) => u.pathname === '/login', { timeout: 10_000 });
+        await page.waitForSelector('#token', { state: 'attached' });
+        // login.ended, in part
+        expect(await page.innerText('body')).toContain('meld u opnieuw aan');
+        const kept = JSON.stringify(await storageOf(page));
+        for (const value of [ME.email, ME.userId, ME.tenantId]) expect(kept).not.toContain(value);
+      } finally {
+        failures.delete('GET /api/me');
+      }
+      // Signed in again, they are back on the page.
+      await page.fill('#token', TOKEN);
+      await page.click('form button[type=submit]');
+      await page.waitForURL((u) => u.pathname + u.search === '/mappings?status=active', { timeout: 15_000 });
+      await page.context().close();
+    });
+  });
+
   it('asks only for endpoints the API actually serves', async () => {
     // apiMisses is filled by the fixture server whenever the UI asks for a
     // path no fixture knows. Every entry is either a route this suite has not
@@ -1476,6 +1668,60 @@ describe('an invitation, on a phone, in Dutch (0093)', () => {
       await page.close();
     } finally {
       failures.delete('GET /api/me');
+      FIXTURES['GET /api/me'] = ME;
+    }
+  });
+});
+
+/**
+ * AN INVITATION SAYS WHO INVITED (workplan 0189 T18, small finding i). The
+ * page named the organisation and the role, and the mail alone said who
+ * invited. It says it now, under the organisation's name: the name the member
+ * gave, and the address the sign-in service checked. An address has no space
+ * to break at, so at 320 pixels the line has to break by itself.
+ */
+describe('an invitation says who invited, on a phone, in Dutch (0189 T18)', () => {
+  for (const narrow of [false, true]) {
+    const width = narrow ? 320 : 390;
+
+    it(`with a name and a long address, at ${width} pixels`, async () => {
+      const ME = FIXTURES['GET /api/me'] as object;
+      FIXTURES['GET /api/me'] = {
+        ...ME,
+        invitations: [{ ...INVITATION, invitedBy: { name: 'Rob van der Heijden', email: LONG_ADDRESS } }],
+      };
+      try {
+        const l = await open('/invitations', { locale: 'nl', phone: !narrow, narrow });
+        const { page } = l;
+        const card = page.getByRole('listitem').filter({ hasText: INVITATION.name });
+        await card.getByText(`Uitgenodigd door Rob van der Heijden (${LONG_ADDRESS})`, { exact: true }).waitFor({ timeout: 10_000 });
+        // Under the organisation's name, above the role.
+        const lines = await card.locator('p').allTextContents();
+        expect(lines.slice(0, 2)).toEqual([INVITATION.name, `Uitgenodigd door Rob van der Heijden (${LONG_ADDRESS})`]);
+        expect(lines[2]).toMatch(/^als beheerder/);
+        await expectItFitsAPhone(page, `an invitation that says who invited at ${width}`, width);
+        expectClean(l, `an invitation that says who invited at ${width}`);
+        await page.close();
+      } finally {
+        FIXTURES['GET /api/me'] = ME;
+      }
+    });
+  }
+
+  it('names nobody where the server names nobody, and leaves no empty line', async () => {
+    const ME = FIXTURES['GET /api/me'] as object;
+    FIXTURES['GET /api/me'] = { ...ME, invitations: [INVITATION] };
+    try {
+      const l = await open('/invitations', { locale: 'nl', phone: true });
+      const card = l.page.getByRole('listitem').filter({ hasText: INVITATION.name });
+      await card.getByText(INVITATION.name, { exact: true }).waitFor({ timeout: 10_000 });
+      const lines = await card.locator('p').allTextContents();
+      expect(lines[0]).toBe(INVITATION.name);
+      expect(lines[1]).toMatch(/^als beheerder/);
+      expect(await l.page.getByText(/Uitgenodigd door/).count()).toBe(0);
+      expectClean(l, 'an invitation that names nobody');
+      await l.page.close();
+    } finally {
       FIXTURES['GET /api/me'] = ME;
     }
   });
@@ -3363,6 +3609,84 @@ describe("nothing small on a person's pages (0176 T9)", () => {
       await expectItFitsAPhone(l.page, `the stop's screen at ${width}`, width);
       expectClean(l, `a person's progress page measured at ${width}`);
       await l.page.close();
+    });
+  }
+});
+
+/**
+ * WHERE A SIGN-IN THROUGH A LINK LANDS (workplan 0189 T15, finding F24).
+ *
+ * A relative who signed in at their provider ended on a page of the API's
+ * own. With a link of a real link's shape it lay 576 pixels wide on a phone
+ * of 390, and it answered once: pull to refresh, and it said the sign-in
+ * could not be finished. The sign-in now ends on the person's own page, or
+ * back on their link while an account is left on it. This holds both, on a
+ * phone at 390 and at 320 pixels, in Dutch:
+ *
+ *  - their own page has the thanks above its title, shows its own address
+ *    for keeping, and stays as wide as the phone though that address has no
+ *    hyphen to break at;
+ *  - asked again, as a pull to refresh asks, it answers the same page;
+ *  - *Link kopiëren* answers on the page, whichever way the browser took it;
+ *  - under *De toegang die u gaf* it says what the permission allows;
+ *  - back on the link, the accounts' screen says which account is connected
+ *    and that one is left, with a long address that breaks.
+ */
+describe('where a sign-in through a link lands, on a phone, in Dutch (0189 T15)', () => {
+  for (const narrow of [false, true]) {
+    const width = narrow ? 320 : 390;
+
+    it(`the person's own page, with the thanks on top, at ${width} pixels, and asked again`, async () => {
+      const l = await open(`/view/${LANDED_VIEW_LINK}`, { signedIn: false, locale: 'nl', phone: !narrow, narrow });
+      const { page } = l;
+      const thanks = page.locator('[data-thanks]');
+      for (const asked of ['first', 'again'] as const) {
+        if (asked === 'again') await page.reload({ waitUntil: 'networkidle' });
+        await thanks.getByText('Dank u, het is gelukt', { exact: true }).waitFor({ timeout: 15_000 });
+        await thanks.getByText('Uw account is verbonden.', { exact: true }).waitFor({ timeout: 5_000 });
+        await thanks.getByText('Dit is uw eigen pagina. Bewaar het adres.', { exact: true }).waitFor({ timeout: 5_000 });
+        // On top: the thanks ends where the title begins, or above it.
+        const title = page.getByRole('heading', { level: 1, name: 'Hoe ver is het kopiëren?' });
+        const [box, h1] = [await thanks.boundingBox(), await title.boundingBox()];
+        expect(box!.y + box!.height, `the thanks is above the title (${asked})`).toBeLessThanOrEqual(h1!.y);
+        // The address it tells them to keep is this page's own, and breaks.
+        expect(await thanks.locator('[data-own-address]').textContent()).toBe(page.url());
+        await expectItFitsAPhone(page, `the page a sign-in lands on at ${width} (${asked})`, width);
+      }
+      expect(await smallThings(page), `small or pale on the page a sign-in lands on at ${width}`).toEqual([]);
+
+      // What the permission allows, for as long as the grant stands.
+      await page
+        .getByText(
+          'Ownpace leest alleen. Aan uw kant wordt nooit iets verwijderd of gewijzigd. De toestemming die Google heeft vastgelegd, staat ook wijzigingen toe. Ownpace brengt er geen aan.',
+          { exact: true },
+        )
+        .waitFor({ timeout: 5_000 });
+
+      // The button answers on the page: copied, or selected for the phone's own Copy.
+      await thanks.getByRole('button', { name: 'Link kopiëren', exact: true }).click();
+      await expect
+        .poll(async () => (await thanks.locator('[data-copy-status]').textContent()) ?? '', { timeout: 5_000 })
+        .toMatch(/^(Gekopieerd\.|Deze browser stond kopiëren niet toe\. De link is geselecteerd\. Kopieer hem vanaf daar\.)$/);
+      await expectItFitsAPhone(page, `the page a sign-in lands on at ${width}, after Copy link`, width);
+      expectClean(l, `the page a sign-in lands on at ${width}`);
+      await page.close();
+    });
+
+    it(`back on the link with one account left, at ${width} pixels`, async () => {
+      const l = await open(`/grant/${BACK_ON_THE_LINK}`, { signedIn: false, locale: 'nl', phone: !narrow, narrow });
+      const { page } = l;
+      await page.getByRole('heading', { level: 1, name: 'Uw accounts' }).waitFor({ timeout: 15_000 });
+      const thanks = page.locator('[data-thanks]');
+      expect(await thanks.textContent()).toBe(`Dank u, ${LONG_ADDRESS} is verbonden. Er is nog één account.`);
+      // Above the accounts it is about.
+      const [box, card] = [await thanks.boundingBox(), await page.locator('[data-card-role]').first().boundingBox()];
+      expect(box!.y + box!.height, 'the thanks is above the accounts').toBeLessThanOrEqual(card!.y);
+      await page.getByRole('button', { name: 'anna.files@example.com verbinden', exact: true }).waitFor({ timeout: 5_000 });
+      await expectItFitsAPhone(page, `back on the link at ${width}`, width);
+      expect(await smallThings(page), `small or pale back on the link at ${width}`).toEqual([]);
+      expectClean(l, `back on the link at ${width}`);
+      await page.close();
     });
   }
 });
@@ -8576,10 +8900,14 @@ describe('axe finds nothing serious, in Dutch, on a desktop and on a phone (0145
           what: 'a page left open while somebody else signed in',
           there: async (p) => {
             await p.waitForSelector('[data-migration]');
-            // What the other tab's sign-in leaves, and what the browser tells this one; both for real in 0099's case below.
+            // What the other tab's sign-in leaves, what the browser tells this one, and whom the server then names;
+            // all of it for real in 0099's case below.
+            await p.route('**/api/me', (route) =>
+              route.fulfill({ json: { userId: 'somebody-else', email: 'somebody.else@demo.openmigrate.test', tenants: [] } }),
+            );
             await p.evaluate(() => {
-              const kept = JSON.parse(localStorage.getItem('auth-storage') ?? '') as { state: { user: object } };
-              kept.state.user = { ...kept.state.user, id: 'somebody-else', email: 'somebody.else@demo.openmigrate.test' };
+              const kept = JSON.parse(localStorage.getItem('auth-storage') ?? '') as { state: { signIn: string } };
+              kept.state.signIn = 'the-other-tabs';
               localStorage.setItem('auth-storage', JSON.stringify(kept));
               window.dispatchEvent(new StorageEvent('storage', { key: 'auth-storage' }));
             });
@@ -10101,6 +10429,48 @@ describe('Start a migration remembers, on a phone, in Dutch (0189 T13)', () => {
       await page.close();
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+
+  /** What was typed is for whoever typed it (T18, F31; the owner, 2026-12-29). By the menu, with the keyboard. */
+  it('and a sign-out forgets it all, so the next person at the computer finds no address', async () => {
+    const END = 'GET /api/session/end';
+    const { added } = startFlowFixtures();
+    Object.assign(FIXTURES, {
+      ...added,
+      'GET /api/connections': { connections: [] },
+      // As the API answers it where there is no address of a sign-in service to go to.
+      [END]: new Answer(303, {
+        location: '/login',
+        'set-cookie': `${SESSION_COOKIE}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax`,
+      }),
+    });
+    try {
+      const { page } = await open(`/start?person=${PERSON}`, { locale: 'nl', phone: true });
+      const next = () => page.getByRole('button', { name: 'Volgende', exact: true }).click();
+      await page.getByRole('radio', { name: 'Anna', exact: true }).waitFor({ timeout: 15_000 });
+      await next();
+      await page.getByRole('checkbox', { name: /^Een andere mailaanbieder/ }).check(); // start.from.otherMail
+      await next();
+      await page.getByRole('heading', { level: 2, name: 'Wat wilt u migreren?' }).waitFor({ timeout: 10_000 });
+      await next();
+      await page.getByLabel(/^Gebruikersnaam/).fill('anna@example.org');
+      const kept = () => page.evaluate(() => JSON.stringify({ ...window.sessionStorage, ...window.localStorage }));
+      expect(await kept(), 'the case itself: the tab keeps what is typed').toContain('anna@example.org');
+
+      await page.getByRole('button', { name: 'Menu', exact: true }).focus();
+      await page.keyboard.press('Enter');
+      const signOut = page.getByRole('button', { name: 'Afmelden', exact: true }); // nav.signOut
+      await signOut.waitFor({ timeout: 10_000 });
+      await signOut.focus();
+      await page.keyboard.press('Enter');
+      await page.waitForURL((u) => u.pathname === '/login', { timeout: 15_000 });
+      await page.waitForSelector('#token', { state: 'attached' });
+      expect(await kept(), 'the browser still keeps an address after the sign-out').not.toContain('@');
+      expect(await kept()).not.toContain('ownpace.start');
+      await page.close();
+    } finally {
+      for (const key of [...Object.keys(added), END]) delete FIXTURES[key];
     }
   });
 });

@@ -67,6 +67,8 @@ import { grantResultPage } from './google-consent.ts';
 import { decideCirruxLinkEnding, storePersonDriveGrant } from './cirrux-link-ending.ts';
 import { GRANT_ACTOR } from './grant-ending.ts';
 import { carryOnIntoAccount, startWhenGranted } from './start-when-granted.ts';
+import { landOn, whereALinkHolderLands } from './link-landing.ts';
+import { mintPersonProgressLink } from './person-grant-ending.ts';
 import { GRANT_PROVIDERS } from '../grant-providers.ts';
 import {
   ANOTHER_CIRRUX_WORKSPACE,
@@ -249,6 +251,22 @@ router.get('/cirrux/callback', async (req: Request, res: Response) => {
       const reason = typeof decided.reason === 'string' ? decided.reason : inLocale(decided.reason, locale, register);
       return page(decided.status, grantResultPage({ ok: false, reason, ...(decided.link ? { link: decided.link } : {}) }, locale, register));
     }
+    // A stored sign-in lands on an address that can be asked again (workplan
+    // 0189 T15, F24). This one ended on a page that said *you can close this
+    // window*, in the window the person's link had been in: no way back, and
+    // one answer, since a callback's state is used once. So: back on their
+    // link while something is left on it, where the account shows as
+    // connected; and on their own page once the link is spent. The page
+    // below is left for a deployment that names no web address.
+    const back = pending.personLink.backUrl;
+    const landsOn = whereALinkHolderLands(
+      decided.linkSpent
+        ? { progressUrl: await mintPersonProgressLink(pool(), pending.personLink) }
+        : back === undefined
+          ? {}
+          : { more: { left: 1, backUrl: back } },
+    );
+    if (landsOn) return landOn(res, landsOn);
     return page(
       200,
       cirruxResultPage({

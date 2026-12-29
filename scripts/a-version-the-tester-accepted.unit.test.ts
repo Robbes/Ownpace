@@ -361,12 +361,18 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // "The privacy policy sentence: ok". The Last updated line moved to 2026-12-29 in both
   // languages. Workplan 0139 has the day and these words.
   // Re-pinned on 2026-12-29 once more, with the other four (the comment above the alpha pins).
+  // PRIVACY RE-PINNED UNDER 1.0 on 2026-12-29 a third time, for one sentence (workplan 0189 T18,
+  // small finding i). §4.6 said that everybody you invite gets a mail that says who invited them.
+  // Since that day the page where they answer says it too. The review proposed "The page where
+  // they answer says it too." / "Op de pagina waar ze antwoorden staat het ook.", and the owner
+  // answered: "Yes, start the run, merge 2646 and add the sentence". The list under the header
+  // says so in its line for that day. Workplan 0139 has the day and these words.
   'privacy.md@1.0': {
-    words: '730a6088d10213b626244223d66f7b9c9159db5fc8daddc620be134acd4461ce',
+    words: '17001d95a1bfdb577dbba89e24981efd942b2b3ac4e27dd76ff8ab39231dd925',
     kept: { by: 'the owner', on: '2026-12-29', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   'privacy.nl.md@1.0': {
-    words: 'edd45d8da6ab5883bfd547439641500c1b09f4b51d04607a97f756cdf85c547a',
+    words: '878800cc44120b16fd441708a4e37e18301a9a9e7f8666aa56451f3f38cd9969',
     kept: { by: 'the owner', on: '2026-12-29', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   // TERMS RE-PINNED UNDER 1.0 on 2026-12-06 (the owner, verbatim: "We have no users yet, so text

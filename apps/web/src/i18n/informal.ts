@@ -86,6 +86,16 @@ export const NL_JE: Readonly<Partial<Record<StringKey, string>>> = {
   'view.person.account.only.inSentence': 'je {provider}-account',
   'view.person.others': 'Je andere accounts',
   'view.person.grant.body': 'Ownpace leest dit {provider}-account voor het kopiëren hierboven. Dat stond je toe toen {who} het vroeg.',
+  'view.grant.recorded.readOnly': 'De toegang is alleen-lezen. Aan je kant wordt nooit iets verwijderd of gewijzigd.',
+  'view.grant.recorded.allowsChanges':
+    'Ownpace leest alleen. Aan je kant wordt nooit iets verwijderd of gewijzigd. De toestemming die {provider} heeft vastgelegd, staat ook wijzigingen toe. Ownpace brengt er geen aan.',
+  'view.grant.recorded.widened':
+    'Ownpace leest alleen. Aan je kant wordt nooit iets verwijderd of gewijzigd. {provider} heeft ook toestemmingen toegevoegd die dit account al aan dezelfde app had gegeven. Een daarvan staat wijzigingen toe. Ownpace brengt er geen aan.',
+  'view.thanks.title': 'Dank je, het is gelukt',
+  'view.thanks.connected': 'Je account is verbonden.',
+  'view.thanks.yourPage': 'Dit is je eigen pagina. Bewaar het adres.',
+  'view.thanks.keepIt':
+    'Zet deze pagina bij je favorieten, of kopieer de link naar een veilige plek. Is de pagina in een andere app geopend, dan bewaart die app hem misschien niet.',
   'view.person.pause.ceiling.why':
     'Deze limiet is van jouw oude aanbieder, niet van ons. Gaan wij eroverheen, dan kun je ongeveer een dag niet in je eigen mailbox. Daarom stopt het kopiëren al eerder. De volgende keer gaat het verder waar het was gebleven.',
   'view.destination.title': 'Je account bij {provider}',
@@ -125,6 +135,8 @@ export const NL_JE: Readonly<Partial<Record<StringKey, string>>> = {
   'grant.inAppBrowser':
     'Is deze pagina geopend in een andere app, zoals een chat- of mailapp? Kies daar \'Openen in browser\' of kopieer de link naar je favoriete browser, zoals Firefox, Safari of Chrome. De link blijft werken.',
   'grant.person.connected': 'Verbonden. Voor dit account hoef je niets meer te doen.',
+  'grant.person.thanks': 'Dank je, {accounts} zijn verbonden.',
+  'grant.person.thanks.one': 'Dank je, {account} is verbonden.',
   'grant.person.again': 'Dit account was al verbonden. {who} vraagt je het opnieuw te verbinden.',
   'grant.reads.file.microsoft': 'je bestanden in OneDrive',
   'grant.readOnly.microsoft':

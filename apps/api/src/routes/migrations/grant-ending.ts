@@ -61,7 +61,15 @@ import {
   type LedgerDriver,
 } from '@openmig/ledger';
 import { SecretStore } from '@openmig/core/secret-store';
-import { LINK_SPENT, log, organisationClosedRefusal, reasonPair, type TenantId, withoutTrailing } from '@openmig/shared';
+import {
+  LINK_SPENT,
+  log,
+  organisationClosedRefusal,
+  reasonPair,
+  type RecordedPermission,
+  type TenantId,
+  withoutTrailing,
+} from '@openmig/shared';
 import { readOrganisationClosure } from '@openmig/managed';
 import { withTenantDb } from '../../middleware/auth.ts';
 import { progressPageUrl, type ProgressPageUrl } from './progress-page-url.ts';
@@ -121,6 +129,26 @@ export interface GrantedAccess {
    * client id or secret; those stay on the connection.
    */
   readonly alsoStore?: StoredSourceSecret;
+  /**
+   * What the permission the provider recorded allows (workplan 0189 T15,
+   * F24; ledger 0080): kept with the token, so the person's own page can say
+   * it for as long as the grant stands. Absent is not known, and is kept as
+   * none.
+   */
+  readonly permission?: RecordedPermission;
+}
+
+/**
+ * WHAT IS KEPT OF THE PERMISSION, WITH A SIGN-IN'S TOKEN (workplan 0189 T15,
+ * F24; ledger 0080): what the provider recorded when that is known, and
+ * nothing when it is not. One function for both stores, so a migration's link
+ * and a person's cannot keep different things. Each statement that writes it
+ * spells its two columns out, `sourceGrantPermission` and `sourceGrantedAt`,
+ * so the guard on every update of `mailbox_mapping` can read what it writes
+ * (`scripts/a-test-marker-only-a-create-writes.unit.test.ts`).
+ */
+export function permissionKept(granted: Pick<GrantedAccess, 'permission'>): RecordedPermission | null {
+  return granted.permission ?? null;
 }
 
 /** The address a grant is recorded under: the one the provider confirmed. */
@@ -230,6 +258,7 @@ export async function storeGrantedToken(
       );
       if (refusal) throw new AnotherAccountSignedIn(refusal);
 
+      const now = new Date();
       const updated = await db
         .update(schema.mailboxMapping)
         // A new grant ends a withdrawal (0108 T8 (c), ledger migration 0063):
@@ -237,7 +266,13 @@ export async function storeGrantedToken(
         // read again, in this transaction, once the destination has a way in
         // too (`liftTheHold` below; a destination the person withdrew holds
         // the migration until they connect it again, 0174 §4.3).
-        .set({ sourceSecretRef: encrypted, updatedAt: new Date() })
+        // What the provider recorded, and when, go in with the token (0189 T15).
+        .set({
+          sourceSecretRef: encrypted,
+          sourceGrantPermission: permissionKept(granted),
+          sourceGrantedAt: now,
+          updatedAt: now,
+        })
         .where(
           and(
             eq(schema.mailboxMapping.id, target.mappingId),
