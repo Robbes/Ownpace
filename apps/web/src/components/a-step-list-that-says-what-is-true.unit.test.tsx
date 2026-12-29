@@ -17,7 +17,7 @@
  */
 import { render, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect } from 'vitest';
 import type { CheckFacts, MappingAttention } from '@openmig/shared';
 import { CutoverSteps, type StepsRow } from './CutoverSteps.tsx';
 import { LocaleProvider } from '../i18n/index.tsx';
@@ -35,6 +35,8 @@ const quiet = (mappingId: string, over: Partial<MappingAttention> = {}): Mapping
 });
 const NOT_RUN: CheckFacts = { state: 'not_run' };
 const READ = { queues: false, check: false, lifecycle: false };
+/** The progress read's word that nothing of these was read back yet. */
+const noneReadBack = (ids: readonly string[]) => new Map(ids.map((id): [string, boolean] => [id, false]));
 
 function drawn(migrations: StepsRow[], attention: MappingAttention[] = migrations.map((m) => quiet(m.id))) {
   render(
@@ -43,6 +45,7 @@ function drawn(migrations: StepsRow[], attention: MappingAttention[] = migration
         migrations={migrations}
         attention={new Map(attention.map((a) => [a.mappingId, a]))}
         checks={new Map(migrations.map((m): [string, CheckFacts] => [m.id, NOT_RUN]))}
+        readBacks={noneReadBack(migrations.map((m) => m.id))}
         pending={READ}
       />
     </MemoryRouter>,
@@ -65,6 +68,7 @@ describe('a finished migration', () => {
               migrations={[{ id: 'm1', status: 'done', label: 'Anna files', domains: ['file'] }]}
               attention={new Map([['m1', quiet('m1', { finished: true, sharingOpen: 3 })]])}
               checks={new Map([['m1', NOT_RUN]])}
+              readBacks={noneReadBack(['m1'])}
               pending={READ}
             />
           </MemoryRouter>
@@ -94,6 +98,7 @@ describe('a finished migration', () => {
               migrations={['m1', 'm2'].map((id) => ({ id, status: 'done', label: id, domains: ['file'] }))}
               attention={new Map(['m1', 'm2'].map((id) => [id, quiet(id, { finished: true })]))}
               checks={new Map()}
+              readBacks={new Map()}
               pending={READ}
             />
           </MemoryRouter>
@@ -154,6 +159,7 @@ describe('Finish, in words that fit the migrations', () => {
               ]}
               attention={new Map([['m-files', quiet('m-files')], ['m-box', quiet('m-box')]])}
               checks={new Map([['m-files', NOT_RUN]])}
+              readBacks={noneReadBack(['m-files', 'm-box'])}
               pending={READ}
             />
           </MemoryRouter>
@@ -184,6 +190,7 @@ describe('Finish, of a person with a migration of only the last 90 days', () => 
           migrations={[recent, { ...files, stages: ['ready_to_switch'] }]}
           attention={new Map([recent, files].map((m) => [m.id, quiet(m.id)]))}
           checks={new Map([recent, files].map((m): [string, CheckFacts] => [m.id, { state: 'passed', at: '2026-10-01T09:05:00.000Z' }]))}
+          readBacks={noneReadBack(['m-mail', 'm-files'])}
           pending={READ}
         />
       </MemoryRouter>,
@@ -242,7 +249,7 @@ describe('a queue’s step, of a person’s several migrations', () => {
   it('lists every migration while the count is still being read', () => {
     render(
       <MemoryRouter>
-        <CutoverSteps migrations={two} attention={undefined} checks={undefined} pending={{ ...READ, queues: true }} />
+        <CutoverSteps migrations={two} attention={undefined} checks={undefined} readBacks={undefined} pending={{ ...READ, queues: true }} />
       </MemoryRouter>,
     );
     expect(names('failures')).toEqual(['Anna mail', 'Anna files']);
@@ -255,5 +262,107 @@ describe('a queue’s step, of a person’s several migrations', () => {
       expect(step(key).textContent, key).toContain('Not yet');
       expect(step(key).textContent, key).not.toContain('Done');
     }
+  });
+});
+
+/**
+ * TWO STEPS THAT SAY WHAT IS TRUE (workplan 0189 T1, F22; the owner,
+ * 2026-12-29): sharing asks for its list before the switch and for its shares
+ * right after it (ADR-0032), and *Confirmed* is a choice until something was
+ * read back.
+ */
+describe.each([
+  [
+    'en',
+    {
+      sharing: 'Who could reach what you shared. Note it before you switch. Share it again at the new provider afterwards.',
+      noList: 'No list yet',
+      waits: '3 for after the switch',
+      notYet: 'Not yet',
+      open: '3 to go through',
+      needsYou: 'Needs you',
+      optional: 'Optional',
+      why: 'Not needed to switch. Takes hours.',
+      done: 'Done',
+      ready: 'Ready to read',
+    },
+  ],
+  [
+    'nl',
+    {
+      sharing: "Wie bij uw gedeelde mappen en agenda's kon. Noteer het voordat u overstapt. Deel het daarna opnieuw bij de nieuwe aanbieder.",
+      noList: 'Nog geen lijst',
+      waits: '3 voor na de overstap',
+      notYet: 'Nog niet',
+      open: '3 om door te lopen',
+      needsYou: 'Wacht op u',
+      optional: 'Kan, hoeft niet',
+      why: 'Niet nodig om over te stappen. Duurt uren.',
+      done: 'Klaar',
+      ready: 'Klaar om te lezen',
+    },
+  ],
+] as const)('Sharing and Confirmed on the list (%s)', (locale, says) => {
+  beforeEach(() => window.localStorage.setItem('ownpace.locale', locale));
+  afterEach(() => window.localStorage.removeItem('ownpace.locale'));
+
+  const one: StepsRow = { id: 'm1', status: 'active', label: 'Anna files', domains: ['file'], stages: ['kept_in_step'] };
+  const draw = (sharing: Partial<MappingAttention>, readBack: boolean, migrations: StepsRow[] = [one]) =>
+    render(
+      <LocaleProvider>
+        <MemoryRouter>
+          <CutoverSteps
+            migrations={migrations}
+            attention={new Map(migrations.map((m) => [m.id, quiet(m.id, sharing)]))}
+            checks={new Map(migrations.map((m): [string, CheckFacts] => [m.id, { state: 'passed', at: '2026-10-01T09:05:00.000Z' }]))}
+            readBacks={new Map(migrations.map((m) => [m.id, readBack]))}
+            pending={READ}
+          />
+        </MemoryRouter>
+      </LocaleProvider>,
+    );
+  /** The state's own word, as its chip shows it. */
+  const chip = (key: string) => step(key).querySelector('.rounded-full');
+
+  it('lets a list wait for the switch, in grey, and says to note it before and share after', () => {
+    draw({ sharingOpen: 3 }, false);
+    expect(step('sharing').textContent).toContain(says.sharing);
+    expect(step('sharing').textContent).toContain(says.waits);
+    expect(step('sharing').textContent).not.toContain(says.open);
+    expect(chip('sharing')!.textContent).toBe(says.notYet);
+    expect(chip('sharing')!.className).toContain('bg-gray-100');
+  });
+
+  it('asks for the shares from the switch on, in amber', () => {
+    draw({ sharingOpen: 3 }, false, [{ ...one, status: 'cutover', stages: ['switching'] }]);
+    expect(step('sharing').textContent).toContain(says.open);
+    expect(chip('sharing')!.textContent).toBe(says.needsYou);
+    expect(chip('sharing')!.className).toContain('bg-amber-100');
+  });
+
+  it('asks for the list where there is none, and never says it is done', () => {
+    draw({ sharingListEmpty: true }, false);
+    expect(step('sharing').textContent).toContain(says.noList);
+    expect(chip('sharing')!.textContent).toBe(says.needsYou);
+  });
+
+  it('names each migration that has no list yet, with no number', () => {
+    draw({ sharingListEmpty: true }, false, [one, { ...one, id: 'm2', label: 'Anna mail' }]);
+    expect(within(step('sharing')).getAllByRole('link').map((a) => a.textContent)).toEqual(['Anna files', 'Anna mail']);
+  });
+
+  it('says Confirmed is a choice, in grey, until a read-back has finished', () => {
+    draw({}, false);
+    expect(chip('confirmed')!.textContent).toBe(says.optional);
+    expect(chip('confirmed')!.className).toContain('bg-gray-100');
+    expect(step('confirmed').textContent).toContain(says.why);
+    expect(step('confirmed').textContent).not.toContain(says.ready);
+  });
+
+  it('says it is done and ready to read after one', () => {
+    draw({}, true);
+    expect(chip('confirmed')!.textContent).toBe(says.done);
+    expect(step('confirmed').textContent).toContain(says.ready);
+    expect(step('confirmed').textContent).not.toContain(says.why);
   });
 });

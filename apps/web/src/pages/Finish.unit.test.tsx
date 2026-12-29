@@ -444,7 +444,7 @@ describe('the cutover order', () => {
     expect(screen.getByRole('button', { name: 'End copying files' })).toBeEnabled();
   });
 
-  it('tells a migration without mail to carry the permissions across before the switch, not before a delivery move', async () => {
+  it('says nothing of a delivery move in the panel on shares to a migration without mail', async () => {
     // A files-only migration has no delivery to move, and step 4 is rightly
     // absent; the permissions panel above it still said "before you move
     // delivery" (the UX sweep).
@@ -453,16 +453,16 @@ describe('the cutover order', () => {
     );
     renderScreen();
 
-    expect(await screen.findByText(STRINGS.en['permissions.heading.noMail'])).toBeInTheDocument();
+    expect(await screen.findByText(STRINGS.en['permissions.body.more.noMail'])).toBeInTheDocument();
     expect(screen.queryByText(/delivery/i)).not.toBeInTheDocument();
   });
 
-  it('keeps the delivery words for a migration that carries mail', async () => {
+  it('names calendars in that panel for a migration that carries mail', async () => {
     fetchStatus.mockResolvedValue(statusReport('active'));
     renderScreen();
 
-    expect(await screen.findByText(STRINGS.en['permissions.heading'])).toBeInTheDocument();
-    expect(screen.queryByText(STRINGS.en['permissions.heading.noMail'])).not.toBeInTheDocument();
+    expect(await screen.findByText(STRINGS.en['permissions.body.more'])).toBeInTheDocument();
+    expect(screen.queryByText(STRINGS.en['permissions.body.more.noMail'])).not.toBeInTheDocument();
   });
 
   it('says in step 4 to turn on an automatic reply at the old provider, and only where mail waits', async () => {

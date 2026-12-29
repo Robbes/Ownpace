@@ -680,6 +680,8 @@ export interface StatusReport {
      * built before it omits it, and the page then shows no window.
      */
     readonly window?: MigrationWindowView;
+    /** A read-back of it has finished, as `MigrationProgressReport.readBack` says it. Absent while none has. */
+    readonly readBack?: true;
     /**
      * THE MIGRATION'S TEST MARKER (workplan 0162 T1; ADR-0053), when it is a
      * test: the text an item's own title must contain to be copied

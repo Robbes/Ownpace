@@ -36,7 +36,7 @@ import { mappingApi } from '../services/mapping-service.ts';
 import { forgetMappingLifecycle } from '../services/mapping-cache.ts';
 import { fetchAllDiscovery, fetchAttention, fetchRuns, fetchStatus } from '../services/operating-service.ts';
 import { fetchProgress } from '../services/progress-service.ts';
-import { checksOf } from '../services/cutover-steps.ts';
+import { checksOf, readBacksOf } from '../services/cutover-steps.ts';
 import { leastAdvancedChip, linesProgressOf, windowParts, type WindowPart } from '../services/stage-line.ts';
 import { useT, useFormatters, useLocale, type StringKey } from '../i18n/index.tsx';
 import type { Locale } from '../i18n/strings.ts';
@@ -265,11 +265,20 @@ const MappingDetail: React.FC = () => {
   // The steps' counts (0154 T4): the queues from the read the queue pages and
   // the menu share, and the check from the progress read a person's lines
   // read, under the same keys, so the three pages agree and share a refresh.
-  const attentionQuery = useQuery({ queryKey: ['attention'], queryFn: fetchAttention, enabled: Boolean(id) });
+  // Both are read again each time this page opens, since a person comes back
+  // here from a step's page and the list has to say what they did there. The
+  // app keeps an answer for five minutes.
+  const attentionQuery = useQuery({
+    queryKey: ['attention'],
+    queryFn: fetchAttention,
+    enabled: Boolean(id),
+    refetchOnMount: 'always',
+  });
   const progressQuery = useQuery({
     queryKey: ['progress'],
     queryFn: fetchProgress,
     enabled: Boolean(id),
+    refetchOnMount: 'always',
     refetchInterval: (query) => progressRefetchInterval(query.state.data?.mappings.flatMap((m) => m.domains)),
   });
 
@@ -690,6 +699,7 @@ const MappingDetail: React.FC = () => {
             attentionQuery.isSuccess ? new Map(attentionQuery.data.mappings.map((a) => [a.mappingId, a])) : undefined
           }
           checks={checksOf(progressQuery.data)}
+          readBacks={readBacksOf(progressQuery.data)}
           pending={{
             queues: attentionQuery.isPending,
             check: progressQuery.isPending,

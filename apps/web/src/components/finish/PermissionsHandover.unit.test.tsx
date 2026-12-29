@@ -40,13 +40,40 @@ beforeEach(() => {
 });
 
 describe('what it says before anybody clicks', () => {
-  it('tells the owner to do this BEFORE delivery moves', () => {
-    render(<PermissionsHandover mappingId="m1" />);
-
-    // Rights carried across afterwards were missing for however long that
-    // took — the whole reason this sits above the numbered steps.
-    expect(screen.getByText(/before you move delivery/i)).toBeInTheDocument();
-    expect(screen.getByText(/rights added afterwards were missing/i)).toBeInTheDocument();
+  // ADR-0032 §5; the owner, 2026-12-29: "Right after the switch, as the rule
+  // says". The panel said to carry the rights across before delivery moves,
+  // and the button that shares is refused until the switch.
+  it.each([
+    [
+      'en',
+      'Share again right after the switch',
+      'Shares do not come along, so get the list before you switch.',
+      'Get the list before you switch, because it is read from the old account. Work through it in the new account right after the switch.',
+    ],
+    [
+      'nl',
+      'Deel opnieuw, meteen na de overstap',
+      'Deelrechten gaan niet mee, dus haal de lijst op voordat u overstapt.',
+      'Haal de lijst op voordat u overstapt, want die wordt uit het oude account gelezen. Werk de lijst meteen na de overstap door in het nieuwe account.',
+    ],
+  ] as const)('gets the list before the switch and shares right after it, with mail and without (%s)', (locale, heading, body, more) => {
+    window.localStorage.setItem('ownpace.locale', locale);
+    try {
+      for (const carriesMail of [true, false]) {
+        const { unmount } = render(
+          <LocaleProvider>
+            <PermissionsHandover mappingId="m1" carriesMail={carriesMail} />
+          </LocaleProvider>,
+        );
+        expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
+        expect(screen.getByText(body)).toBeInTheDocument();
+        expect(screen.getByText(more, { exact: false })).toBeInTheDocument();
+        expect(screen.queryByText(/before you move delivery|before delivery moves|vóór het omzetten/)).not.toBeInTheDocument();
+        unmount();
+      }
+    } finally {
+      window.localStorage.removeItem('ownpace.locale');
+    }
   });
 
   it('names the blind spot on screen, not only inside the document', () => {
@@ -240,13 +267,12 @@ describe('fetching the list', () => {
 describe('a migration without mail is not told about delivery (the UX sweep)', () => {
   // A files-only migration (Box to Nextcloud) has no delivery to move, and
   // Finish rightly leaves step 4 out; this panel still said "before you move
-  // delivery" and "do not move with the mail".
-  it('says to carry the permissions across before the switch', () => {
+  // delivery" and "do not move with the mail". Since 2026-12-29 the heading and
+  // the line are the same for both, and only what was shared differs.
+  it('names files and folders, and no mail', () => {
     render(<PermissionsHandover mappingId="m1" sourceKind="dropbox" carriesMail={false} />);
 
-    expect(screen.getByText(STRINGS.en['permissions.heading.noMail'])).toBeInTheDocument();
-    expect(screen.getByText(STRINGS.en['permissions.body.noMail'])).toBeInTheDocument();
-    expect(screen.getByText(STRINGS.en['permissions.body.noMail.more'])).toBeInTheDocument();
+    expect(screen.getByText(STRINGS.en['permissions.body.more.noMail'])).toBeInTheDocument();
     expect(screen.queryByText(/delivery|mail/i)).not.toBeInTheDocument();
   });
 
@@ -258,18 +284,17 @@ describe('a migration without mail is not told about delivery (the UX sweep)', (
           <PermissionsHandover mappingId="m1" sourceKind="dropbox" carriesMail={false} />
         </LocaleProvider>,
       );
-      expect(screen.getByText('Zet de rechten over voordat u overstapt')).toBeInTheDocument();
-      expect(screen.getByText(STRINGS.nl['permissions.body.noMail'])).toBeInTheDocument();
+      expect(screen.getByText(STRINGS.nl['permissions.body.more.noMail'])).toBeInTheDocument();
       expect(screen.queryByText(/bezorging|e-mail/i)).not.toBeInTheDocument();
     } finally {
       window.localStorage.removeItem('ownpace.locale');
     }
   });
 
-  it('keeps the delivery words where the migration carries mail, as it does unless told otherwise', () => {
+  it('names calendars too where the migration carries mail, as it does unless told otherwise', () => {
     render(<PermissionsHandover mappingId="m1" />);
-    expect(screen.getByText(STRINGS.en['permissions.heading'])).toBeInTheDocument();
-    expect(screen.queryByText(STRINGS.en['permissions.heading.noMail'])).not.toBeInTheDocument();
+    expect(screen.getByText(STRINGS.en['permissions.body.more'])).toBeInTheDocument();
+    expect(screen.queryByText(STRINGS.en['permissions.body.more.noMail'])).not.toBeInTheDocument();
   });
 });
 

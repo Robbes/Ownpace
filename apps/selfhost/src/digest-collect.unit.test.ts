@@ -34,7 +34,7 @@ function deps(overrides: Partial<CollectDeps> = {}): CollectDeps {
     listMoves: async () => [],
     listFailures: async () => [],
     countAutoApplied: async () => 0,
-    countSharingOpen: async () => 0,
+    countSharing: async () => ({ open: 0, listEmpty: false }),
     countPendingDecisions: async () => 0,
     ...overrides,
   };
@@ -84,7 +84,7 @@ describe('a finished migration’s sharing, for the screen and never the digest'
         listFailures: never,
         countAutoApplied: never,
         countPendingDecisions: never,
-        countSharingOpen: async () => 3,
+        countSharing: async () => ({ open: 3, listEmpty: false }),
       }),
       [],
     );
@@ -96,7 +96,7 @@ describe('a finished migration’s sharing, for the screen and never the digest'
   it('leaves out one that still reports, and one whose status could not be read: the digest’s collector has both', async () => {
     for (const status of [async () => 'active', never]) {
       const reported = await collectAttention(deps({ status }));
-      expect(await collectFinished(deps({ status, countSharingOpen: never }), reported)).toEqual([]);
+      expect(await collectFinished(deps({ status, countSharing: never }), reported)).toEqual([]);
     }
   });
 
@@ -110,7 +110,7 @@ describe('a finished migration’s sharing, for the screen and never the digest'
         if (asked > 1) throw new Error('the ledger is locked');
         return 'done';
       },
-      countSharingOpen: async () => 3,
+      countSharing: async () => ({ open: 3, listEmpty: false }),
     });
     const reported = await collectAttention(read);
     expect(reported).toEqual([]);
@@ -123,7 +123,7 @@ describe('a finished migration’s sharing, for the screen and never the digest'
     const [one] = await collectFinished(
       deps({
         status: async () => 'done',
-        countSharingOpen: async () => {
+        countSharing: async () => {
           throw new Error('the ledger is locked');
         },
       }),
@@ -310,7 +310,7 @@ describe('collectTenantAttention (0043 T4)', () => {
         listMoves: async () => [],
         listFailures: async () => [],
     countAutoApplied: async () => 0,
-    countSharingOpen: async () => 0,
+    countSharing: async () => ({ open: 0, listEmpty: false }),
         countPendingDecisions: async () => 2,
       }),
     ).resolves.toEqual({ pendingDecisions: 2 });
@@ -331,7 +331,7 @@ describe('collectTenantAttention (0043 T4)', () => {
         listMoves: async () => [],
         listFailures: async () => [],
     countAutoApplied: async () => 0,
-    countSharingOpen: async () => 0,
+    countSharing: async () => ({ open: 0, listEmpty: false }),
         countPendingDecisions: async () => {
           calls += 1;
           return 1;
@@ -349,7 +349,7 @@ describe('collectTenantAttention (0043 T4)', () => {
       listMoves: async () => [],
       listFailures: async () => [],
     countAutoApplied: async () => 0,
-    countSharingOpen: async () => 0,
+    countSharing: async () => ({ open: 0, listEmpty: false }),
       countPendingDecisions: async () => {
         throw new Error('decisions table unreachable');
       },
@@ -368,7 +368,7 @@ describe('collectTenantAttention (0043 T4)', () => {
       listMoves: async () => [],
       listFailures: async () => [],
     countAutoApplied: async () => 0,
-    countSharingOpen: async () => 0,
+    countSharing: async () => ({ open: 0, listEmpty: false }),
       countPendingDecisions: async () => 0,
     });
 

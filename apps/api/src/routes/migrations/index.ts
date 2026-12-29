@@ -107,6 +107,7 @@ import {
 import { PgCursorStore } from '@openmig/ledger';
 import { HttpTokenRevoker } from '@openmig/connectors';
 import { revokeCredentialRow } from '@openmig/orchestration/revoke-stored-credentials';
+import { hasBeenReadBack } from '@openmig/orchestration/confirmed-list-read';
 import type { TokenRevoker } from '@openmig/shared';
 import { cutoverBeginRefusal, prepareTransition } from '@openmig/core/cutover-state';
 import { enqueueFailedSentence, enqueueUnlessHeld } from '../../enqueue-unless-held.ts';
@@ -2712,7 +2713,8 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
  * Read per migration, inside one tenant transaction, by the readers the
  * migration's own page uses: the rows `buildDomainStatusReports` builds for
  * `GET /:mappingId`, the phases a pass is gated by (`readPathPhases`), and the
- * run `…/verify/report` serves (`runReportOf`). A data type the migration does
+ * run `…/verify/report` serves (`runReportOf`), and whether a read-back has
+ * finished (`hasBeenReadBack`). A data type the migration does
  * not copy (`skipped`) has no line, as on the migration's page. And whether a
  * migration waits its turn for a pass (`whichWaitTheirTurn`), which the runner
  * knows and the ledger does not. Registered before `/:mappingId`, which would
@@ -2803,6 +2805,8 @@ router.get('/progress', authenticate, async (req: AuthenticatedRequest, res: Res
           check: checkFactsOf(runReportOf(runs[0]), mappingId),
           // Never *Ready to switch* while it copies only the last 90 days (0170 D8).
           ...(copiesOnlyRecent(override) ? { recentOnly: true as const } : {}),
+          // What Confirmed says it is done by, on the list of steps (workplan 0189 T1).
+          ...((await hasBeenReadBack(db, tenantId as TenantId, mappingId as MappingId)) ? { readBack: true as const } : {}),
         });
       }
       return out;

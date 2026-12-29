@@ -61,7 +61,7 @@ Dit gaat over agenda's. Takenlijsten worden allemaal gekopieerd, ook gedeelde.
 
 ## Agenda's die u met anderen deelt {#calendars-you-share}
 
-Met wie u uw eigen agenda's deelt, gaat niet vanzelf mee. De **Deel-checklist** van de migratie noemt het: druk daar op **Opnieuw inlezen uit het oude account**. Dan is elke persoon bij elke agenda die de migratie kopieert, een regel.
+Met wie u uw eigen agenda's deelt, gaat niet vanzelf mee. De **Deel-checklist** van de migratie noemt het: druk daar op **Opnieuw inlezen uit het oude account**. Dan is elke persoon bij elke agenda die de migratie kopieert, een regel. Haal de lijst op voordat u overstapt, want die wordt uit het oude account gelezen. Deel meteen na de overstap opnieuw.
 
 - **Waar het gelezen kan worden.** Bij Google, en bij een agendaserver die bijhoudt met wie een agenda gedeeld is, zoals Nextcloud. Is het niet gelezen, dan staat dat in de checklist, met de reden. Dat betekent niet dat u niets deelt: noteer het dan zelf voordat u overstapt. Bij een Microsoft-account dat met uw eigen aanmelding is verbonden, wordt het niet gelezen.
 - **Is uw nieuwe account een Nextcloud?** Druk dan bij de regel op **Delen in het nieuwe account**, zodra uw agenda's zijn overgestapt. Ownpace deelt de agenda daar, leest terug of dat gelukt is, en laat een deelrecht dat er al is zoals het is.

@@ -3621,6 +3621,10 @@ paths:
         switch, whatever its `check` says: no door switches it over before it
         is broadened.
 
+        `readBack` is there, and `true`, once a read-back of the migration has
+        finished (workplan 0189 T1). Absent while none has: also while one runs,
+        and after one that failed, was stopped, or read only a part.
+
         A data type the migration does not copy has no row.
       responses:
         '200':
@@ -7550,6 +7554,12 @@ paths:
         network that did not reach or a fault of the service, which clear
         without anybody. Such a migration has nothing in any queue, and is one
         thing that waits. Its own page says why. Absent when none.
+
+        `sharingListEmpty` is there, and `true`, when the sharing checklist of a
+        migration that is not finished has no row at all, settled ones included
+        (workplan 0189 T1). The checklist is read only when somebody asks for it
+        (`…/sharing/rescan`), so this does not say that nothing was shared. It
+        is no reason by itself to list a migration.
 
         The queues of a migration whose status is `done` are not read — a
         finished migration keeps its history and stops nagging. Its sharing
@@ -13133,6 +13143,7 @@ components:
                       at: { type: string, format: date-time }
               waitsForItsTurn: { type: boolean, enum: [true] }
               recentOnly: { type: boolean, enum: [true] }
+              readBack: { type: boolean, enum: [true] }
     PersonProgressPage:
       type: object
       description: |
