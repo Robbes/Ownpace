@@ -497,6 +497,35 @@ describe('the public site renders', () => {
     await page.close();
   }, 90_000);
 
+  it('the sentences grow with the size of text a reader set in their browser (0189 T17, F36)', async () => {
+    // The body's text was set in pixels, so a reader who asked their browser
+    // for larger text got larger headings and the same small sentences. It is
+    // a share of the browser's own size now. The size is doubled here on the
+    // root, where a browser puts its setting. Not held here: that the page then
+    // fits a phone. Its header's one row is wider than a phone at that size,
+    // and was before this.
+    for (const path of ['/index.html', '/nl/privacy.html']) {
+      const { page } = await open(path, 390);
+      const sizes = () =>
+        page.evaluate(() => ({
+          body: parseFloat(getComputedStyle(document.body).fontSize),
+          sentence: parseFloat(getComputedStyle(document.querySelector('main p')!).fontSize),
+          heading: parseFloat(getComputedStyle(document.querySelector('h1')!).fontSize),
+        }));
+      const usual = await sizes();
+      // As it was for a reader who set nothing.
+      expect(usual.body, `${path}: the body's text at the usual size`).toBe(16);
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '200%';
+      });
+      const large = await sizes();
+      expect(large.body, `${path}: the body's text did not grow`).toBe(32);
+      expect(large.sentence / usual.sentence, `${path}: a sentence did not grow as the heading did`).toBeCloseTo(2, 1);
+      expect(large.heading, `${path}: the heading did not grow`).toBeGreaterThan(usual.heading);
+      await page.close();
+    }
+  });
+
   it('going backwards with the keyboard, no link takes focus under the header (0189, F35)', async () => {
     // The header stays at the top of the window. A link that takes focus above
     // the window is scrolled to its top edge, where the header is: going

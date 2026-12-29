@@ -105,6 +105,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   press on a row put a keyboard back at the top of the page, and a screen reader said nothing
   of what the press did. Now the row says it, and the keyboard goes on to the next row. A
   screen reader also says which item a row's buttons belong to.
+- **Larger text and forced colours** (0189 T17). With the text twice as large on a phone, the
+  step buttons of *Start a migration* no longer cover each other, and the report's numbers no
+  longer run together. The bar at the top scrolls away with the page once it would take more
+  than a fifth of the screen. In Windows' forced colours, what has the keyboard's focus is
+  outlined. On the site, the sentences grow with the text size you set in your browser.
 
 ### Fixed
 

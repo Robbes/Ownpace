@@ -372,6 +372,22 @@
 }
 
 /*
+ * FORCED COLOURS (workplan 0189 T17, finding F36). Windows' contrast themes
+ * draw every page in the reader's own few colours, and draw no shadow. The
+ * ring around what has focus is a shadow here (`focus-visible:ring-2`), with
+ * the outline taken away beside it, so in forced colours nothing showed where
+ * the keyboard was. There, what has focus gets an outline in the theme's own
+ * colour for it. Outside every layer, because the outline is taken away by a
+ * utility, and a utility beats every layer below it.
+ */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+/*
  * A REPORT, PRINTED ALONE (workplan 0189 T16, finding F23). While a report's
  * page is open it puts `printing-report` on the body (`ReportOnPaper.tsx`),
  * and the browser's print, or its *Save as PDF*, draws the report and nothing
