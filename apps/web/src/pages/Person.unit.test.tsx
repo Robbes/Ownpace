@@ -11,7 +11,8 @@
 import { getConfig, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
+import { LocaleProvider } from '../i18n/index.tsx';
 import { AxiosError, AxiosHeaders } from 'axios';
 import {
   implicitPeople,
@@ -131,11 +132,13 @@ const renderAt = (path: string | { pathname: string; state: unknown } = '/people
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/people/:personId" element={<Person />} />
-        </Routes>
-      </MemoryRouter>
+      <LocaleProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/people/:personId" element={<Person />} />
+          </Routes>
+        </MemoryRouter>
+      </LocaleProvider>
     </QueryClientProvider>,
   );
 };
@@ -220,14 +223,32 @@ describe("a person's page (0153 T5)", () => {
     expect(screen.getByText('From Google and Dropbox to Soverin and Nextcloud')).toBeInTheDocument();
     // One stage: the least advanced of the two.
     expect(screen.getAllByText('Copying').length).toBeGreaterThan(0);
-    const needs = await screen.findByRole('link', { name: 'Needs you: 3 →' });
+    // The one failure. The two deletions stop nothing, and are said apart (0189 T18, d).
+    const needs = await screen.findByRole('link', { name: 'Needs you: 1 →' });
     expect(needs).toHaveAttribute('href', '#before-you-switch');
+    const rest = screen.getByRole('link', { name: '2 deleted or moved items can wait →' });
+    expect(rest).toHaveAttribute('href', '#before-you-switch');
+    expect(rest.className).not.toMatch(/amber|red|blue/);
     expect(screen.getByRole('link', { name: '← Migrations' })).toHaveAttribute('href', '/mappings');
+  });
+
+  it('says in Dutch what can wait, with no count beside it, when nothing needs them (0189 T18, d)', async () => {
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    onTestFinished(() => window.localStorage.removeItem('ownpace.locale'));
+    attentionMock.mockResolvedValue({ mappings: [quiet('m-mail', { deletionsWaiting: 1 }), quiet('m-files')] });
+    renderAt();
+    await answered();
+    expect(await screen.findByRole('link', { name: '1 verwijderd of verplaatst item kan wachten →' })).toHaveAttribute(
+      'href',
+      '#before-you-switch',
+    );
+    expect(screen.queryByText(/Wacht op u/)).not.toBeInTheDocument();
+    expect(step('deletions').textContent).toContain('Kan wachten');
   });
 
   it('leads to the migrations, not to the steps, when one of them failed until somebody acts (2026-12-23)', async () => {
     attentionMock.mockResolvedValue({
-      mappings: [quiet('m-mail', { failing: ['email', 'calendar'] }), quiet('m-files', { movesWaiting: 1 })],
+      mappings: [quiet('m-mail', { failing: ['email', 'calendar'] }), quiet('m-files', { failuresWaiting: 1 })],
     });
     renderAt();
     await answered();
@@ -262,10 +283,12 @@ describe("a person's page (0153 T5)", () => {
     expect(keys).toEqual(['deletions', 'moves', 'failures', 'sharing', 'check', 'confirmed', 'finish']);
 
     expect(step('deletions').textContent).toContain('2 to look at');
-    expect(step('deletions').textContent).toContain('Needs you');
+    expect(step('deletions').textContent).toContain('Can wait');
+    expect(step('deletions').textContent).not.toContain('Needs you');
     expect(step('moves').textContent).toContain('None');
     expect(step('moves').textContent).toContain('Done');
     expect(step('failures').textContent).toContain('1 could not be copied');
+    expect(step('failures').textContent).toContain('Needs you');
     // Sharing is worked after finishing.
     expect(step('sharing').textContent).toContain('5 to go through');
     expect(step('sharing').textContent).toContain('Not yet');

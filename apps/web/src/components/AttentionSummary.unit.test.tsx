@@ -114,6 +114,9 @@ describe('the line the owner came looking for', () => {
     expect(href(/items that could not be copied/)).toBe(`/mappings/${UUID}/failures`);
     expect(href(/deletions to look at/)).toBe(`/mappings/${UUID}/deletions`);
     expect(href(/move to acknowledge/)).toBe(`/mappings/${UUID}/moves`);
+    // What the menu's number leaves out says so on its line, and nothing else does (0189 T18, d).
+    const canWait = screen.getAllByText(/can wait/).map((el) => el.closest('li')!.textContent);
+    expect(canWait).toEqual(['2 deletions to look at · can wait', '1 move to acknowledge · can wait']);
     expect(href(/sharing checklist/)).toBe(`/mappings/${UUID}/sharing`);
   });
 

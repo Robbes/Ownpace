@@ -20,7 +20,7 @@
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { lifecycleCounts, type MappingAttention, type Person, type PersonMigration } from '@openmig/shared';
 import Mappings from './Mappings.tsx';
@@ -69,9 +69,11 @@ const renderMappings = (path = '/mappings', queryClient = new QueryClient({
   queryClient,
   ...render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[path]}>
-        <Mappings />
-      </MemoryRouter>
+      <LocaleProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <Mappings />
+        </MemoryRouter>
+      </LocaleProvider>
     </QueryClientProvider>
   ),
 });
@@ -337,7 +339,7 @@ describe('Migrations — one card per person (0153 T3)', () => {
     listMock.mockResolvedValue([MAIL, FILES]);
     peopleMock.mockResolvedValue({ people: [ANNA], unassigned: [] });
     attentionMock.mockResolvedValue({
-      mappings: [quiet('m-mail', { failuresWaiting: 2 }), quiet('m-files', { deletionsWaiting: 1 })],
+      mappings: [quiet('m-mail', { failuresWaiting: 2 }), quiet('m-files', { failuresWaiting: 1 })],
     });
 
     renderMappings();
@@ -356,7 +358,7 @@ describe('Migrations — one card per person (0153 T3)', () => {
     attentionMock.mockResolvedValue({
       mappings: [
         quiet('m-mail', { pendingDecisions: 4, graceEnded: ['email'] }),
-        quiet('m-files', { movesWaiting: 1, readyForCutover: true }),
+        quiet('m-files', { failuresWaiting: 1, readyForCutover: true }),
       ],
     });
 
@@ -370,13 +372,53 @@ describe('Migrations — one card per person (0153 T3)', () => {
     listMock.mockResolvedValue([MAIL, FILES]);
     peopleMock.mockResolvedValue({ people: [ANNA], unassigned: [] });
     attentionMock.mockResolvedValue({
-      mappings: [quiet('m-mail', { failing: ['email', 'calendar'] }), quiet('m-files', { movesWaiting: 1 })],
+      mappings: [quiet('m-mail', { failing: ['email', 'calendar'] }), quiet('m-files', { failuresWaiting: 1 })],
     });
 
     renderMappings();
 
     const count = await screen.findByRole('link', { name: 'Needs you: 2 →' });
     expect(count).toHaveAttribute('href', '/people/p-anna#migrations');
+  });
+
+  // Workplan 0189 T18, small finding d: a tidied mailbox is nobody's work.
+  it.each([
+    ['en', 'Anna', '3 deleted or moved items can wait →', /needs? you/i],
+    ['nl', 'Anna', '3 verwijderde of verplaatste items kunnen wachten →', /wacht(en)? op u/i],
+  ] as const)('says what stops nothing in quiet words, with no count and the way to it (%s)', async (locale, name, said, count) => {
+    window.localStorage.setItem('ownpace.locale', locale);
+    onTestFinished(() => window.localStorage.removeItem('ownpace.locale'));
+    listMock.mockResolvedValue([MAIL, FILES]);
+    peopleMock.mockResolvedValue({ people: [ANNA], unassigned: [] });
+    attentionMock.mockResolvedValue({
+      mappings: [quiet('m-mail', { deletionsWaiting: 2 }), quiet('m-files', { movesWaiting: 1 })],
+    });
+
+    renderMappings();
+
+    const card = await screen.findByRole('region', { name });
+    const link = await within(card).findByRole('link', { name: said });
+    expect(link).toHaveAttribute('href', '/people/p-anna#before-you-switch');
+    expect(link.className).not.toMatch(/amber|red|blue/);
+    // Neither on the card nor in the line that counts people.
+    expect(screen.queryByText(count)).not.toBeInTheDocument();
+  });
+
+  it('says both where both wait, the number apart from what can wait', async () => {
+    listMock.mockResolvedValue([MAIL, FILES]);
+    peopleMock.mockResolvedValue({ people: [ANNA], unassigned: [] });
+    attentionMock.mockResolvedValue({
+      mappings: [quiet('m-mail', { failing: ['email'] }), quiet('m-files', { movesWaiting: 1 })],
+    });
+
+    renderMappings();
+
+    expect(await screen.findByRole('link', { name: 'Needs you: 1 →' })).toHaveAttribute('href', '/people/p-anna#migrations');
+    // The steps say the moves, so this one leads there though a migration stopped.
+    expect(screen.getByRole('link', { name: '1 deleted or moved item can wait →' })).toHaveAttribute(
+      'href',
+      '/people/p-anna#before-you-switch',
+    );
   });
 
   it('says it could not count, never zero, when what needs the person cannot be read', async () => {

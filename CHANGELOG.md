@@ -46,6 +46,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   and the pages did not say so. Each now lists those days under *Last updated*, with what
   changed, in English and in Dutch. The version is still 1.0, and nobody is asked to accept
   again.
+- **The number beside *Needs you* counts only what stops, or what waits for your answer** (0189
+  T18). It also counted deleted and moved items, which stop nothing, so it grew whenever
+  somebody tidied their mailbox. Those are said beside it in small grey words now: *3 can wait*
+  in the menu, and *3 deleted or moved items can wait* on Migrations and on a person's page,
+  with the way to them. In the steps before a switch, Deletions and Moves say *Can wait* where
+  they said *Needs you*.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

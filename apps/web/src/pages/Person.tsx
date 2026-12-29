@@ -70,7 +70,7 @@ import {
 } from '../services/operating-service.ts';
 import { referenceIn, serverMessage } from '../services/api.ts';
 import { SendItToUs } from '../components/SendItToUs.tsx';
-import { waitingOn, whereItWaits } from '../services/needs-you.ts';
+import { addedUp, canWait, waitingOn, whereItWaits } from '../services/needs-you.ts';
 import { checksOf } from '../services/cutover-steps.ts';
 import StateChip from '../components/StateChip.tsx';
 import { PaceLine } from '../components/PaceLine.tsx';
@@ -407,15 +407,9 @@ const Person: React.FC = () => {
   const from = names(migrations, 'sourceType', locale);
   const to = names(migrations, 'targetType', locale);
 
-  let needs: number | undefined = 0;
-  for (const m of migrations) {
-    const n = waitingOn(attention?.get(m.id), attentionQuery.isSuccess);
-    if (n === undefined) {
-      needs = undefined;
-      break;
-    }
-    needs += n;
-  }
+  const theirs = migrations.map((m) => attention?.get(m.id));
+  const needs = addedUp(theirs, attentionQuery.isSuccess, waitingOn);
+  const wait = addedUp(theirs, attentionQuery.isSuccess, canWait) ?? 0;
 
   return (
     <div className="space-y-6">
@@ -441,12 +435,20 @@ const Person: React.FC = () => {
           attentionQuery.isLoading ? null : <p className="mt-1 text-sm text-gray-600">{t('people.needsUnknown')}</p>
         ) : needs > 0 ? (
           <a
-            href={whereItWaits(migrations.map((m) => attention?.get(m.id)))}
+            href={whereItWaits(theirs)}
             className="mt-1 inline-block text-sm font-medium text-blue-700 hover:underline"
           >
             {t('people.needsYou', { n: needs })} →
           </a>
         ) : null}
+        {/* What stops nothing, apart from the number and quieter (workplan 0189 T18). */}
+        {wait > 0 && (
+          <p className="mt-1 text-sm">
+            <a href="#before-you-switch" className="text-gray-600 underline underline-offset-2 hover:text-gray-900">
+              {wait === 1 ? t('people.canWait.one') : t('people.canWait.many', { n: wait })} →
+            </a>
+          </p>
+        )}
       </div>
 
       {/* A start that landed here says so, once (workplan 0189 T3). */}

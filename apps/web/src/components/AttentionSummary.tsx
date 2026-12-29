@@ -65,11 +65,12 @@ export function wantsSomeone(m: MappingAttention): boolean {
  * A number and what it counts, in the singular for one (UX sweep, 2026-10-17):
  * the Dutch screen read "1 verplaatsingen om te bevestigen".
  */
-const Count: React.FC<{ n: number; one: StringKey; many: StringKey; to?: string }> = ({
+const Count: React.FC<{ n: number; one: StringKey; many: StringKey; to?: string; canWait?: boolean }> = ({
   n,
   one,
   many,
   to,
+  canWait,
 }) => {
   const t = useT();
   const body = (
@@ -92,6 +93,8 @@ const Count: React.FC<{ n: number; one: StringKey; many: StringKey; to?: string 
       ) : (
         body
       )}
+      {/* What the menu's number leaves out, since nothing stops for it (0189 T18). */}
+      {canWait && <span className="text-gray-600"> · {t('attention.canWait')}</span>}
     </li>
   );
 };
@@ -206,6 +209,7 @@ export const AttentionSummary: React.FC<{
                     one="attention.deletions.one"
                     many="attention.deletions"
                     to={queueScreenPath('deletions', m.mappingId)}
+                    canWait
                   />
                 )}
                 {m.movesWaiting > 0 && (
@@ -214,6 +218,7 @@ export const AttentionSummary: React.FC<{
                     one="attention.moves.one"
                     many="attention.moves"
                     to={queueScreenPath('moves', m.mappingId)}
+                    canWait
                   />
                 )}
                 {m.sharingOpen > 0 && (

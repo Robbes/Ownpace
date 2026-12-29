@@ -43,23 +43,23 @@ describe("a person's steps before they switch (0154 T4)", () => {
     ]);
   });
 
-  it('sums each queue across the migrations, and it needs the person while anything waits', () => {
+  it('sums each queue across the migrations: failures need the person, deletions and moves can wait (0189 T18, d)', () => {
     const steps = byKey(
       stepsWith(
         [
           { id: 'm1', status: 'active' },
           { id: 'm2', status: 'active' },
         ],
-        read(quiet('m1', { deletionsWaiting: 2, failuresWaiting: 1 }), quiet('m2', { failuresWaiting: 3 })),
+        read(quiet('m1', { deletionsWaiting: 2, failuresWaiting: 1 }), quiet('m2', { failuresWaiting: 3, movesWaiting: 1 })),
       ),
     );
-    expect(steps['deletions']).toMatchObject({ count: 2, state: 'needsYou' });
+    expect(steps['deletions']).toMatchObject({ count: 2, state: 'canWait' });
     expect(steps['deletions']!.perMigration).toEqual([
       { id: 'm1', count: 2 },
       { id: 'm2', count: 0 },
     ]);
     expect(steps['failures']).toMatchObject({ count: 4, state: 'needsYou' });
-    expect(steps['moves']).toMatchObject({ count: 0, state: 'done' });
+    expect(steps['moves']).toMatchObject({ count: 1, state: 'canWait' });
   });
 
   it('keeps sharing for after finishing: not yet, until every migration is done', () => {
@@ -93,7 +93,7 @@ describe("a person's steps before they switch (0154 T4)", () => {
         read(quiet('m1', { finished: true }), quiet('m2', { deletionsWaiting: 2 })),
       ),
     );
-    expect(both['deletions']).toMatchObject({ count: 2, state: 'needsYou' });
+    expect(both['deletions']).toMatchObject({ count: 2, state: 'canWait' });
     expect(both['deletions']!.closed).toBeUndefined();
     expect(both['deletions']!.perMigration).toEqual([
       { id: 'm1', count: undefined, closed: true },
@@ -340,11 +340,11 @@ describe('a migration that has not started', () => {
     }
   });
 
-  it('still needs the person where something waits, and is done once any has started', () => {
+  it('still says that something can wait, and is done once any has started', () => {
     const waiting = byKey(
       stepsWith([{ id: 'm1', status: 'paused', stages: ['not_started'] }], read(quiet('m1', { deletionsWaiting: 1 }))),
     );
-    expect(waiting['deletions']).toMatchObject({ count: 1, state: 'needsYou' });
+    expect(waiting['deletions']).toMatchObject({ count: 1, state: 'canWait' });
     const oneRuns = byKey(
       stepsWith(
         [

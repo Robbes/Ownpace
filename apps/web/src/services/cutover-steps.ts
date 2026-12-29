@@ -12,13 +12,15 @@
  *   The check's is what it last said, from the progress read
  *   (`MigrationProgressReport.check`): not run, running, could not run, not
  *   passed, or passed, and when;
- * - **its state**, *Done*, *Needs you* or *Not yet*;
+ * - **its state**, *Done*, *Needs you*, *Can wait* or *Not yet*;
  * - which migrations it comes from, so the row opens each migration's own
  *   page for that step.
  *
  * WHAT DECIDES A STATE:
- * - Deletions, Moves and Failures need the person while anything waits in
- *   them, and are done when nothing does. Where none of the migrations has
+ * - Failures need the person while anything waits in them, since they hold
+ *   Finish back. Deletions and Moves *can wait*: nothing stops for them, and
+ *   the number beside *Needs you* leaves them out (`needs-you.ts`, workplan
+ *   0189 T18). All three are done when nothing waits. Where none of the migrations has
  *   started, nothing was compared yet, so an empty queue is *Not yet*, not
  *   *Done*. A finished migration's are no longer read by anybody: it counts
  *   in none of the three, and where every one is finished the row says they
@@ -54,7 +56,7 @@
 import { isAfterCutover, leastAdvancedStage, type CheckFacts, type MappingAttention, type Stage } from '@openmig/shared';
 
 export type StepKey = 'deletions' | 'moves' | 'failures' | 'sharing' | 'check' | 'confirmed' | 'finish';
-export type StepState = 'done' | 'needsYou' | 'notYet';
+export type StepState = 'done' | 'needsYou' | 'canWait' | 'notYet';
 
 export interface StepsMigration {
   readonly id: string;
@@ -158,7 +160,7 @@ export function cutoverSteps(
     else if (key === 'sharing') {
       const allSwitched = migrations.length > 0 && migrations.every(switched);
       state = lifecycleUnread ? undefined : !allSwitched ? 'notYet' : count > 0 ? 'needsYou' : 'done';
-    } else if (count > 0) state = 'needsYou';
+    } else if (count > 0) state = key === 'failures' ? 'needsYou' : 'canWait';
     // Nothing has run, so nothing was compared: not done, only not yet.
     else state = noneStarted ? 'notYet' : 'done';
     return { key, count, perMigration, state };

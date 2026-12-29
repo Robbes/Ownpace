@@ -336,7 +336,8 @@ describe('the steps before a switch, with their counts (0154 T4)', () => {
     fetchAttentionMock.mockResolvedValue(attention({ deletionsWaiting: 3, failuresWaiting: 12, sharingOpen: 4 }));
     renderHub();
     await vi.waitFor(() => expect(step('deletions').textContent).toContain('3 to look at'));
-    expect(step('deletions').textContent).toContain('Needs you');
+    expect(step('deletions').textContent).toContain('Can wait');
+    expect(step('failures').textContent).toContain('Needs you');
     expect(step('moves').textContent).toContain('None');
     expect(step('moves').textContent).toContain('Done');
     expect(step('failures').textContent).toContain('12 could not be copied');

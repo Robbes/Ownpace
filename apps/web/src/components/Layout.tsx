@@ -33,7 +33,7 @@ import SiteMark from './SiteMark.tsx';
 import { fetchReportingAvailable } from '../services/problem-report-service.ts';
 import { fetchAttention } from '../services/operating-service.ts';
 import { fetchWhoWritesOverview } from '../services/correspondent-service.ts';
-import { needsYouTotal } from '../services/needs-you.ts';
+import { canWaitTotal, needsYouTotal } from '../services/needs-you.ts';
 import OrganisationClosedBanner from './OrganisationClosedBanner.tsx';
 import OrganisationHeldBanner from './OrganisationHeldBanner.tsx';
 import PlatformPauseBanner from './PlatformPauseBanner.tsx';
@@ -333,6 +333,9 @@ const Layout: React.FC = () => {
    * agree. A read that failed, or a queue it could not look in, shows `?` and
    * says it could not count: a menu with no number would read as nothing
    * waiting (hard rule 9). Nothing is shown while it loads, or at nought.
+   *
+   * Deletions and moves stop nothing, so they are not in the number. They are
+   * said under the entry, in small grey words (0189 T18, `canWaitTotal`).
    */
   const attention = useQuery({ queryKey: ['attention'], queryFn: fetchAttention, enabled: member });
   const needsYouBadge = ((): { text: string; description: string } | undefined => {
@@ -343,6 +346,14 @@ const Layout: React.FC = () => {
     return {
       text: String(total),
       description: total === 1 ? t('nav.needsYou.count.one') : t('nav.needsYou.count.many', { n: total }),
+    };
+  })();
+  const waitsQuietly = ((): { text: string; description: string } | undefined => {
+    const n = member && attention.isSuccess ? canWaitTotal(attention.data) : undefined;
+    if (!n) return undefined; // Unknown is the badge's `?` to say.
+    return {
+      text: n === 1 ? t('nav.canWait.one') : t('nav.canWait.many', { n }),
+      description: n === 1 ? t('people.canWait.one') : t('people.canWait.many', { n }),
     };
   })();
 
@@ -595,16 +606,18 @@ const Layout: React.FC = () => {
               // Beside the link, not in it: the link's name stays the page's
               // name, and the count is its description.
               const badge = member && item.href === '/decisions' ? needsYouBadge : undefined;
+              const quietly = member && item.href === '/decisions' ? waitsQuietly : undefined;
+              const describedBy = [badge && 'nav-needs-you-count', quietly && 'nav-can-wait'].filter(Boolean).join(' ');
               return (
                 <div key={item.href} className="relative">
                   <Link
                     to={item.href}
                     lang={item.lang}
                     onClick={() => followLink(item.href)}
-                    aria-describedby={badge ? 'nav-needs-you-count' : undefined}
-                    className={`flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-colors ${
-                      badge ? 'pr-14 ' : ''
-                    }${isActive ? 'bg-blue-50 text-blue-700' : 'text-gray-700 hover:bg-gray-100'}`}
+                    aria-describedby={describedBy || undefined}
+                    className={`flex items-center px-4 text-sm font-medium rounded-lg transition-colors ${
+                      quietly ? 'pt-3 pb-7 ' : 'py-3 '
+                    }${badge ? 'pr-14 ' : ''}${isActive ? 'bg-blue-50 text-blue-700' : 'text-gray-700 hover:bg-gray-100'}`}
                   >
                     <item.icon className="w-5 h-5 mr-3" />
                     {item.name}
@@ -616,6 +629,12 @@ const Layout: React.FC = () => {
                     >
                       <span aria-hidden="true">{badge.text}</span>
                       <span className="sr-only">{badge.description}</span>
+                    </span>
+                  )}
+                  {quietly && (
+                    <span id="nav-can-wait" className="pointer-events-none absolute left-12 bottom-2 text-xs text-gray-600">
+                      <span aria-hidden="true">{quietly.text}</span>
+                      <span className="sr-only">{quietly.description}</span>
                     </span>
                   )}
                 </div>

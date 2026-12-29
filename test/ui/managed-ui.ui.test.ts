@@ -1816,6 +1816,80 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
     }
   });
 
+  /**
+   * SMALL FINDING D OF WORKPLAN 0189 (T18). Deletions and moves were in the
+   * menu's number, so it grew whenever somebody tidied their mailbox. In Dutch,
+   * on a phone, with the keyboard: old copies alone give no number, are said in
+   * small words, and still have their way. A failure gives the number.
+   */
+  it('gives old copies no number in the menu and says that they can wait, and gives a failure the number (0189 T18, d)', async () => {
+    const saved = FIXTURES['GET /api/attention'] as { mappings: Record<string, unknown>[] };
+    const waits = (over: Record<string, unknown>) => {
+      FIXTURES['GET /api/attention'] = {
+        mappings: [{ ...saved.mappings[0], failuresWaiting: 0, deletionsWaiting: 0, movesWaiting: 0, ...over }],
+      };
+    };
+    const menu = async (page: Page) => {
+      await page.getByRole('button', { name: 'Menu', exact: true }).press('Enter');
+      const entry = page.locator('nav').getByRole('link', { name: 'Wacht op u', exact: true });
+      await entry.waitFor({ timeout: 10_000 });
+      return entry;
+    };
+    /** What a screen reader says after the link's name. */
+    const described = (page: Page) =>
+      page.$eval('nav a[href="/decisions"]', (a) =>
+        (a.getAttribute('aria-describedby') ?? '')
+          .split(' ')
+          .filter(Boolean)
+          .map((id) => document.getElementById(id)!.querySelector('.sr-only')!.textContent),
+      );
+    try {
+      waits({ movesWaiting: 3 });
+      const l = await open('/mappings', { locale: 'nl', phone: true });
+      const { page } = l;
+      const card = page.getByRole('region', { name: 'Anna' });
+      const quiet = card.getByRole('link', { name: '3 verwijderde of verplaatste items kunnen wachten →', exact: true });
+      await quiet.waitFor({ timeout: 15_000 });
+      expect(await page.locator('main').getByText(/wacht(en)? op u/i).count(), 'old copies are counted').toBe(0);
+      await expectItFitsAPhone(page, 'Migrations with old copies that can wait');
+
+      // To the person's page, whose steps say the same word, and not in amber.
+      await quiet.press('Enter');
+      await page.waitForURL((u) => u.pathname === `/people/${PERSON}` && u.hash === '#before-you-switch', { timeout: 10_000 });
+      const step = page.locator('[data-step="moves"]');
+      await step.getByText('Kan wachten', { exact: true }).waitFor({ timeout: 10_000 });
+      expect(await step.getByText('Wacht op u', { exact: true }).count()).toBe(0);
+      await page.getByRole('link', { name: '3 verwijderde of verplaatste items kunnen wachten →', exact: true }).waitFor();
+      await expectItFitsAPhone(page, "A person's page with old copies that can wait");
+
+      // The menu: no number, the quiet words inside its entry, and the page that lists them.
+      const entry = await menu(page);
+      expect(await page.locator('#nav-needs-you-count').count(), 'the menu counts old copies').toBe(0);
+      expect(await described(page)).toEqual(['3 verwijderde of verplaatste items kunnen wachten']);
+      const said = page.getByText('3 kunnen wachten', { exact: true });
+      const [inner, outer] = [(await said.boundingBox())!, (await entry.boundingBox())!];
+      expect(inner.y, 'the words are drawn over the name').toBeGreaterThan(outer.y + 24);
+      expect(inner.y + inner.height, 'the words fall out of the entry').toBeLessThanOrEqual(outer.y + outer.height);
+      await entry.press('Enter');
+      await page.waitForURL('**/decisions', { timeout: 10_000 });
+      const row = page.getByRole('listitem').filter({ hasText: '3 verplaatsingen om te bevestigen · kan wachten' }).last();
+      await row.getByRole('link').waitFor({ timeout: 10_000 });
+      expectClean(l, 'old copies that can wait');
+      await page.close();
+
+      waits({ movesWaiting: 3, failuresWaiting: 2 });
+      const f = await open('/mappings', { locale: 'nl', phone: true });
+      await f.page.getByRole('region', { name: 'Anna' }).getByRole('link', { name: 'Wacht op u: 2 →', exact: true }).waitFor({ timeout: 15_000 });
+      await menu(f.page);
+      expect(await f.page.textContent('#nav-needs-you-count > [aria-hidden]')).toBe('2');
+      expect(await described(f.page)).toEqual(['2 wachten op u', '3 verwijderde of verplaatste items kunnen wachten']);
+      expectClean(f, 'a failure in the menu');
+      await f.page.close();
+    } finally {
+      FIXTURES['GET /api/attention'] = saved;
+    }
+  });
+
   it("opens a person's page from their card, with their steps before they switch, and a sheet to print with their link (0153 T5, 0163 T4)", async () => {
     // Their one migration ran, and waits for them to connect again.
     const waits = `GET /api/people/${PERSON}/awaiting-grant`;

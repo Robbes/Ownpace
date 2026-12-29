@@ -607,6 +607,8 @@ export const en = {
   'attention.deletions.one': 'deletion to look at',
   'attention.moves': 'moves to acknowledge',
   'attention.moves.one': 'move to acknowledge',
+  // After a line of deletions or moves, which stop nothing (0189 T18).
+  'attention.canWait': 'can wait',
   'attention.failures': 'items that could not be copied',
   'attention.failures.one': 'item that could not be copied',
   'attention.readyForCutover': 'checked and ready to finish',
@@ -1002,6 +1004,7 @@ export const nl: Record<keyof typeof en, string> = {
   'attention.deletions.one': 'verwijdering om te bekijken',
   'attention.moves': 'verplaatsingen om te bevestigen',
   'attention.moves.one': 'verplaatsing om te bevestigen',
+  'attention.canWait': 'kan wachten',
   'attention.failures': 'items die niet gekopieerd konden worden',
   'attention.failures.one': 'item dat niet gekopieerd kon worden',
   'attention.readyForCutover': 'gecontroleerd en klaar om af te ronden',
