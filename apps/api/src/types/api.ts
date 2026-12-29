@@ -81,6 +81,13 @@ export interface PersonLinkRequest extends MappingLinkRequest {
      * account of the person's was connected (managed migration 0036), or null.
      */
     readonly asksAgain: readonly string[] | null;
+    /**
+     * Until when the one link asks (workplan 0176 T4; managed migration
+     * 0082), or null for a link with no such date. On the doors that take a
+     * link that asks, a link with a date is the one link, whose `purpose` is
+     * a page's and whose `expiresAt` is when that page ends.
+     */
+    readonly asksUntil: Date | null;
   };
 }
 

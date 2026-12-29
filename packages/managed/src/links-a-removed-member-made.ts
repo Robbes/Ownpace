@@ -31,6 +31,19 @@
  *    grant link was used for, stays as well, for the same reason;
  *  - links other members made, and this member's in another organisation.
  *
+ * THE ONE LINK IS BOTH (workplan 0176 T4; ADR-0035, amended 2026-12-29). A
+ * person's page makes one link, which asks and is then the person's own
+ * page. It is a link that could still give access, and it is where **Stop
+ * copying** stands. So it is taken apart: for somebody who gave access it
+ * **stops asking** (`asks_until` is now) and stays their page; for somebody
+ * who gave none it is switched off whole, as a progress link for somebody who
+ * only follows always was. Nothing marks a one link as used, so *gave access*
+ * is read from what the person holds: a migration of theirs with a way in of
+ * its own (`mailbox_mapping.source_secret_ref`, which only a link's ending
+ * writes), or a destination they connected (`person_granted_connection`). A
+ * used grant link counts as it did. The same reading keeps a progress link
+ * made by hand for such a person.
+ *
  * ONE STATEMENT FOR EVERY DOOR. The Team page's *Remove* runs it through its
  * own transaction (`endLinksMadeBy`); `operator.sh leave` sends the same text
  * over the owner's connection (`LINKS_MADE_BY_END`, `scripts/operator.ts`).
@@ -46,26 +59,59 @@ export const LINK_TABLES = [
 ] as const;
 
 /**
- * The statement, per table: `$1` the organisation, `$2` the subject, `$3` now.
- * Answers one row for each link it ended.
+ * Whether row `l` is the page of somebody who gave access through a link: a
+ * `view` row for a person, or a migration, that a grant link was used for.
  */
-export const LINKS_MADE_BY_END: Readonly<Record<(typeof LINK_TABLES)[number]['table'], string>> = Object.fromEntries(
-  LINK_TABLES.map(({ table, its }) => [
-    table,
-    `UPDATE ${table} l
+const aGrantLinkWasUsed = (table: string, its: string): string =>
+  `EXISTS (SELECT 1 FROM ${table} g
+            WHERE g.tenant_id = l.tenant_id AND g.${its} = l.${its}
+              AND g.purpose = 'grant' AND g.used_at IS NOT NULL)`;
+
+/**
+ * And for a person, what they hold, since the one link is never used up: a
+ * migration of theirs with a way in of its own, or a destination they
+ * connected with their own password.
+ */
+const THE_PERSON_HOLDS_ACCESS_THEY_GAVE = `(
+              EXISTS (SELECT 1 FROM person_migration pm
+                        JOIN mailbox_mapping m ON m.id = pm.mapping_id AND m.tenant_id = pm.tenant_id
+                       WHERE pm.tenant_id = l.tenant_id AND pm.person_id = l.person_id
+                         AND m.source_secret_ref IS NOT NULL)
+              OR EXISTS (SELECT 1 FROM person_granted_connection c
+                          WHERE c.tenant_id = l.tenant_id AND c.person_id = l.person_id))`;
+
+/** The page of somebody who gave access, which stays (the header). */
+const A_PAGE_THAT_STAYS = `(l.purpose = 'view' AND (${aGrantLinkWasUsed('person_link', 'person_id')}
+              OR ${THE_PERSON_HOLDS_ACCESS_THEY_GAVE}))`;
+
+/**
+ * The statement, per table: `$1` the organisation, `$2` the subject, `$3` now.
+ * Answers one row for each link it ended, and for each one link whose asking
+ * it ended.
+ */
+export const LINKS_MADE_BY_END: Readonly<Record<(typeof LINK_TABLES)[number]['table'], string>> = {
+  // A page that stays is left as it is, unless it still asks: then its
+  // asking ends now, and it stays. Everything else is switched off.
+  person_link: `UPDATE person_link l
+        SET revoked_at = CASE WHEN ${A_PAGE_THAT_STAYS} THEN l.revoked_at ELSE $3::timestamptz END,
+            asks_until = CASE WHEN ${A_PAGE_THAT_STAYS} THEN $3::timestamptz ELSE l.asks_until END
+      WHERE l.tenant_id = $1::uuid
+        AND l.created_by = $2
+        AND l.revoked_at IS NULL
+        AND l.expires_at > $3
+        AND NOT (l.purpose = 'grant' AND l.used_at IS NOT NULL)
+        AND NOT (${A_PAGE_THAT_STAYS} AND (l.asks_until IS NULL OR l.asks_until <= $3))
+     RETURNING l.id`,
+  mapping_link: `UPDATE mapping_link l
         SET revoked_at = $3
       WHERE l.tenant_id = $1::uuid
         AND l.created_by = $2
         AND l.revoked_at IS NULL
         AND l.expires_at > $3
         AND NOT (l.purpose = 'grant' AND l.used_at IS NOT NULL)
-        AND NOT (l.purpose = 'view' AND EXISTS (
-              SELECT 1 FROM ${table} g
-               WHERE g.tenant_id = l.tenant_id AND g.${its} = l.${its}
-                 AND g.purpose = 'grant' AND g.used_at IS NOT NULL))
+        AND NOT (l.purpose = 'view' AND ${aGrantLinkWasUsed('mapping_link', 'mapping_id')})
      RETURNING l.id`,
-  ]),
-) as Readonly<Record<(typeof LINK_TABLES)[number]['table'], string>>;
+};
 
 /** The statement's text with its numbered values, as one this driver sends. */
 function withValues(text: string, values: readonly unknown[]): SQL {

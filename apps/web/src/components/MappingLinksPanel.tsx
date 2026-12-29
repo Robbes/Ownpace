@@ -173,17 +173,29 @@ const personDoors = (personId: string): LinkDoors => ({
 });
 
 /**
- * A person's links say what they cover: the grant link all of their
- * accounts, once each; the progress link all of their migrations.
+ * A person's progress link says what it covers: all of their migrations. It
+ * is made where nothing of theirs can be asked for through a link; where
+ * something can, the one link is made, with `ONE_LINK_WORDS`.
  */
-const PERSON_WORDS: Record<MappingLinkPurpose, (typeof WORDS)[MappingLinkPurpose]> = {
-  grant: { ...WORDS.grant, title: 'personLink.title', blurb: 'personLink.blurb', empty: 'personLink.empty' },
-  view: {
-    ...WORDS.view,
-    title: 'personLink.view.title',
-    blurb: 'personLink.view.blurb',
-    empty: 'personLink.view.empty',
-  },
+const PERSON_VIEW_WORDS: (typeof WORDS)[MappingLinkPurpose] = {
+  ...WORDS.view,
+  title: 'personLink.view.title',
+  blurb: 'personLink.view.blurb',
+  empty: 'personLink.view.empty',
+};
+
+/**
+ * THE ONE LINK'S WORDS (workplan 0176 T4, §12): *A link for {name}*, where a
+ * person's page had a grant link's section and a progress link's.
+ */
+const ONE_LINK_WORDS: (typeof WORDS)[MappingLinkPurpose] = {
+  title: 'personLink.one.title',
+  blurb: 'personLink.one.blurb',
+  why: 'personLink.one.why',
+  issue: 'personLink.one.issue',
+  urlLabel: 'personLink.one.urlLabel',
+  empty: 'personLink.empty',
+  expiredNudge: 'personLink.one.expiredNudge',
 };
 
 /**
@@ -216,6 +228,12 @@ const LinkSection: React.FC<{
   beforeIssue?: () => Promise<string | null>;
   /** What else goes with the link once it is made (0176 T8's message). */
   withIssued?: (issued: IssuedGrantLink) => React.ReactNode;
+  /**
+   * THE ONE LINK (workplan 0176 T4, §12): the section makes the link that
+   * does both jobs, and lists every link of the person's, whatever each is.
+   * `name` is how the member's screens name the person, for its sentences.
+   */
+  one?: { readonly name: string };
 }> = ({
   doors,
   purpose,
@@ -230,6 +248,7 @@ const LinkSection: React.FC<{
   notReady,
   beforeIssue,
   withIssued,
+  one,
 }) => {
   // Links that are only listed and revoked here, never made: a migration's
   // sent before the person's replaced them.
@@ -239,6 +258,17 @@ const LinkSection: React.FC<{
   const queryClient = useQueryClient();
   const words = ownWords ?? WORDS[purpose];
   const lifetimes = LINK_LIFETIMES[purpose];
+  // The one link's row says both its dates: until when they can connect, and
+  // until when the page works. Past the first it asks nothing more.
+  const oneLinkDates = (link: { asksUntil?: string | undefined; expiresAt: string }): string => {
+    const page = t('personLink.one.pageUntil', { date: dateTime(link.expiresAt) });
+    if (link.asksUntil === undefined) return page;
+    const asks =
+      Date.parse(link.asksUntil) > Date.now()
+        ? t('personLink.one.asksUntil', { name: one?.name ?? '', date: dateTime(link.asksUntil) })
+        : t('personLink.one.asksEnded');
+    return `${asks} ${page}`;
+  };
 
   const [expiryDays, setExpiryDays] = React.useState<number>(firstDays ?? lifetimes.fallback);
   const [issued, setIssued] = React.useState<IssuedGrantLink | null>(null);
@@ -309,19 +339,21 @@ const LinkSection: React.FC<{
     }
   };
 
-  const mine = links?.filter((l) => l.purpose === purpose);
+  // Every link of theirs under the one link's section, so the member sees
+  // each door that is open; else the section's own purpose.
+  const mine = links?.filter((l) => (one ? true : l.purpose === purpose));
 
   return (
     <section className="mt-8">
-      <h3 className="text-base font-semibold text-gray-900">{t(words.title)}</h3>
-      <Hint className="mt-0.5" text={t(words.blurb)} why={t(words.why)} />
+      <h3 className="text-base font-semibold text-gray-900">{t(words.title, { name: one?.name ?? '' })}</h3>
+      <Hint className="mt-0.5" text={t(words.blurb, { name: one?.name ?? '' })} why={t(words.why)} />
 
       {issuable && beforeForm}
       {issuable && (
       <form onSubmit={issue} className="mt-3 flex flex-wrap items-end gap-3">
         {fieldsBefore}
         <label className="flex flex-col text-sm text-gray-700">
-          {t('grantLink.expiryLabel')}
+          {one ? t('personLink.one.asksFor', { name: one.name }) : t('grantLink.expiryLabel')}
           <select
             value={expiryDays}
             onChange={(e) => setExpiryDays(Number(e.target.value))}
@@ -376,10 +408,18 @@ const LinkSection: React.FC<{
             </button>
           </div>
           <p className="mt-2 text-sm text-gray-700">
-            {t('grantLink.issued.until', { date: dateTime(issued.expiresAt) })}
+            {issued.purpose === 'one'
+              ? oneLinkDates(issued)
+              : t('grantLink.issued.until', { date: dateTime(issued.expiresAt) })}
           </p>
           <p className="mt-1 text-sm text-gray-700">{t('grantLink.issued.youSend')}</p>
           {issued.asksAgain && <p className="mt-1 text-sm text-gray-700">{t('personLink.asksAgain')}</p>}
+          {/* A new link is the member's act, and asks again for what the
+              person stopped themselves (0176 §8.4): said here, while they
+              can still decide not to send it. */}
+          {issued.asksAfterAStop && (
+            <p className="mt-1 text-sm text-gray-700">{t('personLink.one.asksAfterAStop', { name: one?.name ?? '' })}</p>
+          )}
           {withIssued?.(issued)}
         </div>
       )}
@@ -431,13 +471,18 @@ const LinkSection: React.FC<{
                 )}
               </div>
               <p className="mt-1 text-sm text-gray-600">
+                {/* Under the one link's section an older link says what it is,
+                    so the member can tell which door each row is (0176 T4). */}
+                {one && link.purpose !== 'one' && `${t(link.purpose === 'grant' ? 'personLink.kind.grant' : 'personLink.kind.view')} `}
                 {link.state === 'used' && link.usedAt
                   ? t('grantLink.grantedOn', { date: dateTime(link.usedAt) })
                   : link.state === 'revoked' && link.revokedAt
                     ? t('grantLink.revokedOn', { date: dateTime(link.revokedAt) })
                     : link.state === 'expired'
                       ? t('grantLink.expiredOn', { date: dateTime(link.expiresAt) })
-                      : t('grantLink.worksUntil', { date: dateTime(link.expiresAt) })}
+                      : link.purpose === 'one'
+                        ? oneLinkDates(link)
+                        : t('grantLink.worksUntil', { date: dateTime(link.expiresAt) })}
               </p>
               {link.state === 'expired' && (
                 <p className="mt-1 text-sm text-yellow-900">{t(words.expiredNudge)}</p>
@@ -512,7 +557,8 @@ const MessageToSend: React.FC<{ issued: IssuedGrantLink; voice: PersonVoice; nam
           copies.to.map((kind) => providerName(kind, 'target', language)),
           language,
         ),
-        date: formatDateTime(issued.expiresAt, language),
+        // Until when they can connect: the one link's ask date, else the link's own.
+        date: formatDateTime(issued.asksUntil ?? issued.expiresAt, language),
       })}\n\n${issued.url}`
     : null;
   const [text, setText] = React.useState(composed ?? '');
@@ -642,9 +688,11 @@ export const PersonGrantLinkSection: React.FC<{
   const [voice, setVoice] = React.useState<PersonVoice | null>(null);
   const spoken: PersonVoice = voice ?? personVoice ?? (locale === 'nl' ? 'nl-u' : 'en');
 
+  // THE ONE LINK (workplan 0176 T4): whatever the section's own purpose, what
+  // a person's page makes is the link that asks and is then their page.
   const doors: LinkDoors = {
     ...personDoors(personId),
-    issue: (purpose, expiryDays) => personLinkApi.issue(personId, purpose, expiryDays, { voice: spoken }),
+    issue: (_purpose, expiryDays) => personLinkApi.issue(personId, 'one', expiryDays, { voice: spoken }),
   };
 
   // Your name and your number, before the link that shows them is made: a
@@ -761,7 +809,8 @@ export const PersonGrantLinkSection: React.FC<{
       {...props}
       doors={doors}
       purpose="grant"
-      words={PERSON_WORDS.grant}
+      words={ONE_LINK_WORDS}
+      one={{ name }}
       firstDays={PERSON_GRANT_LINK_DAYS}
       beforeForm={<p className="mt-3 text-sm text-gray-900">{t('personLink.tellFirst', { name })}</p>}
       fieldsBefore={fieldsBefore}
@@ -784,7 +833,7 @@ export const PersonViewLinkSection: React.FC<{
   links: GrantLink[] | undefined;
   loadFailed: boolean;
 }> = ({ personId, ...props }) => (
-  <LinkSection {...props} doors={personDoors(personId)} purpose="view" words={PERSON_WORDS.view} />
+  <LinkSection {...props} doors={personDoors(personId)} purpose="view" words={PERSON_VIEW_WORDS} />
 );
 
 /**

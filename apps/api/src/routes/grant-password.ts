@@ -76,6 +76,7 @@ import {
   withoutTheMigrationsOwn,
   type Bilingual,
   type DiscoveryDomain,
+  withoutTrailing,
 } from '@openmig/shared';
 import { HostInsideOurNetwork, reachableHost } from '@openmig/shared/reachable-host';
 import { withTenantDb } from '../middleware/auth.ts';
@@ -94,6 +95,8 @@ import {
   type PersonGrantAccount,
   type PersonGrantSubject,
 } from './migrations/person-grant-subject.ts';
+import { onePageUrl } from './migrations/progress-page-url.ts';
+import { STOPPED_BY_YOU, whatALinkAsksOf } from './migrations/what-a-link-asks.ts';
 import {
   ALREADY_CONNECTED,
   NOTHING_LEFT_TO_GRANT,
@@ -275,11 +278,6 @@ function readBody(
   return { ok: true, ref: b.ref, values };
 }
 
-/** Whether a person's link asks for this account again (managed migration 0036), as `grant.ts` reads it. */
-function asksAgainFor(link: PersonLink, account: PersonGrantAccount): boolean {
-  return account.granted && account.migrations.some((m) => link.asksAgain?.includes(m.mappingId) ?? false);
-}
-
 /** A config object, or nothing. */
 function objectOf(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
@@ -389,8 +387,13 @@ export function passwordThroughLink(pool: PoolSource, deps: PasswordRouteDeps = 
       }
       // A replay, or a second tab, tries no login (§7.2): the store's own
       // sentence for it, which says this case too.
-      if (account.granted && !asksAgainFor(link, account)) {
+      const asked = whatALinkAsksOf(link, account);
+      if (asked === 'connected') {
         return void writeRefusal(res, 409, { error: 'already_connected', ...messagePair(ALREADY_CONNECTED, register) });
+      }
+      // Stopped by the person: the one link holds back, and tries no login (0176 §8.4).
+      if (asked === 'stopped') {
+        return void writeRefusal(res, 409, { error: 'stopped_by_you', ...messagePair(STOPPED_BY_YOU, register) });
       }
       // A password is sent to a name, never a number (§5.8, D3 (a)).
       if (account.server && !account.server.published && account.server.hosts.some(isAddressLiteral)) {
@@ -459,7 +462,14 @@ export function passwordThroughLink(pool: PoolSource, deps: PasswordRouteDeps = 
       log.info(`[grant] a password on a person's link: connected (ref ${account.ref})`);
       // After the commit, as a sign-in's ending: neither can undo the grant.
       await startWhenGranted(pool(), { tenantId: link.tenantId, mappingIds: stored.granted });
-      const progress = await mintPersonProgressLink(pool(), link);
+      // The one link is their page already: its own address, and no second
+      // link (workplan 0176 T4, §8). Every other link is handed its page.
+      const base = process.env.WEB_URL === undefined ? undefined : withoutTrailing(process.env.WEB_URL, '/');
+      const token = req.params.link;
+      const progress =
+        link.asksUntil && base && typeof token === 'string'
+          ? onePageUrl(base, token)
+          : await mintPersonProgressLink(pool(), link);
       res.json({ connected: true, faces: run.test.faces, linkSpent: stored.linkSpent, progressUrl: progress ?? null });
     } catch (error) {
       // A try claimed before a fault stays counted: the safe direction for

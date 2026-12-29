@@ -87,11 +87,12 @@
  * (`startsWhenGrantedFor`).
  */
 
-import { and, desc, eq, gt, isNull } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import type { Pool } from 'pg';
 import * as schema from '@openmig/ledger';
 import { readPathPhases, recordMappingStatusChange, type LedgerDriver, type PgDatabase } from '@openmig/ledger';
 import { person, personLink, personMigration } from '@openmig/managed/schema-managed';
+import { personLinkStillAsks } from '@openmig/managed';
 import { log, loggableError, loggableWords } from '@openmig/shared';
 import { withTenantDb } from '../../middleware/auth.ts';
 import { enqueueIfFree } from '../../enqueue-unless-held.ts';
@@ -220,9 +221,10 @@ export interface AwaitingTheirGrant {
 }
 
 /**
- * The person's grant link that still works, newest first: the one whose tries
- * the owner's page counts. Null when none does (spent, revoked, expired, or
- * never made): a new link starts at zero (0174 §5.5).
+ * The person's link that still asks, newest first: the one whose tries the
+ * owner's page counts. A grant link, or the one link before its ask date
+ * (workplan 0176 T4). Null when none does (spent, revoked, expired, past its
+ * ask date, or never made): a new link starts at zero (0174 §5.5).
  */
 async function liveGrantLinkOf(db: PgDatabase, tenantId: string, personId: string): Promise<string | null> {
   const [row] = await db
@@ -232,10 +234,7 @@ async function liveGrantLinkOf(db: PgDatabase, tenantId: string, personId: strin
       and(
         eq(personLink.tenantId, tenantId),
         eq(personLink.personId, personId),
-        eq(personLink.purpose, 'grant'),
-        isNull(personLink.revokedAt),
-        isNull(personLink.usedAt),
-        gt(personLink.expiresAt, new Date()),
+        personLinkStillAsks(new Date()),
       ),
     )
     .orderBy(desc(personLink.createdAt))

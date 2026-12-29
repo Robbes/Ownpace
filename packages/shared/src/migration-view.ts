@@ -474,6 +474,14 @@ export interface PersonView {
    * from a server before it.
    */
   readonly justConnected?: true;
+  /**
+   * THE ONE LINK STILL ASKS (workplan 0176 T4, §8; managed migration 0082):
+   * until when, and for how many of the person's accounts it can be pressed
+   * now. The page shows the steps that ask while that number is above none,
+   * and the progress otherwise. Absent on a page that asks nothing: one made
+   * before the one link, and the one link after its ask date.
+   */
+  readonly asks?: { readonly until: string; readonly accounts: number };
 }
 
 /**

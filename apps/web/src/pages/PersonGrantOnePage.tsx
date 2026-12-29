@@ -48,7 +48,8 @@
  */
 
 import React from 'react';
-import { Link, Navigate, useParams } from 'react-router';
+import { Link, Navigate, useLocation, useParams } from 'react-router';
+import { ONE_LINK, isUnderTheOneLink } from './one-link.ts';
 import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, ShieldCheck } from 'lucide-react';
 import { CONSENT_STATE_TTL_MS, DISCOVERY_DOMAINS } from '@openmig/shared';
@@ -110,8 +111,14 @@ const signInName = (a: PersonGrantCard): string => (a.provider === 'cirrux' ? 'C
  */
 export const LinkToOnePage: React.FC<{ link: string; className?: string }> = ({ link, className }) => {
   const t = useT();
+  // Under the one link's address it stays there (workplan 0176 T4).
+  const { pathname } = useLocation();
   return (
-    <Link className={className ?? QUIET} to={onePagePath(link)} data-one-page-link>
+    <Link
+      className={className ?? QUIET}
+      to={isUnderTheOneLink(pathname) ? ONE_LINK.all(link) : onePagePath(link)}
+      data-one-page-link
+    >
       {t('grant.onePage.link')}
     </Link>
   );
@@ -119,6 +126,8 @@ export const LinkToOnePage: React.FC<{ link: string; className?: string }> = ({ 
 
 /** Everything a person's link says, in the steps' order and the steps' words. */
 const Everything: React.FC<{ data: PersonGrantSubject; link: string }> = ({ data, link }) => {
+  // Back to the steps at the address this page was opened under (workplan 0176 T4).
+  const stepsPath = isUnderTheOneLink(useLocation().pathname) ? ONE_LINK.page(link) : `/grant/${link}`;
   const t = useT();
   const { locale } = useLocale();
   const { dateTime, list } = useFormatters();
@@ -203,7 +212,7 @@ const Everything: React.FC<{ data: PersonGrantSubject; link: string }> = ({ data
 
   const back = (
     <p className="mt-4 print:hidden">
-      <Link className={QUIET} to={`/grant/${link}`} data-back>
+      <Link className={QUIET} to={stepsPath} data-back>
         {t('grant.onePage.back')}
       </Link>
     </p>

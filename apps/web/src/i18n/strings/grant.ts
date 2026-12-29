@@ -196,6 +196,9 @@ export const en = {
   'grant.state.waiting': 'Waiting',
   'grant.state.locked': 'Locked on this link',
   'grant.person.allConnected': 'Every account is connected. You can close this page.',
+  // Under the one link, once an account is connected (workplan 0176 T4, §8):
+  // the way from the steps that ask to the page that shows.
+  'grant.person.seeProgress': 'See how far the copying is',
   // A PERSON'S LINK, ONE THING AT A TIME (workplan 0176 T1, §5, §15): the
   // first screen and its question, the accounts, what to have ready, and what
   // the provider shows. A reader with no account, often older, who was taught
@@ -457,6 +460,7 @@ export const nl: Record<keyof typeof en, string> = {
   'grant.state.waiting': 'Nog niet verbonden',
   'grant.state.locked': 'Geblokkeerd voor deze link',
   'grant.person.allConnected': 'Alle accounts zijn verbonden. U kunt deze pagina sluiten.',
+  'grant.person.seeProgress': 'Bekijk hoe ver het kopiëren is',
   'grant.person.ownpace': 'Deze pagina is van Ownpace, de dienst die de kopie maakt.',
   'grant.person.title': '{who} vraagt uw toestemming',
   'grant.person.sender': 'Afzender',

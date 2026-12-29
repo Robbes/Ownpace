@@ -8,10 +8,25 @@
  */
 
 export const en = {
-  'personLink.title': 'One grant link for everything',
-  'personLink.blurb':
-    'One link for all of this person’s Google accounts: they sign in to each once, and every migration that reads it is connected.',
   'personLink.empty': 'No link yet for this person.',
+  // One link for the whole journey (workplan 0176 T4, §12; the owner,
+  // 2026-11-26): a person's page makes one link, where it made two.
+  'personLink.one.title': 'A link for {name}',
+  'personLink.one.blurb':
+    'It asks {name} to connect each account once. After that it is their own page, with how far the copying is.',
+  'personLink.one.why':
+    'They need no Ownpace account. You send the link yourself. The page shows numbers and progress. It shows no folder names, no file names and no subjects.',
+  'personLink.one.asksFor': 'How long can {name} connect?',
+  'personLink.one.issue': 'Create link',
+  'personLink.one.urlLabel': 'The link',
+  'personLink.one.asksUntil': '{name} can connect until {date}.',
+  'personLink.one.asksEnded': 'Connecting through it has ended.',
+  'personLink.one.pageUntil': 'The page works until {date}.',
+  'personLink.one.asksAfterAStop':
+    '{name} stopped the copying for an account. This link asks for it again. Send it only if {name} agrees to continue.',
+  'personLink.one.expiredNudge': 'Their link has stopped working. Create another if they still need it.',
+  'personLink.kind.grant': 'A grant link, sent before.',
+  'personLink.kind.view': 'A progress link, sent before.',
   // Where a person's link is made (workplan 0176 D13 (a), the owner,
   // 2026-11-26): the person's first screen asks whether they were told.
   'personLink.tellFirst': 'Tell {name} first, by phone or in person. The page asks whether you did.',
@@ -276,10 +291,23 @@ export const en = {
 } as const;
 
 export const nl: Record<keyof typeof en, string> = {
-  'personLink.title': 'Eén toegangslink voor alles',
-  'personLink.blurb':
-    'Eén link voor alle Google-accounts van deze persoon: bij elk account één keer aanmelden, en de migratie kan verder.',
   'personLink.empty': 'Nog geen link voor deze persoon.',
+  'personLink.one.title': 'Een link voor {name}',
+  'personLink.one.blurb':
+    'De link vraagt {name} om elk account één keer te verbinden. Daarna is het de eigen pagina van {name}, met hoe ver het kopiëren is.',
+  'personLink.one.why':
+    'Een Ownpace-account is niet nodig. U stuurt de link zelf. De pagina toont aantallen en voortgang. Namen van mappen, namen van bestanden en onderwerpen staan er niet op.',
+  'personLink.one.asksFor': 'Hoe lang kan {name} verbinden?',
+  'personLink.one.issue': 'Link maken',
+  'personLink.one.urlLabel': 'De link',
+  'personLink.one.asksUntil': '{name} kan verbinden tot {date}.',
+  'personLink.one.asksEnded': 'Verbinden via deze link kan niet meer.',
+  'personLink.one.pageUntil': 'De pagina werkt tot {date}.',
+  'personLink.one.asksAfterAStop':
+    '{name} heeft het kopiëren voor een account gestopt. Deze link vraagt er opnieuw om. Stuur de link alleen als {name} verder wil.',
+  'personLink.one.expiredNudge': 'De link werkt niet meer. Maak een nieuwe als dat nog nodig is.',
+  'personLink.kind.grant': 'Een toegangslink, eerder verstuurd.',
+  'personLink.kind.view': 'Een voortgangslink, eerder verstuurd.',
   'personLink.tellFirst': 'Vertel het {name} eerst, aan de telefoon of persoonlijk. De pagina vraagt of u dat hebt gedaan.',
   'personLink.told': 'Ik heb {name} verteld dat er een link komt: aan de telefoon, of persoonlijk.',
   'personLink.issueNeeds': 'Zet eerst het vinkje hierboven.',

@@ -85,7 +85,8 @@
 
 import React from 'react';
 import { CheckCircle2 } from 'lucide-react';
-import { useLocation, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { ONE_LINK, OneLinkContext } from './one-link.ts';
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import {
   DISCOVERY_DOMAINS,
@@ -96,6 +97,7 @@ import {
   type ViewTime,
 } from '@openmig/shared';
 import {
+  isPersonView,
   viewApi,
   type MigrationViewPayload,
   type PersonViewPayload,
@@ -168,8 +170,6 @@ function useStoppedSentence(stopped: PageStopped | null, from: string | undefine
  * A person's page, told apart by the `kind` the server sends. A local guard,
  * not one from the service: this page's tests mock the service whole.
  */
-const isPersonView = (v: MigrationViewPayload | PersonViewPayload): v is PersonViewPayload =>
-  'kind' in v && v.kind === 'person';
 
 /**
  * Whether a link is a person's by its shape (`p.<id>.<secret>`): so the page
@@ -985,8 +985,28 @@ const PersonProgress: React.FC<{
   const others = view.migrations.filter((m) => m.account === null);
   // Read as none from a payload that carries no list (a server before alpha.21).
   const destinations: readonly PersonViewDestination[] = view.destinations ?? [];
+  // UNDER THE ONE LINK (workplan 0176 T4, §8): this is the half that shows,
+  // and while accounts still wait it says how many, with the way to the half
+  // that asks. Somebody who came here to look is not left guessing why one
+  // account of theirs is not in the list.
+  const oneLink = React.useContext(OneLinkContext);
+  const waiting = oneLink?.waiting ?? 0;
   return (
     <>
+      {oneLink && waiting > 0 && (
+        // A press of a person's size (§13): as wide as the column, 60 pixels
+        // high, outlined. It is a link, since it goes to another address.
+        <div data-to-asking className="mt-4">
+          <p className={LOOK.sentence}>
+            {waiting === 1 ? t('view.person.waiting.one') : t('view.person.waiting', { n: String(waiting) })}
+          </p>
+          <p className="mt-3">
+            <Link className={MAIN_OUTLINED} to={ONE_LINK.page(oneLink.link)}>
+              {waiting === 1 ? t('view.person.connect.one') : t('view.person.connect')}
+            </Link>
+          </p>
+        </div>
+      )}
       {view.migrations.length === 0 && <p className={`mt-4 ${LOOK.sentence}`}>{t('view.person.none')}</p>}
       {view.accounts.map((account) => (
         <section

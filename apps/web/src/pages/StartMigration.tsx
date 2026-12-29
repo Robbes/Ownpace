@@ -3733,6 +3733,7 @@ export const CheckStep: React.FC<{
         <PersonAwaitingGrant
           personId={made.personId}
           personName={personName}
+          mappingIds={made_.filter((m) => m.byLink).map((m) => m.id)}
           asks={linkAsks}
           asksGoogle={linkAsksGoogle}
           onGranted={setGranted}
@@ -3949,16 +3950,23 @@ const ExportWaits: React.FC<{
  * from the list may have used a link before these migrations were theirs, and
  * that link granted none of them; one used since was spent only once every
  * account of theirs was granted, these migrations' included.
+ *
+ * THE ONE LINK (workplan 0176 T4) is never used up: it stays the person's
+ * page. So the screen also reads which of their migrations still wait for
+ * them, and goes on once none of the migrations it set up does. A read that
+ * failed says nothing, and the screen waits.
  */
 const PersonAwaitingGrant: React.FC<{
   personId: string;
   personName: string;
+  /** The migrations this screen set up that wait for the person's link. */
+  mappingIds: ReadonlyArray<string>;
   /** Each account the link asks for, both roles (0174 §8.1); none named where the flow does not know. */
   asks?: ReadonlyArray<string>;
   /** Whether it asks a Google account, for the Alpha's lines where the link is made (0176 T8). */
   asksGoogle?: boolean;
   onGranted: (granted: boolean) => void;
-}> = ({ personId, personName, asks = [], asksGoogle = false, onGranted }) => {
+}> = ({ personId, personName, mappingIds, asks = [], asksGoogle = false, onGranted }) => {
   const { t } = useLocale();
   const { list } = useFormatters();
   // How their pages speak to them, as chosen before (0176 T7): from the list
@@ -3971,12 +3979,23 @@ const PersonAwaitingGrant: React.FC<{
     refetchInterval: 10_000,
     retry: false,
   });
+  // Which of their migrations still wait for them. Under the links' own key,
+  // so making a link reads it again with the list.
+  const awaiting = useQuery({
+    queryKey: ['person-links', personId, 'awaiting'],
+    queryFn: () => personLinkApi.awaiting(personId),
+    refetchInterval: 10_000,
+    retry: false,
+  });
   const usedBefore = React.useRef<ReadonlySet<string> | null>(null);
   if (links.data !== undefined && usedBefore.current === null) {
     usedBefore.current = new Set(links.data.filter((l) => l.state === 'used').map((l) => l.id));
   }
-  const granted =
+  const usedSince =
     links.data?.some((l) => l.purpose === 'grant' && l.state === 'used' && !usedBefore.current?.has(l.id)) ?? false;
+  const noneWaits =
+    awaiting.data !== undefined && !mappingIds.some((id) => awaiting.data.some((a) => a.mappingId === id));
+  const granted = usedSince || noneWaits;
   React.useEffect(() => onGranted(granted), [granted, onGranted]);
   if (granted) return null;
   return (

@@ -40,10 +40,26 @@
  * (`connectedThroughPersonLink`), and the link is spent once none is left. A
  * link made while something was not connected has none (`null`), and asks
  * only for that.
+ *
+ * ## One link for the whole journey (managed migration 0082)
+ *
+ * The owner, 2026-11-26: *"Yes, we work with one link."* (workplan 0176 T4,
+ * §8). A person was sent one address that asked and one that showed, and the
+ * first said *this link will not work again* once it was used. The one link
+ * is a page (`view`) with an ask date (`asksUntil`):
+ *
+ * - it opens as the person's page for as long as it lives;
+ * - it is taken where a link asks until its ask date, and no longer after;
+ * - it is never spent: asking through it does not end the page;
+ * - it may ask to connect again, as a grant link does (`asksAgain`);
+ * - the live-link limit counts it once, while it asks.
+ *
+ * A link sent before keeps its own rule: a progress link has no ask date and
+ * asks nothing, and a grant link is no page and is spent once.
  */
 
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, or, sql } from 'drizzle-orm';
 import {
   MAPPING_LINK_REFUSAL,
   hashLinkSecret,
@@ -76,14 +92,19 @@ export interface VerifiedPersonLink {
   readonly expiresAt: Date;
   /** The migrations it asks to connect again, or null: see the header. */
   readonly asksAgain: readonly string[] | null;
+  /**
+   * Until when the one link asks, or null for a link that has no such date:
+   * a grant link, whose whole life is its asking, and a page that never asks.
+   */
+  readonly asksUntil: Date | null;
 }
 
 export type PersonLinkVerdict =
   | { readonly ok: true; readonly link: VerifiedPersonLink }
   | { readonly ok: false; readonly reason: string };
 
-/** What the owner sees of a person's link: its state, never a secret. */
-export type PersonLinkSummary = MappingLinkSummary;
+/** What the owner sees of a person's link: its state, never a secret, and until when the one link asks. */
+export type PersonLinkSummary = MappingLinkSummary & { readonly asksUntil: Date | null };
 
 /**
  * Mint a link for one person, in the owner's own tenant transaction, so the
@@ -96,6 +117,10 @@ export type PersonLinkSummary = MappingLinkSummary;
  * the grant link it was signed in through, whose member its page names
  * (workplan 0176 T6; managed migration 0067), which the migration holds to a
  * progress link of the same organisation.
+ *
+ * `asksUntil` makes the one link (managed migration 0082): a page that also
+ * asks until that date. Only a page takes one. A grant link's whole life is
+ * its asking, so a date given for one is not written.
  */
 export async function issuePersonLink(
   db: PgDatabase,
@@ -107,10 +132,14 @@ export async function issuePersonLink(
     expiresAt: Date;
     asksAgain?: readonly string[] | null;
     madeFrom?: string | null;
+    asksUntil?: Date | null;
   },
-): Promise<{ id: string; token: string; expiresAt: Date }> {
+): Promise<{ id: string; token: string; expiresAt: Date; asksUntil: Date | null }> {
   const id = randomUUID();
   const secret = mintLinkSecret();
+  const asksUntil = input.purpose === 'view' ? (input.asksUntil ?? null) : null;
+  // Whatever asks may ask again: a grant link, and the one link.
+  const asks = input.purpose === 'grant' || asksUntil !== null;
   await db.insert(personLink).values({
     id,
     tenantId: input.tenantId,
@@ -119,10 +148,11 @@ export async function issuePersonLink(
     secretHash: hashLinkSecret(secret),
     createdBy: input.createdBy,
     expiresAt: input.expiresAt,
-    asksAgain: input.purpose === 'grant' && input.asksAgain ? [...input.asksAgain] : null,
+    asksAgain: asks && input.asksAgain ? [...input.asksAgain] : null,
     madeFrom: input.purpose === 'view' ? (input.madeFrom ?? null) : null,
+    asksUntil,
   });
-  return { id, token: `p.${id}.${secret}`, expiresAt: input.expiresAt };
+  return { id, token: `p.${id}.${secret}`, expiresAt: input.expiresAt, asksUntil };
 }
 
 /**
@@ -155,6 +185,7 @@ export async function verifyPersonLink(
         usedAt: personLink.usedAt,
         revokedAt: personLink.revokedAt,
         asksAgain: personLink.asksAgain,
+        asksUntil: personLink.asksUntil,
       })
       .from(personLink)
       .where(eq(personLink.id, id))
@@ -164,11 +195,15 @@ export async function verifyPersonLink(
 
   if (!row) return refused;
   if (!linkSecretMatches(secret, row.secretHash)) return refused;
-  if (row.purpose !== expected.purpose) return refused;
+  // The one link is a page that is taken where a link asks, until its ask
+  // date (managed migration 0082). Every other link is taken for its own
+  // purpose only.
+  const asksNow = row.purpose === 'view' && row.asksUntil !== null && row.asksUntil.getTime() > now.getTime();
+  if (row.purpose !== expected.purpose && !(expected.purpose === 'grant' && asksNow)) return refused;
   if (row.revokedAt) return refused;
   if (row.expiresAt.getTime() <= now.getTime()) return refused;
   // A grant link is spent once every account on it is granted; a progress
-  // link is opened again and again.
+  // link is opened again and again, and so is the one link.
   if (row.purpose === 'grant' && row.usedAt) return refused;
 
   return {
@@ -180,8 +215,29 @@ export async function verifyPersonLink(
       purpose: row.purpose,
       expiresAt: row.expiresAt,
       asksAgain: row.asksAgain,
+      asksUntil: row.asksUntil,
     },
   };
+}
+
+/**
+ * WHETHER A PERSON'S LINK STILL ASKS, as a `WHERE` for the table: a grant
+ * link that is not spent, or the one link before its ask date (managed
+ * migration 0082), and never one that is revoked or past its end. One rule
+ * for every statement that has to hold a link to it again when it is spent
+ * on: the endings of a sign-in and of a typed password, the live-link limit,
+ * and the link whose tries the member's page counts. `verifyPersonLink`
+ * decides the same for a presented token.
+ */
+export function personLinkStillAsks(now: Date) {
+  return and(
+    or(
+      and(eq(personLink.purpose, 'grant'), isNull(personLink.usedAt)),
+      and(eq(personLink.purpose, 'view'), gt(personLink.asksUntil, now)),
+    ),
+    isNull(personLink.revokedAt),
+    gt(personLink.expiresAt, now),
+  );
 }
 
 /**
@@ -207,6 +263,10 @@ export async function connectedThroughPersonLink(
  * every account on it is granted. Revocation and expiry are re-checked in the
  * statement, so the owner's kill switch cannot lose a race against a consent
  * in flight, and `used_at IS NULL` makes a repeated call change nothing.
+ *
+ * Only a grant link is spent. The one link is a page (managed migration
+ * 0082), and asking through it never ends the page: the statement names the
+ * purpose, so no caller can spend one by its id.
  */
 export async function spendPersonLink(
   db: PgDatabase,
@@ -220,6 +280,7 @@ export async function spendPersonLink(
       and(
         eq(personLink.id, input.linkId),
         eq(personLink.tenantId, input.tenantId),
+        eq(personLink.purpose, 'grant'),
         isNull(personLink.usedAt),
         isNull(personLink.revokedAt),
         gt(personLink.expiresAt, now),
@@ -269,6 +330,7 @@ export async function listPersonLinks(
       expiresAt: personLink.expiresAt,
       usedAt: personLink.usedAt,
       revokedAt: personLink.revokedAt,
+      asksUntil: personLink.asksUntil,
     })
     .from(personLink)
     .where(and(eq(personLink.tenantId, input.tenantId), eq(personLink.personId, input.personId)))
@@ -280,6 +342,9 @@ export async function listPersonLinks(
  * How many of an organisation's person grant links can still be used. The
  * live-link limit (0108 T8 (d)) counts these beside the migrations' own, so a
  * person's link counts once, whatever number of migrations it covers.
+ *
+ * The one link counts once too, while it asks (managed migration 0082): a
+ * page past its ask date grants nothing, as a progress link never did.
  */
 export async function countLivePersonGrantLinks(
   db: PgDatabase,
@@ -290,13 +355,7 @@ export async function countLivePersonGrantLinks(
     .select({ n: sql<number>`count(*)::int` })
     .from(personLink)
     .where(
-      and(
-        eq(personLink.tenantId, tenantId),
-        eq(personLink.purpose, 'grant'),
-        isNull(personLink.usedAt),
-        isNull(personLink.revokedAt),
-        gt(personLink.expiresAt, now),
-      ),
+      and(eq(personLink.tenantId, tenantId), personLinkStillAsks(now)),
     );
   return Number(rows[0]?.n ?? 0);
 }

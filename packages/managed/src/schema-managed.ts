@@ -883,6 +883,13 @@ export const personLink = pgTable(
      * NULL for every other link.
      */
     madeFrom: uuid('made_from'),
+    /**
+     * For the one link (workplan 0176 T4; managed migration 0082): until when
+     * this page also asks for permission. A `view` row with a date is the one
+     * link. NULL: it never asks, as every link made before. The SQL holds it
+     * to a page, and to no later than `expiresAt`.
+     */
+    asksUntil: timestamp('asks_until', { withTimezone: true }),
   },
   (t) => [index('person_link_person_idx').on(t.personId, t.createdAt)],
 );

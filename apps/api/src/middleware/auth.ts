@@ -1836,6 +1836,10 @@ export function authenticateMappingLink(
  *
  * Only the routes that take a person's link use this. Every other link route
  * keeps `authenticateMappingLink`, whose own shape refuses a person's token.
+ *
+ * The one link (workplan 0176 T4; managed migration 0082) is a page that is
+ * taken where a link asks until its ask date: `verifyPersonLink` decides
+ * that, and what it attaches says the date (`asksUntil`).
  */
 export function authenticateGrantLink(
   purpose: 'grant' | 'view',
@@ -1867,6 +1871,7 @@ export function authenticateGrantLink(
       purpose: verdict.link.purpose,
       expiresAt: verdict.link.expiresAt,
       asksAgain: verdict.link.asksAgain,
+      asksUntil: verdict.link.asksUntil,
     };
     next();
   };

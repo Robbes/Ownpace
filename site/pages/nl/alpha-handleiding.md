@@ -169,7 +169,7 @@ uw familielid geeft zelf toestemming.
 1. **Vertel het eerst zelf.** Bel, of zeg het als u elkaar ziet: er komt een link van u, en
    waarvoor die is. De pagina vraagt uw familielid of u dat hebt gedaan. Is het antwoord nee, dan
    wacht de pagina.
-2. **Maak de link.** Open de persoon bij *Migraties* en kies *Toegangslink maken*. Kies hoe de
+2. **Maak de link.** Open de persoon bij *Migraties* en kies *Link maken*. Kies hoe de
    pagina uw familielid aanspreekt: Nederlands met *u*, Nederlands met *je*, of Engels. Vink aan
    dat u het hebt verteld. Bij de link hoort een bericht, dat u mag aanpassen. Stuur ze zelf,
    zoals u die persoon altijd bereikt. Wij sturen ze nooit.

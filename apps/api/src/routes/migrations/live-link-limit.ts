@@ -50,6 +50,9 @@ export type PersonIssueOutcome =
  * a progress link always. Since the owner's answer of 2026-10-03 it is the one
  * link issued (ADR-0035, amended 2026-09-29).
  *
+ * The one link asks, so it is held to the limit as a grant link is, and
+ * counts once while it asks (workplan 0176 T4, §8.3; managed migration 0082).
+ *
  * The limit is held in the transaction that writes, one issue at a time per
  * organisation: the lock is taken before the count, so a second issue waits
  * for the first to commit and then counts what it wrote. Without it, two
@@ -61,7 +64,7 @@ export async function issuePersonLinkWithinTheLimit(
   db: PgDatabase,
   input: Parameters<typeof issuePersonLink>[1],
 ): Promise<PersonIssueOutcome> {
-  if (input.purpose === 'grant') {
+  if (input.purpose === 'grant' || (input.asksUntil ?? null) !== null) {
     await db.execute(
       sql`SELECT pg_advisory_xact_lock(hashtextextended(${`grant-links:${input.tenantId}`}, 0))`,
     );

@@ -49,7 +49,7 @@
  */
 
 import type { Pool } from 'pg';
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import * as schema from '@openmig/ledger';
 import { DEFAULT_MAPPING_VIEW_LINK_EXPIRY_DAYS, PgLedger, expiryFromDays, type LedgerDriver, type PgDatabase } from '@openmig/ledger';
 import {
@@ -70,6 +70,7 @@ import { SecretStore } from '@openmig/core/secret-store';
 import {
   connectedThroughPersonLink,
   issuePersonLink,
+  personLinkStillAsks,
   readOrganisationClosure,
   readPersonOfMigration,
   spendPersonLink,
@@ -88,7 +89,7 @@ import {
   type GrantTarget,
 } from './grant-ending.ts';
 import { holdForAGrant, namedAccount, readGrantRows, storedCredentials, whereFromAndTo } from './grant-subject.ts';
-import { progressPageUrl, type ProgressPageUrl } from './progress-page-url.ts';
+import { progressPageUrl, samePageOfOurs, type ProgressPageUrl } from './progress-page-url.ts';
 import { readPersonGrantSubject } from './person-grant-subject.ts';
 import { liftTheHold } from './withdrawal-hold.ts';
 import {
@@ -109,6 +110,12 @@ export interface PersonGrantTarget {
   readonly mappingIds: readonly string[];
   /** The person's grant page, for the ending to go back to while accounts are left (`PendingConsent`). */
   readonly backUrl?: string;
+  /**
+   * The link is the one link (workplan 0176 T4; managed migration 0082), and
+   * `backUrl` is its own address: the person's page before and after, so the
+   * ending makes no second link for it (`PendingConsent`).
+   */
+  readonly onePage?: boolean;
   /** How the person's pages speak to them (0176 T7): a refusal below says its Dutch in it (`PendingConsent`). */
   readonly register?: Register;
 }
@@ -204,10 +211,8 @@ export async function storePersonGrant(
             eq(personLink.id, target.linkId),
             eq(personLink.tenantId, target.tenantId),
             eq(personLink.personId, target.personId),
-            eq(personLink.purpose, 'grant'),
-            isNull(personLink.usedAt),
-            isNull(personLink.revokedAt),
-            gt(personLink.expiresAt, now),
+            // A grant link not spent, or the one link before its ask date (0176 T4).
+            personLinkStillAsks(now),
           ),
         )
         .for('update');
@@ -307,13 +312,27 @@ export async function storePersonGrant(
  * who grants both is given two, both on the owner's list and revocable there.
  * Each names the grant link it was signed in through (`made_from`, workplan
  * 0176 T6), so its page names the member who sent that one.
+ *
+ * NONE IS MADE FOR THE ONE LINK (workplan 0176 T4, §8; the owner, 2026-11-26:
+ * *"Yes, we work with one link."*). The address the person was sent is their
+ * page, so that address is answered and nothing is written. It was built by
+ * this server from the link's own token when the button was pressed
+ * (`grantPageBack`), and where it is followed it is checked to be under this
+ * deployment's own web address (`link-landing.ts`).
  */
 export async function mintPersonProgressLink(
   source: Pool | LedgerDriver,
-  target: Pick<PersonGrantTarget, 'tenantId' | 'personId'> & { readonly linkId?: string },
+  target: Pick<PersonGrantTarget, 'tenantId' | 'personId'> & {
+    readonly linkId?: string;
+    readonly backUrl?: string;
+    readonly onePage?: boolean;
+  },
 ): Promise<ProgressPageUrl | null> {
   const base = process.env.WEB_URL === undefined ? undefined : withoutTrailing(process.env.WEB_URL, '/');
   if (!base) return null;
+  if (target.onePage === true && target.backUrl !== undefined) {
+    return samePageOfOurs(base, target.backUrl);
+  }
   try {
     const issued = await withTenantDb(target.tenantId, source, (db) =>
       issuePersonLink(db, {
@@ -456,10 +475,8 @@ export async function storePersonPassword(
             eq(personLink.id, target.linkId),
             eq(personLink.tenantId, target.tenantId),
             eq(personLink.personId, target.personId),
-            eq(personLink.purpose, 'grant'),
-            isNull(personLink.usedAt),
-            isNull(personLink.revokedAt),
-            gt(personLink.expiresAt, now),
+            // A grant link not spent, or the one link before its ask date (0176 T4).
+            personLinkStillAsks(now),
           ),
         )
         .for('update');

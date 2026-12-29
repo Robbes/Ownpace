@@ -133,9 +133,10 @@ router.get(
         // A person's page: every migration of theirs, as `person-progress.ts`
         // reads it. The person gone takes their links with them, so a null
         // here is an organisation that is gone.
-        const { tenantId, personId, expiresAt, linkId } = req.personLink;
+        const { tenantId, personId, expiresAt, linkId, asksUntil, asksAgain } = req.personLink;
         const view = await withTenantDb(tenantId, pool(), async (db) => {
-          const page = await readPersonView(db, { tenantId, personId, expiresAt, linkId });
+          // The one link says whether it still asks (workplan 0176 T4).
+          const page = await readPersonView(db, { tenantId, personId, expiresAt, linkId, asksUntil, asksAgain });
           // Their own rows of the address changes, the one exception to
           // counts and states (see the header): to confirm or send back.
           return page && { ...page, addressChanges: await readLinkAddressChanges(db, tenantId, personId) };

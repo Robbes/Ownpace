@@ -79,9 +79,9 @@ const PLACES: Record<string, { spots: number; reason: string }> = {
     reason: 'SET LOCAL ROLE, the role name through assertRoleName.',
   },
   'packages/managed/src/links-a-removed-member-made.ts': {
-    spots: 2,
+    spots: 3,
     reason:
-      'LINKS_MADE_BY_END is built once from the constant LINK_TABLES (each table and its column); the organisation, the subject and the time are $1 to $3. withValues hands each numbered value over through the sql tag, and only the constant text between them through sql.raw.',
+      'LINKS_MADE_BY_END is two statements built once from constant text: aGrantLinkWasUsed is called with the two tables and their columns as literals, and A_PAGE_THAT_STAYS and what a person holds are constants put into the person_link statement (0176 T4). No value from a request reaches the text; the organisation, the subject and the time are $1 to $3. withValues hands each numbered value over through the sql tag, and only the constant text between them through sql.raw.',
   },
   'packages/managed/src/who-invited-leaves-with-its-member.ts': {
     spots: 1,

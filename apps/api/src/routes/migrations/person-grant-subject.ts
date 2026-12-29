@@ -192,6 +192,15 @@ export interface PersonGrantAccount {
   /** Whether every one of its migrations has this side's way in. */
   readonly granted: boolean;
   /**
+   * Not connected, and a migration it serves is held by the person's own
+   * stop (`grant_withdrawn_at`, set by their page's *Stop copying* and by
+   * *Remove my password*, cleared when it is connected again). THE ONE LINK
+   * asks nothing for such an account by itself (workplan 0176 §8.4, D4): a
+   * person's stop is undone only by a member's act. A grant link sent before
+   * asks as it did.
+   */
+  readonly stopped: boolean;
+  /**
    * An account the person signed in to, or a source they gave a password
    * for, within the last hour (workplan 0189 T15, F24; `givenJustNow`):
    * somebody who comes back from the provider with another account still to
@@ -361,6 +370,7 @@ export async function readPersonGrantSubject(
       mappingId: personMigration.mappingId,
       sourceSecretRef: schema.mailboxMapping.sourceSecretRef,
       sourceGrantedAt: schema.mailboxMapping.sourceGrantedAt,
+      grantWithdrawnAt: schema.mailboxMapping.grantWithdrawnAt,
     })
     .from(personMigration)
     .innerJoin(schema.mailboxMapping, eq(schema.mailboxMapping.id, personMigration.mappingId))
@@ -377,6 +387,8 @@ export async function readPersonGrantSubject(
     ).map((r) => [r.connectionId, r.grantedAt] as const),
   );
   const grantedByThem = new Set(connectedByThem.keys());
+  // The migrations their own stop holds (workplan 0176 §8.4).
+  const heldByTheirStop = new Set(theirs.filter((m) => m.grantWithdrawnAt !== null).map((m) => m.mappingId));
 
   let organisation: string | null = null;
   let organisationPhone: string | null = null;
@@ -565,6 +577,7 @@ export async function readPersonGrantSubject(
       account: g.account,
       migrations,
       granted,
+      stopped: !granted && migrations.some((m) => heldByTheirStop.has(m.mappingId)),
       justConnected,
     };
 

@@ -138,7 +138,7 @@ migrated, and often you cannot.
 >
 > If the account belongs to a colleague, a family member or a client, the honest way to get
 > this token is **not** to ask them for their password, and not to sit beside them while they
-> sign in. Open the person on the **Migrations** page, press **Create grant link**, and send
+> sign in. Open the person on the **Migrations** page, press **Create link**, and send
 > them the link yourself. It is one link for all of their migrations: they sign in to each
 > Google account of theirs once.
 >

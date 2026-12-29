@@ -114,7 +114,8 @@ describe('a grant link, offered only to a person a migration of whose reads Goog
         "None of Sophie's migrations reads an account a grant link can connect. Their accounts are connected on the Accounts page.",
       ),
     ).toBeInTheDocument();
-    expect(within(section).queryByRole('heading', { name: EN['personLink.title'] })).not.toBeInTheDocument();
+    expect(within(section).queryByRole('heading', { name: 'A link for Sophie' })).not.toBeInTheDocument();
+    expect(within(section).queryByRole('button', { name: EN['personLink.one.issue'] })).not.toBeInTheDocument();
     expect(within(section).queryByRole('button', { name: EN['grantLink.issue'] })).not.toBeInTheDocument();
     // The progress link works for every source.
     expect(within(section).getByRole('button', { name: EN['viewLink.issue'] })).toBeInTheDocument();
@@ -140,7 +141,11 @@ describe('a grant link, offered only to a person a migration of whose reads Goog
       renderAt('/people/p-anna');
 
       const section = await screen.findByRole('region', { name: 'For Anna' });
-      expect(within(section).getByRole('button', { name: EN['grantLink.issue'] })).toBeInTheDocument();
+      // The one link (workplan 0176 T4): *A link for {name}*, where the grant link's section stood.
+      expect(within(section).getByRole('heading', { name: 'A link for Anna' })).toBeInTheDocument();
+      expect(within(section).getByRole('button', { name: EN['personLink.one.issue'] })).toBeInTheDocument();
+      // One section, where there were two: the list in it holds every link of theirs.
+      expect(within(section).queryByRole('button', { name: EN['viewLink.issue'] })).not.toBeInTheDocument();
       expect(within(section).queryByText(/reads an account a grant link can connect/)).not.toBeInTheDocument();
     },
   );
@@ -157,7 +162,7 @@ describe('a grant link, offered only to a person a migration of whose reads Goog
       renderAt('/people/p-sophie');
 
       const section = await screen.findByRole('region', { name: 'For Sophie' });
-      expect(within(section).getByRole('button', { name: EN['grantLink.issue'] })).toBeInTheDocument();
+      expect(within(section).getByRole('button', { name: EN['personLink.one.issue'] })).toBeInTheDocument();
       expect(within(section).queryByText(/reads an account a grant link can connect/)).not.toBeInTheDocument();
     },
   );
@@ -184,7 +189,9 @@ describe('a grant link, offered only to a person a migration of whose reads Goog
 
     const section = await screen.findByRole('region', { name: 'For Sophie' });
     expect(await within(section).findByRole('button', { name: EN['grantLink.revoke'] })).toBeInTheDocument();
-    expect(within(section).getByRole('heading', { name: EN['personLink.title'] })).toBeInTheDocument();
+    expect(within(section).getByRole('heading', { name: 'A link for Sophie' })).toBeInTheDocument();
+    // It says what it is, in a list that now holds every kind.
+    expect(within(section).getByText(/^A grant link, sent before\./)).toBeInTheDocument();
   });
 
   it('says it in Dutch too', () => {

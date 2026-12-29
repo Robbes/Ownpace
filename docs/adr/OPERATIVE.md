@@ -312,12 +312,12 @@ live in [README.md](./README.md), the register.
   (decision 4). Organisation-held credentials (Box CCG, app-only Graph, DWD) **cannot be
   narrowed**: stated, not hidden (decision 3).
 - The owner decides who gets a link to manage and **grant** their own migration, and
-  **distributes it; we never do** (decision 2). Grant links live 1, 7 or 30 days, progress links
+  **distributes it; we never do** (decision 2). A link asks for 1, 7 or 30 days; its page lives
   longer, showing no content but a person's own new address (`migration-view.ts`, ADR-0055).
-- **One link per person** (owner, 2026-09-29, 2026-10-03, 2026-11-25; ADR-0050): a grant link
-  and a progress link for all their migrations, granting per account, source or destination,
-  what the page showed: a sign-in, or the person's own password, tested before it is stored.
-  Replaces the per-migration link; one already sent is honoured until it expires.
+- **One link per person** (owner, 2026-09-29, 2026-11-25, 2026-11-26; ADR-0050): it asks per
+  account, source or destination, until its ask date: a sign-in, or the person's own password,
+  tested before it is stored. Then it stays their progress page. It never asks by itself for
+  what they stopped. Links sent before work until they expire.
 - **Start when granted, per person** (owner, 2026-10-03): once the owner has started a person's
   move, each of their migrations awaiting a grant starts when it lands (`via: 'grant'`).
   Before then a grant starts nothing; a paused migration stays paused.

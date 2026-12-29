@@ -102,7 +102,8 @@ import {
 } from '@openmig/shared';
 import { withTenantDb } from '../middleware/auth.ts';
 import { grantReadiness, namedAccount, readGrantRows, storedCredentials } from './migrations/grant-subject.ts';
-import { isTheOrganisationsDestination, readPersonLinkSender } from './migrations/person-grant-subject.ts';
+import { isTheOrganisationsDestination, readPersonGrantSubject, readPersonLinkSender } from './migrations/person-grant-subject.ts';
+import { aLinkAsksFor } from './migrations/what-a-link-asks.ts';
 import { isGrantableSourceKind } from './migrations/grant-link-readiness.ts';
 import { googleAccountKey } from './migrations/signed-in-account.ts';
 import { GRANT_WITHDRAWN_ACTION, WITHDRAWAL_ACTOR, grantedToken } from './withdraw-grant.ts';
@@ -439,6 +440,9 @@ export async function readPersonView(
     readonly linkId: string;
     /** The moment the page is read at; the server's own clock when left out. */
     readonly now?: Date;
+    /** The one link's ask date and what it asks again, from the verified link (0176 T4); null or absent for any other. */
+    readonly asksUntil?: Date | null;
+    readonly asksAgain?: readonly string[] | null;
   },
 ): Promise<PersonView | null> {
   const org = await db
@@ -491,6 +495,7 @@ export async function readPersonView(
   const justConnected =
     theirs.some((m) => m.secretRef !== null && m.withdrawnAt === null && givenJustNow(m.grantedAt, now)) ||
     connected.some((d) => givenJustNow(d.grantedAt, now));
+  const asks = await whatTheOneLinkAsks(db, input, now);
   return {
     kind: 'person',
     organisation,
@@ -503,7 +508,39 @@ export async function readPersonView(
     language: languageOf(voice),
     register: registerOf(voice),
     ...(justConnected ? { justConnected: true as const } : {}),
+    ...(asks ? { asks } : {}),
   };
+}
+
+/**
+ * WHAT THE ONE LINK STILL ASKS (workplan 0176 T4, §8): until when, and for
+ * how many of the person's accounts its button can be pressed now. The link
+ * page's own reading decides which (`readPersonGrantSubject`): an account it
+ * can ask for that is not connected, or one this link asks to connect again.
+ * Undefined for a page that asks nothing, and for the one link after its ask
+ * date, by the rule the doors refuse it by (`verifyPersonLink`).
+ */
+async function whatTheOneLinkAsks(
+  db: PgDatabase,
+  input: {
+    readonly tenantId: string;
+    readonly personId: string;
+    readonly linkId: string;
+    readonly asksUntil?: Date | null;
+    readonly asksAgain?: readonly string[] | null;
+  },
+  now: Date,
+): Promise<{ until: string; accounts: number } | undefined> {
+  const until = input.asksUntil ?? null;
+  if (until === null || until.getTime() <= now.getTime()) return undefined;
+  const subject = await readPersonGrantSubject(db, input.tenantId, input.personId, process.env, {
+    linkId: input.linkId,
+    now,
+  });
+  // One rule with the page that asks (`what-a-link-asks.ts`): an account
+  // they stopped themselves is not counted, so their page stays their page.
+  const accounts = (subject?.accounts ?? []).filter((a) => a.ask.ok && aLinkAsksFor(input, a)).length;
+  return { until: until.toISOString(), accounts };
 }
 
 // ========================= A destination the person connected (workplan 0174 §4.3) =========================
