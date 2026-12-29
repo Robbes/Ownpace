@@ -146,7 +146,7 @@ describe('the checklist', () => {
     // Two-step: the first click arms, the second fires.
     const applyButton = screen.getByText('Share in the new account');
     fireEvent.click(applyButton);
-    fireEvent.click(screen.getByText('Press again: this shares and sends an invitation'));
+    fireEvent.click(screen.getByRole('button', { name: 'Press again: this shares and sends an invitation' }));
 
     await waitFor(() =>
       expect(decideSharing).toHaveBeenCalledWith('m1', 'g1', {
@@ -170,7 +170,7 @@ describe('the checklist', () => {
     fireEvent.change(inputs[0]!, { target: { value: 'anna@new.example.nl' } });
     const applyButtons = screen.getAllByText('Share in the new account');
     fireEvent.click(applyButtons[0]!);
-    fireEvent.click(screen.getByText('Press again: this shares and sends an invitation'));
+    fireEvent.click(screen.getByRole('button', { name: 'Press again: this shares and sends an invitation' }));
     await waitFor(() => expect(decideSharing).toHaveBeenCalled());
 
     // The OTHER row now proposes the confirmed address — the owner still
@@ -201,7 +201,7 @@ describe('the checklist', () => {
 
     // And the two presses survive: still armed, still not fired on one click.
     fireEvent.click(press);
-    expect(screen.getByText('Press again: this shares and sends an invitation')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Press again: this shares and sends an invitation' })).toBeInTheDocument();
     expect(decideSharing).not.toHaveBeenCalled();
   });
 
@@ -239,7 +239,7 @@ describe('the checklist', () => {
     renderScreen();
 
     fireEvent.click(await screen.findByText('Share in the new account'));
-    fireEvent.click(screen.getByText('Press again: this shares and sends an invitation'));
+    fireEvent.click(screen.getByRole('button', { name: 'Press again: this shares and sends an invitation' }));
 
     expect(
       await screen.findByText(/Shares are applied at or after cutover/),
@@ -479,7 +479,7 @@ describe('a refused share in the reader’s language', () => {
         ? 'Druk nogmaals: dit deelt en stuurt een uitnodiging'
         : 'Press again: this shares and sends an invitation';
     fireEvent.click(await screen.findByText(apply));
-    fireEvent.click(screen.getByText(armed));
+    fireEvent.click(screen.getByRole('button', { name: armed }));
   }
 
   afterEach(() => window.localStorage.removeItem('ownpace.locale'));
@@ -647,7 +647,7 @@ describe('a grantee from the address changes (workplan 0168 T6, §2.4)', () => {
     expect(await screen.findByDisplayValue('anna@example.org')).toBeInTheDocument();
     expect(screen.getByText('From your address changes')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Share in the new account'));
-    fireEvent.click(screen.getByText('Press again: this shares and sends an invitation'));
+    fireEvent.click(screen.getByRole('button', { name: 'Press again: this shares and sends an invitation' }));
     await waitFor(() =>
       expect(decideSharing).toHaveBeenCalledWith('m1', 'g1', { action: 'apply', grantee: 'anna@example.org' }),
     );

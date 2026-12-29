@@ -1627,3 +1627,209 @@ describe('switching over, said where it happens (workplan 0189 T1)', () => {
     });
   });
 });
+
+/**
+ * A QUESTION THAT IS HEARD BEFORE ITS YES (workplan 0189 T17, finding F35).
+ *
+ * The first press took its own button away and drew the question under the
+ * row. Focus was on the button that went, so it fell to the top of the page,
+ * and nothing said the question: a screen-reader user could reach *Yes, end
+ * copying email* without having heard *You cannot undo this.* After the yes
+ * the question went the same way, and the page said that it worked to nobody.
+ *
+ * Built as the question on *Close this organisation* is. The question takes
+ * focus when it is asked, and is named by what it says. *Not now* gives focus
+ * back to the button that asked. After the yes focus goes to what the page now
+ * says: the data type's line, or the migration's own line once it is finished.
+ * A refusal and a failure are alerts. And the yes keeps focus while it works.
+ */
+describe('a question that is heard before its yes (0189 T17, F35)', () => {
+  const CALENDAR: PathEndingChoice[] = [{ domain: 'calendar', phase: 'active', stopped: false, offers: ['end', 'keep'] }];
+  const ASKS =
+    'This ends the copying of calendar from the old account. Nothing is deleted, in the old account or in the new ' +
+    'one. What still arrives in the old account stays there. You cannot undo this. What you can do later is ' +
+    'choose Keep copying calendar. Then new items come across again, and changes to items already copied do not.';
+  const NO_CHECK = 'No check has run yet, so nobody has compared the two accounts. Run the check first (step 1).';
+
+  it('End’s question takes focus when it is asked, named by all that it says', async () => {
+    fetchStatus.mockResolvedValue(statusReport('active', 0, CALENDAR));
+    renderScreen();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'End copying calendar' }));
+    const question = screen.getByRole('group', { name: ASKS });
+    expect(question).toHaveFocus();
+    // The yes and the way out are inside it, after what it says.
+    expect(within(question).getByRole('button', { name: 'Yes, end copying calendar' })).toBeInTheDocument();
+    expect(within(question).getByRole('button', { name: STRINGS.en['lane.cancel'] })).toBeInTheDocument();
+  });
+
+  it('says what the check said first, where the yes goes against it', async () => {
+    fetchStatus.mockResolvedValue(statusReport('active', 0, CALENDAR));
+    fetchVerifyReport.mockResolvedValue({ state: 'never-run' });
+    renderScreen();
+
+    await screen.findByText(STRINGS.en['finish.step1.noRun'], { exact: false });
+    fireEvent.click(screen.getByRole('button', { name: 'End copying calendar' }));
+    const question = screen.getByRole('group', { name: `${NO_CHECK} ${ASKS}` });
+    expect(question).toHaveFocus();
+    expect(within(question).getByRole('button', { name: 'End copying calendar anyway' })).toBeInTheDocument();
+  });
+
+  it('Keep’s question takes focus too, named by what staying costs', async () => {
+    fetchStatus.mockResolvedValue(statusReport('active', 0, CALENDAR));
+    renderScreen();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep copying calendar' }));
+    const question = screen.getByRole('group', { name: STRINGS.en['lane.intro'] });
+    expect(question).toHaveFocus();
+    expect(within(question).getByRole('button', { name: STRINGS.en['lane.confirm'] })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['End copying calendar', /You cannot undo this/],
+    ['Keep copying calendar', STRINGS.en['lane.intro']],
+  ] as const)('Not now gives focus back to %s, which asked', async (asked, question) => {
+    fetchStatus.mockResolvedValue(statusReport('active', 0, CALENDAR));
+    renderScreen();
+
+    fireEvent.click(await screen.findByRole('button', { name: asked }));
+    expect(screen.getByRole('group', { name: question })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: STRINGS.en['lane.cancel'] }));
+    expect(screen.queryByRole('group', { name: question })).toBeNull();
+    expect(screen.getByRole('button', { name: asked })).toHaveFocus();
+  });
+
+  it('one question at a time: asking the other moves focus into it', async () => {
+    fetchStatus.mockResolvedValue(statusReport('active', 0, CALENDAR));
+    renderScreen();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'End copying calendar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep copying calendar' }));
+    expect(screen.getByRole('group', { name: STRINGS.en['lane.intro'] })).toHaveFocus();
+    expect(screen.queryByText(/You cannot undo this/)).toBeNull();
+  });
+
+  it('after the yes the data type’s own line takes focus, with what happened, while another goes on', async () => {
+    const before: PathEndingChoice[] = [
+      { domain: 'email', phase: 'active', stopped: false, offers: ['end', 'keep'] },
+      { domain: 'calendar', phase: 'active', stopped: false, offers: ['end', 'keep'] },
+    ];
+    const after: PathEndingChoice[] = [before[0]!, { domain: 'calendar', phase: 'done', stopped: false, offers: ['keep'] }];
+    fetchStatus.mockResolvedValue(statusReport('active', 0, before));
+    endOrKeepDataType.mockImplementation(async () => {
+      // From the press on, the page reads a calendar whose copying has ended.
+      fetchStatus.mockResolvedValue(statusReport('active', 0, after));
+      return { changed: true };
+    });
+    renderScreen();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'End copying calendar' }));
+    confirmEnd('calendar');
+
+    // The sentence that says what happened, which names the data type itself.
+    const ended = await screen.findByText('Copying calendar has ended. What was copied stays, and nothing was deleted in the old account.');
+    await waitFor(() => expect(ended).toHaveFocus());
+    expect(screen.queryByText(/You cannot undo this/)).toBeNull();
+  });
+
+  it('after a yes that keeps a data type copying, its name with what it is now takes focus', async () => {
+    const after: PathEndingChoice[] = [{ domain: 'calendar', phase: 'continuous', stopped: false, offers: ['end'] }];
+    fetchStatus.mockResolvedValue(statusReport('active', 0, CALENDAR));
+    endOrKeepDataType.mockImplementation(async () => {
+      fetchStatus.mockResolvedValue(statusReport('continuous', 0, after));
+      return { changed: true };
+    });
+    renderScreen();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep copying calendar' }));
+    fireEvent.click(screen.getByRole('button', { name: STRINGS.en['lane.confirm'] }));
+
+    const now = await screen.findByText(STRINGS.en['finish.ending.phase.continuous']);
+    const line = now.parentElement!;
+    await waitFor(() => expect(line).toHaveFocus());
+    // One element, so that both are read: the data type and what it is now.
+    expect(line).toHaveTextContent(`Calendar${STRINGS.en['finish.ending.phase.continuous']}`);
+    expect(line).not.toHaveAttribute('role');
+  });
+
+  it('after a yes that finished the migration, the line that says so takes focus', async () => {
+    fetchStatus.mockResolvedValue(statusReport('active'));
+    endOrKeepDataType.mockImplementation(async () => {
+      fetchStatus.mockResolvedValue(statusReport('done'));
+      return { changed: true, migration: { from: 'active', to: 'done' } };
+    });
+    renderScreen();
+
+    fireEvent.click(await screen.findByLabelText(/New mail now arrives at the new provider/));
+    fireEvent.click(screen.getByRole('button', { name: END_MAIL }));
+    confirmEnd();
+
+    const finished = await screen.findByText(STRINGS.en['finish.note.done']);
+    await waitFor(() => expect(finished).toHaveFocus());
+    // What is left to do stands right under it.
+    expect(screen.getByText(/Do not close the old account yet/)).toBeInTheDocument();
+  });
+
+  it('opens on a finished migration without taking focus: nobody pressed', async () => {
+    fetchStatus.mockResolvedValue(statusReport('done'));
+    renderScreen();
+
+    const finished = await screen.findByText(STRINGS.en['finish.note.done']);
+    expect(finished).not.toHaveFocus();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('a refusal is an alert, and focus goes back to the button that asked', async () => {
+    fetchStatus.mockResolvedValue(statusReport('active', 0, CALENDAR));
+    endOrKeepDataType.mockRejectedValue(
+      new PathEndingRefusedError({
+        error: 'path_ending_refused',
+        refused: 'failures_open',
+        message: '2 items still need your decision. Ending now leaves them uncopied.',
+        forceable: true,
+        count: 2,
+      }),
+    );
+    renderScreen();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'End copying calendar' }));
+    confirmEnd('calendar');
+
+    const refusal = await screen.findByRole('alert');
+    expect(refusal).toHaveTextContent('2 items still need your decision. Ending now leaves them uncopied.');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'End copying calendar' })).toHaveFocus());
+  });
+
+  it('a failure is an alert, with the server’s words', async () => {
+    fetchStatus.mockResolvedValue(statusReport('active', 0, CALENDAR));
+    endOrKeepDataType.mockRejectedValue(new Error('The service could not be reached.'));
+    renderScreen();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'End copying calendar' }));
+    confirmEnd('calendar');
+
+    const failure = await screen.findByRole('alert');
+    expect(failure).toHaveTextContent(STRINGS.en['finish.ending.failed']);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'End copying calendar' })).toHaveFocus());
+  });
+
+  it('the yes keeps focus while it works, and a second press sends nothing', async () => {
+    fetchStatus.mockResolvedValue(statusReport('active', 0, CALENDAR));
+    let land: (answer: { changed: boolean }) => void = () => undefined;
+    endOrKeepDataType.mockReturnValue(new Promise((resolve) => (land = resolve)));
+    renderScreen();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'End copying calendar' }));
+    const yes = screen.getByRole('button', { name: 'Yes, end copying calendar' });
+    yes.focus();
+    fireEvent.click(yes);
+    await waitFor(() => expect(yes).toHaveAttribute('aria-disabled', 'true'));
+    // Not `disabled`: a browser takes focus from a button that is.
+    expect(yes).toBeEnabled();
+    expect(yes).toHaveFocus();
+    fireEvent.click(yes);
+    expect(endOrKeepDataType).toHaveBeenCalledTimes(1);
+    land({ changed: true });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Yes, end copying calendar' })).toBeNull());
+  });
+});
