@@ -7,6 +7,10 @@
  * count two ways. In cutover order, with 0034's numbers, each row has:
  *
  * - **its count**: *"3 to look at"*, *"Not run yet"*, *"Passed 2 days ago"*;
+ *   on Confirmed, once the check passed, what is known of the read-back
+ *   (workplan 0189 T1, F22): *"Not needed to switch. Takes hours."* until one
+ *   got through, that one runs, that the last did not finish, or *"Read back
+ *   2 hours ago"*;
  * - **its state** in words beside its colour (0145 T2): *Done*, *Needs you*,
  *   *Optional* or *Not yet*;
  * - **one line on what the step is**, the hub's own, within 0118's budget.
@@ -32,7 +36,7 @@
  */
 import React from 'react';
 import { Link } from 'react-router';
-import type { CheckFacts, MappingAttention, Stage } from '@openmig/shared';
+import type { CheckFacts, MappingAttention, ReadBackFacts, Stage } from '@openmig/shared';
 import { cutoverSteps, type CheckSaid, type Step, type StepState } from '../services/cutover-steps.ts';
 import { SCREENS } from '../pages/hub-screens.ts';
 import { useT, useFormatters, type StringKey } from '../i18n/index.tsx';
@@ -102,11 +106,17 @@ export const CutoverSteps: React.FC<{
   attention: ReadonlyMap<string, MappingAttention> | undefined;
   /** Each migration's check, by id, from the progress read; undefined likewise. */
   checks: ReadonlyMap<string, CheckFacts> | undefined;
+  /**
+   * Each migration's read-back, by id, from the same read. Absent, or a
+   * migration it does not list: nobody said it was read back, and Confirmed
+   * then says that it may still be done (0189 F22).
+   */
+  readBacks?: ReadonlyMap<string, ReadBackFacts> | undefined;
   pending: StepsPending;
-}> = ({ migrations, attention, checks, pending: reads }) => {
+}> = ({ migrations, attention, checks, readBacks, pending: reads }) => {
   const t = useT();
   const { relativeToNow } = useFormatters();
-  const steps = cutoverSteps(migrations, attention, checks);
+  const steps = cutoverSteps(migrations, attention, checks, readBacks);
   const only = migrations.length === 1 ? migrations[0]! : undefined;
   // Mail-less only where every migration's data types are known and none is
   // mail: an unknown one keeps the mail's switch in the sentence.
@@ -154,7 +164,21 @@ export const CutoverSteps: React.FC<{
     if (step.key === 'check') return checkWords(step.check);
     if (step.key === 'confirmed') {
       if (step.state === undefined) return t('person.step.unread');
-      return step.state === 'done' ? t('person.step.confirmed.done') : t('person.step.confirmed.notYet');
+      const said = step.readBack;
+      // Before the check passed, it comes after the check and says no more.
+      if (said === undefined) return t('person.step.confirmed.notYet');
+      switch (said.kind) {
+        case 'done':
+          return said.at
+            ? t('person.step.confirmed.readBackWhen', { when: relativeToNow(said.at) })
+            : t('person.step.confirmed.readBack');
+        case 'running':
+          return t('person.step.confirmed.running');
+        case 'unfinished':
+          return t('person.step.confirmed.unfinished');
+        case 'notRun':
+          return t('person.step.confirmed.optional');
+      }
     }
     if (step.key === 'finish') {
       if (step.state === undefined) return t('person.step.unread');

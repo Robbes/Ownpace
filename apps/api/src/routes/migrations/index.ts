@@ -63,6 +63,7 @@ import {
   asTenantId,
   buildDomainStatusReports,
   checkFactsOf,
+  readBackFactsOf,
   DISCOVERY_DOMAINS,
   discoveryForSelection,
   withheldDiscovery,
@@ -141,6 +142,12 @@ import {
   probeTargetConnection,
 } from '@openmig/orchestration/probe-connection';
 import { SCHEDULE_FLOOR_MINUTES, shortestGapMinutes } from '@openmig/orchestration/sync-due';
+import {
+  confirmationPassOf,
+  readLatestConfirmRun,
+  type LatestConfirmRun,
+} from '@openmig/orchestration/confirmed-list-read';
+import { goesOnInTheQueue } from '../../job-runner.ts';
 // The §11.2 decision queues and the decisions on them (ADR-0026). Mounted on
 // this same router so they sit under /api/migrations/:mappingId/... alongside
 // discovery and start, which is where the appliance's equivalents live too.
@@ -2717,6 +2724,12 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
  * migration waits its turn for a pass (`whichWaitTheirTurn`), which the runner
  * knows and the ledger does not. Registered before `/:mappingId`, which would
  * take *progress* for an id.
+ *
+ * AND WHETHER EACH WAS READ BACK (workplan 0189 T1, F22), for the step
+ * *Confirmed* in the list before a switch: its newest read-back's row, read
+ * here, and said by the rule the Confirmed page reads its last pass by
+ * (`confirmationPassOf`, `readBackFactsOf`). One that looks cut off is asked
+ * about in the queue once the transaction is closed, as that page asks.
  */
 /**
  * GET /api/migrations/pace (workplan 0157 T5)
@@ -2747,7 +2760,7 @@ router.get('/progress', authenticate, async (req: AuthenticatedRequest, res: Res
       writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found in authentication context' });
       return;
     }
-    const mappings = await withTenantDb(tenantId, getSharedPool(), async (db) => {
+    const read = await withTenantDb(tenantId, getSharedPool(), async (db) => {
       const rows = await db
         .select({
           id: schema.mailboxMapping.id,
@@ -2757,7 +2770,7 @@ router.get('/progress', authenticate, async (req: AuthenticatedRequest, res: Res
         .from(schema.mailboxMapping)
         .where(eq(schema.mailboxMapping.tenantId, tenantId))
         .orderBy(schema.mailboxMapping.createdAt, schema.mailboxMapping.id);
-      const out: MigrationProgressReport[] = [];
+      const out: Array<{ readonly report: Omit<MigrationProgressReport, 'readBack'>; readonly confirmRun: LatestConfirmRun | undefined }> = [];
       for (const { id: mappingId, status, override } of rows) {
         const statuses = await new PgMigrationStatusStore(db).getStatus(tenantId as TenantId, mappingId as MappingId);
         const adopted = await new PgLedger(db).countAdoptedByDomain(tenantId as TenantId, mappingId as MappingId);
@@ -2796,17 +2809,28 @@ router.get('/progress', authenticate, async (req: AuthenticatedRequest, res: Res
           foundByDomain(discoveryForSelection(discovery, scopeRows.map((r) => r.domain))),
         );
         out.push({
-          mappingId,
-          domains: reports
-            .filter((r) => r.state !== 'skipped')
-            .map((r) => domainProgressOf(r, phases ? phases.phaseOf(r.domain) : { phase: status })),
-          check: checkFactsOf(runReportOf(runs[0]), mappingId),
-          // Never *Ready to switch* while it copies only the last 90 days (0170 D8).
-          ...(copiesOnlyRecent(override) ? { recentOnly: true as const } : {}),
+          report: {
+            mappingId,
+            domains: reports
+              .filter((r) => r.state !== 'skipped')
+              .map((r) => domainProgressOf(r, phases ? phases.phaseOf(r.domain) : { phase: status })),
+            check: checkFactsOf(runReportOf(runs[0]), mappingId),
+            // Never *Ready to switch* while it copies only the last 90 days (0170 D8).
+            ...(copiesOnlyRecent(override) ? { recentOnly: true as const } : {}),
+          },
+          confirmRun: await readLatestConfirmRun(db, tenantId, mappingId),
         });
       }
       return out;
     });
+    // Outside the transaction: a read-back that looks cut off asks the queue.
+    const mappings: MigrationProgressReport[] = [];
+    for (const { report, confirmRun } of read) {
+      const pass = await confirmationPassOf(confirmRun, () =>
+        goesOnInTheQueue('run-confirmation', `confirm:${report.mappingId}`),
+      );
+      mappings.push({ ...report, readBack: readBackFactsOf(pass) });
+    }
     const waiting = await whichWaitTheirTurn(tenantId, mappings.map((m) => m.mappingId), getSharedPool());
     res.json({
       mappings: mappings.map((m) => (waiting.has(m.mappingId) ? { ...m, waitsForItsTurn: true as const } : m)),

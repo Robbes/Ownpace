@@ -211,26 +211,60 @@ export async function latestConfirmationPass(
   scope: ConfirmedListScope,
   now: Date = new Date(),
 ): Promise<{ lastPass: ConfirmationPassState; pausedAt?: PauseReason }> {
-  const rows = await withTenant(scope.source, scope.tenantId, (db: PgDatabase) =>
-    db
-      .select({
-        status: schema.run.status,
-        startedAt: schema.run.startedAt,
-        finishedAt: schema.run.finishedAt,
-        stats: schema.run.stats,
-      })
-      .from(schema.run)
-      .where(
-        and(
-          eq(schema.run.tenantId, scope.tenantId),
-          eq(schema.run.mappingId, scope.mappingId),
-          eq(schema.run.kind, 'confirm'),
-        ),
-      )
-      .orderBy(desc(schema.run.startedAt))
-      .limit(1),
+  const row = await withTenant(scope.source, scope.tenantId, (db: PgDatabase) =>
+    readLatestConfirmRun(db, scope.tenantId, scope.mappingId),
   );
-  const row = rows[0];
+  return confirmationPassOf(row, scope.goesOn, now);
+}
+
+/** The run row a read-back's state is read from: its newest part. */
+export interface LatestConfirmRun {
+  readonly status: string;
+  readonly startedAt: Date | null;
+  readonly finishedAt: Date | null;
+  readonly stats: unknown;
+}
+
+/**
+ * A migration's newest `confirm` run, read inside a tenant scope the caller
+ * already holds.
+ *
+ * Apart from `latestConfirmationPass` for the read of every migration's
+ * progress (workplan 0189 T1, F22), which holds one tenant transaction for
+ * all of them: a second connection per migration inside it would be two a
+ * request. The rule that reads the row is `confirmationPassOf`, and both
+ * readers go through it, so the step *Confirmed* and the Confirmed page
+ * cannot say two things of one read-back.
+ */
+export async function readLatestConfirmRun(
+  db: PgDatabase,
+  tenantId: string,
+  mappingId: string,
+): Promise<LatestConfirmRun | undefined> {
+  const rows = await db
+    .select({
+      status: schema.run.status,
+      startedAt: schema.run.startedAt,
+      finishedAt: schema.run.finishedAt,
+      stats: schema.run.stats,
+    })
+    .from(schema.run)
+    .where(and(eq(schema.run.tenantId, tenantId), eq(schema.run.mappingId, mappingId), eq(schema.run.kind, 'confirm')))
+    .orderBy(desc(schema.run.startedAt))
+    .limit(1);
+  return rows[0];
+}
+
+/**
+ * Where a read-back is, from its newest run row: the rule
+ * `latestConfirmationPass` describes, apart from the read. `goesOn` is asked
+ * only before a read-back is called cut off (`ConfirmedListScope.goesOn`).
+ */
+export async function confirmationPassOf(
+  row: LatestConfirmRun | undefined,
+  goesOn?: () => boolean | Promise<boolean>,
+  now: Date = new Date(),
+): Promise<{ lastPass: ConfirmationPassState; pausedAt?: PauseReason }> {
   if (!row) return { lastPass: { state: 'never-run' } };
 
   // `startedAt` is nullable in the schema (a queued row has none yet). A run
@@ -242,7 +276,7 @@ export async function latestConfirmationPass(
   const finishedAt = (row.finishedAt ?? row.startedAt).toISOString();
   const going = { lastPass: { state: 'running', startedAt } } as const;
   const cutOff = async () =>
-    (await scope.goesOn?.())
+    (await goesOn?.())
       ? going
       : ({ lastPass: { state: 'stopped', startedAt, finishedAt, because: 'cut-off' } } as const);
   if (row.status === 'queued' || row.status === 'running') {

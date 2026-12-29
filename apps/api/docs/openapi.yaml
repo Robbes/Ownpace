@@ -3565,6 +3565,15 @@ paths:
         switch, whatever its `check` says: no door switches it over before it
         is broadened.
 
+        `readBack` says whether the migration was read back (workplan 0189 T1,
+        F22), for the step *Confirmed* in the list before a switch. Its `state`
+        is `not_run`, `running`, `unfinished` or `done` (with `at`, when it
+        ended). `unfinished` is a read-back that began and did not get
+        through: it failed, it stopped when the organisation closed or the
+        access was taken back, it was cut off, or it stopped at its budget and
+        read back only part of the account. It is read by the rule the
+        confirmed list reads its `lastPass` by, so the two never disagree.
+
         A data type the migration does not copy has no row.
       responses:
         '200':
@@ -13038,6 +13047,18 @@ components:
                       at: { type: string, format: date-time }
               waitsForItsTurn: { type: boolean, enum: [true] }
               recentOnly: { type: boolean, enum: [true] }
+              readBack:
+                description: Whether the migration was read back. Absent from a server older than this field.
+                oneOf:
+                  - type: object
+                    required: [state]
+                    properties:
+                      state: { type: string, enum: [not_run, running, unfinished] }
+                  - type: object
+                    required: [state, at]
+                    properties:
+                      state: { type: string, enum: [done] }
+                      at: { type: string, format: date-time }
     PersonProgressPage:
       type: object
       description: |

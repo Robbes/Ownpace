@@ -695,6 +695,14 @@ export interface StatusReport {
      * that is not a test: absent is "not a test", and never an empty marker.
      */
     readonly testMarker?: string;
+    /**
+     * WHETHER IT WAS READ BACK (workplan 0189 T1, F22), for the step
+     * *Confirmed* on the pages that list the steps: what `/confirmed-list`
+     * says of its last pass, without that read's walk over every item.
+     * Optional, as `stops` is: a payload built before it omits it, and the
+     * step then says that reading back may still be done.
+     */
+    readonly readBack?: ReadBackFacts;
   }>;
 }
 
@@ -1550,6 +1558,56 @@ export type ConfirmationPassState =
        */
       readonly because: 'organisation-closed' | 'grant-withdrawn' | 'cut-off';
     };
+
+/**
+ * WHETHER A MIGRATION WAS READ BACK, as the list of steps before a switch
+ * says it of the step *Confirmed* (workplan 0189 T1, F22; the owner,
+ * 2026-12-29).
+ *
+ * That step showed *Done* as soon as the check passed, though nothing had been
+ * read back and its button starts a job of hours. The read the list draws from
+ * carried the check and nothing of the read-back. It carries these four:
+ *
+ * - `not_run`: none began;
+ * - `running`: one runs, between two of its parts as well;
+ * - `unfinished`: one began and did not get through. It failed, it stopped
+ *   when the organisation closed or the access was taken back, it was cut
+ *   off, or it stopped at its budget and read back only part of the account;
+ * - `done`: the last one got through, and when.
+ *
+ * A read-back that did not get through is never `done`, and never `not_run`
+ * either: *nobody ran it* and *it did not finish* are different claims (hard
+ * rule 9). The Confirmed page says which of those it was; the step only says
+ * that it may still be done.
+ */
+export type ReadBackFacts =
+  | { readonly state: 'not_run' }
+  | { readonly state: 'running' }
+  | { readonly state: 'unfinished' }
+  | { readonly state: 'done'; readonly at: string };
+
+/**
+ * The read-back as a person is told of it, from what the Confirmed page reads
+ * (`latestConfirmationPass`), so the step and its page say one thing.
+ */
+export function readBackFactsOf(pass: {
+  readonly lastPass: ConfirmationPassState;
+  readonly pausedAt?: PauseReason;
+}): ReadBackFacts {
+  switch (pass.lastPass.state) {
+    case 'never-run':
+      return { state: 'not_run' };
+    case 'running':
+      return { state: 'running' };
+    case 'done':
+      // A pass that stopped at its budget succeeded as a run, and read back
+      // only part: the page says so (`confirmed.paused`).
+      return pass.pausedAt === undefined ? { state: 'done', at: pass.lastPass.finishedAt } : { state: 'unfinished' };
+    case 'failed':
+    case 'stopped':
+      return { state: 'unfinished' };
+  }
+}
 
 /**
  * `GET {mappingPath}/confirmed-list` — D10's list, per mapping.

@@ -5,7 +5,7 @@
  * Every rule `cutover-steps.ts`'s header states is held here.
  */
 import { describe, it, expect } from 'vitest';
-import type { CheckFacts, MappingAttention } from '@openmig/shared';
+import type { CheckFacts, MappingAttention, ReadBackFacts } from '@openmig/shared';
 import { checksOf, cutoverSteps, type Step, type StepsMigration } from './cutover-steps.ts';
 
 const quiet = (mappingId: string, over: Partial<MappingAttention> = {}): MappingAttention => ({
@@ -140,8 +140,97 @@ describe("a person's steps before they switch (0154 T4)", () => {
       ),
     );
     expect(all['check']).toMatchObject({ count: 2, state: 'done', check: { kind: 'passed' } });
-    // Confirmed follows the check: a list, ready to read.
-    expect(all['confirmed']!.state).toBe('done');
+    // Confirmed follows the check, and is not needed to switch: until a
+    // read-back has run, it may be done and need not be (F22).
+    expect(all['confirmed']).toMatchObject({ state: 'optional', readBack: { kind: 'notRun' } });
+  });
+
+  /**
+   * CONFIRMED SAID *DONE* BEFORE ANYTHING WAS READ BACK (workplan 0189 T1,
+   * F22; the owner, 2026-12-29: *"Kan, hoeft niet"*). It showed *Done* in
+   * green once the check passed, though nothing had been read back and its
+   * button starts a job of hours.
+   */
+  describe('Confirmed, once the check passed', () => {
+    const PASSED: CheckFacts = { state: 'passed', at: AT };
+    const one: StepsMigration[] = [{ id: 'm1', status: 'active' }];
+    const confirmedOf = (migrations: StepsMigration[], readBacks: ReadonlyMap<string, ReadBackFacts> | undefined) =>
+      byKey(
+        cutoverSteps(
+          migrations,
+          read(...migrations.map((m) => quiet(m.id))),
+          checks(...migrations.map((m): [string, CheckFacts] => [m.id, PASSED])),
+          readBacks,
+        ),
+      )['confirmed']!;
+    const READ = '2026-10-02T11:00:00.000Z';
+
+    it('may be done and need not be, until a read-back has run', () => {
+      expect(confirmedOf(one, new Map([['m1', { state: 'not_run' }]]))).toMatchObject({
+        state: 'optional',
+        readBack: { kind: 'notRun' },
+      });
+    });
+
+    it('says the same where the server did not say, as one from before this did not', () => {
+      expect(confirmedOf(one, undefined)).toMatchObject({ state: 'optional', readBack: { kind: 'notRun' } });
+      expect(confirmedOf(one, new Map())).toMatchObject({ state: 'optional', readBack: { kind: 'notRun' } });
+    });
+
+    it('says of one that began and did not finish that it did not, and it is still not needed', () => {
+      expect(confirmedOf(one, new Map([['m1', { state: 'unfinished' }]]))).toMatchObject({
+        state: 'optional',
+        readBack: { kind: 'unfinished' },
+      });
+    });
+
+    it('says a read-back is running, and still asks for nothing', () => {
+      expect(confirmedOf(one, new Map([['m1', { state: 'running' }]]))).toMatchObject({
+        state: 'optional',
+        readBack: { kind: 'running' },
+      });
+    });
+
+    it('is done once it was read back, and says when for one migration', () => {
+      expect(confirmedOf(one, new Map([['m1', { state: 'done', at: READ }]]))).toMatchObject({
+        state: 'done',
+        readBack: { kind: 'done', at: READ },
+      });
+    });
+
+    it('of several: done only when every one was read back', () => {
+      const two: StepsMigration[] = [
+        { id: 'm1', status: 'active' },
+        { id: 'm2', status: 'active' },
+      ];
+      const some = new Map<string, ReadBackFacts>([
+        ['m1', { state: 'done', at: READ }],
+        ['m2', { state: 'not_run' }],
+      ]);
+      expect(confirmedOf(two, some)).toMatchObject({ state: 'optional', readBack: { kind: 'notRun' } });
+      // One of them runs: the row says that, since it is what changes next.
+      const running = new Map<string, ReadBackFacts>([
+        ['m1', { state: 'done', at: READ }],
+        ['m2', { state: 'running' }],
+      ]);
+      expect(confirmedOf(two, running)).toMatchObject({ state: 'optional', readBack: { kind: 'running' } });
+      const all = new Map<string, ReadBackFacts>([
+        ['m1', { state: 'done', at: READ }],
+        ['m2', { state: 'done', at: READ }],
+      ]);
+      const done = confirmedOf(two, all);
+      expect(done.state).toBe('done');
+      // No one moment for two read-backs.
+      expect(done.readBack).toEqual({ kind: 'done' });
+    });
+
+    it('stays after the check until the check passes, whatever was read back', () => {
+      const steps = byKey(
+        cutoverSteps(one, read(quiet('m1')), checks(['m1', NOT_RUN]), new Map([['m1', { state: 'done', at: READ }]])),
+      );
+      expect(steps['confirmed']).toMatchObject({ state: 'notYet' });
+      expect(steps['confirmed']!.readBack).toBeUndefined();
+    });
   });
 
   it('needs the person to finish while a migration is in its cutover, and is done when all are', () => {
@@ -312,7 +401,8 @@ describe('a migration kept in step after its switch', () => {
   it('has its check and Confirmed done, with no check read', () => {
     const steps = byKey(cutoverSteps([{ id: 'm1', status: 'continuous' }], read(quiet('m1')), undefined));
     expect(steps['check']).toMatchObject({ count: 1, state: 'done', check: { kind: 'passed' } });
-    expect(steps['confirmed']!.state).toBe('done');
+    // Past its check, and not read back as far as anybody said (F22).
+    expect(steps['confirmed']!.state).toBe('optional');
   });
 
   it('needs the person for sharing while rows are open', () => {

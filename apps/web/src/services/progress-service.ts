@@ -48,6 +48,16 @@ const CheckFactsSchema = z.discriminatedUnion('state', [
   z.object({ state: z.literal('not_passed'), at: z.string() }),
 ]);
 
+// Whether a migration was read back (workplan 0189 T1, F22), for the step
+// *Confirmed*. A state this build does not know is left out, as an unknown
+// failure category is: the step then says that reading back may still be done.
+const ReadBackFactsSchema = z.discriminatedUnion('state', [
+  z.object({ state: z.literal('not_run') }),
+  z.object({ state: z.literal('running') }),
+  z.object({ state: z.literal('unfinished') }),
+  z.object({ state: z.literal('done'), at: z.string() }),
+]);
+
 export const ProgressReportSchema = z.object({
   mappings: z.array(
     z.object({
@@ -57,6 +67,8 @@ export const ProgressReportSchema = z.object({
       waitsForItsTurn: z.literal(true).optional(),
       // Left out here, and a 90-day migration's lines would say *Ready to switch* (0170, D8).
       recentOnly: z.literal(true).optional(),
+      // Left out here, and Confirmed would never say that it was read back (0189, F22).
+      readBack: ReadBackFactsSchema.optional().catch(undefined),
     }),
   ),
 });

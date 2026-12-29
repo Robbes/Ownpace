@@ -122,6 +122,17 @@ describe('buildStatusReport', () => {
     expect(report.mappings[1]!.domains[0]).not.toHaveProperty('itemsFound');
   });
 
+  it('carries whether it was read back, and says nothing of it from a caller that did not read (0189, F22)', () => {
+    const input = { mappingId: 'm', migrationStatus: 'active' as const, statuses: [] };
+    const done = { state: 'done' as const, at: '2026-10-02T13:30:00.000Z' };
+    expect(buildStatusReport([{ ...input, readBack: done }]).mappings[0]?.readBack).toEqual(done);
+    expect(buildStatusReport([{ ...input, readBack: { state: 'running' } }]).mappings[0]?.readBack).toEqual({
+      state: 'running',
+    });
+    // Not read is not *not run*: the row has no such key.
+    expect('readBack' in buildStatusReport([input]).mappings[0]!).toBe(false);
+  });
+
   it('omits lastError/lastSyncedAt when absent', () => {
     const report = buildStatusReport([{ mappingId: 'm', migrationStatus: 'paused', statuses: [status({ state: 'pending' })] }]);
     const d = report.mappings[0]!.domains[0]!;

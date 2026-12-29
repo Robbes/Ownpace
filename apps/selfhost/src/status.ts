@@ -22,6 +22,7 @@ import type {
   MappingLifecycle,
   PathEndingChoice,
   PathStopChoice,
+  ReadBackFacts,
 } from '@openmig/shared';
 import type { DomainStatusReport, StatusReport, NotificationChannelReport } from '@openmig/shared';
 import { buildDomainStatusReports } from '@openmig/shared';
@@ -68,6 +69,12 @@ export interface MappingStatusInput {
   readonly endings?: readonly PathEndingChoice[];
   /** The last 90 days (workplan 0170 §5.4), from `readWindowView`. Omitted, as `stops` may be. */
   readonly window?: MigrationWindowView;
+  /**
+   * Whether it was read back (workplan 0189 T1, F22), from `readBackFactsOf`
+   * over its last pass. Omitted, as `stops` may be: the step *Confirmed* then
+   * says that reading back may still be done, and never that it was.
+   */
+  readonly readBack?: ReadBackFacts;
 }
 
 /**
@@ -91,7 +98,21 @@ export function buildStatusReport(
     status: 'ok',
     ...(notifications ? { notifications } : {}),
     mappings: inputs.map(
-      ({ mappingId, migrationStatus, sourceType, targetType, name, statuses, failures = [], adopted, found, stops, endings, window }) => ({
+      ({
+        mappingId,
+        migrationStatus,
+        sourceType,
+        targetType,
+        name,
+        statuses,
+        failures = [],
+        adopted,
+        found,
+        stops,
+        endings,
+        window,
+        readBack,
+      }) => ({
         mappingId,
         migrationStatus,
         // Spread, not `sourceType: sourceType`: a caller that did not supply
@@ -108,6 +129,7 @@ export function buildStatusReport(
         ...(stops === undefined ? {} : { stops }),
         ...(endings === undefined ? {} : { endings }),
         ...(window === undefined ? {} : { window }),
+        ...(readBack === undefined ? {} : { readBack }),
       }),
     ),
   };

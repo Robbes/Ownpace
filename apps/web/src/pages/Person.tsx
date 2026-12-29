@@ -71,7 +71,7 @@ import {
 import { referenceIn, serverMessage } from '../services/api.ts';
 import { SendItToUs } from '../components/SendItToUs.tsx';
 import { optionalOn, waitingOn, whereItWaits } from '../services/needs-you.ts';
-import { checksOf } from '../services/cutover-steps.ts';
+import { checksOf, readBacksOf } from '../services/cutover-steps.ts';
 import StateChip from '../components/StateChip.tsx';
 import { PaceLine } from '../components/PaceLine.tsx';
 import { MigrationLines, MigrationTiles, lineChips, lineStages } from '../components/MigrationLines.tsx';
@@ -560,6 +560,7 @@ const Person: React.FC = () => {
             })}
             attention={attention}
             checks={checksOf(progressQuery.data)}
+            readBacks={readBacksOf(progressQuery.data)}
             pending={{ queues: attentionQuery.isPending, check: progressQuery.isPending, lifecycle: false }}
           />
         </section>

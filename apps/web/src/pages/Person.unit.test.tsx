@@ -347,7 +347,24 @@ describe("a person's page (0153 T5)", () => {
     await answered();
     await vi.waitFor(() => expect(step('check').textContent).toContain('Passed 2 days ago'));
     expect(step('check').textContent).toContain('Done');
-    expect(step('confirmed').textContent).toContain('Ready to read');
+    // Past its check and not read back: it may be done and need not be (0189, F22).
+    expect(step('confirmed').textContent).toContain('Not needed to switch. Takes hours.');
+    expect(step('confirmed').textContent).toContain('Optional');
+    expect(step('confirmed').textContent).not.toMatch(/Done|Ready to read/);
+  });
+
+  it('says that a migration was read back, and when, where the progress read says so (0189, F22)', async () => {
+    peopleMock.mockResolvedValue({ people: [person('p-anna', 'Anna Jansen', [{ id: 'm-mail', status: 'active' }])], unassigned: [] });
+    apiGet.mockImplementation(async (url: string) => {
+      if (url !== '/migrations/progress') throw new Error(`unexpected ${url}`);
+      const passed = { state: 'passed', at: daysAgo(4) };
+      return { data: { mappings: [{ mappingId: 'm-mail', domains: [], check: passed, readBack: { state: 'done', at: daysAgo(3) } }] } };
+    });
+    renderAt();
+    await answered();
+    await vi.waitFor(() => expect(step('confirmed').textContent).toContain('Read back 3 days ago'));
+    expect(step('confirmed').textContent).toContain('Done');
+    expect(step('confirmed').textContent).not.toContain('Optional');
   });
 
   /** The owner's D8 (workplan 0170): "no, not before" Copy everything. */

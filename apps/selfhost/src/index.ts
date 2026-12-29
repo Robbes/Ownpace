@@ -52,7 +52,7 @@ import {
   qualificationReportLines,
   qualifyAccount,
 } from '@openmig/orchestration/account-qualification';
-import { compareRevision, revisionSnapshotOf, type RevisionSnapshot, isCredentialRefusal, refusalText, SCOPE_MANIFEST, DELETION_CONFIRMATIONS, DISCOVERY_DOMAINS, FAILURE_CATEGORIES, isFailureCategory, carriesGoogleNativeFiles, googleMailboxDelegationNotRead, buildCompletionReport, buildDomainStatusReports, foundByDomain, renderCompletionReportMarkdown, phasesOfTheMigration, pathRunsNow, stepFrom, stopReasonOf, dataTypesPastCutover, HALT_IN_WORDS, countFirstCopy, firstCopyOf, readWindowView, WINDOWED_DOMAINS, ignoredDeleteSwitchWarning, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_SWITCHED_OVER, type CountedFirstCopy, type FirstCopyFacts } from '@openmig/shared';
+import { compareRevision, revisionSnapshotOf, type RevisionSnapshot, isCredentialRefusal, refusalText, SCOPE_MANIFEST, DELETION_CONFIRMATIONS, DISCOVERY_DOMAINS, FAILURE_CATEGORIES, isFailureCategory, carriesGoogleNativeFiles, googleMailboxDelegationNotRead, buildCompletionReport, buildDomainStatusReports, foundByDomain, renderCompletionReportMarkdown, phasesOfTheMigration, pathRunsNow, stepFrom, stopReasonOf, dataTypesPastCutover, HALT_IN_WORDS, countFirstCopy, firstCopyOf, readWindowView, readBackFactsOf, WINDOWED_DOMAINS, ignoredDeleteSwitchWarning, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_SWITCHED_OVER, type CountedFirstCopy, type FirstCopyFacts } from '@openmig/shared';
 // The operating contract (ADR-0026): the queue shapes and the operator-facing
 // prose that goes with them, shared with the UI and the managed edition so the
 // three cannot drift apart in the explanations that stop somebody destroying
@@ -132,6 +132,7 @@ import {
   readDestinationSpace,
 } from '@openmig/orchestration/destination-space';
 import {
+  latestConfirmationPass,
   readConfirmedList,
   runningConfirmation,
   streamConfirmedListCsv,
@@ -2079,6 +2080,17 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
                 m.mailboxMappingId as MappingId,
                 m.config.recentOnly,
               ),
+            ),
+            // Whether it was read back (workplan 0189 T1, F22), for the step
+            // *Confirmed*: one row read, by the rule `/confirmed-list` reads
+            // its last pass by, and none of that read's walk over every item.
+            readBack: readBackFactsOf(
+              await latestConfirmationPass({
+                source: persistenceBackend.driver,
+                tenantId: m.config.tenantId as TenantId,
+                mappingId: m.mailboxMappingId as MappingId,
+                goesOn: () => readBacksGoing.has(m.mailboxMappingId),
+              }),
             ),
           });
         }

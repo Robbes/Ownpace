@@ -36,7 +36,7 @@ import { mappingApi } from '../services/mapping-service.ts';
 import { forgetMappingLifecycle } from '../services/mapping-cache.ts';
 import { fetchAllDiscovery, fetchAttention, fetchRuns, fetchStatus } from '../services/operating-service.ts';
 import { fetchProgress } from '../services/progress-service.ts';
-import { checksOf } from '../services/cutover-steps.ts';
+import { checksOf, readBacksOf } from '../services/cutover-steps.ts';
 import { leastAdvancedChip, linesProgressOf, windowParts, type WindowPart } from '../services/stage-line.ts';
 import { useT, useFormatters, useLocale, type StringKey } from '../i18n/index.tsx';
 import type { Locale } from '../i18n/strings.ts';
@@ -690,6 +690,7 @@ const MappingDetail: React.FC = () => {
             attentionQuery.isSuccess ? new Map(attentionQuery.data.mappings.map((a) => [a.mappingId, a])) : undefined
           }
           checks={checksOf(progressQuery.data)}
+          readBacks={readBacksOf(progressQuery.data)}
           pending={{
             queues: attentionQuery.isPending,
             check: progressQuery.isPending,

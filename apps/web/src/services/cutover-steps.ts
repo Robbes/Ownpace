@@ -36,8 +36,15 @@
  *   only a passed check lets it be. A check that did not pass, or never ran, is
  *   *Not yet*: the copy may still be catching up, and the check's own page says
  *   what differed.
- * - Confirmed follows the check: *Not yet* until it passes, then *Done*, a list
- *   ready to read. It is never a queue, so it has no count.
+ * - Confirmed follows the check: *Not yet* until it passes. Then it is
+ *   *Optional* until every migration was read back, and *Done* after that
+ *   (workplan 0189 T1, F22; the owner, 2026-12-29). It said *Done* as soon as
+ *   the check passed, which 0154 T4 meant as "a list ready to read". Nothing
+ *   had been read back then, and its button starts a job of hours that the
+ *   switch does not wait for. Whether one was read back is in the progress
+ *   read (`MigrationProgressReport.readBack`). Where that does not say, as a
+ *   server from before this does not, the step says that it may still be
+ *   done, and never that it was. It is never a queue, so it has no count.
  * - Finish needs the person while a migration is in its cutover or ready to
  *   switch, and is done when every one has switched. Ready is a passed check,
  *   no failure that blocks Finish, and what its own lines say: one of its data
@@ -56,7 +63,14 @@
  *
  * Pure, so a test can hold every rule; the list draws what this returns.
  */
-import { isAfterCutover, leastAdvancedStage, type CheckFacts, type MappingAttention, type Stage } from '@openmig/shared';
+import {
+  isAfterCutover,
+  leastAdvancedStage,
+  type CheckFacts,
+  type MappingAttention,
+  type ReadBackFacts,
+  type Stage,
+} from '@openmig/shared';
 
 export type StepKey = 'deletions' | 'moves' | 'failures' | 'sharing' | 'check' | 'confirmed' | 'finish';
 /**
@@ -94,6 +108,18 @@ export type CheckSaid =
   | { readonly kind: 'couldNotRun'; readonly at: string }
   | { readonly kind: 'notPassed'; readonly at?: string };
 
+/**
+ * What the Confirmed row says once the check passed. Of several migrations,
+ * *done* only when every one was read back, and then with no moment: there is
+ * no one moment for two read-backs. Else what changes next: one that runs,
+ * one that did not finish, or none.
+ */
+export type ReadBackSaid =
+  | { readonly kind: 'notRun' }
+  | { readonly kind: 'running' }
+  | { readonly kind: 'unfinished' }
+  | { readonly kind: 'done'; readonly at?: string };
+
 export interface Step {
   readonly key: StepKey;
   /** What waits in this step across the migrations; undefined when it could not be read. */
@@ -108,6 +134,8 @@ export interface Step {
   readonly state: StepState | undefined;
   /** The check row's words; undefined on the other rows, and where the check could not be read. */
   readonly check?: CheckSaid;
+  /** The Confirmed row's words once the check passed; undefined before that, and on the other rows. */
+  readonly readBack?: ReadBackSaid;
   /** On Finish, once done: one of the migrations is kept in step after its switch. */
   readonly continuous?: boolean;
   /** Every migration is finished, so this queue no longer reports: neither counted nor unread. */
@@ -134,11 +162,14 @@ const switched = (m: StepsMigration): boolean => m.status === 'done' || m.status
  * The seven steps for one migration, or for a person's several. `attention`
  * and `checks` are keyed by migration id, and undefined when their read
  * failed: every count resting on one is then unknown, and so is every state.
+ * `readBacks` likewise, and a migration it does not list is one nobody said
+ * was read back.
  */
 export function cutoverSteps(
   migrations: readonly StepsMigration[],
   attention: ReadonlyMap<string, MappingAttention> | undefined,
   checks: ReadonlyMap<string, CheckFacts> | undefined,
+  readBacks?: ReadonlyMap<string, ReadBackFacts> | undefined,
 ): Step[] {
   const lifecycleUnread = migrations.some((m) => m.status === undefined);
   const noneStarted = migrations.length > 0 && migrations.every((m) => leastAdvancedStage(m.stages ?? []) === 'not_started');
@@ -227,11 +258,25 @@ export function cutoverSteps(
     const stages = m.stages ?? [];
     return stages.includes('ready_to_switch') && !stages.some((s) => s === 'copying' || s === 'failed');
   };
+  // WHETHER IT WAS READ BACK (0189 F22), once the check passed. Nobody having
+  // said is not a read-back: *Done* is only for one that got through.
+  const readBack = ((): ReadBackSaid | undefined => {
+    if (checkUnread || !everyCheckPassed) return undefined;
+    const facts = migrations.map((m) => readBacks?.get(m.id));
+    if (facts.every((f) => f?.state === 'done')) {
+      const only = facts.length === 1 ? facts[0] : undefined;
+      return only?.state === 'done' ? { kind: 'done', at: only.at } : { kind: 'done' };
+    }
+    if (facts.some((f) => f?.state === 'running')) return { kind: 'running' };
+    if (facts.some((f) => f?.state === 'unfinished')) return { kind: 'unfinished' };
+    return { kind: 'notRun' };
+  })();
   const confirmed: Step = {
     key: 'confirmed',
     count: undefined,
     perMigration: migrations.map((m) => ({ id: m.id, count: undefined })),
-    state: checkUnread ? undefined : everyCheckPassed ? 'done' : 'notYet',
+    state: checkUnread ? undefined : readBack === undefined ? 'notYet' : readBack.kind === 'done' ? 'done' : 'optional',
+    ...(readBack ? { readBack } : {}),
   };
   const finishState: StepState | undefined = lifecycleUnread
     ? undefined
@@ -260,6 +305,18 @@ export function cutoverSteps(
     confirmed,
     finish,
   ];
+}
+
+/** Each migration's read-back, by id, from the progress read; undefined where that read is not in. One the read says nothing of is left out. */
+export function readBacksOf(
+  progress:
+    | { readonly mappings: ReadonlyArray<{ readonly mappingId: string; readonly readBack?: ReadBackFacts | undefined }> }
+    | undefined,
+): ReadonlyMap<string, ReadBackFacts> | undefined {
+  if (progress === undefined) return undefined;
+  const said = new Map<string, ReadBackFacts>();
+  for (const m of progress.mappings) if (m.readBack !== undefined) said.set(m.mappingId, m.readBack);
+  return said;
 }
 
 /** Each migration's check, by id, from the progress read; undefined where that read is not in. */

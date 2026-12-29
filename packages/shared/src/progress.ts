@@ -16,6 +16,8 @@
  * - its counts and what discovery found (0154 T2), for the sentence;
  * - the migration's check, as a person reads it: not run, running, could not
  *   run, passed or not passed, and when.
+ * - whether it was read back (workplan 0189 T1, F22), for the step *Confirmed*
+ *   in the list before a switch: `ReadBackFacts`.
  *
  * Managed serves it from `GET /api/migrations/progress`. The appliance has no
  * list (ADR-0034), and its `/status` already carries every one of these
@@ -26,7 +28,7 @@
 
 import type { DiscoveryDomain } from './discovery.ts';
 import type { FailureCategory } from './failure-category.ts';
-import type { DomainStatusReport, StatusReport, VerificationRunReport } from './operating-contract.ts';
+import type { DomainStatusReport, ReadBackFacts, StatusReport, VerificationRunReport } from './operating-contract.ts';
 import type { DomainState } from './ports.ts';
 
 /** One data type's progress, as its line reads it. */
@@ -127,6 +129,14 @@ export interface MigrationProgressReport {
    * never *Ready to switch*, whatever its check says. Absent for every other.
    */
   readonly recentOnly?: true;
+  /**
+   * Whether it was read back (workplan 0189 T1, F22), for the step
+   * *Confirmed*: none ran, one runs, one did not finish, or the last one got
+   * through and when. Absent where the server did not say, as one from before
+   * this does not: the step then says that reading back may still be done,
+   * and never that it was.
+   */
+  readonly readBack?: ReadBackFacts;
 }
 
 /** What `GET /api/migrations/progress` answers. */
@@ -210,6 +220,7 @@ export function progressFromStatus(
       ),
       check: checkFactsOf(verify, m.mappingId),
       ...(m.window?.recentOnly === true ? { recentOnly: true as const } : {}),
+      ...(m.readBack === undefined ? {} : { readBack: m.readBack }),
     };
   });
 }

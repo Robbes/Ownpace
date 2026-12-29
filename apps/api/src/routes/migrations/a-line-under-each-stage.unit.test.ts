@@ -14,6 +14,11 @@
  * And when a data type was last active (2026-12-23): the last item recorded,
  * not only when the pass took it up, which for a first copy that was copying at
  * that moment read *last active 40 minutes ago*.
+ *
+ * And whether it was read back (workplan 0189 T1, F22): the step *Confirmed*
+ * said *Done* once the check passed, though nothing had been read back. The
+ * read says which of four things is true of the read-back, by the rule the
+ * Confirmed page itself reads its last pass by.
  */
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
@@ -35,6 +40,11 @@ const DRAFT = U('32');
 const CHECKING = U('33');
 const CRASHED = U('34');
 const SPLIT = U('35');
+// Four more, each with a read-back in its own state (0189, F22).
+const READ_BACK = U('41');
+const READING = U('42');
+const READ_IN_PART = U('43');
+const READ_FAILED = U('44');
 
 let driver: LedgerDriver;
 
@@ -173,6 +183,42 @@ beforeAll(async () => {
       [TENANT, SPLIT, domain],
     );
   }
+
+  // READ-BACKS (0189, F22). One that got through, after an older one that
+  // failed: the latest decides. One that runs now. One that stopped at its
+  // budget, which is a succeeded run that read back only part. One that failed.
+  for (const id of [READ_BACK, READING, READ_IN_PART, READ_FAILED]) await migration(id, 'active', ['email']);
+  await sql(
+    `INSERT INTO run (tenant_id, mapping_id, kind, trigger, status, started_at, finished_at)
+     VALUES ($1,$2,'confirm','manual','failed', now() - interval '2 days', now() - interval '2 days'),
+            ($1,$2,'confirm','manual','succeeded', now() - interval '5 hours', now() - interval '1 hour')`,
+    [TENANT, READ_BACK],
+  );
+  await sql(
+    `INSERT INTO run (tenant_id, mapping_id, kind, trigger, status, started_at)
+     VALUES ($1,$2,'confirm','manual','running', now() - interval '10 minutes')`,
+    [TENANT, READING],
+  );
+  await sql(
+    `INSERT INTO run (tenant_id, mapping_id, kind, trigger, status, started_at, finished_at, stats)
+     VALUES ($1,$2,'confirm','manual','succeeded', now() - interval '3 hours', now() - interval '2 hours', $3::jsonb)`,
+    [
+      TENANT,
+      READ_IN_PART,
+      JSON.stringify({ budgetPause: { provider: 'google', ceilingBytes: 10, spentBytes: 10, windowResetsAt: null } }),
+    ],
+  );
+  await sql(
+    `INSERT INTO run (tenant_id, mapping_id, kind, trigger, status, started_at, finished_at)
+     VALUES ($1,$2,'confirm','manual','failed', now() - interval '3 hours', now() - interval '2 hours')`,
+    [TENANT, READ_FAILED],
+  );
+  // A copy pass is no read-back, however it ended.
+  await sql(
+    `INSERT INTO run (tenant_id, mapping_id, kind, trigger, status, started_at, finished_at)
+     VALUES ($1,$2,'incremental','schedule','succeeded', now() - interval '1 hour', now() - interval '50 minutes')`,
+    [TENANT, RUNNING],
+  );
 }, 120_000);
 
 afterAll(async () => {
@@ -182,7 +228,17 @@ afterAll(async () => {
 describe('GET /api/migrations/progress', () => {
   it('answers every migration of the organisation, in the shape the spec gives', async () => {
     const report = await progress();
-    expect(report.mappings.map((m) => m.mappingId)).toEqual([RUNNING, DRAFT, CHECKING, CRASHED, SPLIT]);
+    expect(report.mappings.map((m) => m.mappingId)).toEqual([
+      RUNNING,
+      DRAFT,
+      CHECKING,
+      CRASHED,
+      SPLIT,
+      READ_BACK,
+      READING,
+      READ_IN_PART,
+      READ_FAILED,
+    ]);
     expect(documented(report)).toBe(true);
   });
 
@@ -255,8 +311,44 @@ describe('GET /api/migrations/progress', () => {
 
   it('tells a check not run, running and one that could not run apart', async () => {
     const report = await progress();
-    expect(of(report, DRAFT)).toEqual({ mappingId: DRAFT, domains: [], check: { state: 'not_run' } });
+    expect(of(report, DRAFT)).toEqual({
+      mappingId: DRAFT,
+      domains: [],
+      check: { state: 'not_run' },
+      readBack: { state: 'not_run' },
+    });
     expect(of(report, CHECKING)?.check).toEqual({ state: 'running', since: expect.any(String) });
     expect(of(report, CRASHED)?.check).toEqual({ state: 'could_not_run', at: expect.any(String) });
+  });
+});
+
+describe('GET /api/migrations/progress, of a read-back (0189, F22)', () => {
+  it('says of every migration whether it was read back, in the shape the spec gives', async () => {
+    const report = await progress();
+    expect(report.mappings.every((m) => m.readBack !== undefined)).toBe(true);
+    expect(documented(report)).toBe(true);
+  });
+
+  it('says that none ran where only copy passes did', async () => {
+    expect(of(await progress(), RUNNING)?.readBack).toEqual({ state: 'not_run' });
+  });
+
+  it('says that the latest one got through, and when it ended', async () => {
+    const readBack = of(await progress(), READ_BACK)?.readBack;
+    expect(readBack).toEqual({ state: 'done', at: expect.any(String) });
+    const ended = Date.parse((readBack as { at: string }).at);
+    // An hour ago, as the row says: when it ended, not when it began.
+    expect(Date.now() - ended).toBeGreaterThan(50 * 60_000);
+    expect(Date.now() - ended).toBeLessThan(70 * 60_000);
+  });
+
+  it('says that one runs', async () => {
+    expect(of(await progress(), READING)?.readBack).toEqual({ state: 'running' });
+  });
+
+  it('never calls done a read-back that read back only part, or one that failed', async () => {
+    const report = await progress();
+    expect(of(report, READ_IN_PART)?.readBack).toEqual({ state: 'unfinished' });
+    expect(of(report, READ_FAILED)?.readBack).toEqual({ state: 'unfinished' });
   });
 });

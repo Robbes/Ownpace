@@ -259,7 +259,13 @@ export const en = {
   'person.step.check.notPassedWhen': 'Did not pass {when}',
   'person.step.check.passedWhen': 'Passed {when}',
   'person.step.confirmed.notYet': 'After the check',
-  'person.step.confirmed.done': 'Ready to read',
+  // Once the check passed (workplan 0189 T1, F22; the owner, 2026-12-29). The
+  // row said Ready to read and Done before anything had been read back.
+  'person.step.confirmed.optional': 'Not needed to switch. Takes hours.',
+  'person.step.confirmed.running': 'Being read back now',
+  'person.step.confirmed.unfinished': 'The last read-back did not finish',
+  'person.step.confirmed.readBack': 'Read back',
+  'person.step.confirmed.readBackWhen': 'Read back {when}',
   'person.step.finish.notYet': 'Switch mail delivery, then end',
   // Finish of migrations that move no mail: there is no mail delivery to switch.
   'person.step.finish.notYet.noMail': 'Switch to the new account, then end',
@@ -448,7 +454,11 @@ export const nl: Record<keyof typeof en, string> = {
   'person.step.check.notPassedWhen': 'Niet geslaagd {when}',
   'person.step.check.passedWhen': 'Geslaagd {when}',
   'person.step.confirmed.notYet': 'Na de verificatie',
-  'person.step.confirmed.done': 'Klaar om te lezen',
+  'person.step.confirmed.optional': 'Niet nodig om over te stappen. Duurt uren.',
+  'person.step.confirmed.running': 'Wordt nu teruggelezen',
+  'person.step.confirmed.unfinished': 'Het laatste teruglezen is niet afgemaakt',
+  'person.step.confirmed.readBack': 'Teruggelezen',
+  'person.step.confirmed.readBackWhen': 'Teruggelezen {when}',
   'person.step.finish.notYet': 'Zet de e-mailbezorging om, en rond dan af',
   'person.step.finish.notYet.noMail': 'Stap over op het nieuwe account, en rond dan af',
   'person.step.finish.done': 'Afgerond',

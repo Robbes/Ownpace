@@ -357,7 +357,28 @@ describe('the steps before a switch, with their counts (0154 T4)', () => {
     renderHub();
     await vi.waitFor(() => expect(step('check').textContent).toContain('Passed 2 days ago'));
     expect(step('check').textContent).toContain('Done');
-    expect(step('confirmed').textContent).toContain('Ready to read');
+    // Past its check and not read back: it may be done and need not be (0189, F22).
+    expect(step('confirmed').textContent).toContain('Not needed to switch. Takes hours.');
+    expect(step('confirmed').textContent).toContain('Optional');
+    expect(step('confirmed').textContent).not.toMatch(/Done|Ready to read/);
+  });
+
+  it('says that a read-back runs, and then that it was read back (0189, F22)', async () => {
+    const passed = { state: 'passed', at: daysAgo(4) };
+    fetchProgressMock.mockResolvedValue({
+      mappings: [{ mappingId: 'acme-mail', domains: [], check: passed, readBack: { state: 'running' } }],
+    });
+    const first = renderHub();
+    await vi.waitFor(() => expect(step('confirmed').textContent).toContain('Being read back now'));
+    expect(step('confirmed').textContent).toContain('Optional');
+    first.unmount();
+
+    fetchProgressMock.mockResolvedValue({
+      mappings: [{ mappingId: 'acme-mail', domains: [], check: passed, readBack: { state: 'done', at: daysAgo(3) } }],
+    });
+    renderHub();
+    await vi.waitFor(() => expect(step('confirmed').textContent).toContain('Read back 3 days ago'));
+    expect(step('confirmed').textContent).toContain('Done');
   });
 
   it('says a check nobody ran as not run, never as one that failed', async () => {
