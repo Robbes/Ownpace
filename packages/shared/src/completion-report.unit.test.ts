@@ -310,7 +310,7 @@ describe('the sharing checklist closes on the document (ADR-0032, 0052 T6b)', ()
     expect(md).toContain('Done by hand and ticked off: **2**');
     expect(md).toContain('Deliberately not carried over: **1**');
     expect(md).toContain('Still open: **2** (of which manual steps for the owner: 1)');
-    // Open rows warn but never block: a share can be carried across after finishing too.
+    // Open rows warn but never block: the checklist is worked after finishing.
     expect(md).toContain('stops working when the source is retired');
   });
 

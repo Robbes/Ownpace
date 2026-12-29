@@ -340,9 +340,9 @@ describe('the steps before a switch, with their counts (0154 T4)', () => {
     expect(step('moves').textContent).toContain('None');
     expect(step('moves').textContent).toContain('Done');
     expect(step('failures').textContent).toContain('12 could not be copied');
-    // Sharing is carried across before the switch (workplan 0189 T1).
-    expect(step('sharing').textContent).toContain('4 to go through');
-    expect(step('sharing').textContent).toContain('Needs you');
+    // A list of shares waits for the switch (ADR-0032; workplan 0189 T1).
+    expect(step('sharing').textContent).toContain('4 for after the switch');
+    expect(step('sharing').textContent).toContain('Not yet');
     expect(step('finish').textContent).toContain('Switch mail delivery, then end');
   });
 

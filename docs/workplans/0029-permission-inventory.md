@@ -70,11 +70,11 @@ discovery already reads shared-mailbox membership).
   and guided; nothing is auto-applied yet* — the "clean, reversible
   subset" wording returns only if the write half is built. SAD §14.2 gets
   the dated note recording the split.
-  **2026-12-29:** the list of steps says the same as this panel now. It had
-  *Sharing* as a checklist for after the end (0154 T4), while the panel says
-  to carry the rights across before delivery moves. The owner decided that
-  day: before (workplan 0189 T1, F22). So Finish is no longer the first place
-  that asks for it. The step asks from the first copy on.
+  **2026-12-29:** the panel said to carry the rights across *before* delivery
+  moves. It says now to get the list before the switch and to share again
+  right after it, as ADR-0032 has it. The owner that day: *"Right after the
+  switch, as the rule says"* (workplan 0189 T1, F22). It still stands above
+  the steps, because the list is read from the old account.
 
 ## The scope decision (owner, 2026-08-04)
 

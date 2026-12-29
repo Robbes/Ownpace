@@ -248,6 +248,8 @@ export const en = {
   'person.step.sharing': '{n} to go through',
   // The list has no share on it. It is read only when somebody asks, so this is never *None*.
   'person.step.sharing.noList': 'No list yet',
+  // There is a list, and the shares on it are made right after the switch (ADR-0032).
+  'person.step.sharing.waits': '{n} for after the switch',
   'person.step.check.passed': 'Passed',
   'person.step.check.partly': 'Passed for {n} of {total}',
   'person.step.check.notYet': 'Not passed yet',
@@ -437,6 +439,7 @@ export const nl: Record<keyof typeof en, string> = {
   'person.step.failures.many': '{n} konden niet worden gekopieerd',
   'person.step.sharing': '{n} om door te lopen',
   'person.step.sharing.noList': 'Nog geen lijst',
+  'person.step.sharing.waits': '{n} voor na de overstap',
   'person.step.check.passed': 'Geslaagd',
   'person.step.check.partly': 'Geslaagd voor {n} van {total}',
   'person.step.check.notYet': 'Nog niet geslaagd',

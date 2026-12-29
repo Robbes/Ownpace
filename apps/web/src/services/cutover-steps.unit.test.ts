@@ -5,7 +5,7 @@
  * Every rule `cutover-steps.ts`'s header states is held here.
  */
 import { describe, it, expect } from 'vitest';
-import type { CheckFacts, MappingAttention } from '@openmig/shared';
+import { PHASES_PAST_A_CUTOVER, type CheckFacts, type MappingAttention } from '@openmig/shared';
 import { checksOf, cutoverSteps, readBacksOf, type Step, type StepsMigration } from './cutover-steps.ts';
 
 const quiet = (mappingId: string, over: Partial<MappingAttention> = {}): MappingAttention => ({
@@ -386,66 +386,99 @@ describe('each migration’s check, from the progress read', () => {
 });
 
 /**
- * SHARING IS CARRIED ACROSS BEFORE THE SWITCH (workplan 0189 T1, F22; the
- * owner, 2026-12-29). The step stayed *Not yet* until every migration had
- * switched, while Finish said to carry the rights across before that.
+ * SHARED AGAIN RIGHT AFTER THE SWITCH (ADR-0032 §5; workplan 0189 T1, F22; the
+ * owner, 2026-12-29: *"Right after the switch, as the rule says"*). Before it
+ * the step asks for one thing: the list, which is read from the old account.
  */
-describe('sharing, from the first copy on', () => {
+describe('sharing: the list before the switch, the shares right after it', () => {
   const sharingOf = (migrations: StepsMigration[], ...rows: MappingAttention[]) =>
     byKey(stepsWith(migrations, read(...rows)))['sharing']!;
   const copying: StepsMigration = { id: 'm1', status: 'active', stages: ['copying'] };
 
   it('is not yet before anything was copied, whatever its list holds', () => {
     const draft: StepsMigration = { id: 'm1', status: 'paused', stages: ['not_started', 'not_started'] };
-    expect(sharingOf([draft], quiet('m1', { sharingOpen: 5 }))).toMatchObject({ count: 5, state: 'notYet' });
     expect(sharingOf([draft], quiet('m1', { sharingListEmpty: true }))).toMatchObject({ count: 0, state: 'notYet' });
+    expect(sharingOf([draft], quiet('m1', { sharingListEmpty: true })).sharing).toBeUndefined();
+    expect(sharingOf([draft], quiet('m1', { sharingOpen: 5 }))).toMatchObject({
+      state: 'notYet',
+      sharing: { kind: 'waits', n: 5 },
+    });
   });
 
-  it('needs the person while a share is open, before the switch and after it', () => {
-    for (const status of ['active', 'paused', 'cutover', 'continuous', 'done']) {
+  it('needs the person before the switch for one thing: a list that has no share at all', () => {
+    for (const status of ['active', 'paused']) {
+      const step = sharingOf([{ ...copying, status }], quiet('m1', { sharingListEmpty: true }));
+      expect(step, status).toMatchObject({ count: 0, state: 'needsYou', sharing: { kind: 'noList' } });
+      expect(step.perMigration, status).toEqual([{ id: 'm1', count: 0, listEmpty: true }]);
+    }
+  });
+
+  it('waits for the switch once there is a list, and asks for nothing', () => {
+    for (const status of ['active', 'paused']) {
       expect(sharingOf([{ ...copying, status }], quiet('m1', { sharingOpen: 5 })), status).toMatchObject({
         count: 5,
-        state: 'needsYou',
+        state: 'notYet',
+        sharing: { kind: 'waits', n: 5 },
       });
     }
   });
 
-  it('needs the person where the list has no share at all: it is read only when somebody asks', () => {
-    const step = sharingOf([copying], quiet('m1', { sharingListEmpty: true }));
-    expect(step).toMatchObject({ count: 0, state: 'needsYou', listEmpty: true });
-    expect(step.perMigration).toEqual([{ id: 'm1', count: 0, listEmpty: true }]);
-  });
-
-  it('is done when the list has shares and every one is settled', () => {
-    const step = sharingOf([copying], quiet('m1'));
-    expect(step).toMatchObject({ count: 0, state: 'done' });
-    expect(step.listEmpty).toBeUndefined();
-  });
-
-  it('asks for no list any more once the migration has switched', () => {
-    for (const status of ['continuous', 'done']) {
-      const step = sharingOf([{ ...copying, status }], quiet('m1', { sharingListEmpty: true }));
-      expect(step, status).toMatchObject({ count: 0, state: 'done' });
-      expect(step.listEmpty, status).toBeUndefined();
+  // The phases a share may be applied in (`PHASES_PAST_A_CUTOVER`): from the cutover on, not only once it is done.
+  it('needs the person from the switch on, while a share is open', () => {
+    for (const status of PHASES_PAST_A_CUTOVER) {
+      expect(sharingOf([{ ...copying, status }], quiet('m1', { sharingOpen: 5 })), status).toMatchObject({
+        count: 5,
+        state: 'needsYou',
+        sharing: { kind: 'due', n: 5 },
+      });
     }
   });
 
-  it('of several, needs the person where one of them does, and is done only when every one is', () => {
+  it('is done when the list has shares and every one is settled', () => {
+    for (const status of ['active', ...PHASES_PAST_A_CUTOVER]) {
+      const step = sharingOf([{ ...copying, status }], quiet('m1'));
+      expect(step, status).toMatchObject({ count: 0, state: 'done' });
+      expect(step.sharing, status).toBeUndefined();
+    }
+  });
+
+  it('asks for no list any more once the migration has switched', () => {
+    for (const status of PHASES_PAST_A_CUTOVER) {
+      const step = sharingOf([{ ...copying, status }], quiet('m1', { sharingListEmpty: true }));
+      expect(step, status).toMatchObject({ count: 0, state: 'done' });
+      expect(step.sharing, status).toBeUndefined();
+    }
+  });
+
+  it('of several, counts what is due and not what still waits', () => {
+    const switched: StepsMigration = { id: 'm2', status: 'done' };
+    expect(sharingOf([copying, switched], quiet('m1', { sharingOpen: 4 }), quiet('m2', { sharingOpen: 2 }))).toMatchObject({
+      count: 6,
+      state: 'needsYou',
+      sharing: { kind: 'due', n: 2 },
+    });
+    expect(sharingOf([copying, switched], quiet('m1', { sharingOpen: 4 }), quiet('m2'))).toMatchObject({
+      state: 'notYet',
+      sharing: { kind: 'waits', n: 4 },
+    });
+  });
+
+  it('of several, asks for the list one of them lacks, and is done only when every one is', () => {
     const draft: StepsMigration = { id: 'm2', status: 'paused', stages: ['not_started'] };
     const second: StepsMigration = { id: 'm2', status: 'active', stages: ['kept_in_step'] };
-    expect(sharingOf([copying, second], quiet('m1'), quiet('m2', { sharingListEmpty: true })).state).toBe('needsYou');
-    expect(sharingOf([copying, second], quiet('m1'), quiet('m2')).state).toBe('done');
-    // Settled where it copies, and the other has nothing copied to share yet.
-    expect(sharingOf([copying, draft], quiet('m1'), quiet('m2', { sharingOpen: 2 }))).toMatchObject({
-      count: 2,
-      state: 'notYet',
+    expect(sharingOf([copying, second], quiet('m1', { sharingOpen: 3 }), quiet('m2', { sharingListEmpty: true }))).toMatchObject({
+      state: 'needsYou',
+      sharing: { kind: 'noList' },
     });
+    expect(sharingOf([copying, second], quiet('m1'), quiet('m2')).state).toBe('done');
+    // Settled where it copies, and the other has copied nothing yet.
+    expect(sharingOf([copying, draft], quiet('m1'), quiet('m2')).state).toBe('notYet');
   });
 
   it('claims nothing of a list that could not be read', () => {
     const step = sharingOf([copying], quiet('m1', { blindSpots: ['the sharing checklist: timeout'] }));
     expect(step).toMatchObject({ count: undefined, state: undefined });
-    expect(step.listEmpty).toBeUndefined();
+    expect(step.sharing).toBeUndefined();
   });
 });
 

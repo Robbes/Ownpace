@@ -686,9 +686,11 @@ read. A count that could not be read shows *"could not be read"*.
 **2026-12-29: two of the seven no longer mean what this plan built** (workplan 0189 T1, F22; the
 owner's answers of that day).
 
-- ***Sharing* comes before the switch.** The step was *Not yet* until every migration had switched.
-  It needs the person from the first copy on, while a share is open or nobody has asked for the list
-  of shares. *Not yet* is only for a migration that has copied nothing.
+- ***Sharing* asks for its list before the switch.** The step was *Not yet* until every migration had
+  switched. It is still worked after the switch: *"Right after the switch, as the rule says"* (the
+  owner; ADR-0032). But the list is read from the old account, so before the switch the step needs
+  the person while there is none. With a list it is *Not yet*, and says how many shares wait. It
+  needs the person again from a migration's cutover on, not only once it is done.
 - ***Confirmed* no longer follows the check.** *Done* meant *a list ready to read* once the check had
   passed, with nothing read back. It has a fourth state, *Optional* / *Kan, hoeft niet*, until a
   read-back has finished, and is *Done* after it. It rests on the progress read alone.

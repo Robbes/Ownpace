@@ -857,8 +857,8 @@ describe('what the list of steps before a switch is told', () => {
 /**
  * A FINISHED MIGRATION'S OPEN SHARES (ADR-0032; workplan 0006 AI).
  *
- * They can still be open after finishing, and *Attention* is where the owner is
- * told of them. The page read each status twice until 2026-12-24, once for what goes
+ * They are worked after finishing, and *Attention* is where the owner is told
+ * of them. The page read each status twice until 2026-12-24, once for what goes
  * on and once for what is finished, and a finished migration whose second read
  * failed was in neither list: its open shares were nowhere, with nothing said.
  *

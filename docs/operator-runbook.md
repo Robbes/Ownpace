@@ -3484,8 +3484,8 @@ The response then reports `leftUnmigrated`, so the choice is on the record.
 Finishing is idempotent — a second call says `alreadyDone` rather than pretending
 to do work. Afterwards the decision queues still return what was outstanding when
 the migration ended, marked `reportingClosed`: kept as a record, no longer a list
-of things to do. The sharing checklist is the exception: a share can still be open
-then, so *Needs you* goes on naming a finished migration while it has open
+of things to do. The sharing checklist is the exception: it is worked after
+finishing, so *Needs you* goes on naming a finished migration while it has open
 rows (2026-12-23; `/attention`, `finished: true`). The digest does not. To copy again, keep a data type copying on the Finish screen
 (`POST /mappings/{id}/domains/{kind}/keep`): it runs in the continuous lane, where
 deletions at the old provider are no longer mirrored. To take the migration back

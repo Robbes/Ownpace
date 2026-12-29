@@ -26,9 +26,9 @@
  *
  * A `done` migration is skipped BEFORE its reads, the same rule the digest
  * applies (`reportsToDigest`): a finished migration keeps its history and
- * stops nagging. All but its sharing checklist, whose rows can still be open
- * then: those rows are read, and reported apart (`finished`), so they are
- * never left out while somebody waits for a share (2026-12-23).
+ * stops nagging. All but its sharing checklist, which ADR-0032 has worked
+ * after finishing: those rows are read, and reported apart (`finished`), so
+ * they are never left out just when they are due (2026-12-23).
  *
  * ## What is waiting on the ORGANISATION, not on a migration
  *

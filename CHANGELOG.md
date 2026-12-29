@@ -54,14 +54,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   Google Docs (1 file)*. It says *1 Google Doc* / *1 Google-document* now, and likewise for a
   sheet, a presentation, a drawing and a Dropbox Paper doc. The site's four pictures of a
   person's page were taken again.
-- **You are asked to share your folders and calendars again before you switch, not after** (0189
-  T1). The list of steps called *Sharing* a checklist for after the end, while *Finish* said to
-  carry the permissions across before that. The step needs you from the first copy on now, and
-  says *No list yet* until there is a list of shares. The copy is already in the new account, so
-  sharing it there breaks nothing, and nobody stands before a closed calendar on the first day.
-  At a Nextcloud the button that shares for you still works only after the switch: share it there
-  yourself before that, and press *Mark done*. The list also says at once what you just did on a
-  step's own page.
+- **You are asked for the list of your shares before you switch, and to share again right after**
+  (0189 T1). *Finish* said to carry the permissions across before the switch, while the button that
+  shares works only after it (ADR-0032). The list of steps and *Finish* say one thing now. The list
+  is read from the old account, so *Sharing* needs you while there is *No list yet*. With a list it
+  waits: *3 for after the switch*. From the switch on it needs you until each share is settled. The
+  list of steps also says at once what you just did on a step's own page.
 - **Confirmed is a choice until something was read back** (0189 T1). That step said *Done* in
   green once the check had passed, though nothing was read back, and its button starts a job of
   hours. It says *Optional* in grey now, with *Not needed to switch. Takes hours.* It is *Done*

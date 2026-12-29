@@ -7479,9 +7479,9 @@ paths:
 
         The queues of a migration whose status is `done` are not read — a
         finished migration keeps its history and stops nagging. Its sharing
-        checklist can still have open rows, so it is listed for those,
-        `sharingOpen`, with `finished: true`: the other counts on that line are
-        zero because nobody read them. A queue that could not be
+        checklist is worked after finishing (ADR-0032), so it is listed for its
+        open rows, `sharingOpen`, with `finished: true`: the other counts on
+        that line are zero because nobody read them. A queue that could not be
         READ is reported as a blind spot carrying the reason, never as zero.
 
         A pending drift decision belongs to the ORGANISATION, not to a

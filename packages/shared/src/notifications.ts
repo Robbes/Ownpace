@@ -181,8 +181,9 @@ export interface MappingAttention {
   readonly autoApplied: number;
   /**
    * Sharing-checklist rows still waiting on a decision (ADR-0032, workplan
-   * 0052 T6a). They do not block anything — but a list with open rows the
-   * owner forgot is exactly what the digest exists to prevent.
+   * 0052 T6a). The checklist is worked AFTER finishing, so these do not block
+   * anything — but a list with open rows the owner forgot is exactly what the
+   * digest exists to prevent.
    */
   readonly sharingOpen: number;
   /**
@@ -361,8 +362,8 @@ export function summariseQueues(mapping: MappingRef, reads: QueueReads): Mapping
 /**
  * A finished migration, as the screens report it (2026-12-23): its open
  * sharing rows, and nothing else, since its queues stopped reporting
- * (`reportsToDigest`). A share can still be open after finishing, so leaving
- * such a migration out whole left out the one list that waits then.
+ * (`reportsToDigest`). The checklist is worked after finishing (ADR-0032), so
+ * leaving such a migration out whole left out the one list that waits then.
  * Never in the digest, which a finished migration no longer sends.
  */
 export function finishedAttention(

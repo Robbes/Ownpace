@@ -3388,9 +3388,9 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         // The rule itself lives in `attentionForScreen`, beside the collector,
         // because a rule in a handler is a rule with no test.
         //
-        // And each finished migration's sharing checklist, which can still have
-        // open rows (2026-12-23). It is no report of a running one, so the
-        // organisation's rule reads `collected` alone.
+        // And each finished migration's sharing checklist, which is worked
+        // after finishing (2026-12-23). It is no report of a running one, so
+        // the organisation's rule reads `collected` alone.
         const listed = [...collected, ...(await collectFinished(collectDeps(), collected))];
         return sendJson(
           res,

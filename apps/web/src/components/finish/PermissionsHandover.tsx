@@ -11,14 +11,14 @@
  * §14.2's whole position is that permissions are *covered, not necessarily
  * automated*.
  *
- * It sits ABOVE the steps because of when it has to happen: rights carried
- * across after delivery moves are rights that were missing for however long
- * that took, and the assistant who cannot open the shared mailbox on Monday
- * morning is the failure this exists to prevent.
+ * It sits ABOVE the steps because of when it is needed: the list is read from
+ * the old account, so it is got before the switch, and it is worked right after
+ * it (ADR-0032 §5; the owner, 2026-12-29). Rights that nobody carries across
+ * are missing for as long as that takes, and the assistant who cannot open the
+ * shared mailbox on Monday morning is the failure this exists to prevent.
  *
- * A migration that carries no mail (a files-only one) has no delivery to
- * move, and Finish leaves step 4 out for it; the panel says *before you
- * switch* there instead (the UX sweep).
+ * A migration that carries no mail (a files-only one) shared files and folders
+ * and no calendar, so the panel names those there (the UX sweep).
  */
 
 import React from 'react';
@@ -76,8 +76,8 @@ export const PermissionsHandover: React.FC<{
    */
   sourceKind?: string | undefined;
   /**
-   * Whether the migration carries mail, and so has a delivery to move. A
-   * files-only one does not; the default keeps the delivery words.
+   * Whether the migration carries mail. A files-only one does not, and is
+   * told of files and folders alone.
    */
   carriesMail?: boolean;
 }> = ({ mappingId, sourceKind, carriesMail = true }) => {
@@ -114,14 +114,14 @@ export const PermissionsHandover: React.FC<{
     <section className="mt-4 p-4 rounded-lg border border-amber-200 bg-amber-50">
       <h3 className="flex items-center gap-2 font-semibold text-amber-900">
         <KeyRound className="w-4 h-4" />
-        {t(carriesMail ? 'permissions.heading' : 'permissions.heading.noMail')}
+        {t('permissions.heading')}
       </h3>
       <Hint
         className="mt-1"
         tone="caution"
         label="more"
-        text={t(carriesMail ? 'permissions.body' : 'permissions.body.noMail')}
-        why={t(carriesMail ? 'permissions.body.more' : 'permissions.body.noMail.more')}
+        text={t('permissions.body')}
+        why={t(carriesMail ? 'permissions.body.more' : 'permissions.body.more.noMail')}
       />
       {/* Said here, not only inside the document: the one class of right that
           cannot be read at all is the one most likely to break, and somebody

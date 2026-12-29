@@ -61,10 +61,10 @@ Dit gaat over agenda's. Takenlijsten worden allemaal gekopieerd, ook gedeelde.
 
 ## Agenda's die u met anderen deelt {#calendars-you-share}
 
-Met wie u uw eigen agenda's deelt, gaat niet vanzelf mee. De **Deel-checklist** van de migratie noemt het: druk daar op **Opnieuw inlezen uit het oude account**. Dan is elke persoon bij elke agenda die de migratie kopieert, een regel. Doe dit voordat u overstapt. Dan kan iedereen er meteen bij.
+Met wie u uw eigen agenda's deelt, gaat niet vanzelf mee. De **Deel-checklist** van de migratie noemt het: druk daar op **Opnieuw inlezen uit het oude account**. Dan is elke persoon bij elke agenda die de migratie kopieert, een regel. Haal de lijst op voordat u overstapt, want die wordt uit het oude account gelezen. Deel meteen na de overstap opnieuw.
 
 - **Waar het gelezen kan worden.** Bij Google, en bij een agendaserver die bijhoudt met wie een agenda gedeeld is, zoals Nextcloud. Is het niet gelezen, dan staat dat in de checklist, met de reden. Dat betekent niet dat u niets deelt: noteer het dan zelf voordat u overstapt. Bij een Microsoft-account dat met uw eigen aanmelding is verbonden, wordt het niet gelezen.
-- **Is uw nieuwe account een Nextcloud?** Druk dan bij de regel op **Delen in het nieuwe account**, zodra uw agenda's zijn overgestapt. Ownpace deelt de agenda daar, leest terug of dat gelukt is, en laat een deelrecht dat er al is zoals het is. Wilt u de agenda al eerder delen? Doe dat dan zelf in Nextcloud, en druk op **Afvinken**.
+- **Is uw nieuwe account een Nextcloud?** Druk dan bij de regel op **Delen in het nieuwe account**, zodra uw agenda's zijn overgestapt. Ownpace deelt de agenda daar, leest terug of dat gelukt is, en laat een deelrecht dat er al is zoals het is.
 - **De ander heeft daar een account nodig.** Vul de naam van dat account in, of het adres dat erbij hoort. Een agenda delen per mail kan niet.
 - **Diegene ziet daar de hele agenda**, ook wat er al in stond; alleen afspraken die als privé gemarkeerd zijn, blijven bij een Nextcloud verborgen. Iemand die alleen kon zien wanneer u bezet bent, krijgt de agenda daarom niet via Ownpace: die regel zegt dat, en u beslist.
 - **Doet u zelf**: een groep, een hele organisatie, een openbare agenda, een uitnodiging waar nog niemand op antwoordde, en elke agenda in een nieuw account dat geen Nextcloud is. Deel hem daar, en druk dan op **Afvinken**.

@@ -270,9 +270,9 @@ describe("a person's page (0153 T5)", () => {
     expect(step('moves').textContent).toContain('None');
     expect(step('moves').textContent).toContain('Done');
     expect(step('failures').textContent).toContain('1 could not be copied');
-    // Sharing is carried across before the switch (workplan 0189 T1).
-    expect(step('sharing').textContent).toContain('5 to go through');
-    expect(step('sharing').textContent).toContain('Needs you');
+    // A list of shares waits for the switch (ADR-0032; workplan 0189 T1).
+    expect(step('sharing').textContent).toContain('5 for after the switch');
+    expect(step('sharing').textContent).toContain('Not yet');
     expect(step('check').textContent).toContain('Not passed yet');
     expect(step('confirmed').textContent).toContain('Not needed to switch. Takes hours.');
     expect(step('confirmed').textContent).toContain('Optional');
@@ -360,7 +360,7 @@ describe("a person's page (0153 T5)", () => {
     });
     await answered();
     await vi.waitFor(() => expect(step('confirmed').textContent).toContain('Ready to read'));
-    await vi.waitFor(() => expect(step('sharing').textContent).toContain('5 to go through'));
+    await vi.waitFor(() => expect(step('sharing').textContent).toContain('5 for after the switch'));
   });
 
   // Through the parser too, which keeps only the fields it names.

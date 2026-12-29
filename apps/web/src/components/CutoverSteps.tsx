@@ -167,7 +167,10 @@ export const CutoverSteps: React.FC<{
     }
     if (step.closed) return t(migrations.length > 1 ? 'person.step.closed.many' : 'person.step.closed');
     if (step.count === undefined) return t('person.step.unread');
-    if (step.count === 0) return t(step.listEmpty ? 'person.step.sharing.noList' : 'person.step.none');
+    if (step.sharing?.kind === 'noList') return t('person.step.sharing.noList');
+    if (step.sharing?.kind === 'waits') return t('person.step.sharing.waits', { n: step.sharing.n });
+    if (step.sharing?.kind === 'due') return t('person.step.sharing', { n: step.sharing.n });
+    if (step.count === 0) return t('person.step.none');
     if (step.key === 'failures') {
       return step.count === 1 ? t('person.step.failures.one') : t('person.step.failures.many', { n: step.count });
     }

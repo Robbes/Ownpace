@@ -266,16 +266,19 @@ describe('a queue’s step, of a person’s several migrations', () => {
 });
 
 /**
- * TWO STEPS THAT SAY WHAT IS TRUE BEFORE THE SWITCH (workplan 0189 T1, F22; the
- * owner, 2026-12-29): sharing is carried across before it, and *Confirmed* is
- * a choice until something was read back.
+ * TWO STEPS THAT SAY WHAT IS TRUE (workplan 0189 T1, F22; the owner,
+ * 2026-12-29): sharing asks for its list before the switch and for its shares
+ * right after it (ADR-0032), and *Confirmed* is a choice until something was
+ * read back.
  */
 describe.each([
   [
     'en',
     {
-      sharing: 'Who could reach the shared folders and calendars. Share them again in the new account before you switch.',
+      sharing: 'Who could reach what you shared. Note it before you switch. Share it again at the new provider afterwards.',
       noList: 'No list yet',
+      waits: '3 for after the switch',
+      notYet: 'Not yet',
       open: '3 to go through',
       needsYou: 'Needs you',
       optional: 'Optional',
@@ -287,8 +290,10 @@ describe.each([
   [
     'nl',
     {
-      sharing: "Wie bij de gedeelde mappen en agenda's kon. Deel ze opnieuw in het nieuwe account voordat u overstapt.",
+      sharing: "Wie bij uw gedeelde mappen en agenda's kon. Noteer het voordat u overstapt. Deel het daarna opnieuw bij de nieuwe aanbieder.",
       noList: 'Nog geen lijst',
+      waits: '3 voor na de overstap',
+      notYet: 'Nog niet',
       open: '3 om door te lopen',
       needsYou: 'Wacht op u',
       optional: 'Kan, hoeft niet',
@@ -297,7 +302,7 @@ describe.each([
       ready: 'Klaar om te lezen',
     },
   ],
-] as const)('Sharing and Confirmed before the switch (%s)', (locale, says) => {
+] as const)('Sharing and Confirmed on the list (%s)', (locale, says) => {
   beforeEach(() => window.localStorage.setItem('ownpace.locale', locale));
   afterEach(() => window.localStorage.removeItem('ownpace.locale'));
 
@@ -319,11 +324,20 @@ describe.each([
   /** The state's own word, as its chip shows it. */
   const chip = (key: string) => step(key).querySelector('.rounded-full');
 
-  it('asks for the shares while they are open, and says before the switch', () => {
+  it('lets a list wait for the switch, in grey, and says to note it before and share after', () => {
     draw({ sharingOpen: 3 }, false);
     expect(step('sharing').textContent).toContain(says.sharing);
+    expect(step('sharing').textContent).toContain(says.waits);
+    expect(step('sharing').textContent).not.toContain(says.open);
+    expect(chip('sharing')!.textContent).toBe(says.notYet);
+    expect(chip('sharing')!.className).toContain('bg-gray-100');
+  });
+
+  it('asks for the shares from the switch on, in amber', () => {
+    draw({ sharingOpen: 3 }, false, [{ ...one, status: 'cutover', stages: ['switching'] }]);
     expect(step('sharing').textContent).toContain(says.open);
     expect(chip('sharing')!.textContent).toBe(says.needsYou);
+    expect(chip('sharing')!.className).toContain('bg-amber-100');
   });
 
   it('asks for the list where there is none, and never says it is done', () => {

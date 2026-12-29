@@ -5,9 +5,10 @@
  * F22; the owner, 2026-12-29).
  *
  * *Confirmed* said *Done* once the check passed, though nothing was read back:
- * the progress read did not say whether a read-back ran. And *Sharing* needs
- * the person from the first copy on, so the page has to know a list with
- * nothing open from a list that nobody read yet: both had no open row.
+ * the progress read did not say whether a read-back ran. And before the switch
+ * *Sharing* asks for its list, which is read from the old account, so the page
+ * has to know a list with nothing open from a list that nobody read yet: both
+ * had no open row.
  *
  * Both are read from what the ledger keeps already. This asks the served API,
  * as `app_user` on a real PostgreSQL, over the run rows a read-back leaves
@@ -180,7 +181,7 @@ describe('the sharing checklist, on the read of what waits', () => {
     // The other migration's list is its own.
     expect(await sharingOf(MAIL)).toEqual({ open: 0, listEmpty: true });
 
-    // Shared by hand before the switch, and ticked off: that door is open while it copies.
+    // Settled, here by a tick: what is left is a list with nothing open, and not an empty one.
     const { body } = await request.get(`/api/migrations/${FILES}/sharing`).set(owner);
     const settled = await request
       .post(`/api/migrations/${FILES}/sharing/${body.grants[0].id}/decision`)

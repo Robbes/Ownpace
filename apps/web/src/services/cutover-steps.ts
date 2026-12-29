@@ -24,12 +24,16 @@
  *   *Done*. A finished migration's are no longer read by anybody: it counts
  *   in none of the three, and where every one is finished the row says they
  *   no longer report, and claims no state (2026-12-23).
- * - Sharing is carried across before the switch (workplan 0189 T1, F22; the
- *   owner, 2026-12-29), so it needs the person from the first copy on: while a
- *   share is open, and while its list has no share at all. The list is read
- *   only when somebody asks for it, so an empty one is no word that nothing was
- *   shared. A migration that has switched is asked for no list any more.
- *   Before the first copy there is nothing to share again, so it is *Not yet*.
+ * - Sharing is worked right after the switch (ADR-0032 §5; workplan 0189 T1,
+ *   F22; the owner, 2026-12-29: *"Right after the switch, as the rule says"*).
+ *   Before it the step asks for one thing, the list, because that is read from
+ *   the old account: it needs the person while a migration that copies has no
+ *   share on its list at all. The list is read only when somebody asks for it,
+ *   so an empty one is no word that nothing was shared. With a list it waits
+ *   for the switch, *Not yet*. From the switch on (`isAfterCutover`, the phases
+ *   a share may be applied in) it needs the person while a share is open. It is
+ *   done when every share is settled. A migration that has switched is asked
+ *   for no list any more, and one that has copied nothing yet is *Not yet*.
  * - Check is done when every migration's check has passed, or the migration
  *   is already in its cutover, done, or kept in step after its switch, which
  *   only a passed check lets it be. A check that did not pass, or never ran, is
@@ -93,6 +97,15 @@ export type CheckSaid =
   | { readonly kind: 'couldNotRun'; readonly at: string }
   | { readonly kind: 'notPassed'; readonly at?: string };
 
+/**
+ * What Sharing's row says beside its name, where that is more than *None*: the
+ * shares due now, a list nobody read in, or the shares that wait for the switch.
+ */
+export type SharingSaid =
+  | { readonly kind: 'due'; readonly n: number }
+  | { readonly kind: 'noList' }
+  | { readonly kind: 'waits'; readonly n: number };
+
 export interface Step {
   readonly key: StepKey;
   /** What waits in this step across the migrations; undefined when it could not be read. */
@@ -112,8 +125,8 @@ export interface Step {
   readonly continuous?: boolean;
   /** Every migration is finished, so this queue no longer reports: neither counted nor unread. */
   readonly closed?: true;
-  /** On Sharing: a migration that copies has no share on its list at all, so nobody may have read it. */
-  readonly listEmpty?: true;
+  /** On Sharing: what its row says; undefined where nothing is open, and where it could not be read. */
+  readonly sharing?: SharingSaid;
 }
 
 const QUEUE: Readonly<Record<'deletions' | 'moves' | 'failures' | 'sharing', keyof MappingAttention>> = {
@@ -152,12 +165,12 @@ export function cutoverSteps(
     return a === undefined || (a.blindSpots?.length ?? 0) > 0 ? 'unread' : a;
   };
 
-  /** It copies, has not switched, and its sharing list has no share: somebody still has to ask for the list. */
+  /** It copies, has not switched, and its sharing list has no share: somebody has to ask for the list before the switch. */
   const wantsList = (m: StepsMigration, a: MappingAttention): boolean =>
-    a.sharingListEmpty === true && !notStarted(m) && !switched(m);
+    a.sharingListEmpty === true && !notStarted(m) && !pastCheck(m);
 
   const queueStep = (key: 'deletions' | 'moves' | 'failures' | 'sharing'): Step => {
-    // A share can still be open after finishing; the other three stop reporting then.
+    // Sharing is worked after finishing; the other three stop reporting then.
     const closed = (m: StepsMigration): boolean => key !== 'sharing' && m.status === 'done';
     const perMigration = migrations.map((m): Step['perMigration'][number] => {
       if (closed(m)) return { id: m.id, count: undefined, closed: true };
@@ -176,19 +189,23 @@ export function cutoverSteps(
     const count = counted.some((p) => p.count === undefined)
       ? undefined
       : counted.reduce((sum, p) => sum + (p.count ?? 0), 0);
-    const listEmpty = perMigration.some((p) => p.listEmpty === true);
+    if (key === 'sharing') return { key, count, perMigration, ...sharingSays(count, perMigration) };
     let state: StepState | undefined;
     if (count === undefined) state = undefined;
-    else if (key === 'sharing') {
-      const open = migrations.some((m, i) => !notStarted(m) && (perMigration[i]!.count ?? 0) > 0);
-      if (lifecycleUnread) state = undefined;
-      else if (open || listEmpty) state = 'needsYou';
-      // One that has copied nothing yet has nothing to share again.
-      else state = migrations.some(notStarted) ? 'notYet' : 'done';
-    } else if (count > 0) state = 'needsYou';
+    else if (count > 0) state = 'needsYou';
     // Nothing has run, so nothing was compared: not done, only not yet.
     else state = noneStarted ? 'notYet' : 'done';
-    return { key, count, perMigration, state, ...(count !== undefined && listEmpty ? { listEmpty: true as const } : {}) };
+    return { key, count, perMigration, state };
+  };
+
+  /** Sharing's state and its words, by the header's rule. The count is the open shares, due or not. */
+  const sharingSays = (count: number | undefined, own: Step['perMigration']): Pick<Step, 'state' | 'sharing'> => {
+    if (count === undefined || lifecycleUnread) return { state: undefined };
+    const due = migrations.reduce((n, m, i) => n + (pastCheck(m) ? (own[i]!.count ?? 0) : 0), 0);
+    if (due > 0) return { state: 'needsYou', sharing: { kind: 'due', n: due } };
+    if (own.some((p) => p.listEmpty === true)) return { state: 'needsYou', sharing: { kind: 'noList' } };
+    if (count > 0) return { state: 'notYet', sharing: { kind: 'waits', n: count } };
+    return { state: migrations.some(notStarted) ? 'notYet' : 'done' };
   };
 
   // Each migration's check: past it by its lifecycle, or what the progress

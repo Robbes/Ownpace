@@ -10999,13 +10999,16 @@ describe('the last step, on a phone, in Dutch (0189 T1)', () => {
 
 /**
  * THE LIST OF STEPS SAYS WHAT IS TRUE, ON A PHONE, IN DUTCH, WITH THE KEYBOARD
- * (workplan 0189 T1, finding F22; the owner, 2026-12-29). It called sharing a
- * list for after the end, while Finish said to do it before the switch. And
- * *Bevestigd* was *Klaar* in green once the check passed, with nothing read back.
+ * (workplan 0189 T1, finding F22; the owner, 2026-12-29). *Bevestigd* was
+ * *Klaar* in green once the check passed, with nothing read back. And *Delen*
+ * asked for nothing before the end, where the list of shares is read from the
+ * old account and has to be there before the switch. The shares themselves come
+ * right after it (ADR-0032), which is what Finish says now too.
  *
  * The unit tests hold each state. What only a browser shows is the walk: from
  * the list to each of the two pages and back, with what the press there did
- * said on the list. The check has passed the whole time, so it changes nothing.
+ * said on the list, before the switch and after it. The check has passed the
+ * whole time, so it changes nothing.
  */
 describe('the steps before a switch, before anything was read back and after, on a phone, in Dutch (0189 T1, F22)', () => {
   const PROGRESS = 'GET /api/migrations/progress';
@@ -11013,10 +11016,11 @@ describe('the steps before a switch, before anything was read back and after, on
   const at = `/api/migrations/${MAPPING}`;
   const RUNS = `GET ${at}/runs`;
 
-  it('asks for the shares before the switch, and calls Bevestigd done only once something was read back', async () => {
+  it('asks for the list before the switch and for the shares after it, and calls Bevestigd done only once something was read back', async () => {
     const progress = FIXTURES[PROGRESS] as { mappings: Array<Record<string, unknown>> };
     const attention = FIXTURES[ATTENTION] as { mappings: Array<Record<string, unknown>> };
     const runs = FIXTURES[RUNS] as { runs: Array<Record<string, unknown>> };
+    const detail = FIXTURES[`GET ${at}`] as Record<string, unknown>;
     /** The two reads the list is drawn from, as the API answers them now. */
     const readsSay = (now: { readBack?: true; sharingOpen: number; sharingListEmpty?: true }) => {
       const { readBack, ...sharing } = now;
@@ -11062,20 +11066,29 @@ describe('the steps before a switch, before anything was read back and after, on
       [`POST ${at}/sharing/r1/decision`]: new FromBody(() => {
         const row = { ...theShare, state: 'done_manual', decidedBy: 'bea@example.org', decidedAt: new Date().toISOString() };
         sharingIs([row]);
-        readsSay({ sharingOpen: 0 });
+        readsSay({ sharingOpen: 0, readBack: true });
         return { status: 'ok', grant: row };
       }),
       [`POST ${at}/confirm`]: new FromBody(() => {
         const [startedAt, finishedAt] = [new Date(Date.now() - 1_000).toISOString(), new Date().toISOString()];
         confirmedIs('verified', { state: 'done', startedAt, finishedAt });
-        readsSay({ sharingOpen: 0, readBack: true });
+        readsSay({ sharingOpen: 1, readBack: true });
         // Its run, which that page watches until it has ended.
         const run = { ...runs.runs[0], id: '22222222-2222-4222-8222-222222222222', type: 'confirm', kind: 'confirm', startedAt, finishedAt };
         FIXTURES[RUNS] = { runs: [run, ...runs.runs] };
         return { [MAPPING]: { started: true } };
       }),
     };
-    Object.assign(FIXTURES, added);
+    // What Finish reads besides: no queue holds anything.
+    const lane = { [MAPPING]: { migrationStatus: 'active', open: [], confirmed: [], watching: [], acknowledged: [] } };
+    const finishReads: Record<string, unknown> = {
+      [`GET ${at}/failures`]: { [MAPPING]: { migrationStatus: 'active', needsDecision: [], retrying: [], howToResolve: FAILURE_GUIDANCE } },
+      [`GET ${at}/moves`]: lane,
+      [`GET ${at}/deletions`]: lane,
+      [`GET ${at}/verify/report`]: { state: 'never-run' },
+      [`GET ${at}/finish/addresses`]: { address: 'anna@gmail.example', ownDomain: null, receiving: null },
+    };
+    Object.assign(FIXTURES, added, finishReads);
     readsSay({ sharingOpen: 0, sharingListEmpty: true });
     sharingIs([]);
     confirmedIs('unchecked', { state: 'never-run' });
@@ -11094,7 +11107,7 @@ describe('the steps before a switch, before anything was read back and after, on
       await step('sharing').getByText('Nog geen lijst', { exact: true }).waitFor({ timeout: 15_000 }); // person.step.sharing.noList
       expect(await chip('sharing').innerText()).toBe('Wacht op u'); // person.state.needsYou
       expect(await step('sharing').innerText()).toContain(
-        "Wie bij de gedeelde mappen en agenda's kon. Deel ze opnieuw in het nieuwe account voordat u overstapt.", // hub.sharing.blurb
+        "Wie bij uw gedeelde mappen en agenda's kon. Noteer het voordat u overstapt. Deel het daarna opnieuw bij de nieuwe aanbieder.", // hub.sharing.blurb
       );
       await step('confirmed').getByText('Niet nodig om over te stappen. Duurt uren.', { exact: true }).waitFor(); // person.step.confirmed.optional
       expect(await chip('confirmed').innerText()).toBe('Kan, hoeft niet'); // person.state.optional
@@ -11105,19 +11118,15 @@ describe('the steps before a switch, before anything was read back and after, on
       expect(await colour('confirmed')).not.toBe(await colour('sharing'));
       await expectItFitsAPhone(page, 'the steps before anything was read back');
 
-      // The shares: the list is asked for, and its one share is ticked off as done by hand.
+      // The list of shares is read in, and then it waits for the switch, in grey.
       await step('sharing').getByRole('link', { name: 'Delen', exact: true }).press('Enter'); // hub.sharing.name
       await page.getByRole('button', { name: 'Opnieuw inlezen uit het oude account…', exact: true }).press('Enter'); // sharing.rescan
       const row = page.getByRole('listitem').filter({ hasText: 'Begroting.xlsx' });
       await row.waitFor({ timeout: 10_000 });
       await theListAgain();
-      await step('sharing').getByText('1 om door te lopen', { exact: true }).waitFor({ timeout: 10_000 }); // person.step.sharing
-      expect(await chip('sharing').innerText()).toBe('Wacht op u');
-      await step('sharing').getByRole('link', { name: 'Delen', exact: true }).press('Enter');
-      await row.getByRole('button', { name: 'Afvinken', exact: true }).press('Enter'); // sharing.done
-      await row.getByText('handmatig gedaan', { exact: false }).waitFor({ timeout: 10_000 }); // sharing.state.doneManual
-      await theListAgain();
-      await expect.poll(() => chip('sharing').innerText(), { timeout: 10_000 }).toBe('Klaar');
+      await step('sharing').getByText('1 voor na de overstap', { exact: true }).waitFor({ timeout: 10_000 }); // person.step.sharing.waits
+      expect(await chip('sharing').innerText()).toBe('Nog niet'); // person.state.notYet
+      expect(await colour('sharing')).toBe(await colour('confirmed'));
 
       // The read-back: it is still a choice, and the press on its page starts it.
       expect(await chip('confirmed').innerText()).toBe('Kan, hoeft niet');
@@ -11133,6 +11142,23 @@ describe('the steps before a switch, before anything was read back and after, on
       expect(await step('confirmed').innerText()).not.toContain('Duurt uren');
       expect(await colour('confirmed')).toBe(await colour('check'));
       await expectItFitsAPhone(page, 'the steps after a read-back');
+
+      // Finish says the same of the shares: the list before, sharing right after.
+      await step('finish').getByRole('link', { name: 'Afronden', exact: true }).press('Enter'); // hub.finish.name
+      await page.getByRole('heading', { name: 'Deel opnieuw, meteen na de overstap', exact: true }).waitFor({ timeout: 10_000 }); // permissions.heading
+      await page.getByText('Deelrechten gaan niet mee, dus haal de lijst op voordat u overstapt.', { exact: true }).waitFor(); // permissions.body
+      await expectItFitsAPhone(page, 'Finish, with the panel on shares');
+
+      // THE SWITCH, and the person who comes back after it: now the share is asked for.
+      FIXTURES[`GET ${at}`] = { ...detail, status: 'cutover' };
+      await page.goto(`${BASE}/mappings/${MAPPING}`);
+      await step('sharing').getByText('1 om door te lopen', { exact: true }).waitFor({ timeout: 15_000 }); // person.step.sharing
+      expect(await chip('sharing').innerText()).toBe('Wacht op u');
+      await step('sharing').getByRole('link', { name: 'Delen', exact: true }).press('Enter');
+      await row.getByRole('button', { name: 'Afvinken', exact: true }).press('Enter'); // sharing.done
+      await row.getByText('handmatig gedaan', { exact: false }).waitFor({ timeout: 10_000 }); // sharing.state.doneManual
+      await theListAgain();
+      await expect.poll(() => chip('sharing').innerText(), { timeout: 10_000 }).toBe('Klaar');
       expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
       expectClean(l, 'the steps before a switch');
       await page.close();
@@ -11141,6 +11167,8 @@ describe('the steps before a switch, before anything was read back and after, on
       FIXTURES[PROGRESS] = progress;
       FIXTURES[ATTENTION] = attention;
       FIXTURES[RUNS] = runs;
+      FIXTURES[`GET ${at}`] = detail;
+      for (const key of Object.keys(finishReads)) delete FIXTURES[key];
     }
   });
 });

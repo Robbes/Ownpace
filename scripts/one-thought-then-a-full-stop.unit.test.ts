@@ -290,7 +290,7 @@ const HELD: Readonly<Record<string, Readonly<Partial<Record<'en' | 'nl' | 'both'
   'apps/web/src/i18n/strings/addresses.ts': { en: { semicolon: 2, colon: 1 }, nl: { semicolon: 2, colon: 2 } },
   'apps/web/src/i18n/strings/app.ts': { en: { semicolon: 3, colon: 1 }, nl: { semicolon: 2, colon: 1 } },
   'apps/web/src/i18n/strings/billing.ts': { en: { semicolon: 9, colon: 9, long: 3 }, nl: { semicolon: 11, colon: 12, long: 2 } },
-  'apps/web/src/i18n/strings/confirm.ts': { en: { semicolon: 13, colon: 9, long: 4 }, nl: { semicolon: 12, colon: 8, long: 7 } },
+  'apps/web/src/i18n/strings/confirm.ts': { en: { semicolon: 9, colon: 7, long: 3 }, nl: { semicolon: 8, colon: 6, long: 6 } },
   'apps/web/src/i18n/strings/confirmed.ts': { en: { semicolon: 3, colon: 1 }, nl: { semicolon: 3, colon: 1 } },
   'apps/web/src/i18n/strings/connect.ts': { en: { semicolon: 35, colon: 26, long: 15 }, nl: { semicolon: 39, colon: 28, long: 17 } },
   'apps/web/src/i18n/strings/finish.ts': {},

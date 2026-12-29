@@ -151,7 +151,7 @@ export async function collectAttention(deps: CollectDeps): Promise<MappingAttent
 
 /**
  * The finished migrations, for the SCREEN and never the digest: each with its
- * open sharing rows, which can still wait after finishing, and nothing
+ * open sharing rows, which ADR-0032 has worked after finishing, and nothing
  * else read (2026-12-23). The managed twin is `finished` in
  * `routes/attention.ts`.
  *

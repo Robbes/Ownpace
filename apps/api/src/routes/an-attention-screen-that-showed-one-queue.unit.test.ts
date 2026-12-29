@@ -25,7 +25,7 @@
  *     it is not waiting on anybody;
  *   - a `done` migration's queues are not read at all — a finished migration
  *     keeps its history and stops nagging — and its sharing checklist, which
- *     can still have open rows, is (2026-12-23);
+ *     is worked after finishing, is (2026-12-23);
  *   - a queue that could not be READ is a blind spot carrying the reason, and
  *     the migration stays on screen because of it. "I found nothing" and "I
  *     could not look" arriving as the same empty page is how somebody decides
@@ -330,12 +330,12 @@ describe('the collector, on the rules a screen full of migrations depends on', (
 
 /**
  * A FINISHED MIGRATION'S SHARING (2026-12-23). Its queues stop reporting, and
- * its sharing checklist can still have open rows. The
+ * its sharing checklist starts: ADR-0032 has it worked after finishing. The
  * collector left a finished migration out whole, so the one list that waits
  * then was never on *Needs you*, and the steps on its own page read its
  * absence as four zeros, each *Done*.
  */
-describe('a finished migration, whose shares can still be open', () => {
+describe('a finished migration, whose sharing is worked now', () => {
   const never = async () => {
     throw new Error('a finished migration’s queue was read');
   };

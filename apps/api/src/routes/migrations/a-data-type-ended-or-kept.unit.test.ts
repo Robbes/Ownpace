@@ -212,7 +212,7 @@ describe('POST /:mappingId/domains/:domain/end and /keep', () => {
     }
   });
 
-  // 2026-12-23: its sharing checklist can still have open rows after the ending,
+  // 2026-12-23: its sharing checklist is worked after the ending (ADR-0032),
   // and the attention screen left the migration out from that moment on.
   it('once all of it ended, is on the attention screen for its open sharing rows, and only while there are any', async () => {
     await press('end', 'email');

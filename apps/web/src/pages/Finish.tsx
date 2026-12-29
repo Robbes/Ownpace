@@ -538,9 +538,9 @@ const Finish: React.FC = () => {
                 it never touches. Numbering it would put it in a list of
                 things somebody could reasonably expect to be ticked off.
 
-                Above the steps because of WHEN it has to happen: rights
-                carried across after delivery moves were missing for however
-                long that took.
+                Above the steps because of WHEN it is needed: the list is
+                read from the old account, before the switch, and worked
+                right after it (ADR-0032).
               */}
               <PermissionsHandover
                 mappingId={id}
