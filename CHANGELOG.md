@@ -76,6 +76,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   load again asks the server who you are before it shows anything. What an older version kept
   is removed the first time this one loads. And *Sign out* forgets what you had typed in *Start
   a migration*.
+- **The accessibility statement lists what we know does not work yet** (0189 T17). It said the
+  site and the app do not meet the standard in full, and under *Known gaps* that no problem was
+  known. It lists five now, in English and in Dutch: the site's phone menu and the Escape key,
+  the smaller text of a link made for one migration, one English name in a Dutch report, one
+  table that is too wide on a narrow phone, and text at twice its size on a phone.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 
