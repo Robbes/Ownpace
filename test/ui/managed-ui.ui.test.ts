@@ -7160,7 +7160,7 @@ describe('a person can be deleted from their page, in Dutch on a phone (0189 T18
       await question.waitFor({ timeout: 5_000 });
       expect(deletes()).toBe(0);
       expect(await question.getByRole('listitem').allInnerTexts()).toEqual([
-        'De naam, het e-mailadres voor een toegangslink en hoe de pagina Anna aanspreekt, worden verwijderd.', // person.delete.goes
+        'De naam, het e-mailadres voor de link en hoe de pagina Anna aanspreekt, worden verwijderd.', // person.delete.goes
         'Elke link die u voor Anna maakte, werkt niet meer. Anna kan de migraties dan niet meer volgen, en toegang niet meer intrekken.', // person.delete.links
         'De migratie blijft zoals die is. U vindt die onder Nog niet bij een persoon.', // person.delete.migrationsStay.one
         'Dit kunt u niet terugdraaien.', // person.delete.final

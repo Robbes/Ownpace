@@ -365,7 +365,7 @@ export const nl: Record<keyof typeof en, string> = {
   'start.connect.tryAgain': 'Opnieuw proberen',
   'start.connect.needAll': 'Verbind eerst elk account.',
   'start.connect.together': 'Bij {provider} werkt een link niet. Meld u daar samen met {person} aan.',
-  'start.connect.byLink': '{person} verbindt zelf, met een toegangslink die u op het laatste scherm maakt.',
+  'start.connect.byLink': '{person} verbindt zelf, met een link die u op het laatste scherm maakt.',
   'start.connect.byLinkFor': 'Met een link: {account}',
   'start.connect.theirAddress': 'Het adres van {person} bij {provider}',
   'start.connect.saveAddress': 'Adres bewaren',

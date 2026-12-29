@@ -219,7 +219,7 @@ describe('an account saved for a person (0174 §8.2)', () => {
       error: 'secret_for_person',
       message:
         'An account saved for somebody else takes no password: they type it themselves, on the ' +
-        'page their grant link opens, and it never passes through you.',
+        'page their link opens, and it never passes through you.',
       fields: ['password'],
     });
     expect(JSON.stringify(res.body)).not.toContain('placeholder-not-a-password');
@@ -238,7 +238,7 @@ describe('an account saved for a person (0174 §8.2)', () => {
     expect(res.body).toEqual({
       error: 'not_by_link',
       message:
-        'This account is not one a person connects with their own password on a grant link, ' +
+        'This account is not one a person connects with their own password on their link, ' +
         'so it cannot be saved for them without its credentials.',
     });
     expect(await stored()).toEqual([]);

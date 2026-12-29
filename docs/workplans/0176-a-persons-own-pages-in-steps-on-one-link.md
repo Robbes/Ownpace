@@ -4,10 +4,34 @@
 
 ## Status — 2026-12-29 (update this block at the end of every session)
 
+**2026-12-29, last of that day: step C's texts (T10, T15; §22.4), #2657**
+(`claude/0176-step-c-the-words-for-one-link`). It stands on the other half of T4, #2656, which
+is merged, and rides along right after it, before alpha.54 is folded. It changes no behaviour.
+
+- **Where a sentence said *grant link* for the link that is now made as *a link*, it says
+  *link*.** In the app: three lines on Accounts, the hint under an organisation's phone number,
+  the form for a new person, what deleting a person removes, the line where nothing of a
+  person's can be asked for, and one Dutch line of *Start a migration*. From the server: the
+  refusals of Start (five), of saving an account for somebody (two), of a test where nobody
+  signed in yet, and the sentence for an account that holds no sign-in.
+- **Links sent before keep their names:** *A grant link, sent before.*, *Grant links sent
+  before*, *This link is spent.*
+- **The guides**, in both languages: the eight accounts with a password, Dropbox and Google,
+  and `docs/google-workspace-setup.md`. The Google guide no longer says that a link is spent.
+  It says how long a person can connect, that the same link stays their page for ninety days,
+  and that it asks again when Google ends the sign-in.
+- **The tester guide and the site's own copy**, in both languages: *a link*, *the same link is
+  their own page*, and what to do when Google asks again for a family member's account.
+- **Not changed: the three legal texts** (§14). The privacy policy, the terms and the Alpha
+  conditions say *grant link*, *progress link* and *progress page*. They change only with the
+  owner's yes, in place under 1.0. The question is with the owner, with the sentences, and it is
+  not for alpha.54. One sentence is apart from it: what a link shows while it asks goes into the
+  privacy policy with the fold of alpha.54, on the owner's yes, by the release.
+
 **2026-12-29, after that: the other half of T4. The link asks again on the same address,
-#2656** (`claude/0176-step-c-the-link-asks-again`). It stands on the first part, which is
-merged. It adds no migration. The owner wants both parts in alpha.54 (2026-12-29: *"2 and 3: Add
-those both in the alpha"*).
+#2656** (`claude/0176-step-c-the-link-asks-again`). It is merged, on 2026-12-29 (`00fdc7d2f`),
+on top of the first part. It adds no migration. The owner wanted both parts in alpha.54
+(2026-12-29: *"2 and 3: Add those both in the alpha"*).
 
 - **By itself, when a connection stopped by itself** (§8.4, D4 (a)). A pass that failed because
   the sign-in ended (`auth_expired`), on the side the pass named, after the person gave it,
@@ -447,18 +471,18 @@ only what it names. T13 and T14 are answered. T16 holds the website's three deci
 | T1 The link page in steps: who asks, the accounts, what to have ready, what Google shows | builder | ✅ **Merged** with step A, #2180 (`fdff4256`, 2026-11-26), in alpha.21; *Everything on one page* (D15 (a)) with #2189 (`deae2a1f`, 2026-11-26) | §5, §21.4. No schema. L. Every rule today's page keeps stays (§5.7). |
 | T2 The words, EN and NL, and the glossary rows they change | builder | ✅ **Merged** with step A, #2180 (`fdff4256`, 2026-11-26), in alpha.21 | §6, §15, §21.3. D1 and D2 are answered: *kopiëren*, and *Stop copying*. L, where it was M: 23 sentences, ten shared ones, and the tests that pin them. |
 | T3 Who asks: a name, a relation, and a number to check | builder | ✅ **Merged** with step B, #2196 (`b0f1e140`, 2026-11-27), in alpha.21; no relation kept (D7 reversed, Status) | §7. A managed migration. M. D7 and D11 are answered. |
-| T4 One link: it asks, and afterwards it is the person's page | builder | 🔄 **Built** in two parts. ✅ #2655, **merged** 2026-12-29 (`aa78fd256`; managed 0082, after its managed E2E): one row and one address, the page, the member's one section, and the link holds back after a person's own stop. #2656, on top of it, not merged: asking again by itself, *Ask again* and extending the page | §8. ADR-0035 amended first (2026-12-29). A managed migration. L. D4 and D5 are answered. |
+| T4 One link: it asks, and afterwards it is the person's page | builder | ✅ **Merged** in two parts, both on 2026-12-29. #2655 (`aa78fd256`; managed 0082, after its managed E2E): one row and one address, the page, the member's one section, and the link holds back after a person's own stop. #2656 (`00fdc7d2f`), on top of it: asking again by itself, *Ask again* and extending the page | §8. ADR-0035 amended first (2026-12-29). A managed migration. L. D4 and D5 are answered. |
 | T5 Stopping: its own screen, two equal answers, and ten minutes to take it back | builder | 🔄 First half **merged** with step A, #2180 (`fdff4256`, 2026-11-26), in alpha.21; the second half is step C's, not built | §9. First half (the screen) in step A; second half (the window) needs a ledger migration. L. D2 and D6 are answered; the lawyer reads the window before anybody outside the Alpha gets it. |
 | T6 The progress page: nothing to do, how far, how long | builder | ✅ **Merged**: step A's half with #2180 (`fdff4256`, 2026-11-26), step B's with #2196 (`b0f1e140`, 2026-11-27); both in alpha.21 | §10, §21.4. The total is there since 0154. Step A: the first line, the words, no price, the refresh. Step B: who can open the copy and the sender, two additions to the server's answer. M. |
 | T7 *Je* or *u*, and the page's language, chosen per person | builder | ✅ **Merged** with step B, #2196 (`b0f1e140`, 2026-11-27), in alpha.21, the *je* twins of #2188 merged into it | §11. After T2, so each sentence is written once. A managed migration. L. D8 is answered: per person. |
 | T8 Making the link: tell first, a message to send, 30 days | builder | ✅ **Merged** with step B, #2196 (`b0f1e140`, 2026-11-27), in alpha.21; D13 (a)'s line with step A, #2180 (`fdff4256`, 2026-11-26) | §12. M. |
 | T9 Size, contrast and targets on the two pages | builder | ✅ **Merged** with step A, #2180 (`fdff4256`, 2026-11-26), in alpha.21; two answers of one size with #2215 (`9e5ea49b`, 2026-11-27), in alpha.22 | §13. No schema. M. alpha.22: two answers stay one size when one of them wraps, a grid as on the door (Status, 2026-11-27). |
-| T10 What follows: the guides, the privacy text, ADR-0035, the glossary | builder | 🔄 Steps A and B **merged** (#2180 (`fdff4256`, 2026-11-26); #2196 (`b0f1e140`, 2026-11-27); D19's words #2197, `615b5de9`, 2026-11-27), in alpha.21; step B's privacy text **built 2026-12-19**, in place under 1.0, before the lawyer, ✅ merged 2026-12-21 as #2417 (`33fa9b9d`), in alpha.37 (*"P: yes"*; *"D: yes and now"*, Status); step C's to come | §14. With each step. M. The website's share is T15. |
+| T10 What follows: the guides, the privacy text, ADR-0035, the glossary | builder | 🔄 Steps A and B **merged** (#2180 (`fdff4256`, 2026-11-26); #2196 (`b0f1e140`, 2026-11-27); D19's words #2197, `615b5de9`, 2026-11-27), in alpha.21; step B's privacy text **built 2026-12-19**, in place under 1.0, before the lawyer, ✅ merged 2026-12-21 as #2417 (`33fa9b9d`), in alpha.37 (*"P: yes"*; *"D: yes and now"*, Status); step C's sentences and guides **built 2026-12-29**, #2657, not merged; step C's privacy text waits for the owner's yes | §14. With each step. M. The website's share is T15. |
 | T11 Proofs: unit, the managed UI smoke, integration | builder | 🔄 Steps A and B **merged** with their tests (#2180, #2196, #2215); step C's to come | §16. With each step. |
 | T12 A first test with three people | owner | ⏳ **Owner** | §17. After step A is on a stack the owner can reach. |
 | T13 The owner's decisions | owner | ✅ Answered 2026-11-26 | §18. D1 to D11, all as advised. |
 | T14 The sweep's decisions, D12 to D15 | owner | ✅ Answered 2026-11-26 | §18. *"D12: a / D13: a / D14: yes / D15: a"*: all four as advised. |
-| T15 The public website: what travels with each step | builder | 🔄 Step A's share **merged** with #2180 (`fdff4256`, 2026-11-26), in alpha.21, and D16 (a)'s country with #2189 (`deae2a1f`); the rest of §22.7 waits for the site's own plan | §22, §21.4. With step A: the tester guide, the Google help guide, the accessibility statement, one sentence of the Leaving pages, the English pages at 320 pixels, and a block for families on the home page (D17 (b)). M. |
+| T15 The public website: what travels with each step | builder | 🔄 Step A's share **merged** with #2180 (`fdff4256`, 2026-11-26), in alpha.21, and D16 (a)'s country with #2189 (`deae2a1f`); step C's share (the tester guide, the Google guide, the site's own copy) **built 2026-12-29**, #2657, not merged; the legal texts wait for the owner's yes; the rest of §22.7 waits for the site's own plan | §22, §21.4. With step A: the tester guide, the Google help guide, the accessibility statement, one sentence of the Leaving pages, the English pages at 320 pixels, and a block for families on the home page (D17 (b)). M. |
 | T16 The website's decisions, D16 to D18 | owner | ✅ Answered 2026-11-26 | §18. *"P16: a"*, *"P17: b, …"*, *"P18: keep now"*: D16 (a) in step B; D17 (b), a block on the home page with step A; D18 (a), for the lawyer. On 2026-12-19 D18 (b)'s sentence is built for the link page, not merged (*"D: yes and now"*, Status); the lawyer's question stays. |
 | T17 Who a member may help during the Alpha, D19 | owner | ✅ Answered 2026-11-26 | §18. *"familie en kennissen, with a focus on family"*: family first, and acquaintances too. The site's and the guide's words in a pull request of their own; the legal texts in their next version, with the lawyer. On 2026-12-19 the Alpha conditions' §1 is built in place under 1.0, before the lawyer, not merged (*"D: yes and now"*, Status). |
 

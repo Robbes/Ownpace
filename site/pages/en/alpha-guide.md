@@ -100,8 +100,8 @@ answer.
 
 ### When a family member gets a link {#family-link}
 
-Is the account a family member's? Then do not ask for the password. You make a grant link, and
-your family member gives permission themselves.
+Is the account a family member's? Then do not ask for the password. You make a link, and your
+family member gives permission themselves.
 
 1. **Tell them first yourself.** Call, or say it when you see each other: a link is coming from
    you, and what it is for. The page asks your family member whether you did. If the answer is
@@ -120,8 +120,8 @@ The page shows your family member your name and your number, so they can check t
 is yours. Give your name and number under *Team*. Without a number of yours,
 the page shows your organisation's, where it has one, and says whose it is.
 
-After that, your family member has a page of their own. It shows how far the copying is. They
-can also stop it there.
+After that, the same link is your family member's own page. It shows how far the copying is.
+They can also stop it there.
 
 This is how it works for family and acquaintances you help.
 
@@ -132,8 +132,9 @@ seven days. Does a migration stop because of it? Then you receive an email. Go t
 that account, choose *Reconnect*, and then *Connect with Google*. Sign in as that same account. The
 migration carries on where it stopped. Nothing is lost.
 
-Is it a family member's account? Then make a new grant link for that person, and tell them first
-again.
+Is it a family member's account? Then their own link asks for that account again. Tell them to
+open the link once more and to sign in there. Does the link not ask? Then make them a new link,
+and tell them first again.
 
 ## What is experimental {#what-is-experimental}
 

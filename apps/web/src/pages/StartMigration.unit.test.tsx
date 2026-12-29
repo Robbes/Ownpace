@@ -1450,7 +1450,7 @@ describe('someone else connects their own accounts, by a link where one reaches 
           </QueryClientProvider>
         </LocaleProvider>,
       );
-      expect(screen.getByText('Anna verbindt zelf, met een toegangslink die u op het laatste scherm maakt.')).toBeInTheDocument();
+      expect(screen.getByText('Anna verbindt zelf, met een link die u op het laatste scherm maakt.')).toBeInTheDocument();
       expect(screen.getByLabelText('Het adres van Anna bij Google')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Adres bewaren' })).toHaveAccessibleDescription('Typ eerst het adres van Anna.');
       expect(document.body.textContent).not.toMatch(/\bhun adres\b|van die persoon/i);

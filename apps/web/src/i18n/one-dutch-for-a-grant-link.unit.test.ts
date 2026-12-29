@@ -16,6 +16,10 @@
  *   disconnect, is another verb and stays);
  * - the link is a *toegangslink*, never a *persoonlijke link*;
  * - locked *voor deze link*, never *op deze link*.
+ *
+ * SINCE THE ONE LINK (workplan 0176 T4, T10): the link a member makes now is
+ * *een link*, and to the member it is the person's *eigen link*. *Toegangslink*
+ * stays the name of a link sent before. Still never a *persoonlijke link*.
  */
 import { describe, it, expect } from 'vitest';
 import { STRINGS } from './strings.ts';
@@ -38,7 +42,7 @@ describe('the grant link’s Dutch', () => {
     expect(dutch.filter(([, v]) => /(^|[^s])\b(ge)?koppel/i.test(v.replace(/loskoppel/gi, '')))).toEqual([]);
   });
 
-  it('calls the link a toegangslink, never a persoonlijke link', () => {
+  it('never calls the link a persoonlijke link', () => {
     expect(dutch.filter(([, v]) => /persoonlijke link/i.test(v))).toEqual([]);
   });
 

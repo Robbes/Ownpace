@@ -152,11 +152,11 @@ export const COPY = {
         ['You tell them first',
          'Call, or say it when you see each other: a link is coming from you, and what it is for. The page they open asks whether you did.'],
         ['You send the link',
-         'In the app you make a grant link for that person. Send it yourself, the way you always reach them. We never send it.'],
+         'In the app you make a link for that person. Send it yourself, the way you always reach them. We never send it.'],
         ['They give permission themselves',
          'They sign in themselves, or type their own password, on their own page. You do not ask for it, and you never see it. You can be there while they do it: on the phone, or at the table.'],
         ['They can follow it, and stop it',
-         'After that, they have a page of their own. It shows how far the copying is, and nothing from their account. They can also stop the copying there.'],
+         'After that, the same link is their own page. It shows how far the copying is, and nothing from their account. They can also stop the copying there.'],
       ],
     },
     // Where to (workplan 0152 T4): what the app moves data into, from the
@@ -167,7 +167,7 @@ export const COPY = {
       'Your new home is an account you open with a European provider, paid to them. Ownpace moves your data into it and keeps it in step.',
     // A destination that is somebody else's own account (workplan 0174, alpha.21).
     whereByLink:
-      'Is the new home somebody else’s own account, such as a family member’s Soverin or Nextcloud? They connect it themselves with a grant link: they type its password on their own page, and it never passes through you.',
+      'Is the new home somebody else’s own account, such as a family member’s Soverin or Nextcloud? They connect it themselves with your link: they type its password on their own page, and it never passes through you.',
     destinations: {
       soverin: { name: 'Soverin', sub: '' },
       nextcloud: { name: 'Nextcloud', sub: '' },
@@ -292,7 +292,7 @@ export const COPY = {
       },
       // Below the steps, on every page a grant link can serve (workplan 0174, alpha.21).
       byLink:
-        'Moving somebody else’s account? Send them a grant link instead of asking for their password: they sign in, or type their own password, on their own page, and it never passes through you.',
+        'Moving somebody else’s account? Send them a link instead of asking for their password: they sign in, or type their own password, on their own page, and it never passes through you.',
       costTitle: 'A typical cost',
       // One person is the plan for one person (the owner, 2026-12-06), whatever
       // they move, up to its data.
@@ -519,11 +519,11 @@ export const COPY = {
         ['U vertelt het eerst zelf',
          'Bel, of zeg het als u elkaar ziet: er komt een link van u, en waarvoor die is. De pagina die uw familielid opent, vraagt of u dat hebt gedaan.'],
         ['U stuurt de link',
-         'In de app maakt u een toegangslink voor die persoon. Stuur de link zelf, zoals u die persoon altijd bereikt. Wij sturen hem nooit.'],
+         'In de app maakt u een link voor die persoon. Stuur de link zelf, zoals u die persoon altijd bereikt. Wij sturen hem nooit.'],
         ['Uw familielid geeft zelf toestemming',
          'Uw familielid meldt zich zelf aan, of typt zelf het wachtwoord, op de eigen pagina. U vraagt er niet om, en u ziet het nooit. U mag erbij zijn: aan de telefoon, of aan tafel.'],
         ['Uw familielid kan het volgen, en stoppen',
-         'Daarna heeft uw familielid een eigen pagina. Daar staat hoe ver het kopiëren is, en niets uit het account. Daar kan uw familielid het kopiëren ook stoppen.'],
+         'Daarna is dezelfde link de eigen pagina van uw familielid. Daar staat hoe ver het kopiëren is, en niets uit het account. Daar kan uw familielid het kopiëren ook stoppen.'],
       ],
     },
     whereTitle: 'Waar naartoe',
@@ -531,7 +531,7 @@ export const COPY = {
       'Uw nieuwe thuis is een account dat u opent bij een Europese aanbieder, en dat u aan hen betaalt. Ownpace migreert uw gegevens daarheen en houdt ze bij.',
     // Een bestemming die het eigen account van iemand anders is (workplan 0174, alpha.21).
     whereByLink:
-      'Is het nieuwe thuis het eigen account van iemand anders, zoals de Soverin of Nextcloud van een familielid? Dan verbindt die persoon het zelf met een toegangslink: die typt het wachtwoord op de eigen pagina, en het komt nooit bij u terecht.',
+      'Is het nieuwe thuis het eigen account van iemand anders, zoals de Soverin of Nextcloud van een familielid? Dan verbindt die persoon het zelf met uw link: die typt het wachtwoord op de eigen pagina, en het komt nooit bij u terecht.',
     destinations: {
       soverin: { name: 'Soverin', sub: '' },
       nextcloud: { name: 'Nextcloud', sub: '' },
@@ -646,7 +646,7 @@ export const COPY = {
       },
       // Onder de stappen, op elke pagina die een toegangslink kan dienen (workplan 0174, alpha.21).
       byLink:
-        'Migreert u het account van iemand anders? Stuur die persoon een toegangslink in plaats van om het wachtwoord te vragen: die meldt zich aan, of typt het eigen wachtwoord, op de eigen pagina, en het komt nooit bij u terecht.',
+        'Migreert u het account van iemand anders? Stuur die persoon een link in plaats van om het wachtwoord te vragen: die meldt zich aan, of typt het eigen wachtwoord, op de eigen pagina, en het komt nooit bij u terecht.',
       costTitle: 'Wat het meestal kost',
       costFree: (what, tier, data) => `Eén persoon die ${what} migreert: ${tier}, tot ${data}, niets per maand en geen factuur.`,
       and: 'en',

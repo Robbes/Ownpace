@@ -7,7 +7,7 @@ Verbindt u één Google-account? Dan staat wat u nodig hebt in de eerste vijf de
 - Het adres van het Google-account, en het wachtwoord ervan.
 - De telefoon die bij dat account hoort. Google vraagt soms om een code.
 
-Is het account van iemand anders? [Stuur een toegangslink](#grant-link). Die persoon meldt zich dan zelf aan, en u hebt het wachtwoord niet nodig.
+Is het account van iemand anders? [Stuur een link](#grant-link). Die persoon meldt zich dan zelf aan, en u hebt het wachtwoord niet nodig.
 
 ## Wat u aanklikt {#press}
 
@@ -146,7 +146,7 @@ Is het account van een collega, een familielid of een klant, dan is de eerlijke 
 
 De ander opent de link, ziet wie het vraagt en wat er precies gelezen wordt, meldt zich bij Google aan op de eigen pagina van Google, en drukt op één knop per account. Het token gaat rechtstreeks naar elke migratie die dat account leest. **U ziet het niet, en niemand anders ook niet**: het wordt versleuteld bewaard bij die migraties, en niet bij de verbinding, dus het zegt niets over enig ander account.
 
-U kiest hoe lang de link werkt, een dag, een week of een maand, en u kunt hem op elk moment intrekken. Een link is gebruikt zodra elk account erop verbonden is. Raakt hij kwijt, trek hem dan in en maak een nieuwe; dat is zo gedaan.
+U kiest hoe lang die persoon via de link kan verbinden. Dat is een dag, een week of een maand. Dezelfde link is ook de eigen pagina van die persoon, met hoe ver het kopiëren is, negentig dagen lang vanaf de dag dat u hem maakt. Beëindigt Google de aanmelding, dan vraagt de link opnieuw om dat account. U kunt de link op elk moment intrekken. Raakt hij kwijt, trek hem dan in en maak een nieuwe.
 
 **Wij sturen de link nooit.** Dat doet u, zoals u die persoon gewoonlijk bereikt. Ownpace leert het adres van die persoon nooit kennen, en kan het dus ook niet lekken.
 

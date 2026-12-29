@@ -190,7 +190,7 @@ export const en = {
   'people.notAdded.where': 'Migrations lists it under Not with a person yet, press to add.',
   'people.new.title': 'Add a person',
   'people.new.name': 'Name',
-  'people.new.email': 'Email address, for a grant link (optional)',
+  'people.new.email': 'Email address, for their link (optional)',
   'people.new.submit': 'Add person',
   // Why the button is pale, under it (workplan 0189 T7, small finding g).
   'people.new.needs': 'Type a name first.',
@@ -218,7 +218,7 @@ export const en = {
   'person.delete.hint': 'This deletes what you entered for {name}, not the migrations.',
   'person.delete.open': 'Delete {name}…',
   'person.delete.question': 'Delete {name}?',
-  'person.delete.goes': 'The name, the email address for a grant link and how the page speaks to {name} are deleted.',
+  'person.delete.goes': 'The name, the email address for their link and how the page speaks to {name} are deleted.',
   'person.delete.links':
     'Every link you made for {name} stops working. {name} can then no longer follow the migrations, or take back access.',
   'person.delete.migrationsStay.one': 'The migration stays as it is. You find it under Not with a person yet.',
@@ -254,7 +254,7 @@ export const en = {
   // In place of the grant link, for a person none of whose migrations reads
   // Google: the server would only refuse one (`nothing_to_grant`).
   'person.links.noGoogle':
-    "None of {name}'s migrations reads an account a grant link can connect. Their accounts are connected on the Accounts page.",
+    "None of {name}'s migrations reads an account a link can connect. Their accounts are connected on the Accounts page.",
   'person.steps.title': 'Before you switch',
   'person.steps.hint': 'Each step, summed across this person’s migrations.',
   'person.state.done': 'Done',
@@ -432,7 +432,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Migraties toont deze onder Nog niet bij een persoon; voeg toe aan een persoon.',
   'people.new.title': 'Persoon toevoegen',
   'people.new.name': 'Naam',
-  'people.new.email': 'E-mailadres, voor een toegangslink (optioneel)',
+  'people.new.email': 'E-mailadres, voor de link (optioneel)',
   'people.new.submit': 'Persoon toevoegen',
   'people.new.needs': 'Typ eerst een naam.',
   'people.new.failed': 'De persoon is niet toegevoegd.',
@@ -449,7 +449,7 @@ export const nl: Record<keyof typeof en, string> = {
   'person.delete.hint': 'Dit verwijdert wat u voor {name} hebt ingevuld, niet de migraties.',
   'person.delete.open': '{name} verwijderen…',
   'person.delete.question': '{name} verwijderen?',
-  'person.delete.goes': 'De naam, het e-mailadres voor een toegangslink en hoe de pagina {name} aanspreekt, worden verwijderd.',
+  'person.delete.goes': 'De naam, het e-mailadres voor de link en hoe de pagina {name} aanspreekt, worden verwijderd.',
   'person.delete.links':
     'Elke link die u voor {name} maakte, werkt niet meer. {name} kan de migraties dan niet meer volgen, en toegang niet meer intrekken.',
   'person.delete.migrationsStay.one': 'De migratie blijft zoals die is. U vindt die onder Nog niet bij een persoon.',
@@ -476,7 +476,7 @@ export const nl: Record<keyof typeof en, string> = {
   'person.awaiting.unread': 'Welke hiervan wachten tot {name} verbindt, kon niet worden gelezen.',
   'person.links.title': 'Voor {name}',
   'person.links.noGoogle':
-    'Geen van de migraties van {name} leest een account dat een toegangslink kan verbinden. De accounts van {name} verbindt u op de pagina Accounts.',
+    'Geen van de migraties van {name} leest een account dat een link kan verbinden. De accounts van {name} verbindt u op de pagina Accounts.',
   'person.steps.title': 'Voordat u overstapt',
   'person.steps.hint': 'Elke stap, opgeteld over de migraties van deze persoon.',
   'person.state.done': 'Klaar',

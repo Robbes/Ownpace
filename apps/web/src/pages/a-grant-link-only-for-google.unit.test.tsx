@@ -111,7 +111,7 @@ describe('a grant link, offered only to a person a migration of whose reads Goog
     const section = await screen.findByRole('region', { name: 'For Sophie' });
     expect(
       within(section).getByText(
-        "None of Sophie's migrations reads an account a grant link can connect. Their accounts are connected on the Accounts page.",
+        "None of Sophie's migrations reads an account a link can connect. Their accounts are connected on the Accounts page.",
       ),
     ).toBeInTheDocument();
     expect(within(section).queryByRole('heading', { name: 'A link for Sophie' })).not.toBeInTheDocument();
@@ -146,7 +146,7 @@ describe('a grant link, offered only to a person a migration of whose reads Goog
       expect(within(section).getByRole('button', { name: EN['personLink.one.issue'] })).toBeInTheDocument();
       // One section, where there were two: the list in it holds every link of theirs.
       expect(within(section).queryByRole('button', { name: EN['viewLink.issue'] })).not.toBeInTheDocument();
-      expect(within(section).queryByText(/reads an account a grant link can connect/)).not.toBeInTheDocument();
+      expect(within(section).queryByText(/reads an account a link can connect/)).not.toBeInTheDocument();
     },
   );
 
@@ -163,7 +163,7 @@ describe('a grant link, offered only to a person a migration of whose reads Goog
 
       const section = await screen.findByRole('region', { name: 'For Sophie' });
       expect(within(section).getByRole('button', { name: EN['personLink.one.issue'] })).toBeInTheDocument();
-      expect(within(section).queryByText(/reads an account a grant link can connect/)).not.toBeInTheDocument();
+      expect(within(section).queryByText(/reads an account a link can connect/)).not.toBeInTheDocument();
     },
   );
 
@@ -196,7 +196,7 @@ describe('a grant link, offered only to a person a migration of whose reads Goog
 
   it('says it in Dutch too', () => {
     expect(STRINGS.nl['person.links.noGoogle']).toBe(
-      'Geen van de migraties van {name} leest een account dat een toegangslink kan verbinden. De accounts van {name} verbindt u op de pagina Accounts.',
+      'Geen van de migraties van {name} leest een account dat een link kan verbinden. De accounts van {name} verbindt u op de pagina Accounts.',
     );
   });
 });

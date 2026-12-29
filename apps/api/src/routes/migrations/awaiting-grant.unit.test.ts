@@ -198,9 +198,9 @@ describe('POST /:mappingId/start', () => {
     const res = await request(app).post(`/api/migrations/${UNGRANTED}/start`).send({});
     expect(res.status).toBe(409);
     expect(res.body.error).toBe('awaiting_grant');
-    expect(res.body.message).toMatch(/grant link/);
+    expect(res.body.message).toMatch(/Create a link and send it/);
     // And its Dutch, which the page shows a Dutch reader (2026-12-23).
-    expect(res.body.messageNl).toMatch(/^Deze migratie kan nog niet starten: .*toegangslink/);
+    expect(res.body.messageNl).toMatch(/^Deze migratie kan nog niet starten: .*Maak een link en stuur die/);
     expect(res.body).not.toHaveProperty('reason');
     // The property that matters: it did not quietly become active and then
     // fail at the provider hours later.
