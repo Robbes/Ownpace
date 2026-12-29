@@ -122,6 +122,7 @@ import { NO_SUCH_MIGRATION_HERE, addressTablePressDigest } from '../../packages/
 import { mailboxAccessNotReadForThisSourceSaid } from '../../packages/shared/src/permissions.ts';
 import { shareRefusalSaid } from '../../packages/shared/src/share-refusals.ts';
 import { CORRESPONDENT_ACCOUNT_NOTICE, CORRESPONDENT_NOTICE } from '../../packages/shared/src/correspondent-list.ts';
+import { SCOPE_MANIFEST } from '../../packages/shared/src/scope-manifest.ts';
 import {
   APP_SCREEN_NOW,
   APP_SCREEN_PERSON,
@@ -6184,6 +6185,51 @@ function reviewSharedCalendars(personsOwn = false): { NEW: string; added: Record
     },
   };
 }
+
+/**
+ * WHAT STAYS BEHIND, SAID WHERE A PERSON DECIDES TO START (workplan 0189 T18,
+ * small finding c). Six things the site's page *Known limitations* names were
+ * not in the app's own list, which is the one a person reads at the moment
+ * they start. The unit tests hold each row, and that the site still says the
+ * same. What only a browser shows is the list drawn on a phone, in Dutch,
+ * narrowed to the one migration it is shown for: a mailbox on a mail server.
+ */
+describe('what stays behind of a mailbox is in the list before Start, on a phone (0189 T18, c)', () => {
+  it("Review and start names a mailbox's settings under what is not copied, and nothing about files or calendars", async () => {
+    const { NEW, added } = startFlowFixtures();
+    // The list as the API serves it: the app's own, whole. The page narrows it to this migration.
+    Object.assign(FIXTURES, { ...added, 'GET /api/scope-manifest': SCOPE_MANIFEST });
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open(`/mappings/${NEW}/confirm`, { locale: 'nl', phone: true });
+      const { page } = l;
+      const list = page.getByRole('region', { name: 'Wat wordt gekopieerd, en wat niet', exact: true }); // scope.title
+      await list.waitFor({ timeout: 15_000 });
+      const row = list.getByRole('listitem').filter({ hasText: 'Instellingen van uw mailbox' });
+      await row.waitFor({ timeout: 10_000 });
+      expect(await row.innerText()).toContain('Filterregels, handtekeningen en afwezigheidsberichten gaan niet mee.');
+      // Under the column that says so, with the folders that are not copied.
+      const column = row.locator('xpath=ancestor::div[1]');
+      expect(await column.innerText()).toContain('Wordt niet gekopieerd'); // scope.doesNotMigrate
+      expect(await column.innerText()).toContain('Prullenbak en spam');
+      // In its fold: what to do about it.
+      await row.locator('summary').click();
+      await row.getByText('U stelt dat bij uw nieuwe aanbieder opnieuw in.', { exact: false }).waitFor({ timeout: 5_000 });
+      // A mailbox on a mail server holds no files and no calendar, and is told nothing of them.
+      const said = await list.innerText();
+      for (const not of ['Eerdere versies en opmerkingen', 'Kleuren en meldingen van uw agenda', 'Teammappen in een zakelijke Dropbox', 'Losse bestanden']) {
+        expect(said, `the list of a mailbox names ${not}`).not.toContain(not);
+      }
+      await expectItFitsAPhone(page, 'Review and start, with what stays behind of a mailbox');
+      await l.settled();
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Review and start, with what stays behind of a mailbox');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
 
 /**
  * A CALENDAR SOMEBODY ELSE SHARES, ON A PHONE, IN DUTCH (workplan 0171 T6,

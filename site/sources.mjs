@@ -88,7 +88,16 @@ export const LEAVING = [
     ],
     staysBehind: {
       family: 'google',
-      items: ['Trash and Spam', 'Google Keep', 'Google Sites, Forms', 'Revision history'],
+      items: [
+        'Trash and Spam',
+        'Mailbox settings',
+        'Calendar colours and notifications',
+        'Earlier versions and comments',
+        'Google Keep',
+        'Google Sites, Forms',
+        'Single files shared with you in Drive',
+        'Two files with the same name in one folder',
+      ],
       except: ['Google Photos'],
     },
     limits: [
@@ -120,6 +129,9 @@ export const LEAVING = [
       family: 'microsoft',
       items: [
         'Trash and Spam',
+        'Mailbox settings',
+        'Calendar colours and notifications',
+        'Earlier versions and comments',
         'SharePoint and Teams files',
         'SharePoint extras',
         'Online archive',
@@ -156,7 +168,11 @@ export const LEAVING = [
       { type: 'file', verdict: 'limit', by: 'archive', limit: 'icloudDrive', experimental: true },
       { type: 'photos', verdict: 'limit', by: 'archive', limit: 'appleExport', experimental: true },
     ],
-    staysBehind: { family: 'standards', items: ['Trash and Spam'], except: [] },
+    staysBehind: {
+      family: 'standards',
+      items: ['Trash and Spam', 'Mailbox settings', 'Calendar colours and notifications'],
+      except: [],
+    },
     limits: [
       { id: 'reminders', guide: 'apple#reminders' },
       { id: 'icloudDrive', guide: 'apple#files' },
@@ -174,7 +190,11 @@ export const LEAVING = [
     tile: 'D',
     cards: ['dropbox'],
     rows: [{ type: 'file', verdict: 'limit', by: 'dropbox', limit: 'paper', experimental: true }],
-    staysBehind: null,
+    staysBehind: {
+      family: 'dropbox',
+      items: ['Earlier versions and comments', 'Team folders in a business Dropbox'],
+      except: [],
+    },
     limits: [{ id: 'paper', guide: 'dropbox#what-moves' }],
     steps: [{ card: 'dropbox', kind: 'button' }],
     typical: ['file'],
@@ -185,7 +205,7 @@ export const LEAVING = [
     tile: 'B',
     cards: ['box'],
     rows: [{ type: 'file', verdict: 'moves', by: 'box', experimental: true }],
-    staysBehind: null,
+    staysBehind: { family: 'box', items: ['Earlier versions and comments'], except: [] },
     limits: [{ id: 'boxTrash', guide: 'box#trash' }],
     steps: [{ card: 'box', kind: 'app' }],
     typical: ['file'],
@@ -204,7 +224,7 @@ export const LEAVING = [
       { type: 'calendar', verdict: 'limit', by: 'caldav', limit: 'ownAddresses', experimental: true },
       { type: 'contact', verdict: 'limit', by: 'carddav', limit: 'ownAddresses', experimental: true },
     ],
-    staysBehind: { family: 'imap', items: ['Trash and Spam'], except: [] },
+    staysBehind: { family: 'imap', items: ['Trash and Spam', 'Mailbox settings'], except: [] },
     limits: [{ id: 'ownAddresses', guide: 'dav#caldav-source' }],
     steps: [
       { card: 'imap', kind: 'password' },

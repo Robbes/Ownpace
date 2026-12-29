@@ -251,7 +251,7 @@ describe('each row about one kind of data says which, and an unticked kind is no
     for (const item of ['Shared mailboxes', 'Distribution lists']) {
       expect(byItem(item)[0]!.domains, item).toEqual(['email']);
     }
-    for (const item of ['Google-native files', 'Revision history', 'SharePoint extras']) {
+    for (const item of ['Google-native files', 'Earlier versions and comments', 'SharePoint extras']) {
       expect(byItem(item)[0]!.domains, item).toEqual(['file']);
     }
     // True whatever was ticked: what is listed for the person, and what stays behind.
@@ -267,7 +267,7 @@ describe('each row about one kind of data says which, and an unticked kind is no
     for (const item of ['Calendar', 'Contacts', 'Permissions', 'Google Keep', 'Google Photos']) {
       expect(items, item).toContain(item);
     }
-    for (const item of ['Email', 'Mail without a message identifier', 'Files', 'Tasks', 'Google-native files', 'Revision history']) {
+    for (const item of ['Email', 'Mail without a message identifier', 'Files', 'Tasks', 'Google-native files', 'Earlier versions and comments']) {
       expect(items, item).not.toContain(item);
     }
   });
