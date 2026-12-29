@@ -9865,6 +9865,24 @@ describe('the last step, on a phone, in Dutch (0189 T1)', () => {
         .waitFor({ timeout: 10_000 }); // finish.ending.check.noRun
       await page.getByText('U kunt dit niet ongedaan maken.', { exact: false }).waitFor(); // finish.ending.end.ask
       const anyway = page.getByRole('button', { name: 'Kopiëren van e-mail toch beëindigen', exact: true }); // finish.ending.end.anyway
+
+      // THE QUESTION IS HEARD BEFORE ITS YES (0189 T17, F35). The press took
+      // its own button away, and focus went with it to the top of the page.
+      // Now the question has it, named by what the check said and by what
+      // ends, so a screen reader says both before the yes is reached.
+      const hasFocus = (it: Locator) => expect.poll(() => it.evaluate((el) => el === document.activeElement), { timeout: 5_000 });
+      const question = page.getByRole('group', { name: /^Er is nog geen verificatie uitgevoerd\..*U kunt dit niet ongedaan maken\./ });
+      await hasFocus(question).toBe(true);
+      expect(await question.getByRole('button').allInnerTexts(), 'the yes and the way out stand inside the question').toEqual([
+        'Kopiëren van e-mail toch beëindigen',
+        'Nu niet', // lane.cancel
+      ]);
+      // *Nu niet* gives focus back to the button that asked, and asking again takes it into the question again.
+      await question.getByRole('button', { name: 'Nu niet', exact: true }).click();
+      await hasFocus(end).toBe(true);
+      expect(await question.count(), 'the question is taken back').toBe(0);
+      await end.click();
+      await hasFocus(question).toBe(true);
       expect(await page.getByRole('button', { name: 'Ja, kopiëren van e-mail beëindigen', exact: true }).count()).toBe(0);
       const fill = await anyway.evaluate((b) => getComputedStyle(b).backgroundColor);
       expect(fill, 'the yes against the check is drawn as the plain yes').not.toBe('rgb(29, 78, 216)');
@@ -9878,9 +9896,21 @@ describe('the last step, on a phone, in Dutch (0189 T1)', () => {
         .toContain(`/api/migrations/${MAPPING}/domains/email/end`);
 
       // Afterwards: what stays, what is left to do, and not to close the old account yet (F21).
-      await page
-        .getByText('Afgerond. Er wordt niets meer gekopieerd, en over deze migratie wordt niets meer gemeld. Het oude account is zoals het was. Ownpace heeft daar niets verwijderd.', { exact: true })
-        .waitFor({ timeout: 15_000 }); // finish.note.done
+      const finished = page.getByText(
+        'Afgerond. Er wordt niets meer gekopieerd, en over deze migratie wordt niets meer gemeld. Het oude account is zoals het was. Ownpace heeft daar niets verwijderd.',
+        { exact: true },
+      ); // finish.note.done
+      await finished.waitFor({ timeout: 15_000 });
+      // The line that says it worked takes focus, so it is said too (F35), and it is in view.
+      await hasFocus(finished).toBe(true);
+      expect(
+        await finished.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const bar = document.querySelector('[data-top-bar]')!.getBoundingClientRect().bottom;
+          return box.top >= bar - 1 && box.bottom <= window.innerHeight + 1;
+        }),
+        'the line that says it worked is on the screen, under the bar',
+      ).toBe(true);
       const done = page.locator('[data-finish-done]');
       expect(await done.innerText()).toContain('Voor e-mail doet u zelf nog drie dingen. Geef het nieuwe adres door.'); // finish.done.mail
       expect(await done.innerText()).toContain('Zeg het oude account nog niet op.'); // finish.done.oldAccount

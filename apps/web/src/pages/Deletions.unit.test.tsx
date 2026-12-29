@@ -384,7 +384,7 @@ describe('the apply gate', () => {
     expect(screen.getByText('Assumed: missing from full scans')).toBeInTheDocument();
     // ...but there is no destructive option at all — not a disabled one.
     expect(screen.queryByText('Delete it here too')).not.toBeInTheDocument();
-    expect(screen.queryByText('Confirm delete')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirm delete' })).not.toBeInTheDocument();
   });
 
   it('offers no actions at all for an item that is only being watched', async () => {
@@ -425,9 +425,9 @@ describe('the apply button itself', () => {
     fireEvent.click(await screen.findByText('Delete it here too'));
     // Armed, not fired.
     expect(applyDeletion).not.toHaveBeenCalled();
-    expect(screen.getByText('Confirm delete')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirm delete' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText('Confirm delete'));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
     await waitFor(() => expect(applyDeletion).toHaveBeenCalledWith('acme-mail', 'h1'));
     expect(await screen.findByText('Removed from the target.')).toBeInTheDocument();
   });
@@ -450,7 +450,7 @@ describe('the apply button itself', () => {
     renderScreen();
 
     fireEvent.click(await screen.findByText('Delete it here too'));
-    fireEvent.click(screen.getByText('Confirm delete'));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
 
     expect(await screen.findByText(SERVER_SENTENCE)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Turn on deleting by hand/);
@@ -481,7 +481,7 @@ describe('the apply button itself', () => {
     renderScreen();
 
     fireEvent.click(await screen.findByText('Delete it here too'));
-    fireEvent.click(screen.getByText('Confirm delete'));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
 
     expect(await screen.findByText('A gate this page does not know yet.')).toBeInTheDocument();
   });
@@ -497,7 +497,7 @@ describe('the apply button itself', () => {
     renderScreen();
 
     fireEvent.click(await screen.findByText('Delete it here too'));
-    fireEvent.click(screen.getByText('Confirm delete'));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
 
     expect(
       await screen.findByText("No migrated item under that natural key in any of this mapping's enabled domains."),
@@ -531,7 +531,7 @@ describe('a refused *Delete it here too*, in the reader’s language', () => {
       </LocaleProvider>,
     );
     fireEvent.click(await screen.findByText(STRINGS[locale]['deletions.apply']));
-    fireEvent.click(await screen.findByText(STRINGS[locale]['deletions.applyArmed']));
+    fireEvent.click(await screen.findByRole('button', { name: STRINGS[locale]['deletions.applyArmed'] }));
   };
 
   it.each([
@@ -618,7 +618,7 @@ describe('the managed receipt lifecycle (workplan 0019 T2)', () => {
     renderScreen();
 
     fireEvent.click(await screen.findByText('Delete it here too'));
-    fireEvent.click(screen.getByText('Confirm delete'));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
 
     // The queued state is shown while the job runs...
     expect(await screen.findByText(/Removal requested/)).toBeInTheDocument();
@@ -647,7 +647,7 @@ describe('the managed receipt lifecycle (workplan 0019 T2)', () => {
     renderScreen();
 
     fireEvent.click(await screen.findByText('Delete it here too'));
-    fireEvent.click(screen.getByText('Confirm delete'));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
 
     expect(
       await screen.findByText(/Somebody has edited the target copy.*\(edited_on_target\)/),
@@ -671,7 +671,7 @@ describe('the managed receipt lifecycle (workplan 0019 T2)', () => {
     renderScreen();
 
     fireEvent.click(await screen.findByText('Delete it here too'));
-    fireEvent.click(screen.getByText('Confirm delete'));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
 
     expect(await screen.findByText(/The removal failed:/)).toBeInTheDocument();
     expect(screen.getByText(/imap-oauth2/)).toBeInTheDocument();
@@ -696,7 +696,7 @@ describe('the managed receipt lifecycle (workplan 0019 T2)', () => {
     renderScreen();
 
     fireEvent.click(await screen.findByText('Delete it here too'));
-    fireEvent.click(screen.getByText('Confirm delete'));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
 
     expect(
       await screen.findByText(/Removed for good\. Ownpace cannot bring it back\./),
@@ -766,7 +766,7 @@ describe('what a press did, on a Dutch page', () => {
     renderDutch();
 
     fireEvent.click(await screen.findByText(nl['deletions.apply']));
-    fireEvent.click(screen.getByText(nl['deletions.applyArmed']));
+    fireEvent.click(screen.getByRole('button', { name: nl['deletions.applyArmed'] }));
     expect(await screen.findByText(said.effectNl)).not.toHaveAttribute('lang');
     expect(screen.queryByText(said.effect)).not.toBeInTheDocument();
   });
@@ -906,7 +906,7 @@ describe('a row already decided says what was decided', () => {
     renderScreen();
 
     fireEvent.click(await screen.findByText('Delete it here too'));
-    fireEvent.click(screen.getByText('Confirm delete'));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
 
     expect(await screen.findByRole('heading', { name: /Already decided\s*\(1\)/ })).toBeInTheDocument();
     expect(within(await rowOf('h-pressed')).getByText('Deleted in the new account too')).toBeInTheDocument();
@@ -1170,7 +1170,7 @@ describe('the safe answer is cheap, and the rows come first (0189 T14, F17)', ()
 
     // The first press on a row's delete arms it, as before, and opens the fold.
     fireEvent.click(screen.getAllByText('Delete it here too')[0]!);
-    expect(screen.getByText('Confirm delete')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirm delete' })).toBeInTheDocument();
     expect(fold).toHaveAttribute('open');
     expect(applyDeletion).not.toHaveBeenCalled();
   });

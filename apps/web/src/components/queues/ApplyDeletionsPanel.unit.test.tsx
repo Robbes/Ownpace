@@ -116,7 +116,7 @@ describe('the automatic switch (managed)', () => {
 
     fireEvent.click(enable);
     expect(setApplyDeletionsFlag).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText('Confirm: remove old copies unattended'));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm: remove old copies unattended' }));
     await waitFor(() =>
       expect(setApplyDeletionsFlag).toHaveBeenCalledWith('m1', { autoApplyRelocations: true }),
     );
@@ -148,7 +148,7 @@ describe('the automatic switch (managed)', () => {
     renderPanel();
 
     fireEvent.click(await screen.findByText('Turn on automatic removal'));
-    fireEvent.click(screen.getByText('Confirm: remove old copies unattended'));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm: remove old copies unattended' }));
 
     expect(await screen.findByText('Insufficient permissions')).toBeInTheDocument();
   });
@@ -160,7 +160,7 @@ describe('the automatic switch (managed)', () => {
     renderPanel();
 
     fireEvent.click(await screen.findByText('Turn on automatic removal'));
-    fireEvent.click(screen.getByText('Confirm: remove old copies unattended'));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm: remove old copies unattended' }));
 
     expect(await screen.findByText(said)).toBeInTheDocument();
     expect(screen.queryByText('invalid_body')).not.toBeInTheDocument();

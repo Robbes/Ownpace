@@ -617,7 +617,7 @@ describe('a refused *Remove the old copy*, in the reader’s language', () => {
       </LocaleProvider>,
     );
     fireEvent.click(await screen.findByText(STRINGS[locale]['moves.apply']));
-    fireEvent.click(await screen.findByText(STRINGS[locale]['moves.applyArmed']));
+    fireEvent.click(await screen.findByRole('button', { name: STRINGS[locale]['moves.applyArmed'] }));
   };
   /** The job refused it later, on a receipt. */
   const refusedLater = (code: string, reason: string) => {
@@ -657,7 +657,7 @@ describe('a refused *Remove the old copy*, in the reader’s language', () => {
     for (const code of codes) {
       applyMoveMock.mockRejectedValue(new DecisionRefusedError({ error: code, message: `In English: ${code}` }, 403));
       await pressIt('nl');
-      await waitFor(() => expect(screen.queryByText(STRINGS.nl['moves.applyArmed'])).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByRole('button', { name: STRINGS.nl['moves.applyArmed'] })).not.toBeInTheDocument());
       const text = sentences.find((sentence) => screen.queryByText(sentence) !== null) ?? document.body.textContent!;
       expect(text, code).not.toContain('In English');
       said.set(text, code);

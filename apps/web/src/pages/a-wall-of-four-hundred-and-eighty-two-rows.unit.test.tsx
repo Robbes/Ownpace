@@ -441,7 +441,7 @@ describe('one press over one folder', () => {
     // TWO PRESSES, because the invitations cannot be unsent. The first arms.
     fireEvent.click(press);
     expect(applyShareFolder).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText('Press again to invite them all'));
+    fireEvent.click(screen.getByRole('button', { name: 'Press again to invite them all' }));
 
     await waitFor(() =>
       expect(applyShareFolder).toHaveBeenCalledWith('m1', 'F', {
@@ -501,7 +501,7 @@ describe('one press over one folder', () => {
     await openPanel();
     fireEvent.click(screen.getByText('Confirm'));
     fireEvent.click(screen.getByText('Share this folder in the new account (1)'));
-    fireEvent.click(screen.getByText('Press again to invite them all'));
+    fireEvent.click(screen.getByRole('button', { name: 'Press again to invite them all' }));
 
     expect(
       await screen.findByText(/Shares are applied at or after cutover/),
@@ -615,7 +615,7 @@ describe('what a folder press could not share, and why', () => {
       fireEvent.click(screen.getAllByText(w.confirm)[0]!);
     }
     fireEvent.click(screen.getByText(`${w.press} (2)`));
-    fireEvent.click(screen.getByText(w.armed));
+    fireEvent.click(screen.getByRole('button', { name: w.armed }));
     await waitFor(() => expect(applyShareFolder).toHaveBeenCalled());
   }
 
@@ -779,7 +779,7 @@ describe('what a folder press could not share, and why', () => {
       ['anna@example.test', OLD_ANNA],
     ] as const) {
       fireEvent.click(within(card(who)).getByText('Share in the new account'));
-      fireEvent.click(within(card(who)).getByText('Press again: this shares and sends an invitation'));
+      fireEvent.click(within(card(who)).getByRole('button', { name: 'Press again: this shares and sends an invitation' }));
       expect(await screen.findByText(old)).toBeInTheDocument();
     }
 
@@ -811,7 +811,7 @@ describe('what a folder press could not share, and why', () => {
         .find((li) => li.textContent!.includes('bob@example.test'))!;
     expect(within(bobsFile()).getByText(BOB_EN)).toBeInTheDocument();
     fireEvent.click(within(bobsFile()).getByText('Share in the new account'));
-    fireEvent.click(within(bobsFile()).getByText('Press again: this shares and sends an invitation'));
+    fireEvent.click(within(bobsFile()).getByRole('button', { name: 'Press again: this shares and sends an invitation' }));
 
     expect(await within(bobsFile()).findByText(NEWER)).toBeInTheDocument();
     expect(within(bobsFile()).queryByText(BOB_EN)).toBeNull();
@@ -838,7 +838,7 @@ describe('what a folder press could not share, and why', () => {
       .map((n) => n.closest('li')!)
       .find((li) => li.textContent!.includes('bob@example.test'))!;
     fireEvent.click(within(bobsFile).getByText('Share in the new account'));
-    fireEvent.click(within(bobsFile).getByText('Press again: this shares and sends an invitation'));
+    fireEvent.click(within(bobsFile).getByRole('button', { name: 'Press again: this shares and sends an invitation' }));
     expect(await screen.findByText(OLD_BOB)).toBeInTheDocument();
 
     await pressFolder('en');
@@ -885,7 +885,7 @@ describe('what a folder press could not share, and why', () => {
 
     // The confirmations stand, so the press is offered again at once.
     fireEvent.click(await screen.findByText(`${WORDS.en.press} (2)`));
-    fireEvent.click(screen.getByText(WORDS.en.armed));
+    fireEvent.click(screen.getByRole('button', { name: WORDS.en.armed }));
     expect(await screen.findByText(/Shares are applied at or after cutover/)).toBeInTheDocument();
     expect(screen.queryByText(ANNA_EN)).toBeNull();
     expect(screen.queryByText(BOB_EN)).toBeNull();
@@ -1075,7 +1075,7 @@ describe('what a folder press could not share, and why', () => {
     expect(await screen.findByText(LIMIT_EN)).toBeInTheDocument();
 
     fireEvent.click(await screen.findByText(`${WORDS.en.press} (2)`));
-    fireEvent.click(screen.getByText(WORDS.en.armed));
+    fireEvent.click(screen.getByRole('button', { name: WORDS.en.armed }));
     await waitFor(() => expect(applyShareFolder).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByText(LIMIT_EN)).toBeNull());
     expect(screen.queryByText(/wait for the new provider/)).toBeNull();

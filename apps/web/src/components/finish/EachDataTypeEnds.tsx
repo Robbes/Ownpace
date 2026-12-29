@@ -129,7 +129,16 @@ const EachDataTypeEnds: React.FC<{
   deliveryMoved: boolean;
   /** What the check said, where an ending before the cutover is asked (F20); undefined says nothing of it. */
   check?: CheckSaid | undefined;
-}> = ({ mappingId, endings, deliveryMoved, check }) => {
+  /**
+   * Told once a press went through and every read of the page is fresh (F35).
+   * The page then says where focus goes: to the migration's own line where
+   * the press finished it, else back here, to the data type's line.
+   */
+  onLanded?: ((domain: string) => void) | undefined;
+  /** The data type whose line takes focus, and the count that says "now". */
+  focusDomain?: string | undefined;
+  focusCount?: number | undefined;
+}> = ({ mappingId, endings, deliveryMoved, check, onLanded, focusDomain, focusCount }) => {
   const { t, locale } = useLocale();
   const { dateTime } = useFormatters();
   const queryClient = useQueryClient();
@@ -140,22 +149,59 @@ const EachDataTypeEnds: React.FC<{
   // the reason's id must not repeat across them.
   const uid = React.useId();
 
+  /*
+   * A QUESTION THAT IS HEARD BEFORE ITS YES (workplan 0189 T17, finding F35).
+   * The first press takes its own button away, and focus went with it to the
+   * top of the page: a screen reader said nothing, and its user could reach
+   * the yes without having heard *You cannot undo this.* Built as the question
+   * on *Close this organisation* is. The question takes focus when it is
+   * asked, and is named by all that it says. *Not now* and a refusal give
+   * focus back to the button that asked. A press that went through moves it
+   * to what the page now says, which the page decides (`onLanded`).
+   */
+  const question = React.useRef<HTMLDivElement>(null);
+  const askers = React.useRef(new Map<string, HTMLButtonElement>());
+  /** What a data type is now: its name and phase, and the sentence under it once its copying has ended. */
+  const lines = React.useRef(new Map<string, HTMLElement>());
+  const endeds = React.useRef(new Map<string, HTMLElement>());
+  const wasAsked = React.useRef<typeof asked>(null);
+  /** One press at a time, also between two renders. */
+  const working = React.useRef(false);
+  React.useEffect(() => {
+    const was = wasAsked.current;
+    wasAsked.current = asked;
+    if (asked) question.current?.focus();
+    else if (was) askers.current.get(`${was.domain}:${was.ending}`)?.focus();
+  }, [asked]);
+  // The sentence that says what happened, where there is one: it names the
+  // data type itself. Else the data type's name with what it is now.
+  React.useEffect(() => {
+    if (focusDomain !== undefined) (endeds.current.get(focusDomain) ?? lines.current.get(focusDomain))?.focus();
+  }, [focusDomain, focusCount]);
+
   if (!endings || endings.length === 0) return null;
 
   const busy = Object.values(said).some((s) => s.state === 'pending');
 
   const press = async (domain: string, ending: 'end' | 'keep', force = false) => {
+    if (working.current) return;
+    working.current = true;
     setSaid((s) => ({ ...s, [domain]: { state: 'pending' } }));
     try {
       await endOrKeepDataType(mappingId, domain, ending, force);
+      // Every read the page makes: the data type's phase, the migration's
+      // lifecycle once it rolls up, and the queues its steps count. The
+      // question stays, working, until the page has read what it now is: it
+      // then has something to say, and a second press has nothing to send.
+      await queryClient.invalidateQueries();
+      // Not back to the button that asked: to what the page now says.
+      wasAsked.current = null;
       setAsked(null);
       setSaid((s) => {
         const { [domain]: _gone, ...rest } = s;
         return rest;
       });
-      // Every read the page makes: the data type's phase, the migration's
-      // lifecycle once it rolls up, and the queues its steps count.
-      await queryClient.invalidateQueries();
+      onLanded?.(domain);
     } catch (err) {
       // The refusal takes the question's place: it says what holds End back,
       // and offers the force where one goes over it.
@@ -172,8 +218,24 @@ const EachDataTypeEnds: React.FC<{
               }
             : { state: 'failed', message: serverMessage(err) },
       }));
+    } finally {
+      working.current = false;
     }
   };
+
+  /** A button the page finds again: the one that asked, or a data type's line. */
+  const keep =
+    <E extends HTMLElement>(among: Map<string, E>, key: string) =>
+    (el: E | null) => {
+      if (el) among.set(key, el);
+      else among.delete(key);
+    };
+  /**
+   * WORKING, AND STILL IN FOCUS. A button that is `disabled` loses the focus
+   * it had, in every browser. So a press that is on its way is said with
+   * `aria-disabled`, and the press itself is what ignores a second one.
+   */
+  const whileWorking = busy ? ({ 'aria-disabled': true } as const) : {};
 
   return (
     <ul className="divide-y divide-gray-100">
@@ -187,6 +249,7 @@ const EachDataTypeEnds: React.FC<{
         const waitsForDelivery = e.domain === 'email' && e.phase === 'active' && !deliveryMoved;
         const showsWhy = waitsForDelivery && (e.offers.includes('end') || e.offers.includes('keep'));
         const whyId = `${uid}-waits-${e.domain}`;
+        const ids = { warns: `${uid}-warns-${e.domain}`, asks: `${uid}-asks-${e.domain}` };
         const s = said[e.domain];
         const pending = s?.state === 'pending';
         const asks = asked?.domain === e.domain && e.offers.includes(asked.ending) ? asked.ending : null;
@@ -196,13 +259,23 @@ const EachDataTypeEnds: React.FC<{
         return (
           <li key={e.domain} className="py-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium text-gray-900">{kind}</span>
-              {phaseKey && <span className="text-xs text-gray-500">{t(phaseKey)}</span>}
+              {/* What this data type is now. It takes focus after a press
+                  that changed it, and a screen reader then reads it. No role:
+                  a named group would be read twice by whoever reads the list. */}
+              <span
+                ref={keep(lines.current, e.domain)}
+                tabIndex={-1}
+                className="inline-flex flex-wrap items-center gap-2 rounded outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+              >
+                <span className="font-medium text-gray-900">{kind}</span>
+                {phaseKey && <span className="text-xs text-gray-500">{t(phaseKey)}</span>}
+              </span>
               {/* On a phone every row's buttons start at the left, on their
                   own line under the data type; beside it from sm up. */}
               <span className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
                 {e.offers.includes('end') && asks !== 'end' && (
                   <button
+                    ref={keep(askers.current, `${e.domain}:end`)}
                     type="button"
                     onClick={() => setAsked({ domain: e.domain, ending: 'end' })}
                     disabled={busy || waitsForDelivery}
@@ -215,6 +288,7 @@ const EachDataTypeEnds: React.FC<{
                 )}
                 {e.offers.includes('keep') && asks !== 'keep' && (
                   <button
+                    ref={keep(askers.current, `${e.domain}:keep`)}
                     type="button"
                     onClick={() => setAsked({ domain: e.domain, ending: 'keep' })}
                     disabled={busy || waitsForDelivery}
@@ -249,28 +323,41 @@ const EachDataTypeEnds: React.FC<{
 
             {/* Its copying has ended: what stays, where one grey word stood (F21). */}
             {e.phase === 'done' && (
-              <p className="mt-1 text-sm text-gray-600">{t('finish.ending.ended', { kind, kindWord })}</p>
+              <p
+                ref={keep(endeds.current, e.domain)}
+                tabIndex={-1}
+                className="mt-1 rounded text-sm text-gray-600 outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+              >
+                {t('finish.ending.ended', { kind, kindWord })}
+              </p>
             )}
 
             {asks === 'end' && (
-              <div className="mt-2 p-3 bg-gray-50 border border-gray-200 rounded">
+              <div
+                ref={question}
+                role="group"
+                tabIndex={-1}
+                aria-labelledby={againstCheck ? `${ids.warns} ${ids.asks}` : ids.asks}
+                className="mt-2 p-3 bg-gray-50 border border-gray-200 rounded outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+              >
                 {againstCheck && (
                   <p className="mb-2 flex items-start gap-2 text-sm text-amber-800">
-                    <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                    <span>{t(CHECK_KEY[againstCheck])}</span>
+                    <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" aria-hidden="true" />
+                    <span id={ids.warns}>{t(CHECK_KEY[againstCheck])}</span>
                   </p>
                 )}
-                <p className="text-sm text-gray-700">{t('finish.ending.end.ask', { kind, kindWord })}</p>
+                <p id={ids.asks} className="text-sm text-gray-700">{t('finish.ending.end.ask', { kind, kindWord })}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <button
                     type="button"
-                    disabled={busy || waitsForDelivery}
+                    disabled={waitsForDelivery}
+                    {...whileWorking}
                     aria-describedby={showsWhy ? whyId : undefined}
                     onClick={() => void press(e.domain, 'end')}
                     className={
                       againstCheck
-                        ? 'inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium rounded border border-amber-600 text-amber-800 hover:bg-amber-50 disabled:opacity-50'
-                        : 'inline-flex items-center gap-1 px-3 py-1.5 text-sm rounded bg-blue-700 text-white disabled:opacity-50'
+                        ? 'inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium rounded border border-amber-600 text-amber-800 hover:bg-amber-50 disabled:opacity-50 aria-disabled:opacity-50'
+                        : 'inline-flex items-center gap-1 px-3 py-1.5 text-sm rounded bg-blue-700 text-white disabled:opacity-50 aria-disabled:opacity-50'
                     }
                   >
                     {pending && <Loader2 className="w-3 h-3 animate-spin" />}
@@ -288,8 +375,15 @@ const EachDataTypeEnds: React.FC<{
             )}
 
             {asks === 'keep' && (
-              <div className="mt-2 p-3 bg-gray-50 border border-gray-200 rounded">
+              <div
+                ref={question}
+                role="group"
+                tabIndex={-1}
+                aria-labelledby={ids.asks}
+                className="mt-2 p-3 bg-gray-50 border border-gray-200 rounded outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+              >
                 <Hint
+                  id={ids.asks}
                   text={t('lane.intro')}
                   why={t(isSelfHost() ? 'lane.selfhost.why' : isAlpha() ? 'lane.alpha.why' : 'lane.why')}
                   tone="body"
@@ -298,10 +392,11 @@ const EachDataTypeEnds: React.FC<{
                 <div className="mt-2 flex flex-wrap gap-2">
                   <button
                     type="button"
-                    disabled={busy || waitsForDelivery}
+                    disabled={waitsForDelivery}
+                    {...whileWorking}
                     aria-describedby={showsWhy ? whyId : undefined}
                     onClick={() => void press(e.domain, 'keep')}
-                    className="px-3 py-1.5 text-sm rounded bg-blue-700 text-white disabled:opacity-50"
+                    className="px-3 py-1.5 text-sm rounded bg-blue-700 text-white disabled:opacity-50 aria-disabled:opacity-50"
                   >
                     {t(isSelfHost() ? 'lane.selfhost.confirm' : isAlpha() ? 'lane.alpha.confirm' : 'lane.confirm')}
                   </button>
@@ -318,8 +413,8 @@ const EachDataTypeEnds: React.FC<{
 
             {s?.state === 'refused' && (
               <div className="mt-2 text-sm">
-                <p className="flex items-start gap-2 text-amber-800">
-                  <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                <p role="alert" className="flex items-start gap-2 text-amber-800">
+                  <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" aria-hidden="true" />
                   {locale === 'nl' && s.messageNl !== undefined ? s.messageNl : s.message}
                 </p>
                 {/* Only after the refusal has said what it costs, and only
@@ -327,10 +422,11 @@ const EachDataTypeEnds: React.FC<{
                 {s.forceable && (
                   <button
                     type="button"
-                    disabled={busy || waitsForDelivery}
+                    disabled={waitsForDelivery}
+                    {...whileWorking}
                     aria-describedby={showsWhy ? whyId : undefined}
                     onClick={() => void press(e.domain, 'end', true)}
-                    className="mt-2 inline-flex items-center gap-1 px-3 py-1 text-xs font-medium rounded border border-amber-600 text-amber-800 hover:bg-amber-50 disabled:opacity-50"
+                    className="mt-2 inline-flex items-center gap-1 px-3 py-1 text-xs font-medium rounded border border-amber-600 text-amber-800 hover:bg-amber-50 disabled:opacity-50 aria-disabled:opacity-50"
                   >
                     <Flag className="w-3 h-3" />
                     {t('finish.ending.forceButton', { kind, kindWord })}
@@ -339,7 +435,7 @@ const EachDataTypeEnds: React.FC<{
               </div>
             )}
             {s?.state === 'failed' && (
-              <p className="mt-2 text-sm text-red-800">
+              <p role="alert" className="mt-2 text-sm text-red-800">
                 {t('finish.ending.failed')} {s.message}
               </p>
             )}

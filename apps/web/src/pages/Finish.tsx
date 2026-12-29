@@ -198,6 +198,26 @@ const Finish: React.FC = () => {
   const { mappingId: routeMappingId } = useParams<{ mappingId: string }>();
   const [deliveryMoved, setDeliveryMoved] = React.useState<Record<string, boolean>>({});
   const [pass, setPass] = React.useState<Record<string, PassState>>({});
+  /*
+   * AFTER A PRESS THAT WENT THROUGH, WHAT THE PAGE NOW SAYS TAKES FOCUS
+   * (workplan 0189 T17, finding F35). The question is gone by then, and focus
+   * fell to the top of the page with it, so a screen reader said nothing.
+   * A press that finished the migration: its own line, *Finished. Nothing is
+   * copied any more…*, with what is left to do right under it. Any other: the
+   * data type's line, which `EachDataTypeEnds` draws. Which of the two is
+   * decided here, in one place, because the list is drawn in another part of
+   * the page once a migration is finished.
+   */
+  const [landed, setLanded] = React.useState<{
+    readonly id: string;
+    readonly domain: string;
+    /** What the migration was when the press was made. */
+    readonly was: FinishRow['lifecycle'];
+    readonly count: number;
+  } | null>(null);
+  const notes = React.useRef(new Map<string, HTMLParagraphElement>());
+  const finishedByThePress = (id: string, now: FinishRow['lifecycle']) =>
+    landed?.id === id && now === 'done' && landed.was !== 'done';
 
   // Whole-appliance mode only: `/status` answers for every configured mapping
   // and the managed edition does not serve it. Per-mapping mode never asks.
@@ -302,6 +322,13 @@ const Finish: React.FC = () => {
   // mapping, at the appliance's top level otherwise.
   const linkBase = perMapping ? `/mappings/${routeMappingId}` : '';
 
+  // Once for each press that landed, on the page as it is drawn then (F35).
+  const landedOn = landed ? rows.find((row) => row.id === landed.id)?.lifecycle : undefined;
+  React.useEffect(() => {
+    if (landed && landedOn !== undefined && finishedByThePress(landed.id, landedOn)) notes.current.get(landed.id)?.focus();
+    // `landedOn` is read as it was drawn for this press; a later change of it is nobody's press.
+  }, [landed]);
+
   if (loading) {
     return (
       <div className="flex items-center gap-2 text-gray-500">
@@ -357,6 +384,13 @@ const Finish: React.FC = () => {
 
       {rows.map((m) => {
         const id = m.id;
+        // What `EachDataTypeEnds` is told of a press, wherever on the page it is drawn.
+        const afterAPress = {
+          onLanded: (domain: string) =>
+            setLanded((last) => ({ id, domain, was: m.lifecycle, count: (last?.count ?? 0) + 1 })),
+          focusDomain: landed?.id === id && !finishedByThePress(id, m.lifecycle) ? landed.domain : undefined,
+          focusCount: landed?.count,
+        };
         const finishable = m.lifecycle === 'active' || m.lifecycle === 'cutover';
         // Step 4 is asked for mail only, while mail is before its cutover:
         // either of its presses is its cutover (D3, D8).
@@ -410,7 +444,14 @@ const Finish: React.FC = () => {
               <StateChip entity="lifecycle" state={m.lifecycle} />
             </div>
             {(m.lifecycle !== 'paused' || m.neverStarted !== undefined) && (
-              <p className="mt-1 text-sm text-gray-600">
+              <p
+                ref={(el) => {
+                  if (el) notes.current.set(id, el);
+                  else notes.current.delete(id);
+                }}
+                tabIndex={-1}
+                className="mt-1 rounded text-sm text-gray-600 outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+              >
                 {t(m.lifecycle === 'paused' && m.neverStarted ? 'finish.note.neverStarted' : LIFECYCLE_NOTE_KEY[m.lifecycle])}
               </p>
             )}
@@ -484,7 +525,7 @@ const Finish: React.FC = () => {
                     )}
                   </div>
                 )}
-                <EachDataTypeEnds mappingId={id} endings={m.endings} deliveryMoved />
+                <EachDataTypeEnds mappingId={id} endings={m.endings} deliveryMoved {...afterAPress} />
               </div>
             )}
 
@@ -789,6 +830,7 @@ const Finish: React.FC = () => {
                     endings={m.endings}
                     deliveryMoved={deliveryMoved[id] ?? false}
                     check={check}
+                    {...afterAPress}
                   />
                 </Step>
                 )}

@@ -226,15 +226,75 @@ describe('the two presses are two decisions', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('still disarms by itself after five seconds', () => {
+  /**
+   * THE QUESTION WAITS FOR THE PERSON (workplan 0189 T17, finding F35). It
+   * took itself back after five seconds. That is less than some people need
+   * to read the new label and press again, and nothing made it longer (WCAG
+   * 2.2.1). It is taken back by the person now: by leaving the button, by
+   * Escape, by a press anywhere else, or by putting the tab out of sight.
+   */
+  it('waits for the second press for as long as the person stays with it', () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     const { onClick, button } = renderButton();
     fireEvent.click(button(), { detail: 1 });
     act(() => {
-      vi.advanceTimersByTime(5_001);
+      vi.advanceTimersByTime(10 * 60_000);
+    });
+    expect(button()).toHaveTextContent('Confirm delete');
+    fireEvent.click(button(), { detail: 1 });
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['leaving the button', (button: HTMLElement) => fireEvent.blur(button)],
+    ['Escape', (button: HTMLElement) => fireEvent.keyDown(button, { key: 'Escape' })],
+    ['a press anywhere else', () => fireEvent.pointerDown(document.body)],
+    [
+      'the tab going out of sight',
+      () => {
+        const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+        fireEvent(document, new Event('visibilitychange'));
+        state.mockRestore();
+      },
+    ],
+  ] as const)('takes the question back on %s, and the next press asks again', (_what, leave) => {
+    const { onClick, button } = renderButton();
+    fireEvent.click(button(), { detail: 1 });
+    expect(button()).toHaveTextContent('Confirm delete');
+    act(() => {
+      leave(button());
     });
     expect(button()).toHaveTextContent('Delete it here too');
     fireEvent.click(button(), { detail: 1 });
     expect(onClick).not.toHaveBeenCalled();
+    expect(button()).toHaveTextContent('Confirm delete');
+  });
+
+  it('keeps the question through a press on the button itself, and through another key', () => {
+    const { button } = renderButton();
+    fireEvent.click(button(), { detail: 1 });
+    fireEvent.pointerDown(button());
+    fireEvent.keyDown(button(), { key: 'Tab', shiftKey: true });
+    expect(button()).toHaveTextContent('Confirm delete');
+  });
+
+  it('keeps the question while the tab comes back into sight', () => {
+    const { button } = renderButton();
+    fireEvent.click(button(), { detail: 1 });
+    fireEvent(document, new Event('visibilitychange'));
+    expect(button()).toHaveTextContent('Confirm delete');
+  });
+
+  // The label changes on a button that keeps focus, and a screen reader says
+  // nothing of that by itself. So the question is said in a line beside it.
+  it('says the question to a screen reader once it is asked, and nothing before or after', () => {
+    const { button } = renderButton();
+    const said = () => document.querySelector('[aria-live="polite"]');
+    expect(said()).toBeInTheDocument();
+    expect(said()).toHaveTextContent('');
+    fireEvent.click(button(), { detail: 1 });
+    expect(said()).toHaveTextContent('Confirm delete');
+    fireEvent.keyDown(button(), { key: 'Escape' });
+    expect(said()).toHaveTextContent('');
   });
 });

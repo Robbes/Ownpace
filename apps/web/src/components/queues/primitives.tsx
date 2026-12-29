@@ -248,7 +248,17 @@ export { CONFIRM_GUARD_MS } from './confirm-guard.ts';
  * Two-step by construction: the first click arms it and the second does it.
  * Not a modal, because a modal trains people to click through — this makes the
  * consequence appear only after somebody has already chosen once, in the place
- * their cursor already is, and it disarms itself if they walk away.
+ * their cursor already is, and it is taken back when they walk away.
+ *
+ * THE QUESTION WAITS FOR THE PERSON (workplan 0189 T17, finding F35). It took
+ * itself back after five seconds, which is less than some people need to read
+ * the new label and press again, and nothing made that longer (WCAG 2.2.1).
+ * Walking away is now what the person does: leaving the button, Escape, a
+ * press anywhere else, or the tab going out of sight. The press elsewhere is
+ * for a phone, where a tap gives a button no focus to lose.
+ *
+ * The label changes on a button that keeps focus, and a screen reader says
+ * nothing of that by itself. The question is said in a line beside it.
  *
  * THE ARMING AND THE DRESSING ARE DIFFERENT QUESTIONS, and conflating them
  * put a red button with a **trash can on it** under "create a share" — which
@@ -280,11 +290,24 @@ export const ConfirmButton: React.FC<{
 }> = ({ onClick, pending, label, armedLabel, tone = 'destructive', icon, onArm }) => {
   const [armed, setArmed] = React.useState(false);
   const armedAt = React.useRef(0);
+  const button = React.useRef<HTMLButtonElement>(null);
 
+  // Taken back by a press anywhere else, and when the tab goes out of sight.
   React.useEffect(() => {
     if (!armed) return;
-    const t = setTimeout(() => setArmed(false), 5000);
-    return () => clearTimeout(t);
+    const elsewhere = (event: PointerEvent) => {
+      if (event.target instanceof Node && button.current?.contains(event.target)) return;
+      setArmed(false);
+    };
+    const outOfSight = () => {
+      if (document.visibilityState === 'hidden') setArmed(false);
+    };
+    document.addEventListener('pointerdown', elsewhere, true);
+    document.addEventListener('visibilitychange', outOfSight);
+    return () => {
+      document.removeEventListener('pointerdown', elsewhere, true);
+      document.removeEventListener('visibilitychange', outOfSight);
+    };
   }, [armed]);
 
   const dressing =
@@ -297,28 +320,38 @@ export const ConfirmButton: React.FC<{
         : 'border-sky-300 text-sky-800 hover:bg-sky-50';
 
   return (
-    <button
-      onClick={(event) => {
-        if (!armed) {
-          armedAt.current = Date.now();
-          setArmed(true);
-          onArm?.();
-          return;
-        }
-        if (event.detail > 1 || Date.now() - armedAt.current < confirmGuard.ms) return;
-        onClick();
-      }}
-      onBlur={() => setArmed(false)}
-      disabled={pending}
-      className={`inline-flex items-center gap-1 px-3 py-1 text-xs font-medium rounded border disabled:opacity-50 ${dressing}`}
-    >
-      {pending ? (
-        <Loader2 className="w-3 h-3 animate-spin" />
-      ) : (
-        (icon ?? <Trash2 className="w-3 h-3" />)
-      )}
-      {armed ? armedLabel : label}
-    </button>
+    <>
+      <button
+        ref={button}
+        onClick={(event) => {
+          if (!armed) {
+            armedAt.current = Date.now();
+            setArmed(true);
+            onArm?.();
+            return;
+          }
+          if (event.detail > 1 || Date.now() - armedAt.current < confirmGuard.ms) return;
+          onClick();
+        }}
+        onBlur={() => setArmed(false)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && armed) setArmed(false);
+        }}
+        disabled={pending}
+        className={`inline-flex items-center gap-1 px-3 py-1 text-xs font-medium rounded border disabled:opacity-50 ${dressing}`}
+      >
+        {pending ? (
+          <Loader2 className="w-3 h-3 animate-spin" />
+        ) : (
+          (icon ?? <Trash2 className="w-3 h-3" />)
+        )}
+        {armed ? armedLabel : label}
+      </button>
+      {/* There from the start and empty, so that what is put in it is said. */}
+      <span aria-live="polite" className="sr-only">
+        {armed ? armedLabel : ''}
+      </span>
+    </>
   );
 };
 

@@ -96,6 +96,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   you read it, in your language. The sheet carries the report alone, with no menu and no
   buttons. The download stays beside it, and in Dutch it says that the file is in English. A
   person's report has the same press, for every migration of that person at once.
+- **A question in two presses is heard, and waits for you** (0189 T17). On *Finish*, the question
+  about ending or keeping a data type now takes the keyboard's focus, so a screen reader reads it
+  before its yes. After the yes, the line that says what happened is read too. A button that
+  asks twice, such as *Delete it here too*, took its question back after five seconds. It now
+  waits until you leave it, press Escape, or press somewhere else.
 
 ### Fixed
 
