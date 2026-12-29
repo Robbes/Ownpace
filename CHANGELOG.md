@@ -51,6 +51,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   plan's words are the same, 150 GB, 500 GB, 1.5 TB and 6 TB, and each of those GB holds a
   little more than it did. Gmail's daily limit is the same number of bytes and reads 2.3 GB a
   day, where it read 2.5. For the operator, `ceilings` reads `15TB` as 15,360 GB.
+- **A mail's subject says who and what** (0189 T22). An invitation names who invites you and
+  the organisation. The mail about a migration that stopped names whose connection to which
+  account expired, where it said *a migration needs you* for every one. The first-copy mail
+  says whose first copy it is. That mail now ends with the person's page, and the summary with
+  the app's address. And a link to the app pasted in a chat shows its name and one plain
+  sentence, in English and in Dutch.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

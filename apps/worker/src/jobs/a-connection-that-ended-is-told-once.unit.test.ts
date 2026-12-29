@@ -227,7 +227,8 @@ describe('a sign-in that ended', () => {
     expect(sent).toHaveLength(1);
     expect([...sent[0]!.to].sort()).toEqual(['admin@example.org', 'owner@example.org']);
     expect(sent[0]!.locale).toBe('en');
-    expect(sent[0]!.message.subject).toBe('Ownpace — a migration needs you');
+    // Whose connection to which account (workplan 0189 T22, F34).
+    expect(sent[0]!.message.subject).toBe("Ownpace — Anna Jansen's connection to Gmail has expired");
     expect(sent[0]!.message.body).toBe(
       [
         'Migration: Gmail to Nextcloud',
@@ -275,7 +276,7 @@ describe('a sign-in that ended', () => {
     await q(`UPDATE tenant SET settings = '{"notifications":{"digest":"weekly","locale":"nl"}}'::jsonb WHERE id = $1`, [TENANT]);
     await failingPass(ANNA_GMAIL, 'job-1', [], SIGNED_OUT);
     expect(sent[0]!.locale).toBe('nl');
-    expect(sent[0]!.message.subject).toBe('Ownpace — een migratie wacht op u');
+    expect(sent[0]!.message.subject).toBe('Ownpace — de verbinding van Anna Jansen met Gmail is verlopen');
     expect(sent[0]!.message.body).toBe(
       [
         'Migratie: Gmail to Nextcloud',

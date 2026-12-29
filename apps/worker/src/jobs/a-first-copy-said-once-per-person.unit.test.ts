@@ -235,7 +235,8 @@ describe('the first-copy email, once per person (0154 T7)', () => {
     const [mail] = sent;
     expect([...mail!.to].sort()).toEqual(['admin@example.invalid', 'owner@example.invalid']);
     expect(mail!.locale).toBe('nl');
-    expect(mail!.message.subject).toBe('Ownpace — de eerste kopie is klaar');
+    // The subject says whose first copy it is (workplan 0189 T22, F34).
+    expect(mail!.message.subject).toBe('Ownpace — de eerste kopie van Anna Jansen is klaar');
     expect(mail!.message.body).toContain('Persoon: Anna Jansen');
     // Failed and left behind by a decision are both *not copied*.
     expect(mail!.message.body).toContain(
@@ -246,6 +247,27 @@ describe('the first-copy email, once per person (0154 T7)', () => {
     expect(mail!.message.body).toContain('Op Gratis is dat één ronde per dag.');
     expect(mail!.message.body).toContain('Het wordt bijgehouden tot u overstapt.');
     expect(await claimedAt(ANNA)).not.toBeNull();
+  });
+
+  /**
+   * A LINK WHERE ONE IS WANTED (workplan 0189 T22, F34). The mail's last
+   * sentence says to open the migration in the app. It names the person's
+   * page under it, where the jobs know the app's address (`WEB_URL`).
+   */
+  it('ends with the person’s page where the jobs know the app’s address, and with its sentence where they do not', async () => {
+    // The mail above was sent with no address set.
+    await q(`UPDATE person SET first_copy_announced_at = NULL WHERE id = $1`, [ANNA]);
+    vi.stubEnv('WEB_URL', 'https://app.example.test/');
+    expect(await announceFirstCopy(driver, TENANT, ANNA_CAL, channel)).toBe('sent');
+    const lines = sent[0]!.message.body.split('\n');
+    expect(lines.at(-1)).toBe(`https://app.example.test/people/${ANNA}`);
+    expect(lines.at(-2)).toMatch(/open de migratie in de app/);
+
+    sent.length = 0;
+    await q(`UPDATE person SET first_copy_announced_at = NULL WHERE id = $1`, [ANNA]);
+    vi.unstubAllEnvs();
+    expect(await announceFirstCopy(driver, TENANT, ANNA_CAL, channel)).toBe('sent');
+    expect(sent[0]!.message.body).not.toContain('http');
   });
 
   it('never sends a second, asked again by either migration or by two at once', async () => {

@@ -403,7 +403,9 @@ which `managed.yml` hands the API and the worker:
 - **the first-copy email** — once per person, from the pass that finishes the
   last first copy of their migrations: *the first copy is done*, naming the person, and per data
   type how much arrived, how much was left as it was and how much was not copied, with where
-  that is read (counts since 2026-12-23; before, *everything has arrived*). To the tenant's
+  that is read (counts since 2026-12-23; before, *everything has arrived*). Its subject names
+  the person, and it ends with the person's page where the jobs have `WEB_URL` (workplan 0189
+  T22). To the tenant's
   **active owners and admins** in its language. A pass asks only when it has
   just finished a data type's first copy; `person.first_copy_announced_at` (managed migration
   0038) makes it once, even when two of a person's passes finish together. It is claimed with or

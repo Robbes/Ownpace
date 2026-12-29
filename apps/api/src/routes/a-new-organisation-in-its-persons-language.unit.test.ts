@@ -197,7 +197,10 @@ describe.each(DOORS)('an organisation made by %s', (_door, letIn) => {
       'cato@example.org',
     );
     expect(said).toBe('sent');
-    expect(SENT.map((mail) => mail.subject)).toEqual(['Ownpace — u bent uitgenodigd deel te nemen']);
+    // In Dutch, naming who invites (workplan 0189 T22). The organisation's name follows where a mail may
+    // carry it: one that nobody named is called after an address, which a mail to anybody leaves out.
+    expect(SENT).toHaveLength(1);
+    expect(SENT[0]!.subject).toMatch(/^Ownpace — cato@example\.org nodigt u uit( bij Cato)?$/);
   });
 });
 

@@ -74,6 +74,7 @@ import {
   type NotificationMessage,
 } from '@openmig/shared';
 import { notifierFromEnv, smtpTransport } from '@openmig/connectors';
+import { whereTheAppIs } from './where-the-app-is.ts';
 
 /** What asking came to, for the pass's log. */
 export type FirstCopyAnswer =
@@ -159,6 +160,7 @@ export async function announceFirstCopy(
     return {
       to: recipients,
       locale: readTenantNotificationPrefs(organisation?.settings).locale,
+      personId: mine.personId,
       person: claimed.name,
       counts: countFirstCopy(counted),
       onePassADay,
@@ -167,6 +169,7 @@ export async function announceFirstCopy(
   });
   if (typeof claim === 'string') return claim;
   if (!deps.send) return 'no_channel';
+  const site = whereTheAppIs();
   if (claim.to.length === 0) return 'no_recipients';
   await deps.send(
     claim.to,
@@ -178,6 +181,8 @@ export async function announceFirstCopy(
         counts: claim.counts,
         ...(claim.onePassADay ? { onePassADay: true } : {}),
         ...(claim.stopped ? { stopped: true } : {}),
+        // Their page, where what arrived is seen and checked (0189 T22, F34).
+        ...(site === undefined ? {} : { url: `${site}/people/${claim.personId}` }),
       },
       claim.locale,
     ),

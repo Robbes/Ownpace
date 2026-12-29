@@ -313,14 +313,15 @@ describe('the first copy is done, once per person (0154 T7)', () => {
 
   it('names the person and counts each data type, in both languages', () => {
     const en = renderEvent(anna, 'en');
-    expect(en.subject).toBe('Ownpace — the first copy is done');
+    // The subject says whose it is (0189 T22, F34).
+    expect(en.subject).toBe("Ownpace — Anna Jansen's first copy is done");
     expect(en.body).toContain('Person: Anna Jansen');
     expect(en.body).toContain(
       'The first copy is done. What arrived:\n  - email: 18,234\n  - calendar: 120\n  - contacts: 210 (402 left as they are)\n',
     );
     expect(en.body).toContain('It is kept in step until you switch. Nothing needs you right now.');
     const nl = renderEvent(anna, 'nl');
-    expect(nl.subject).toBe('Ownpace — de eerste kopie is klaar');
+    expect(nl.subject).toBe('Ownpace — de eerste kopie van Anna Jansen is klaar');
     expect(nl.body).toContain('Persoon: Anna Jansen');
     expect(nl.body).toContain(
       'De eerste kopie is klaar. Dit is aangekomen:\n  - e-mail: 18.234\n  - agenda: 120\n  - contacten: 210 (402 ongemoeid gelaten)\n',
@@ -1321,9 +1322,190 @@ describe('an organisation its owner closed — addressed to the operator, in Eng
   });
 });
 
+/**
+ * A SUBJECT SAYS WHO AND WHAT (workplan 0189 T22, finding F34).
+ *
+ * In a list of mails the subject is all a person reads. *"Ownpace — u bent
+ * uitgenodigd deel te nemen"* named neither who invites nor the organisation,
+ * and *"Ownpace — een migratie wacht op u"* was one subject for every
+ * migration, which during the Alpha comes each week for each Google account.
+ * The subject keeps its dash (the owner, 2026-12-28). What comes after it
+ * names the person and what happened, in the words the mail itself uses.
+ */
+describe('a subject says who and what (workplan 0189 T22, F34)', () => {
+  const subject = (event: NotificationEvent, locale: 'en' | 'nl') => renderEvent(event, locale).subject;
+
+  describe('an invitation', () => {
+    const invited = {
+      kind: 'member_invited',
+      organisation: 'Familie de Vries',
+      appUrl: 'https://app.example.test',
+      email: 'guest@example.test',
+      privacyPolicy: 'https://site.example.test/privacy.html',
+    } as const;
+
+    it('names who invites and the organisation', () => {
+      const event = { ...invited, invitedBy: 'anna@example.test' };
+      expect(subject(event, 'en')).toBe('Ownpace — anna@example.test invites you to Familie de Vries');
+      expect(subject(event, 'nl')).toBe('Ownpace — anna@example.test nodigt u uit bij Familie de Vries');
+    });
+
+    it('names the organisation alone where nobody is known to have invited', () => {
+      expect(subject(invited, 'en')).toBe('Ownpace — you are invited to Familie de Vries');
+      expect(subject(invited, 'nl')).toBe('Ownpace — u bent uitgenodigd bij Familie de Vries');
+    });
+
+    it('leaves a name out that the mail itself would leave out, and still says who invites', () => {
+      // `organisationNameForMail`: a web address is not a name, and this mail goes to anybody's address.
+      const event = { ...invited, organisation: 'Win a prize at www.example.test', invitedBy: 'anna@example.test' };
+      expect(subject(event, 'en')).toBe('Ownpace — anna@example.test invites you');
+      expect(subject(event, 'nl')).toBe('Ownpace — anna@example.test nodigt u uit');
+      const neither = { ...invited, organisation: 'Win a prize at www.example.test' };
+      expect(subject(neither, 'en')).toBe('Ownpace — you are invited to join an organisation');
+      expect(subject(neither, 'nl')).toBe('Ownpace — u bent uitgenodigd deel te nemen');
+    });
+
+    it('stays one line whatever the inviter is called', () => {
+      const event = { ...invited, invitedBy: 'anna@example.test\r\nBcc: someone@example.invalid' };
+      for (const locale of ['en', 'nl'] as const) {
+        expect(subject(event, locale), locale).not.toMatch(/[\r\n]/);
+        expect(subject(event, locale), locale).toContain('Familie de Vries');
+      }
+    });
+  });
+
+  describe('a migration that stopped until somebody acts', () => {
+    const mapping = { id: 'm', name: 'Gmail to Nextcloud' };
+    const expired = { why: 'expired', side: 'source', domains: ['email'], accounts: ['Google'], wayBack: 'reconnect' } as const;
+    const failing = { why: 'failing', side: 'target', domains: ['file'], accounts: ['Nextcloud'], wayBack: 'its_page' } as const;
+    const needs = (stopped: readonly StoppedOn[], person?: string): NotificationEvent => ({
+      kind: 'migration_needs_you',
+      mapping,
+      ...(person === undefined ? {} : { person }),
+      stopped,
+    });
+
+    it('says whose connection to which account expired, in the mail’s own words', () => {
+      expect(subject(needs([expired], 'Anna'), 'en')).toBe("Ownpace — Anna's connection to Google has expired");
+      expect(subject(needs([expired], 'Anna'), 'nl')).toBe('Ownpace — de verbinding van Anna met Google is verlopen');
+      // Nobody's: the account is still named.
+      expect(subject(needs([expired]), 'en')).toBe('Ownpace — the connection to Google has expired');
+      expect(subject(needs([expired]), 'nl')).toBe('Ownpace — de verbinding met Google is verlopen');
+    });
+
+    it('names no account where the pass could not tell which of the two it was', () => {
+      const one = { ...expired, side: undefined, accounts: ['Google', 'Nextcloud'], wayBack: 'either_button' } as const;
+      expect(subject(needs([one], 'Anna'), 'en')).toBe('Ownpace — a connection of Anna has expired');
+      expect(subject(needs([one], 'Anna'), 'nl')).toBe('Ownpace — een verbinding van Anna is verlopen');
+      expect(subject(needs([one]), 'en')).toBe('Ownpace — a connection has expired');
+      expect(subject(needs([one]), 'nl')).toBe('Ownpace — een verbinding is verlopen');
+    });
+
+    it('says whose migration keeps failing', () => {
+      expect(subject(needs([failing], 'Anna'), 'en')).toBe("Ownpace — Anna's migration keeps failing");
+      expect(subject(needs([failing], 'Anna'), 'nl')).toBe('Ownpace — de migratie van Anna blijft mislukken');
+      expect(subject(needs([failing]), 'en')).toBe('Ownpace — a migration keeps failing');
+      expect(subject(needs([failing]), 'nl')).toBe('Ownpace — een migratie blijft mislukken');
+    });
+
+    it('says whose migration needs somebody where two things stopped it', () => {
+      expect(subject(needs([expired, failing], 'Anna'), 'en')).toBe("Ownpace — Anna's migration needs you");
+      expect(subject(needs([expired, failing], 'Anna'), 'nl')).toBe('Ownpace — de migratie van Anna wacht op u');
+      expect(subject(needs([expired, failing]), 'en')).toBe('Ownpace — a migration needs you');
+      expect(subject(needs([expired, failing]), 'nl')).toBe('Ownpace — een migratie wacht op u');
+    });
+  });
+
+  describe('a first copy', () => {
+    const done = { kind: 'first_copy_complete', counts: [{ domain: 'email', arrived: 10, leftAsIs: 0, notCopied: 0 }] } as const;
+
+    it('says whose it is', () => {
+      expect(subject({ ...done, person: 'Anna' }, 'en')).toBe("Ownpace — Anna's first copy is done");
+      expect(subject({ ...done, person: 'Anna' }, 'nl')).toBe('Ownpace — de eerste kopie van Anna is klaar');
+    });
+
+    it('keeps its words on an appliance, which has one person and names nobody', () => {
+      expect(subject(done, 'en')).toBe('Ownpace — the first copy is done');
+      expect(subject(done, 'nl')).toBe('Ownpace — de eerste kopie is klaar');
+    });
+  });
+
+  it('keeps a name to one line and a length a list of mails shows', () => {
+    const long = `${'Anna '.repeat(30)}\nJansen`;
+    for (const locale of ['en', 'nl'] as const) {
+      const said = subject({ kind: 'first_copy_complete', person: long, counts: [] }, locale);
+      expect(said, locale).not.toMatch(/[\r\n]/);
+      expect(said.length, locale).toBeLessThan(110);
+      expect(said, locale).toContain('…');
+    }
+  });
+
+  it('names nobody where the name is nothing a person reads', () => {
+    expect(subject({ kind: 'first_copy_complete', person: ' \n ', counts: [] }, 'en')).toBe('Ownpace — the first copy is done');
+  });
+});
+
+/**
+ * A LINK WHERE ONE IS WANTED (workplan 0189 T22, finding F34). The first-copy
+ * mail ended *"open the migration in the app"*, and the summary *"Open the app
+ * to act on any of the above"*. Neither said where the app is. Each carries the
+ * address on a line of its own under that sentence, where the sender knows
+ * it. An appliance's own address is its owner's to know, so its mails stay as
+ * they were.
+ */
+describe('a link where one is wanted (workplan 0189 T22, F34)', () => {
+  const done = {
+    kind: 'first_copy_complete',
+    person: 'Anna',
+    counts: [{ domain: 'email', arrived: 10, leftAsIs: 0, notCopied: 0 }],
+  } as const;
+  const waiting: MappingAttention = {
+    mappingId: 'm',
+    name: 'Gmail to Nextcloud',
+    pendingDecisions: 2,
+    deletionsWaiting: 0,
+    movesWaiting: 0,
+    failuresWaiting: 0,
+    readyForCutover: false,
+    autoApplied: 0,
+    sharingOpen: 0,
+  };
+
+  it.each(['en', 'nl'] as const)('the first-copy mail ends with the person’s page, under the sentence that sends them there, in %s', (locale) => {
+    const lines = renderEvent({ ...done, url: 'https://app.example.test/people/p1' }, locale).body.split('\n');
+    expect(lines.at(-1)).toBe('https://app.example.test/people/p1');
+    expect(lines.at(-2)).toBe(
+      locale === 'en'
+        ? 'When you are ready, check what arrived: open the migration in the app and choose Check.'
+        : renderEvent(done, 'nl').body.split('\n').at(-1),
+    );
+  });
+
+  it('the first-copy mail without an address is as it was', () => {
+    for (const locale of ['en', 'nl'] as const) {
+      expect(renderEvent(done, locale).body, locale).not.toContain('http');
+    }
+  });
+
+  it.each(['en', 'nl'] as const)('the summary ends with the app’s address, under the sentence that says to open it, in %s', (locale) => {
+    const plain = renderDigest([waiting], locale, 'weekly')!.body.split('\n');
+    const linked = renderDigest([waiting], locale, 'weekly', undefined, 'https://app.example.test')!.body.split('\n');
+    expect(linked.at(-1)).toBe('https://app.example.test');
+    expect(linked.slice(0, -1)).toEqual(plain);
+    expect(plain.at(-1), 'the sentence above the link says to open the app').toMatch(/Open (the|de) app/);
+  });
+
+  it('a summary with nothing waiting is still no mail, with an address or without', () => {
+    expect(renderDigest([], 'en', 'weekly', undefined, 'https://app.example.test')).toBeUndefined();
+  });
+});
+
 describe('the bring-up document names each mail by its subject (2026-12-23)', () => {
   // Whoever hands a caught mail on looks for it in the catcher by the subject
-  // the document prints. Two of the Dutch ones were no mail's.
+  // the document prints. Two of the Dutch ones were no mail's. An invitation's
+  // subject names who invites and the organisation since 0189 T22, so the
+  // document prints it with `{who}` and `{organisation}` where the two stand,
+  // and this renders it with those words for names.
   it('in both languages', () => {
     const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
     const table = [
@@ -1335,7 +1517,13 @@ describe('the bring-up document names each mail by its subject (2026-12-23)', ()
     const events: NotificationEvent[] = [
       { kind: 'access_granted', ...to },
       { kind: 'access_declined' },
-      { kind: 'member_invited', ...to, privacyPolicy: 'https://site.example.test/privacy.html' },
+      {
+        kind: 'member_invited',
+        ...to,
+        organisation: '{organisation}',
+        invitedBy: '{who}',
+        privacyPolicy: 'https://site.example.test/privacy.html',
+      },
       { kind: 'looking_less_often', migrations: [{ mapping: { id: 'm' }, step: 'daily' }] },
     ];
     expect(table).toEqual(events.map((e) => [e.kind, renderEvent(e, 'en').subject, renderEvent(e, 'nl').subject]));
