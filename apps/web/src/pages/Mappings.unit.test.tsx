@@ -17,7 +17,7 @@
  *    (2026-09-17);
  *  - `?status=` filters, and says so (0074).
  */
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -1245,5 +1245,145 @@ describe('Migrations — a test migration carries a Test badge (workplan 0162 T1
     expect(badgeOf('m-test')).toHaveTextContent('Test');
     expect(badgeOf('m-test')).toHaveAttribute('title', '[Ownpace-test]');
     expect(badgeOf('m-real')).toBeNull();
+  });
+});
+
+/**
+ * A PRESS ON A MIGRATION SAYS WHAT IT DID, AND KEEPS THE KEYBOARD (workplan
+ * 0189 T17, finding F35). *Sync now* went pale, lost the keyboard's focus, and
+ * then said nothing at all: nobody could tell that anything was asked for.
+ * *Pause* took both buttons away, and focus fell to the top of the page.
+ *
+ * A working button keeps focus. *Sync now* says that a pass was asked for, in
+ * a line under the migration that was a status line from the press on. *Pause*
+ * says that it is paused and what that means, in the sentence a paused card
+ * already has, and that line takes focus where the buttons went. A refusal is
+ * an alert.
+ */
+describe('Migrations: a press on a migration says what it did, and keeps the keyboard (0189 T17, F35)', () => {
+  const ASKED = {
+    en: 'Asked for. The next pass starts by itself as soon as there is room.',
+    nl: 'Aangevraagd. De volgende ronde begint vanzelf zodra er plaats is.',
+  };
+  const PAUSED = {
+    en: 'Paused. Nothing is copied until you start again. What was copied stays.',
+    nl: 'Gepauzeerd. Er wordt niets gekopieerd tot u weer start. Wat al gekopieerd is, blijft staan.',
+  };
+  const ACTIVE = sampleMapping({ id: 'm1', status: 'active', name: 'Inbox' });
+
+  it('Sync now keeps focus while it works, and then says that a pass was asked for', async () => {
+    listMock.mockResolvedValue([ACTIVE]);
+    let land: () => void = () => undefined;
+    syncMock.mockReturnValue(new Promise<never>((resolve) => (land = () => resolve(undefined as never))));
+    renderMappings();
+
+    const sync = await screen.findByRole('button', { name: 'Sync now' });
+    expect(screen.queryByRole('status'), 'a migration is a status line before anybody pressed').toBeNull();
+    sync.focus();
+    fireEvent.click(sync);
+    await waitFor(() => expect(sync).toHaveAttribute('aria-disabled', 'true'));
+    // Not `disabled`: a browser takes focus from a button that is.
+    expect(sync).toBeEnabled();
+    expect(sync).toHaveFocus();
+    // The line that will say it is there already, empty.
+    const line = screen.getByRole('status');
+    expect(line).toBeEmptyDOMElement();
+    // A second press while the first is on its way asks nothing.
+    fireEvent.click(sync);
+    expect(syncMock).toHaveBeenCalledTimes(1);
+
+    await act(async () => land());
+    await waitFor(() => expect(line).toHaveTextContent(ASKED.en));
+    // The button is still there, ready again, with the keyboard still on it.
+    const again = screen.getByRole('button', { name: 'Sync now' });
+    await waitFor(() => expect(again).not.toHaveAttribute('aria-disabled'));
+    expect(again).toHaveFocus();
+  });
+
+  it('Pause says that it is paused and what that means, and the line takes focus where the buttons went', async () => {
+    // From the press on, the list reads a paused migration.
+    listMock.mockResolvedValue([ACTIVE]);
+    pauseMock.mockImplementation(async () => {
+      listMock.mockResolvedValue([{ ...ACTIVE, status: 'paused' }]);
+      return undefined as never;
+    });
+    renderMappings();
+
+    const pause = await screen.findByRole('button', { name: 'Pause' });
+    pause.focus();
+    fireEvent.click(pause);
+
+    const line = await screen.findByText(PAUSED.en);
+    expect(line).toHaveAttribute('role', 'status');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull());
+    await waitFor(() => expect(line).toHaveFocus());
+    // What it offers now is one Shift+Tab away, and was not pressed for anybody.
+    expect(screen.getByRole('link', { name: 'Review and start' })).toBeInTheDocument();
+  });
+
+  it('takes no focus from somebody who went on before the pause landed', async () => {
+    listMock.mockResolvedValue([ACTIVE]);
+    let land: () => void = () => undefined;
+    pauseMock.mockReturnValue(
+      new Promise<never>((resolve) => {
+        land = () => {
+          listMock.mockResolvedValue([{ ...ACTIVE, status: 'paused' }]);
+          resolve(undefined as never);
+        };
+      }),
+    );
+    renderMappings();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Pause' }));
+    const elsewhere = screen.getByRole('link', { name: 'Details →' });
+    elsewhere.focus();
+    await act(async () => land());
+    await screen.findByText(PAUSED.en);
+    expect(elsewhere).toHaveFocus();
+  });
+
+  it('a refusal is an alert, and the button keeps the keyboard', async () => {
+    listMock.mockResolvedValue([ACTIVE]);
+    syncMock.mockRejectedValue(axiosError(409, { error: 'Conflict', message: 'A pass is already running for this migration.' }));
+    renderMappings();
+
+    const sync = await screen.findByRole('button', { name: 'Sync now' });
+    sync.focus();
+    fireEvent.click(sync);
+    const refusal = await screen.findByRole('alert');
+    expect(refusal).toHaveTextContent('A pass is already running for this migration.');
+    expect(screen.getByRole('button', { name: 'Sync now' })).toHaveFocus();
+    // And the status line says nothing: nothing was asked for.
+    expect(screen.queryByText(ASKED.en)).toBeNull();
+  });
+
+  it('says both in Dutch', async () => {
+    globalThis.localStorage.setItem('ownpace.locale', 'nl');
+    try {
+      listMock.mockResolvedValue([ACTIVE]);
+      syncMock.mockResolvedValue(undefined as never);
+      pauseMock.mockImplementation(async () => {
+        listMock.mockResolvedValue([{ ...ACTIVE, status: 'paused' }]);
+        return undefined as never;
+      });
+      const { LocaleProvider } = await import('../i18n/index.tsx');
+      render(
+        <LocaleProvider>
+          <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+            <MemoryRouter initialEntries={['/mappings']}>
+              <Routes>
+                <Route path="/mappings" element={<Mappings />} />
+              </Routes>
+            </MemoryRouter>
+          </QueryClientProvider>
+        </LocaleProvider>,
+      );
+      fireEvent.click(await screen.findByRole('button', { name: 'Synchroniseer nu' }));
+      expect(await screen.findByText(ASKED.nl)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Pauzeren' }));
+      expect(await screen.findByText(PAUSED.nl)).toBeInTheDocument();
+    } finally {
+      globalThis.localStorage.removeItem('ownpace.locale');
+    }
   });
 });

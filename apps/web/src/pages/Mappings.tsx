@@ -82,10 +82,21 @@ function providerNames(
   return names;
 }
 
-type SyncOutcome = { state: 'pending' } | { state: 'failed'; text: string };
+/**
+ * What a press on a migration came to. `asked` and `paused` are what it did,
+ * said under the migration (workplan 0189 T17, finding F35): *Sync now* said
+ * nothing at all once it went through, and *Pause* only took its buttons away.
+ */
+type SyncOutcome = { state: 'pending' } | { state: 'failed'; text: string } | { state: 'asked' } | { state: 'paused' };
 
-/** A migration's control: its icon and its word, at least 24 pixels tall (WCAG 2.5.8). */
-const ACTION = 'inline-flex min-h-6 items-center gap-1 text-sm disabled:opacity-50 disabled:cursor-not-allowed';
+/**
+ * A migration's control: its icon and its word, at least 24 pixels tall (WCAG
+ * 2.5.8). Pale while its press is on its way, and still in focus then: a
+ * button that is `disabled` loses the keyboard in every browser, so it says
+ * `aria-disabled`, and its own press is what ignores a second one (F35).
+ */
+const ACTION =
+  'inline-flex min-h-6 items-center gap-1 text-sm disabled:opacity-50 disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:cursor-not-allowed';
 
 const Mappings: React.FC = () => {
   const t = useT();
@@ -119,6 +130,22 @@ const Mappings: React.FC = () => {
   // Per-migration sync outcome (0033 T3): a refusal renders under the
   // migration with the server's words, never only in the console.
   const [syncOutcomes, setSyncOutcomes] = React.useState<Record<string, SyncOutcome>>({});
+  // What a press did is said in a line under its migration (F35). The line is
+  // a status line from the migration's own press on, which is before the
+  // answer comes: a screen reader says what is put into a line it already
+  // knew. And where the press took its own buttons away, the line takes
+  // focus, unless the person has gone on to something else by then.
+  const [pressed, setPressed] = React.useState<ReadonlySet<string>>(new Set());
+  const saidLines = React.useRef(new Map<string, HTMLParagraphElement>());
+  const [focusSaid, setFocusSaid] = React.useState<{ readonly id: string; readonly count: number } | null>(null);
+  React.useEffect(() => {
+    if (!focusSaid) return;
+    // Focus is nowhere: it was on a button that went. On anything else, it is
+    // a person who has gone on, and nothing is taken from them.
+    const active = document.activeElement;
+    if (active === null || active === document.body) saidLines.current.get(focusSaid.id)?.focus();
+  }, [focusSaid]);
+  const pressOn = (mappingId: string) => setPressed((all) => (all.has(mappingId) ? all : new Set(all).add(mappingId)));
   // Delete arming (0037 T5): two presses, and the sentence between them says
   // what goes and what is not touched.
   const [deleteArm, setDeleteArm] = React.useState<{ id: string } | null>(null);
@@ -152,27 +179,29 @@ const Mappings: React.FC = () => {
    * a Pause button offered on a paused migration.
    */
   const handlePause = async (mappingId: string) => {
+    if (syncOutcomes[mappingId]?.state === 'pending') return;
+    pressOn(mappingId);
     setSyncOutcomes((o) => ({ ...o, [mappingId]: { state: 'pending' } }));
     try {
       await mappingApi.pause(mappingId);
-      setSyncOutcomes((o) => {
-        const { [mappingId]: _done, ...rest } = o;
-        return rest;
-      });
+      // The lists are read first: the line then stands under a migration that
+      // is drawn as paused, and takes focus where its two buttons went.
       await forgetMappingLifecycle(queryClient, mappingId);
+      setSyncOutcomes((o) => ({ ...o, [mappingId]: { state: 'paused' } }));
+      setFocusSaid((last) => ({ id: mappingId, count: (last?.count ?? 0) + 1 }));
     } catch (error) {
       setSyncOutcomes((o) => ({ ...o, [mappingId]: { state: 'failed', text: serverMessage(error) } }));
     }
   };
 
   const handleSync = async (mappingId: string, type: 'full' | 'delta') => {
+    if (syncOutcomes[mappingId]?.state === 'pending') return;
+    pressOn(mappingId);
     setSyncOutcomes((o) => ({ ...o, [mappingId]: { state: 'pending' } }));
     try {
       await mappingApi.triggerSync(mappingId, type);
-      setSyncOutcomes((o) => {
-        const { [mappingId]: _done, ...rest } = o;
-        return rest;
-      });
+      // Its button stays, with the keyboard on it: only the line changes.
+      setSyncOutcomes((o) => ({ ...o, [mappingId]: { state: 'asked' } }));
       await refreshLists();
     } catch (error) {
       // Free's pace (0157 T2) in the reader's words and clock; any other
@@ -271,7 +300,7 @@ const Mappings: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => void handleSync(m.id, 'delta')}
-                    disabled={outcome?.state === 'pending'}
+                    aria-disabled={outcome?.state === 'pending' || undefined}
                     className={`${ACTION} text-blue-700 hover:text-blue-900`}
                     title={t('mappings.action.triggerSync')}
                   >
@@ -281,7 +310,7 @@ const Mappings: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => void handlePause(m.id)}
-                    disabled={outcome?.state === 'pending'}
+                    aria-disabled={outcome?.state === 'pending' || undefined}
                     className={`${ACTION} text-amber-700 hover:text-amber-900`}
                     title={t('mappings.action.pause')}
                   >
@@ -299,7 +328,7 @@ const Mappings: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void handleSync(m.id, 'full')}
-                  disabled={outcome?.state === 'pending'}
+                  aria-disabled={outcome?.state === 'pending' || undefined}
                   className={`${ACTION} text-blue-700 hover:text-blue-900`}
                   title={t('mappings.action.startSync')}
                 >
@@ -356,8 +385,27 @@ const Mappings: React.FC = () => {
             )}
           </div>
         )}
+        {/* What a press did (F35). There once the migration was pressed, empty
+            until the answer comes, so that what is put in it is said. */}
+        {pressed.has(m.id) && (
+          <p
+            ref={(el) => {
+              if (el) saidLines.current.set(m.id, el);
+              else saidLines.current.delete(m.id);
+            }}
+            role="status"
+            tabIndex={-1}
+            className="mt-1 rounded text-sm text-gray-700 outline-none empty:mt-0 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+          >
+            {outcome?.state === 'asked'
+              ? t('mappings.sync.asked')
+              : outcome?.state === 'paused'
+                ? `${t('state.lifecycle.paused')}. ${t('people.line.paused')}`
+                : null}
+          </p>
+        )}
         {outcome?.state === 'failed' && (
-          <p className="mt-2 px-3 py-2 rounded-lg bg-red-50 text-sm text-red-800">
+          <p role="alert" className="mt-2 px-3 py-2 rounded-lg bg-red-50 text-sm text-red-800">
             <span className="font-medium">{t('mappings.syncFailed')}</span> {outcome.text}
           </p>
         )}

@@ -397,6 +397,10 @@ export const en = {
   'mappings.filtered.clear': 'Show all migrations',
   'mappings.loadFailed': 'Could not load the migrations list.',
   'mappings.syncFailed': 'The sync request did not complete.',
+  // What *Sync now* did, under the migration (workplan 0189 T17, F35). It
+  // said nothing at all. The second sentence is the one a migration that
+  // waits its turn already has (`people.line.waitsForItsTurn`).
+  'mappings.sync.asked': 'Asked for. The next pass starts by itself as soon as there is room.',
   // Every failure category (workplan 0110 T3). Each is a SENTENCE with a
   // remedy, not a label: the owner's reframing made the customer the primary
   // reader, and nobody can act on the words "auth expired". The raw provider
@@ -914,6 +918,7 @@ export const nl: Record<keyof typeof en, string> = {
   'mappings.filtered.clear': 'Toon alle migraties',
   'mappings.loadFailed': 'De migratielijst kon niet worden geladen.',
   'mappings.syncFailed': 'Het synchronisatieverzoek is niet voltooid.',
+  'mappings.sync.asked': 'Aangevraagd. De volgende ronde begint vanzelf zodra er plaats is.',
   'failure.authExpired':
     'De verbinding met dit account is verlopen. Ga naar de pagina Accounts en druk daar op Opnieuw verbinden of Inloggegevens vervangen, welke van de twee er bij dit account staat. Daarna gaat de migratie verder waar die was gebleven. Er gaat niets verloren.',
   'failure.authExpired.cirruxDrive':

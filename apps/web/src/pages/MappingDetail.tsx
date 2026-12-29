@@ -214,8 +214,21 @@ const MappingDetail: React.FC = () => {
   const queryClient = useQueryClient();
   const [pauseFailed, setPauseFailed] = React.useState<string | null>(null);
   const [pausing, setPausing] = React.useState(false);
+  // A PRESS THAT SAYS WHAT IT DID, AND KEEPS THE KEYBOARD (workplan 0189 T17,
+  // finding F35). Pause went pale and lost focus, and then took itself away:
+  // focus fell to the top of the page, and only a chip changed its word. The
+  // button keeps focus while it works. Once the page has read the migration
+  // as paused, a line says so, with what paused means, and takes focus where
+  // the button went, unless the person has gone on to something else.
+  const [pausedHere, setPausedHere] = React.useState(false);
+  const pausedLine = React.useRef<HTMLParagraphElement>(null);
+  React.useEffect(() => {
+    if (!pausedHere) return;
+    const active = document.activeElement;
+    if (active === null || active === document.body) pausedLine.current?.focus();
+  }, [pausedHere]);
   const pause = async () => {
-    if (!id) return;
+    if (!id || pausing) return;
     setPausing(true);
     setPauseFailed(null);
     try {
@@ -224,6 +237,7 @@ const MappingDetail: React.FC = () => {
       // the other two lifecycle writes did not, which is why it is a helper
       // now rather than a habit.
       await forgetMappingLifecycle(queryClient, id);
+      setPausedHere(true);
     } catch (err) {
       setPauseFailed(serverMessage(err));
     } finally {
@@ -448,8 +462,9 @@ const MappingDetail: React.FC = () => {
           {detail.data?.status === 'active' && (
             <button
               onClick={() => void pause()}
-              disabled={pausing}
-              className="inline-flex items-center gap-1 px-3 py-1 text-sm font-medium rounded border border-amber-300 text-amber-800 hover:bg-amber-50 disabled:opacity-50"
+              // Not `disabled`: a browser takes focus from a button that is.
+              aria-disabled={pausing || undefined}
+              className="inline-flex items-center gap-1 px-3 py-1 text-sm font-medium rounded border border-amber-300 text-amber-800 hover:bg-amber-50 aria-disabled:opacity-50"
             >
               <Pause className="w-4 h-4" />
               {t('mappings.action.pause')}
@@ -484,7 +499,23 @@ const MappingDetail: React.FC = () => {
           )}
         </div>
       </div>
-      {pauseFailed && <p className="mt-1 text-sm text-red-700">{pauseFailed}</p>}
+      {pauseFailed && (
+        <p role="alert" className="mt-1 text-sm text-red-700">
+          {pauseFailed}
+        </p>
+      )}
+      {/* What the press did, in the sentence a paused card has (F35): only
+          after a pause made here, and while the migration is paused. */}
+      {pausedHere && detail.data?.status === 'paused' && (
+        <p
+          ref={pausedLine}
+          role="status"
+          tabIndex={-1}
+          className="mt-1 rounded text-sm text-gray-700 outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+        >
+          {t('state.lifecycle.paused')}. {t('people.line.paused')}
+        </p>
+      )}
       {/* What Pause does, while it is offered: one sentence, the rest folded
           (0118 T1). It was the button's hover text (0145 T7 (b)). */}
       {detail.data?.status === 'active' && (

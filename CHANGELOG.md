@@ -8,6 +8,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 - **A box to type in has an edge you can see** (0189 T17). The edge of a text field was a pale
   grey that many people cannot tell from the page. It is a darker grey now, on every field.
+- ***Sync now* and *Pause* say what they did** (0189 T17). *Sync now* on the Migrations list
+  said nothing once you pressed it. It now says that a pass was asked for. *Pause* says that
+  the migration is paused and what that means. Both keep the keyboard where you were.
 - **The privacy policy names both places where you give your name and number** (0139, 0189 T15).
   It said that the pages of the people you send a link to show a name and a phone number you gave
   under *Team & organisation*. The form that makes a link asks for both too, the number since
