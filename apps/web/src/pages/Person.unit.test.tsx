@@ -1130,7 +1130,9 @@ describe('a person’s lines say where each data type is (0154 T1 (b))', () => {
 
       await screen.findByRole('heading', { level: 1, name: 'Your migrations' });
       await vi.waitFor(() => expect(line('mail', 'email').getAttribute('data-stage')).toBe('kept_in_step'));
-      expect(within(line('mail', 'email')).getByText('412 of ~412 · last pass 1 hour ago')).toBeInTheDocument();
+      // Every one of them, a pass completed and nothing waits: all of them, with
+      // no *about* beside two equal numbers (workplan 0189 T18, small finding e).
+      expect(within(line('mail', 'email')).getByText('All 412 copied · last pass 1 hour ago')).toBeInTheDocument();
     });
   });
 });
