@@ -46,6 +46,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   and the pages did not say so. Each now lists those days under *Last updated*, with what
   changed, in English and in Dutch. The version is still 1.0, and nobody is asked to accept
   again.
+- **The privacy policy says that the page of an invitation names who invited** (0189 T18). It
+  said that the mail tells an invited person who invited them. The page where they answer says
+  it too now, so the policy says so, in one sentence, in English and in Dutch. The version is
+  still 1.0, and the list of changes under *Last updated* has it.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 
