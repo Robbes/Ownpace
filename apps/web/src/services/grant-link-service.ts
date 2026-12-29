@@ -95,6 +95,9 @@ const IssuedSchema = z.object({
   // The one link, made after the person stopped an account themselves: the
   // new link asks for it again (workplan 0176 T4, §8.4). Absent otherwise.
   asksAfterAStop: z.literal(true).optional().catch(undefined),
+  // The one link, made while every account is connected: it asks nothing now
+  // and is the person's page (workplan 0176 T4, §8.4). Absent otherwise.
+  asksNothing: z.literal(true).optional().catch(undefined),
   // What a person's grant link asks for, for the message sent with it (0176
   // T8): data types this screen has words for, and destination kinds.
   copies: z
@@ -131,6 +134,18 @@ const AwaitingGrantSchema = z.object({
   waitsFor: z.array(WaitingAccountSchema).default([]),
 });
 export type AwaitingGrant = z.infer<typeof AwaitingGrantSchema>;
+
+/** What a member's press on a person's one link answers: its dates now. */
+const OneLinkChangedSchema = z.object({
+  id: z.string(),
+  asksUntil: z.string(),
+  expiresAt: z.string(),
+  // *Ask again* only: for how many accounts the link can be pressed now, and
+  // whether that is each of them again because every one was connected.
+  asks: z.number().int().optional(),
+  asksEachAgain: z.literal(true).optional().catch(undefined),
+});
+export type OneLinkChanged = z.infer<typeof OneLinkChangedSchema>;
 
 export const grantLinkApi = {
   list: async (mappingId: string): Promise<GrantLink[]> => {
@@ -177,6 +192,24 @@ export const personLinkApi = {
 
   revoke: async (personId: string, linkId: string): Promise<void> => {
     await apiClient.delete(`/people/${encodeURIComponent(personId)}/links/${encodeURIComponent(linkId)}`);
+  },
+
+  /**
+   * A member asks again on the person's own link (workplan 0176 §8.4): for
+   * thirty days it asks for what is not connected, what they stopped
+   * included. `asks` is for how many accounts it can be pressed now.
+   */
+  askAgain: async (personId: string, linkId: string): Promise<OneLinkChanged> => {
+    const res = await apiClient.post(
+      `/people/${encodeURIComponent(personId)}/links/${encodeURIComponent(linkId)}/ask-again`,
+    );
+    return OneLinkChangedSchema.parse(res.data);
+  },
+
+  /** A member extends the page of the person's own link to ninety days from now (§8.2). */
+  extend: async (personId: string, linkId: string): Promise<OneLinkChanged> => {
+    const res = await apiClient.post(`/people/${encodeURIComponent(personId)}/links/${encodeURIComponent(linkId)}/extend`);
+    return OneLinkChangedSchema.parse(res.data);
   },
 
   /** Which of their migrations wait for their grant, and what it does to each. */

@@ -259,9 +259,9 @@ describe('a data type whose sign-in ended (workplan 0189 T2)', () => {
     draw(ended());
     await vi.waitFor(() => expect(said()).not.toBeNull());
     expect(said()!.textContent).toBe(
-      'Google ended the sign-in, so copying has stopped for now. Nothing is lost. Anna signed in to this account themselves, with a grant link. Make Anna a new link. After they sign in, it carries on where it was. A new grant link for Anna',
+      'Google ended the sign-in, so copying has stopped for now. Nothing is lost. Anna signed in to this account themselves, through their link. Tell Anna to open that link and sign in again there. If that does not work, make Anna a new link. After they sign in, it carries on where it was. The link for Anna',
     );
-    expect(within(said()!).getByRole('link', { name: 'A new grant link for Anna' })).toHaveAttribute(
+    expect(within(said()!).getByRole('link', { name: 'The link for Anna' })).toHaveAttribute(
       'href',
       '/people/p-anna#for-them',
     );

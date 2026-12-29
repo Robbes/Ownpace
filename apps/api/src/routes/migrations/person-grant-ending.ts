@@ -70,11 +70,12 @@ import { SecretStore } from '@openmig/core/secret-store';
 import {
   connectedThroughPersonLink,
   issuePersonLink,
-  personLinkStillAsks,
+  personLinkStillTakes,
   readOrganisationClosure,
   readPersonOfMigration,
   spendPersonLink,
 } from '@openmig/managed';
+import { theAskDatePassed, whatALinkAsksOf, type AskingLink } from './what-a-link-asks.ts';
 import { withTenantDb } from '../../middleware/auth.ts';
 import {
   GRANT_ACTION,
@@ -180,6 +181,32 @@ export type PersonGrantStoreResult =
   | Exclude<GrantStoreResult, { ok: true }>;
 
 /**
+ * The link a grant is written through, held for the write: still live, and
+ * of a kind something can be given through (`personLinkStillTakes`). What the
+ * one rule needs of it comes back; null when it can no longer be used.
+ */
+export async function holdTheLink(
+  db: PgDatabase,
+  target: { readonly linkId: string; readonly tenantId: string; readonly personId: string },
+  now: Date,
+): Promise<AskingLink | null> {
+  const [row] = await db
+    .select({ asksUntil: personLink.asksUntil, asksAgain: personLink.asksAgain })
+    .from(personLink)
+    .where(
+      and(
+        eq(personLink.id, target.linkId),
+        eq(personLink.tenantId, target.tenantId),
+        eq(personLink.personId, target.personId),
+        // A grant link not spent, or the one link while it lives (0176 T4, §8.4).
+        personLinkStillTakes(now),
+      ),
+    )
+    .for('update');
+  return row ?? null;
+}
+
+/**
  * Store a person's granted token on every migration the page listed for the
  * account, or refuse having stored nothing. The refusal for a link that can no
  * longer be used is the one sentence every link uses.
@@ -203,20 +230,18 @@ export async function storePersonGrant(
       // Every refusal below says its Dutch in the person's register (0176 T7).
       const { register } = target;
       const now = new Date();
-      const live = await db
-        .select({ id: personLink.id })
-        .from(personLink)
-        .where(
-          and(
-            eq(personLink.id, target.linkId),
-            eq(personLink.tenantId, target.tenantId),
-            eq(personLink.personId, target.personId),
-            // A grant link not spent, or the one link before its ask date (0176 T4).
-            personLinkStillAsks(now),
-          ),
-        )
-        .for('update');
-      if (live.length === 0) return { ok: false as const, ...reasonPair(LINK_SPENT, register) };
+      const link = await holdTheLink(db, target, now);
+      if (!link) return { ok: false as const, ...reasonPair(LINK_SPENT, register) };
+      // Past its ask date the one link takes only an account whose connection
+      // stopped by itself (0176 §8.4): the rule the page listed it by.
+      if (theAskDatePassed(link, now)) {
+        const listed = (await readPersonGrantSubject(db, target.tenantId, target.personId))?.accounts.find(
+          (a) => a.role === 'source' && a.way === 'sign-in' && a.migrations.some((m) => target.mappingIds.includes(m.mappingId)),
+        );
+        if (!listed || whatALinkAsksOf(link, listed, now) !== 'ended') {
+          return { ok: false as const, ...reasonPair(LINK_SPENT, register) };
+        }
+      }
 
       const refusal = signedInAccountRefusal(target.account, granted.signedInAs, provider, true, register);
       if (refusal) throw new AnotherAccountSignedIn(refusal);
@@ -467,20 +492,8 @@ export async function storePersonPassword(
       if (closure) throw new PasswordNotStored({ ok: false, code: 'closed', reason: organisationClosedRefusal(closure) });
 
       const now = new Date();
-      const live = await db
-        .select({ id: personLink.id })
-        .from(personLink)
-        .where(
-          and(
-            eq(personLink.id, target.linkId),
-            eq(personLink.tenantId, target.tenantId),
-            eq(personLink.personId, target.personId),
-            // A grant link not spent, or the one link before its ask date (0176 T4).
-            personLinkStillAsks(now),
-          ),
-        )
-        .for('update');
-      if (live.length === 0) throw new PasswordNotStored({ ok: false, code: 'link_spent', reason: LINK_SPENT });
+      const link = await holdTheLink(db, target, now);
+      if (!link) throw new PasswordNotStored({ ok: false, code: 'link_spent', reason: LINK_SPENT });
 
       const card = async () =>
         (await readPersonGrantSubject(db, target.tenantId, target.personId))?.accounts.find((a) => a.ref === target.ref);
@@ -491,8 +504,15 @@ export async function storePersonPassword(
       if (!account || account.way !== 'password' || !account.ask.ok || account.ask.way !== 'password') {
         throw new PasswordNotStored({ ok: false, code: 'not_this_account', reason: NOTHING_LEFT_TO_GRANT });
       }
-      if (account.granted) {
+      // The one rule, read again now that the card is held (`what-a-link-asks.ts`):
+      // connected since, in a second tab (§7.2), stores nothing; neither does a
+      // card the link does not ask for any more.
+      const asked = whatALinkAsksOf(link, account, now);
+      if (asked === 'connected') {
         throw new PasswordNotStored({ ok: false, code: 'already_connected', reason: ALREADY_CONNECTED });
+      }
+      if (asked === 'stopped' || asked === 'closed') {
+        throw new PasswordNotStored({ ok: false, code: 'link_spent', reason: LINK_SPENT });
       }
       const connectionId = account.ask.connectionId;
       const ledger = new PgLedger(db);

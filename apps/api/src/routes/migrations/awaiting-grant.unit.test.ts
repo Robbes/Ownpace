@@ -239,7 +239,7 @@ describe('a grant the person took back (0108 T8 (c))', () => {
     expect(res.status).toBe(409);
     expect(res.body.error).toBe('grant_withdrawn');
     expect(res.body.message).toContain('withdrew their permission on 2026-09-24');
-    expect(res.body.message).toMatch(/new grant link/);
+    expect(res.body.message).toMatch(/ask them again through their link/);
     expect(res.body.messageNl).toContain('heeft op 2026-09-24 de toegang ingetrokken');
     // Said once, in the one shape (0182 T3).
     expect(res.body).not.toHaveProperty('reason');

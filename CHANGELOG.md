@@ -120,6 +120,19 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   asks. It only adds. Not in this part: the link asking
   again by itself when a connection stopped by itself, *Ask again* on the same link, and the
   guides and legal texts that still say two links.
+- **A link asks again by itself when a connection has stopped** (workplan 0176 T4, the other
+  half; ADR-0035, amended). Google ends a sign-in after about seven days while its application
+  is in testing. Until now that meant a new link for the person, made and sent by you. Their own
+  link now offers the same steps again for that account, for as long as their page works. Their
+  page says the connection has stopped and that it is mended there. You make nothing: tell them
+  to open their link. Beside a person's link there are two new presses. *Ask again* opens the
+  asking on the link they have, for thirty days: after they stopped an account themselves, or
+  when the date to connect had passed. *Extend the page* gives their page ninety days from that
+  moment. A new link made while every account is connected asks nothing now, and says so. Seven
+  sentences that told you to make a new grant link say this instead: on Accounts, on a person's
+  card, on a migration's page, in two refusals and in the mail about a connection that ended.
+  A grant link or a progress link sent before does not ask again. For that person you make a
+  new link once, and each sentence says so: *If that does not work, make them a new link.*
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

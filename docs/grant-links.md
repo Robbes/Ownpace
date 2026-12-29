@@ -63,18 +63,42 @@ screen counts what the link asks for: *The link asks Anna for 2 accounts: …*. 
 either way, however many migrations it serves. You can press **Start** there once one count is in: the migrations still waiting for the
 link start by themselves when the person connects (see [When the grant lands](#when-the-grant-lands)).
 
-**When every account of theirs is connected already**, the new link asks each of them to connect
-again, and the screen says so. Make one when a connection has stopped working: it lapsed, or it
-expired, as Google's access does after seven days while a Google application is still in
-testing. Their page says why it asks again, and asks each account again. Once each has been
-connected through it, it asks nothing more and is their page.
+**When every account of theirs is connected already**, a new link asks nothing: it is their
+page, and the screen says so. Nothing has to be made when a connection stops working, because
+the link they have asks again (see [Asking again](#asking-again)).
 
 **When the person stopped an account themselves**, with *Stop copying* or *Remove my password*
 on their page, the link they have asks nothing for that account any more. It lists the account
 without a button and says why, and they are told to ask you if they want to continue. A stop of
-theirs is never undone by a page that asks by itself. A new link is your act, and it does ask
-for that account again. The screen says so when you make it: *Anna stopped the copying for an
-account. This link asks for it again. Send it only if Anna agrees to continue.*
+theirs is never undone by a page that asks by itself. **Ask again** on their link is your act,
+and so is a new link: each asks for that account again. The screen says so when you make a new
+one: *Anna stopped the copying for an account. This link asks for it again. Send it only if Anna
+agrees to continue.*
+
+### Asking again
+
+**A connection that stopped by itself is asked for by the link itself.** Google ends access
+after seven days while a Google application is still in testing, and a password can be changed
+at its provider. When a pass fails for that reason, on an account the person connected, their
+own link offers the same steps again for that account: their page says the connection has
+stopped and that it is mended there, with **Connect it again**. You make nothing and send
+nothing. Tell them to open their link. It does so for as long as the page works, also past the
+date until which they could connect, and then it shows that account and no other.
+
+**Ask again**, beside a link in the list, opens the asking on the link they already have, for
+thirty days. Use it:
+
+- after they stopped an account themselves and agree to continue;
+- when the date until which they could connect has passed and an account was never connected;
+- when everything reads as connected and you know a connection has stopped: it then asks for
+  each account again, and the screen says so.
+
+It is held to what making a link is held to: an owner or an admin, the texts accepted, and the
+number of links your plan allows where the link no longer counted. It sends nothing. The screen
+says what to tell them: *Anna's own link asks again, for 30 days. Tell Anna to open it.*
+
+**Extend the page**, beside it, gives the page ninety days from that moment. A link never
+extends itself.
 
 **A migration that belongs to nobody**, made before people were or by hand, is given a person
 first. On the migration's page, under **Links**, answer **Who is this for?**: choose somebody,
@@ -331,11 +355,12 @@ refused and why, by category.
 **Where it is kept, and who may change it.** A source's password is stored on each migration that
 reads that account, as a sign-in's token is. A destination's password is stored on the
 destination account itself, which then records the person who connected it: it takes only that
-person's migrations, and its password can be changed only by them, through a new link from you
-(*… connected this account themselves. Make them a new grant link to change it.*). The person
-withdraws a password on their progress page, a source's or a destination's, as they withdraw a
-sign-in: **Remove my password**, behind a second press. Nothing more is then read from that
-account, or written to it, until they connect it again through a new link from you. Either way,
+person's migrations, and its password can be changed only by them, through their own link
+(*… connected this account themselves. If the connection stops, they connect it again through
+their own link.*). The person withdraws a password on their progress page, a source's or a
+destination's, as they withdraw a sign-in: **Remove my password**, behind a second press.
+Nothing more is then read from that account, or written to it, until they connect it again,
+after you pressed **Ask again** on their link or made them a new one. Either way,
 changing the password at their provider makes the stored one useless.
 
 ### Only the account the page names
@@ -421,6 +446,7 @@ until …*, or *Connecting through it has ended* once the first has passed. A li
 one link says what it is: *A grant link, sent before.* or *A progress link, sent before.*
 
 - **Live** — it works. The one link stays live while it is their page: it is never used up.
+  **Ask again** and **Extend the page** stand beside it.
 - **Granted** — a grant link sent before: every account it asked for was connected with it. It is
   spent and cannot be used again.
 - **Revoked** — you switched it off.
@@ -493,8 +519,9 @@ even where the source connection has a credential of its own: the person said no
 and falling back to another way in would read them anyway. Your migration's page says it at the
 top.
 
-To continue, if they agree, make a new grant link on their page and send it to them. Their new
-grant ends the withdrawal. What was already copied stays where it was copied to.
+To continue, if they agree, press **Ask again** on their link, or make them a new link on their
+page and send it. Their link asks nothing for that account until you do. Their new grant ends
+the withdrawal. What was already copied stays where it was copied to.
 
 ## When Google's side does not finish
 

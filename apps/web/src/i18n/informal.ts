@@ -82,6 +82,8 @@ export const NL_JE: Readonly<Partial<Record<StringKey, string>>> = {
     '{who} kopieert je {what} naar een nieuwe aanbieder. Op deze pagina zie je hoe ver dat is.',
   'view.person.first.nothingToDo': 'Je hoeft nu niets te doen. Je mag deze pagina sluiten.',
   'view.person.first.renew': 'De verbinding met je {provider}-account is gestopt. {who} kan je een nieuwe link sturen.',
+  'view.person.first.renewHere':
+    'De verbinding met je {provider}-account is gestopt. Je kunt het op deze pagina opnieuw verbinden.',
   'view.person.account.only': 'Je {provider}-account',
   'view.person.account.only.inSentence': 'je {provider}-account',
   'view.person.others': 'Je andere accounts',
@@ -138,6 +140,8 @@ export const NL_JE: Readonly<Partial<Record<StringKey, string>>> = {
   'grant.person.thanks': 'Dank je, {accounts} zijn verbonden.',
   'grant.person.thanks.one': 'Dank je, {account} is verbonden.',
   'grant.person.again': 'Dit account was al verbonden. {who} vraagt je het opnieuw te verbinden.',
+  'grant.person.ended.alphaGoogle':
+    'Google vraagt opnieuw om je toestemming. Tijdens de Alpha gebeurt dat ongeveer één keer per week.',
   'grant.reads.file.microsoft': 'je bestanden in OneDrive',
   'grant.readOnly.microsoft':
     'Alleen lezen. Ownpace kan in je account niets verwijderen of wijzigen. Je logt zelf in bij Microsoft, op de pagina van Microsoft zelf. Niemand anders ziet je wachtwoord. De organisatie niet, en Ownpace ook niet.',

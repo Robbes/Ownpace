@@ -202,6 +202,8 @@ const BACK_ON_THE_LINK = 'a0000000-0000-4000-8000-0000000000f9.ui-smoke-not-a-se
  */
 const ONE_LINK_ASKS = 'p.a0000000-0000-4000-8000-0000000000fa.UiSmokeNotASecretOfARealLinksShape43Chars00';
 const ONE_LINK_SHOWS = 'p.a0000000-0000-4000-8000-0000000000fb.UiSmokeNotASecretOfARealLinksShape43Chars00';
+/** And one whose Google sign-in ended by itself: the link asks for that account again (0176 §8.4). */
+const ONE_LINK_ENDED = 'p.a0000000-0000-4000-8000-0000000000fc.UiSmokeNotASecretOfARealLinksShape43Chars00';
 const LONG_ADDRESS = 'annemarieke.vandenheijden.janssen@example.com';
 const LONG_MAIL_ADDRESS = 'annemarieke.vandenheijden.janssen@example.net';
 const LONG_NEW_ADDRESS = 'annemarieke.vandenheijden.janssen@example.org';
@@ -975,6 +977,69 @@ const FIXTURES: Record<string, unknown> = {
     asks: { until: new Date(Date.now() + 30 * 86_400_000).toISOString(), accounts: 0 },
   },
   [`GET /api/view/${ONE_LINK_SHOWS}/report`]: { available: true },
+  /**
+   * A connection that stopped by itself (workplan 0176 T4, §8.4): the pass
+   * failed because the sign-in ended, and the person's own link asks for
+   * that account again. `again` says every account that waits was connected.
+   */
+  [`GET /api/view/${ONE_LINK_ENDED}`]: {
+    kind: 'person',
+    organisation: 'Acme Families',
+    expiresAt: new Date(Date.now() + 60 * 86_400_000).toISOString(),
+    migrations: [
+      {
+        from: 'gmail',
+        to: 'soverin',
+        state: 'active',
+        started: true,
+        domains: [
+          {
+            domain: 'email',
+            state: 'failed',
+            stage: 'failed',
+            itemsSynced: 4211,
+            itemsFound: 5000,
+            itemsFailed: 0,
+            bytesTransferred: 91_000_000,
+            itemsRetrying: 0,
+            itemsNeedingDecision: 0,
+            lastErrorCategory: 'auth_expired',
+            failedSide: 'source',
+          },
+        ],
+        account: ACCOUNT_REF,
+      },
+    ],
+    accounts: [{ ref: ACCOUNT_REF, grant: { state: 'granted' } }],
+    asks: { until: new Date(Date.now() + 60 * 86_400_000).toISOString(), accounts: 1, again: 1 },
+  },
+  [`GET /api/view/${ONE_LINK_ENDED}/report`]: { available: true },
+  [`GET /api/grant/${ONE_LINK_ENDED}`]: {
+    kind: 'person',
+    organisation: 'Acme Families',
+    checkedCompany: null,
+    askedBy: 'owner-a@demo.openmigrate.test',
+    organisationPhone: null,
+    accounts: [
+      {
+        ref: 'a0000000000000000000000000000fc1',
+        account: LONG_ADDRESS,
+        granted: true,
+        again: true,
+        ended: true,
+        domains: ['email'],
+        scope: MAIL_AND_CALENDAR_SCOPE,
+        readOnlyAtProvider: false,
+        notReady: null,
+        migrations: [
+          { domains: ['email'], to: { provider: 'soverin', host: null, account: 'anna@soverin.example' }, granted: true },
+        ],
+      },
+    ],
+    expiresAt: new Date(Date.now() + 60 * 86_400_000).toISOString(),
+    oneLink: { pageUntil: new Date(Date.now() + 60 * 86_400_000).toISOString() },
+  },
+  [`GET /api/grant/${ONE_LINK_ENDED}/report`]: { available: true },
 };
 
 /** Per-test failures: `METHOD /path` -> status. Cleared between tests. */
@@ -3958,6 +4023,106 @@ describe('one link that asks and then shows, on a phone, in Dutch (0176 T4)', ()
       expect(apiMisses.slice(missesBefore), 'the one link called endpoints with no fixture').toEqual([]);
       expectClean(l, `the one link once nothing waits at ${width}`);
       await page.close();
+    });
+  }
+});
+
+/**
+ * ASKING AGAIN, ON THE SAME LINK (workplan 0176 T4, §8.4), on a phone, in
+ * Dutch, at 390 pixels and at 320:
+ *
+ *  - a connection that stopped by itself: the person's page says so, that it
+ *    is mended there, and has the press to it; the steps then say what
+ *    happened, with an address too long for the phone that breaks;
+ *  - a member's page: the three presses beside a person's link fit, and
+ *    *Opnieuw vragen* says what to tell the person.
+ */
+describe('asking again on the same link, on a phone, in Dutch (0176 §8.4)', () => {
+  for (const narrow of [false, true]) {
+    const width = narrow ? 320 : 390;
+
+    it(`a connection that stopped by itself is mended on the person's own page, at ${width} pixels`, async () => {
+      const missesBefore = apiMisses.length;
+      const l = await open(`/link/${ONE_LINK_ENDED}/progress`, { signedIn: false, locale: 'nl', phone: !narrow, narrow });
+      const { page } = l;
+      await page.getByRole('heading', { level: 1, name: 'Hoe ver is het kopiëren?' }).waitFor({ timeout: 15_000 });
+      await page
+        .getByText('De verbinding met uw Google-account is gestopt. U kunt het op deze pagina opnieuw verbinden.', { exact: true })
+        .waitFor({ timeout: 5_000 }); // view.person.first.renewHere
+      const waits = page.locator('[data-to-asking]');
+      await waits.getByText('1 account moet opnieuw worden verbonden.', { exact: true }).waitFor({ timeout: 5_000 }); // view.person.again.one
+      await expectItFitsAPhone(page, `a person's page with a connection that stopped at ${width}`, width);
+      expect(await smallThings(page), `small or pale on a person's page with a connection that stopped at ${width}`).toEqual([]);
+
+      await waits.getByRole('link', { name: 'Opnieuw verbinden', exact: true }).click(); // view.person.connectAgain.one
+      await page.getByRole('heading', { level: 1 }).first().waitFor({ timeout: 15_000 });
+      expect(new URL(page.url()).pathname).toBe(`/link/${ONE_LINK_ENDED}`);
+      // What happened, and not that anybody asks: nobody did.
+      await page
+        .getByText('De verbinding met dit account is gestopt. Verbind het opnieuw, dan gaat het kopiëren verder.', { exact: true })
+        .first()
+        .waitFor({ timeout: 10_000 }); // grant.person.ended
+      expect(await page.getByText(/vraagt u het opnieuw te verbinden/).count(), 'the steps say that somebody asks').toBe(0);
+      await expectItFitsAPhone(page, `the steps for a connection that stopped at ${width}`, width);
+      expect(await smallThings(page), `small or pale on the steps for a connection that stopped at ${width}`).toEqual([]);
+      expect(apiMisses.slice(missesBefore), 'the pages called endpoints with no fixture').toEqual([]);
+      expectClean(l, `a connection that stopped by itself at ${width}`);
+      await page.close();
+    });
+
+    it(`a member's three presses beside a person's link fit, and Opnieuw vragen says what to tell them, at ${width} pixels`, async () => {
+      const ONE = 'd0000000-0000-4000-8000-0000000000e1';
+      const listKey = 'GET /api/migrations';
+      const savedList = FIXTURES[listKey];
+      FIXTURES[listKey] = {
+        mappings: [{ ...(savedList as { mappings: Record<string, unknown>[] }).mappings[0], sourceType: 'gmail' }],
+      };
+      const links = `GET /api/people/${PERSON}/links`;
+      const savedLinks = FIXTURES[links];
+      FIXTURES[links] = {
+        links: [
+          {
+            id: ONE,
+            purpose: 'one',
+            state: 'live',
+            createdAt: new Date(Date.now() - 86_400_000).toISOString(),
+            createdBy: 'owner-a@demo.openmigrate.test',
+            expiresAt: new Date(Date.now() + 89 * 86_400_000).toISOString(),
+            asksUntil: new Date(Date.now() + 29 * 86_400_000).toISOString(),
+            usedAt: null,
+            revokedAt: null,
+          },
+        ],
+      };
+      const again = `POST /api/people/${PERSON}/links/${ONE}/ask-again`;
+      FIXTURES[again] = {
+        id: ONE,
+        asksUntil: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+        expiresAt: new Date(Date.now() + 89 * 86_400_000).toISOString(),
+        asks: 1,
+      };
+      const missesBefore = apiMisses.length;
+      try {
+        const l = await open(`/people/${PERSON}`, { locale: 'nl', phone: !narrow, narrow });
+        const { page } = l;
+        await page.getByRole('heading', { name: 'Voor Anna', exact: true }).waitFor({ timeout: 15_000 });
+        const row = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Opnieuw vragen', exact: true }) });
+        await row.getByRole('button', { name: 'Pagina verlengen', exact: true }).waitFor({ timeout: 10_000 }); // personLink.one.extend
+        await row.getByRole('button', { name: 'Intrekken', exact: true }).waitFor({ timeout: 5_000 }); // grantLink.revoke
+        await expectItFitsAPhone(page, `a person's page with a link that can ask again at ${width}`, width);
+        await row.getByRole('button', { name: 'Opnieuw vragen', exact: true }).click(); // personLink.one.askAgain
+        await row
+          .getByText('De eigen link van Anna vraagt het opnieuw, 30 dagen lang. Vertel Anna dat de link weer open moet.', { exact: true })
+          .waitFor({ timeout: 10_000 }); // personLink.one.askAgain.said
+        await expectItFitsAPhone(page, `a person's page after Opnieuw vragen at ${width}`, width);
+        expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+        expectClean(l, `a member asks again at ${width}`);
+        await page.close();
+      } finally {
+        FIXTURES[listKey] = savedList;
+        FIXTURES[links] = savedLinks;
+        delete FIXTURES[again];
+      }
     });
   }
 });

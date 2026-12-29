@@ -1089,8 +1089,8 @@ describe('a person’s lines say where each data type is (0154 T1 (b))', () => {
 
     await vi.waitFor(() => expect(row('m-mail').querySelector('[data-sign-in-ended]')).not.toBeNull());
     const said = row('m-mail').querySelector<HTMLElement>('[data-sign-in-ended]')!;
-    expect(said.textContent).toContain('Anna Jansen signed in to this account themselves, with a grant link.');
-    expect(within(said).getByRole('link', { name: 'A new grant link for Anna Jansen' })).toHaveAttribute(
+    expect(said.textContent).toContain('Anna Jansen signed in to this account themselves, through their link. Tell Anna Jansen to open that link and sign in again there.');
+    expect(within(said).getByRole('link', { name: 'The link for Anna Jansen' })).toHaveAttribute(
       'href',
       '/people/p-anna#for-them',
     );

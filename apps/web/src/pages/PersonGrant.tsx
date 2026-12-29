@@ -518,6 +518,21 @@ export const PersonGrant: React.FC<{ data: PersonGrantSubject; link: string }> =
     </p>
   );
 
+  /**
+   * WHY AN ACCOUNT THAT WAS CONNECTED IS ASKED FOR AGAIN. Named on the link
+   * by whoever sent it: they ask. Or its connection stopped by itself, and
+   * the link asks by itself (workplan 0176 §8.4): then nobody asks, and the
+   * page says what happened. For Google during the Alpha that is the plan's
+   * own sentence (§15): Google ends a sign-in about once a week.
+   */
+  const whyAgain = (accounts: readonly PersonGrantCard[]): string => {
+    const google = accounts.some((a) => (a.provider ?? 'google') === 'google');
+    if (accounts.every((a) => a.ended === true)) {
+      return isAlpha() && google ? t('grant.person.ended.alphaGoogle') : t('grant.person.ended');
+    }
+    return `${t('grant.person.again', { who })}${isAlpha() && google ? ` ${t('grant.person.again.alpha')}` : ''}`;
+  };
+
   const allConnected = everyConnected && (
     <p role="status" className="mt-6 flex items-center gap-2 text-lg font-medium text-green-900">
       <CheckCircle2 className="w-6 h-6 flex-shrink-0" aria-hidden="true" />
@@ -530,12 +545,7 @@ export const PersonGrant: React.FC<{ data: PersonGrantSubject; link: string }> =
       case 'ask':
         return (
           <>
-            {askedAgain.length > 0 && (
-              <p className="mt-4 text-lg text-gray-900">
-                {t('grant.person.again', { who })}
-                {isAlpha() && askedAgain.some((a) => (a.provider ?? 'google') === 'google') && ` ${t('grant.person.again.alpha')}`}
-              </p>
-            )}
+            {askedAgain.length > 0 && <p className="mt-4 text-lg text-gray-900">{whyAgain(askedAgain)}</p>}
             {/* The sender's facts, under the label Sender (T3, §7): the name
                 the member gave, else their address, with the address under a
                 name, and a number to check, never as proof (D11). An address
@@ -654,12 +664,7 @@ export const PersonGrant: React.FC<{ data: PersonGrantSubject; link: string }> =
                         </span>
                       </div>
                       {migrationLines(a, { theyOpenIt: !theyOpenItFirst })}
-                      {a.again && state !== 'connected' && (
-                        <p className="mt-2 text-lg text-gray-900">
-                          {t('grant.person.again', { who })}
-                          {isAlpha() && (a.provider ?? 'google') === 'google' && ` ${t('grant.person.again.alpha')}`}
-                        </p>
-                      )}
+                      {a.again && state !== 'connected' && <p className="mt-2 text-lg text-gray-900">{whyAgain([a])}</p>}
                       {state === 'connected' ? (
                         <p className="mt-3 flex items-center gap-2 text-lg font-medium text-green-900">
                           <CheckCircle2 className="w-6 h-6 flex-shrink-0" aria-hidden="true" />

@@ -96,7 +96,7 @@ import {
   type PersonGrantSubject,
 } from './migrations/person-grant-subject.ts';
 import { onePageUrl } from './migrations/progress-page-url.ts';
-import { STOPPED_BY_YOU, whatALinkAsksOf } from './migrations/what-a-link-asks.ts';
+import { ASK_DATE_PASSED, STOPPED_BY_YOU, whatALinkAsksOf } from './migrations/what-a-link-asks.ts';
 import {
   ALREADY_CONNECTED,
   NOTHING_LEFT_TO_GRANT,
@@ -394,6 +394,10 @@ export function passwordThroughLink(pool: PoolSource, deps: PasswordRouteDeps = 
       // Stopped by the person: the one link holds back, and tries no login (0176 §8.4).
       if (asked === 'stopped') {
         return void writeRefusal(res, 409, { error: 'stopped_by_you', ...messagePair(STOPPED_BY_YOU, register) });
+      }
+      // Never connected, and the one link's ask date has passed.
+      if (asked === 'closed') {
+        return void writeRefusal(res, 409, { error: 'ask_date_passed', ...messagePair(ASK_DATE_PASSED, register) });
       }
       // A password is sent to a name, never a number (§5.8, D3 (a)).
       if (account.server && !account.server.published && account.server.hosts.some(isAddressLiteral)) {

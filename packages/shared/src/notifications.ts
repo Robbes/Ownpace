@@ -1689,8 +1689,9 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
       'On the Accounts page in the app, press Reconnect or Replace credentials, whichever its row shows. ' +
       'The migration then carries on from where it stopped.',
     needsNewLink:
-      '{person} connected this account themselves. Make them a new grant link on their page in the app, and send it to them. ' +
-      'Once they have used it, the migration carries on from where it stopped.',
+      '{person} connected this account themselves. Tell {person} to open their own link and connect it again there. ' +
+      'If that does not work, make them a new link on their page in the app. ' +
+      'Once they have connected it again, the migration carries on from where it stopped.',
     needsItsPage: 'Open the migration in the app. Its page says what went wrong and what you can do.',
     // The acknowledgement of a withdrawal (0111 T7; terms §7): what was sent
     // and when, then what follows from it, in the terms' own words.
@@ -1840,8 +1841,9 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
       "Ga in de app naar Accounts en kies 'Opnieuw verbinden' of 'Inloggegevens vervangen', welke van de twee er bij het account staat. " +
       'De migratie gaat dan verder waar die was gebleven.',
     needsNewLink:
-      '{person} heeft dit account zelf verbonden. Maak in de app op de pagina van {person} een nieuwe toegangslink, en stuur die zelf. ' +
-      'Zodra {person} de link heeft gebruikt, gaat de migratie verder waar die was gebleven.',
+      '{person} heeft dit account zelf verbonden. Vertel {person} dat de eigen link weer open moet. Daar verbindt {person} het account opnieuw. ' +
+      'Lukt dat niet, maak dan in de app op de pagina van {person} een nieuwe link. ' +
+      'Zodra {person} het account opnieuw heeft verbonden, gaat de migratie verder waar die was gebleven.',
     needsItsPage: 'Open de migratie in de app. Op die pagina staat wat er misging en wat u kunt doen.',
     withdrawnReceived: 'We hebben uw herroeping van de overeenkomst ontvangen op',
     withdrawnConfirms: 'Met deze e-mail bevestigen we dat.',

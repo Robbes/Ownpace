@@ -25,6 +25,12 @@ export interface OneLinkWays {
   readonly link: string;
   /** How many of the person's accounts the link can still be pressed for now. */
   readonly waiting: number;
+  /**
+   * How many of those are connected and asked for again, a connection that
+   * stopped by itself among them (workplan 0176 §8.4). When that is all of
+   * them, the page says *again*, and not *not connected yet*.
+   */
+  readonly again: number;
   /** The last account was connected on the steps themselves, by a password: show the person's page. */
   readonly allConnected: () => void;
 }

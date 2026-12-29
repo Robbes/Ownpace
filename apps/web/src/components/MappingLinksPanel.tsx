@@ -70,6 +70,7 @@ import {
   personLinkApi,
   type GrantLink,
   type IssuedGrantLink,
+  type OneLinkChanged,
   type MappingLinkPurpose,
 } from '../services/grant-link-service.ts';
 import { useT, useFormatters, useLocale } from '../i18n/index.tsx';
@@ -159,6 +160,9 @@ interface LinkDoors {
   readonly queryKey: readonly unknown[];
   readonly issue?: (purpose: MappingLinkPurpose, expiryDays: number) => Promise<IssuedGrantLink>;
   revoke(linkId: string): Promise<void>;
+  /** The one link only (workplan 0176 §8.4, §8.2): a member asks again on it, and extends its page. */
+  readonly askAgain?: (linkId: string) => Promise<OneLinkChanged>;
+  readonly extend?: (linkId: string) => Promise<OneLinkChanged>;
 }
 
 const migrationDoors = (mappingId: string): LinkDoors => ({
@@ -280,6 +284,10 @@ const LinkSection: React.FC<{
   const [copied, setCopied] = React.useState(false);
   const [armedRevoke, setArmedRevoke] = React.useState<string | null>(null);
   const [rowErrors, setRowErrors] = React.useState<Record<string, string>>({});
+  // What a press on a row came to, said under it (workplan 0189 T17: a press
+  // says what it did), and which row is waiting for its answer.
+  const [rowSaid, setRowSaid] = React.useState<Record<string, string>>({});
+  const [rowBusy, setRowBusy] = React.useState<string | null>(null);
 
   const issue = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -336,6 +344,39 @@ const LinkSection: React.FC<{
       await queryClient.invalidateQueries({ queryKey: doors.queryKey });
     } catch (err) {
       setRowErrors((errors) => ({ ...errors, [link.id]: serverMessage(err) }));
+    }
+  };
+
+  /**
+   * A MEMBER'S PRESS ON THE ONE LINK (workplan 0176 T4, §8.4, §8.2): *Ask
+   * again* opens the asking on the link the person already has, and *Extend
+   * the page* gives its page ninety days from now. Neither makes or sends
+   * anything: the member tells the person to open their link.
+   */
+  const press = async (link: GrantLink, door: 'askAgain' | 'extend') => {
+    const act = doors[door];
+    if (!act) return;
+    setRowBusy(link.id);
+    setRowErrors((errors) => ({ ...errors, [link.id]: '' }));
+    setRowSaid((said) => ({ ...said, [link.id]: '' }));
+    try {
+      const changed = await act(link.id);
+      const name = one?.name ?? '';
+      const said =
+        door === 'extend'
+          ? t('personLink.one.extended', { date: dateTime(changed.expiresAt) })
+          : changed.asksEachAgain
+            ? t('personLink.one.askAgain.each', { name })
+            : (changed.asks ?? 1) > 0
+              ? t('personLink.one.askAgain.said', { name })
+              : t('personLink.one.askAgain.nothing', { name });
+      setRowSaid((all) => ({ ...all, [link.id]: said }));
+      await queryClient.invalidateQueries({ queryKey: doors.queryKey });
+    } catch (err) {
+      // Verbatim, as a refusal to make a link is: the server names what to do.
+      setRowErrors((errors) => ({ ...errors, [link.id]: conditionsRefusal(err, t) ?? serverMessage(err) }));
+    } finally {
+      setRowBusy(null);
     }
   };
 
@@ -414,6 +455,11 @@ const LinkSection: React.FC<{
           </p>
           <p className="mt-1 text-sm text-gray-700">{t('grantLink.issued.youSend')}</p>
           {issued.asksAgain && <p className="mt-1 text-sm text-gray-700">{t('personLink.asksAgain')}</p>}
+          {/* Made while every account is connected: it is their page, and a
+              connection that stops is asked for by the link itself (§8.4). */}
+          {issued.asksNothing && (
+            <p className="mt-1 text-sm text-gray-700">{t('personLink.one.asksNothing', { name: one?.name ?? '' })}</p>
+          )}
           {/* A new link is the member's act, and asks again for what the
               person stopped themselves (0176 §8.4): said here, while they
               can still decide not to send it. */}
@@ -457,17 +503,41 @@ const LinkSection: React.FC<{
                   </span>
                 </div>
                 {link.state === 'live' && (
-                  <button
-                    type="button"
-                    onClick={() => revoke(link)}
-                    className={`px-3 py-1.5 text-sm font-medium rounded-lg ${
-                      armedRevoke === link.id
-                        ? 'bg-red-600 text-white hover:bg-red-700'
-                        : 'text-red-700 hover:bg-red-50'
-                    }`}
-                  >
-                    {armedRevoke === link.id ? t('grantLink.revokeArmed') : t('grantLink.revoke')}
-                  </button>
+                  <div className="flex flex-wrap items-center justify-end gap-1">
+                    {/* The one link only: it asks again on the address the
+                        person has, and its page can be given more time. */}
+                    {link.purpose === 'one' && doors.askAgain && (
+                      <button
+                        type="button"
+                        onClick={() => press(link, 'askAgain')}
+                        disabled={rowBusy === link.id}
+                        className="px-3 py-1.5 text-sm font-medium rounded-lg text-blue-800 hover:bg-blue-50 disabled:opacity-50"
+                      >
+                        {t('personLink.one.askAgain')}
+                      </button>
+                    )}
+                    {link.purpose === 'one' && doors.extend && (
+                      <button
+                        type="button"
+                        onClick={() => press(link, 'extend')}
+                        disabled={rowBusy === link.id}
+                        className="px-3 py-1.5 text-sm font-medium rounded-lg text-blue-800 hover:bg-blue-50 disabled:opacity-50"
+                      >
+                        {t('personLink.one.extend')}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => revoke(link)}
+                      className={`px-3 py-1.5 text-sm font-medium rounded-lg ${
+                        armedRevoke === link.id
+                          ? 'bg-red-600 text-white hover:bg-red-700'
+                          : 'text-red-700 hover:bg-red-50'
+                      }`}
+                    >
+                      {armedRevoke === link.id ? t('grantLink.revokeArmed') : t('grantLink.revoke')}
+                    </button>
+                  </div>
                 )}
               </div>
               <p className="mt-1 text-sm text-gray-600">
@@ -486,6 +556,13 @@ const LinkSection: React.FC<{
               </p>
               {link.state === 'expired' && (
                 <p className="mt-1 text-sm text-yellow-900">{t(words.expiredNudge)}</p>
+              )}
+              {/* Always there for a row that can be pressed, so a screen
+                  reader hears what the press came to when it fills. */}
+              {link.purpose === 'one' && link.state === 'live' && (
+                <p role="status" className={rowSaid[link.id] ? 'mt-1 text-sm text-gray-900' : 'sr-only'}>
+                  {rowSaid[link.id] ?? ''}
+                </p>
               )}
               {rowErrors[link.id] && (
                 <p className="mt-1 text-sm text-amber-800">{rowErrors[link.id]}</p>
@@ -693,6 +770,8 @@ export const PersonGrantLinkSection: React.FC<{
   const doors: LinkDoors = {
     ...personDoors(personId),
     issue: (_purpose, expiryDays) => personLinkApi.issue(personId, 'one', expiryDays, { voice: spoken }),
+    askAgain: (linkId) => personLinkApi.askAgain(personId, linkId),
+    extend: (linkId) => personLinkApi.extend(personId, linkId),
   };
 
   // Your name and your number, before the link that shows them is made: a

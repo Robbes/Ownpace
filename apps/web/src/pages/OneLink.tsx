@@ -49,6 +49,7 @@ const OneLink: React.FC<{ readonly half?: 'progress' }> = ({ half }) => {
   });
   const person = view.data && isPersonView(view.data) ? view.data : null;
   const waiting = person?.asks?.accounts ?? 0;
+  const again = person?.asks?.again ?? 0;
   // The last account was connected on the steps themselves: the page is the
   // person's own from that moment, while it reads itself again.
   const [connectedHere, setConnectedHere] = React.useState(false);
@@ -58,8 +59,8 @@ const OneLink: React.FC<{ readonly half?: 'progress' }> = ({ half }) => {
   }, [queryClient, link]);
 
   const ways = React.useMemo<OneLinkWays | null>(
-    () => (link ? { link, waiting: connectedHere ? 0 : waiting, allConnected } : null),
-    [link, waiting, connectedHere, allConnected],
+    () => (link ? { link, waiting: connectedHere ? 0 : waiting, again: connectedHere ? 0 : again, allConnected } : null),
+    [link, waiting, again, connectedHere, allConnected],
   );
   const asks = half !== 'progress' && !connectedHere && waiting > 0;
   return <OneLinkContext.Provider value={ways}>{asks ? <Grant /> : <View />}</OneLinkContext.Provider>;

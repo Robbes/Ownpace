@@ -591,7 +591,7 @@ describe('a migration that stopped until somebody acts', () => {
   it('writes a name as it is, whatever it looks like', () => {
     const body = said([{ ...google, wayBack: 'new_grant_link', linkFor: '$& de Vries' }], 'nl');
     expect(body).toContain('$& de Vries heeft dit account zelf verbonden.');
-    expect(body).toContain('Zodra $& de Vries de link heeft gebruikt, gaat de migratie verder waar die was gebleven.');
+    expect(body).toContain('Zodra $& de Vries het account opnieuw heeft verbonden, gaat de migratie verder waar die was gebleven.');
     expect(body).not.toContain('{person}');
   });
 });

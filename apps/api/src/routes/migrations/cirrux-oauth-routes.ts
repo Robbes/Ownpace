@@ -342,7 +342,7 @@ router.get('/cirrux/callback', async (req: Request, res: Response) => {
         const closure = await readOrganisationClosure(db, tenantId);
         if (closure) return organisationClosedRefusal(closure);
         // A person connected this account themselves (D6): their Drive is
-        // theirs to change, through a new grant link.
+        // theirs to change, through their own link.
         return rotationRefusal(db, tenantId, connectionId);
       },
       // The audit line, in the grant's own transaction: new access, by whom, on which account.

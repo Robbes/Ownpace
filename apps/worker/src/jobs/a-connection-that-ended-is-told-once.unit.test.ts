@@ -334,7 +334,7 @@ describe('what brings each account back', () => {
     expect(sent[0]!.message.body).toContain('press Connect Cirrux Drive on this account');
   });
 
-  it('is a new grant link where the person gave the access themselves, and links their page', async () => {
+  it('is their own link where the person gave the access themselves, and links their page', async () => {
     // Their sign-in is the migration's own; a Reconnect on Accounts would not renew it.
     vi.stubEnv('OWNPACE_STAGE', 'alpha');
     await q('UPDATE connection SET secret_ref = NULL WHERE id = $1', [GMAIL]);
@@ -342,13 +342,13 @@ describe('what brings each account back', () => {
     await failingPass(ANNA_GMAIL, 'job-1', [], SIGNED_OUT);
     expect(sent[0]!.message.body).toContain('Google ends a connection after about seven days');
     expect(sent[0]!.message.body).toContain(
-      'Anna Jansen connected this account themselves. Make them a new grant link on their page in the app, and send it to them.',
+      'Anna Jansen connected this account themselves. Tell Anna Jansen to open their own link and connect it again there. If that does not work, make them a new link on their page in the app.',
     );
     expect(sent[0]!.message.body).toContain(`${WEB}/people/${ANNA}`);
     expect(sent[0]!.message.body).not.toContain('press Reconnect');
   });
 
-  it('is a new grant link too for a destination the person connected themselves', async () => {
+  it('is their own link too for a destination the person connected themselves', async () => {
     await q(
       `INSERT INTO person_granted_connection (connection_id, tenant_id, person_id) VALUES ($1,$2,$3)`,
       [CIRRUX, TENANT, ANNA],

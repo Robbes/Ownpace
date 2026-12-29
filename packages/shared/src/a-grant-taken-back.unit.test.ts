@@ -41,12 +41,12 @@ describe('what the owner is told', () => {
     expect(refusal.fields).toEqual([]);
     expect(refusal.en).toBe(
       'The person being migrated withdrew their permission on 2026-09-24, so nothing reads ' +
-        'their account. Send them a new grant link if they agree to continue.',
+        'their account. If they agree to continue, ask them again through their link, or send them a new one.',
     );
     expect(refusal.nl).toBe(
       'De persoon van wie het account is, heeft op 2026-09-24 de toegang ingetrokken, dus er wordt ' +
-        'niets meer uit het account gelezen. Stuur een nieuwe toegangslink als die persoon ' +
-        'akkoord is om verder te gaan.',
+        'niets meer uit het account gelezen. Is die persoon akkoord om verder te gaan? ' +
+        'Vraag het dan opnieuw via de link van die persoon, of stuur een nieuwe.',
     );
   });
 });

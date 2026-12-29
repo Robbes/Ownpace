@@ -934,12 +934,16 @@ function canChange(view: MigrationViewPayload | PersonViewPayload): boolean {
  *
  * 1. A connection needs renewing, a row's last failure being `auth_expired`:
  *    the person's own account, or a destination they connected themselves.
- *    It does not say there is nothing to do.
+ *    It does not say there is nothing to do. Under the one link, while the
+ *    link asks again for an account (`mendedHere`), it says the connection
+ *    is mended on this page; elsewhere, that whoever sent it can send a new
+ *    link (workplan 0176 §8.4).
  * 2. Every migration on the page is held by a stop.
  * 3. Otherwise nothing is needed, which is true while a migration waits for
  *    the member's Start too.
  */
-function firstLineOf(view: MigrationViewPayload | PersonViewPayload, t: T, locale: Locale): string {
+function firstLineOf(view: MigrationViewPayload | PersonViewPayload, t: T, locale: Locale, mendedHere = false): string {
+  const renew = mendedHere ? 'view.person.first.renewHere' : 'view.person.first.renew';
   const theirs = new Set((isPersonView(view) ? (view.destinations ?? []) : []).map((d) => d.provider));
   // Whoever sent the link (0176 T6): the member's name on a person's page.
   const who = isPersonView(view) ? whoSent(view) : view.organisation;
@@ -950,11 +954,11 @@ function firstLineOf(view: MigrationViewPayload | PersonViewPayload, t: T, local
       if (row.lastErrorCategory !== 'auth_expired') continue;
       if (row.failedSide === 'target') {
         if (r.to && theirs.has(r.to)) {
-          return t('view.person.first.renew', { provider: providerName(r.to, 'target', locale), who });
+          return t(renew, { provider: providerName(r.to, 'target', locale), who });
         }
         continue;
       }
-      return t('view.person.first.renew', { provider: providerName(r.from, 'source', locale), who });
+      return t(renew, { provider: providerName(r.from, 'source', locale), who });
     }
   }
   if (readings.length > 0 && readings.every((r) => r.held)) return t('view.person.first.stopped');
@@ -991,6 +995,10 @@ const PersonProgress: React.FC<{
   // account of theirs is not in the list.
   const oneLink = React.useContext(OneLinkContext);
   const waiting = oneLink?.waiting ?? 0;
+  // Each one that waits was connected before: a connection that stopped by
+  // itself, or one a member asked for again (§8.4). The page then says
+  // *again*; with one never connected among them it says the plain words.
+  const allAgain = waiting > 0 && (oneLink?.again ?? 0) >= waiting;
   return (
     <>
       {oneLink && waiting > 0 && (
@@ -998,11 +1006,23 @@ const PersonProgress: React.FC<{
         // high, outlined. It is a link, since it goes to another address.
         <div data-to-asking className="mt-4">
           <p className={LOOK.sentence}>
-            {waiting === 1 ? t('view.person.waiting.one') : t('view.person.waiting', { n: String(waiting) })}
+            {allAgain
+              ? waiting === 1
+                ? t('view.person.again.one')
+                : t('view.person.again', { n: String(waiting) })
+              : waiting === 1
+                ? t('view.person.waiting.one')
+                : t('view.person.waiting', { n: String(waiting) })}
           </p>
           <p className="mt-3">
             <Link className={MAIN_OUTLINED} to={ONE_LINK.page(oneLink.link)}>
-              {waiting === 1 ? t('view.person.connect.one') : t('view.person.connect')}
+              {allAgain
+                ? waiting === 1
+                  ? t('view.person.connectAgain.one')
+                  : t('view.person.connectAgain')
+                : waiting === 1
+                  ? t('view.person.connect.one')
+                  : t('view.person.connect')}
             </Link>
           </p>
         </div>
@@ -1144,6 +1164,10 @@ const ViewPage: React.FC<{
   const data = refused ? undefined : view.data;
   const person = data && isPersonView(data) ? data : null;
   const one = data && !isPersonView(data) ? data : null;
+  // Under the one link, while it asks again for an account, a connection
+  // that stopped is mended on this page, and the first line says so (§8.4).
+  const underTheOneLink = React.useContext(OneLinkContext);
+  const oneLinkAsksAgain = (underTheOneLink?.again ?? 0) > 0;
   // A migration's own page names its organisation, as its `who` below does.
   const stopped = useStoppedSentence(one ? stoppedOf(one.grant) : null, one?.from, one?.organisation);
   const moved = one?.domains.reduce((sum, d) => sum + d.bytesTransferred, 0) ?? 0;
@@ -1320,7 +1344,11 @@ const ViewPage: React.FC<{
         </h1>
 
         {/* First, whether anything is needed (§10): the line right under the title. */}
-        {data && <p className="mt-4 text-lg font-medium text-gray-900">{firstLineOf(data, t, locale)}</p>}
+        {data && (
+          <p className="mt-4 text-lg font-medium text-gray-900">
+            {firstLineOf(data, t, locale, oneLinkAsksAgain)}
+          </p>
+        )}
 
         {view.isPending && (
           <p role="status" className={`mt-4 ${LOOK.quiet}`}>
