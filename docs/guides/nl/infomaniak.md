@@ -1,19 +1,72 @@
 # Infomaniak — mail, agenda's, contacten en taken in één account
 
+Verbindt u één Infomaniak-account? Dan staat wat u nodig hebt in de eerste vijf delen. Daarna volgt de rest.
+
+## Wat u nodig hebt {#before}
+
+Infomaniak heeft twee aanmeldingen. De ene is voor agenda's, contacten en taken, de andere voor mail.
+
+- Uw synchronisatiegebruikersnaam. Die is kort, zoals AB12345, en is niet uw e-mailadres.
+- Het wachtwoord daarbij. Met verificatie in twee stappen is dat een app-wachtwoord, anders uw Infomaniak-wachtwoord.
+- Gaat er mail mee? Dan ook het adres van de mailbox, en een wachtwoord voor dat adres.
+
+[Wat u bij Infomaniak ziet](#at-the-provider) zegt waar u ze vindt.
+
+Is het account van iemand anders? Lees dan [Als het account van iemand anders is](#somebody-else).
+
+## Wat u aanklikt {#press}
+
+1. Ga naar **Accounts** en druk op **Account toevoegen**.
+2. Kies **Bestemmingen**, en dan de kaart **Infomaniak**.
+3. Vul **Gebruikersnaam** en **Wachtwoord** in, van de synchronisatie.
+4. Gaat er mail mee? Vul dan ook **Adres van de mailbox** en **Wachtwoord van de mailbox** in.
+5. Druk op **Toevoegen en testen**.
+
+De servers zijn al ingevuld. Laat ze staan.
+
+Start u een migratie? Kies dan **Infomaniak toevoegen** bij **Waar gaat het naartoe?**. Daar staat hetzelfde formulier.
+
+## Wat u bij Infomaniak ziet {#at-the-provider}
+
+Infomaniak heeft geen knop om toestemming te geven. U haalt de gegevens daar zelf op.
+
+- De gebruikersnaam staat op [config.infomaniak.com](https://config.infomaniak.com). Kies een ander apparaat dan iOS, dan **Contacts** of **Calendars**, en open het tabblad voor handmatige synchronisatie.
+- Een app-wachtwoord maakt u in de Manager, onder **Application passwords**. Infomaniak toont het één keer.
+- Het wachtwoord van de mailbox maakt u ook in de Manager. Kies **Mail Service**, het domein, het adres, het tabblad **Devices** en dan **Add a device**. Kies **No user**. Ook dit toont Infomaniak één keer.
+
+## Als het niet lukt {#if-it-fails}
+
+- De test weigert de aanmelding bij agenda's of contacten. Controleer dat de gebruikersnaam de korte is, en niet uw e-mailadres.
+- De test weigert de aanmelding bij e-mail. Een app-wachtwoord werkt niet voor mail, en uw Infomaniak-wachtwoord ook niet. Gebruik het wachtwoord van het tabblad **Devices**.
+- U vulde maar één vak van de mailbox in. Vul beide in, of geen.
+- De test meldt iets anders. [Als de test iets meldt](#when-test-says) zegt meer.
+
+Komt u er niet uit? Druk in het menu op **Een probleem melden**.
+
+## Stoppen {#leaving}
+
+Verwijder het account op de pagina **Accounts**. Dan is de kopie van beide aanmeldingen bij Ownpace weg.
+
+Bij Infomaniak blijven de wachtwoorden geldig. Trek ze daar in, waar u ze maakte. Gebruikte u uw Infomaniak-wachtwoord zelf? Wijzig het dan.
+
+Een migratie verwijdert u onder **Migraties**. Wat al gekopieerd is, blijft bij Infomaniak staan.
+
+## Verbinden {#connect}
+
 De kaart **Infomaniak** is één account bij Infomaniak: mail, agenda's, contacten en takenlijsten. Bestanden horen er niet bij: kDrive is via WebDAV bereikbaar op een eigen adres voor elke drive, dat Infomaniak niet bij elk abonnement aanbiedt, en deze dienst schrijft er nog niet naartoe. Deze dienst meldt zich aan met twee aanmeldingen, omdat mail bij Infomaniak een eigen aanmelding heeft; er is geen knop om toestemming te geven.
 
 De servers en aanmeldingen hieronder zijn de servers en aanmeldingen die Infomaniak beschrijft op zijn helppagina's, gelezen op 19 november 2026: [de mailinstellingen](https://www.infomaniak.com/fr/support/faq/2427/synchroniser-les-e-mails-sur-tous-vos-equipements), [een wachtwoord voor een mailadres](https://www.infomaniak.com/fr/support/faq/1321/ajouter-un-appareil-creer-un-mot-de-passe-mail-depuis-le-service-mail), [app-wachtwoorden](https://www.infomaniak.com/fr/support/faq/2855/gerer-les-mots-de-passe-dapplication) en [agenda's en contacten](https://www.infomaniak.com/fr/support/faq/1544/synchroniser-contacts-calendar-apps-ios-manuellement-en-carddavcaldav). Die links gaan naar de Franse pagina's. Infomaniak biedt dezelfde pagina's in het Engels aan, en de Nederlandse versie toont de Engelse tekst; de namen van schermen en knoppen van Infomaniak staan hieronder zoals de Engelse pagina's ze schrijven.
 
-## Wat u nodig hebt {#before}
+### Infomaniak {#infomaniak}
+
+Verbindt u dit account voor het eerst? Begin dan bij [Wat u nodig hebt](#before).
+
+Wat u klaarzet, in meer woorden:
 
 - Een Infomaniak-account, met het mailadres waar de mail naartoe gaat, en ruimte voor wat eraan komt. Deze dienst maakt zelf geen accounts aan.
 - De synchronisatie-aanmelding van het account, voor agenda's, contacten en taken. De agenda's en contacten van Infomaniak horen bij uw Infomaniak-account, niet bij een mailadres. De gebruikersnaam is kort, zoals AB12345: open [config.infomaniak.com](https://config.infomaniak.com), kies een ander apparaat dan iOS, zoals Linux, daarna **Contacts** of **Calendars**, en open het tabblad voor handmatige synchronisatie; daar staat hij. Het wachtwoord is een app-wachtwoord als verificatie in twee stappen aanstaat: druk in de Manager onder **Application passwords** op **Generate an application password** en kopieer het, want het wordt één keer getoond. Zonder verificatie in twee stappen is het uw Infomaniak-wachtwoord.
 - De eigen aanmelding van de mailbox, als er mail meegaat. Mail meldt zich bij Infomaniak apart aan, met het volledige e-mailadres en een wachtwoord dat voor dat adres is gemaakt; een app-wachtwoord werkt niet voor mail. In de Manager: **Mail Service**, het domein, het adres, het tabblad **Devices**, daarna **Add a device**, en kies **No user**. Infomaniak toont het wachtwoord één keer, minstens 16 tekens lang, dus kopieer het meteen; u kunt het daar later wijzigen. Voor een my kSuite-adres verwijst de pagina van Infomaniak hiervoor naar [een andere handleiding](https://faq.infomaniak.com/2904).
 - De keuze of er ook mail meegaat. Alleen dan zijn de mailserver en de aanmelding van de mailbox nodig; agenda's, contacten en taken hebben ze geen van beide nodig.
-
-## Verbinden {#connect}
-
-### Infomaniak {#infomaniak}
 
 Kies bij **Waar gaat het naartoe?** **Infomaniak toevoegen** onder **Een nieuw account**, in elke rij waarvan de gegevens daarheen gaan: e-mail, agenda's, contacten of taken. Eén formulier voegt het account voor allemaal toe. De servers zijn al ingevuld, ingeklapt onder **Serverinstellingen (ingevuld voor Infomaniak)**, met de regel **Vooraf ingevuld met de gepubliceerde instellingen van Infomaniak, gelezen op …. Testen controleert ze.** Het zijn de waarden die Infomaniak publiceert, niet gemeten waarden: de test meet ze.
 
@@ -59,9 +112,3 @@ Wat Infomaniak zelf antwoordt, toont deze dienst woordelijk, in de taal van de s
 - **E-mail** met daarachter **Bij dit account staat geen adres van een mailserver**: het account is bewaard zonder **Mailserver**. Een account dat zonder **Mailserver** is bewaard, omvat geen mail, en een migratie met **E-mail** aangevinkt mislukt erop zodra die loopt, met **This infomaniak connection stores no mail server, so its mail face cannot be built**. Verwijder die migratie onder **Migraties**, daarna het account onder **Accounts**, en begin opnieuw met de **Mailserver** ingevuld. Agenda's, contacten en taken hebben geen mailserver nodig, dus een migratie zonder **E-mail** kan op dat account blijven.
 - **Geen antwoord binnen 20 seconden.** De test zegt dat.
 - **Een mislukte test begint opnieuw.** **Opnieuw proberen** haalt het account weg dat de mislukte test bewaarde en opent het formulier weer met wat u typte, zodat verbeterde servers en poorten getest worden zoals getypt. Verwijder op de pagina **Accounts** het account dat mislukte, en voeg het opnieuw toe. Klopte alleen de gebruikersnaam niet? Druk daar dan op **Inloggegevens vervangen**, en vul de juiste in met het wachtwoord erbij. Dat kan zolang er nog niets is gekopieerd.
-
-## Stoppen {#leaving}
-
-- Een migratie verwijdert u onder **Migraties**. De bevestiging zegt wat dat doet: **Dit verwijdert alleen de instellingen en de registratie van de migratie uit Ownpace. In het oude en het nieuwe account verandert niets.** Wat al gekopieerd is, blijft bij Infomaniak staan.
-- Een account verwijdert u onder **Accounts** met **Verwijderen**. Daarmee verdwijnt de kopie van beide aanmeldingen bij deze dienst. De wachtwoorden zelf blijven bij Infomaniak geldig, en het scherm zegt dat ook: **Wij hebben onze kopie verwijderd; deze aanbieder biedt geen manier om intrekking door ons te forceren.**
-- Trek ze daarom bij Infomaniak in, elk apart: het app-wachtwoord in de Manager onder **Application passwords**, en het wachtwoord van de mailbox op het tabblad **Devices** van het adres. De andere apparaten van het adres blijven werken. Staat verificatie in twee stappen uit, dan was de synchronisatie-aanmelding uw Infomaniak-wachtwoord zelf: wijzig het om die te beëindigen.

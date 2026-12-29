@@ -1,19 +1,72 @@
 # Infomaniak — mail, calendars, contacts and tasks in one account
 
+Connecting one Infomaniak account? What you need is in the first five parts. The rest follows.
+
+## What you need {#before}
+
+Infomaniak has two sign-ins. One is for calendars, contacts and tasks, the other for mail.
+
+- Your sync username. It is short, such as AB12345, and is not your email address.
+- Its password. With two-step validation on, that is an application password. Otherwise it is your Infomaniak password.
+- Does mail move too? Then also the mailbox's address, and a password made for that address.
+
+[What you will see at Infomaniak](#at-the-provider) says where to find them.
+
+Is the account somebody else's? Then read [If the account is somebody else's](#somebody-else).
+
+## What you press {#press}
+
+1. Go to **Accounts** and press **Add an account**.
+2. Choose **Destinations**, and then the **Infomaniak** card.
+3. Fill in **Username** and **Password**, those of the sync sign-in.
+4. Does mail move too? Then fill in **Mailbox address** and **Mailbox password** as well.
+5. Press **Add and test**.
+
+The servers are filled in already. Leave them as they are.
+
+Starting a migration? Then choose **Add Infomaniak** on **Where does it go?**. The same form is there.
+
+## What you will see at Infomaniak {#at-the-provider}
+
+Infomaniak has no button to give permission. You fetch the details there yourself.
+
+- The username is at [config.infomaniak.com](https://config.infomaniak.com). Choose a device other than iOS, then **Contacts** or **Calendars**, and open the manual synchronisation tab.
+- You make an application password in the Manager, under **Application passwords**. Infomaniak shows it once.
+- You make the mailbox's password in the Manager too. Choose **Mail Service**, the domain, the address, its **Devices** tab and then **Add a device**. Choose **No user**. Infomaniak shows this once as well.
+
+## If it does not work {#if-it-fails}
+
+- The test refuses the sign-in for calendars or contacts. Check that the username is the short one, and not your email address.
+- The test refuses the sign-in for email. An application password does not work for mail, and neither does your Infomaniak password. Use the password from the **Devices** tab.
+- You filled in only one mailbox box. Fill in both, or neither.
+- The test reports something else. [When the test reports a problem](#when-test-says) says more.
+
+Still stuck? Press **Report a problem** in the menu.
+
+## Stopping {#leaving}
+
+Delete the account on the **Accounts** page. Then the copy of both sign-ins at Ownpace is gone.
+
+At Infomaniak the passwords stay valid. Revoke each of them there, where you made it. Did you use your Infomaniak password itself? Then change it.
+
+A migration is deleted under **Migrations**. What was already copied stays at Infomaniak.
+
+## Connecting {#connect}
+
 The **Infomaniak** card is one account at Infomaniak: mail, calendars, contacts and task lists. Files are not among them: kDrive is reached over WebDAV at an address of its own for each drive, which Infomaniak does not offer on every plan, and this service does not write to it yet. This service signs in with two logins, because Infomaniak gives mail a login of its own; there is no consent button.
 
 The servers and logins below are the ones Infomaniak describes on its help pages, read on 19 November 2026: [the mail settings](https://www.infomaniak.com/fr/support/faq/2427/synchroniser-les-e-mails-sur-tous-vos-equipements), [a password for a mail address](https://www.infomaniak.com/fr/support/faq/1321/ajouter-un-appareil-creer-un-mot-de-passe-mail-depuis-le-service-mail), [application passwords](https://www.infomaniak.com/fr/support/faq/2855/gerer-les-mots-de-passe-dapplication) and [calendars and contacts](https://www.infomaniak.com/fr/support/faq/1544/synchroniser-contacts-calendar-apps-ios-manuellement-en-carddavcaldav). Those links are to the French pages; Infomaniak offers the same pages in English, and the names of its screens and buttons below are the ones its English pages use.
 
-## What you need {#before}
+### Infomaniak {#infomaniak}
+
+Connecting this account for the first time? Then start at [What you need](#before).
+
+What to have ready, in more words:
 
 - An Infomaniak account, with the mail address the mail goes to, and room for what is coming. This service creates no accounts.
 - The account's sync login, for calendars, contacts and tasks. Infomaniak's calendars and contacts belong to your Infomaniak account, not to a mail address. The username is short, such as AB12345: open [config.infomaniak.com](https://config.infomaniak.com), choose a device other than iOS, such as Linux, then **Contacts** or **Calendars**, and open the manual synchronisation tab, which shows it. The password is an application password when two-step validation is on: in the Manager, under **Application passwords**, press **Generate an application password** and copy it, because it is shown once. Without two-step validation, it is your Infomaniak password.
 - The mailbox's own login, if mail moves. Mail at Infomaniak signs in apart, with the full email address and a password made for that address; an application password does not work for mail. In the Manager: **Mail Service**, the domain, the address, its **Devices** tab, then **Add a device**, and choose **No user**. Infomaniak shows the password once, at least 16 characters long, so copy it at once; you can change it there later. For a my kSuite address, Infomaniak's page sends you to [another of its guides](https://faq.infomaniak.com/2904) for this.
 - Whether mail moves too. Only then are the mail server and the mailbox's login needed; calendars, contacts and tasks need neither.
-
-## Connecting {#connect}
-
-### Infomaniak {#infomaniak}
 
 On **Where does it go?**, choose **Add Infomaniak** under **A new account**, in each row whose data goes there: email, calendars, contacts or tasks. One form adds the account for all of them. Its servers are filled in already, folded under **Server settings (filled in for Infomaniak)**, with the line **Pre-filled from Infomaniak’s published settings, read …. Test checks them.** They are the values Infomaniak publishes, not measured ones: the test measures them.
 
@@ -59,9 +112,3 @@ What Infomaniak itself answers, this service shows word for word, in the server'
 - **Email** followed by **This account stores no mail server address**: the account was saved without a **Mail server**. An account saved without it carries no mail, and a migration with **Email** ticked on it fails when it runs, with **This infomaniak connection stores no mail server, so its mail face cannot be built**. Delete that migration under **Migrations**, then the account under **Accounts**, and start again with the **Mail server** filled in. Calendars, contacts and tasks need no mail server, so a migration without **Email** can stay on that account.
 - **No answer within 20 seconds.** The test says so.
 - **A failed test starts afresh.** **Try again** takes away the account the failed test saved and opens the form again with what you typed, so corrected servers and ports are tested as typed. On the **Accounts** page, delete the account that failed and add it again. Was only the user name wrong? Then press **Replace credentials** there, and fill in the right one with its password. That is possible while nothing has been copied.
-
-## Stopping {#leaving}
-
-- A migration is deleted under **Migrations**. The confirmation says what that does: **This removes only the migration’s settings and record from Ownpace. Nothing in the old account or the new account is touched.** What was already copied stays at Infomaniak.
-- An account is deleted under **Accounts**, with **Delete**. That deletes this service's copy of both logins. The passwords themselves stay valid at Infomaniak, and the screen says so too: **We deleted our copy; this provider has no revocation we can trigger.**
-- So revoke them at Infomaniak, each on its own: the application password in the Manager under **Application passwords**, and the mailbox's password on the address's **Devices** tab. The address's other devices keep working. If two-step validation is off, the sync login was your Infomaniak password itself: change it to end it.

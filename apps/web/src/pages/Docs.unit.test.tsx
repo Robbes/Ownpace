@@ -946,7 +946,15 @@ describe('every served guide keeps its shape (0148 T6 (a) and (b))', () => {
    * guides join this list as their first screen is written, and
    * `a-guide-for-every-card.unit.test.tsx` holds what that screen is.
    */
-  const OPENS_WITH_A_FIRST_SCREEN: ReadonlySet<string> = new Set(['google', 'microsoft', 'apple']);
+  const OPENS_WITH_A_FIRST_SCREEN: ReadonlySet<string> = new Set([
+    'google',
+    'microsoft',
+    'apple',
+    'soverin',
+    'infomaniak',
+    'nextcloud',
+    'cirrux',
+  ]);
   it.each(PROVIDER_GUIDES)('%s: the outline, in order, with its ids', (key) => {
     const ids = linesOutsideFences(SOURCES[key]!)
       .map((line) => /^## .*\{#([\w-]+)\}\s*$/.exec(line)?.[1])

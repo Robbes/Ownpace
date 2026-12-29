@@ -1,14 +1,58 @@
 # Nextcloud — agenda's, contacten, bestanden en taken in één account
 
-De kaart **Nextcloud** is één account voor wat een Nextcloud bewaart: agenda's, contacten, bestanden en takenlijsten. Mail hoort daar niet bij. Een Nextcloud is geen mailserver, dus uw mail staat ergens anders; mail gaat naar een IMAP- of JMAP-account, in een eigen migratie ([de IMAP-handleiding](imap.md), [de JMAP-handleiding](jmap.md)). Deze dienst meldt zich aan met uw gebruikersnaam en een app-wachtwoord; er is geen knop om toestemming te geven.
+Verbindt u één Nextcloud-account? Dan staat wat u nodig hebt in de eerste vijf delen. Daarna volgt de rest.
 
 ## Wat u nodig hebt {#before}
 
-- Een account op de Nextcloud dat al bestaat, met genoeg ruimte voor wat eraan komt. Deze dienst maakt zelf geen accounts aan.
-- Het adres waarop u Nextcloud opent in de browser, zoals `https://cloud.example.com`.
-- Een [app-wachtwoord](#app-password) voor dat account.
+- Het adres waarop u Nextcloud in de browser opent.
+- Uw gebruikersnaam bij die Nextcloud.
+- Een app-wachtwoord. Dat maakt u zelf in Nextcloud, en [Wat u bij Nextcloud ziet](#at-the-provider) zegt hoe.
+
+Mail hoort niet bij een Nextcloud. Die gaat naar een ander account, in een eigen migratie.
+
+Is het account van iemand anders? Lees dan [Als het account van iemand anders is](#somebody-else).
+
+## Wat u aanklikt {#press}
+
+1. Ga naar **Accounts** en druk op **Account toevoegen**.
+2. Kies **Bestemmingen**, en dan de kaart **Nextcloud**.
+3. Vul onder **DAV-basis-URL** het adres van uw Nextcloud in, met /remote.php/dav erachter.
+4. Vul **Gebruikersnaam** in, en plak onder **Wachtwoord** het app-wachtwoord.
+5. Druk op **Toevoegen en testen**.
+
+De test schrijft niets, en zegt wat het account omvat.
+
+Start u een migratie? Kies dan **Nextcloud toevoegen** bij **Waar gaat het naartoe?**. Daar vult u alleen het adres in waarop u Nextcloud opent.
+
+## Wat u bij Nextcloud ziet {#at-the-provider}
+
+Nextcloud heeft geen knop om toestemming te geven. U maakt daarom zelf een wachtwoord dat alleen voor Ownpace is.
+
+1. Open uw Nextcloud in de browser.
+2. Ga naar **Instellingen**, dan **Beveiliging**, dan **Apparaten & sessies**.
+3. Typ bij **App naam** een naam die u later herkent, zoals Ownpace.
+4. Druk op **Creëer een nieuw app wachtwoord**, en kopieer het wachtwoord dat Nextcloud toont.
+
+## Als het niet lukt {#if-it-fails}
+
+- De test zegt dat de server de inloggegevens niet accepteerde. Controleer de gebruikersnaam en het wachtwoord. Is het app-wachtwoord ingetrokken? Maak dan een nieuw.
+- De test zegt dat de server antwoordde met een getal, zoals 404. Dan klopt het adres niet. Het moet eindigen op /remote.php/dav.
+- Er komt geen antwoord. De test wacht twintig seconden en zegt het dan. Probeer het opnieuw.
+- De test meldt iets anders. [Als de test iets meldt](#when-test-says) zegt meer.
+
+Komt u er niet uit? Druk in het menu op **Een probleem melden**.
+
+## Stoppen {#leaving}
+
+Trek het app-wachtwoord in bij Nextcloud, waar u het maakte. Dat is onder **Instellingen**, **Beveiliging**, **Apparaten & sessies**. Uw eigen wachtwoord blijft zoals het is.
+
+Verwijder het account ook op de pagina **Accounts**. Dan is de kopie bij Ownpace weg.
+
+Een migratie verwijdert u onder **Migraties**. Wat al gekopieerd is, blijft in uw Nextcloud staan.
 
 ## Verbinden {#connect}
+
+De kaart **Nextcloud** is één account voor wat een Nextcloud bewaart: agenda's, contacten, bestanden en takenlijsten. Mail hoort daar niet bij. Een Nextcloud is geen mailserver, dus uw mail staat ergens anders; mail gaat naar een IMAP- of JMAP-account, in een eigen migratie ([de IMAP-handleiding](imap.md), [de JMAP-handleiding](jmap.md)). Deze dienst meldt zich aan met uw gebruikersnaam en een app-wachtwoord; er is geen knop om toestemming te geven.
 
 ### Een app-wachtwoord maken {#app-password}
 
@@ -20,6 +64,14 @@ Gebruik een app-wachtwoord in plaats van het accountwachtwoord zelf: dat kan ing
 4. Druk op **Creëer een nieuw app wachtwoord** en kopieer het wachtwoord dat Nextcloud toont.
 
 ### Nextcloud {#nextcloud}
+
+Verbindt u dit account voor het eerst? Begin dan bij [Wat u nodig hebt](#before).
+
+Wat u klaarzet, in meer woorden:
+
+- Een account op de Nextcloud dat al bestaat, met genoeg ruimte voor wat eraan komt. Deze dienst maakt zelf geen accounts aan.
+- Het adres waarop u Nextcloud opent in de browser, zoals `https://cloud.example.com`.
+- Een [app-wachtwoord](#app-password) voor dat account.
 
 1. Kies bij **Waar gaat het naartoe?** **Nextcloud toevoegen** onder **Een nieuw account**, in elke rij waarvan de gegevens daarheen gaan: agenda's, contacten, bestanden of taken. Eén formulier voegt het account voor allemaal toe.
 2. Vul bij **Het adres van uw Nextcloud** het adres in waarop u Nextcloud opent, zoals `cloud.example.com`. De **DAV-basis-URL** wordt daaruit gemaakt, met `/remote.php/dav` erachter, en staat onder **Serverinstellingen**, waar u hem kunt wijzigen.
@@ -56,9 +108,3 @@ Wat Nextcloud zelf antwoordt, toont deze dienst woordelijk, in de taal van de se
 - **De server antwoordde** met een getal, zoals 404: het adres leidt niet naar de DAV-root van uw Nextcloud. Controleer of **DAV-basis-URL** eindigt op `/remote.php/dav`.
 - **Geen antwoord binnen 20 seconden.** De test zegt dat.
 - **Een mislukte test begint opnieuw.** **Opnieuw proberen** haalt het account weg dat de mislukte test bewaarde en opent het formulier weer met wat u typte, zodat een verbeterd adres getest wordt zoals getypt. Verwijder op de pagina **Accounts** het account dat mislukte, en voeg het opnieuw toe. Klopte alleen de gebruikersnaam niet? Druk daar dan op **Inloggegevens vervangen**, en vul de juiste in met het wachtwoord erbij. Dat kan zolang er nog niets is gekopieerd.
-
-## Stoppen {#leaving}
-
-- Een migratie verwijdert u onder **Migraties**. De bevestiging zegt wat dat doet: **Dit verwijdert alleen de instellingen en de registratie van de migratie uit Ownpace. In het oude en het nieuwe account verandert niets.** Wat al gekopieerd is, blijft in uw Nextcloud staan.
-- Een account verwijdert u onder **Accounts** met **Verwijderen**. Daarmee verdwijnt de kopie van het app-wachtwoord bij deze dienst. Het app-wachtwoord zelf blijft bij Nextcloud geldig, en het scherm zegt dat ook: **Wij hebben onze kopie verwijderd; deze aanbieder biedt geen manier om intrekking door ons te forceren.**
-- Trek daarom het app-wachtwoord in bij Nextcloud, onder **Instellingen** → **Beveiliging** → **Apparaten & sessies**, waar u het maakte.

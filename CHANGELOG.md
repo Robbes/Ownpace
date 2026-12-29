@@ -28,6 +28,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   old account*, a report *1 old copies of moved items removed*, and the tick before Start
   *(1 files)*. Each says one as one now. Five lines that wrote *file(s)* or *day(s)* have a
   sentence for one and a sentence for many.
+- **The Soverin, Infomaniak, Nextcloud and Cirrux guides start the same way** (0189 T19). What
+  you need, what you press, where you make or find the password at the provider, what to do
+  when it does not work, and how to stop. No code, and under 400 words.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 
