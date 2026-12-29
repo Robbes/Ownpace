@@ -76,6 +76,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   load again asks the server who you are before it shows anything. What an older version kept
   is removed the first time this one loads. And *Sign out* forgets what you had typed in *Start
   a migration*.
+- **The accessibility statement lists what we know does not work yet** (0189 T17). It said the
+  site and the app do not meet the standard in full, and under *Known gaps* that no problem was
+  known. It lists five now, in English and in Dutch: the site's phone menu and the Escape key,
+  the smaller text of a link made for one migration, one English name in a Dutch report, one
+  table that is too wide on a narrow phone, and text at twice its size on a phone.
 - **Add an account shows what a family needs first** (0189 T12). The page listed fifteen cards,
   sorted by technique, so somebody who looked for their provider met *Via the Graph API*. Five
   cards come first now, and the rest are under *More ways to connect*. One of the five is
