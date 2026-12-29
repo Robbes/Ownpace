@@ -835,6 +835,10 @@ Letters, so that they are not taken for the forty. Tasks: a, b, f, g, j, k and l
 - **h.** A plain *Aanmelden* passes the page's language to the sign-in service, as *Maak uw account aan* did. Under the button: *"U meldt zich aan bij onze aanmeldservice en komt daarna hier terug."*, which a screen reader says with the button.
 - **c.** Each of the six is a row under *Wordt niet gekopieerd*, for its providers and its kind of data: *Instellingen van uw mailbox*, *Kleuren en meldingen van uw agenda*, *Eerdere versies en opmerkingen*, *Losse bestanden die iemand in Drive met u deelt*, *Twee bestanden met dezelfde naam in één map* and *Teammappen in een zakelijke Dropbox*. In the site's sentences where a column of 90 characters holds them. The site's *Leaving…* pages list the same, and its limitations name the rows.
 
+**Built on 2026-12-29, in a pull request of its own: o.** The owner's yes came that day, with the yes to d and e (*"18: yes to each"*, to the three put under one number). The row of T18 says so with its next change.
+
+- **o.** Each of the three texts lists under its *Last updated* line what changed since the launch, by its day, and says that the version is still 1.0: five days in the privacy policy, two in the terms and one in the Alpha conditions, and a line for the list's own day. In both languages. The Dutch says of 2026-12-28 that the word changed in the English text alone. No section changed. The legal README says the rule, an edit in place adds its line in the same change, and `scripts/a-version-the-tester-accepted.unit.test.ts` holds each list to the README's row. Plan 0139's Status has the day, the owner's words and the words pinned.
+
 ## 5. The work, in three steps
 
 The order follows what a tester meets first and what the owner worries about most. Step A is words and small presses, small enough for the next alpha. Step B needs building. Step C is for after the Alpha, or before the first paid month. Inside a step the order is the order of the list. Each task names its findings in §4, and a finding carries its words, its files and its test.

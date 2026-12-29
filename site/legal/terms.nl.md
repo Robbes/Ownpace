@@ -36,13 +36,25 @@
      Still 1.0, edited in place on 2026-12-28 (only the Last updated line: the English says plan
      where it said tier, and the Dutch said pakket all along; workplan 0189 T8; the owner, that
      day: "Yes, site and conditions as well. Keep all on 1.0 though."); the end of terms.md's
-     second comment has why. -->
+     second comment has why.
+     Still 1.0, edited in place on 2026-12-29 (a list under the Laatst bijgewerkt line of what
+     changed since the launch on 2026-12-22: §11 on 2026-12-24, and on 2026-12-28 a word in the
+     English text alone; workplan 0189 T18, small finding o; the owner, that day: "18: yes to
+     each"); the end of terms.md's second comment has why. -->
 
 # Servicevoorwaarden
 
 **Gelden voor:** de **beheerde Ownpace-dienst** op `ownpace.eu`.
 **Versie:** 1.0
-**Laatst bijgewerkt:** 2026-12-28
+**Laatst bijgewerkt:** 2026-12-29
+
+**Wat er is gewijzigd sinds het begin van de Alpha op 2026-12-22.** De versie is nog steeds 1.0.
+
+- **2026-12-24.** §11 zegt dat u uw account ook zelf kunt sluiten, in de app op de pagina
+  *Team*.
+- **2026-12-28.** In de Engelse tekst zeggen §5, §6, §7 en §8 *plan* waar een ander woord voor
+  hetzelfde stond. Deze Nederlandse tekst zei al *pakket*, en is die dag niet gewijzigd.
+- **2026-12-29.** Deze lijst is nieuw. Verder is er niets gewijzigd.
 
 > **Deze voorwaarden gelden niet voor de software.** Ownpace is open source onder de Apache
 > License 2.0, en het zelf draaien valt onder die licentie, niet onder deze voorwaarden. Deze

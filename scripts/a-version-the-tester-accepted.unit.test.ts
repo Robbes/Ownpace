@@ -78,6 +78,22 @@
  * its pin, and the table was left behind. So this guard reads the table too:
  * its *Version* cell is the number and the *Last updated* date of both files,
  * and its row names that date.
+ *
+ * ## Since 2026-12-29, a text that keeps its number says so on its own page
+ *
+ * Between the launch and 2026-12-29 the privacy policy changed under 1.0 on
+ * five days, the terms on two and the Alpha conditions on one. Each time the
+ * owner decided to keep the number, and no page said that anything had changed:
+ * somebody who accepted on the launch day could not see it, or what it was
+ * (workplan 0189, small finding o). Now each text lists, under its *Last
+ * updated* line, the days since the launch on which its words changed, with
+ * what changed. This guard holds that list to the README's row, so that an
+ * edit in place cannot leave it behind: every day the row says the text was
+ * edited in place since the launch is a line of the list, the list names no
+ * other day, the days stand oldest first, both languages name the same ones,
+ * and the newest is the *Last updated* line. A text that takes a new number
+ * starts its list again from that number's first day, and this case is brought
+ * to it in the same change.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -263,13 +279,22 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // §4.4, §5, §9), the sign-in service logs the address of who comes from an invitation too (privacy
   // §4.5), and an owner can close the organisation in the app (Alpha §10, terms §11). Workplan
   // 0139's Status has the day and these words; the Last updated line moved to it in all six files.
+  // ALL SIX RE-PINNED UNDER 1.0 on 2026-12-29, for a list under the Last updated line (workplan
+  // 0189 T18, small finding o). Since the launch the privacy policy had changed under 1.0 on five
+  // days, the terms on two and the Alpha conditions on one, and no page said so. Put to the owner
+  // as three small findings of the review that needed a yes, the third being a dated line of what
+  // changed under the Last updated line of the legal texts, the owner answered: "18: yes to each".
+  // Each text now lists those days there, with what changed, and a line for the list's own day,
+  // in both languages; no section changed. The Last updated line moved to 2026-12-29 in the terms
+  // and the Alpha conditions; the privacy policy's read that day already. Workplan 0139's Status
+  // has the day and these words. The last cases of this file hold each list to the README's row.
   'alpha.md@1.0': {
-    words: '8028b0f65d16dab394297d8ad8a3e38cc64261c0f17f92f3fbffd1ee1fbbad48',
-    kept: { by: 'the owner', on: '2026-12-24', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
+    words: '84d3d0156785d7199eb3e16c5e19c420a121ab7672bc69a4bd10ab994951fc65',
+    kept: { by: 'the owner', on: '2026-12-29', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   'alpha.nl.md@1.0': {
-    words: 'c5b6e59a4ca130b570e7ee20f1e4a29985c323ff9ae7afb2d421f17197bef800',
-    kept: { by: 'the owner', on: '2026-12-24', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
+    words: '7698cb62ecaa75f5a1ba0ab70d1d2b24ef96fb56adcff56aa6066e2cb91d7872',
+    kept: { by: 'the owner', on: '2026-12-29', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   // PRIVACY RE-PINNED UNDER 1.0 AGAIN on 2026-11-25, for alpha.21's gift invitations (workplan
   // 0172; the owner's read of the gift's privacy sentence, verbatim: "ok, I take your advice"):
@@ -335,12 +360,13 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // it was and as proposed, in both languages, to be changed in place under 1.0, and answered:
   // "The privacy policy sentence: ok". The Last updated line moved to 2026-12-29 in both
   // languages. Workplan 0139 has the day and these words.
+  // Re-pinned on 2026-12-29 once more, with the other four (the comment above the alpha pins).
   'privacy.md@1.0': {
-    words: '6702711f247a2de4ebd74ffea60faad24dbc2b5d5a9dea2cec77a79b55d5bd08',
+    words: '730a6088d10213b626244223d66f7b9c9159db5fc8daddc620be134acd4461ce',
     kept: { by: 'the owner', on: '2026-12-29', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   'privacy.nl.md@1.0': {
-    words: '3be88a36225203832bd191bd6b2f137284346f8f6184988d28ed8221b06a1b80',
+    words: 'edd45d8da6ab5883bfd547439641500c1b09f4b51d04607a97f756cdf85c547a',
     kept: { by: 'the owner', on: '2026-12-29', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   // TERMS RE-PINNED UNDER 1.0 on 2026-12-06 (the owner, verbatim: "We have no users yet, so text
@@ -357,13 +383,14 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // Re-pinned on 2026-12-24 with the other four (the comment above the alpha pins).
   // Re-pinned on 2026-12-28 with the privacy policy (the comment above the privacy pins): the
   // English says plan where it said tier, and the Dutch moves only its Last updated line.
+  // Re-pinned on 2026-12-29 with the other four (the comment above the alpha pins).
   'terms.md@1.0': {
-    words: 'fe06a8c45e71bbe1fdcc68904295f7366a607f0568905679563d841cd31cadf9',
-    kept: { by: 'the owner', on: '2026-12-28', where: 'docs/workplans/0189-the-joins-between-the-screens.md' },
+    words: '91cf73bec06d7de3cf97ffaae0593514a9bc1af36d0628031abdf9b47a104cb9',
+    kept: { by: 'the owner', on: '2026-12-29', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   'terms.nl.md@1.0': {
-    words: '28690229137f8d3f60486ba4155e3aa46f5146c3073a38c7098157ab1058b8db',
-    kept: { by: 'the owner', on: '2026-12-28', where: 'docs/workplans/0189-the-joins-between-the-screens.md' },
+    words: '21f61a526b137bb6911f3e6133f33bc1181ea8f4e31db731ee9515c6d5171b6c',
+    kept: { by: 'the owner', on: '2026-12-29', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
 };
 
@@ -437,6 +464,36 @@ function readmeRow(en: string, nl: string): { version: string; stands: string } 
   if (line === undefined) return undefined;
   const [version = '', ...rest] = line.slice(lead.length).split(' | ');
   return { version: version.trim(), stands: rest.join(' | ') };
+}
+
+/** A text between its *Last updated* line and its first section, outside HTML comments: where its list of changes stands. */
+function underTheHeader(file: string): string {
+  const prose = proseOf(file);
+  const header = /^\*\*(?:Last updated|Laatst bijgewerkt):\*\*.*$/m.exec(prose);
+  if (header === null) return '';
+  const rest = prose.slice(header.index + header[0].length);
+  const section = /^## /m.exec(rest);
+  return section === null ? rest : rest.slice(0, section.index);
+}
+
+/** The days a text lists there, one item each (`- **2026-12-24.** ...`), in the order it writes them. */
+const listedDays = (file: string): string[] => [...underTheHeader(file).matchAll(/^- \*\*(\d{4}-\d{2}-\d{2})\.\*\*/gm)].map((m) => m[1]!);
+
+/** The days since the launch on which a README row says its text was edited in place: each once, oldest first. */
+const editedSinceLaunch = (stands: string): string[] =>
+  [...new Set([...stands.matchAll(/\*\*Edited in place(?: again)? on (\d{4}-\d{2}-\d{2})\*\*/g)].map((m) => m[1]!))]
+    .filter((day) => day >= LAUNCH)
+    .sort();
+
+/** What a text's list of changes gets wrong, or nothing. `edited` is what the README's row names, `updated` the *Last updated* line. */
+function listGaps(listed: readonly string[], edited: readonly string[], updated: string | undefined): string[] {
+  const gaps: string[] = [];
+  if (listed.join() !== [...new Set(listed)].sort().join()) gaps.push(`the days are not each once, oldest first: ${listed.join(', ')}`);
+  for (const day of edited) if (!listed.includes(day)) gaps.push(`edited in place on ${day}, and the list has no line for that day`);
+  for (const day of listed) if (!edited.includes(day)) gaps.push(`the list names ${day}, and the README's row names no edit in place on that day`);
+  const newest = listed[listed.length - 1];
+  if (newest !== updated) gaps.push(`the newest day listed is ${newest ?? 'none'}, and the text was last updated on ${updated ?? 'no day'}`);
+  return gaps;
 }
 
 /** The number on a version line: the first word after `**Version:**` / `**Versie:**`. */
@@ -625,4 +682,47 @@ describe('the versions the app asks a tester to accept', () => {
       ).toBe(true);
     },
   );
+
+  it.each(Object.entries(FILES))(
+    '%s: under its Last updated line each language lists the days it changed since the launch, as the README names them',
+    (document, [en, nl]) => {
+      const row = readmeRow(en, nl);
+      expect(row, `${README} has no row for ${en} and ${nl}`).toBeDefined();
+      const edited = editedSinceLaunch(row?.stands ?? '');
+      expect(edited.length, `${README}'s row for ${document} names no edit in place since the launch, so this case compares nothing`).toBeGreaterThan(0);
+      for (const file of [en, nl]) {
+        expect(underTheHeader(file), `site/legal/${file}: its list does not say which day it counts from`).toContain(LAUNCH);
+        expect(
+          listGaps(listedDays(file), edited, lastUpdatedOf(file)),
+          `site/legal/${file} changed under its number since the launch, and its own list of those changes does not say ` +
+            'what the README says. An edit in place adds its line to the list, in both languages, and its entry to the ' +
+            "README's row, in the same change.",
+        ).toEqual([]);
+      }
+      expect(listedDays(nl), `site/legal/${nl} and site/legal/${en} list different days`).toEqual(listedDays(en));
+    },
+  );
+
+  // Until 2026-12-29 no page said that its words had changed under 1.0, and nothing read the texts for it.
+  it('tells a list that leaves a day out, names one too many, is out of order or stops before the last update', () => {
+    const edited = ['2026-12-24', '2026-12-28'];
+    expect(listGaps(['2026-12-24', '2026-12-28'], edited, '2026-12-28')).toEqual([]);
+    expect(listGaps(['2026-12-28'], edited, '2026-12-28')).toEqual(['edited in place on 2026-12-24, and the list has no line for that day']);
+    expect(listGaps(['2026-12-24', '2026-12-26', '2026-12-28'], edited, '2026-12-28')).toEqual([
+      "the list names 2026-12-26, and the README's row names no edit in place on that day",
+    ]);
+    expect(listGaps(['2026-12-28', '2026-12-24'], edited, '2026-12-24')).toEqual(['the days are not each once, oldest first: 2026-12-28, 2026-12-24']);
+    expect(listGaps(['2026-12-24', '2026-12-24', '2026-12-28'], edited, '2026-12-28')[0]).toMatch(/not each once, oldest first/);
+    expect(listGaps(['2026-12-24', '2026-12-28'], edited, '2026-12-29')).toEqual([
+      'the newest day listed is 2026-12-28, and the text was last updated on 2026-12-29',
+    ]);
+    expect(listGaps([], edited, '2026-12-28')).toHaveLength(3);
+    // The row's own shapes: a day once however often the row names it, none from before the launch, and no day that is not an edit.
+    expect(
+      editedSinceLaunch(
+        '**Numbered 1.0 since 2026-12-25**. **Edited in place on 2026-12-19** a. **Edited in place on 2026-12-24** b. ' +
+          '**And once more the same day** c. **Edited in place again on 2026-12-24** d. **Edited in place on 2026-12-23** e.',
+      ),
+    ).toEqual(['2026-12-23', '2026-12-24']);
+  });
 });

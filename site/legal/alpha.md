@@ -38,6 +38,18 @@
   member* / *een gezinslid* for the person a grant link goes to. The Last updated line moved to
   2026-12-19, in both languages; ACCEPTED_WORDS re-pins both files under 1.0.
 
+  STILL 1.0, EDITED IN PLACE ON 2026-12-29, on the owner's word that day (workplan 0189 T18,
+  small finding o). §10 gained a sentence on 2026-12-24, two days after the launch of 2026-12-22:
+  you can also close your account yourself, in the app on the Team page (the owner, that day:
+  "yes to all"; workplan 0139). The page said nowhere that it had changed.
+  Put to the owner as three small findings of the review that needed a yes, the third being a
+  dated line of what changed under the Last updated line of the legal texts, the owner answered:
+  "18: yes to each" (18 was the number the three were asked under).
+  So a list stands under the header now: §10's sentence of 2026-12-24, and a line for the list's
+  own day. No section changed. The Last updated line moved to 2026-12-29, in both languages;
+  ACCEPTED_WORDS re-pins both files under 1.0. The first comment of privacy.md says what holds
+  the list to the legal README.
+
   VERSION 1.0, 2026-09-28: the owner's text for the Alpha. It stays 1.0 while
   it is edited, until the first tester accepts it; every change after that
   gets a new number (alpha-version-number (a), 2026-09-28). Edited in place
@@ -243,7 +255,13 @@
 
 **Apply to:** the Alpha of the Ownpace **managed service** at `ownpace.eu`.
 **Version:** 1.0
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-29
+
+**What changed since the Alpha opened on 2026-12-22.** The version is still 1.0.
+
+- **2026-12-24.** §10 says that you can also close your account yourself, in the app on the
+  *Team* page.
+- **2026-12-29.** This list is new. Nothing else changed.
 
 ---
 

@@ -17,6 +17,12 @@
      again on 2026-12-19, still 1.0: §1 says *Alleen particulieren* and
      names *familie en kennissen die u helpt*, as the tester guide does
      (workplan 0176 D19); alpha.md's briefing has the owner's words.
+     Edited in place again on 2026-12-24, still 1.0: §10 says that you can also
+     close your account yourself, in the app on the page *Team*. Edited in
+     place again on 2026-12-29, still 1.0: a list under the *Laatst bijgewerkt*
+     line says what changed since the launch on 2026-12-22, which is that
+     sentence (workplan 0189 T18, small finding o); alpha.md's briefing has
+     the owner's words.
      The briefing for the reviewing lawyer,
      including which language governs and which answer changed which section,
      is the comment at the top of alpha.md — it applies to both files.
@@ -28,7 +34,13 @@
 
 **Gelden voor:** de Alpha van de **beheerde Ownpace-dienst** op `ownpace.eu`.
 **Versie:** 1.0
-**Laatst bijgewerkt:** 2026-12-24
+**Laatst bijgewerkt:** 2026-12-29
+
+**Wat er is gewijzigd sinds het begin van de Alpha op 2026-12-22.** De versie is nog steeds 1.0.
+
+- **2026-12-24.** §10 zegt dat u uw account ook zelf kunt sluiten, in de app op de pagina
+  *Team*.
+- **2026-12-29.** Deze lijst is nieuw. Verder is er niets gewijzigd.
 
 ---
 

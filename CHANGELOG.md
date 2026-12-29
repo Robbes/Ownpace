@@ -41,6 +41,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   semicolon in it as two. Such an entry gets no mail now. The line at start-up counts it, and
   the log says how many recipients got no message. If a setting of yours has a name in it,
   write the address alone. The sender, `NOTIFY_FROM`, keeps both of its forms.
+- **The privacy policy, the terms and the Alpha conditions say what changed since the Alpha
+  opened** (0189 T18). Their words changed under version 1.0 on some days after 22 December,
+  and the pages did not say so. Each now lists those days under *Last updated*, with what
+  changed, in English and in Dutch. The version is still 1.0, and nobody is asked to accept
+  again.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 
