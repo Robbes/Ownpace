@@ -5163,10 +5163,12 @@ describe('the report on paper, in Dutch (0189 T16, F23)', () => {
         'Wat de verificatie heeft vergeleken', // migrationReport.check.heading
         'Toegang die u gaf en die alleen u kunt intrekken', // migrationReport.access.heading
       ]);
-      // One press for paper, for the whole page. The file is the migration's, and says its language.
+      // One press for paper, for the whole page. The file is the migration's. The page says once,
+      // under its title, which language a download is in, and not beside every download (the owner, 2026-12-29).
       expect(await page.getByRole('button', { name: 'Printen of bewaren als pdf', exact: true }).count()).toBe(1); // migrationReport.print
       expect(await page.getByRole('button', { name: 'Download het rapport', exact: true }).count()).toBe(1); // migrationReport.download
-      await page.getByText('Het bestand is in het Engels.', { exact: true }).waitFor({ timeout: 5_000 }); // migrationReport.download.english
+      await page.getByText('Wat u downloadt, is in het Engels.', { exact: true }).waitFor({ timeout: 5_000 }); // migrationReport.person.downloadsEnglish
+      expect(await page.getByText('Het bestand is in het Engels.', { exact: true }).count()).toBe(0); // migrationReport.download.english
 
       /** The check's table in the box it may scroll in: how much room, and how much it takes. */
       const checksTable = () =>

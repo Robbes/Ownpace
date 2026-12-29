@@ -34,7 +34,7 @@
  * By `fetch` (`grantApi.putPassword`), as a JSON body of a `PUT`. The page's
  * policy has `form-action 'none'`, and the form is never submitted: its submit
  * event is stopped, and no box has a `name`, so there is nothing a browser
- * could put into a URL. After every answer but one the boxes are emptied, and
+ * could put into a URL. After every answer but two the boxes are emptied, and
  * nothing on the page keeps the password.
  *
  * ## What it says after (§5.7)
@@ -61,9 +61,14 @@
  * - AFTER *NOT REACHABLE* THE BOXES KEEP WHAT WAS TYPED (the owner,
  *   2026-12-27, which changes 0174 §5.7 for this one answer). The server was
  *   at fault and the password was never judged. It is kept where it was
- *   typed, in this card's own state, and written nowhere. After every other
- *   answer the boxes are emptied as before, an answer that never came
- *   included: nobody can say whether that password was judged.
+ *   typed, in this card's own state, and written nowhere.
+ * - AND AFTER AN ANSWER THAT NEVER CAME (the owner, 2026-12-29: *"yes, keep
+ *   what was typed also when the page got no answer at all"*). The connection
+ *   dropped or the request timed out, and the sentence says to check the
+ *   connection and try again. Nobody can say whether that password was
+ *   judged: where it was, and was refused, the next press may count a second
+ *   try, and the sentence it then gets says so with the tries left. After
+ *   every other answer the boxes are emptied as before.
  * - A PASSWORD THAT WAS SHOWN IS MASKED AGAIN after any answer. *Not
  *   reachable* says to try again in a few minutes, and a phone lies on a table
  *   for those minutes.
@@ -309,10 +314,11 @@ export const GrantPasswordCard: React.FC<GrantPasswordCardProps> = ({
     setAnswer(null);
     const sent = Object.fromEntries(persons.map((f) => [f.key, values[f.key] ?? '']));
     const got = await grantApi.putPassword(link, card.ref, sent, locale);
-    // Emptied after every answer but one: the form stays, empty (§5.7). After
+    // Emptied after every answer but two: the form stays, empty (§5.7). After
     // *not reachable* the server was at fault and the password was never
-    // judged, so what was typed stays where it was typed (F27, above).
-    if (got.kind !== 'unreachable') setValues({});
+    // judged, and after no answer at all nothing said it was wrong, so what
+    // was typed stays where it was typed (F27, above).
+    if (got.kind !== 'unreachable' && got.kind !== 'no_answer') setValues({});
     setChecking(false);
     setAnswer(got);
     setAnswers((n) => n + 1);

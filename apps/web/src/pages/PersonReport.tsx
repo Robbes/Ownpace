@@ -20,12 +20,13 @@ import { fetchReport } from '../services/report-service.ts';
 import { serverMessage } from '../services/api.ts';
 import { MigrationReport } from '../components/MigrationReport.tsx';
 import CompletionReportDownload from '../components/CompletionReportDownload.tsx';
-import { useT } from '../i18n/index.tsx';
+import { useLocale, useT } from '../i18n/index.tsx';
 import { OFF_PAPER, PrintOrSave, useReportOnPaper } from '../components/ReportOnPaper.tsx';
 
 const PersonReport: React.FC = () => {
   const { personId } = useParams<{ personId: string }>();
   const t = useT();
+  const { locale } = useLocale();
   // On paper the reports stand alone (workplan 0189 T16, F23).
   useReportOnPaper();
   const people = useQuery({ queryKey: ['people'], queryFn: fetchPeople });
@@ -109,6 +110,16 @@ const PersonReport: React.FC = () => {
             {t('migrationReport.person.title', { name: person.displayName ?? t('people.implicit') })}
           </h1>
           <p className="mt-1 text-sm text-gray-600">{t('migrationReport.lead')}</p>
+          {/* THE FILES ARE IN ENGLISH, SAID ONCE (workplan 0189 T16; the owner,
+              2026-12-29). The page is in the reader's language and each
+              download is not. It stood beside every download, once per
+              migration. Here it is said once, to a reader of another language
+              only, and not on paper, which has no download. */}
+          {locale !== 'en' && person.migrations.length > 0 && (
+            <p className="mt-1 text-sm text-gray-600" {...OFF_PAPER}>
+              {t('migrationReport.person.downloadsEnglish')}
+            </p>
+          )}
         </div>
         {/* Every migration's report on paper, in one go, in the reader's language. */}
         <PrintOrSave />
@@ -131,7 +142,8 @@ const PersonReport: React.FC = () => {
                 </Link>
               </h2>
               <span {...OFF_PAPER}>
-                <CompletionReportDownload mappingId={m.id} saysItsLanguage />
+                {/* What language the file is in is said once, at the top. */}
+                <CompletionReportDownload mappingId={m.id} />
               </span>
             </div>
             <div className="mt-3">

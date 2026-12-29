@@ -8,7 +8,8 @@
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LocaleProvider } from '../i18n/index.tsx';
 import { lifecycleCounts, type Person } from '@openmig/shared';
 import type { ReadReport } from '../services/report-service.ts';
 
@@ -58,13 +59,19 @@ const ANNA: Person = {
 const renderAt = (path = '/people/p-anna/report') =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/people/:personId/report" element={<PersonReport />} />
-        </Routes>
-      </MemoryRouter>
+      <LocaleProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/people/:personId/report" element={<PersonReport />} />
+          </Routes>
+        </MemoryRouter>
+      </LocaleProvider>
     </QueryClientProvider>,
   );
+
+afterEach(() => {
+  window.localStorage.removeItem('ownpace.locale');
+});
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -96,6 +103,46 @@ describe('a person’s report', () => {
     const section = failed.closest('section') as HTMLElement;
     expect(within(section).getByText(/Could not read this report\./)).toBeInTheDocument();
     expect(await screen.findByText('Not run yet')).toBeInTheDocument();
+  });
+
+  /**
+   * The page is in the reader's language and each file is in English. It was
+   * said beside every download, once per migration: two of them, two times.
+   * The owner, 2026-12-29: once, at the top of a person's report.
+   */
+  describe('that the files are in English', () => {
+    it('is said once in Dutch, at the top, before the first download, and beside none', async () => {
+      window.localStorage.setItem('ownpace.locale', 'nl');
+      renderAt();
+      const downloads = await screen.findAllByRole('button', { name: 'Download het rapport' });
+      expect(downloads).toHaveLength(2);
+      const said = screen.getAllByText('Wat u downloadt, is in het Engels.');
+      expect(said).toHaveLength(1);
+      // Under the title, before the first migration's own download.
+      const title = screen.getByRole('heading', { level: 1 });
+      expect(title.compareDocumentPosition(said[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(said[0]!.compareDocumentPosition(downloads[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(screen.queryByText('Het bestand is in het Engels.')).not.toBeInTheDocument();
+      // It is about the downloads, which paper does not have.
+      expect(said[0]!.closest('[data-not-on-paper]')).not.toBeNull();
+    });
+
+    it('is not said in English, for whom it is no news', async () => {
+      renderAt();
+      await screen.findAllByRole('button', { name: 'Download the report' });
+      expect(screen.queryByText(/in English/)).not.toBeInTheDocument();
+    });
+
+    it('nor of a person with nothing to download', async () => {
+      window.localStorage.setItem('ownpace.locale', 'nl');
+      fetchPeopleMock.mockResolvedValue({
+        people: [{ ...ANNA, migrations: [], counts: lifecycleCounts([]) }],
+        unassigned: [],
+      });
+      renderAt();
+      await screen.findByRole('heading', { level: 1 });
+      expect(screen.queryByText(/in het Engels/)).not.toBeInTheDocument();
+    });
   });
 
   it('says there is no such person, rather than a report of nothing', async () => {
