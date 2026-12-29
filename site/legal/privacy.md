@@ -7,6 +7,25 @@
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
 
+  Still 1.0, edited in place on 2026-12-29 a fifth time, on the owner's word that day (workplan
+  0176 T10, §14 and §22.4). The fourth edit, below, left the other places that say grant link
+  for the texts of §22.4. Those are merged (#2657), and three proposals for the legal texts
+  stood at the foot of that pull request, each sentence old beside new. Asked "Change the three
+  legal texts as proposed at the foot of #2657?", the owner answered: "Yes", and, asked whether
+  that was their own yes, to build after alpha.54: "yes". So the policy says "a link" where it
+  said "grant link", in §4.1, §4.5, §4.6, §6, §9's table and §12, and the Dutch "een link" where
+  it said "toegangslink". §4.5 said "a grant link or a progress link" and says "a link". §4.6's
+  part on a family member gains "Afterwards the same link is their own page, for ninety days
+  from the day you make it, or longer if you extend it. If a connection stops by itself, that
+  page asks for the account again.", after the sentences about a password, so that "Or, for an
+  account that signs in with a password" still follows the sign-in. Of what is kept it says
+  "when the link was made, until when it asks, and when it was used or ended", where it said
+  "made, used and ended": a link has had a day until which it asks since managed migration
+  0082. The proposal named eight sentences beside that part. §12's, about a child under 16, is
+  a ninth that says the same word, and it is changed with them; the pull request says so
+  apart. §7 is left as the fourth edit made it. The list under the header says all this in its
+  line for that day. ACCEPTED_WORDS re-pins both files under 1.0.
+
   Still 1.0, edited in place on 2026-12-29 a fourth time, on the owner's word that day (workplan
   0176 T4, §8.2 and §14). Since that day a person gets one link, which asks them to connect
   their accounts and is afterwards their own page (ADR-0035, amended that day). §7 said that a
@@ -971,8 +990,10 @@
   the contact address, the sentence about who reads your message is gone.
 - **2026-12-29.** §4.6 names both places where you give a name and a phone number of your own.
   It also says that the page where somebody answers an invitation says who invited them, as the
-  mail does. §7 says what a link shows while it asks somebody to connect an account. This list
-  is new.
+  mail does. §7 says what a link shows while it asks somebody to connect an account. The policy
+  says *a link* where it said *grant link*. §4.6 also says that the same link is afterwards the
+  person's own page, for how long, and that it asks again when a connection stops by itself.
+  This list is new.
 
 > **If you run Ownpace yourself**, this policy does not apply to you and there is nothing for
 > us to state: the software runs on your infrastructure, your data never reaches us, and we
@@ -1053,7 +1074,7 @@ useful and no more honest.
 
 Whatever is needed to read the source and write the target: an OAuth refresh token, or a
 username with a password or an app password, or a service-account key. A password can be typed
-by you, or by the person whose account it is on a page we show them through a grant link; then
+by you, or by the person whose account it is on a page we show them through a link; then
 nobody else ever sees it, you included. **Encrypted at rest with AES-256-GCM**
 under a key kept apart from the database: in the service's own configuration, and in the
 settings of the background tasks that run migrations, both on the same machine.
@@ -1194,7 +1215,7 @@ window, the version of the app in your browser when it is not the service's, the
 and migration of the error line you came from, and the reference of an error the app met in the
 five minutes before you opened the form. If you add a screenshot, it goes too. A screenshot shows
 whatever was on your screen, such as subjects, names and addresses, so look at it before you send
-it. *Report this link*, on a page reached through a grant link or a progress link, sends what the
+it. *Report this link*, on a page reached through a link, sends what the
 person wrote and the facts of that link the same way: the organisation and the migration, who made
 the link, the two accounts, and whether access was given; and an address only if they give one.
 **A report contains the content of your mail, files or calendars, a subject, a folder name or a
@@ -1340,10 +1361,10 @@ necessary, and aggregated figures that identify nobody.
 A migration touches people who never signed up with us. This is what we hold about them.
 
 - **The people you migrate for.** To group a person's migrations you give them a name, and if you
-  like an email address for their grant links, and how their own pages speak to them: Dutch with
+  like an email address for their link, and how their own pages speak to them: Dutch with
   *u*, Dutch with *je*, or English. We keep all three until you delete that person or your data is
   erased.
-- **A family member whose account you migrate.** If you send them a grant link, they sign in at
+- **A family member whose account you migrate.** If you send them a link, they sign in at
   their own provider and give Ownpace access themselves, from a page that says who asked, from
   which account and to where. Or, for an account that signs in with a password (Apple, a mail
   server, a Nextcloud and the like), they type that password themselves on the page. We try it
@@ -1351,8 +1372,11 @@ A migration touches people who never signed up with us. This is what we hold abo
   tries on the link, without the password, and stop the link for that account after five. We
   never write the password in a log or a record, and we never show it to anybody, you included.
   They can withdraw it on their progress page, which deletes it here. Changing the password at
-  their provider makes ours useless. We keep that access (encrypted, §4.1), the address of their
-  account, and when the link was made, used and ended. They can withdraw the access at any time.
+  their provider makes ours useless. Afterwards the same link is their own page, for ninety days
+  from the day you make it, or longer if you extend it. If a connection stops by itself, that
+  page asks for the account again. We keep that access (encrypted, §4.1), the address of their
+  account, and when the link was made, until when it asks, and when it was used or ended. They
+  can withdraw the access at any time.
   On their progress page, that deletes it here, and revokes it at their provider where the
   provider allows that. At their provider, it makes what we hold useless, and we delete it when
   you delete the migration or your data is erased. To connect a Google account, its address must
@@ -1485,8 +1509,8 @@ including the **Limited Use** requirements. Concretely, and in our own words:
 **During the Alpha: Google's list of test users.** While Ownpace's app at Google is in Google's
 test phase, Google lets an account connect only if its address is on that app's list of test
 users. So before you connect a Google account, you give us its address, and we enter it in that
-list at Google. The same goes for the Google account of a family member you send a grant link
-to. We take your address off the list when your data is erased. A family member's address comes
+list at Google. The same goes for the Google account of a family member you send a link to.
+We take your address off the list when your data is erased. A family member's address comes
 off at the same time, or sooner if you or they ask (Alpha conditions §10). In the
 test phase, Google also ends a connection after about seven days; you then connect again
 (Alpha conditions §9).
@@ -1748,7 +1772,7 @@ target. We show you the target before anything is written.
 | The list of who writes to a mailbox (§4.7) | Until you delete it; at most 90 days after that mailbox's mail migration has finished. |
 | Which versions of the Alpha conditions, the terms and this policy each member accepted, in which language, and when (§4.4) | Until your data is erased, also after that member has left your organisation, so that it stays on record who agreed to what. |
 | The people you migrate for: each one's name, and an email address if you gave one (§4.6) | Until you delete that person, or your data is erased. Deleting a migration does not delete the person. |
-| The count of wrong tries on a grant link, per account, without the password (§4.6) | Until the link is deleted with its person, or your data is erased. |
+| The count of wrong tries on a link, per account, without the password (§4.6) | Until the link is deleted with its person, or your data is erased. |
 | The record of each pass: when it ran, and what it counted | During the Alpha: until your data is erased. |
 | A pass's log lines | 60 days. |
 | The app's own errors and warnings (a category and a reference, no text) | 30 days. |
@@ -1841,7 +1865,7 @@ access to their accounts. We will not threaten you for telling us.
 
 The service is not directed at children under 16 and we do not knowingly create accounts for
 them. A household migration a parent sets up may of course move a child's account — that is the
-household case §3 describes, and the parent stays the one who sets it up. A grant link for a
+household case §3 describes, and the parent stays the one who sets it up. A link for a
 child under 16 is completed by the parent together with the child. The child's Google address
 goes on Google's list of test users (§6) at the parent's request.
 

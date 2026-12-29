@@ -50,6 +50,18 @@
   ACCEPTED_WORDS re-pins both files under 1.0. The first comment of privacy.md says what holds
   the list to the legal README.
 
+  STILL 1.0, EDITED IN PLACE ON 2026-12-29 ONCE MORE, on the owner's word that day (workplan
+  0176 T10, §22.4). A member makes one link for a person since that day: it asks, and is
+  afterwards that person's own page. Asked "Change the three legal texts as proposed at the
+  foot of #2657?", the owner answered: "Yes". So §9 and §10 say "a link" where they said "a
+  grant link", and the Dutch "een link". §8 said "send them that migration's progress link: it
+  shows counts and states, never content". A person whose account can be connected through a
+  link has no separate progress link any more. It says "send them the link of the person it is
+  for: once every account is connected it shows counts and states, never content". The owner
+  read "send them that person's link", which pointed at nobody, so the sentence names the
+  person; the pull request says so apart. The list's line for that day says it; ACCEPTED_WORDS
+  re-pins both files under 1.0. The first comment of privacy.md has the owner's second answer.
+
   VERSION 1.0, 2026-09-28: the owner's text for the Alpha. It stays 1.0 while
   it is edited, until the first tester accepts it; every change after that
   gets a new number (alpha-version-number (a), 2026-09-28). Edited in place
@@ -261,7 +273,8 @@
 
 - **2026-12-24.** §10 says that you can also close your account yourself, in the app on the
   *Team* page.
-- **2026-12-29.** This list is new. Nothing else changed.
+- **2026-12-29.** §9 and §10 say *a link* where they said *grant link*. §8 says which link to
+  send to somebody who wants to follow a migration. This list is new.
 
 ---
 
@@ -361,8 +374,9 @@ more.
 Your account is for you alone. Share your sign-in details with nobody.
 
 During the Alpha, do not invite anyone else into your organisation. If somebody wants to follow
-a migration, send them that migration's progress link: it shows counts and states, never
-content. If you do invite someone, invite them as an admin, and know that an admin can do
+a migration, send them the link of the person it is for: once every account is connected it
+shows counts and states, never content. If you do invite someone, invite them as an admin, and
+know that an admin can do
 everything you can except close or reopen the organisation, turn *the automatic removal of moved
 files' old copies* on or off, make somebody an owner, and change or remove an owner or an
 invitation as owner. During the Alpha, a person can only be an owner or an admin. You are
@@ -372,7 +386,7 @@ responsible for whom you invite.
 
 If you want to connect a Google account, give us its Google address first. We add it to the
 list of test users at Google. Without that step, Google does not allow the connection. The same
-goes for a family member you send a grant link to: give us their Google address first.
+goes for a family member you send a link to: give us their Google address first.
 
 While Ownpace's app at Google is still in Google's test phase, a Google connection stops working
 after about seven days. You then connect again, with *Reconnect* on the account.
@@ -390,7 +404,7 @@ Microsoft or Dropbox, you withdraw there yourself. We tell you which.
 
 A finished migration keeps the access you gave us, so that you can resume it. We keep that
 access until you delete the connection, which the app allows once no migration uses it. Access a
-family member gave through a grant link goes when you delete the migration, or when they
+family member gave through a link goes when you delete the migration, or when they
 withdraw it on their progress page. If you close your account, no new work starts with any of it
 from then on. Work that is already running finishes what it is doing at that moment, and then
 stops. A pass of a migration can carry on for about fifteen seconds after the close, and then

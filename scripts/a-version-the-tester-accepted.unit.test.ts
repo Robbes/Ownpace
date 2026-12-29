@@ -288,12 +288,28 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // in both languages; no section changed. The Last updated line moved to 2026-12-29 in the terms
   // and the Alpha conditions; the privacy policy's read that day already. Workplan 0139's Status
   // has the day and these words. The last cases of this file hold each list to the README's row.
+  // ALL SIX RE-PINNED UNDER 1.0 on 2026-12-29 once more, for the word of the one link (workplan
+  // 0176 T10, §14 and §22.4). Since that day a member makes one link for a person, which asks and
+  // is afterwards that person's own page (#2655, #2656), and the screens, the guides and the site
+  // call it a link (#2657). The legal texts still said grant link and progress link. Three
+  // proposals stood at the foot of #2657, each sentence old beside new. Asked "Change the three
+  // legal texts as proposed at the foot of #2657?", the owner answered: "Yes", and, asked whether
+  // that was their own yes, to build after alpha.54: "yes". Privacy §4.1, §4.5, §4.6, §6, §9's
+  // table and §12, terms §5 and Alpha §9 and §10 say "a link" / "een link". Privacy §4.6 says
+  // that the same link is afterwards the person's own page, for ninety days from the day it is
+  // made or longer if the member extends it, that it asks for an account again when a connection
+  // stops by itself, and that the day until which it asks is kept. Alpha §8 says which link to
+  // send to somebody who wants to follow a migration. Two things differ from what the owner
+  // read, and the pull request says each apart: privacy §12's sentence is a ninth that says the
+  // same word, and §8 names the person where the proposal said "that person's link". Each list
+  // under a header says it in its line for that day. Workplan 0139's Status has the day and
+  // these words.
   'alpha.md@1.0': {
-    words: '84d3d0156785d7199eb3e16c5e19c420a121ab7672bc69a4bd10ab994951fc65',
+    words: 'bb36fafcd76d36c9ba9f2dfd8c18d7d0e2fc5e785730f87ccdb243ddd2cee11a',
     kept: { by: 'the owner', on: '2026-12-29', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   'alpha.nl.md@1.0': {
-    words: '7698cb62ecaa75f5a1ba0ab70d1d2b24ef96fb56adcff56aa6066e2cb91d7872',
+    words: '6f500c9b1f6ccec5bf83d5c35d0ddd35cf542b8b84b70ab0ec65b6f83b563de2',
     kept: { by: 'the owner', on: '2026-12-29', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   // PRIVACY RE-PINNED UNDER 1.0 AGAIN on 2026-11-25, for alpha.21's gift invitations (workplan
@@ -373,12 +389,13 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // they answer says it too." / "Op de pagina waar ze antwoorden staat het ook.", and the owner
   // answered: "Yes, start the run, merge 2646 and add the sentence". The list under the header
   // says so in its line for that day. Workplan 0139 has the day and these words.
+  // Re-pinned on 2026-12-29 a fifth time, with the other four (the comment above the alpha pins).
   'privacy.md@1.0': {
-    words: '1ac16a491a267d3a367332dc0bf6589487c413b86d6ddaa9844873db9a8f8c97',
+    words: 'ea8a2205c7566d2aeccb7e96707a00888ab4694ede3c4c8d558948044dad846d',
     kept: { by: 'the owner', on: '2026-12-29', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   'privacy.nl.md@1.0': {
-    words: 'f452331178c0be0e0ce98ebbcd199719f1d7a487d0578babaa50f1c18b7089c5',
+    words: '28cb2ef03e6981643fbf0b2e6c2962da044ce68fa9d8e40ef9307ef1ef580bb0',
     kept: { by: 'the owner', on: '2026-12-29', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   // TERMS RE-PINNED UNDER 1.0 on 2026-12-06 (the owner, verbatim: "We have no users yet, so text
@@ -396,12 +413,13 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // Re-pinned on 2026-12-28 with the privacy policy (the comment above the privacy pins): the
   // English says plan where it said tier, and the Dutch moves only its Last updated line.
   // Re-pinned on 2026-12-29 with the other four (the comment above the alpha pins).
+  // And once more that day with the other four, for the word of the one link (the same comment).
   'terms.md@1.0': {
-    words: '91cf73bec06d7de3cf97ffaae0593514a9bc1af36d0628031abdf9b47a104cb9',
+    words: '4d4bbf5117cc01e2741182ee0650a52fda3188d74d2ab33bc793822f3fafe90a',
     kept: { by: 'the owner', on: '2026-12-29', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   'terms.nl.md@1.0': {
-    words: '21f61a526b137bb6911f3e6133f33bc1181ea8f4e31db731ee9515c6d5171b6c',
+    words: 'f3a0285d24099cb9dc8041b51f47069cbfce92df3544226986989a3359ca3242',
     kept: { by: 'the owner', on: '2026-12-29', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
 };

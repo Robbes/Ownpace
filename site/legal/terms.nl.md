@@ -40,7 +40,11 @@
      Still 1.0, edited in place on 2026-12-29 (a list under the Laatst bijgewerkt line of what
      changed since the launch on 2026-12-22: §11 on 2026-12-24, and on 2026-12-28 a word in the
      English text alone; workplan 0189 T18, small finding o; the owner, that day: "18: yes to
-     each"); the end of terms.md's second comment has why. -->
+     each"); the end of terms.md's second comment has why.
+     Still 1.0, edited in place on 2026-12-29 once more (§5: "Een link die iemand om een
+     wachtwoord vraagt", where it said "Een toegangslink"; workplan 0176 T10; the owner, that
+     day, asked "Change the three legal texts as proposed at the foot of #2657?": "Yes"); the
+     end of terms.md's second comment has why. -->
 
 # Servicevoorwaarden
 
@@ -54,7 +58,7 @@
   *Team*.
 - **2026-12-28.** In de Engelse tekst zeggen §5, §6, §7 en §8 *plan* waar een ander woord voor
   hetzelfde stond. Deze Nederlandse tekst zei al *pakket*, en is die dag niet gewijzigd.
-- **2026-12-29.** Deze lijst is nieuw. Verder is er niets gewijzigd.
+- **2026-12-29.** §5 zegt *een link* waar *toegangslink* stond. Deze lijst is nieuw.
 
 > **Deze voorwaarden gelden niet voor de software.** Ownpace is open source onder de Apache
 > License 2.0, en het zelf draaien valt onder die licentie, niet onder deze voorwaarden. Deze
@@ -145,7 +149,7 @@ verkopen uw gegevens niet.
 Gebruik de dienst niet om rechten van anderen te schenden, om de wet te overtreden, om gegevens
 te migreren waar u geen recht op hebt, of om de dienst of de aanbieders waarmee die koppelt aan
 te vallen. Verkoop de dienst niet door als de uwe zonder schriftelijke afspraak — daar bestaat
-een MSP-pakket voor en we praten er liever over. Een toegangslink die iemand om een wachtwoord
+een MSP-pakket voor en we praten er liever over. Een link die iemand om een wachtwoord
 vraagt, moet de server van diens eigen aanbieder noemen: een link sturen die een server noemt die
 u zelf beheert, om iemands wachtwoord te ontvangen, is een aanval op die persoon, en dan sluiten
 we het account.

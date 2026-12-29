@@ -633,6 +633,15 @@
   and a line for the list's own day. No section changed. The Last updated line moved to
   2026-12-29, in both languages; ACCEPTED_WORDS re-pins both files under 1.0. The first comment
   of privacy.md says what holds the list to the legal README.
+
+  Still 1.0, edited in place on 2026-12-29 once more, on the owner's word that day (workplan
+  0176 T10, §22.4). A member makes one link for a person since that day, and the app calls it
+  a link. Asked "Change the three legal texts as proposed at the foot of #2657?", the owner
+  answered: "Yes". So §5 says "A link that asks somebody for a password must name their own
+  provider's server", where it said "A grant link", and the Dutch "Een link die iemand om een
+  wachtwoord vraagt". The rule is the same rule. §1's "a progress link" stays: a link sent
+  before is still that. The list's line for that day says so; ACCEPTED_WORDS re-pins both
+  files under 1.0. The first comment of privacy.md has the owner's second answer.
 -->
 
 # Terms of service
@@ -647,7 +656,7 @@
   *Team* page.
 - **2026-12-28.** §5, §6, §7 and §8 say *plan* where they used another word for the same thing.
   No sentence says another thing than it did.
-- **2026-12-29.** This list is new. Nothing else changed.
+- **2026-12-29.** §5 says *a link* where it said *grant link*. This list is new.
 
 > **These terms do not govern the software.** Ownpace is open source under the Apache
 > License 2.0, and running it yourself is governed by that licence, not by these terms. These
@@ -737,7 +746,7 @@ requires, and aggregated figures that cannot be traced to a person. We do not se
 Do not use the service to infringe anyone's rights, to break the law, to migrate data you have
 no right to, or to attack the service or the providers it connects to. Do not resell the
 service as your own without a written agreement — an MSP plan exists for that and we would
-rather talk. A grant link that asks somebody for a password must name their own provider's
+rather talk. A link that asks somebody for a password must name their own provider's
 server: sending one that names a server you run, to receive somebody's password, is an attack on
 them and we will close the account.
 

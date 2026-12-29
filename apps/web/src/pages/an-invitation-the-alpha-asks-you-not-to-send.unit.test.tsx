@@ -109,8 +109,8 @@ describe.each(['en', 'nl'] as const)('the form that invites somebody, during the
   it('says it in the words of the conditions themselves, with a full stop where they have a colon', () => {
     const line = STRINGS[locale]['tenants.invite.alpha'];
     // The one mark that differs, put back as the conditions write it.
-    const SCREEN = { en: 'progress link. It shows', nl: 'van die migratie. Die toont' } as const;
-    const THEIRS = { en: 'progress link: it shows', nl: 'van die migratie: die toont' } as const;
+    const SCREEN = { en: 'the person it is for. Once every account', nl: 'voor wie de migratie is. Zodra elk account' } as const;
+    const THEIRS = { en: 'the person it is for: once every account', nl: 'voor wie de migratie is: zodra elk account' } as const;
     expect(line.split(SCREEN[locale]), 'the line no longer has the one full stop of its own').toHaveLength(2);
     const asWritten = line.replace(SCREEN[locale], THEIRS[locale]);
     expect(CONDITIONS[locale], `section 8 of the Alpha's conditions no longer says: ${asWritten}`).toContain(asWritten);
