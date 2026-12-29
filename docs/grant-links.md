@@ -17,17 +17,18 @@ against the migrations it serves, and never shown to anyone, you included.
 address, and does not know who you sent it to. That is deliberate: an address we never learn is
 an address we cannot leak, and you already know who the person is.
 
-**One link per person.** A link is made for a person, not for a migration: one grant link for all
-of their migrations, which asks each account of theirs once, the ones their data is copied from
-and, since alpha.21, the ones it is copied to, and one progress link where they follow all of
-them (ADR-0035). A migration's page makes no link of its own. A migration's
-link sent before that changed keeps working until it expires: see
+**One link per person.** A link is made for a person, not for a migration. It asks each account
+of theirs once, the ones their data is copied from and, since alpha.21, the ones it is copied to.
+Afterwards the same link is their own page, where they follow all of their migrations (ADR-0035,
+amended 2026-12-29; workplan 0176 T4). There is one address to keep, and it never says of itself
+that it will not work again. A migration's page makes no link of its own. A grant link, a
+progress link or a migration's link sent before that changed keeps working until it expires: see
 [Links sent before](#links-sent-before).
 
 ## Issuing one
 
 On the person's page (open them from **Migrations**), in the section with their name (**For
-Anna**, say), under **One grant link for everything**:
+Anna**, say), under **A link for Anna**:
 
 1. Tell them first, by phone or in person: that a link is coming from you, and what it is for.
    The section says so above its button (*Tell Anna first, by phone or in person. The page asks
@@ -40,10 +41,11 @@ Anna**, say), under **One grant link for everything**:
    (workplan 0176 T7). It is kept with the person, so each of their links and their progress page
    say it, and offered again next time. With *je*, one line says that a parent completes a link
    for a child under 16 together with the child, as the privacy policy says.
-4. Choose how long the link should work — **1 day**, **7 days** or **30 days**. Thirty is
+4. Answer **How long can Anna connect?**: **1 day**, **7 days** or **30 days**. Thirty is
    pre-filled, so the person has time: the page they open tells them there is no hurry, and until
-   when.
-5. Tick **I have told Anna that a link is coming**, and press **Create grant link**. The button
+   when. That is the one choice. The page itself works for ninety days, whatever you chose, and
+   the screen says both dates once the link is made.
+5. Tick **I have told Anna that a link is coming**, and press **Create link**. The button
    waits for the tick: it cannot be checked, and it is there as a prompt.
 6. The link comes with **a message to send**, in the person's language and with *je* or *u* as
    chosen: *This is the link I told you about…*, what is copied, where to, and until when. Change
@@ -62,10 +64,17 @@ either way, however many migrations it serves. You can press **Start** there onc
 link start by themselves when the person connects (see [When the grant lands](#when-the-grant-lands)).
 
 **When every account of theirs is connected already**, the new link asks each of them to connect
-again, and the screen says so. Make one when a connection has stopped working: the person took
-the access back at Google, or it lapsed, or it expired, as Google's access does after seven days
-while a Google application is still in testing. Their page says why it asks again, and asks each
-account again, and the link is spent once each has been connected through it.
+again, and the screen says so. Make one when a connection has stopped working: it lapsed, or it
+expired, as Google's access does after seven days while a Google application is still in
+testing. Their page says why it asks again, and asks each account again. Once each has been
+connected through it, it asks nothing more and is their page.
+
+**When the person stopped an account themselves**, with *Stop copying* or *Remove my password*
+on their page, the link they have asks nothing for that account any more. It lists the account
+without a button and says why, and they are told to ask you if they want to continue. A stop of
+theirs is never undone by a page that asks by itself. A new link is your act, and it does ask
+for that account again. The screen says so when you make it: *Anna stopped the copying for an
+account. This link asks for it again. Send it only if Anna agrees to continue.*
 
 **A migration that belongs to nobody**, made before people were or by hand, is given a person
 first. On the migration's page, under **Links**, answer **Who is this for?**: choose somebody,
@@ -124,7 +133,8 @@ your plan runs migrations at the same time. The plan is the one your usage scree
 organisation running more migrations gets more links as it grows; past Large, the last plan,
 it is Large's number, or more once we have set room for your organisation past Large. Only live links count: a link that was used, revoked or has expired
 does not, and a progress link never does, since it grants nothing. A person's link counts once,
-whatever it covers, and a migration's link sent before counts while it is live. When you need more at once,
+whatever it covers, for as long as it asks: past the date until which they can connect it is a
+page and no longer counts. A migration's link sent before counts while it is live. When you need more at once,
 for an onboarding week say, ask us: we can set another number for your organisation, until a
 date or for good.
 
@@ -197,8 +207,15 @@ What the page says Ownpace does is held to what the permission allows:
 When they press the provider's button they go to Google, sign in, and land back on a page that
 says it is done. **That page contains no token and asks nothing else of them.** It says how many
 accounts are left, and leads back to the link while any are; they can close it and get on with
-their day. A connected account says **Connected**, and the link is spent once every account on it
-is. On a link made to ask again, the first screen says why it asks again. An account that cannot
+their day. A connected account says **Connected**. Once every account on it is, the link they
+were sent shows how far the copying is, at the same address: it is their own page from then on,
+and nothing tells them to keep a second link. While one account is connected and another still
+waits, each half has a way to the other: *See how far the copying is* on the steps, and on their
+page *1 account is not connected yet* with **Connect it now**. The steps offer that way too
+while a connected account is itself asked for again, so the page where they can stop the
+copying is never out of reach. A grant link sent before the one
+link is spent once every account on it is connected, as it always was. On a link made to ask
+again, the first screen says why it asks again. An account that cannot
 be asked, such as one whose migrations run through two different applications of its provider
 (two Google applications, or two Microsoft ones), says why instead of offering the button, in
 words they can pass on to you.
@@ -261,8 +278,9 @@ has the same two.
 What will be read, the refusals of the link and of the migration, and the page after Google are
 in that language, and so is taking the access back, its refusals included. A refusal when they
 report the link is still in English for now (workplan 0145 T6). The page after Google follows the language the grant page was in when they
-pressed the button. It asks them to keep their progress link, by a bookmark or a copy, because a
-page opened inside another app may not keep a bookmark. A **Copy link** button beside the link
+pressed the button. It asks them to keep the address of their own page, by a bookmark or a copy,
+because a page opened inside another app may not keep a bookmark. On the one link that address is
+the link they were sent. A **Copy link** button beside the link
 copies it and says *Copied.*; where the browser does not allow copying, as a private window on a
 phone may not, it selects the link instead and says so, so the phone's own Copy is one press away.
 
@@ -397,12 +415,14 @@ Make Anna a new link.* It shows counts only, never what the server said.
 
 ## Managing them afterwards
 
-The list under **One grant link for everything**, on the person's page, shows every link made for
-them and what became of it:
+The list under **A link for Anna**, on the person's page, shows every link made for them and what
+became of it. The one link says both its dates: *Anna can connect until …* and *The page works
+until …*, or *Connecting through it has ended* once the first has passed. A link made before the
+one link says what it is: *A grant link, sent before.* or *A progress link, sent before.*
 
-- **Live** — it works, and nobody has used it yet.
-- **Granted** — every account it asked for was connected with it. It is spent and cannot be used
-  again.
+- **Live** — it works. The one link stays live while it is their page: it is never used up.
+- **Granted** — a grant link sent before: every account it asked for was connected with it. It is
+  spent and cannot be used again.
 - **Revoked** — you switched it off.
 - **Expired unused** — it ran out before anybody got to it. This is the one to act on: somebody
   was asked and never managed to answer. Issue another and send it again.
@@ -425,6 +445,11 @@ the Team page switches off every link they made that could still be used, in the
 list shows each as *Revoked*. The Team page says so before you confirm. What stays: links that
 others made, a link that was used already, and the progress page of somebody who gave access
 themselves, because **Stop copying** stands there.
+
+The one link is both a link that asks and that page, so it is taken apart. For somebody who gave
+access, by a sign-in or by their own password, it stops asking at once and stays their page: the
+list says *Connecting through it has ended* and until when the page works. For somebody who gave
+none it is switched off whole.
 
 Revoking a link does **not** withdraw access somebody already granted. Those are two different
 things, held by two different people, and that is the point:
@@ -519,22 +544,31 @@ The page says so on its *Have this ready* step: *If this page opened inside anot
 chat or mail app, use that app's 'Open in browser' option or copy the link into your favorite
 browser, such as Firefox, Safari or Chrome. The link still works.*
 
-## Two things this is not
+## What this is not, and what it is too
 
 **It is not an invitation.** An invitation asks somebody to *join your organisation* — they end
 up with an account, a sign-in and a role. A grant link is the opposite: the person never gets
 an account, never signs in to Ownpace, and never appears in your member list. They are being
 migrated, not hired.
 
-**It is not a progress page.** A grant link is for one thing — connecting accounts — and it is
-spent the moment that is done. Somebody wanting to watch how their migrations are going is a
-different question, answered by a separate **progress link**: the page after Google hands them
-one, and you can make another on their page, under **One progress link for everything**. It lives
-longer and can be revoked, and it shows counts and states — never content, and never the
-provider's error text. It is how the person being migrated follows their own migrations without
-an account or a place in your member list.
+**It is their progress page too.** The link asks until the date you chose, and from the moment
+nothing waits it shows how their migrations are going: counts and states, never content, and
+never the provider's error text. It lives ninety days and can be revoked, which ends both halves
+at once. It is how the person being migrated follows their own migrations without an account or
+a place in your member list. What somebody holding the link can do does not grow with this: they
+can give permission only by signing in as that very account, and only until the date you chose.
+What they can read lasts longer than it did, because the half that asks names the account and
+you, for as long as it asks.
+
+Where nothing of a person's can be asked for through a link (a Box account, an export), their
+section offers **One progress link for everything** instead: a page that only shows.
 
 ## Links sent before
+
+**A person's grant link and progress link**, made before the one link, keep working until they
+expire: the grant link asks at its own address and is spent once every account on it is
+connected, and the progress link shows. The person's section lists each for what it is, and
+**Revoke** there stops one sooner.
 
 Before links were made per person, each migration's page made its own. One sent then keeps
 working until it expires, so whoever holds it is not left with a link that fails. The

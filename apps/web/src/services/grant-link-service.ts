@@ -50,6 +50,14 @@ export const DEFAULT_VIEW_LINK_EXPIRY_DAYS = 90;
 
 export type MappingLinkPurpose = 'grant' | 'view';
 
+/**
+ * What a member may ask the door for, for a person: the two purposes a link
+ * ever had, and the one link that does both jobs (ADR-0035, amended
+ * 2026-11-26; workplan 0176 T4). `one` is the door's word: its row is a page
+ * that also asks, until `asksUntil`.
+ */
+export type PersonLinkAsk = MappingLinkPurpose | 'one';
+
 /** What each purpose offers, so a screen cannot pair the wrong two. */
 export const LINK_LIFETIMES: Readonly<
   Record<MappingLinkPurpose, { readonly days: readonly number[]; readonly fallback: number }>
@@ -60,11 +68,13 @@ export const LINK_LIFETIMES: Readonly<
 
 export const GrantLinkSchema = z.object({
   id: z.string(),
-  purpose: z.enum(['grant', 'view']),
+  purpose: z.enum(['grant', 'view', 'one']),
   state: z.enum(['live', 'used', 'revoked', 'expired']),
   createdAt: z.string(),
   createdBy: z.string(),
   expiresAt: z.string(),
+  // The one link only: until when it asks. `expiresAt` is when its page ends.
+  asksUntil: z.string().optional(),
   usedAt: z.string().nullable(),
   revokedAt: z.string().nullable(),
 });
@@ -72,14 +82,19 @@ export type GrantLink = z.infer<typeof GrantLinkSchema>;
 
 const IssuedSchema = z.object({
   id: z.string(),
-  purpose: z.enum(['grant', 'view']),
+  purpose: z.enum(['grant', 'view', 'one']),
   url: z.string(),
   expiresAt: z.string(),
+  // The one link only: until when it asks. `expiresAt` is when its page ends.
+  asksUntil: z.string().optional(),
   expiryDays: z.number(),
   distribution: z.string(),
   // A person's grant link made while every account of theirs was connected
   // asks each of them again (managed migration 0036). A migration's never does.
   asksAgain: z.boolean().optional(),
+  // The one link, made after the person stopped an account themselves: the
+  // new link asks for it again (workplan 0176 T4, §8.4). Absent otherwise.
+  asksAfterAStop: z.literal(true).optional().catch(undefined),
   // What a person's grant link asks for, for the message sent with it (0176
   // T8): data types this screen has words for, and destination kinds.
   copies: z
@@ -148,7 +163,7 @@ export const personLinkApi = {
    */
   issue: async (
     personId: string,
-    purpose: MappingLinkPurpose,
+    purpose: PersonLinkAsk,
     expiryDays: number,
     extra?: { readonly voice?: PersonVoice },
   ): Promise<IssuedGrantLink> => {

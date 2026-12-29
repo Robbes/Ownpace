@@ -7799,6 +7799,16 @@ paths:
         `p.<id>.<secret>`. `expiryDays` is 1, 7 or 30 for a grant link
         (default 7), and 30, 90 or 180 for a progress link (`purpose: view`,
         default 90), which grants nothing and is not held to the limit.
+
+        **One link for the whole journey** (`purpose: one`; ADR-0035, amended
+        2026-11-26; workplan 0176 T4): one address that asks and is then the
+        person's progress page. `expiryDays` is how long it asks, 1, 7 or 30
+        (default 30), answered as `asksUntil`. Its page lives 90 days
+        (`expiresAt`). Its address is `/link/…`. It asks, so it is held to
+        everything a grant link is: the texts, the limit (once, while it
+        asks), and something of the person's to connect. It is never spent:
+        a sign-in through it lands on its own address, and no second link is
+        made.
       requestBody:
         required: false
         content:
@@ -7806,7 +7816,7 @@ paths:
             schema:
               type: object
               properties:
-                purpose: { type: string, enum: [grant, view], default: grant }
+                purpose: { type: string, enum: [grant, view, one], default: grant }
                 expiryDays: { type: integer, enum: [1, 7, 30, 90, 180] }
                 voice:
                   type: [string, 'null']
@@ -7827,14 +7837,26 @@ paths:
                 type: object
                 properties:
                   id: { type: string, format: uuid }
-                  purpose: { type: string, enum: [grant, view] }
+                  purpose: { type: string, enum: [grant, view, one] }
                   url: { type: string }
                   expiresAt: { type: string, format: date-time }
+                  asksUntil:
+                    type: string
+                    format: date-time
+                    description: The one link only (`purpose` `one`). Until when it asks; `expiresAt` is when its page ends.
                   expiryDays: { type: integer }
                   distribution: { type: string }
                   asksAgain:
                     type: boolean
-                    description: A grant link made while every account of the person's was connected, which asks each again.
+                    description: A link that asks, made while every account of the person's was connected, which asks each again.
+                  asksAfterAStop:
+                    type: boolean
+                    enum: [true]
+                    description: |
+                      The one link only. Present, and true, when the person stopped an
+                      account themselves and this new link asks for it again (workplan
+                      0176 T4, §8.4). The link they had does not: a person's stop is
+                      undone only by a member's act. Absent otherwise.
                   voice:
                     type: [string, 'null']
                     enum: [nl-u, nl-je, en, null]
@@ -7901,11 +7923,15 @@ paths:
                       type: object
                       properties:
                         id: { type: string, format: uuid }
-                        purpose: { type: string, enum: [grant, view] }
+                        purpose:
+                          type: string
+                          enum: [grant, view, one]
+                          description: '`one` is the one link: a page that also asks, until `asksUntil`.'
                         state: { type: string, enum: [live, used, revoked, expired] }
                         createdAt: { type: string, format: date-time }
                         createdBy: { type: string }
                         expiresAt: { type: string, format: date-time }
+                        asksUntil: { type: string, format: date-time, description: The one link only. }
                         usedAt: { type: string, format: date-time, nullable: true }
                         revokedAt: { type: string, format: date-time, nullable: true }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -13032,6 +13058,16 @@ components:
                   connected and how many are left. Never on a destination's
                   password card, which is answered on the page itself. The
                   server's own record and clock. Absent otherwise.
+              stopped:
+                type: boolean
+                enum: [true]
+                description: |
+                  Present, and true, on the one link, for an account the person
+                  stopped themselves (workplan 0176 T4, §8.4): the link holds
+                  back, so the card has no button and `notReady` says why. A
+                  press that names it is a `409` `stopped_by_you`. A member's
+                  new link asks for it again. Never on a grant link made before
+                  the one link, which asks as it did. Absent otherwise.
               again:
                 type: boolean
                 description: |
@@ -13084,6 +13120,16 @@ components:
                         there too, and the page says so (the owner's decisions of
                         2026-11-26). Always false on a destination's own card.
         expiresAt: { type: string, format: date-time }
+        oneLink:
+          type: object
+          description: |
+            The one link only (ADR-0035, amended 2026-11-26; workplan 0176 T4):
+            this page asks and is also the person's progress page. `expiresAt`
+            above is then the date it asks until, and `pageUntil` is when the
+            page itself ends. Absent for a grant link made before.
+          required: [pageUntil]
+          properties:
+            pageUntil: { type: string, format: date-time }
         addressChanges:
           type: array
           description: |
@@ -13239,6 +13285,19 @@ components:
             0189 T15, F24). A sign-in through their link ends on this page, and
             it then says the thanks. The server's own record and clock: nothing
             in the address asks for it. Absent otherwise.
+        asks:
+          type: object
+          description: |
+            The one link only, while it still asks (ADR-0035, amended
+            2026-11-26; workplan 0176 T4): until when, and for how many of the
+            person's accounts its button can be pressed now. The page shows
+            the steps that ask while `accounts` is above 0, and the progress
+            otherwise. Absent on a page that asks nothing: one made before the
+            one link, and the one link after its ask date.
+          required: [until, accounts]
+          properties:
+            until: { type: string, format: date-time }
+            accounts: { type: integer }
         accounts:
           type: array
           items:

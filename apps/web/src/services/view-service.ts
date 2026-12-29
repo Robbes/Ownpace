@@ -184,8 +184,17 @@ const PersonViewSchema = z.object({
   // The person's own rows of the address changes (0168 §4.4), where sent.
   addressChanges: LinkAddressChangesField,
   ...JustConnectedField,
+  // THE ONE LINK STILL ASKS (workplan 0176 T4): until when, and for how many
+  // accounts its button can be pressed now. The one address shows the steps
+  // that ask while that is above none. Anything it cannot read is absent,
+  // which is a page that asks nothing.
+  asks: z.object({ until: z.string(), accounts: z.number() }).optional().catch(undefined),
 });
 export type PersonViewPayload = z.infer<typeof PersonViewSchema>;
+
+/** Whether a page's answer is a person's, of all their migrations, and not one migration's own. */
+export const isPersonView = (v: MigrationViewPayload | PersonViewPayload): v is PersonViewPayload =>
+  'kind' in v && v.kind === 'person';
 
 // What happened when the grant was taken back: revoked at Google too, or
 // deleted here with Google not confirming, which the person then finishes.

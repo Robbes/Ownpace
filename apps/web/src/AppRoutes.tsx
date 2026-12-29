@@ -35,6 +35,7 @@ import CodeDoor from './pages/CodeDoor.tsx';
 import Grant from './pages/Grant.tsx';
 import PersonGrantOnePage, { ONE_PAGE_ROUTE } from './pages/PersonGrantOnePage.tsx';
 import View from './pages/View.tsx';
+import { ONE_LINK_ROUTES } from './pages/OneLink.tsx';
 import AuthCallback from './pages/AuthCallback.tsx';
 import AccessRequests from './pages/AccessRequests.tsx';
 import RedirectUris from './pages/RedirectUris.tsx';
@@ -365,6 +366,15 @@ const AppRoutes: React.FC = () => {
           </ManagedOnly>
         }
       />
+      {/* ONE LINK FOR THE WHOLE JOURNEY (ADR-0035, amended 2026-11-26; workplan
+          0176 T4): one address that asks while an account waits and is the
+          person's progress page before and after, its progress half by name,
+          and everything its steps say on one page. Public and outside the
+          chrome, as the two older pages above are, which stay for the links
+          sent before. */}
+      {ONE_LINK_ROUTES.map((route) => (
+        <Route key={route.path} path={route.path} element={<ManagedOnly>{route.element}</ManagedOnly>} />
+      ))}
       {/* Outside Layout on purpose (workplan 0099). Somebody answering an
           invitation belongs to no organisation yet, so the sidebar's every link
           would 403 — and the nav would be inviting them into a product they

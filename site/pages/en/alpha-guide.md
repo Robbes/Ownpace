@@ -106,7 +106,7 @@ your family member gives permission themselves.
 1. **Tell them first yourself.** Call, or say it when you see each other: a link is coming from
    you, and what it is for. The page asks your family member whether you did. If the answer is
    no, the page waits.
-2. **Make the link.** Open the person under *Migrations* and choose *Create grant link*. Choose
+2. **Make the link.** Open the person under *Migrations* and choose *Create link*. Choose
    how the page speaks to them: Dutch with *u*, Dutch with *je*, or English. Tick that you told
    them. The link comes with a message, which you may change. Send both yourself, the way you
    always reach that person. We never send them.

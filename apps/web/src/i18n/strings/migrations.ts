@@ -303,6 +303,12 @@ export const en = {
   // `{what}` is the kinds of the person's migrations, as the link page's first
   // screen lists them. The line above stays for a page with nothing started.
   'view.person.whoWhat': '{who} copies your {what} to a new provider. This page shows how far that is.',
+  // Under the one link (workplan 0176 T4, §8): accounts that are not
+  // connected yet, said on the page that shows, with the way to the steps.
+  'view.person.waiting.one': '1 account is not connected yet.',
+  'view.person.waiting': '{n} accounts are not connected yet.',
+  'view.person.connect.one': 'Connect it now',
+  'view.person.connect': 'Connect them now',
   'view.person.first.nothingToDo': 'You do not have to do anything now. You may close this page.',
   'view.person.first.renew': 'The connection to your {provider} account has stopped. {who} can send you a new link.',
   'view.person.first.stopped': 'Copying has stopped.',
@@ -855,6 +861,10 @@ export const nl: Record<keyof typeof en, string> = {
   'view.person.who': '{who} kopieert uw e-mail, agenda en bestanden naar een nieuwe aanbieder. Op deze pagina ziet u hoe ver dat is.',
   'view.person.whoWhat':
     '{who} kopieert uw {what} naar een nieuwe aanbieder. Op deze pagina ziet u hoe ver dat is.',
+  'view.person.waiting.one': '1 account is nog niet verbonden.',
+  'view.person.waiting': '{n} accounts zijn nog niet verbonden.',
+  'view.person.connect.one': 'Nu verbinden',
+  'view.person.connect': 'Nu verbinden',
   'view.person.first.nothingToDo': 'U hoeft nu niets te doen. U mag deze pagina sluiten.',
   'view.person.first.renew': 'De verbinding met uw {provider}-account is gestopt. {who} kan u een nieuwe link sturen.',
   'view.person.first.stopped': 'Het kopiëren is gestopt.',

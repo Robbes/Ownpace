@@ -111,7 +111,16 @@ describe('verifying', () => {
     const verdict = await verifyPersonLink(driver, issued.token, { purpose: 'grant' });
     expect(verdict).toEqual({
       ok: true,
-      link: { id: issued.id, tenantId: OURS, personId: anna, purpose: 'grant', expiresAt: issued.expiresAt, asksAgain: null },
+      link: {
+        id: issued.id,
+        tenantId: OURS,
+        personId: anna,
+        purpose: 'grant',
+        expiresAt: issued.expiresAt,
+        asksAgain: null,
+        // A grant link has no ask date: its whole life is its asking (managed migration 0082).
+        asksUntil: null,
+      },
     });
   });
 

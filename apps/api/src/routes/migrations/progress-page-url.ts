@@ -48,3 +48,26 @@ export type ProgressPageUrl = string & { readonly [progressPageUrlBrand]: true }
 export function progressPageUrl(base: string, token: string): ProgressPageUrl {
   return `${base}/view/${token}` as ProgressPageUrl;
 }
+
+/**
+ * The one link's address (workplan 0176 T4, §8; managed migration 0082): the
+ * page a person was sent, which asks until its ask date and is their progress
+ * page before and after. Branded as a progress page's address, because that
+ * is what it is: built from a person's link token, here and nowhere else.
+ */
+export function onePageUrl(base: string, token: string): ProgressPageUrl {
+  return `${base}/link/${encodeURIComponent(token)}` as ProgressPageUrl;
+}
+
+/**
+ * The one link's address as a pending sign-in kept it, taken as a progress
+ * page's address only when it is one: under this deployment's web address,
+ * at the one link's own path. Anything else is no page of ours, and null.
+ * The pending state is this server's own, signed; this is the second look at
+ * a string that is about to be handed to somebody as their page.
+ */
+export function samePageOfOurs(base: string, kept: string): ProgressPageUrl | null {
+  return kept.startsWith(`${base}/link/`) && !kept.slice(`${base}/link/`.length).includes('/')
+    ? (kept as ProgressPageUrl)
+    : null;
+}

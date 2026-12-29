@@ -24,7 +24,11 @@
  *  - starts what it granted by itself when Anna's move already runs (start
  *    when granted, the owner's answer of 2026-10-03), and nothing otherwise;
  *  - and Anna's page is told which of their migrations wait for it, and what
- *    it does to each when it lands.
+ *    it does to each when it lands;
+ *  - and ONE LINK does both jobs (workplan 0176 T4; managed migration 0082):
+ *    it is made with how long it asks, opens the page that asks until then,
+ *    lands every sign-in back on its own address, makes no second link, is
+ *    not spent, and is the person's page before and after.
  *
  * PGlite as `app_user`, both chains. Google's token endpoint is the one thing
  * stubbed, as in `grant.unit.test.ts`. The names are invented.
@@ -119,6 +123,7 @@ vi.mock('./../middleware/auth.ts', async (importOriginal) => {
 
 const { default: peopleRoutes } = await import('./people.ts');
 const { default: grantRoutes } = await import('./grant.ts');
+const { default: viewRoutes } = await import('./view.ts');
 const { default: googleOauthRoutes } = await import('./migrations/google-oauth-routes.ts');
 const { googleAccountConsent, isRefusal } = await import('./migrations/google-account-consent.ts');
 const { SIGNED_IN_ACCOUNT_SCOPES } = await import('./migrations/signed-in-account.ts');
@@ -127,6 +132,7 @@ const app = express();
 app.use(express.json());
 app.use('/api/people', peopleRoutes);
 app.use('/api/grant', grantRoutes);
+app.use('/api/view', viewRoutes);
 app.use('/api/migrations', googleOauthRoutes);
 
 /** An ID token as Google's token endpoint answers it. */
@@ -721,5 +727,270 @@ describe('a person’s grant link waits until the texts are accepted (0139 T3)',
     const got = await withTenant(driver, TENANT, (db) => recordAcceptance(db, TENANT, 'pat', LEGAL_VERSIONS, 'en'));
     expect(got.kind).toBe('recorded');
     expect((await issue(ANNA)).status).toBe(201);
+  });
+});
+
+/**
+ * ONE LINK FOR THE WHOLE JOURNEY (ADR-0035, amended 2026-11-26; workplan 0176
+ * T4, §8; the owner: *"Yes, we work with one link."*). Anna was sent an
+ * address that asked and one that showed, and the first said *this link will
+ * not work again* once it was used.
+ */
+describe('one link that asks and then shows (0176 T4)', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  /** The token's path segment of the one address. */
+  const oneToken = (url: string) => url.slice(url.lastIndexOf('/link/') + '/link/'.length);
+  const one = (body: Record<string, unknown> = {}) => issue(ANNA, { purpose: 'one', ...body });
+  const daysFromNow = (iso: string) => (Date.parse(iso) - Date.now()) / DAY;
+
+  it('is made with one choice, how long it asks, thirty days first, and its page lives ninety', async () => {
+    const res = await one();
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body.purpose).toBe('one');
+    expect(res.body.url).toMatch(/^https:\/\/app\.example\/link\/p\.[0-9a-f-]{36}\./);
+    expect(res.body.expiryDays).toBe(30);
+    expect(daysFromNow(res.body.asksUntil)).toBeGreaterThan(29.9);
+    expect(daysFromNow(res.body.asksUntil)).toBeLessThan(30.1);
+    expect(daysFromNow(res.body.expiresAt)).toBeGreaterThan(89.9);
+    expect(daysFromNow(res.body.expiresAt)).toBeLessThan(90.1);
+    expect(documented('/api/people/{personId}/links', 'post', '201', res.body), JSON.stringify(res.body)).toBe(true);
+
+    // One row, a page with an ask date, and nothing else.
+    const rows = await q('SELECT person_id, purpose, created_by, asks_until IS NOT NULL AS asks FROM person_link');
+    expect(rows).toEqual([{ person_id: ANNA, purpose: 'view', created_by: 'pat', asks: true }]);
+
+    const seven = await one({ expiryDays: 7 });
+    expect(seven.status).toBe(201);
+    expect(daysFromNow(seven.body.asksUntil)).toBeLessThan(7.1);
+    expect(daysFromNow(seven.body.expiresAt)).toBeGreaterThan(89.9);
+    // How long it asks is one of the three a link ever asked for, never the page's ninety.
+    expect((await one({ expiryDays: 90 })).status).toBe(400);
+  });
+
+  it('is refused where a link that asks is: nothing to connect, and no other organisation’s person', async () => {
+    const bram = await issue(BRAM, { purpose: 'one' });
+    expect(bram.status).toBe(409);
+    expect(bram.body.error).toBe('nothing_to_grant');
+    expect((await issue(THEIR_PERSON, { purpose: 'one' })).status).toBe(404);
+    expect(await q('SELECT id FROM person_link')).toEqual([]);
+  });
+
+  it('says in the member’s list that it is the one link, and until when it asks', async () => {
+    const made = await one();
+    const listed = await request(app).get(`/api/people/${ANNA}/links`);
+    expect(listed.status).toBe(200);
+    expect(documented('/api/people/{personId}/links', 'get', '200', listed.body), JSON.stringify(listed.body)).toBe(true);
+    expect(listed.body.links).toHaveLength(1);
+    expect(listed.body.links[0]).toMatchObject({ id: made.body.id, purpose: 'one', state: 'live', asksUntil: made.body.asksUntil });
+    expect(JSON.stringify(listed.body)).not.toContain(oneToken(made.body.url).split('.')[2]);
+  });
+
+  it('opens the page that asks, and says until when it asks, not until when the page lives', async () => {
+    const made = await one({ expiryDays: 7 });
+    const token = oneToken(made.body.url);
+    const page = await request(app).get(`/api/grant/${token}`);
+    expect(page.status, JSON.stringify(page.body)).toBe(200);
+    expect(page.body.accounts.map((a: { account: string }) => a.account)).toEqual(['anna@gmail.com', 'anna@work.example']);
+    // The date beside the button is the asking's: seven days, never the page's ninety.
+    expect(page.body.expiresAt).toBe(made.body.asksUntil);
+    expect(page.body.oneLink).toEqual({ pageUntil: made.body.expiresAt });
+    expect(documented('/api/grant/{link}', 'get', '200', page.body), JSON.stringify(page.body)).toBe(true);
+  });
+
+  it('lands each sign-in on its own address, makes no second link, and is not spent', async () => {
+    const made = await one();
+    const token = oneToken(made.body.url);
+    const address = `https://app.example/link/${token}`;
+
+    const first = await (await grant(token, 'anna@gmail.com')).callback();
+    expect(landedOn(first)).toBe(address);
+    expect(await tokenOf(CAL)).toBe(REFRESH);
+    expect(await tokenOf(CONTACTS)).toBe(REFRESH);
+
+    signsInAs = 'anna@work.example';
+    const last = await (await grant(token, 'anna@work.example')).callback();
+    // The last one too: the address they were sent is their page.
+    expect(landedOn(last)).toBe(address);
+    expect(await tokenOf(WORK_MAIL)).toBe(REFRESH);
+
+    const rows = await q('SELECT purpose, used_at, revoked_at FROM person_link');
+    expect(rows).toEqual([{ purpose: 'view', used_at: null, revoked_at: null }]);
+
+    // It is their page, and it still answers where it asks: every account connected, none to press.
+    const view = await request(app).get(`/api/view/${token}`);
+    expect(view.status, JSON.stringify(view.body)).toBe(200);
+    expect(view.body.kind).toBe('person');
+    const page = await request(app).get(`/api/grant/${token}`);
+    expect(page.status).toBe(200);
+    expect(page.body.accounts.map((a: { granted: boolean }) => a.granted)).toEqual([true, true]);
+    const again = await request(app).post(`/api/grant/${token}/google/authorize`).send({ account: 'anna@gmail.com' });
+    expect(again.body.error).toBe('already_granted');
+  });
+
+  it('tells the person’s page whether the link still asks, and for how many accounts', async () => {
+    const made = await one();
+    const token = oneToken(made.body.url);
+    const before = await request(app).get(`/api/view/${token}`);
+    expect(before.status, JSON.stringify(before.body)).toBe(200);
+    expect(before.body.asks).toEqual({ until: made.body.asksUntil, accounts: 2 });
+    expect(documented('/api/view/{link}', 'get', '200', before.body), JSON.stringify(before.body)).toBe(true);
+
+    await (await grant(token, 'anna@gmail.com')).callback();
+    expect((await request(app).get(`/api/view/${token}`)).body.asks).toEqual({ until: made.body.asksUntil, accounts: 1 });
+    signsInAs = 'anna@work.example';
+    await (await grant(token, 'anna@work.example')).callback();
+    expect((await request(app).get(`/api/view/${token}`)).body.asks).toEqual({ until: made.body.asksUntil, accounts: 0 });
+  });
+
+  it('asks nothing after its ask date, and is still the person’s page', async () => {
+    const made = await one({ expiryDays: 1 });
+    const token = oneToken(made.body.url);
+    const started = await grant(token, 'anna@gmail.com');
+    await q(`UPDATE person_link SET asks_until = now() - interval '1 minute'`);
+
+    expect((await request(app).get(`/api/grant/${token}`)).status).toBe(401);
+    expect((await request(app).post(`/api/grant/${token}/google/authorize`).send({ account: 'anna@gmail.com' })).status).toBe(401);
+    // A sign-in begun before the date and ended after it stores nothing.
+    const late = await started.callback();
+    expect(late.status).not.toBe(303);
+    expect(await tokenOf(CAL)).toBeNull();
+
+    const view = await request(app).get(`/api/view/${token}`);
+    expect(view.status, JSON.stringify(view.body)).toBe(200);
+    expect(view.body).not.toHaveProperty('asks');
+  });
+
+  // §8.4 (D4): the person's own stop is never undone by a page that asks by
+  // itself. Their link holds back for that account; a member's new link is a
+  // member's act, and asks for it again.
+  it('asks nothing for an account they stopped themselves, until a member makes a new link', async () => {
+    const made = await one();
+    const token = oneToken(made.body.url);
+    await (await grant(token, 'anna@gmail.com')).callback();
+    const held = (await request(app).get(`/api/view/${token}`)).body.accounts.find(
+      (a: { grant: { state: string } }) => a.grant.state === 'granted',
+    );
+    const stop = await request(app).post(`/api/view/${token}/withdraw`).send({ account: held.ref });
+    expect(stop.status, JSON.stringify(stop.body)).toBe(200);
+    expect(await tokenOf(CAL)).toBeNull();
+
+    // Their page counts the account never connected, and not the one they stopped.
+    expect((await request(app).get(`/api/view/${token}`)).body.asks).toEqual({ until: made.body.asksUntil, accounts: 1 });
+    // The page that asks lists it without a button, and says why.
+    const page = await request(app).get(`/api/grant/${token}`);
+    expect(page.status, JSON.stringify(page.body)).toBe(200);
+    const stopped = page.body.accounts.find((a: { account: string }) => a.account === 'anna@gmail.com');
+    expect(stopped).toMatchObject({ granted: false, again: false, stopped: true });
+    expect(stopped.notReady.reason).toBe(
+      'You stopped the copying for this account. This page asks nothing for it. Want to continue later? Ask the person who sent you the link.',
+    );
+    expect(stopped.notReady.reasonNl).toBe(
+      'U heeft het kopiëren voor dit account gestopt. Deze pagina vraagt er niets meer voor. Later toch verder? Vraag het de persoon die u de link stuurde.',
+    );
+    expect(documented('/api/grant/{link}', 'get', '200', page.body), JSON.stringify(page.body)).toBe(true);
+    const other = page.body.accounts.find((a: { account: string }) => a.account === 'anna@work.example');
+    expect(other).toMatchObject({ granted: false, notReady: null });
+    expect(other).not.toHaveProperty('stopped');
+    // A press that names it is refused, and stores nothing.
+    const press = await request(app).post(`/api/grant/${token}/google/authorize`).send({ account: 'anna@gmail.com' });
+    expect(press.status, JSON.stringify(press.body)).toBe(409);
+    expect(press.body.error).toBe('stopped_by_you');
+    expect(await tokenOf(CAL)).toBeNull();
+
+    // A member's new link asks for it again, and says so to the member.
+    const next = await one();
+    expect(next.status, JSON.stringify(next.body)).toBe(201);
+    expect(next.body).toMatchObject({ asksAgain: false, asksAfterAStop: true });
+    expect(documented('/api/people/{personId}/links', 'post', '201', next.body), JSON.stringify(next.body)).toBe(true);
+    const nextToken = oneToken(next.body.url);
+    const asked = (await request(app).get(`/api/grant/${nextToken}`)).body.accounts.find(
+      (a: { account: string }) => a.account === 'anna@gmail.com',
+    );
+    expect(asked).toMatchObject({ granted: false, notReady: null });
+    expect(asked).not.toHaveProperty('stopped');
+    expect((await request(app).get(`/api/view/${nextToken}`)).body.asks.accounts).toBe(2);
+    await (await grant(nextToken, 'anna@gmail.com')).callback();
+    expect(await tokenOf(CAL)).toBe(REFRESH);
+    // Connected again, the stop is over, on the first link too.
+    expect((await request(app).get(`/api/view/${token}`)).body.asks.accounts).toBe(1);
+    const first = (await request(app).get(`/api/grant/${token}`)).body.accounts.find(
+      (a: { account: string }) => a.account === 'anna@gmail.com',
+    );
+    expect(first).toMatchObject({ granted: true, again: false });
+    expect(first).not.toHaveProperty('stopped');
+  });
+
+  it('says it to a person addressed with je in their own words', async () => {
+    const made = await one({ voice: 'nl-je' });
+    const token = oneToken(made.body.url);
+    await (await grant(token, 'anna@gmail.com')).callback();
+    const held = (await request(app).get(`/api/view/${token}`)).body.accounts.find(
+      (a: { grant: { state: string } }) => a.grant.state === 'granted',
+    );
+    await request(app).post(`/api/view/${token}/withdraw`).send({ account: held.ref });
+    const page = await request(app).get(`/api/grant/${token}`);
+    const stopped = page.body.accounts.find((a: { account: string }) => a.account === 'anna@gmail.com');
+    expect(stopped.notReady.reasonNl).toBe(
+      'Je hebt het kopiëren voor dit account gestopt. Deze pagina vraagt er niets meer voor. Later toch verder? Vraag het de persoon die je de link stuurde.',
+    );
+  });
+
+  it('made while every account is connected, asks each again, as a grant link made then did (managed migration 0036)', async () => {
+    const first = await one();
+    const token = oneToken(first.body.url);
+    await (await grant(token, 'anna@gmail.com')).callback();
+    signsInAs = 'anna@work.example';
+    await (await grant(token, 'anna@work.example')).callback();
+    signsInAs = 'anna@gmail.com';
+
+    const again = await one();
+    expect(again.status, JSON.stringify(again.body)).toBe(201);
+    expect(again.body.asksAgain).toBe(true);
+    expect(again.body).not.toHaveProperty('asksAfterAStop');
+    const againToken = oneToken(again.body.url);
+    expect((await request(app).get(`/api/view/${againToken}`)).body.asks.accounts).toBe(2);
+    // The link they had asks nothing more: nobody asked through it.
+    expect((await request(app).get(`/api/view/${token}`)).body.asks.accounts).toBe(0);
+    await (await grant(againToken, 'anna@gmail.com')).callback();
+    expect((await request(app).get(`/api/view/${againToken}`)).body.asks.accounts).toBe(1);
+  });
+
+  it('leaves a grant link sent before asking as it did: it lists an account they stopped with its button', async () => {
+    const old = await issue(ANNA);
+    const oldToken = tokenIn(old.body.url);
+    const made = await one();
+    const token = oneToken(made.body.url);
+    await (await grant(token, 'anna@gmail.com')).callback();
+    const held = (await request(app).get(`/api/view/${token}`)).body.accounts.find(
+      (a: { grant: { state: string } }) => a.grant.state === 'granted',
+    );
+    await request(app).post(`/api/view/${token}/withdraw`).send({ account: held.ref });
+    const page = await request(app).get(`/api/grant/${oldToken}`);
+    const account = page.body.accounts.find((a: { account: string }) => a.account === 'anna@gmail.com');
+    expect(account).toMatchObject({ granted: false, notReady: null });
+    expect(account).not.toHaveProperty('stopped');
+  });
+
+  it('refuses both halves once the member revoked it', async () => {
+    const made = await one();
+    const token = oneToken(made.body.url);
+    expect((await request(app).delete(`/api/people/${ANNA}/links/${made.body.id}`)).body).toEqual({ revoked: true });
+    expect((await request(app).get(`/api/grant/${token}`)).status).toBe(401);
+    expect((await request(app).get(`/api/view/${token}`)).status).toBe(401);
+  });
+
+  it('leaves a link sent before as it was: a grant link asks at its own address and is spent, a page asks nothing', async () => {
+    const asks = await issue(ANNA);
+    expect(asks.body.url).toMatch(/\/grant\/p\./);
+    expect(asks.body).not.toHaveProperty('asksUntil');
+    const page = await request(app).get(`/api/grant/${tokenIn(asks.body.url)}`);
+    expect(page.body).not.toHaveProperty('oneLink');
+
+    const shows = await issue(ANNA, { purpose: 'view' });
+    const viewToken = shows.body.url.slice(shows.body.url.lastIndexOf('/view/') + '/view/'.length);
+    expect((await request(app).get(`/api/grant/${viewToken}`)).status).toBe(401);
+    const view = await request(app).get(`/api/view/${viewToken}`);
+    expect(view.status).toBe(200);
+    expect(view.body).not.toHaveProperty('asks');
   });
 });

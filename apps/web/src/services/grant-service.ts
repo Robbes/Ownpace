@@ -164,6 +164,9 @@ const PersonSubjectSchema = z.object({
         justConnected: z.literal(true).optional().catch(undefined),
         // An API a release behind does not say it, which means no.
         again: z.boolean().default(false),
+        // On the one link, an account the person stopped themselves (workplan
+        // 0176 T4, §8.4): no button, and `notReady` says why. Absent otherwise.
+        stopped: z.literal(true).optional().catch(undefined),
         domains: z.array(Domain),
         scope: z.string().nullable(),
         readOnlyAtProvider: z.boolean(),

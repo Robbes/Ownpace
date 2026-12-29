@@ -2,7 +2,55 @@
 
 > **In one line:** The two pages a person opens from a link, with no account of their own: the permission asked in short steps, with Google's screens told before they come; one link for the whole journey; a stop that can be taken back; and *je* or *u* as the organisation chooses (the owner, 2026-11-26).
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-29 (update this block at the end of every session)
+
+**2026-12-29: step C, the first part of T4. One link that asks and is then the person's page,
+#2655** (`claude/0176-step-c-one-link-for-the-whole-journey`). Not merged: it adds managed
+migration 0082, so its managed E2E is the owner's to run.
+
+- **The record first** (§23.3): ADR-0035 amended, *One link for the whole journey* under
+  decision 2, its third and fourth operative bullets, its log, and `OPERATIVE.md` by its script.
+- **One row, one address** (§8.3). `person_link` gains `asks_until` (managed 0082). A link made
+  by a person's page is a `view` row with an ask date, at `/link/…`. The doors that ask take it
+  until that date (`verifyPersonLink`). The progress doors take it as any `view` row. It is never
+  spent. The limit counts it once while it asks. Each ending lands back on the same address and
+  makes no second link.
+- **The page** (§8.1): `/link/:link` shows the steps that ask while the server says an account
+  waits, and the progress page otherwise. Each half has a way to the other while both have
+  something to say. `/link/:link/all` is everything on one page.
+- **One choice for the member** (D5 (a)): *How long can {name} connect?* 1, 7 or 30 days, thirty
+  first. The page lives ninety. The two sections on a person's page are one, *A link for
+  {name}* (§12), which lists every link of theirs and says of an older one what it is. Where
+  nothing of a person's can be asked for through a link, the progress link's section stands, as
+  before.
+- **A person's own stop** (§8.4, D4 (a)): their link asks nothing for an account they stopped.
+  The page lists it with no button and says why, and a press that names it is refused
+  (`stopped_by_you`, `what-a-link-asks.ts`). A member's new link asks for it again, and the
+  member is told so where they make it.
+- ***Start a migration*** waited for a link to be *used*. The one link never is, so the screen
+  also reads which of its migrations still wait for the person.
+- **When the member who made it is removed** (the owner's rule of 2026-12-24), a one link is
+  taken apart: for somebody who gave access it stops asking and stays their page, where *Stop
+  copying* stands. For somebody who gave none it is switched off whole.
+- **Old links keep working** (§8.3): a grant link at `/grant/…`, a progress link at `/view/…`.
+- **Where a guide names the button**, it names the new one: the tester guide, the Google guide
+  and `docs/google-workspace-setup.md`. The owner's runbook makes and opens the one link in
+  Stage 8's steps 5 and 6. The guides' other words follow with the texts (§22.4).
+
+**Not built with it, and so step C is not done.** T4's other half: asking again **by itself**
+when a connection stopped by itself, the member's *Ask again* on the same link, and a member
+extending the page's date (§8.4). Until then a link made while every account is connected asks
+each again, as a grant link made then did, and a sign-in that ended is answered by a new link.
+T5's window on a stop. The integration proof of §16 for the one link. And the texts of §22.4:
+the guides, the site, the tester guide and the three legal texts still say two links or *spent*
+in places, and thirteen sentences on the member's screens still say *grant link* for the link
+that is now made as *a link*. `docs/grant-links.md` is brought along. The privacy text waits for
+the owner's yes (§14).
+
+**For the owner to read:** the sentences are listed in the pull request. Three choices of mine
+are there too: the word on the button (*Create link* / *Link maken*), what a new link does after
+a person's own stop (it asks again, and says so), and that the member's list now holds every
+kind of link in one place.
 
 **2026-12-23, records: the entry below is merged.** #2417 merged on 2026-12-21 at 19:09 UTC
 (`33fa9b9d`), once the owner had read its Dutch that evening (0139's Status, 2026-12-21), and is in
@@ -374,7 +422,7 @@ only what it names. T13 and T14 are answered. T16 holds the website's three deci
 | T1 The link page in steps: who asks, the accounts, what to have ready, what Google shows | builder | ✅ **Merged** with step A, #2180 (`fdff4256`, 2026-11-26), in alpha.21; *Everything on one page* (D15 (a)) with #2189 (`deae2a1f`, 2026-11-26) | §5, §21.4. No schema. L. Every rule today's page keeps stays (§5.7). |
 | T2 The words, EN and NL, and the glossary rows they change | builder | ✅ **Merged** with step A, #2180 (`fdff4256`, 2026-11-26), in alpha.21 | §6, §15, §21.3. D1 and D2 are answered: *kopiëren*, and *Stop copying*. L, where it was M: 23 sentences, ten shared ones, and the tests that pin them. |
 | T3 Who asks: a name, a relation, and a number to check | builder | ✅ **Merged** with step B, #2196 (`b0f1e140`, 2026-11-27), in alpha.21; no relation kept (D7 reversed, Status) | §7. A managed migration. M. D7 and D11 are answered. |
-| T4 One link: it asks, and afterwards it is the person's page | builder | 📋 Planned | §8. ADR-0035 amended first. A managed migration. L. D4 and D5 are answered. |
+| T4 One link: it asks, and afterwards it is the person's page | builder | 🔄 First part **built**, #2655, not merged (managed 0082: the owner's E2E): one row and one address, the page, the member's one section, and the link holds back after a person's own stop. Asking again by itself, *Ask again* and extending the page are not built | §8. ADR-0035 amended first (2026-12-29). A managed migration. L. D4 and D5 are answered. |
 | T5 Stopping: its own screen, two equal answers, and ten minutes to take it back | builder | 🔄 First half **merged** with step A, #2180 (`fdff4256`, 2026-11-26), in alpha.21; the second half is step C's, not built | §9. First half (the screen) in step A; second half (the window) needs a ledger migration. L. D2 and D6 are answered; the lawyer reads the window before anybody outside the Alpha gets it. |
 | T6 The progress page: nothing to do, how far, how long | builder | ✅ **Merged**: step A's half with #2180 (`fdff4256`, 2026-11-26), step B's with #2196 (`b0f1e140`, 2026-11-27); both in alpha.21 | §10, §21.4. The total is there since 0154. Step A: the first line, the words, no price, the refresh. Step B: who can open the copy and the sender, two additions to the server's answer. M. |
 | T7 *Je* or *u*, and the page's language, chosen per person | builder | ✅ **Merged** with step B, #2196 (`b0f1e140`, 2026-11-27), in alpha.21, the *je* twins of #2188 merged into it | §11. After T2, so each sentence is written once. A managed migration. L. D8 is answered: per person. |

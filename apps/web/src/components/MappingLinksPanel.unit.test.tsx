@@ -123,12 +123,12 @@ async function section(title: string) {
 }
 
 /**
- * A person's grant link is made once the member says they told them (0176
- * T8): the tick before the button, then the button.
+ * A person's link is made once the member says they told them (0176 T8): the
+ * tick before the button, then the button.
  */
 async function makeGrantLink(grant: Awaited<ReturnType<typeof section>>) {
   await userEvent.click(grant.getByRole('checkbox', { name: /I have told Anna that a link is coming/ }));
-  await userEvent.click(grant.getByRole('button', { name: /Create grant link/ }));
+  await userEvent.click(grant.getByRole('button', { name: 'Create link' }));
 }
 
 beforeEach(() => {
@@ -139,14 +139,17 @@ beforeEach(() => {
   peopleMock.mockResolvedValue({ people: [ANNA], unassigned: [] });
 });
 
-describe("issuing a person's grant link", () => {
+// THE ONE LINK (workplan 0176 T4, §12): what a person's page makes asks for
+// each account once and is then their own page. Its section stands where the
+// grant link's stood, with the same form before the button.
+describe("issuing a person's one link", () => {
   // Thirty days first, where it was seven: workplan 0176 D13 (a), the owner,
   // 2026-11-26 ("D13: a"), on the owner's "Ok" to thirty days for a person's
   // link (§1). The choices stay 1, 7 and 30.
   it('offers the three lifetimes with thirty days pre-filled', async () => {
     renderPersonLinks();
-    const grant = await section('One grant link for everything');
-    const select = grant.getByLabelText(/The link works for/);
+    const grant = await section('A link for Anna');
+    const select = grant.getByLabelText('How long can Anna connect?');
     expect((select as HTMLSelectElement).value).toBe('30');
     // The lifetime's own options: the form asks who you are to them too (0176 T8).
     expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['1 day', '7 days', '30 days']);
@@ -162,29 +165,30 @@ describe("issuing a person's grant link", () => {
   // is made. One line; the tick, the message and the voice are step B's (T8).
   it('says to tell them first, before the link is made, and that the page asks', async () => {
     renderPersonLinks();
-    const grant = await section('One grant link for everything');
+    const grant = await section('A link for Anna');
     const line = grant.getByText('Tell Anna first, by phone or in person. The page asks whether you did.');
-    const button = grant.getByRole('button', { name: /Create grant link/ });
+    const button = grant.getByRole('button', { name: 'Create link' });
     expect(line.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('shows the URL once, says so, and says who sends it', async () => {
     personIssueMock.mockResolvedValue({
       id: 'link-1',
-      purpose: 'grant',
-      url: 'https://app.example/grant/p.link-1.sekrit',
+      purpose: 'one',
+      url: 'https://app.example/link/p.link-1.sekrit',
       expiresAt: IN_A_WEEK,
+      asksUntil: IN_A_WEEK,
       expiryDays: 7,
       distribution: 'ignored — the screen has its own translated sentence',
     });
     renderPersonLinks();
-    const grant = await section('One grant link for everything');
+    const grant = await section('A link for Anna');
     await makeGrantLink(grant);
 
     // The URL is in a real input, not only behind a copy button: a browser that
     // refuses clipboard access must still leave it selectable.
-    const field = await grant.findByLabelText('The grant link');
-    expect((field as HTMLInputElement).value).toBe('https://app.example/grant/p.link-1.sekrit');
+    const field = await grant.findByLabelText('The link');
+    expect((field as HTMLInputElement).value).toBe('https://app.example/link/p.link-1.sekrit');
     expect(grant.getByText(/only time it can be shown/)).toBeInTheDocument();
     // ADR-0035's division of labour, on the screen rather than only in an ADR.
     expect(grant.getByText(/Send it yourself/)).toBeInTheDocument();
@@ -193,19 +197,20 @@ describe("issuing a person's grant link", () => {
   it('passes the purpose and the chosen expiry, not always the default', async () => {
     personIssueMock.mockResolvedValue({
       id: 'link-1',
-      purpose: 'grant',
-      url: 'https://app.example/grant/p.link-1.sekrit',
+      purpose: 'one',
+      url: 'https://app.example/link/p.link-1.sekrit',
       expiresAt: IN_A_WEEK,
+      asksUntil: IN_A_WEEK,
       expiryDays: 1,
       distribution: '',
     });
     renderPersonLinks();
-    const grant = await section('One grant link for everything');
-    await userEvent.selectOptions(grant.getByLabelText(/The link works for/), '1');
+    const grant = await section('A link for Anna');
+    await userEvent.selectOptions(grant.getByLabelText('How long can Anna connect?'), '1');
     await makeGrantLink(grant);
     // With how their pages speak to them: this screen's language with u, none
     // chosen (0176 T7). Nothing asks who the member is to them (D7, reversed).
-    await waitFor(() => expect(personIssueMock).toHaveBeenCalledWith('p-anna', 'grant', 1, { voice: 'en' }));
+    await waitFor(() => expect(personIssueMock).toHaveBeenCalledWith('p-anna', 'one', 1, { voice: 'en' }));
   });
 
   it("shows a refusal in the SERVER's words, not a generic failure", async () => {
@@ -214,16 +219,16 @@ describe("issuing a person's grant link", () => {
     );
     personIssueMock.mockRejectedValue(new Error('409'));
     renderPersonLinks();
-    const grant = await section('One grant link for everything');
+    const grant = await section('A link for Anna');
     await makeGrantLink(grant);
     expect(await grant.findByText(/can be granted through a link/)).toBeInTheDocument();
     // And nothing that looks like a link was produced.
-    expect(grant.queryByLabelText('The grant link')).not.toBeInTheDocument();
+    expect(grant.queryByLabelText('The link')).not.toBeInTheDocument();
   });
 
   it('says when there is nothing rather than showing an empty box', async () => {
     renderPersonLinks();
-    expect((await section('One grant link for everything')).getByText('No link yet for this person.')).toBeInTheDocument();
+    expect((await section('A link for Anna')).getByText('No link yet for this person.')).toBeInTheDocument();
     expect(
       (await section('One progress link for everything')).getByText('No progress link yet for this person.'),
     ).toBeInTheDocument();

@@ -33,6 +33,14 @@
  * link grants nothing, so the texts are not asked and the limit does not count
  * it; only the deployment's address is.
  *
+ * **One link for the whole journey** (workplan 0176 T4, §8; the owner,
+ * 2026-11-26: *"Yes, we work with one link."*; managed migration 0082). Asked
+ * for as `purpose: 'one'`: a page that lives ninety days and asks until its
+ * ask date, thirty days unless the member chose one or seven (D5). It is
+ * held to everything a grant link is held to, since it asks: the texts, the
+ * limit, and something of the person's to connect. Its address is its own
+ * (`/link/…`), so neither older page is reached through it.
+ *
  * ## The owner sends it, Ownpace never does
  *
  * ADR-0035: *"the admin distributes the link, we never do."* So issuing returns
@@ -57,6 +65,7 @@ import { idsThatAreNoUuid } from '../an-id-that-is-no-uuid.ts';
 import type { Response } from 'express';
 import { z } from 'zod';
 import {
+  DEFAULT_MAPPING_VIEW_LINK_EXPIRY_DAYS,
   MAPPING_LINK_LIFETIMES,
   MAPPING_LINK_PURPOSES,
   expiryFromDays,
@@ -74,6 +83,7 @@ import { grantReadiness, readGrantRows } from './migrations/grant-subject.ts';
 import { readPersonGrantSubject, type PersonGrantAccount } from './migrations/person-grant-subject.ts';
 import { atTheLimit, issuePersonLinkWithinTheLimit } from './migrations/live-link-limit.ts';
 import { awaitingTheirGrant } from './migrations/start-when-granted.ts';
+import { onePageUrl } from './migrations/progress-page-url.ts';
 
 const router = idsThatAreNoUuid(Router({ mergeParams: true }), {
   checkedByItsRoutes: {
@@ -108,9 +118,24 @@ const NO_SUCH_LINK = 'No such link for this person';
  * matter and need to be registered? I would like not to..."*). A `relation`
  * sent anyway is not read, as any other field this schema does not name.
  */
+/**
+ * What a member may ask for: the two purposes a link ever had, and the one
+ * link that does both jobs (workplan 0176 T4). `one` is this door's word and
+ * no purpose of the table's: its row is a page with an ask date.
+ */
+const ISSUE_PURPOSES = [...MAPPING_LINK_PURPOSES, 'one'] as const;
+type IssuePurpose = (typeof ISSUE_PURPOSES)[number];
+
+/** How long the one link asks when the member says nothing: thirty days (0176 §1, D5). */
+const ONE_LINK_ASKS_DAYS = 30;
+
+/** The lifetimes offered for what was asked for: the one link asks for as long as a grant link may. */
+const offeredDays = (purpose: IssuePurpose): readonly number[] =>
+  MAPPING_LINK_LIFETIMES[purpose === 'one' ? 'grant' : purpose].days;
+
 const IssueSchema = z
   .object({
-    purpose: z.enum(MAPPING_LINK_PURPOSES).optional(),
+    purpose: z.enum(ISSUE_PURPOSES).optional(),
     expiryDays: z.number().int().optional(),
     // How the person's own pages speak to them, kept with the person (0176
     // T7, D8 (a)): left out, it stays as it was; null unsets it.
@@ -118,7 +143,7 @@ const IssueSchema = z
   })
   .superRefine((value, ctx) => {
     if (value.expiryDays === undefined) return;
-    const allowed: readonly number[] = MAPPING_LINK_LIFETIMES[value.purpose ?? 'grant'].days;
+    const allowed = offeredDays(value.purpose ?? 'grant');
     if (!allowed.includes(value.expiryDays)) {
       ctx.addIssue({ code: 'custom', path: ['expiryDays'], message: 'not an offered expiry' });
     }
@@ -219,7 +244,7 @@ router.post(
       if (!s) return;
       const parsed = IssueSchema.safeParse(req.body ?? {});
       if (!parsed.success) {
-        const offered = MAPPING_LINK_PURPOSES.map((p) => `${p}: ${MAPPING_LINK_LIFETIMES[p].days.join(', ')}`).join('; ');
+        const offered = ISSUE_PURPOSES.map((p) => `${p}: ${offeredDays(p).join(', ')}`).join('; ');
         return void writeRefusal(res, 400, {
           error: 'invalid_body',
           message:
@@ -227,9 +252,12 @@ router.post(
             `A voice is one of ${PERSON_VOICES.join(', ')}, or null.`,
         });
       }
-      const purpose: MappingLinkPurpose = parsed.data.purpose ?? 'grant';
+      const asked: IssuePurpose = parsed.data.purpose ?? 'grant';
+      // The one link is a page that asks: a `view` row with an ask date.
+      const purpose: MappingLinkPurpose = asked === 'one' ? 'view' : asked;
+      const asks = asked !== 'view';
       // A progress link grants nothing, and is not asked about (0139 T3).
-      if (purpose === 'grant' && (await refusedUntilAccepted(res, s.tenantId, req.userId, pool()))) return;
+      if (asks && (await refusedUntilAccepted(res, s.tenantId, req.userId, pool()))) return;
 
       const base = webUrl();
       const noAddress = viewLinkRefusal({ hasWebUrl: base !== null });
@@ -241,8 +269,12 @@ router.post(
       // A grant link asks for each account of theirs that is not connected,
       // or, when every one is, for each again (the header says why).
       let asksAgain: string[] | null = null;
+      // Said to the member: every account was connected, so each is asked again.
+      let everyConnected = false;
+      // Said to the member: the new link asks again for what the person stopped.
+      let asksAfterAStop = false;
       let copies: { domains: DiscoveryDomain[]; to: string[] } | null = null;
-      if (purpose === 'grant') {
+      if (asks) {
         const subject = await withTenantDb(s.tenantId, pool(), (db) =>
           readPersonGrantSubject(db, s.tenantId, s.personId),
         );
@@ -251,11 +283,21 @@ router.post(
           const why = await whyNothingToGrant(s.tenantId, s.name, s.migrations);
           return void writeRefusal(res, 409, { error: 'nothing_to_grant', message: why });
         }
-        if (askable.every((a) => a.granted)) asksAgain = askable.flatMap((a) => a.migrations.map((m) => m.mappingId));
+        everyConnected = askable.every((a) => a.granted);
+        // THE ONE LINK asks by itself only for an account never connected
+        // (0176 §8.4). A new one is a member's act, so it also names what the
+        // person stopped themselves, and is asked for again on it.
+        const stopped = asked === 'one' ? askable.filter((a) => a.stopped) : [];
+        asksAfterAStop = stopped.length > 0;
+        const again = everyConnected ? askable : stopped;
+        if (again.length > 0) asksAgain = again.flatMap((a) => a.migrations.map((m) => m.mappingId));
         copies = whatTheLinkCopies(askable);
       }
 
-      const days = parsed.data.expiryDays ?? MAPPING_LINK_LIFETIMES[purpose].fallback;
+      // For the one link the member's one choice is how long it asks (D5):
+      // its page lives ninety days whatever they chose.
+      const days = parsed.data.expiryDays ?? (asked === 'one' ? ONE_LINK_ASKS_DAYS : MAPPING_LINK_LIFETIMES[purpose].fallback);
+      const asksUntil = asked === 'one' ? expiryFromDays(days) : null;
       const voiceGiven = parsed.data.voice;
       const { outcome, voice } = await withTenantDb(s.tenantId, pool(), async (db) => {
         const issued = await issuePersonLinkWithinTheLimit(db, {
@@ -263,8 +305,9 @@ router.post(
           personId: s.personId,
           purpose,
           createdBy: req.userId ?? 'unknown',
-          expiresAt: expiryFromDays(days),
+          expiresAt: expiryFromDays(asked === 'one' ? DEFAULT_MAPPING_VIEW_LINK_EXPIRY_DAYS : days),
           asksAgain,
+          asksUntil,
         });
         // The voice goes with the link it was chosen for, in its transaction
         // (0176 T7): a link refused at the limit changes nothing.
@@ -284,16 +327,23 @@ router.post(
       const { issued } = outcome;
       res.status(201).json({
         id: issued.id,
-        purpose,
+        purpose: asked,
         // The one time this exists in a response. The path is the purpose's
         // own word, so neither page is reached through the other's address,
         // and a token pasted into the wrong one is refused by the middleware.
-        url: `${base}/${purpose}/${issued.token}`,
+        // The one link has an address of its own, which is the person's page
+        // before and after they connect.
+        url: asked === 'one' ? onePageUrl(base ?? '', issued.token) : `${base}/${purpose}/${issued.token}`,
         expiresAt: issued.expiresAt.toISOString(),
+        // The one link: until when it asks, which is what `expiryDays` chose.
+        ...(issued.asksUntil ? { asksUntil: issued.asksUntil.toISOString() } : {}),
         expiryDays: days,
         // Said, so the owner's screen can tell them why a link was made for
         // somebody whose accounts all read as connected.
-        asksAgain: asksAgain !== null,
+        asksAgain: everyConnected,
+        // Said, so the member knows the new link asks again for an account
+        // the person stopped themselves: theirs to send only if they agree.
+        ...(asksAfterAStop ? { asksAfterAStop: true } : {}),
         // What the link asks for, as kinds and codes, for the message the
         // member sends with it (workplan 0176 T8): the screen words them.
         ...(copies === null ? {} : { copies }),
@@ -322,11 +372,13 @@ router.get('/:personId/links', authenticate, async (req: AuthenticatedRequest, r
     res.json({
       links: links.map((l) => ({
         id: l.id,
-        purpose: l.purpose,
+        // A page with an ask date is the one link (workplan 0176 T4).
+        purpose: l.asksUntil ? ('one' as const) : l.purpose,
         state: l.state,
         createdAt: l.createdAt.toISOString(),
         createdBy: l.createdBy,
         expiresAt: l.expiresAt.toISOString(),
+        ...(l.asksUntil ? { asksUntil: l.asksUntil.toISOString() } : {}),
         usedAt: l.usedAt ? l.usedAt.toISOString() : null,
         revokedAt: l.revokedAt ? l.revokedAt.toISOString() : null,
       })),

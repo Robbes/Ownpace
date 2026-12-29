@@ -65,6 +65,8 @@ vi.mock('../services/operating-service.ts', () => ({ fetchPeople: vi.fn(), creat
 import { PersonGrantLinkSection } from './MappingLinksPanel.tsx';
 
 const IN_A_MONTH = '2026-12-26T10:00:00.000Z';
+/** The one link's page lives ninety days; it asks for thirty (workplan 0176 T4, D5). */
+const IN_THREE_MONTHS = '2027-02-24T10:00:00.000Z';
 
 const member = (over: Record<string, unknown> = {}) => ({
   id: 'm-1',
@@ -80,9 +82,10 @@ const member = (over: Record<string, unknown> = {}) => ({
 
 const ISSUED = {
   id: 'link-2',
-  purpose: 'grant',
-  url: 'https://app.example/grant/p.link-2.sekrit',
-  expiresAt: IN_A_MONTH,
+  purpose: 'one',
+  url: 'https://app.example/link/p.link-2.sekrit',
+  expiresAt: IN_THREE_MONTHS,
+  asksUntil: IN_A_MONTH,
   expiryDays: 30,
   distribution: '',
   copies: { domains: ['email', 'calendar'], to: ['soverin'] },
@@ -112,7 +115,7 @@ function renderSection(
 }
 
 const tick = () => screen.getByRole('checkbox', { name: 'I have told Anna that a link is coming: by phone, or in person.' });
-const make = () => screen.getByRole('button', { name: /Create grant link/ });
+const make = () => screen.getByRole('button', { name: 'Create link' });
 
 let written: string[] = [];
 
@@ -180,7 +183,7 @@ describe('nothing asks who you are to them (D7, reversed 2026-11-26)', () => {
     await screen.findByLabelText('How does the page speak to Anna?');
     await userEvent.click(tick());
     await userEvent.click(make());
-    await waitFor(() => expect(issueMock).toHaveBeenCalledWith('p-anna', 'grant', 30, { voice: 'en' }));
+    await waitFor(() => expect(issueMock).toHaveBeenCalledWith('p-anna', 'one', 30, { voice: 'en' }));
   });
 });
 
@@ -325,14 +328,14 @@ describe('with the link, a message to send (§12, §15)', () => {
     renderSection({ locale });
     const ticked = locale === 'en' ? tick() : await screen.findByRole('checkbox', { name: /Ik heb Anna verteld/ });
     await userEvent.click(ticked);
-    await userEvent.click(screen.getByRole('button', { name: locale === 'en' ? /Create grant link/ : /Toegangslink maken/ }));
+    await userEvent.click(screen.getByRole('button', { name: locale === 'en' ? 'Create link' : 'Link maken' }));
     return (await screen.findByLabelText(locale === 'en' ? 'A message to send with it' : 'Een bericht om mee te sturen')) as HTMLTextAreaElement;
   }
 
   it('names what was said aloud, what is copied, where to and until when, and holds the link', async () => {
     const box = await madeIn('en');
     expect(box.value).toMatch(
-      /^This is the link I told you about\. It opens a page from Ownpace, where you give permission to copy your email and calendar to Soverin\. There is no hurry\. The link works until .+\. Shall we do it together\? Call me when you want to start\.\n\nhttps:\/\/app\.example\/grant\/p\.link-2\.sekrit$/,
+      /^This is the link I told you about\. It opens a page from Ownpace, where you give permission to copy your email and calendar to Soverin\. There is no hurry\. The link works until .+\. Shall we do it together\? Call me when you want to start\.\n\nhttps:\/\/app\.example\/link\/p\.link-2\.sekrit$/,
     );
     // No greeting written for the member, and no urgency (R2).
     expect(box.value).not.toMatch(/^(Hi|Hello|Dear|Hallo|Beste)\b|urgent|today|now\b|vandaag|meteen/i);
@@ -341,7 +344,7 @@ describe('with the link, a message to send (§12, §15)', () => {
   it('in Dutch, with u, as §15 has it', async () => {
     const box = await madeIn('nl');
     expect(box.value).toMatch(
-      /^Dit is de link waarover ik u vertelde\. U komt op een pagina van Ownpace\. Daar geeft u toestemming om uw e-mail en agenda te kopiëren naar Soverin\. Er is geen haast: de link werkt tot .+\. Zullen we het samen doen\? Bel mij als u wilt beginnen\.\n\nhttps:\/\/app\.example\/grant\/p\.link-2\.sekrit$/,
+      /^Dit is de link waarover ik u vertelde\. U komt op een pagina van Ownpace\. Daar geeft u toestemming om uw e-mail en agenda te kopiëren naar Soverin\. Er is geen haast: de link werkt tot .+\. Zullen we het samen doen\? Bel mij als u wilt beginnen\.\n\nhttps:\/\/app\.example\/link\/p\.link-2\.sekrit$/,
     );
   });
 
@@ -382,7 +385,7 @@ describe('how the page speaks to them (§11, T7, D8)', () => {
     await userEvent.selectOptions(await voiceSelect(), 'nl-je');
     await userEvent.click(tick());
     await userEvent.click(make());
-    await waitFor(() => expect(issueMock).toHaveBeenCalledWith('p-anna', 'grant', 30, { voice: 'nl-je' }));
+    await waitFor(() => expect(issueMock).toHaveBeenCalledWith('p-anna', 'one', 30, { voice: 'nl-je' }));
   });
 
   it('and the message is in it: Dutch with je, as §15 has it, from a screen in English', async () => {
@@ -392,14 +395,14 @@ describe('how the page speaks to them (§11, T7, D8)', () => {
     await userEvent.click(make());
     const box = (await screen.findByLabelText('A message to send with it')) as HTMLTextAreaElement;
     expect(box.value).toMatch(
-      /^Dit is de link waarover ik je vertelde\. Je komt op een pagina van Ownpace\. Daar geef je toestemming om je e-mail en agenda te kopiëren naar Soverin\. Er is geen haast: de link werkt tot .+\. Zullen we het samen doen\? Bel me als je wilt beginnen\.\n\nhttps:\/\/app\.example\/grant\/p\.link-2\.sekrit$/,
+      /^Dit is de link waarover ik je vertelde\. Je komt op een pagina van Ownpace\. Daar geef je toestemming om je e-mail en agenda te kopiëren naar Soverin\. Er is geen haast: de link werkt tot .+\. Zullen we het samen doen\? Bel me als je wilt beginnen\.\n\nhttps:\/\/app\.example\/link\/p\.link-2\.sekrit$/,
     );
   });
 
   it('and English, from a screen in Dutch, for a person whose pages are in English', async () => {
     renderSection({ locale: 'nl', voice: 'en' });
     await userEvent.click(await screen.findByRole('checkbox', { name: /Ik heb Anna verteld/ }));
-    await userEvent.click(screen.getByRole('button', { name: /Toegangslink maken/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Link maken' }));
     const box = (await screen.findByLabelText('Een bericht om mee te sturen')) as HTMLTextAreaElement;
     expect(box.value).toMatch(/^This is the link I told you about\. .+ to copy your email and calendar to Soverin\. /);
   });
@@ -423,7 +426,7 @@ describe('a sheet to print for them (D15 (a))', () => {
     await userEvent.click(tick());
     await userEvent.click(make());
     const sheet = await screen.findByRole('link', { name: /Print a sheet for Anna/ });
-    expect(sheet).toHaveAttribute('href', 'https://app.example/grant/p.link-2.sekrit/all');
+    expect(sheet).toHaveAttribute('href', 'https://app.example/link/p.link-2.sekrit/all');
     expect(sheet).toHaveAttribute('target', '_blank');
   });
 

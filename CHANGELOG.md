@@ -104,6 +104,22 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   in the menu, and *3 deleted or moved items can wait* on Migrations and on a person's page,
   with the way to them. In the steps before a switch, Deletions and Moves say *Can wait* where
   they said *Needs you*.
+- **One link for a person's whole journey** (workplan 0176 T4, the first part; ADR-0035, amended).
+  A person was sent two addresses: one that asked and then said it would not work again, and
+  one that showed how far the copying was. A person's page now makes one link. It asks for each
+  of their accounts once, and afterwards the same address is their own page. You choose how long
+  they can connect: 1, 7 or 30 days, thirty first. The page works for ninety. The two sections on
+  a person's page are one, *A link for {name}*, and its list holds every link of theirs, each
+  for what it is. After a person stopped an account themselves, their link asks nothing for it:
+  it lists the account without a button and says why. A new link from you does ask again, and
+  the screen says so when you make it. A grant link or a progress link sent before keeps working
+  until it expires. *Start a migration* no longer waits for a link to be used up, which the one
+  link never is: it reads which of its migrations still wait for the person. When the member
+  who made a link is removed, it stops asking, and it stays the page of somebody who gave
+  access, where *Stop copying* stands. Managed migration 0082 adds the date until which a link
+  asks. It only adds. Not in this part: the link asking
+  again by itself when a connection stopped by itself, *Ask again* on the same link, and the
+  guides and legal texts that still say two links.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

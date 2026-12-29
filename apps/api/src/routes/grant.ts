@@ -147,6 +147,8 @@ import {
   readPersonLinkSender,
   type PersonGrantSubject,
 } from './migrations/person-grant-subject.ts';
+import { onePageUrl } from './migrations/progress-page-url.ts';
+import { STOPPED_BY_YOU, whatALinkAsksOf } from './migrations/what-a-link-asks.ts';
 import { sameNamedAccount } from './migrations/signed-in-account.ts';
 import {
   GRANT_PROVIDERS,
@@ -205,13 +207,39 @@ export const NOT_THIS_ACCOUNT: Bilingual = {
 };
 
 /**
- * Whether a person's link asks for this account again: it was made while
- * every account of theirs was connected, and one of this account's
- * migrations has not been connected through it since (managed migration
- * 0036). A connection can stop working while its token is still held.
+ * A press that names an account the link does not ask for now is answered
+ * here, the same for every way in: connected and not asked again, or stopped
+ * by the person themselves, which the one link holds back for
+ * (`what-a-link-asks.ts`, workplan 0176 §8.4). True when it answered.
  */
-function asksAgainFor(link: PersonLink, account: PersonGrantSubject['accounts'][number]): boolean {
-  return account.granted && account.migrations.some((m) => link.asksAgain?.includes(m.mappingId) ?? false);
+function refusedBecauseNotAsked(
+  res: Response,
+  link: PersonLink,
+  account: PersonGrantSubject['accounts'][number],
+  register: Register,
+): boolean {
+  const ask = whatALinkAsksOf(link, account);
+  if (ask === 'connected') {
+    writeRefusal(res, 409, { error: 'already_granted', ...messagePair(ALREADY_GRANTED, register) });
+    return true;
+  }
+  if (ask === 'stopped') {
+    writeRefusal(res, 409, { error: 'stopped_by_you', ...messagePair(STOPPED_BY_YOU, register) });
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Why a card that could be asked has no button on this link: the person
+ * stopped it, and the one link holds back (0176 §8.4). Null otherwise.
+ */
+function whyNoButton(
+  link: PersonLink,
+  account: PersonGrantSubject['accounts'][number],
+  register: Register,
+): ReturnType<typeof reasonPair> | null {
+  return whatALinkAsksOf(link, account) === 'stopped' ? reasonPair(STOPPED_BY_YOU, register) : null;
 }
 
 /** When the account the button named is already connected, and not asked for again. */
@@ -438,7 +466,10 @@ async function answerForAPerson(res: Response, link: PersonLink): Promise<void> 
       // somebody who comes back from the provider with more to connect.
       ...(a.justConnected ? { justConnected: true } : {}),
       // Connected, and asked for again all the same (`asksAgain`).
-      again: asksAgainFor(link, a),
+      again: whatALinkAsksOf(link, a) === 'again',
+      // Stopped by the person, and the one link holds back (0176 §8.4): the
+      // card has no button, and `notReady` below says why.
+      ...(whatALinkAsksOf(link, a) === 'stopped' ? { stopped: true } : {}),
       // Password cards (0174 §5.2, §5.5, §5.8): where it is tried, what the
       // owner fixed and what the person fills, and the tries left on this
       // link. Never a secret's value: a secret field carries none.
@@ -449,8 +480,8 @@ async function answerForAPerson(res: Response, link: PersonLink): Promise<void> 
       // why not, in both languages, for the person to forward.
       ...(a.ask.ok
         ? a.ask.way === 'sign-in'
-          ? { domains: a.ask.domains, scope: a.ask.scope, readOnlyAtProvider: a.ask.readOnlyAtProvider, notReady: null }
-          : { domains: a.ask.domains, scope: null, readOnlyAtProvider: false, notReady: null }
+          ? { domains: a.ask.domains, scope: a.ask.scope, readOnlyAtProvider: a.ask.readOnlyAtProvider, notReady: whyNoButton(link, a, register) }
+          : { domains: a.ask.domains, scope: null, readOnlyAtProvider: false, notReady: whyNoButton(link, a, register) }
         : { domains: [], scope: null, readOnlyAtProvider: false, notReady: reasonPair(a.ask.reason, register) }),
       // For a source, where each goes; for a destination, where each comes from.
       // And whether the organisation can open the copy too (change 3 of the owner's decisions of 2026-11-26).
@@ -462,7 +493,10 @@ async function answerForAPerson(res: Response, link: PersonLink): Promise<void> 
         theOrganisationOpensIt: m.destinationIsTheOrganisations,
       })),
     })),
-    expiresAt: link.expiresAt.toISOString(),
+    // Until when this link asks. For the one link that is its ask date, and
+    // the page says when the page itself ends beside it (workplan 0176 T4).
+    expiresAt: (link.asksUntil ?? link.expiresAt).toISOString(),
+    ...(link.asksUntil ? { oneLink: { pageUntil: link.expiresAt.toISOString() } } : {}),
     addressChanges,
     // The language and register the member chose for the person (0176 T7):
     // the page reads its informal layer for `informal`, and takes `language`
@@ -478,10 +512,14 @@ async function answerForAPerson(res: Response, link: PersonLink): Promise<void> 
  * this link opens, from the link the authorize call came through. None when
  * the deployment names no web address; the ending then offers no button.
  */
-function grantPageBack(req: PersonLinkRequest): { backUrl?: string } {
+function grantPageBack(req: PersonLinkRequest): { backUrl?: string; onePage?: true } {
   const base = process.env.WEB_URL === undefined ? undefined : withoutTrailing(process.env.WEB_URL, '/');
   const token = req.params.link;
-  return base && typeof token === 'string' && token !== '' ? { backUrl: `${base}/grant/${encodeURIComponent(token)}` } : {};
+  if (!base || typeof token !== 'string' || token === '') return {};
+  // The one link goes back to its own address, which is the person's page as
+  // well: the ending makes no second link for it (workplan 0176 T4, §8).
+  if (req.personLink?.asksUntil) return { backUrl: onePageUrl(base, token), onePage: true };
+  return { backUrl: `${base}/grant/${encodeURIComponent(token)}` };
 }
 
 /**
@@ -521,9 +559,7 @@ async function authorizeForAPerson(
         )
       : undefined;
   if (!account) return void writeRefusal(res, 409, { error: 'not_this_account', ...messagePair(NOT_THIS_ACCOUNT, register) });
-  if (account.granted && !asksAgainFor(link, account)) {
-    return void writeRefusal(res, 409, { error: 'already_granted', ...messagePair(ALREADY_GRANTED, register) });
-  }
+  if (refusedBecauseNotAsked(res, link, account, register)) return;
   if (!account.ask.ok) {
     return void writeRefusal(res, 409, { error: 'not_ready', ...messagePair(account.ask.reason, register) });
   }
@@ -613,9 +649,7 @@ async function authorizeTargetForAPerson(
       ? subject.accounts.find((a) => a.ref === ref && a.role === 'target' && a.way === 'sign-in' && a.provider === provider)
       : undefined;
   if (!account) return void writeRefusal(res, 409, { error: 'not_this_account', ...messagePair(NOT_THIS_ACCOUNT, register) });
-  if (account.granted && !asksAgainFor(link, account)) {
-    return void writeRefusal(res, 409, { error: 'already_granted', ...messagePair(ALREADY_GRANTED, register) });
-  }
+  if (refusedBecauseNotAsked(res, link, account, register)) return;
   if (!account.ask.ok) return void writeRefusal(res, 409, { error: 'not_ready', ...messagePair(account.ask.reason, register) });
   const client = provider === 'cirrux' ? cirruxDeploymentClient() : null;
   const begin = GRANT_PROVIDERS[provider]?.consentUrl;

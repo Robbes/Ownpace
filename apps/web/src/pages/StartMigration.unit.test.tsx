@@ -50,7 +50,7 @@ import {
 
 vi.mock('../services/grant-link-service', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/grant-link-service.ts')>()),
-  personLinkApi: { list: vi.fn(), issue: vi.fn(), revoke: vi.fn() },
+  personLinkApi: { list: vi.fn(), issue: vi.fn(), revoke: vi.fn(), awaiting: vi.fn() },
 }));
 vi.mock('../services/operating-service', () => ({
   fetchPeople: vi.fn(),
@@ -1317,6 +1317,15 @@ describe('Check, then start (screen 6)', () => {
 describe('someone else connects their own accounts, by a link where one reaches (T4, 0108)', () => {
   const createMock = vi.mocked(mappingApi.create);
   const linksMock = vi.mocked(personLinkApi.list);
+  const awaitingMock = vi.mocked(personLinkApi.awaiting);
+  /** The migration this screen sets up still waits for the person to connect. */
+  const WAITS = [
+    {
+      mappingId: 'm-cal',
+      then: 'review_and_start' as const,
+      waitsFor: [{ role: 'source' as const, way: 'sign-in' as const, account: 'anna@gmail.com' }],
+    },
+  ];
   const SOVERIN = account({ id: 'c-soverin', role: 'target', kind: 'soverin', displayName: 'Anna Soverin', knownValues: { username: 'anna@soverin.net' } });
 
   beforeEach(() => {
@@ -1338,6 +1347,7 @@ describe('someone else connects their own accounts, by a link where one reaches 
     } as never);
     vi.mocked(scopeManifestApi.get).mockResolvedValue({ version: 'v1', migrates: [], partial: [], doesNotMigrate: [] });
     linksMock.mockResolvedValue([]);
+    awaitingMock.mockResolvedValue(WAITS);
   });
 
   /** A new person whose accounts they sign in to themselves, leaving the given tiles. */
@@ -1477,6 +1487,8 @@ describe('someone else connects their own accounts, by a link where one reaches 
     const forPersonMock = vi.mocked(connectionsApi.addForPerson);
     forPersonMock.mockResolvedValueOnce({ id: 'c-icloud' }).mockResolvedValueOnce({ id: 'c-soverin' });
     createMock.mockResolvedValue({ id: 'm-mail' } as never);
+    // The migration this case sets up is the one that waits for them.
+    awaitingMock.mockResolvedValue([{ ...WAITS[0]!, mappingId: 'm-mail' }]);
     const user = userEvent.setup();
     renderAt();
     await someoneElse(user, ['Apple']);
@@ -1612,7 +1624,7 @@ describe('someone else connects their own accounts, by a link where one reaches 
     expect(await screen.findByText(/Waiting for Anna Jansen to connect/)).toBeInTheDocument();
     // ONE link for the person (ADR-0035, amended 2026-09-29), not one per
     // migration: the migration waits on it by name.
-    expect(screen.getAllByRole('button', { name: /Create grant link/ })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Create link' })).toHaveLength(1);
     expect(screen.getByText('Its status and counts appear here once Anna Jansen has connected through the link above.')).toBeInTheDocument();
     expect(linksMock).toHaveBeenCalledWith(expect.any(String));
     expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled();
@@ -1656,10 +1668,76 @@ describe('someone else connects their own accounts, by a link where one reaches 
     linksMock.mockResolvedValue([USED]);
     // The tick before the button (0176 T8).
     await user.click(await screen.findByRole('checkbox', { name: /I have told Anna Jansen that a link is coming/ }));
-    await user.click(await screen.findByRole('button', { name: /Create grant link/ }));
+    await user.click(await screen.findByRole('button', { name: 'Create link' }));
     await screen.findByText('2,000');
     expect(screen.queryByText(/Waiting for Anna Jansen to connect/)).not.toBeInTheDocument();
     await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Start' })).toBeEnabled());
+  });
+
+  // THE ONE LINK is never used up (workplan 0176 T4): it stays the person's
+  // page. So the screen reads what still waits for them, and goes on once
+  // none of the migrations it set up does.
+  const ONE = {
+    id: 'l1',
+    purpose: 'one' as const,
+    state: 'live' as const,
+    createdAt: '2026-09-29T08:00:00Z',
+    createdBy: 'owner',
+    expiresAt: '2026-12-28T08:00:00Z',
+    asksUntil: '2026-10-29T08:00:00Z',
+    usedAt: null,
+    revokedAt: null,
+  };
+  const ONE_MADE = {
+    id: 'l1',
+    purpose: 'one' as const,
+    url: 'https://ownpace.test/link/p.l1.secret',
+    expiresAt: ONE.expiresAt,
+    asksUntil: ONE.asksUntil,
+    expiryDays: 30,
+    distribution: 'Send this link to the person yourself.',
+  };
+
+  it('shows the count once every account is connected through the one link, which stays live', async () => {
+    vi.mocked(personLinkApi.issue).mockResolvedValue(ONE_MADE);
+    const user = userEvent.setup();
+    renderAt();
+    await toCheckByLink(user);
+    expect(await screen.findByText(/Waiting for Anna Jansen to connect/)).toBeInTheDocument();
+    expect(awaitingMock).toHaveBeenCalledWith('p-new');
+    // The link is made here; the next read finds it live, and nothing waits.
+    linksMock.mockResolvedValue([ONE]);
+    awaitingMock.mockResolvedValue([]);
+    await user.click(await screen.findByRole('checkbox', { name: /I have told Anna Jansen that a link is coming/ }));
+    await user.click(await screen.findByRole('button', { name: 'Create link' }));
+    await screen.findByText('2,000');
+    expect(screen.queryByText(/Waiting for Anna Jansen to connect/)).not.toBeInTheDocument();
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Start' })).toBeEnabled());
+  });
+
+  it('goes on waiting while the one link is live and a migration of this screen still waits', async () => {
+    vi.mocked(personLinkApi.issue).mockResolvedValue(ONE_MADE);
+    const user = userEvent.setup();
+    renderAt();
+    await toCheckByLink(user);
+    await screen.findByText(/Waiting for Anna Jansen to connect/);
+    linksMock.mockResolvedValue([ONE]);
+    await user.click(await screen.findByRole('checkbox', { name: /I have told Anna Jansen that a link is coming/ }));
+    await user.click(await screen.findByRole('button', { name: 'Create link' }));
+    await screen.findByLabelText('The link');
+    await vi.waitFor(() => expect(awaitingMock.mock.calls.length).toBeGreaterThan(1));
+    expect(screen.getByText(/Waiting for Anna Jansen to connect/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled();
+  });
+
+  it('goes on waiting when what waits could not be read', async () => {
+    awaitingMock.mockRejectedValue(new Error('offline'));
+    const user = userEvent.setup();
+    renderAt();
+    await toCheckByLink(user);
+    expect(await screen.findByText(/Waiting for Anna Jansen to connect/)).toBeInTheDocument();
+    await vi.waitFor(() => expect(awaitingMock).toHaveBeenCalled());
+    expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled();
   });
 
   it('does not take a link used before this screen for these migrations’ grant', async () => {
@@ -1715,7 +1793,7 @@ describe('someone else connects their own accounts, by a link where one reaches 
     linksMock.mockResolvedValue([USED]);
     // The tick before the button (0176 T8).
     await user.click(await screen.findByRole('checkbox', { name: /I have told Anna Jansen that a link is coming/ }));
-    await user.click(await screen.findByRole('button', { name: /Create grant link/ }));
+    await user.click(await screen.findByRole('button', { name: 'Create link' }));
     const start = screen.getByRole('button', { name: 'Start' });
     await vi.waitFor(() => expect(start).toBeEnabled());
     await user.click(start);

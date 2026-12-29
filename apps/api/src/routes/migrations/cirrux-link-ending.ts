@@ -40,12 +40,13 @@
  */
 
 import type { Pool } from 'pg';
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { PgLedger, type LedgerDriver, type PgDatabase } from '@openmig/ledger';
 import { personLink, personMigration } from '@openmig/managed/schema-managed';
 import {
   connectedThroughPersonLink,
   onlyTheirMigrations,
+  personLinkStillAsks,
   readOrganisationClosure,
   recordPersonGrantedConnection,
   spendPersonLink,
@@ -159,10 +160,8 @@ export async function storePersonDriveGrant(
             eq(personLink.id, target.linkId),
             eq(personLink.tenantId, target.tenantId),
             eq(personLink.personId, target.personId),
-            eq(personLink.purpose, 'grant'),
-            isNull(personLink.usedAt),
-            isNull(personLink.revokedAt),
-            gt(personLink.expiresAt, now),
+            // A grant link not spent, or the one link before its ask date (0176 T4).
+            personLinkStillAsks(now),
           ),
         )
         .for('update');

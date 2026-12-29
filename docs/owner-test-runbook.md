@@ -501,30 +501,31 @@ one of them.
    **Expect:** the progress moves, and the first pass ends `completed` in the target you
    provided. Write down what the preflight found, what was copied and what was skipped, per data
    type.
-5. **A progress link.** Links are made per person (ADR-0035, amended 2026-09-29). Open the
-   person the migration is for, the one named on *Voor wie?* / *Who is it for?*, from *Migraties*
-   / *Migrations* (`/people/<id>`). On the person's page, under *Eén voortgangslink voor alles* /
-   *One progress link for everything*, press *Voortgangslink maken* / *Create progress link*.
-   Open the link signed out, in a private window.
-   **Expect:** the page (`/view/<link>`) shows each of their migrations' progress, and nothing
-   that reads or changes a migration.
-6. **A grant link (A only).** Grant links are for Google sources only. On the person's page of
-   A's migration, under *Eén toegangslink voor alles*, choose how long it works and press
-   *Toegangslink maken* ([`grant-links.md`](./grant-links.md), *Issuing one*).
-   - Open it in a private window, press *Doorgaan met Google als …* on the account's card, and at
-     Google sign in with the second Google account (*Before you start*).
+5. **The person's link.** Links are made per person, and one link does the whole journey
+   (ADR-0035, amended 2026-12-29; 0176 T4). Open the person the migration is for, the one named
+   on *Voor wie?* / *Who is it for?*, from *Migraties* / *Migrations* (`/people/<id>`). On the
+   person's page, under *Een link voor …* / *A link for …*, choose how long the person can
+   connect and press *Link maken* / *Create link* ([`grant-links.md`](./grant-links.md),
+   *Issuing one*).
+   **Expect:** the box with the link names two dates: until when the person can connect, and
+   until when the page works. The link's address is `/link/<link>`.
+6. **Connecting through the link, and the page after it (A only).** A's account was connected
+   in step 2, so a link made now asks for it again.
+   - Open it in a private window, answer the page's first question, open the account's step,
+     press the button that signs in with Google, and at Google sign in with the second Google
+     account (*Before you start*).
      **Expect:** it is refused. The page after Google names both addresses, says *"Er is
      niets opgeslagen."* once, and ends *"Uw link werkt nog."* In English: *"Nothing was
      stored."* once, and *"Your link still works."* If Google's own screen stops the account
      first, it is not on the test-user list: add it and try again. That is not a result for
      this step.
-   - Open it again and sign in as A. **Expect:** it is accepted.
-   - Open it a third time. **Expect:** it cannot be used. The grant page says *"Deze link werkt
-     niet meer. Misschien is hij al gebruikt of verlopen, …"* / *"This link no longer works. It may
-     have been used already, …"*, and on the person's page the link reads *"Op … is toegang
-     gegeven. Deze link is verbruikt."*
+   - Open it again and sign in as A. **Expect:** it is accepted, and the same address is now
+     A's own page: *Hoe ver is het kopiëren?* / *How far is the copying?*
+   - Open it a third time. **Expect:** the same page again, with each of A's migrations'
+     progress. Nothing says that the link was used. On the person's page in the app the link is
+     still listed, with its two dates.
 
-   Since #1208 (0145 T6), that refusal and the page after Google come in the language the grant
+   Since #1208 (0145 T6), that refusal and the page after Google come in the language the link's
    page was in. Write down the language each came in.
 7. **Report a problem.** Look in the menu for *Een probleem melden* / *Report a problem*.
    Live has no helpdesk: a report goes by mail to `support@ownpace.eu`, through the relay the
@@ -681,15 +682,16 @@ The steps, on each phone:
    (T3 (a)). The six screens are *Voor wie?*, *Welk account verlaat u?*,
    *Wat wilt u migreren?*, *Uw accounts verbinden*, *Waar gaat het naartoe?* and
    *Controleren, dan starten*. The wizard's four steps retired with it (0153 D5).
-6. For each app on each phone, issue a fresh grant link on the person's page (Stage 8's step 6,
-   *Toegangslink maken*), because a link that has been accepted is spent. Once the account is
-   connected, the new link asks for it again (*Opnieuw verbinden met Google als …*), which is
-   what this step needs. Send it to the phone in that app, one
-   in WhatsApp and one in your mail app, and open it from there.
-   **Expect:** the grant page, Google's return and the page after it are all in Dutch (T6), and
+6. For each app on each phone, make a fresh link on the person's page (Stage 8's step 5,
+   *Link maken*). The account is connected, so a link made now asks for it again, which is what
+   this step needs. A link that was connected through shows the person's own page from then on.
+   Send it to the phone in that app, one in WhatsApp and one in your mail app, and open it from
+   there.
+   **Expect:** the link's page, Google's return and the page after it are all in Dutch (T6), and
    that last page fits the screen (#1137). Each app's browser goes in the table below.
-7. Open the progress link.
-   **Expect:** it can be read on the phone, and it does not scroll sideways.
+7. Open the same link once more.
+   **Expect:** it is the person's own page, with the progress. It can be read on the phone, and
+   it does not scroll sideways.
 8. In Safari, set the page zoom to 200% and walk *Migratie starten*.
    **Expect:** all its text and buttons can still be reached (WCAG 1.4.4).
 

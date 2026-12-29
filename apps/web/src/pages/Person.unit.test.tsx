@@ -541,15 +541,17 @@ describe('one heading on every state', () => {
 });
 
 /**
- * FOR ANNA (ADR-0035, amended 2026-09-29; 0153 T5 (b)): one grant link for all
- * of their Google accounts, made on their page, its URL said once.
+ * FOR ANNA (ADR-0035, amended 2026-09-29 and 2026-12-29; 0153 T5 (b);
+ * workplan 0176 T4, §12): ONE LINK for the whole journey, made on their page,
+ * its URL said once. It asks for each account of theirs once and is then
+ * their own page, so the two sections that stood here are one.
  */
-describe("a person's grant link, on their page", () => {
+describe("a person's one link, on their page", () => {
   it('offers one link for all of their accounts, and says there is none yet', async () => {
     renderAt();
     await answered();
     const section = await screen.findByRole('region', { name: 'For Anna Jansen' });
-    expect(within(section).getByRole('heading', { name: 'One grant link for everything' })).toBeInTheDocument();
+    expect(within(section).getByRole('heading', { name: 'A link for Anna Jansen' })).toBeInTheDocument();
     expect(await within(section).findByText('No link yet for this person.')).toBeInTheDocument();
     expect(personLinkApi.list).toHaveBeenCalledWith('p-anna');
   });
@@ -557,10 +559,11 @@ describe("a person's grant link, on their page", () => {
   it('makes it with the chosen expiry, and shows the URL once', async () => {
     vi.mocked(personLinkApi.issue).mockResolvedValue({
       id: 'l-1',
-      purpose: 'grant',
-      url: 'https://app.example/grant/p.l-1.secret',
-      expiresAt: '2026-10-06T00:00:00.000Z',
-      expiryDays: 7,
+      purpose: 'one',
+      url: 'https://app.example/link/p.l-1.secret',
+      expiresAt: '2026-12-28T00:00:00.000Z',
+      asksUntil: '2026-10-29T00:00:00.000Z',
+      expiryDays: 30,
       distribution: 'Send this to the person yourself.',
     });
     renderAt();
@@ -568,21 +571,22 @@ describe("a person's grant link, on their page", () => {
     const section = await screen.findByRole('region', { name: 'For Anna Jansen' });
     // The tick before the button (0176 T8): the link is made once the member says they told them.
     await userEvent.click(within(section).getByRole('checkbox', { name: /I have told Anna Jansen that a link is coming/ }));
-    await userEvent.click(within(section).getByRole('button', { name: 'Create grant link' }));
+    await userEvent.click(within(section).getByRole('button', { name: 'Create link' }));
     // Thirty days first for a person's link (2026-11-26, workplan 0176 D13 (a)), and the page in this
     // screen's language, with u, none having been chosen for Anna (T7).
-    expect(personLinkApi.issue).toHaveBeenCalledWith('p-anna', 'grant', 30, { voice: 'en' });
-    expect(await within(section).findByDisplayValue('https://app.example/grant/p.l-1.secret')).toBeInTheDocument();
+    expect(personLinkApi.issue).toHaveBeenCalledWith('p-anna', 'one', 30, { voice: 'en' });
+    expect(await within(section).findByDisplayValue('https://app.example/link/p.l-1.secret')).toBeInTheDocument();
     expect(within(section).queryByText(/asks them to connect each one again/)).not.toBeInTheDocument();
   });
 
   it('says so when the link asks every account again, because each is connected (managed migration 0036)', async () => {
     vi.mocked(personLinkApi.issue).mockResolvedValue({
       id: 'l-3',
-      purpose: 'grant',
-      url: 'https://app.example/grant/p.l-3.secret',
-      expiresAt: '2026-10-06T00:00:00.000Z',
-      expiryDays: 7,
+      purpose: 'one',
+      url: 'https://app.example/link/p.l-3.secret',
+      expiresAt: '2026-12-28T00:00:00.000Z',
+      asksUntil: '2026-10-29T00:00:00.000Z',
+      expiryDays: 30,
       distribution: 'Send this to the person yourself.',
       asksAgain: true,
     });
@@ -590,7 +594,7 @@ describe("a person's grant link, on their page", () => {
     await answered();
     const section = await screen.findByRole('region', { name: 'For Anna Jansen' });
     await userEvent.click(within(section).getByRole('checkbox', { name: /I have told Anna Jansen that a link is coming/ }));
-    await userEvent.click(within(section).getByRole('button', { name: 'Create grant link' }));
+    await userEvent.click(within(section).getByRole('button', { name: 'Create link' }));
     expect(
       await within(section).findByText(
         'Every Google account of theirs is connected, so this link asks them to connect each one again. Send it when a connection has stopped working.',
@@ -598,7 +602,39 @@ describe("a person's grant link, on their page", () => {
     ).toBeInTheDocument();
   });
 
-  it('offers one progress link for all of their migrations too (slice 3), made with its own expiry', async () => {
+  it('has one section where there were two: no second one that makes a progress link (0176 T4, §12)', async () => {
+    renderAt();
+    await answered();
+    const section = await screen.findByRole('region', { name: 'For Anna Jansen' });
+    await within(section).findByRole('heading', { name: 'A link for Anna Jansen' });
+    expect(within(section).queryByRole('heading', { name: 'One progress link for everything' })).not.toBeInTheDocument();
+    expect(within(section).queryByRole('button', { name: 'Create progress link' })).not.toBeInTheDocument();
+    expect(within(section).getAllByRole('button', { name: 'Create link' })).toHaveLength(1);
+  });
+
+  it('lists a progress link sent before in the one section, where it can still be revoked', async () => {
+    vi.mocked(personLinkApi.list).mockResolvedValue([
+      {
+        id: 'l-old',
+        purpose: 'view',
+        state: 'live',
+        createdAt: '2026-09-29T08:00:00.000Z',
+        createdBy: 'owner@example.nl',
+        expiresAt: '2026-12-28T00:00:00.000Z',
+        usedAt: null,
+        revokedAt: null,
+      },
+    ]);
+    renderAt();
+    await answered();
+    const section = await screen.findByRole('region', { name: 'For Anna Jansen' });
+    expect(await within(section).findByText(/^A progress link, sent before\./)).toBeInTheDocument();
+    expect(within(section).getByRole('button', { name: 'Revoke' })).toBeInTheDocument();
+  });
+
+  it('offers a progress link where nothing of theirs can be asked for through a link, made with its own expiry (slice 3)', async () => {
+    // A Box account is connected on the Accounts page: no link asks for it.
+    listMock.mockResolvedValue([migration({ id: 'm-mail', name: 'Anna files', sourceType: 'box', targetType: 'nextcloud', domains: ['file'] })]);
     vi.mocked(personLinkApi.issue).mockResolvedValue({
       id: 'l-2',
       purpose: 'view',
@@ -608,9 +644,9 @@ describe("a person's grant link, on their page", () => {
       distribution: 'Send this to the person yourself.',
     });
     renderAt();
-    await answered();
     const section = await screen.findByRole('region', { name: 'For Anna Jansen' });
-    expect(within(section).getByRole('heading', { name: 'One progress link for everything' })).toBeInTheDocument();
+    expect(await within(section).findByRole('heading', { name: 'One progress link for everything' })).toBeInTheDocument();
+    expect(within(section).queryByRole('heading', { name: 'A link for Anna Jansen' })).not.toBeInTheDocument();
     expect(await within(section).findByText('No progress link yet for this person.')).toBeInTheDocument();
     await userEvent.click(within(section).getByRole('button', { name: 'Create progress link' }));
     expect(personLinkApi.issue).toHaveBeenCalledWith('p-anna', 'view', 90);

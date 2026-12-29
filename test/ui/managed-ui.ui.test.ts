@@ -196,6 +196,12 @@ const LONG_ADDRESS_GRANT_LINK = 'a0000000-0000-4000-8000-0000000000f7.ui-smoke-n
 const LANDED_VIEW_LINK = 'p.a0000000-0000-4000-8000-0000000000f8.UiSmokeNotASecretOfARealLinksShape43Chars00';
 /** A person's link they come back to from the provider, with one account connected just now and one still to connect. */
 const BACK_ON_THE_LINK = 'a0000000-0000-4000-8000-0000000000f9.ui-smoke-not-a-secret';
+/**
+ * THE ONE LINK (workplan 0176 T4), at its own address `/link/:link`: one that
+ * still asks for an account, and one for which nothing waits any more.
+ */
+const ONE_LINK_ASKS = 'p.a0000000-0000-4000-8000-0000000000fa.UiSmokeNotASecretOfARealLinksShape43Chars00';
+const ONE_LINK_SHOWS = 'p.a0000000-0000-4000-8000-0000000000fb.UiSmokeNotASecretOfARealLinksShape43Chars00';
 const LONG_ADDRESS = 'annemarieke.vandenheijden.janssen@example.com';
 const LONG_MAIL_ADDRESS = 'annemarieke.vandenheijden.janssen@example.net';
 const LONG_NEW_ADDRESS = 'annemarieke.vandenheijden.janssen@example.org';
@@ -421,7 +427,14 @@ const FIXTURES: Record<string, unknown> = {
    * WHAT WAITS FOR THEIR GRANT (start when granted, per person): their page
    * asks beside the links, and nothing of theirs waits.
    */
-  [`GET /api/people/${PERSON}/awaiting-grant`]: { migrations: [] },
+  // What waits for Anna: the migration *Start a migration* sets up here
+  // (`startFlowFixtures`' NEW), as the server lists one that has no way in
+  // yet. That screen reads this to know when her link has done its work
+  // (workplan 0176 T4): nought would say she had connected already. Her page
+  // shows a line only beside a migration of hers that is listed.
+  [`GET /api/people/${PERSON}/awaiting-grant`]: {
+    migrations: [{ mappingId: 'a0000000-0000-4000-8000-0000000000d9', then: 'review_and_start', waitsFor: [] }],
+  },
   /**
    * YOUR OWN ROW OF THE TEAM (workplan 0176 T3), read where a person's link
    * is made, on their page and on *Start a migration*'s last screen: the form
@@ -871,6 +884,97 @@ const FIXTURES: Record<string, unknown> = {
     expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
   },
   [`GET /api/grant/${BACK_ON_THE_LINK}/report`]: { available: true },
+  /**
+   * The one link (workplan 0176 T4): the person's page says whether the link
+   * still asks (`asks`), and the page shows the steps that ask only then. One
+   * of two accounts is connected here, so each half has a way to the other.
+   */
+  [`GET /api/view/${ONE_LINK_ASKS}`]: {
+    kind: 'person',
+    organisation: 'Acme Families',
+    expiresAt: new Date(Date.now() + 90 * 86_400_000).toISOString(),
+    migrations: [
+      {
+        from: 'gmail',
+        to: 'soverin',
+        state: 'active',
+        started: true,
+        domains: [
+          {
+            domain: 'email',
+            state: 'in_progress',
+            stage: 'copying',
+            itemsSynced: 4211,
+            itemsFound: 5000,
+            itemsFailed: 0,
+            bytesTransferred: 91_000_000,
+            itemsRetrying: 0,
+            itemsNeedingDecision: 0,
+            lastActiveAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+          },
+        ],
+        account: ACCOUNT_REF,
+      },
+    ],
+    accounts: [{ ref: ACCOUNT_REF, grant: { state: 'granted' } }],
+    asks: { until: new Date(Date.now() + 30 * 86_400_000).toISOString(), accounts: 1 },
+  },
+  [`GET /api/view/${ONE_LINK_ASKS}/report`]: { available: true },
+  [`GET /api/grant/${ONE_LINK_ASKS}`]: {
+    kind: 'person',
+    organisation: 'Acme Families',
+    checkedCompany: null,
+    askedBy: 'owner-a@demo.openmigrate.test',
+    organisationPhone: null,
+    accounts: [
+      {
+        ref: 'a0000000000000000000000000000fa1',
+        account: LONG_ADDRESS,
+        granted: true,
+        again: false,
+        domains: ['email'],
+        scope: MAIL_AND_CALENDAR_SCOPE,
+        readOnlyAtProvider: false,
+        notReady: null,
+        migrations: [
+          { domains: ['email'], to: { provider: 'soverin', host: null, account: 'anna@soverin.example' }, granted: true },
+        ],
+      },
+      {
+        ref: 'a0000000000000000000000000000fa2',
+        account: 'anna.files@example.com',
+        granted: false,
+        again: false,
+        domains: ['file'],
+        scope: `https://www.googleapis.com/auth/drive.readonly ${WHO_SIGNED_IN}`,
+        readOnlyAtProvider: true,
+        notReady: null,
+        migrations: [
+          {
+            domains: ['file'],
+            to: { provider: 'nextcloud', host: 'cloud.example.org', account: 'anna@example.org' },
+            granted: false,
+          },
+        ],
+      },
+    ],
+    // Until when it asks, and until when the page lives.
+    expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+    oneLink: { pageUntil: new Date(Date.now() + 90 * 86_400_000).toISOString() },
+  },
+  [`GET /api/grant/${ONE_LINK_ASKS}/report`]: { available: true },
+  /** Nothing waits: the same kind of link is the person's page, and the door that asks is never asked. */
+  [`GET /api/view/${ONE_LINK_SHOWS}`]: {
+    kind: 'person',
+    organisation: 'Acme Families',
+    expiresAt: new Date(Date.now() + 90 * 86_400_000).toISOString(),
+    migrations: [
+      { from: 'gmail', to: 'soverin', state: 'active', started: false, domains: [], account: ACCOUNT_REF },
+    ],
+    accounts: [{ ref: ACCOUNT_REF, grant: { state: 'granted' } }],
+    asks: { until: new Date(Date.now() + 30 * 86_400_000).toISOString(), accounts: 0 },
+  },
+  [`GET /api/view/${ONE_LINK_SHOWS}/report`]: { available: true },
 };
 
 /** Per-test failures: `METHOD /path` -> status. Cleared between tests. */
@@ -2164,11 +2268,13 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
     FIXTURES[myself] = new FromBody((sent) => new Answer(200, {}, { displayName: null, phone: null, ...(sent as object) }));
     const bodiesBefore = apiBodies.length;
     const made = `POST /api/people/${PERSON}/links`;
+    // The one link (workplan 0176 T4): it asks for thirty days, and its page lives ninety.
     FIXTURES[made] = new FromBody(() => ({
       id: 'd0000000-0000-4000-8000-0000000000d1',
-      purpose: 'grant',
-      url: `${BASE}/grant/${PERSON_GRANT_LINK}`,
-      expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+      purpose: 'one',
+      url: `${BASE}/link/${ONE_LINK_ASKS}`,
+      expiresAt: new Date(Date.now() + 90 * 86_400_000).toISOString(),
+      asksUntil: new Date(Date.now() + 30 * 86_400_000).toISOString(),
       expiryDays: 30,
       distribution: 'Send this link yourself.',
       copies: { domains: ['email'], to: ['jmap'] },
@@ -2181,11 +2287,13 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
       await l.page.getByRole('heading', { name: 'Before you switch' }).waitFor({ timeout: 10_000 });
       expect(await l.page.getByRole('heading', { level: 1, name: 'Anna' }).count()).toBe(1);
       expect(await l.page.locator('[data-step]').count()).toBe(7);
-      // Their one grant link (0153 T5 (b)), offered because their mail reads
-      // Google, and their progress link: none made yet, read from its own door.
-      await l.page.getByRole('heading', { name: 'For Anna' }).waitFor({ timeout: 10_000 });
+      // Their one link (0153 T5 (b); 0176 T4), offered because their mail
+      // reads Google: none made yet, read from its own door. One section,
+      // where there were two.
+      await l.page.getByRole('heading', { name: 'For Anna', exact: true }).waitFor({ timeout: 10_000 });
+      await l.page.getByRole('heading', { name: 'A link for Anna', exact: true }).waitFor({ timeout: 10_000 }); // personLink.one.title
       await l.page.getByText('No link yet for this person.').waitFor({ timeout: 10_000 });
-      await l.page.getByText('No progress link yet for this person.').waitFor({ timeout: 10_000 });
+      expect(await l.page.getByText('No progress link yet for this person.').count(), 'a second section for a progress link').toBe(0);
       expect(apiHits).toContain(`/api/people/${PERSON}/links`);
       // What their grant does, beside the migration it waits on.
       await l.page.getByText('Waits for Anna to connect again.').waitFor({ timeout: 10_000 });
@@ -2193,7 +2301,7 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
       expect(apiHits).toContain(`/api/people/${PERSON}/awaiting-grant`);
       // The link is made once the member says who they are and that they told
       // Anna. Beside it is a sheet to print: the page it opens, on one page.
-      const create = l.page.getByRole('button', { name: 'Create grant link', exact: true });
+      const create = l.page.getByRole('button', { name: 'Create link', exact: true }); // personLink.one.issue
       await l.page.getByLabel('Your name, as Anna knows you', { exact: true }).fill('Karin');
       // And their own number, for Anna to check (workplan 0189 T15, F26): a
       // box a phone gives its number keys to, with what it is for under it.
@@ -2208,7 +2316,7 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
       await l.page.getByRole('link', { name: /^Print a sheet for Anna/ }).click(); // personLink.print
       const sheet = await opened;
       await sheet.getByRole('heading', { level: 1, name: 'Everything on one page' }).waitFor({ timeout: 10_000 }); // grant.onePage.title
-      expect(new URL(sheet.url()).pathname).toBe(`/grant/${PERSON_GRANT_LINK}/all`);
+      expect(new URL(sheet.url()).pathname).toBe(`/link/${ONE_LINK_ASKS}/all`);
       // Both were saved in one go, before the link was made.
       const sent = apiBodies.slice(bodiesBefore).map((b) => b.key);
       expect(apiBodies.slice(bodiesBefore).find((b) => b.key === myself)?.body, 'what the form saved for the member').toEqual({
@@ -3770,6 +3878,85 @@ describe('where a sign-in through a link lands, on a phone, in Dutch (0189 T15)'
       await expectItFitsAPhone(page, `back on the link at ${width}`, width);
       expect(await smallThings(page), `small or pale back on the link at ${width}`).toEqual([]);
       expectClean(l, `back on the link at ${width}`);
+      await page.close();
+    });
+  }
+});
+
+/**
+ * ONE LINK THAT ASKS AND THEN SHOWS, on a phone, in Dutch (workplan 0176 T4,
+ * §8 and §16): at 390 pixels and at 320, which is what 200% zoom lays out.
+ *
+ *  - while an account waits, the one address shows the steps that ask, with
+ *    the way to how far the copying is;
+ *  - that page says one account is not connected yet, with the way back;
+ *  - once nothing waits, the same kind of link is the person's page, and it
+ *    asks the door that asks nothing at all.
+ */
+describe('one link that asks and then shows, on a phone, in Dutch (0176 T4)', () => {
+  for (const narrow of [false, true]) {
+    const width = narrow ? 320 : 390;
+
+    it(`asks while an account waits, shows the copying, and goes back, at ${width} pixels`, async () => {
+      const before = apiHits.length;
+      const missesBefore = apiMisses.length;
+      const l = await open(`/link/${ONE_LINK_ASKS}`, { signedIn: false, locale: 'nl', phone: !narrow, narrow });
+      const { page } = l;
+      // One account is connected already, so it opens on the accounts.
+      await page.getByRole('heading', { level: 1, name: 'Uw accounts' }).waitFor({ timeout: 15_000 });
+      await page.getByRole('button', { name: 'anna.files@example.com verbinden', exact: true }).waitFor({ timeout: 5_000 });
+      expect(new URL(page.url()).pathname).toBe(`/link/${ONE_LINK_ASKS}`);
+      await expectItFitsAPhone(page, `the one link while it asks at ${width}`, width);
+      expect(await smallThings(page), `small or pale on the one link while it asks at ${width}`).toEqual([]);
+
+      // The way to how far the copying is, on the steps.
+      await page.getByRole('link', { name: 'Bekijk hoe ver het kopiëren is', exact: true }).click();
+      await page.getByRole('heading', { level: 1, name: 'Hoe ver is het kopiëren?' }).waitFor({ timeout: 15_000 });
+      expect(new URL(page.url()).pathname).toBe(`/link/${ONE_LINK_ASKS}/progress`);
+      const waits = page.locator('[data-to-asking]');
+      await waits.getByText('1 account is nog niet verbonden.', { exact: true }).waitFor({ timeout: 5_000 });
+      await expectItFitsAPhone(page, `the one link's progress with one account waiting at ${width}`, width);
+      expect(await smallThings(page), `small or pale on the one link's progress at ${width}`).toEqual([]);
+
+      // And the way back to the account that waits: a press of a person's size.
+      const back = waits.getByRole('link', { name: 'Nu verbinden', exact: true });
+      const press = await back.boundingBox();
+      expect(press!.height, 'the way back is a press of sixty pixels').toBeGreaterThanOrEqual(60);
+      await back.click();
+      await page.getByRole('heading', { level: 1, name: 'Uw accounts' }).waitFor({ timeout: 15_000 });
+      expect(new URL(page.url()).pathname).toBe(`/link/${ONE_LINK_ASKS}`);
+
+      const asked = [...new Set(apiHits.slice(before))].filter((path) => path !== '/api/version').sort();
+      expect(asked, 'what the one link asked the API for').toEqual(
+        [
+          `/api/view/${ONE_LINK_ASKS}`,
+          `/api/view/${ONE_LINK_ASKS}/report`,
+          `/api/grant/${ONE_LINK_ASKS}`,
+          `/api/grant/${ONE_LINK_ASKS}/report`,
+        ].sort(),
+      );
+      expect(apiMisses.slice(missesBefore), 'the one link called endpoints with no fixture').toEqual([]);
+      expectClean(l, `the one link while it asks at ${width}`);
+      await page.close();
+    });
+
+    it(`is the person's page once nothing waits, and asks the door that asks nothing, at ${width} pixels`, async () => {
+      const before = apiHits.length;
+      const missesBefore = apiMisses.length;
+      const l = await open(`/link/${ONE_LINK_SHOWS}`, { signedIn: false, locale: 'nl', phone: !narrow, narrow });
+      const { page } = l;
+      await page.getByRole('heading', { level: 1, name: 'Hoe ver is het kopiëren?' }).waitFor({ timeout: 15_000 });
+      expect(await page.locator('h1').count(), 'the h1s on the one link once nothing waits').toBe(1);
+      expect(await page.locator('[data-to-asking]').count(), 'it says nothing waits').toBe(0);
+      expect(await page.locator('[data-step]').count(), 'no step that asks').toBe(0);
+      await expectItFitsAPhone(page, `the one link once nothing waits at ${width}`, width);
+      expect(await smallThings(page), `small or pale on the one link once nothing waits at ${width}`).toEqual([]);
+      const asked = [...new Set(apiHits.slice(before))].filter((path) => path !== '/api/version').sort();
+      expect(asked, 'what the one link asked the API for once nothing waits').toEqual(
+        [`/api/view/${ONE_LINK_SHOWS}`, `/api/view/${ONE_LINK_SHOWS}/report`].sort(),
+      );
+      expect(apiMisses.slice(missesBefore), 'the one link called endpoints with no fixture').toEqual([]);
+      expectClean(l, `the one link once nothing waits at ${width}`);
       await page.close();
     });
   }
@@ -12076,8 +12263,8 @@ describe('a phone of 320 pixels, and a link of a real shape (0189 T20)', () => {
     }
   });
 
-  it("a person's page fits with both links made, each of a real shape, in Dutch", async () => {
-    // Their mail reads Gmail, so that a grant link is offered beside the progress link.
+  it("a person's page fits with their link made, of a real shape, in Dutch", async () => {
+    // Their mail reads Gmail, so the one link is offered (workplan 0176 T4): one box, where there were two.
     const listKey = 'GET /api/migrations';
     const savedList = FIXTURES[listKey];
     FIXTURES[listKey] = {
@@ -12086,29 +12273,28 @@ describe('a phone of 320 pixels, and a link of a real shape (0189 T20)', () => {
     const myself = `PUT /api/tenants/${TENANT}/members/me`;
     FIXTURES[myself] = new FromBody((sent) => new Answer(200, {}, { displayName: null, phone: null, ...(sent as object) }));
     const made = `POST /api/people/${PERSON}/links`;
-    FIXTURES[made] = new FromBody((sent) => {
-      const purpose = (sent as { purpose?: string } | null)?.purpose === 'view' ? 'view' : 'grant';
-      return {
-        id: purpose === 'view' ? 'd0000000-0000-4000-8000-0000000000d8' : 'd0000000-0000-4000-8000-0000000000d9',
-        purpose,
-        url: `${BASE}/${purpose}/${REAL}`,
-        expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
-        expiryDays: 30,
-        distribution: 'Send this link yourself.',
-        copies: { domains: ['email'], to: ['jmap'] },
-        voice: 'nl',
-      };
-    });
+    FIXTURES[made] = new FromBody(() => ({
+      id: 'd0000000-0000-4000-8000-0000000000d9',
+      purpose: 'one',
+      url: `${BASE}/link/${REAL}`,
+      expiresAt: new Date(Date.now() + 90 * 86_400_000).toISOString(),
+      asksUntil: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+      expiryDays: 30,
+      distribution: 'Send this link yourself.',
+      copies: { domains: ['email'], to: ['jmap'] },
+      voice: 'nl',
+    }));
     const missesBefore = apiMisses.length;
-    /** Both links made, as a member makes them. */
+    /** Their link made, as a member makes it. */
     const makeBoth = async (page: Page): Promise<void> => {
-      await page.getByRole('heading', { name: 'Voor Anna' }).waitFor({ timeout: 15_000 }); // person.forThem
+      await page.getByRole('heading', { name: 'Voor Anna', exact: true }).waitFor({ timeout: 15_000 }); // person.forThem
       await page.getByLabel('Uw naam, zoals Anna u kent', { exact: true }).fill('Karin'); // personLink.name.label
       await page.getByLabel('Uw telefoonnummer, zoals Anna het heeft', { exact: true }).fill('020 000 0000'); // personLink.phone.label
       await page.getByRole('checkbox', { name: /^Ik heb Anna verteld dat er een link komt/ }).check(); // personLink.told
-      await page.getByRole('button', { name: 'Toegangslink maken', exact: true }).click(); // personLink.issue
-      await page.getByRole('button', { name: 'Voortgangslink maken', exact: true }).click(); // personViewLink.issue
-      await page.locator('input[readonly]').nth(1).waitFor({ timeout: 10_000 });
+      await page.getByRole('button', { name: 'Link maken', exact: true }).click(); // personLink.one.issue
+      await page.locator('input[readonly]').first().waitFor({ timeout: 10_000 });
+      // Both its dates, under the box.
+      await page.getByText(/^Anna kan verbinden tot .+\. De pagina werkt tot .+\.$/).waitFor({ timeout: 10_000 });
     };
     /** Each link's box with its *Kopiëren*: what it holds, how wide it is, and whether the button stands beside it. */
     const linkBoxes = (page: Page) =>
@@ -12124,16 +12310,16 @@ describe('a phone of 320 pixels, and a link of a real shape (0189 T20)', () => {
       await makeBoth(page);
       await l.settled();
       const narrow = await linkBoxes(page);
-      // Each link whole in its box: the box scrolls, and *Kopiëren* takes all of it.
-      expect(narrow.map((b) => b.holds)).toEqual([`${BASE}/grant/${REAL}`, `${BASE}/view/${REAL}`]);
+      // The link whole in its box: the box scrolls, and *Kopiëren* takes all of it.
+      expect(narrow.map((b) => b.holds)).toEqual([`${BASE}/link/${REAL}`]);
       for (const box of narrow) {
         expect(box.right, 'a link’s box ends past the phone').toBeLessThanOrEqual(NARROW.viewport!.width);
         expect(box.width, 'a link’s box is squeezed').toBeGreaterThanOrEqual(200);
         expect(box.beside, 'at 320 pixels the button stands beside the box, which leaves the box no room').toBe(false);
       }
-      await expectItFitsAPhone(page, "A person's page with both links made", NARROW.viewport!.width);
+      await expectItFitsAPhone(page, "A person's page with their link made", NARROW.viewport!.width);
       expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
-      expectClean(l, "a person's page at 320 pixels with both links made");
+      expectClean(l, "a person's page at 320 pixels with their link made");
       await page.close();
 
       // On a desk each box has its button beside it, as it had.

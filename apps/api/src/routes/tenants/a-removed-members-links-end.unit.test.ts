@@ -27,7 +27,12 @@
  *    none;
  *  - the same statements, sent as `operator.sh leave` sends them, over the
  *    owner's connection, which no row security holds back: the organisation is
- *    in the statement, and they end the same links and no other's.
+ *    in the statement, and they end the same links and no other's;
+ *  - THE ONE LINK (workplan 0176 T4) is both: a link that asks, and the page
+ *    where **Stop copying** stands. So for somebody who gave access, by a
+ *    sign-in or by their own password, it stops asking and stays their page;
+ *    for somebody who gave none it is switched off whole. Nothing marks a one
+ *    link as used, so the rule reads what the person holds.
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
@@ -153,7 +158,7 @@ afterAll(async () => {
 beforeEach(async () => {
   caller = OWNER;
   links.clear();
-  for (const table of ['person_link', 'mapping_link', 'mailbox_mapping', 'mailbox', 'connection', 'person', 'audit_log', 'tenant_member']) {
+  for (const table of ['person_granted_connection', 'person_migration', 'person_link', 'mapping_link', 'mailbox_mapping', 'mailbox', 'connection', 'person', 'audit_log', 'tenant_member']) {
     await rows(`DELETE FROM ${table} WHERE tenant_id = ANY($1::uuid[])`, [[TENANT, OTHER_TENANT]]);
   }
   await seeded(OWNER.userId, 'owner@acme.test', 'owner');
@@ -262,5 +267,103 @@ describe('the links a removed member made', () => {
       await rows('DROP TRIGGER refuse_the_record ON audit_log');
       await rows('DROP FUNCTION refuse_the_record()');
     }
+  });
+});
+
+/**
+ * THE ONE LINK a removed member made (workplan 0176 T4): a page with an ask
+ * date, never used up. `asks` is until when it asks.
+ */
+async function oneLink(name: string, person: string, by: string, asks: string = IN_A_WEEK): Promise<void> {
+  const [row] = await rows(
+    `INSERT INTO person_link (tenant_id, person_id, purpose, secret_hash, created_by, expires_at, asks_until)
+     VALUES ($1, $2, 'view', 'not-a-real-hash', $3, now() + interval '90 days', ${asks}) RETURNING id`,
+    [TENANT, person, by],
+  );
+  links.set(name, { table: 'person_link', id: row!.id as string });
+}
+
+/** The person holds access they gave through a link: a migration of theirs carries its own way in. */
+async function gaveAccess(person: string, mappingId: string): Promise<void> {
+  await rows(`INSERT INTO person_migration (mapping_id, person_id, tenant_id) VALUES ($1, $2, $3)`, [mappingId, person, TENANT]);
+  await rows(`UPDATE mailbox_mapping SET source_secret_ref = 'not-a-real-secret' WHERE id = $1`, [mappingId]);
+}
+
+/** Whether a named one link still asks, and whether it is switched off. */
+async function stateOf(name: string): Promise<{ asks: boolean; off: boolean }> {
+  const [row] = await rows(
+    `SELECT asks_until > now() AS asks, revoked_at IS NOT NULL AS off FROM person_link WHERE id = $1`,
+    [links.get(name)!.id],
+  );
+  return { asks: row!.asks as boolean, off: row!.off as boolean };
+}
+
+describe('the one link a removed member made (0176 T4)', () => {
+  it('is switched off whole for somebody who gave no access', async () => {
+    await oneLink('Ben’s one link', BEN, FORMER);
+    await request(app).delete(`/api/tenants/${TENANT}/members/${formerId}`).expect(204);
+    expect(await stateOf('Ben’s one link')).toEqual({ asks: true, off: true });
+    expect(await removals()).toEqual([{ detail: expect.objectContaining({ linksEnded: 1 }) }]);
+  });
+
+  it('stops asking and stays the page of somebody who gave access by a sign-in: Stop copying stands there', async () => {
+    await gaveAccess(ANNA, GRANTED);
+    await oneLink('Anna’s one link', ANNA, FORMER);
+    await request(app).delete(`/api/tenants/${TENANT}/members/${formerId}`).expect(204);
+    expect(await stateOf('Anna’s one link')).toEqual({ asks: false, off: false });
+    // Its asking ended, so it is on the record as one that ended.
+    expect(await removals()).toEqual([{ detail: expect.objectContaining({ linksEnded: 1 }) }]);
+  });
+
+  it('stays the page of somebody who connected a destination with their own password', async () => {
+    const [account] = await rows(
+      `INSERT INTO connection (tenant_id, role, kind, display_name) VALUES ($1, 'target', 'soverin', 'New mail') RETURNING id`,
+      [TENANT],
+    );
+    await rows(`INSERT INTO person_granted_connection (connection_id, tenant_id, person_id) VALUES ($1, $2, $3)`, [
+      account!.id,
+      TENANT,
+      ANNA,
+    ]);
+    await oneLink('Anna’s one link', ANNA, FORMER);
+    await request(app).delete(`/api/tenants/${TENANT}/members/${formerId}`).expect(204);
+    expect(await stateOf('Anna’s one link')).toEqual({ asks: false, off: false });
+  });
+
+  it('is left as it is once it asks nothing more, for somebody who gave access, and is not counted', async () => {
+    await gaveAccess(ANNA, GRANTED);
+    await oneLink('Anna’s page', ANNA, FORMER, YESTERDAY);
+    const before = await rows(`SELECT asks_until, revoked_at FROM person_link WHERE id = $1`, [links.get('Anna’s page')!.id]);
+    await request(app).delete(`/api/tenants/${TENANT}/members/${formerId}`).expect(204);
+    expect(await rows(`SELECT asks_until, revoked_at FROM person_link WHERE id = $1`, [links.get('Anna’s page')!.id])).toEqual(before);
+    const [record] = await removals();
+    expect(record!.detail).not.toHaveProperty('linksEnded');
+  });
+
+  it('keeps a progress link made by hand too, for somebody who gave access through a one link', async () => {
+    await gaveAccess(ANNA, GRANTED);
+    await link('a progress link made by hand', 'person_link', ANNA, 'view', FORMER);
+    await request(app).delete(`/api/tenants/${TENANT}/members/${formerId}`).expect(204);
+    expect(await switchedOff()).toEqual([]);
+  });
+
+  it('leaves another member’s one link asking', async () => {
+    await gaveAccess(ANNA, GRANTED);
+    await oneLink('the owner’s one link', ANNA, OWNER.userId);
+    await request(app).delete(`/api/tenants/${TENANT}/members/${formerId}`).expect(204);
+    expect(await stateOf('the owner’s one link')).toEqual({ asks: true, off: false });
+  });
+
+  it('ends the same way over the owner’s connection', async () => {
+    await gaveAccess(ANNA, GRANTED);
+    await oneLink('Anna’s one link', ANNA, FORMER);
+    await oneLink('Ben’s one link', BEN, FORMER);
+    let ended = 0;
+    for (const { table } of LINK_TABLES) {
+      ended += (await rows(LINKS_MADE_BY_END[table], [TENANT, FORMER, new Date()])).length;
+    }
+    expect(ended).toBe(2);
+    expect(await stateOf('Anna’s one link')).toEqual({ asks: false, off: false });
+    expect(await stateOf('Ben’s one link')).toEqual({ asks: true, off: true });
   });
 });

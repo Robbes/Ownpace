@@ -1,8 +1,8 @@
 # ADR-0035: Who signs in, and who just gets a link
 
 - **Status:** Accepted 2026-09-20 (owner: "yes on all 3"), substance owner-decided 2026-08-17
-  and restated 2026-08-19; amended eleven times (latest 2026-11-24: from alpha.20 a grant link
-  also connects Microsoft accounts, workplan 0171 T3); consolidated 2026-10-03 (ADR-0051)
+  and restated 2026-08-19; amended fourteen times (latest 2026-12-29: one link for a person's
+  whole journey, workplan 0176 T4); consolidated 2026-10-03 (ADR-0051)
 - **Date:** 2026-08-17; consolidated 2026-10-03
 - **Deciders:** owner
 - **Relates to:** [ADR-0034](./0034-appliance-configuration-surface.md) (its decision 6 is
@@ -10,7 +10,8 @@
   [ADR-0032](./0032-sharing-queue-target-native-invites.md), [ADR-0014](./0014-cost-recovery-billing.md),
   [ADR-0050](./0050-a-move-is-a-persons-migrations.md), [ADR-0006](./0006-o365-access-model.md),
   SAD §7.3; workplans [0108](../workplans/0108-the-link-that-grants.md),
-  [0122](../workplans/0122-the-link-that-shows.md), [0153](../workplans/0153-one-move-per-person.md)
+  [0122](../workplans/0122-the-link-that-shows.md), [0153](../workplans/0153-one-move-per-person.md),
+  [0176](../workplans/0176-a-persons-own-pages-in-steps-on-one-link.md)
 - **History:** the record as it read before consolidation, word for word —
   [history/0035-who-signs-in-and-who-gets-a-link.md](./history/0035-who-signs-in-and-who-gets-a-link.md)
 
@@ -27,12 +28,12 @@
   (decision 4). Organisation-held credentials (Box CCG, app-only Graph, DWD) **cannot be
   narrowed**: stated, not hidden (decision 3).
 - The owner decides who gets a link to manage and **grant** their own migration, and
-  **distributes it; we never do** (decision 2). Grant links live 1, 7 or 30 days, progress links
+  **distributes it; we never do** (decision 2). A link asks for 1, 7 or 30 days; its page lives
   longer, showing no content but a person's own new address (`migration-view.ts`, ADR-0055).
-- **One link per person** (owner, 2026-09-29, 2026-10-03, 2026-11-25; ADR-0050): a grant link
-  and a progress link for all their migrations, granting per account, source or destination,
-  what the page showed: a sign-in, or the person's own password, tested before it is stored.
-  Replaces the per-migration link; one already sent is honoured until it expires.
+- **One link per person** (owner, 2026-09-29, 2026-11-25, 2026-11-26; ADR-0050): it asks per
+  account, source or destination, until its ask date: a sign-in, or the person's own password,
+  tested before it is stored. Then it stays their progress page. It never asks by itself for
+  what they stopped. Links sent before work until they expire.
 - **Start when granted, per person** (owner, 2026-10-03): once the owner has started a person's
   move, each of their migrations awaiting a grant starts when it lands (`via: 'grant'`).
   Before then a grant starts nothing; a paused migration stays paused.
@@ -137,6 +138,54 @@ lapsed, or expired after seven days while the Google application is in testing �
 still reads as connected. So the person's link remembers which migrations it asks for again,
 offers each of their accounts *Connect again*, and is spent once each has been connected through
 it. A link made while something was not connected asks only for that.
+
+**One link for the whole journey** (the owner, 2026-11-26: *"Yes, we work with one link."*;
+workplan 0176 §8, with its decisions D4 (a) and D5 (a); built 2026-12-29, managed migration
+0082). A person was sent two addresses. One asked, and said *this link will not work again* once
+it was used. The other showed how far the copying was. Somebody kept the first, opened it a week
+later, and read that it no longer worked. What a person's page in the app makes is now **one
+link**: one row (`person_link`, purpose `view`, with an `asks_until`) and one address (`/link/…`).
+
+- **It asks, and afterwards it is the person's page.** While an account of theirs waits, the
+  address shows the steps that ask. Once nothing waits it shows their progress. It never says of
+  the link they were sent that it will not work again, and it is never spent.
+- **Giving permission still ends.** It asks until its *ask date*: 30 days from issue, or 1 or 7
+  where the member chose so. That is the member's one choice (D5 (a)). The page lives 90 days.
+  Past the ask date the doors that ask refuse it, and the same address goes on showing progress.
+- **Everything else of this decision holds.** Signed, expiring, revocable, hashed at rest, shown
+  once. A sign-in is accepted only from the address the page named. The member sends it, never
+  Ownpace. Revoked, it refuses both halves. The limit on live links counts it once, while it asks.
+- **What a stranger holding the link can do does not grow. What they can read lasts longer.** The
+  page that lived long held no address and no sender. The page that held them lived at most 30
+  days and was spent once used. On the one link the asking half shows the account's address and
+  who sent it for as long as it asks. That is the cost of one link, which the owner chose. The
+  privacy text says it once the owner has agreed its words, and it is part of what the lawyer
+  reads (0176 §14).
+- **A person's own stop is never undone by a page that asks by itself** (D4 (a)). After *Stop
+  copying* or *Remove my password*, their link lists that account with no button and says why,
+  and a press that names it is refused (`stopped_by_you`, `what-a-link-asks.ts`). A member's act
+  opens it again. Today that is a new link, which names that account's migrations on it, and the
+  member is told so where they make it, to send it only if the person agrees. A grant link sent
+  before the one link asks as it did.
+- **A link sent before keeps working** until it expires: a grant link at `/grant/…` asks and is
+  spent as above, a progress link at `/view/…` shows. The member's one section, *A link for
+  {name}*, lists each for what it is and can revoke it. Where nothing of a person's can be asked
+  for through a link, a progress link is what there is to send, as before.
+- **A link is never *used* any more, so nothing waits for that.** *Start a migration* reads which
+  of the migrations it set up still wait for the person, and goes on once none does.
+- **When the member who made it is removed**, the links they made end (the owner, 2026-12-24),
+  and the progress page of somebody who gave access stays, because *Stop copying* stands there.
+  The one link is both, so it is taken apart: for somebody who gave access it stops asking and
+  stays their page, and for somebody who gave none it is switched off whole. Nothing marks a one
+  link as used, so *gave access* is read from what the person holds
+  (`links-a-removed-member-made.ts`).
+
+Not built with it, and so not true yet: asking again **by itself** when a connection stopped by
+itself, a member's *Ask again* on the same link, and a member extending the page's date (D4's
+other half, 0176 §8.4). Until then a link made while every account is connected asks each again,
+as the paragraph above says, and a sign-in that ended is answered by a new link. The guides, the
+site and the legal texts still say two links or *spent* in places (0176 §22.4). The legal texts
+change only with the owner's yes.
 
 **Start when granted, per person** (the owner, 2026-10-03: *"Yes, but after the move was started
 in the first place. After preflight the start needs to be given at least once, the grant may
@@ -435,3 +484,13 @@ The full record, word for word as it read before this consolidation:
   confirmed* and its export show the organisation counts only): decision 5 covers that list too, for
   an account that a person connected through their own link. Record: *Decision* 5, and *Operative
   rules*, the last bullet.
+- **2026-12-29** — **Amended**, on the owner's decision of 2026-11-26 (*"Yes, we work with one
+  link."*; workplan 0176 §8, with D4 (a) and D5 (a)): what a person's page makes is **one link**,
+  which asks until its ask date and is then the person's progress page (managed migration 0082).
+  It is not spent. After the person's own stop it asks nothing for that account by itself, and a
+  member's new link does. A link sent before keeps working. Asking again by itself when a
+  connection stopped by itself, a member's *Ask again* on the same link, and the texts that say two
+  links are not built yet. Record: *Decision* 2, *One link for the whole journey*, and
+  *Operative rules*, the third and fourth bullets. The fourth names the dates of the decisions it
+  now carries, so 2026-10-03 (*replaces the per-migration link*) made room for 2026-11-26: that
+  decision stands, in *Decision* 2 and in this log.

@@ -566,12 +566,16 @@ const Person: React.FC = () => {
           page, and where the list is switched off, nothing is here. */}
       <WhoWritesEntry mappingIds={migrations.map((m) => m.id)} />
 
-      {/* For them (the drawing's "For Anna"): one grant link for all of their
-          Google accounts, made, copied and revoked here (ADR-0035, amended
-          2026-09-29). It is offered only when one of their migrations reads
-          Google, or while a grant link of theirs still works (made before
-          their Google migration was deleted or moved to somebody else), so
-          it can still be seen and revoked. */}
+      {/* For them (the drawing's "For Anna"): ONE LINK for the whole journey
+          (workplan 0176 T4, §12; ADR-0035, amended 2026-12-29). It asks for
+          each account of theirs once and is then their own page, so the two
+          sections that stood here are one, *A link for {name}*, which also
+          lists every link of theirs made before it. It is offered when one of
+          their migrations can be asked for through a link, or while a link of
+          theirs that asks still works (made before that migration was deleted
+          or moved to somebody else), so it can still be seen and revoked.
+          Where nothing of theirs can be asked for, a progress link is what
+          there is to send, as before. */}
       {!person.implicit && !selfHost && migrations.length > 0 && (
         <section
           ref={forThemCard}
@@ -588,7 +592,7 @@ const Person: React.FC = () => {
           </h2>
           {migrations.some((m) => linkCanAsk(m.sourceType)) ||
           (awaitingQuery.data?.length ?? 0) > 0 ||
-          linksQuery.data?.some((l) => l.purpose === 'grant' && l.state === 'live') ? (
+          linksQuery.data?.some((l) => l.purpose !== 'view' && l.state === 'live') ? (
             <PersonGrantLinkSection
               personId={person.id}
               personName={person.displayName ?? ''}
@@ -600,14 +604,21 @@ const Person: React.FC = () => {
               personVoice={person.voice ?? null}
             />
           ) : (
-            // Nothing of theirs reads Google and no grant link of theirs still
-            // works, so a new one could only be refused (`nothing_to_grant`);
-            // say why there is none instead.
-            <p className="mt-2 text-sm text-gray-600">
-              {t('person.links.noGoogle', { name: person.displayName ?? '' })}
-            </p>
+            // Nothing of theirs can be asked for through a link and no link of
+            // theirs that asks still works, so a new one could only be refused
+            // (`nothing_to_grant`); say why there is none, and offer the page
+            // that only shows.
+            <>
+              <p className="mt-2 text-sm text-gray-600">
+                {t('person.links.noGoogle', { name: person.displayName ?? '' })}
+              </p>
+              <PersonViewLinkSection
+                personId={person.id}
+                links={linksQuery.data}
+                loadFailed={linksQuery.error != null}
+              />
+            </>
           )}
-          <PersonViewLinkSection personId={person.id} links={linksQuery.data} loadFailed={linksQuery.error != null} />
         </section>
       )}
 

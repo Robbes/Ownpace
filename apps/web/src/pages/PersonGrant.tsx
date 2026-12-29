@@ -49,7 +49,8 @@
  */
 
 import React from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { ONE_LINK, OneLinkContext } from './one-link.ts';
 import { CheckCircle2, ShieldCheck } from 'lucide-react';
 import { CONSENT_STATE_TTL_MS, DISCOVERY_DOMAINS } from '@openmig/shared';
 import {
@@ -187,6 +188,8 @@ const motionWelcome = (): boolean =>
   typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: no-preference)').matches;
 
 export const PersonGrant: React.FC<{ data: PersonGrantSubject; link: string }> = ({ data, link }) => {
+  // Null under an older link's own address: the page is then the whole of what the link does.
+  const oneLink = React.useContext(OneLinkContext);
   const t = useT();
   const { locale } = useLocale();
   const { dateTime, list } = useFormatters();
@@ -418,7 +421,23 @@ export const PersonGrant: React.FC<{ data: PersonGrantSubject; link: string }> =
   );
   const theyOpenItFirst = oneRoute && sources[0]!.migrations.some((m) => m.theOrganisationOpensIt);
   const everyConnected = ordered.every((a) => stateOf(a) === 'connected');
+  const someConnected = ordered.some((a) => stateOf(a) === 'connected');
+  // An account asked for again is still one whose copying can be looked at,
+  // and stopped: its page has something to show while these steps ask.
+  const somethingToSee = someConnected || ordered.some((a) => a.granted);
   const askedAgain = ordered.filter((a) => a.again && stateOf(a) !== 'connected');
+  // UNDER THE ONE LINK (workplan 0176 T4, §8) the last account connected on
+  // this screen, by a password, makes the page the person's own: no ending
+  // here speaks of a link that is spent, or hands over another address. A
+  // sign-in comes back through the provider, and lands on their page by the
+  // server's own redirect.
+  // An account they stopped themselves holds nothing up (§8.4): the link
+  // asks nothing for it, so with the rest connected the page is theirs.
+  const nothingLeftToAsk = ordered.every((a) => stateOf(a) === 'connected' || a.stopped === true);
+  const tellThePage = oneLink?.allConnected;
+  React.useEffect(() => {
+    if (nothingLeftToAsk && connectedHere.size > 0) tellThePage?.();
+  }, [nothingLeftToAsk, connectedHere, tellThePage]);
 
   /** The lines that say where each of an account's migrations goes, and what it copies. */
   const migrationLines = (a: PersonGrantCard, opts: { theyOpenIt: boolean }) => (
@@ -461,7 +480,9 @@ export const PersonGrant: React.FC<{ data: PersonGrantSubject; link: string }> =
     </p>
   );
 
-  const progressLink = progressUrl !== null && (
+  // UNDER THE ONE LINK (workplan 0176 T4, §8) the address the person was
+  // sent is their page already, so no box hands them another to keep.
+  const progressLink = progressUrl !== null && oneLink === null && (
     <div className="mt-4 p-4 border border-gray-300 rounded-lg bg-white text-lg text-gray-900" data-progress-link>
       <p>{t('grant.person.yourPage')}</p>
       <p className="mt-2 break-all">
@@ -884,6 +905,17 @@ export const PersonGrant: React.FC<{ data: PersonGrantSubject; link: string }> =
           quiet link, in one place, but on *not yet*, which holds it as a
           button; and the accessibility statement. */}
       <div data-foot className="mt-10 border-t border-gray-300 pt-4 space-y-1">
+        {/* Under the one link, once an account is connected: the way to how
+            far its copying is, while another still waits here (0176 T4).
+            Also while the connected one is itself asked for again: the page
+            with *Stop copying* is never out of reach. */}
+        {oneLink && somethingToSee && (
+          <p>
+            <Link className={QUIET} to={ONE_LINK.progress(oneLink.link)} data-to-progress>
+              {t('grant.person.seeProgress')}
+            </Link>
+          </p>
+        )}
         {/* The same sentences on one page, which prints (D15 (a)): on every screen. */}
         <p>
           <LinkToOnePage link={link} />
