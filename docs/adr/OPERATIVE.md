@@ -84,9 +84,9 @@ live in [README.md](./README.md), the register.
 - **A path is one kind of thing, from one account, to one account**: mail, contacts, calendar,
   files and tasks are separate paths. Only a carried data type is a path
   (`scope_selection.included`).
-- **Plans count people, twelve paths each** (*Amendment 2026-12-06*). **Two axes, the higher
-  wins**: paths at the same time, and data moved: cumulative first copies, never the alpha's. Past Large: *talk to us*; the operator sets that room
-  (`ceiling_override`). `site/site.unit.test.ts` and
+- **Plans count people, twelve paths each. Two axes, the higher
+  wins**: paths at the same time, and data moved: cumulative first copies, never the alpha's. Past Large: *talk to us*; the
+  operator sets that room (`ceiling_override`). `site/site.unit.test.ts` and
   `packages/managed/src/tier-calculator.unit.test.ts` parse it: prices change here.
 
   | tier | people | paths at the same time | data moved | monthly | a year |
@@ -96,21 +96,22 @@ live in [README.md](./README.md), the register.
   | **Medium** | 5 | 60 | 1.5 TB | €12 | €72 |
   | **Large** | 10 | 120 | 6 TB | €40 | €240 |
 
-- **Free is free, and free means no billing**: no payment method, no invoice, no top-up; one
+- **Free means no billing**: no payment method, no invoice, no top-up; one
   pass a day outside the alpha (0157). Guard: `site/site.unit.test.ts` (*free*, never *€0*).
 - **`holdsASlot` is the slot rule**: `active`, `paused` and `continuous`
   hold a slot; `ready`, `cutover` and `done` hold none; a stop releases one only in the lane,
   whose customer is first told the bill does not stop at cutover.
-- **The month bills its peak, or a higher tier picked** (`tier-pick.ts`; invoiced in advance,
-  0111). Downgrade: automatic down to it, announced, never blocking. No setup fee.
+- **The month bills its peak, or a higher tier picked** (`tier-pick.ts`; in advance, 0111).
+  With no path: nothing, or the pick a year keeps. Downgrade: automatic, announced, never
+  blocking. No setup fee.
 - **Every step up is consented and paid for.** A path waits for the yes at activation; at the
   data ceiling, outside the alpha, new first copies wait for a move up or a top-up
   (another band for the tier's monthly, once). Without that yes, a month bills the tier it
   was on.
 - **A year is credit at six months' price**: each month takes its tier at half price, full
   after twelve months, until spent. Never refunded (withdrawal aside), never renewed; closing
-  the account ends it (*Amendment 2026-10-12*).
-- **What we tell, and will not do, are rules** (*Decision*): every price published, VAT
+  the account ends it.
+- **What we tell, and will not do, are rules**: every price published, VAT
   included; *Start* warns when the preflight will not fit; no per-GB, compute or per-path
   figure; no billing past 12 months unconfirmed. **The price pays for the work**;
   self-hosting stays free.

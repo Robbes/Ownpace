@@ -39,7 +39,17 @@ import { euros } from './month-invoice-words.ts';
 import { readBilledNow } from './pace.ts';
 import { creditNotice } from './schema-managed.ts';
 import { tierNameIn, type ManagedTier } from './tier-calculator.ts';
-import { addMonths, atRate, creditForMonth, monthRate, monthWords, readDraws, readYears } from './year-credit.ts';
+import { keptForAYear } from './tier-pick.ts';
+import {
+  addMonths,
+  atRate,
+  creditForMonth,
+  monthRate,
+  monthWords,
+  readDraws,
+  readYears,
+  yearTierFor,
+} from './year-credit.ts';
 
 /** What one organisation's hour came to. */
 export type CreditNotice =
@@ -78,11 +88,20 @@ export async function claimCreditNotice(db: PgDatabase, tenantId: TenantId, now:
   const years = await readYears(db, tenantId);
   const latest = years[years.length - 1];
   if (!latest) return { kind: 'no_year' };
-  const tier = (await readBilledNow(db, tenantId, now)).billed.tier;
-  if (tier.id === 'free') return { kind: 'free' };
+  const month = addMonths(monthOf(now), 1);
+  const read = await readBilledNow(db, tenantId, now);
+  // The plan the next month bills, as things stand. With a migration this
+  // month, that is what this month bills. With none, it is what a year keeps
+  // of a pick, and nothing once the year is over: a pick rests in a month in
+  // which nothing runs (the owner, 2026-12-29; tier-pick.ts), so there is no
+  // price to name.
+  const tier =
+    read.measured.evidence.peakPaths > 0
+      ? read.billed.tier
+      : keptForAYear(read.floor.next, yearTierFor(month, years));
+  if (!tier || tier.id === 'free') return { kind: 'free' };
 
   // 2. Next month, as the month task will price it.
-  const month = addMonths(monthOf(now), 1);
   const credit = creditForMonth(month, years, await readDraws(db, tenantId));
   const rate = monthRate(null, credit);
   const costCents = atRate(priceOfTier(tier, await readAgreedPrices(db, tenantId, now)).cents, rate);

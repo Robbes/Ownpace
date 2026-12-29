@@ -50,11 +50,14 @@ export const en = {
   'billing.tierQuiet': 'No migration ran this month, so this month costs nothing.',
   'billing.tierQuiet.back':
     'The {moved} copied before counts again once a migration starts. The month then bills {tier}, {monthly} a month.',
+  'billing.tierQuiet.backPicked':
+    'The plan you picked counts once a migration starts. The month then bills {tier}, {monthly} a month.',
   // How paying stops, under a month that bills a paid plan: the page had no
   // cancel, and the site says *Cancel whenever*.
   'billing.howPayingStops':
     'Paying stops when your migrations are finished. A month in which none runs costs nothing. A paused migration still counts.',
-  'billing.tierPicked.alsoQuiet': 'That holds in a month in which no migration runs too.',
+  'billing.pickForAYear':
+    'Your year runs through {month}. Until then you pay at least {tier}, also in a month in which no migration runs.',
   'billing.tierDecidedByPaths': 'Set by how many migrations ran at the same time.',
   'billing.tierDecidedByData': 'Set by how much data has been moved.',
   'billing.tierDecidedByBoth': 'Set by both what ran at once and how much was moved.',
@@ -104,13 +107,14 @@ export const en = {
   // evening): each month bills at least it; a raise counts at once and a lower
   // pick from the next month. A paid pick is ordered with the button terms §6
   // promises, which says plainly that it carries an obligation to pay.
-  'billing.tierPicked': 'You picked {tier}, so each month you pay at least the {tier} price.',
+  'billing.tierPicked': 'You picked {tier}. In a month in which a migration runs, you pay at least that.',
   'billing.pick.title': 'Pick a plan',
   'billing.pick.lead':
-    'Your plan follows what you use. You may pick a higher one for a faster sync (up to every 15 minutes) or more data room: each month then bills at least that plan, until you lower it.',
-  'billing.pick.standing': 'You picked {tier}. Each month bills at least {tier}, until you lower it.',
-  'billing.pick.standingThisMonth': 'You picked {tier}: this month bills at least {tier}.',
-  'billing.pick.lowered': 'From {date}, each month bills at least {tier}.',
+    'Your plan follows what you use. You may pick a higher one for a faster sync (up to every 15 minutes) or more data room. A month in which a migration runs then bills at least that plan, until you lower it.',
+  'billing.pick.standing':
+    'You picked {tier}. A month in which a migration runs bills at least {tier}, until you lower it.',
+  'billing.pick.standingThisMonth': 'This month your pick is still {tier}.',
+  'billing.pick.lowered': 'From {date} your pick is {tier}.',
   'billing.pick.loweredToNone': 'From {date}, what you use decides your plan again.',
   'billing.pick.alpha':
     'During the Alpha every plan is free, so there is nothing to pick now. The limits below count from when it ends. Until then the Alpha has its own: you see them before you start a migration.',
@@ -122,8 +126,9 @@ export const en = {
   'billing.pick.keep': 'Keep {tier}',
   'billing.pick.top': '{tier} is the highest plan. For more, talk to us.',
   'billing.pick.confirm':
-    'From today each month bills at least {tier}, {monthly} a month, until you lower it. Lowering counts from the next month.',
-  'billing.pick.confirm.keep': 'Each month keeps billing at least {tier}, {monthly} a month, until you lower it.',
+    'From today, each month in which a migration runs bills at least {tier}, {monthly} a month, until you lower it. Lowering counts from the next month.',
+  'billing.pick.confirm.keep':
+    '{tier} stays your pick. Each month in which a migration runs bills at least that, {monthly} a month, until you lower it.',
   // The order button, wherever a yes is given (the data ceiling, Start, a
   // pick): the words of article 8(2) of the Consumer Rights Directive (terms §6).
   'billing.order.button': 'Order with obligation to pay',
@@ -135,12 +140,11 @@ export const en = {
     'By ordering, you ask us to begin at once, within your 14 days to withdraw. If you then withdraw, you pay for the part already provided, in proportion to the agreed price, and no more.',
   'billing.pick.notNow': 'Not now',
   'billing.pick.done':
-    "Done. You now have {tier}'s pace and data room, and each month you pay at least the {tier} price.",
+    "Done. You now have {tier}'s pace and data room. Each month in which a migration runs bills at least {tier}.",
   'billing.pick.lowerTo': 'Lower to {tier}',
   'billing.pick.drop': 'Drop the pick',
-  'billing.pick.lower.confirm': 'From {date}, each month bills at least {tier}. Until then, at least {now}.',
-  'billing.pick.lower.confirmNone':
-    'From {date}, what you use decides your plan again. Until then, each month bills at least {now}.',
+  'billing.pick.lower.confirm': 'From {date} your pick is {tier}. Until then it is {now}.',
+  'billing.pick.lower.confirmNone': 'From {date}, what you use decides your plan again. Until then your pick is {now}.',
   'billing.pick.lower.yes': 'Lower the pick',
   'billing.pick.lowerDone': 'Done: your pick changes on {date}.',
   'billing.pick.offerChanged':
@@ -163,7 +167,10 @@ export const en = {
   'billing.year.button': 'A year of {tier}',
   'billing.year.confirm':
     'A year of {tier} for {year}, invoiced now. It is credit: each month pays half the monthly price of the plan it used, and it is not refunded.',
-  'billing.year.confirm.pick': 'From today each month bills at least {tier}, until you lower it.',
+  'billing.year.confirm.pick':
+    'From today you pay at least {tier}. That holds in every month of the year, also when no migration runs.',
+  'billing.year.confirm.standing':
+    'You picked {tier}, so it counts in every month of the year, also when no migration runs.',
   'billing.year.done': 'Ordered: a year of {tier}, from {from}. Its invoice follows within the hour, under Invoices.',
   'billing.year.offerChanged':
     'What a year would be has changed since this page was shown. Look at it again before ordering.',
@@ -308,9 +315,12 @@ export const nl: Record<keyof typeof en, string> = {
   'billing.tierQuiet': 'Deze maand liep er geen migratie, dus deze maand kost niets.',
   'billing.tierQuiet.back':
     'De {moved} die eerder is gekopieerd, telt weer mee zodra een migratie start. De maand kost dan {tier}, {monthly} per maand.',
+  'billing.tierQuiet.backPicked':
+    'Het pakket dat u hebt gekozen, telt zodra een migratie start. De maand kost dan {tier}, {monthly} per maand.',
   'billing.howPayingStops':
     'Het betalen stopt als uw migraties zijn afgerond. Een maand waarin er geen loopt, kost niets. Een gepauzeerde migratie telt nog mee.',
-  'billing.tierPicked.alsoQuiet': 'Dat geldt ook in een maand waarin geen migratie loopt.',
+  'billing.pickForAYear':
+    'Uw jaar loopt tot en met {month}. Tot die tijd betaalt u als basis {tier}, ook in een maand waarin geen migratie loopt.',
   'billing.tierDecidedByPaths': 'Bepaald door het aantal gelijktijdige migraties.',
   'billing.tierDecidedByData': 'Bepaald door hoeveelheid verplaatste gegevens.',
   'billing.tierDecidedByBoth':
@@ -355,14 +365,14 @@ export const nl: Record<keyof typeof en, string> = {
     'Het aanbod is veranderd sinds deze pagina werd getoond. U hebt dus nog nergens mee ingestemd. Hieronder staat het aanbod zoals het nu is.',
   'billing.ceiling.loadFailed': 'Uw datalimiet kon niet worden gelezen',
   'billing.ceiling.yesFailed': 'Uw akkoord is niet vastgelegd:',
-  'billing.tierPicked': 'Door u gekozen: als basis betaalt u elke maand {tier}.',
+  'billing.tierPicked': 'Door u gekozen. In een maand waarin een migratie loopt, betaalt u als basis {tier}.',
   'billing.pick.title': 'Kies een pakket',
   'billing.pick.lead':
-    'Uw pakket volgt uw gebruik. U mag een hoger pakket kiezen, zoals voor een hogere synchronisatiefrequentie (tot iedere 15 minuten) of voor meer te migreren data: dat betaalt u dan als basis elke maand, tot u het verlaagt.',
+    'Uw pakket volgt uw gebruik. U mag een hoger pakket kiezen, zoals voor een hogere synchronisatiefrequentie (tot iedere 15 minuten) of voor meer te migreren data. Dat betaalt u dan als basis in elke maand waarin een migratie loopt, tot u het verlaagt.',
   'billing.pick.standing':
-    'U hebt {tier} gekozen. Als basis betaalt u elke maand {tier}, tot u het verlaagt; gebruikt u meer, dan betaalt u het pakket dat daarbij hoort.',
-  'billing.pick.standingThisMonth': 'U hebt {tier} gekozen. Deze maand betaalt u als basis {tier}.',
-  'billing.pick.lowered': 'Vanaf {date} betaalt u als basis elke maand {tier}.',
+    'U hebt {tier} gekozen. Als basis betaalt u {tier} in elke maand waarin een migratie loopt, tot u het verlaagt. Gebruikt u meer, dan betaalt u het pakket dat daarbij hoort.',
+  'billing.pick.standingThisMonth': 'Deze maand is uw keuze nog {tier}.',
+  'billing.pick.lowered': 'Vanaf {date} is uw keuze {tier}.',
   'billing.pick.loweredToNone': 'Vanaf {date} bepaalt uw gebruik weer uw pakket.',
   'billing.pick.alpha':
     'Tijdens de Alpha is elk pakket gratis, er valt dus nu niets te kiezen. De limieten hieronder gelden pas daarna. Nu gelden die van de Alpha: u ziet ze voordat u een migratie start.',
@@ -374,9 +384,9 @@ export const nl: Record<keyof typeof en, string> = {
   'billing.pick.keep': '{tier} houden',
   'billing.pick.top': '{tier} is het hoogste pakket. Wilt u meer, neem dan contact op.',
   'billing.pick.confirm':
-    'Vanaf vandaag betaalt u als basis elke maand {tier}, {monthly} per maand, tot u het verlaagt. Verlagen telt vanaf de volgende maand.',
+    'Vanaf vandaag betaalt u als basis {tier}, {monthly} per maand, in elke maand waarin een migratie loopt. Dat blijft zo tot u het verlaagt. Verlagen telt vanaf de volgende maand.',
   'billing.pick.confirm.keep':
-    'U blijft als basis elke maand {tier} betalen, {monthly} per maand, tot u het verlaagt.',
+    '{tier} blijft uw keuze. U betaalt als basis {monthly} per maand in elke maand waarin een migratie loopt, tot u het verlaagt.',
   // De woorden van artikel 6:230v lid 3 BW.
   'billing.order.button': 'Bestelling met betalingsverplichting',
   'billing.order.vat': 'De prijs is inclusief btw.',
@@ -384,13 +394,11 @@ export const nl: Record<keyof typeof en, string> = {
     'Met uw bestelling vraagt u ons direct te beginnen, binnen uw bedenktijd van 14 dagen. Herroept u daarna, dan betaalt u voor het deel dat al geleverd is, naar verhouding van de afgesproken prijs, en niet meer.',
   'billing.pick.notNow': 'Nu niet',
   'billing.pick.done':
-    'Klaar. Uw migraties hebben nu de frequentie en de datalimiet van {tier}. Als basis betaalt u elke maand {tier}.',
+    'Klaar. Uw migraties hebben nu de frequentie en de datalimiet van {tier}. Als basis betaalt u {tier} in elke maand waarin een migratie loopt.',
   'billing.pick.lowerTo': 'Verlagen naar {tier}',
   'billing.pick.drop': 'Keuze laten vervallen',
-  'billing.pick.lower.confirm':
-    'Vanaf {date} betaalt u als basis elke maand {tier}. Tot die datum betaalt u als basis {now}.',
-  'billing.pick.lower.confirmNone':
-    'Vanaf {date} bepaalt uw gebruik weer uw pakket. Tot die datum betaalt u als basis elke maand {now}.',
+  'billing.pick.lower.confirm': 'Vanaf {date} is uw keuze {tier}. Tot die datum is het {now}.',
+  'billing.pick.lower.confirmNone': 'Vanaf {date} bepaalt uw gebruik weer uw pakket. Tot die datum is uw keuze {now}.',
   'billing.pick.lower.yes': 'Keuze verlagen',
   'billing.pick.lowerDone': 'Klaar: uw keuze verandert op {date}.',
   'billing.pick.offerChanged':
@@ -411,7 +419,10 @@ export const nl: Record<keyof typeof en, string> = {
   'billing.year.button': 'Een jaar {tier}',
   'billing.year.confirm':
     'Een jaar {tier} voor {year}, nu gefactureerd. Het is een tegoed: elke maand betaalt de helft van de maandprijs van het pakket dat ze gebruikte, en het wordt niet terugbetaald.',
-  'billing.year.confirm.pick': 'Vanaf vandaag betaalt u als basis elke maand {tier}, tot u het verlaagt.',
+  'billing.year.confirm.pick':
+    'Vanaf vandaag betaalt u als basis {tier}. Dat geldt in elke maand van het jaar, ook als er geen migratie loopt.',
+  'billing.year.confirm.standing':
+    'U hebt {tier} gekozen. Dat telt in elke maand van het jaar, ook als er geen migratie loopt.',
   'billing.year.done': 'Besteld: een jaar {tier}, vanaf {from}. De factuur volgt binnen het uur, onder Facturen.',
   'billing.year.offerChanged':
     'Wat een jaar zou zijn is veranderd sinds deze pagina werd getoond. Bekijk het opnieuw voordat u bestelt.',

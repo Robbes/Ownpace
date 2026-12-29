@@ -29,6 +29,10 @@ it back.
 - **Two organisations of your own on the stack**, each with a sign-in account of its own as owner,
   since an account belongs to one organisation: *Walk A*, which will order month by month and then a
   year, and *Walk B*, which buys a year straight from Free. Neither may be a tester's.
+- **Walk A has a migration running**, a small one, started before step 2. A plan somebody picks bills
+  in a month in which a migration runs, and rests in one in which none does (ADR-0014, *Amendment
+  2026-12-29, a chosen plan*). Without it, steps 3 and 5 find no invoice for the month. Walk B needs
+  none: a year paid ahead keeps its plan billing.
 
 Write down the time you start: every step below says which hourly task it waits for. The month task
 runs at **:23** past the hour, the push at **:41**.

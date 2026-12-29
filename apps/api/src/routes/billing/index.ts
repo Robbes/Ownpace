@@ -38,8 +38,13 @@ import {
   monthlyEur,
   pathsPastTheTierReason,
   pickedFloorOf,
+  pickFor,
   pickOffers,
   PgTierPickStore,
+  monthOf,
+  readYears,
+  keptByAYear,
+  yearTierFor,
   readBilledNow,
   readCeiling,
   readStandingRoom,
@@ -265,7 +270,7 @@ router.get('/usage', authenticate, requireBillingRead, async (req: Authenticated
     // screen prices nothing, so this assembles the same three numbers and
     // hands them to `observedTier`, which derives the identical answer with
     // nothing written (0109 T4's rule, applied to the tenant's own screen).
-    const { metrics, peak, pathsNow, meter, grants, room, picks } = await withTenantDb(
+    const { metrics, peak, pathsNow, meter, grants, room, picks, years } = await withTenantDb(
       tenantId,
       getSharedPool(),
       async (db) => ({
@@ -279,6 +284,9 @@ router.get('/usage', authenticate, requireBillingRead, async (req: Authenticated
         room: await readStandingRoom(db, tenantId),
         // The tiers picked (0157 T6): the least the month bills.
         picks: await new PgTierPickStore(db).picks(asTenantId(tenantId)),
+        // The years paid ahead: a pick stands through a year's months, a
+        // migration or none (the owner, 2026-12-29).
+        years: await readYears(db, asTenantId(tenantId)),
       }),
     );
 
@@ -313,11 +321,15 @@ router.get('/usage', authenticate, requireBillingRead, async (req: Authenticated
     // billed, and it names what was used. The operator's room past the plan
     // raises the ceilings it is held against, and says why in `beyond`.
     const allowance = allowanceOf(grants, room);
-    const picked = pickedFloorOf(picks, new Date()).now;
-    const billed = billedTierOf(tier, allowance, evidence.peakPaths, evidence.gbMoved, picked);
+    // A pick rests in a month in which nothing runs, but for what a year paid
+    // ahead keeps running of it (the owner, 2026-12-29; `pickedFloorOf`).
+    const now = new Date();
+    const floor = pickedFloorOf(picks, now, yearTierFor(monthOf(now), years));
+    const billed = billedTierOf(tier, allowance, evidence.peakPaths, evidence.gbMoved, pickFor(floor, evidence.peakPaths));
     // The data floor ended with the last path (ADR-0014; workplan 0189 T21):
     // what the month bills again once a migration runs, said before it does.
-    const bringsBack = tierAPathBringsBack({ tier, decidedBy, evidence }, allowance, picked);
+    // A pick that rests comes back the same way, and `by` says which it is.
+    const bringsBack = tierAPathBringsBack({ tier, decidedBy, evidence }, allowance, floor);
     const tierBody = (t: NonNullable<typeof tier>) => ({
       id: t.id,
       name: t.name,
@@ -353,10 +365,15 @@ router.get('/usage', authenticate, requireBillingRead, async (req: Authenticated
       // What the month bills, and why, when what was used is past it, or the
       // pick is above what was used.
       billed: { tier: tierBody(billed.tier), beyond: billed.beyond, picked: billed.picked },
-      // Nothing ran this month, so what was copied before does not count now.
-      // The tier the month bills again once a migration starts; null where a
-      // start changes nothing on the data's account (0189 T21).
-      aPathBringsBack: bringsBack ? tierBody(bringsBack) : null,
+      // The pick a year paid ahead keeps billing, a migration or none, and
+      // through which month. Whether or not it decides this month: the page
+      // says a month in which nothing runs costs that much, not nothing.
+      pickForAYear: keptBody(keptByAYear(floor, years, now)),
+      // Nothing ran this month, so what was copied before does not count now,
+      // and a plan that was picked rests. The tier the month bills again once
+      // a migration starts, and whose it is: the data's, or the pick's. Null
+      // where a start changes nothing (0189 T21).
+      aPathBringsBack: bringsBack ? { ...tierBody(bringsBack.tier), by: bringsBack.by } : null,
       // The data ceiling the data counts against, and the bands bought.
       ceilingGb: allowance.ceilingGb,
       topUps: allowance.topUps,
@@ -618,14 +635,20 @@ function pathsTier(t: ManagedTier) {
  * return, announced before the press. Null where this start takes no slot,
  * or changes nothing on the data's account.
  */
-function pathsBody(f: PathsForecast, holds: boolean, bringsBack: { tier: ManagedTier; gbCounted: number } | null) {
+function pathsBody(
+  f: PathsForecast,
+  holds: boolean,
+  bringsBack: { tier: ManagedTier; by: 'data' | 'picked'; gbCounted: number } | null,
+) {
   return {
     holds,
     tier: pathsTier(f.tier),
     held: f.held,
     after: f.after,
     aPathBringsBack:
-      bringsBack && f.after > f.held ? { ...pathsTier(bringsBack.tier), gbCounted: bringsBack.gbCounted } : null,
+      bringsBack && f.after > f.held
+        ? { ...pathsTier(bringsBack.tier), by: bringsBack.by, gbCounted: bringsBack.gbCounted }
+        : null,
     past: f.past !== null,
     // The smallest tier that runs them all; null past Large, the last plan ("talk to us").
     needs: f.past?.needs ? pathsTier(f.past.needs) : null,
@@ -663,8 +686,8 @@ router.get('/paths', authenticate, requireBillingRead, async (req: Authenticated
       const forecast = await readPathsForecast(db, asTenantId(tenantId), starting.data);
       // What the month bills now, read as the Billing page reads it, and what a path brings back.
       const now = await readBilledNow(db, asTenantId(tenantId), new Date());
-      const tier = tierAPathBringsBack(now.measured, now.allowance, now.floor.now);
-      return { forecast, bringsBack: tier ? { tier, gbCounted: now.measured.evidence.gbMoved } : null };
+      const back = tierAPathBringsBack(now.measured, now.allowance, now.floor);
+      return { forecast, bringsBack: back ? { ...back, gbCounted: now.measured.evidence.gbMoved } : null };
     });
     res.json(pathsBody(forecast, holdsAtCeiling(process.env.OWNPACE_STAGE), bringsBack));
   } catch (error) {
@@ -741,6 +764,11 @@ function pickTier(t: ManagedTier) {
   };
 }
 
+/** What a year paid ahead keeps billing of a pick, by its name, and the last month it does; null for nothing. */
+function keptBody(kept: BilledNow['kept']) {
+  return kept ? { id: kept.tier.id, name: kept.tier.name, to: kept.to } : null;
+}
+
 /** What may be picked, as the page shows it (workplan 0157 T6). */
 function pickBody(state: BilledNow, holds: boolean) {
   const offers = pickOffers(state.billed.tier, state.floor);
@@ -753,6 +781,9 @@ function pickBody(state: BilledNow, holds: boolean) {
       now: state.floor.now ? pickTier(state.floor.now) : null,
       next: state.floor.next ? pickTier(state.floor.next) : null,
       nextFrom: state.floor.nextFrom.toISOString(),
+      // What a year paid ahead keeps billing of it, a migration or none, and
+      // through which month (the owner, 2026-12-29); null without a year.
+      forAYear: keptBody(state.kept),
     },
     // At once: every tier above what this month bills, and the one picked now
     // while a lower pick waits for the next month.
@@ -795,8 +826,8 @@ const PickSchema = z.object({
  * POST /api/billing/pick
  *
  * The person's pick, at the monthly they were shown (workplan 0157 T6). A
- * higher tier counts at once, and each month bills at least it until it is
- * lowered; a lower one counts from the next month. One append-only `tier_pick`
+ * higher tier counts at once, and each month in which a migration runs bills at
+ * least it until it is lowered; a lower one counts from the next month. One append-only `tier_pick`
  * row (managed 0044) and, for a tier above the agreed one, a yes in
  * `data_allowance` with `axis` `pick`, in the same transaction: picking is the
  * person's own yes (ADR-0014). Refused, with what is offered now, when the tier
@@ -944,10 +975,10 @@ router.post('/year', authenticate, requireBillingWrite, async (req: Authenticate
       if (!decision.ok) return { refused: decision.reason, offer } as const;
       const by = req.userId ?? 'unknown';
 
-      // A year above the tier the month bills is a pick of it, at once (0157 T6).
+      // A year above the tier the month bills and the plan chosen is a pick of
+      // it, at once (0157 T6): the offer said so (`picks`).
       let order: RecordedOrder | null = null;
-      const place = (id: string) => MANAGED_TIERS.findIndex((t) => t.id === id);
-      if (place(decision.tier.id) > place(offer.billed.id)) {
+      if (decision.tier.picks) {
         const before = await readBilledNow(db, asTenantId(tenantId), now);
         const offered = pickOffers(before.billed.tier, before.floor).raise.find((t) => t.id === decision.tier.id);
         const pick = offered

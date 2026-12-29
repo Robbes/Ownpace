@@ -29,9 +29,12 @@ import request from 'supertest';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations, MANAGED_TIERS, nextMonthStartOf } from '@openmig/managed';
+import { aRunningMigration } from '../../../../../packages/managed/src/__testing__/a-running-migration.ts';
 
 const TENANT = '01576100-e29b-41d4-a716-446655440001';
 const OTHER = '01576100-e29b-41d4-a716-446655440002';
+/** Has no migration at all. */
+const QUIET = '01576100-e29b-41d4-a716-446655440009';
 
 const tier = (id: string) => MANAGED_TIERS.find((t) => t.id === id)!;
 /** A tier as the pick names it. */
@@ -101,15 +104,18 @@ beforeAll(async () => {
   driver = pgliteDriver({ role: 'app_user' });
   await runMigrations({ driver, logger: () => {} });
   await runManagedMigrations({ driver, logger: () => {} });
-  await owner(`INSERT INTO tenant (id, name) VALUES ($1, 'Picks BV'), ($2, 'Other BV')`, [TENANT, OTHER]);
+  await owner(`INSERT INTO tenant (id, name) VALUES ($1, 'Picks BV'), ($2, 'Other BV'), ($3, 'Quiet BV')`, [TENANT, OTHER, QUIET]);
   // Invoice details come first (0111 decision 14): given here, so a pick is
   // asked about the tiers alone.
-  for (const id of [TENANT, OTHER]) {
+  for (const id of [TENANT, OTHER, QUIET]) {
     await owner(
       `INSERT INTO billing_party (tenant_id, kind, name, address_line1, postal_code, city, country_code) VALUES ($1, 'consumer', 'Sam de Vries', 'Dorpsstraat 1', '1234 AB', 'Ons Dorp', 'NL')`,
       [id],
     );
   }
+  // A migration runs, so the month counts: a pick rests in a month in which
+  // none does (the owner, 2026-12-29). *Quiet BV* has none.
+  await aRunningMigration(owner, TENANT, 'a');
   delete process.env.OWNPACE_STAGE;
 }, 120_000);
 
@@ -130,7 +136,7 @@ describe('picking a tier, outside the alpha', () => {
     expect(res.body).toEqual({
       holds: true,
       billed: named('free'),
-      picked: { now: null, next: null, nextFrom: nextMonthStartOf(new Date()).toISOString() },
+      picked: { now: null, next: null, nextFrom: nextMonthStartOf(new Date()).toISOString(), forAYear: null },
       raise: ['small', 'medium', 'large'].map(named),
       lower: [],
     });
@@ -212,6 +218,31 @@ describe('picking a tier, outside the alpha', () => {
     const res = await request(app).get('/api/billing/pick');
     expect(res.body.picked).toMatchObject({ now: null, next: null });
     expect(res.body.billed).toEqual(named('free'));
+  });
+});
+
+/**
+ * A PICK WITH NOTHING RUNNING (the owner, 2026-12-29: *"a chosen plan, when
+ * for a year. continues during that period."*). It is taken and stands, with
+ * the yes it carries, and the month bills nothing until a migration runs.
+ */
+describe('a pick where no migration runs', () => {
+  it('stands and bills nothing yet, and what is offered next starts above it', async () => {
+    tenant = QUIET;
+    const res = await pickOf('small', 5);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      from: 'now',
+      billed: named('free'),
+      picked: { now: named('small'), next: named('small'), forAYear: null },
+      raise: ['medium', 'large'].map(named),
+      lower: [named('free')],
+    });
+    // Pressed again, it is no raise: the plan chosen is Small already.
+    const again = await pickOf('small', 5);
+    expect(again.status).toBe(409);
+    expect(again.body.error).toBe('offer_changed');
+    expect(await picks(QUIET)).toHaveLength(1);
   });
 });
 

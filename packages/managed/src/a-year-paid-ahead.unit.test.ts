@@ -29,7 +29,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { pgliteDriver, runMigrations, withTenant } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
-import type { TenantId } from '@openmig/shared';
+import { BYTES_PER_GB, type TenantId } from '@openmig/shared';
 import { runManagedMigrations } from './migrate-managed.ts';
 import { MANAGED_TIERS, type ManagedTier } from './tier-calculator.ts';
 import { PgDataAllowanceStore } from './data-ceiling.ts';
@@ -39,9 +39,11 @@ import { monthLine } from './month-invoice-words.ts';
 import { creditReference } from './credit-note.ts';
 import { organisationOf } from './books-read-back.ts';
 import { withdraw } from './withdrawal.ts';
+import { aRunningMigration } from './__testing__/a-running-migration.ts';
 import {
   addMonths,
   creditForMonth,
+  keptByAYear,
   monthRate,
   placeYear,
   readDraws,
@@ -49,6 +51,7 @@ import {
   recordYear,
   splitStep,
   yearLine,
+  yearTierFor,
   yearTiers,
   type YearBought,
 } from './year-credit.ts';
@@ -95,6 +98,79 @@ describe('where a year falls (the owner, answer 1)', () => {
     // Four plans since the owner's decision of 2026-11-24: Large is the highest a year is bought for.
     expect(yearTiers(tier('medium')).map((t) => t.id)).toEqual(['medium', 'large']);
     expect(yearTiers(tier('free')).map((t) => t.id)).toEqual(['small', 'medium', 'large']);
+  });
+});
+
+/**
+ * THE PLAN A YEAR WAS BOUGHT FOR, IN EACH OF ITS TWELVE MONTHS (the owner,
+ * 2026-12-29: *"a chosen plan, when for a year. continues during that
+ * period."*). A plan somebody picked rests in a month in which nothing runs,
+ * but for one paid a year ahead for. This says which plan a month's year was
+ * bought for; `pickedFloorOf` holds a pick to it (tier-pick.ts).
+ */
+describe('the plan a year was bought for, month by month', () => {
+  it('is the year’s plan in each of its twelve months, and none before or after', () => {
+    const years = [year({})];
+    expect(yearTierFor('2026-09', years)).toBeNull();
+    expect(yearTierFor('2026-10', years)?.id).toBe('medium');
+    expect(yearTierFor('2027-09', years)?.id).toBe('medium');
+    expect(yearTierFor('2027-10', years)).toBeNull();
+    expect(yearTierFor('2026-11', [])).toBeNull();
+  });
+
+  it('goes by the twelve months at half price, not by when the credit starts', () => {
+    // A second year, bought while the first still ran: its twelve follow.
+    const second = year({ reference: 'ownpace-x-y-2', tierId: 'large', creditFrom: '2026-12', halfFrom: '2027-10', halfTo: '2028-09' });
+    expect(yearTierFor('2027-01', [year({}), second])?.id).toBe('medium');
+    expect(yearTierFor('2027-10', [year({}), second])?.id).toBe('large');
+  });
+
+  it('is the higher plan where two years cover one month', () => {
+    const beside = year({ reference: 'ownpace-x-y-2', tierId: 'small' });
+    expect(yearTierFor('2026-11', [beside, year({})])?.id).toBe('medium');
+  });
+});
+
+/**
+ * WHAT THE PAGES SAY OF IT: *Your year runs through September 2027. Until then
+ * you pay at least Medium, also in a month in which no migration runs.* It is
+ * said about the months to come, so it goes by the next month and the pick
+ * that stands for it.
+ */
+describe('the plan a year keeps, as the pages say it', () => {
+  const [small, medium, large] = [tier('small'), tier('medium'), tier('large')];
+  const OCT_20 = new Date('2026-10-20T09:00:00Z');
+
+  it('is the pick, no higher than the year’s plan, through the year’s last month', () => {
+    expect(keptByAYear({ now: medium, next: medium }, [year({})], OCT_20)).toEqual({ tier: medium, to: '2027-09' });
+    expect(keptByAYear({ now: large, next: large }, [year({})], OCT_20)).toEqual({ tier: medium, to: '2027-09' });
+    expect(keptByAYear({ now: small, next: small }, [year({})], OCT_20)).toEqual({ tier: small, to: '2027-09' });
+  });
+
+  it('is said before the year begins: a month in which nothing runs will not cost nothing', () => {
+    // Bought in a month already billed, so its twelve begin with the next.
+    const nextMonth = year({ creditFrom: '2026-11', halfFrom: '2026-11', halfTo: '2027-10' });
+    expect(keptByAYear({ now: medium, next: medium }, [nextMonth], OCT_20)).toEqual({ tier: medium, to: '2027-10' });
+  });
+
+  it('runs on into a second year, and still says the last month in which it ends', () => {
+    const second = year({ reference: 'ownpace-x-y-2', halfFrom: '2027-10', halfTo: '2028-09' });
+    expect(keptByAYear({ now: medium, next: medium }, [year({}), second], new Date('2027-09-10T09:00:00Z'))).toEqual({
+      tier: medium,
+      to: '2028-09',
+    });
+    expect(keptByAYear({ now: medium, next: medium }, [year({})], new Date('2027-09-10T09:00:00Z'))).toEqual({
+      tier: medium,
+      to: '2027-09',
+    });
+  });
+
+  it('follows a lower pick that waits for the next month, and is nothing once the pick is dropped or the year is over', () => {
+    expect(keptByAYear({ now: medium, next: small }, [year({})], OCT_20)).toEqual({ tier: small, to: '2027-09' });
+    expect(keptByAYear({ now: medium, next: null }, [year({})], OCT_20)).toBeNull();
+    expect(keptByAYear({ now: medium, next: medium }, [year({})], new Date('2027-10-10T09:00:00Z'))).toBeNull();
+    expect(keptByAYear({ now: medium, next: medium }, [], OCT_20)).toBeNull();
+    expect(keptByAYear({ now: null, next: null }, [year({})], OCT_20)).toBeNull();
   });
 });
 
@@ -181,6 +257,14 @@ const GROWS = '0111c000-e29b-41d4-a716-446655440001' as TenantId;
 const STAYS_SMALL = '0111c000-e29b-41d4-a716-446655440002' as TenantId;
 const LATE_YEAR = '0111c000-e29b-41d4-a716-446655440003' as TenantId;
 const WITHDRAWS = '0111c000-e29b-41d4-a716-446655440004' as TenantId;
+/** Picks Medium, pays a year ahead for it, and never starts a migration. */
+const QUIET_YEAR = '0111c000-e29b-41d4-a716-446655440005' as TenantId;
+/** Picks Small by the month, and never starts a migration. */
+const QUIET_MONTHLY = '0111c000-e29b-41d4-a716-446655440006' as TenantId;
+/** Pays a year ahead for Small, then picks Large by the month, and never starts a migration. */
+const QUIET_ABOVE = '0111c000-e29b-41d4-a716-446655440007' as TenantId;
+/** Pays a year ahead for the plan its use bills, with no pick, and then finishes everything. */
+const QUIET_NO_PICK = '0111c000-e29b-41d4-a716-446655440008' as TenantId;
 
 describe('a year on a real database, month by month, as the task runs it', () => {
   let driver: LedgerDriver;
@@ -237,9 +321,17 @@ describe('a year on a real database, month by month, as the task runs it', () =>
     await runMigrations({ driver, logger: () => {} });
     await runManagedMigrations({ driver, logger: () => {} });
     await owner(
-      `INSERT INTO tenant (id, name) VALUES ($1, 'Grows BV'), ($2, 'Stays Small BV'), ($3, 'Late Year BV'), ($4, 'Withdraws BV')`,
-      [GROWS, STAYS_SMALL, LATE_YEAR, WITHDRAWS],
+      `INSERT INTO tenant (id, name) VALUES ($1, 'Grows BV'), ($2, 'Stays Small BV'), ($3, 'Late Year BV'), ($4, 'Withdraws BV'),
+                                            ($5, 'Quiet Year BV'), ($6, 'Quiet Monthly BV'), ($7, 'Quiet Above BV'), ($8, 'Quiet No Pick BV')`,
+      [GROWS, STAYS_SMALL, LATE_YEAR, WITHDRAWS, QUIET_YEAR, QUIET_MONTHLY, QUIET_ABOVE, QUIET_NO_PICK],
     );
+    // The first four have a migration running, so their months count: a plan
+    // somebody picked rests in a month in which nothing runs (the owner,
+    // 2026-12-29), and their cases are about the credit, month after month.
+    // The four *Quiet* ones have none: theirs are about that rule.
+    for (const [tenantId, family] of [[GROWS, 'a'], [STAYS_SMALL, 'b'], [LATE_YEAR, 'c'], [WITHDRAWS, 'd']] as const) {
+      await aRunningMigration(owner, tenantId, family);
+    }
   }, 120_000);
 
   afterAll(async () => {
@@ -369,6 +461,71 @@ describe('a year on a real database, month by month, as the task runs it', () =>
   });
 
   /** What the database said, under the query wrapper's own words. */
+  /**
+   * A CHOSEN PLAN, WHEN FOR A YEAR, CONTINUES DURING THAT PERIOD (the owner,
+   * 2026-12-29, word for word; ADR-0014). A plan somebody picked rests in a
+   * month in which no migration runs. One paid a year ahead for runs for that
+   * year's twelve months, and rests after them like any other.
+   */
+  it('keeps a pick billing through its year with nothing running, and lets it rest once the twelve months are over', async () => {
+    await pick(QUIET_YEAR, 'medium', '2026-10-01T00:05:00Z');
+    await buy(QUIET_YEAR, 'medium', '2026-10-01T00:10:00Z');
+    for (let m = 0; m < 12; m++) {
+      const at = `${addMonths('2026-10', m)}-01T00:23:00Z`;
+      expect(await month(QUIET_YEAR, at), at).toEqual({ kind: 'drawn', tier: 'medium', drawnCents: 600 });
+    }
+    // Twelve months at half of €12.00 are the year's €72.00. The pick stands, and rests.
+    expect(await month(QUIET_YEAR, '2027-10-01T00:23:00Z')).toEqual({ kind: 'free' });
+    expect(await invoicesOf(QUIET_YEAR)).toHaveLength(1);
+  });
+
+  it('lets a pick by the month rest until a migration runs, the month it is made in included', async () => {
+    await pick(QUIET_MONTHLY, 'small', '2026-10-01T00:05:00Z');
+    expect(await month(QUIET_MONTHLY, '2026-10-01T00:23:00Z')).toEqual({ kind: 'free' });
+    expect(await month(QUIET_MONTHLY, '2026-11-01T00:23:00Z')).toEqual({ kind: 'free' });
+    expect(await month(QUIET_MONTHLY, '2027-03-01T00:23:00Z')).toEqual({ kind: 'free' });
+    expect(await invoicesOf(QUIET_MONTHLY)).toEqual([]);
+    // It bills from the first migration that starts, saying whose plan it is.
+    await aRunningMigration(owner, QUIET_MONTHLY, 'e');
+    expect(await month(QUIET_MONTHLY, '2027-04-03T00:23:00Z')).toMatchObject({ kind: 'made', tier: 'small', cents: 500 });
+    expect((await invoicesOf(QUIET_MONTHLY)).at(-1)!.lines).toEqual([
+      { description: 'Ownpace Small, April 2027: the plan you picked', publishedCents: 500 },
+    ]);
+  });
+
+  it('keeps no more billing than the year was bought for: a higher pick rests above it', async () => {
+    await pick(QUIET_ABOVE, 'small', '2026-10-01T00:05:00Z');
+    await buy(QUIET_ABOVE, 'small', '2026-10-01T00:10:00Z');
+    expect(await month(QUIET_ABOVE, '2026-10-01T00:23:00Z')).toEqual({ kind: 'drawn', tier: 'small', drawnCents: 250 });
+    // Large, picked by the month, with nothing running: the year was bought for Small, and Small is what runs for it.
+    await pick(QUIET_ABOVE, 'large', '2026-10-10T09:00:00Z');
+    expect(await month(QUIET_ABOVE, '2026-10-10T09:23:00Z')).toEqual({ kind: 'in_step' });
+    expect(await month(QUIET_ABOVE, '2026-11-01T00:23:00Z')).toEqual({ kind: 'drawn', tier: 'small', drawnCents: 250 });
+    // A migration starts, and the plan picked counts: the move up, at the half price of a year's month.
+    await aRunningMigration(owner, QUIET_ABOVE, 'f');
+    expect(await month(QUIET_ABOVE, '2026-11-12T09:23:00Z')).toEqual({ kind: 'drawn', tier: 'large', drawnCents: 1750 });
+  });
+
+  it('bills nothing in a quiet month of a year bought with no pick: a year is credit, and a month on Free pays nothing', async () => {
+    // Terms §8, word for word: *"each month of the year pays half the monthly
+    // price of the plan it used, and a month on Free pays nothing."*
+    await owner(`INSERT INTO bytes_moved (tenant_id, bytes, alpha_bytes) VALUES ($1, $2, 0)`, [
+      QUIET_NO_PICK,
+      String(320 * BYTES_PER_GB),
+    ]);
+    await withTenant(driver, QUIET_NO_PICK, (db) =>
+      new PgDataAllowanceStore(db).record(
+        QUIET_NO_PICK,
+        { kind: 'tier', tierId: 'small', bandGb: tier('small').dataGb, priceEur: 5 },
+        'someone@example.invalid',
+      ),
+    );
+    await owner(`UPDATE data_allowance SET consented_at = '2026-09-20T10:00:00Z' WHERE tenant_id = $1`, [QUIET_NO_PICK]);
+    await buy(QUIET_NO_PICK, 'small', '2026-10-01T00:10:00Z');
+    expect(await month(QUIET_NO_PICK, '2026-10-01T00:23:00Z')).toEqual({ kind: 'free' });
+    expect(await drawsOf(QUIET_NO_PICK)).toEqual([]);
+  });
+
   const refusal = (attempt: Promise<unknown>) =>
     attempt.then(
       () => 'allowed',

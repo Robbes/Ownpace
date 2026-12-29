@@ -39,10 +39,12 @@ import { PgPathLifecycleStore } from '@openmig/ledger';
 import { gbOf, type TenantId } from '@openmig/shared';
 import { allowanceOf, holdsAtCeiling, PgDataAllowanceStore, type Allowance } from './data-ceiling.ts';
 import { billedTierOf, tierAPathBringsBack, type BilledTier } from './billed-tier.ts';
+import { monthOf } from './billing-from.ts';
 import { PgBytesMovedStore } from './bytes-moved.ts';
 import { PgOccupancyPeakStore, type OccupancyPeak } from './occupancy-peak.ts';
 import { observedTier, type ManagedTier, type TenantTier } from './tier-calculator.ts';
-import { pickedFloorOf, PgTierPickStore, type PickedFloor } from './tier-pick.ts';
+import { pickedFloorOf, pickFor, PgTierPickStore, type PickedFloor, type TierPickRow } from './tier-pick.ts';
+import { keptByAYear, readYears, yearTierFor, type KeptByAYear } from './year-credit.ts';
 
 /** Free's pace: one pass a day, measured from when the last one started. */
 export const FREE_PASS_EVERY_MINUTES = 24 * 60;
@@ -62,8 +64,13 @@ export interface BilledNow {
   readonly billed: BilledTier;
   /** The highest tier said yes to, and the data ceiling. */
   readonly allowance: Allowance;
-  /** The least the picks let this month and the next bill. */
+  /**
+   * The least the picks let this month and the next bill: `now` once a
+   * migration held a path in the month, `quiet` while none did (tier-pick.ts).
+   */
   readonly floor: PickedFloor;
+  /** What a year paid ahead keeps billing of the pick, as the pages say it; null for nothing. */
+  readonly kept: KeptByAYear | null;
   /**
    * What was used: the tier the higher of the month's recorded peak and the
    * paths held now, and the data counted, derive (`observedTier`), with the
@@ -74,11 +81,16 @@ export interface BilledNow {
   readonly peak: OccupancyPeak | null;
 }
 
+/** What an organisation used and agreed to, before a pick or a year is weighed. */
+interface UsedNow {
+  readonly allowance: Allowance;
+  readonly picks: readonly TierPickRow[];
+  readonly measured: TenantTier;
+  readonly peak: OccupancyPeak | null;
+  readonly gb: number;
+}
+
 /**
- * The tier this month bills the organisation, read as the Billing page reads
- * it (`routes/billing`: `observedTier`, then `billedTierOf`), and writing
- * nothing: the tick asks it every minute, and asking prices nothing.
- *
  * Every store filters by the organisation itself, so this is right in the
  * organisation's own transaction (`withTenant`, the API) and over the system
  * role's connection, which bypasses row security (the tick, granted in managed
@@ -90,20 +102,37 @@ export interface BilledNow {
  * none of it. `allowance.room` is therefore null in what this returns; the
  * Billing page reads the room itself for what it says beside the tier.
  */
-export async function readBilledNow(db: PgDatabase, tenantId: TenantId, now: Date): Promise<BilledNow> {
+async function readUsedNow(db: PgDatabase, tenantId: TenantId, now: Date): Promise<UsedNow> {
   const grants = await new PgDataAllowanceStore(db).grants(tenantId);
   const picks = await new PgTierPickStore(db).picks(tenantId);
   const peak = await new PgOccupancyPeakStore(db).forMonth(tenantId, now);
   const pathsNow = await new PgPathLifecycleStore(db).slotsHeld(tenantId);
   // What counts toward the tier: the alpha's data does not (managed 0040).
   const gb = gbOf(await new PgBytesMovedStore(db).counted(tenantId));
-  const measured = observedTier(peak?.peakPaths ?? 0, pathsNow, gb);
-  const allowance = allowanceOf(grants);
-  const floor = pickedFloorOf(picks, now);
+  return { allowance: allowanceOf(grants), picks, measured: observedTier(peak?.peakPaths ?? 0, pathsNow, gb), peak, gb };
+}
+
+/**
+ * The tier this month bills the organisation, read as the Billing page reads
+ * it (`routes/billing`: `observedTier`, then `billedTierOf`), and writing
+ * nothing: asking prices nothing.
+ *
+ * In the organisation's own transaction (`withTenant`): the API, the month's
+ * invoice and the credit's notice. It reads the years paid ahead off their
+ * invoices, since a pick stands through a year's months while nothing runs
+ * (the owner, 2026-12-29). The tick does not ask this: it asks the pace
+ * (`paceTierNow`), which needs no year and reads none.
+ */
+export async function readBilledNow(db: PgDatabase, tenantId: TenantId, now: Date): Promise<BilledNow> {
+  const { allowance, picks, measured, peak, gb } = await readUsedNow(db, tenantId, now);
+  const years = await readYears(db, tenantId);
+  const floor = pickedFloorOf(picks, now, yearTierFor(monthOf(now), years));
+  const { peakPaths } = measured.evidence;
   return {
-    billed: billedTierOf(measured.tier, allowance, measured.evidence.peakPaths, gb, floor.now),
+    billed: billedTierOf(measured.tier, allowance, peakPaths, gb, pickFor(floor, peakPaths)),
     allowance,
     floor,
+    kept: keptByAYear(floor, years, now),
     measured,
     peak,
   };
@@ -126,14 +155,26 @@ export async function billedTierNow(db: PgDatabase, tenantId: TenantId, now: Dat
  * Asked with it, the doors refused an hourly schedule and held a first pass
  * for a day, for an organisation whose start bills Small.
  *
+ * A plan somebody picked rests in such a month too, and comes back the same
+ * way (the owner, 2026-12-29): the pace is the picked plan's, not Free's.
+ *
  * Every reader of the pace asks this: the tick, *Sync now*, the doors that
  * set a schedule or start a pass, and the mails that say the pace. Where a
  * migration already ran this month, or a start changes nothing, it is the
  * tier the month bills.
  */
 export async function paceTierNow(db: PgDatabase, tenantId: TenantId, now: Date): Promise<ManagedTier> {
-  const read = await readBilledNow(db, tenantId, now);
-  return tierAPathBringsBack(read.measured, read.allowance, read.floor.now) ?? read.billed.tier;
+  const { allowance, picks, measured, gb } = await readUsedNow(db, tenantId, now);
+  // No year is read, and none is needed. A year only decides whether a pick
+  // counts while nothing runs. With a migration the pick counts whole, and
+  // without one the start brings it back: the same tier either way. So the
+  // tick, on the system role, reads no invoice.
+  const floor = pickedFloorOf(picks, now);
+  const { peakPaths } = measured.evidence;
+  return (
+    tierAPathBringsBack(measured, allowance, floor)?.tier ??
+    billedTierOf(measured.tier, allowance, peakPaths, gb, pickFor(floor, peakPaths)).tier
+  );
 }
 
 /** When the pace lets a migration run its next pass: its last start plus the floor. */

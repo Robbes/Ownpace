@@ -173,16 +173,16 @@ describe('a pick', () => {
     expect(dialog).toHaveFocus();
     expect(
       within(dialog).getByText(
-        'From today each month bills at least Small, €5.00 a month, until you lower it. Lowering counts from the next month.',
+        'From today, each month in which a migration runs bills at least Small, €5.00 a month, until you lower it. Lowering counts from the next month.',
       ),
     ).toBeVisible();
     expect(pickTier).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Order with obligation to pay' }));
     await waitFor(() => expect(pickTier).toHaveBeenCalledWith({ tierId: 'small', priceEur: 5 }));
     expect(await screen.findByRole('status')).toHaveTextContent(
-      "Done. You now have Small's pace and data room, and each month you pay at least the Small price.",
+      "Done. You now have Small's pace and data room. Each month in which a migration runs bills at least Small.",
     );
-    expect(screen.getByText('You picked Small. Each month bills at least Small, until you lower it.')).toBeVisible();
+    expect(screen.getByText('You picked Small. A month in which a migration runs bills at least Small, until you lower it.')).toBeVisible();
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
@@ -254,14 +254,14 @@ describe('lowering the pick', () => {
     const dialog = screen.getByRole('alertdialog');
     expect(
       within(dialog).getByText(
-        'From November 1, 2026, what you use decides your plan again. Until then, each month bills at least Small.',
+        'From November 1, 2026, what you use decides your plan again. Until then your pick is Small.',
       ),
     ).toBeVisible();
     expect(within(dialog).queryByRole('button', { name: 'Order with obligation to pay' })).toBeNull();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lower the pick' }));
     await waitFor(() => expect(pickTier).toHaveBeenCalledWith({ tierId: 'free', priceEur: 0 }));
     expect(await screen.findByRole('status')).toHaveTextContent('Done: your pick changes on November 1, 2026.');
-    expect(screen.getByText('You picked Small: this month bills at least Small.')).toBeVisible();
+    expect(screen.getByText('This month your pick is still Small.')).toBeVisible();
     expect(screen.getByText('From November 1, 2026, what you use decides your plan again.')).toBeVisible();
     expect(screen.queryByText(/until you lower it/)).toBeNull();
   });
@@ -297,7 +297,7 @@ describe('lowering the pick', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Keep Small' }));
     const dialog = screen.getByRole('alertdialog');
     expect(
-      within(dialog).getByText('Each month keeps billing at least Small, €5.00 a month, until you lower it.'),
+      within(dialog).getByText('Small stays your pick. Each month in which a migration runs bills at least that, €5.00 a month, until you lower it.'),
     ).toBeVisible();
     expect(within(dialog).getByRole('button', { name: 'Order with obligation to pay' })).toBeVisible();
   });
@@ -316,6 +316,65 @@ describe('lowering the pick', () => {
   });
 });
 
+/**
+ * A CHOSEN PLAN IN A MONTH IN WHICH NOTHING RUNS (the owner, 2026-12-29). It
+ * rests, so the month bills Free while the plan chosen is Medium. The card
+ * offers from the plan chosen, and a year keeps it billing.
+ */
+describe('a pick that rests, and one a year keeps', () => {
+  const RESTS: PickOffer = {
+    holds: true,
+    billed: FREE,
+    picked: { now: LARGE, next: LARGE, nextFrom: NEXT_FROM },
+    raise: [],
+    lower: [FREE, SMALL, MEDIUM],
+  };
+
+  it('names the plan chosen as the highest, not the one this month bills', async () => {
+    getPick.mockResolvedValue(RESTS);
+    renderCard();
+    expect(await screen.findByText('Large is the highest plan. For more, talk to us.')).toBeVisible();
+    expect(screen.queryByText(/Free is the highest plan/)).toBeNull();
+  });
+
+  it('says through which month a year keeps the pick billing, in both languages', async () => {
+    const kept: PickOffer = {
+      ...PICKED_SMALL,
+      picked: { ...PICKED_SMALL.picked, forAYear: { id: 'small', name: 'Small', to: '2027-09' } },
+    };
+    getPick.mockResolvedValue(kept);
+    const en = renderCard();
+    expect(
+      await screen.findByText(
+        'Your year runs through September 2027. Until then you pay at least Small, also in a month in which no migration runs.',
+      ),
+    ).toBeVisible();
+    en.unmount();
+    renderCard('nl');
+    expect(
+      await screen.findByText(
+        'Uw jaar loopt tot en met september 2027. Tot die tijd betaalt u als basis Klein, ook in een maand waarin geen migratie loopt.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('says nothing of a year where there is none', async () => {
+    getPick.mockResolvedValue(PICKED_SMALL);
+    renderCard();
+    await screen.findByText(/^You picked Small\./);
+    expect(screen.queryByText(/Your year runs/)).toBeNull();
+  });
+
+  it('asks in Dutch with the money, and the months it is for', async () => {
+    getPick.mockResolvedValue(ON_FREE);
+    renderCard('nl');
+    fireEvent.click(await screen.findByRole('button', { name: 'Kies Middel' }));
+    expect(within(screen.getByRole('alertdialog')).getByText(/^Vanaf vandaag/).textContent).toMatch(
+      /^Vanaf vandaag betaalt u als basis Middel, €\s?12,00 per maand, in elke maand waarin een migratie loopt\. Dat blijft zo tot u het verlaagt\. Verlagen telt vanaf de volgende maand\.$/,
+    );
+  });
+});
+
 describe('in Dutch', () => {
   it('names each plan by its Dutch name, Klein, Middel and Groot (the owner, 2026-11-24)', async () => {
     getPick.mockResolvedValue(ON_FREE);
@@ -330,7 +389,7 @@ describe('in Dutch', () => {
     getPick.mockResolvedValue(PICKED_SMALL);
     renderCard('nl');
     expect(await screen.findByRole('heading', { name: STRINGS.nl['billing.pick.title'] })).toBeVisible();
-    expect(screen.getByText('U hebt Klein gekozen. Als basis betaalt u elke maand Klein, tot u het verlaagt; gebruikt u meer, dan betaalt u het pakket dat daarbij hoort.')).toBeVisible();
+    expect(screen.getByText('U hebt Klein gekozen. Als basis betaalt u Klein in elke maand waarin een migratie loopt, tot u het verlaagt. Gebruikt u meer, dan betaalt u het pakket dat daarbij hoort.')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Kies Middel' }));
     expect(
       within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Bestelling met betalingsverplichting' }),

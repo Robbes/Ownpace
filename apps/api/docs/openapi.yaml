@@ -9752,9 +9752,13 @@ paths:
         is what counts, `gbMovedInTheAlpha` what does not (managed 0040).
         A month in which no migration held a path used nothing, whatever was
         copied before (ADR-0014: the data floor is "ended when the last path
-        ends"; workplan 0189 T21). `aPathBringsBack` is the tier such a month
-        bills again once a migration starts in it, and null where a start
-        changes nothing on the data's account.
+        ends"; workplan 0189 T21), and a tier a person picked rests in it,
+        unless a year paid ahead keeps it billing.
+        `aPathBringsBack` is the tier such a month bills again once a migration
+        starts in it, with `by` saying whose it is (`data`, what was copied, or
+        `picked`), and null where a start changes nothing. `pickForAYear` is the
+        pick a year paid ahead keeps billing, a migration or none, with the last
+        month it does (`to`, `YYYY-MM`); null without one.
         `holds` is false during the alpha, where nothing is billed. No metered
         cost: ADR-0014 retired it. Read-only; nothing is written.
       responses:
@@ -9774,7 +9778,14 @@ paths:
                     properties:
                       tier: { type: object }
                       beyond: { type: array, items: { type: string, enum: [bands, room, paths, data] } }
+                      picked: { type: boolean, description: True when a picked tier decides the month. }
                   aPathBringsBack: { type: [object, 'null'] }
+                  pickForAYear:
+                    type: [object, 'null']
+                    properties:
+                      id: { type: string }
+                      name: { type: string }
+                      to: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' }
                   ceilingGb: { type: number }
                   topUps: { type: integer }
                   gbMovedInTheAlpha: { type: number }
@@ -9902,10 +9913,11 @@ paths:
         data types that never ran; a paused one kept its slots. `holds` is false
         during the alpha, where nothing waits for a yes. `aPathBringsBack` is
         the tier the month bills again because a migration runs in it, with the
-        data it counts again for (`gbCounted`): no migration held a path this
-        month, so what was copied before did not count (ADR-0014; workplan 0189
-        T21). Null where the start takes no slot, or changes nothing on the
-        data's account. Read-only.
+        data counted (`gbCounted`) and whose tier it is (`by`): no migration
+        held a path this month, so what was copied before did not count
+        (`data`) and a tier the person picked rested (`picked`) (ADR-0014;
+        workplan 0189 T21). Null where the start takes no slot, or changes
+        nothing. Read-only.
       parameters:
         - name: starting
           in: query
@@ -10073,8 +10085,11 @@ paths:
       summary: The tiers a person may pick, and the pick that stands
       description: |
         Workplan 0157 T6: a person may pick a tier higher than their use needs,
-        for its pace or its room; each month then bills at least it. `raise` is
-        every tier above the one this month bills, which counts at once, and
+        for its pace or its room; each month in which a migration runs then
+        bills at least it. A month in which none runs does not, but for the
+        months of a year paid ahead for it (`picked.forAYear`, with the last of
+        them) (ADR-0014, the owner, 2026-12-29). `raise` is every tier above the one this month bills and
+        the one picked, which counts at once, and
         the tier picked now while a lower pick waits for the next month (to keep
         it). `lower` is every tier below the pick standing for the next month,
         Free for none; a lower pick counts from `picked.nextFrom`. Each tier
@@ -10097,6 +10112,12 @@ paths:
                       now: { oneOf: [{ $ref: '#/components/schemas/PickTier' }, { type: 'null' }] }
                       next: { oneOf: [{ $ref: '#/components/schemas/PickTier' }, { type: 'null' }] }
                       nextFrom: { type: string, format: date-time }
+                      forAYear:
+                        type: [object, 'null']
+                        properties:
+                          id: { type: string }
+                          name: { type: string }
+                          to: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' }
                   raise: { type: array, items: { $ref: '#/components/schemas/PickTier' } }
                   lower: { type: array, items: { $ref: '#/components/schemas/PickTier' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -10159,9 +10180,12 @@ paths:
         credit at six months' price, billed at its start; each month of its
         twelve takes its own tier at half its monthly price, and what is left
         after them pays the months that follow at the monthly price. `tiers` are
-        the ones a year may be bought for, the tier this month bills or a higher
-        one, each with `monthlyCents` (agreed, else the list's) and `yearCents`,
-        six of it. `placement` is where a year bought now falls: its credit from
+        the ones a year may be bought for, the tier this month bills or the one
+        picked, and higher ones, each with `monthlyCents` (agreed, else the
+        list's) and `yearCents`, six of it. `picks` says whether ordering that
+        year is a pick of its tier too, and `keeps` which tier the year would
+        keep billing in a month in which no migration runs, null for none.
+        `placement` is where a year bought now falls: its credit from
         the first month not yet billed (`creditFrom`, `YYYY-MM`), its twelve
         months at half price after any year still running (`halfFrom` to
         `halfTo`). `credit` is what this month may draw and whether it is one
@@ -10192,6 +10216,12 @@ paths:
                         monthlyCents: { type: integer }
                         yearCents: { type: integer }
                         priceFrom: { type: string, enum: [agreed, list] }
+                        picks: { type: boolean }
+                        keeps:
+                          type: [object, 'null']
+                          properties:
+                            id: { type: string }
+                            name: { type: string }
                   placement:
                     type: object
                     properties:

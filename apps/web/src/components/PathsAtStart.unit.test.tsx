@@ -228,6 +228,20 @@ describe('what a start brings back, in a month in which nothing ran (0189 T21)',
     expect(onAsking).not.toHaveBeenCalledWith(true);
   });
 
+  it('says it is the plan the person picked, where that is what comes back', async () => {
+    // The owner, 2026-12-29: a chosen plan rests in a month in which nothing runs.
+    getPathsAtStart.mockResolvedValue({
+      ...QUIET,
+      aPathBringsBack: { id: 'medium', name: 'Medium', paths: 60, monthlyEur: 12, gbCounted: 0, by: 'picked' as const },
+    });
+    renderQuestion();
+    const note = await screen.findByRole('note');
+    expect(note.textContent).toMatch(
+      /^Starting this makes this month bill Medium, €\s?12(\.00)? a month\. You picked that plan, and it counts while a migration runs\.$/,
+    );
+    expect(note.textContent).not.toContain('copied before');
+  });
+
   it('says nothing of it during the alpha, where nothing is charged', async () => {
     getPathsAtStart.mockResolvedValue({ ...QUIET, holds: false });
     renderQuestion();

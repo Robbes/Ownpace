@@ -309,6 +309,8 @@ export const en = {
   // nothing ran (workplan 0189 T21): said before the press, with no yes asked.
   'paths.atStart.bringsBack':
     'Starting this makes this month bill {tier} again, {monthly} a month. The {moved} copied before counts while a migration runs.',
+  'paths.atStart.bringsBackPicked':
+    'Starting this makes this month bill {tier}, {monthly} a month. You picked that plan, and it counts while a migration runs.',
 } as const;
 
 export const nl: Record<keyof typeof en, string> = {
@@ -547,4 +549,6 @@ export const nl: Record<keyof typeof en, string> = {
     'Tijdens de Alpha hoeft u hier niets voor te kiezen en kost het niets. Alles start gewoon.',
   'paths.atStart.bringsBack':
     'Als u dit start, kost deze maand weer {tier}, {monthly} per maand. De {moved} die eerder is gekopieerd, telt mee zolang er een migratie loopt.',
+  'paths.atStart.bringsBackPicked':
+    'Als u dit start, kost deze maand {tier}, {monthly} per maand. U hebt dat pakket gekozen, en het telt zolang er een migratie loopt.',
 };

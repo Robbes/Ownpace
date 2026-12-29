@@ -45,6 +45,7 @@ import { readCeilingOverride, readStandingRoom, standingRoom } from './ceiling-o
 import { PgDataAllowanceStore, readAllowance, readCeiling } from './data-ceiling.ts';
 import { PgTierPickStore } from './tier-pick.ts';
 import { readBilledNow } from './pace.ts';
+import { tierAPathBringsBack } from './billed-tier.ts';
 
 // UUID family 0180a000-…, unused elsewhere in the repo.
 const PICKED_XL = '0180a000-e29b-41d4-a716-446655440001' as TenantId;
@@ -242,11 +243,18 @@ describe('the readers, over what 0069 left', () => {
     expect(c.allowance).toMatchObject({ tier: { id: 'large' }, topUps: 1, topUpGb: 15000, ceilingGb: 6144 + 15000, room: null });
   });
 
-  it('read the moved pick as Large, the least the month bills', async () => {
+  it('read the moved pick as Large, the least a month with a migration bills', async () => {
     const picks = await withTenant(driver, PICKED_XL, (db) => new PgTierPickStore(db).picks(PICKED_XL));
     expect(picks.map((p) => p.tierId)).toEqual(['large']);
     const billed = await withTenant(driver, PICKED_XL, (db) => readBilledNow(db, PICKED_XL, NOW));
-    expect(billed.billed.tier.id).toBe('large');
+    // The plan chosen is Large. Nothing runs here, so it rests this month (the
+    // owner, 2026-12-29), and the first migration that starts brings it back.
+    expect(billed.floor.now?.id).toBe('large');
+    expect(billed.billed.tier.id).toBe('free');
+    expect(tierAPathBringsBack(billed.measured, billed.allowance, billed.floor)).toEqual({
+      tier: expect.objectContaining({ id: 'large' }),
+      by: 'picked',
+    });
     expect(billed.allowance.tier.id).toBe('large');
   });
 });

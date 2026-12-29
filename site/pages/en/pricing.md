@@ -22,14 +22,14 @@ things first and the files last. A paid plan copies pass after pass. More than 1
 at the same time, or more than 150 GB, moves you to Small, and we ask you before it does.
 
 **You may choose a higher plan.** Your plan is worked out from what you move. You may also
-choose a higher one, Small for its pace while Free would do, for example; that plan is then the
-least you pay.
+choose a higher one, Small for its pace while Free would do, for example. That plan is then the
+least you pay in a month in which a migration runs.
 
 **Finishing lowers your bill, automatically.** When a migration finishes it stops counting,
 and your plan goes down on its own without you asking. So if you start everything at once, the bill
 comes down as each thing finishes. We do not steer you either way. A month in which no migration
-runs costs nothing, however much you copied before. A plan you chose yourself still bills, until
-you lower it.
+runs costs nothing, however much you copied before. That goes for a plan you chose yourself too,
+unless you paid a year ahead for it.
 
 **Pausing does not lower it.** A paused migration is holding its place and can resume in a
 second, which is the point of it. Finishing is what frees the space.

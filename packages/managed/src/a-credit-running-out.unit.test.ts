@@ -31,6 +31,7 @@ import { openTheMonth } from './month-invoice.ts';
 import { withdraw } from './withdrawal.ts';
 import { addMonths, recordYear } from './year-credit.ts';
 import { claimCreditNotice, creditNoticeEvent } from './credit-notice.ts';
+import { aRunningMigration } from './__testing__/a-running-migration.ts';
 
 const tier = (id: ManagedTier['id']): ManagedTier => MANAGED_TIERS.find((t) => t.id === id)!;
 
@@ -39,6 +40,8 @@ const RUNS_OUT = '0111a100-e29b-41d4-a716-446655440001' as TenantId;
 const NO_YEAR = '0111a100-e29b-41d4-a716-446655440002' as TenantId;
 const ON_FREE = '0111a100-e29b-41d4-a716-446655440003' as TenantId;
 const WITHDRAWS = '0111a100-e29b-41d4-a716-446655440004' as TenantId;
+/** A pick of Medium and a year paid ahead for it, and no migration at all. */
+const QUIET = '0111a100-e29b-41d4-a716-446655440005' as TenantId;
 
 let driver: LedgerDriver;
 
@@ -82,12 +85,16 @@ beforeAll(async () => {
   driver = pgliteDriver({ role: 'app_user' });
   await runMigrations({ driver, logger: () => {} });
   await runManagedMigrations({ driver, logger: () => {} });
-  await owner(`INSERT INTO tenant (id, name) VALUES ($1, 'Runs Out BV'), ($2, 'No Year BV'), ($3, 'On Free BV'), ($4, 'Withdraws BV')`, [
-    RUNS_OUT,
-    NO_YEAR,
-    ON_FREE,
-    WITHDRAWS,
-  ]);
+  await owner(
+    `INSERT INTO tenant (id, name) VALUES ($1, 'Runs Out BV'), ($2, 'No Year BV'), ($3, 'On Free BV'), ($4, 'Withdraws BV'), ($5, 'Quiet BV')`,
+    [RUNS_OUT, NO_YEAR, ON_FREE, WITHDRAWS, QUIET],
+  );
+  // Each has a migration running, so its months count: a plan somebody picked
+  // rests in a month in which nothing runs (the owner, 2026-12-29), and these
+  // cases are about the credit, month after month.
+  for (const [tenantId, family] of [[RUNS_OUT, 'a'], [NO_YEAR, 'b'], [ON_FREE, 'c'], [WITHDRAWS, 'd']] as const) {
+    await aRunningMigration(owner, tenantId, family);
+  }
 }, 120_000);
 
 afterAll(async () => {
@@ -169,6 +176,28 @@ describe('the month before the credit runs out', () => {
 });
 
 describe('nothing to say', () => {
+  /**
+   * The mail names what the next month costs. A plan somebody picked rests in
+   * a month in which nothing runs, once its year is over (the owner,
+   * 2026-12-29), so for an organisation with no migration the month after the
+   * year costs nothing, and *October 2027: €12.00* would be a bill nobody gets.
+   */
+  it('for a year that ends with no migration running: the month after it costs nothing', async () => {
+    await pick(QUIET, 'medium', '2026-10-01T00:05:00Z');
+    await buy(QUIET, 'medium', '2026-10-01T00:10:00Z');
+    for (let m = 0; m < 12; m++) {
+      const first = `${addMonths('2026-10', m)}-01`;
+      expect(await month(QUIET, `${first}T00:23:00Z`), first).toEqual({ kind: 'drawn', tier: 'medium', drawnCents: 600 });
+      // Eleven months are covered. The twelfth leaves nothing, and the next asks nothing.
+      expect(await claim(QUIET, `${first}T00:24:00Z`), first).toEqual({ kind: m < 11 ? 'covered' : 'free' });
+    }
+    expect(await month(QUIET, '2027-10-01T00:23:00Z')).toEqual({ kind: 'free' });
+    // Once a migration starts, the plan counts again, and the notice is due after all.
+    await aRunningMigration(owner, QUIET, 'e');
+    expect(await month(QUIET, '2027-10-20T09:23:00Z')).toMatchObject({ kind: 'made', tier: 'medium', cents: 1200 });
+    expect(await claim(QUIET, '2027-10-20T09:24:00Z')).toMatchObject({ kind: 'claimed', month: '2027-11', costCents: 1200, rate: 'full' });
+  });
+
   it('without a year, on a month that bills Free, and for a year before a withdrawal', async () => {
     await pick(NO_YEAR, 'medium', '2026-10-01T00:05:00Z');
     expect(await claim(NO_YEAR, '2026-10-01T00:24:00Z')).toEqual({ kind: 'no_year' });

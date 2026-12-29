@@ -296,8 +296,10 @@ describe('a month invoiced on a real database, as the task runs it', () => {
   });
 
   it('says the pick when the pick decides, at the price the pick showed', async () => {
-    // Nothing moved, nothing running: Free by what was used, Small by the pick
-    // (0157 T6), which carries its yes.
+    // Nothing moved and one migration running: Free by what was used, Small by
+    // the pick (0157 T6), which carries its yes. A pick counts in a month in
+    // which a migration runs (the owner, 2026-12-29).
+    await seedHeldSlots(PICKED_SMALL, 1, 'e');
     await withTenant(driver, PICKED_SMALL, async (db) => {
       await new PgTierPickStore(db).record(PICKED_SMALL, { tierId: 'small', priceEur: 5 }, 'someone@example.invalid', OCT_1);
       await new PgDataAllowanceStore(db).record(

@@ -57,6 +57,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   says whose first copy it is. That mail now ends with the person's page, and the summary with
   the app's address. And a link to the app pasted in a chat shows its name and one plain
   sentence, in English and in Dutch.
+- **A plan you chose yourself rests in a month in which nothing runs** (0189 T21; ADR-0014). Such
+  a month cost nothing for what you had copied, and still billed a plan you had picked, until you
+  lowered it. The picked plan rests now too, and counts from the first migration that starts. If
+  you paid a year ahead for it, it counts all year, and the question above the order button says
+  so. *Billing* says which it is, and *Start* says when a start makes your plan count.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

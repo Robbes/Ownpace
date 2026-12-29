@@ -20,6 +20,9 @@ import axios from 'axios';
 import { z } from 'zod';
 import apiClient from './api.ts';
 
+/** A month as the year's rule reads it: `2026-11`. */
+const Month = z.string().regex(/^\d{4}-\d{2}$/);
+
 /**
  * ADR-0014's tier, as the usage route derives it — the answer to "what would
  * this cost me", which is a BAND, not a sum of metered lines.
@@ -38,6 +41,9 @@ export const TierSchema = z.object({
   /** A year paid ahead, in euro cents: six months' price. */
   annualCents: z.number().int(),
 });
+
+/** The plan a year paid ahead keeps billing, and the last month it does. */
+const KeptForAYearSchema = z.object({ id: z.string(), name: z.string(), to: Month });
 
 /** Which axis forced the answer, and the observations behind it. */
 export const TierEvidenceSchema = z.object({
@@ -81,12 +87,17 @@ export const UsageResponseSchema = z.object({
   }),
   /**
    * The tier the month bills again once a migration starts in it, where no
-   * migration ran this month and what was copied before therefore does not
-   * count (ADR-0014: the data floor is *"ended when the last path ends"*;
-   * workplan 0189 T21). Null, or absent, where a start changes nothing on the
-   * data's account.
+   * migration ran this month, so that what was copied before does not count
+   * and a plan that was picked rests (ADR-0014; workplan 0189 T21). `by` says
+   * whose tier it is: the data's, or the pick's. Null, or absent, where a
+   * start changes nothing.
    */
-  aPathBringsBack: TierSchema.nullable().optional(),
+  aPathBringsBack: TierSchema.extend({ by: z.enum(['data', 'picked']).optional() }).nullable().optional(),
+  /**
+   * The pick a year paid ahead keeps billing, a migration or none, and the
+   * last month it does (the owner, 2026-12-29). Null, or absent, without one.
+   */
+  pickForAYear: KeptForAYearSchema.nullable().optional(),
   /** The data ceiling the data counts against, and the bands bought for it. */
   ceilingGb: z.number(),
   topUps: z.number(),
@@ -241,11 +252,14 @@ export const PathsAtStartSchema = z.object({
   after: z.number(),
   past: z.boolean(),
   /**
-   * The tier the month bills again because a migration runs in it, with the
-   * data that counts again (0189 T21): said before the press. Null, or
-   * absent, where the start changes nothing on the data's account.
+   * The tier the month bills again because a migration runs in it, and whose
+   * it is: the data's, which counts again, or the plan's that was picked
+   * (0189 T21). Said before the press. Null, or absent, where the start
+   * changes nothing.
    */
-  aPathBringsBack: PathsTierSchema.extend({ gbCounted: z.number() }).nullable().optional(),
+  aPathBringsBack: PathsTierSchema.extend({ gbCounted: z.number(), by: z.enum(['data', 'picked']).optional() })
+    .nullable()
+    .optional(),
   /** Null when not past, and past Large, the last plan ("talk to us"). */
   needs: PathsTierSchema.nullable(),
   reason: z.string().nullable(),
@@ -277,6 +291,8 @@ export const PickSchema = z.object({
     next: PickTierSchema.nullable(),
     /** When the next month begins, UTC: when a lower pick counts. */
     nextFrom: z.string(),
+    /** What a year paid ahead keeps billing of it, a migration or none; null, or absent, without one. */
+    forAYear: KeptForAYearSchema.nullable().optional(),
   }),
   raise: z.array(PickTierSchema),
   lower: z.array(PickTierSchema),
@@ -320,9 +336,6 @@ export type PickTier = z.infer<typeof PickTierSchema>;
 export type PickOffer = z.infer<typeof PickSchema>;
 export type Picked = z.infer<typeof PickedSchema>;
 
-/** A month as the year's rule reads it: `2026-11`. */
-const Month = z.string().regex(/^\d{4}-\d{2}$/);
-
 /**
  * A year paid ahead, as `GET /api/billing/year` serves it (workplan 0111 T11):
  * the tiers it may be bought for at six months of their monthly price, where it
@@ -338,6 +351,10 @@ export const YearSchema = z.object({
       monthlyCents: z.number().int(),
       yearCents: z.number().int(),
       priceFrom: z.enum(['agreed', 'list']),
+      /** Whether ordering it is a pick of its plan too. */
+      picks: z.boolean().optional(),
+      /** The plan it would keep billing in each of its months, a migration or none; null for none. */
+      keeps: z.object({ id: z.string(), name: z.string() }).nullable().optional(),
     }),
   ),
   placement: z.object({ creditFrom: Month, halfFrom: Month, halfTo: Month }),

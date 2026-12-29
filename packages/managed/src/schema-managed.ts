@@ -569,8 +569,10 @@ export const dataAllowance = pgTable(
 
 /**
  * Each tier a person picked (workplan 0157 T6, managed migration 0044): a
- * month bills at least the pick standing when it began and every pick made
- * during it, so a raise counts at once and a lower pick from the next month.
+ * month in which a migration runs bills at least the pick standing when it
+ * began and every pick made during it, so a raise counts at once and a lower
+ * pick from the next month. In a month in which none runs a pick rests, unless
+ * a year was paid ahead for it (tier-pick.ts).
  * Free is the pick of no floor. Append-only, as a yes is; a pick above the
  * agreed tier is recorded as a yes as well (`data_allowance`, axis `pick`).
  * `price_eur` is the monthly price shown, in whole euros.

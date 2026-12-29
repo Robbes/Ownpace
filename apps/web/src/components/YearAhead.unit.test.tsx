@@ -40,19 +40,30 @@ const WINDOW = {
   yesAsksToBegin: false,
 };
 
-const tierOf = (id: 'small' | 'medium' | 'large', name: string, monthlyCents: number) => ({
+const tierOf = (
+  id: 'small' | 'medium' | 'large',
+  name: string,
+  monthlyCents: number,
+  /** Whether a year of it is a pick of it too, and which plan it keeps billing: the server says both. */
+  keeps: { picks: boolean; keeps: { id: string; name: string } | null } = { picks: true, keeps: { id, name } },
+) => ({
   id,
   name,
   monthlyCents,
   yearCents: monthlyCents * 6,
   priceFrom: 'list' as const,
+  ...keeps,
 });
 
 /** On Small, no year: Small or higher, from November. */
 const ON_SMALL: YearOffer = {
   holds: true,
   billed: { id: 'small', name: 'Small' },
-  tiers: [tierOf('small', 'Small', 500), tierOf('medium', 'Medium', 1200), tierOf('large', 'Large', 4000)],
+  tiers: [
+    tierOf('small', 'Small', 500, { picks: false, keeps: null }),
+    tierOf('medium', 'Medium', 1200),
+    tierOf('large', 'Large', 4000),
+  ],
   placement: { creditFrom: '2026-11', halfFrom: '2026-11', halfTo: '2027-10' },
   credit: { leftCents: 0, yearMonth: false },
   heldCents: 0,
@@ -202,8 +213,55 @@ describe('an order', () => {
     renderCard();
     fireEvent.click(await screen.findByRole('button', { name: 'A year of Large' }));
     expect(
-      within(screen.getByRole('alertdialog')).getByText(/From today each month bills at least Large, until you lower it\./),
+      within(screen.getByRole('alertdialog')).getByText(
+        /From today you pay at least Large\. That holds in every month of the year, also when no migration runs\.$/,
+      ),
     ).toBeVisible();
+  });
+
+  /**
+   * SAID BEFORE THE ORDER (the owner, 2026-12-29: *"a chosen plan, when for a
+   * year. continues during that period."*). A plan picked rests in a month in
+   * which nothing runs, and a year paid ahead keeps it billing.
+   */
+  it('says that a year keeps a plan picked before, and says nothing of it where no plan was picked', async () => {
+    getYear.mockResolvedValue({
+      ...ON_SMALL,
+      billed: { id: 'free', name: 'Free' },
+      tiers: [tierOf('small', 'Small', 500, { picks: false, keeps: { id: 'small', name: 'Small' } })],
+    });
+    const picked = renderCard();
+    fireEvent.click(await screen.findByRole('button', { name: 'A year of Small' }));
+    expect(
+      within(screen.getByRole('alertdialog')).getByText(
+        /You picked Small, so it counts in every month of the year, also when no migration runs\.$/,
+      ),
+    ).toBeVisible();
+    picked.unmount();
+
+    getYear.mockResolvedValue(ON_SMALL);
+    renderCard();
+    fireEvent.click(await screen.findByRole('button', { name: 'A year of Small' }));
+    expect(screen.getByRole('alertdialog')).not.toHaveTextContent(/also when no migration runs/);
+  });
+
+  it('says both in Dutch', async () => {
+    getYear.mockResolvedValue({
+      ...ON_SMALL,
+      tiers: [
+        tierOf('small', 'Small', 500, { picks: false, keeps: { id: 'small', name: 'Small' } }),
+        tierOf('medium', 'Medium', 1200),
+      ],
+    });
+    renderCard('nl');
+    fireEvent.click(await screen.findByRole('button', { name: 'Een jaar Klein' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      'U hebt Klein gekozen. Dat telt in elke maand van het jaar, ook als er geen migratie loopt.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Een jaar Middel' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      'Vanaf vandaag betaalt u als basis Middel. Dat geldt in elke maand van het jaar, ook als er geen migratie loopt.',
+    );
   });
 
   it('shows the year as it is now when the server refuses the offer it was sent', async () => {

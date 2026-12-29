@@ -244,6 +244,8 @@ describe('GET /api/billing/paths: what a start brings back, in a month in which 
       name: small.name,
       paths: small.paths,
       monthlyEur: eur(small),
+      // Whose it is: what was copied brings Small back by itself.
+      by: 'data',
       gbCounted: 200,
     });
   });

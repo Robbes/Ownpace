@@ -9,6 +9,7 @@ import { describe, it, expect } from 'vitest';
 import { allowanceOf, type AllowanceGrant } from './data-ceiling.ts';
 import { billedTierOf, tierAPathBringsBack } from './billed-tier.ts';
 import { MANAGED_TIERS, deriveTier, observedTier, type ManagedTier } from './tier-calculator.ts';
+import { pickFor } from './tier-pick.ts';
 
 const tier = (id: string) => MANAGED_TIERS.find((t) => t.id === id)!;
 const small = tier('small');
@@ -95,8 +96,20 @@ describe('a month in which no migration runs costs nothing (ADR-0014; workplan 0
     expect(month([onSmall], 0, 1, 200)).toEqual({ tier: small, beyond: [], picked: false });
   });
 
-  it('still bills a tier the person picked: lowering a pick is theirs to do (0157 T6)', () => {
-    expect(month([onSmall], 0, 0, 200, small)).toEqual({ tier: small, beyond: [], picked: true });
+  /**
+   * A PLAN SOMEBODY CHOSE RESTS TOO (the owner, 2026-12-29: *"a chosen plan,
+   * when for a year. continues during that period."*). Until then this case
+   * read *still bills a tier the person picked*. Which pick counts in a month
+   * in which nothing runs is `pickedFloorOf`'s `quiet` (tier-pick.ts): none
+   * for a pick by the month, and what a year paid ahead keeps of it.
+   */
+  it('bills nothing for a pick that rests, and the pick where it continues', () => {
+    const standingSmall = { now: small, quiet: null };
+    const forAYear = { now: small, quiet: small };
+    expect(month([onSmall], 0, 0, 200, pickFor(standingSmall, 0))).toEqual({ tier: free, beyond: [], picked: false });
+    expect(month([onSmall], 0, 0, 200, pickFor(forAYear, 0))).toEqual({ tier: small, beyond: [], picked: true });
+    // With a migration in the month the pick counts, whichever it is.
+    expect(month([onSmall], 1, 0, 10, pickFor(standingSmall, 1))).toEqual({ tier: small, beyond: [], picked: true });
   });
 });
 
@@ -117,13 +130,13 @@ describe('the tier a path brings back, said before it starts (ADR-0014; workplan
   const quiet = (gb: number) => observedTier(0, 0, gb);
 
   it('is the data’s tier, in a month in which nothing ran yet', () => {
-    expect(tierAPathBringsBack(quiet(200), allowanceOf([onSmall]))).toEqual(small);
-    expect(tierAPathBringsBack(quiet(1000), allowanceOf([onMedium]))).toEqual(medium);
+    expect(tierAPathBringsBack(quiet(200), allowanceOf([onSmall]))).toEqual({ tier: small, by: 'data' });
+    expect(tierAPathBringsBack(quiet(1000), allowanceOf([onMedium]))).toEqual({ tier: medium, by: 'data' });
   });
 
   it('is never above the agreed tier: nothing climbs past a yes', () => {
     // 1,000 GB measures as Medium, and Small is what was said yes to.
-    expect(tierAPathBringsBack(quiet(1000), allowanceOf([onSmall]))).toEqual(small);
+    expect(tierAPathBringsBack(quiet(1000), allowanceOf([onSmall]))).toEqual({ tier: small, by: 'data' });
     // Nothing ever agreed: the month bills Free with a path too, so there is nothing to announce.
     expect(tierAPathBringsBack(quiet(200), allowanceOf([]))).toBeNull();
   });
@@ -134,9 +147,28 @@ describe('the tier a path brings back, said before it starts (ADR-0014; workplan
     expect(tierAPathBringsBack(observedTier(0, 1, 200), allowanceOf([onSmall]))).toBeNull();
   });
 
-  it('is nothing where a pick already bills that much, and the tier above a lower pick', () => {
-    expect(tierAPathBringsBack(quiet(200), allowanceOf([onSmall]), small)).toBeNull();
-    expect(tierAPathBringsBack(quiet(1000), allowanceOf([onMedium]), small)).toEqual(medium);
+  it('is nothing where a pick that continues already bills that much, and the tier above a lower one', () => {
+    const continues = (t: ManagedTier) => ({ now: t, quiet: t });
+    expect(tierAPathBringsBack(quiet(200), allowanceOf([onSmall]), continues(small))).toBeNull();
+    expect(tierAPathBringsBack(quiet(1000), allowanceOf([onMedium]), continues(small))).toEqual({ tier: medium, by: 'data' });
+  });
+
+  /**
+   * A pick that rests comes back the same way (the owner, 2026-12-29): the
+   * month bills nothing while nothing runs, and the plan chosen again from the
+   * first migration that starts. Said before the press, as the data's is, and
+   * said as what it is: the plan the person chose, not what they copied.
+   */
+  it('is the plan chosen, where that rests and is more than the data brings', () => {
+    const rests = (t: ManagedTier) => ({ now: t, quiet: null });
+    // Nothing copied, Medium chosen: a start bills Medium, by the pick.
+    expect(tierAPathBringsBack(quiet(0), allowanceOf([onMedium]), rests(medium))).toEqual({ tier: medium, by: 'picked' });
+    // 200 GB copied brings Small by itself. Medium is the pick's.
+    expect(tierAPathBringsBack(quiet(200), allowanceOf([onMedium]), rests(medium))).toEqual({ tier: medium, by: 'picked' });
+    // 1,000 GB brings Medium by itself, with Small chosen: that is the data's.
+    expect(tierAPathBringsBack(quiet(1000), allowanceOf([onMedium]), rests(small))).toEqual({ tier: medium, by: 'data' });
+    // Both bring the same tier: the data's, which holds whatever is chosen.
+    expect(tierAPathBringsBack(quiet(200), allowanceOf([onSmall]), rests(small))).toEqual({ tier: small, by: 'data' });
   });
 });
 

@@ -59,6 +59,7 @@ import { monthOf } from './billing-from.ts';
 import { sinceTheLatestWithdrawal } from './since-a-withdrawal.ts';
 import { creditDraw, invoice } from './schema-managed.ts';
 import { MANAGED_TIERS, paidTierIdOfRecord, type ManagedTier, type PaidTierId } from './tier-calculator.ts';
+import { keptForAYear } from './tier-pick.ts';
 
 /** How many months a year's half price lasts. */
 export const MONTHS_IN_A_YEAR = 12;
@@ -156,6 +157,59 @@ export function creditForMonth(month: string, years: readonly YearBought[], draw
   if (left < 0) throw new Error(`the credit for ${month} reads ${left} cents: more was drawn than the years gave`);
   const yearMonth = years.some((y) => monthNumber(y.halfFrom) <= at && at <= monthNumber(y.halfTo));
   return { leftCents: left, yearMonth };
+}
+
+/**
+ * THE PLAN A YEAR WAS BOUGHT FOR, in a month that is one of its twelve (the
+ * owner, 2026-12-29: *"a chosen plan, when for a year. continues during that
+ * period."*). A plan somebody picked rests in a month in which no migration
+ * runs (tier-pick.ts), but for a plan paid a year ahead for: that one runs
+ * for the year. This is the plan a month's year was bought for, the higher
+ * where two years cover it, and null where none does.
+ *
+ * It goes by the twelve months at half price, `halfFrom` to `halfTo`: those
+ * are the year. The credit may begin earlier, for a year bought while another
+ * still ran, and may last longer.
+ */
+export function yearTierFor(month: string, years: readonly YearBought[]): ManagedTier | null {
+  const at = monthNumber(month);
+  const place = (id: string) => MANAGED_TIERS.findIndex((t) => t.id === id);
+  const covering = years
+    .filter((y) => monthNumber(y.halfFrom) <= at && at <= monthNumber(y.halfTo))
+    .map((y) => place(y.tierId));
+  return covering.length === 0 ? null : (MANAGED_TIERS[Math.max(...covering)] ?? null);
+}
+
+/** What a year keeps billing of a pick, and the last month it does, `YYYY-MM`. */
+export interface KeptByAYear {
+  readonly tier: ManagedTier;
+  readonly to: string;
+}
+
+/**
+ * WHAT A YEAR KEEPS BILLING OF A PICK, AS THE PAGES SAY IT: *Your year runs
+ * through September 2027. Until then you pay at least Medium, also in a month
+ * in which no migration runs.* That is said of the months to come, so it goes
+ * by the next month and the pick that stands for it: it is said as soon as a
+ * year is ordered, also where its twelve begin with the next month, and it
+ * follows a lower pick that waits. In a year's last month it is said of that
+ * month. Null where no year covers either, or no pick stands.
+ */
+export function keptByAYear(
+  floor: { readonly now: ManagedTier | null; readonly next: ManagedTier | null },
+  years: readonly YearBought[],
+  now: Date,
+): KeptByAYear | null {
+  const next = addMonths(monthOf(now), 1);
+  const [month, pick] = yearTierFor(next, years) ? [next, floor.next] : [monthOf(now), floor.now];
+  const tier = keptForAYear(pick, yearTierFor(month, years));
+  if (!tier) return null;
+  // The last month of the year that covers it, the later one where two do.
+  const at = monthNumber(month);
+  const to = years
+    .filter((y) => monthNumber(y.halfFrom) <= at && at <= monthNumber(y.halfTo))
+    .reduce((last, y) => (monthNumber(y.halfTo) > monthNumber(last) ? y.halfTo : last), month);
+  return { tier, to };
 }
 
 /**

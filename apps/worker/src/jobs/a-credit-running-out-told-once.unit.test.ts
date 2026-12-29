@@ -21,6 +21,7 @@ import type { Pool } from 'pg';
 import { pgliteDriver, runMigrations, withTenant, type LedgerDriver } from '@openmig/ledger';
 import { MANAGED_TIERS, PgDataAllowanceStore, PgTierPickStore, recordYear, runManagedMigrations } from '@openmig/managed';
 import type { NotificationLocale, NotificationMessage, TenantId } from '@openmig/shared';
+import { aRunningMigration } from '../../../../packages/managed/src/__testing__/a-running-migration.ts';
 import { creditNoticeOfOrganisation } from './managed-month-invoices.ts';
 
 // UUID family 0111a100-…, unused elsewhere in the repo.
@@ -47,7 +48,11 @@ describe("a year's credit running out, told once", () => {
     }
   }
 
-  /** A Medium year from October 2026, its twelve months drawn: nothing left for October 2027. */
+  /**
+   * A Medium year from October 2026, its twelve months drawn: nothing left for
+   * October 2027. With a migration running, so that October bills something: a
+   * plan somebody picked rests in a month in which nothing runs.
+   */
   async function aYearSpent(tenantId: string): Promise<void> {
     const medium = MANAGED_TIERS.find((t) => t.id === 'medium')!;
     await withTenant(driver, tenantId, async (db) => {
@@ -91,7 +96,10 @@ describe("a year's credit running out, told once", () => {
         [tenantId],
       );
     }
-    for (const tenantId of [IN_DUTCH, NO_CHANNEL, NOBODY]) await aYearSpent(tenantId);
+    for (const [i, tenantId] of [IN_DUTCH, NO_CHANNEL, NOBODY].entries()) {
+      await aYearSpent(tenantId);
+      await aRunningMigration(owner, tenantId, String(i + 1));
+    }
   }, 120_000);
 
   afterAll(async () => {

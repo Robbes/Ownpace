@@ -13,7 +13,9 @@
  * A year costs money, so a press is not yet the order: it asks once more with
  * the money said, as a pick does, and only the order button sends it, with the
  * words terms §6 promises. A year above the tier the month bills is a pick of
- * that tier too, and the question says so. The page sends the tier, the price
+ * that tier too, and the question says so. It also says which plan the year
+ * keeps billing in a month in which nothing runs: a plan picked rests in such a
+ * month, but for one paid a year ahead for (the owner, 2026-12-29). The page sends the tier, the price
  * it showed and the years it saw; when any changed in between, the server
  * refuses and serves the year as it is now, which the card then shows.
  *
@@ -43,9 +45,6 @@ function refusalOf(error: unknown): { code: string | null; year: YearOffer | nul
   const parsed = YearSchema.safeParse(d.year);
   return { code: typeof d.error === 'string' ? d.error : null, year: parsed.success ? parsed.data : null };
 }
-
-/** A plan's place in the table: the four, since the owner's decision of 2026-11-24. */
-const place = (id: string) => ['free', 'small', 'medium', 'large'].indexOf(id);
 
 const YearAhead: React.FC = () => {
   const t = useT();
@@ -187,7 +186,6 @@ const YearBody: React.FC<{
       </p>
       <ul className="divide-y divide-gray-200 border-t border-gray-200">
         {offer.tiers.map((tier) => {
-          const picks = place(tier.id) > place(offer.billed.id);
           const year = currency(tier.yearCents, 'EUR');
           return (
             <li key={tier.id} className="flex flex-wrap items-start justify-between gap-2 py-3">
@@ -212,7 +210,15 @@ const YearBody: React.FC<{
                 <Question
                   sentence={[
                     t('billing.year.confirm', { tier: named(tier), year }),
-                    ...(picks ? [t('billing.year.confirm.pick', { tier: named(tier) })] : []),
+                    // What the year keeps billing with nothing running, said before the order (the
+                    // server says which plan, and whether this year is a pick of it).
+                    ...(tier.keeps
+                      ? [
+                          t(tier.picks ? 'billing.year.confirm.pick' : 'billing.year.confirm.standing', {
+                            tier: named(tier.keeps),
+                          }),
+                        ]
+                      : []),
                   ].join(' ')}
                   note={
                     <>

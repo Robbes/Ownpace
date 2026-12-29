@@ -9322,7 +9322,7 @@ describe("the Alpha's build on a phone, in Dutch (0145 T8 (a))", () => {
       decidedBy: 'both',
       evidence: { peakPaths: 0, peakAt: null, gbMoved: 200 },
       billed: { tier: free, beyond: [] },
-      aPathBringsBack: small,
+      aPathBringsBack: { ...small, by: 'data' },
       ceilingGb: 500,
       holds: true,
     };
@@ -9373,6 +9373,122 @@ describe("the Alpha's build on a phone, in Dutch (0145 T8 (a))", () => {
     }
   });
 
+  // A PLAN SOMEBODY CHOSE RESTS TOO, UNLESS IT IS FOR A YEAR (the owner,
+  // 2026-12-29: *"a chosen plan, when for a year. continues during that
+  // period."*). After the Alpha, on a phone, in Dutch: an organisation that
+  // picked Middel and has nothing running. The month costs nothing, and the
+  // page says that the plan comes back. The same organisation with a year
+  // paid ahead for it: the month bills Middel, and the page says until when,
+  // and says it above the order button of the year as well.
+  it('Billing lets a chosen plan rest in a month in which nothing ran, and says when a year keeps it (0189 T21)', async () => {
+    const free = { id: 'free', name: 'Free', paths: 12, dataGb: 150, monthlyCents: 0, annualCents: 0 };
+    const medium = { id: 'medium', name: 'Medium', paths: 60, dataGb: 1536, monthlyCents: 1200, annualCents: 7200 };
+    const asPicked = (id: string, name: string, paths: number, dataGb: number, monthlyEur: number) => ({
+      id, name, paths, dataGb, monthlyEur, annualEur: monthlyEur * 6,
+    });
+    const picks = {
+      free: asPicked('free', 'Free', 12, 150, 0),
+      small: asPicked('small', 'Small', 24, 500, 5),
+      medium: asPicked('medium', 'Medium', 60, 1536, 12),
+      large: asPicked('large', 'Large', 120, 6144, 40),
+    };
+    const usage = {
+      ...(BILLING_ANSWERS['GET /api/billing/usage'] as object),
+      tier: free,
+      decidedBy: 'both',
+      evidence: { peakPaths: 0, peakAt: null, gbMoved: 0 },
+      billed: { tier: free, beyond: [], picked: false },
+      aPathBringsBack: { ...medium, by: 'picked' },
+      pickForAYear: null,
+      ceilingGb: 1536,
+      holds: true,
+    };
+    const pick = {
+      holds: true,
+      billed: picks.free,
+      picked: { now: picks.medium, next: picks.medium, nextFrom: '2027-01-01T00:00:00.000Z', forAYear: null },
+      raise: [picks.large],
+      lower: [picks.free, picks.small],
+    };
+    const year = {
+      ...(BILLING_ANSWERS['GET /api/billing/year'] as object),
+      holds: true,
+      billed: { id: 'free', name: 'Free' },
+      tiers: [
+        { id: 'medium', name: 'Medium', monthlyCents: 1200, yearCents: 7200, priceFrom: 'list', picks: false, keeps: { id: 'medium', name: 'Medium' } },
+      ],
+    };
+    const added: Record<string, unknown> = {
+      ...BILLING_ANSWERS,
+      'GET /api/billing/usage': usage,
+      'GET /api/billing/pick': pick,
+      'GET /api/billing/year': year,
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open('/billing', { locale: 'nl', phone: true });
+      const page = l.page;
+      const plain = async (of: { innerText: () => Promise<string> }) => (await of.innerText()).replace(/\u00a0/g, ' ');
+      const panel = page.getByRole('heading', { level: 3, name: 'Wat deze maand kost' }).locator('xpath=..'); // billing.monthBills
+      await panel.getByText('Gratis', { exact: true }).waitFor({ timeout: 15_000 });
+      await l.settled();
+      const said = await plain(panel);
+      expect(said).toContain('Deze maand liep er geen migratie, dus deze maand kost niets.'); // billing.tierQuiet
+      // billing.tierQuiet.backPicked
+      expect(said).toContain(
+        'Het pakket dat u hebt gekozen, telt zodra een migratie start. De maand kost dan Middel, € 12,00 per maand.',
+      );
+      // The picker says the same rule, and offers from the plan chosen, not from Gratis.
+      const card = page.getByRole('heading', { level: 2, name: 'Kies een pakket', exact: true }).locator('xpath=..');
+      expect(await plain(card)).toContain(
+        'U hebt Middel gekozen. Als basis betaalt u Middel in elke maand waarin een migratie loopt, tot u het verlaagt.', // billing.pick.standing
+      );
+      expect(await card.getByRole('button', { name: 'Kies Klein', exact: true }).count(), 'a raise below the plan chosen').toBe(0);
+      // A year of the plan chosen: what it keeps is said above the order button.
+      await page.getByRole('button', { name: 'Een jaar Middel', exact: true }).click(); // billing.year.button
+      const question = page.getByRole('alertdialog');
+      await question.waitFor({ timeout: 10_000 });
+      // billing.year.confirm.standing
+      expect(await plain(question)).toContain(
+        'U hebt Middel gekozen. Dat telt in elke maand van het jaar, ook als er geen migratie loopt.',
+      );
+      await expectItFitsAPhone(page, 'Billing with a chosen plan that rests, asked to order a year');
+
+      // The year is paid: the month bills Middel with nothing running, through September.
+      FIXTURES['GET /api/billing/usage'] = {
+        ...usage,
+        billed: { tier: medium, beyond: [], picked: true },
+        aPathBringsBack: null,
+        pickForAYear: { id: 'medium', name: 'Medium', to: '2027-09' },
+      };
+      FIXTURES['GET /api/billing/pick'] = {
+        ...pick,
+        billed: picks.medium,
+        picked: { ...pick.picked, forAYear: { id: 'medium', name: 'Medium', to: '2027-09' } },
+      };
+      const kept = await open('/billing', { locale: 'nl', phone: true });
+      const keptPanel = kept.page.getByRole('heading', { level: 3, name: 'Wat deze maand kost' }).locator('xpath=..');
+      await keptPanel.getByText('Middel', { exact: true }).waitFor({ timeout: 15_000 });
+      await kept.settled();
+      const keptSaid = await plain(keptPanel);
+      // billing.pickForAYear
+      expect(keptSaid).toContain(
+        'Uw jaar loopt tot en met september 2027. Tot die tijd betaalt u als basis Middel, ook in een maand waarin geen migratie loopt.',
+      );
+      expect(keptSaid).not.toContain('kost niets');
+      expect(keptSaid).not.toContain('Het betalen stopt');
+      await expectItFitsAPhone(kept.page, 'Billing with a chosen plan a year keeps');
+      expect(apiMisses.slice(missesBefore), 'Billing called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Billing with a chosen plan that rests, on a phone');
+      expectClean(kept, 'Billing with a chosen plan a year keeps, on a phone');
+      await page.close();
+      await kept.page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+
   // BILLING WHILE THE FOURTEEN DAYS RUN (workplan 0189, small finding q). After
   // the Alpha, on a phone, in Dutch: an organisation on Klein, five days into
   // its fourteen. The card to withdraw stood under the invoice form, about
@@ -9394,7 +9510,7 @@ describe("the Alpha's build on a phone, in Dutch (0145 T8 (a))", () => {
         holds: true,
         billed: { id: 'small', name: 'Small', paths: 24, dataGb: 500, monthlyEur: 5, annualEur: 30 },
         picked: { now: null, next: null, nextFrom: '2027-01-01T00:00:00.000Z' },
-        raise: [{ id: 'medium', name: 'Medium', paths: 60, dataGb: 1500, monthlyEur: 12, annualEur: 72 }],
+        raise: [{ id: 'medium', name: 'Medium', paths: 60, dataGb: 1536, monthlyEur: 12, annualEur: 72 }],
         lower: [],
       },
       'GET /api/billing/withdrawal': {
@@ -9430,7 +9546,10 @@ describe("the Alpha's build on a phone, in Dutch (0145 T8 (a))", () => {
       const question = page.getByRole('alertdialog');
       await question.waitFor({ timeout: 10_000 });
       const said = (await question.innerText()).replace(/\u00a0/g, ' ');
-      expect(said).toContain('Vanaf vandaag betaalt u als basis elke maand Middel, € 12,00 per maand, tot u het verlaagt.'); // billing.pick.confirm
+      // billing.pick.confirm
+      expect(said).toContain(
+        'Vanaf vandaag betaalt u als basis Middel, € 12,00 per maand, in elke maand waarin een migratie loopt. Dat blijft zo tot u het verlaagt.',
+      );
       expect(said).toContain('De prijs is inclusief btw.'); // billing.order.vat
       const vat = (await question.getByText('De prijs is inclusief btw.', { exact: true }).boundingBox())!;
       const button = (await question.getByRole('button', { name: 'Bestelling met betalingsverplichting', exact: true }).boundingBox())!;
