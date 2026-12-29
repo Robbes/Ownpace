@@ -499,7 +499,9 @@ const Tenants: React.FC = () => {
                     setPhoneDraft(e.target.value);
                     setPhoneSaved(false);
                   }}
-                  className="px-3 py-2 border border-gray-300 rounded-lg text-gray-900"
+                  // As wide as its card on a phone: a box of the browser's own
+                  // width is wider than the card at 320 pixels (0189 T20).
+                  className="w-full sm:w-auto px-3 py-2 border border-gray-300 rounded-lg text-gray-900"
                 />
                 <button
                   onClick={savePhone}
@@ -529,8 +531,11 @@ const Tenants: React.FC = () => {
             {t('tenants.sender.heading')}
           </h2>
           <p className="text-sm text-gray-600 mb-3">{t('tenants.sender.intro')}</p>
+          {/* EACH BOX AS WIDE AS THE CARD ON A PHONE (workplan 0189 T20). A
+              box of a fixed width, or of the browser's own, was wider than
+              the card at 320 pixels, and the phone zoomed out to fit it. */}
           <div className="flex flex-wrap items-end gap-3">
-            <div>
+            <div className="w-full sm:w-auto">
               <label htmlFor="sender-name" className="block text-sm font-medium text-gray-700">
                 {t('tenants.sender.name')}
               </label>
@@ -544,10 +549,10 @@ const Tenants: React.FC = () => {
                   setSenderName(e.target.value);
                   setSenderSaved(false);
                 }}
-                className="mt-2 px-3 py-2 border border-gray-300 rounded-lg text-gray-900 w-72 max-w-full"
+                className="mt-2 px-3 py-2 border border-gray-300 rounded-lg text-gray-900 w-full sm:w-72"
               />
             </div>
-            <div>
+            <div className="w-full sm:w-auto">
               <label htmlFor="sender-phone" className="block text-sm font-medium text-gray-700">
                 {t('tenants.sender.phone')}
               </label>
@@ -561,7 +566,7 @@ const Tenants: React.FC = () => {
                   setSenderPhone(e.target.value);
                   setSenderSaved(false);
                 }}
-                className="mt-2 px-3 py-2 border border-gray-300 rounded-lg text-gray-900"
+                className="mt-2 px-3 py-2 border border-gray-300 rounded-lg text-gray-900 w-full sm:w-auto"
               />
             </div>
             <button
@@ -840,14 +845,14 @@ const Tenants: React.FC = () => {
           <p className="text-sm text-gray-500 mb-1">{t('tenants.invite.hint')}</p>
           <p className="text-sm text-gray-500 mb-4">{t('tenants.invite.adminCan')}</p>
           <form onSubmit={invite} className="flex flex-wrap items-end gap-3">
-            <label className="flex flex-col text-sm text-gray-700">
+            <label className="flex w-full flex-col text-sm text-gray-700 sm:w-auto">
               {t('tenants.invite.email')}
               <input
                 type="email"
                 required
                 value={inviteEmail}
                 onChange={(e) => setInviteEmail(e.target.value)}
-                className="mt-1 px-3 py-2 border border-gray-300 rounded-lg text-gray-900 w-72"
+                className="mt-1 px-3 py-2 border border-gray-300 rounded-lg text-gray-900 w-full sm:w-72"
               />
             </label>
             <label className="flex flex-col text-sm text-gray-700">

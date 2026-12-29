@@ -357,7 +357,10 @@ export const MigrationReport: React.FC<{
                   {a.heading.charAt(0).toLocaleUpperCase(locale) + a.heading.slice(1)}
                 </p>
                 <p className="mt-1 text-gray-700">{a.body}</p>
-                <p className="mt-1 text-xs text-gray-500">{a.where}</p>
+                {/* Where to find it is often an address, which has no place to
+                    break: on a phone of 320 pixels Google's ran out of its box
+                    (workplan 0189 T20). */}
+                <p className="mt-1 text-xs text-gray-500 wrap-anywhere">{a.where}</p>
               </li>
             ))}
           </ul>

@@ -11,6 +11,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   No screen could. The last card of a person's page now can. It asks first, and says what goes
   and what stays: what you entered goes, the links you made stop working, and the migrations
   stay as they are, under *Not with a person yet*.
+- **Team and a new link fit a small phone** (0189 T20). On a phone of 320 pixels the boxes on
+  *Team*, and the box that shows a link you have just made, were wider than their card, and the
+  phone zoomed out to fit them. Each is as wide as its card now. In a report, the address of
+  your provider's own settings breaks inside its card.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 
