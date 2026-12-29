@@ -300,8 +300,17 @@ describe('stored only when it works (§5.3 step 7, §4.3)', () => {
     expect(server.logins).toHaveLength(1);
     expect(server.logins[0]).toMatchObject({ role: 'source', kind: 'apple', creds: { username: 'anna@icloud.com', password: ANNAS_ICLOUD } });
 
-    const [m] = await q('SELECT source_secret_ref, grant_withdrawn_at FROM mailbox_mapping WHERE id = $1', [R.icloudToSoverin]);
+    const [m] = await q(
+      'SELECT source_secret_ref, grant_withdrawn_at, source_grant_permission, source_granted_at FROM mailbox_mapping WHERE id = $1',
+      [R.icloudToSoverin],
+    );
     expect(SecretStore.decryptCredentials(m!.source_secret_ref as string)).toEqual({ note: 'kept', username: 'anna@icloud.com', password: ANNAS_ICLOUD });
+    // When Anna gave it is kept with it, so their own page can thank them
+    // while it is recent, and no permission: a password is recorded by no
+    // provider (workplan 0189 T15; ledger 0080).
+    expect(m!.source_granted_at).toBeInstanceOf(Date);
+    expect(Date.now() - (m!.source_granted_at as Date).getTime()).toBeLessThan(60_000);
+    expect(m!.source_grant_permission).toBeNull();
     // The withdrawal's hold stays while the destination has no way in (0174
     // §4.3, `withdrawal-hold.ts`): a pass now would fail at its first write.
     expect(m!.grant_withdrawn_at).not.toBeNull();

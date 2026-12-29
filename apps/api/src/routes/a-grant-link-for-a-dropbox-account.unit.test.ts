@@ -22,6 +22,7 @@ process.env.SECRET_ENCRYPTION_KEY =
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
+import { landedOn } from '../__tests__/where-a-sign-in-landed.ts';
 import {
   pgliteDriver,
   runMigrations,
@@ -314,9 +315,11 @@ describe('the account that signs in must be the one the link names (0174 §6)', 
 
   it('binds over the verified email, without case, and stores the refresh token alone', async () => {
     const { res, id } = await grantWith(MAPPING);
-    expect(res.status).toBe(200);
-    expect(res.text).not.toContain(REFRESH);
-    expect(res.text).not.toContain(ACCESS);
+    // It lands on the page it hands over (workplan 0189 T15, F24), and the
+    // answer is that redirect alone, with neither token in it in any form.
+    expect(landedOn(res)).toMatch(/^https:\/\/app\.example\/view\//);
+    expect(JSON.stringify(res.headers)).not.toContain(REFRESH);
+    expect(JSON.stringify(res.headers)).not.toContain(ACCESS);
     // Asked with the new access token, as an RPC with no arguments.
     expect(accountRequests).toEqual([{ authorization: `Bearer ${ACCESS}`, method: 'POST' }]);
     expect(await mappingSecret(MAPPING)).toEqual({ refreshToken: REFRESH });
@@ -347,7 +350,7 @@ describe('the account that signs in must be the one the link names (0174 §6)', 
     // And it does: the same link, with the account it names.
     accountAnswer = account(NAMED);
     const again = await end(stateOf(await begin(token)));
-    expect(again.status).toBe(200);
+    landedOn(again);
     expect((await mappingSecret(MAPPING))?.refreshToken).toBe(REFRESH);
     expect(await linkState(MAPPING, id)).toBe('used');
   });
@@ -443,7 +446,7 @@ describe('a person’s link with a Dropbox account on it (0174 §6)', () => {
     accountAnswer = account(PERSON_NAMED.toUpperCase());
     const again = await begin(token, 'dropbox', { account: PERSON_NAMED });
     const ok = await end(stateOf(again));
-    expect(ok.status).toBe(200);
+    landedOn(ok);
     expect(await mappingSecret(PERSON_MAPPING)).toEqual({ refreshToken: REFRESH });
   });
 });

@@ -82,6 +82,7 @@ import {
   grantedAddress,
   grantedSecret,
   mintProgressLink,
+  permissionKept,
   type GrantedAccess,
   type GrantStoreResult,
   type GrantTarget,
@@ -236,8 +237,14 @@ export async function storePersonGrant(
         const updated = await db
           .update(schema.mailboxMapping)
           // A new grant ends a withdrawal once both sides have a way in
-          // (`liftTheHold`, below), as `grant-ending.ts` records.
-          .set({ sourceSecretRef: encrypted, updatedAt: now })
+          // (`liftTheHold`, below), as `grant-ending.ts` records. What the
+          // provider recorded, and when, go in with the token (0189 T15).
+          .set({
+            sourceSecretRef: encrypted,
+            sourceGrantPermission: permissionKept(granted),
+            sourceGrantedAt: now,
+            updatedAt: now,
+          })
           .where(and(eq(schema.mailboxMapping.id, mappingId), eq(schema.mailboxMapping.tenantId, target.tenantId)))
           .returning({ id: schema.mailboxMapping.id });
         if (updated.length === 0) continue;
@@ -487,6 +494,10 @@ export async function storePersonPassword(
             .update(schema.mailboxMapping)
             .set({
               sourceSecretRef: JSON.stringify(SecretStore.encryptCredentials(merged).encrypted),
+              // When the person gave it, and no permission: a password is
+              // recorded by no provider (workplan 0189 T15; ledger 0080).
+              sourceGrantPermission: null,
+              sourceGrantedAt: now,
               updatedAt: now,
             })
             .where(and(eq(schema.mailboxMapping.id, m.mappingId), eq(schema.mailboxMapping.tenantId, target.tenantId)));

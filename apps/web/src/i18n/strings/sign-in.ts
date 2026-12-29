@@ -132,6 +132,10 @@ export const en = {
   'invite.subtitle': 'Join if you want to migrate.',
   'invite.none': 'Nothing is waiting for you.',
   'invite.asRole': 'as {role}',
+  // Who invited (workplan 0189 T18, small finding i): the address the
+  // sign-in service checked, and the name before it where the member gave one.
+  'invite.invitedBy': 'Invited by {email}',
+  'invite.invitedBy.named': 'Invited by {name} ({email})',
   // Before the press, to somebody whose own organisation holds nothing and
   // gives way (the owner, 2026-12-24; `own-organisation-gives-way.ts`).
   'invite.leavesOwn':
@@ -345,6 +349,8 @@ export const nl: Record<keyof typeof en, string> = {
   'invite.subtitle': 'Wilt u migreren?',
   'invite.none': 'Er wacht niets op u.',
   'invite.asRole': 'als {role}',
+  'invite.invitedBy': 'Uitgenodigd door {email}',
+  'invite.invitedBy.named': 'Uitgenodigd door {name} ({email})',
   'invite.leavesOwn':
     'U hebt een eigen organisatie, waar nog niets in staat. Een account kan maar bij één organisatie horen: als u hier meedoet, verlaat u uw eigen organisatie en kunt u die niet meer openen.',
   'invite.accept': 'Meedoen',

@@ -34,6 +34,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vite
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
+import { landedOn } from '../../__tests__/where-a-sign-in-landed.ts';
 import { expiryFromDays, pgliteDriver, runMigrations, withTenant, type LedgerDriver } from '@openmig/ledger';
 import { issuePersonLink, runManagedMigrations } from '@openmig/managed';
 import { SecretStore } from '@openmig/core/secret-store';
@@ -255,13 +256,67 @@ describe('the link’s spend after her app password (0174 §4.4, §5.3 step 7)',
 
     const cards = await cardsOf(token);
     expect(cards.find((c) => c.ref === password.ref)).toMatchObject({ granted: true });
+    // A password typed on the page is answered on the page: no thanks is kept for it (0189 T15).
+    expect(cards.find((c) => c.ref === password.ref)).not.toHaveProperty('justConnected');
     const drive = driveCard(cards)!;
     expect(drive).toMatchObject({ account: 'anna@cirrux.example', granted: false });
+    expect(drive).not.toHaveProperty('justConnected');
 
     const { ended } = await connectDrive(cirrux, token, drive.ref);
-    expect(ended.status, ended.text).toBe(200);
+    // Spent, so she lands on her own page (workplan 0189 T15, F24).
+    expect(landedOn(ended)).toMatch(/^https:\/\/app\.example\.test\/view\/p\./);
     const [spent] = await rows<{ used_at: unknown }>('SELECT used_at FROM person_link WHERE id = $1', [id]);
     expect(spent!.used_at).not.toBeNull();
+  });
+
+  // The ending said *you can close this window*, in the window her link had
+  // been in: no way back, and one answer (workplan 0189 T15, F24).
+  it('with another account still to connect, the Drive’s ending lands back on her link, which is not spent', async () => {
+    // A second mailbox of hers, saved by its address alone: a card that waits for her password.
+    const SECOND = '0189c5d2-e29b-41d4-a716-446655440061';
+    const SECOND_MIGRATION = '0189c5d2-e29b-41d4-a716-446655440062';
+    await sql(
+      `INSERT INTO connection (id, tenant_id, role, kind, display_name, config, status, secret_ref)
+       VALUES ($1,$2,'source','imap','c',$3::jsonb,'error',$4)`,
+      [SECOND, TENANT, JSON.stringify({ host: 'imap.second.example', port: 993, user: 'anna@second.example' }), sealed({ username: 'anna@second.example' })],
+    );
+    await sql(`INSERT INTO mailbox (id, tenant_id, connection_id, kind, primary_address) VALUES ($1,$2,$3,'user','m@example.invalid')`, [
+      box(SECOND),
+      TENANT,
+      SECOND,
+    ]);
+    await sql(
+      `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, target_mailbox_id, status, target_folder_prefix)
+       VALUES ($1,$2,$3,$4,'paused','Second')`,
+      [SECOND_MIGRATION, TENANT, box(SECOND), box(ANNAS_CIRRUX)],
+    );
+    await sql(`INSERT INTO scope_selection (tenant_id, mapping_id, domain, included) VALUES ($1,$2,'email',true)`, [TENANT, SECOND_MIGRATION]);
+    await sql('INSERT INTO person_migration (mapping_id, person_id, tenant_id) VALUES ($1,$2,$3)', [SECOND_MIGRATION, ANNA, TENANT]);
+
+    await storeAppPassword();
+    const { id, token } = await mintLink();
+    const cards = await cardsOf(token);
+    expect(cards.some((c) => c.role === 'source' && c.way === 'password' && !c.granted)).toBe(true);
+
+    const { ended } = await connectDrive(cirrux, token, driveCard(cards)!.ref);
+
+    expect(landedOn(ended)).toBe(`https://app.example.test/grant/${encodeURIComponent(token)}`);
+    const [live] = await rows<{ used_at: unknown }>('SELECT used_at FROM person_link WHERE id = $1', [id]);
+    expect(live!.used_at).toBeNull();
+    // The page she lands on answers, and shows the Drive connected and the mailbox waiting.
+    const after = await cardsOf(token);
+    // Connected a moment ago, so the page thanks her for it: she left for
+    // Cirrux and came back, as after a source's sign-in.
+    expect(driveCard(after)).toMatchObject({ granted: true, justConnected: true });
+    const waiting = after.filter((c) => c.role === 'source' && c.way === 'password' && !c.granted);
+    expect(waiting).toHaveLength(1);
+    expect(waiting[0]).not.toHaveProperty('justConnected');
+    // The account's password, which the owner stored for her, is not thanked for.
+    for (const c of after.filter((x) => x.role === 'target' && x.way === 'password')) {
+      expect(c).not.toHaveProperty('justConnected');
+    }
+    // No page of her own is made that nobody is shown.
+    expect(await rows(`SELECT id FROM person_link WHERE tenant_id = $1 AND purpose = 'view'`, [TENANT])).toEqual([]);
   });
 });
 
@@ -274,8 +329,10 @@ describe('the ending', () => {
     // Cirrux's own consent page, the one host the grant page follows for Cirrux.
     expect(url.host).toBe(CONSENT_HOSTS.cirrux);
     expect(url.searchParams.get('code_challenge_method')).toBe('S256');
-    expect(ended.status, ended.text).toBe(200);
-    expect(ended.text).not.toContain(cirrux.liveRefresh!);
+    // Both of her cards are connected by now, so she lands on her own page
+    // (workplan 0189 T15, F24), and the answer is that redirect alone.
+    expect(landedOn(ended)).toMatch(/^https:\/\/app\.example\.test\/view\/p\./);
+    expect(JSON.stringify(ended.headers)).not.toContain(cirrux.liveRefresh!);
 
     const creds = await storedCreds(ANNAS_CIRRUX);
     expect(creds[CIRRUX_DRIVE_GRANT_KEY]).toBe(cirrux.liveRefresh);
@@ -364,7 +421,7 @@ describe('an account a person connected themselves', () => {
     await storeAppPassword();
     const token = await mint();
     const { ended } = await connectDrive(cirrux, token, driveCard(await cardsOf(token))!.ref);
-    expect(ended.status, ended.text).toBe(200);
+    landedOn(ended);
   };
 
   it('takes no other person’s migration, at the door that gives one to a person; hers goes in', async () => {

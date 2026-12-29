@@ -32,6 +32,7 @@ process.env.SECRET_ENCRYPTION_KEY = '0123456789abcdef0123456789abcdef0123456789a
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
+import { landedOn } from '../__tests__/where-a-sign-in-landed.ts';
 import { join } from 'node:path';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
@@ -143,9 +144,10 @@ async function signInThrough(grantToken: string): Promise<string> {
   const ended = await request(app)
     .get('/api/migrations/google/callback')
     .query({ state: url.searchParams.get('state')!, code: 'c' });
-  expect(ended.status, ended.text).toBe(200);
-  const handed = /https:\/\/app\.example\/view\/(p\.[^"'<\s]+)/.exec(ended.text);
-  expect(handed, ended.text).not.toBeNull();
+  // The page the sign-in lands on (workplan 0189 T15, F24): their own.
+  const landed = landedOn(ended);
+  const handed = /^https:\/\/app\.example\/view\/(p\.[^"'<\s]+)$/.exec(landed);
+  expect(handed, landed).not.toBeNull();
   return handed![1]!;
 }
 

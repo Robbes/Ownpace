@@ -19,9 +19,9 @@ import type { AuthenticatedRequest } from '../../types/api.ts';
 import { eq, and, or, sql } from 'drizzle-orm';
 import * as schema from '@openmig/managed/schema-managed';
 import { PgLedger } from '@openmig/ledger';
-import { endLinksMadeBy } from '@openmig/managed';
+import { endLinksMadeBy, forgetWhoInvited } from '@openmig/managed';
 import type { PgDatabase } from '@openmig/ledger';
-import { senderNameFrom, senderOnAPage, senderPhoneFrom, type TenantId } from '@openmig/shared';
+import { senderNameFrom, senderOnAPage, senderPhoneFrom, whoInvitedFrom, type TenantId, type WhoInvited } from '@openmig/shared';
 import {
   countActiveOwners,
   demotesLastOwner,
@@ -319,6 +319,9 @@ router.post(
           return { duplicate: live } as const;
         }
 
+        // Who invited, kept with the open invitation so the page where it is
+        // answered can say it (workplan 0189 T18, i): read in this transaction.
+        const invitedBy = await whoInvites(db, tenantId, req);
         const inserted = await db.insert(schema.tenantMember).values({
           tenantId,
           // The invitee has no user id until they accept. user_id is NOT NULL and
@@ -330,6 +333,8 @@ router.post(
           role: body.role,
           status: 'invited',
           invitedAt: new Date(),
+          invitedByEmail: invitedBy?.email ?? null,
+          invitedByName: invitedBy?.name ?? null,
         }).returning();
         // The record, in the invitation's own transaction: both or neither.
         await new PgLedger(db).recordAuditEvent(tenantId as TenantId, {
@@ -381,6 +386,30 @@ router.post(
 /** Who an invitation mail says it is from: the inviter's address, when their token carried one. */
 function inviterOf(req: AuthenticatedRequest): string | undefined {
   return req.userEmail?.trim() || undefined;
+}
+
+/**
+ * WHO AN OPEN INVITATION SAYS INVITED (workplan 0189 T18, small finding i;
+ * managed migration 0081): the address the mail names (`inviterOf`), and the
+ * name this member gave on the Team page, read from their own row in the
+ * caller's transaction and through the rule a person's page reads it by
+ * (`senderOnAPage`). Nobody when their sign-in carried no address: the mail
+ * names nobody then, and a name alone could be anybody's (`whoInvitedFrom`).
+ */
+async function whoInvites(db: PgDatabase, tenantId: string, req: AuthenticatedRequest): Promise<WhoInvited | null> {
+  const address = inviterOf(req);
+  if (!address || !req.userId) return null;
+  const [own] = await db
+    .select({ name: schema.tenantMember.displayName })
+    .from(schema.tenantMember)
+    .where(
+      and(
+        eq(schema.tenantMember.tenantId, tenantId),
+        eq(schema.tenantMember.userId, req.userId),
+        eq(schema.tenantMember.status, 'active'),
+      ),
+    );
+  return whoInvitedFrom({ email: address, name: senderOnAPage({ name: own?.name, phone: null }).name });
 }
 
 /**
@@ -447,6 +476,31 @@ router.post(
           },
           { retryAfterSeconds: wait },
         );
+      }
+
+      // The invitation names whoever sends it again, as the mail below does
+      // (workplan 0189 T18, i): the page and the mail say one name. Only on a
+      // row that is still an open invitation; one answered meanwhile keeps
+      // nobody, and is not mailed.
+      const stillOpen = await withTenantDb(tenantId, getSharedPool(), async (db) => {
+        const invitedBy = await whoInvites(db, tenantId, req);
+        return db
+          .update(schema.tenantMember)
+          .set({ invitedByEmail: invitedBy?.email ?? null, invitedByName: invitedBy?.name ?? null })
+          .where(
+            and(
+              eq(schema.tenantMember.id, member.id),
+              eq(schema.tenantMember.tenantId, tenantId),
+              eq(schema.tenantMember.status, 'invited'),
+            ),
+          )
+          .returning({ id: schema.tenantMember.id });
+      });
+      if (stillOpen.length === 0) {
+        return void writeRefusal(res, 409, {
+          error: 'no_open_invitation',
+          message: `${member.email} has no open invitation to send again any more.`,
+        });
       }
 
       const notified = await mailInvitation(
@@ -761,10 +815,18 @@ router.delete(
           .returning({
             id: schema.tenantMember.id,
             userId: schema.tenantMember.userId,
+            email: schema.tenantMember.email,
             role: schema.tenantMember.role,
             status: schema.tenantMember.status,
           });
         if (!gone) return memberNotFound;
+        // Their name leaves the open invitations they made, in this
+        // transaction (workplan 0189 T18, i): the invitations stand, since the
+        // organisation invited, and name nobody. Only for somebody who was in:
+        // a withdrawn invitation invited nobody, and an address it shares with
+        // a member (rows from before managed 0059) is that member's still.
+        // The statement is `operator.sh leave`'s too (`forgetWhoInvited`).
+        if (gone.status !== 'invited') await forgetWhoInvited(db, { tenantId, email: gone.email });
         // The links they made end with their membership, in this transaction
         // (the owner, 2026-12-24; `links-a-removed-member-made.ts`): a link
         // asks nobody who made it, so theirs worked on until its date. The

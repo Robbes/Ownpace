@@ -123,6 +123,12 @@ export const en = {
     'Google shows a warning screen next, because this service is new. You can do this step together with {who}: on the phone, or at the table.',
   'grant.person.where': '{account}, {place}',
   'grant.person.connected': 'Connected. Nothing more is needed for this account.',
+  // Back from the provider with more accounts to connect (workplan 0189 T15,
+  // F24): which is connected, by its address, and how many are left.
+  'grant.person.thanks': 'Thank you, {accounts} are connected.',
+  'grant.person.thanks.one': 'Thank you, {account} is connected.',
+  'grant.person.left': 'There are {n} more.',
+  'grant.person.left.one': 'There is one more.',
   // A link made while an account was connected asks it again (workplan 0176 §15).
   'grant.person.again': 'This account was connected before. {who} asks you to connect it again.',
   'grant.person.again.alpha': 'During the Alpha, Google asks again about once a week.',
@@ -395,6 +401,10 @@ export const nl: Record<keyof typeof en, string> = {
     'Google toont straks een waarschuwing, omdat deze dienst nieuw is. U kunt deze stap samen met {who} doen: aan de telefoon, of aan tafel.',
   'grant.person.where': '{account}, {place}',
   'grant.person.connected': 'Verbonden. Voor dit account hoeft u niets meer te doen.',
+  'grant.person.thanks': 'Dank u, {accounts} zijn verbonden.',
+  'grant.person.thanks.one': 'Dank u, {account} is verbonden.',
+  'grant.person.left': 'Er zijn nog {n} accounts.',
+  'grant.person.left.one': 'Er is nog één account.',
   'grant.person.again': 'Dit account was al verbonden. {who} vraagt u het opnieuw te verbinden.',
   'grant.person.again.alpha': 'Tijdens de Alpha vraagt Google dit ongeveer één keer per week opnieuw.',
   'grant.connecting': 'Google wordt geopend…',
