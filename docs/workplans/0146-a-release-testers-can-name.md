@@ -4,6 +4,37 @@
 
 ## Status — 2026-12-29 (update this block at the end of every session)
 
+**2026-12-29, evening: alpha.54 folded a third time (T2).** The second fold (`73f446872`, #2636,
+06:39 UTC) was not tagged either. Every run on it was green and the owner had the tag's inputs. The
+owner then chose: *"Ok, fold all the remaining in."*, and said one by one what that is: eleven
+parts of workplan 0189's second step and of workplan 0176. All eleven are merged, so `[Unreleased]`
+is folded into `0.2.0-alpha.54` again and the paragraph above it is rewritten. What this fold
+carries beside the second: a relative's sign-in that lands on a page that can be opened again, with
+an invitation that says who invited (#2646, which adds ledger migration 0080 and managed migration
+0081); one link for a person's whole journey (#2655, managed migration 0082, with ADR-0035 amended
+on the owner's decision of 2026-11-26) and its other half, the link that asks again (#2656), which
+the owner added that afternoon: *"2 and 3: Add those both in the alpha"*, with the words on
+other screens that follow it (#2657); the list of steps that says what is true of Sharing and Confirmed (#2651); the first cards of *Add an account*
+(#2647); a browser that keeps a mark of a sign-in and no longer who it is (#2648); the number
+beside *Needs you* that counts only what stops (#2654); the accessibility statement's known gaps
+(#2653); and a complete copy that says all of them, with one Google file called by its own name
+(#2649). From earlier that morning: a person can be deleted (#2637), *Team* and a new link fit 320
+pixels (#2638), the tab says which page it is (#2640), a count of one is said as one (#2641), and
+the guides open with what you need (#2639, #2642, #2643). Beside the review's work: a recipient of
+a mail is one address and nothing else (#2645; 0119's Status), the three legal texts list what
+changed since the launch (#2644), and the privacy policy says that an invitation's page names who
+invited (#2652). With this fold the privacy policy also says what a link shows while it asks, in
+place under 1.0. That sentence was the third of three points put to the owner, whose answer is the
+one quoted above (0139's Status has the words and the digests). The section keeps its date,
+2026-12-29, which is also the day this fold merges. The version, the waiver in the owner's standing
+words of 2026-12-21 and both list guards are as the first fold left them. **A deploy of it over
+alpha.50, alpha.51, alpha.52 or alpha.53 is one-way**, by one migration of the ledger (0080) and
+two managed ones (0081 and 0082), which only add: the way back is the copy the deploy takes before
+it. No job schema version (49), pg-boss version or identity provider version moved since alpha.50.
+C is this commit now, and it owes again one green run of E2E (managed) and one of E2E
+(self-hosted), the Windows run and the image scan. The runs on the first two folds' commits were
+all green and count for nothing now.
+
 **2026-12-29, morning: alpha.54 folded a second time (T2).** The first fold (`f80faa3e6`, #2629,
 04:11 UTC) was not tagged. Every run on it was green, the two end-to-end suites among them, and the
 owner had the tag's inputs. The owner then chose: *"Put more in this alpha, take until 9:00"*. So

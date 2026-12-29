@@ -6,6 +6,13 @@
   texts. A change of words after the first tester accepts takes a new number again: 1.1, 1.2,
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
+  Still 1.0, edited in place on 2026-12-29 a fourth time: §7 says "Zolang een link iemand
+  vraagt een account te verbinden, toont hij ook het adres van dat account en wie de link
+  stuurde.", after the sentence about a person's progress link, as the English says "While a
+  link asks a person to connect an account, it also shows that account's address and who sent
+  the link." (the owner, that day, to the third of three points: "2 and 3: Add those both in the alpha"; workplan
+  0176 T4). The list's line for that day says so.
+  privacy.md's briefing has why.
   Still 1.0, edited in place on 2026-12-29 a third time: §4.6 says "Op de pagina waar ze
   antwoorden staat het ook.", after the sentence about the mail that says who invited, as the
   English says "The page where they answer says it too." (the owner, that day: "Yes, start the
@@ -123,7 +130,8 @@
   tekst zei al *pakket*.
 - **2026-12-29.** §4.6 noemt beide plekken waar u een eigen naam en telefoonnummer opgeeft.
   Er staat nu ook dat de pagina waar iemand een uitnodiging beantwoordt, zegt wie uitnodigde,
-  net als de mail. Deze lijst is nieuw.
+  net als de mail. §7 zegt wat een link toont zolang die iemand vraagt een account te
+  verbinden. Deze lijst is nieuw.
 
 > **Draait u Ownpace zelf**, dan geldt deze verklaring niet voor u en valt er voor ons niets
 > te verklaren: de software draait op uw eigen infrastructuur, uw gegevens bereiken ons nooit,
@@ -767,7 +775,8 @@ gebracht, dus Mollie ontvangt niets over u.
 de Voorwaarden voor de Alpha vragen u niemand uit te nodigen (§8 daar). Een voortgangslink toont
 wie hem heeft de aantallen en statussen van één migratie, nooit de inhoud. De voortgangslink van een
 persoon toont ook het nieuwe adres dat voor die persoon is ingesteld en of het is bevestigd, nooit
-het oude, zodat die kan zeggen of het klopt.
+het oude, zodat die kan zeggen of het klopt. Zolang een link iemand vraagt een account te
+verbinden, toont hij ook het adres van dat account en wie de link stuurde.
 
 **De bron en de nieuwe bestemming van uw migratie zijn geen subverwerkers van ons** — dat zijn uw eigen
 accounts, en uw relatie met die aanbieders is de uwe.
