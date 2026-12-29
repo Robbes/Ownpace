@@ -34,6 +34,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
+import { DISCOVERY_DOMAINS } from '@openmig/shared';
 
 const { list, accounts } = vi.hoisted(() => ({ list: vi.fn(), accounts: vi.fn() }));
 vi.mock('../services/mapping-service', () => ({
@@ -96,7 +97,7 @@ describe('the cards in two parts', () => {
   });
 
   it('the first are what the tiles of Start a migration lead to, without the protocols, and without Box', () => {
-    const served = { google: ['email', 'calendar', 'contact', 'file', 'task'] } as const;
+    const served = { google: DISCOVERY_DOMAINS };
     const byName = START_PROVIDERS.filter((p) => !['caldav', 'carddav', 'webdav'].includes(p));
     const led = byName.flatMap((provider) =>
       connectionsFor(provider, offers(provider, served), served).map((need) => need.card),
@@ -226,7 +227,7 @@ describe('Add an account asks which account this is', () => {
   } as const;
 
   it.each(['en', 'nl'] as const)('%s: the one Google card says that it covers everything, where it does', async (locale) => {
-    accounts.mockResolvedValue({ google: { domains: ['email', 'calendar', 'contact', 'file', 'task'], client: 'deployment' } });
+    accounts.mockResolvedValue({ google: { domains: DISCOVERY_DOMAINS, client: 'deployment' } });
     await open(locale);
     await waitFor(() => expect(card('google')).toHaveTextContent(EVERYTHING[locale]));
     expect(cards().filter((id) => /^g(oogle|mail)/.test(id))).toEqual(['google']);
