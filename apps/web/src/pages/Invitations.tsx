@@ -66,6 +66,13 @@
  * to be an open invitation addressed to the address the issuer VERIFIED, and
  * what it may become is pinned from the other side too. A caller answering an
  * invitation that is not theirs gets the same 404 as one that does not exist.
+ *
+ * **Who invited** (workplan 0189 T18, small finding i). The card named the
+ * organisation and the role. The mail said who invited, and the page did not,
+ * so somebody who signed in without the mail in front of them was asked to
+ * join a name they might not know. It says it now, under the organisation's
+ * name: the address, and the name before it where that member gave one. The
+ * server keeps both with the open invitation and no longer (managed 0081).
  */
 
 import React, { useEffect, useState } from 'react';
@@ -272,6 +279,21 @@ const Invitations: React.FC = () => {
               >
                 <div>
                   <p className="font-medium text-gray-900">{invitation.name}</p>
+                  {/* Who invited (workplan 0189 T18, small finding i), as the
+                      mail says it: the address the sign-in service checked,
+                      and the name before it where that member gave one. Never
+                      a name alone. Free to break anywhere: an address has no
+                      space, and the card stays as wide as a phone. */}
+                  {invitation.invitedBy && (
+                    <p className="text-sm text-gray-700 [overflow-wrap:anywhere]">
+                      {invitation.invitedBy.name
+                        ? t('invite.invitedBy.named', {
+                            name: invitation.invitedBy.name,
+                            email: invitation.invitedBy.email,
+                          })
+                        : t('invite.invitedBy', { email: invitation.invitedBy.email })}
+                    </p>
+                  )}
                   <p className="text-sm text-gray-600">
                     {t('invite.asRole', { role: roleWord(invitation.role) })}
                     {invitation.invitedAt ? ` · ${dateTime(invitation.invitedAt)}` : ''}

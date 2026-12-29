@@ -72,6 +72,12 @@ export interface Invitation {
    * own that holds nothing (2026-12-24): the page says so before *Join*.
    */
   readonly joining?: 'leavesOwn';
+  /**
+   * Who invited (workplan 0189 T18, small finding i): the address they sign
+   * in with, and the name they gave where they gave one. Absent for an
+   * invitation made before the server kept it: the page names nobody.
+   */
+  readonly invitedBy?: { readonly email: string; readonly name?: string };
 }
 
 /**

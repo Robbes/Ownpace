@@ -437,6 +437,53 @@ describe('of about how many', () => {
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('100');
   });
 
+  /**
+   * ALL OF THEM (workplan 0189 T18, small finding e; the owner, 2026-12-29):
+   * *19,000 of ~19,000* said about beside two equal numbers.
+   */
+  describe('once a first pass is in and the copies are all of it', () => {
+    const PASSED = '2026-12-29T10:00:00.000Z';
+    const allIn = (over: Partial<LiveProgressRow> = {}): LiveProgressRow =>
+      mail({ state: 'completed', itemsSynced: 19_000, lastSyncedAt: PASSED, ...over });
+
+    it('says all of them, and the bar says the same in words', () => {
+      render(<LiveProgress domains={[allIn()]} />);
+      expect(screen.getByText('All 19,000 copied')).toBeTruthy();
+      expect(screen.queryByText(/of ~/)).toBeNull();
+      const bar = screen.getByRole('progressbar', { name: 'Email' });
+      expect(bar.getAttribute('aria-valuenow')).toBe('100');
+      expect(bar.getAttribute('aria-valuetext')).toBe('All 19,000 copied');
+    });
+
+    it('with no bytes of about beside it: a size is an estimate, and all is not', () => {
+      render(<LiveProgress domains={[allIn({ bytesTransferred: 3.1 * GB, bytesFound: 3.4 * GB })]} />);
+      expect(screen.getByText('All 19,000 copied')).toBeTruthy();
+      expect(screen.queryByText(/GB/)).toBeNull();
+    });
+
+    it('in Dutch, and one as one', () => {
+      window.localStorage.setItem('ownpace.locale', 'nl');
+      render(
+        <LocaleProvider>
+          <LiveProgress domains={[allIn(), allIn({ domain: 'calendar', itemsSynced: 1, itemsFound: 1 })]} />
+        </LocaleProvider>,
+      );
+      expect(screen.getByText('Alle 19.000 gekopieerd')).toBeTruthy();
+      expect(screen.getByText('1 gekopieerd')).toBeTruthy();
+    });
+
+    it.each([
+      ['one failed', { itemsFailed: 1 }],
+      ['one is tried again', { itemsRetrying: 1 }],
+      ['no pass has completed', { lastSyncedAt: undefined }],
+      ['some were left as they were', { itemsSynced: 18_988, itemsAdopted: 12 }],
+    ] as const)('keeps its two numbers while %s', (_what, over) => {
+      render(<LiveProgress domains={[allIn(over)]} />);
+      expect(screen.queryByText(/^All /)).toBeNull();
+      expect(screen.getByText(/of ~19,000/)).toBeTruthy();
+    });
+  });
+
   it('draws what was left as it was after the copies, in the same bar', () => {
     render(<LiveProgress domains={[row({ domain: 'contact', state: 'completed', itemsSynced: 210, itemsFailed: 0, itemsAdopted: 402, itemsFound: 612 })]} />);
     const parts = screen.getByRole('progressbar').children;

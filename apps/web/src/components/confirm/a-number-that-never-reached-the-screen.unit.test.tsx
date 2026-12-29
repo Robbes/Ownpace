@@ -26,6 +26,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { DiscoveryRecordSchema } from '../../services/mapping-service.ts';
+import { LocaleProvider } from '../../i18n/index.tsx';
 import {
   RefusedNativeAcknowledgement,
   needsAcknowledgement,
@@ -112,7 +113,46 @@ describe('the tick-box itself', () => {
       <RefusedNativeAcknowledgement domains={[row({ document: 1 })]} checked={false} onChange={() => {}} />,
     );
     const label = screen.getByRole('checkbox').closest('label');
-    expect(label?.textContent).toBe('I understand that 1 Google Docs (1 file) will not be copied.');
+    // And one of a kind by the kind's own name for one (the owner, 2026-12-29).
+    expect(label?.textContent).toBe('I understand that 1 Google Doc (1 file) will not be copied.');
+  });
+
+  // It read *1 Google Documenten (1 bestand)*. The owner's names for one of a
+  // kind, 2026-12-29: *Google-document*, *Google-spreadsheet*,
+  // *Google-presentatie*.
+  it.each([
+    ['document', 'Ik begrijp dat 1 Google-document (1 bestand) niet wordt gekopieerd.'],
+    ['spreadsheet', 'Ik begrijp dat 1 Google-spreadsheet (1 bestand) niet wordt gekopieerd.'],
+    ['presentation', 'Ik begrijp dat 1 Google-presentatie (1 bestand) niet wordt gekopieerd.'],
+    ['drawing', 'Ik begrijp dat 1 Google-tekening (1 bestand) niet wordt gekopieerd.'],
+    ['paper', 'Ik begrijp dat 1 Dropbox Paper-document (1 bestand) niet wordt gekopieerd.'],
+    ['a-kind-nobody-met', 'Ik begrijp dat 1 Google-bestand (1 bestand) niet wordt gekopieerd.'],
+  ])('in Dutch, one %s by its own name', (kind, sentence) => {
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    render(
+      <LocaleProvider>
+        <RefusedNativeAcknowledgement domains={[row({ [kind]: 1 })]} checked={false} onChange={() => {}} />
+      </LocaleProvider>,
+    );
+    expect(screen.getByRole('checkbox').closest('label')?.textContent).toBe(sentence);
+    window.localStorage.removeItem('ownpace.locale');
+  });
+
+  it('one of a kind among many keeps its own name, and the others theirs', () => {
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    render(
+      <LocaleProvider>
+        <RefusedNativeAcknowledgement
+          domains={[row({ document: 12, presentation: 1 })]}
+          checked={false}
+          onChange={() => {}}
+        />
+      </LocaleProvider>,
+    );
+    expect(screen.getByRole('checkbox').closest('label')?.textContent).toBe(
+      'Ik begrijp dat 12 Google Documenten, 1 Google-presentatie (13 bestanden) niet worden gekopieerd.',
+    );
+    window.localStorage.removeItem('ownpace.locale');
   });
 
   it('reports the press, so the screen above it can hold Start', () => {

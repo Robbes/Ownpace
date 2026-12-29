@@ -77,6 +77,11 @@ const TRIGGERS_READ: Readonly<Record<string, string>> = {
     'ledger 0070 (workplan 0162, §2 (c)): BEFORE UPDATE on mailbox_mapping, it raises when ' +
     'test_marker changes and otherwise returns the row as it came. It sets no column; the ' +
     'case below reads its body to hold that.',
+  trg_mailbox_mapping_grant_facts_follow_the_token:
+    'ledger 0080 (workplan 0189 T15): BEFORE UPDATE OF source_secret_ref, source_grant_permission ' +
+    'and source_granted_at on mailbox_mapping. It empties the two facts of a grant when the row ' +
+    'holds no token, or when a statement replaced the token and named neither. It assigns those ' +
+    'two columns and no other, and never updated_at; the case below reads its body to hold that.',
 };
 
 describe('every write to mailbox_mapping stamps updated_at', () => {
@@ -143,7 +148,7 @@ describe('every write to mailbox_mapping stamps updated_at', () => {
     ).toEqual([]);
   });
 
-  it('the one trigger the chain has, ledger 0070’s, sets no column: it refuses a changed test marker and returns the row as it came', () => {
+  it('ledger 0070’s trigger sets no column: it refuses a changed test marker and returns the row as it came', () => {
     // Read here, not taken on trust from its name: the body of the function it
     // runs assigns nothing to NEW and never names updated_at, so a writer that
     // omits the stamp is still the only thing that decides the column.
@@ -159,6 +164,26 @@ describe('every write to mailbox_mapping stamps updated_at', () => {
     expect(body).not.toMatch(/updated_at/i);
     expect(migration).toMatch(
       /CREATE TRIGGER trg_mailbox_mapping_test_marker_written_once\s+BEFORE UPDATE ON public\.mailbox_mapping\s+FOR EACH ROW\s+EXECUTE FUNCTION public\.mailbox_mapping_test_marker_written_once\(\);/,
+    );
+  });
+
+  it('ledger 0080’s trigger assigns the two facts of a grant and no other column, and never updated_at', () => {
+    // Read here too. It does assign to NEW, so what it assigns is held to the
+    // two columns it exists for: a writer that omits the stamp is still the
+    // only thing that decides `updated_at`.
+    const migration = readFileSync(
+      join(REPO_ROOT, 'packages/ledger/migrations/0080_what_a_sign_in_recorded.sql'),
+      'utf-8',
+    );
+    const body = /AS \$\$([\s\S]*?)\$\$/.exec(migration)?.[1];
+    expect(body, 'the trigger function of ledger 0080 is not where this reads it').toBeDefined();
+    const assigned = [...body!.matchAll(/NEW\.(\w+)\s*:=\s*([^;]+);/g)].map((m) => `${m[1]} := ${m[2]!.trim()}`);
+    expect([...new Set(assigned)].sort()).toEqual(['source_grant_permission := NULL', 'source_granted_at := NULL']);
+    expect(body).toMatch(/RETURN NEW;/);
+    expect(body).not.toMatch(/RAISE/);
+    expect(body).not.toMatch(/updated_at/i);
+    expect(migration).toMatch(
+      /CREATE TRIGGER trg_mailbox_mapping_grant_facts_follow_the_token\s+BEFORE UPDATE OF source_secret_ref, source_grant_permission, source_granted_at ON public\.mailbox_mapping\s+FOR EACH ROW\s+EXECUTE FUNCTION public\.mailbox_mapping_grant_facts_follow_the_token\(\);/,
     );
   });
 });

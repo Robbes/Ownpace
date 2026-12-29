@@ -64,7 +64,16 @@ export interface LinkEndingEffects {
   readonly storePersonGrant: (target: PersonGrantTarget, granted: GrantedAccess) => Promise<PersonGrantStoreResult>;
   /** After the grant's transaction: what it lets start, and the page the person keeps. Never undo it. */
   readonly afterMigration: (target: GrantTarget) => Promise<ProgressPageUrl | null>;
-  readonly afterPerson: (target: PersonGrantTarget, granted: readonly string[]) => Promise<ProgressPageUrl | null>;
+  /**
+   * `handOver` is false while accounts are left on the link (workplan 0189
+   * T15): the person goes back to it, so no page of their own is made yet,
+   * and the answer is null.
+   */
+  readonly afterPerson: (
+    target: PersonGrantTarget,
+    granted: readonly string[],
+    how: { readonly handOver: boolean },
+  ) => Promise<ProgressPageUrl | null>;
 }
 
 /** What the pending state says about this consent, as far as the ending reads it. */
@@ -142,8 +151,16 @@ export async function decideLinkEnding(
 
   const { refreshToken, ...alsoStore } = finished.secret;
   if (!refreshToken) return { status: 500, ok: false, reason: NOT_KEPT, link: 'unused' };
-  const granted: GrantedAccess = { refreshToken, signedInAs: finished.signedInAs, provider: provider.id, alsoStore };
+  // What the provider recorded is kept with the token (workplan 0189 T15,
+  // F24; ledger 0080): the person's own page says it from then on.
   const permission = provider.recordedPermission(finished.grantedScopes);
+  const granted: GrantedAccess = {
+    refreshToken,
+    signedInAs: finished.signedInAs,
+    provider: provider.id,
+    alsoStore,
+    permission,
+  };
 
   let stored: GrantStoreResult | PersonGrantStoreResult;
   try {
@@ -160,10 +177,13 @@ export async function decideLinkEnding(
     if (stored.linkStillWorks) return { status: 403, ok: false, reason, link: 'works' };
     return { status: 409, ok: false, reason, ...(stored.linkUnused ? { link: 'unused' as const } : {}) };
   }
-  const progressUrl = pending.personLink
-    ? await effects.afterPerson(pending.personLink, 'granted' in stored ? stored.granted : [])
-    : await effects.afterMigration(pending.link!);
+  // Accounts left on a person's link: they go back to it, and are handed
+  // their own page after the last one (workplan 0189 T15, F24). So no page is
+  // made here that nobody is shown; what the grant lets start still starts.
   const more = moreToConnect(pending.personLink, stored);
+  const progressUrl = pending.personLink
+    ? await effects.afterPerson(pending.personLink, 'granted' in stored ? stored.granted : [], { handOver: !more })
+    : await effects.afterMigration(pending.link!);
   return {
     status: 200,
     ok: true,

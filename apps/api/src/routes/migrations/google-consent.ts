@@ -43,6 +43,7 @@ import { CONSENT_STATE_TTL_MS, EXCHANGE_FOR_THE_LINK_HOLDER, // In the shared pa
   GOOGLE_AUTH_ENDPOINT,
   localeOf,
   type Bilingual,
+  type RecordedPermission,
   type RefusalLocale,
   type Register,
   withoutTrailing,
@@ -566,8 +567,11 @@ export function heldToReadingByGoogle(scopes: string | ReadonlyArray<string>): b
  *   every organisation's links run on that one application. The page before
  *   the button said *"Read-only"*, which was true of the ask, and the ending is
  *   the first moment anybody can know it is not true of the grant.
+ *
+ * The type is `@openmig/shared`'s since workplan 0189 T15: the grant keeps
+ * the word (ledger 0080), and the person's own page reads it back.
  */
-export type RecordedPermission = 'read-only' | 'allows-changes' | 'widened';
+export type { RecordedPermission };
 
 export function recordedPermission(asked: string, granted: ReadonlyArray<string>): RecordedPermission {
   if (heldToReadingByGoogle(granted)) return 'read-only';

@@ -80,7 +80,14 @@ import { describeCeilings, parseCeilingsCommand, runCeilingsCommand } from './op
 import { cancelEnvForTheClose, describeClosed, parseCloseCommand } from './operator-close.ts';
 import { runCloseCommand } from '../close-account.ts';
 import { cancelRun, closeJobRunner } from '../job-runner.ts';
-import { LINKS_MADE_BY_END, LINK_TABLES, checkMoneybird, nightlyMoneybird, proveMoneybird } from '@openmig/managed';
+import {
+  LINKS_MADE_BY_END,
+  LINK_TABLES,
+  WHO_INVITED_FORGOTTEN,
+  checkMoneybird,
+  nightlyMoneybird,
+  proveMoneybird,
+} from '@openmig/managed';
 import {
   checkByKind,
   HOUSEKEEPING_CHECKS,
@@ -604,6 +611,11 @@ export async function removeMembership(
         }),
       ],
     );
+    // Their name leaves the open invitations they made there, as the Team
+    // page's removal takes it off (workplan 0189 T18, i; managed 0081): the
+    // same statement (`who-invited-leaves-with-its-member.ts`). Not for an
+    // invitation that is itself withdrawn here: it invited nobody.
+    if (row.status !== 'invited') await client.query(WHO_INVITED_FORGOTTEN, [row.tenant_id, row.email]);
     const { rowCount } = await client.query(`DELETE FROM tenant_member WHERE id = $1::uuid`, [
       row.member_id,
     ]);

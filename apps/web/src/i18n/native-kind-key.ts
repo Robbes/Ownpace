@@ -23,6 +23,13 @@
  * And `paper`, the one kind a Dropbox source counts (workplan 0150 T3 (d)):
  * without its row, a Dropbox migration's Paper docs read "Google files" on
  * the confirm screen.
+ *
+ * ONE OF A KIND HAS ITS OWN NAME (workplan 0189 T18; the owner, 2026-12-29:
+ * *"Google-document", "Google-spreadsheet", "Google-presentatie"*). The names
+ * above are a product's, and a product's name is a plural: the tick before
+ * Start read *1 Google Documenten (1 bestand)*. A sentence that says a count
+ * passes it here, and exactly one gets the kind's `.one` name. A sentence
+ * that names the kinds without a count passes none, and keeps the plural.
  */
 
 import type { StringKey } from './strings.ts';
@@ -35,7 +42,20 @@ const NATIVE_KIND_KEY: Readonly<Record<string, StringKey>> = {
   paper: 'discovery.refusedNative.kind.paper',
 };
 
-/** The string key naming this editor kind, or the catch-all for an unknown one. */
-export function nativeKindKey(kind: string): StringKey {
+/** The same kinds, for exactly one file of them. */
+const ONE_OF_A_KIND_KEY: Readonly<Record<string, StringKey>> = {
+  document: 'discovery.refusedNative.kind.document.one',
+  spreadsheet: 'discovery.refusedNative.kind.spreadsheet.one',
+  presentation: 'discovery.refusedNative.kind.presentation.one',
+  drawing: 'discovery.refusedNative.kind.drawing.one',
+  paper: 'discovery.refusedNative.kind.paper.one',
+};
+
+/**
+ * The string key naming this editor kind, or the catch-all for an unknown
+ * one. With a count of exactly one, the key that names one of them.
+ */
+export function nativeKindKey(kind: string, count?: number): StringKey {
+  if (count === 1) return ONE_OF_A_KIND_KEY[kind] ?? 'discovery.refusedNative.kind.other.one';
   return NATIVE_KIND_KEY[kind] ?? 'discovery.refusedNative.kind.other';
 }
