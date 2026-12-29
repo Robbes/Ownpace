@@ -151,7 +151,7 @@ In de contact- en agendagegevens die Apple exporteert, zijn **e-mailadressen ged
 
 De map mag de `.zip`-delen bevatten of wat ze uitgepakt opleveren: allebei werkt. Staan er twee verschillende exports in, dan wordt dat geweigerd en worden ze allebei genoemd, zodat we nooit de ene lezen en de andere weglaten.
 
-**De export van Apple** gaat op dezelfde manier. Vink onder de tegel van Apple **iCloud Drive en foto's: uit de export van Apple** aan, en vraag de export aan zoals [Aanvragen](#apple-request) beschrijft. Zet de delen in een map `Apple-export`, bovenaan in dezelfde bestanden. Zo heeft elke export een eigen map.
+**De export van Apple** gaat op dezelfde manier. Het vakje staat onder de tegel van Apple, en de naam begint met **iCloud Drive en foto's**. Vink het aan, en vraag de export aan zoals [Aanvragen](#apple-request) beschrijft. Zet de delen in een map `Apple-export`, bovenaan in dezelfde bestanden. Zo heeft elke export een eigen map.
 
 ### Op een eigen appliance: de pagina Accounts {#archive}
 

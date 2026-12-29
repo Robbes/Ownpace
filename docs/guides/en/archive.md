@@ -149,7 +149,7 @@ In the contact and calendar information Apple exports, **email addresses are par
 
 The folder can hold the `.zip` parts or what they extract to: either works. Two different exports in it is refused, with both named, so we never read one and leave the other out.
 
-**Apple's export** goes the same way. Under Apple's tile, tick **iCloud Drive and photos: from Apple's export**, and ask Apple for it as [Asking for it](#apple-request) describes. Put its parts in a folder called `Apple-export`, at the top of the same files. So each export has a folder of its own.
+**Apple's export** goes the same way. Its box is under Apple's tile, and its name begins with **iCloud Drive and photos**. Tick it, and ask Apple for the export as [Asking for it](#apple-request) describes. Put its parts in a folder called `Apple-export`, at the top of the same files. So each export has a folder of its own.
 
 ### On a self-hosted appliance: the Accounts page {#archive}
 
