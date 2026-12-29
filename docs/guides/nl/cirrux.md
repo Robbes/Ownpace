@@ -1,18 +1,73 @@
 # Cirrux — mail, agenda's, contacten, taken en Drive in één account
 
+Verbindt u één Cirrux-mailbox? Dan staat wat u nodig hebt in de eerste vijf delen. Daarna volgt de rest.
+
+## Wat u nodig hebt {#before}
+
+- Het e-mailadres van uw Cirrux-mailbox.
+- Een app-wachtwoord voor die mailbox. Het wachtwoord waarmee u zich bij Cirrux aanmeldt, werkt hier niet. [Wat u bij Cirrux ziet](#at-the-provider) zegt hoe u er een maakt.
+
+Gaan er ook bestanden mee? Die gaan naar Cirrux Drive, en die verbindt u daarna apart. [Bestanden: Cirrux Drive](#drive) zegt hoe.
+
+Is het account van iemand anders? Lees dan [Als het account van iemand anders is](#somebody-else).
+
+## Wat u aanklikt {#press}
+
+1. Ga naar **Accounts** en druk op **Account toevoegen**.
+2. Kies **Bestemmingen**, en dan de kaart **Cirrux**.
+3. Vul onder **Gebruikersnaam** het adres van de mailbox in.
+4. Plak onder **Wachtwoord** het app-wachtwoord.
+5. Druk op **Toevoegen en testen**.
+
+De servers zijn al ingevuld. Laat ze staan. De test schrijft niets, en zegt wat het account omvat.
+
+Start u een migratie? Kies dan **Cirrux toevoegen** bij **Waar gaat het naartoe?**. Daar staat hetzelfde formulier.
+
+## Wat u bij Cirrux ziet {#at-the-provider}
+
+Voor mail, agenda's en contacten heeft Cirrux geen knop om toestemming te geven. U maakt daarom zelf een wachtwoord dat alleen voor Ownpace is. De schermen van Cirrux zijn in het Engels.
+
+1. Open Cirrux Mail en ga naar **Settings → Mailboxes**.
+2. Kies de mailbox en open het tabblad **Passwords**.
+3. Klik op **New app password**.
+4. Cirrux toont het wachtwoord één keer. Kopieer het meteen.
+
+Ziet u geen tabblad **Passwords**? Dan heeft de beheerder van de werkruimte dit uitgezet. Vraag de beheerder het weer aan te zetten.
+
+## Als het niet lukt {#if-it-fails}
+
+- De test zegt dat de server de inloggegevens niet accepteerde. Controleer het adres. Het wachtwoord moet een app-wachtwoord zijn, want het wachtwoord waarmee u zich bij Cirrux aanmeldt, wordt geweigerd.
+- Agenda's lukken en mail niet. Een app-wachtwoord hoort bij één mailbox. Controleer dat u het bij deze mailbox maakte.
+- Er komt geen antwoord. De test wacht twintig seconden en zegt het dan. Probeer het opnieuw.
+- De test meldt iets anders. [Als de test iets meldt](#when-test-says) zegt meer.
+
+Komt u er niet uit? Druk in het menu op **Een probleem melden**.
+
+## Stoppen {#leaving}
+
+Verwijder het app-wachtwoord bij Cirrux. Dat doet u in Cirrux Mail, onder **Settings → Mailboxes**, bij de mailbox, op het tabblad **Passwords**. Uw Cirrux-wachtwoord blijft zoals het is.
+
+Verwijder het account ook op de pagina **Accounts**. Dan is de kopie bij Ownpace weg.
+
+Wilt u alleen de bestanden stoppen? [Cirrux Drive loskoppelen](#disconnect) zegt hoe.
+
+Een migratie verwijdert u onder **Migraties**. Wat al gekopieerd is, blijft bij Cirrux staan.
+
+## Verbinden {#connect}
+
 De kaart **Cirrux** is één account voor een Cirrux-mailbox: mail, agenda's, contacten en takenlijsten. Deze dienst meldt zich daarvoor aan met het e-mailadres van de mailbox en een app-wachtwoord. Bestanden kunnen ook naar de Cirrux Drive van het account, zodra u die verbindt op de pagina **Accounts**: Cirrux Drive heeft geen WebDAV-adres en is alleen bereikbaar via de eigen toegang van Cirrux voor apps, met uw eigen aanmelding bij Cirrux en niet met het app-wachtwoord ([Bestanden: Cirrux Drive](#drive)).
 
 De servers hieronder zijn de servers die Cirrux publiceert op zijn [instellingenpagina](https://cirrux.co/help/setup), onder Manual Configuration, en op zijn [agendapagina](https://cirrux.co/help/calendar), gelezen op 19 november 2026. Die pagina's zijn in het Engels, en de namen van knoppen en tabbladen in Cirrux staan hieronder zoals Cirrux ze schrijft.
 
-## Wat u nodig hebt {#before}
+### Cirrux {#cirrux}
+
+Verbindt u dit account voor het eerst? Begin dan bij [Wat u nodig hebt](#before).
+
+Wat u klaarzet, in meer woorden:
 
 - Een Cirrux-mailbox, in een werkruimte met plaats voor wat eraan komt. Cirrux deelt de opslag over de hele werkruimte: mail, Drive en documenten tellen mee voor één voorraad. Een werkruimte die zeven dagen boven zijn opslagniveau blijft, zet Cirrux over naar een groter niveau, en uploads die niet passen worden geweigerd tot er weer ruimte is ([billing](https://cirrux.co/help/billing)). Deze dienst maakt zelf geen accounts aan.
 - Een app-wachtwoord voor die mailbox. In Cirrux Mail: **Settings → Mailboxes**, kies de mailbox, open het tabblad **Passwords** en klik op **New app password**. Cirrux toont het één keer, dus kopieer het meteen. Het wachtwoord waarmee u zich bij Cirrux aanmeldt, werkt hier niet: Cirrux weigert het voor mail, agenda's en contacten. Ziet u geen tabblad **Passwords**, dan heeft de beheerder van de werkruimte apps buiten Cirrux uitgezet; vraag hem of haar dat weer aan te zetten.
 - De keuze of er ook mail meegaat. Alleen dan is de mailserver nodig; agenda's, contacten en taken hebben er geen nodig.
-
-## Verbinden {#connect}
-
-### Cirrux {#cirrux}
 
 Kies bij **Waar gaat het naartoe?** **Cirrux toevoegen** onder **Een nieuw account**, in elke rij waarvan de gegevens daarheen gaan: e-mail, agenda's, contacten of taken. Eén formulier voegt het account voor allemaal toe. De servers zijn al ingevuld, ingeklapt onder **Serverinstellingen (ingevuld voor Cirrux)**, met de regel **Vooraf ingevuld met de gepubliceerde instellingen van Cirrux, gelezen op …. Testen controleert ze.** Het zijn de waarden die Cirrux publiceert, niet gemeten waarden: de test meet ze.
 
@@ -97,10 +152,3 @@ Wat Cirrux zelf antwoordt, toont deze dienst woordelijk, in de taal van de serve
 - Een account dat zonder **Mailserver** is bewaard, omvat geen mail. Een migratie met **E-mail** aangevinkt wordt er toch op gemaakt; zodra die loopt, mislukt de mail met **This cirrux connection stores no mail server, so its mail face cannot be built**. Verwijder die migratie onder **Migraties**, daarna het account onder **Accounts**, en begin opnieuw met de **Mailserver** ingevuld. Agenda's, contacten en taken hebben geen mailserver nodig, dus een migratie zonder **E-mail** kan op dat account blijven.
 - **Geen antwoord binnen 20 seconden.** De test zegt dat.
 - **Een mislukte test begint opnieuw.** **Opnieuw proberen** haalt het account weg dat de mislukte test bewaarde en opent het formulier weer met wat u typte, zodat verbeterde servers en poorten getest worden zoals getypt. Verwijder op de pagina **Accounts** het account dat mislukte, en voeg het opnieuw toe. Klopte alleen de gebruikersnaam niet? Druk daar dan op **Inloggegevens vervangen**, en vul de juiste in met het wachtwoord erbij. Dat kan zolang er nog niets is gekopieerd.
-
-## Stoppen {#leaving}
-
-- Wilt u alleen de bestanden stoppen en het account houden voor mail, agenda's, contacten en taken, koppel dan Cirrux Drive los ([Cirrux Drive loskoppelen](#disconnect)).
-- Een migratie verwijdert u onder **Migraties**. De bevestiging zegt wat dat doet: **Dit verwijdert alleen de instellingen en de registratie van de migratie uit Ownpace. In het oude en het nieuwe account verandert niets.** Wat al gekopieerd is, blijft bij Cirrux staan.
-- Een account verwijdert u onder **Accounts** met **Verwijderen**. Daarmee verdwijnt de kopie van het app-wachtwoord bij deze dienst, en van de aanmelding bij Cirrux Drive als die verbonden was. Het app-wachtwoord zelf blijft bij Cirrux geldig, en het scherm zegt dat ook: **Wij hebben onze kopie verwijderd; deze aanbieder biedt geen manier om intrekking door ons te forceren.** Ook voor een aanmelding bij Cirrux Drive noemt Cirrux geen manier waarop een dienst haar kan intrekken; niets hier kan haar nog gebruiken, en bij Cirrux verloopt ze zodra ze 30 dagen niet is gebruikt, of wanneer u haar intrekt onder **Settings → Security** in Cirrux Mail.
-- Verwijder daarom het app-wachtwoord bij Cirrux: in Cirrux Mail, **Settings → Mailboxes**, de mailbox, het tabblad **Passwords**. Uw Cirrux-wachtwoord blijft zoals het is.

@@ -311,8 +311,10 @@ describe('the account form links the picked card’s section, at both doors (014
  * screen. So the account card's section points back to it, or the person the
  * screen was written for never sees it.
  *
- * Google, Microsoft and Apple first. A guide joins `FIRST_SCREEN` here, and
- * `OPENS_WITH_A_FIRST_SCREEN` in `Docs.unit.test.tsx`, when its own is written.
+ * Google, Microsoft and Apple first. Then the four new accounts a family
+ * moves to: Soverin, Infomaniak, Nextcloud and Cirrux. A guide joins
+ * `FIRST_SCREEN` here, and `OPENS_WITH_A_FIRST_SCREEN` in `Docs.unit.test.tsx`,
+ * when its own is written.
  */
 describe('a guide opens with a first screen for the person who connects one account (0189 T19, F40)', () => {
   const FIRST_SCREEN = [
@@ -320,6 +322,11 @@ describe('a guide opens with a first screen for the person who connects one acco
     { slug: 'microsoft', provider: 'Microsoft', card: 'microsoft', press: 'account.microsoft.connect' },
     // Apple offers no button of its own: the press is the form's.
     { slug: 'apple', provider: 'Apple', card: 'apple', press: 'connections.addAndTest' },
+    // The new accounts a family moves to. Each signs in with a password, so the press is the form's too.
+    { slug: 'soverin', provider: 'Soverin', card: 'soverin', press: 'connections.addAndTest' },
+    { slug: 'infomaniak', provider: 'Infomaniak', card: 'infomaniak', press: 'connections.addAndTest' },
+    { slug: 'nextcloud', provider: 'Nextcloud', card: 'nextcloud', press: 'connections.addAndTest' },
+    { slug: 'cirrux', provider: 'Cirrux', card: 'cirrux', press: 'connections.addAndTest' },
   ] as const;
   const IDS = ['before', 'press', 'at-the-provider', 'if-it-fails', 'leaving'];
   const HEADINGS: Record<Locale, (provider: string) => string[]> = {

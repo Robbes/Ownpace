@@ -1,14 +1,58 @@
 # Nextcloud — calendars, contacts, files and tasks in one account
 
-The **Nextcloud** card is one account for what a Nextcloud keeps: calendars, contacts, files and task lists. Mail is not among them. A Nextcloud is not a mail server, so your mail lives somewhere else; mail goes to an IMAP or JMAP account, in a migration of its own ([the IMAP guide](imap.md), [the JMAP guide](jmap.md)). This service signs in with your user name and an app password; there is no consent button.
+Connecting one Nextcloud account? What you need is in the first five parts. The rest follows.
 
 ## What you need {#before}
 
-- An account on the Nextcloud that exists already, with enough room for what is coming. This service creates no accounts.
-- The address you open Nextcloud at in the browser, such as `https://cloud.example.com`.
-- An [app password](#app-password) for that account.
+- The address you open Nextcloud at in the browser.
+- Your user name at that Nextcloud.
+- An app password. You make it yourself in Nextcloud, and [What you will see at Nextcloud](#at-the-provider) says how.
+
+Mail is not part of a Nextcloud. It goes to another account, in a migration of its own.
+
+Is the account somebody else's? Then read [If the account is somebody else's](#somebody-else).
+
+## What you press {#press}
+
+1. Go to **Accounts** and press **Add an account**.
+2. Choose **Destinations**, and then the **Nextcloud** card.
+3. Under **DAV base URL**, type the address of your Nextcloud, with /remote.php/dav on the end.
+4. Fill in **Username**, and paste the app password under **Password**.
+5. Press **Add and test**.
+
+The test writes nothing, and says what the account carries.
+
+Starting a migration? Then choose **Add Nextcloud** on **Where does it go?**. There you type only the address you open Nextcloud at.
+
+## What you will see at Nextcloud {#at-the-provider}
+
+Nextcloud has no button to give permission. So you make a password yourself that is for Ownpace alone.
+
+1. Open your Nextcloud in the browser.
+2. Go to **Settings**, then **Security**, then **Devices & sessions**.
+3. In **App name**, type a name you will recognise later, such as Ownpace.
+4. Press **Create new app password**, and copy the password Nextcloud shows.
+
+## If it does not work {#if-it-fails}
+
+- The test says the server did not accept the sign-in details. Check the user name and the password. Was the app password revoked? Then make a new one.
+- The test says the server answered with a number, such as 404. Then the address is wrong. It must end in /remote.php/dav.
+- No answer comes. The test waits twenty seconds and then says so. Try again.
+- The test reports something else. [When the test reports a problem](#when-test-says) says more.
+
+Still stuck? Press **Report a problem** in the menu.
+
+## Stopping {#leaving}
+
+Revoke the app password at Nextcloud, where you made it. That is under **Settings**, **Security**, **Devices & sessions**. Your own password stays as it is.
+
+Delete the account on the **Accounts** page as well. Then the copy at Ownpace is gone.
+
+A migration is deleted under **Migrations**. What was already copied stays in your Nextcloud.
 
 ## Connecting {#connect}
+
+The **Nextcloud** card is one account for what a Nextcloud keeps: calendars, contacts, files and task lists. Mail is not among them. A Nextcloud is not a mail server, so your mail lives somewhere else; mail goes to an IMAP or JMAP account, in a migration of its own ([the IMAP guide](imap.md), [the JMAP guide](jmap.md)). This service signs in with your user name and an app password; there is no consent button.
 
 ### Create an app password {#app-password}
 
@@ -20,6 +64,14 @@ Use an app password rather than the account's own password: it can be revoked wi
 4. Press **Create new app password** and copy the password Nextcloud shows.
 
 ### Nextcloud {#nextcloud}
+
+Connecting this account for the first time? Then start at [What you need](#before).
+
+What to have ready, in more words:
+
+- An account on the Nextcloud that exists already, with enough room for what is coming. This service creates no accounts.
+- The address you open Nextcloud at in the browser, such as `https://cloud.example.com`.
+- An [app password](#app-password) for that account.
 
 1. On **Where does it go?**, choose **Add Nextcloud** under **A new account**, in each row whose data goes there: calendars, contacts, files or tasks. One form adds the account for all of them.
 2. In **Your Nextcloud's address**, type the address you open Nextcloud at, such as `cloud.example.com`. The **DAV base URL** is made from it, with `/remote.php/dav` on the end, and sits under **Server settings**, where it can be changed.
@@ -56,9 +108,3 @@ What Nextcloud itself answers, this service shows word for word, in the server's
 - **The server answered** with a number, such as 404: the address does not lead to your Nextcloud's DAV root. Check that **DAV base URL** ends in `/remote.php/dav`.
 - **No answer within 20 seconds.** The test says so.
 - **A failed test starts afresh.** **Try again** takes away the account the failed test saved and opens the form again with what you typed, so a corrected address is tested as typed. On the **Accounts** page, delete the account that failed and add it again. Was only the user name wrong? Then press **Replace credentials** there, and fill in the right one with its password. That is possible while nothing has been copied.
-
-## Stopping {#leaving}
-
-- A migration is deleted under **Migrations**. The confirmation says what that does: **This removes only the migration’s settings and record from Ownpace. Nothing in the old account or the new account is touched.** What was already copied stays in your Nextcloud.
-- An account is deleted under **Accounts**, with **Delete**. That deletes this service's copy of the app password. The app password itself stays valid at Nextcloud, and the screen says so too: **We deleted our copy; this provider has no revocation we can trigger.**
-- So revoke the app password at Nextcloud, under **Settings** → **Security** → **Devices & sessions**, where you created it.

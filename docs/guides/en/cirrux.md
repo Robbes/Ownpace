@@ -1,18 +1,73 @@
 # Cirrux — mail, calendars, contacts, tasks and Drive in one account
 
+Connecting one Cirrux mailbox? What you need is in the first five parts. The rest follows.
+
+## What you need {#before}
+
+- The email address of your Cirrux mailbox.
+- An app password for that mailbox. The password you sign in to Cirrux with does not work here. [What you will see at Cirrux](#at-the-provider) says how to make one.
+
+Do files move too? They go to Cirrux Drive, and you connect that apart, afterwards. [Files: Cirrux Drive](#drive) says how.
+
+Is the account somebody else's? Then read [If the account is somebody else's](#somebody-else).
+
+## What you press {#press}
+
+1. Go to **Accounts** and press **Add an account**.
+2. Choose **Destinations**, and then the **Cirrux** card.
+3. Under **Username**, type the address of the mailbox.
+4. Under **Password**, paste the app password.
+5. Press **Add and test**.
+
+The servers are filled in already. Leave them as they are. The test writes nothing, and says what the account carries.
+
+Starting a migration? Then choose **Add Cirrux** on **Where does it go?**. The same form is there.
+
+## What you will see at Cirrux {#at-the-provider}
+
+For mail, calendars and contacts Cirrux has no button to give permission. So you make a password yourself that is for Ownpace alone.
+
+1. Open Cirrux Mail and go to **Settings → Mailboxes**.
+2. Pick the mailbox and open its **Passwords** tab.
+3. Click **New app password**.
+4. Cirrux shows the password once. Copy it at once.
+
+Do you see no **Passwords** tab? Then the workspace's admin has switched this off. Ask them to turn it back on.
+
+## If it does not work {#if-it-fails}
+
+- The test says the server did not accept the sign-in details. Check the address. The password must be an app password, because the password you sign in to Cirrux with is refused.
+- Calendars work and mail does not. An app password belongs to one mailbox. Check that you made it at this mailbox.
+- No answer comes. The test waits twenty seconds and then says so. Try again.
+- The test reports something else. [When the test reports a problem](#when-test-says) says more.
+
+Still stuck? Press **Report a problem** in the menu.
+
+## Stopping {#leaving}
+
+Delete the app password at Cirrux. You do that in Cirrux Mail, under **Settings → Mailboxes**, at the mailbox, on its **Passwords** tab. Your Cirrux password stays as it is.
+
+Delete the account on the **Accounts** page as well. Then the copy at Ownpace is gone.
+
+Do you want to stop files only? [Disconnecting Cirrux Drive](#disconnect) says how.
+
+A migration is deleted under **Migrations**. What was already copied stays at Cirrux.
+
+## Connecting {#connect}
+
 The **Cirrux** card is one account for a Cirrux mailbox: mail, calendars, contacts and task lists. This service signs in to them with the mailbox's email address and an app password. Files can go to the account's Cirrux Drive too, once you connect it on the **Accounts** page: Cirrux Drive has no WebDAV address and is reached only through Cirrux's own interface for apps, with your own Cirrux sign-in rather than the app password ([Files: Cirrux Drive](#drive)).
 
 The servers below are the ones Cirrux publishes on its [setup page](https://cirrux.co/help/setup), under Manual Configuration, and on its [calendar page](https://cirrux.co/help/calendar), read on 19 November 2026.
 
-## What you need {#before}
+### Cirrux {#cirrux}
+
+Connecting this account for the first time? Then start at [What you need](#before).
+
+What to have ready, in more words:
 
 - A Cirrux mailbox, in a workspace with room for what is coming. Cirrux shares storage across the whole workspace: mail, Drive and documents count towards one pool. A workspace that stays over its storage tier for seven days is moved to a larger tier, and uploads that do not fit are refused until there is room ([billing](https://cirrux.co/help/billing)). This service creates no accounts.
 - An app password for that mailbox. In Cirrux Mail: **Settings → Mailboxes**, pick the mailbox, open its **Passwords** tab and click **New app password**. Cirrux shows it once, so copy it at once. The password you sign in to Cirrux with does not work here: Cirrux refuses it for mail, calendars and contacts. No **Passwords** tab means the workspace's admin has switched off apps outside Cirrux; ask them to turn it back on.
 - Whether mail moves too. Only then is the mail server needed; calendars, contacts and tasks need none.
-
-## Connecting {#connect}
-
-### Cirrux {#cirrux}
 
 On **Where does it go?**, choose **Add Cirrux** under **A new account**, in each row whose data goes there: email, calendars, contacts or tasks. One form adds the account for all of them. Its servers are filled in already, folded under **Server settings (filled in for Cirrux)**, with the line **Pre-filled from Cirrux’s published settings, read …. Test checks them.** They are the values Cirrux publishes, not measured ones: the test measures them.
 
@@ -97,10 +152,3 @@ What Cirrux itself answers, this service shows word for word, in the server's la
 - An account saved without a **Mail server** carries no mail. A migration with **Email** ticked is still made on it, and its mail fails when it runs, with **This cirrux connection stores no mail server, so its mail face cannot be built**. Delete that migration under **Migrations**, then the account under **Accounts**, and start again with the **Mail server** filled in. Calendars, contacts and tasks need no mail server, so a migration without **Email** can stay on that account.
 - **No answer within 20 seconds.** The test says so.
 - **A failed test starts afresh.** **Try again** takes away the account the failed test saved and opens the form again with what you typed, so corrected servers and ports are tested as typed. On the **Accounts** page, delete the account that failed and add it again. Was only the user name wrong? Then press **Replace credentials** there, and fill in the right one with its password. That is possible while nothing has been copied.
-
-## Stopping {#leaving}
-
-- To stop files only, and keep the account for mail, calendars, contacts and tasks, disconnect Cirrux Drive ([Disconnecting Cirrux Drive](#disconnect)).
-- A migration is deleted under **Migrations**. The confirmation says what that does: **This removes only the migration’s settings and record from Ownpace. Nothing in the old account or the new account is touched.** What was already copied stays at Cirrux.
-- An account is deleted under **Accounts**, with **Delete**. That deletes this service's copy of the app password, and of the Cirrux Drive sign-in where one was connected. The app password itself stays valid at Cirrux, and the screen says so too: **We deleted our copy; this provider has no revocation we can trigger.** Cirrux names no way for a service to withdraw a Drive sign-in either; nothing here can use it again, and at Cirrux it expires once it is left unused for 30 days, or when you revoke it under **Settings → Security** in Cirrux Mail.
-- So delete the app password at Cirrux: in Cirrux Mail, **Settings → Mailboxes**, the mailbox, its **Passwords** tab. Your Cirrux password stays as it is.
