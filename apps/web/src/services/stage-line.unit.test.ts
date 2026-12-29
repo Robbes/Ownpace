@@ -217,6 +217,73 @@ describe('the sentence under it', () => {
   });
 });
 
+/**
+ * ALL OF THEM (workplan 0189 T18, small finding e; the owner, 2026-12-29:
+ * *"Alle 412 gekopieerd" once a first full pass is in*). A line said *412 of
+ * ~412*: about, beside two equal numbers.
+ */
+describe('all of them, once a first pass is in', () => {
+  const all = (over: Partial<DomainProgress> = {}) =>
+    row({ itemsSynced: 412, itemsFound: 412, bytesTransferred: 0, bytesFound: undefined, ...over });
+
+  it('says all of them, and the last pass', () => {
+    expect(lineParts('kept_in_step', facts({ row: all() }), 'en')).toEqual([
+      { kind: 'allCopied', count: 412 },
+      { kind: 'lastPass', at: '2026-10-03T10:00:00.000Z' },
+    ]);
+    expect(lineParts('done', facts({ row: all() }), 'en')).toEqual([{ kind: 'allCopied', count: 412 }]);
+  });
+
+  it('and where more arrived than discovery found: the total grew with them', () => {
+    expect(lineParts('kept_in_step', facts({ row: all({ itemsSynced: 430 }) }), 'en')[0]).toEqual({ kind: 'allCopied', count: 430 });
+  });
+
+  it('files too, by their count: their bytes of about would say less than all', () => {
+    const files = all({ domain: 'file', bytesTransferred: 37.2 * GB, bytesFound: 38 * GB });
+    expect(lineParts('kept_in_step', facts({ row: files }), 'nl')[0]).toEqual({ kind: 'allCopied', count: 412 });
+  });
+
+  it('not while the first copy runs: about is still literal', () => {
+    const copying = facts({ row: all({ state: 'in_progress', lastSyncedAt: undefined }) });
+    expect(lineParts('copying', copying, 'en')).toEqual([{ kind: 'ofAbout', done: 412, total: 412 }]);
+  });
+
+  it('not where some were left as they were', () => {
+    const contacts = facts({ row: all({ itemsSynced: 400, itemsAdopted: 12 }) });
+    expect(lineParts('kept_in_step', contacts, 'en').map((p) => p.kind)).toEqual(['ofAbout', 'leftAsIs', 'lastPass']);
+  });
+
+  it('not where failures wait on somebody, or could not be counted (hard rule 9)', () => {
+    expect(lineParts('kept_in_step', facts({ row: all(), failuresWaiting: 3 }), 'en')[0]).toEqual({ kind: 'ofAbout', done: 412, total: 412 });
+    expect(lineParts('kept_in_step', facts({ row: all(), failuresWaiting: undefined }), 'en')[0]).toEqual({
+      kind: 'ofAbout',
+      done: 412,
+      total: 412,
+    });
+  });
+
+  // A person's progress page: its rows carry their own counts of what failed,
+  // and nobody read what waits on a member.
+  describe('on a person’s page, by its rows’ own counts', () => {
+    const theirs = (over: Record<string, number> = {}) => ({
+      row: { ...all(), itemsFailed: 0, itemsRetrying: 0, itemsNeedingDecision: 0, ...over },
+      check: NOT_RUN,
+    });
+
+    it('says all of them where nothing failed, is tried again or waits', () => {
+      expect(lineParts('kept_in_step', theirs(), 'en')[0]).toEqual({ kind: 'allCopied', count: 412 });
+    });
+
+    it.each(['itemsFailed', 'itemsRetrying', 'itemsNeedingDecision'])('not where %s is more than none', (key) => {
+      expect(lineParts('kept_in_step', theirs({ [key]: 1 }), 'en')[0]).toEqual({ kind: 'ofAbout', done: 412, total: 412 });
+    });
+  });
+
+  it('a row that says nothing of failures, read by nobody who counted them, is not all', () => {
+    expect(lineParts('kept_in_step', { row: all(), check: NOT_RUN }, 'en')[0]).toEqual({ kind: 'ofAbout', done: 412, total: 412 });
+  });
+});
+
 describe('within 0118’s budget of twelve words', () => {
   it('drops parts from the least important end', () => {
     expect(fitLine(['18,234 of ~19,000', 'about 3 to 5 hours left', 'last pass 2 minutes ago'])).toEqual([

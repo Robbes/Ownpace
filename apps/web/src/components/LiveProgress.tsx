@@ -48,7 +48,7 @@ import { DOMAIN_STRING_KEY } from '../i18n/domain-words.ts';
 import PausedBecause from './PausedBecause.tsx';
 import { Hint } from './Hint.tsx';
 import { SendItToUs } from './SendItToUs.tsx';
-import { barWidth, bytesOfAbout, progressTotals, wholePercent } from '../services/progress-totals.ts';
+import { allCopied, barWidth, bytesOfAbout, progressTotals, wholePercent } from '../services/progress-totals.ts';
 
 export const DOMAIN_KEY = DOMAIN_STRING_KEY satisfies Record<
   DomainStatusReport['domain'],
@@ -159,6 +159,10 @@ const LiveProgress: React.FC<{
           // never *"of 0"* (hard rule 9).
           const totals = progressTotals(d);
           const done = formatNumber(d.itemsSynced, locale);
+          // ALL OF THEM (workplan 0189 T18, small finding e): once a first
+          // pass is in, the copies are the whole total and nothing failed or
+          // is tried again, the row says so and drops its *about*.
+          const all = allCopied(d, d.itemsFailed === 0 && d.itemsRetrying === 0);
           // CALENDARS FOUND, NO EVENT READ (2026-11-24): never *none found
           // to copy* in green, which is what a source with nothing in it says.
           const emptyCalendars = listedButEmpty(d);
@@ -167,12 +171,18 @@ const LiveProgress: React.FC<{
               ? emptyCalendars === 1
                 ? t('confirm.progress.listedButEmpty.one')
                 : t('confirm.progress.listedButEmpty.many', { count: formatNumber(emptyCalendars, locale) })
+              : all !== undefined
+              ? all === 1
+                ? t('confirm.progress.allCopied.one')
+                : t('confirm.progress.allCopied', { count: formatNumber(all, locale) })
               : totals.kind === 'ofAbout'
               ? t('confirm.progress.ofAbout', { done, total: formatNumber(totals.total, locale) })
               : totals.kind === 'noneFound'
                 ? t('confirm.progress.noneFound')
                 : t('confirm.progress.totalNotKnown', { done });
-          const bytes = bytesOfAbout(d, locale);
+          // No bytes of about beside *all*: a size is an estimate, and under a
+          // copy that is complete *3.1 of ~3.4 GB* would say less than all.
+          const bytes = all === undefined ? bytesOfAbout(d, locale) : null;
           const rest: { key: string; className: string; text: string }[] = [];
           if (d.itemsFailed > 0) {
             rest.push({
