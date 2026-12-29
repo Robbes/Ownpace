@@ -12,6 +12,10 @@
  * the count and the domains. It keeps the relay, its port and the language,
  * which is what somebody reading the log needs ("the box has three mail
  * relays"). The OFF lines name variables, never people, and stay as they were.
+ *
+ * Since 2026-12-29 an entry that is not one address gets no mail (workplan
+ * 0119; `smtp-transport.ts`), so the line says that of each one it counts. A
+ * name before an address in angle brackets is such an entry.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -69,9 +73,24 @@ describe('the ON line', () => {
   it('counts a value that is not an address, without echoing it', () => {
     const line = onLine({ ...TWO_DOMAINS, NOTIFY_TO: 'owner@example.nl,owner.example.org' });
     expect(line).toBe(
-      'notifications: ON → 2 recipients at example.nl; 1 is not an address (nl, via smtp.example.nl:587)',
+      'notifications: ON → 2 recipients at example.nl; 1 is not an address, and gets no mail (nl, via smtp.example.nl:587)',
     );
     expect(line).not.toContain('owner');
+  });
+
+  it('counts an entry with a name before the address, and two of them, and says they get no mail', () => {
+    const named = onLine({ ...TWO_DOMAINS, NOTIFY_TO: 'owner@example.nl, The Partner <partner@example.org>' });
+    expect(named).toBe(
+      'notifications: ON → 2 recipients at example.nl; 1 is not an address, and gets no mail (nl, via smtp.example.nl:587)',
+    );
+    const two = onLine({ ...TWO_DOMAINS, NOTIFY_TO: 'owner@example.nl, The Partner <partner@example.org>, accounts@example.org;books@example.org' });
+    expect(two).toBe(
+      'notifications: ON → 3 recipients at example.nl; 2 are not addresses, and get no mail (nl, via smtp.example.nl:587)',
+    );
+    for (const line of [named, two]) {
+      expect(line).not.toContain('@');
+      for (const part of ['Partner', 'partner', 'accounts', 'books', 'example.org']) expect(line).not.toContain(part);
+    }
   });
 });
 

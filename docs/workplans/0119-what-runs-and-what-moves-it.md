@@ -2,7 +2,30 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-12-28 (update this block at the end of every session)
+## Status — 2026-12-29 (update this block at the end of every session)
+
+**2026-12-29: one entry is one address.** The trying of nodemailer 11 left this open, and it
+waited for the owner's word: a comma or a semicolon inside one entry was a list to the library,
+and both addresses got the message. Asked whether a recipient written with a name may be
+refused, which closing it costs, the owner answered that day: *"Yes"*. `smtp-transport.ts` now
+hands each recipient over as an address and nothing else, and only when it is one by the rule
+the doors hold a typed address to (`isAddress`: one `@`, a part on each side, no white space). Both halves are needed, and the tests show it. Handed
+over as text, an address after a colon still reached the mailbox behind it. Handed over as an
+address without the rule, the library offers a bare name to the mail server as a mailbox, where
+it refused it as text, and reads a comment after an address as that address. **What gets no
+mail now:** two addresses in one entry, a name before an address in angle brackets, a comment
+after it, an address after a colon, a group, and a bare name. An address in angle brackets and
+nothing else is still one address. A Reply-To is held to the same: one that is not one address
+is left out, and one warning says so without the value. The start-up line says of each entry it
+counts as no address that it gets no mail, and the two settings files say that an entry is an
+address alone. The sender keeps both forms the settings file names. **Who may notice:** an
+appliance whose `NOTIFY_TO` holds a name before an address. That entry got mail, and gets none
+now. The changelog says what to write. **Held by**
+`an-address-the-mail-library-refuses.unit.test.ts`, through the transport and a mail server of
+the test's own: eight more forms that get no mail beside a good recipient and fail the send
+alone, the Reply-To, and the count. Five breaks, each caught: the entry handed over as text with
+the rule kept, the rule gone, both gone, the Reply-To handed over as it came, and an entry held
+back that is not counted. And by `a-start-up-line-that-names-no-recipient.unit.test.ts`.
 
 **2026-12-28, later that evening: a recipient that got no message is said in the log.** The
 trying of nodemailer 11 left two things open, and this closes the second. A send resolves when
