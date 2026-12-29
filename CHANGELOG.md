@@ -78,6 +78,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   it, until when it can be reopened, on which days the data goes, and which access only they can
   end. That list used to stand on a page that nobody can open after the erasure. For the
   operator, the support page says whether that mail went.
+- **A mail says that a grace period ends tomorrow** (0189 T22). After a switch a migration goes
+  on copying for 72 hours, and then it stops by itself. Its owners and admins heard of that
+  afterwards. They get a mail on the morning before now: for which data types, at what time,
+  what happens when nobody chooses, and where to choose. It is said once for each period.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

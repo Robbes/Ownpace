@@ -456,7 +456,17 @@ which `managed.yml` hands the API and the worker:
   once, claimed with or without SMTP. A visit, the migration's page opened or *Sync now*,
   brings back the hour and deletes the row, and the page says once what it ended. Nothing is
   said on Free outside the alpha, where a migration runs one pass a day whatever its cadence.
-  The run logs `{ tenants, free_pace, none, sent, no_channel, no_recipients, failed }`.
+  **The same run says which grace periods end** (workplan 0189 T22). After a switch a migration
+  goes on copying for 72 hours, and then stops by itself. On the morning before the day it
+  stops, its organisation's active owners and admins are mailed, in its language: whose it is,
+  for which data types, at what time, that they can still choose afterwards, and the Finish page.
+  Only while nobody chose, and only for what still copies, so not while a hold is on: then you
+  write to them (*Holding one organisation*, below). It is said once for each period, kept
+  as `grace_end_said` in the organisation's audit log, once the mail has gone. A mail that did
+  not go is tried the next morning, while the period still runs, and then it says *today*.
+  The run logs `{ tenants, free_pace, none, sent, no_channel, no_recipients, failed, grace }`,
+  and `grace` counts `{ none, held, sent, no_channel, no_recipients, failed }`. One that was
+  not told is a warning naming the organisation.
 - **`managed-month-invoices`** — a scheduled task, hourly at **:23**.
   It keeps each active organisation's month invoiced in advance. On a month's first day it
   makes a draft for the tier the month starts on, and after a move up a draft for the
@@ -1820,7 +1830,9 @@ holds it, and *Lift the hold*, in the same place, lifts it.
 - **A grace period goes on counting** while they are held. A data type whose grace period ends in
   that time copied nothing since the hold began, so what reached the old account after it is not at
   the new one. Its line on the migration's Finish screen says when it ended; keeping it copying
-  there, with the owner of the migration, brings the rest over.
+  there, with the owner of the migration, brings the rest over. The mail that says the day before
+  that it ends does not go while they are held. The morning job's log names the organisation, so
+  tell them yourself.
 - **What is kept.** Every hold on it, with who began it, who lifted it and what it said, and two
   lines in the organisation's audit log (`tenant.held`, `tenant.hold_lifted`). An erasure takes
   both, as it takes the rest.

@@ -45,6 +45,7 @@ import {
   A_RECENT_ONLY_MIGRATION_IS_NOT_FINISHED,
   recentOnlyIsSwitchedOver,
   rollUpPhases,
+  runsPasses,
   type Bilingual,
   type DiscoveryDomain,
   type MappingId,
@@ -56,7 +57,7 @@ import { PgLedger } from './ledger.ts';
 import { holdsASlot, PgPathLifecycleStore, type PathState } from './path-lifecycle-store.ts';
 import { readPathStopFacts, type PathStopFacts } from './a-stop-per-data-type.ts';
 import { PATH_PHASE_ACTION, writeTheRollUp } from './a-cutover-of-one-data-type.ts';
-import { readGraceEnds, type GraceEnds } from './cutover-grace.ts';
+import { readCopyingWindows, readGraceEnds, type CopyingWindow, type GraceEnds } from './cutover-grace.ts';
 import type { MappingStatus, MappingStatusVia } from './mapping-status-audit.ts';
 
 /** The two endings a data type is given at the Finish checklist's last step. */
@@ -299,6 +300,44 @@ export async function readGraceEndedWithoutAChoice(
   return (await readPathEndingChoices(db, tenantId, mappingId, now)).flatMap((c) =>
     c.graceEndedAt === undefined ? [] : [{ domain: c.domain, endedAt: c.graceEndedAt }],
   );
+}
+
+/** What a migration stops copying soon, because a grace period ends and nobody chose. */
+export interface CopyingStops {
+  /** Each data type it is about, in the product's order, with its period. */
+  readonly stops: ReadonlyArray<CopyingWindow & { readonly domain: DiscoveryDomain }>;
+  /** Another data type of it goes on copying after that moment. */
+  readonly partly: boolean;
+}
+
+/**
+ * The data types whose copying stops by itself before `before` (workplan 0189
+ * T22): each still in its cutover, copying until its grace period ends, with
+ * nobody having chosen. What is ended, kept, or stopped by its owner is not
+ * among them, nor what was paused when it was switched over, which copies
+ * nothing now. `readGraceEndedWithoutAChoice` names them once it is over.
+ */
+export async function readCopyingStopsBefore(
+  db: PgDatabase,
+  tenantId: string,
+  mappingId: string,
+  { now, before }: { readonly now: Date; readonly before: Date },
+): Promise<CopyingStops> {
+  const facts = await readPathStopFacts(db, tenantId, mappingId);
+  if (facts === undefined) return { stops: [], partly: false };
+  const windows = await readCopyingWindows(db, tenantId, mappingId);
+  const stops: Array<CopyingWindow & { readonly domain: DiscoveryDomain }> = [];
+  let partly = false;
+  for (const { domain, phase, stopped } of pathEndingChoices(facts)) {
+    if (stopped) continue;
+    if (runsPasses(phase)) partly = true;
+    if (phase !== 'cutover') continue;
+    const window = windows.of(domain);
+    if (window === null || window.until.getTime() <= now.getTime()) continue;
+    if (window.until.getTime() < before.getTime()) stops.push({ domain, ...window });
+    else partly = true;
+  }
+  return { stops, partly };
 }
 
 /** The data types by their Dutch names, for the sentences below; the English says the code. */

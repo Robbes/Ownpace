@@ -884,6 +884,31 @@ export type NotificationEvent =
       readonly url?: string;
     }
   | {
+      /**
+       * A grace period ends today or tomorrow, and nobody chose yet (workplan
+       * 0189 T22; the owner, 2026-12-29).
+       *
+       * After a switch a migration goes on copying until its grace period ends
+       * (0128 T2), and then it stops by itself. Sent by the morning job
+       * (`the-grace-that-ends-email.ts`, the worker), once for each such
+       * period, to the organisation's active owners and admins, in its
+       * language. The summary says afterwards that one ended
+       * (`graceEndedWithoutAChoice`); this comes while there is time.
+       */
+      readonly kind: 'grace_ends_soon';
+      readonly mapping: MappingRef;
+      /** Whose migration, by the name the owner gave them; absent when it is nobody's. */
+      readonly person?: string;
+      /** When the first of them ends, by its day in UTC. */
+      readonly when: 'today' | 'tomorrow';
+      /** Another data type of it goes on copying after this. */
+      readonly partly?: boolean;
+      /** Each data type whose copying stops, and when, in words: `31 December 2026 at 10:04 UTC`. */
+      readonly ends: readonly { readonly domain: DiscoveryDomain; readonly at: string }[];
+      /** The migration's Finish page, where one ends the copying or keeps it. Absent when the sender knows no address. */
+      readonly url?: string;
+    }
+  | {
       readonly kind: 'rollback_finished';
       readonly mapping: MappingRef;
       /** Why the operator rolled back, in their own words — never reworded. */
@@ -1459,6 +1484,7 @@ const EVENT: {
     runs_failing: 'Ownpace — a migration keeps failing',
     verification_finished: 'Ownpace — the check has finished',
     migration_finished: 'Ownpace — the migration is finished',
+    grace_ends_soon: 'Ownpace — a migration stops copying',
     rollback_finished: 'Ownpace — the migration was rolled back',
     access_requested: 'Ownpace — somebody asked for access',
     access_granted: 'Ownpace — your access is ready',
@@ -1479,6 +1505,7 @@ const EVENT: {
     runs_failing: 'Ownpace — een migratie blijft mislukken',
     verification_finished: 'Ownpace — de controle is afgerond',
     migration_finished: 'Ownpace — de migratie is afgerond',
+    grace_ends_soon: 'Ownpace — een migratie stopt met kopiëren',
     rollback_finished: 'Ownpace — de migratie is teruggedraaid',
     access_granted: 'Ownpace — uw toegang staat klaar',
     access_declined: 'Ownpace — over uw aanvraag',
@@ -1506,6 +1533,11 @@ interface EventLines {
   readonly finishedOldAccount: string;
   readonly finishedOthers: { readonly one: string; readonly many: string };
   readonly finishedPage: string;
+  /** Its grace period ends today or tomorrow (0189 T22). */
+  readonly graceAlmostOver: string;
+  readonly graceEndsFor: string;
+  readonly graceNobodyChose: string;
+  readonly graceChoose: string;
   /** Its organisation is closed (0189 T22): the page's own sentences, `{day}` the day it is erased. */
   readonly closedBy: string;
   readonly closedNow: string;
@@ -1640,6 +1672,13 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
       many: '{person} has {n} other migrations that are not finished.',
     },
     finishedPage: 'On the Finish page of this migration you find the report, and what is left for you to do.',
+    graceAlmostOver:
+      'You are switching over, and the grace period is almost over. While it runs, we copy what still ' +
+      'arrives in the old account to the new one. After that we do not.',
+    graceEndsFor: 'It ends for:',
+    graceNobodyChose:
+      'If you choose nothing, the copying stops by itself. What was copied stays, and you can still choose afterwards.',
+    graceChoose: 'On the Finish page of this migration you can end the copying, or keep copying.',
     closedBy: 'Closed by',
     closedNow: 'This organisation is closed. Nothing is copied any more.',
     closedReopen:
@@ -1866,6 +1905,13 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
       many: '{person} heeft nog {n} migraties die niet zijn afgerond.',
     },
     finishedPage: 'Op de pagina Afronden van deze migratie vindt u het rapport, en wat u zelf nog kunt doen.',
+    graceAlmostOver:
+      'U bent aan het overstappen, en de overgangsperiode is bijna voorbij. Zolang die loopt, kopiëren wij ' +
+      'wat nog in het oude account binnenkomt naar het nieuwe. Daarna niet meer.',
+    graceEndsFor: 'Die loopt af voor:',
+    graceNobodyChose:
+      'Kiest u niets, dan stopt het kopiëren vanzelf. Wat gekopieerd is, blijft staan, en u kunt daarna nog kiezen.',
+    graceChoose: 'Op de pagina Afronden van deze migratie kunt u het kopiëren beëindigen, of blijven kopiëren.',
     closedBy: 'Gesloten door',
     closedNow: 'Deze organisatie is gesloten. Er wordt niets meer gekopieerd.',
     closedReopen:
@@ -2073,6 +2119,12 @@ const SUBJECT = {
     firstCopyOf: "Ownpace — {person}'s first copy is done",
     finishedOf: "Ownpace — {person}'s migration is finished",
     oneFinishedOf: "Ownpace — one of {person}'s migrations is finished",
+    stopsOf: "Ownpace — {person}'s migration stops copying {when}",
+    partStopsOf: "Ownpace — part of {person}'s migration stops copying {when}",
+    stops: 'Ownpace — a migration stops copying {when}',
+    partStops: 'Ownpace — part of a migration stops copying {when}',
+    today: 'today',
+    tomorrow: 'tomorrow',
     closedOf: 'Ownpace — {organisation} is closed',
   },
   nl: {
@@ -2089,6 +2141,12 @@ const SUBJECT = {
     firstCopyOf: 'Ownpace — de eerste kopie van {person} is klaar',
     finishedOf: 'Ownpace — de migratie van {person} is afgerond',
     oneFinishedOf: 'Ownpace — een migratie van {person} is afgerond',
+    stopsOf: 'Ownpace — de migratie van {person} stopt {when} met kopiëren',
+    partStopsOf: 'Ownpace — een deel van de migratie van {person} stopt {when} met kopiëren',
+    stops: 'Ownpace — een migratie stopt {when} met kopiëren',
+    partStops: 'Ownpace — een deel van een migratie stopt {when} met kopiëren',
+    today: 'vandaag',
+    tomorrow: 'morgen',
     closedOf: 'Ownpace — {organisation} is gesloten',
   },
 } as const satisfies Record<NotificationLocale, Record<string, string>>;
@@ -2150,6 +2208,12 @@ function namedSubjectOf(event: NotificationEvent, locale: NotificationLocale): s
       if (person === undefined) return undefined;
       // Mail is done and files are not: the first to finish is not the end of a person's move.
       return named((event.othersOpen ?? 0) > 0 ? s.oneFinishedOf : s.finishedOf, { person });
+    }
+    case 'grace_ends_soon': {
+      const person = forSubject(event.person);
+      const when = s[event.when];
+      if (person === undefined) return named(event.partly ? s.partStops : s.stops, { when });
+      return named(event.partly ? s.partStopsOf : s.stopsOf, { when, person });
     }
     case 'your_organisation_closed': {
       // An organisation nobody named is called after its owner's address, which no subject carries.
@@ -2506,6 +2570,14 @@ export function renderEvent(
     case 'money_to_give_back':
       lines.push(...moneyToGiveBackLines(event));
       break;
+    case 'grace_ends_soon':
+      lines.push(`${b.migration}: ${mappingLabel(event.mapping)}`);
+      if (event.person) lines.push(`${b.person}: ${event.person}`);
+      lines.push('', b.graceAlmostOver, '', b.graceEndsFor);
+      for (const e of event.ends) lines.push(`  - ${b.domain[e.domain]}: ${e.at}`);
+      lines.push('', b.graceNobodyChose, '', b.graceChoose);
+      if (event.url !== undefined) lines.push(event.url);
+      break;
     case 'your_organisation_closed':
       lines.push(`${b.grantedOrganisation}: ${event.organisation}`);
       if (event.closedBy) lines.push(`${b.closedBy}: ${event.closedBy}`);
@@ -2545,13 +2617,15 @@ export function renderEvent(
   // nothing waits for them (0177 §8), or of an owner's own close, whose two
   // steps are taken outside the app (0144 T8). Nor after a migration that
   // stopped, whose mail ends with the page to open and the button to press, or
-  // one that is finished, whose mail ends with its page (0189 T22). Nor after
-  // their own organisation closed, whose mail names the page while it helps.
+  // one that is finished or about to stop copying, whose mail ends with its
+  // page (0189 T22). Nor after their own organisation closed, whose mail names
+  // the page while it helps.
   const nothingWaits = event.kind === 'access_requested' && event.withCode === true;
   if (
     readerHasAnApp &&
     !nothingWaits &&
     event.kind !== 'migration_finished' &&
+    event.kind !== 'grace_ends_soon' &&
     event.kind !== 'first_copy_complete' &&
     event.kind !== 'looking_less_often' &&
     event.kind !== 'migration_needs_you' &&
