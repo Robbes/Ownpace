@@ -1,21 +1,70 @@
 # Export archive — a Google Takeout or an Apple export
 
+Do you want Google's photos to come along? What you need is in the first five parts. The rest follows, also on Apple's export.
+
+## What you need {#before}
+
+You cannot connect Google Photos. Google lets other apps read only the photos they uploaded themselves. But Google makes a copy for you, a Takeout. Ownpace reads that.
+
+- The Google account with the photos.
+- A new account with files: a Nextcloud, or an account over WebDAV.
+- Room there for the export itself, beside the photos.
+- A few days of patience.
+
+You give us no password for this.
+
+## What you press {#press}
+
+1. Press **Start a migration**, and tick **Google**.
+2. On **What moves?**, tick **Photos: from a Takeout export**.
+3. On **Where does it go?**, choose the account for the photos.
+4. Finish the steps. The migration now waits for the export.
+5. Has the export arrived? Put the zip files in the folder Takeout, at the top of that account's files.
+6. Open the migration and press **Review and start**.
+
+It first counts what is in the export, before anything is copied.
+
+## What you will see at Google {#at-the-provider}
+
+You ask for the export at takeout.google.com.
+
+1. Press **Deselect all**, and tick only **Google Photos**.
+2. Press **All photo albums included**, and untick **Trash**.
+3. Choose **Export once**, and the largest file size.
+4. Press **Create export**.
+
+Google mails you when the export is ready. That takes minutes to days. Download it at once, because the link expires. [Asking for it](#takeout-request) says more.
+
+## If it does not work {#if-it-fails}
+
+- The link in the mail has expired. Ask for the export again.
+- The download is a tgz file. Ownpace reads zip. Ask Google for zip.
+- A part is missing. Ownpace says which, and then copies nothing. If the last part is missing, Ownpace cannot see that. So count the files against Google's download page.
+- Two exports are in the folder. That is refused.
+- The count is higher than in Google Photos. [What moves](#what-moves) says why.
+
+Still stuck? Press **Report a problem** in the menu.
+
+## Stopping {#leaving}
+
+There is nothing to take back. Ownpace signed in nowhere for you. It only reads the export, and keeps no copy of it.
+
+The zip files stay where you put them. They are a complete, unencrypted copy of your photos. Delete them yourself, once you are sure that everything arrived.
+
+## Connecting {#connect}
+
 Some of your data cannot be moved by connecting an account, because the company holding it does not offer any way for another program to read it. **Google Photos** and **iCloud Drive** are the two that matter most: there is no key you can give us that opens them.
 
 What both companies do offer is a copy for **you**. You ask, they prepare a download, and a few days later you have your photos and files as ordinary files. This guide is about getting that download, pointing us at it, and what happens when you move it.
 
 An export is a **snapshot**. It contains everything up to the day it was prepared and nothing after, which is worth knowing before you start: take the export when you are ready to move, not months in advance.
 
-## What you need {#before}
-
-Two things, and neither of them is a password:
+We need two things from you, and neither of them is a password:
 
 - **Which export**: Google Takeout, or Apple Data & Privacy. This tells us how to read it — the two are laid out completely differently inside, and there is no way to tell from the files themselves.
 - **Where the archive is**: the `.zip` you downloaded, the folder you put its parts in, or the folder you extracted it into. A download in several parts: any one of the parts, or the folder they are in, and we read them all. That folder can be in the Nextcloud or WebDAV files you are moving to: see [Your export in your own Nextcloud](#own-nextcloud).
 
 That is all it takes. We never sign in anywhere on your behalf for this, so there is no account to link and nothing to revoke afterwards.
-
-## Connecting {#connect}
 
 ### Google Takeout {#google-takeout}
 
@@ -102,6 +151,8 @@ The folder can hold the `.zip` parts or what they extract to: either works. Two 
 
 ### On a self-hosted appliance: the Accounts page {#archive}
 
+Asking for Google's photos for a migration? Then start at [What you press](#press).
+
 On a self-hosted appliance, the **Accounts** page offers it: press **Add an account**, open **More ways to connect** and choose **Export archive**. It asks for three things, and a fourth for Apple's export:
 
 - **Which export**: Google Takeout, or Apple Data & Privacy (Experimental).
@@ -169,12 +220,6 @@ Running the migration again with the same archive **changes nothing**: every fil
 If we cannot open the archive, we say so and why — most often because the download is incomplete, or one part never finished, or a part is missing from the sequence, or the file is a `.tgz` rather than a `.zip`. We read `.zip`: ask Google for that format, or extract the `.tgz` and point us at the folder.
 
 **We will never tell you an archive is empty when what really happened is that we could not read it.** Those are different answers and you deserve the true one.
-
-## Stopping {#leaving}
-
-There is nothing to revoke: we never signed in anywhere on your behalf. We only ever read the archive — the files are never changed, moved or deleted, and we keep no copy of the archive itself.
-
-Which means it stays where you put it after the move, on a disk or in a folder of your files, and it is worth remembering what it is: a complete, unencrypted copy of everything the company handed over. Keep it somewhere you would be happy keeping your photos, or delete it once you are satisfied the move is done.
 
 ## Questions people ask {#questions}
 

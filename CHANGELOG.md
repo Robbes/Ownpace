@@ -18,6 +18,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   not be reached. And a person's report said *The file is in English.* beside every download.
   It says once, under its title, *What you download is in English.* That line is for a reader
   of Dutch.
+- **The Box and export-archive guides start with what you need** (0189 T19). The last two guides
+  open with the same five short parts as the others. Box has no button, so its guide says first
+  that an app is needed, which a Box administrator authorises, and which four things you then
+  fill in. The export-archive guide says first how Google's photos come along: the tick box in
+  *Start a migration*, what to press at Google, and where to put the export.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

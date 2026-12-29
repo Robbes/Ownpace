@@ -1,21 +1,70 @@
 # Exportarchief — een Google Takeout of een Apple-export
 
+Wilt u de foto's van Google meenemen? Dan staat wat u nodig hebt in de eerste vijf delen. Daarna volgt de rest, ook over de export van Apple.
+
+## Wat u nodig hebt {#before}
+
+Google Foto's verbindt u niet. Google laat andere apps alleen de foto's lezen die ze zelf uploadden. Wel maakt Google een kopie voor uzelf, een Takeout. Die leest Ownpace.
+
+- Het Google-account met de foto's.
+- Een nieuw account met bestanden: een Nextcloud, of een account via WebDAV.
+- Daar ruimte voor de export zelf, naast de foto's.
+- Een paar dagen geduld.
+
+Een wachtwoord geeft u ons hiervoor niet.
+
+## Wat u aanklikt {#press}
+
+1. Druk op **Migratie starten**, en vink **Google** aan.
+2. Vink bij **Wat wilt u migreren?** **Foto's: uit een Takeout-export** aan.
+3. Kies bij **Waar gaat het naartoe?** het account voor de foto's.
+4. Rond de stappen af. De migratie wacht nu op de export.
+5. Is de export binnen? Zet de zip-bestanden in de map Takeout, bovenaan in de bestanden van dat account.
+6. Open de migratie en druk op **Controleer en start**.
+
+Die telt eerst wat er in de export zit, voordat er iets wordt gekopieerd.
+
+## Wat u bij Google ziet {#at-the-provider}
+
+U vraagt de export aan op takeout.google.com. De knoppen staan hier in het Engels.
+
+1. Druk op **Deselect all**, en vink alleen **Google Photos** aan.
+2. Druk op **All photo albums included**, en vink **Trash** uit.
+3. Kies **Export once**, en de grootste bestandsgrootte.
+4. Druk op **Create export**.
+
+Google mailt u als de export klaar is. Dat duurt minuten tot dagen. Download hem meteen, want de link verloopt. [Aanvragen](#takeout-request) zegt meer.
+
+## Als het niet lukt {#if-it-fails}
+
+- De link in de mail is verlopen. Vraag de export opnieuw aan.
+- De download is een tgz-bestand. Ownpace leest zip. Vraag Google om zip.
+- Er ontbreekt een deel. Ownpace zegt welk, en kopieert dan niets. Ontbreekt het laatste deel, dan ziet Ownpace dat niet. Tel de bestanden dus na tegen de downloadpagina van Google.
+- Er staan twee exports in de map. Dat wordt geweigerd.
+- Het aantal is hoger dan in Google Foto's. [Wat er meegaat](#what-moves) zegt waarom.
+
+Komt u er niet uit? Druk in het menu op **Een probleem melden**.
+
+## Stoppen {#leaving}
+
+Er is niets in te trekken. Ownpace meldde zich nergens voor u aan. Het leest de export alleen, en bewaart er geen kopie van.
+
+De zip-bestanden blijven staan waar u ze neerzette. Ze zijn een volledige, onversleutelde kopie van uw foto's. Verwijder ze zelf, als u zeker weet dat alles is aangekomen.
+
+## Verbinden {#connect}
+
 Sommige van uw gegevens kunt u niet migreren door een account te verbinden, omdat het bedrijf dat ze bewaart geen enkele manier biedt waarop een ander programma ze kan lezen. **Google Foto's** en **iCloud Drive** zijn de twee die het meest uitmaken: er is geen sleutel die u ons kunt geven om ze te openen.
 
 Wat beide bedrijven wel bieden, is een kopie voor **uzelf**. U vraagt erom, zij maken een download klaar, en een paar dagen later hebt u uw foto's en bestanden als gewone bestanden. Deze handleiding gaat over het krijgen van die download, over hoe u ons ernaar wijst, en over wat er gebeurt als u hem migreert.
 
 Een export is een **momentopname**. Hij bevat alles tot de dag waarop hij werd klaargemaakt en niets daarna, en dat is goed om te weten voordat u begint: maak de export als u klaar bent om te migreren, niet maanden van tevoren.
 
-## Wat u nodig hebt {#before}
-
-Twee dingen, en geen van beide is een wachtwoord:
+Wij hebben twee dingen van u nodig, en geen van beide is een wachtwoord:
 
 - **Welke export**: Google Takeout, of Apple Data & Privacy. Daaraan zien wij hoe we hem moeten lezen: de twee zijn vanbinnen heel anders ingedeeld, en aan de bestanden zelf is het niet te zien.
 - **Waar het archief staat**: de `.zip` die u downloadde, de map waarin u de delen zette, of de map waarin u hem uitpakte. Een download in meerdere delen: een van de delen, of de map waarin ze staan, en wij lezen ze allemaal. Die map mag in de Nextcloud- of WebDAV-bestanden staan waar u naartoe migreert: zie [Uw export in uw eigen Nextcloud](#own-nextcloud).
 
 Meer is het niet. Wij melden ons hiervoor nergens namens u aan, dus er is geen account om te verbinden en achteraf niets om in te trekken.
-
-## Verbinden {#connect}
 
 De sites van Google en Apple tonen hun knoppen in de taal van uw account; hieronder staan ze met hun Engelse namen.
 
@@ -104,6 +153,8 @@ De map mag de `.zip`-delen bevatten of wat ze uitgepakt opleveren: allebei werkt
 
 ### Op een eigen appliance: de pagina Accounts {#archive}
 
+Vraagt u de foto's van Google aan voor een migratie? Begin dan bij [Wat u aanklikt](#press).
+
 Op een eigen appliance biedt de pagina **Accounts** het aan: druk op **Account toevoegen**, open **Meer manieren om te verbinden** en kies **Exportarchief**. Die vraagt drie dingen, en een vierde voor de export van Apple:
 
 - **Welke export**: Google Takeout, of Apple Data & Privacy (Experimenteel).
@@ -171,12 +222,6 @@ De migratie opnieuw draaien met hetzelfde archief **verandert niets**: elk besta
 Kunnen we het archief niet openen, dan zeggen we dat en waarom: meestal omdat de download onvolledig is, of een deel nooit afkwam, of een deel in de reeks ontbreekt, of het bestand een `.tgz` is en geen `.zip`. Wij lezen `.zip`: vraag Google om dat formaat, of pak de `.tgz` uit en wijs ons de map aan.
 
 **We zeggen nooit dat een archief leeg is als we het in werkelijkheid niet konden lezen.** Dat zijn twee verschillende antwoorden, en u hebt recht op het ware.
-
-## Stoppen {#leaving}
-
-Er is niets in te trekken: we hebben ons nergens namens u aangemeld. We lezen het archief alleen: de bestanden worden nooit gewijzigd, verplaatst of verwijderd, en we houden geen kopie van het archief zelf.
-
-Het blijft dus na de migratie staan waar u het neerzette, op een schijf of in een map van uw bestanden, en het is goed om te onthouden wat het is: een volledige, onversleutelde kopie van alles wat het bedrijf u gaf. Bewaar het ergens waar u ook uw foto's zou bewaren, of verwijder het als u zeker weet dat de migratie klaar is.
 
 ## Vragen die mensen stellen {#questions}
 

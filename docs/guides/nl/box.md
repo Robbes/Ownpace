@@ -1,16 +1,69 @@
 # Box — bestanden, via een app die u zelf maakt
 
+Verbindt u één Box-account? Dan staat wat u nodig hebt in de eerste vijf delen. Daarna volgt de rest.
+
+## Wat u nodig hebt {#before}
+
+Box heeft geen knop om toestemming te geven. Er is daarom één keer een app nodig, die een Box-beheerder van uw organisatie toestaat. Maakt u die zelf? [Verbinden](#connect) zegt hoe, in drie stappen.
+
+Daarna hebt u vier dingen nodig:
+
+- Het adres van het Box-account.
+- Het gebruikers-ID van dat account. Dat is een getal, geen e-mailadres.
+- De Client ID van de app.
+- Het Client Secret van de app.
+
+Een link kan niet om een Box-account vragen. Ook het account van iemand anders vult u zelf in.
+
+## Wat u aanklikt {#press}
+
+1. Ga naar **Accounts** en druk op **Account toevoegen**.
+2. Kies **Bronnen**. Open **Meer manieren om te verbinden**, en kies de kaart **Box**.
+3. Vul onder **Gebruikersnaam** het adres van het account in.
+4. Vul onder **Box-gebruikers-ID (numeriek)** het getal in.
+5. Vul **Client-ID (applicatie-ID)** en **Clientsecret** in.
+6. Druk op **Toevoegen en testen**.
+
+De test haalt één lijst op, en leest alleen.
+
+Start u een migratie? Vink daar **Box** aan. De vakken zijn dezelfde, en de knop heet **Aanmelding controleren**.
+
+## Wat u bij Box ziet {#at-the-provider}
+
+Niets. Er opent geen venster bij Box, en niemand meldt zich daar aan. De toestemming is die van de beheerder, die de app één keer toestond.
+
+Ownpace leest alleen. De app krijgt in stap 1 alleen het recht om te lezen. Ownpace kan daarom niets in uw Box wijzigen of verwijderen.
+
+## Als het niet lukt {#if-it-fails}
+
+De test zegt wat Box antwoordde. Kijk welk woord erin staat.
+
+- Er staat unauthorized_client. De app is dan niet toegestaan, of zijn rechten zijn daarna veranderd. Een Box-beheerder staat hem toe. [Stap 2](#authorize) zegt hoe.
+- Er staat invalid_client. De Client ID of het Client Secret klopt dan niet. Kopieer ze opnieuw uit de app.
+- Er staat invalid_grant. Het gebruikers-ID klopt dan niet. Het moet het getal zijn. [Stap 3](#user-id) zegt waar het staat.
+- Er komt geen antwoord. De test wacht twintig seconden en zegt het dan. Probeer het opnieuw.
+
+Komt u er niet uit? Druk in het menu op **Een probleem melden**.
+
+## Stoppen {#leaving}
+
+Een Box-beheerder haalt de app weg waar hij werd toegestaan. Dat is in de Admin Console van Box, onder **Apps**, in de **Custom Apps Manager**. Ownpace kan het account dan niet meer lezen.
+
+Verwijder het account ook op de pagina **Accounts**. Dan bewaart Ownpace de aanmelding niet langer.
+
+Wie de app in de Developer Console verwijdert, beëindigt zijn toegang voorgoed.
+
+## Verbinden {#connect}
+
 Een Box-migratie meldt zich aan met **uw eigen Box-platformapp** via de **Client Credentials Grant**: een client-ID en clientsecret, plus het numerieke **gebruikers-ID** van het account dat u migreert (één account per migratie).
 
 **Waarom geen refresh-token, anders dan bij Google en Dropbox:** Box vernieuwt refresh-tokens bij elk gebruik. Elke vernieuwing geeft een nieuw token en maakt het net gebruikte ongeldig. Deze dienst bewaart inloggegevens één keer, versleuteld, en schrijft ze nooit terug, dus een bewaard Box-refresh-token zou precies één ronde werken en de tweede breken. De Client Credentials Grant heeft geen wisselende toestand, en daarom is dit de vorm waar deze verbinding niet van afwijkt.
 
-## Wat u nodig hebt {#before}
+Voor de drie stappen hieronder is dit nodig:
 
 - Toegang tot de [Box Developer Console](https://app.box.com/developers/console), om de app te maken.
 - Een **Box-beheerder** van de organisatie, die de app één keer toestaat.
 - Het numerieke gebruikers-ID van het account dat u migreert, dat een beheerder kan opzoeken.
-
-## Verbinden {#connect}
 
 De schermen van Box staan hieronder met hun Engelse namen.
 
@@ -35,6 +88,8 @@ CCG-apps moeten door een beheerder van de organisatie zijn goedgekeurd voordat e
 De derde waarde is het **numerieke** gebruikers-ID van het account dat u migreert: Admin Console → Users & Groups → de gebruiker → het ID in de URL of in de gegevens van de gebruiker. Geen e-mailadres: het veld neemt het getal, en het token leest dan precies de bestanden van dat account.
 
 ### 4. Vul het in {#box}
+
+Verbindt u dit account voor het eerst? Begin dan bij [Wat u aanklikt](#press).
 
 Vink bij **Welk account verlaat of migreert u?** **Box** aan. Bij **Uw accounts verbinden** vraagt het formulier alles: het adres van het account onder **Gebruikersnaam**, het getal uit stap 3 onder **Box-gebruikers-ID (numeriek)**, en de twee waarden uit stap 1 onder **Client-ID (applicatie-ID)** en **Clientsecret**; het geheim wordt versleuteld bewaard. **Aanmelding controleren** haalt één keer een lijst op, alleen lezend, via precies wat een ronde zou opbouwen.
 
@@ -62,7 +117,3 @@ Geen van beide is een fout om te herstellen: het is het bewaarbeleid van de klan
 ## Als de test iets meldt {#when-test-says}
 
 - **`unauthorized_client`**: de app is niet toegestaan in de organisatie, of de scopes zijn sindsdien veranderd. De weigering noemt de **Custom Apps Manager**, omdat de foutmelding van Box dat niet doet: zie [stap 2](#authorize).
-
-## Stoppen {#leaving}
-
-Een Box-beheerder haalt de app weg waar hij werd toegestaan, in **Admin Console → Apps → Custom Apps Manager**. Wie de app in de Developer Console verwijdert, beëindigt zijn toegang voorgoed.
