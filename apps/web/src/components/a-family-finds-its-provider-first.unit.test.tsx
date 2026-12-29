@@ -37,6 +37,11 @@ import { MemoryRouter } from 'react-router';
 import { DISCOVERY_DOMAINS } from '@openmig/shared';
 
 const { list, accounts } = vi.hoisted(() => ({ list: vi.fn(), accounts: vi.fn() }));
+const edition = vi.hoisted(() => ({ selfhost: false }));
+vi.mock('../services/edition.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/edition.ts')>()),
+  isSelfHost: () => edition.selfhost,
+}));
 vi.mock('../services/mapping-service', () => ({
   mappingApi: {},
   connectionsApi: { list },
@@ -85,6 +90,7 @@ beforeEach(() => {
   globalThis.localStorage.clear();
   list.mockReset().mockResolvedValue([]);
   accounts.mockReset().mockResolvedValue({});
+  edition.selfhost = false;
 });
 afterEach(cleanup);
 
@@ -246,6 +252,13 @@ describe('Add an account asks which account this is', () => {
     // The two cards that do read them are under the fold.
     fireEvent.click(fold(locale));
     expect(cards()).toEqual(expect.arrayContaining(['gmail', 'google-drive']));
+  });
+
+  it('an appliance is not asked, since it has no such answer, and the card names the three it reads', async () => {
+    edition.selfhost = true;
+    await open('en');
+    expect(card('google')).toHaveTextContent(WITHOUT.en);
+    expect(accounts).not.toHaveBeenCalled();
   });
 
   it('the other side starts with its fold closed', async () => {

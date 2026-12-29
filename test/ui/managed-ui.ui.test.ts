@@ -9648,6 +9648,7 @@ describe('the answer after the provider’s window, on a phone, in Dutch (0189 T
     const added: Record<string, unknown> = {
       'GET /api/connections': { connections: [] },
       'GET /api/provider-clients': { google: 'deployment', dropbox: 'deployment', microsoft: 'deployment' },
+      'GET /api/provider-accounts': {},
       'POST /api/migrations/google/authorize': new FromBody(() => {
         const state = `press-${(presses += 1)}`;
         return { url: api.consentUrl({ clientId: 'ui-smoke', scope: 'openid', redirectUri, state, loginHint: ACCOUNT }), redirectUri };
@@ -9917,6 +9918,7 @@ describe('three traps on the Accounts page, on a phone, in Dutch (0189 T12)', ()
     let adds = 0;
     const added: Record<string, unknown> = {
       'GET /api/provider-clients': { google: 'deployment', dropbox: 'deployment', microsoft: 'deployment' },
+      'GET /api/provider-accounts': {},
       [ADD]: new FromBody((sent) => {
         adds += 1;
         const works = (sent as { values: Record<string, string> }).values.password === 'an-app-password';
@@ -11293,6 +11295,7 @@ describe('boxes a phone can fill, in Dutch (0189 T11)', () => {
   const added: Record<string, unknown> = {
     'GET /api/connections': { connections: [] },
     'GET /api/provider-clients': { google: 'deployment', dropbox: 'deployment', microsoft: 'deployment' },
+    'GET /api/provider-accounts': {},
   };
   const letters = (box: Locator): Promise<number> => box.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   /** *Add an account* with the card for any mail provider picked: a host, a port, an address and a password. */

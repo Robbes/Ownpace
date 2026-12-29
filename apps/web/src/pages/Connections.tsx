@@ -964,11 +964,12 @@ const AddConnection: React.FC<{
     if (added.current) startOver();
     onClose();
   };
-  // The read the Google form makes too, under the same key.
+  // The read the Google form makes too, under the same key. An appliance has
+  // no such answer to give.
   const { data: providerAccounts } = useQuery({
     queryKey: ['provider-accounts'],
     queryFn: providerAccountsApi.get,
-    enabled: open,
+    enabled: open && !isSelfHost(),
   });
 
   // Mounted while closed, so what was typed is still here at the next opening.
