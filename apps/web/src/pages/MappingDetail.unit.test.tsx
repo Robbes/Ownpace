@@ -10,7 +10,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { AxiosError } from 'axios';
@@ -21,6 +21,7 @@ import { LocaleProvider } from '../i18n/index.tsx';
 const {
   mappingApiGet,
   mappingRenameMock,
+  mappingPauseMock,
   mappingVisitMock,
   mappingCopyEverythingMock,
   mappingDiscoveryMock,
@@ -37,6 +38,7 @@ const {
   applyHereMock: vi.fn(),
   mappingApiGet: vi.fn(),
   mappingRenameMock: vi.fn(),
+  mappingPauseMock: vi.fn(),
   mappingVisitMock: vi.fn(),
   mappingCopyEverythingMock: vi.fn(),
   mappingDiscoveryMock: vi.fn(),
@@ -53,6 +55,7 @@ vi.mock('../services/mapping-service', () => ({
     get: mappingApiGet,
     getDiscovery: mappingDiscoveryMock,
     rename: mappingRenameMock,
+    pause: mappingPauseMock,
     recordVisit: mappingVisitMock,
     copyEverything: mappingCopyEverythingMock,
   },
@@ -939,6 +942,86 @@ describe('Pause, where a pause is possible (0128)', () => {
     const why = screen.getByText(STRINGS.en['mappings.action.pause.why']);
     expect(why.closest('details')).not.toBeNull();
     expect(why).not.toBeVisible();
+  });
+
+  // A PRESS THAT SAYS WHAT IT DID, AND KEEPS THE KEYBOARD (workplan 0189 T17,
+  // finding F35). Pause went pale and lost focus, and then took itself away:
+  // focus fell to the top of the page, and only a chip changed its word.
+  describe('after the press (0189 T17, F35)', () => {
+    const PAUSED = 'Paused. Nothing is copied until you start again. What was copied stays.';
+
+    it('keeps focus while it works, and a second press asks nothing', async () => {
+      mappingApiGet.mockResolvedValue(aMapping({ status: 'active' }));
+      mappingPauseMock.mockReturnValue(new Promise(() => undefined));
+      renderHub();
+
+      const pause = await screen.findByRole('button', { name: /^Pause/ });
+      pause.focus();
+      fireEvent.click(pause);
+      await waitFor(() => expect(pause).toHaveAttribute('aria-disabled', 'true'));
+      // Not `disabled`: a browser takes focus from a button that is.
+      expect(pause).toBeEnabled();
+      expect(pause).toHaveFocus();
+      fireEvent.click(pause);
+      expect(mappingPauseMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('says that it is paused and what that means, and the line takes focus where the button went', async () => {
+      mappingApiGet.mockResolvedValue(aMapping({ status: 'active' }));
+      // From the press on, the page reads a paused migration.
+      mappingPauseMock.mockImplementation(async () => {
+        mappingApiGet.mockResolvedValue(aMapping({ status: 'paused' }));
+      });
+      renderHub();
+
+      // Nothing says so before the press: a migration that was paused earlier has its own lines.
+      const pause = await screen.findByRole('button', { name: /^Pause/ });
+      expect(screen.queryByText(PAUSED)).toBeNull();
+      pause.focus();
+      fireEvent.click(pause);
+
+      const line = await screen.findByText(PAUSED);
+      expect(line).toHaveAttribute('role', 'status');
+      await waitFor(() => expect(screen.queryByRole('button', { name: /^Pause/ })).toBeNull());
+      await waitFor(() => expect(line).toHaveFocus());
+      // What it offers now stands where the button stood.
+      expect(screen.getByRole('link', { name: STRINGS.en['mappings.action.reviewAndStart'] })).toBeInTheDocument();
+    });
+
+    it('takes no focus from somebody who went on before it landed', async () => {
+      mappingApiGet.mockResolvedValue(aMapping({ status: 'active' }));
+      let land: () => void = () => undefined;
+      mappingPauseMock.mockReturnValue(
+        new Promise<void>((resolve) => {
+          land = () => {
+            mappingApiGet.mockResolvedValue(aMapping({ status: 'paused' }));
+            resolve();
+          };
+        }),
+      );
+      renderHub();
+
+      fireEvent.click(await screen.findByRole('button', { name: /^Pause/ }));
+      const elsewhere = screen.getAllByRole('link')[0]!;
+      elsewhere.focus();
+      await act(async () => land());
+      await screen.findByText(PAUSED);
+      expect(elsewhere).toHaveFocus();
+    });
+
+    it('a refused pause is an alert, and the button keeps the keyboard', async () => {
+      mappingApiGet.mockResolvedValue(aMapping({ status: 'active' }));
+      mappingPauseMock.mockRejectedValue(new Error('The service could not be reached.'));
+      renderHub();
+
+      const pause = await screen.findByRole('button', { name: /^Pause/ });
+      pause.focus();
+      fireEvent.click(pause);
+      const refusal = await screen.findByRole('alert');
+      expect(refusal).not.toBeEmptyDOMElement();
+      expect(screen.getByRole('button', { name: /^Pause/ })).toHaveFocus();
+      expect(screen.queryByText(PAUSED)).toBeNull();
+    });
   });
 
   it('is not offered in the continuous lane, where no update brings a migration back before its cutover', async () => {
