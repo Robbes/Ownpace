@@ -20,6 +20,20 @@
  * peak's are (`occupancy_peak`, managed 0015), so the floor and what was used
  * are measured over the same month.
  *
+ * ## A month in which nothing runs
+ *
+ * The owner, 2026-12-29, asked whether a plan somebody picked should cost
+ * nothing in a month in which no migration runs, as what was copied does
+ * since that day (workplan 0189 T21): *"a chosen plan, when for a year.
+ * continues during that period."* So a pick rests in such a month, the one it
+ * is made in included, and counts from the first migration that starts. It
+ * does not rest in the twelve months of a year paid ahead, as far as that
+ * year's plan reaches: the year was bought for it, and it runs for that year
+ * (`yearTierFor`, year-credit.ts).
+ *
+ * The floor therefore has two readings, `now` and `quiet`, and `pickFor` says
+ * which one counts for a month as it was measured.
+ *
  * ## A pick is a yes
  *
  * Picking is the person's own yes (*Amendment 2026-10-03*), so a pick above
@@ -30,8 +44,8 @@
  *
  * ## What is offered
  *
- * Every tier above the one this month bills: picking one at or below it would
- * change nothing this month. While a lower pick waits for the next month, the
+ * Every tier above the one this month bills, and above the plan chosen while
+ * it rests: picking one at or below it would change nothing this month. While a lower pick waits for the next month, the
  * tier picked now is offered as well, to keep it. Lower: every tier below the
  * pick that stands for the next month, down to Free.
  *
@@ -64,8 +78,17 @@ export interface TierPickRow {
 
 /** The least the picks let a month bill. Null is no floor: what was used decides. */
 export interface PickedFloor {
-  /** This month: the pick standing when it began, or a higher one made since. */
+  /**
+   * This month, once a migration held a path in it: the pick standing when it
+   * began, or a higher one made since. It is also the plan chosen, whether or
+   * not it counts this month.
+   */
   readonly now: ManagedTier | null;
+  /**
+   * This month, while no migration held a path in it: what a year paid ahead
+   * keeps of `now` (`keptForAYear`), and nothing without one.
+   */
+  readonly quiet: ManagedTier | null;
   /** The next month, as it stands: the latest pick. */
   readonly next: ManagedTier | null;
   /** When the next month begins, UTC. */
@@ -89,10 +112,24 @@ export function nextMonthStartOf(at: Date): Date {
 }
 
 /**
- * The least the month that `at` falls in bills by the picks made up to `at`,
- * and the least the next month will, as things stand.
+ * What a year paid ahead keeps running of a pick, a migration or none: the
+ * pick, no higher than the plan the year was bought for. Null without either.
  */
-export function pickedFloorOf(picks: ReadonlyArray<TierPickRow>, at: Date): PickedFloor {
+export function keptForAYear(pick: ManagedTier | null, yearTier: ManagedTier | null): ManagedTier | null {
+  return floorAt(Math.min(pick ? placeOf(pick.id) : 0, yearTier ? placeOf(yearTier.id) : 0));
+}
+
+/**
+ * The least the month that `at` falls in bills by the picks made up to `at`,
+ * and the least the next month will, as things stand. `yearTier` is the plan
+ * a year paid ahead was bought for, when the month is one of its twelve
+ * (`yearTierFor`); null for no year.
+ */
+export function pickedFloorOf(
+  picks: ReadonlyArray<TierPickRow>,
+  at: Date,
+  yearTier: ManagedTier | null = null,
+): PickedFloor {
   const monthStart = monthStartOf(at).getTime();
   let standing = 0; // the pick standing when the month began: none until a pick
   let since = 0; // the highest pick made during the month
@@ -106,7 +143,19 @@ export function pickedFloorOf(picks: ReadonlyArray<TierPickRow>, at: Date): Pick
     else since = Math.max(since, place);
     latest = place;
   }
-  return { now: floorAt(Math.max(standing, since)), next: floorAt(latest), nextFrom: nextMonthStartOf(at) };
+  const now = floorAt(Math.max(standing, since));
+  return { now, quiet: keptForAYear(now, yearTier), next: floorAt(latest), nextFrom: nextMonthStartOf(at) };
+}
+
+/**
+ * The pick that counts for a month as it was measured: `now` once a migration
+ * held a path in it, `quiet` while none did.
+ */
+export function pickFor(
+  floor: { readonly now: ManagedTier | null; readonly quiet: ManagedTier | null },
+  peakPaths: number,
+): ManagedTier | null {
+  return peakPaths > 0 ? floor.now : floor.quiet;
 }
 
 /** What a person may pick now. */
@@ -117,14 +166,19 @@ export interface PickOffers {
   readonly lower: readonly ManagedTier[];
 }
 
-/** The picks offered, from the tier this month bills and the floor the picks make. */
+/**
+ * The picks offered, from the tier this month bills and the floor the picks
+ * make. A raise starts above the higher of the two: while a pick rests, the
+ * month bills less than the plan chosen, and a tier at or below that plan is
+ * no raise.
+ */
 export function pickOffers(billed: ManagedTier, floor: PickedFloor): PickOffers {
-  const billedPlace = placeOf(billed.id);
   const nowPlace = floor.now ? placeOf(floor.now.id) : 0;
+  const above = Math.max(placeOf(billed.id), nowPlace);
   const nextPlace = floor.next ? placeOf(floor.next.id) : 0;
   const keep = nextPlace < nowPlace ? nowPlace : -1;
   return {
-    raise: MANAGED_TIERS.filter((_, place) => place > billedPlace || place === keep),
+    raise: MANAGED_TIERS.filter((_, place) => place > above || place === keep),
     lower: MANAGED_TIERS.filter((_, place) => place < nextPlace),
   };
 }

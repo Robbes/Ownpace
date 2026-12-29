@@ -673,7 +673,7 @@ const WhatMoved: React.FC<{ usage: UsageResponse }> = ({ usage }) => {
  */
 const TierPanel: React.FC<{ usage: UsageResponse }> = ({ usage }) => {
   const t = useT();
-  const { currency, dateTime, number } = useFormatters();
+  const { currency, dateTime, number, month: monthWords } = useFormatters();
   const tier = shownTier(usage);
   const size = (gb: number) => sizeOf(gb, number);
   const capped = usage.holds && usage.billed.beyond.length > 0;
@@ -684,6 +684,14 @@ const TierPanel: React.FC<{ usage: UsageResponse }> = ({ usage }) => {
   // Alpha, where nothing is billed and nothing is said about paying.
   const bringsBack = usage.holds ? (usage.aPathBringsBack ?? null) : null;
   const billsAPaidPlan = usage.holds && tier !== null && !isFreeTier(tier);
+  // A PLAN SOMEBODY PICKED RESTS IN SUCH A MONTH TOO, UNLESS IT IS FOR A YEAR
+  // (the owner, 2026-12-29: *"a chosen plan, when for a year. continues during
+  // that period."*). `kept` is the pick a year keeps billing. Where there is
+  // one, a month in which nothing runs does not cost nothing, so the sentence
+  // on how paying stops gives way to it.
+  const picked = usage.holds && usage.billed.picked === true;
+  const kept = usage.holds ? (usage.pickForAYear ?? null) : null;
+  const quiet = usage.evidence.peakPaths === 0;
   return (
     <div className="mt-6 p-4 bg-gray-50 rounded-lg">
       <h3 className="font-medium text-gray-900 mb-3">{t(usage.holds ? 'billing.monthBills' : 'billing.yourTier')}</h3>
@@ -710,26 +718,14 @@ const TierPanel: React.FC<{ usage: UsageResponse }> = ({ usage }) => {
               })}
             </p>
           )}
-          {usage.holds && usage.billed.picked ? (
-            // A tier the person picked is above what was used (0157 T6). It
-            // bills in a month in which nothing runs too: lowering it is theirs.
-            <>
+          {picked ? (
+            // A tier the person picked is above what was used (0157 T6). Where a
+            // year keeps it, that is said below, and it says more.
+            kept?.id === tier.id ? null : (
               <p className="text-sm text-gray-600">{t('billing.tierPicked', { tier: tierName(t, tier) })}</p>
-              {usage.evidence.peakPaths === 0 && (
-                <p className="text-sm text-gray-600">{t('billing.tierPicked.alsoQuiet')}</p>
-              )}
-            </>
+            )
           ) : bringsBack ? (
-            <>
-              <p className="text-sm text-gray-600">{t('billing.tierQuiet')}</p>
-              <p className="text-sm text-gray-600">
-                {t('billing.tierQuiet.back', {
-                  moved: size(usage.evidence.gbMoved),
-                  tier: tierName(t, bringsBack),
-                  monthly: currency(bringsBack.monthlyCents, 'EUR'),
-                })}
-              </p>
-            </>
+            <p className="text-sm text-gray-600">{t('billing.tierQuiet')}</p>
           ) : capped ? (
             usage.billed.beyond.map((why) => (
               <p key={why} className="text-sm text-gray-600">
@@ -754,6 +750,20 @@ const TierPanel: React.FC<{ usage: UsageResponse }> = ({ usage }) => {
                   : t('billing.tierDecidedByBoth')}
             </p>
           )}
+          {kept && (
+            <p className="text-sm text-gray-600">
+              {t('billing.pickForAYear', { month: monthWords(kept.to), tier: tierName(t, kept) })}
+            </p>
+          )}
+          {bringsBack && (
+            <p className="text-sm text-gray-600">
+              {t(bringsBack.by === 'picked' ? 'billing.tierQuiet.backPicked' : 'billing.tierQuiet.back', {
+                moved: size(usage.evidence.gbMoved),
+                tier: tierName(t, bringsBack),
+                monthly: currency(bringsBack.monthlyCents, 'EUR'),
+              })}
+            </p>
+          )}
         </div>
       ) : (
         /* Past the end of the published table. Not an error, and it
@@ -761,7 +771,7 @@ const TierPanel: React.FC<{ usage: UsageResponse }> = ({ usage }) => {
         <p className="text-sm text-gray-600">{t('billing.tierBeyondTable')}</p>
       )}
       {/* How paying stops: the page has no cancel, and this is what stops a bill. */}
-      {billsAPaidPlan && !usage.billed.picked && (
+      {billsAPaidPlan && !kept && !(picked && quiet) && (
         <p className="mt-2 text-sm text-gray-600">{t('billing.howPayingStops')}</p>
       )}
       <div className="space-y-2 mt-2 pt-2 border-t">

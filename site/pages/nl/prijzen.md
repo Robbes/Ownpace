@@ -23,14 +23,15 @@ Meer dan 12 migraties tegelijk, of meer dan 150 GB, brengt u naar Klein, en we v
 eerst.
 
 **U mag een hoger pakket kiezen.** Uw pakket wordt afgeleid van wat u migreert. U mag ook een
-hoger pakket kiezen, bijvoorbeeld Klein voor het tempo terwijl Gratis zou volstaan; dat pakket is
-dan het minste dat u betaalt.
+hoger pakket kiezen, bijvoorbeeld Klein voor het tempo terwijl Gratis zou volstaan. Dat pakket is
+dan het minste dat u betaalt in een maand waarin een migratie loopt.
 
 **Afronden verlaagt uw rekening, automatisch.** Zodra een migratie is overgestapt, telt ze
 niet meer mee en zakt het pakket vanzelf, zonder dat u erom hoeft te vragen. Start u alles
 tegelijk, dan daalt de rekening dus naarmate er dingen klaar zijn. Wij sturen u geen van
 beide kanten op. Een maand waarin geen migratie loopt, kost niets, hoeveel u eerder ook hebt
-gekopieerd. Een pakket dat u zelf koos, betaalt u wel, tot u het verlaagt.
+gekopieerd. Dat geldt ook voor een pakket dat u zelf hebt gekozen, tenzij u er een jaar vooruit
+voor hebt betaald.
 
 **Pauzeren verlaagt hem niet.** Een gepauzeerde migratie houdt haar plek vast en kan in een
 seconde verder, en dat is precies het nut ervan. Afronden is wat de plek vrijmaakt.

@@ -731,19 +731,91 @@ describe('what this month bills', () => {
     ).toBeInTheDocument();
   });
 
-  it('says of a plan the person picked that it bills in a month in which nothing runs too', async () => {
+  /**
+   * A PLAN SOMEBODY CHOSE RESTS TOO, UNLESS IT IS FOR A YEAR (the owner,
+   * 2026-12-29: *"a chosen plan, when for a year. continues during that
+   * period."*). Three months a person can be in, and what each one says.
+   */
+  const quiet = { tier: FREE, decidedBy: 'both' as const, evidence: { peakPaths: 0, peakAt: null, gbMoved: 0 }, ceilingGb: 1536 };
+  const STOPS = /Paying stops when your migrations are finished/;
+
+  it('a pick that rests: the month costs nothing, and the plan picked counts once a migration starts', async () => {
+    usageMock.mockResolvedValue({
+      ...usageFixture,
+      ...quiet,
+      billed: { tier: FREE, beyond: [], picked: false },
+      aPathBringsBack: { ...MEDIUM, by: 'picked' },
+    });
+    renderBilling();
+    expect(await screen.findByText('No migration ran this month, so this month costs nothing.')).toBeInTheDocument();
+    expect(screen.getByText(/The plan you picked counts/).textContent).toMatch(
+      /^The plan you picked counts once a migration starts\. The month then bills Medium, €\s?12\.00 a month\.$/,
+    );
+    // Not the sentence about what was copied: nothing was.
+    expect(screen.queryByText(/copied before/)).not.toBeInTheDocument();
+  });
+
+  it('a pick in a month with a migration: at least that plan, and how paying stops', async () => {
     usageMock.mockResolvedValue({
       ...usageFixture,
       tier: FREE,
       decidedBy: 'both',
-      evidence: { peakPaths: 0, peakAt: null, gbMoved: 200 },
+      evidence: { peakPaths: 1, peakAt: '2026-08-12', gbMoved: 10 },
       billed: { tier: SMALL, beyond: [], picked: true },
       ceilingGb: 500,
     });
     renderBilling();
-    expect(await screen.findByText('You picked Small, so each month you pay at least the Small price.')).toBeInTheDocument();
-    expect(screen.getByText('That holds in a month in which no migration runs too.')).toBeInTheDocument();
-    expect(screen.queryByText(/Paying stops when your migrations are finished/)).not.toBeInTheDocument();
+    expect(await screen.findByText('You picked Small. In a month in which a migration runs, you pay at least that.')).toBeInTheDocument();
+    expect(screen.getByText(STOPS)).toBeInTheDocument();
+  });
+
+  it('a pick with a year paid ahead: at least that plan through the year, running or not', async () => {
+    usageMock.mockResolvedValue({
+      ...usageFixture,
+      ...quiet,
+      billed: { tier: MEDIUM, beyond: [], picked: true },
+      pickForAYear: { id: 'medium', name: 'Medium', to: '2027-09' },
+    });
+    renderBilling();
+    expect(
+      await screen.findByText(
+        'Your year runs through September 2027. Until then you pay at least Medium, also in a month in which no migration runs.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(STOPS)).not.toBeInTheDocument();
+    expect(screen.queryByText(/costs nothing/)).not.toBeInTheDocument();
+  });
+
+  it('says the year where what was used decides the month too: a quiet month after it does not cost nothing', async () => {
+    usageMock.mockResolvedValue({
+      ...usageFixture,
+      evidence: { peakPaths: 4, peakAt: '2026-08-12', gbMoved: 900 },
+      billed: { tier: MEDIUM, beyond: [], picked: false },
+      pickForAYear: { id: 'small', name: 'Small', to: '2027-09' },
+    });
+    renderBilling();
+    expect(await screen.findByText('Set by how much data has been moved.')).toBeInTheDocument();
+    expect(screen.getByText(/Until then you pay at least Small, also in a month in which no migration runs\./)).toBeInTheDocument();
+    expect(screen.queryByText(STOPS)).not.toBeInTheDocument();
+  });
+
+  it('says a pick that rests, and one a year keeps, in Dutch', async () => {
+    usageMock.mockResolvedValue({
+      ...usageFixture,
+      ...quiet,
+      billed: { tier: SMALL, beyond: [], picked: true },
+      aPathBringsBack: { ...MEDIUM, by: 'picked' },
+      pickForAYear: { id: 'small', name: 'Small', to: '2027-09' },
+    });
+    renderBillingInDutch();
+    expect(
+      await screen.findByText(
+        'Uw jaar loopt tot en met september 2027. Tot die tijd betaalt u als basis Klein, ook in een maand waarin geen migratie loopt.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Het pakket dat u hebt gekozen/).textContent).toMatch(
+      /^Het pakket dat u hebt gekozen, telt zodra een migratie start\. De maand kost dan Middel, €\s?12,00 per maand\.$/,
+    );
   });
 
   it('says none of it on Free with nothing to bring back, or during the alpha', async () => {

@@ -21,10 +21,10 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
-import { pgliteDriver, runMigrations } from '@openmig/ledger';
+import { pgliteDriver, runMigrations, withTenant } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
-import { runManagedMigrations, MANAGED_TIERS } from '@openmig/managed';
-import { BYTES_PER_GB } from '@openmig/shared';
+import { runManagedMigrations, MANAGED_TIERS, addMonths, recordYear } from '@openmig/managed';
+import { BYTES_PER_GB, type TenantId } from '@openmig/shared';
 
 const TENANT = '0109fb00-e29b-41d4-a716-446655440001';
 const GB = BYTES_PER_GB;
@@ -101,6 +101,8 @@ beforeEach(async () => {
   await owner('DELETE FROM data_allowance');
   await owner('DELETE FROM bytes_moved');
   await owner('DELETE FROM occupancy_peak');
+  await owner('DELETE FROM tier_pick');
+  await owner('DELETE FROM invoice');
 });
 
 afterEach(() => {
@@ -197,6 +199,105 @@ describe('what this month bills', () => {
     const res = await request(app).get('/api/billing/usage');
     expect(res.body.billed.tier.id).toBe('free');
     expect(res.body.aPathBringsBack).toBeNull();
+  });
+
+  /**
+   * A PLAN SOMEBODY CHOSE RESTS TOO, UNLESS IT IS FOR A YEAR (the owner,
+   * 2026-12-29: *"a chosen plan, when for a year. continues during that
+   * period."*; ADR-0014). Until then a pick billed every month until somebody
+   * lowered it, nothing running or not: the bill that does not stop, by
+   * another door.
+   */
+  const now = new Date();
+  /** The tenth of the month before this one, UTC: a pick standing when this month began. */
+  const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 10));
+  const pickedOn = (tierId: string, at: Date) =>
+    owner(`INSERT INTO tier_pick (tenant_id, tier_id, price_eur, picked_by, picked_at) VALUES ($1, $2, $3, 'earlier', $4)`, [
+      TENANT,
+      tierId,
+      MANAGED_TIERS.find((t) => t.id === tierId)!.monthlyCents / 100,
+      at.toISOString(),
+    ]);
+  /** A year paid ahead, ordered at `at`, as the Billing page records one. */
+  const aYearOf = (tierId: string, at: Date) => {
+    const tier = MANAGED_TIERS.find((t) => t.id === tierId)!;
+    return withTenant(driver, TENANT, (db) =>
+      recordYear(db, TENANT as TenantId, { tier, cents: tier.annualCents, priceFrom: 'list' }, at, 'en'),
+    );
+  };
+
+  it('lets a pick from an earlier month rest while nothing runs, and says a start brings it back', async () => {
+    await yes('tier', 'medium');
+    await pickedOn('medium', lastMonth);
+    const res = await request(app).get('/api/billing/usage');
+    expect(res.status).toBe(200);
+    expect(res.body.billed).toEqual({
+      tier: expect.objectContaining({ id: 'free' }),
+      beyond: [],
+      picked: false,
+    });
+    // No year keeps it.
+    expect(res.body.pickForAYear).toBeNull();
+    // Announced before it happens, and as what it is: the plan chosen, not what was copied.
+    expect(res.body.aPathBringsBack).toEqual(expect.objectContaining({ id: 'medium', by: 'picked' }));
+  });
+
+  it('says the data where the data brings the plan back by itself', async () => {
+    await yes('tier', 'small');
+    await moved(200);
+    await pickedOn('small', lastMonth);
+    const res = await request(app).get('/api/billing/usage');
+    expect(res.body.billed.tier.id).toBe('free');
+    expect(res.body.aPathBringsBack).toEqual(expect.objectContaining({ id: 'small', by: 'data' }));
+  });
+
+  it('bills the pick again in a month with a path', async () => {
+    await yes('tier', 'medium');
+    await pickedOn('medium', lastMonth);
+    await aPathRanThisMonth();
+    const res = await request(app).get('/api/billing/usage');
+    expect(res.body.billed).toMatchObject({ tier: { id: 'medium' }, picked: true });
+    expect(res.body.aPathBringsBack).toBeNull();
+  });
+
+  it('lets a pick rest in the month it is made in too, and says that a start brings it', async () => {
+    await yes('tier', 'medium');
+    await pickedOn('medium', new Date());
+    const res = await request(app).get('/api/billing/usage');
+    expect(res.body.billed).toMatchObject({ tier: { id: 'free' }, picked: false });
+    expect(res.body.aPathBringsBack).toEqual(expect.objectContaining({ id: 'medium', by: 'picked' }));
+  });
+
+  it('keeps the pick billing through a year paid ahead for it, and says to which month', async () => {
+    await yes('tier', 'medium');
+    await pickedOn('medium', lastMonth);
+    const year = await aYearOf('medium', lastMonth);
+    const res = await request(app).get('/api/billing/usage');
+    expect(res.body.billed).toMatchObject({ tier: { id: 'medium' }, picked: true });
+    expect(res.body.pickForAYear).toEqual({ id: 'medium', name: 'Medium', to: year.halfTo });
+    expect(year.halfTo).toBe(addMonths(lastMonth.toISOString().slice(0, 7), 11));
+    expect(res.body.aPathBringsBack).toBeNull();
+  });
+
+  it('keeps no more billing than the year was bought for: a higher pick rests above it', async () => {
+    await yes('tier', 'medium');
+    await pickedOn('medium', lastMonth);
+    await aYearOf('small', lastMonth);
+    const res = await request(app).get('/api/billing/usage');
+    expect(res.body.billed).toMatchObject({ tier: { id: 'small' }, picked: true });
+    expect(res.body.pickForAYear).toMatchObject({ id: 'small' });
+    expect(res.body.aPathBringsBack).toEqual(expect.objectContaining({ id: 'medium', by: 'picked' }));
+  });
+
+  it('names the pick a year keeps where what was used decides the month too: a quiet month after it still costs that', async () => {
+    await yes('tier', 'medium');
+    await moved(1000);
+    await aPathRanThisMonth();
+    await pickedOn('small', lastMonth);
+    const year = await aYearOf('medium', lastMonth);
+    const res = await request(app).get('/api/billing/usage');
+    expect(res.body.billed).toMatchObject({ tier: { id: 'medium' }, picked: false });
+    expect(res.body.pickForAYear).toEqual({ id: 'small', name: 'Small', to: year.halfTo });
   });
 
   it('says whether the alpha is over: nothing is billed during it', async () => {

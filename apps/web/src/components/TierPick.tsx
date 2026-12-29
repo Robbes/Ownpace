@@ -5,8 +5,10 @@
  * pick higher if they see fit."*).
  *
  * A tier follows what is used, and falls by itself when less is used. A person
- * may pick a higher one, for its pace or its room: each month then bills at
- * least that tier, until they lower it. The card lists every tier above the one
+ * may pick a higher one, for its pace or its room: each month in which a
+ * migration runs then bills at least that tier, until they lower it. In a month
+ * in which none runs the pick rests, unless a year was paid ahead for it (the
+ * owner, 2026-12-29). The card lists every tier above the one
  * this month bills, each with its monthly price, its room and its pace, and
  * says the pick that stands.
  *
@@ -143,7 +145,7 @@ const PickBody: React.FC<{
   // The plan's name in the page's language (the owner, 2026-11-24: Dutch names in Dutch copy).
   const named = (plan: { readonly id: string; readonly name: string }) => tierName(t, plan);
   const { locale } = useLocale();
-  const { currency, number } = useFormatters();
+  const { currency, number, month: monthWords } = useFormatters();
   const { holds, picked, raise, lower } = offer;
   // The table is in whole euros; `currency` takes cents.
   const eur = (whole: number): string => currency(whole * 100, 'EUR');
@@ -174,6 +176,11 @@ const PickBody: React.FC<{
           {picked.next
             ? t('billing.pick.lowered', { date: nextFrom, tier: named(picked.next) })
             : t('billing.pick.loweredToNone', { date: nextFrom })}
+        </p>
+      )}
+      {holds && picked.forAYear && (
+        <p className="text-gray-900">
+          {t('billing.pickForAYear', { month: monthWords(picked.forAYear.to), tier: named(picked.forAYear) })}
         </p>
       )}
       {!holds && <p className="text-gray-600">{t('billing.pick.alpha')}</p>}
@@ -251,7 +258,13 @@ const PickBody: React.FC<{
           </ul>
         </>
       ) : (
-        <p className="text-gray-600">{t('billing.pick.top', { tier: named(offer.billed) })}</p>
+        // Nothing above is offered, so the plan chosen or the plan billed is the
+        // highest. While the pick rests, the month bills less than it.
+        <p className="text-gray-600">
+          {t('billing.pick.top', {
+            tier: named(picked.now && picked.now.monthlyEur > offer.billed.monthlyEur ? picked.now : offer.billed),
+          })}
+        </p>
       )}
 
       {holds && lower.length > 0 && (

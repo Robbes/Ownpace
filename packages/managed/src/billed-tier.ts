@@ -87,22 +87,39 @@ export function billedTierOf(
  * happens: on the Billing page while nothing runs, and at *Start* before the
  * press.
  *
+ * A plan somebody picked rests the same way, and comes back the same way (the
+ * owner, 2026-12-29; `pickedFloorOf`, tier-pick.ts): `floor.quiet` is the
+ * pick that counts while nothing runs, `floor.now` the one that counts once a
+ * migration does.
+ *
  * This is the tier both name: what the month bills once one path runs in it,
- * where that is more than it bills now. Null where a path changes nothing on
- * the data's account: a path already ran this month, the data fits what the
- * month bills anyway, or a tier the person picked already bills as much. One
- * path is asked about, so the paths axis adds nothing here: running more at
- * the same time than the tier runs is the question *Start* already asks.
+ * where that is more than it bills now. `by` says whose it is, so the page
+ * can say it: `data` where what was copied brings that tier by itself, and
+ * `picked` where only the plan chosen does. Null where a path changes
+ * nothing: a path already ran this month, or the month already bills as much.
+ * One path is asked about, so the paths axis adds nothing here: running more
+ * at the same time than the tier runs is the question *Start* already asks.
  */
+export interface BroughtBack {
+  readonly tier: ManagedTier;
+  readonly by: 'data' | 'picked';
+}
+
+/** No pick at all: what the floor is for an organisation that never picked. */
+const NO_PICK = { now: null, quiet: null } as const;
+
 export function tierAPathBringsBack(
   measured: TenantTier,
   allowance: Allowance,
-  picked: ManagedTier | null = null,
-): ManagedTier | null {
+  floor: { readonly now: ManagedTier | null; readonly quiet: ManagedTier | null } = NO_PICK,
+): BroughtBack | null {
   if (measured.evidence.peakPaths > 0) return null;
   const gb = measured.evidence.gbMoved;
   const place = (t: ManagedTier) => MANAGED_TIERS.findIndex((m) => m.id === t.id);
-  const now = billedTierOf(measured.tier, allowance, 0, gb, picked).tier;
-  const withAPath = billedTierOf(deriveTier(1, gb).tier, allowance, 1, gb, picked).tier;
-  return place(withAPath) > place(now) ? withAPath : null;
+  const now = billedTierOf(measured.tier, allowance, 0, gb, floor.quiet).tier;
+  const used = deriveTier(1, gb).tier;
+  const withAPath = billedTierOf(used, allowance, 1, gb, floor.now).tier;
+  if (place(withAPath) <= place(now)) return null;
+  const byTheData = billedTierOf(used, allowance, 1, gb, null).tier;
+  return { tier: withAPath, by: place(byTheData) >= place(withAPath) ? 'data' : 'picked' };
 }

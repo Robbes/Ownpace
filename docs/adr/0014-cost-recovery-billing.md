@@ -1,7 +1,8 @@
 # ADR-0014: Cost-recovery billing for the managed edition
 
-- **Status:** Accepted 2026-06-20; amended fourteen times and retitled once (latest 2026-12-29,
-  when a GB became 1,024 MB for the plans, as it was for every size on a screen);
+- **Status:** Accepted 2026-06-20; amended fifteen times and retitled once (latest 2026-12-29,
+  twice: a GB became 1,024 MB for the plans, as it was for every size on a screen, and a plan
+  somebody picked rests in a month in which nothing runs, unless it is for a year);
   consolidated 2026-10-03 (ADR-0051)
 - **Date:** 2026-06-20; consolidated 2026-10-03
 - **Deciders:** owner
@@ -21,9 +22,9 @@
 - **A path is one kind of thing, from one account, to one account**: mail, contacts, calendar,
   files and tasks are separate paths. Only a carried data type is a path
   (`scope_selection.included`).
-- **Plans count people, twelve paths each** (*Amendment 2026-12-06*). **Two axes, the higher
-  wins**: paths at the same time, and data moved: cumulative first copies, never the alpha's. Past Large: *talk to us*; the operator sets that room
-  (`ceiling_override`). `site/site.unit.test.ts` and
+- **Plans count people, twelve paths each. Two axes, the higher
+  wins**: paths at the same time, and data moved: cumulative first copies, never the alpha's. Past Large: *talk to us*; the
+  operator sets that room (`ceiling_override`). `site/site.unit.test.ts` and
   `packages/managed/src/tier-calculator.unit.test.ts` parse it: prices change here.
 
   | tier | people | paths at the same time | data moved | monthly | a year |
@@ -33,21 +34,22 @@
   | **Medium** | 5 | 60 | 1.5 TB | €12 | €72 |
   | **Large** | 10 | 120 | 6 TB | €40 | €240 |
 
-- **Free is free, and free means no billing**: no payment method, no invoice, no top-up; one
+- **Free means no billing**: no payment method, no invoice, no top-up; one
   pass a day outside the alpha (0157). Guard: `site/site.unit.test.ts` (*free*, never *€0*).
 - **`holdsASlot` is the slot rule**: `active`, `paused` and `continuous`
   hold a slot; `ready`, `cutover` and `done` hold none; a stop releases one only in the lane,
   whose customer is first told the bill does not stop at cutover.
-- **The month bills its peak, or a higher tier picked** (`tier-pick.ts`; invoiced in advance,
-  0111). Downgrade: automatic down to it, announced, never blocking. No setup fee.
+- **The month bills its peak, or a higher tier picked** (`tier-pick.ts`; in advance, 0111).
+  With no path: nothing, or the pick a year keeps. Downgrade: automatic, announced, never
+  blocking. No setup fee.
 - **Every step up is consented and paid for.** A path waits for the yes at activation; at the
   data ceiling, outside the alpha, new first copies wait for a move up or a top-up
   (another band for the tier's monthly, once). Without that yes, a month bills the tier it
   was on.
 - **A year is credit at six months' price**: each month takes its tier at half price, full
   after twelve months, until spent. Never refunded (withdrawal aside), never renewed; closing
-  the account ends it (*Amendment 2026-10-12*).
-- **What we tell, and will not do, are rules** (*Decision*): every price published, VAT
+  the account ends it.
+- **What we tell, and will not do, are rules**: every price published, VAT
   included; *Start* warns when the preflight will not fit; no per-GB, compute or per-path
   figure; no billing past 12 months unconfirmed. **The price pays for the work**;
   self-hosting stays free.
@@ -189,7 +191,9 @@ the 3rd and that month's invoice is still Medium. That is unavoidable under any 
 scheme; the honest handling is the invoice line, and the lower bill the month after.
 
 **Amended 2026-10-04, evening:** a person may pick a higher tier than their use needs, and the
-month bills at least that one (*Amendment 2026-10-04, evening*). As first decided:
+month bills at least that one (*Amendment 2026-10-04, evening*). **Amended 2026-12-29:** not in a
+month in which nothing runs, unless it is for a year (*Amendment 2026-12-29, a chosen plan*). As
+first decided:
 
 **The tier is derived from measurement, never picked.** Nobody selects a plan; activating a path
 that crosses a boundary states the new price at that moment and asks. The tier chooser on the
@@ -938,6 +942,42 @@ for a file over its limit (`cirrux-drive-target.ts`). Not changed: the
 comment on the table `ceiling_override` in the database still says *decimal GB*. It is a
 comment, and it goes with the next migration that touches billing.
 
+## Amendment 2026-12-29, a chosen plan — it rests in a month in which nothing runs, unless it is for a year
+
+Since workplan 0189 T21 a month in which no migration holds a path bills nothing, whatever was
+copied before: the data floor is *"ended when the last path ends"*. A plan somebody picked still
+billed in such a month, and every month after it, until they thought of lowering it (*Amendment
+2026-10-04, evening*: the automatic downgrade stops at the picked tier). That is the bill that
+does not stop, by another door. Asked whether a picked plan should rest too, the owner decided on
+2026-12-29: *"a chosen plan, when for a year. continues during that period."*
+
+- **With a migration, nothing changes.** A month in which a migration held a path bills at least
+  the plan picked, as before.
+- **With none, the pick rests**, also in the month it is made. The month bills nothing, and the
+  plan counts from the first migration that starts. That is said before it happens: above the
+  order button, on the Billing page while nothing runs, and at *Start* before the press.
+- **For a year, it continues.** In each of the twelve months of a year paid ahead the pick bills,
+  a migration or none, at the year's half price and from its credit, as far as that year's plan
+  reaches. The question above the order button says so. After the twelve months it rests like any
+  other pick.
+- **A year without a pick stays credit.** A year bought for the plan the use already bills chooses
+  nothing, so a month in which nothing runs pays nothing, as terms §8 says.
+
+Two readers follow. The pace is that of the plan a start brings back, so nobody who comes back
+after a quiet month is held to Free's pass a day. And the mail that a year's credit runs out names
+no price for a month that will bill nothing.
+
+**What it replaces.** In *Amendment 2026-10-04, evening*, *"The month bills the higher of the
+picked tier and the derived one, and the automatic downgrade stops at the picked tier"*, for a
+month in which no migration held a path. Its text stays as the record.
+
+**What follows:** `tier-pick.ts` (`quiet`), `year-credit.ts` (`yearTierFor`, `keptByAYear`),
+`billed-tier.ts`, `pace.ts`, `credit-notice.ts` and `year-offer.ts`; the Billing page, *Start*,
+the plan picker and the year's question, in both languages; the pricing page, in both languages;
+`docs/ending-the-alpha.md`. Not changed: the comment on the table `tier_pick` in the database,
+which says that a month bills at least the pick. It is a comment, and it goes with the next
+migration that touches billing.
+
 ## Amendment log
 
 - **2026-06-20** — Accepted: cost recovery, with a flat baseline and a metered pass-through for
@@ -1027,6 +1067,11 @@ comment, and it goes with the next migration that touches billing.
   on every screen, where the plans counted by the thousand. The table's words are unchanged;
   in GB, Medium is 1,536 and Large 6,144. Gmail's daily limit reads 2.3 GB. Record:
   *Amendment 2026-12-29 — one unit for a size: 1,024 MB is 1 GB*.
+- **2026-12-29, a chosen plan** — A plan somebody picked rests in a month in which no migration
+  runs, as what was copied does, and counts again with the next one (owner: *"a chosen plan, when
+  for a year. continues during that period."*). A year paid ahead for it keeps it billing. Record:
+  *Amendment 2026-12-29, a chosen plan — it rests in a month in which nothing runs, unless it is
+  for a year*.
 
 The full record, word for word as it read before this consolidation:
 [history/0014-cost-recovery-billing.md](./history/0014-cost-recovery-billing.md).

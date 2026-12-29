@@ -144,6 +144,34 @@ describe('a year, outside the alpha', () => {
     ]);
   });
 
+  /**
+   * SAID BEFORE THE ORDER (the owner, 2026-12-29: *"a chosen plan, when for a
+   * year. continues during that period."*). A plan somebody picked rests in a
+   * month in which nothing runs, and a year paid ahead keeps it billing. So
+   * each year on offer says which plan it would keep, and whether ordering it
+   * is a pick of that plan too. The page repeats it above the order button.
+   */
+  it('says of each year which plan it keeps billing, and which years are a pick too', async () => {
+    const said = (body: { tiers: Array<{ id: string; picks: boolean; keeps: { id: string } | null }> }) =>
+      body.tiers.map((t) => [t.id, t.picks, t.keeps?.id ?? null]);
+    // On Free with no pick: every year above it is a pick of its plan.
+    expect(said((await request(app).get('/api/billing/year')).body)).toEqual([
+      ['small', true, 'small'],
+      ['medium', true, 'medium'],
+      ['large', true, 'large'],
+    ]);
+    // Medium was picked in January, and nothing runs: the month bills Free.
+    // The plan chosen is still Medium. No year below it is offered, a year of
+    // it picks nothing new, and that year keeps it.
+    tenant = ON_MEDIUM;
+    const res = await request(app).get('/api/billing/year');
+    expect(res.body.billed.id).toBe('free');
+    expect(said(res.body)).toEqual([
+      ['medium', false, 'medium'],
+      ['large', true, 'large'],
+    ]);
+  });
+
   it('refuses a year of Extra large, at its old €480 or any price: it is offered to nobody (the owner, 2026-11-24)', async () => {
     for (const cents of [48000, 24000]) {
       const res = await order('xl', cents, 0);

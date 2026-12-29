@@ -4,9 +4,11 @@
  * A TIER A PERSON PICKS (workplan 0157 T6): `tier-pick.ts`, and what it does
  * to the tier the month bills.
  *
- *  - a month bills at least the pick standing when it began and every pick
- *    made during it: a raise counts at once, a lower pick from the next month,
- *    and Free is no floor;
+ *  - a month in which a migration runs bills at least the pick standing when
+ *    it began and every pick made during it: a raise counts at once, a lower
+ *    pick from the next month, and Free is no floor;
+ *  - in a month in which none runs a pick rests, but for a year paid ahead
+ *    for it (the owner, 2026-12-29);
  *  - offered: every tier above the one this month bills, and the tier picked
  *    now while a lower pick waits; lower: every tier below the pick standing
  *    for the next month;
@@ -29,12 +31,15 @@ import { runManagedMigrations } from './migrate-managed.ts';
 import { MANAGED_TIERS, type ManagedTier } from './tier-calculator.ts';
 import { allowanceOf, PgDataAllowanceStore } from './data-ceiling.ts';
 import { billedTierOf } from './billed-tier.ts';
-import { leastMinutesBetweenPasses, readBilledNow } from './pace.ts';
+import { leastMinutesBetweenPasses, paceTierNow, readBilledNow } from './pace.ts';
+import { recordYear } from './year-credit.ts';
+import { aRunningMigration } from './__testing__/a-running-migration.ts';
 import {
   decidePick,
   monthStartOf,
   nextMonthStartOf,
   pickedFloorOf,
+  pickFor,
   pickOffers,
   PgTierPickStore,
   type TierPickRow,
@@ -49,7 +54,7 @@ describe('the months a pick counts in', () => {
   const OCT_20 = at('2026-10-20T12:00:00Z');
 
   it('has no floor without a pick', () => {
-    expect(pickedFloorOf([], OCT_20)).toEqual({ now: null, next: null, nextFrom: at('2026-11-01T00:00:00Z') });
+    expect(pickedFloorOf([], OCT_20)).toEqual({ now: null, quiet: null, next: null, nextFrom: at('2026-11-01T00:00:00Z') });
   });
 
   it('counts a raise at once, and in the months after', () => {
@@ -91,6 +96,64 @@ describe('the months a pick counts in', () => {
   });
 });
 
+/**
+ * A CHOSEN PLAN IN A MONTH IN WHICH NOTHING RUNS (the owner, 2026-12-29: *"a
+ * chosen plan, when for a year. continues during that period."*; ADR-0014,
+ * *Amendment 2026-12-29, a chosen plan*; workplan 0189 T21).
+ *
+ * A month in which no migration held a path bills nothing, whatever was
+ * copied before (#2663). A plan somebody picked still billed in such a month,
+ * until they thought of lowering it: the same bill that does not stop, by
+ * another door. Asked, the owner let it rest too, but for a plan chosen for a
+ * year paid ahead, which runs for that year.
+ *
+ * So the floor has two readings: `now`, once a migration held a path in the
+ * month, and `quiet`, while none did. One rule makes the second: what a year
+ * keeps of the first.
+ */
+describe('a pick in a month in which no migration runs', () => {
+  const NOV_20 = at('2026-11-20T12:00:00Z');
+  const standing = [pick('medium', '2026-10-05T09:00:00Z')];
+
+  it('rests: it is no floor while nothing runs, and is one again with a migration', () => {
+    const floor = pickedFloorOf(standing, NOV_20);
+    expect(floor.quiet).toBeNull();
+    expect(floor.now?.id).toBe('medium');
+    expect(floor.next?.id).toBe('medium');
+  });
+
+  it('rests in the month it is made in too: a month in which nothing runs costs nothing, with no exception', () => {
+    const floor = pickedFloorOf([pick('small', '2026-11-05T09:00:00Z')], NOV_20);
+    expect(floor.quiet).toBeNull();
+    expect(floor.now?.id).toBe('small');
+  });
+
+  it('continues through the twelve months of a year paid ahead for it, the one it was ordered in included', () => {
+    expect(pickedFloorOf(standing, NOV_20, tier('medium')).quiet?.id).toBe('medium');
+    // A year above the plan is ordered with its pick, in one press.
+    expect(pickedFloorOf([pick('large', '2026-11-05T09:00:00Z')], NOV_20, tier('large')).quiet?.id).toBe('large');
+  });
+
+  it('continues no higher than the plan the year was bought for, and no higher than the pick', () => {
+    expect(pickedFloorOf(standing, NOV_20, tier('small')).quiet?.id).toBe('small');
+    expect(pickedFloorOf([pick('small', '2026-10-05T09:00:00Z')], NOV_20, tier('large')).quiet?.id).toBe('small');
+    // A raise by the month above a year's plan rests above it.
+    expect(pickedFloorOf([...standing, pick('large', '2026-11-05T09:00:00Z')], NOV_20, tier('medium')).quiet?.id).toBe('medium');
+  });
+
+  it('is no floor once the pick is dropped, with a year or without: a year is credit, and a month on Free pays nothing', () => {
+    const dropped = [...standing, pick('free', '2026-10-25T09:00:00Z')];
+    expect(pickedFloorOf(dropped, NOV_20, tier('medium')).quiet).toBeNull();
+    expect(pickedFloorOf([], NOV_20, tier('medium')).quiet).toBeNull();
+  });
+
+  it('says which of the two counts for a month as it was measured', () => {
+    const floor = pickedFloorOf(standing, NOV_20);
+    expect(pickFor(floor, 0)).toBeNull();
+    expect(pickFor(floor, 1)?.id).toBe('medium');
+  });
+});
+
 describe('what may be picked', () => {
   const none = pickedFloorOf([], at('2026-10-20T12:00:00Z'));
 
@@ -107,6 +170,16 @@ describe('what may be picked', () => {
   it('offers every tier below the pick standing for the next month, down to Free', () => {
     const floor = pickedFloorOf([pick('large', '2026-10-05T09:00:00Z')], at('2026-10-20T12:00:00Z'));
     expect(ids(pickOffers(tier('large'), floor).lower)).toEqual(['free', 'small', 'medium']);
+  });
+
+  it('offers nothing at or below a pick that rests: a raise starts above the plan chosen', () => {
+    // Nothing runs, so the month bills Free while Medium is the plan chosen.
+    // Offered from the tier billed, the page would sell Small and Medium as a
+    // raise to somebody who has Medium.
+    const floor = pickedFloorOf([pick('medium', '2026-09-10T09:00:00Z')], at('2026-10-20T12:00:00Z'));
+    const offers = pickOffers(tier('free'), floor);
+    expect(ids(offers.raise)).toEqual(['large']);
+    expect(ids(offers.lower)).toEqual(['free', 'small']);
   });
 
   it('offers the tier picked now again while a lower pick waits, to keep it', () => {
@@ -214,6 +287,8 @@ describe('the tier billed, with a pick', () => {
 // UUID family 01576000-…, unused elsewhere in the repo.
 const PICKS_SMALL = '01576000-e29b-41d4-a716-446655440001' as TenantId;
 const PICKED_ELSEWHERE = '01576000-e29b-41d4-a716-446655440002' as TenantId;
+/** Picked Small last month, and nothing runs. */
+const RESTS = '01576000-e29b-41d4-a716-446655440003' as TenantId;
 
 describe('a pick on a real database, as the API and the tick read it', () => {
   let driver: LedgerDriver;
@@ -232,9 +307,10 @@ describe('a pick on a real database, as the API and the tick read it', () => {
     driver = pgliteDriver({ role: 'app_user' });
     await runMigrations({ driver, logger: () => {} });
     await runManagedMigrations({ driver, logger: () => {} });
-    await owner(`INSERT INTO tenant (id, name) VALUES ($1, 'Picks Small BV'), ($2, 'Picked Elsewhere BV')`, [
+    await owner(`INSERT INTO tenant (id, name) VALUES ($1, 'Picks Small BV'), ($2, 'Picked Elsewhere BV'), ($3, 'Rests BV')`, [
       PICKS_SMALL,
       PICKED_ELSEWHERE,
+      RESTS,
     ]);
     await withTenant(driver, PICKED_ELSEWHERE, (db) =>
       new PgTierPickStore(db).record(PICKED_ELSEWHERE, { tierId: 'large', priceEur: 40 }, 'someone@example.invalid', NOW),
@@ -251,7 +327,9 @@ describe('a pick on a real database, as the API and the tick read it', () => {
     expect(leastMinutesBetweenPasses(before.billed.tier, undefined)).toBe(1440);
   });
 
-  it('bills Small at once after a pick of Small with its yes, so the pace is a paid tier’s', async () => {
+  it('bills Small at once after a pick of Small with its yes, in a month with a migration, so the pace is a paid tier’s', async () => {
+    // A pick rests in a month in which nothing runs (the owner, 2026-12-29), so this organisation has a migration.
+    await aRunningMigration(owner, PICKS_SMALL, 'a');
     await withTenant(driver, PICKS_SMALL, async (db) => {
       await new PgTierPickStore(db).record(PICKS_SMALL, { tierId: 'small', priceEur: 5 }, 'someone@example.invalid', NOW);
       await new PgDataAllowanceStore(db).record(
@@ -266,6 +344,49 @@ describe('a pick on a real database, as the API and the tick read it', () => {
     expect(after.allowance.tier.id).toBe('small');
     expect(after.floor.now?.id).toBe('small');
     expect(leastMinutesBetweenPasses(after.billed.tier, undefined)).toBe(0);
+  });
+
+  /**
+   * A CHOSEN PLAN IN A MONTH IN WHICH NOTHING RUNS (the owner, 2026-12-29),
+   * as the Billing page, the month's invoice and the tick read it.
+   */
+  const LAST_MONTH = new Date(Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth() - 1, 10));
+  const pickSmall = (when: Date) =>
+    withTenant(driver, RESTS, (db) =>
+      new PgTierPickStore(db).record(RESTS, { tierId: 'small', priceEur: 5 }, 'someone@example.invalid', when),
+    );
+
+  it('lets a pick rest while nothing runs, and keeps a paid plan’s pace for the start', async () => {
+    await pickSmall(LAST_MONTH);
+    await withTenant(driver, RESTS, (db) =>
+      new PgDataAllowanceStore(db).record(
+        RESTS,
+        { kind: 'tier', tierId: 'small', bandGb: tier('small').dataGb, priceEur: 5 },
+        'someone@example.invalid',
+        'pick',
+      ),
+    );
+    const read = await withTenant(driver, RESTS, (db) => readBilledNow(db, RESTS, NOW));
+    // The month bills nothing, and Small is still the plan chosen.
+    expect(read.billed).toMatchObject({ tier: { id: 'free' }, picked: false });
+    expect(read.floor.now?.id).toBe('small');
+    expect(read.kept).toBeNull();
+    // A migration that starts runs at the pace of the plan it brings back, not at Free's.
+    const pace = await withTenant(driver, RESTS, (db) => paceTierNow(db, RESTS, NOW));
+    expect(pace.id).toBe('small');
+    expect(leastMinutesBetweenPasses(pace, undefined)).toBe(0);
+  });
+
+  it('keeps the pick billing through a year paid ahead for it, in a month in which nothing runs', async () => {
+    const year = await withTenant(driver, RESTS, (db) =>
+      recordYear(db, RESTS, { tier: tier('small'), cents: tier('small').annualCents, priceFrom: 'list' }, LAST_MONTH, 'en'),
+    );
+    const read = await withTenant(driver, RESTS, (db) => readBilledNow(db, RESTS, NOW));
+    expect(read.floor.quiet?.id).toBe('small');
+    expect(read.billed).toMatchObject({ tier: { id: 'small' }, picked: true });
+    expect(read.kept).toEqual({ tier: tier('small'), to: year.halfTo });
+    // The tick asks the pace without reading a year, and gets the same plan.
+    expect((await withTenant(driver, RESTS, (db) => paceTierNow(db, RESTS, NOW))).id).toBe('small');
   });
 
   it("reads only the organisation's own picks", async () => {

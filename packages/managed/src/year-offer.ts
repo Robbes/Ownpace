@@ -4,8 +4,8 @@
  * A YEAR, AS THE BILLING PAGE OFFERS IT (workplan 0111 T11, slice Y2).
  *
  * What a year bought now would be, read in the organisation's own scope: the
- * tiers it may be bought for (the tier the month bills or a higher one, the
- * owner's answer 3), each at six months of its monthly price (the price agreed
+ * tiers it may be bought for (the tier the month bills or the plan chosen, and
+ * higher ones, the owner's answer 3), each at six months of its monthly price (the price agreed
  * to for it, else the list's); where it would fall (`placeYear`); the credit
  * left and whether this month is one of a year's; and the years bought since
  * the latest withdrawal.
@@ -21,7 +21,8 @@ import type { TenantId } from '@openmig/shared';
 import { monthOf } from './billing-from.ts';
 import { priceOfTier, readAgreedPrices } from './month-invoice.ts';
 import { readBilledNow } from './pace.ts';
-import type { ManagedTier } from './tier-calculator.ts';
+import { MANAGED_TIERS, type ManagedTier } from './tier-calculator.ts';
+import { keptForAYear } from './tier-pick.ts';
 import {
   creditForMonth,
   readDraws,
@@ -42,6 +43,14 @@ export interface YearOfferTier {
   /** The year: six months of it, in cents. */
   readonly yearCents: number;
   readonly priceFrom: 'agreed' | 'list';
+  /** Whether ordering it is a pick of its plan too: it is above the month's plan and the plan chosen. */
+  readonly picks: boolean;
+  /**
+   * The plan this year would keep billing in each of its months, a migration
+   * or none (the owner, 2026-12-29; tier-pick.ts); null where no pick stands
+   * and it makes none, so a month in which nothing runs pays nothing.
+   */
+  readonly keeps: { readonly id: ManagedTier['id']; readonly name: string } | null;
 }
 
 /** What a year bought now would be, and what the organisation holds. */
@@ -71,14 +80,24 @@ export async function readYearOffer(db: PgDatabase, tenantId: TenantId, now: Dat
   const agreed = await readAgreedPrices(db, tenantId, now);
   const years = await readYears(db, tenantId);
   const draws = await readDraws(db, tenantId);
-  const tiers = yearTiers(state.billed.tier).map((tier) => {
+  // From the plan the month bills, or the plan chosen where that is higher: a
+  // pick rests in a month in which nothing runs, and it is still the plan the
+  // person has.
+  const place = (t: ManagedTier) => MANAGED_TIERS.findIndex((m) => m.id === t.id);
+  const chosen = state.floor.now;
+  const least = chosen && place(chosen) > place(state.billed.tier) ? chosen : state.billed.tier;
+  const tiers = yearTiers(least).map((tier) => {
     const price = priceOfTier(tier, agreed);
+    const picks = place(tier) > place(least);
+    const kept = picks ? tier : keptForAYear(state.floor.next, tier);
     return {
       id: tier.id as YearOfferTier['id'],
       name: tier.name,
       monthlyCents: price.cents,
       yearCents: price.cents * YEAR_IN_MONTHLY_PRICES,
       priceFrom: price.from,
+      picks,
+      keeps: kept ? { id: kept.id, name: kept.name } : null,
     };
   });
   return {

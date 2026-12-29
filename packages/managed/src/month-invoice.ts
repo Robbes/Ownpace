@@ -6,7 +6,8 @@
  * advance of the month"*).
  *
  * What a month bills does not change: what it used, never above the agreed
- * tier, never below a tier picked. That is `readBilledNow` (pace.ts), the rule
+ * tier, never below a tier picked that counts in it (a pick rests in a month
+ * in which nothing runs, unless a year was paid ahead for it; tier-pick.ts). That is `readBilledNow` (pace.ts), the rule
  * the Billing page's *What this month bills* reads, so the page and the
  * invoices cannot disagree. When it is invoiced does: on its first day (UTC),
  * at the tier it starts on, and after a move up during it, for the

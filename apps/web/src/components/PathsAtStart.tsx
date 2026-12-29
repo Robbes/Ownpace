@@ -110,13 +110,15 @@ export const PathsAtStart: React.FC<PathsAtStartProps> = ({ mappingIds, disabled
   if (!f) return null;
   if (!f.past) {
     // ANNOUNCED BEFORE IT HAPPENS (ADR-0014; workplan 0189 T21): no migration
-    // ran this month, so it bills nothing, and this start brings the data's
-    // plan back. It informs and asks nothing: the plan was agreed before.
+    // ran this month, so it bills nothing, and this start brings a plan back:
+    // the data's, or the one the person picked, which rests in such a month
+    // (the owner, 2026-12-29). It informs and asks nothing: the plan was
+    // agreed before.
     const back = f.holds ? (f.aPathBringsBack ?? null) : null;
     if (!back) return null;
     return (
       <p role="note" data-paths-bring-back className="rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm text-gray-800">
-        {t('paths.atStart.bringsBack', {
+        {t(back.by === 'picked' ? 'paths.atStart.bringsBackPicked' : 'paths.atStart.bringsBack', {
           tier: named(back),
           monthly: eur(back.monthlyEur),
           moved: size(back.gbCounted),
