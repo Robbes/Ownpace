@@ -284,6 +284,13 @@ export const en = {
   'tenants.members.resend': 'Send again',
   'tenants.readOnly': 'Your role here is read-only. An owner or admin manages members.',
   'tenants.invite.heading': 'Invite someone',
+  // Above the form during the Alpha (workplan 0189 T18, F31): the words of the
+  // Alpha's conditions, section 8. They are the conditions' to change, and
+  // this line follows them. One mark is the screen's own: the conditions join
+  // the last two sentences with a colon, and a screen ends the first with a
+  // full stop (VOICE.md).
+  'tenants.invite.alpha':
+    "During the Alpha, do not invite anyone else into your organisation. If somebody wants to follow a migration, send them that migration's progress link. It shows counts and states, never content.",
   // The invitation is mailed since 0156 T3 (the owner, 2026-10-03). The
   // line said "No email yet; tell them yourself" until then, which was true.
   'tenants.invite.hint':
@@ -567,6 +574,8 @@ export const nl: Record<keyof typeof en, string> = {
   'tenants.members.resend': 'Opnieuw sturen',
   'tenants.readOnly': 'Uw rol hier is alleen-lezen. Een eigenaar of beheerder beheert de leden.',
   'tenants.invite.heading': 'Iemand uitnodigen',
+  'tenants.invite.alpha':
+    'Nodig tijdens de Alpha niemand anders uit in uw organisatie. Wil iemand een migratie volgen, stuur die persoon dan de voortgangslink van die migratie. Die toont aantallen en statussen, nooit de inhoud.',
   'tenants.invite.hint': 'De genodigde krijgt een mail over aanmelden en staat hierboven als uitgenodigd.',
   'tenants.invite.mail.sent': 'Uitnodiging gemaild naar {email}.',
   'tenants.invite.mail.off':

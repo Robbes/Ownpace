@@ -29,6 +29,10 @@ export const en = {
   'login.help.post': 'This deployment has no identity provider configured.',
   // ---- Signing in with the configured issuer (ADR-0042) ----
   'login.withProvider': 'Sign in',
+  // Under the button (workplan 0189 T18, small finding h): the sign-in is on
+  // another address, and the person comes back. *Sign-in service*, as every
+  // other line of this page calls it: *the sign-in page* is this page itself.
+  'login.withProvider.leaves': 'You sign in at our sign-in service and come back here.',
   'login.redirecting': 'Taking you to sign in…',
   // Above the button, after a request was refused because the sign-in was over
   // (`services/sign-in-ended.ts`). It says no more than that: who signs in
@@ -293,6 +297,7 @@ export const nl: Record<keyof typeof en, string> = {
   'login.help.post': 'Deze omgeving heeft geen identiteitsprovider ingesteld.',
   // ---- Signing in with the configured issuer (ADR-0042) ----
   'login.withProvider': 'Aanmelden',
+  'login.withProvider.leaves': 'U meldt zich aan bij onze aanmeldservice en komt daarna hier terug.',
   'login.redirecting': 'U wordt doorgestuurd om aan te melden…',
   'login.ended':
     'Uw aanmelding is verlopen: meld u opnieuw aan. Wat u nog niet had opgeslagen, vult u opnieuw in.',

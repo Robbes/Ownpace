@@ -24,6 +24,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   is on the line that says how it went. A folder says why when a press for all of it was
   refused. *Add an account* does the same: its form takes the keyboard when it opens, and how
   the test went is said.
+- **The sign-in page comes in your language** (0189 T18). *Sign in* now asks the sign-in page
+  for the language you chose here. A line under the button says that you sign in on that page
+  and come back.
+- **The invite form says what the Alpha asks** (0189 T18). During the Alpha the form on *Team*
+  says, above its boxes, what the Alpha's conditions ask: invite nobody else, and send a
+  progress link to somebody who wants to follow a migration.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

@@ -17,8 +17,8 @@
  *
  * "Create your account" asks the issuer for registration with the address
  * filled in (`prompt=create`, `login_hint`, `ui_locales`); "Sign in" asks for
- * exactly what it always asked for. There is no request-access link: this
- * person's request has been answered.
+ * a plain sign-in, in the page's language (`ui_locales` alone). There is no
+ * request-access link: this person's request has been answered.
  *
  * ONLY WHERE A VERIFIED ADDRESS BINDS ANYBODY: behind the request link's own
  * gate (`acceptsSeedToken: false`, see a-door-from-the-sign-in-page). And only
@@ -152,17 +152,19 @@ describe('opened from the grant mail’s link', () => {
       });
     });
 
-    it(`${locale}: the sign-in button beside it asks for exactly what it always did`, async () => {
+    it(`${locale}: the sign-in button beside it asks for a plain sign-in, in the page's language`, async () => {
       const user = userEvent.setup();
       renderAt(LINK(locale));
 
       await user.click(await screen.findByRole('button', { name: SAID[locale].signIn }));
 
       expect(beginSignIn).toHaveBeenCalledTimes(1);
+      // The language since workplan 0189 T18 (small finding h): it passed none,
+      // and the sign-in page came in the browser's language.
       expect(
         beginSignIn,
-        'plain sign-in takes no options: no prompt, no hint, no locale',
-      ).toHaveBeenCalledWith();
+        'a plain sign-in takes the language and nothing else: no prompt, no hint',
+      ).toHaveBeenCalledWith(undefined, { uiLocales: locale });
     });
   }
 

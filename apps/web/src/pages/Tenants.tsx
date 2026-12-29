@@ -73,6 +73,7 @@ import { sentenceForThePerson } from '../services/refusal-words.ts';
 import { AddressChanges } from '../components/AddressChanges.tsx';
 import CloseOrganisation from '../components/CloseOrganisation.tsx';
 import PaleBecause from '../components/PaleBecause.tsx';
+import { isAlpha } from '../components/AlphaNote.tsx';
 
 /** The two roles there are (0137 T7), in the order a row's choice lists them. */
 const ROLES: ReadonlyArray<Member['role']> = ['owner', 'admin'];
@@ -823,6 +824,19 @@ const Tenants: React.FC = () => {
           <h2 className="text-lg font-semibold text-gray-900 mb-1">
             {t('tenants.invite.heading')}
           </h2>
+          {/* WHAT THE ALPHA'S CONDITIONS ASK, WHERE IT IS DONE (workplan 0189
+              T18, finding F31). Their section 8 asks a tester to invite
+              nobody, and says what to send somebody who wants to follow a
+              migration. The form that invites was silent. The conditions' own
+              words, held to them by
+              `an-invitation-the-alpha-asks-you-not-to-send.unit.test.tsx`. It
+              says and does not block: the conditions go on to say how, where
+              somebody is invited all the same. */}
+          {isAlpha() && (
+            <p role="note" className="mb-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              {t('tenants.invite.alpha')}
+            </p>
+          )}
           <p className="text-sm text-gray-500 mb-1">{t('tenants.invite.hint')}</p>
           <p className="text-sm text-gray-500 mb-4">{t('tenants.invite.adminCan')}</p>
           <form onSubmit={invite} className="flex flex-wrap items-end gap-3">

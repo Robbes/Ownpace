@@ -7986,6 +7986,55 @@ describe("the Alpha's build on a phone, in Dutch (0145 T8 (a))", () => {
     await l.page.close();
   });
 
+  // Section 8 of the Alpha's conditions asks a tester to invite nobody else,
+  // and says what to send somebody who wants to follow a migration. The form
+  // on Team that invites was silent (workplan 0189 T18, finding F31). The
+  // unit test holds the line to the conditions' own words. Here: where it
+  // stands on a phone, and that the build after the Alpha has none.
+  it("Team says above the invite form what the conditions ask, and only in the Alpha's build", async () => {
+    // tenants.invite.alpha
+    const SAID =
+      'Nodig tijdens de Alpha niemand anders uit in uw organisatie. Wil iemand een migratie volgen, stuur die persoon dan de voortgangslink van die migratie. Die toont aantallen en statussen, nooit de inhoud.';
+    const formOf = (page: Page) => page.locator('form').filter({ has: page.getByRole('button', { name: 'Uitnodigen', exact: true }) });
+    // The page reads its own organisation, which no other page does.
+    const organisation = `GET /api/tenants/${TENANT}`;
+    FIXTURES[organisation] = {
+      id: TENANT,
+      name: 'Acme Families',
+      slug: 'acme-families',
+      createdAt: new Date(Date.now() - 30 * 86_400_000).toISOString(),
+    };
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open('/tenants', { locale: 'nl', phone: true, base: ALPHA });
+      const { page } = l;
+      const heading = page.getByRole('heading', { name: 'Iemand uitnodigen', exact: true }); // tenants.invite.heading
+      await heading.waitFor({ timeout: 15_000 });
+      const note = page.getByRole('note').filter({ hasText: 'Nodig tijdens de Alpha' });
+      expect(await note.innerText()).toBe(SAID);
+      // Under the heading and above the box that takes the address: read before anything is typed.
+      const [h, n, b] = await Promise.all([heading.boundingBox(), note.boundingBox(), formOf(page).getByLabel('E-mailadres', { exact: true }).boundingBox()]);
+      expect(n!.y, 'the sentence stands above the heading').toBeGreaterThan(h!.y);
+      expect(b!.y, 'the box stands above the sentence').toBeGreaterThanOrEqual(n!.y + n!.height);
+      await expectItFitsAPhone(page, "Team with the Alpha's sentence above the invite form");
+      await l.settled();
+      expectClean(l, "Team in the Alpha's build on a phone");
+      await page.close();
+
+      // The build CI and the OTA stack make, which is the one after the Alpha: the form as it was.
+      const after = await open('/tenants', { locale: 'nl', phone: true });
+      await after.page.getByRole('heading', { name: 'Iemand uitnodigen', exact: true }).waitFor({ timeout: 15_000 });
+      await formOf(after.page).getByLabel('E-mailadres', { exact: true }).waitFor({ timeout: 5_000 });
+      expect(await after.page.getByText('Nodig tijdens de Alpha', { exact: false }).count(), 'the sentence stands in a build that is no Alpha').toBe(0);
+      await after.settled();
+      expectClean(after, 'Team in the build after the Alpha, on a phone');
+      await after.page.close();
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+    } finally {
+      delete FIXTURES[organisation];
+    }
+  });
+
   // A tester opened Billing in the free Alpha and read a price under the
   // sentence that nothing is charged (workplan 0189 T6, F29). Here with what
   // the Alpha's API answers: nothing holds, and the use so far is Small's.
