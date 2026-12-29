@@ -69,11 +69,13 @@ import {
   copiesOnlyRecent,
   discoveryForSelection,
   foundByDomain,
+  givenJustNow,
   hasCirruxDriveGrant,
   isPasswordKind,
   languageOf,
   messagePair,
   readTenantContactPhone,
+  recordedPermissionFrom,
   registerOf,
   viewGrantFor,
   viewRowFor,
@@ -90,6 +92,7 @@ import {
   type PersonViewAccount,
   type PersonViewDestination,
   type PersonViewMigration,
+  type RecordedPermission,
   type Register,
   type TenantId,
   type TokenRevoker,
@@ -288,6 +291,9 @@ interface Theirs {
   readonly targetKind: string | null;
   readonly secretRef: string | null;
   readonly withdrawnAt: Date | null;
+  /** What the provider recorded for the grant it holds, and when it was given (ledger 0080; workplan 0189 T15). */
+  readonly permission: string | null;
+  readonly grantedAt: Date | null;
   /** `googleAccountKey` of the account it reads, or null when it reads none through a link. */
   readonly accountKey: string | null;
   /** The destination is the organisation's, by the link page's rule (workplan 0176 T6). */
@@ -300,7 +306,23 @@ interface AccountGroup {
   readonly grant: ViewGrant;
   readonly migrations: readonly Theirs[];
   /** The distinct grants its migrations hold, each with the source kind that revokes it. */
-  readonly held: ReadonlyArray<{ readonly secretRef: string; readonly sourceKind: string }>;
+  readonly held: ReadonlyArray<{ readonly secretRef: string; readonly sourceKind: string; readonly permission: string | null }>;
+}
+
+/**
+ * WHAT ONE ACCOUNT'S GRANTS ALLOW, SAID ONCE (workplan 0189 T15, F24). An
+ * account's migrations can hold more than one grant: a second link, signed in
+ * through later. The page says one sentence per account, so it says the
+ * widest of them: a permission that allows changes is said when any grant
+ * has one, and *read-only* only when every grant is. One grant whose
+ * permission is not known leaves the account's not known: the page then says
+ * nothing, and never *read-only* about a grant nobody recorded as that.
+ */
+export function widestPermission(recorded: ReadonlyArray<string | null>): RecordedPermission | null {
+  const known = recorded.map(recordedPermissionFrom);
+  if (known.length === 0 || known.some((p) => p === null)) return null;
+  if (known.includes('allows-changes')) return 'allows-changes';
+  return known.includes('widened') ? 'widened' : 'read-only';
 }
 
 /** Every migration of the person's, in the order they were added. */
@@ -321,6 +343,8 @@ async function readTheirs(db: PgDatabase, tenantId: string, personId: string): P
       status: schema.mailboxMapping.status,
       secretRef: schema.mailboxMapping.sourceSecretRef,
       withdrawnAt: schema.mailboxMapping.grantWithdrawnAt,
+      permission: schema.mailboxMapping.sourceGrantPermission,
+      grantedAt: schema.mailboxMapping.sourceGrantedAt,
     })
     .from(personMigration)
     .innerJoin(schema.mailboxMapping, eq(schema.mailboxMapping.id, personMigration.mappingId))
@@ -340,6 +364,8 @@ async function readTheirs(db: PgDatabase, tenantId: string, personId: string): P
       targetKind: grantRows?.target?.kind ?? null,
       secretRef: row.secretRef,
       withdrawnAt: row.withdrawnAt,
+      permission: row.permission,
+      grantedAt: row.grantedAt,
       accountKey: named ? googleAccountKey(named) : null,
       // Who else can open the copy (0176 T6, §10): the link page's own rule,
       // read from the same rows, so the two pages cannot say it differently.
@@ -365,14 +391,16 @@ function groupByAccount(theirs: readonly Theirs[], stopped: ReadonlyMap<string, 
     else byKey.set(m.accountKey, [m]);
   }
   return [...byKey.values()].map((migrations): AccountGroup => {
-    const held: Array<{ secretRef: string; sourceKind: string }> = [];
+    const held: Array<{ secretRef: string; sourceKind: string; permission: string | null }> = [];
     for (const m of migrations) {
       // A source's withdrawal empties `source_secret_ref`, so a held migration
       // that still has one was held by a destination's password being removed
       // (0174 §4.3): its Google access is still given, and stays the person's
       // to withdraw from this page (the owner's answer of 2026-11-26).
       if (!m.secretRef) continue;
-      if (!held.some((h) => h.secretRef === m.secretRef)) held.push({ secretRef: m.secretRef, sourceKind: m.sourceKind });
+      if (!held.some((h) => h.secretRef === m.secretRef)) {
+        held.push({ secretRef: m.secretRef, sourceKind: m.sourceKind, permission: m.permission });
+      }
     }
     // The latest withdrawal, and what it took back: the account's section says it.
     const latest = migrations
@@ -380,7 +408,12 @@ function groupByAccount(theirs: readonly Theirs[], stopped: ReadonlyMap<string, 
       .sort((a, b) => b.withdrawnAt.getTime() - a.withdrawnAt.getTime())[0];
     const grant: ViewGrant =
       held.length > 0
-        ? viewGrantFor({ sourceSecretRef: held[0]!.secretRef, grantWithdrawnAt: null })
+        ? viewGrantFor({
+            sourceSecretRef: held[0]!.secretRef,
+            grantWithdrawnAt: null,
+            // One sentence for the account: the widest of what its grants allow.
+            sourceGrantPermission: widestPermission(held.map((h) => h.permission)),
+          })
         : viewGrantFor(
             { sourceSecretRef: null, grantWithdrawnAt: latest?.withdrawnAt ?? null },
             latest ? stopped.get(latest.mappingId) : undefined,
@@ -399,7 +432,14 @@ function groupByAccount(theirs: readonly Theirs[], stopped: ReadonlyMap<string, 
  */
 export async function readPersonView(
   db: PgDatabase,
-  input: { readonly tenantId: string; readonly personId: string; readonly expiresAt: Date; readonly linkId: string },
+  input: {
+    readonly tenantId: string;
+    readonly personId: string;
+    readonly expiresAt: Date;
+    readonly linkId: string;
+    /** The moment the page is read at; the server's own clock when left out. */
+    readonly now?: Date;
+  },
 ): Promise<PersonView | null> {
   const org = await db
     .select({ name: schema.tenant.name, settings: schema.tenant.settings })
@@ -441,9 +481,16 @@ export async function readPersonView(
     });
   }
   const accounts: PersonViewAccount[] = groups.map((g) => ({ ref: g.ref, grant: g.grant }));
-  const destinations: PersonViewDestination[] = (await readDestinations(db, input.tenantId, input.personId)).map(
-    (d) => ({ ref: d.ref, provider: d.kind, drive: d.drive }),
-  );
+  const connected = await readDestinations(db, input.tenantId, input.personId);
+  const destinations: PersonViewDestination[] = connected.map((d) => ({ ref: d.ref, provider: d.kind, drive: d.drive }));
+  // THE THANKS, FROM THE GRANT'S OWN RECORD (workplan 0189 T15, F24): while a
+  // permission that still stands, or a password of theirs, was given within
+  // the hour. A sign-in through their link ends on this page, and nothing in
+  // its address says so.
+  const now = input.now ?? new Date();
+  const justConnected =
+    theirs.some((m) => m.secretRef !== null && m.withdrawnAt === null && givenJustNow(m.grantedAt, now)) ||
+    connected.some((d) => givenJustNow(d.grantedAt, now));
   return {
     kind: 'person',
     organisation,
@@ -455,6 +502,7 @@ export async function readPersonView(
     organisationPhone,
     language: languageOf(voice),
     register: registerOf(voice),
+    ...(justConnected ? { justConnected: true as const } : {}),
   };
 }
 
@@ -686,7 +734,8 @@ export async function withdrawPersonGrant(
     const now = new Date();
     const updated = await db
       .update(schema.mailboxMapping)
-      .set({ sourceSecretRef: null, grantWithdrawnAt: now, updatedAt: now })
+      // What the provider recorded, and when, go with the token (0189 T15; ledger 0080).
+      .set({ sourceSecretRef: null, sourceGrantPermission: null, sourceGrantedAt: null, grantWithdrawnAt: now, updatedAt: now })
       .where(
         and(
           eq(schema.mailboxMapping.tenantId, link.tenantId),

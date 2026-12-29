@@ -158,6 +158,10 @@ const PersonSubjectSchema = z.object({
         fields: z.array(PersonFieldSchema).optional(),
         tries: z.object({ left: z.number().int(), locked: z.boolean() }).nullable().optional(),
         granted: z.boolean(),
+        // Connected within the hour, by the server's own record (workplan
+        // 0189 T15, F24): the page thanks somebody who comes back from the
+        // provider with more to connect. Anything but `true` reads as absent.
+        justConnected: z.literal(true).optional().catch(undefined),
         // An API a release behind does not say it, which means no.
         again: z.boolean().default(false),
         domains: z.array(Domain),

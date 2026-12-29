@@ -24,6 +24,7 @@ process.env.SECRET_ENCRYPTION_KEY = '0123456789abcdef0123456789abcdef0123456789a
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
+import { landedOn } from '../__tests__/where-a-sign-in-landed.ts';
 import { join } from 'node:path';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
@@ -282,19 +283,38 @@ describe("the server's own Dutch on a person's link is in that register (T7, §1
     expect(stop.body.messageNl).not.toMatch(/\b(u|uw)\b/i);
   });
 
-  it('the ending after a sign-in, in Dutch, says je to a person whose pages say je', async () => {
-    const token = tokenIn((await issue({ voice: 'nl-je' })).body.url);
+  /** Sign in through a link begun in Dutch, and answer the callback's own answer. */
+  const signInInDutch = async (token: string) => {
     const started = await request(app).post(`/api/grant/${token}/google/authorize`).send({ account: 'anna@gmail.com', locale: 'nl' });
     expect(started.status, JSON.stringify(started.body)).toBe(200);
     const url = new URL(started.body.url);
     askedScope = url.searchParams.get('scope')!;
     askedClient = url.searchParams.get('client_id')!;
-    const ended = await request(app).get('/api/migrations/google/callback').query({ state: url.searchParams.get('state')!, code: 'c' });
-    expect(ended.status, ended.text).toBe(200);
-    // What the page says, without its links: a link's token is random, and
-    // one that holds `-Uw` reads as a word to `\b`.
-    const said = ended.text.replace(/https:\/\/app\.example\/[\w./-]*/g, '');
-    expect(said).toContain('Je account is nu verbonden');
-    expect(said).not.toMatch(/\b(Uw|uw)\b/);
+    return request(app).get('/api/migrations/google/callback').query({ state: url.searchParams.get('state')!, code: 'c' });
+  };
+
+  // A sign-in lands on the person's own page (workplan 0189 T15, F24), which
+  // says its Dutch in the register the server tells it.
+  it('the page a sign-in lands on is told to say je to a person whose pages say je', async () => {
+    const token = tokenIn((await issue({ voice: 'nl-je' })).body.url);
+    const landed = landedOn(await signInInDutch(token));
+    const page = await request(app).get(`/api/view/${landed.slice(landed.lastIndexOf('/view/') + 6)}`);
+    expect(page.status, JSON.stringify(page.body)).toBe(200);
+    expect(page.body).toMatchObject({ language: 'nl', register: 'informal', justConnected: true });
+  });
+
+  // This API's own ending is left for a deployment that names no web address.
+  it('this API’s own ending after a sign-in, in Dutch, says je to a person whose pages say je', async () => {
+    const token = tokenIn((await issue({ voice: 'nl-je' })).body.url);
+    const had = process.env.WEB_URL;
+    delete process.env.WEB_URL;
+    try {
+      const ended = await signInInDutch(token);
+      expect(ended.status, ended.text).toBe(200);
+      expect(ended.text).toContain('Je account is nu verbonden');
+      expect(ended.text).not.toMatch(/\b(Uw|uw)\b/);
+    } finally {
+      process.env.WEB_URL = had;
+    }
   });
 });

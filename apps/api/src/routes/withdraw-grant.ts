@@ -193,7 +193,8 @@ export async function withdrawGrant(
     const now = new Date();
     const updated = await db
       .update(schema.mailboxMapping)
-      .set({ sourceSecretRef: null, grantWithdrawnAt: now, updatedAt: now })
+      // What the provider recorded, and when, go with the token (0189 T15; ledger 0080).
+      .set({ sourceSecretRef: null, sourceGrantPermission: null, sourceGrantedAt: null, grantWithdrawnAt: now, updatedAt: now })
       .where(
         and(
           eq(schema.mailboxMapping.id, link.mappingId),

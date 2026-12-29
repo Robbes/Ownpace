@@ -186,6 +186,16 @@ const TYPED_IN_THE_BOX = 'ui-smoke-placeholder-typed';
  * has more than 30 characters and no hyphen: this one has 45.
  */
 const LONG_ADDRESS_GRANT_LINK = 'a0000000-0000-4000-8000-0000000000f7.ui-smoke-not-a-secret';
+/**
+ * THE PAGE A SIGN-IN LANDS ON (workplan 0189 T15, finding F24): a person's
+ * own page, with the thanks on top. Its link is of a real link's shape, a
+ * secret of 43 characters with no hyphen, so nothing in its address breaks a
+ * line of itself: the page shows that address, for keeping. NOT A CREDENTIAL,
+ * as the others are not.
+ */
+const LANDED_VIEW_LINK = 'p.a0000000-0000-4000-8000-0000000000f8.UiSmokeNotASecretOfARealLinksShape43Chars00';
+/** A person's link they come back to from the provider, with one account connected just now and one still to connect. */
+const BACK_ON_THE_LINK = 'a0000000-0000-4000-8000-0000000000f9.ui-smoke-not-a-secret';
 const LONG_ADDRESS = 'annemarieke.vandenheijden.janssen@example.com';
 const LONG_MAIL_ADDRESS = 'annemarieke.vandenheijden.janssen@example.net';
 const LONG_NEW_ADDRESS = 'annemarieke.vandenheijden.janssen@example.org';
@@ -798,6 +808,69 @@ const FIXTURES: Record<string, unknown> = {
     accounts: [{ ref: ACCOUNT_REF, grant: { state: 'granted' } }],
   },
   [`GET /api/view/${PERSON_VIEW_LINK}/report`]: { available: true },
+  /**
+   * Where a sign-in through a link lands (workplan 0189 T15, F24): the
+   * person's own page, with what the server says while the sign-in is recent
+   * (`justConnected`) and what the provider recorded (`permission`), both
+   * from what is kept with the grant (`person-progress.ts`).
+   */
+  [`GET /api/view/${LANDED_VIEW_LINK}`]: {
+    kind: 'person',
+    organisation: 'Acme Families',
+    expiresAt: new Date(Date.now() + 90 * 86_400_000).toISOString(),
+    migrations: [
+      { from: 'gmail', to: 'soverin', state: 'active', started: false, domains: [], account: ACCOUNT_REF },
+    ],
+    accounts: [{ ref: ACCOUNT_REF, grant: { state: 'granted', permission: 'allows-changes' } }],
+    justConnected: true,
+  },
+  [`GET /api/view/${LANDED_VIEW_LINK}/report`]: { available: true },
+  /**
+   * And where one lands with an account left on the link: back on the link,
+   * whose first account the server says was connected just now.
+   */
+  [`GET /api/grant/${BACK_ON_THE_LINK}`]: {
+    kind: 'person',
+    organisation: 'Acme Families',
+    checkedCompany: null,
+    askedBy: 'owner-a@demo.openmigrate.test',
+    organisationPhone: null,
+    accounts: [
+      {
+        ref: 'a0000000000000000000000000000f91',
+        account: LONG_ADDRESS,
+        granted: true,
+        justConnected: true,
+        again: false,
+        domains: ['email'],
+        scope: MAIL_AND_CALENDAR_SCOPE,
+        readOnlyAtProvider: false,
+        notReady: null,
+        migrations: [
+          { domains: ['email'], to: { provider: 'soverin', host: null, account: 'anna@soverin.example' }, granted: true },
+        ],
+      },
+      {
+        ref: 'a0000000000000000000000000000f92',
+        account: 'anna.files@example.com',
+        granted: false,
+        again: false,
+        domains: ['file'],
+        scope: `https://www.googleapis.com/auth/drive.readonly ${WHO_SIGNED_IN}`,
+        readOnlyAtProvider: true,
+        notReady: null,
+        migrations: [
+          {
+            domains: ['file'],
+            to: { provider: 'nextcloud', host: 'cloud.example.org', account: 'anna@example.org' },
+            granted: false,
+          },
+        ],
+      },
+    ],
+    expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+  },
+  [`GET /api/grant/${BACK_ON_THE_LINK}/report`]: { available: true },
 };
 
 /** Per-test failures: `METHOD /path` -> status. Cleared between tests. */
@@ -1476,6 +1549,60 @@ describe('an invitation, on a phone, in Dutch (0093)', () => {
       await page.close();
     } finally {
       failures.delete('GET /api/me');
+      FIXTURES['GET /api/me'] = ME;
+    }
+  });
+});
+
+/**
+ * AN INVITATION SAYS WHO INVITED (workplan 0189 T18, small finding i). The
+ * page named the organisation and the role, and the mail alone said who
+ * invited. It says it now, under the organisation's name: the name the member
+ * gave, and the address the sign-in service checked. An address has no space
+ * to break at, so at 320 pixels the line has to break by itself.
+ */
+describe('an invitation says who invited, on a phone, in Dutch (0189 T18)', () => {
+  for (const narrow of [false, true]) {
+    const width = narrow ? 320 : 390;
+
+    it(`with a name and a long address, at ${width} pixels`, async () => {
+      const ME = FIXTURES['GET /api/me'] as object;
+      FIXTURES['GET /api/me'] = {
+        ...ME,
+        invitations: [{ ...INVITATION, invitedBy: { name: 'Rob van der Heijden', email: LONG_ADDRESS } }],
+      };
+      try {
+        const l = await open('/invitations', { locale: 'nl', phone: !narrow, narrow });
+        const { page } = l;
+        const card = page.getByRole('listitem').filter({ hasText: INVITATION.name });
+        await card.getByText(`Uitgenodigd door Rob van der Heijden (${LONG_ADDRESS})`, { exact: true }).waitFor({ timeout: 10_000 });
+        // Under the organisation's name, above the role.
+        const lines = await card.locator('p').allTextContents();
+        expect(lines.slice(0, 2)).toEqual([INVITATION.name, `Uitgenodigd door Rob van der Heijden (${LONG_ADDRESS})`]);
+        expect(lines[2]).toMatch(/^als beheerder/);
+        await expectItFitsAPhone(page, `an invitation that says who invited at ${width}`, width);
+        expectClean(l, `an invitation that says who invited at ${width}`);
+        await page.close();
+      } finally {
+        FIXTURES['GET /api/me'] = ME;
+      }
+    });
+  }
+
+  it('names nobody where the server names nobody, and leaves no empty line', async () => {
+    const ME = FIXTURES['GET /api/me'] as object;
+    FIXTURES['GET /api/me'] = { ...ME, invitations: [INVITATION] };
+    try {
+      const l = await open('/invitations', { locale: 'nl', phone: true });
+      const card = l.page.getByRole('listitem').filter({ hasText: INVITATION.name });
+      await card.getByText(INVITATION.name, { exact: true }).waitFor({ timeout: 10_000 });
+      const lines = await card.locator('p').allTextContents();
+      expect(lines[0]).toBe(INVITATION.name);
+      expect(lines[1]).toMatch(/^als beheerder/);
+      expect(await l.page.getByText(/Uitgenodigd door/).count()).toBe(0);
+      expectClean(l, 'an invitation that names nobody');
+      await l.page.close();
+    } finally {
       FIXTURES['GET /api/me'] = ME;
     }
   });
@@ -3363,6 +3490,84 @@ describe("nothing small on a person's pages (0176 T9)", () => {
       await expectItFitsAPhone(l.page, `the stop's screen at ${width}`, width);
       expectClean(l, `a person's progress page measured at ${width}`);
       await l.page.close();
+    });
+  }
+});
+
+/**
+ * WHERE A SIGN-IN THROUGH A LINK LANDS (workplan 0189 T15, finding F24).
+ *
+ * A relative who signed in at their provider ended on a page of the API's
+ * own. With a link of a real link's shape it lay 576 pixels wide on a phone
+ * of 390, and it answered once: pull to refresh, and it said the sign-in
+ * could not be finished. The sign-in now ends on the person's own page, or
+ * back on their link while an account is left on it. This holds both, on a
+ * phone at 390 and at 320 pixels, in Dutch:
+ *
+ *  - their own page has the thanks above its title, shows its own address
+ *    for keeping, and stays as wide as the phone though that address has no
+ *    hyphen to break at;
+ *  - asked again, as a pull to refresh asks, it answers the same page;
+ *  - *Link kopiëren* answers on the page, whichever way the browser took it;
+ *  - under *De toegang die u gaf* it says what the permission allows;
+ *  - back on the link, the accounts' screen says which account is connected
+ *    and that one is left, with a long address that breaks.
+ */
+describe('where a sign-in through a link lands, on a phone, in Dutch (0189 T15)', () => {
+  for (const narrow of [false, true]) {
+    const width = narrow ? 320 : 390;
+
+    it(`the person's own page, with the thanks on top, at ${width} pixels, and asked again`, async () => {
+      const l = await open(`/view/${LANDED_VIEW_LINK}`, { signedIn: false, locale: 'nl', phone: !narrow, narrow });
+      const { page } = l;
+      const thanks = page.locator('[data-thanks]');
+      for (const asked of ['first', 'again'] as const) {
+        if (asked === 'again') await page.reload({ waitUntil: 'networkidle' });
+        await thanks.getByText('Dank u, het is gelukt', { exact: true }).waitFor({ timeout: 15_000 });
+        await thanks.getByText('Uw account is verbonden.', { exact: true }).waitFor({ timeout: 5_000 });
+        await thanks.getByText('Dit is uw eigen pagina. Bewaar het adres.', { exact: true }).waitFor({ timeout: 5_000 });
+        // On top: the thanks ends where the title begins, or above it.
+        const title = page.getByRole('heading', { level: 1, name: 'Hoe ver is het kopiëren?' });
+        const [box, h1] = [await thanks.boundingBox(), await title.boundingBox()];
+        expect(box!.y + box!.height, `the thanks is above the title (${asked})`).toBeLessThanOrEqual(h1!.y);
+        // The address it tells them to keep is this page's own, and breaks.
+        expect(await thanks.locator('[data-own-address]').textContent()).toBe(page.url());
+        await expectItFitsAPhone(page, `the page a sign-in lands on at ${width} (${asked})`, width);
+      }
+      expect(await smallThings(page), `small or pale on the page a sign-in lands on at ${width}`).toEqual([]);
+
+      // What the permission allows, for as long as the grant stands.
+      await page
+        .getByText(
+          'Ownpace leest alleen. Aan uw kant wordt nooit iets verwijderd of gewijzigd. De toestemming die Google heeft vastgelegd, staat ook wijzigingen toe. Ownpace brengt er geen aan.',
+          { exact: true },
+        )
+        .waitFor({ timeout: 5_000 });
+
+      // The button answers on the page: copied, or selected for the phone's own Copy.
+      await thanks.getByRole('button', { name: 'Link kopiëren', exact: true }).click();
+      await expect
+        .poll(async () => (await thanks.locator('[data-copy-status]').textContent()) ?? '', { timeout: 5_000 })
+        .toMatch(/^(Gekopieerd\.|Deze browser stond kopiëren niet toe\. De link is geselecteerd\. Kopieer hem vanaf daar\.)$/);
+      await expectItFitsAPhone(page, `the page a sign-in lands on at ${width}, after Copy link`, width);
+      expectClean(l, `the page a sign-in lands on at ${width}`);
+      await page.close();
+    });
+
+    it(`back on the link with one account left, at ${width} pixels`, async () => {
+      const l = await open(`/grant/${BACK_ON_THE_LINK}`, { signedIn: false, locale: 'nl', phone: !narrow, narrow });
+      const { page } = l;
+      await page.getByRole('heading', { level: 1, name: 'Uw accounts' }).waitFor({ timeout: 15_000 });
+      const thanks = page.locator('[data-thanks]');
+      expect(await thanks.textContent()).toBe(`Dank u, ${LONG_ADDRESS} is verbonden. Er is nog één account.`);
+      // Above the accounts it is about.
+      const [box, card] = [await thanks.boundingBox(), await page.locator('[data-card-role]').first().boundingBox()];
+      expect(box!.y + box!.height, 'the thanks is above the accounts').toBeLessThanOrEqual(card!.y);
+      await page.getByRole('button', { name: 'anna.files@example.com verbinden', exact: true }).waitFor({ timeout: 5_000 });
+      await expectItFitsAPhone(page, `back on the link at ${width}`, width);
+      expect(await smallThings(page), `small or pale back on the link at ${width}`).toEqual([]);
+      expectClean(l, `back on the link at ${width}`);
+      await page.close();
     });
   }
 });

@@ -317,6 +317,24 @@ export const en = {
   'view.person.routeWhat': '{route}: {what}',
   'view.person.grant.body':
     'Ownpace reads this {provider} account for the copying above. You allowed that when {who} asked.',
+  // What the permission the provider recorded allows (workplan 0189 T15, F24),
+  // under *The access you gave* for as long as the grant stands. The
+  // sign-in's own ending said it once, and no page said it afterwards.
+  'view.grant.recorded.readOnly': 'The access is read-only. Nothing is ever deleted or changed at your end.',
+  'view.grant.recorded.allowsChanges':
+    'Ownpace only reads. Nothing is ever deleted or changed at your end. The permission {provider} recorded also allows changes. Ownpace makes none.',
+  'view.grant.recorded.widened':
+    'Ownpace only reads. Nothing is ever deleted or changed at your end. {provider} also added permissions this account had already given the same app. One of them allows changes. Ownpace makes none.',
+  // The thanks on the page a sign-in through a link lands on (0189 T15, F24):
+  // the person's own page, whose address can be asked again.
+  'view.thanks.title': 'Thank you, that is done',
+  'view.thanks.connected': 'Your account is connected.',
+  'view.thanks.yourPage': 'This is your own page. Keep its address.',
+  'view.thanks.keepIt':
+    'Bookmark this page, or copy the link to a safe place. If the page opened inside another app, that app may not keep it for you.',
+  'view.thanks.copy': 'Copy link',
+  'view.thanks.copied': 'Copied.',
+  'view.thanks.copyRefused': 'This browser did not allow copying. The link is selected. Copy it from there.',
   // The parts a person's page shares with the member's screens, in a
   // person's words (D14 (a)): the stage, the line under it, how long, why it
   // waits. The member's screens keep theirs.
@@ -849,6 +867,19 @@ export const nl: Record<keyof typeof en, string> = {
   'view.person.routeWhat': '{route}: {what}',
   'view.person.grant.body':
     'Ownpace leest dit {provider}-account voor het kopiëren hierboven. Dat stond u toe toen {who} het vroeg.',
+  'view.grant.recorded.readOnly': 'De toegang is alleen-lezen. Aan uw kant wordt nooit iets verwijderd of gewijzigd.',
+  'view.grant.recorded.allowsChanges':
+    'Ownpace leest alleen. Aan uw kant wordt nooit iets verwijderd of gewijzigd. De toestemming die {provider} heeft vastgelegd, staat ook wijzigingen toe. Ownpace brengt er geen aan.',
+  'view.grant.recorded.widened':
+    'Ownpace leest alleen. Aan uw kant wordt nooit iets verwijderd of gewijzigd. {provider} heeft ook toestemmingen toegevoegd die dit account al aan dezelfde app had gegeven. Een daarvan staat wijzigingen toe. Ownpace brengt er geen aan.',
+  'view.thanks.title': 'Dank u, het is gelukt',
+  'view.thanks.connected': 'Uw account is verbonden.',
+  'view.thanks.yourPage': 'Dit is uw eigen pagina. Bewaar het adres.',
+  'view.thanks.keepIt':
+    'Zet deze pagina bij uw favorieten, of kopieer de link naar een veilige plek. Is de pagina in een andere app geopend, dan bewaart die app hem misschien niet.',
+  'view.thanks.copy': 'Link kopiëren',
+  'view.thanks.copied': 'Gekopieerd.',
+  'view.thanks.copyRefused': 'Deze browser stond kopiëren niet toe. De link is geselecteerd. Kopieer hem vanaf daar.',
   'view.person.stage.not_started': 'Nog niet begonnen',
   'view.person.stage.paused': 'Ligt stil',
   'view.person.stage.copying': 'Wordt gekopieerd',
