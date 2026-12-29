@@ -30,7 +30,7 @@
  */
 
 import type { Allowance } from './data-ceiling.ts';
-import { MANAGED_TIERS, type ManagedTier } from './tier-calculator.ts';
+import { MANAGED_TIERS, deriveTier, type ManagedTier, type TenantTier } from './tier-calculator.ts';
 
 /** Why the measurement is past the tier billed. */
 export type BeyondTheTier = 'bands' | 'room' | 'paths' | 'data';
@@ -73,4 +73,36 @@ export function billedTierOf(
   if (gbCounted > allowance.ceilingGb) why.add('data');
   const order: readonly BeyondTheTier[] = ['bands', 'room', 'paths', 'data'];
   return { tier: agreed, beyond: order.filter((w) => why.has(w)), picked: false };
+}
+
+/**
+ * THE TIER A PATH BRINGS BACK (ADR-0014: the data floor is *"published in
+ * advance, announced before it happens, and ended when the last path ends"*;
+ * workplan 0189 T21, finding F30).
+ *
+ * A month in which no migration held a path used nothing, and bills nothing
+ * (`observedTier`). The data is still counted, so the floor comes back with
+ * the next path: from the moment a migration starts, the month bills the
+ * data's tier again, never above the agreed one. That is said before it
+ * happens: on the Billing page while nothing runs, and at *Start* before the
+ * press.
+ *
+ * This is the tier both name: what the month bills once one path runs in it,
+ * where that is more than it bills now. Null where a path changes nothing on
+ * the data's account: a path already ran this month, the data fits what the
+ * month bills anyway, or a tier the person picked already bills as much. One
+ * path is asked about, so the paths axis adds nothing here: running more at
+ * the same time than the tier runs is the question *Start* already asks.
+ */
+export function tierAPathBringsBack(
+  measured: TenantTier,
+  allowance: Allowance,
+  picked: ManagedTier | null = null,
+): ManagedTier | null {
+  if (measured.evidence.peakPaths > 0) return null;
+  const gb = measured.evidence.gbMoved;
+  const place = (t: ManagedTier) => MANAGED_TIERS.findIndex((m) => m.id === t.id);
+  const now = billedTierOf(measured.tier, allowance, 0, gb, picked).tier;
+  const withAPath = billedTierOf(deriveTier(1, gb).tier, allowance, 1, gb, picked).tier;
+  return place(withAPath) > place(now) ? withAPath : null;
 }

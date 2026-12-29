@@ -29,6 +29,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   Each sentence now names whose export it is, and Apple's export has a folder of its own,
   *Apple-export*. With both exports ticked, both were sent to one folder, where neither could
   be read. A card's line says *Waiting for the export*.
+- **A month in which no migration runs costs nothing** (0189 T21). What you copied sets the
+  least a month bills, and that held after everything was finished: 200 GB copied and nothing
+  running still billed Small, every month. A month in which no migration ran bills nothing now,
+  as the pricing decision says. What was copied counts again from the first migration that
+  starts. *Billing* says how paying stops, and *Start* says what a start brings back before
+  you press it. Nothing is charged during the Alpha, so no tester was billed.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

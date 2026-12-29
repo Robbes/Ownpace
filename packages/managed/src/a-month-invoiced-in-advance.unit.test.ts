@@ -120,6 +120,8 @@ const ON_FREE = '0111b000-e29b-41d4-a716-446655440001' as TenantId;
 const MOVES_UP = '0111b000-e29b-41d4-a716-446655440002' as TenantId;
 const STANDING_FLEET = '0111b000-e29b-41d4-a716-446655440003' as TenantId;
 const PICKED_SMALL = '0111b000-e29b-41d4-a716-446655440004' as TenantId;
+/** Copied 320 GB, said yes to Small, and finished everything: nothing runs (workplan 0189 T21, F30). */
+const FINISHED = '0111b000-e29b-41d4-a716-446655440009' as TenantId;
 
 /** Decimal GB as the meter counts bytes. */
 const GB = 1_000_000_000n;
@@ -156,22 +158,26 @@ describe('a month invoiced on a real database, as the task runs it', () => {
     await runManagedMigrations({ driver, logger: () => {} });
     await owner(
       `INSERT INTO tenant (id, name) VALUES ($1, 'Stays Free BV'), ($2, 'Moves Up BV'), ($3, 'Standing Fleet BV'),
-                                            ($4, 'Picked Small BV')`,
-      [ON_FREE, MOVES_UP, STANDING_FLEET, PICKED_SMALL],
+                                            ($4, 'Picked Small BV'), ($5, 'Finished BV')`,
+      [ON_FREE, MOVES_UP, STANDING_FLEET, PICKED_SMALL, FINISHED],
     );
-    // Moves Up: past Free's 150 GB, counted (none of it the alpha's), with a yes to Small at €5.
-    await owner(`INSERT INTO bytes_moved (tenant_id, bytes, alpha_bytes) VALUES ($1, $2, 0)`, [
-      MOVES_UP,
-      String(320n * GB),
-    ]);
-    await withTenant(driver, MOVES_UP, (db) =>
-      new PgDataAllowanceStore(db).record(
-        MOVES_UP,
-        { kind: 'tier', tierId: 'small', bandGb: tier('small').dataGb, priceEur: 5 },
-        'someone@example.invalid',
-      ),
-    );
-    await owner(`UPDATE data_allowance SET consented_at = '2026-09-20T10:00:00Z' WHERE tenant_id = $1`, [MOVES_UP]);
+    // Moves Up and Finished: past Free's 150 GB, counted (none of it the alpha's), with a yes to Small at €5.
+    for (const tenantId of [MOVES_UP, FINISHED]) {
+      await owner(`INSERT INTO bytes_moved (tenant_id, bytes, alpha_bytes) VALUES ($1, $2, 0)`, [
+        tenantId,
+        String(320n * GB),
+      ]);
+      await withTenant(driver, tenantId, (db) =>
+        new PgDataAllowanceStore(db).record(
+          tenantId,
+          { kind: 'tier', tierId: 'small', bandGb: tier('small').dataGb, priceEur: 5 },
+          'someone@example.invalid',
+        ),
+      );
+      await owner(`UPDATE data_allowance SET consented_at = '2026-09-20T10:00:00Z' WHERE tenant_id = $1`, [tenantId]);
+    }
+    // Moves Up has a migration running, so what it copied counts. Finished has none (0189 T21).
+    await seedHeldSlots(MOVES_UP, 1, 'c');
   }, 120_000);
 
   afterAll(async () => {
@@ -182,6 +188,31 @@ describe('a month invoiced on a real database, as the task runs it', () => {
     const outcome = await withTenant(driver, ON_FREE, (db) => openTheMonth(db, ON_FREE, OCT_1, 'nl'));
     expect(outcome).toEqual({ kind: 'free' });
     expect(await invoicesOf(ON_FREE)).toEqual([]);
+  });
+
+  /**
+   * A MONTH IN WHICH NO MIGRATION RUNS COSTS NOTHING (ADR-0014: the data floor
+   * is *"ended when the last path ends"*; workplan 0189 T21, finding F30; the
+   * owner, 2026-12-27: *"The decision's rule"*). This file's own *Moves Up*
+   * was invoiced Small for 320 GB with nothing running, month after month: the
+   * rule the review found. It has a migration now, and *Finished* is the
+   * organisation it was.
+   */
+  it('makes nothing for an organisation that finished everything, whatever it copied before (0189 T21, F30)', async () => {
+    const outcome = await withTenant(driver, FINISHED, (db) => openTheMonth(db, FINISHED, OCT_1, 'nl'));
+    expect(outcome).toEqual({ kind: 'free' });
+    expect(await invoicesOf(FINISHED)).toEqual([]);
+  });
+
+  it('and invoices the month once a migration starts in it, for what was copied before (0189 T21)', async () => {
+    await seedHeldSlots(FINISHED, 1, 'd');
+    const outcome = await withTenant(driver, FINISHED, (db) => openTheMonth(db, FINISHED, OCT_3, 'en'));
+    expect(outcome).toEqual({ kind: 'made', reference: `ownpace-${FINISHED}-m-2026-10-small`, tier: 'small', cents: 500 });
+    const [row] = await invoicesOf(FINISHED);
+    expect(row!.lines).toEqual([
+      { description: 'Ownpace Small, October 2026: 320 GB migrated in total', publishedCents: 500 },
+    ]);
+    expect(row!.evidence).toMatchObject({ by: 'data', gbCounted: 320, peakPaths: 1, peakAt: OCT_3.toISOString() });
   });
 
   it("opens the month with one draft for the tier it starts on, at the agreed price, in the organisation's language", async () => {
@@ -302,15 +333,15 @@ describe('a month invoiced on a real database, as the task runs it', () => {
    * (only a path holds a slot, 0128 T4), and the paths active. As the owner,
    * as a fixture.
    */
-  async function seedHeldSlots(tenantId: TenantId, count: number): Promise<void> {
-    const connection = '0111b000-e29b-41d4-a716-446655440051';
+  async function seedHeldSlots(tenantId: TenantId, count: number, family = 'b'): Promise<void> {
+    const connection = `0111${family}000-e29b-41d4-a716-446655440051`;
     await owner(`INSERT INTO connection (id, tenant_id, role, kind, display_name) VALUES ($1, $2, 'source', 'imap', 'i')`, [
       connection,
       tenantId,
     ]);
     for (let left = count, m = 0; left > 0; m++) {
-      const box = `0111b000-e29b-41d4-a716-44665544007${m}`;
-      const mapping = `0111b000-e29b-41d4-a716-44665544010${m}`;
+      const box = `0111${family}000-e29b-41d4-a716-44665544007${m}`;
+      const mapping = `0111${family}000-e29b-41d4-a716-44665544010${m}`;
       await owner(`INSERT INTO mailbox (id, tenant_id, connection_id, external_id) VALUES ($1, $2, $3, $4)`, [
         box,
         tenantId,

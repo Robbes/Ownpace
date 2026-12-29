@@ -118,6 +118,35 @@ describe('the request, recorded with a yes and read by the window', () => {
     }
     // Past Free's room, so the month bills the tier said yes to.
     await owner(`INSERT INTO bytes_moved (tenant_id, bytes, alpha_bytes) VALUES ($1, $2, 0)`, [ASKED, String(320n * GB)]);
+    // And a migration that runs: what was copied counts toward the month only
+    // while one does (ADR-0014: the data floor is *"ended when the last path
+    // ends"*; workplan 0189 T21).
+    {
+      const id = (n: string) => `01117e1f-e29b-41d4-a716-4466554400${n}`;
+      await owner(`INSERT INTO connection (id, tenant_id, role, kind, display_name) VALUES ($1, $2, 'source', 'imap', 'i')`, [
+        id('51'),
+        ASKED,
+      ]);
+      await owner(`INSERT INTO mailbox (id, tenant_id, connection_id, external_id) VALUES ($1, $2, $3, 'box')`, [
+        id('71'),
+        ASKED,
+        id('51'),
+      ]);
+      await owner(`INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status) VALUES ($1, $2, $3, 'active')`, [
+        id('91'),
+        ASKED,
+        id('71'),
+      ]);
+      await owner(`INSERT INTO scope_selection (tenant_id, mapping_id, domain, included) VALUES ($1, $2, 'email', true)`, [
+        ASKED,
+        id('91'),
+      ]);
+      await owner(
+        `INSERT INTO path_lifecycle (tenant_id, mapping_id, domain, state, first_activated_at)
+         VALUES ($1, $2, 'email', 'active', '2026-09-15T08:00:00Z')`,
+        [ASKED, id('91')],
+      );
+    }
   }, 120_000);
 
   afterAll(async () => {

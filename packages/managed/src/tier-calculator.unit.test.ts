@@ -217,7 +217,8 @@ describe('observedTier — the read-only twin', () => {
         for (const gb of gbPoints) {
           const observed = observedTier(recorded, now, gb);
           const effective = Math.max(recorded, now);
-          const derived = deriveTier(effective, gb);
+          // A month with no path used nothing, whatever was copied before (0189 T21).
+          const derived = effective === 0 ? deriveTier(0, 0) : deriveTier(effective, gb);
           const at = `recorded=${recorded}, now=${now}, gb=${gb}`;
           expect(observed.tier?.id ?? null, `tier disagrees at ${at}`).toBe(
             derived.tier?.id ?? null,
@@ -235,6 +236,43 @@ describe('observedTier — the read-only twin', () => {
     // month's mark is when something writes it down; a date invented here
     // would be evidence of an event that has not happened.
     expect(observedTier(1, 3, 0).evidence.peakAt).toBeUndefined();
+  });
+});
+
+/**
+ * THE DATA FLOOR ENDS WHEN THE LAST PATH ENDS (ADR-0014, *Paths fall; data
+ * does not*: the data axis sets a floor under the tier, *"ended when the last
+ * path ends"*; workplan 0189 T21, finding F30; the owner, 2026-12-27: *"The
+ * decision's rule"*).
+ *
+ * The review ran the rule as it stood: nothing running, 200 GB counted, Small
+ * once agreed. The month billed Small, and would have every month until
+ * somebody thought of closing the organisation, on a page that says the bill
+ * falls by itself. A month in which no migration holds a path used nothing,
+ * so it derives Free whatever was copied before. The data is still counted
+ * for ever: the next month with a path derives from it again.
+ */
+describe('the data floor ends when the last path ends (ADR-0014; workplan 0189 T21, F30)', () => {
+  it('a month with no path derives Free, whatever was copied before, and still says what was', () => {
+    for (const gb of [0, 150, 200, 1500, 6000, 6001, 15000]) {
+      const month = observedTier(0, 0, gb);
+      expect(month.tier?.id, `${gb} GB`).toBe('free');
+      // Nothing was used on either axis, as in a month with nothing copied.
+      expect(month.decidedBy, `${gb} GB`).toBe('both');
+      expect(month.evidence, `${gb} GB`).toEqual({ peakPaths: 0, gbMoved: gb });
+    }
+  });
+
+  it('counts the data again in a month with a path: one that ran earlier, or one held now', () => {
+    expect(observedTier(1, 0, 200).tier?.id).toBe('small');
+    expect(observedTier(0, 1, 200).tier?.id).toBe('small');
+    expect(observedTier(0, 1, 200).decidedBy).toBe('data');
+    // And past the table it is still "talk to us".
+    expect(observedTier(1, 0, 6001).tier).toBeNull();
+  });
+
+  it('leaves the table as it was: what something WOULD use is not a month’s measurement', () => {
+    expect(deriveTier(0, 200).tier?.id).toBe('small');
   });
 });
 
@@ -361,7 +399,19 @@ describe('currentTier — the live derivation, with its evidence', () => {
     expect(answer.decidedBy).toBe('both');
   });
 
+  it('everything finished and more than Free’s data counted derives Free (0189 T21, F30)', async () => {
+    // The review's own case: no migration running, 200 GB counted.
+    await seedBytes(200e9);
+    const answer = await ask();
+    expect(answer.evidence.peakPaths).toBe(0);
+    // The data is still counted, and still said: it counts again with the next path.
+    expect(answer.evidence.gbMoved).toBe(200);
+    expect(answer.tier?.id).toBe('free');
+    expect(answer.decidedBy).toBe('both');
+  });
+
   it('past the table the answer is null — talk to us', async () => {
+    await seedPaths([['email', 'active']]); // a path: the data counts while one runs (0189 T21)
     await seedBytes(6_001e9); // past Large's 6 TB, the last plan since 2026-11-24
     const answer = await ask();
     expect(answer.tier).toBeNull();

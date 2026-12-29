@@ -6,9 +6,9 @@
  *
  * An organisation may hold as many grant links that can still be used as its
  * tier runs migrations at the same time (ADR-0014's table, `MANAGED_TIERS`).
- * The tier is the one the organisation's own usage screen shows, derived from
- * what was measured without writing anything (`observedTier`, as
- * `routes/billing` reads it): a customer growing into the next tier gets its
+ * The tier is derived from what the organisation's own usage screen reads,
+ * without writing anything (`tierNow`, below, which says the one way it
+ * differs from that screen): a customer growing into the next tier gets its
  * number as they do. Past the end of the table the published answer is "talk
  * to us", and the largest tier's number stands until somebody has: Large's,
  * since the owner decided on 2026-11-24 that it is the last plan.
@@ -36,7 +36,7 @@ import type { TenantId } from '@openmig/shared';
 import { PgOccupancyPeakStore } from './occupancy-peak.ts';
 import { PgBytesMovedStore } from './bytes-moved.ts';
 import { readStandingRoom, type Room } from './ceiling-override.ts';
-import { MANAGED_TIERS, observedTier, type ManagedTier } from './tier-calculator.ts';
+import { MANAGED_TIERS, deriveTier, type ManagedTier } from './tier-calculator.ts';
 
 /** The live grant links an organisation past the tier table may hold: the largest tier's, Large's 120. */
 export const LIVE_LINKS_PAST_THE_TABLE = MANAGED_TIERS[MANAGED_TIERS.length - 1]!.paths;
@@ -119,9 +119,18 @@ export async function readGrantLinkAllowance(
 }
 
 /**
- * The organisation's tier now, read as its usage screen reads it: this
- * month's recorded peak, the paths holding a slot now, and the meter. Nothing
- * is written: issuing a link prices nothing.
+ * The organisation's tier now, from what its usage screen reads: this month's
+ * recorded peak, the paths holding a slot now, and the meter. Nothing is
+ * written: issuing a link prices nothing.
+ *
+ * ONE DIFFERENCE FROM THE USAGE SCREEN (workplan 0189 T21). A month in which
+ * no migration held a path bills nothing, whatever was copied before
+ * (`observedTier`, ADR-0014: the data floor is *"ended when the last path
+ * ends"*). The number of links does not fall with it. An organisation that
+ * finished one round asks its next people with links before anything runs,
+ * and that is the month in which it would hold the fewest. So the meter
+ * counts here in a quiet month too, as it always did: the table's own rule
+ * (`deriveTier`), over the same three numbers.
  */
 export async function tierNow(db: PgDatabase, tenantId: string): Promise<ManagedTier | null> {
   const id = tenantId as TenantId;
@@ -130,7 +139,7 @@ export async function tierNow(db: PgDatabase, tenantId: string): Promise<Managed
   // What counts toward the tier: the alpha's data does not (managed 0040).
   const bytes = await new PgBytesMovedStore(db).counted(id);
   // Decimal GB, the tier table's unit, as every reader of the meter divides it.
-  return observedTier(peak?.peakPaths ?? 0, pathsNow, Number(bytes) / 1e9).tier;
+  return deriveTier(Math.max(peak?.peakPaths ?? 0, pathsNow), Number(bytes) / 1e9).tier;
 }
 
 /** The organisation's limit now: its tier's number, the room's, or the operator's number while it stands. */

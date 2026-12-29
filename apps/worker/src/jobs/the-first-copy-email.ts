@@ -34,8 +34,8 @@
  *
  * 6. **At Free's pace** (workplan 0157 T5): on Free, outside the alpha, the mail
  *    says that keeping in step is one pass a day, and where a higher tier is.
- *    The tier is the one the month bills, read in the claim's transaction as
- *    the Billing page reads it (`billedTierNow`).
+ *    The tier is the one the month bills while a migration runs, read in
+ *    the claim's transaction (`paceTierNow`).
  *
  * 7. **Nothing of keeping in step where something of theirs waits for
  *    somebody** (2026-12-23): a password no longer accepted on another of
@@ -60,7 +60,7 @@ import {
   type LedgerDriver,
 } from '@openmig/ledger';
 import { person, personMigration } from '@openmig/managed/schema-managed';
-import { billedTierNow, holdsAtCeiling, leastMinutesBetweenPasses, FREE_PASS_EVERY_MINUTES } from '@openmig/managed';
+import { paceTierNow, holdsAtCeiling, leastMinutesBetweenPasses, FREE_PASS_EVERY_MINUTES } from '@openmig/managed';
 import {
   countFirstCopy,
   createNotifier,
@@ -154,7 +154,7 @@ export async function announceFirstCopy(
     const stage = process.env.OWNPACE_STAGE;
     const onePassADay =
       holdsAtCeiling(stage) &&
-      leastMinutesBetweenPasses(await billedTierNow(db, tenantId as TenantId, new Date()), stage) >=
+      leastMinutesBetweenPasses(await paceTierNow(db, tenantId as TenantId, new Date()), stage) >=
         FREE_PASS_EVERY_MINUTES;
     return {
       to: recipients,

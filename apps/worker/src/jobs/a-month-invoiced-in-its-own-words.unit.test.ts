@@ -70,6 +70,35 @@ describe("one organisation's month, in its own scope and language", () => {
       );
     }
     await owner(`UPDATE data_allowance SET consented_at = '2026-09-20T10:00:00Z'`);
+    // Each has a migration that runs: what was copied counts toward the month
+    // only while one does (ADR-0014: the data floor is *"ended when the last
+    // path ends"*; workplan 0189 T21).
+    for (const [n, tenantId] of [IN_DUTCH, IN_ENGLISH].entries()) {
+      const id = (part: string) => `0111c00${n + 1}-e29b-41d4-a716-4466554400${part}`;
+      await owner(`INSERT INTO connection (id, tenant_id, role, kind, display_name) VALUES ($1, $2, 'source', 'imap', 'i')`, [
+        id('51'),
+        tenantId,
+      ]);
+      await owner(`INSERT INTO mailbox (id, tenant_id, connection_id, external_id) VALUES ($1, $2, $3, 'box')`, [
+        id('71'),
+        tenantId,
+        id('51'),
+      ]);
+      await owner(`INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status) VALUES ($1, $2, $3, 'active')`, [
+        id('91'),
+        tenantId,
+        id('71'),
+      ]);
+      await owner(`INSERT INTO scope_selection (tenant_id, mapping_id, domain, included) VALUES ($1, $2, 'email', true)`, [
+        tenantId,
+        id('91'),
+      ]);
+      await owner(
+        `INSERT INTO path_lifecycle (tenant_id, mapping_id, domain, state, first_activated_at)
+         VALUES ($1, $2, 'email', 'active', '2026-09-15T08:00:00Z')`,
+        [tenantId, id('91')],
+      );
+    }
   }, 120_000);
 
   afterAll(async () => {

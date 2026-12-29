@@ -9750,6 +9750,11 @@ paths:
         tier runs, or more `data` than its ceiling). Data counts in total, for
         ever, and what moved during the alpha never counts: `evidence.gbMoved`
         is what counts, `gbMovedInTheAlpha` what does not (managed 0040).
+        A month in which no migration held a path used nothing, whatever was
+        copied before (ADR-0014: the data floor is "ended when the last path
+        ends"; workplan 0189 T21). `aPathBringsBack` is the tier such a month
+        bills again once a migration starts in it, and null where a start
+        changes nothing on the data's account.
         `holds` is false during the alpha, where nothing is billed. No metered
         cost: ADR-0014 retired it. Read-only; nothing is written.
       responses:
@@ -9769,6 +9774,7 @@ paths:
                     properties:
                       tier: { type: object }
                       beyond: { type: array, items: { type: string, enum: [bands, room, paths, data] } }
+                  aPathBringsBack: { type: [object, 'null'] }
                   ceilingGb: { type: number }
                   topUps: { type: integer }
                   gbMovedInTheAlpha: { type: number }
@@ -9894,7 +9900,12 @@ paths:
         (`needs`; null when not past, and past Large, the last plan), and which of them
         fit now, in the order asked. A migration's new slots are its included
         data types that never ran; a paused one kept its slots. `holds` is false
-        during the alpha, where nothing waits for a yes. Read-only.
+        during the alpha, where nothing waits for a yes. `aPathBringsBack` is
+        the tier the month bills again because a migration runs in it, with the
+        data it counts again for (`gbCounted`): no migration held a path this
+        month, so what was copied before did not count (ADR-0014; workplan 0189
+        T21). Null where the start takes no slot, or changes nothing on the
+        data's account. Read-only.
       parameters:
         - name: starting
           in: query
@@ -9913,6 +9924,7 @@ paths:
                   tier: { type: object }
                   held: { type: integer }
                   after: { type: integer }
+                  aPathBringsBack: { type: [object, 'null'] }
                   past: { type: boolean }
                   needs: { type: [object, 'null'] }
                   reason: { type: [string, 'null'] }

@@ -27,7 +27,7 @@
 import { sql } from 'drizzle-orm';
 import type { PgDatabase } from '@openmig/ledger';
 import type { TenantId } from '@openmig/shared';
-import { billedTierNow, leastMinutesBetweenPasses, nextPassByPace } from './pace.ts';
+import { leastMinutesBetweenPasses, nextPassByPace, paceTierNow } from './pace.ts';
 
 type Row = Record<string, unknown>;
 const rowsOf = (result: unknown): Row[] => ((result as { rows?: Row[] }).rows ?? []) as Row[];
@@ -74,7 +74,7 @@ export async function nextScanByPace(
   stage: string | undefined,
 ): Promise<Date | null> {
   if (lastStartedAt === null) return null;
-  const least = leastMinutesBetweenPasses(await billedTierNow(db, tenantId as TenantId, now), stage);
+  const least = leastMinutesBetweenPasses(await paceTierNow(db, tenantId as TenantId, now), stage);
   if (least <= 0) return null;
   const next = nextPassByPace(lastStartedAt, least);
   return next.getTime() > now.getTime() ? next : null;

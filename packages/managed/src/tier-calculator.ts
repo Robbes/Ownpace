@@ -157,6 +157,33 @@ export function deriveTier(paths: number, gb: number): TierDerivation {
   };
 }
 
+/**
+ * WHAT A MONTH USED: THE DATA FLOOR ENDS WHEN THE LAST PATH ENDS (ADR-0014,
+ * *Paths fall; data does not*; workplan 0189 T21, finding F30; the owner,
+ * 2026-12-27: *"The decision's rule"*).
+ *
+ * The data axis only rises, so it sets a floor under the tier. The decision
+ * bounds that floor: *"published in advance, announced before it happens, and
+ * ended when the last path ends."* The code had no such end. `deriveTier` was
+ * asked with the data counted for ever and no path at all, and answered the
+ * data's tier: an organisation that copied 200 GB and finished everything was
+ * measured as Small in every month after, and billed it, where it had said
+ * yes to Small once.
+ *
+ * So a month in which no migration held a path used nothing, and derives as a
+ * month with nothing copied does: the first tier, by both axes. `peakPaths`
+ * is the month's whole peak, a path held now included, so one migration that
+ * ran on the first day keeps the floor for that month. The data is not
+ * forgotten: `bytes_moved` counts for ever, the evidence still carries it,
+ * and the next month with a path derives from it again.
+ *
+ * `deriveTier` itself is left as the table's rule. What something WOULD use,
+ * with no month behind it, is not a month's measurement.
+ */
+function tierAMonthUsed(peakPaths: number, gbMoved: number): TierDerivation {
+  return peakPaths === 0 ? deriveTier(0, 0) : deriveTier(peakPaths, gbMoved);
+}
+
 export interface TierEvidence {
   /** The month's recorded peak of slot-holding paths, after the true-up. */
   readonly peakPaths: number;
@@ -196,6 +223,9 @@ export interface TenantTier extends TierDerivation {
  * of slot-holding paths, and the meter — and this derives from the higher of
  * the two peaks, which is exactly the number the true-up would have written.
  *
+ * A month with no path at all derives the first tier, whatever was copied
+ * before (`tierAMonthUsed`), here as in `currentTier`.
+ *
  * `evidence.peakPaths` is that EFFECTIVE peak. `peakAt` is deliberately not
  * set: when the live count is the higher number, the moment it becomes the
  * month's mark is when something records it, and this function records
@@ -207,7 +237,7 @@ export interface TenantTier extends TierDerivation {
 export function observedTier(peakRecorded: number, pathsNow: number, gbMoved: number): TenantTier {
   const peakPaths = Math.max(peakRecorded, pathsNow);
   return {
-    ...deriveTier(peakPaths, gbMoved),
+    ...tierAMonthUsed(peakPaths, gbMoved),
     evidence: { peakPaths, gbMoved },
   };
 }
@@ -224,7 +254,7 @@ export async function currentTier(db: PgDatabase, tenantId: TenantId): Promise<T
   const gbMoved = Number(bytes) / 1e9;
   const peakPaths = peak?.peakPaths ?? 0;
   return {
-    ...deriveTier(peakPaths, gbMoved),
+    ...tierAMonthUsed(peakPaths, gbMoved),
     evidence: {
       peakPaths,
       ...(peak?.peakAt ? { peakAt: peak.peakAt } : {}),

@@ -169,6 +169,55 @@ describe('past the tier', () => {
   });
 });
 
+/**
+ * ANNOUNCED BEFORE IT HAPPENS (ADR-0014: the data floor is *"published in
+ * advance, announced before it happens, and ended when the last path ends"*;
+ * workplan 0189 T21, finding F30). A month in which nothing ran bills
+ * nothing. The first start in it brings the data's plan back, and *Start*
+ * says so before the press: it informs, and takes no yes, because the plan
+ * was agreed before.
+ */
+describe('what a start brings back, in a month in which nothing ran (0189 T21)', () => {
+  /** On Small, nothing running, one to start: 200 GB was copied before. */
+  const QUIET: Forecast = {
+    holds: true,
+    tier: { id: 'small', name: 'Small', paths: 24, monthlyEur: 5 },
+    held: 0,
+    after: 1,
+    past: false,
+    needs: null,
+    reason: null,
+    fits: ['m1', 'm2'],
+    aPathBringsBack: { id: 'small', name: 'Small', paths: 24, monthlyEur: 5, gbCounted: 200 },
+  };
+
+  it('says the plan the month bills again, its price, and what counts again, and asks nothing', async () => {
+    getPathsAtStart.mockResolvedValue(QUIET);
+    const { onAsking } = renderQuestion();
+    const note = await screen.findByRole('note');
+    expect(note.textContent).toMatch(
+      /^Starting this makes this month bill Small again, €\s?5(\.00)? a month\. The 200 GB copied before counts while a migration runs\.$/,
+    );
+    // It informs: the plain Start stays, and there is nothing to press here.
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(onAsking).not.toHaveBeenCalledWith(true);
+  });
+
+  it('says nothing of it during the alpha, where nothing is charged', async () => {
+    getPathsAtStart.mockResolvedValue({ ...QUIET, holds: false });
+    renderQuestion();
+    await waitFor(() => expect(getPathsAtStart).toHaveBeenCalled());
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+  });
+
+  it('leaves it to the question where the start is past the plan as well', async () => {
+    getPathsAtStart.mockResolvedValue({ ...PAST, aPathBringsBack: QUIET.aPathBringsBack });
+    renderQuestion();
+    expect(await screen.findByRole('heading', { name: 'Move up to Medium' })).toBeInTheDocument();
+    expect(screen.queryByText(/makes this month bill/)).not.toBeInTheDocument();
+  });
+});
+
 describe('where it does not ask', () => {
   it('during the alpha, says the numbers and that everything starts, with nothing to press', async () => {
     getPathsAtStart.mockResolvedValue({ ...PAST, holds: false });

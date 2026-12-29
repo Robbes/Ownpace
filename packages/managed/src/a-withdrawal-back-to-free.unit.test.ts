@@ -80,6 +80,39 @@ describe('a withdrawal, and every reader of the tier back to Free', () => {
     ]);
   };
 
+  /**
+   * One migration that runs: a path holding a slot, as the doors leave it.
+   * What an organisation copied counts toward its tier only in a month with a
+   * path (ADR-0014: the data floor is *"ended when the last path ends"*;
+   * workplan 0189 T21), so an organisation billed for its data has one.
+   */
+  async function aMigrationRuns(tenantId: TenantId, family: string): Promise<void> {
+    const id = (n: string) => `${family}-e29b-41d4-a716-4466554400${n}`;
+    await owner(`INSERT INTO connection (id, tenant_id, role, kind, display_name) VALUES ($1, $2, 'source', 'imap', 'i')`, [
+      id('51'),
+      tenantId,
+    ]);
+    await owner(`INSERT INTO mailbox (id, tenant_id, connection_id, external_id) VALUES ($1, $2, $3, 'box')`, [
+      id('71'),
+      tenantId,
+      id('51'),
+    ]);
+    await owner(`INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status) VALUES ($1, $2, $3, 'active')`, [
+      id('91'),
+      tenantId,
+      id('71'),
+    ]);
+    await owner(`INSERT INTO scope_selection (tenant_id, mapping_id, domain, included) VALUES ($1, $2, 'email', true)`, [
+      tenantId,
+      id('91'),
+    ]);
+    await owner(
+      `INSERT INTO path_lifecycle (tenant_id, mapping_id, domain, state, first_activated_at)
+       VALUES ($1, $2, 'email', 'active', '2026-09-15T08:00:00Z')`,
+      [tenantId, id('91')],
+    );
+  }
+
   const ORDER: Record<string, string> = { invoice: 'created_at', contract_withdrawal: 'withdrawn_at' };
   const rows = async (table: 'invoice' | 'contract_withdrawal', tenantId: TenantId) =>
     (await owner(`SELECT * FROM ${table} WHERE tenant_id = $1 ORDER BY ${ORDER[table]}`, [tenantId])).rows as Array<
@@ -106,6 +139,10 @@ describe('a withdrawal, and every reader of the tier back to Free', () => {
         [tenantId, kind],
       );
       await owner(`INSERT INTO bytes_moved (tenant_id, bytes, alpha_bytes) VALUES ($1, $2, 0)`, [tenantId, String(320n * GB)]);
+    }
+    // Each has a migration that runs, so the 320 GB counts toward the month (0189 T21).
+    for (const [n, tenantId] of [CONSUMER, BUSINESS, TOO_LATE, PICKED].entries()) {
+      await aMigrationRuns(tenantId, `0111f00${n}`);
     }
     await yes(CONSUMER, 'small', '2026-10-01T09:30:00Z');
     await yes(BUSINESS, 'small', '2026-10-01T09:30:00Z');

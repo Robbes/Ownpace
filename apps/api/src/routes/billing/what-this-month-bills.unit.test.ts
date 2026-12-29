@@ -66,6 +66,17 @@ const moved = (totalGb: number, alphaGb = 0) =>
     totalGb * GB,
     alphaGb * GB,
   ]);
+/**
+ * A path ran this month: the month's own mark, as the peak's recorder leaves
+ * it. What was copied counts toward the tier only in a month with a path
+ * (ADR-0014: the data floor is *"ended when the last path ends"*; workplan
+ * 0189 T21).
+ */
+const aPathRanThisMonth = () =>
+  owner(`INSERT INTO occupancy_peak (tenant_id, month, peak_paths, peak_at) VALUES ($1, $2, 1, now())`, [
+    TENANT,
+    new Date().toISOString().slice(0, 7) + '-01',
+  ]);
 const yes = (kind: 'tier' | 'top_up', tierId: string) =>
   owner(
     `INSERT INTO data_allowance (tenant_id, kind, tier_id, band_gb, price_eur, consented_by)
@@ -121,6 +132,7 @@ describe('what this month bills', () => {
     await yes('tier', 'small');
     await yes('top_up', 'small');
     await moved(1000);
+    await aPathRanThisMonth();
     const res = await request(app).get('/api/billing/usage');
     expect(res.body.tier.id).toBe('medium');
     expect(res.body.billed).toEqual({
@@ -145,6 +157,45 @@ describe('what this month bills', () => {
     expect(res.body.evidence.peakPaths).toBe(peak);
     expect(res.body.tier.id).not.toBe('free');
     expect(res.body.billed).toEqual({ tier: expect.objectContaining({ id: 'free' }), beyond: ['paths'], picked: false });
+  });
+
+  /**
+   * A MONTH IN WHICH NO MIGRATION RUNS COSTS NOTHING (ADR-0014; workplan 0189
+   * T21, finding F30; the owner, 2026-12-27: *"The decision's rule"*). The
+   * review's own case, on the page's own answer: nothing running, 200 GB
+   * counted, Small once agreed.
+   */
+  it('bills nothing in a month in which nothing ran, and says what the next migration brings back', async () => {
+    await yes('tier', 'small');
+    await moved(200);
+    const res = await request(app).get('/api/billing/usage');
+    expect(res.status).toBe(200);
+    // Still counted, and still shown: it counts again with the next path.
+    expect(res.body.evidence).toMatchObject({ peakPaths: 0, gbMoved: 200 });
+    expect(res.body.tier.id).toBe('free');
+    expect(res.body.billed).toEqual({ tier: expect.objectContaining({ id: 'free' }), beyond: [], picked: false });
+    // Announced before it happens: the tier a start brings back, with its price.
+    expect(res.body.aPathBringsBack).toEqual(
+      expect.objectContaining({ id: 'small', monthlyCents: small.monthlyCents, dataGb: small.dataGb }),
+    );
+  });
+
+  it('bills by the data again in a month with a path, and then announces nothing', async () => {
+    await yes('tier', 'small');
+    await moved(200);
+    await aPathRanThisMonth();
+    const res = await request(app).get('/api/billing/usage');
+    expect(res.body.evidence).toMatchObject({ peakPaths: 1, gbMoved: 200 });
+    expect(res.body.billed).toEqual({ tier: expect.objectContaining({ id: 'small' }), beyond: [], picked: false });
+    expect(res.body.aPathBringsBack).toBeNull();
+  });
+
+  it('announces nothing where what was copied fits Free', async () => {
+    await yes('tier', 'small');
+    await moved(100);
+    const res = await request(app).get('/api/billing/usage');
+    expect(res.body.billed.tier.id).toBe('free');
+    expect(res.body.aPathBringsBack).toBeNull();
   });
 
   it('says whether the alpha is over: nothing is billed during it', async () => {

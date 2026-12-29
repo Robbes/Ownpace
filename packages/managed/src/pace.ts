@@ -19,8 +19,9 @@
  * asks it, and so does *Sync now*, which refuses a press on Free while the
  * pace has not come round.
  *
- * THE TIER IS THE ONE THE MONTH BILLS (`billedTierOf`): what was used, never
- * above the agreed tier, and never below a tier the person picked (0157 T6).
+ * THE TIER IS THE ONE THE MONTH BILLS WHILE A MIGRATION RUNS (`paceTierNow`,
+ * over `billedTierOf`): what was used, never above the agreed tier, and never
+ * below a tier the person picked (0157 T6).
  * An organisation that said yes to Small but uses what Free holds is billed
  * Free and runs at Free's pace; one billed Small, by what it used or by its
  * pick, runs at a paid tier's. The pace follows what is paid for, from the
@@ -37,7 +38,7 @@ import type { PgDatabase } from '@openmig/ledger/db';
 import { PgPathLifecycleStore } from '@openmig/ledger';
 import type { TenantId } from '@openmig/shared';
 import { allowanceOf, holdsAtCeiling, PgDataAllowanceStore, type Allowance } from './data-ceiling.ts';
-import { billedTierOf, type BilledTier } from './billed-tier.ts';
+import { billedTierOf, tierAPathBringsBack, type BilledTier } from './billed-tier.ts';
 import { PgBytesMovedStore } from './bytes-moved.ts';
 import { PgOccupancyPeakStore, type OccupancyPeak } from './occupancy-peak.ts';
 import { observedTier, type ManagedTier, type TenantTier } from './tier-calculator.ts';
@@ -114,6 +115,28 @@ export async function readBilledNow(db: PgDatabase, tenantId: TenantId, now: Dat
 /** The tier this month bills the organisation (`readBilledNow`), and only that. */
 export async function billedTierNow(db: PgDatabase, tenantId: TenantId, now: Date): Promise<ManagedTier> {
   return (await readBilledNow(db, tenantId, now)).billed.tier;
+}
+
+/**
+ * THE TIER THE PACE FOLLOWS (workplan 0189 T21): the tier the month bills
+ * while a migration runs in it.
+ *
+ * A pace is a running migration's. A month in which no migration held a path
+ * bills the first tier, whatever was copied before (`observedTier`, ADR-0014:
+ * the data floor is *"ended when the last path ends"*), and a migration that
+ * starts in it brings the data's tier back (`tierAPathBringsBack`). So in such
+ * a month the tier the month bills is not the tier a migration would run at.
+ * Asked with it, the doors refused an hourly schedule and held a first pass
+ * for a day, for an organisation whose start bills Small.
+ *
+ * Every reader of the pace asks this: the tick, *Sync now*, the doors that
+ * set a schedule or start a pass, and the mails that say the pace. Where a
+ * migration already ran this month, or a start changes nothing, it is the
+ * tier the month bills.
+ */
+export async function paceTierNow(db: PgDatabase, tenantId: TenantId, now: Date): Promise<ManagedTier> {
+  const read = await readBilledNow(db, tenantId, now);
+  return tierAPathBringsBack(read.measured, read.allowance, read.floor.now) ?? read.billed.tier;
 }
 
 /** When the pace lets a migration run its next pass: its last start plus the floor. */

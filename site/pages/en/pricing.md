@@ -27,7 +27,9 @@ least you pay.
 
 **Finishing lowers your bill, automatically.** When a migration finishes it stops counting,
 and your plan goes down on its own without you asking. So if you start everything at once, the bill
-comes down as each thing finishes. We do not steer you either way.
+comes down as each thing finishes. We do not steer you either way. A month in which no migration
+runs costs nothing, however much you copied before. A plan you chose yourself still bills, until
+you lower it.
 
 **Pausing does not lower it.** A paused migration is holding its place and can resume in a
 second, which is the point of it. Finishing is what frees the space.

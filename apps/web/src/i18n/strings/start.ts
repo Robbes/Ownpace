@@ -305,6 +305,10 @@ export const en = {
   'paths.atStart.fits.none':
     'None of these fits beside what runs now. A migration gives its place back when it is finished; a paused one keeps it.',
   'paths.atStart.alpha': 'During the Alpha nothing waits for a yes and nothing is charged, so everything starts.',
+  // The data's plan comes back with the first migration of a month in which
+  // nothing ran (workplan 0189 T21): said before the press, with no yes asked.
+  'paths.atStart.bringsBack':
+    'Starting this makes this month bill {tier} again, {monthly} a month. The {moved} copied before counts while a migration runs.',
 } as const;
 
 export const nl: Record<keyof typeof en, string> = {
@@ -541,4 +545,6 @@ export const nl: Record<keyof typeof en, string> = {
     'Geen hiervan past naast wat al actief is. Een migratie afronden geeft een plek vrij; een gepauzeerde houdt die vast.',
   'paths.atStart.alpha':
     'Tijdens de Alpha hoeft u hier niets voor te kiezen en kost het niets. Alles start gewoon.',
+  'paths.atStart.bringsBack':
+    'Als u dit start, kost deze maand weer {tier}, {monthly} per maand. De {moved} die eerder is gekopieerd, telt mee zolang er een migratie loopt.',
 };

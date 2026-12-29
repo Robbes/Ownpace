@@ -29,7 +29,8 @@ dan het minste dat u betaalt.
 **Afronden verlaagt uw rekening, automatisch.** Zodra een migratie is overgestapt, telt ze
 niet meer mee en zakt het pakket vanzelf, zonder dat u erom hoeft te vragen. Start u alles
 tegelijk, dan daalt de rekening dus naarmate er dingen klaar zijn. Wij sturen u geen van
-beide kanten op.
+beide kanten op. Een maand waarin geen migratie loopt, kost niets, hoeveel u eerder ook hebt
+gekopieerd. Een pakket dat u zelf koos, betaalt u wel, tot u het verlaagt.
 
 **Pauzeren verlaagt hem niet.** Een gepauzeerde migratie houdt haar plek vast en kan in een
 seconde verder, en dat is precies het nut ervan. Afronden is wat de plek vrijmaakt.

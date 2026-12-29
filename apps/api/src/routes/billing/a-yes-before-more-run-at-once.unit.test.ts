@@ -51,6 +51,15 @@ const ONE = '0109f700-e29b-41d4-a716-446655440036';
 const PAUSED = '0109f700-e29b-41d4-a716-446655440034';
 const OTHER_MAPPING = '0109f700-e29b-41d4-a716-446655440035';
 /**
+ * An organisation that copied 200 GB, said yes to Small and finished: no path
+ * is held, and none ran this month. One migration of mail is set up and not
+ * started (workplan 0189 T21).
+ */
+const QUIET = '0109f700-e29b-41d4-a716-446655440003';
+const QUIET_CONN = '0109f700-e29b-41d4-a716-446655440013';
+const QUIET_BOX = '0109f700-e29b-41d4-a716-446655440023';
+const QUIET_MAPPING = '0109f700-e29b-41d4-a716-446655440041';
+/**
  * Four more that ran and were paused: five kinds, five, five and three, so
  * eighteen slots kept. With the running three and the paused two, 23 are held,
  * one short of Small's 24 (two people since ADR-0014's amendment of 2026-12-06),
@@ -119,6 +128,7 @@ beforeAll(async () => {
   for (const [id, conn, box] of [
     [TENANT, CONN, BOX],
     [OTHER, OTHER_CONN, OTHER_BOX],
+    [QUIET, QUIET_CONN, QUIET_BOX],
   ] as const) {
     await owner('INSERT INTO tenant (id, name) VALUES ($1, $2)', [id, `org ${id.slice(-2)}`]);
     // Invoice details come first (0111 decision 14): given here, so the yes is
@@ -146,6 +156,7 @@ beforeAll(async () => {
     [ONE, TENANT, BOX, 'paused', ['email']],
     [PAUSED, TENANT, BOX, 'paused', ['email', 'file']],
     [OTHER_MAPPING, OTHER, OTHER_BOX, 'active', ['email', 'calendar', 'contact']],
+    [QUIET_MAPPING, QUIET, QUIET_BOX, 'paused', ['email']],
     ...HELD.map(([id, domains]): [string, string, string, string, string[]] => [id, TENANT, BOX, 'paused', [...domains]]),
   ];
   for (const [id, org, box, status, domains] of mappings) {
@@ -185,6 +196,70 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await driver.end?.();
+});
+
+/**
+ * ANNOUNCED BEFORE IT HAPPENS (ADR-0014: the data floor is *"published in
+ * advance, announced before it happens, and ended when the last path ends"*;
+ * workplan 0189 T21, finding F30). A month in which no migration held a path
+ * bills nothing, whatever was copied before. So the first start in such a
+ * month brings the data's tier back, and the question at *Start* says so
+ * before the press: the tier, its monthly, and the data it counts again for.
+ */
+describe('GET /api/billing/paths: what a start brings back, in a month in which nothing ran (0189 T21)', () => {
+  const copied = (gb: number) =>
+    owner(
+      `INSERT INTO bytes_moved (tenant_id, bytes, alpha_bytes) VALUES ($1, $2, 0)
+       ON CONFLICT (tenant_id) DO UPDATE SET bytes = EXCLUDED.bytes`,
+      [QUIET, String(BigInt(gb) * 1_000_000_000n)],
+    );
+  const quietSaidYesTo = (tierId: string) =>
+    owner(
+      `INSERT INTO data_allowance (tenant_id, kind, tier_id, band_gb, price_eur, consented_by)
+       VALUES ($1, 'tier', $2, 1, 0, 'earlier')`,
+      [QUIET, tierId],
+    );
+
+  // The meter only rises (a trigger holds it), so the cases go from less to more.
+  it('says nothing of it where what was copied fits Free', async () => {
+    tenant = QUIET;
+    await copied(100);
+    await quietSaidYesTo('small');
+    const res = await asked(QUIET_MAPPING);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ held: 0, after: 1, past: false });
+    expect(res.body.aPathBringsBack).toBeNull();
+  });
+
+  it('names the tier the month bills again, its monthly, and the data it counts again for', async () => {
+    tenant = QUIET;
+    await copied(200);
+    await quietSaidYesTo('small');
+    const res = await asked(QUIET_MAPPING);
+    expect(res.status).toBe(200);
+    // Nothing waits for a yes: Small was agreed, and one more runs within it.
+    expect(res.body).toMatchObject({ held: 0, after: 1, past: false, fits: [QUIET_MAPPING] });
+    expect(res.body.aPathBringsBack).toEqual({
+      id: 'small',
+      name: small.name,
+      paths: small.paths,
+      monthlyEur: eur(small),
+      gbCounted: 200,
+    });
+  });
+
+  it('says nothing of it where nothing was ever agreed: nothing climbs past a yes', async () => {
+    tenant = QUIET;
+    // The same 200 GB, and no yes: Free is what the month bills with a path too.
+    expect((await asked(QUIET_MAPPING)).body.aPathBringsBack).toBeNull();
+  });
+
+  it('says nothing of it where a migration runs already: its path keeps the floor', async () => {
+    await yesTo('medium');
+    const res = await asked(TWO);
+    expect(res.body).toMatchObject({ held: 23, after: 25, past: false });
+    expect(res.body.aPathBringsBack).toBeNull();
+  });
 });
 
 beforeEach(async () => {

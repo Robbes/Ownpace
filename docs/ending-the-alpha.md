@@ -132,6 +132,19 @@ the owner's job.
    on the alpha's again. It never counts, and nothing waits at the ceiling. The yeses already taken
    stay. A trial of the switch belongs on the OTA stack: the
    [billing rehearsal](./billing-rehearsal-on-ota.md) is one, and ends by switching back.
+5. **How a bill stops, and two promises of terms §8.** The pricing page says *Cancel whenever*
+   and *Finishing lowers your bill, automatically*, and terms §8 says a monthly subscription can
+   be cancelled at any time. The Billing page has no cancel. What stops a bill is the rule
+   ADR-0014 decided and workplan 0189 T21 built: a month in which no migration holds a path
+   bills nothing, whatever was copied before, and what was copied counts again from the first
+   migration that starts. A paused migration still holds its path. The Billing page says how
+   paying stops, and *Start* says what a start brings back before the press. A plan a person
+   picked themselves bills in such a month too, until they lower it. **Two commitments of
+   terms §8 have nothing behind them yet.** *"We do not bill you for inattention"* promises a
+   question now and then, keep or finish, where a migration runs with nothing to do. *"We do not
+   bill beyond twelve months without your explicit confirmation"* promises a confirmation after
+   a year. No screen, mail or record asks either (workplan 0189, finding F30). Build them, or
+   change the terms, before the first paid month.
 
 ## The switch
 

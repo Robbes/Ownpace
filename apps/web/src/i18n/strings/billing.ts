@@ -45,6 +45,16 @@ export const en = {
   // as if it were owed. `{monthly}` and `{annual}` are amounts with their sign.
   'billing.alpha.measure': 'This page shows what you use. It is not a bill.',
   'billing.alpha.after': 'After the Alpha this use would cost {monthly} a month, or {annual} for a year.',
+  // A month in which no migration runs costs nothing (ADR-0014; workplan 0189
+  // T21, F30), and what the next one brings back is said before it happens.
+  'billing.tierQuiet': 'No migration ran this month, so this month costs nothing.',
+  'billing.tierQuiet.back':
+    'The {moved} copied before counts again once a migration starts. The month then bills {tier}, {monthly} a month.',
+  // How paying stops, under a month that bills a paid plan: the page had no
+  // cancel, and the site says *Cancel whenever*.
+  'billing.howPayingStops':
+    'Paying stops when your migrations are finished. A month in which none runs costs nothing. A paused migration still counts.',
+  'billing.tierPicked.alsoQuiet': 'That holds in a month in which no migration runs too.',
   'billing.tierDecidedByPaths': 'Set by how many migrations ran at the same time.',
   'billing.tierDecidedByData': 'Set by how much data has been moved.',
   'billing.tierDecidedByBoth': 'Set by both what ran at once and how much was moved.',
@@ -293,6 +303,12 @@ export const nl: Record<keyof typeof en, string> = {
   'billing.tierFree': 'Gratis: op dit pakket wordt niets gefactureerd',
   'billing.alpha.measure': 'Deze pagina laat zien wat u gebruikt. Het is geen rekening.',
   'billing.alpha.after': 'Na de Alpha zou dit gebruik {monthly} per maand kosten, of {annual} voor een jaar.',
+  'billing.tierQuiet': 'Deze maand liep er geen migratie, dus deze maand kost niets.',
+  'billing.tierQuiet.back':
+    'De {moved} die eerder is gekopieerd, telt weer mee zodra een migratie start. De maand kost dan {tier}, {monthly} per maand.',
+  'billing.howPayingStops':
+    'Het betalen stopt als uw migraties zijn afgerond. Een maand waarin er geen loopt, kost niets. Een gepauzeerde migratie telt nog mee.',
+  'billing.tierPicked.alsoQuiet': 'Dat geldt ook in een maand waarin geen migratie loopt.',
   'billing.tierDecidedByPaths': 'Bepaald door het aantal gelijktijdige migraties.',
   'billing.tierDecidedByData': 'Bepaald door hoeveelheid verplaatste gegevens.',
   'billing.tierDecidedByBoth':

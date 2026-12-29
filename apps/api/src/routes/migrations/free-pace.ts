@@ -30,8 +30,9 @@
  *    (the owner, 2026-10-04), the stage read as `holdsAtCeiling` reads it;
  *  - a paid tier, which has no floor beyond its schedule's.
  *
- * The tier is the one the month bills, read in the organisation's own
- * transaction as the Billing page reads it (`billedTierNow`). The last start is
+ * The tier is the one the month bills while a migration runs, read in the
+ * organisation's own transaction (`paceTierNow`, which says how that differs
+ * from the Billing page in a month in which nothing ran yet). The last start is
  * the newest pass of the migration, as the tick reads it: not a read-back,
  * which is a run too (2026-12-23).
  */
@@ -42,7 +43,7 @@ import * as schema from '@openmig/ledger';
 import type { LedgerDriver, PgDatabase } from '@openmig/ledger';
 import {
   BILLABLE_RUN_KINDS,
-  billedTierNow,
+  paceTierNow,
   FREE_PASS_EVERY_MINUTES,
   holdsAtCeiling,
   leastMinutesBetweenPasses,
@@ -75,7 +76,7 @@ const isAPass = inArray(schema.run.kind, [...BILLABLE_RUN_KINDS]);
 async function leastMinutesIn(db: PgDatabase, tenantId: string, now: Date): Promise<number> {
   const stage = process.env.OWNPACE_STAGE;
   if (!holdsAtCeiling(stage)) return 0;
-  return leastMinutesBetweenPasses(await billedTierNow(db, tenantId as TenantId, now), stage);
+  return leastMinutesBetweenPasses(await paceTierNow(db, tenantId as TenantId, now), stage);
 }
 
 /** The pace of this migration now: the tier's floor, and when it lets the next pass run. */
