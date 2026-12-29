@@ -29,11 +29,10 @@
 
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import React from 'react';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import { FrontDoorChooser } from './FrontDoorChooser.tsx';
 import { frontDoorCards, type FrontDoorCard } from './front-door-cards.ts';
 import { LocaleProvider } from '../i18n/index.tsx';
-import { STRINGS } from '../i18n/strings.ts';
 
 /** What was brought to the top of the window, in order. jsdom has no layout, so the setup's stand-in does nothing. */
 const broughtIntoView: Array<{ element: Element; how: unknown }> = [];
@@ -69,6 +68,8 @@ const Harness: React.FC<{ role: 'source' | 'target'; remembered?: string }> = ({
   );
 };
 
+/** The cards under *More ways to connect* are drawn once it is open (workplan 0189 T12). */
+const openMore = (): boolean => fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
 /** Every card of the list: the buttons that pick one. */
 const cards = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('button[data-card]')];
 const marks = (): Element[] => [...document.querySelectorAll('[data-picked-mark]')];
@@ -80,6 +81,7 @@ describe('the picked card says it is picked, and stands alone (0145 T2)', () => 
   for (const role of ['source', 'target'] as const) {
     it(`${role}: every card is a choice before a pick, then only the picked one is drawn, as what was chosen`, () => {
       render(<Harness role={role} />);
+      openMore();
       const all = cards();
       expect(all.map((b) => b.dataset.card), 'a card is missing from the list').toEqual(
         expect.arrayContaining(frontDoorCards(role).map((c) => c.id)),
@@ -93,8 +95,7 @@ describe('the picked card says it is picked, and stands alone (0145 T2)', () => 
       const pressed = all[all.length - 1]!;
       const id = pressed.dataset.card!;
       // The card's own name: the word of its tag is not part of what was chosen.
-      const card = frontDoorCards(role).find((c) => c.id === id)!;
-      const name = card.name ?? STRINGS.en[card.nameKey!];
+      const name = within(pressed).getByText(/./, { selector: 'p.font-medium' }).firstChild!.textContent!;
       fireEvent.click(pressed);
 
       expect(cards(), 'the list is still drawn under the pick').toHaveLength(0);
@@ -119,6 +120,7 @@ describe('the picked card says it is picked, and stands alone (0145 T2)', () => 
 
     it(`${role}: the button under the picked card draws the list again, none marked, with focus on its first card`, () => {
       render(<Harness role={role} />);
+      openMore();
       const before = cards().map((b) => b.dataset.card);
       fireEvent.click(cards()[2]!);
       broughtIntoView.length = 0;
@@ -142,6 +144,7 @@ describe('the picked card says it is picked, and stands alone (0145 T2)', () => 
 
   it('an id none of the cards has draws the list, as before a pick', () => {
     render(<Harness role="source" remembered="soverin-of-another-side" />);
+    openMore();
     expect(cards()).toHaveLength(frontDoorCards('source').length);
     expect(chosenGroup()).toBeNull();
   });

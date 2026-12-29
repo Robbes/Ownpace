@@ -248,10 +248,9 @@ describe('the account form links the picked card’s section, at both doors (014
   // it too, until it retired (0153 D5); the link is on the form now, so it is
   // offered wherever an account is added.
   const guideLink = () => screen.getByText(STRINGS.en['setup.fullGuide']);
-  const nameOf = (card: FrontDoorCard) => card.name ?? STRINGS.en[card.nameKey!];
-  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // By its id: what a card is called on each side is the chooser's own test's (0189 T12).
   const pick = (card: FrontDoorCard) =>
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${escape(nameOf(card))}`) }));
+    fireEvent.click(document.querySelector<HTMLElement>(`button[data-card="${card.id}"]`)!);
   const hrefFor = (card: FrontDoorCard) => {
     const guide = guideOf(card);
     return `/docs/${guide?.slug}#${guide?.section}`;
@@ -266,6 +265,7 @@ describe('the account form links the picked card’s section, at both doors (014
     renderAt('/connections', <Connections />, '/connections');
     fireEvent.click(await screen.findByText(STRINGS.en['connections.add']));
     if (role === 'target') fireEvent.click(screen.getByRole('radio', { name: STRINGS.en['connections.targets'] }));
+    fireEvent.click(screen.getByRole('button', { name: STRINGS.en['account.moreWays'] }));
   };
 
   it.each(SOURCE_CARDS.map((card) => ({ id: card.id, card })))('source $id', async ({ card }) => {

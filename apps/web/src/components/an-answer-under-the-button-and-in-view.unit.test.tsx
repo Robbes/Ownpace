@@ -138,6 +138,7 @@ const theAddForm = async (locale: Locale): Promise<HTMLElement> => {
   wrap(locale, <Connections />, '/connections');
   fireEvent.click(await screen.findByRole('button', { name: words(locale, 'connections.add') }));
   const form = await screen.findByRole('region', { name: words(locale, 'connections.add') });
+  fireEvent.click(within(form).getByRole('button', { name: words(locale, 'account.moreWays') }));
   fireEvent.click(within(form).getByRole('button', { name: /^Gmail/ }));
   fireEvent.change(within(form).getByPlaceholderText(words(locale, 'account.address.placeholder')), {
     target: { value: 'owner@gmail.com' },

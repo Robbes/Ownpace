@@ -104,7 +104,7 @@ De map mag de `.zip`-delen bevatten of wat ze uitgepakt opleveren: allebei werkt
 
 ### Op een eigen appliance: de pagina Accounts {#archive}
 
-Op een eigen appliance biedt de pagina **Accounts** het aan: druk op **Account toevoegen** en kies **Exportarchief**. Die vraagt drie dingen, en een vierde voor de export van Apple:
+Op een eigen appliance biedt de pagina **Accounts** het aan: druk op **Account toevoegen**, open **Meer manieren om te verbinden** en kies **Exportarchief**. Die vraagt drie dingen, en een vierde voor de export van Apple:
 
 - **Welke export**: Google Takeout, of Apple Data & Privacy (Experimenteel).
 - **Waar de export staat**: **In een map in het nieuwe account (Nextcloud of WebDAV)**, of **Op de schijf van deze appliance**.

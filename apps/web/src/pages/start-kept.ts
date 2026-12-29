@@ -8,8 +8,8 @@
  * On a phone the system's Back is the way back.
  *
  * So each screen is an entry in the browser's history (`StartMigration`), and
- * the answers are kept here, for the tab, until the flow ends or another one
- * is begun.
+ * the answers are kept here, for the tab, until the flow ends, another one is
+ * begun or somebody signs out (`SignOut.tsx`).
  *
  * - **For the tab only.** `sessionStorage` is this tab's, and goes with it. A
  *   second tab begins a flow of its own. Nothing is sent anywhere.
@@ -69,7 +69,7 @@ function writeKept(flow: string, answers: KeptAnswers): void {
   }
 }
 
-/** The flow is over, or another one begins: nothing of it is kept any longer. */
+/** The flow is over, another one begins, or somebody signed out: nothing of it is kept any longer. */
 export function forgetKept(): void {
   try {
     storage()?.removeItem(KEY);

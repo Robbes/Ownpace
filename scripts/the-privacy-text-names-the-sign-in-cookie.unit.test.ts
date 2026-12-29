@@ -22,7 +22,14 @@
  *   app's calls `setItem` with a key that names a token or assigns
  *   `document.cookie`. The UI suite proves the same at run time, in Chromium
  *   (`test/ui/managed-ui.ui.test.ts`, "SIGNS IN WITH A COOKIE NO SCRIPT CAN
- *   READ").
+ *   READ");
+ * - and the browser's storage names nobody (workplan 0189 T18, F31; the owner,
+ *   2026-12-29: keep less). §5 says it holds "your language and a few choices".
+ *   The auth store also kept the person, with name, address and role, until
+ *   sign-out. What it keeps is a closed list now, one mark drawn at random, and
+ *   anything added to it fails here. A sign-in that ended keeps its page in the
+ *   tab's storage, and no id beside it. At run time: the same suite's "A RELOAD
+ *   KNOWS WHO IS SIGNED IN, AND THE BROWSER'S STORAGE DOES NOT".
  */
 
 import { describe, it, expect } from 'vitest';
@@ -134,6 +141,34 @@ describe('the app keeps no token where a script reads', () => {
     const kept = /type Kept = Pick<AuthState, ([^>]+)>/.exec(store)?.[1];
     expect(kept, 'the auth store no longer names what it keeps (`Kept`)').toBeDefined();
     expect(kept).not.toMatch(/token/i);
+  });
+
+  it('and keeps nothing there that names a person or an organisation (0189 T18)', () => {
+    const store = codeOf(read('apps/web/src/stores/auth-store.ts'));
+    const kept = /type Kept = Pick<AuthState, ([^>]+)>;/.exec(store)?.[1] ?? '';
+    expect(
+      [...kept.matchAll(/'([^']+)'/g)].map((m) => m[1]),
+      'the auth store keeps more than the mark of a sign-in. A name, an address, a role or an id outlives ' +
+        'the visit there, on a computer a family may share, and privacy §5 does not say so.',
+    ).toEqual(['signIn']);
+    // `Kept` is what is written, and nothing beside it.
+    expect(store, 'what is written is not `Kept`, field by field').toMatch(
+      /partialize: \(state\): Kept => \(\{ signIn: state\.signIn \}\),/,
+    );
+    // And the mark is made of nothing: no argument, so of nobody.
+    expect(store).toMatch(/\bset\(\{ signIn: drawMark\(\), /);
+    expect(codeOf(read('apps/web/src/stores/last-signed-in.ts'))).toMatch(/export function drawMark\(\): string/);
+  });
+
+  it('nor beside the page of a sign-in that ended (0189 T18)', () => {
+    const ended = codeOf(read('apps/web/src/services/sign-in-ended.ts'));
+    const fields = /interface Ended \{([\s\S]*?)\n\}/.exec(ended)?.[1] ?? '';
+    expect([...fields.matchAll(/^\s*readonly (\w+)\??:/gm)].map((m) => m[1])).toEqual(['why', 'whose', 'page']);
+    const written = [...ended.matchAll(/\bkeep\(\{[^\n]*?whose: ([^\n]*?), page/g)].map((m) => m[1]);
+    expect(written.length, 'nothing is kept at all').toBeGreaterThan(0);
+    for (const whose of written) {
+      expect(whose, 'an id is written as it is').toMatch(/^(null|seal\(userId\)|userId === null \? null : seal\(userId\))$/);
+    }
   });
 
   it('writes no token to the browser’s storage and sets no cookie from a script', () => {

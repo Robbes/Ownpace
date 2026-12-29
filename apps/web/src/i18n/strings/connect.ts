@@ -9,7 +9,7 @@
  */
 
 export const en = {
-  'account.proto.imap.hint': 'Standard email protocol',
+  'account.proto.imap.hint': 'Email, at any mail provider that offers IMAP',
   // The consent you can click (0089 T1): the button that replaces the OAuth
   // Playground walk. The full evidence stays in the API's refusals; these
   // are the button's own words.
@@ -238,15 +238,19 @@ export const en = {
   // calls it, and the button under it that opens the list again.
   'account.chosen': 'Chosen: {provider}',
   'account.chooseAnother': 'Choose another provider',
+  // The fold under the cards a family needs first (workplan 0189 T12, F11).
+  'account.moreWays': 'More ways to connect',
   'account.group.protocol': 'Any server, by protocol',
   'account.m365.viaImap': 'Via IMAP',
   'account.m365.viaGraph': 'Via the Graph API',
   'account.proto.oauth2.hint': "Mail only, through your organisation's own OAuth app, with IMAP",
   'account.proto.graph.hint': "Mail only, through your organisation's own OAuth app, with Microsoft Graph",
-  // The ACCOUNT card (workplan 0106 T3b). It names the faces it serves (three
-  // since Tasks joined, 0126 T2), because "why is Gmail a separate card" is
-  // the first question this card raises.
-  'account.proto.google.hint': 'One Google account, one sign-in: calendars, contacts and tasks.',
+  // The ACCOUNT card (workplan 0106 T3b). It names the faces it serves, and
+  // that is this deployment's to say (`googleCardSays`): everything, or three
+  // and not the other two (workplan 0189 T12).
+  'account.proto.google.everything.hint':
+    'One Google account, one sign-in: mail, calendars, tasks, contacts and files.',
+  'account.proto.google.hint': 'One Google account for calendars, contacts and tasks (no mail, no files)',
   'account.proto.googleDrive.hint': 'Files from a Google Drive, read-only',
   'account.proto.dropbox.hint': 'Files from a Dropbox (read-only OAuth app)',
   'account.proto.box.hint': 'Files from a Box account (read-only platform app)',
@@ -513,7 +517,9 @@ export const en = {
   // what became of the account.
   'connections.testAgain': 'Test again',
   'connections.savedNotWorking': 'Saved, but the sign-in does not work yet.',
-  'connections.role': 'Source or destination?',
+  // The owner's own question since 2026-12-29 (workplan 0189 T12, F11). Its
+  // answers keep the names of the page's two lists, in the same order.
+  'connections.role': 'Is this the account you are leaving, or the one you are moving to?',
   'connections.pickFirst': 'Choose a provider above.',
   'connections.type': 'Provider',
   'connections.name': 'Name for this account',
@@ -925,7 +931,7 @@ export const en = {
 } as const;
 
 export const nl: Record<keyof typeof en, string> = {
-  'account.proto.imap.hint': 'Standaard e-mailprotocol',
+  'account.proto.imap.hint': 'E-mail, bij elke mailaanbieder met IMAP',
   'account.google.connect': 'Verbinden met Google',
   'connections.googleFaces': 'Wat dit account gaat leveren',
   'account.google.connect.hint': 'Opent de aanmeldpagina van Google, waar u Ownpace toegang geeft.',
@@ -1051,12 +1057,15 @@ export const nl: Record<keyof typeof en, string> = {
   'account.group.provider': 'Uw aanbieder',
   'account.chosen': 'Gekozen: {provider}',
   'account.chooseAnother': 'Andere aanbieder kiezen',
+  'account.moreWays': 'Meer manieren om te verbinden',
   'account.group.protocol': 'Elke server, via protocol',
   'account.m365.viaImap': 'Via IMAP',
   'account.m365.viaGraph': 'Via de Graph-API',
   'account.proto.oauth2.hint': 'Alleen e-mail, via de eigen oauth-app van uw organisatie, met IMAP',
   'account.proto.graph.hint': 'Alleen e-mail, via de eigen oauth-app van uw organisatie, met Microsoft Graph',
-  'account.proto.google.hint': 'Eén Google-account, één aanmelding: agenda’s, contacten en taken.',
+  'account.proto.google.everything.hint':
+    'Eén Google-account, één aanmelding: e-mail, agenda’s, taken, contacten en bestanden.',
+  'account.proto.google.hint': 'Eén Google-account voor agenda’s, contacten en taken (geen e-mail, geen bestanden)',
   'account.proto.googleDrive.hint': 'Bestanden uit een Google Drive, alleen-lezen',
   'account.proto.dropbox.hint': 'Bestanden uit een Dropbox (alleen-lezen OAuth-app)',
   'account.proto.box.hint': 'Bestanden uit een Box-account (alleen-lezen platform-app)',
@@ -1229,7 +1238,7 @@ export const nl: Record<keyof typeof en, string> = {
   'connections.added': 'Toegevoegd',
   'connections.testAgain': 'Opnieuw testen',
   'connections.savedNotWorking': 'Opgeslagen, maar de aanmelding werkt nog niet.',
-  'connections.role': 'Bron of bestemming?',
+  'connections.role': 'Is dit het account waar u weggaat, of het account waar u naartoe gaat?',
   'connections.pickFirst': 'Kies hierboven een aanbieder.',
   'connections.type': 'Aanbieder',
   'connections.name': 'Naam voor dit account',

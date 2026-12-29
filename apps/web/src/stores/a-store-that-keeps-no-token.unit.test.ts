@@ -9,8 +9,9 @@
  * The sign-in is a cookie no script can read now, so a browser that signed in
  * before the update must lose both copies when the new bundle first loads: the
  * legacy key is removed when the module loads, and `persist`'s version 1
- * migration drops the old `token` and keeps the rest, so nobody is signed out
- * by the update itself.
+ * migration dropped the old `token`, so nobody is signed out by the update
+ * itself. Version 2 drops the person too (0189 T18), which
+ * `a-store-that-names-nobody.unit.test.ts` holds.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -23,7 +24,7 @@ beforeEach(() => {
 });
 
 describe('the auth store keeps no token (0158 T2)', () => {
-  it('forgets what a version 0 store kept of the token, and keeps the rest', async () => {
+  it('forgets what a version 0 store kept of the token, and not that somebody is signed in', async () => {
     localStorage.setItem('auth_token', 'the-old-token');
     localStorage.setItem(
       'auth-storage',
@@ -37,9 +38,7 @@ describe('the auth store keeps no token (0158 T2)', () => {
     const state = useAuthStore.getState() as unknown as Record<string, unknown>;
 
     expect(state.token).toBeUndefined();
-    expect(state.isAuthenticated).toBe(true);
-    expect(state.user).toEqual(USER);
-    expect(state.tenantId).toBe('t1');
+    expect(state.signIn).toEqual(expect.any(String));
     expect(localStorage.getItem('auth_token')).toBeNull();
     expect(localStorage.getItem('auth-storage') ?? '').not.toContain('the-old-token');
   });
@@ -49,7 +48,7 @@ describe('the auth store keeps no token (0158 T2)', () => {
     useAuthStore.getState().login(USER, 't1', false, 1);
 
     expect(Object.keys(useAuthStore.getState())).not.toContain('token');
-    expect(localStorage.getItem('auth-storage') ?? '').toContain('"isAuthenticated":true');
+    expect(localStorage.getItem('auth-storage') ?? '').toMatch(/"signIn":"[0-9a-f]+"/);
     expect(localStorage.getItem('auth-storage') ?? '').not.toMatch(/token/i);
   });
 });

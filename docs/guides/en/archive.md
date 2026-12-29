@@ -102,7 +102,7 @@ The folder can hold the `.zip` parts or what they extract to: either works. Two 
 
 ### On a self-hosted appliance: the Accounts page {#archive}
 
-On a self-hosted appliance, the **Accounts** page offers it: press **Add an account** and choose **Export archive**. It asks for three things, and a fourth for Apple's export:
+On a self-hosted appliance, the **Accounts** page offers it: press **Add an account**, open **More ways to connect** and choose **Export archive**. It asks for three things, and a fourth for Apple's export:
 
 - **Which export**: Google Takeout, or Apple Data & Privacy (Experimental).
 - **Where the export is**: **In a folder in the new account (Nextcloud or WebDAV)**, or **On this appliance's disk**.

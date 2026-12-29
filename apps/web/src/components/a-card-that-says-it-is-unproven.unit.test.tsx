@@ -90,6 +90,7 @@ vi.mock('../services/mapping-service', () => ({
   setupApi: { get: vi.fn(), setStep: vi.fn() },
 }));
 
+import { providerName } from './ProviderTile.tsx';
 import { SOURCE_CARDS, frontDoorCards, type FrontDoorCard } from './front-door-cards.ts';
 import Connections from '../pages/Connections.tsx';
 import { LocaleProvider } from '../i18n/index.tsx';
@@ -117,11 +118,17 @@ async function renderAddForm(locale: Locale = 'en', side: 'source' | 'target' = 
   renderAt('/connections', <Connections />, locale);
   fireEvent.click(await screen.findByText(STRINGS[locale]['connections.add']));
   if (side === 'target') fireEvent.click(screen.getByRole('radio', { name: STRINGS[locale]['connections.targets'] }));
+  // Every card: what a family needs is in sight, and the rest is under the fold (workplan 0189 T12).
+  fireEvent.click(screen.getByRole('button', { name: STRINGS[locale]['account.moreWays'] }));
 }
 
 /** The name a card shows, in a language: Dutch writes a few its own way (2026-10-05). */
-const shown = (card: FrontDoorCard, locale: Locale): string =>
-  card.nameKey ? STRINGS[locale][card.nameKey as keyof (typeof STRINGS)['en']] : providerDisplayName(card.id, locale);
+const shown = (card: FrontDoorCard, locale: Locale): string => {
+  if (card.nameKey) return STRINGS[locale][card.nameKey as keyof (typeof STRINGS)['en']];
+  // A server somebody leaves, as its tile in Start a migration names it (workplan 0189 T12).
+  if (card.guide.startsWith('dav#') && card.guide.endsWith('-source')) return providerName(card.id, 'source', locale);
+  return providerDisplayName(card.id, locale);
+};
 
 /** The card's button, found the way a person finds it: by the name it starts with. */
 const cardButton = (card: FrontDoorCard, locale: Locale): HTMLElement => {

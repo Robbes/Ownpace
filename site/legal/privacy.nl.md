@@ -6,6 +6,11 @@
   texts. A change of words after the first tester accepts takes a new number again: 1.1, 1.2,
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
+  Still 1.0, edited in place on 2026-12-29 a third time: §4.6 says "Op de pagina waar ze
+  antwoorden staat het ook.", after the sentence about the mail that says who invited, as the
+  English says "The page where they answer says it too." (the owner, that day: "Yes, start the
+  run, merge 2646 and add the sentence"; workplan 0189 T18, small finding i). The list's line
+  for that day says so. privacy.md's briefing has why.
   Still 1.0, edited in place on 2026-12-29 once more: under the Laatst bijgewerkt line a list
   says what changed on each day since the launch on 2026-12-22, as the English does (the owner,
   that day: "18: yes to each"; workplan 0189 T18, small finding o). Its line for 2026-12-28 says
@@ -117,7 +122,8 @@
   Engelse tekst zegt §4.4 *plan* waar een ander woord voor hetzelfde stond. Deze Nederlandse
   tekst zei al *pakket*.
 - **2026-12-29.** §4.6 noemt beide plekken waar u een eigen naam en telefoonnummer opgeeft.
-  Deze lijst is nieuw.
+  Er staat nu ook dat de pagina waar iemand een uitnodiging beantwoordt, zegt wie uitnodigde,
+  net als de mail. Deze lijst is nieuw.
 
 > **Draait u Ownpace zelf**, dan geldt deze verklaring niet voor u en valt er voor ons niets
 > te verklaren: de software draait op uw eigen infrastructuur, uw gegevens bereiken ons nooit,
@@ -542,8 +548,9 @@ Een migratie raakt mensen die zich nooit bij ons hebben aangemeld. Dit bewaren w
   wordt overgelaten. Dat hoort bij de telling (§4.3) en verdwijnt daarmee.
 - **Mensen die u uitnodigt** in uw organisatie: hun adres, hun rol, en of ze lid werden. Ieder
   van hen krijgt een e-mail van support@ownpace.eu die zegt wie hen voor welke organisatie
-  uitnodigde en waar ze zich aanmelden; en nog eens alleen als u die opnieuw laat versturen. Van
-  elk van die e-mails blijft een kopie in onze supportmailbox staan, zo lang als §9 zegt (§4.5).
+  uitnodigde en waar ze zich aanmelden; en nog eens alleen als u die opnieuw laat versturen. Op
+  de pagina waar ze antwoorden staat het ook. Van elk van die e-mails blijft een kopie in onze
+  supportmailbox staan, zo lang als §9 zegt (§4.5).
 - **De adressen die veranderen.** Vertelt u ons dat een adres wordt vervangen door een nieuw, voor
   uzelf of voor iemand die met u mee overstapt, dan bewaren we beide adressen, van wie het adres
   is, wie de wijziging toevoegde, wie die bevestigde en wie die toepaste op kopieën die al waren

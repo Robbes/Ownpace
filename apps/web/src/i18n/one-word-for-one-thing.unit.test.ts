@@ -63,12 +63,13 @@ const sayingInEnglish = (word: RegExp, apart: ReadonlySet<string> = new Set()): 
   ENGLISH.filter(([key, text]) => !apart.has(key) && word.test(read(text))).map(([key]) => key);
 
 /**
- * The Accounts page sorts accounts by what they are for, and asks it of a new
- * one: *Source or destination?*, under the headings *Sources* and
- * *Destinations*. Those are the page's own names for its two lists, kept by
- * the plan (F38: *"outside the heading Bestemmingen"*).
+ * The Accounts page sorts accounts by what they are for, under the headings
+ * *Sources* and *Destinations*, and a new one goes in one of the two. Those
+ * are the page's own names for its two lists, kept by the plan (F38:
+ * *"outside the heading Bestemmingen"*). The question it asks of a new one
+ * names neither since 2026-12-29 (workplan 0189 T12).
  */
-const THE_ACCOUNTS_PAGE_ITS_TWO_LISTS = ['connections.role', 'connections.sources', 'connections.targets'];
+const THE_ACCOUNTS_PAGE_ITS_TWO_LISTS = ['connections.sources', 'connections.targets'];
 /** The appliance's mapping file has fields called `source` and `target`, and the sentence names them. */
 const THE_MAPPING_FILES_OWN_FIELDS = ['confirm.noMappings.more'];
 

@@ -123,7 +123,7 @@ describe('the provider tile', () => {
   // Pieter's card read *From Microsoft 365 and IMAP to Nextcloud and JMAP*,
   // and his KPN line *IMAP → JMAP*, where the wizard had said *Another mail
   // provider* (the owner, 2026-10-18). Only these two sides: an IMAP
-  // destination and the Accounts cards keep the protocol's name.
+  // destination and a saved account's row on Accounts keep the protocol's name.
   it.each([
     ['imap', 'source', 'en', 'Other mail provider (IMAP)'],
     ['imap', 'source', 'nl', 'Andere mailaanbieder (IMAP)'],
@@ -149,7 +149,7 @@ describe('the provider tile', () => {
     },
   );
 
-  it('leaves the Accounts cards their protocol names (2026-10-18)', () => {
+  it('leaves the row of a saved account its protocol name (2026-10-18)', () => {
     for (const locale of ['en', 'nl'] as const) {
       expect(connectionKindName('imap', locale)).toBe('IMAP');
       expect(connectionKindName('jmap', locale)).toBe('JMAP');

@@ -19,14 +19,22 @@
  * whatever the door draws next begins right under it. The pick moves the page
  * so that card is at the top of the window, with focus on it; opening the
  * list again puts focus on its first card.
+ *
+ * WHAT A FAMILY NEEDS COMES FIRST (workplan 0189 T12, finding F11; the
+ * owner's yes on 2026-12-29). The list drew every card, sorted by technique,
+ * and somebody who looked for their provider met *Via the Graph API* second.
+ * Now the cards of `FIRST_CARDS` stand first, with no heading between them,
+ * and the rest are under *More ways to connect*, closed until somebody opens
+ * it. Plan 0107's groups and families still sort what is under it.
  */
 import React from 'react';
-import { Check } from 'lucide-react';
-import { partitionFrontDoor, providerDisplayName, sourceCardIsExperimental } from '@openmig/shared';
+import { Check, ChevronDown, ChevronRight } from 'lucide-react';
+import { FRONT_DOOR_GROUPS, partitionFrontDoor, providerDisplayName, sourceCardIsExperimental } from '@openmig/shared';
 import { useLocale } from '../i18n/index.tsx';
 import { ExperimentalTag, ExperimentalWhy } from './ExperimentalTag.tsx';
 import { FamilyIcon, FrontDoorIcon } from './FrontDoorIcon.tsx';
-import type { FrontDoorCard } from './front-door-cards.ts';
+import { cardsInTwoParts, type FrontDoorCard } from './front-door-cards.ts';
+import { providerName } from './ProviderTile.tsx';
 
 export interface FrontDoorChooserProps<C extends FrontDoorCard> {
   readonly cards: ReadonlyArray<C>;
@@ -56,7 +64,11 @@ export function FrontDoorChooser<C extends FrontDoorCard>({
   gridClass,
 }: FrontDoorChooserProps<C>): React.ReactElement {
   const { t, locale } = useLocale();
-  const grouped = partitionFrontDoor(cards, (c) => c.id);
+  const { first, more } = cardsInTwoParts(cards, role);
+  const grouped = partitionFrontDoor(more, (c) => c.id);
+  // Kept while a picked card stands alone, so the list comes back as it was left.
+  const [moreOpen, setMoreOpen] = React.useState(false);
+  const moreId = React.useId();
   const picked = cards.find((c) => c.id === selectedId);
   const alone = picked !== undefined;
   const chosen = React.useRef<HTMLDivElement>(null);
@@ -85,9 +97,11 @@ export function FrontDoorChooser<C extends FrontDoorCard>({
   }, [alone]);
   // A card's name in the reader's language: Dutch writes a few its own way
   // (`providerDisplayName`: *Google-account*), and every other card keeps the
-  // name it was given.
+  // name it was given. A server somebody leaves is named as its tile in *Start
+  // a migration* is: *Calendar server (CalDAV)*.
   const nameOf = (card: FrontDoorCard): string | undefined => {
     if (card.nameKey) return t(card.nameKey);
+    if (role === 'source' && FRONT_DOOR_GROUPS[card.id] === 'protocol') return providerName(card.id, role, locale);
     const named = providerDisplayName(card.id, locale);
     return named !== providerDisplayName(card.id, 'en') ? named : card.name;
   };
@@ -176,37 +190,56 @@ export function FrontDoorChooser<C extends FrontDoorCard>({
   );
 
   /*
-   * Both doors render through the ONE shared partition (0107 T1): "Your
-   * provider" first — the level people arrive thinking in, families as
-   * headings so Microsoft 365's two methods and Google's products read as one
-   * account each — then "Any server, by protocol", the honest fallback lane.
-   * Neither door owns the algorithm, so neither can group differently.
+   * Under the fold the cards render through the shared partition (0107 T1):
+   * a provider's cards first, with a heading for each family, because *Via
+   * IMAP* says nothing without *Microsoft 365* above it, and then *Any server,
+   * by protocol*.
    */
+  const Fold = moreOpen ? ChevronDown : ChevronRight;
   return (
     <div ref={list} className="space-y-5">
-      {(grouped.families.length > 0 || grouped.providers.length > 0) && (
+      {first.length > 0 && <div className={grid}>{first.map(renderCard)}</div>}
+      {more.length > 0 && (
         <div>
-          <h4 className="text-sm font-semibold text-gray-700 mb-2">{t('account.group.provider')}</h4>
-          <div className="space-y-3">
-            {grouped.families.map((family) => (
-              <div key={family.id}>
-                <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-gray-500 mb-2">
-                  <FamilyIcon family={family.id} />
-                  {family.label}
-                </p>
-                <div className={grid}>{family.members.map(renderCard)}</div>
-              </div>
-            ))}
-            {grouped.providers.length > 0 && (
-              <div className={grid}>{grouped.providers.map(renderCard)}</div>
-            )}
-          </div>
-        </div>
-      )}
-      {grouped.protocols.length > 0 && (
-        <div>
-          <h4 className="text-sm font-semibold text-gray-700 mb-2">{t('account.group.protocol')}</h4>
-          <div className={grid}>{grouped.protocols.map(renderCard)}</div>
+          <button
+            type="button"
+            aria-expanded={moreOpen}
+            aria-controls={moreOpen ? moreId : undefined}
+            onClick={() => setMoreOpen((open) => !open)}
+            className="flex min-h-[44px] w-full items-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-left text-gray-800 hover:bg-gray-50"
+          >
+            <Fold className="h-4 w-4 shrink-0 text-gray-500" aria-hidden="true" />
+            {t('account.moreWays')}
+          </button>
+          {moreOpen && (
+            <div id={moreId} className="mt-4 space-y-5">
+              {(grouped.families.length > 0 || grouped.providers.length > 0) && (
+                <div>
+                  <h4 className="text-sm font-semibold text-gray-700 mb-2">{t('account.group.provider')}</h4>
+                  <div className="space-y-3">
+                    {grouped.families.map((family) => (
+                      <div key={family.id}>
+                        <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-gray-500 mb-2">
+                          <FamilyIcon family={family.id} />
+                          {family.label}
+                        </p>
+                        <div className={grid}>{family.members.map(renderCard)}</div>
+                      </div>
+                    ))}
+                    {grouped.providers.length > 0 && (
+                      <div className={grid}>{grouped.providers.map(renderCard)}</div>
+                    )}
+                  </div>
+                </div>
+              )}
+              {grouped.protocols.length > 0 && (
+                <div>
+                  <h4 className="text-sm font-semibold text-gray-700 mb-2">{t('account.group.protocol')}</h4>
+                  <div className={grid}>{grouped.protocols.map(renderCard)}</div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -1460,6 +1460,125 @@ describe('the managed UI talks to its own origin', () => {
     await l.page.close();
   });
 
+  /**
+   * A RELOAD KNOWS WHO IS SIGNED IN, AND THE BROWSER'S STORAGE DOES NOT
+   * (workplan 0189 T18, F31; the owner, 2026-12-29: keep less). The storage kept
+   * the person, with name, address and role, until they signed out. On a phone,
+   * in Dutch, over the built bundle and a real browser's storage.
+   */
+  describe('A RELOAD KNOWS WHO IS SIGNED IN, AND THE BROWSER’S STORAGE DOES NOT (0189 T18)', () => {
+    const ME = FIXTURES['GET /api/me'] as { userId: string; email: string; tenantId: string; role: string };
+    const MARK = /^[0-9a-f]{32}$/;
+
+    /** Everything the browser keeps for this site: by key, of both storages. */
+    const storageOf = (page: Page): Promise<Record<string, string>> =>
+      page.evaluate(() => ({ ...window.localStorage, ...window.sessionStorage }));
+    /** The storage names nobody: no name, address, role or id, and the store keeps the mark alone. */
+    async function expectItNamesNobody(page: Page, when: string): Promise<void> {
+      const kept = await storageOf(page);
+      const all = JSON.stringify(kept);
+      for (const [what, value] of [
+        ['the address', ME.email],
+        ['the name', ME.email.split('@')[0]!],
+        ['the id', ME.userId],
+        ['the organisation', ME.tenantId],
+        ['the role', `"${ME.role}"`],
+      ] as const) {
+        expect(all.replaceAll('\\"', '"'), `${when}: the browser keeps ${what}`).not.toContain(value);
+      }
+      expect(all, `${when}: the browser keeps an address`).not.toContain('@');
+      const { state } = JSON.parse(kept['auth-storage'] ?? '{}') as { state: Record<string, unknown> };
+      expect(Object.keys(state), `${when}: what the store keeps`).toEqual(['signIn']);
+      expect(state.signIn, when).toMatch(MARK);
+    }
+    /** Who the app says is signed in, in its menu, opened with the keyboard. */
+    async function expectTheMenuNamesThem(page: Page): Promise<void> {
+      const menu = page.getByRole('button', { name: 'Menu', exact: true });
+      await menu.focus();
+      await page.keyboard.press('Enter');
+      await page.getByText(ME.email).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
+      await page.keyboard.press('Escape');
+    }
+    const onAPhone = () => browser.newContext({ ...PHONE, locale: 'nl-NL' });
+
+    it('after a sign-in and after a reload, which shows nothing of anybody until the server said who', async () => {
+      const l = await open('/mappings', { locale: 'nl', on: await onAPhone() });
+      const { page } = l;
+      await page.waitForSelector('[data-migration]', { timeout: 10_000 });
+      await expectItNamesNobody(page, 'signed in');
+
+      // The answer held back: what stands there meanwhile is neither the page nor the sign-in page.
+      let tell = (): void => {};
+      const told = new Promise<void>((resolve) => {
+        tell = resolve;
+      });
+      await page.route('**/api/me', async (route) => {
+        await told;
+        await route.continue();
+      });
+      const asks = page.waitForRequest('**/api/me', { timeout: 10_000 });
+      await page.reload({ waitUntil: 'commit' });
+      await asks;
+      await page.getByRole('status').filter({ hasText: 'Uw account wordt gecontroleerd…' }).waitFor({ timeout: 10_000 }); // acceptance.checking
+      expect(new URL(page.url()).pathname).toBe('/mappings');
+      expect(await page.locator('[data-migration], #token, nav').count(), 'a page before the server said whose').toBe(0);
+      expect(await page.innerText('body')).not.toContain(ME.email);
+      await expectItFitsAPhone(page, 'the page while it is asked who is signed in');
+
+      tell();
+      await page.waitForSelector('[data-migration]', { timeout: 10_000 });
+      await expectTheMenuNamesThem(page);
+      await expectItNamesNobody(page, 'after a reload');
+      await l.settled();
+      expectClean(l, 'a reload of /mappings');
+      await page.context().close();
+    });
+
+    it('nor what an older version kept, once this one has loaded, and nobody is signed out by that', async () => {
+      const l = await open('/mappings', { locale: 'nl', on: await onAPhone() });
+      const { page } = l;
+      await page.waitForSelector('[data-migration]', { timeout: 10_000 });
+      // As the version before this one wrote it.
+      await page.evaluate(({ userId, email, tenantId, role }) => {
+        const user = { id: userId, email, name: email.split('@')[0], role };
+        localStorage.setItem(
+          'auth-storage',
+          JSON.stringify({ state: { isAuthenticated: true, user, tenantId, operator: false, tenantCount: 1 }, version: 1 }),
+        );
+      }, ME);
+      await page.reload();
+      await page.waitForSelector('[data-migration]', { timeout: 10_000 });
+      await expectItNamesNobody(page, 'after the update');
+      await expectTheMenuNamesThem(page);
+      await l.settled();
+      expectClean(l, 'the first load of this version');
+      await page.context().close();
+    });
+
+    it('and a sign-in that ended meanwhile goes to the sign-in page, which says so and names nobody', async () => {
+      const l = await open('/mappings?status=active', { locale: 'nl', on: await onAPhone() });
+      const { page } = l;
+      await l.settled();
+      failures.set('GET /api/me', { status: 401, body: { error: 'not_signed_in', message: 'You are not signed in.' } });
+      try {
+        await page.reload();
+        await page.waitForURL((u) => u.pathname === '/login', { timeout: 10_000 });
+        await page.waitForSelector('#token', { state: 'attached' });
+        // login.ended, in part
+        expect(await page.innerText('body')).toContain('meld u opnieuw aan');
+        const kept = JSON.stringify(await storageOf(page));
+        for (const value of [ME.email, ME.userId, ME.tenantId]) expect(kept).not.toContain(value);
+      } finally {
+        failures.delete('GET /api/me');
+      }
+      // Signed in again, they are back on the page.
+      await page.fill('#token', TOKEN);
+      await page.click('form button[type=submit]');
+      await page.waitForURL((u) => u.pathname + u.search === '/mappings?status=active', { timeout: 15_000 });
+      await page.context().close();
+    });
+  });
+
   it('asks only for endpoints the API actually serves', async () => {
     // apiMisses is filled by the fixture server whenever the UI asks for a
     // path no fixture knows. Every entry is either a route this suite has not
@@ -8865,10 +8984,14 @@ describe('axe finds nothing serious, in Dutch, on a desktop and on a phone (0145
           what: 'a page left open while somebody else signed in',
           there: async (p) => {
             await p.waitForSelector('[data-migration]');
-            // What the other tab's sign-in leaves, and what the browser tells this one; both for real in 0099's case below.
+            // What the other tab's sign-in leaves, what the browser tells this one, and whom the server then names;
+            // all of it for real in 0099's case below.
+            await p.route('**/api/me', (route) =>
+              route.fulfill({ json: { userId: 'somebody-else', email: 'somebody.else@demo.openmigrate.test', tenants: [] } }),
+            );
             await p.evaluate(() => {
-              const kept = JSON.parse(localStorage.getItem('auth-storage') ?? '') as { state: { user: object } };
-              kept.state.user = { ...kept.state.user, id: 'somebody-else', email: 'somebody.else@demo.openmigrate.test' };
+              const kept = JSON.parse(localStorage.getItem('auth-storage') ?? '') as { state: { signIn: string } };
+              kept.state.signIn = 'the-other-tabs';
               localStorage.setItem('auth-storage', JSON.stringify(kept));
               window.dispatchEvent(new StorageEvent('storage', { key: 'auth-storage' }));
             });
@@ -9471,6 +9594,8 @@ describe('what a new account starts with, on a phone, in Dutch (0153)', () => {
       const form = page.getByRole('region', { name: 'Account toevoegen', exact: true });
       const cards = form.locator('button[data-card]');
       await cards.first().waitFor({ timeout: 10_000 });
+      // Every card, the longest the list gets (workplan 0189 T12 closes the fold until it is asked for).
+      await form.getByRole('button', { name: 'Meer manieren om te verbinden', exact: true }).tap(); // account.moreWays
       const listed = await cards.count();
       const before = await pageHeight();
       expect(before, 'the list is not longer than a few windows: this case would prove nothing').toBeGreaterThan(3 * height);
@@ -9510,7 +9635,7 @@ describe('what a new account starts with, on a phone, in Dutch (0153)', () => {
       expect(await hasFocus(cards.first()), 'focus is not on the first card of the list').toBe(true);
       const first = await where(cards.first());
       expect(first.y >= 0 && first.y + first.height <= height, 'the first card of the list is outside the window').toBe(true);
-      await form.getByRole('button', { name: /^IMAP/ }).tap();
+      await form.getByRole('button', { name: /^Een andere mailaanbieder/ }).tap();
       await chosen.waitFor({ timeout: 5_000 });
       expect(await nameBox.inputValue(), 'the name typed for the card before').toBe('');
       const again = await where(nameBox);
@@ -9518,6 +9643,100 @@ describe('what a new account starts with, on a phone, in Dutch (0153)', () => {
 
       expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
       expectClean(l, 'the Accounts page with a card picked, on a phone');
+      await page.context().close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
+ * A FAMILY FINDS ITS PROVIDER FIRST (workplan 0189 T12, finding F11). The list
+ * was some 3,000 pixels on a phone: fifteen cards sorted by technique. Five
+ * stand first now, one of them Google's, and the rest are under a button that
+ * is closed until somebody opens it. The order and the names are pinned beside the chooser.
+ * Only a browser can say what a phone draws, and where Enter leaves the focus.
+ */
+describe('Add an account shows a family its provider first, in Dutch on a phone (0189 T12, F11)', () => {
+  it('five first, one Google card that says it covers everything, and the fold closed; Enter opens it and keeps focus; a card under it brings its form', async () => {
+    const added: Record<string, unknown> = {
+      'GET /api/connections': { connections: [] },
+      'GET /api/provider-accounts': {
+        google: { domains: ['email', 'calendar', 'contact', 'file', 'task'], client: 'deployment' },
+        microsoft: { domains: ['email', 'calendar', 'contact', 'task'], client: 'deployment' },
+      },
+      'GET /api/provider-clients': { google: 'deployment', dropbox: 'deployment', microsoft: 'deployment' },
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open('/connections', { locale: 'nl', phone: true });
+      const { page } = l;
+      const hasFocus = (it: Locator) => expect.poll(() => it.evaluate((el) => el === document.activeElement), { timeout: 5_000 });
+
+      const add = page.getByRole('button', { name: 'Account toevoegen', exact: true }); // connections.add
+      await add.waitFor({ timeout: 15_000 });
+      await add.focus();
+      await page.keyboard.press('Enter');
+      const form = page.getByRole('region', { name: 'Account toevoegen', exact: true });
+
+      // THE QUESTION, and its two answers in its order.
+      const question = form.getByRole('radiogroup', {
+        name: 'Is dit het account waar u weggaat, of het account waar u naartoe gaat?', // connections.role
+        exact: true,
+      });
+      expect(await question.getByRole('radio').allTextContents()).toEqual(['Bronnen', 'Bestemmingen']);
+
+      // THE FIRST FIVE, by the name a person reads, and nothing else to choose from.
+      const cards = form.locator('button[data-card]');
+      const five = ['Google-account', 'Microsoft 365-account', 'Apple-account (iCloud)', 'Dropbox', 'Een andere mailaanbieder'];
+      await cards.first().waitFor({ timeout: 10_000 });
+      const names = await cards.locator('p.font-medium').allTextContents();
+      expect(names).toHaveLength(five.length);
+      five.forEach((name, i) => expect(names[i]!.startsWith(name), `${names[i]} where ${name} should stand`).toBe(true));
+      // One Google card, and what it covers as this service answered it (account.proto.google.everything.hint).
+      await cards
+        .first()
+        .getByText('Eén Google-account, één aanmelding: e-mail, agenda’s, taken, contacten en bestanden.', { exact: true })
+        .waitFor({ timeout: 10_000 });
+      const more = form.getByRole('button', { name: 'Meer manieren om te verbinden', exact: true }); // account.moreWays
+      expect(await more.getAttribute('aria-expanded')).toBe('false');
+      expect((await more.boundingBox())!.height, 'the fold is too low for a finger').toBeGreaterThanOrEqual(44);
+      await expectItFitsAPhone(page, 'Add an account with the fold closed');
+      const closed = await page.evaluate(() => document.documentElement.scrollHeight);
+
+      // WITH THE KEYBOARD: Tab goes from the last of the five to the fold, and Enter opens it.
+      await cards.last().focus();
+      await page.keyboard.press('Tab');
+      // A card with a tag has its fold beside it, a stop of its own.
+      if (!(await more.evaluate((el) => el === document.activeElement))) await page.keyboard.press('Tab');
+      await hasFocus(more).toBe(true);
+      await page.keyboard.press('Enter');
+      await expect.poll(() => more.getAttribute('aria-expanded'), { timeout: 5_000 }).toBe('true');
+      await hasFocus(more).toBe(true);
+      expect(await cards.count(), 'the cards on this side').toBe(15);
+      expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(closed);
+      await expectItFitsAPhone(page, 'Add an account with the fold open');
+
+      // A CARD UNDER IT, and the form it opens.
+      const calendar = form.getByRole('button', { name: /^Agendaserver \(CalDAV\)/ });
+      await calendar.focus();
+      await page.keyboard.press('Enter');
+      await hasFocus(form.getByRole('group', { name: 'Gekozen: Agendaserver (CalDAV)', exact: true })).toBe(true); // account.chosen
+      await form.getByLabel(/^Host/).waitFor({ timeout: 5_000 });
+      expect(await form.getByLabel(/^Poort/).inputValue()).toBe('443');
+      expect(await more.count(), 'the list is still drawn under the pick').toBe(0);
+
+      // And back: the fold is as it was left.
+      const another = form.getByRole('button', { name: 'Andere aanbieder kiezen', exact: true }); // account.chooseAnother
+      await another.focus();
+      await page.keyboard.press('Enter');
+      await hasFocus(cards.first()).toBe(true);
+      expect(await more.getAttribute('aria-expanded')).toBe('true');
+
+      await l.settled();
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Add an account with the fold');
       await page.context().close();
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];
@@ -9558,7 +9777,7 @@ describe('Add an account with a keyboard, in Dutch (0189 T17, F35)', () => {
       const form = page.getByRole('region', { name: 'Account toevoegen', exact: true });
       await hasFocus(form.getByRole('heading', { name: 'Account toevoegen', exact: true })).toBe(true);
 
-      await form.getByRole('button', { name: /^IMAP/ }).click();
+      await form.getByRole('button', { name: /^Een andere mailaanbieder/ }).click();
       await form.getByLabel(/^Host/).fill('imap.example.org');
       await form.getByLabel(/^Poort/).fill('993');
       await form.getByLabel(/^Gebruikersnaam/).fill('bea@example.org');
@@ -9841,6 +10060,7 @@ describe('the answer after the provider’s window, on a phone, in Dutch (0189 T
     const added: Record<string, unknown> = {
       'GET /api/connections': { connections: [] },
       'GET /api/provider-clients': { google: 'deployment', dropbox: 'deployment', microsoft: 'deployment' },
+      'GET /api/provider-accounts': {},
       'POST /api/migrations/google/authorize': new FromBody(() => {
         const state = `press-${(presses += 1)}`;
         return { url: api.consentUrl({ clientId: 'ui-smoke', scope: 'openid', redirectUri, state, loginHint: ACCOUNT }), redirectUri };
@@ -9872,6 +10092,7 @@ describe('the answer after the provider’s window, on a phone, in Dutch (0189 T
       await page.context().route('https://accounts.google.com/**', googlesPage);
       await page.getByRole('button', { name: 'Account toevoegen', exact: true }).tap(); // connections.add
       const form = page.getByRole('region', { name: 'Account toevoegen', exact: true });
+      await form.getByRole('button', { name: 'Meer manieren om te verbinden', exact: true }).tap(); // account.moreWays
       await form.getByRole('button', { name: /^Gmail/ }).tap();
       await form.getByLabel(/^Gebruikersnaam/).fill(ACCOUNT); // account.sourceUsername
       const connect = form.getByRole('button', { name: 'Verbinden met Google', exact: true }); // account.google.connect
@@ -10109,6 +10330,7 @@ describe('three traps on the Accounts page, on a phone, in Dutch (0189 T12)', ()
     let adds = 0;
     const added: Record<string, unknown> = {
       'GET /api/provider-clients': { google: 'deployment', dropbox: 'deployment', microsoft: 'deployment' },
+      'GET /api/provider-accounts': {},
       [ADD]: new FromBody((sent) => {
         adds += 1;
         const works = (sent as { values: Record<string, string> }).values.password === 'an-app-password';
@@ -10143,7 +10365,7 @@ describe('three traps on the Accounts page, on a phone, in Dutch (0189 T12)', ()
       const { page } = l;
       await page.getByRole('button', { name: 'Account toevoegen', exact: true }).tap(); // connections.add
       const form = page.getByRole('region', { name: 'Account toevoegen', exact: true });
-      await form.getByRole('button', { name: /^IMAP/ }).tap();
+      await form.getByRole('button', { name: /^Een andere mailaanbieder/ }).tap();
       await form.getByLabel(/^Host/).fill('imap.example.org');
       await form.getByLabel(/^Poort/).fill('993');
       await form.getByLabel(/^Gebruikersnaam/).fill('anna@example.org');
@@ -10291,6 +10513,48 @@ describe('Start a migration remembers, on a phone, in Dutch (0189 T13)', () => {
       await page.close();
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+
+  /** What was typed is for whoever typed it (T18, F31; the owner, 2026-12-29). By the menu, with the keyboard. */
+  it('and a sign-out forgets it all, so the next person at the computer finds no address', async () => {
+    const END = 'GET /api/session/end';
+    const { added } = startFlowFixtures();
+    Object.assign(FIXTURES, {
+      ...added,
+      'GET /api/connections': { connections: [] },
+      // As the API answers it where there is no address of a sign-in service to go to.
+      [END]: new Answer(303, {
+        location: '/login',
+        'set-cookie': `${SESSION_COOKIE}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax`,
+      }),
+    });
+    try {
+      const { page } = await open(`/start?person=${PERSON}`, { locale: 'nl', phone: true });
+      const next = () => page.getByRole('button', { name: 'Volgende', exact: true }).click();
+      await page.getByRole('radio', { name: 'Anna', exact: true }).waitFor({ timeout: 15_000 });
+      await next();
+      await page.getByRole('checkbox', { name: /^Een andere mailaanbieder/ }).check(); // start.from.otherMail
+      await next();
+      await page.getByRole('heading', { level: 2, name: 'Wat wilt u migreren?' }).waitFor({ timeout: 10_000 });
+      await next();
+      await page.getByLabel(/^Gebruikersnaam/).fill('anna@example.org');
+      const kept = () => page.evaluate(() => JSON.stringify({ ...window.sessionStorage, ...window.localStorage }));
+      expect(await kept(), 'the case itself: the tab keeps what is typed').toContain('anna@example.org');
+
+      await page.getByRole('button', { name: 'Menu', exact: true }).focus();
+      await page.keyboard.press('Enter');
+      const signOut = page.getByRole('button', { name: 'Afmelden', exact: true }); // nav.signOut
+      await signOut.waitFor({ timeout: 10_000 });
+      await signOut.focus();
+      await page.keyboard.press('Enter');
+      await page.waitForURL((u) => u.pathname === '/login', { timeout: 15_000 });
+      await page.waitForSelector('#token', { state: 'attached' });
+      expect(await kept(), 'the browser still keeps an address after the sign-out').not.toContain('@');
+      expect(await kept()).not.toContain('ownpace.start');
+      await page.close();
+    } finally {
+      for (const key of [...Object.keys(added), END]) delete FIXTURES[key];
     }
   });
 });
@@ -11426,7 +11690,7 @@ describe('a card that takes a password, on a phone, in Dutch (0189 T4)', () => {
       await page.getByRole('button', { name: 'Account toevoegen', exact: true }).tap();
       const form = page.getByRole('region', { name: 'Account toevoegen', exact: true });
       await form.waitFor({ timeout: 10_000 });
-      await form.getByRole('button', { name: /^IMAP/ }).tap();
+      await form.getByRole('button', { name: /^Een andere mailaanbieder/ }).tap();
       const box = form.getByLabel(/^Wachtwoord/);
       await box.waitFor({ timeout: 10_000 });
 
@@ -11485,13 +11749,14 @@ describe('boxes a phone can fill, in Dutch (0189 T11)', () => {
   const added: Record<string, unknown> = {
     'GET /api/connections': { connections: [] },
     'GET /api/provider-clients': { google: 'deployment', dropbox: 'deployment', microsoft: 'deployment' },
+    'GET /api/provider-accounts': {},
   };
   const letters = (box: Locator): Promise<number> => box.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   /** *Add an account* with the card for any mail provider picked: a host, a port, an address and a password. */
   const theForm = async (page: Page): Promise<Locator> => {
     await page.getByRole('button', { name: 'Account toevoegen', exact: true }).click(); // connections.add
     const form = page.getByRole('region', { name: 'Account toevoegen', exact: true });
-    await form.getByRole('button', { name: /^IMAP/ }).click();
+    await form.getByRole('button', { name: /^Een andere mailaanbieder/ }).click();
     await form.getByLabel(/^Gebruikersnaam/).waitFor({ timeout: 10_000 }); // account.sourceUsername
     return form;
   };

@@ -66,6 +66,28 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   migrations, one in each chain. Ledger 0080 keeps what a sign-in recorded and when, and a
   trigger holds both to the sign-in they were written with. Managed 0081 keeps who invited with
   the open invitation. Both only add.
+- **The privacy policy says that the page of an invitation names who invited** (0189 T18). It
+  said that the mail tells an invited person who invited them. The page where they answer says
+  it too now, so the policy says so, in one sentence, in English and in Dutch. The version is
+  still 1.0, and the list of changes under *Last updated* has it.
+- **The browser no longer keeps who is signed in** (0189 T18). Its storage held your name,
+  address and role until you signed out, also on a computer that others use. It holds one
+  random mark for each sign-in now, which says that somebody signed in and not who. A page you
+  load again asks the server who you are before it shows anything. What an older version kept
+  is removed the first time this one loads. And *Sign out* forgets what you had typed in *Start
+  a migration*.
+- **The accessibility statement lists what we know does not work yet** (0189 T17). It said the
+  site and the app do not meet the standard in full, and under *Known gaps* that no problem was
+  known. It lists five now, in English and in Dutch: the site's phone menu and the Escape key,
+  the smaller text of a link made for one migration, one English name in a Dutch report, one
+  table that is too wide on a narrow phone, and text at twice its size on a phone.
+- **Add an account shows what a family needs first** (0189 T12). The page listed fifteen cards,
+  sorted by technique, so somebody who looked for their provider met *Via the Graph API*. Five
+  cards come first now, and the rest are under *More ways to connect*. One of the five is
+  Google's, where there were five Google cards, and its line says what it covers on this
+  service. The page asks whether this is the account you are leaving or the one you are moving
+  to, where it asked *Source or destination?*. And the card for any other mail provider is
+  called *Another mail provider*, as in *Start a migration*.
 - **The number beside *Needs you* counts only what stops, or what waits for your answer** (0189
   T18). It also counted deleted and moved items, which stop nothing, so it grew whenever
   somebody tidied their mailbox. Those are said beside it in small grey words now: *3 can wait*

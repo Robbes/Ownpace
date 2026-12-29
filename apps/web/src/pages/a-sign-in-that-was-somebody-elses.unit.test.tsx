@@ -131,6 +131,7 @@ const DOORS = {
     shown(<Connections />, locale);
     fireEvent.click(await screen.findByRole('button', { name: said(locale, 'connections.add') }));
     const at = (await screen.findByRole('region', { name: said(locale, 'connections.add') })) as HTMLElement;
+    fireEvent.click(within(at).getByRole('button', { name: said(locale, 'account.moreWays') }));
     fireEvent.click(within(at).getByRole('button', { name: CARD[provider].name }));
     // The example is in the reader's language (workplan 0189 T11).
     const account = () => within(at).getByPlaceholderText(said(locale, 'account.address.placeholder')) as HTMLInputElement;
@@ -365,7 +366,7 @@ describe('nobody can tell whose sign-in it is', () => {
     await asks(door, 'dropbox');
     // A picked card stands alone: the list comes back for the other card.
     fireEvent.click(within(door.at).getByRole('button', { name: 'Choose another provider' }));
-    fireEvent.click(within(door.at).getByRole('button', { name: /^IMAP/ }));
+    fireEvent.click(within(door.at).getByRole('button', { name: /^Another mail provider/ }));
     fireEvent.click(within(door.at).getByRole('button', { name: door.button }));
     await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
     expect(door.sent()).not.toHaveProperty('refreshToken');

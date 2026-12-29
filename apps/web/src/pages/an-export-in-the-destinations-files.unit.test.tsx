@@ -84,6 +84,8 @@ async function openConnectionsForm() {
     </QueryClientProvider>,
   );
   fireEvent.click(await screen.findByText('Add an account'));
+  // The export card is under the fold (workplan 0189 T12).
+  fireEvent.click(screen.getByRole('button', { name: en['account.moreWays'] }));
 }
 
 const pickArchive = () => fireEvent.click(screen.getByRole('button', { name: /^Export archive/ }));
@@ -105,8 +107,9 @@ describe.each([['the Connections page', openConnectionsForm]])('%s asks where th
   it('on managed: offers no export archive card, since nothing could start from one (the owner: "6. A")', async () => {
     await open();
     expect(screen.queryByRole('button', { name: /^Export archive/ })).toBeNull();
-    // The rest of the sources are there, the first one picked.
-    expect(screen.getByRole('button', { name: /^IMAP/ })).toBeTruthy();
+    // The rest of the sources are there, those under the fold too.
+    expect(screen.getByRole('button', { name: /^Box/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Another mail provider/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Google account/ })).toBeTruthy();
   });
 
