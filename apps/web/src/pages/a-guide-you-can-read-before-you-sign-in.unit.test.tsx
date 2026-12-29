@@ -45,6 +45,7 @@ const { editionFlag, authState, api, attention, STAMP } = vi.hoisted(() => {
   return {
     editionFlag: { selfhost: false },
     authState: {
+      signIn: null as string | null,
       isAuthenticated: false,
       token: null as string | null,
       tenantId: null as string | null,
@@ -153,6 +154,7 @@ let scrolled: string[] = [];
 beforeEach(() => {
   editionFlag.selfhost = false;
   Object.assign(authState, {
+    signIn: null,
     isAuthenticated: false,
     token: null,
     tenantId: null,

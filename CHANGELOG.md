@@ -70,6 +70,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   said that the mail tells an invited person who invited them. The page where they answer says
   it too now, so the policy says so, in one sentence, in English and in Dutch. The version is
   still 1.0, and the list of changes under *Last updated* has it.
+- **The browser no longer keeps who is signed in** (0189 T18). Its storage held your name,
+  address and role until you signed out, also on a computer that others use. It holds one
+  random mark for each sign-in now, which says that somebody signed in and not who. A page you
+  load again asks the server who you are before it shows anything. What an older version kept
+  is removed the first time this one loads. And *Sign out* forgets what you had typed in *Start
+  a migration*.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

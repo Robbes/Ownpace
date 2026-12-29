@@ -604,7 +604,7 @@ describe('somebody let in since they signed in', () => {
   it('and leaves what that other tab wrote for this browser, which is who a reload shows', async () => {
     before('somebody-else');
     // The other tab's sign-in, as its own store writes it: this tab's is older.
-    const theirs = JSON.stringify({ state: { isAuthenticated: true, user: { id: 'tester' }, tenantId: 'tenant-1' }, version: 1 });
+    const theirs = JSON.stringify({ state: { signIn: 'the-other-tabs' }, version: 2 });
     localStorage.setItem('auth-storage', theirs);
     getMock.mockResolvedValue(me(GIVEN));
     const { unmount } = renderGate();

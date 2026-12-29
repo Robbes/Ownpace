@@ -44,6 +44,7 @@ vi.mock('./services/edition', () => ({
 
 vi.mock('./stores/auth-store', () => {
   const state = {
+    signIn: null,
     isAuthenticated: true,
     user: null,
     logout: () => {},
