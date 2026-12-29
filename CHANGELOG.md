@@ -4,6 +4,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **The legal texts say *a link*** (workplan 0176 T10). The privacy policy, the terms and the
+  Alpha conditions said *grant link* for the link you make for a person. The app calls it *a
+  link* since alpha.54, and now they do too, in English and in Dutch. The privacy policy also
+  says that the same link is afterwards the person's own page, for ninety days or longer if you
+  extend it, that it asks for an account again when a connection stops by itself, and that we
+  keep the day until which it asks. The Alpha conditions say which link to send to somebody who
+  wants to follow a migration. The versions are still 1.0, and each list of changes under *Last
+  updated* has it.
+
 ## [0.2.0-alpha.54] - 2026-12-29
 
 The second step of workplan 0189, and one link for a person's whole journey: connecting an account

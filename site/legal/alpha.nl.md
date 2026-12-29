@@ -22,7 +22,11 @@
      place again on 2026-12-29, still 1.0: a list under the *Laatst bijgewerkt*
      line says what changed since the launch on 2026-12-22, which is that
      sentence (workplan 0189 T18, small finding o); alpha.md's briefing has
-     the owner's words.
+     the owner's words. Edited in place once more on 2026-12-29, still 1.0:
+     §9 and §10 say *een link* where they said *toegangslink*, and §8 says to
+     send somebody who wants to follow a migration *de link van degene voor
+     wie de migratie is*, where it said *de voortgangslink van die migratie*
+     (workplan 0176 T10); alpha.md's briefing has the owner's words.
      The briefing for the reviewing lawyer,
      including which language governs and which answer changed which section,
      is the comment at the top of alpha.md — it applies to both files.
@@ -40,7 +44,8 @@
 
 - **2026-12-24.** §10 zegt dat u uw account ook zelf kunt sluiten, in de app op de pagina
   *Team*.
-- **2026-12-29.** Deze lijst is nieuw. Verder is er niets gewijzigd.
+- **2026-12-29.** §9 en §10 zeggen *een link* waar *toegangslink* stond. §8 zegt welke link u
+  stuurt aan iemand die een migratie wil volgen. Deze lijst is nieuw.
 
 ---
 
@@ -141,8 +146,9 @@ bij een experimentele bron telt het extra.
 Uw account is alleen voor u. Deel uw inloggegevens met niemand.
 
 Nodig tijdens de Alpha niemand anders uit in uw organisatie. Wil iemand een migratie volgen,
-stuur die persoon dan de voortgangslink van die migratie: die toont aantallen en statussen,
-nooit de inhoud. Nodigt u toch iemand uit, geef die persoon dan de rol beheerder, en weet dat
+stuur die persoon dan de link van degene voor wie de migratie is: zodra elk account verbonden
+is, toont die aantallen en statussen, nooit de inhoud. Nodigt u toch iemand uit, geef die
+persoon dan de rol beheerder, en weet dat
 een beheerder alles kan wat u kunt, behalve de organisatie sluiten of heropenen, *het
 automatisch verwijderen van oude kopieën van inmiddels verplaatste bestanden* aan- of uitzetten,
 iemand eigenaar maken, en een eigenaar of een uitnodiging als eigenaar een andere rol geven of
@@ -153,7 +159,7 @@ verantwoordelijk voor wie u uitnodigt.
 
 Wilt u een Google-account koppelen, geef ons dan eerst het Google-adres door. Wij zetten het bij
 Google op de lijst van testgebruikers. Zonder die stap laat Google de koppeling niet toe.
-Hetzelfde geldt voor een gezinslid aan wie u een toegangslink stuurt: geef ons eerst diens
+Hetzelfde geldt voor een gezinslid aan wie u een link stuurt: geef ons eerst diens
 Google-adres.
 
 Zolang de app van Ownpace bij Google nog in de testfase van Google staat, werkt een koppeling met
@@ -173,7 +179,7 @@ toestemming bij Microsoft of Dropbox, trekt u daar zelf in. Wij zeggen u welke.
 
 Een afgeronde migratie houdt de toegang die u ons gaf, zodat u haar kunt hervatten. Wij bewaren
 die toegang tot u de koppeling verwijdert; de app staat dat toe zodra geen migratie haar meer
-gebruikt. Toegang die een gezinslid via een toegangslink gaf, verdwijnt wanneer u de migratie
+gebruikt. Toegang die een gezinslid via een link gaf, verdwijnt wanneer u de migratie
 verwijdert, of wanneer die persoon haar op de eigen voortgangspagina intrekt. Sluit u uw
 account, dan begint er geen nieuw werk meer met die toegang. Werk dat al loopt, maakt af waar
 het op dat moment mee bezig is, en stopt dan. Een ronde van een migratie kan na de sluiting nog

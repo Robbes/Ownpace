@@ -9041,7 +9041,7 @@ describe("the Alpha's build on a phone, in Dutch (0145 T8 (a))", () => {
   it("Team says above the invite form what the conditions ask, and only in the Alpha's build", async () => {
     // tenants.invite.alpha
     const SAID =
-      'Nodig tijdens de Alpha niemand anders uit in uw organisatie. Wil iemand een migratie volgen, stuur die persoon dan de voortgangslink van die migratie. Die toont aantallen en statussen, nooit de inhoud.';
+      'Nodig tijdens de Alpha niemand anders uit in uw organisatie. Wil iemand een migratie volgen, stuur die persoon dan de link van degene voor wie de migratie is. Zodra elk account verbonden is, toont die aantallen en statussen, nooit de inhoud.';
     const formOf = (page: Page) => page.locator('form').filter({ has: page.getByRole('button', { name: 'Uitnodigen', exact: true }) });
     // The page reads its own organisation, which no other page does.
     const organisation = `GET /api/tenants/${TENANT}`;

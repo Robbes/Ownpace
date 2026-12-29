@@ -295,7 +295,7 @@ export const en = {
   // the last two sentences with a colon, and a screen ends the first with a
   // full stop (VOICE.md).
   'tenants.invite.alpha':
-    "During the Alpha, do not invite anyone else into your organisation. If somebody wants to follow a migration, send them that migration's progress link. It shows counts and states, never content.",
+    "During the Alpha, do not invite anyone else into your organisation. If somebody wants to follow a migration, send them the link of the person it is for. Once every account is connected it shows counts and states, never content.",
   // The invitation is mailed since 0156 T3 (the owner, 2026-10-03). The
   // line said "No email yet; tell them yourself" until then, which was true.
   'tenants.invite.hint':
@@ -584,7 +584,7 @@ export const nl: Record<keyof typeof en, string> = {
   'tenants.readOnly': 'Uw rol hier is alleen-lezen. Een eigenaar of beheerder beheert de leden.',
   'tenants.invite.heading': 'Iemand uitnodigen',
   'tenants.invite.alpha':
-    'Nodig tijdens de Alpha niemand anders uit in uw organisatie. Wil iemand een migratie volgen, stuur die persoon dan de voortgangslink van die migratie. Die toont aantallen en statussen, nooit de inhoud.',
+    'Nodig tijdens de Alpha niemand anders uit in uw organisatie. Wil iemand een migratie volgen, stuur die persoon dan de link van degene voor wie de migratie is. Zodra elk account verbonden is, toont die aantallen en statussen, nooit de inhoud.',
   'tenants.invite.hint': 'De genodigde krijgt een mail over aanmelden en staat hierboven als uitgenodigd.',
   'tenants.invite.mail.sent': 'Uitnodiging gemaild naar {email}.',
   'tenants.invite.mail.off':

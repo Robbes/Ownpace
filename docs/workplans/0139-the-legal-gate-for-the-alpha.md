@@ -4,6 +4,31 @@
 
 ## Status — 2026-12-29 (update this block at the end of every session)
 
+**2026-12-29, in the evening: the three legal texts say *a link* where they said *grant link*,
+and the privacy policy says that the link stays the person's page and can ask again, in place
+under 1.0 (T3; 0176 T10, §14 and §22.4).** Since that day a member makes one link for a person
+(#2655), the link asks again when a connection stops by itself (#2656), and the screens, the
+guides and the site call it *a link* (#2657). The legal texts still said *grant link* and
+*progress link*. Three proposals stood at the foot of #2657 for the owner, each sentence old
+beside new. Asked *"Change the three legal texts as proposed at the foot of #2657?"*, the owner
+answered that day: *"Yes"*, and, asked whether that was their own yes, to build after alpha.54:
+*"yes"*. **The privacy policy** says *a link* in §4.1, §4.5, §4.6, §6, §9's table and §12, and
+the Dutch *een link*. §4.6's part on a family member gains *Afterwards the same link is their
+own page, for ninety days from the day you make it, or longer if you extend it. If a connection
+stops by itself, that page asks for the account again.*, and says of what is kept *when the
+link was made, until when it asks, and when it was used or ended*. §7 is left as the fold of
+alpha.54 made it that day. **The terms** say in §5 *A link that asks somebody for a password*.
+**The Alpha conditions** say *a link* in §9 and §10, and in §8 *send them the link of the person
+it is for: once every account is connected it shows counts and states, never content*, where
+they said *that migration's progress link*. **Two things differ from what the owner read, and
+the pull request says each apart.** The proposal named eight sentences beside §4.6's part;
+privacy §12's, about a child under 16, is a ninth that says the same word. And the proposal's
+*send them that person's link* pointed at nobody, so §8 names the person. Each list under a
+header says the change in its line for 2026-12-29, and the legal README's rows say it. Nobody is
+asked to accept again. The words pinned on 2026-12-29 for this, by the start of their digest:
+`privacy.md` ea8a2205c756, `privacy.nl.md` 28cb2ef03e69, `terms.md` 4d4bbf5117cc, `terms.nl.md`
+f3a0285d2409, `alpha.md` bb36fafcd76d, `alpha.nl.md` 6f500c9b1f6c.
+
 **2026-12-29, later in the afternoon: the privacy policy says what a link shows while it asks, in
 place under 1.0 (T3; 0176 T4).** Since that day a person gets one link. It asks them to connect
 their accounts, and afterwards it is their own page (ADR-0035, amended that day). §7 said that a

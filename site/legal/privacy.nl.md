@@ -6,6 +6,15 @@
   texts. A change of words after the first tester accepts takes a new number again: 1.1, 1.2,
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
+  Still 1.0, edited in place on 2026-12-29 a fifth time: "een link" where it said
+  "toegangslink", in §4.1, §4.5, §4.6, §6, §9's table and §12; §4.6's part on a family member
+  gains "Daarna is dezelfde link de eigen pagina van die persoon, negentig dagen lang vanaf de
+  dag dat u hem maakt, of langer als u hem verlengt. Stopt een verbinding vanzelf, dan vraagt
+  die pagina opnieuw om het account.", and says of what is kept "wanneer de link werd gemaakt,
+  tot wanneer hij vraagt, en wanneer hij werd gebruikt of beëindigd", as the English does (the
+  owner, that day, asked "Change the three legal texts as proposed at the foot of #2657?":
+  "Yes"; workplan 0176 T10). The list's line for that day says so.
+  privacy.md's briefing has why.
   Still 1.0, edited in place on 2026-12-29 a fourth time: §7 says "Zolang een link iemand
   vraagt een account te verbinden, toont hij ook het adres van dat account en wie de link
   stuurde.", after the sentence about a person's progress link, as the English says "While a
@@ -131,7 +140,9 @@
 - **2026-12-29.** §4.6 noemt beide plekken waar u een eigen naam en telefoonnummer opgeeft.
   Er staat nu ook dat de pagina waar iemand een uitnodiging beantwoordt, zegt wie uitnodigde,
   net als de mail. §7 zegt wat een link toont zolang die iemand vraagt een account te
-  verbinden. Deze lijst is nieuw.
+  verbinden. Er staat *een link* waar *toegangslink* stond. §4.6 zegt nu ook dat dezelfde link
+  daarna de eigen pagina van die persoon is, voor hoe lang, en dat die opnieuw vraagt wanneer
+  een verbinding vanzelf stopt. Deze lijst is nieuw.
 
 > **Draait u Ownpace zelf**, dan geldt deze verklaring niet voor u en valt er voor ons niets
 > te verklaren: de software draait op uw eigen infrastructuur, uw gegevens bereiken ons nooit,
@@ -217,7 +228,7 @@ bruikbaar zou zijn en niet eerlijker.
 Wat nodig is om de bron te lezen en naar de nieuwe bestemming te schrijven: een
 OAuth-vernieuwingstoken, of een gebruikersnaam met een wachtwoord of een app-wachtwoord, of een
 serviceaccountsleutel. Een wachtwoord kan door u worden getypt, of door de persoon van wie het
-account is, op een pagina die wij die persoon via een toegangslink tonen; dan ziet niemand anders
+account is, op een pagina die wij die persoon via een link tonen; dan ziet niemand anders
 het ooit, ook u niet. **Versleuteld
 opgeslagen met AES-256-GCM**, onder een sleutel die apart van de database wordt bewaard: in de
 eigen configuratie van de dienst, en in de instellingen van de achtergrondtaken die de
@@ -365,7 +376,7 @@ gegevenstype, de kant en de migratie van de foutregel waar u vandaan kwam, en de
 fout die de app tegenkwam in de vijf minuten voordat u het formulier opende. Voegt u een
 schermafbeelding toe, dan gaat die mee. Een schermafbeelding toont wat er op uw scherm stond, zoals
 onderwerpregels, namen en adressen: bekijk haar dus voordat u verstuurt. *Deze link melden*, op een
-pagina die iemand via een toegangslink of een voortgangslink bereikte, stuurt op dezelfde manier
+pagina die iemand via een link bereikte, stuurt op dezelfde manier
 wat die persoon schreef en de gegevens van die link: de organisatie en de migratie, wie hem maakte,
 de twee accounts, en of er toegang is gegeven; en alleen een adres als die persoon er een opgeeft.
 **Een melding bevat de inhoud van uw mail, bestanden of agenda's, een onderwerpregel, een mapnaam
@@ -515,10 +526,10 @@ herkenbaar is.
 Een migratie raakt mensen die zich nooit bij ons hebben aangemeld. Dit bewaren we over hen.
 
 - **De mensen voor wie u migreert.** Om iemands migraties bij elkaar te houden, geeft u die persoon
-  een naam, en als u wilt een e-mailadres voor de toegangslinks, en hoe de eigen pagina's die
+  een naam, en als u wilt een e-mailadres voor de link, en hoe de eigen pagina's die
   persoon aanspreken: Nederlands met *u*, Nederlands met *je*, of Engels. We bewaren alle drie tot u
   die persoon verwijdert of uw gegevens worden gewist.
-- **Een gezinslid van wie u het account migreert.** Stuurt u die persoon een toegangslink, dan
+- **Een gezinslid van wie u het account migreert.** Stuurt u die persoon een link, dan
   logt die zelf in bij de eigen aanbieder en geeft die Ownpace zelf toegang, vanaf een pagina
   die zegt wie het vroeg, van welk account en naar waar. Of, voor een account dat met een
   wachtwoord inlogt (Apple, een mailserver, een Nextcloud en dergelijke), typt die persoon dat
@@ -527,9 +538,12 @@ Een migratie raakt mensen die zich nooit bij ons hebben aangemeld. Dit bewaren w
   het wachtwoord, en stoppen de link voor dat account na vijf. We schrijven het wachtwoord nooit
   in een log of een vastlegging, en we laten het nooit aan iemand zien, ook niet aan u. Die
   persoon kan het intrekken op de eigen voortgangspagina, wat het hier verwijdert. Wijzigt die
-  persoon het wachtwoord bij de eigen aanbieder, dan is het onze onbruikbaar. Wij bewaren die
-  toegang (versleuteld, §4.1), het adres van dat account, en wanneer de link werd gemaakt,
-  gebruikt en beëindigd. Die persoon kan de toegang op elk moment intrekken. Op de eigen
+  persoon het wachtwoord bij de eigen aanbieder, dan is het onze onbruikbaar. Daarna is dezelfde
+  link de eigen pagina van die persoon, negentig dagen lang vanaf de dag dat u hem maakt, of
+  langer als u hem verlengt. Stopt een verbinding vanzelf, dan vraagt die pagina opnieuw om het
+  account. Wij bewaren die toegang (versleuteld, §4.1), het adres van dat account, en wanneer de
+  link werd gemaakt, tot wanneer hij vraagt, en wanneer hij werd gebruikt of beëindigd. Die
+  persoon kan de toegang op elk moment intrekken. Op de eigen
   voortgangspagina verwijdert dat haar
   hier, en trekt het haar ook in bij de aanbieder, waar die dat toestaat. Bij de aanbieder maakt
   het wat wij bewaren onbruikbaar, en verwijderen we haar wanneer u de migratie verwijdert of uw
@@ -671,7 +685,7 @@ inclusief de **Limited Use**-eisen. Concreet, in onze eigen woorden:
 Google in de testfase van Google staat, laat Google een account alleen koppelen als het adres op
 de lijst van testgebruikers van die app staat. Voordat u een Google-account koppelt, geeft u ons
 daarom het adres, en zetten wij het op die lijst bij Google. Dat geldt ook voor het
-Google-account van een gezinslid aan wie u een toegangslink stuurt. Wij halen uw adres van de
+Google-account van een gezinslid aan wie u een link stuurt. Wij halen uw adres van de
 lijst wanneer uw gegevens worden gewist. Het adres van een gezinslid gaat er tegelijk af, of
 eerder als u of die persoon erom vraagt (§10 van de Voorwaarden voor de Alpha). In de testfase
 beëindigt Google een koppeling ook na ongeveer zeven dagen; u koppelt dan opnieuw (§9 daar).
@@ -932,7 +946,7 @@ die bestemming koos. We laten u de bestemming zien voordat er iets wordt weggesc
 | De lijst van wie er naar een mailbox schrijft (§4.7) | Tot u de lijst verwijdert; uiterlijk 90 dagen nadat de mailmigratie van die mailbox is afgerond. |
 | Welke versies van de Voorwaarden voor de Alpha, de servicevoorwaarden en deze verklaring elk lid heeft aanvaard, in welke taal, en wanneer (§4.4) | Tot uw gegevens worden gewist, ook nadat dat lid uw organisatie heeft verlaten, zodat vastgelegd blijft wie waarmee heeft ingestemd. |
 | De mensen voor wie u migreert: ieders naam, en een e-mailadres als u dat gaf (§4.6) | Tot u die persoon verwijdert, of tot uw gegevens worden gewist. Het verwijderen van een migratie verwijdert de persoon niet. |
-| Het aantal verkeerde pogingen op een toegangslink, per account, zonder het wachtwoord (§4.6) | Tot de link met de persoon wordt verwijderd, of tot uw gegevens worden gewist. |
+| Het aantal verkeerde pogingen op een link, per account, zonder het wachtwoord (§4.6) | Tot de link met de persoon wordt verwijderd, of tot uw gegevens worden gewist. |
 | Het overzicht van elke ronde: wanneer die liep, en wat die telde | Tijdens de Alpha: tot uw gegevens worden gewist. |
 | De logregels van een ronde | 60 dagen. |
 | De eigen fouten en waarschuwingen van de app (een categorie en een referentie, geen tekst) | 30 dagen. |
@@ -1030,7 +1044,7 @@ anderen tot hun accounts. We zullen u niet bedreigen omdat u het meldt.
 De dienst richt zich niet op kinderen onder de 16 en we maken niet bewust accounts voor hen
 aan. Een ouder die een migratie voor het gezin instelt, kan daarin uiteraard het account van een kind
 meenemen — dat is het huishoudelijke geval dat §3 beschrijft, en de ouder blijft degene die
-de migratie instelt. Een toegangslink voor een kind onder de 16 rondt de ouder samen met het
+de migratie instelt. Een link voor een kind onder de 16 rondt de ouder samen met het
 kind af. Het Google-adres van het kind komt op verzoek van de ouder op de lijst van
 testgebruikers bij Google (§6).
 
