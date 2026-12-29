@@ -123,6 +123,8 @@ const Login: React.FC = () => {
   const [tokenError, setTokenError] = useState<string | null>(null);
   // Which button is on its way to the issuer, so only that one says so.
   const [redirecting, setRedirecting] = useState<'signIn' | 'create' | null>(null);
+  /** The line under *Sign in* that says where the press goes, which the button points at. */
+  const leavesId = React.useId();
   const [verifying, setVerifying] = useState(false);
   // Read once, on arrival: whether they are here because their sign-in ended,
   // because their account belongs to no organisation here, or because they
@@ -208,16 +210,17 @@ const Login: React.FC = () => {
   }, []);
 
   /**
-   * With an address, registration at the issuer with it filled in, in this
-   * page's language; without one, plain sign-in, with exactly the parameters
-   * it always had.
+   * With an address, registration at the issuer with it filled in. Without
+   * one, plain sign-in. Both in this page's language (workplan 0189 T18, small
+   * finding h): a plain sign-in passed none, so somebody who chose Dutch here
+   * read the sign-in page in their browser's language.
    */
   const startSignIn = (as?: string) => {
     setOidcError(null);
     setRedirecting(as === undefined ? 'signIn' : 'create');
     const leaving =
       as === undefined
-        ? beginSignIn()
+        ? beginSignIn(undefined, { uiLocales: locale })
         : beginSignIn(undefined, { create: true, loginHint: as, uiLocales: locale });
     void leaving.catch((err: unknown) => {
       setRedirecting(null);
@@ -444,6 +447,7 @@ const Login: React.FC = () => {
                   type="button"
                   onClick={() => startSignIn()}
                   disabled={redirecting !== null}
+                  aria-describedby={leavesId}
                   className={
                     registerAs !== null && !authMode.acceptsSeedToken
                       ? 'group relative w-full flex justify-center py-2 px-4 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-site-teal disabled:opacity-50'
@@ -452,6 +456,12 @@ const Login: React.FC = () => {
                 >
                   {redirecting === 'signIn' ? t('login.redirecting') : t('login.withProvider')}
                 </button>
+                {/* WHERE THE PRESS GOES (workplan 0189 T18, small finding h).
+                    The sign-in is on another address, and the button did not
+                    say that the person leaves this page and comes back. */}
+                <p id={leavesId} className="text-center text-sm text-gray-600">
+                  {t('login.withProvider.leaves')}
+                </p>
                 {oidcError !== null && (
                   <p role="alert" className="text-sm text-red-600">
                     {oidcError}

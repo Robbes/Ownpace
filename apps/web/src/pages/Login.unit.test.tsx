@@ -259,6 +259,47 @@ describe('Login with an issuer configured (ADR-0042)', () => {
     expect(screen.getByRole('button', { name: /use this token/i })).toBeInTheDocument();
   });
 
+  /**
+   * THE SIGN-IN PAGE IS IN THE LANGUAGE CHOSEN HERE, AND THE BUTTON SAYS WHERE
+   * IT GOES (workplan 0189 T18, small finding h). A plain sign-in passed no
+   * language, so somebody who chose Dutch on this page read the sign-in page
+   * in their browser's language. And nothing said that the press leaves for
+   * another address and comes back.
+   */
+  describe.each([
+    ['en', 'Sign in', 'You sign in at our sign-in service and come back here.'],
+    ['nl', 'Aanmelden', 'U meldt zich aan bij onze aanmeldservice en komt daarna hier terug.'],
+  ] as const)('in %s', (locale, signIn, leaves) => {
+    const renderIn = async () => {
+      localStorage.setItem('ownpace.locale', locale);
+      render(
+        <LocaleProvider>
+          <MemoryRouter>
+            <Login />
+          </MemoryRouter>
+        </LocaleProvider>,
+      );
+      return screen.findByRole('button', { name: signIn });
+    };
+
+    it('asks the sign-in service for the page in this language', async () => {
+      const user = userEvent.setup();
+      beginSignInMock.mockResolvedValue(undefined);
+      await user.click(await renderIn());
+
+      expect(beginSignInMock).toHaveBeenCalledTimes(1);
+      expect(beginSignInMock).toHaveBeenCalledWith(undefined, { uiLocales: locale });
+    });
+
+    it('says under the button that the sign-in is on another page, and that you come back', async () => {
+      const button = await renderIn();
+      const line = screen.getByText(leaves);
+      // Under the button, and what a screen reader says with it.
+      expect(button.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+      expect(button).toHaveAccessibleDescription(leaves);
+    });
+  });
+
   it("shows the service's own sentence when the provider cannot be reached", async () => {
     const user = userEvent.setup();
     beginSignInMock.mockRejectedValue(new Error('The sign-in service did not answer at ... (503).'));
