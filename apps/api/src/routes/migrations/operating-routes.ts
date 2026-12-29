@@ -57,6 +57,7 @@ import {
   DISCOVERY_DOMAINS,
   FAILURE_CATEGORIES,
   QUEUE_EFFECTS,
+  cutTo,
   dataTypesPastCutover,
   decisionEffectFields,
   failureEffect,
@@ -901,7 +902,7 @@ router.post(
       // Every share it creates is created with the destination's stored access (0085 T2).
       if (await refusedAsClosed(res, s.tenantId, pool())) return;
       const note = typeof (req.body as { note?: unknown } | undefined)?.note === 'string'
-        ? (req.body as { note: string }).note.trim().slice(0, 500)
+        ? cutTo((req.body as { note: string }).note.trim(), 500)
         : undefined;
       const decidedBy = req.userId ?? 'unknown';
       const isCutOver = await shareGateOf(s);
@@ -983,7 +984,7 @@ router.post(
           if (typeof address === 'string' && address.trim()) confirmed[grantee] = address.trim();
         }
       }
-      const note = typeof body.note === 'string' ? body.note.trim().slice(0, 500) : undefined;
+      const note = typeof body.note === 'string' ? cutTo(body.note.trim(), 500) : undefined;
       const decidedBy = req.userId ?? 'unknown';
       const isCutOver = await shareGateOf(s);
 
@@ -1045,7 +1046,7 @@ router.post(
       const s = await scope(req, res);
       if (!s) return;
       const body = (req.body ?? {}) as { note?: unknown; locale?: unknown; confirmResend?: unknown };
-      const note = typeof body.note === 'string' ? body.note.trim().slice(0, 1000) : '';
+      const note = typeof body.note === 'string' ? cutTo(body.note.trim(), 1000) : '';
       if (!note) {
         return void writeRefusal(res, 400, {
           error: 'note_required',

@@ -40,6 +40,7 @@ import type { DiscoveryDomain } from './discovery.ts';
 import type { FirstCopyCount } from './first-copy.ts';
 import { organisationNameForMail } from './organisation-name.ts';
 import { registrationLink } from './registration-link.ts';
+import { shortened } from './whole-characters.ts';
 
 /** The two languages the UI speaks; the same pair, deliberately. */
 export type NotificationLocale = 'en' | 'nl';
@@ -1992,7 +1993,7 @@ function forSubject(name: string | undefined): string | undefined {
     .replace(/\s+/g, ' ')
     .trim();
   if (plain === '') return undefined;
-  return plain.length > NAME_IN_A_SUBJECT ? `${plain.slice(0, NAME_IN_A_SUBJECT - 1).trimEnd()}…` : plain;
+  return shortened(plain, NAME_IN_A_SUBJECT);
 }
 
 /** A subject's sentence with its names written in. Split and joined, so a name is written as it is. */

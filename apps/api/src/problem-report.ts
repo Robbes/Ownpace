@@ -54,6 +54,7 @@ import {
   APP_EVENT_REFERENCE,
   DISCOVERY_DOMAINS,
   isFailureCategory,
+  shortened,
   type FailureCategory,
   type MailAttachment,
 } from '@openmig/shared';
@@ -225,7 +226,7 @@ function titleFor(report: ProblemReport): string {
   // One line whatever the person typed: in a mail this is the Subject header,
   // where a carriage return would start a header of its own.
   const firstLine = oneLine(report.description.split('\n')[0]!);
-  return `Ownpace: ${firstLine.length > 80 ? `${firstLine.slice(0, 79)}…` : firstLine}`;
+  return `Ownpace: ${shortened(firstLine, 80)}`;
 }
 
 /**
@@ -341,7 +342,7 @@ function recordLines(facts: ReportFacts): string[] {
 function browserLine(browser: string | undefined): string {
   const said = oneLine(browser ?? '');
   if (said === '') return 'Browser: not given';
-  return `Browser: ${said.length > MAX_BROWSER_LINE ? `${said.slice(0, MAX_BROWSER_LINE - 1)}…` : said}`;
+  return `Browser: ${shortened(said, MAX_BROWSER_LINE)}`;
 }
 
 /**

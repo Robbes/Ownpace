@@ -59,7 +59,7 @@
 import { and, eq } from 'drizzle-orm';
 import * as schema from '@openmig/ledger';
 import type { PgDatabase } from '@openmig/ledger';
-import { PROVIDER_WORDS_CAP, PROVIDER_WORDS_WITHHELD, providerErrorWords } from '@openmig/shared';
+import { PROVIDER_WORDS_CAP, PROVIDER_WORDS_WITHHELD, providerErrorWords, shortened } from '@openmig/shared';
 import type {
   ApplyReceipt,
   DiscoveryRecord,
@@ -175,7 +175,7 @@ const PARSER_QUOTE = /, "(?:[^"\\]|\\.)*"(?:\.\.\.)? is not valid JSON/;
 
 function capped(words: string): string {
   const flat = words.replace(/\s+/g, ' ').trim();
-  return flat.length > PROVIDER_WORDS_CAP ? `${flat.slice(0, PROVIDER_WORDS_CAP - 1)}…` : flat;
+  return shortened(flat, PROVIDER_WORDS_CAP);
 }
 
 /** The server's words, when what it sent is an error document of a kind we know; else none. */

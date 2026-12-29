@@ -961,6 +961,10 @@ reading a file drops off its entry by itself.
 - [a-caught-error-shown-as-it-is](../scripts/a-caught-error-shown-as-it-is.unit.test.ts) — A CAUGHT ERROR SHOWN AS IT IS: no page and no component shows a failed request by the error's own `message` (2026-12-23).
 - [a-sixth-state-added-to-only-one-list](../scripts/a-sixth-state-added-to-only-one-list.unit.test.ts) — A LANE THAT RUNS IN ONE VOCABULARY AND HAS ENDED IN THE OTHER (workplan 0117 T1; owner decisions D6 and D4).
 
+### `apps/web/src/components/layout-context.ts`
+
+- [a-cut-that-keeps-whole-characters](../scripts/a-cut-that-keeps-whole-characters.unit.test.ts) — A TEXT IS SHORTENED BY ONE RULE, WHICH KEEPS WHOLE CHARACTERS (workplan 0178, 2026-12-29).
+
 ### `apps/web/src/components/queues/ApplyDeletionsPanel.tsx`
 
 - [a-warning-the-check-keeps](../scripts/a-warning-the-check-keeps.unit.test.ts) — A WARNING THAT PROMISED A CHECK MAIL NEVER HAD (workplan 0144 T4, 0149 T6).
@@ -2978,6 +2982,10 @@ reading a file drops off its entry by itself.
 
 - [a-source-that-only-reads](../scripts/a-source-that-only-reads.unit.test.ts) — A SOURCE ONLY READS (workplan 0149 T5).
 
+### `packages/connectors/src/apple-privacy-archive-reader.ts`
+
+- [a-cut-that-keeps-whole-characters](../scripts/a-cut-that-keeps-whole-characters.unit.test.ts) — A TEXT IS SHORTENED BY ONE RULE, WHICH KEEPS WHOLE CHARACTERS (workplan 0178, 2026-12-29).
+
 ### `packages/connectors/src/archive-file-source.ts`
 
 - [a-hash-that-was-never-sha256](../scripts/a-hash-that-was-never-sha256.unit.test.ts) — `FileItem.contentHash` WAS DECLARED SHA-256 AND HOLDS FOUR OTHER ALGORITHMS (found 2026-09-09).
@@ -3157,6 +3165,10 @@ reading a file drops off its entry by itself.
 ### `packages/connectors/src/nextcloud-ocs.integration.test.ts`
 
 - [a-nextcloud-the-demo-does-not-run](../scripts/a-nextcloud-the-demo-does-not-run.unit.test.ts) — A NEXTCLOUD THE DEMO DOES NOT RUN: a customer's own server may run a major no suite here ran against (35 while the demo ran 34, workplan 0119, Status of 2026-10-25; 34 since the demo's move, T5).
+
+### `packages/connectors/src/takeout-archive-reader.ts`
+
+- [a-cut-that-keeps-whole-characters](../scripts/a-cut-that-keeps-whole-characters.unit.test.ts) — A TEXT IS SHORTENED BY ONE RULE, WHICH KEEPS WHOLE CHARACTERS (workplan 0178, 2026-12-29).
 
 ### `packages/connectors/src/takeout-archive-reader.unit.test.ts`
 
@@ -3874,6 +3886,10 @@ reading a file drops off its entry by itself.
 - [a-domain-the-fan-outs-forgot](../scripts/a-domain-the-fan-outs-forgot.unit.test.ts) — Every place that asks "is this domain switched on?" asks it about EVERY domain (workplan 0113 T5).
 - [a-domain-the-readme-forgot](../scripts/a-domain-the-readme-forgot.unit.test.ts) — DOCUMENTATION IS A FAN-OUT SITE, AND PROSE HAS NO TYPE CHECKER.
 - [a-report-domain-the-gate-never-reads](../scripts/a-report-domain-the-gate-never-reads.unit.test.ts) — Every domain the §20 report accounts for is a domain the e2e gates actually read (workplan 0113, the follow-up to T8).
+
+### `packages/shared/src/whole-characters.ts`
+
+- [a-cut-that-keeps-whole-characters](../scripts/a-cut-that-keeps-whole-characters.unit.test.ts) — A TEXT IS SHORTENED BY ONE RULE, WHICH KEEPS WHOLE CHARACTERS (workplan 0178, 2026-12-29).
 
 ### `packages/shared/src/xml-elements.ts`
 
@@ -5305,6 +5321,17 @@ Reads:
 
 - `.github/workflows/e2e-live-target.yml`
 - `scripts/live-target-nightly.ts`
+
+### [a-cut-that-keeps-whole-characters](../scripts/a-cut-that-keeps-whole-characters.unit.test.ts)
+
+A TEXT IS SHORTENED BY ONE RULE, WHICH KEEPS WHOLE CHARACTERS (workplan 0178, 2026-12-29).
+
+Reads:
+
+- `apps/web/src/components/layout-context.ts`
+- `packages/connectors/src/apple-privacy-archive-reader.ts`
+- `packages/connectors/src/takeout-archive-reader.ts`
+- `packages/shared/src/whole-characters.ts`
 
 ### [a-cutover-the-gate-never-pressed](../scripts/a-cutover-the-gate-never-pressed.unit.test.ts)
 

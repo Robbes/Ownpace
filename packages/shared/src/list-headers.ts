@@ -47,6 +47,7 @@
 
 import { isAddress } from './address-forms.ts';
 import { decodeEncodedWords } from './mail-subject.ts';
+import { cutTo, shortened } from './whole-characters.ts';
 
 /** One header line of a message: its name as written, and its value unfolded. */
 export interface HeaderLine {
@@ -156,7 +157,7 @@ export function shownName(raw: string | undefined): string | undefined {
   let name = (decodeEncodedWords(raw) ?? '').replace(CONTROL_CHARACTERS, ' ').replace(/\s+/g, ' ').trim();
   name = name.replace(/^"(.*)"$/, '$1').replace(/\\(.)/g, '$1').trim();
   if (name === '') return undefined;
-  return name.length > SENDER_DISPLAY_MAX_LENGTH ? `${name.slice(0, SENDER_DISPLAY_MAX_LENGTH - 1).trimEnd()}…` : name;
+  return shortened(name, SENDER_DISPLAY_MAX_LENGTH);
 }
 
 /**
@@ -271,7 +272,8 @@ function draftText(encoded: string, max: number): string | undefined {
   }
   text = text.replace(CONTROL_CHARACTERS, ' ').replace(/\s+/g, ' ').trim();
   if (text === '') return undefined;
-  return text.slice(0, max);
+  // A stranger wrote it, and `mailtoHref` cannot encode half a character.
+  return cutTo(text, max);
 }
 
 function mailtoWay(uri: string): UnsubscribeWay | null {
