@@ -133,6 +133,8 @@ export const DiscoveryCounts: React.FC<{
   // Named by KIND rather than totalled. "3 items will not be copied" sends
   // somebody hunting through their Drive; "3 Google Slides" does not.
   const refused = refusedByKind(domains);
+  /** Exactly one file is left behind, of one kind. */
+  const refusedOne = refused.length === 1 && refused[0]![1] === 1;
 
   // The column for a row's error, drawn only where a row has one: an empty
   // column with an empty header on every table said nothing to anybody.
@@ -323,9 +325,11 @@ export const DiscoveryCounts: React.FC<{
 
       {refused.length > 0 && (
         <p className="mt-2 text-sm text-amber-700" role="note">
-          {refused.map(([kind, n]) => `${number(n)} ${t(nativeKindKey(kind))}`).join(', ')}{' '}
-          <strong>{t('discovery.refusedNative.strong')}</strong>{' '}
-          {t('discovery.refusedNative.post')}
+          {/* One of a kind by its own name, and exactly one file in a
+              sentence for one (workplan 0189 T18; the owner, 2026-12-29). */}
+          {refused.map(([kind, n]) => `${number(n)} ${t(nativeKindKey(kind, n))}`).join(', ')}{' '}
+          <strong>{t(refusedOne ? 'discovery.refusedNative.strong.one' : 'discovery.refusedNative.strong')}</strong>{' '}
+          {t(refusedOne ? 'discovery.refusedNative.post.one' : 'discovery.refusedNative.post')}
         </p>
       )}
     </div>
