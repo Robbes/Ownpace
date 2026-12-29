@@ -7,6 +7,20 @@
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
 
+  Still 1.0, edited in place on 2026-12-29 a fourth time, on the owner's word that day (workplan
+  0176 T4, §8.2 and §14). Since that day a person gets one link, which asks them to connect
+  their accounts and is afterwards their own page (ADR-0035, amended that day). §7 said that a
+  person's progress link never shows the old address. The one link does show an account's
+  address and who sent the link, for as long as it asks for that account. That is true of the
+  half that asks, and it was true of a grant link's page before. The sentence was the third of
+  three points put to the owner that day, who answered: "2 and 3: Add those both in the alpha". So §7 gains "While a link asks a person to connect
+  an account, it also shows that account's address and who sent the link." and the Dutch
+  "Zolang een link iemand vraagt een account te verbinden, toont hij ook het adres van dat
+  account en wie de link stuurde.", and the list under the header says so in its line for that
+  day. The other places that say grant link or progress link are not changed by this: they
+  follow with the texts of workplan 0176 §22.4, on the owner's yes. ACCEPTED_WORDS re-pins both
+  files under 1.0.
+
   Still 1.0, edited in place on 2026-12-29 a third time, on the owner's word that day (workplan
   0189 T18, small finding i). §4.6 said that everybody you invite gets a mail that says who
   invited them. Since that day the page where they answer says it too: the address the inviter
@@ -957,7 +971,8 @@
   the contact address, the sentence about who reads your message is gone.
 - **2026-12-29.** §4.6 names both places where you give a name and a phone number of your own.
   It also says that the page where somebody answers an invitation says who invited them, as the
-  mail does. This list is new.
+  mail does. §7 says what a link shows while it asks somebody to connect an account. This list
+  is new.
 
 > **If you run Ownpace yourself**, this policy does not apply to you and there is nothing for
 > us to state: the software runs on your infrastructure, your data never reaches us, and we
@@ -1574,7 +1589,8 @@ number.** During the Alpha nothing is charged, so Mollie receives nothing about 
 the Alpha conditions ask you to invite nobody (§8 there). A progress link shows whoever holds it
 the counts and states of one migration, never its content. A person's progress link also shows the
 new address set up for that person and whether it is confirmed, never the old one, so that they
-can say whether it is right.
+can say whether it is right. While a link asks a person to connect an account, it also shows
+that account's address and who sent the link.
 
 **Your migration's source and target providers are not our sub-processors** — they are your
 own accounts, and your relationship with them is yours.

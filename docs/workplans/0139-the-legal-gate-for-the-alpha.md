@@ -4,6 +4,22 @@
 
 ## Status — 2026-12-29 (update this block at the end of every session)
 
+**2026-12-29, later in the afternoon: the privacy policy says what a link shows while it asks, in
+place under 1.0 (T3; 0176 T4).** Since that day a person gets one link. It asks them to connect
+their accounts, and afterwards it is their own page (ADR-0035, amended that day). §7 said that a
+person's progress link shows the new address set up for them and never the old one. The one
+link shows an account's address and who sent the link for as long as it asks for that account.
+A grant link's page showed the same, and was used up at the first sign-in. The sentence was the
+third of three points put to the owner that day, who answered: *"2 and 3: Add those both in the alpha"*. So §7 gains *While a link asks a person
+to connect an account, it also shows that account's address and who sent the link.* and the
+Dutch *Zolang een link iemand vraagt een account te verbinden, toont hij ook het adres van dat
+account en wie de link stuurde.* The list under the header says it in its line for 2026-12-29.
+Nobody is asked to accept again. The other places in the three texts that say grant link or
+progress link stand as they were: they follow with the texts of workplan 0176 §22.4, each on
+the owner's yes. The words pinned on 2026-12-29 for this, by the start of their digest:
+`privacy.md` 1ac16a491a26, `privacy.nl.md` f452331178c0. The Alpha conditions
+and the terms are unchanged.
+
 **2026-12-29, in the afternoon: the privacy policy says that the page of an invitation names who
 invited, in place under 1.0 (T3; 0189 T18, small finding i).** §4.6 said that everybody you
 invite gets a mail that says who invited them to which organisation. Since that day the page

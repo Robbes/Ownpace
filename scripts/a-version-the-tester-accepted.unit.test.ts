@@ -361,6 +361,12 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // "The privacy policy sentence: ok". The Last updated line moved to 2026-12-29 in both
   // languages. Workplan 0139 has the day and these words.
   // Re-pinned on 2026-12-29 once more, with the other four (the comment above the alpha pins).
+  // PRIVACY RE-PINNED UNDER 1.0 on 2026-12-29 a fourth time, for one sentence (workplan 0176 T4).
+  // One link asks a person to connect their accounts and is afterwards their page. While it asks,
+  // it shows the account's address and who sent it, which §7 did not say of a link that also
+  // shows progress. It was the third of three points put to the owner, who answered:
+  // "2 and 3: Add those both in the alpha". The list
+  // under the header says so in its line for that day. Workplan 0139 has the day and these words.
   // PRIVACY RE-PINNED UNDER 1.0 on 2026-12-29 a third time, for one sentence (workplan 0189 T18,
   // small finding i). §4.6 said that everybody you invite gets a mail that says who invited them.
   // Since that day the page where they answer says it too. The review proposed "The page where
@@ -368,11 +374,11 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // answered: "Yes, start the run, merge 2646 and add the sentence". The list under the header
   // says so in its line for that day. Workplan 0139 has the day and these words.
   'privacy.md@1.0': {
-    words: '17001d95a1bfdb577dbba89e24981efd942b2b3ac4e27dd76ff8ab39231dd925',
+    words: '1ac16a491a267d3a367332dc0bf6589487c413b86d6ddaa9844873db9a8f8c97',
     kept: { by: 'the owner', on: '2026-12-29', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   'privacy.nl.md@1.0': {
-    words: '878800cc44120b16fd441708a4e37e18301a9a9e7f8666aa56451f3f38cd9969',
+    words: 'f452331178c0be0e0ce98ebbcd199719f1d7a487d0578babaa50f1c18b7089c5',
     kept: { by: 'the owner', on: '2026-12-29', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   // TERMS RE-PINNED UNDER 1.0 on 2026-12-06 (the owner, verbatim: "We have no users yet, so text

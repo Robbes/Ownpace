@@ -4,153 +4,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
-### Changed
-
-- **You can delete a person** (0189 T18). The privacy policy says a person's name, their email
-  address for links and how their pages speak to them are kept until you delete that person.
-  No screen could. The last card of a person's page now can. It asks first, and says what goes
-  and what stays: what you entered goes, the links you made stop working, and the migrations
-  stay as they are, under *Not with a person yet*.
-- **Team and a new link fit a small phone** (0189 T20). On a phone of 320 pixels the boxes on
-  *Team*, and the box that shows a link you have just made, were wider than their card, and the
-  phone zoomed out to fit them. Each is as wide as its card now. In a report, the address of
-  your provider's own settings breaks inside its card.
-- **The Google, Microsoft and Apple guides start with what you need to connect one account**
-  (0189 T19). What you need, what you press, what you will see at the provider, what to do
-  when it does not work, and how to stop. No code, and under 400 words. What an administrator
-  needs comes after it, as it was.
-- **The tab says which page it is** (0189 T17). A page that does not exist, an invitation and
-  the screen with the conditions said *Ownpace - Sovereign Data Migration* or *Migrations* in
-  the tab, also in Dutch. Each says its own name now. So does each screen of *Start a
-  migration*, and a person's page and report. A guide's tab says which guide it is, where
-  each said *Help*.
-- **A count of one is said as one** (0189 T18). The Check page said *1 email items are in the
-  old account*, a report *1 old copies of moved items removed*, and the tick before Start
-  *(1 files)*. Each says one as one now. Five lines that wrote *file(s)* or *day(s)* have a
-  sentence for one and a sentence for many.
-- **The Soverin, Infomaniak, Nextcloud and Cirrux guides start the same way** (0189 T19). What
-  you need, what you press, where you make or find the password at the provider, what to do
-  when it does not work, and how to stop. No code, and under 400 words.
-- **So do the guides for Dropbox and for any other provider** (0189 T19). The guides for IMAP,
-  JMAP, CalDAV, CardDAV and WebDAV say where you find the server's name and make an app
-  password at your own provider. And each Google card's part of the Google guide points back
-  to the short start.
-- **A recipient of a mail is one address, and nothing else** (0119). `NOTIFY_TO` and
-  `REPORT_MAIL_TO` hold addresses alone, with commas between them. An entry with a name before
-  the address, as in `Jan <jan@example.org>`, was read as that address, and an entry with a
-  semicolon in it as two. Such an entry gets no mail now. The line at start-up counts it, and
-  the log says how many recipients got no message. If a setting of yours has a name in it,
-  write the address alone. The sender, `NOTIFY_FROM`, keeps both of its forms.
-- **The privacy policy, the terms and the Alpha conditions say what changed since the Alpha
-  opened** (0189 T18). Their words changed under version 1.0 on some days after 22 December,
-  and the pages did not say so. Each now lists those days under *Last updated*, with what
-  changed, in English and in Dutch. The version is still 1.0, and nobody is asked to accept
-  again.
-- **A line whose copy is complete says *All 412 copied*, and one Google file is called by its own
-  name** (0189, small findings e and r). A line said *412 of ~412* of a copy that was complete.
-  Once a first pass is in, the copies are the whole total and nothing failed, is tried again or
-  waits, it says *All 412 copied* / *Alle 412 gekopieerd*, and *1 copied* for one: on a member's
-  card, on a migration's page and on a relative's own page. And the tick before Start read *1
-  Google Docs (1 file)*. It says *1 Google Doc* / *1 Google-document* now, and likewise for a
-  sheet, a presentation, a drawing and a Dropbox Paper doc. The site's four pictures of a
-  person's page were taken again.
-- **A sign-in through a link lands on a page you can open again, and an invitation says who
-  invited** (workplan 0189 T15 and T18, F24 and small finding i). A relative who signed in at
-  Google, Microsoft, Dropbox or Cirrux through a link ended on a page that answered once: pull to
-  refresh, and it said the sign-in could not be finished. The sign-in now ends on their own page,
-  with *Thank you, that is done* on top for an hour, its address for keeping and *Copy link*. With
-  accounts left on the link they land back on the link, which says which account is connected and
-  how many are left. Their page says under *The access you gave* what the permission the provider
-  recorded allows, for as long as it stands. The page where an invitation is answered says who
-  invited: the address the inviter signs in with, and the name they gave before it. Two
-  migrations, one in each chain. Ledger 0080 keeps what a sign-in recorded and when, and a
-  trigger holds both to the sign-in they were written with. Managed 0081 keeps who invited with
-  the open invitation. Both only add.
-- **The privacy policy says that the page of an invitation names who invited** (0189 T18). It
-  said that the mail tells an invited person who invited them. The page where they answer says
-  it too now, so the policy says so, in one sentence, in English and in Dutch. The version is
-  still 1.0, and the list of changes under *Last updated* has it.
-- **The browser no longer keeps who is signed in** (0189 T18). Its storage held your name,
-  address and role until you signed out, also on a computer that others use. It holds one
-  random mark for each sign-in now, which says that somebody signed in and not who. A page you
-  load again asks the server who you are before it shows anything. What an older version kept
-  is removed the first time this one loads. And *Sign out* forgets what you had typed in *Start
-  a migration*.
-- **The accessibility statement lists what we know does not work yet** (0189 T17). It said the
-  site and the app do not meet the standard in full, and under *Known gaps* that no problem was
-  known. It lists five now, in English and in Dutch: the site's phone menu and the Escape key,
-  the smaller text of a link made for one migration, one English name in a Dutch report, one
-  table that is too wide on a narrow phone, and text at twice its size on a phone.
-- **Add an account shows what a family needs first** (0189 T12). The page listed fifteen cards,
-  sorted by technique, so somebody who looked for their provider met *Via the Graph API*. Five
-  cards come first now, and the rest are under *More ways to connect*. One of the five is
-  Google's, where there were five Google cards, and its line says what it covers on this
-  service. The page asks whether this is the account you are leaving or the one you are moving
-  to, where it asked *Source or destination?*. And the card for any other mail provider is
-  called *Another mail provider*, as in *Start a migration*.
-- **You are asked for the list of your shares before you switch, and to share again right after**
-  (0189 T1). *Finish* said to carry the permissions across before the switch, while the button that
-  shares works only after it (ADR-0032). The list of steps and *Finish* say one thing now. The list
-  is read from the old account, so *Sharing* needs you while there is *No list yet*. With a list it
-  waits: *3 for after the switch*. From the switch on it needs you until each share is settled. The
-  list of steps also says at once what you just did on a step's own page.
-- **Confirmed is a choice until something was read back** (0189 T1). That step said *Done* in
-  green once the check had passed, though nothing was read back, and its button starts a job of
-  hours. It says *Optional* in grey now, with *Not needed to switch. Takes hours.* It is *Done*
-  once a read-back has finished.
-- **The number beside *Needs you* counts only what stops, or what waits for your answer** (0189
-  T18). It also counted deleted and moved items, which stop nothing, so it grew whenever
-  somebody tidied their mailbox. Those are said beside it in small grey words now: *3 can wait*
-  in the menu, and *3 deleted or moved items can wait* on Migrations and on a person's page,
-  with the way to them. In the steps before a switch, Deletions and Moves say *Can wait* where
-  they said *Needs you*.
-- **One link for a person's whole journey** (workplan 0176 T4, the first part; ADR-0035, amended).
-  A person was sent two addresses: one that asked and then said it would not work again, and
-  one that showed how far the copying was. A person's page now makes one link. It asks for each
-  of their accounts once, and afterwards the same address is their own page. You choose how long
-  they can connect: 1, 7 or 30 days, thirty first. The page works for ninety. The two sections on
-  a person's page are one, *A link for {name}*, and its list holds every link of theirs, each
-  for what it is. After a person stopped an account themselves, their link asks nothing for it:
-  it lists the account without a button and says why. A new link from you does ask again, and
-  the screen says so when you make it. A grant link or a progress link sent before keeps working
-  until it expires. *Start a migration* no longer waits for a link to be used up, which the one
-  link never is: it reads which of its migrations still wait for the person. When the member
-  who made a link is removed, it stops asking, and it stays the page of somebody who gave
-  access, where *Stop copying* stands. Managed migration 0082 adds the date until which a link
-  asks. It only adds. Not in this part: the link asking
-  again by itself when a connection stopped by itself, *Ask again* on the same link, and the
-  guides and legal texts that still say two links.
-- **A link asks again by itself when a connection has stopped** (workplan 0176 T4, the other
-  half; ADR-0035, amended). Google ends a sign-in after about seven days while its application
-  is in testing. Until now that meant a new link for the person, made and sent by you. Their own
-  link now offers the same steps again for that account, for as long as their page works. Their
-  page says the connection has stopped and that it is mended there. You make nothing: tell them
-  to open their link. Beside a person's link there are two new presses. *Ask again* opens the
-  asking on the link they have, for thirty days: after they stopped an account themselves, or
-  when the date to connect had passed. *Extend the page* gives their page ninety days from that
-  moment. A new link made while every account is connected asks nothing now, and says so. Seven
-  sentences that told you to make a new grant link say this instead: on Accounts, on a person's
-  card, on a migration's page, in two refusals and in the mail about a connection that ended.
-  A grant link or a progress link sent before does not ask again. For that person you make a
-  new link once, and each sentence says so: *If that does not work, make them a new link.*
-- **The words follow the one link** (workplan 0176 T10 and T15, step C). Where a screen, a
-  refusal, a guide or the site said *grant link* for the link you now make as *a link*, it says
-  *link*. On Accounts, for example: *Waiting for Anna: they sign in themselves, with their
-  link.* The Google guide no longer says that a link is spent once every account is connected.
-  It says how long a person can connect, that the same link stays their own page for ninety
-  days, and that it asks again when Google ends the sign-in. The tester guide says what to do
-  when Google asks again for a family member's account: they open their own link once more.
-  Links sent before keep their names, such as *A grant link, sent before.* The three legal
-  texts are not changed.
-
 ## [0.2.0-alpha.54] - 2026-12-29
 
-The second step of workplan 0189 as far as it was built: connecting an account on a phone, *Start a
-migration*, a pause, the pages *Deleted in the old account* and *Could not be copied*, a relative's
-pages on a phone, the report on paper, and questions and answers that a screen reader says. With it
-the mail library's new major release, and the appliance's embedded database one release on. Folded
-a second time on the day it was made: the first fold was not tagged, and the owner chose to put
-more in this release before its tag.
+The second step of workplan 0189, and one link for a person's whole journey: connecting an account
+on a phone, *Start a migration*, a pause, the pages *Deleted in the old account* and *Could not be
+copied*, a relative's pages, the report on paper, questions and answers that a screen reader says,
+the cards of *Add an account*, the list of steps before a switch, and guides that open with what
+you need. With it the mail library's new major release, and the appliance's embedded database one
+release on. Folded a third time on the day it was made: neither of the first two folds was tagged,
+because the owner chose twice to put more in this release before its tag.
 
 Connecting an account on a phone (T11). A box no longer makes an iPhone zoom in, and it shows the
 keyboard that fits. After the provider's window the answer stands under the button and in view,
@@ -198,23 +60,55 @@ file's earlier versions, comments and stars, single files somebody shares in Goo
 files of one name in one folder, and team folders in a business Dropbox. The site's *Leaving* pages
 are held to that list. No code that copies changed.
 
+A person gets one link (0176 T4). While an account of theirs waits it asks, and afterwards it is
+their own page, for ninety days. It is never used up, so nobody opens a link a week later and reads
+that it no longer works. A sign-in through it lands on a page that can be opened again (0189 T15).
+When a connection stops by itself, as Google's does after about seven days during the Alpha, the
+person's own link asks for that account again, and a member can press *Ask again* or *Extend the
+page* beside it. After a person's own stop the link asks nothing for that account by itself. A link
+sent before keeps working until it expires. This amends ADR-0035, on the owner's decision of
+2026-11-26. The other screens, the refusals and the guides say *link* where they said *grant
+link*. An invitation says who invited, under the organisation's name (T18).
+
+The list of steps before a switch says what is true (T1). *Confirmed* is *Optional* until something
+was read back, where it said *Done* once the check had passed. Sharing is worked right after the
+switch, as ADR-0032 says: before it the step asks for the list, which is read from the old account,
+and the panel on *Finish* says the same. The owner chose that on 2026-12-29, with the rule beside
+the question. *Add an account* shows what a family needs first (T12): five cards, one of them
+Google's, and the rest under *More ways to connect*. The number beside *Needs you* counts only what
+stops (T18), and says deleted and moved items beside it as what can wait. A line whose copy is
+complete says *All 412 copied*, one Google file is called by its own name, and a count of one is
+said as one.
+
+The browser no longer keeps who is signed in (T18): its storage holds one random mark for each
+sign-in, and a page loaded again asks the server. *Sign out* forgets what was typed in *Start a
+migration*. A person can be deleted from their page, as the privacy policy already said. *Team*
+and a new link fit a phone of 320 pixels (T20), and the tab says which page it is (T17). The
+accessibility statement lists what is known and not fixed. All guides but two open with what you
+need, what you press and what you see at the provider (T19).
+
 nodemailer 11.2.0 refuses an entry that is no address, where release 10 repaired it into one. The
 forms Ownpace hands it were tried against it first. When a recipient of a mail gets none, the log
-now says so, with counts and no address. PGlite moves to 0.6.4 with its dump tool, PostgreSQL 19.0
+now says so, with counts and no address. A recipient of a mail is one address and nothing else
+(0119): `NOTIFY_TO` and `REPORT_MAIL_TO` hold addresses alone, an entry with a name beside it gets
+no mail, and the start-up line says how many do not. PGlite moves to 0.6.4 with its dump tool, PostgreSQL 19.0
 both, so a data directory needs no carry-over.
 
 The privacy policy no longer says that a person reads what arrives at its contact address. And its
 line about the pages of the people you send a link to names both places where a member gives a name
 and a phone number: *Team & organisation*, and the form that makes a link. Nothing new is stored.
-It keeps version 1.0 for both, on the owner's word, so nobody is asked to accept again.
+The three legal texts list, under *Last updated*, what changed since the Alpha opened. And the
+privacy policy says two things more: that the page of an invitation names who invited, and what a
+link shows while it asks a person to connect an account. All of it keeps version 1.0, on the
+owner's word each time, so nobody is asked to accept again.
 
 alpha.53 was tagged on 2026-12-28 and was not deployed before this release was folded, so whoever
 deploys this one over alpha.50 gets alpha.51's, alpha.52's and alpha.53's changes with it.
 
-No migration of the ledger and no managed one, and no job schema version (49), pg-boss version or
-identity provider version moved since alpha.50. **A deploy of this release over alpha.50,
-alpha.51, alpha.52 or alpha.53 is reversible**; over alpha.49 it is one-way, by alpha.50's four
-migrations.
+This release adds one migration of the ledger (0080) and two managed ones (0081 and 0082), and
+all three only add. No job schema version (49), pg-boss version or identity provider version moved
+since alpha.50. **A deploy of this release over alpha.50, alpha.51, alpha.52 or alpha.53 is
+one-way**, by those three migrations: the way back is the copy the deploy takes before it.
 
 ### Changed
 
@@ -352,6 +246,146 @@ migrations.
   notifications. A file's earlier versions, comments and stars. Single files somebody shares
   with you in Google Drive. Two files of one name in one folder. And team folders in a business
   Dropbox. The site's *Leaving…* pages list them too.
+- **You can delete a person** (0189 T18). The privacy policy says a person's name, their email
+  address for links and how their pages speak to them are kept until you delete that person.
+  No screen could. The last card of a person's page now can. It asks first, and says what goes
+  and what stays: what you entered goes, the links you made stop working, and the migrations
+  stay as they are, under *Not with a person yet*.
+- **Team and a new link fit a small phone** (0189 T20). On a phone of 320 pixels the boxes on
+  *Team*, and the box that shows a link you have just made, were wider than their card, and the
+  phone zoomed out to fit them. Each is as wide as its card now. In a report, the address of
+  your provider's own settings breaks inside its card.
+- **The Google, Microsoft and Apple guides start with what you need to connect one account**
+  (0189 T19). What you need, what you press, what you will see at the provider, what to do
+  when it does not work, and how to stop. No code, and under 400 words. What an administrator
+  needs comes after it, as it was.
+- **The tab says which page it is** (0189 T17). A page that does not exist, an invitation and
+  the screen with the conditions said *Ownpace - Sovereign Data Migration* or *Migrations* in
+  the tab, also in Dutch. Each says its own name now. So does each screen of *Start a
+  migration*, and a person's page and report. A guide's tab says which guide it is, where
+  each said *Help*.
+- **A count of one is said as one** (0189 T18). The Check page said *1 email items are in the
+  old account*, a report *1 old copies of moved items removed*, and the tick before Start
+  *(1 files)*. Each says one as one now. Five lines that wrote *file(s)* or *day(s)* have a
+  sentence for one and a sentence for many.
+- **The Soverin, Infomaniak, Nextcloud and Cirrux guides start the same way** (0189 T19). What
+  you need, what you press, where you make or find the password at the provider, what to do
+  when it does not work, and how to stop. No code, and under 400 words.
+- **So do the guides for Dropbox and for any other provider** (0189 T19). The guides for IMAP,
+  JMAP, CalDAV, CardDAV and WebDAV say where you find the server's name and make an app
+  password at your own provider. And each Google card's part of the Google guide points back
+  to the short start.
+- **A recipient of a mail is one address, and nothing else** (0119). `NOTIFY_TO` and
+  `REPORT_MAIL_TO` hold addresses alone, with commas between them. An entry with a name before
+  the address, as in `Jan <jan@example.org>`, was read as that address, and an entry with a
+  semicolon in it as two. Such an entry gets no mail now. The line at start-up counts it, and
+  the log says how many recipients got no message. If a setting of yours has a name in it,
+  write the address alone. The sender, `NOTIFY_FROM`, keeps both of its forms.
+- **The privacy policy, the terms and the Alpha conditions say what changed since the Alpha
+  opened** (0189 T18). Their words changed under version 1.0 on some days after 22 December,
+  and the pages did not say so. Each now lists those days under *Last updated*, with what
+  changed, in English and in Dutch. The version is still 1.0, and nobody is asked to accept
+  again.
+- **A line whose copy is complete says *All 412 copied*, and one Google file is called by its own
+  name** (0189, small findings e and r). A line said *412 of ~412* of a copy that was complete.
+  Once a first pass is in, the copies are the whole total and nothing failed, is tried again or
+  waits, it says *All 412 copied* / *Alle 412 gekopieerd*, and *1 copied* for one: on a member's
+  card, on a migration's page and on a relative's own page. And the tick before Start read *1
+  Google Docs (1 file)*. It says *1 Google Doc* / *1 Google-document* now, and likewise for a
+  sheet, a presentation, a drawing and a Dropbox Paper doc. The site's four pictures of a
+  person's page were taken again.
+- **A sign-in through a link lands on a page you can open again, and an invitation says who
+  invited** (workplan 0189 T15 and T18, F24 and small finding i). A relative who signed in at
+  Google, Microsoft, Dropbox or Cirrux through a link ended on a page that answered once: pull to
+  refresh, and it said the sign-in could not be finished. The sign-in now ends on their own page,
+  with *Thank you, that is done* on top for an hour, its address for keeping and *Copy link*. With
+  accounts left on the link they land back on the link, which says which account is connected and
+  how many are left. Their page says under *The access you gave* what the permission the provider
+  recorded allows, for as long as it stands. The page where an invitation is answered says who
+  invited: the address the inviter signs in with, and the name they gave before it. Two
+  migrations, one in each chain. Ledger 0080 keeps what a sign-in recorded and when, and a
+  trigger holds both to the sign-in they were written with. Managed 0081 keeps who invited with
+  the open invitation. Both only add.
+- **The privacy policy says that the page of an invitation names who invited** (0189 T18). It
+  said that the mail tells an invited person who invited them. The page where they answer says
+  it too now, so the policy says so, in one sentence, in English and in Dutch. The version is
+  still 1.0, and the list of changes under *Last updated* has it.
+- **The browser no longer keeps who is signed in** (0189 T18). Its storage held your name,
+  address and role until you signed out, also on a computer that others use. It holds one
+  random mark for each sign-in now, which says that somebody signed in and not who. A page you
+  load again asks the server who you are before it shows anything. What an older version kept
+  is removed the first time this one loads. And *Sign out* forgets what you had typed in *Start
+  a migration*.
+- **The accessibility statement lists what we know does not work yet** (0189 T17). It said the
+  site and the app do not meet the standard in full, and under *Known gaps* that no problem was
+  known. It lists five now, in English and in Dutch: the site's phone menu and the Escape key,
+  the smaller text of a link made for one migration, one English name in a Dutch report, one
+  table that is too wide on a narrow phone, and text at twice its size on a phone.
+- **Add an account shows what a family needs first** (0189 T12). The page listed fifteen cards,
+  sorted by technique, so somebody who looked for their provider met *Via the Graph API*. Five
+  cards come first now, and the rest are under *More ways to connect*. One of the five is
+  Google's, where there were five Google cards, and its line says what it covers on this
+  service. The page asks whether this is the account you are leaving or the one you are moving
+  to, where it asked *Source or destination?*. And the card for any other mail provider is
+  called *Another mail provider*, as in *Start a migration*.
+- **You are asked for the list of your shares before you switch, and to share again right after**
+  (0189 T1). *Finish* said to carry the permissions across before the switch, while the button that
+  shares works only after it (ADR-0032). The list of steps and *Finish* say one thing now. The list
+  is read from the old account, so *Sharing* needs you while there is *No list yet*. With a list it
+  waits: *3 for after the switch*. From the switch on it needs you until each share is settled. The
+  list of steps also says at once what you just did on a step's own page.
+- **Confirmed is a choice until something was read back** (0189 T1). That step said *Done* in
+  green once the check had passed, though nothing was read back, and its button starts a job of
+  hours. It says *Optional* in grey now, with *Not needed to switch. Takes hours.* It is *Done*
+  once a read-back has finished.
+- **The number beside *Needs you* counts only what stops, or what waits for your answer** (0189
+  T18). It also counted deleted and moved items, which stop nothing, so it grew whenever
+  somebody tidied their mailbox. Those are said beside it in small grey words now: *3 can wait*
+  in the menu, and *3 deleted or moved items can wait* on Migrations and on a person's page,
+  with the way to them. In the steps before a switch, Deletions and Moves say *Can wait* where
+  they said *Needs you*.
+- **One link for a person's whole journey** (workplan 0176 T4, the first part; ADR-0035, amended).
+  A person was sent two addresses: one that asked and then said it would not work again, and
+  one that showed how far the copying was. A person's page now makes one link. It asks for each
+  of their accounts once, and afterwards the same address is their own page. You choose how long
+  they can connect: 1, 7 or 30 days, thirty first. The page works for ninety. The two sections on
+  a person's page are one, *A link for {name}*, and its list holds every link of theirs, each
+  for what it is. After a person stopped an account themselves, their link asks nothing for it:
+  it lists the account without a button and says why. A new link from you does ask again, and
+  the screen says so when you make it. A grant link or a progress link sent before keeps working
+  until it expires. *Start a migration* no longer waits for a link to be used up, which the one
+  link never is: it reads which of its migrations still wait for the person. When the member
+  who made a link is removed, it stops asking, and it stays the page of somebody who gave
+  access, where *Stop copying* stands. Managed migration 0082 adds the date until which a link
+  asks. It only adds. Not in this part: the link asking
+  again by itself when a connection stopped by itself, *Ask again* on the same link, and the
+  guides and legal texts that still say two links.
+- **A link asks again by itself when a connection has stopped** (workplan 0176 T4, the other
+  half; ADR-0035, amended). Google ends a sign-in after about seven days while its application
+  is in testing. Until now that meant a new link for the person, made and sent by you. Their own
+  link now offers the same steps again for that account, for as long as their page works. Their
+  page says the connection has stopped and that it is mended there. You make nothing: tell them
+  to open their link. Beside a person's link there are two new presses. *Ask again* opens the
+  asking on the link they have, for thirty days: after they stopped an account themselves, or
+  when the date to connect had passed. *Extend the page* gives their page ninety days from that
+  moment. A new link made while every account is connected asks nothing now, and says so. Seven
+  sentences that told you to make a new grant link say this instead: on Accounts, on a person's
+  card, on a migration's page, in two refusals and in the mail about a connection that ended.
+  A grant link or a progress link sent before does not ask again. For that person you make a
+  new link once, and each sentence says so: *If that does not work, make them a new link.*
+- **The words follow the one link** (workplan 0176 T10 and T15, step C). Where a screen, a
+  refusal, a guide or the site said *grant link* for the link you now make as *a link*, it says
+  *link*. On Accounts, for example: *Waiting for Anna: they sign in themselves, with their
+  link.* The Google guide no longer says that a link is spent once every account is connected.
+  It says how long a person can connect, that the same link stays their own page for ninety
+  days, and that it asks again when Google ends the sign-in. The tester guide says what to do
+  when Google asks again for a family member's account: they open their own link once more.
+  Links sent before keep their names, such as *A grant link, sent before.* The three legal
+  texts are not changed.
+- **The privacy policy says what a link shows while it asks** (0176 T4). One link now asks a person
+  to connect their accounts and is afterwards their own page. While it asks, it shows the account's
+  address and who sent the link, and section 7 says so, in English and in Dutch. The version is
+  still 1.0, and the list of changes under *Last updated* has it.
 
 ### Fixed
 
