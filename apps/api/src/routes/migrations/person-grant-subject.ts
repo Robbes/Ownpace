@@ -73,6 +73,7 @@ import {
 import {
   DISCOVERY_DOMAINS,
   GRANTED_TARGET_FACES,
+  givenJustNow,
   secretFieldKeys,
   senderOnAPage,
   twoClientsAt,
@@ -190,6 +191,15 @@ export interface PersonGrantAccount {
   readonly migrations: readonly PersonGrantMigration[];
   /** Whether every one of its migrations has this side's way in. */
   readonly granted: boolean;
+  /**
+   * An account the person signed in to, or a source they gave a password
+   * for, within the last hour (workplan 0189 T15, F24; `givenJustNow`):
+   * somebody who comes back from the provider with another account still to
+   * connect lands on the link's page, and it says the thanks from this, the
+   * grant's own record. False for a destination's password, which is typed
+   * and answered on the page itself.
+   */
+  readonly justConnected: boolean;
   /** Password only, and only when read for a link: tries left on it, or locked (§5.5). */
   readonly tries?: { readonly left: number; readonly locked: boolean };
   readonly ask: PersonAccountAsk;
@@ -283,6 +293,13 @@ function shownValues(
 
 interface Entry {
   readonly migration: PersonGrantMigration;
+  /**
+   * When the person gave it, where a thanks is said for it. A source's: what
+   * its migration holds (ledger 0080). A destination's sign-in: when they
+   * were recorded as the one who connected the account
+   * (`person_granted_connection`). Server-side only.
+   */
+  readonly grantedAt?: Date | null;
   /** Sign-in sources only: the migration's own ask, and the connection whose pair it may use. */
   readonly signIn?: { readonly ask: GrantLinkAsk; readonly connectionSecretRef: string | null };
 }
@@ -336,27 +353,30 @@ export async function readPersonGrantSubject(
   tenantId: string,
   personId: string,
   env: GrantEnv = process.env,
-  opts: { readonly linkId?: string } = {},
+  opts: { readonly linkId?: string; /** The moment it is read at; the server's own clock when left out. */ readonly now?: Date } = {},
 ): Promise<PersonGrantSubject | null> {
+  const now = opts.now ?? new Date();
   const theirs = await db
     .select({
       mappingId: personMigration.mappingId,
       sourceSecretRef: schema.mailboxMapping.sourceSecretRef,
+      sourceGrantedAt: schema.mailboxMapping.sourceGrantedAt,
     })
     .from(personMigration)
     .innerJoin(schema.mailboxMapping, eq(schema.mailboxMapping.id, personMigration.mappingId))
     .where(and(eq(personMigration.personId, personId), eq(personMigration.tenantId, tenantId)))
     .orderBy(personMigration.addedAt, personMigration.mappingId);
 
-  // The destinations this person connected themselves (D1 (a)).
-  const grantedByThem = new Set(
+  // The destinations this person connected themselves (D1 (a)), and when.
+  const connectedByThem = new Map(
     (
       await db
-        .select({ connectionId: personGrantedConnection.connectionId })
+        .select({ connectionId: personGrantedConnection.connectionId, grantedAt: personGrantedConnection.grantedAt })
         .from(personGrantedConnection)
         .where(and(eq(personGrantedConnection.personId, personId), eq(personGrantedConnection.tenantId, tenantId)))
-    ).map((r) => r.connectionId),
+    ).map((r) => [r.connectionId, r.grantedAt] as const),
   );
+  const grantedByThem = new Set(connectedByThem.keys());
 
   let organisation: string | null = null;
   let organisationPhone: string | null = null;
@@ -369,7 +389,9 @@ export async function readPersonGrantSubject(
     else groups.push({ ...g, entries: [entry] });
   };
 
-  for (const { mappingId, sourceSecretRef } of theirs) {
+  for (const { mappingId, sourceSecretRef, sourceGrantedAt } of theirs) {
+    // When the person gave what this migration holds: read only beside it.
+    const grantedAt = sourceSecretRef ? sourceGrantedAt : null;
     const rows = await readGrantRows(db, tenantId, mappingId);
     if (!rows) continue;
     const readiness = grantReadiness(rows, env);
@@ -410,6 +432,7 @@ export async function readPersonGrantSubject(
               granted: hasAWayIn(rows.source.kind, rows.source.secretRef, sourceSecretRef),
               destinationIsTheOrganisations,
             },
+            grantedAt,
             signIn: { ask: src.ask, connectionSecretRef: rows.source.secretRef },
           },
           rows,
@@ -433,7 +456,7 @@ export async function readPersonGrantSubject(
             accountKey,
             stored: shownValues('source', src.kind, rows.source, rows.sourceOverride),
           },
-          { migration: { mappingId, domains, to: where.to, from, granted: has, destinationIsTheOrganisations } },
+          { migration: { mappingId, domains, to: where.to, from, granted: has, destinationIsTheOrganisations }, grantedAt },
           rows,
         );
       }
@@ -502,7 +525,12 @@ export async function readPersonGrantSubject(
           connectionId: target.id,
           accountKey,
         },
-        { migration: { mappingId, domains, to: where.to, from, granted: grantStored, destinationIsTheOrganisations: false } },
+        {
+          migration: { mappingId, domains, to: where.to, from, granted: grantStored, destinationIsTheOrganisations: false },
+          // They left the page for this sign-in and came back (workplan 0189
+          // T15): when they connected it, once its grant is stored.
+          grantedAt: grantStored ? (connectedByThem.get(target.id) ?? null) : null,
+        },
         rows,
       );
     }
@@ -525,7 +553,20 @@ export async function readPersonGrantSubject(
     const migrations = g.entries.map((e) => e.migration);
     const granted = migrations.every((m) => m.granted);
     const ref = accountRef(g.role, g.provider, g.connectionId, g.accountKey);
-    const common = { ref, role: g.role, way: g.way, provider: g.provider, account: g.account, migrations, granted };
+    // Connected, and within the hour (workplan 0189 T15). Only a source's
+    // entry and a destination's sign-in carry when: a destination's password
+    // is answered on the page, and no thanks is kept for it.
+    const justConnected = granted && g.entries.some((e) => givenJustNow(e.grantedAt, now));
+    const common = {
+      ref,
+      role: g.role,
+      way: g.way,
+      provider: g.provider,
+      account: g.account,
+      migrations,
+      granted,
+      justConnected,
+    };
 
     if (g.way === 'password') {
       const kind = g.provider as PasswordKind;

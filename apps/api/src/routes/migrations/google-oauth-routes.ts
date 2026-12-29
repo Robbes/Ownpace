@@ -57,6 +57,7 @@ import { mintPersonProgressLink, mintProgressLinkForMigration, storePersonGrant 
 // A migration that never ran starts by itself once its grant lands, when its
 // person's move is running (ADR-0035's amendment; the owner, 2026-10-03).
 import { startWhenGranted } from './start-when-granted.ts';
+import { landOn, whereALinkHolderLands } from './link-landing.ts';
 import { moreToConnect } from './link-ending.ts';
 // The account-kind ask (workplan 0106 T3b): several faces from ONE Google
 // account, and the scope string built from the ticks and nothing else.
@@ -388,6 +389,13 @@ router.get('/google/callback', async (req: Request, res: Response) => {
     return refuse(400, (personLink ? FOR_A_PERSONS_LINK_AFTER_GOOGLE : FOR_THE_LINK_HOLDER_AFTER_GOOGLE)[outcome.code], 'unused');
   }
 
+  // "Read-only" only where Google holds what it RECORDED to reading (0144 T3
+  // (c)): with `include_granted_scopes` the grant can carry more than the link
+  // asked for, and this is the first moment that is known. Kept with the
+  // token (workplan 0189 T15, F24; ledger 0080), so the person's own page
+  // says it for as long as the grant stands.
+  const permission = recordedPermission(pending.scope, outcome.grantedScopes);
+
   if (personLink) {
     // A person's ending: the one token onto every migration the page listed
     // for the account, and nothing to anyone (`person-grant-ending.ts`).
@@ -396,6 +404,7 @@ router.get('/google/callback', async (req: Request, res: Response) => {
       stored = await storePersonGrant(getDbPool(), personLink, {
         refreshToken: outcome.refreshToken,
         signedInAs: outcome.signedInAs,
+        permission,
       });
     } catch (error) {
       log.error('[api] storing a granted credential for a person failed:', error);
@@ -411,10 +420,16 @@ router.get('/google/callback', async (req: Request, res: Response) => {
     // over while they are here: both after the consent's transaction, as a
     // migration's are below, and neither can undo it.
     await startWhenGranted(getDbPool(), { tenantId: personLink.tenantId, mappingIds: stored.granted });
-    const personProgressUrl = await mintPersonProgressLink(getDbPool(), personLink);
-    const permission = recordedPermission(pending.scope, outcome.grantedScopes);
-    // More accounts left on the link: it still works (the owner's decisions of 2026-11-26).
+    // More accounts left on the link: it still works (the owner's decisions of
+    // 2026-11-26), and they go back to it. Their own page is made after the
+    // last one, so none is made here that nobody is shown (workplan 0189 T15).
     const more = moreToConnect(personLink, stored);
+    const personProgressUrl = more ? null : await mintPersonProgressLink(getDbPool(), personLink);
+    // A stored sign-in lands on an address that can be asked again (F24):
+    // their own page, or their link while accounts are left on it. This
+    // API's own page only where there is nowhere to send them.
+    const landsOn = whereALinkHolderLands({ progressUrl: personProgressUrl, more });
+    if (landsOn) return landOn(res, landsOn);
     return page(
       200,
       grantResultPage(
@@ -438,6 +453,7 @@ router.get('/google/callback', async (req: Request, res: Response) => {
     stored = await storeGrantedToken(getDbPool(), link, {
       refreshToken: outcome.refreshToken,
       signedInAs: outcome.signedInAs,
+      permission,
     });
   } catch (error) {
     log.error('[api] storing a granted credential failed:', error);
@@ -471,10 +487,10 @@ router.get('/google/callback', async (req: Request, res: Response) => {
   // when its person's move is running (`startWhenGranted`).
   await startWhenGranted(getDbPool(), { tenantId: link.tenantId, mappingIds: [link.mappingId] });
   const progressUrl = await mintProgressLinkForMigration(getDbPool(), link);
-  // "Read-only" at the ending only where Google holds what it RECORDED to
-  // reading (0144 T3 (c)): with `include_granted_scopes` the grant can carry
-  // more than the link asked for, and this is the first moment that is known.
-  const permission = recordedPermission(pending.scope, outcome.grantedScopes);
+  // On the page it hands over, an address that can be asked again (workplan
+  // 0189 T15, F24); this API's own page only where none could be made.
+  const landsOn = whereALinkHolderLands({ progressUrl });
+  if (landsOn) return landOn(res, landsOn);
   page(
     200,
     grantResultPage(

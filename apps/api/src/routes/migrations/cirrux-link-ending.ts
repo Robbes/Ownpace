@@ -279,6 +279,12 @@ export type CirruxLinkPage =
       readonly connectionId: string;
       readonly username?: string;
       readonly workspace?: string;
+      /**
+       * Whether this sign-in spent the link: every account on it is then
+       * connected. The callback lands the person on their own page when it
+       * did, and back on the link when it did not (workplan 0189 T15, F24).
+       */
+      readonly linkSpent: boolean;
     };
 
 /** The effects the ending needs, injected. */
@@ -378,5 +384,6 @@ export async function decideCirruxLinkEnding(
     connectionId: target.connectionId,
     ...(finished.shownAs?.username === undefined ? {} : { username: finished.shownAs.username }),
     ...(finished.shownAs?.workspace === undefined ? {} : { workspace: finished.shownAs.workspace }),
+    linkSpent: stored.linkSpent,
   };
 }

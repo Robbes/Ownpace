@@ -35,6 +35,7 @@ process.env.SECRET_ENCRYPTION_KEY = '0123456789abcdef0123456789abcdef0123456789a
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
+import { landedOn } from '../__tests__/where-a-sign-in-landed.ts';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
 import { LEGAL_VERSIONS, recordAcceptance, runManagedMigrations } from '@openmig/managed';
@@ -423,8 +424,10 @@ describe('the grant lands on what the page listed', () => {
     const token = tokenIn((await issue(ANNA)).body.url);
     const { callback } = await grant(token, 'anna@gmail.com');
     const ended = await callback();
-    expect(ended.status, ended.text).toBe(200);
-    expect(ended.text).not.toContain(REFRESH);
+    // The work account is left, so they land back on their link (workplan
+    // 0189 T15, F24), and the answer is that redirect alone.
+    expect(landedOn(ended)).toBe(`https://app.example/grant/${token}`);
+    expect(JSON.stringify(ended.headers)).not.toContain(REFRESH);
 
     expect(await tokenOf(CAL)).toBe(REFRESH);
     expect(await tokenOf(CONTACTS)).toBe(REFRESH);
@@ -447,10 +450,13 @@ describe('the grant lands on what the page listed', () => {
     await (await grant(token, 'anna@gmail.com')).callback();
     signsInAs = 'anna@work.example';
     const ended = await (await grant(token, 'anna@work.example')).callback();
-    expect(ended.status, ended.text).toBe(200);
+    // The last one lands on their own page (workplan 0189 T15, F24).
+    expect(landedOn(ended)).toMatch(/^https:\/\/app\.example\/view\/p\./);
     expect(await tokenOf(WORK_MAIL)).toBe(REFRESH);
 
-    // The grant link: each ending also mints a progress link (slice 3).
+    // The grant link: the last ending also mints their progress link (slice
+    // 3), and the one before it none, since it went back to the link.
+    expect(await q(`SELECT id FROM person_link WHERE purpose = 'view'`)).toHaveLength(1);
     const [row] = await q(`SELECT used_at FROM person_link WHERE purpose = 'grant'`);
     expect(row?.used_at).toBeTruthy();
     expect((await request(app).get(`/api/grant/${token}`)).status).toBe(401);
@@ -485,7 +491,7 @@ describe('the grant lands on what the page listed', () => {
     const { callback } = await grant(token, 'anna@gmail.com');
     await q('DELETE FROM person_migration WHERE mapping_id = $1', [CONTACTS]);
     const ended = await callback();
-    expect(ended.status, ended.text).toBe(200);
+    landedOn(ended);
     expect(await tokenOf(CAL)).toBe(REFRESH);
     expect(await tokenOf(CONTACTS)).toBeNull();
   });
@@ -518,7 +524,7 @@ describe('a link made while every account is connected asks each again (managed 
     expect(again(page)).toEqual([true, true]);
     expect(documented('/api/grant/{link}', 'get', '200', page.body), JSON.stringify(page.body)).toBe(true);
 
-    expect((await (await grant(token, 'anna@gmail.com')).callback()).status).toBe(200);
+    landedOn(await (await grant(token, 'anna@gmail.com')).callback());
     expect(await tokenOf(CAL)).toBe(REFRESH);
     expect(await tokenOf(CONTACTS)).toBe(REFRESH);
     expect(await tokenOf(WORK_MAIL)).toBe(OLD);
@@ -529,7 +535,7 @@ describe('a link made while every account is connected asks each again (managed 
     expect(twice.body.error).toBe('already_granted');
 
     signsInAs = 'anna@work.example';
-    expect((await (await grant(token, 'anna@work.example')).callback()).status).toBe(200);
+    landedOn(await (await grant(token, 'anna@work.example')).callback());
     expect(await tokenOf(WORK_MAIL)).toBe(REFRESH);
     const [row] = await q(`SELECT used_at, asks_again FROM person_link WHERE purpose = 'grant'`);
     expect(row?.used_at).toBeTruthy();
@@ -540,7 +546,7 @@ describe('a link made while every account is connected asks each again (managed 
     await connectEverything();
     const token = tokenIn((await issue(ANNA)).body.url);
     await q('DELETE FROM person_migration WHERE mapping_id = $1', [WORK_MAIL]);
-    expect((await (await grant(token, 'anna@gmail.com')).callback()).status).toBe(200);
+    landedOn(await (await grant(token, 'anna@gmail.com')).callback());
     const [row] = await q(`SELECT used_at FROM person_link WHERE purpose = 'grant'`);
     expect(row?.used_at).toBeTruthy();
   });
@@ -551,7 +557,7 @@ describe('what a grant lets start (start when granted, per person; the owner, 20
     // Anna's old IMAP mailbox was started: their move was.
     await q(`UPDATE mailbox_mapping SET status = 'active' WHERE id = $1`, [OLD_MAIL]);
     const token = tokenIn((await issue(ANNA)).body.url);
-    expect((await (await grant(token, 'anna@gmail.com')).callback()).status).toBe(200);
+    landedOn(await (await grant(token, 'anna@gmail.com')).callback());
 
     const statuses = await q('SELECT id, status FROM mailbox_mapping WHERE id IN ($1, $2, $3) ORDER BY id', [
       CAL,
@@ -568,7 +574,7 @@ describe('what a grant lets start (start when granted, per person; the owner, 20
 
   it('starts nothing when nothing of Anna’s was ever started: the counts appear, and the owner presses Start', async () => {
     const token = tokenIn((await issue(ANNA)).body.url);
-    expect((await (await grant(token, 'anna@gmail.com')).callback()).status).toBe(200);
+    landedOn(await (await grant(token, 'anna@gmail.com')).callback());
     expect(await q(`SELECT id FROM mailbox_mapping WHERE status = 'active'`)).toEqual([]);
     expect(enqueued).toEqual([]);
   });
@@ -615,7 +621,7 @@ describe('what Anna’s page is told waits for their grant', () => {
 
     // And it is what happens: the grant for their Google account starts both of its migrations.
     const token = tokenIn((await issue(ANNA)).body.url);
-    expect((await (await grant(token, 'anna@gmail.com')).callback()).status).toBe(200);
+    landedOn(await (await grant(token, 'anna@gmail.com')).callback());
     expect([...enqueued].sort()).toEqual([CAL, CONTACTS].sort());
     expect(await thens(ANNA)).toEqual([{ mappingId: WORK_MAIL, then: 'starts_by_itself' }]);
   });

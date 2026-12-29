@@ -3502,6 +3502,10 @@ reading a file drops off its entry by itself.
 
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 
+### `packages/managed/src/who-invited-leaves-with-its-member.ts`
+
+- [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
+
 ### `packages/orchestration/src/account-qualification.ts`
 
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
@@ -9326,6 +9330,7 @@ Reads:
 - `packages/managed/src/gift-store.ts`
 - `packages/managed/src/links-a-removed-member-made.ts`
 - `packages/managed/src/offboarding.ts`
+- `packages/managed/src/who-invited-leaves-with-its-member.ts`
 - `packages/scheduler/src/pg-boss/job-runner.ts`
 - `scripts/sast-guard-source.ts`
 

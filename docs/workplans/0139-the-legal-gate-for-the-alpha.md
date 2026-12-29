@@ -4,6 +4,21 @@
 
 ## Status — 2026-12-29 (update this block at the end of every session)
 
+**2026-12-29, in the afternoon: the privacy policy says that the page of an invitation names who
+invited, in place under 1.0 (T3; 0189 T18, small finding i).** §4.6 said that everybody you
+invite gets a mail that says who invited them to which organisation. Since that day the page
+where they answer says it too: under the organisation's name, the address the inviter signs in
+with, and before it the name they gave on the Team page where they gave one (#2646). What is
+kept for it stands on the open invitation alone, and goes when the invitation is answered or
+the member who invited is removed. The review proposed one sentence for the policy and left it
+for the owner, who answered that day: *"Yes, start the run, merge 2646 and add the sentence"*.
+So §4.6's line on the people you invite gains *The page where they answer says it too.* and the
+Dutch *Op de pagina waar ze antwoorden staat het ook.* The list under the header says it in its
+line for 2026-12-29, as the rule of that day asks. Nobody is asked to accept again. The *Last
+updated* line read 2026-12-29 already, and the legal README's row says the edit. The words
+pinned on 2026-12-29 for this, by the start of their digest: `privacy.md` 17001d95a1bf,
+`privacy.nl.md` 878800cc4412. The Alpha conditions and the terms are unchanged.
+
 **2026-12-29, later that day: each of the three texts lists, under its *Last updated* line, what
 changed since the launch, in place under 1.0 (T3; 0189 T18, small finding o).** Since the launch
 on 2026-12-22 the words of the privacy policy changed under 1.0 on five days (2026-12-23, 24,

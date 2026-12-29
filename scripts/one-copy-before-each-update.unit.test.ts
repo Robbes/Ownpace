@@ -1730,6 +1730,10 @@ describe('since: what was erased, closed, reopened, deleted or withdrawn after t
       ('${M.withdrawn}', '${T.trimmed}', '${BOX.kept}', 'active', 'v1:a-token-granted-through-a-link', '[Ownpace-test]'),
       ('${M.kept}', '${T.trimmed}', '${BOX.kept}', 'active', NULL, NULL),
       ('${M.erased}', '${T.erased}', '${BOX.erased}', 'active', NULL, NULL);
+    -- What that sign-in recorded, and when (ledger 0080): the copy holds both beside the token, so
+    -- taking the token back again meets the trigger that empties them with it.
+    UPDATE mailbox_mapping SET source_grant_permission = 'read-only', source_granted_at = now() - interval '2 days'
+     WHERE id = '${M.withdrawn}';
     INSERT INTO person (id, tenant_id, display_name) VALUES
       ('${P.gone}', '${T.trimmed}', 'Anna'), ('${P.kept}', '${T.trimmed}', 'Bob');
     INSERT INTO share_grant (tenant_id, mapping_id, grant_hash, subject, on_label, grantee, role, raw, verdict, verdict_target) VALUES
@@ -1975,8 +1979,15 @@ describe('since: what was erased, closed, reopened, deleted or withdrawn after t
         { id: M.withdrawn },
         { id: M.kept },
       ]);
-      const grant = `SELECT source_secret_ref, grant_withdrawn_at FROM mailbox_mapping WHERE id = '${M.withdrawn}'`;
+      const grant = `SELECT source_secret_ref, grant_withdrawn_at, source_grant_permission, source_granted_at FROM mailbox_mapping WHERE id = '${M.withdrawn}'`;
       expect(await now(grant)).toEqual(await after(grant));
+      // What the sign-in recorded went with its token, here as in live (ledger
+      // 0080's trigger): the copy held both, and the file names neither.
+      expect((await now(grant))[0]).toMatchObject({
+        source_secret_ref: null,
+        source_grant_permission: null,
+        source_granted_at: null,
+      });
       // The migration deleted again takes its sharing list with it, as its
       // delete did (privacy §9, privacy-sharing-list (b)); the migrations kept
       // keep theirs.
@@ -2160,9 +2171,12 @@ describe('since: what was erased, closed, reopened, deleted or withdrawn after t
         { id: T.reopened, status: 'active' },
         { id: T.erased, status: 'closed' },
       ]);
-      expect(await rows(dir, `SELECT source_secret_ref FROM mailbox_mapping WHERE id = '${M.withdrawn}'`)).toEqual([
-        { source_secret_ref: null },
-      ]);
+      expect(
+        await rows(
+          dir,
+          `SELECT source_secret_ref, source_grant_permission, source_granted_at FROM mailbox_mapping WHERE id = '${M.withdrawn}'`,
+        ),
+      ).toEqual([{ source_secret_ref: null, source_grant_permission: null, source_granted_at: null }]);
       const once = await everyTable(dir);
       await withDbAt(dir, (db) => db.exec(older));
       expect(await everyTable(dir), 'the second time changed something').toEqual(once);
@@ -2214,6 +2228,8 @@ describe('since: what was erased, closed, reopened, deleted or withdrawn after t
       );
       expect(triggers.map((t) => t.name)).toEqual([
         'erasure_record.erasure_record_kept_as_written',
+        // Met by the grant withdrawn since the copy, which holds what its sign-in recorded.
+        'mailbox_mapping.trg_mailbox_mapping_grant_facts_follow_the_token',
         'mailbox_mapping.trg_mailbox_mapping_test_marker_written_once',
       ]);
     },

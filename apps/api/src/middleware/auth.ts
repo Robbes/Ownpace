@@ -37,7 +37,9 @@ import {
   log,
   messagePair,
   withoutTrailing,
+  whoInvitedFrom,
   type Bilingual,
+  type WhoInvited,
   loggableWords,
 } from '@openmig/shared';
 import { IN_MORE_THAN_ONE } from '../one-organisation.ts';
@@ -501,6 +503,16 @@ function getAuthPool(): Pool {
   return _authPool;
 }
 
+/**
+ * TEST SEAM ONLY, as `__setMembershipLookupForTests`: the statements below
+ * asked of a database a test holds (PGlite, with the policies in force), so
+ * what an invitation's own person may read and write is proven on the
+ * statements this file sends. Null gives the gate its own pool back.
+ */
+export function __setAuthPoolForTests(source: Pool | LedgerDriver | null): void {
+  _authPool = source as Pool | null;
+}
+
 // The claimed tenantId lands in RLS policies as a ::uuid cast; a non-UUID claim
 // must read as "no membership" (403), not as a query error (500).
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -863,6 +875,14 @@ export interface PendingInvitation {
    * one that stands, whose *Join* is refused as before.
    */
   readonly joining?: 'leavesOwn';
+  /**
+   * Who invited (workplan 0189 T18, small finding i; managed 0081): the
+   * address they sign in with, and the name they gave where they gave one,
+   * as the invitation's own row keeps them. Absent for an invitation made
+   * before that was kept, and for one whose inviter's sign-in carried no
+   * address: the page then names nobody.
+   */
+  readonly invitedBy?: WhoInvited;
 }
 
 export async function pendingInvitations(
@@ -887,6 +907,10 @@ export async function pendingInvitations(
           name: tenantTable.name,
           role: tenantMember.role,
           invitedAt: tenantMember.invitedAt,
+          // Their own invitation's row, which `see_own_invitation` shows them:
+          // who invited is a copy on it, and no row of the inviter's is read.
+          invitedByEmail: tenantMember.invitedByEmail,
+          invitedByName: tenantMember.invitedByName,
         })
         .from(tenantMember)
         .innerJoin(tenantTable, eq(tenantTable.id, tenantMember.tenantId))
@@ -909,13 +933,18 @@ export async function pendingInvitations(
       // Asked only where something is offered: what *Join* would do to an
       // organisation of their own.
       const leavesOwn = rows.length > 0 && (await ownOrganisation(db, userId)).state === 'givesWay';
-      return rows.map((r) => ({
-        tenantId: r.tenantId,
-        name: r.name,
-        role: r.role,
-        invitedAt: r.invitedAt ? new Date(r.invitedAt).toISOString() : null,
-        ...(leavesOwn ? { joining: 'leavesOwn' as const } : {}),
-      }));
+      return rows.map((r) => {
+        // Read again when read: a value the writer would refuse is nobody.
+        const invitedBy = whoInvitedFrom({ email: r.invitedByEmail, name: r.invitedByName });
+        return {
+          tenantId: r.tenantId,
+          name: r.name,
+          role: r.role,
+          invitedAt: r.invitedAt ? new Date(r.invitedAt).toISOString() : null,
+          ...(leavesOwn ? { joining: 'leavesOwn' as const } : {}),
+          ...(invitedBy ? { invitedBy } : {}),
+        };
+      });
     },
     { verifiedEmail: address },
   );
@@ -1090,7 +1119,9 @@ export async function acceptInvitation(
         }
         const bound = await db
           .update(tenantMember)
-          .set({ userId, status: 'active', joinedAt: new Date() })
+          // Who invited goes with the answer (workplan 0189 T18, i): it was
+          // kept for the page where the invitation is answered, and no longer.
+          .set({ userId, status: 'active', joinedAt: new Date(), invitedByEmail: null, invitedByName: null })
           .where(offered)
           .returning({ tenantId: tenantMember.tenantId });
         if (bound.length > 0) return leftOwn ? 'acceptedAndLeftOwn' : 'accepted';
@@ -1145,7 +1176,8 @@ export async function declineInvitation(
     async (db) =>
       await db
         .update(tenantMember)
-        .set({ status: 'declined' })
+        // And who invited goes with it, as on a yes (workplan 0189 T18, i).
+        .set({ status: 'declined', invitedByEmail: null, invitedByName: null })
         .where(
           and(
             eq(tenantMember.tenantId, tenantId),

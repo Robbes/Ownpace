@@ -22,6 +22,7 @@ process.env.SECRET_ENCRYPTION_KEY =
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
+import { landedOn } from '../__tests__/where-a-sign-in-landed.ts';
 import {
   pgliteDriver,
   runMigrations,
@@ -354,8 +355,10 @@ describe('the account that signs in must be the one the link names (0171 §3.3)'
   it('binds over the primary mail address, and stores the token with its directory', async () => {
     meAnswer = me({ mail: 'SOMEONE@example.invalid' });
     const { res, id } = await grantWith(MAPPING);
-    expect(res.status).toBe(200);
-    expect(res.text).not.toContain(REFRESH);
+    // It lands on the page it hands over (workplan 0189 T15, F24), and the
+    // answer is that redirect alone, with the token in it in no form.
+    expect(landedOn(res)).toMatch(/^https:\/\/app\.example\/view\//);
+    expect(JSON.stringify(res.headers)).not.toContain(REFRESH);
     expect(await mappingSecret(MAPPING)).toEqual({ refreshToken: REFRESH, tenantId: 'common' });
     expect(await linkState(MAPPING, id)).toBe('used');
   });
@@ -363,14 +366,14 @@ describe('the account that signs in must be the one the link names (0171 §3.3)'
   it('binds over the sign-in name (UPN)', async () => {
     meAnswer = me({ userPrincipalName: NAMED.toLowerCase(), mail: null });
     const { res } = await grantWith(MAPPING);
-    expect(res.status).toBe(200);
+    landedOn(res);
     expect((await mappingSecret(MAPPING))?.refreshToken).toBe(REFRESH);
   });
 
   it('binds over a proxy address, either case of its prefix', async () => {
     meAnswer = me({ mail: 'primary@example.invalid', proxyAddresses: ['SMTP:primary@example.invalid', 'smtp:someone@example.invalid', 'X500:/o=whatever'] });
     const { res } = await grantWith(MAPPING);
-    expect(res.status).toBe(200);
+    landedOn(res);
     expect((await mappingSecret(MAPPING))?.refreshToken).toBe(REFRESH);
   });
 
@@ -387,7 +390,7 @@ describe('the account that signs in must be the one the link names (0171 §3.3)'
     // A `/me` that would refuse proves it is not asked.
     meAnswer = { status: 500, body: {} };
     const { res } = await grantWith(PERSONAL);
-    expect(res.status).toBe(200);
+    landedOn(res);
     expect((await mappingSecret(PERSONAL))?.refreshToken).toBe(REFRESH);
   });
 
@@ -407,7 +410,7 @@ describe('the account that signs in must be the one the link names (0171 §3.3)'
     // And it does: the same link, with the account it names.
     meAnswer = me({ mail: NAMED });
     const again = await end(stateOf(await begin(token)));
-    expect(again.status).toBe(200);
+    landedOn(again);
     expect((await mappingSecret(MAPPING))?.refreshToken).toBe(REFRESH);
     expect(await linkState(MAPPING, id)).toBe('used');
   });
@@ -528,7 +531,9 @@ describe('a person’s link with a Microsoft account on it (0171 §3.2)', () => 
     tokenBody = { ...tokenBody, id_token: personal() };
     const again = await request(app).post(`/api/grant/${token}/microsoft/authorize`).send({ account: PERSONAL_NAMED });
     const ok = await end(stateOf(again));
-    expect(ok.status).toBe(200);
+    // The Gmail and the destination on the link are still to connect, so they
+    // land back on the link (workplan 0189 T15, F24).
+    expect(landedOn(ok)).toBe(`https://app.example/grant/${token}`);
     expect(await mappingSecret(PERSONAL)).toEqual({ refreshToken: REFRESH, tenantId: 'common' });
     // The Gmail on the same link is Google's to grant, and untouched.
     expect(await mappingSecret(GMAIL)).toBeNull();
