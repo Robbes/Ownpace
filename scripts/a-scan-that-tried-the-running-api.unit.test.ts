@@ -109,10 +109,10 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { spawn } from 'node:child_process';
+import { createServer, type AddressInfo } from 'node:net';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { once } from 'node:events';
 import { parse as parseYaml } from 'yaml';
 import {
   API_DESCRIPTION,
@@ -168,6 +168,43 @@ afterEach(() => {
 const WORKFLOW = '.github/workflows/schemathesis.yml';
 const read = (f: string) => readFileSync(join(ROOT, f), 'utf8');
 const YML = read(WORKFLOW);
+
+/** A port the system says is free on the loopback, at the moment it is asked. */
+function freePort(): Promise<number> {
+  return new Promise((free, failed) => {
+    const probe = createServer();
+    probe.once('error', failed);
+    probe.listen(0, LOOPBACK, () => {
+      const { port } = probe.address() as AddressInfo;
+      probe.close(() => free(port));
+    });
+  });
+}
+
+/**
+ * The fixture, started on a port that nothing else holds. The two cases that start it drew a port
+ * at random from a fixed range. On 2026-12-29 one of them drew a port that was in use: the fixture
+ * ended at once, printed nothing, and the case waited out its six minutes. So the system is asked
+ * for a free port, a fixture that ends before it listens is seen when it ends, and the next port
+ * is tried, three in all.
+ */
+async function startFixture(nextPort: () => Promise<number> = freePort): Promise<{ port: number; stop: () => void }> {
+  let said = '';
+  for (let tries = 1; tries <= 3; tries++) {
+    const port = await nextPort();
+    const child = spawn(process.execPath, [join(ROOT, FIXTURE.dir, 'server.mjs'), String(port)], { stdio: ['ignore', 'pipe', 'pipe'] });
+    child.stderr!.on('data', (d: Buffer) => {
+      said += d.toString();
+    });
+    const listens = await new Promise<boolean>((answer) => {
+      child.stdout!.once('data', () => answer(true));
+      child.once('exit', () => answer(false));
+      child.once('error', () => answer(false));
+    });
+    if (listens) return { port, stop: () => void child.kill() };
+  }
+  throw new Error(`the fixture listened on none of three ports: ${said.split('\n').find((l) => l.startsWith('Error:')) ?? said.slice(0, 200)}`);
+}
 
 /** What the image was read as on 2026-12-13 (the workflow's comment). */
 const SCHEMATHESIS = 'schemathesis/schemathesis:4.35.3@sha256:2ecd870f728df128546c8515c75f37060879ba998c19913a5fd1fdfe631ae3b5';
@@ -370,18 +407,37 @@ describe('the proof: the known-bad fixture (3, 6)', () => {
   });
 
   it('serves its faults for real: the secured operation answers without a token, and the other answers 500', async () => {
-    const port = 39000 + Math.floor(Math.random() * 500);
-    const child = spawn(process.execPath, [join(ROOT, FIXTURE.dir, 'server.mjs'), String(port)], { stdio: ['ignore', 'pipe', 'inherit'] });
+    const fixture = await startFixture();
     try {
-      await once(child.stdout!, 'data');
-      const open = await fetch(`http://${LOOPBACK}:${port}/answers-without-a-token`);
+      const open = await fetch(`http://${LOOPBACK}:${fixture.port}/answers-without-a-token`);
       expect(open.status).toBe(200);
       expect(await open.json()).toEqual({ ok: true });
-      expect((await fetch(`http://${LOOPBACK}:${port}/throws`)).status).toBe(500);
+      expect((await fetch(`http://${LOOPBACK}:${fixture.port}/throws`)).status).toBe(500);
     } finally {
-      child.kill();
+      fixture.stop();
     }
   });
+
+  it('starts on the next port when the first is in use, says so when none of three is free, and is the one place that starts the fixture', async () => {
+    const holder = createServer();
+    await new Promise<void>((held) => holder.listen(0, LOOPBACK, held));
+    const taken = (holder.address() as AddressInfo).port;
+    try {
+      const first = [taken];
+      const fixture = await startFixture(async () => first.shift() ?? freePort());
+      try {
+        expect(fixture.port).not.toBe(taken);
+        expect((await fetch(`http://${LOOPBACK}:${fixture.port}/throws`)).status).toBe(500);
+      } finally {
+        fixture.stop();
+      }
+      await expect(startFixture(async () => taken)).rejects.toThrow(/none of three ports: Error: listen EADDRINUSE/);
+    } finally {
+      holder.close();
+    }
+    // A case that starts the fixture by itself, on a port of its own choosing, is the fault this mends.
+    expect(read('scripts/a-scan-that-tried-the-running-api.unit.test.ts').match(/spawn\(process\.execPath/g)).toHaveLength(1);
+  }, 60_000);
 
   it('holds when Schemathesis flagged both faults, and is RED when either is taken out of what it flagged', () => {
     const both = reading(FIXTURE_FLAGGED());
@@ -853,16 +909,14 @@ describe('the second identity: the first organisation’s ids with the second’
   });
 
   it('serves its leak for real: the fixture answers whoever asks with the organisation the path names, and refuses the kept door', async () => {
-    const port = 39500 + Math.floor(Math.random() * 400);
-    const child = spawn(process.execPath, [join(ROOT, FIXTURE.dir, 'server.mjs'), String(port)], { stdio: ['ignore', 'pipe', 'inherit'] });
+    const fixture = await startFixture();
     try {
-      await once(child.stdout!, 'data');
-      const leak = await fetch(`http://${LOOPBACK}:${port}/orgs/${OTHERS.ids.tenantId}/things`);
+      const leak = await fetch(`http://${LOOPBACK}:${fixture.port}/orgs/${OTHERS.ids.tenantId}/things`);
       expect(leak.status).toBe(200);
       expect(await leak.text()).toContain(OTHERS.ids.tenantId);
-      expect((await fetch(`http://${LOOPBACK}:${port}/orgs/${OTHERS.ids.tenantId}/kept`)).status).toBe(404);
+      expect((await fetch(`http://${LOOPBACK}:${fixture.port}/orgs/${OTHERS.ids.tenantId}/kept`)).status).toBe(404);
     } finally {
-      child.kill();
+      fixture.stop();
     }
   });
 
