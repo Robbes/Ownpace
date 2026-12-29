@@ -4109,6 +4109,87 @@ describe("a person's link with addresses of an ordinary length (0189 T15, F27)",
   }
 });
 
+/**
+ * A MIGRATION'S PAGE THAT CANNOT BE READ SAYS WHICH CAUSE (workplan 0189 T16,
+ * finding F33). *"De details van deze migratie konden niet worden gelezen.
+ * Opnieuw proberen"* was said for a migration that is not there, for a fault
+ * of ours and for no network alike. The first has nothing to try again, and
+ * the page went on offering its report and its seven steps. The second has a
+ * reference to quote, and the page dropped it. Here the door answers as the
+ * API does for each, and a phone shows what the page then says.
+ */
+describe("a migration's page that cannot be read, on a phone, in Dutch (0189 T16, F33)", () => {
+  const DETAIL = `GET /api/migrations/${MAPPING}`;
+
+  it('says that a migration is not here, with the way back, and offers nothing of it', async () => {
+    const saved = FIXTURES[DETAIL];
+    // As `NO_SUCH_MIGRATION` answers it (`apps/api/src/routes/migrations/not-found-by-id.ts`).
+    FIXTURES[DETAIL] = new Answer(404, {}, {
+      error: 'migration_not_found',
+      message: 'There is no such migration here.',
+      messageNl: 'Deze migratie bestaat hier niet.',
+    });
+    try {
+      const l = await open(`/mappings/${MAPPING}`, { locale: 'nl', phone: true });
+      const { page } = l;
+      const said = page.getByRole('alert').filter({ hasText: 'Deze migratie staat hier niet.' });
+      await said.waitFor({ timeout: 15_000 });
+      expect(await said.innerText()).toBe(
+        'Deze migratie staat hier niet. Misschien is die verwijderd, of hoort die bij een andere organisatie. Er is niets veranderd.', // hub.notHere
+      );
+      // The way back, and it leads there.
+      const back = page.getByRole('link', { name: 'Terug naar Migraties', exact: true }); // hub.notHere.back
+      expect(await back.getAttribute('href')).toBe('/mappings');
+      // Nothing of a migration that is not there: no report, no steps, nothing to try again.
+      const main = page.locator('main');
+      expect(await main.getByRole('link', { name: /rapport/i }).count(), 'a report is offered').toBe(0);
+      expect(await main.getByRole('button', { name: 'Opnieuw proberen', exact: true }).count()).toBe(0); // hub.detailError.retry
+      expect(await main.locator('[data-step]').count(), 'the seven steps are drawn').toBe(0);
+      await expectItFitsAPhone(page, 'a migration that is not here');
+      await back.click();
+      await page.waitForURL('**/mappings', { timeout: 10_000 });
+      // The one refusal this case asked for.
+      expect(l.errors.filter((e) => !e.includes('status of 404')), 'the page raised errors in the browser').toEqual([]);
+      expect(l.badResponses.filter((r) => !r.endsWith('-> 404')), 'the page had failed requests').toEqual([]);
+      await page.close();
+    } finally {
+      FIXTURES[DETAIL] = saved;
+    }
+  });
+
+  it('says a fault of ours with its reference, and the way to ask again, and keeps the page', async () => {
+    const saved = FIXTURES[DETAIL];
+    // As `serverFault` answers a 500: the one sentence, with its reference.
+    FIXTURES[DETAIL] = new Answer(500, {}, {
+      error: 'migration_read_failed',
+      message:
+        'Something went wrong reading the migration — this is a fault on our side, not something your input caused. Reference a1b2c3d4: mention it when you contact us.',
+    });
+    try {
+      const l = await open(`/mappings/${MAPPING}`, { locale: 'nl', phone: true });
+      const { page } = l;
+      const said = page.locator('p').filter({ hasText: 'De details van deze migratie konden niet worden gelezen.' }); // hub.detailError
+      await said.waitFor({ timeout: 15_000 });
+      // In the reader's language, with the reference kept (`answer.fault`).
+      expect(await said.innerText()).toContain('Er ging bij ons iets mis, niet door iets wat u invoerde.');
+      expect(await said.innerText()).toContain('Referentie a1b2c3d4');
+      expect(await said.getByRole('button', { name: 'Opnieuw proberen', exact: true }).count()).toBe(1);
+      // The migration may well be there: its steps stay.
+      expect(await page.locator('main [data-step]').count(), 'the seven steps').toBe(7);
+      await expectItFitsAPhone(page, 'a migration whose read failed on our side');
+      // Asked again, with the door mended, the page reads.
+      FIXTURES[DETAIL] = saved;
+      await said.getByRole('button', { name: 'Opnieuw proberen', exact: true }).click();
+      await said.waitFor({ state: 'detached', timeout: 15_000 });
+      expect(l.errors.filter((e) => !e.includes('status of 500')), 'the page raised errors in the browser').toEqual([]);
+      expect(l.badResponses.filter((r) => !r.endsWith('-> 500')), 'the page had failed requests').toEqual([]);
+      await page.close();
+    } finally {
+      FIXTURES[DETAIL] = saved;
+    }
+  });
+});
+
 describe("the app's own pages on a phone, in Dutch (0145 T8 (a))", () => {
   it('the sign-in page fits a phone', async () => {
     const l = await open('/login', { signedIn: false, locale: 'nl', phone: true });

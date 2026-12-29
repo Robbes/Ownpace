@@ -405,6 +405,29 @@ const MappingDetail: React.FC = () => {
     ? progressDomains?.filter((d) => d.state !== 'skipped').map((d) => d.domain)
     : detail.data?.syncConfig.domains;
 
+  // A MIGRATION THAT IS NOT HERE (workplan 0189 T16, finding F33). The door
+  // answers 404 for a migration that was deleted, one of another organisation,
+  // and an id that names none, alike: it does not say which, and neither does
+  // this. The page said *Could not read this migration's details. Try again*
+  // and went on offering its report, its rename and its seven steps. There is
+  // nothing to try again and nothing to offer, so it says what is so, that
+  // nothing was changed, and the way back.
+  if (axios.isAxiosError(detail.error) && detail.error.response?.status === 404) {
+    return (
+      <div data-migration-not-here>
+        <h2 className="text-lg font-semibold text-gray-900">{t('hub.fallbackTitle')}</h2>
+        <p role="alert" className="mt-3 text-sm text-gray-900">
+          {t('hub.notHere')}
+        </p>
+        <p className="mt-3">
+          <Link to="/mappings" className="text-sm font-medium text-blue-700 underline underline-offset-2 hover:text-blue-900">
+            {t('hub.notHere.back')}
+          </Link>
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
@@ -558,7 +581,11 @@ const MappingDetail: React.FC = () => {
       </div>
       {detail.error != null && (
         <p className="mt-1 text-sm text-amber-800">
-          {t('hub.detailError')}
+          {/* WHICH CAUSE (workplan 0189 T16, F33): the server's own sentence
+              after ours. A fault on our side carries a reference to quote,
+              and no network is the reader's own to mend. The one sentence
+              that stood here said neither. */}
+          {t('hub.detailError')} {serverMessage(detail.error)}
           {/* The read comes again by itself within half a minute; this is
               the way to ask now, rather than an amber sentence to wait on. */}
           <button

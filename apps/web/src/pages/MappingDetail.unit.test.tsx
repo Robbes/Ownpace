@@ -219,6 +219,109 @@ describe('the per-mapping navigation', () => {
 });
 
 /**
+ * A PAGE THAT CANNOT BE READ SAYS WHICH CAUSE (workplan 0189 T16, finding F33).
+ *
+ * *"Could not read this migration's details. Try again"* was said for three
+ * things that ask three different things of the reader. A migration that is
+ * not there: nothing to try again, and the page went on offering its report,
+ * its rename and its seven steps. A fault of ours: the server's sentence has a
+ * reference to quote, and the page dropped it. No network: the reader's own
+ * connection, and nothing said so.
+ */
+describe('a page that cannot be read says which cause (0189 T16, F33)', () => {
+  /** A refusal as the door answers it. */
+  const refused = (status: number, body: Record<string, unknown>) => {
+    const err = new AxiosError(`Request failed with status code ${status}`);
+    Object.assign(err, { response: { status, data: body } });
+    return err;
+  };
+  const NOT_HERE = refused(404, {
+    error: 'migration_not_found',
+    message: 'There is no such migration here.',
+    messageNl: 'Deze migratie bestaat hier niet.',
+  });
+
+  it('a migration that is not here: says that, with the way back, and offers nothing of it', async () => {
+    mappingApiGet.mockRejectedValue(NOT_HERE);
+    renderHub();
+
+    expect(
+      await screen.findByText(
+        'This migration is not here. It may have been deleted, or it belongs to another organisation. Nothing was changed.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to Migrations' })).toHaveAttribute('href', '/mappings');
+    // Nothing to try again, and nothing of a migration that is not there.
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'The report →' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Download the report' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Before you switch' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Finish/ })).toBeNull();
+    expect(document.body.textContent).not.toContain('acme-mail');
+  });
+
+  it('in Dutch', async () => {
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    try {
+      mappingApiGet.mockRejectedValue(NOT_HERE);
+      render(
+        <LocaleProvider>
+          <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+            <MemoryRouter initialEntries={['/mappings/acme-mail']}>
+              <Routes>
+                <Route path="/mappings/:id" element={<MappingDetail />} />
+              </Routes>
+            </MemoryRouter>
+          </QueryClientProvider>
+        </LocaleProvider>,
+      );
+      expect(
+        await screen.findByText(
+          'Deze migratie staat hier niet. Misschien is die verwijderd, of hoort die bij een andere organisatie. Er is niets veranderd.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Terug naar Migraties' })).toHaveAttribute('href', '/mappings');
+    } finally {
+      window.localStorage.removeItem('ownpace.locale');
+    }
+  });
+
+  it('a fault of ours: the server’s own sentence, with the reference to quote, and the way to ask again', async () => {
+    mappingApiGet.mockRejectedValue(
+      refused(500, {
+        error: 'migration_read_failed',
+        message:
+          'Something went wrong reading the migration — this is a fault on our side, not something your input caused. Reference a1b2c3d4: mention it when you contact us.',
+      }),
+    );
+    renderHub();
+
+    const said = await screen.findByText(/Could not read this migration's details\./);
+    expect(said.textContent).toContain('Reference a1b2c3d4: mention it when you contact us.');
+    expect(within(said).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    // The migration may well be there: its links stay.
+    expect(screen.getByRole('link', { name: /Finish/ })).toHaveAttribute('href', '/mappings/acme-mail/finish');
+  });
+
+  it('no network: says that the service could not be reached', async () => {
+    mappingApiGet.mockRejectedValue(new AxiosError('Network Error', AxiosError.ERR_NETWORK));
+    renderHub();
+
+    const said = await screen.findByText(/Could not read this migration's details\./);
+    expect(said.textContent).toContain('The service could not be reached. Check your connection and try again.');
+    expect(within(said).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('a refusal for any other reason: the server’s own sentence', async () => {
+    mappingApiGet.mockRejectedValue(refused(403, { error: 'not_a_member', message: 'You are no member of this organisation.' }));
+    renderHub();
+
+    const said = await screen.findByText(/Could not read this migration's details\./);
+    expect(said.textContent).toContain('You are no member of this organisation.');
+  });
+});
+
+/**
  * EACH STEP'S COUNT AND STATE, FOR THIS MIGRATION (workplan 0154 T4): the
  * person's page's list, of one migration. The queues come from the read the
  * queue pages share, the check from the progress read, and a step whose read

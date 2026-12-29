@@ -86,6 +86,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   relative's page offers a number to check, and the form asked for your name alone: the number
   was asked on *Team & organisation*. Now the form asks for both where you have given none, and
   says what each is for. Neither is required.
+- **A migration's page that cannot be read says which cause** (0189 T16). It said *"Could not read
+  this migration's details. Try again"* for a migration that is not there, for a fault of ours
+  and for no network alike. A migration that is not there now says so, with the way back to
+  *Migrations*, and offers nothing of it. Every other failure says the server's own sentence,
+  with the reference to quote for a fault of ours.
 
 ### Fixed
 
