@@ -713,7 +713,10 @@ const TierPanel: React.FC<{ usage: UsageResponse }> = ({ usage }) => {
             usage.billed.beyond.map((why) => (
               <p key={why} className="text-sm text-gray-600">
                 {why === 'bands'
-                  ? t('billing.tierBeyond.bands', { count: usage.topUps, tier: tierName(t, tier) })
+                  ? t(usage.topUps === 1 ? 'billing.tierBeyond.bands.one' : 'billing.tierBeyond.bands', {
+                      count: usage.topUps,
+                      tier: tierName(t, tier),
+                    })
                   : why === 'room'
                     ? t('billing.tierBeyond.room', { tier: tierName(t, tier) })
                     : why === 'paths'

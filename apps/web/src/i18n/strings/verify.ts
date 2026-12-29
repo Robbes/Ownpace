@@ -70,25 +70,45 @@ export const en = {
     'The new provider did not answer for {type}, so it could not be checked. Look at the account on the Accounts page, then check again.',
   'verify.issue.missing':
     '{n} {type} items are in the old account but not in the new one. Let another pass run, then check again.',
+  // A COUNT OF ONE IS SAID AS ONE (workplan 0189 T18, small finding r). It
+  // read *1 email items are in the old account*. Each sentence that opens on
+  // a count has a twin for one, picked in `verdict-words.ts`. A twin joins no
+  // two sentences with a colon (`VOICE.md`), and its plural lost that colon
+  // with it.
+  'verify.issue.missing.one':
+    '1 {type} item is in the old account but not in the new one. Let another pass run, then check again.',
   'verify.issue.checksum': '{n} sampled {type} items differ from the original. Confirmed shows which.',
+  'verify.issue.checksum.one': '1 sampled {type} item differs from the original. Confirmed shows which.',
   // The four findings that had no sentence of the client's (workplan 0189 T1, F23).
   // The first is what any new account that was not empty gives.
   'verify.issue.extra':
     '{n} {type} items are in the new account and not in the old one. They were there already, were added there, or were deleted in the old account after they were copied. This does not mean the copy is wrong.',
+  'verify.issue.extra.one':
+    '1 {type} item is in the new account and not in the old one. It was there already, was added there, or was deleted in the old account after it was copied. This does not mean the copy is wrong.',
   'verify.issue.contentUnavailable':
     'The content of {n} sampled {type} items could not be compared, because the new provider gives no fingerprint of it. The counts were still compared.',
+  'verify.issue.contentUnavailable.one':
+    'The content of 1 sampled {type} item could not be compared, because the new provider gives no fingerprint of it. The counts were still compared.',
   'verify.issue.notSampled':
     'No {type} item could be sampled, though {n} are recorded, so no content was compared. That is no proof that they match. The counts were still compared.',
+  'verify.issue.notSampled.one':
+    'No {type} item could be sampled, though 1 is recorded, so no content was compared. That is no proof that it matches. The counts were still compared.',
   'verify.issue.notSampledHeld':
     'No {type} item could be sampled, though {n} are recorded, so no content was compared. That is no proof that they match. It holds the switch back. Run the check again.',
+  'verify.issue.notSampledHeld.one':
+    'No {type} item could be sampled, though 1 is recorded, so no content was compared. That is no proof that it matches. It holds the switch back. Run the check again.',
   'verify.issue.notCompared':
     'The new provider gave no content for any of the {n} sampled {type} items, so no content was compared. That holds the switch back. Check the connection to the new account and run the check again.',
+  'verify.issue.notCompared.one':
+    'The new provider gave no content for the 1 sampled {type} item, so no content was compared. That holds the switch back. Check the connection to the new account and run the check again.',
   // Counted by the old account itself (Gmail's All Mail, the owner,
   // 2026-11-24): what it held before the last completed pass started, and no
   // pass copied. And past the switch, when it can no longer be asked, the
   // count is our own record, said beside the verdict.
   'verify.issue.neverCopied':
     '{n} {type} items in your old account were never copied, although they arrived before the last completed pass. Let another pass run, then check again.',
+  'verify.issue.neverCopied.one':
+    '1 {type} item in your old account was never copied, although it arrived before the last completed pass. Let another pass run, then check again.',
   'verify.issue.ownRecord':
     'Your old account could not be asked how many {type} items it holds: it may be deleted, or our access withdrawn. So this check counts against our own record of what was copied.',
   // A new address (workplan 0168, S2 and S11 of the reviews): copies a change
@@ -96,14 +116,22 @@ export const en = {
   // type's switch the change waits for a person's press, never for a pass.
   'verify.issue.addressOlder':
     '{n} {type} items wait for an address change, which the next pass makes. None of them counts as a match.',
+  'verify.issue.addressOlder.one':
+    '1 {type} item waits for an address change, which the next pass makes. It does not count as a match.',
   'verify.issue.addressOlderPress':
     '{n} {type} items wait for an address change. Past the switch it is made only when somebody presses Apply the new addresses here too, on the migration’s page. None of them counts as a match.',
+  'verify.issue.addressOlderPress.one':
+    '1 {type} item waits for an address change. Past the switch it is made only when somebody presses Apply the new addresses here too, on the migration’s page. It does not count as a match.',
   // Ended: no pass runs for it, so a press alone changes nothing (2026-12-23).
   'verify.issue.addressOlderEnded':
-    '{n} {type} items keep the old address: this data type has ended, so no pass changes them. To change them, choose Keep copying {type} on the Finish page first. None of them counts as a match.',
+    '{n} {type} items keep the old address. This data type has ended, so no pass changes them. To change them, choose Keep copying {type} on the Finish page first. None of them counts as a match.',
+  'verify.issue.addressOlderEnded.one':
+    '1 {type} item keeps the old address. This data type has ended, so no pass changes it. To change it, choose Keep copying {type} on the Finish page first. It does not count as a match.',
   // Its grace period is over and nobody chose: no pass runs for it either (2026-12-24).
   'verify.issue.addressOlderChoice':
-    '{n} {type} items keep the old address: this data type is copied again only once somebody chooses Keep copying {type} on the Finish page, so until then no pass changes them. None of them counts as a match.',
+    '{n} {type} items keep the old address. This data type is copied again only once somebody chooses Keep copying {type} on the Finish page. Until then no pass changes them. None of them counts as a match.',
+  'verify.issue.addressOlderChoice.one':
+    '1 {type} item keeps the old address. This data type is copied again only once somebody chooses Keep copying {type} on the Finish page. Until then no pass changes it. It does not count as a match.',
   'verify.issue.addressNotCompared':
     'Every sampled {type} item waits for an address change, so nothing was compared, and that blocks the switch. Check again after the next pass.',
   'verify.issue.addressNotComparedPress':
@@ -116,11 +144,15 @@ export const en = {
   // (workplan 0168 S1). Checked as copied, and never holding the switch (the
   // owner, 2026-11-23; ADR-0055 decision 5).
   'verify.issue.addressUnguarded':
-    '{n} {type} items keep the old address: the new provider offers no safe way to update them. They were checked as copied, and do not block the switch.',
+    '{n} {type} items keep the old address. The new provider offers no safe way to update them. They were checked as copied, and do not block the switch.',
+  'verify.issue.addressUnguarded.one':
+    '1 {type} item keeps the old address. The new provider offers no safe way to update it. It was checked as copied, and does not block the switch.',
   // Changed at the old account after the switch: no press rewrites these
   // (the owner, 2026-11-23; ADR-0055 decision 6).
   'verify.issue.addressLeft':
     '{n} {type} items were changed in your old account after the switch, and are not updated. They were checked as copied, and do not block anything.',
+  'verify.issue.addressLeft.one':
+    '1 {type} item was changed in your old account after the switch, and is not updated. It was checked as copied, and does not block anything.',
   'verify.verdict.PASS': 'Passed',
   'verify.verdict.WARN': 'Passed, with warnings',
   'verify.verdict.FAIL': 'Did not pass',
@@ -190,30 +222,54 @@ export const nl: Record<keyof typeof en, string> = {
     'De nieuwe aanbieder gaf geen antwoord voor {type}, dus dit kon niet worden geverifieerd. Bekijk het account op de pagina Accounts en verifieer daarna opnieuw.',
   'verify.issue.missing':
     '{n} items ({type}) staan in het oude account maar niet in het nieuwe. Laat nog een ronde lopen en verifieer daarna opnieuw.',
+  'verify.issue.missing.one':
+    '1 item ({type}) staat in het oude account maar niet in het nieuwe. Laat nog een ronde lopen en verifieer daarna opnieuw.',
   'verify.issue.checksum':
     '{n} items ({type}) uit de steekproef wijken af van het origineel. Bevestigd laat zien welke.',
+  'verify.issue.checksum.one':
+    '1 item ({type}) uit de steekproef wijkt af van het origineel. Bevestigd laat zien welk.',
   'verify.issue.extra':
     '{n} items ({type}) staan in het nieuwe account en niet in het oude. Ze stonden er al, zijn er daar bijgekomen, of zijn in het oude account verwijderd nadat ze waren gekopieerd. Met de kopie is daardoor niets mis.',
+  'verify.issue.extra.one':
+    '1 item ({type}) staat in het nieuwe account en niet in het oude. Het stond er al, is er daar bijgekomen, of is in het oude account verwijderd nadat het was gekopieerd. Met de kopie is daardoor niets mis.',
   'verify.issue.contentUnavailable':
     'De inhoud van {n} items ({type}) uit de steekproef kon niet worden vergeleken, omdat de nieuwe aanbieder er geen vingerafdruk van geeft. De aantallen zijn wel vergeleken.',
+  'verify.issue.contentUnavailable.one':
+    'De inhoud van 1 item ({type}) uit de steekproef kon niet worden vergeleken, omdat de nieuwe aanbieder er geen vingerafdruk van geeft. De aantallen zijn wel vergeleken.',
   'verify.issue.notSampled':
     'Van {type} kon geen enkel item in de steekproef worden genomen, terwijl er {n} zijn vastgelegd. Er is dus geen inhoud vergeleken, en dat is geen bewijs dat ze overeenkomen. De aantallen zijn wel vergeleken.',
+  'verify.issue.notSampled.one':
+    'Van {type} kon geen enkel item in de steekproef worden genomen, terwijl er 1 is vastgelegd. Er is dus geen inhoud vergeleken, en dat is geen bewijs dat het overeenkomt. De aantallen zijn wel vergeleken.',
   'verify.issue.notSampledHeld':
     'Van {type} kon geen enkel item in de steekproef worden genomen, terwijl er {n} zijn vastgelegd. Er is dus geen inhoud vergeleken, en dat is geen bewijs dat ze overeenkomen. Dit houdt de overstap tegen. Voer de verificatie opnieuw uit.',
+  'verify.issue.notSampledHeld.one':
+    'Van {type} kon geen enkel item in de steekproef worden genomen, terwijl er 1 is vastgelegd. Er is dus geen inhoud vergeleken, en dat is geen bewijs dat het overeenkomt. Dit houdt de overstap tegen. Voer de verificatie opnieuw uit.',
   'verify.issue.notCompared':
     'De nieuwe aanbieder gaf van geen van de {n} items ({type}) uit de steekproef de inhoud, dus is er geen inhoud vergeleken. Dat houdt de overstap tegen. Controleer de verbinding met het nieuwe account en voer de verificatie opnieuw uit.',
+  'verify.issue.notCompared.one':
+    'De nieuwe aanbieder gaf van het ene item ({type}) uit de steekproef geen inhoud, dus is er geen inhoud vergeleken. Dat houdt de overstap tegen. Controleer de verbinding met het nieuwe account en voer de verificatie opnieuw uit.',
   'verify.issue.neverCopied':
     '{n} items ({type}) in uw oude account zijn nooit gekopieerd, hoewel ze binnenkwamen vóór de laatste voltooide ronde. Laat nog een ronde lopen en verifieer daarna opnieuw.',
+  'verify.issue.neverCopied.one':
+    '1 item ({type}) in uw oude account is nooit gekopieerd, hoewel het binnenkwam vóór de laatste voltooide ronde. Laat nog een ronde lopen en verifieer daarna opnieuw.',
   'verify.issue.ownRecord':
     'Uw oude account kon niet worden gevraagd hoeveel items ({type}) het bevat: het is misschien verwijderd, of onze toegang is ingetrokken. Deze verificatie telt daarom met wat wij zelf hebben vastgelegd als gekopieerd.',
   'verify.issue.addressOlder':
     '{n} items ({type}) wachten op een adreswijziging, die de volgende ronde doorvoert. Geen ervan telt als overeenkomend.',
+  'verify.issue.addressOlder.one':
+    '1 item ({type}) wacht op een adreswijziging, die de volgende ronde doorvoert. Het telt niet als overeenkomend.',
   'verify.issue.addressOlderPress':
     '{n} items ({type}) wachten op een adreswijziging. Na de overstap gebeurt dat pas als iemand op de pagina van de migratie op De nieuwe adressen hier ook toepassen drukt. Geen ervan telt als overeenkomend.',
+  'verify.issue.addressOlderPress.one':
+    '1 item ({type}) wacht op een adreswijziging. Na de overstap gebeurt dat pas als iemand op de pagina van de migratie op De nieuwe adressen hier ook toepassen drukt. Het telt niet als overeenkomend.',
   'verify.issue.addressOlderEnded':
-    '{n} items ({type}) houden het oude adres: dit gegevenstype is beëindigd, dus geen ronde wijzigt ze nog. Wilt u ze wijzigen, kies dan eerst {type} blijven kopiëren op de pagina Afronden. Geen ervan telt als overeenkomend.',
+    '{n} items ({type}) houden het oude adres. Dit gegevenstype is beëindigd, dus geen ronde wijzigt ze nog. Wilt u ze wijzigen, kies dan eerst {type} blijven kopiëren op de pagina Afronden. Geen ervan telt als overeenkomend.',
+  'verify.issue.addressOlderEnded.one':
+    '1 item ({type}) houdt het oude adres. Dit gegevenstype is beëindigd, dus geen ronde wijzigt het nog. Wilt u het wijzigen, kies dan eerst {type} blijven kopiëren op de pagina Afronden. Het telt niet als overeenkomend.',
   'verify.issue.addressOlderChoice':
-    '{n} items ({type}) houden het oude adres: dit gegevenstype wordt pas weer gekopieerd als iemand {type} blijven kopiëren kiest op de pagina Afronden, dus tot dan wijzigt geen ronde ze. Geen ervan telt als overeenkomend.',
+    '{n} items ({type}) houden het oude adres. Dit gegevenstype wordt pas weer gekopieerd als iemand {type} blijven kopiëren kiest op de pagina Afronden. Tot dan wijzigt geen ronde ze. Geen ervan telt als overeenkomend.',
+  'verify.issue.addressOlderChoice.one':
+    '1 item ({type}) houdt het oude adres. Dit gegevenstype wordt pas weer gekopieerd als iemand {type} blijven kopiëren kiest op de pagina Afronden. Tot dan wijzigt geen ronde het. Het telt niet als overeenkomend.',
   'verify.issue.addressNotCompared':
     'Elk item ({type}) uit de steekproef wacht op een adreswijziging, dus is er niets vergeleken, en dat houdt de overstap tegen. Verifieer opnieuw na de volgende ronde.',
   'verify.issue.addressNotComparedPress':
@@ -223,9 +279,13 @@ export const nl: Record<keyof typeof en, string> = {
   'verify.issue.addressNotComparedChoice':
     'Elk item ({type}) uit de steekproef houdt een oud adres, dus is er niets vergeleken. Dit gegevenstype wordt pas weer gekopieerd als iemand {type} blijven kopiëren kiest op de pagina Afronden. Kies dat eerst, dan De nieuwe adressen hier ook toepassen op de pagina van de migratie, en verifieer opnieuw na de volgende ronde.',
   'verify.issue.addressUnguarded':
-    '{n} items ({type}) houden het oude adres: de nieuwe aanbieder biedt geen veilige manier om ze bij te werken. Ze zijn gecontroleerd zoals ze zijn gekopieerd en houden de overstap niet tegen.',
+    '{n} items ({type}) houden het oude adres. De nieuwe aanbieder biedt geen veilige manier om ze bij te werken. Ze zijn gecontroleerd zoals ze zijn gekopieerd en houden de overstap niet tegen.',
+  'verify.issue.addressUnguarded.one':
+    '1 item ({type}) houdt het oude adres. De nieuwe aanbieder biedt geen veilige manier om het bij te werken. Het is gecontroleerd zoals het is gekopieerd en houdt de overstap niet tegen.',
   'verify.issue.addressLeft':
     '{n} items ({type}) zijn na de overstap in uw oude account gewijzigd en worden niet bijgewerkt. Ze zijn gecontroleerd zoals ze zijn gekopieerd en houden niets tegen.',
+  'verify.issue.addressLeft.one':
+    '1 item ({type}) is na de overstap in uw oude account gewijzigd en wordt niet bijgewerkt. Het is gecontroleerd zoals het is gekopieerd en houdt niets tegen.',
   'verify.verdict.PASS': 'Geslaagd',
   'verify.verdict.WARN': 'Geslaagd, met waarschuwingen',
   'verify.verdict.FAIL': 'Niet geslaagd',

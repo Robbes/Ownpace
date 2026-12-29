@@ -131,7 +131,7 @@ export const en = {
   'migrationReport.decisions.none': 'Nothing waits on a decision.',
   'migrationReport.removed.heading': 'What was removed, and on whose decision',
   'migrationReport.removed.counts':
-    '{deletions} removed on a decision, {relocations} old copies of moved items removed, {refused} refused by a safeguard.',
+    '{deletions} removed on a decision, {relocations} removed as the old copy of a moved item, {refused} refused by a safeguard.',
   'migrationReport.removed.inTheLog': 'Each removal is in the log, and was made only on a decision.',
   'migrationReport.sharing.heading': 'Shares carried over',
   'migrationReport.sharing.counts': '{applied} re-created, {manual} done by hand, {skipped} not carried over, {open} still open.',
@@ -263,7 +263,7 @@ export const nl: Record<keyof typeof en, string> = {
   'migrationReport.decisions.none': 'Niets wacht op uw beslissing.',
   'migrationReport.removed.heading': 'Wat er is verwijderd, en na wiens beslissing',
   'migrationReport.removed.counts':
-    '{deletions} verwijderd na een beslissing, {relocations} oude kopieën van verplaatste items verwijderd, {refused} geweigerd door een beveiligingsregel.',
+    '{deletions} verwijderd na een beslissing, {relocations} verwijderd als oude kopie van een verplaatst item, {refused} geweigerd door een beveiligingsregel.',
   'migrationReport.removed.inTheLog': 'Elke verwijdering staat in het logboek, en werd genomen vanuit een beslissing.',
   'migrationReport.sharing.heading': 'Meegenomen deelrechten',
   'migrationReport.sharing.counts': '{applied} opnieuw gemaakt, {manual} met de hand gedaan, {skipped} niet meegenomen, {open} nog open.',

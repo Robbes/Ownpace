@@ -626,7 +626,8 @@ describe('what this month bills', () => {
     expect(screen.getByText('Small')).toBeInTheDocument();
     expect(screen.queryByText('Medium')).not.toBeInTheDocument();
     expect(screen.getByText(/per month/).textContent).toContain('5.00');
-    expect(screen.getByText('That includes 1 extra band(s) bought, so Small still covers it.')).toBeInTheDocument();
+    // One band is said as one (0189 T18, r): it read *1 extra band(s)*.
+    expect(screen.getByText('That includes 1 extra band bought, so Small still covers it.')).toBeInTheDocument();
     expect(screen.getByText('800 GB of 1 TB')).toBeInTheDocument();
   });
 

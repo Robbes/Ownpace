@@ -39,6 +39,29 @@ export const SEVERITY_KEY: Readonly<Record<Issue['severity'], StringKey>> = {
 const REFERENCE = /\bReference ([0-9a-f]{8})\b/;
 
 /**
+ * The twin for one of each sentence that says a count. Total over those
+ * sentences: `a-count-of-one-is-said-as-one.unit.test.ts` reads the
+ * dictionary for every `verify.issue.*` text with `{n}` and holds it to a
+ * row here.
+ */
+export const ONE: Readonly<Partial<Record<StringKey, StringKey>>> = {
+  'verify.issue.missing': 'verify.issue.missing.one',
+  'verify.issue.neverCopied': 'verify.issue.neverCopied.one',
+  'verify.issue.checksum': 'verify.issue.checksum.one',
+  'verify.issue.extra': 'verify.issue.extra.one',
+  'verify.issue.contentUnavailable': 'verify.issue.contentUnavailable.one',
+  'verify.issue.notSampled': 'verify.issue.notSampled.one',
+  'verify.issue.notSampledHeld': 'verify.issue.notSampledHeld.one',
+  'verify.issue.notCompared': 'verify.issue.notCompared.one',
+  'verify.issue.addressOlder': 'verify.issue.addressOlder.one',
+  'verify.issue.addressOlderPress': 'verify.issue.addressOlderPress.one',
+  'verify.issue.addressOlderEnded': 'verify.issue.addressOlderEnded.one',
+  'verify.issue.addressOlderChoice': 'verify.issue.addressOlderChoice.one',
+  'verify.issue.addressUnguarded': 'verify.issue.addressUnguarded.one',
+  'verify.issue.addressLeft': 'verify.issue.addressLeft.one',
+};
+
+/**
  * The client's sentence for a finding it knows by its id, or `null`, which
  * keeps the server's text: nothing found is dropped for want of a sentence.
  *
@@ -50,8 +73,23 @@ const REFERENCE = /\bReference ([0-9a-f]{8})\b/;
  * `{type}` is filled by the caller, with the data type's own word; `{n}` is
  * the count as the report holds it, for the caller to say in the reader's
  * digits; `{reference}` is a fault's, as the report holds it.
+ *
+ * A COUNT OF ONE IS SAID AS ONE (workplan 0189 T18, small finding r): the
+ * page read *1 email items are in the old account*. A sentence that opens on
+ * a count has a twin for one (`ONE`), and a finding of exactly one gets it.
  */
 export function issueSentence(
+  issue: Issue,
+  d: DataTypeVerification,
+): { key: StringKey; n?: number; reference?: string } | null {
+  const said = sentenceForMany(issue, d);
+  if (said === null || said.n !== 1) return said;
+  const one = ONE[said.key];
+  return one === undefined ? said : { ...said, key: one };
+}
+
+/** The sentence for a count that is not one, and for a finding with no count. */
+function sentenceForMany(
   issue: Issue,
   d: DataTypeVerification,
 ): { key: StringKey; n?: number; reference?: string } | null {

@@ -303,7 +303,15 @@ export function useFormats(
 
 /** What the panel says, by whose formats it holds: the one place the two differ in words. */
 export const EXPORT_FORMAT_WORDS: Readonly<
-  Record<'google' | 'paper', Readonly<Record<'title' | 'consequence' | 'consequenceWhy' | 'refusedBefore' | 'refusedBeforeCount' | 'refusedBeforeWhy', StringKey>>>
+  Record<
+    'google' | 'paper',
+    Readonly<
+      Record<
+        'title' | 'consequence' | 'consequenceWhy' | 'refusedBefore' | 'refusedBeforeCount' | 'refusedBeforeOne' | 'refusedBeforeWhy',
+        StringKey
+      >
+    >
+  >
 > = {
   google: {
     title: 'settings.exportPolicy',
@@ -311,6 +319,7 @@ export const EXPORT_FORMAT_WORDS: Readonly<
     consequenceWhy: 'settings.exportPolicy.consequence.why',
     refusedBefore: 'settings.exportPolicy.refusedBefore',
     refusedBeforeCount: 'settings.exportPolicy.refusedBefore.count',
+    refusedBeforeOne: 'settings.exportPolicy.refusedBefore.count.one',
     refusedBeforeWhy: 'settings.exportPolicy.refusedBefore.why',
   },
   paper: {
@@ -319,6 +328,7 @@ export const EXPORT_FORMAT_WORDS: Readonly<
     consequenceWhy: 'settings.exportPolicy.paper.consequence.why',
     refusedBefore: 'settings.exportPolicy.paper.refusedBefore',
     refusedBeforeCount: 'settings.exportPolicy.paper.refusedBefore.count',
+    refusedBeforeOne: 'settings.exportPolicy.paper.refusedBefore.count.one',
     refusedBeforeWhy: 'settings.exportPolicy.paper.refusedBefore.why',
   },
 };
@@ -457,7 +467,7 @@ const ExportPolicyPanel: React.FC<{
               // owner's own thirty read `unknown` until next attempted (§7).
               text={
                 refusedCount !== undefined && refusedCount > 0
-                  ? t(words.refusedBeforeCount, {
+                  ? t(refusedCount === 1 ? words.refusedBeforeOne : words.refusedBeforeCount, {
                       count: String(refusedCount),
                     })
                   : t(words.refusedBefore)

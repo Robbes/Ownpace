@@ -146,7 +146,9 @@ const CeilingBody: React.FC<{
     <div className="space-y-3 text-sm">
       <p className="text-gray-900">
         {t('billing.ceiling.moved', { moved: size(ceiling.gbMoved), ceiling: size(ceiling.ceilingGb), tier: named(tier) })}
-        {ceiling.topUps > 0 && <> {t('billing.ceiling.bands', { count: ceiling.topUps })}</>}
+        {ceiling.topUps > 0 && (
+          <> {t(ceiling.topUps === 1 ? 'billing.ceiling.bands.one' : 'billing.ceiling.bands', { count: ceiling.topUps })}</>
+        )}
       </p>
       {/* What the alpha moved never counts (the owner, 2026-10-04), and is
           said, so the number above is not read as everything moved. */}
@@ -224,7 +226,7 @@ const CeilingBody: React.FC<{
           {breakEven && moveUp && (
             <p className="text-gray-600">
               {breakEven.extraOnceEur > 0
-                ? t('billing.ceiling.breakEven', {
+                ? t(breakEven.paysBackInDays === 1 ? 'billing.ceiling.breakEven.one' : 'billing.ceiling.breakEven', {
                     extra: eur(breakEven.extraOnceEur),
                     saved: eur(breakEven.savedMonthlyEur),
                     days: breakEven.paysBackInDays,

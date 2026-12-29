@@ -106,6 +106,15 @@ describe('the tick-box itself', () => {
     expect(label?.textContent).toContain('17');
   });
 
+  // It read *(1 files) will not be copied* (workplan 0189 T18, r).
+  it('says one file as one', () => {
+    render(
+      <RefusedNativeAcknowledgement domains={[row({ document: 1 })]} checked={false} onChange={() => {}} />,
+    );
+    const label = screen.getByRole('checkbox').closest('label');
+    expect(label?.textContent).toBe('I understand that 1 Google Docs (1 file) will not be copied.');
+  });
+
   it('reports the press, so the screen above it can hold Start', () => {
     const seen: boolean[] = [];
     render(

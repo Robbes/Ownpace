@@ -804,8 +804,8 @@ describe('a new address in what the check found (workplan 0168)', () => {
   // A data type that has ended is changed by no pass and no press: the check
   // told its reader to press all the same (2026-12-23).
   it.each([
-    ['en', '2 contacts items keep the old address: this data type has ended, so no pass changes them. To change them, choose Keep copying contacts on the Finish page first.', 'Every sampled calendar item keeps an old address, so nothing was compared. This data type has ended'],
-    ['nl', '2 items (contacten) houden het oude adres: dit gegevenstype is beëindigd, dus geen ronde wijzigt ze nog. Wilt u ze wijzigen, kies dan eerst contacten blijven kopiëren op de pagina Afronden.', 'Elk item (agenda) uit de steekproef houdt een oud adres, dus is er niets vergeleken. Dit gegevenstype is beëindigd'],
+    ['en', '2 contacts items keep the old address. This data type has ended, so no pass changes them. To change them, choose Keep copying contacts on the Finish page first.', 'Every sampled calendar item keeps an old address, so nothing was compared. This data type has ended'],
+    ['nl', '2 items (contacten) houden het oude adres. Dit gegevenstype is beëindigd, dus geen ronde wijzigt ze nog. Wilt u ze wijzigen, kies dan eerst contacten blijven kopiëren op de pagina Afronden.', 'Elk item (agenda) uit de steekproef houdt een oud adres, dus is er niets vergeleken. Dit gegevenstype is beëindigd'],
   ] as const)('says in %s what comes first for a data type that has ended', async (locale, older, notCompared) => {
     const before = { contacts: REPORT.contacts, calendar: REPORT.calendar };
     REPORT.contacts = { ...before.contacts, addressChanges: { digest: null, changed: 1, older: 2, waitsFor: 'ended' } } as never;
@@ -822,8 +822,8 @@ describe('a new address in what the check found (workplan 0168)', () => {
   // Its grace period ended and nobody chose: no pass runs for it either, and the
   // check promised its reader the next one (2026-12-24).
   it.each([
-    ['en', '2 contacts items keep the old address: this data type is copied again only once somebody chooses Keep copying contacts on the Finish page, so until then no pass changes them. None of them counts as a match.', 'Every sampled calendar item keeps an old address, so nothing was compared. This data type is copied again only once somebody chooses Keep copying calendar on the Finish page. Choose that first, then Apply the new addresses here too on the migration’s page, and check again after the next pass.'],
-    ['nl', '2 items (contacten) houden het oude adres: dit gegevenstype wordt pas weer gekopieerd als iemand contacten blijven kopiëren kiest op de pagina Afronden, dus tot dan wijzigt geen ronde ze. Geen ervan telt als overeenkomend.', 'Elk item (agenda) uit de steekproef houdt een oud adres, dus is er niets vergeleken. Dit gegevenstype wordt pas weer gekopieerd als iemand agenda blijven kopiëren kiest op de pagina Afronden. Kies dat eerst, dan De nieuwe adressen hier ook toepassen op de pagina van de migratie, en verifieer opnieuw na de volgende ronde.'],
+    ['en', '2 contacts items keep the old address. This data type is copied again only once somebody chooses Keep copying contacts on the Finish page. Until then no pass changes them. None of them counts as a match.', 'Every sampled calendar item keeps an old address, so nothing was compared. This data type is copied again only once somebody chooses Keep copying calendar on the Finish page. Choose that first, then Apply the new addresses here too on the migration’s page, and check again after the next pass.'],
+    ['nl', '2 items (contacten) houden het oude adres. Dit gegevenstype wordt pas weer gekopieerd als iemand contacten blijven kopiëren kiest op de pagina Afronden. Tot dan wijzigt geen ronde ze. Geen ervan telt als overeenkomend.', 'Elk item (agenda) uit de steekproef houdt een oud adres, dus is er niets vergeleken. Dit gegevenstype wordt pas weer gekopieerd als iemand agenda blijven kopiëren kiest op de pagina Afronden. Kies dat eerst, dan De nieuwe adressen hier ook toepassen op de pagina van de migratie, en verifieer opnieuw na de volgende ronde.'],
   ] as const)('says in %s what somebody must choose for a data type whose grace period is over', async (locale, older, notCompared) => {
     const before = { contacts: REPORT.contacts, calendar: REPORT.calendar };
     REPORT.contacts = { ...before.contacts, addressChanges: { digest: null, changed: 1, older: 2, waitsFor: 'choice' } } as never;
@@ -846,14 +846,15 @@ describe('a new address in what the check found (workplan 0168)', () => {
   it.each([
     [
       'en',
-      '1 contacts items wait for an address change, which the next pass makes',
-      '2 contacts items keep the old address: the new provider offers no safe way to update them',
+      // One is said as one (0189 T18, r): this line held *1 contacts items wait*.
+      '1 contacts item waits for an address change, which the next pass makes',
+      '2 contacts items keep the old address. The new provider offers no safe way to update them',
       '3 calendar items were changed in your old account after the switch, and are not updated',
     ],
     [
       'nl',
-      '1 items (contacten) wachten op een adreswijziging, die de volgende ronde doorvoert',
-      '2 items (contacten) houden het oude adres: de nieuwe aanbieder biedt geen veilige manier om ze bij te werken',
+      '1 item (contacten) wacht op een adreswijziging, die de volgende ronde doorvoert',
+      '2 items (contacten) houden het oude adres. De nieuwe aanbieder biedt geen veilige manier om ze bij te werken',
       '3 items (agenda) zijn na de overstap in uw oude account gewijzigd en worden niet bijgewerkt',
     ],
   ] as const)('says the copies nothing changes apart from those that wait, in %s', async (locale, waiting, unguarded, left) => {
@@ -974,8 +975,9 @@ describe("the old account's own count (2026-11-24)", () => {
   const shown = (text: string) => screen.queryAllByText(text, { exact: false }).filter((el) => el.closest('details') === null);
 
   it.each([
-    ['en', '2 email items in your old account were never copied', '1 email items are in the old account but not in the new one'],
-    ['nl', '2 items (e-mail) in uw oude account zijn nooit gekopieerd', '1 items (e-mail) staan in het oude account maar niet in het nieuwe'],
+    // One is said as one (0189 T18, r): these held *1 email items are* and *1 items (e-mail) staan*.
+    ['en', '2 email items in your old account were never copied', '1 email item is in the old account but not in the new one'],
+    ['nl', '2 items (e-mail) in uw oude account zijn nooit gekopieerd', '1 item (e-mail) staat in het oude account maar niet in het nieuwe'],
   ] as const)('says never copied apart from missing in the new account, in %s', async (locale, never, missing) => {
     await renderIn(locale, {
       ...RESULT,
