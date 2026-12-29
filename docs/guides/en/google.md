@@ -124,7 +124,7 @@ If it is used, the daily download ceiling is **exactly the same** — Google enf
 
 Connecting a Google account for the first time? Then read [What you need](#before) first.
 
-**Retired for new migrations.** The **Google account** card carries calendars, and **Start a migration** asks Google for only what you tick. This card stays on the **Accounts** page for accounts added with it, which keep working, and **Start a migration** offers such an account where Calendar is all you tick from Google.
+**Retired for new migrations.** The **Google account** card carries calendars, and **Start a migration** asks Google for only what you tick. This card stays on the **Accounts** page, under **More ways to connect**, for accounts added with it, which keep working, and **Start a migration** offers such an account where Calendar is all you tick from Google.
 
 Google still speaks the protocols this service already implements, so this is the ordinary CalDAV connector aimed at Google's calendar endpoint, with one difference: **Google's DAV endpoints take OAuth only**, so requests carry a token minted from your refresh token instead of a password.
 

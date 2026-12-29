@@ -15,7 +15,7 @@
  * makes the reader wonder whether those are two things.
  *
  * WHAT STAYS. The Accounts page sorts accounts under *Sources* and
- * *Destinations* and asks *Source or destination?* of a new one. Those are
+ * *Destinations*, and asks in which of the two a new one goes. Those are
  * the page's own names for its two lists, and a guide that sends a reader
  * there quotes them. A person migrates, and an account is migrated: *het
  * account dat u migreert*, *the account being migrated*. And *loskoppelen*
@@ -31,10 +31,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** The Accounts page's own names for its two lists, as a guide quotes them. */
 const THE_ACCOUNTS_PAGE_ITS_TWO_LISTS = [
-  '**Source or destination?**',
   '**Sources**',
   '**Destinations**',
-  '**Bron of bestemming?**',
   '**Bronnen**',
   '**Bestemmingen**',
 ];

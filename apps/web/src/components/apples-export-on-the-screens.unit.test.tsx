@@ -105,6 +105,7 @@ async function archiveForm(locale: Locale): Promise<HTMLSelectElement> {
     </QueryClientProvider>,
   );
   fireEvent.click(await screen.findByText(STRINGS[locale]['connections.add']));
+  fireEvent.click(screen.getByRole('button', { name: STRINGS[locale]['account.moreWays'] }));
   fireEvent.click(screen.getByRole('button', { name: /^(?:Export archive|Exportarchief)/ }));
   return screen.getByLabelText(new RegExp(`^${STRINGS[locale]['account.archiveProvider']}`)) as HTMLSelectElement;
 }

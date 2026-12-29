@@ -85,7 +85,7 @@ Een Suite-mailbox herkennen is nog niet af: dat wordt eerst gemeten op een echte
 
 Bij een account dat al bestond vóór deze test, zoekt de eerstvolgende ronde van de migratie één keer uit wat voor mailbox het is, voordat er agenda's, contacten of taken worden geschreven.
 
-U kunt het account ook vooraf toevoegen, onder **Accounts** → **Account toevoegen**: kies bij **Bron of bestemming?** **Bestemmingen**, dan de kaart **Soverin**, en druk op **Toevoegen en testen**. De vakken zijn daar op dezelfde manier vooraf ingevuld, open in beeld.
+U kunt het account ook vooraf toevoegen, onder **Accounts** → **Account toevoegen**: kies **Bestemmingen**, dan de kaart **Soverin**, en druk op **Toevoegen en testen**. De vakken zijn daar op dezelfde manier vooraf ingevuld, open in beeld.
 
 ## Persoonlijk of Suite {#kind}
 

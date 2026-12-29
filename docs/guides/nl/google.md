@@ -124,7 +124,7 @@ Het dagelijkse downloadplafond is **precies hetzelfde**: Google legt het op aan 
 
 Verbindt u voor het eerst een Google-account? Lees dan eerst [Wat u nodig hebt](#before).
 
-**Niet meer voor nieuwe migraties.** De kaart **Google-account** omvat agenda's, en **Migratie starten** vraagt Google alleen om wat u aanvinkt. Deze kaart blijft op de pagina **Accounts** staan voor accounts die ermee zijn toegevoegd, en die blijven werken. **Migratie starten** biedt zo'n account aan waar Agenda het enige is wat u bij Google aanvinkt.
+**Niet meer voor nieuwe migraties.** De kaart **Google-account** omvat agenda's, en **Migratie starten** vraagt Google alleen om wat u aanvinkt. Deze kaart blijft op de pagina **Accounts** staan, onder **Meer manieren om te verbinden**, voor accounts die ermee zijn toegevoegd, en die blijven werken. **Migratie starten** biedt zo'n account aan waar Agenda het enige is wat u bij Google aanvinkt.
 
 Google spreekt nog steeds de protocollen die deze dienst al kent, dus dit is de gewone CalDAV-verbinding, gericht op de agendaserver van Google, met één verschil: **de DAV-servers van Google accepteren alleen OAuth**, dus de verzoeken dragen een token dat uit uw refresh-token wordt gemaakt, geen wachtwoord.
 

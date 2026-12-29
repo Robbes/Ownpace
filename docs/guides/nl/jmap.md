@@ -15,7 +15,7 @@ Is het account van iemand anders? Lees dan [Als het account van iemand anders is
 ## Wat u aanklikt {#press}
 
 1. Ga naar **Accounts** en druk op **Account toevoegen**.
-2. Kies **Bestemmingen**, en dan de kaart **JMAP**.
+2. Kies **Bestemmingen**. Open **Meer manieren om te verbinden**, en kies de kaart **JMAP**.
 3. Vul onder **Host** de naam van de server in. Laat **Poort** staan als uw aanbieder geen andere noemt.
 4. Vul **Gebruikersnaam** en **Wachtwoord** in.
 5. Druk op **Toevoegen en testen**.
@@ -70,7 +70,7 @@ De test vraagt het sessiedocument op dat elke JMAP-server aanbiedt, op `/.well-k
 
 **Waar de kopieën komen**, onder de rijen, zegt waar de mail in dat account terechtkomt. Laat u het zoals het is, dan voegt het samen in het account. Open **In een eigen map zetten** en typ een naam bij **Map**, en alles komt onder die map terecht.
 
-U kunt een JMAP-account ook vooraf toevoegen, onder **Accounts** → **Account toevoegen**: kies bij **Bron of bestemming?** **Bestemmingen**, dan de kaart **JMAP**, en druk op **Toevoegen en testen**. In de **Instelchecklist** staat de voorbereiding voor een JMAP-account als lijst die onthoudt wat u al gedaan hebt.
+U kunt een JMAP-account ook vooraf toevoegen, onder **Accounts** → **Account toevoegen**: kies **Bestemmingen**, dan de kaart **JMAP** onder **Meer manieren om te verbinden**, en druk op **Toevoegen en testen**. In de **Instelchecklist** staat de voorbereiding voor een JMAP-account als lijst die onthoudt wat u al gedaan hebt.
 
 ## Als het account van iemand anders is {#somebody-else}
 

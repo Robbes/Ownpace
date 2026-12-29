@@ -365,7 +365,7 @@ describe('nobody can tell whose sign-in it is', () => {
     await asks(door, 'dropbox');
     // A picked card stands alone: the list comes back for the other card.
     fireEvent.click(within(door.at).getByRole('button', { name: 'Choose another provider' }));
-    fireEvent.click(within(door.at).getByRole('button', { name: /^IMAP/ }));
+    fireEvent.click(within(door.at).getByRole('button', { name: /^Another mail provider/ }));
     fireEvent.click(within(door.at).getByRole('button', { name: door.button }));
     await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
     expect(door.sent()).not.toHaveProperty('refreshToken');

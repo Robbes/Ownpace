@@ -1002,6 +1002,8 @@ const AddConnection: React.FC<{
       <div className="mt-4">
         <span className="block text-sm text-gray-700 mb-2">{t('connections.type')}</span>
         <FrontDoorChooser
+          // Each side starts with its fold closed.
+          key={role}
           cards={accountCards(role)}
           role={role}
           selectedId={type}

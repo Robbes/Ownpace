@@ -25,7 +25,11 @@ export interface FrontDoorCard {
   readonly id: string;
   /** A literal name (a brand or a protocol) — or… */
   readonly name?: string;
-  /** …a translated one, for the two Microsoft 365 methods. */
+  /**
+   * …a translated one, for the two Microsoft 365 methods. Where a card has
+   * both, the card shows this one: *Another mail provider* is the IMAP card,
+   * and a person's own page still says IMAP (`sourceName`).
+   */
   readonly nameKey?: StringKey;
   readonly hintKey: StringKey;
   /**
@@ -81,7 +85,15 @@ export interface FrontDoorCard {
  * nor "365" — under the family heading each card names its connection method.
  */
 export const SOURCE_CARDS = [
-  { id: 'imap', name: 'IMAP', hintKey: 'account.proto.imap.hint', guide: 'imap#imap-source' },
+  // Named as its tile in *Start a migration* is (workplan 0189 T12, F11): one
+  // card, one name in both places. Its hint says IMAP, for who looks for that.
+  {
+    id: 'imap',
+    name: 'IMAP',
+    nameKey: 'start.from.otherMail',
+    hintKey: 'account.proto.imap.hint',
+    guide: 'imap#imap-source',
+  },
   // THE DAV PROTOCOLS AS SOURCES (workplan 0169; the owner, 2026-11-24: *"add
   // only the generic cards as source"*), beside IMAP in the protocol lane.
   // Their hints are the source side's, what each reads from a server being
@@ -172,6 +184,38 @@ export const TARGET_CARDS = [
   // among its faces, for the person who will look for kDrive.
   { id: 'infomaniak', name: 'Infomaniak', hintKey: 'account.proto.infomaniak.hint', guide: 'infomaniak#infomaniak' },
 ] as const satisfies ReadonlyArray<FrontDoorCard>;
+
+/**
+ * What a family needs first (workplan 0189 T12, finding F11; the owner's yes
+ * on 2026-12-29). The Accounts page draws these cards first, in this order,
+ * and every other card under *More ways to connect*.
+ *
+ * SEVEN SOURCES, in the order of the tiles of *Start a migration*: the cards
+ * that a tile with a provider's name leads to, and *Another mail provider*.
+ * Google has three, because Gmail and Google Drive are the only way to mail
+ * and files on a deployment that has not declared Google's restricted scopes.
+ * Box is the one such card that is left out: an administrator of the
+ * enterprise has to authorise its app first (its guide's *What you need*).
+ *
+ * FIVE DESTINATIONS: the four providers with a card of their own, and IMAP,
+ * which is how a mailbox at any other provider is reached.
+ */
+export const FIRST_CARDS = {
+  source: ['google', 'gmail', 'google-drive', 'microsoft', 'apple', 'dropbox', 'imap'],
+  target: ['soverin', 'nextcloud', 'cirrux', 'infomaniak', 'imap'],
+} as const satisfies Readonly<Record<'source' | 'target', ReadonlyArray<string>>>;
+
+/** A door's own cards in those two parts. A card that `FIRST_CARDS` does not name is under the fold, never gone. */
+export function cardsInTwoParts<C extends FrontDoorCard>(
+  cards: ReadonlyArray<C>,
+  role: 'source' | 'target',
+): { readonly first: ReadonlyArray<C>; readonly more: ReadonlyArray<C> } {
+  const ids: ReadonlyArray<string> = FIRST_CARDS[role];
+  return {
+    first: ids.flatMap((id) => cards.filter((c) => c.id === id)),
+    more: cards.filter((c) => !ids.includes(c.id)),
+  };
+}
 
 export type SourceCard = (typeof SOURCE_CARDS)[number];
 
