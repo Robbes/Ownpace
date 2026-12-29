@@ -298,8 +298,9 @@ describe('only a page of this app', () => {
     await onAPage(WHERE, 401);
     const [key] = Object.keys(window.sessionStorage);
     for (const put of [
-      JSON.stringify({ userId: 'sub-1', page: '//evil.example' }),
-      JSON.stringify({ userId: 'sub-1', page: 7 }),
+      JSON.stringify({ why: 'ended', whose: null, page: '//evil.example' }),
+      JSON.stringify({ why: 'ended', whose: null, page: 7 }),
+      JSON.stringify({ why: 'ended', whose: 'sub-1', page: '/mappings' }),
       JSON.stringify(null),
       'not json',
     ]) {

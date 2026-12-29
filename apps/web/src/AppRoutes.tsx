@@ -20,6 +20,7 @@ import { keepThePageAskedFor } from './services/sign-in-ended.ts';
 import Layout from './components/Layout.tsx';
 import AcceptanceGate from './components/AcceptanceGate.tsx';
 import SomebodyElse from './components/SomebodyElse.tsx';
+import WhoIsSignedIn from './components/WhoIsSignedIn.tsx';
 import { lazyPart } from './components/lazy-part.tsx';
 import Mappings from './pages/Mappings.tsx';
 import Person from './pages/Person.tsx';
@@ -373,9 +374,11 @@ const AppRoutes: React.FC = () => {
         path="/invitations"
         element={
           <ManagedOnly>
-            <ProtectedRoute>
-              <Invitations />
-            </ProtectedRoute>
+            <WhoIsSignedIn>
+              <ProtectedRoute>
+                <Invitations />
+              </ProtectedRoute>
+            </WhoIsSignedIn>
           </ManagedOnly>
         }
       />
@@ -385,19 +388,23 @@ const AppRoutes: React.FC = () => {
           outside it, because joining comes first and acceptance is per
           organisation; the appliance never asks. And the guides, which answer
           a visitor without a session too, in the front door's look and with
-          no texts to accept (`GuidesForEverybody`, 0152). */}
+          no texts to accept (`GuidesForEverybody`, 0152). Before any of them,
+          who is signed in: a page loaded again asks the server
+          (`WhoIsSignedIn`, 0189 T18). */}
       <Route
         path="/"
         element={
-          <GuidesForEverybody>
-            <ProtectedRoute>
-              <InvitationFirst>
-                <AcceptanceGate>
-                  <Layout />
-                </AcceptanceGate>
-              </InvitationFirst>
-            </ProtectedRoute>
-          </GuidesForEverybody>
+          <WhoIsSignedIn>
+            <GuidesForEverybody>
+              <ProtectedRoute>
+                <InvitationFirst>
+                  <AcceptanceGate>
+                    <Layout />
+                  </AcceptanceGate>
+                </InvitationFirst>
+              </ProtectedRoute>
+            </GuidesForEverybody>
+          </WhoIsSignedIn>
         }
       >
         <Route index element={<Landing />} />

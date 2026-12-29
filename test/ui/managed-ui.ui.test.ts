@@ -1460,6 +1460,125 @@ describe('the managed UI talks to its own origin', () => {
     await l.page.close();
   });
 
+  /**
+   * A RELOAD KNOWS WHO IS SIGNED IN, AND THE BROWSER'S STORAGE DOES NOT
+   * (workplan 0189 T18, F31; the owner, 2026-12-29: keep less). The storage kept
+   * the person, with name, address and role, until they signed out. On a phone,
+   * in Dutch, over the built bundle and a real browser's storage.
+   */
+  describe('A RELOAD KNOWS WHO IS SIGNED IN, AND THE BROWSER’S STORAGE DOES NOT (0189 T18)', () => {
+    const ME = FIXTURES['GET /api/me'] as { userId: string; email: string; tenantId: string; role: string };
+    const MARK = /^[0-9a-f]{32}$/;
+
+    /** Everything the browser keeps for this site: by key, of both storages. */
+    const storageOf = (page: Page): Promise<Record<string, string>> =>
+      page.evaluate(() => ({ ...window.localStorage, ...window.sessionStorage }));
+    /** The storage names nobody: no name, address, role or id, and the store keeps the mark alone. */
+    async function expectItNamesNobody(page: Page, when: string): Promise<void> {
+      const kept = await storageOf(page);
+      const all = JSON.stringify(kept);
+      for (const [what, value] of [
+        ['the address', ME.email],
+        ['the name', ME.email.split('@')[0]!],
+        ['the id', ME.userId],
+        ['the organisation', ME.tenantId],
+        ['the role', `"${ME.role}"`],
+      ] as const) {
+        expect(all.replaceAll('\\"', '"'), `${when}: the browser keeps ${what}`).not.toContain(value);
+      }
+      expect(all, `${when}: the browser keeps an address`).not.toContain('@');
+      const { state } = JSON.parse(kept['auth-storage'] ?? '{}') as { state: Record<string, unknown> };
+      expect(Object.keys(state), `${when}: what the store keeps`).toEqual(['signIn']);
+      expect(state.signIn, when).toMatch(MARK);
+    }
+    /** Who the app says is signed in, in its menu, opened with the keyboard. */
+    async function expectTheMenuNamesThem(page: Page): Promise<void> {
+      const menu = page.getByRole('button', { name: 'Menu', exact: true });
+      await menu.focus();
+      await page.keyboard.press('Enter');
+      await page.getByText(ME.email).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
+      await page.keyboard.press('Escape');
+    }
+    const onAPhone = () => browser.newContext({ ...PHONE, locale: 'nl-NL' });
+
+    it('after a sign-in and after a reload, which shows nothing of anybody until the server said who', async () => {
+      const l = await open('/mappings', { locale: 'nl', on: await onAPhone() });
+      const { page } = l;
+      await page.waitForSelector('[data-migration]', { timeout: 10_000 });
+      await expectItNamesNobody(page, 'signed in');
+
+      // The answer held back: what stands there meanwhile is neither the page nor the sign-in page.
+      let tell = (): void => {};
+      const told = new Promise<void>((resolve) => {
+        tell = resolve;
+      });
+      await page.route('**/api/me', async (route) => {
+        await told;
+        await route.continue();
+      });
+      const asks = page.waitForRequest('**/api/me', { timeout: 10_000 });
+      await page.reload({ waitUntil: 'commit' });
+      await asks;
+      await page.getByRole('status').filter({ hasText: 'Uw account wordt gecontroleerd…' }).waitFor({ timeout: 10_000 }); // acceptance.checking
+      expect(new URL(page.url()).pathname).toBe('/mappings');
+      expect(await page.locator('[data-migration], #token, nav').count(), 'a page before the server said whose').toBe(0);
+      expect(await page.innerText('body')).not.toContain(ME.email);
+      await expectItFitsAPhone(page, 'the page while it is asked who is signed in');
+
+      tell();
+      await page.waitForSelector('[data-migration]', { timeout: 10_000 });
+      await expectTheMenuNamesThem(page);
+      await expectItNamesNobody(page, 'after a reload');
+      await l.settled();
+      expectClean(l, 'a reload of /mappings');
+      await page.context().close();
+    });
+
+    it('nor what an older version kept, once this one has loaded, and nobody is signed out by that', async () => {
+      const l = await open('/mappings', { locale: 'nl', on: await onAPhone() });
+      const { page } = l;
+      await page.waitForSelector('[data-migration]', { timeout: 10_000 });
+      // As the version before this one wrote it.
+      await page.evaluate(({ userId, email, tenantId, role }) => {
+        const user = { id: userId, email, name: email.split('@')[0], role };
+        localStorage.setItem(
+          'auth-storage',
+          JSON.stringify({ state: { isAuthenticated: true, user, tenantId, operator: false, tenantCount: 1 }, version: 1 }),
+        );
+      }, ME);
+      await page.reload();
+      await page.waitForSelector('[data-migration]', { timeout: 10_000 });
+      await expectItNamesNobody(page, 'after the update');
+      await expectTheMenuNamesThem(page);
+      await l.settled();
+      expectClean(l, 'the first load of this version');
+      await page.context().close();
+    });
+
+    it('and a sign-in that ended meanwhile goes to the sign-in page, which says so and names nobody', async () => {
+      const l = await open('/mappings?status=active', { locale: 'nl', on: await onAPhone() });
+      const { page } = l;
+      await l.settled();
+      failures.set('GET /api/me', { status: 401, body: { error: 'not_signed_in', message: 'You are not signed in.' } });
+      try {
+        await page.reload();
+        await page.waitForURL((u) => u.pathname === '/login', { timeout: 10_000 });
+        await page.waitForSelector('#token', { state: 'attached' });
+        // login.ended, in part
+        expect(await page.innerText('body')).toContain('meld u opnieuw aan');
+        const kept = JSON.stringify(await storageOf(page));
+        for (const value of [ME.email, ME.userId, ME.tenantId]) expect(kept).not.toContain(value);
+      } finally {
+        failures.delete('GET /api/me');
+      }
+      // Signed in again, they are back on the page.
+      await page.fill('#token', TOKEN);
+      await page.click('form button[type=submit]');
+      await page.waitForURL((u) => u.pathname + u.search === '/mappings?status=active', { timeout: 15_000 });
+      await page.context().close();
+    });
+  });
+
   it('asks only for endpoints the API actually serves', async () => {
     // apiMisses is filled by the fixture server whenever the UI asks for a
     // path no fixture knows. Every entry is either a route this suite has not
@@ -8781,10 +8900,14 @@ describe('axe finds nothing serious, in Dutch, on a desktop and on a phone (0145
           what: 'a page left open while somebody else signed in',
           there: async (p) => {
             await p.waitForSelector('[data-migration]');
-            // What the other tab's sign-in leaves, and what the browser tells this one; both for real in 0099's case below.
+            // What the other tab's sign-in leaves, what the browser tells this one, and whom the server then names;
+            // all of it for real in 0099's case below.
+            await p.route('**/api/me', (route) =>
+              route.fulfill({ json: { userId: 'somebody-else', email: 'somebody.else@demo.openmigrate.test', tenants: [] } }),
+            );
             await p.evaluate(() => {
-              const kept = JSON.parse(localStorage.getItem('auth-storage') ?? '') as { state: { user: object } };
-              kept.state.user = { ...kept.state.user, id: 'somebody-else', email: 'somebody.else@demo.openmigrate.test' };
+              const kept = JSON.parse(localStorage.getItem('auth-storage') ?? '') as { state: { signIn: string } };
+              kept.state.signIn = 'the-other-tabs';
               localStorage.setItem('auth-storage', JSON.stringify(kept));
               window.dispatchEvent(new StorageEvent('storage', { key: 'auth-storage' }));
             });
@@ -10207,6 +10330,48 @@ describe('Start a migration remembers, on a phone, in Dutch (0189 T13)', () => {
       await page.close();
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+
+  /** What was typed is for whoever typed it (T18, F31; the owner, 2026-12-29). By the menu, with the keyboard. */
+  it('and a sign-out forgets it all, so the next person at the computer finds no address', async () => {
+    const END = 'GET /api/session/end';
+    const { added } = startFlowFixtures();
+    Object.assign(FIXTURES, {
+      ...added,
+      'GET /api/connections': { connections: [] },
+      // As the API answers it where there is no address of a sign-in service to go to.
+      [END]: new Answer(303, {
+        location: '/login',
+        'set-cookie': `${SESSION_COOKIE}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax`,
+      }),
+    });
+    try {
+      const { page } = await open(`/start?person=${PERSON}`, { locale: 'nl', phone: true });
+      const next = () => page.getByRole('button', { name: 'Volgende', exact: true }).click();
+      await page.getByRole('radio', { name: 'Anna', exact: true }).waitFor({ timeout: 15_000 });
+      await next();
+      await page.getByRole('checkbox', { name: /^Een andere mailaanbieder/ }).check(); // start.from.otherMail
+      await next();
+      await page.getByRole('heading', { level: 2, name: 'Wat wilt u migreren?' }).waitFor({ timeout: 10_000 });
+      await next();
+      await page.getByLabel(/^Gebruikersnaam/).fill('anna@example.org');
+      const kept = () => page.evaluate(() => JSON.stringify({ ...window.sessionStorage, ...window.localStorage }));
+      expect(await kept(), 'the case itself: the tab keeps what is typed').toContain('anna@example.org');
+
+      await page.getByRole('button', { name: 'Menu', exact: true }).focus();
+      await page.keyboard.press('Enter');
+      const signOut = page.getByRole('button', { name: 'Afmelden', exact: true }); // nav.signOut
+      await signOut.waitFor({ timeout: 10_000 });
+      await signOut.focus();
+      await page.keyboard.press('Enter');
+      await page.waitForURL((u) => u.pathname === '/login', { timeout: 15_000 });
+      await page.waitForSelector('#token', { state: 'attached' });
+      expect(await kept(), 'the browser still keeps an address after the sign-out').not.toContain('@');
+      expect(await kept()).not.toContain('ownpace.start');
+      await page.close();
+    } finally {
+      for (const key of [...Object.keys(added), END]) delete FIXTURES[key];
     }
   });
 });

@@ -1219,6 +1219,10 @@ reading a file drops off its entry by itself.
 
 - [leaving-pages-say-what-the-app-says](../scripts/leaving-pages-say-what-the-app-says.unit.test.ts) — THE LEAVING… PAGES SAY WHAT THE APP SAYS (workplan 0152 T5).
 
+### `apps/web/src/services/sign-in-ended.ts`
+
+- [the-privacy-text-names-the-sign-in-cookie](../scripts/the-privacy-text-names-the-sign-in-cookie.unit.test.ts) — THE PRIVACY TEXT NAMES THE SIGN-IN COOKIE, AND THE CODE SETS NO OTHER (workplan 0158 T2).
+
 ### `apps/web/src/services/stage.ts`
 
 - [an-alpha-both-halves-know-about](../scripts/an-alpha-both-halves-know-about.unit.test.ts) — AN ALPHA BOTH HALVES KNOW ABOUT (workplan 0131 T1).
@@ -1245,6 +1249,10 @@ reading a file drops off its entry by itself.
 - [a-sentence-two-files-must-agree-on](../scripts/a-sentence-two-files-must-agree-on.unit.test.ts) — A SENTENCE TWO FILES MUST AGREE ON, AND NOTHING MADE THEM.
 
 ### `apps/web/src/stores/auth-store.ts`
+
+- [the-privacy-text-names-the-sign-in-cookie](../scripts/the-privacy-text-names-the-sign-in-cookie.unit.test.ts) — THE PRIVACY TEXT NAMES THE SIGN-IN COOKIE, AND THE CODE SETS NO OTHER (workplan 0158 T2).
+
+### `apps/web/src/stores/last-signed-in.ts`
 
 - [the-privacy-text-names-the-sign-in-cookie](../scripts/the-privacy-text-names-the-sign-in-cookie.unit.test.ts) — THE PRIVACY TEXT NAMES THE SIGN-IN COOKIE, AND THE CODE SETS NO OTHER (workplan 0158 T2).
 
@@ -9628,7 +9636,9 @@ Reads:
 
 - `apps/api/src/routes/session.ts`
 - `apps/api/src/session-cookie.ts`
+- `apps/web/src/services/sign-in-ended.ts`
 - `apps/web/src/stores/auth-store.ts`
+- `apps/web/src/stores/last-signed-in.ts`
 - `site/legal/privacy.md`
 - `site/legal/privacy.nl.md`
 - `test/ui/managed-ui.ui.test.ts`

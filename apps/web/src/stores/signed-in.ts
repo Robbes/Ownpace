@@ -18,6 +18,10 @@
  *   front door's look instead (`pages/PublicDocs.tsx`);
  * - `Docs` asks the API nothing for them.
  *
+ * Whether, once it is known who: a page loaded again has only the mark of a
+ * sign-in, and `WhoIsSignedIn` stands in front of all three until the server
+ * has said whose (workplan 0189 T18).
+ *
  * Two copies of this sentence would be a page that opens for a visitor the
  * route table sends to sign in, or the reverse.
  */

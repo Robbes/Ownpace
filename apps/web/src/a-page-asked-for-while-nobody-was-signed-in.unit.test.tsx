@@ -141,7 +141,7 @@ describe('a page of the app, opened while nobody is signed in', () => {
   it.each(['en', 'nl'] as const)('goes to the sign-in page, which says why, in %s', async (locale) => {
     open('/connections?side=target#google', locale);
     expect(await screen.findByRole('status')).toHaveTextContent(ASKED[locale]);
-    expect(kept()).toEqual({ userId: null, page: '/connections?side=target#google' });
+    expect(kept()).toEqual({ why: 'asked', whose: null, page: '/connections?side=target#google' });
     expect(aPageWasAskedFor()).toBe(true);
     // Not the sentence of a sign-in that ended: nothing ended, and nothing typed was lost.
     expect(signInHasEnded()).toBe(false);
@@ -169,7 +169,7 @@ describe('a page of the app, opened while nobody is signed in', () => {
   it('a list that was asked something is a page that was asked for', async () => {
     open('/mappings?status=failed');
     await screen.findByText(ASKED.en);
-    expect(kept()).toEqual({ userId: null, page: '/mappings?status=failed' });
+    expect(kept()).toEqual({ why: 'asked', whose: null, page: '/mappings?status=failed' });
   });
 });
 
@@ -200,17 +200,18 @@ describe('nothing is kept, and nothing said', () => {
 
   it('whatever stands in the browser’s storage', async () => {
     for (const stored of [
-      { userId: null, page: '//evil.example/x' },
-      { userId: null, page: '/login' },
-      { userId: null },
-      { userId: null, page: 7 },
-      { userId: 0, page: '/connections' },
+      { why: 'asked', whose: null, page: '//evil.example/x' },
+      { why: 'asked', whose: null, page: '/login' },
+      { why: 'asked', whose: null },
+      { why: 'asked', whose: null, page: 7 },
+      { why: 'asked', whose: 0, page: '/connections' },
+      { why: 'because', whose: null, page: '/connections' },
     ]) {
       window.sessionStorage.setItem(KEY, JSON.stringify(stored));
       expect(aPageWasAskedFor(), JSON.stringify(stored)).toBe(false);
       expect(pageToReturnTo(MARIEKE.userId), JSON.stringify(stored)).toBeNull();
     }
-    window.sessionStorage.setItem(KEY, JSON.stringify({ userId: null, page: '//evil.example/x' }));
+    window.sessionStorage.setItem(KEY, JSON.stringify({ why: 'asked', whose: null, page: '//evil.example/x' }));
     open('/login');
     await atTheSignInPage();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
@@ -267,7 +268,8 @@ describe('a sign-in that ended keeps its own say', () => {
     }
     open('/connections');
     expect(await screen.findByRole('status')).toHaveTextContent(ENDED);
-    expect(kept()).toEqual({ userId: MARIEKE.userId, page: '/mappings/m-1?status=active#finish' });
+    expect(kept()).toEqual({ why: 'ended', whose: expect.any(String), page: '/mappings/m-1?status=active#finish' });
+    expect(JSON.stringify(kept()), 'the storage says who she is').not.toContain(MARIEKE.userId);
     expect(aPageWasAskedFor()).toBe(false);
 
     // And it is still hers alone: somebody else lands where everybody lands.

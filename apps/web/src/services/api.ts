@@ -55,13 +55,15 @@ export function onInvitationUnanswered(error: unknown): void {
 /**
  * An unauthorized response: the sign-in ended. The page they were on is kept
  * first, for the person who was on it, so that the sign-in page says what
- * happened and signing in again brings them back (`sign-in-ended.ts`). Not for
+ * happened and signing in again brings them back (`sign-in-ended.ts`). A page
+ * loaded after it had ended does not know who that was, and keeps the page for
+ * whoever signs in next (`WhoIsSignedIn.tsx`). Not for
  * somebody who was not signed in, and so once: every other request of the
  * page is refused as well, after this one signed it out.
  */
 export function onUnauthorized(): void {
-  const { isAuthenticated, user } = useAuthStore.getState();
-  if (isAuthenticated && user) keepThePage(user.id);
+  const { signIn, user } = useAuthStore.getState();
+  if (signIn !== null || user) keepThePage(user?.id ?? null);
   toTheSignInPage();
 }
 
@@ -164,7 +166,7 @@ apiClient.interceptors.response.use(
       // Once, for who was signed in, as `onUnauthorized` does: the page's other
       // requests are refused as well, after this one signed it out.
       const { isAuthenticated, user } = useAuthStore.getState();
-      if (isAuthenticated && user) keepThatTheyBelongNowhere(user.id);
+      if (isAuthenticated && user) keepThatTheyBelongNowhere();
       toTheSignInPage();
     }
     onInvitationUnanswered(error);
