@@ -110,6 +110,47 @@ describe('the two things the customer has to be told', () => {
     expect(note).not.toHaveTextContent(/copied with the rest/);
   });
 
+  // One Google file of a kind is said by the kind's name for one, and the
+  // sentence around it says one (workplan 0189 T18; the owner, 2026-12-29).
+  describe('Google files this format leaves behind', () => {
+    const files = (refusedNative: Record<string, number>) => record({ domain: 'file', items: 40, refusedNative });
+    const inDutch = (refusedNative: Record<string, number>) => {
+      window.localStorage.setItem('ownpace.locale', 'nl');
+      render(
+        <LocaleProvider>
+          <DiscoveryCounts domains={[files(refusedNative)]} />
+        </LocaleProvider>,
+      );
+      return screen.getByRole('note');
+    };
+    afterEach(() => window.localStorage.removeItem('ownpace.locale'));
+
+    it('many, as before', () => {
+      expect(inDutch({ document: 412, presentation: 3 })).toHaveTextContent(
+        '412 Google Documenten, 3 Google Presentaties worden niet gekopieerd met dit exportformaat. Kies er een die wel zou passen, of laat ze achter.',
+      );
+    });
+
+    it('exactly one: its own name, and a sentence for one', () => {
+      expect(inDutch({ document: 1 })).toHaveTextContent(
+        '1 Google-document wordt niet gekopieerd met dit exportformaat. Kies er een die wel zou passen, of laat het achter.',
+      );
+    });
+
+    it('one of a kind among many: its own name, in the sentence for many', () => {
+      expect(inDutch({ document: 12, spreadsheet: 1 })).toHaveTextContent(
+        '12 Google Documenten, 1 Google-spreadsheet worden niet gekopieerd met dit exportformaat.',
+      );
+    });
+
+    it('in English', () => {
+      render(<DiscoveryCounts domains={[files({ presentation: 1 })]} />);
+      expect(screen.getByRole('note')).toHaveTextContent(
+        "1 Google Slides presentation will not be copied with this migration's export format. Choose one that covers it, or accept leaving it behind.",
+      );
+    });
+  });
+
   // 2026-12-23: the count promised the mail in Trash and Spam, no pass copied
   // it, and nothing said so before the switch.
   describe('what stays behind in Trash and Spam', () => {

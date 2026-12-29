@@ -110,7 +110,8 @@ export const RefusedNativeAcknowledgement: React.FC<{
         {/* One file is said as one (workplan 0189 T18, r). */}
         {t(refusedTotal(domains) === 1 ? 'confirm.refusedAck.one' : 'confirm.refusedAck', {
           n: refusedTotal(domains),
-          kinds: kinds.map(([kind, n]) => `${n} ${t(nativeKindKey(kind))}`).join(', '),
+          // One of a kind by its own name: never *1 Google Docs*.
+          kinds: kinds.map(([kind, n]) => `${n} ${t(nativeKindKey(kind, n))}`).join(', '),
         })}
       </span>
     </label>
