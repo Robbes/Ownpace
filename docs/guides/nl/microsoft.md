@@ -58,7 +58,7 @@ De kaart **Microsoft 365-account** meldt zich aan met een **appregistratie in Mi
 Wat u daarbij nodig kunt hebben:
 
 - Als uw organisatie wil dat een beheerder apps goedkeurt: die beheerder. De toestemming zegt het als dat nodig is; zie [Als de test iets meldt](#when-test-says).
-- Voor de kaarten **Via IMAP** en **Via de Graph-API**: een appregistratie in uw eigen tenant, met toestemming van een beheerder. Zie [de registratie die ze nodig hebben](#application).
+- Voor de kaarten **Via IMAP** en **Via de Graph-API**, die op de pagina **Accounts** onder **Meer manieren om te verbinden** staan: een appregistratie in uw eigen tenant, met toestemming van een beheerder. Zie [de registratie die ze nodig hebben](#application).
 
 ### Microsoft 365-account {#microsoft}
 

@@ -98,8 +98,9 @@ const SOURCE_COMPANY: Readonly<Record<string, string>> = {
  * *Another mail provider*. On a line of words and on a tile, the two are named
  * in plain words with the protocol in brackets, as the Microsoft pair keeps
  * its own (`providerDisplayName`'s *Microsoft 365 (IMAP)*). An IMAP
- * destination, the Accounts cards (`connectionKindName`) and the site keep the
- * protocol's name.
+ * destination, a saved account's row on Accounts (`connectionKindName`) and the
+ * site keep the protocol's name. The cards that add a source there have these
+ * names since 2026-12-29 (`FrontDoorChooser`, workplan 0189 T12).
  */
 const PLAIN_NAMES: Readonly<Record<TileRole, Readonly<Record<string, Readonly<Record<ProviderNameLocale, string>>>>>> = {
   source: {

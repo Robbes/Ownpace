@@ -58,7 +58,7 @@ The **Microsoft 365 account** card authenticates with an **app registration in M
 What you may need for those:
 
 - Where the organisation requires an administrator to approve applications, that administrator. The consent says so if it is needed: see [When the test reports a problem](#when-test-says).
-- For the **Via IMAP** and **Via the Graph API** cards: an app registration in your own tenant, with an administrator's consent. See [the registration they need](#application).
+- For the **Via IMAP** and **Via the Graph API** cards, which are under **More ways to connect** on the **Accounts** page: an app registration in your own tenant, with an administrator's consent. See [the registration they need](#application).
 
 ### Microsoft 365 account {#microsoft}
 

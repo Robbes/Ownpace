@@ -81,6 +81,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   known. It lists five now, in English and in Dutch: the site's phone menu and the Escape key,
   the smaller text of a link made for one migration, one English name in a Dutch report, one
   table that is too wide on a narrow phone, and text at twice its size on a phone.
+- **Add an account shows what a family needs first** (0189 T12). The page listed fifteen cards,
+  sorted by technique, so somebody who looked for their provider met *Via the Graph API*. Five
+  cards come first now, and the rest are under *More ways to connect*. One of the five is
+  Google's, where there were five Google cards, and its line says what it covers on this
+  service. The page asks whether this is the account you are leaving or the one you are moving
+  to, where it asked *Source or destination?*. And the card for any other mail provider is
+  called *Another mail provider*, as in *Start a migration*.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

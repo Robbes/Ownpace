@@ -63,7 +63,7 @@ The account that signs in must be the one under **Username**. Google offers that
 
 
 Connecting this account for the first time? Start at [What you press](#press).
-One Google account, one sign-in. The line under the card's name says what it carries on this service: calendars, contacts and tasks, or also mail and files. Where it says only the first three, mail and files come through the **Gmail** and **Google Drive** cards below.
+One Google account, one sign-in. The line under the card's name says what it carries on this service: calendars, contacts and tasks, or also mail and files. Where it says only the first three, mail and files come through the **Gmail** and **Google Drive** cards below. On the **Accounts** page those are under **More ways to connect**.
 
 ### Google Drive {#google-drive}
 
@@ -124,7 +124,7 @@ If it is used, the daily download ceiling is **exactly the same** — Google enf
 
 Connecting a Google account for the first time? Then read [What you need](#before) first.
 
-**Retired for new migrations.** The **Google account** card carries calendars, and **Start a migration** asks Google for only what you tick. This card stays on the **Accounts** page for accounts added with it, which keep working, and **Start a migration** offers such an account where Calendar is all you tick from Google.
+**Retired for new migrations.** The **Google account** card carries calendars, and **Start a migration** asks Google for only what you tick. This card stays on the **Accounts** page, under **More ways to connect**, for accounts added with it, which keep working, and **Start a migration** offers such an account where Calendar is all you tick from Google.
 
 Google still speaks the protocols this service already implements, so this is the ordinary CalDAV connector aimed at Google's calendar endpoint, with one difference: **Google's DAV endpoints take OAuth only**, so requests carry a token minted from your refresh token instead of a password.
 

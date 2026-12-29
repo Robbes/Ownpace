@@ -87,7 +87,7 @@ Vul beide mailboxvakken in, of geen van beide: het ene zonder het andere wordt g
 
 De test schrijft niets. Hij meldt zich met de synchronisatie-aanmelding aan bij de agenda's en meet daarnaast elk deel van het account apart, de mail met de aanmelding van de mailbox: wat het account omvat staat achter **Omvat:**, en wat hij vond achter **Gevonden:**. Bestanden staan er als niet omvat, met de reden.
 
-U kunt het account ook vooraf toevoegen, onder **Accounts** → **Account toevoegen**: kies bij **Bron of bestemming?** **Bestemmingen**, dan de kaart **Infomaniak**, en druk op **Toevoegen en testen**. De vakken zijn daar op dezelfde manier vooraf ingevuld, open in beeld.
+U kunt het account ook vooraf toevoegen, onder **Accounts** → **Account toevoegen**: kies **Bestemmingen**, dan de kaart **Infomaniak**, en druk op **Toevoegen en testen**. De vakken zijn daar op dezelfde manier vooraf ingevuld, open in beeld.
 
 ## Als het account van iemand anders is {#somebody-else}
 

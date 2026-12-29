@@ -14,7 +14,7 @@
  * This renders the places a person reads the name: a tile, as on a person's
  * page, and the cards that add an account, in both languages.
  */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { LocaleProvider } from './index.tsx';
 import ProviderTile from '../components/ProviderTile.tsx';
@@ -46,6 +46,7 @@ describe('a provider named in the reader\'s language', () => {
         <FrontDoorChooser cards={SOURCE_CARDS} role="source" selectedId="" onPick={() => undefined} onChooseAnother={() => undefined} gridClass="" />
       </LocaleProvider>,
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Meer manieren om te verbinden' }));
     for (const name of ['Google-account', 'Microsoft 365-account', 'Apple-account (iCloud)', 'Google Agenda', 'Google Contacten']) {
       expect(screen.getByText(name), name).toBeInTheDocument();
     }

@@ -1179,14 +1179,18 @@ describe('adding a connection through the front door', () => {
     await open();
     // A family heading, a provider card and a protocol card — the three
     // shapes the wizard's chooser draws, and a `<select>` has none of them.
+    // The groups sort what is under the fold (workplan 0189 T12).
+    expect(screen.queryByText('Your provider')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
     expect(screen.getByText('Your provider')).toBeTruthy();
     expect(screen.getByText('Any server, by protocol')).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Google[ -]account/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^IMAP/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Another mail provider/ })).toBeTruthy();
   });
 
   it('picking a card asks for that provider’s own fields', async () => {
     await open();
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
     fireEvent.click(screen.getByRole('button', { name: /^Gmail/ }));
     // Exactly the server's rule, from the same descriptor — not a list copied
     // into this test to agree by hand.
@@ -1207,6 +1211,7 @@ describe('adding a connection through the front door', () => {
     // draws the card; managed no longer does (the owner, 2026-10-04: "6. A").
     editionFlag.selfhost = true;
     await open();
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
     fireEvent.click(screen.getByRole('button', { name: /^(?:Export archive|Exportarchief)/ }));
     const which = screen.getByLabelText(/^Which export/) as HTMLSelectElement;
     expect(which.tagName, 'which export is a box to spell an id into').toBe('SELECT');
@@ -1252,6 +1257,7 @@ describe('adding a connection through the front door', () => {
   it('marks the client pair where the deployment carries no client of its own', async () => {
     providerClients.mockResolvedValue({ google: 'connection', dropbox: 'connection', microsoft: 'connection' });
     await open();
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
     fireEvent.click(screen.getByRole('button', { name: /^Gmail/ }));
 
     await waitFor(() => expect(isMarked('Client ID')).toBe(true));
@@ -1263,6 +1269,7 @@ describe('adding a connection through the front door', () => {
   it('marks neither half where it does — the button supplies them', async () => {
     providerClients.mockResolvedValue({ google: 'deployment', dropbox: 'connection', microsoft: 'connection' });
     await open();
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
     fireEvent.click(screen.getByRole('button', { name: /^Gmail/ }));
 
     await waitFor(() => expect(isMarked('Client ID')).toBe(false));
@@ -1274,6 +1281,7 @@ describe('adding a connection through the front door', () => {
   it('marks both again the moment one half is typed — half a pair is refused', async () => {
     providerClients.mockResolvedValue({ google: 'deployment', dropbox: 'connection', microsoft: 'connection' });
     await open();
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
     fireEvent.click(screen.getByRole('button', { name: /^Gmail/ }));
     await waitFor(() => expect(isMarked('Client ID')).toBe(false));
 
@@ -1293,6 +1301,7 @@ describe('adding a connection through the front door', () => {
     // descriptor's answer — an id paired with its secret — not a list here.
     providerClients.mockResolvedValue({ google: 'deployment', dropbox: 'connection', microsoft: 'connection' });
     await open();
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
     fireEvent.click(screen.getByRole('button', { name: /^Gmail/ }));
     const fold = (
       await screen.findByText('Use your own Google client')
@@ -1318,6 +1327,7 @@ describe('adding a connection through the front door', () => {
     try {
       add.mockResolvedValue({ ok: true, id: 'c1', detail: 'reachable' });
       await open();
+      fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
       fireEvent.click(screen.getByRole('button', { name: /^Gmail/ }));
       fireEvent.change(screen.getByPlaceholderText('someone@example.com'), {
         target: { value: 'owner@gmail.com' },
@@ -1483,6 +1493,7 @@ describe('adding a connection through the front door', () => {
     const opened = vi.spyOn(window, 'open').mockReturnValue(null);
     try {
       await open();
+      fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
       fireEvent.click(screen.getByRole('button', { name: /^Gmail/ }));
       fireEvent.change(screen.getByPlaceholderText('someone@example.com'), {
         target: { value: 'owner@gmail.com' },
@@ -1512,6 +1523,7 @@ describe('adding a connection through the front door', () => {
 
   it('keeps the pair in plain view where each connection brings its own', async () => {
     await open();
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
     fireEvent.click(screen.getByRole('button', { name: /^Gmail/ }));
     expect(screen.queryByText('Use your own Google client')).toBeNull();
     expect(screen.getByPlaceholderText('…apps.googleusercontent.com').closest('details')).toBeNull();
@@ -1750,6 +1762,7 @@ describe('adding a connection through the front door', () => {
   it('switching the side switches the cards', async () => {
     await open();
     fireEvent.click(screen.getByRole('radio', { name: 'Destinations' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
     expect(screen.getByRole('button', { name: /^JMAP/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Soverin/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Gmail/ })).toBeNull();
@@ -1808,9 +1821,10 @@ describe('adding a connection through the front door', () => {
     // The owner, 2026-10-04 (0153's *not carried over*, "B"): the wizard
     // filled in 993 and 443, and its retirement had left the box empty.
     await open();
-    fireEvent.click(screen.getByRole('button', { name: /^IMAP/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Another mail provider/ }));
     expect(screen.getByLabelText(/^Port/)).toHaveValue(993);
     fireEvent.click(screen.getByRole('radio', { name: 'Destinations' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
     fireEvent.click(screen.getByRole('button', { name: /^JMAP/ }));
     expect(screen.getByLabelText(/^Port/)).toHaveValue(443);
     expect(screen.getByLabelText(/^Host/)).toHaveValue('');
@@ -1865,12 +1879,13 @@ describe('the fields come right under the pick, and a new account starts with no
 
   it('a pick folds the list away: the picked card, the way back to the list, and then its fields', async () => {
     await open();
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
     const before = cards().length;
     expect(before).toBeGreaterThan(10);
-    fireEvent.click(screen.getByRole('button', { name: /^WebDAV/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^File server \(WebDAV\)/ }));
 
     expect(cards(), 'cards are still drawn between the pick and its fields').toHaveLength(0);
-    const chosen = screen.getByRole('group', { name: 'Chosen: WebDAV' });
+    const chosen = screen.getByRole('group', { name: 'Chosen: File server (WebDAV)' });
     expect(chosen.compareDocumentPosition(nameBox()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByText('Choose a provider above.')).toBeNull();
 
@@ -1882,10 +1897,11 @@ describe('the fields come right under the pick, and a new account starts with no
 
   it('a name typed for one card is gone at the next pick, and on the other side', async () => {
     await open();
-    fireEvent.click(screen.getByRole('button', { name: /^IMAP/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Another mail provider/ }));
     fireEvent.change(nameBox(), { target: { value: 'Work mail' } });
     another();
-    fireEvent.click(screen.getByRole('button', { name: /^CalDAV/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Calendar server \(CalDAV\)/ }));
     expect(nameBox().value, 'the name of the card before').toBe('');
 
     fireEvent.change(nameBox(), { target: { value: 'Work calendar' } });
@@ -1912,7 +1928,7 @@ describe('the fields come right under the pick, and a new account starts with no
     // The owner's own case: one account added, then another of another
     // provider, "and still seeing that" first one's name.
     expect(screen.queryByRole('group', { name: /^Chosen: / }), 'the form opens on the account that was added').toBeNull();
-    expect(cards().length).toBeGreaterThan(5);
+    expect(cards(), 'the list of destinations is not drawn').toHaveLength(5);
     fireEvent.click(screen.getByRole('button', { name: /^Cirrux/ }));
     expect(nameBox().value, 'the name of the account added before').toBe('');
   });
@@ -1927,6 +1943,7 @@ describe('the fields come right under the pick, and a new account starts with no
     await screen.findByRole('button', { name: /^Close$/ });
     // Not closed: straight on to the next one.
     another();
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
     fireEvent.click(screen.getByRole('button', { name: /^JMAP/ }));
     fireEvent.change(nameBox(), { target: { value: 'Second' } });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -2515,6 +2532,7 @@ describe('the consent asks for its ending in the page’s language (0145 T6)', (
     try {
       renderInDutch();
       fireEvent.click(await screen.findByText(STRINGS.nl['connections.add']));
+      fireEvent.click(screen.getByRole('button', { name: STRINGS.nl['account.moreWays'] }));
       fireEvent.click(screen.getByRole('button', { name: card }));
       // The example is Dutch on the Dutch screen (workplan 0189 T11).
       fireEvent.change(screen.getByPlaceholderText(STRINGS.nl['account.address.placeholder']), {
@@ -2691,7 +2709,7 @@ describe('boxes a phone can fill (0189 T11)', () => {
     list.mockResolvedValue([]);
     renderInDutch();
     fireEvent.click(await screen.findByText(STRINGS.nl['connections.add']));
-    fireEvent.click(screen.getByRole('button', { name: /^IMAP/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Een andere mailaanbieder/ }));
 
     const address = labelled('account.sourceUsername');
     expect(address).toHaveAttribute('placeholder', 'naam@voorbeeld.nl');
@@ -2711,7 +2729,7 @@ describe('boxes a phone can fill (0189 T11)', () => {
     list.mockResolvedValue([]);
     renderInDutch();
     fireEvent.click(await screen.findByText(STRINGS.nl['connections.add']));
-    fireEvent.click(screen.getByRole('button', { name: /^IMAP/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Een andere mailaanbieder/ }));
 
     const password = labelled('account.sourcePassword');
     expect(password).toHaveAttribute('type', 'password');
@@ -2797,7 +2815,7 @@ describe('three traps on the Accounts page (0189 T12)', () => {
     list.mockResolvedValue([]);
     renderIn(locale);
     fireEvent.click(await screen.findByText(said(locale, 'connections.add')));
-    fireEvent.click(screen.getByRole('button', { name: /^IMAP/ }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${said(locale, 'start.from.otherMail')}`) }));
     const type = (key: keyof typeof STRINGS.en, value: string) =>
       fireEvent.change(screen.getByLabelText(new RegExp(`^${said(locale, key)}`)), { target: { value } });
     type('account.host', 'imap.example.org');
@@ -2921,6 +2939,7 @@ describe('three traps on the Accounts page (0189 T12)', () => {
       vi.spyOn(window, 'open').mockReturnValue({ closed: false, location: { href: '' }, close: () => undefined } as unknown as Window);
       renderIn('en');
       fireEvent.click(await screen.findByText('Add an account'));
+      fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
       fireEvent.click(screen.getByRole('button', { name: /^Gmail/ }));
       fireEvent.change(screen.getByLabelText(/^Username/), { target: { value: 'anna@gmail.com' } });
     };
@@ -3070,7 +3089,7 @@ describe('Add an account keeps the keyboard, and says how it went (0189 T17, F35
   /** The card for any mail provider, filled in. */
   const aMailAccount = async (): Promise<HTMLElement> => {
     await opened();
-    fireEvent.click(screen.getByRole('button', { name: /^IMAP/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Another mail provider/ }));
     const type = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
     type(/^Host/, 'imap.example.org');
     type(/^Port/, '993');
@@ -3191,7 +3210,7 @@ describe('Add an account keeps the keyboard, and says how it went (0189 T17, F35
       open.focus();
       fireEvent.click(open);
       expect(screen.getByRole('heading', { name: 'Account toevoegen' })).toHaveFocus();
-      fireEvent.click(screen.getByRole('button', { name: /^IMAP/ }));
+      fireEvent.click(screen.getByRole('button', { name: /^Een andere mailaanbieder/ }));
       const type = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
       type(/^Host/, 'imap.example.org');
       type(/^Poort/, '993');

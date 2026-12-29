@@ -15,7 +15,7 @@ Is het account van iemand anders? Lees dan [Als het account van iemand anders is
 ## Wat u aanklikt {#press}
 
 1. Ga naar **Accounts** en druk op **Account toevoegen**.
-2. Kies **Bronnen** voor het oude account, of **Bestemmingen** voor het nieuwe. Kies dan de kaart van de soort.
+2. Kies **Bronnen** voor het oude account, of **Bestemmingen** voor het nieuwe. Kies dan de kaart onder **Meer manieren om te verbinden**.
 3. Vul onder **Host** de naam van de server in. Laat **Poort** staan als uw server geen andere gebruikt.
 4. Vul **Gebruikersnaam** en **Wachtwoord** in.
 5. Druk op **Toevoegen en testen**.
@@ -84,13 +84,13 @@ Voor bestanden. Vul **Host**, **Poort**, **Gebruikersnaam** en **Wachtwoord** in
 - **DAV-basis-URL**, onder **Serverinstellingen** bij **Waar gaat het naartoe?**: alleen wanneer de DAV-root van de server niet op de hostroot staat. Indien ingevuld wordt deze volledige URL gebruikt en worden host en poort genegeerd.
 - **Gebruikersnaam** en **Wachtwoord**: die van het account op de server, met een app-wachtwoord waar de server dat aanbiedt.
 
-U kunt het account ook vooraf toevoegen, onder **Accounts** → **Account toevoegen**: kies bij **Bron of bestemming?** **Bestemmingen**, dan de kaart, en druk op **Toevoegen en testen**. **Waar gaat het naartoe?** biedt het dan aan onder **Uw accounts**. In de **Instelchecklist** staat de voorbereiding voor elk van de drie als lijst die onthoudt wat u al gedaan hebt.
+U kunt het account ook vooraf toevoegen, onder **Accounts** → **Account toevoegen**: kies **Bestemmingen**, dan de kaart onder **Meer manieren om te verbinden**, en druk op **Toevoegen en testen**. **Waar gaat het naartoe?** biedt het dan aan onder **Uw accounts**. In de **Instelchecklist** staat de voorbereiding voor elk van de drie als lijst die onthoudt wat u al gedaan hebt.
 
 ### CalDAV voor het oude account {#caldav-source}
 
 Verbindt u dit account voor het eerst? Begin dan bij [Wat u nodig hebt](#before).
 
-Dezelfde drie kaarten lezen ook vanaf een server die u verlaat, ook een Nextcloud: er is geen Nextcloud-kaart om er een te verlaten, dus een Nextcloud verlaat u via deze drie. Vink bij **Welk account verlaat of migreert u?** **Agendaserver (CalDAV)** aan voor agenda's en takenlijsten, **Contactenserver (CardDAV)** voor contacten of **Bestandsserver (WebDAV)** voor bestanden. Vul bij **Uw accounts verbinden** de velden in die [De velden](#fields) beschrijft, voor het account dat u verlaat. Dat account wordt alleen gelezen: er wordt niets naar geschreven of uit verwijderd. De drie dragen het label **Experimenteel** tot een echte migratie ze bewijst.
+Dezelfde drie kaarten lezen ook vanaf een server die u verlaat, ook een Nextcloud: er is geen Nextcloud-kaart om er een te verlaten, dus een Nextcloud verlaat u via deze drie. Vink bij **Welk account verlaat of migreert u?** **Agendaserver (CalDAV)** aan voor agenda's en takenlijsten, **Contactenserver (CardDAV)** voor contacten of **Bestandsserver (WebDAV)** voor bestanden. De pagina **Accounts** heeft dezelfde drie kaarten onder **Bronnen**, met dezelfde namen. Vul bij **Uw accounts verbinden** de velden in die [De velden](#fields) beschrijft, voor het account dat u verlaat. Dat account wordt alleen gelezen: er wordt niets naar geschreven of uit verwijderd. De drie dragen het label **Experimenteel** tot een echte migratie ze bewijst.
 
 Voor agenda's en takenlijsten. Vul **Host**, **Poort**, **Gebruikersnaam** en **Wachtwoord** in zoals onder [De velden](#fields) staat. De test toont de agenda's van het account, opgezocht vanaf het adres van de server. Staat de DAV-root van de server achter een pad, zoals `/remote.php/dav` bij een Nextcloud, vul dan dat volledige adres in bij **DAV-basis-URL**.
 
