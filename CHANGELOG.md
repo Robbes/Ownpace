@@ -66,6 +66,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   migrations, one in each chain. Ledger 0080 keeps what a sign-in recorded and when, and a
   trigger holds both to the sign-in they were written with. Managed 0081 keeps who invited with
   the open invitation. Both only add.
+- **The privacy policy says that the page of an invitation names who invited** (0189 T18). It
+  said that the mail tells an invited person who invited them. The page where they answer says
+  it too now, so the policy says so, in one sentence, in English and in Dutch. The version is
+  still 1.0, and the list of changes under *Last updated* has it.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 
