@@ -17,7 +17,7 @@ import { serverFault } from '../../server-fault.ts';
 import { refuseInvalid } from '../../refuse-invalid.ts';
 import { writeRefusal } from '../../write-refusal.ts';
 import { closeAccount, copiesKeptFromEnv, organisationClosure, reopenAccount } from '../../close-account.ts';
-import { mailTheOperatorOfAClose } from './closure-mail.ts';
+import { mailTheOperatorOfAClose, mailTheOrganisationOfItsClose } from './closure-mail.ts';
 import { holdAnswer } from '../../organisation-hold.ts';
 import {
   isCloseWindow,
@@ -595,8 +595,12 @@ router.post(
       );
       res.json(answer);
       // After the answer, which waits for no mail server: the organisation is
-      // closed whatever becomes of this, and it never throws.
-      await mailTheOperatorOfAClose(getSharedPool(), req.tenantId, answer);
+      // closed whatever becomes of either, and neither throws. Side by side,
+      // because a window of 0 may erase the rows both read within the minute.
+      await Promise.all([
+        mailTheOperatorOfAClose(getSharedPool(), req.tenantId, answer),
+        mailTheOrganisationOfItsClose(getSharedPool(), req.tenantId, answer, req.userEmail),
+      ]);
     } catch (error) {
       // Its window stands until a reopen undoes it, as the support page's
       // Close answers (0006 §X, RSK-01 F11): a second close wrote a second

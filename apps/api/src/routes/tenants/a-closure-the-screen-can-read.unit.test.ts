@@ -17,6 +17,10 @@
  *    the rows that say whose accounts they were, so the mail carries the
  *    subjects, and no name, no address and no organisation's name.
  *
+ * And since workplan 0189 T22 a mail to the organisation's own owners and
+ * admins, in its language. What it says word for word is
+ * `your-organisation-is-closed.unit.test.ts` in `@openmig/shared`.
+ *
  * PGlite as `app_user`, both migration chains, the real routes with only
  * `authenticate` stubbed, and the relay replaced by a list of what it was
  * handed. UUID family 0c105e00-…, unused elsewhere in the repo.
@@ -42,11 +46,11 @@ const TENANT = '0c105e00-e29b-41d4-a716-446655440001';
 const NEIGHBOUR = '0c105e00-e29b-41d4-a716-446655440002';
 const CONN = '0c105e00-e29b-41d4-a716-446655440011';
 const NAME = 'Familie De Boer';
-const owner = { tenantId: TENANT, userId: 'sub-owner-0144', userRole: 'owner' };
+const owner = { tenantId: TENANT, userId: 'sub-owner-0144', userRole: 'owner', userEmail: 'eva@example.test' };
 const as = (userRole: string) => ({ tenantId: TENANT, userId: `sub-${userRole}-0144`, userRole });
 
 let driver: LedgerDriver;
-let caller: { tenantId?: string; userId?: string; userRole?: string } = {};
+let caller: { tenantId?: string; userId?: string; userRole?: string; userEmail?: string } = {};
 
 vi.mock('../../middleware/auth.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../middleware/auth.ts')>();
@@ -75,16 +79,22 @@ vi.mock('@openmig/scheduler/pg-boss', async (importOriginal) =>
   ),
 );
 
-/** Every mail the relay was handed; it refuses a channel with no host. */
-const mails: Array<{ to: readonly string[]; subject: string; body: string }> = [];
+/** Every mail the relay was handed; it refuses a channel with no host. The operator's apart from the organisation's. */
+interface Mail {
+  readonly to: readonly string[];
+  readonly subject: string;
+  readonly body: string;
+}
+const relayed: Mail[] = [];
+const isTheOperators = (mail: Mail) => mail.to.includes('ops@example.test');
 vi.mock('@openmig/connectors', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@openmig/connectors')>();
   return {
     ...actual,
     smtpTransport:
-      (smtp: { host?: string } | null) => async (mail: { to: readonly string[]; subject: string; body: string }) => {
+      (smtp: { host?: string } | null) => async (mail: Mail) => {
         if (!smtp?.host) throw new Error('no SMTP host');
-        mails.push(mail);
+        relayed.push(mail);
       },
   };
 });
@@ -126,8 +136,11 @@ const close = (windowDays: unknown, tenantId = TENANT) =>
 const reopen = () => request(app).post(`/api/tenants/${TENANT}/reopen`).send({});
 const closure = (tenantId = TENANT) => request(app).get(`/api/tenants/${tenantId}/closure`);
 
-/** The mail goes out after the answer, so a case waits for it. */
-const oneMail = () => vi.waitFor(() => expect(mails).toHaveLength(1)).then(() => mails[0]!);
+/** Both mails go out after the answer, so a case waits for them. */
+const operators = () => relayed.filter(isTheOperators);
+const theirs = () => relayed.filter((mail) => !isTheOperators(mail));
+const oneMail = () => vi.waitFor(() => expect(operators()).toHaveLength(1)).then(() => operators()[0]!);
+const oneOfTheirs = () => vi.waitFor(() => expect(theirs()).toHaveLength(1)).then(() => theirs()[0]!);
 
 /** The statement the runbook has the operator run by hand, for a close that mailed nobody. */
 function theRunbooksStatement(): string {
@@ -157,7 +170,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   caller = owner;
-  mails.length = 0;
+  relayed.length = 0;
   __forgetClosureMailsForTests();
   channel();
   await rows('DELETE FROM tenant_closure WHERE tenant_id = $1', [TENANT]);
@@ -340,7 +353,8 @@ describe('what the operator is told', () => {
     await oneMail();
     expect((await close(7)).status).toBe(409);
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(mails).toHaveLength(1);
+    expect(operators()).toHaveLength(1);
+    expect(theirs()).toHaveLength(1);
   });
 
   it.each([
@@ -352,7 +366,8 @@ describe('what the operator is told', () => {
     vi.spyOn(log, 'error').mockImplementation(() => {});
     expect((await close(30)).status).toBe(200);
     await vi.waitFor(() => expect(warned).toHaveBeenCalled());
-    const line = String(warned.mock.calls.at(-1)?.[0]);
+    await vi.waitFor(() => expect(warned.mock.calls.map(String).join('\n')).toContain('section 4'));
+    const line = warned.mock.calls.map(String).find((l) => l.includes('section 4'))!;
     expect(line).toContain(TENANT);
     expect(line).toContain(said);
     expect(line).toContain('Tenant offboarding, section 4');
@@ -361,12 +376,87 @@ describe('what the operator is told', () => {
 
   it('at most three times a day for one organisation, which can close and reopen in turn', async () => {
     const warned = vi.spyOn(log, 'warn').mockImplementation(() => {});
+    const held = (words: string) => warned.mock.calls.map(String).filter((line) => line.includes(words)).length;
     for (let i = 1; i <= CLOSURE_MAILS_PER_DAY.max + 1; i += 1) {
       expect((await close(7)).status).toBe(200);
       expect((await reopen()).status).toBe(200);
-      await vi.waitFor(() => expect(mails.length + warned.mock.calls.length).toBe(i));
+      // Each counted apart: the operator's use up none of the organisation's.
+      await vi.waitFor(() => {
+        expect(operators().length + held('closed again today')).toBe(i);
+        expect(theirs().length + held('(limited)')).toBe(i);
+      });
     }
-    expect(mails).toHaveLength(CLOSURE_MAILS_PER_DAY.max);
-    expect(String(warned.mock.calls[0]?.[0])).toContain('closed again today');
+    expect(operators()).toHaveLength(CLOSURE_MAILS_PER_DAY.max);
+    expect(theirs()).toHaveLength(CLOSURE_MAILS_PER_DAY.max);
+  });
+});
+
+describe('what its own people are told (0189 T22)', () => {
+  /** The day the close answered, as the mail writes it. */
+  const inWords = (day: unknown, locale: 'en-GB' | 'nl-NL') =>
+    new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(String(day)));
+
+  beforeEach(async () => {
+    vi.stubEnv('WEB_URL', 'https://app.example.test/');
+    vi.stubEnv('LEGAL_SITE_URL', 'https://ownpace.example.test');
+    vi.stubEnv('BACKUP_RETENTION_DAYS', '7');
+    await rows(`UPDATE tenant SET settings = '{"notifications":{"locale":"nl"}}'::jsonb WHERE id = $1`, [TENANT]);
+  });
+  afterEach(async () => {
+    await rows(`UPDATE tenant SET settings = '{}'::jsonb WHERE id = $1`, [TENANT]);
+  });
+
+  it('its active owners and admins, in its language: who closed it, until when, and what only they can end', async () => {
+    const { body } = await close(30);
+    const mail = await oneOfTheirs();
+    expect([...mail.to].sort()).toEqual(['eva@example.test', 'jan@example.test']);
+    expect(mail.subject).toBe('Ownpace — Familie De Boer is gesloten');
+    expect(mail.body).toContain('Organisatie: Familie De Boer\nGesloten door: eva@example.test\n');
+    // The days the close promised, in words, and the same sentence it answered.
+    const erased = inWords(body.purgeAfter, 'nl-NL');
+    expect(mail.body).toContain(`Heropenen kan tot ${erased}.`);
+    expect(mail.body).toContain('\nhttps://app.example.test/tenants\n');
+    expect(mail.body).toContain(
+      (body.erasureCompletesText as { nl: string }).nl
+        .replace(String(body.purgeAfter).slice(0, 10), erased)
+        .replace(String(body.backupsExpireAt).slice(0, 10), inWords(body.backupsExpireAt, 'nl-NL')),
+    );
+    expect(mail.body).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    expect(mail.body).toMatch(/\nhttps:\/\/ownpace\.example\.test\/\S+\n/);
+    for (const access of (body.outlivingAccess as { nl: Array<{ heading: string; body: string; where: string }> }).nl) {
+      expect(mail.body).toContain(`  - ${access.heading}: ${access.body} (${access.where})`);
+    }
+  });
+
+  it('that it goes at once and for good with a window of 0, in English where nobody chose a language', async () => {
+    await rows(`UPDATE tenant SET settings = '{}'::jsonb WHERE id = $1`, [TENANT]);
+    await close(0);
+    const mail = await oneOfTheirs();
+    expect(mail.subject).toBe('Ownpace — Familie De Boer is closed');
+    expect(mail.body).toContain('Its data is erased within about an hour. You cannot undo this.');
+    expect(mail.body).not.toContain('https://app.example.test');
+  });
+
+  it('nothing, where nobody ever signed in to it, and the log says so', async () => {
+    await rows(`UPDATE tenant_member SET status = 'invited' WHERE tenant_id = $1`, [TENANT]);
+    const warned = vi.spyOn(log, 'warn').mockImplementation(() => {});
+    expect((await close(30)).status).toBe(200);
+    await vi.waitFor(() => expect(warned.mock.calls.map(String).join('\n')).toContain('were not mailed (nobody)'));
+    expect(theirs()).toEqual([]);
+  });
+
+  it.each([
+    ['no mail is set up', { enabled: false, reason: 'SMTP_HOST is not set' }, '(off)'],
+    ['the mail server refuses', { smtp: { host: '' } }, '(failed)'],
+  ])('when %s: the owner has their answer, and the log says so by its id alone', async (_name, config, said) => {
+    channel(config);
+    const warned = vi.spyOn(log, 'warn').mockImplementation(() => {});
+    vi.spyOn(log, 'error').mockImplementation(() => {});
+    expect((await close(30)).status).toBe(200);
+    const about = (l: string) => l.includes('its own people were not mailed') && l.includes(said);
+    await vi.waitFor(() => expect(warned.mock.calls.map(String).some(about)).toBe(true));
+    const line = warned.mock.calls.map(String).find(about)!;
+    expect(line).toContain(TENANT);
+    expect(line).not.toMatch(/@|De Boer/);
   });
 });

@@ -73,6 +73,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   is, how much was not copied, not to close the old account yet, and on which page the report
   is. It says so too when that person has another migration that is not finished. The
   self-hosted edition already sent such a mail, and it uses the same words now.
+- **A mail says that your organisation is closed** (0189 T22). Its owners and admins get it when
+  one of them closes the organisation, or when we do so because they asked. It says who closed
+  it, until when it can be reopened, on which days the data goes, and which access only they can
+  end. That list used to stand on a page that nobody can open after the erasure. For the
+  operator, the support page says whether that mail went.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

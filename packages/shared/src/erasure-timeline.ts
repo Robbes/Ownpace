@@ -169,7 +169,7 @@ export function erasureTimeline(args: {
 }
 
 /** ISO calendar date (UTC) — the same string in both languages. */
-function day(d: Date): string {
+function isoDay(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
@@ -190,11 +190,15 @@ function day(d: Date): string {
  * right before an update: "backups that still contain it" would tell somebody
  * who accepted *We make no backups* that there are some. In the words the mail
  * that let them in uses (`grantedAlpha`), so all three places say one thing.
+ *
+ * A mail writes its days in words, and this sentence stands in one under a day
+ * it also names (workplan 0189 T22). So a caller may say how a day is written
+ * (`day`). *28 January 2027* cannot be read as another day either.
  */
 export function erasureTimelineText(
   t: ErasureTimeline,
   locale: RefusalLocale,
-  { alpha = false }: { readonly alpha?: boolean } = {},
+  { alpha = false, day = isoDay }: { readonly alpha?: boolean; readonly day?: (at: Date) => string } = {},
 ): string {
   const purge = day(t.purgeAfter);
   const backups = day(t.backupsExpireAt);

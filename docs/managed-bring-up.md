@@ -3700,6 +3700,7 @@ mailbox.
 | Add a passkey | The identity provider, when they ask its console for a link to add a passkey on another device | **Yes**, in the button's link | Forward the mail as it is within the hour, by the rule below. |
 | The digest, *what needs your attention* | The jobs, at 08:00 UTC, daily or weekly as the organisation chooses, to its active owners and admins, and only when something waits | No | Nothing. The tester sees the same on screen. |
 | *Ownpace — {person}'s migration is finished* (`migration_finished`; Dutch *de migratie van {person} is afgerond*) | The API, to the organisation's active owners and admins, when somebody ended the last data type of a migration | No | Nothing. It ends with the migration's Finish page, which has the report and what is left to do. |
+| *Ownpace — {organisation} is closed* (`your_organisation_closed`; Dutch *{organisation} is gesloten*) | The API, to the organisation's active owners and admins, when its owner closed it, or you did on its support page | No | Forward it. From the erasure on they cannot open the app, and the mail has the list of the access that only they can end. |
 | *Ownpace — everything is in step, so we look less often* (`looking_less_often`; Dutch *alles is bijgewerkt, dus we doen het wat rustiger aan*) | The jobs, at 07:30 UTC, to the organisation's active owners and admins, when a migration on *Automatic* stepped down to every 6 hours or once a day since they were last told | No | Nothing. Opening the migration brings back the hour, and its page says so. |
 
 Each of the four codes lives one hour. In Zitadel v4.17.3's defaults,
@@ -3725,7 +3726,8 @@ or without a relay:
   goes to `NOTIFY_TO`. If the migration is a tester's, tell them yourself.
 - *Ownpace — an organisation was closed by its owner* (`organisation_closed`),
   from the API when an owner closes their organisation on the Team page
-  (workplan 0144 T8). Nothing to pass on: the app told them. Two steps are
+  (workplan 0144 T8). Nothing to pass on: the app told them, and a mail of
+  their own did (`your_organisation_closed`, above). Two steps are
   yours once its data is erased, and the mail says on which day and for which
   sign-in accounts, by subject and never by name: the runbook's *Tenant
   offboarding*, section 4. Keep it until both are done. At most three a day per

@@ -131,6 +131,7 @@ import {
   type RetainedAfter,
 } from '../support-page.ts';
 import { readiness } from './ready.ts';
+import { mailTheOrganisationOfItsCloseInTime } from './tenants/closure-mail.ts';
 import { readStatusPage, type PlatformStatus } from './platform-status.ts';
 
 const router = idsThatAreNoUuid(Router(), {
@@ -537,7 +538,9 @@ async function statusAsServed(subject: string, tenantId: string): Promise<string
  * anything is read. 409 for an organisation that is not open: one closed
  * already keeps its window, which a reopen undoes, and one being erased cannot
  * be closed. 200 with the close's own answer, which the page shows: both dates,
- * and what to tell them, in English and in Dutch.
+ * and what to tell them, in English and in Dutch. With it `notified`: whether
+ * its owners and admins were mailed those same sentences (workplan 0189 T22),
+ * or it is the operator's to write them.
  */
 router.post(
   '/tenants/:tenantId/close',
@@ -592,7 +595,11 @@ router.post(
         // Built only when a pass in flight has to be asked to stop.
         { cancelRun },
       );
-      res.json(closed);
+      // Before the answer, because the operator needs to know whether to write
+      // them: the page says what became of it (workplan 0189 T22). It never
+      // throws, and it waits no longer than the page does.
+      const notified = await mailTheOrganisationOfItsCloseInTime(getDbPool(), tenantId, closed);
+      res.json({ ...closed, notified });
     } catch (error) {
       if (error instanceof NotAnAppointedOperator) {
         return void writeRefusal(res, 404, NO_SUCH_ORGANISATION);
