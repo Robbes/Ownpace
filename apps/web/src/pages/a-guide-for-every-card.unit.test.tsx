@@ -316,6 +316,14 @@ describe('the account form links the picked card’s section, at both doors (014
  * three for any provider: IMAP, JMAP and the DAV protocols. A guide joins
  * `FIRST_SCREEN` here, and `OPENS_WITH_A_FIRST_SCREEN` in `Docs.unit.test.tsx`,
  * when its own is written.
+ *
+ * The last two have the same five, each with a difference the screens make
+ * (the owner, 2026-12-29: *"take your own proposal and list it"*). Box has no
+ * button and no password of the person's own: an administrator makes an app
+ * once, so *What you need* says who gives the three values. An export is no
+ * account at all. Its presses are in *Start a migration*, the provider it
+ * names is Google, where the export is asked for, and there is nothing to
+ * take away afterwards.
  */
 describe('a guide opens with a first screen for the person who connects one account (0189 T19, F40)', () => {
   /**
@@ -329,6 +337,12 @@ describe('a guide opens with a first screen for the person who connects one acco
     provider: string | Readonly<Record<Locale, string>>;
     cards: readonly string[];
     press: keyof (typeof STRINGS)['en'];
+    /**
+     * What *What you press* names where nothing is added on Accounts: the
+     * export archive, whose presses are in *Start a migration* and on the
+     * migration's own page. Such a guide has no account to remove either.
+     */
+    pressed?: ReadonlyArray<keyof (typeof STRINGS)['en']>;
   }> = [
     // Every Google card opens the same window at Google, so each of their sections points back.
     {
@@ -365,6 +379,16 @@ describe('a guide opens with a first screen for the person who connects one acco
       provider: { en: 'your provider', nl: 'uw aanbieder' },
       cards: ['caldav', 'carddav', 'webdav', 'caldav-source', 'carddav-source', 'webdav-source'],
       press: 'connections.addAndTest',
+    },
+    // No button and no password of the person's own: the press is the form's, with what an administrator gave.
+    { slug: 'box', provider: 'Box', cards: ['box'], press: 'connections.addAndTest' },
+    // No account: the tick box in *Start a migration*, then the press that counts the export and starts.
+    {
+      slug: 'archive',
+      provider: 'Google',
+      cards: ['archive'],
+      press: 'mappings.action.reviewAndStart',
+      pressed: ['mappings.new', 'start.what.heading', 'start.what.export.google-takeout', 'start.to.heading', 'mappings.action.reviewAndStart'],
     },
   ];
   const IDS = ['before', 'press', 'at-the-provider', 'if-it-fails', 'leaving'];
@@ -430,16 +454,16 @@ describe('a guide opens with a first screen for the person who connects one acco
     for (const section of first) expect(wordsIn(section.lines), section.id).toBeGreaterThanOrEqual(15);
   });
 
-  it.each(cases)('$locale/$slug: it names the page, the two presses and the way to ask for help, as the screens do', ({ slug, locale, press }) => {
+  it.each(cases)('$locale/$slug: it names the page, the presses and the way to ask for help, as the screens do', ({ slug, locale, press, pressed }) => {
     const { sections } = partsOf(SOURCES[`${locale}/${slug}`]!);
     const said = (id: string) => sections.find((s) => s.id === id)!.lines.join('\n');
     const label = (key: keyof (typeof STRINGS)['en']) => `**${STRINGS[locale][key]}**`;
-    expect(said('press')).toContain(label('nav.connections'));
-    expect(said('press')).toContain(label('connections.add'));
-    expect(said('press')).toContain(label(press));
+    for (const key of pressed ?? (['nav.connections', 'connections.add', press] as const)) {
+      expect(said('press'), key).toContain(label(key));
+    }
     expect(said('if-it-fails')).toContain(label('nav.reportProblem'));
-    // Stopping is two things: at the provider, and the account here.
-    expect(said('leaving')).toContain(label('nav.connections'));
+    // Stopping is two things: at the provider, and the account here. An export signed in nowhere and added no account.
+    if (pressed === undefined) expect(said('leaving')).toContain(label('nav.connections'));
   });
 
   it.each(cases)('$locale/$slug: each account card’s own section points back to the first screen', ({ slug, locale, cards }) => {

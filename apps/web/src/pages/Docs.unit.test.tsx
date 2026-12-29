@@ -958,6 +958,8 @@ describe('every served guide keeps its shape (0148 T6 (a) and (b))', () => {
     'imap',
     'jmap',
     'dav',
+    'box',
+    'archive',
   ]);
   it.each(PROVIDER_GUIDES)('%s: the outline, in order, with its ids', (key) => {
     const ids = linesOutsideFences(SOURCES[key]!)

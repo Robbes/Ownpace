@@ -317,7 +317,7 @@ const HELD: Readonly<Record<string, Readonly<Partial<Record<'en' | 'nl' | 'both'
   'site/pages/nl/prijzen.md': { nl: { dash: 4, semicolon: 3, colon: 5 } },
   'site/pages/nl/toegankelijkheid.md': { nl: { semicolon: 2, colon: 2 } },
   'docs/guides/en/apple.md': { en: { dash: 23, semicolon: 11, colon: 14 } },
-  'docs/guides/en/archive.md': { en: { dash: 19, semicolon: 10, colon: 22 } },
+  'docs/guides/en/archive.md': { en: { dash: 18, semicolon: 10, colon: 22 } },
   'docs/guides/en/box.md': { en: { dash: 8, semicolon: 2, colon: 3 } },
   'docs/guides/en/cirrux.md': { en: { dash: 1, semicolon: 10, colon: 21 } },
   'docs/guides/en/dav.md': { en: { dash: 1, semicolon: 5, colon: 16 } },
