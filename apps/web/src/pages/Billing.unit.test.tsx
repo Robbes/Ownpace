@@ -667,6 +667,104 @@ describe('what this month bills', () => {
     ).toBeInTheDocument();
   });
 
+  /**
+   * A MONTH IN WHICH NO MIGRATION RUNS COSTS NOTHING (ADR-0014: the data floor
+   * is *"ended when the last path ends"*; workplan 0189 T21, finding F30). The
+   * page says so where it holds, with what the next migration brings back:
+   * the decision asks that the floor is *"announced before it happens"*.
+   */
+  it('says that a month in which nothing ran costs nothing, and what the next migration brings back', async () => {
+    usageMock.mockResolvedValue({
+      ...usageFixture,
+      tier: FREE,
+      decidedBy: 'both',
+      evidence: { peakPaths: 0, peakAt: null, gbMoved: 200 },
+      billed: { tier: FREE, beyond: [] },
+      aPathBringsBack: SMALL,
+      ceilingGb: 500,
+    });
+    renderBilling();
+    expect(await screen.findByRole('heading', { name: 'What this month bills' })).toBeInTheDocument();
+    expect(screen.getByText('Free')).toBeInTheDocument();
+    expect(screen.getByText('No migration ran this month, so this month costs nothing.')).toBeInTheDocument();
+    const back = screen.getByText(/counts again once a migration starts/);
+    expect(back.textContent).toMatch(
+      /^The 200 GB copied before counts again once a migration starts\. The month then bills Small, €\s?5\.00 a month\.$/,
+    );
+    // And not the sentence for a month that used something.
+    expect(screen.queryByText(/^Set by/)).not.toBeInTheDocument();
+  });
+
+  it('says it in Dutch', async () => {
+    usageMock.mockResolvedValue({
+      ...usageFixture,
+      tier: FREE,
+      decidedBy: 'both',
+      evidence: { peakPaths: 0, peakAt: null, gbMoved: 200 },
+      billed: { tier: FREE, beyond: [] },
+      aPathBringsBack: SMALL,
+      ceilingGb: 500,
+    });
+    renderBillingInDutch();
+    expect(await screen.findByText('Deze maand liep er geen migratie, dus deze maand kost niets.')).toBeInTheDocument();
+    expect(screen.getByText(/telt weer mee zodra een migratie start/).textContent).toMatch(
+      /^De 200 GB die eerder is gekopieerd, telt weer mee zodra een migratie start\. De maand kost dan Klein, €\s?5,00 per maand\.$/,
+    );
+  });
+
+  it('says how paying stops, under a month that bills a paid plan', async () => {
+    usageMock.mockResolvedValue({
+      ...usageFixture,
+      tier: SMALL,
+      decidedBy: 'data',
+      evidence: { peakPaths: 1, peakAt: '2026-08-12', gbMoved: 200 },
+      billed: { tier: SMALL, beyond: [] },
+      ceilingGb: 500,
+    });
+    renderBilling();
+    expect(
+      await screen.findByText(
+        'Paying stops when your migrations are finished. A month in which none runs costs nothing. A paused migration still counts.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('says of a plan the person picked that it bills in a month in which nothing runs too', async () => {
+    usageMock.mockResolvedValue({
+      ...usageFixture,
+      tier: FREE,
+      decidedBy: 'both',
+      evidence: { peakPaths: 0, peakAt: null, gbMoved: 200 },
+      billed: { tier: SMALL, beyond: [], picked: true },
+      ceilingGb: 500,
+    });
+    renderBilling();
+    expect(await screen.findByText('You picked Small, so each month you pay at least the Small price.')).toBeInTheDocument();
+    expect(screen.getByText('That holds in a month in which no migration runs too.')).toBeInTheDocument();
+    expect(screen.queryByText(/Paying stops when your migrations are finished/)).not.toBeInTheDocument();
+  });
+
+  it('says none of it on Free with nothing to bring back, or during the alpha', async () => {
+    usageMock.mockResolvedValue({ ...usageFixture, tier: FREE, billed: { tier: FREE, beyond: [] } });
+    renderBilling();
+    await screen.findByRole('heading', { name: 'What this month bills' });
+    expect(screen.queryByText(/Paying stops/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/this month costs nothing/)).not.toBeInTheDocument();
+    cleanup();
+    // During the alpha nothing is billed, so nothing is said about paying.
+    usageMock.mockResolvedValue({
+      ...usageFixture,
+      tier: SMALL,
+      billed: { tier: SMALL, beyond: [] },
+      aPathBringsBack: SMALL,
+      holds: false,
+    });
+    renderBilling();
+    await screen.findByRole('heading', { name: 'What this puts you on' });
+    expect(screen.queryByText(/Paying stops/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/this month costs nothing/)).not.toBeInTheDocument();
+  });
+
   it('says what the alpha moved on its own line, never counted', async () => {
     usageMock.mockResolvedValue({ ...usageFixture, gbMovedInTheAlpha: 600 });
     renderBilling();

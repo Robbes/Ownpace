@@ -85,7 +85,7 @@ import {
   SYNC_TICK_BEAT,
   SYNC_TICK_BEAT_ON,
   BILLABLE_RUN_KINDS,
-  billedTierNow,
+  paceTierNow,
   FREE_PASS_EVERY_MINUTES,
   holdsAtCeiling,
   leastMinutesBetweenPasses,
@@ -870,8 +870,8 @@ export const managedSyncTickRun = leavesAReference(
       const toRead = [...new Set(tenantIds)].filter((t) => !paceByOrganisation.has(t));
       await mapWithConcurrency(toRead, ENQUEUE_CONCURRENCY, async (tenantId) => {
         try {
-          const billed = await billedTierNow(db, tenantId as TenantId, now);
-          paceByOrganisation.set(tenantId, leastMinutesBetweenPasses(billed, stage));
+          const paced = await paceTierNow(db, tenantId as TenantId, now);
+          paceByOrganisation.set(tenantId, leastMinutesBetweenPasses(paced, stage));
         } catch (err) {
           // Open, and loud: a tier that cannot be read runs at a paid tier's
           // pace this tick, so no migration stands still over a read that

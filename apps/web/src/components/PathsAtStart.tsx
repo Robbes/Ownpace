@@ -49,7 +49,7 @@ export const PathsAtStart: React.FC<PathsAtStartProps> = ({ mappingIds, disabled
   const t = useT();
   // The plan's name in the page's language (the owner, 2026-11-24: Dutch names in Dutch copy).
   const named = (plan: { readonly id: string; readonly name: string }) => tierName(t, plan);
-  const { currency } = useFormatters();
+  const { currency, number } = useFormatters();
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
   const canManage = user?.role === 'owner' || user?.role === 'admin';
@@ -91,9 +91,28 @@ export const PathsAtStart: React.FC<PathsAtStartProps> = ({ mappingIds, disabled
     },
   });
 
-  if (!f || !f.past) return null;
   // The table is in whole euros; `currency` takes cents.
   const eur = (whole: number): string => currency(whole * 100, 'EUR');
+  // Decimal, like the published table and the note at the data ceiling (`CeilingAtStart`).
+  const size = (gb: number): string =>
+    gb >= 1000 ? `${number(Math.round(gb / 100) / 10)} TB` : `${number(Math.round(gb * 10) / 10)} GB`;
+  if (!f) return null;
+  if (!f.past) {
+    // ANNOUNCED BEFORE IT HAPPENS (ADR-0014; workplan 0189 T21): no migration
+    // ran this month, so it bills nothing, and this start brings the data's
+    // plan back. It informs and asks nothing: the plan was agreed before.
+    const back = f.holds ? (f.aPathBringsBack ?? null) : null;
+    if (!back) return null;
+    return (
+      <p role="note" data-paths-bring-back className="rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm text-gray-800">
+        {t('paths.atStart.bringsBack', {
+          tier: named(back),
+          monthly: eur(back.monthlyEur),
+          moved: size(back.gbCounted),
+        })}
+      </p>
+    );
+  }
   const sentence = t('paths.atStart', { after: f.after, tier: named(f.tier), paths: f.tier.paths });
 
   if (!f.holds) {

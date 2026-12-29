@@ -79,6 +79,14 @@ export const UsageResponseSchema = z.object({
     /** True when a tier the person picked decides it, above what was used (0157 T6). */
     picked: z.boolean().optional(),
   }),
+  /**
+   * The tier the month bills again once a migration starts in it, where no
+   * migration ran this month and what was copied before therefore does not
+   * count (ADR-0014: the data floor is *"ended when the last path ends"*;
+   * workplan 0189 T21). Null, or absent, where a start changes nothing on the
+   * data's account.
+   */
+  aPathBringsBack: TierSchema.nullable().optional(),
   /** The data ceiling the data counts against, and the bands bought for it. */
   ceilingGb: z.number(),
   topUps: z.number(),
@@ -232,6 +240,12 @@ export const PathsAtStartSchema = z.object({
   held: z.number(),
   after: z.number(),
   past: z.boolean(),
+  /**
+   * The tier the month bills again because a migration runs in it, with the
+   * data that counts again (0189 T21): said before the press. Null, or
+   * absent, where the start changes nothing on the data's account.
+   */
+  aPathBringsBack: PathsTierSchema.extend({ gbCounted: z.number() }).nullable().optional(),
   /** Null when not past, and past Large, the last plan ("talk to us"). */
   needs: PathsTierSchema.nullable(),
   reason: z.string().nullable(),

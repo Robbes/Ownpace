@@ -680,6 +680,13 @@ const TierPanel: React.FC<{ usage: UsageResponse }> = ({ usage }) => {
   const tier = shownTier(usage);
   const size = (gb: number) => sizeOf(gb, number);
   const capped = usage.holds && usage.billed.beyond.length > 0;
+  // A MONTH IN WHICH NO MIGRATION RUNS COSTS NOTHING (ADR-0014: the data floor
+  // is *"ended when the last path ends"*; workplan 0189 T21, F30). Said where
+  // it holds, with what the next migration brings back, since the decision
+  // asks that the floor is *"announced before it happens"*. Not during the
+  // Alpha, where nothing is billed and nothing is said about paying.
+  const bringsBack = usage.holds ? (usage.aPathBringsBack ?? null) : null;
+  const billsAPaidPlan = usage.holds && tier !== null && !isFreeTier(tier);
   return (
     <div className="mt-6 p-4 bg-gray-50 rounded-lg">
       <h3 className="font-medium text-gray-900 mb-3">{t(usage.holds ? 'billing.monthBills' : 'billing.yourTier')}</h3>
@@ -707,8 +714,25 @@ const TierPanel: React.FC<{ usage: UsageResponse }> = ({ usage }) => {
             </p>
           )}
           {usage.holds && usage.billed.picked ? (
-            // A tier the person picked is above what was used (0157 T6).
-            <p className="text-sm text-gray-600">{t('billing.tierPicked', { tier: tierName(t, tier) })}</p>
+            // A tier the person picked is above what was used (0157 T6). It
+            // bills in a month in which nothing runs too: lowering it is theirs.
+            <>
+              <p className="text-sm text-gray-600">{t('billing.tierPicked', { tier: tierName(t, tier) })}</p>
+              {usage.evidence.peakPaths === 0 && (
+                <p className="text-sm text-gray-600">{t('billing.tierPicked.alsoQuiet')}</p>
+              )}
+            </>
+          ) : bringsBack ? (
+            <>
+              <p className="text-sm text-gray-600">{t('billing.tierQuiet')}</p>
+              <p className="text-sm text-gray-600">
+                {t('billing.tierQuiet.back', {
+                  moved: size(usage.evidence.gbMoved),
+                  tier: tierName(t, bringsBack),
+                  monthly: currency(bringsBack.monthlyCents, 'EUR'),
+                })}
+              </p>
+            </>
           ) : capped ? (
             usage.billed.beyond.map((why) => (
               <p key={why} className="text-sm text-gray-600">
@@ -738,6 +762,10 @@ const TierPanel: React.FC<{ usage: UsageResponse }> = ({ usage }) => {
         /* Past the end of the published table. Not an error, and it
            must not render as one: it is the site's own ending. */
         <p className="text-sm text-gray-600">{t('billing.tierBeyondTable')}</p>
+      )}
+      {/* How paying stops: the page has no cancel, and this is what stops a bill. */}
+      {billsAPaidPlan && !usage.billed.picked && (
+        <p className="mt-2 text-sm text-gray-600">{t('billing.howPayingStops')}</p>
       )}
       <div className="space-y-2 mt-2 pt-2 border-t">
         <div className="flex justify-between text-sm">

@@ -788,20 +788,56 @@ describe('the tier the month has earned so far (0109 T4, surfaced)', () => {
     expect(after.evidence).toEqual({ peak_paths: 15, gb_moved: 100 });
   });
 
-  it('lets the data axis decide when it is the higher one', async () => {
+  it('leaves the data out of a month in which nothing ran: the floor ends with the last path (0189 T21)', async () => {
     caller = OPERATOR;
     const res = await get(`/api/support/tenants/${TENANT_B}`);
     expect(res.status).toBe(200);
     const usage = res.body.usage as Record<string, unknown>;
-    // 800 GB clears Small's 500 → Medium, with zero paths anywhere: the
-    // floor ADR-0014 promises ("the size of what you moved sets a floor").
-    expect((usage.tier as Record<string, unknown>).id).toBe('medium');
-    expect(usage.decided_by).toBe('data');
+    // 800 GB, and zero paths anywhere. This case held Medium until 2026-12-29,
+    // as *"the floor ADR-0014 promises"*. The decision ends that floor *"when
+    // the last path ends"*, and the owner chose the decision's rule (workplan
+    // 0189 T21, F30): a month in which nothing ran used nothing. The meter
+    // still shows, so the operator sees what counts again with the next path.
+    expect((usage.tier as Record<string, unknown>).id).toBe('free');
+    expect(usage.decided_by).toBe('both');
     expect(usage.evidence).toEqual({ peak_paths: 0, gb_moved: 800 });
     expect(usage.recorded_peak_paths).toBe(0);
     expect(usage.recorded_peak_at).toBeNull();
     expect(usage.paths_now).toBe(0);
     expect(usage.paths_by_state).toEqual({});
+  });
+
+  it('lets the data axis decide when it is the higher one, in a month with a path', async () => {
+    // One path ran earlier this month, and none is held now: the month's mark
+    // keeps the floor for the month. 800 GB clears Small's 500, so Medium.
+    const conn = await driver.acquire();
+    try {
+      await conn.query(
+        `INSERT INTO occupancy_peak (tenant_id, month, peak_paths, peak_at)
+         VALUES ($1, date_trunc('month', now())::date, 1, TIMESTAMPTZ '2026-08-12T10:00:00Z')`,
+        [TENANT_B],
+      );
+    } finally {
+      await conn.release();
+    }
+    try {
+      caller = OPERATOR;
+      const res = await get(`/api/support/tenants/${TENANT_B}`);
+      expect(res.status).toBe(200);
+      const usage = res.body.usage as Record<string, unknown>;
+      expect((usage.tier as Record<string, unknown>).id).toBe('medium');
+      expect(usage.decided_by).toBe('data');
+      expect(usage.evidence).toEqual({ peak_paths: 1, gb_moved: 800 });
+      expect(usage.recorded_peak_paths).toBe(1);
+      expect(usage.paths_now).toBe(0);
+    } finally {
+      const again = await driver.acquire();
+      try {
+        await again.query('DELETE FROM occupancy_peak WHERE tenant_id = $1', [TENANT_B]);
+      } finally {
+        await again.release();
+      }
+    }
   });
 
   it('adds numbers to the body, never words about what is moving', async () => {

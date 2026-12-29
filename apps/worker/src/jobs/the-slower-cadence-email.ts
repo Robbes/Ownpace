@@ -40,7 +40,7 @@
 import { and, eq, notInArray, sql } from 'drizzle-orm';
 import type { PgDatabase } from '@openmig/ledger';
 import { migrationCadenceSaid } from '@openmig/managed/schema-managed';
-import { billedTierNow, FREE_PASS_EVERY_MINUTES, holdsAtCeiling, leastMinutesBetweenPasses } from '@openmig/managed';
+import { paceTierNow, FREE_PASS_EVERY_MINUTES, holdsAtCeiling, leastMinutesBetweenPasses } from '@openmig/managed';
 import { automaticSince, automaticStep } from '@openmig/orchestration/sync-due';
 import {
   PASS_RUNNING_STATES,
@@ -141,7 +141,7 @@ export async function claimSlowerSteps(
   // 1. Free's pace, outside the alpha, by the tier the month bills.
   if (
     holdsAtCeiling(stage) &&
-    leastMinutesBetweenPasses(await billedTierNow(db, tenantId as TenantId, now), stage) >= FREE_PASS_EVERY_MINUTES
+    leastMinutesBetweenPasses(await paceTierNow(db, tenantId as TenantId, now), stage) >= FREE_PASS_EVERY_MINUTES
   ) {
     return { kind: 'free_pace', cleared: await clearAll() };
   }

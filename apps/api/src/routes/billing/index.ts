@@ -29,6 +29,7 @@ import {
   PgDataAllowanceStore,
   allowanceOf,
   billedTierOf,
+  tierAPathBringsBack,
   breakEvenOf,
   decidePathsYes,
   decidePick,
@@ -311,6 +312,9 @@ router.get('/usage', authenticate, requireBillingRead, async (req: Authenticated
     const allowance = allowanceOf(grants, room);
     const picked = pickedFloorOf(picks, new Date()).now;
     const billed = billedTierOf(tier, allowance, evidence.peakPaths, evidence.gbMoved, picked);
+    // The data floor ended with the last path (ADR-0014; workplan 0189 T21):
+    // what the month bills again once a migration runs, said before it does.
+    const bringsBack = tierAPathBringsBack({ tier, decidedBy, evidence }, allowance, picked);
     const tierBody = (t: NonNullable<typeof tier>) => ({
       id: t.id,
       name: t.name,
@@ -346,6 +350,10 @@ router.get('/usage', authenticate, requireBillingRead, async (req: Authenticated
       // What the month bills, and why, when what was used is past it, or the
       // pick is above what was used.
       billed: { tier: tierBody(billed.tier), beyond: billed.beyond, picked: billed.picked },
+      // Nothing ran this month, so what was copied before does not count now.
+      // The tier the month bills again once a migration starts; null where a
+      // start changes nothing on the data's account (0189 T21).
+      aPathBringsBack: bringsBack ? tierBody(bringsBack) : null,
       // The data ceiling the data counts against, and the bands bought.
       ceilingGb: allowance.ceilingGb,
       topUps: allowance.topUps,
@@ -599,13 +607,21 @@ function pathsTier(t: ManagedTier) {
   return { id: t.id, name: t.name, paths: t.paths, monthlyEur: monthlyEur(t) };
 }
 
-/** The question at *Start*, as the page asks it (workplan 0109 T6, the path axis). */
-function pathsBody(f: PathsForecast, holds: boolean) {
+/**
+ * The question at *Start*, as the page asks it (workplan 0109 T6, the path
+ * axis). `bringsBack` is the tier the month bills again because a migration
+ * runs in it, with the data it counts again for (0189 T21): the floor's
+ * return, announced before the press. Null where this start takes no slot,
+ * or changes nothing on the data's account.
+ */
+function pathsBody(f: PathsForecast, holds: boolean, bringsBack: { tier: ManagedTier; gbCounted: number } | null) {
   return {
     holds,
     tier: pathsTier(f.tier),
     held: f.held,
     after: f.after,
+    aPathBringsBack:
+      bringsBack && f.after > f.held ? { ...pathsTier(bringsBack.tier), gbCounted: bringsBack.gbCounted } : null,
     past: f.past !== null,
     // The smallest tier that runs them all; null past Large, the last plan ("talk to us").
     needs: f.past?.needs ? pathsTier(f.past.needs) : null,
@@ -639,10 +655,14 @@ router.get('/paths', authenticate, requireBillingRead, async (req: Authenticated
       const message = 'Say which migrations Start would start: up to fifty ids, separated by commas.';
       return void writeRefusal(res, 400, { error: 'invalid_starting', message });
     }
-    const forecast = await withTenantDb(tenantId, getSharedPool(), (db) =>
-      readPathsForecast(db, asTenantId(tenantId), starting.data),
-    );
-    res.json(pathsBody(forecast, holdsAtCeiling(process.env.OWNPACE_STAGE)));
+    const { forecast, bringsBack } = await withTenantDb(tenantId, getSharedPool(), async (db) => {
+      const forecast = await readPathsForecast(db, asTenantId(tenantId), starting.data);
+      // What the month bills now, read as the Billing page reads it, and what a path brings back.
+      const now = await readBilledNow(db, asTenantId(tenantId), new Date());
+      const tier = tierAPathBringsBack(now.measured, now.allowance, now.floor.now);
+      return { forecast, bringsBack: tier ? { tier, gbCounted: now.measured.evidence.gbMoved } : null };
+    });
+    res.json(pathsBody(forecast, holdsAtCeiling(process.env.OWNPACE_STAGE), bringsBack));
   } catch (error) {
     serverFault(res, 'paths_failed', 'reading how many may run at the same time', error);
   }

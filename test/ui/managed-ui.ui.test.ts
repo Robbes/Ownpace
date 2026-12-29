@@ -9232,6 +9232,71 @@ describe("the Alpha's build on a phone, in Dutch (0145 T8 (a))", () => {
     }
   });
 
+  // A MONTH IN WHICH NO MIGRATION RUNS COSTS NOTHING (ADR-0014: the data floor
+  // is *"ended when the last path ends"*; workplan 0189 T21, F30). After the
+  // Alpha, on a phone, in Dutch: an organisation that copied 200 GB, said yes
+  // to Small and finished. The page says the month costs nothing, and what
+  // the next migration brings back, before it happens.
+  it('Billing says that a month in which nothing ran costs nothing, and what the next migration brings back (0189 T21)', async () => {
+    const free = { id: 'free', name: 'Free', paths: 12, dataGb: 150, monthlyCents: 0, annualCents: 0 };
+    const small = { id: 'small', name: 'Small', paths: 24, dataGb: 500, monthlyCents: 500, annualCents: 3000 };
+    const quiet = {
+      ...(BILLING_ANSWERS['GET /api/billing/usage'] as object),
+      tier: free,
+      decidedBy: 'both',
+      evidence: { peakPaths: 0, peakAt: null, gbMoved: 200 },
+      billed: { tier: free, beyond: [] },
+      aPathBringsBack: small,
+      ceilingGb: 500,
+      holds: true,
+    };
+    const added: Record<string, unknown> = { ...BILLING_ANSWERS, 'GET /api/billing/usage': quiet };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open('/billing', { locale: 'nl', phone: true });
+      const page = l.page;
+      const panel = page.getByRole('heading', { level: 3, name: 'Wat deze maand kost' }).locator('xpath=..'); // billing.monthBills
+      await panel.getByText('Gratis', { exact: true }).waitFor({ timeout: 15_000 });
+      await l.settled();
+      const said = (await panel.innerText()).replace(/\u00a0/g, ' ');
+      expect(said).toContain('Deze maand liep er geen migratie, dus deze maand kost niets.'); // billing.tierQuiet
+      // billing.tierQuiet.back
+      expect(said).toContain(
+        'De 200 GB die eerder is gekopieerd, telt weer mee zodra een migratie start. De maand kost dan Klein, € 5,00 per maand.',
+      );
+      // And nothing about how paying stops: this month bills nothing.
+      expect(said).not.toContain('Het betalen stopt');
+      await expectItFitsAPhone(page, 'Billing in a month in which nothing ran');
+
+      // A month that bills a paid plan says how paying stops.
+      FIXTURES['GET /api/billing/usage'] = {
+        ...quiet,
+        tier: small,
+        decidedBy: 'data',
+        evidence: { peakPaths: 1, peakAt: '2026-12-12', gbMoved: 200 },
+        billed: { tier: small, beyond: [] },
+        aPathBringsBack: null,
+      };
+      const paid = await open('/billing', { locale: 'nl', phone: true });
+      const paidPanel = paid.page.getByRole('heading', { level: 3, name: 'Wat deze maand kost' }).locator('xpath=..');
+      await paidPanel.getByText('Klein', { exact: true }).waitFor({ timeout: 15_000 });
+      await paid.settled();
+      // billing.howPayingStops
+      expect((await paidPanel.innerText()).replace(/\u00a0/g, ' ')).toContain(
+        'Het betalen stopt als uw migraties zijn afgerond. Een maand waarin er geen loopt, kost niets. Een gepauzeerde migratie telt nog mee.',
+      );
+      await expectItFitsAPhone(paid.page, 'Billing in a month that bills a paid plan');
+      expect(apiMisses.slice(missesBefore), 'Billing called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Billing in a month in which nothing ran, on a phone');
+      expectClean(paid, 'Billing in a month that bills a paid plan, on a phone');
+      await page.close();
+      await paid.page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+
   it("Start a migration's accounts fit a phone with the Alpha's Google line above the Google card", async () => {
     const { added } = startFlowFixtures();
     Object.assign(FIXTURES, added);
