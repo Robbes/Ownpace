@@ -4,7 +4,7 @@ Ownpace should work for everyone who uses it, also with a screen reader, with a 
 at high magnification or on a phone. This page says how far we are, what we know does not work
 well yet, and how to tell us when something stands in your way.
 
-**Last reviewed:** 2026-12-23
+**Last reviewed:** 2026-12-29
 
 ## What this statement covers {#scope}
 
@@ -67,8 +67,24 @@ we checked again it found no serious or critical problems on the pages it read.
 
 ## Known gaps {#gaps}
 
-We know of no problem that we have not fixed yet. If you run into one, please
-[tell us](#contact).
+These are the problems we know of and have not fixed yet.
+
+- **The menu of this website on a phone does not close with the Escape key.** Press *Menu* again
+  to close it.
+- **A link made for one migration opens a page with smaller text.** Most links are made for a
+  person, and open the larger pages described above. A link made for a single migration opens
+  an older page. Its sentences are 14 pixels, one line is 12, and its button is 40 pixels high.
+- **A report in Dutch has one line in English.** A report names the screen at Google where you
+  remove our access. It uses the name Google gives that screen in English, *Third-party apps
+  with account access*. A screen reader reads it in a Dutch voice.
+- **On a narrow phone, one table in a person's report is wider than the screen.** At 320 pixels
+  wide the table of the check is 24 pixels too wide, and scrolls sideways inside its box. From
+  344 pixels it fits.
+- **With the text at twice its size on a phone, some screens of the app scroll sideways.** The
+  pages our tests open fit a width of 320 pixels, which is what WCAG asks. A phone with its text
+  at 200% has room for a page about 195 pixels wide. The app does not fit that.
+
+If you run into another, please [tell us](#contact).
 
 ## What we have not checked yet {#not-checked}
 

@@ -4,7 +4,7 @@ Ownpace moet werken voor iedereen die het gebruikt, ook met een schermlezer, all
 toetsenbord, met sterke vergroting of op een telefoon. Op deze pagina leest u hoe ver we zijn,
 wat nog niet goed werkt, en hoe u ons laat weten dat iets u in de weg zit.
 
-**Laatst nagekeken:** 2026-12-23
+**Laatst nagekeken:** 2026-12-29
 
 ## Waar deze verklaring over gaat {#reikwijdte}
 
@@ -71,8 +71,27 @@ controle daarna vond hij geen ernstige of kritieke problemen meer op de pagina's
 
 ## Bekende tekortkomingen {#tekortkomingen}
 
-We kennen geen probleem dat we nog niet hebben verholpen. Loopt u er toch tegenaan?
-[Laat het ons weten](#melden).
+Dit zijn de problemen die we kennen en nog niet hebben verholpen.
+
+- **Het menu van deze website op een telefoon sluit niet met de Escape-toets.** Druk nog een
+  keer op *Menu* om het te sluiten.
+- **Een link voor één migratie opent een pagina met kleinere tekst.** De meeste links worden
+  voor een persoon gemaakt, en openen de grotere pagina's die hierboven staan. Een link voor
+  een enkele migratie opent een oudere pagina. De zinnen zijn daar 14 pixels groot, één regel
+  is 12, en de knop is 40 pixels hoog.
+- **Een rapport in het Nederlands heeft één regel in het Engels.** Een rapport noemt het scherm
+  bij Google waar u onze toegang verwijdert. Het gebruikt de naam die Google dat scherm in het
+  Engels geeft, *Third-party apps with account access*. Een schermlezer leest die met een
+  Nederlandse stem voor.
+- **Op een smalle telefoon is één tabel in het rapport van een persoon breder dan het scherm.**
+  Op 320 pixels breed is de tabel van de verificatie 24 pixels te breed, en schuift hij
+  zijwaarts in zijn vak. Vanaf 344 pixels past hij.
+- **Met de tekst twee keer zo groot op een telefoon schuiven sommige schermen van de app
+  zijwaarts.** De pagina's die onze tests openen, passen op 320 pixels breed. Dat is wat WCAG
+  vraagt. Een telefoon met de tekst op 200% heeft ruimte voor een pagina van ongeveer 195 pixels
+  breed. Daar past de app niet op.
+
+Loopt u tegen iets anders aan? [Laat het ons weten](#melden).
 
 ## Wat we nog niet hebben nagekeken {#niet-nagekeken}
 
