@@ -123,6 +123,13 @@ export const en = {
   'hub.noId': 'No mapping id in the address.',
   'hub.detailError': "Could not read this migration's details.",
   'hub.detailError.retry': 'Try again',
+  // A MIGRATION THAT IS NOT HERE (workplan 0189 T16, finding F33). The page
+  // said *Could not read this migration's details. Try again* for it, and
+  // went on offering its report and its seven steps. There is nothing to try
+  // again, so it says what is so, that nothing was changed, and the way back.
+  'hub.notHere':
+    'This migration is not here. It may have been deleted, or it belongs to another organisation. Nothing was changed.',
+  'hub.notHere.back': 'Back to Migrations',
   // One sentence for a source and a destination alike (the owner, 2026-11-25:
   // "Ok"): a destination is written to, never read, so "nothing reads" was
   // the wrong verb for one.
@@ -699,6 +706,9 @@ export const nl: Record<keyof typeof en, string> = {
   'hub.detailError':
     'De details van deze migratie konden niet worden gelezen.',
   'hub.detailError.retry': 'Opnieuw proberen',
+  'hub.notHere':
+    'Deze migratie staat hier niet. Misschien is die verwijderd, of hoort die bij een andere organisatie. Er is niets veranderd.',
+  'hub.notHere.back': 'Terug naar Migraties',
   'hub.grantWithdrawn':
     'De persoon van wie het account is, heeft op {date} de toegang ingetrokken, dus deze migratie kopieert niets meer.',
   'hub.grantWithdrawn.next':
