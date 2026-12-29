@@ -687,3 +687,44 @@ describe('a refused *Remove the old copy*, in the reader’s language', () => {
     expect(await screen.findByText(EDITED)).toBeInTheDocument();
   });
 });
+
+/**
+ * A ROW'S ANSWER IS SAID, AND FOCUS STAYS IN THE LIST (workplan 0189 T17,
+ * finding F35). The shared part is held in `queues/primitives.unit.test.tsx`.
+ * Here: that this page's rows are wired to it.
+ */
+describe('a row’s answer is said, and focus stays in the list (0189 T17, F35)', () => {
+  const NAMED = { ...MOVE, naturalKeyHash: 'h-m2', displayName: 'Offerte dakgoot' };
+  const KEPT = 'Choice recorded. The copy stays where it is in the new account.';
+
+  it('names a row’s buttons after its item: its name, or where it was for one without', async () => {
+    fetchMovesMock.mockResolvedValue(queue({ open: [MOVE, NAMED] }));
+    renderScreen();
+
+    expect(within(await screen.findByRole('group', { name: 'INBOX/Projects' })).getByRole('button', { name: 'Leave it where it is' })).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: 'Offerte dakgoot' })).getByRole('button', { name: 'Leave it where it is' })).toBeInTheDocument();
+  });
+
+  it('after *Leave it where it is*, says what it did in the row’s line and moves focus to the next row’s buttons', async () => {
+    fetchMovesMock.mockResolvedValue(queue({ open: [MOVE, NAMED] }));
+    // The list is read again after the answer, and that read takes its time, as a door's does.
+    let reread: (list: MovesResponse) => void = () => undefined;
+    keepMoveMock.mockImplementation(async () => {
+      fetchMovesMock.mockReturnValue(new Promise((resolve) => (reread = resolve)));
+      return { status: 'ok', action: 'keep', naturalKeyHash: 'h-m1', effect: KEPT };
+    });
+    renderScreen();
+
+    const keep = within(await screen.findByRole('group', { name: 'INBOX/Projects' })).getByRole('button', { name: 'Leave it where it is' });
+    keep.focus();
+    fireEvent.click(keep);
+    const line = await screen.findByRole('status');
+    await waitFor(() => expect(line).toHaveTextContent(KEPT));
+    const next = screen.getByRole('group', { name: 'Offerte dakgoot' });
+    await waitFor(() => expect(next).toHaveFocus());
+    // Read again, the row is under *Already decided*, and focus is where it was.
+    reread(queue({ open: [NAMED], acknowledged: [{ ...MOVE, decided: 'kept' as const }] }));
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'INBOX/Projects' })).toBeNull());
+    expect(next).toHaveFocus();
+  });
+});

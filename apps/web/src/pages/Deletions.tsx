@@ -60,6 +60,7 @@ import {
   ReceiptStatus,
   Refused,
   Resolved,
+  RowAnswer,
   ServedEffect,
   fileAt,
   servedOf,
@@ -153,23 +154,28 @@ const Row: React.FC<{
         wraps, instead of shrinking to a letter (the UX sweep, 2026-10-17). */}
     <WhichItem domain={d.domain} displayName={d.displayName} collection={d.collection} />
     <HashChip hash={d.naturalKeyHash} />
-    <div className="flex items-center gap-2 ml-auto">
-      {outcome?.state === 'done' ? (
-        <ServedEffect served={outcome.served} />
-      ) : outcome?.state === 'refused' ? (
-        <Refused text={outcome.text} />
-      ) : outcome?.state === 'receipt' ? (
-        <DeletionReceipt receipt={outcome.receipt} />
-      ) : outcome?.state === 'waiting' ? (
-        <WaitingItsTurn />
-      ) : outcome?.state === 'unknown' ? (
-        <NotKnown text={outcome.text} />
-      ) : d.decided ? (
-        <Decided decided={d.decided} />
-      ) : (
-        actions
-      )}
-    </div>
+    {/* What a press did is said and keeps focus in the list (0189 T17, F35).
+        A removal that was done takes the row off the list, as a keep does. */}
+    <RowAnswer
+      about={d.displayName ?? d.collection}
+      said={
+        outcome?.state === 'done' ? (
+          <ServedEffect served={outcome.served} />
+        ) : outcome?.state === 'refused' ? (
+          <Refused text={outcome.text} />
+        ) : outcome?.state === 'receipt' ? (
+          <DeletionReceipt receipt={outcome.receipt} />
+        ) : outcome?.state === 'waiting' ? (
+          <WaitingItsTurn />
+        ) : outcome?.state === 'unknown' ? (
+          <NotKnown text={outcome.text} />
+        ) : null
+      }
+      leaves={outcome?.state === 'done' || (outcome?.state === 'receipt' && outcome.receipt.state === 'applied')}
+      decided={d.decided ? <Decided decided={d.decided} /> : undefined}
+    >
+      {actions}
+    </RowAnswer>
   </ItemRow>
 );
 
@@ -232,19 +238,26 @@ const EarlierRow: React.FC<{
       </span>
       <WhichItem domain={e.domain} displayName={e.displayName} collection={e.collection} />
       <HashChip hash={e.naturalKeyHash} />
-      <div className="flex items-center gap-2 ml-auto">
-        {outcome?.state === 'done' ? (
-          <ServedEffect served={outcome.served} />
-        ) : outcome?.state === 'refused' ? (
-          <Refused text={outcome.text} />
-        ) : e.acknowledgedAt !== undefined ? (
-          // Kept is the only answer an earlier export has: nothing removes
-          // one for you (the owner, 2026-09-23).
-          <Resolved effect={t('deletions.decided.kept')} />
-        ) : (
-          actions
-        )}
-      </div>
+      <RowAnswer
+        about={e.displayName ?? e.collection}
+        said={
+          outcome?.state === 'done' ? (
+            <ServedEffect served={outcome.served} />
+          ) : outcome?.state === 'refused' ? (
+            <Refused text={outcome.text} />
+          ) : null
+        }
+        leaves={outcome?.state === 'done'}
+        decided={
+          e.acknowledgedAt !== undefined ? (
+            // Kept is the only answer an earlier export has: nothing removes
+            // one for you (the owner, 2026-09-23).
+            <Resolved effect={t('deletions.decided.kept')} />
+          ) : undefined
+        }
+      >
+        {actions}
+      </RowAnswer>
     </ItemRow>
   );
 };

@@ -10,13 +10,26 @@
  * renamed in one place would leave the fold sending people to a button that
  * is not on the screen. Held here in both languages.
  */
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import React from 'react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { confirmGuard } from './confirm-guard.ts';
 import { QUEUE_EFFECTS, QUEUE_GUIDANCE, decisionEffectFields, type GuidedQueue } from '@openmig/shared';
 import { LocaleProvider, useLocale } from '../../i18n/index.tsx';
 import { LOCALES, STRINGS } from '../../i18n/strings.ts';
-import { CONFIRM_GUARD_MS, ConfirmButton, EvidenceBadge, GuidancePanel, ServedEffect } from './primitives.tsx';
+import {
+  ActionButton,
+  CONFIRM_GUARD_MS,
+  ConfirmButton,
+  EvidenceBadge,
+  GuidancePanel,
+  ItemRow,
+  QueueSection,
+  Refused,
+  Resolved,
+  RowAnswer,
+  ServedEffect,
+} from './primitives.tsx';
 
 type Key = keyof (typeof STRINGS)['en'];
 
@@ -296,5 +309,291 @@ describe('the two presses are two decisions', () => {
     expect(said()).toHaveTextContent('Confirm delete');
     fireEvent.keyDown(button(), { key: 'Escape' });
     expect(said()).toHaveTextContent('');
+  });
+});
+
+/**
+ * A ROW'S ANSWER IS SAID, AND FOCUS STAYS IN THE LIST (workplan 0189 T17,
+ * finding F35). A press on a row took its own buttons away and drew what it
+ * did in their place. Focus was on a button that went, so it fell to the top
+ * of the page, and what the press did was plain text that no screen reader
+ * said. Somebody who works through twenty rows with a keyboard started from
+ * the top of the page twenty times.
+ *
+ * Where the buttons stand there is a line, empty until a press is answered, so
+ * that what is put in it is said. An answer that takes the row off the list
+ * moves focus on to the next row's buttons, which are a group named after
+ * their item: a group and not a button, so a key held down answers nothing.
+ * An answer that keeps the row, a refusal, takes focus itself. And a button
+ * that is working is not `disabled`, which would take focus from it.
+ */
+describe('a row’s answer is said, and focus stays in the list (0189 T17, F35)', () => {
+  type Answer = { readonly said: string; readonly leaves: boolean };
+  /** The harness answers a row when the test says so, as a door does: later. */
+  let answer: (row: string, how: Answer) => void = () => undefined;
+  let reread: () => void = () => undefined;
+
+  const List: React.FC<{ rows: readonly string[] }> = ({ rows }) => {
+    const [answers, setAnswers] = React.useState<Record<string, Answer>>({});
+    const [working, setWorking] = React.useState<readonly string[]>([]);
+    const [gone, setGone] = React.useState<readonly string[]>([]);
+    answer = (row, how) => {
+      setWorking((w) => w.filter((r) => r !== row));
+      setAnswers((a) => ({ ...a, [row]: how }));
+    };
+    // The list read again: a row whose answer takes it off the list is gone.
+    reread = () => setGone(rows.filter((r) => answers[r]?.leaves));
+    const left = rows.filter((r) => !gone.includes(r));
+    return (
+      <>
+        <button type="button">Elsewhere</button>
+        <QueueSection title="Confirmed deletions" count={left.length} empty="None left.">
+          {left.map((row) => {
+            const a = answers[row];
+            return (
+              <ItemRow key={row}>
+                <span>{row}</span>
+                <RowAnswer
+                  about={row}
+                  said={a ? a.leaves ? <Resolved effect={a.said} /> : <Refused text={a.said} /> : null}
+                  leaves={a?.leaves ?? false}
+                >
+                  <ActionButton pending={working.includes(row)} onClick={() => setWorking((w) => [...w, row])}>
+                    Keep our copy
+                  </ActionButton>
+                </RowAnswer>
+              </ItemRow>
+            );
+          })}
+        </QueueSection>
+      </>
+    );
+  };
+
+  const buttonsOf = (row: string) => screen.getByRole('group', { name: row });
+  const press = (row: string) => {
+    const button = within(buttonsOf(row)).getByRole('button', { name: 'Keep our copy' });
+    button.focus();
+    fireEvent.click(button);
+    return button;
+  };
+  const KEPT: Answer = { said: 'Our copy stays in the new account.', leaves: true };
+  const REFUSED: Answer = { said: 'The provider refused: the folder is read-only.', leaves: false };
+
+  it('names a row’s buttons after its item, so that a screen reader says which row they are of', () => {
+    render(<List rows={['Factuur maart', 'Factuur april']} />);
+    expect(within(buttonsOf('Factuur maart')).getByRole('button', { name: 'Keep our copy' })).toBeInTheDocument();
+    expect(within(buttonsOf('Factuur april')).getByRole('button', { name: 'Keep our copy' })).toBeInTheDocument();
+  });
+
+  it('says what a press did in a line that was there before, empty, and is a status line from the press on', () => {
+    render(<List rows={['Factuur maart', 'Factuur april']} />);
+    // Nothing is a status line before a press: a page of rows is not a page of announcements.
+    expect(screen.queryAllByRole('status')).toHaveLength(0);
+    press('Factuur maart');
+    // Working: the row's line is one now, still empty, before the answer comes.
+    const line = screen.getByRole('status');
+    expect(line).toBeEmptyDOMElement();
+    act(() => answer('Factuur maart', KEPT));
+    // The same line, now with what the press did: a change in it is what is said.
+    expect(screen.getByRole('status')).toBe(line);
+    expect(line).toHaveTextContent(KEPT.said);
+    // And the buttons are gone, as before.
+    expect(screen.queryByRole('group', { name: 'Factuur maart' })).toBeNull();
+  });
+
+  it('says nothing by itself for a row that a press for all rows answered', () => {
+    render(<List rows={['Factuur maart', 'Factuur april']} />);
+    act(() => {
+      answer('Factuur maart', KEPT);
+      answer('Factuur april', KEPT);
+    });
+    // Drawn, and no status line: that run says its own, once, for all of them.
+    expect(screen.getAllByText(KEPT.said)).toHaveLength(2);
+    expect(screen.queryAllByRole('status')).toHaveLength(0);
+  });
+
+  it('keeps a working button in focus, and a second press does nothing', () => {
+    const pressed = vi.fn();
+    render(
+      <ActionButton pending onClick={pressed}>
+        Keep our copy
+      </ActionButton>,
+    );
+    const button = screen.getByRole('button', { name: 'Keep our copy' });
+    // Not `disabled`: a browser takes focus from a button that is.
+    expect(button).toBeEnabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    button.focus();
+    fireEvent.click(button);
+    expect(pressed).not.toHaveBeenCalled();
+    expect(button).toHaveFocus();
+  });
+
+  it('keeps a working button that asks twice in focus too', () => {
+    const pressed = vi.fn();
+    render(<ConfirmButton pending onClick={pressed} label="Delete it here too" armedLabel="Confirm delete" />);
+    const button = screen.getByRole('button', { name: 'Delete it here too' });
+    expect(button).toBeEnabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(button, { detail: 1 });
+    // Not even asked: nothing is armed while another press is on its way.
+    expect(button).toHaveTextContent('Delete it here too');
+    expect(pressed).not.toHaveBeenCalled();
+  });
+
+  it('after an answer that takes the row off the list, the next row’s buttons take focus', () => {
+    render(<List rows={['Factuur maart', 'Factuur april', 'Nieuwsbrief']} />);
+    const pressed = press('Factuur maart');
+    // Working: still there, still in focus.
+    expect(pressed).toHaveFocus();
+    act(() => answer('Factuur maart', KEPT));
+    expect(buttonsOf('Factuur april')).toHaveFocus();
+    // The group, and not a button in it: a key held down answers nothing.
+    expect(buttonsOf('Factuur april').tagName).not.toBe('BUTTON');
+    // The list is read again and the row goes: focus is where it was.
+    act(() => reread());
+    expect(screen.queryByText('Factuur maart')).toBeNull();
+    expect(buttonsOf('Factuur april')).toHaveFocus();
+  });
+
+  it('goes to the row before, where the last row was answered', () => {
+    render(<List rows={['Factuur maart', 'Factuur april', 'Nieuwsbrief']} />);
+    press('Nieuwsbrief');
+    act(() => answer('Nieuwsbrief', KEPT));
+    expect(buttonsOf('Factuur april')).toHaveFocus();
+  });
+
+  it('skips a row that has no buttons left', () => {
+    render(<List rows={['Factuur maart', 'Factuur april', 'Nieuwsbrief']} />);
+    press('Factuur april');
+    act(() => answer('Factuur april', REFUSED));
+    press('Factuur maart');
+    act(() => answer('Factuur maart', KEPT));
+    expect(buttonsOf('Nieuwsbrief')).toHaveFocus();
+  });
+
+  it('goes to the list’s heading, where no row has buttons left', () => {
+    render(<List rows={['Factuur maart']} />);
+    press('Factuur maart');
+    act(() => answer('Factuur maart', KEPT));
+    expect(screen.getByRole('heading', { name: /Confirmed deletions/ })).toHaveFocus();
+    // And stays there when the row goes and the list says that it is empty.
+    act(() => reread());
+    expect(screen.getByText('None left.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Confirmed deletions/ })).toHaveFocus();
+  });
+
+  it('after an answer that keeps the row, a refusal, the line itself takes focus', () => {
+    render(<List rows={['Factuur maart', 'Factuur april']} />);
+    press('Factuur maart');
+    act(() => answer('Factuur maart', REFUSED));
+    const line = screen.getByRole('status');
+    expect(line).toHaveTextContent(REFUSED.said);
+    expect(line).toHaveFocus();
+  });
+
+  it('a removal that was queued takes focus as it says so, and moves focus on once it is done', () => {
+    render(<List rows={['Factuur maart', 'Factuur april']} />);
+    press('Factuur maart');
+    act(() => answer('Factuur maart', { said: 'Queued. This page follows it.', leaves: false }));
+    const line = screen.getByRole('status');
+    expect(line).toHaveFocus();
+    act(() => answer('Factuur maart', { said: 'Deleted in the new account.', leaves: true }));
+    expect(line).toHaveTextContent('Deleted in the new account.');
+    expect(buttonsOf('Factuur april')).toHaveFocus();
+  });
+
+  it('a queued removal that lands after its person went on moves nothing', () => {
+    render(<List rows={['Factuur maart', 'Factuur april']} />);
+    press('Factuur maart');
+    act(() => answer('Factuur maart', { said: 'Queued. This page follows it.', leaves: false }));
+    const elsewhere = screen.getByRole('button', { name: 'Elsewhere' });
+    elsewhere.focus();
+    act(() => answer('Factuur maart', { said: 'Deleted in the new account.', leaves: true }));
+    expect(elsewhere).toHaveFocus();
+  });
+
+  // The answer and the list read again can land in one go. The row is then
+  // gone before it could say or do anything, with the press still its own.
+  it('a row that goes before its answer was drawn still hands focus on', () => {
+    const Gone: React.FC = () => {
+      const [rows, setRows] = React.useState(['Factuur maart', 'Factuur april']);
+      return (
+        <QueueSection title="Confirmed deletions" count={rows.length} empty="None left.">
+          {rows.map((row) => (
+            <ItemRow key={row}>
+              <span>{row}</span>
+              <RowAnswer about={row} said={null} leaves={false}>
+                <ActionButton onClick={() => setRows((all) => all.filter((r) => r !== row))}>Keep our copy</ActionButton>
+              </RowAnswer>
+            </ItemRow>
+          ))}
+        </QueueSection>
+      );
+    };
+    render(<Gone />);
+    press('Factuur maart');
+    expect(screen.queryByText('Factuur maart')).toBeNull();
+    expect(buttonsOf('Factuur april')).toHaveFocus();
+  });
+
+  it('a row that goes while its person is elsewhere moves nothing', () => {
+    const Gone: React.FC = () => {
+      const [rows, setRows] = React.useState(['Factuur maart', 'Factuur april']);
+      return (
+        <>
+          <button type="button" onClick={() => setRows(['Factuur april'])}>
+            Read again
+          </button>
+          <QueueSection title="Confirmed deletions" count={rows.length} empty="None left.">
+            {rows.map((row) => (
+              <ItemRow key={row}>
+                <span>{row}</span>
+                <RowAnswer about={row} said={null} leaves={false}>
+                  <ActionButton onClick={() => undefined}>Keep our copy</ActionButton>
+                </RowAnswer>
+              </ItemRow>
+            ))}
+          </QueueSection>
+        </>
+      );
+    };
+    render(<Gone />);
+    const again = screen.getByRole('button', { name: 'Read again' });
+    again.focus();
+    fireEvent.click(again);
+    expect(screen.queryByText('Factuur maart')).toBeNull();
+    expect(again).toHaveFocus();
+  });
+
+  it('takes no focus for a row that another press answered', () => {
+    render(<List rows={['Factuur maart', 'Factuur april']} />);
+    const elsewhere = screen.getByRole('button', { name: 'Elsewhere' });
+    elsewhere.focus();
+    // As *Keep all copies* does: every row answered, none of them pressed.
+    act(() => {
+      answer('Factuur maart', KEPT);
+      answer('Factuur april', KEPT);
+    });
+    expect(elsewhere).toHaveFocus();
+  });
+
+  it('takes no focus once the person has gone on to something else', () => {
+    render(<List rows={['Factuur maart', 'Factuur april']} />);
+    press('Factuur maart');
+    const elsewhere = screen.getByRole('button', { name: 'Elsewhere' });
+    elsewhere.focus();
+    act(() => answer('Factuur maart', KEPT));
+    expect(elsewhere).toHaveFocus();
+  });
+
+  // A phone, and Safari on a desk, give a pressed button no focus at all.
+  it('moves focus on for a press that gave its button no focus', () => {
+    render(<List rows={['Factuur maart', 'Factuur april']} />);
+    fireEvent.click(within(buttonsOf('Factuur maart')).getByRole('button', { name: 'Keep our copy' }));
+    expect(document.body).toHaveFocus();
+    act(() => answer('Factuur maart', KEPT));
+    expect(buttonsOf('Factuur april')).toHaveFocus();
   });
 });

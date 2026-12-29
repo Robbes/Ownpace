@@ -12,7 +12,7 @@
  * T3: each mapping section links to the hub, where the pass that failed can
  * be read (RunsPanel).
  */
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -581,5 +581,44 @@ describe('the answer for all rows is under them, and takes two presses (0189 T14
     await screen.findByText('Invoice May');
 
     expect(screen.queryByText(en['failures.stillThere'])).toBeNull();
+  });
+});
+
+/**
+ * A ROW'S ANSWER IS SAID, AND FOCUS STAYS IN THE LIST (workplan 0189 T17,
+ * finding F35). The shared part is held in `queues/primitives.unit.test.tsx`.
+ * Here: that this page's rows are wired to it.
+ */
+describe('a row’s answer is said, and focus stays in the list (0189 T17, F35)', () => {
+  const NAMED = { ...FAILURE, naturalKeyHash: 'h-2', displayName: 'Enquête zomerfeest' };
+
+  it('names a row’s buttons after its item: its name, or its folder for one without', async () => {
+    fetchFailuresMock.mockResolvedValue(queue({ needsDecision: [FAILURE, NAMED] }));
+    renderScreen();
+
+    expect(within(await screen.findByRole('group', { name: 'INBOX/Archive' })).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: 'Enquête zomerfeest' })).getByRole('button', { name: 'Migrate without it' })).toBeInTheDocument();
+  });
+
+  it('after *Try again*, says what it did in the row’s line and moves focus to the next row’s buttons', async () => {
+    fetchFailuresMock.mockResolvedValue(queue({ needsDecision: [FAILURE, NAMED] }));
+    const said = decisionEffectFields(failureEffect('retry'));
+    // The list is read again after the answer, and that read takes its time, as a door's does.
+    let reread: (list: FailuresResponse) => void = () => undefined;
+    retryFailureMock.mockImplementation(async () => {
+      fetchFailuresMock.mockReturnValue(new Promise((resolve) => (reread = resolve)));
+      return { status: 'ok', action: 'retry', naturalKeyHash: FAILURE.naturalKeyHash, ...said };
+    });
+    renderScreen();
+
+    await userEvent.click(within(await screen.findByRole('group', { name: 'INBOX/Archive' })).getByRole('button', { name: 'Try again' }));
+    const line = await screen.findByRole('status');
+    await waitFor(() => expect(line).toHaveTextContent(said.effect));
+    const next = screen.getByRole('group', { name: 'Enquête zomerfeest' });
+    await waitFor(() => expect(next).toHaveFocus());
+    // Read again, the row is among those tried again, and focus is where it was.
+    reread(queue({ needsDecision: [NAMED], retrying: [{ ...FAILURE, needsDecision: false }] }));
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'INBOX/Archive' })).toBeNull());
+    expect(next).toHaveFocus();
   });
 });

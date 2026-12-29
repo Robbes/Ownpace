@@ -205,8 +205,12 @@ export const QueueSection: React.FC<{
   after?: React.ReactNode;
   children: React.ReactNode;
 }> = ({ title, count, empty, lead, after, children }) => (
-  <div className="mb-6">
-    <h4 className="text-sm font-semibold text-gray-900 mb-2">
+  <div className="mb-6" data-queue-section>
+    {/* Takes focus when the last row with buttons was answered (`RowAnswer`). */}
+    <h4
+      tabIndex={-1}
+      className="text-sm font-semibold text-gray-900 mb-2 rounded outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+    >
       {title} <span className="text-gray-500 font-normal">({count})</span>
     </h4>
     {count > 0 && lead !== undefined && <div className="mb-2">{lead}</div>}
@@ -223,6 +227,15 @@ export const ItemRow: React.FC<{ children: React.ReactNode }> = ({ children }) =
   <li className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">{children}</li>
 );
 
+/**
+ * WORKING, AND STILL IN FOCUS (workplan 0189 T17, finding F35). A button that
+ * is `disabled` loses the focus it had, in every browser, and the person who
+ * pressed it with a keyboard is at the top of the page. So a press that is on
+ * its way is said with `aria-disabled`, drawn pale as before, and the button
+ * itself is what ignores a second press.
+ */
+const whileWorking = (pending: boolean | undefined) => (pending ? ({ 'aria-disabled': true } as const) : {});
+
 export const ActionButton: React.FC<{
   onClick: () => void;
   pending?: boolean;
@@ -230,10 +243,12 @@ export const ActionButton: React.FC<{
   children: React.ReactNode;
 }> = ({ onClick, pending, title, children }) => (
   <button
-    onClick={onClick}
-    disabled={pending}
+    onClick={() => {
+      if (!pending) onClick();
+    }}
+    {...whileWorking(pending)}
     title={title}
-    className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium rounded border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+    className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium rounded border border-gray-300 text-gray-700 hover:bg-gray-50 aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
   >
     {pending && <Loader2 className="w-3 h-3 animate-spin" />}
     {children}
@@ -324,6 +339,8 @@ export const ConfirmButton: React.FC<{
       <button
         ref={button}
         onClick={(event) => {
+          // Working: neither asked nor done again (`whileWorking`).
+          if (pending) return;
           if (!armed) {
             armedAt.current = Date.now();
             setArmed(true);
@@ -337,8 +354,8 @@ export const ConfirmButton: React.FC<{
         onKeyDown={(event) => {
           if (event.key === 'Escape' && armed) setArmed(false);
         }}
-        disabled={pending}
-        className={`inline-flex items-center gap-1 px-3 py-1 text-xs font-medium rounded border disabled:opacity-50 ${dressing}`}
+        {...whileWorking(pending)}
+        className={`inline-flex items-center gap-1 px-3 py-1 text-xs font-medium rounded border aria-disabled:opacity-50 ${dressing}`}
       >
         {pending ? (
           <Loader2 className="w-3 h-3 animate-spin" />
@@ -374,6 +391,129 @@ export const DestructiveButton: React.FC<{
  * offers none. The owner, asked whether such a press should be refused:
  * "Refuse after cutover (Recommended)".
  */
+/**
+ * WHERE A ROW'S BUTTONS STAND, AND WHAT A PRESS DID ONCE THEY ARE GONE
+ * (workplan 0189 T17, finding F35).
+ *
+ * A press on a row takes its buttons away and draws what it did in their
+ * place. Focus was on a button that went, so it fell to the top of the page,
+ * and what the press did was plain text that no screen reader said.
+ *
+ * - **The line is there from the start, empty.** A screen reader says what is
+ *   put into a line it already knew (`role="status"`), and not a line that
+ *   arrives with its words. It is a status line from the row's own press on,
+ *   which is before the answer comes. A row that *Delete all of these* or
+ *   *Keep all copies* answers says nothing by itself: that run has one line
+ *   of its own for all of them (`DeleteAllPanel`).
+ * - **An answer that takes the row off the list** (`leaves`) moves focus on:
+ *   to the next row that still has buttons, else the one before, else the
+ *   list's heading. The list is read again a moment later and the row goes,
+ *   and focus is then somewhere that stays.
+ * - **Focus goes to a row's buttons as a group, named after their item**
+ *   (`about`), and not to the first button. A key held down would otherwise
+ *   answer row after row, and some of these answers are final.
+ * - **An answer that keeps the row**, a refusal, takes focus itself: it is
+ *   what there is to read, and the row has no button left. So does a removal
+ *   that was queued. Once it is done the row leaves, and focus moves on then.
+ * - **Only for the row that was pressed, while the person is still there.** A
+ *   row answered by *Keep all copies*, or after its person went on to
+ *   something else, moves nothing.
+ */
+export const RowAnswer: React.FC<{
+  /** The row's item, by its name: what a screen reader says on reaching its buttons. */
+  about: string;
+  /** What a press did, drawn where the buttons stood. Null while they stand. */
+  said: React.ReactNode | null;
+  /** The answer takes the row off the list once the list is read again. */
+  leaves: boolean;
+  /** What stands there without a press and is not a button: a decision made earlier. */
+  decided?: React.ReactNode;
+  /** The row's buttons, or nothing for a row that offers none. */
+  children?: React.ReactNode;
+}> = ({ about, said, leaves, decided, children }) => {
+  const slot = React.useRef<HTMLDivElement>(null);
+  const line = React.useRef<HTMLSpanElement>(null);
+  /** A press was made in this row, and its person has not gone on since. */
+  const pressedHere = React.useRef(false);
+  /** A press was made in this row at all: from then on its line is one that is said. */
+  const [pressed, setPressed] = React.useState(false);
+  const answered = said !== null;
+
+  /** On to the next row that still has buttons, else the one before, else the list's heading. */
+  const handFocusOn = React.useCallback(() => {
+    const row = slot.current?.closest('li');
+    const buttonsOf = (li: Element | null | undefined) => li?.querySelector<HTMLElement>('[data-row-buttons]') ?? null;
+    let next = row?.nextElementSibling;
+    while (next && !buttonsOf(next)) next = next.nextElementSibling;
+    let before = row?.previousElementSibling;
+    while (before && !buttonsOf(before)) before = before.previousElementSibling;
+    (buttonsOf(next) ?? buttonsOf(before) ?? row?.closest('[data-queue-section]')?.querySelector<HTMLElement>('h4'))?.focus();
+  }, []);
+  /**
+   * Focus is still in this row, on its working button or on what it said. Or
+   * the press was this row's and focus is nowhere: a phone, and Safari on a
+   * desk, give a pressed button none. Focus on anything else is a person who
+   * has gone on, and nothing is taken from them.
+   */
+  const stillHere = () => {
+    const active = document.activeElement;
+    if (slot.current?.contains(active)) return true;
+    return pressedHere.current && (active === null || active === document.body);
+  };
+
+  React.useEffect(() => {
+    if (!answered) return;
+    // A removal that was queued says so first, and takes the row off the list
+    // later: then focus is on its line, and moves on from there.
+    const here = stillHere();
+    pressedHere.current = false;
+    if (!here) return;
+    if (leaves) handFocusOn();
+    else line.current?.focus();
+  }, [answered, leaves, handFocusOn]);
+
+  // The row goes with its person still on it: the answer and the list read
+  // again landed in one go, or the list was read again in between. A layout
+  // effect's ending, because the row is still in the page then, beside the
+  // rows that stay.
+  React.useLayoutEffect(
+    () => () => {
+      if (stillHere()) handFocusOn();
+    },
+    [handFocusOn],
+  );
+
+  const focusRing = 'rounded outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2';
+  return (
+    <div
+      ref={slot}
+      className="flex items-center gap-2 ml-auto"
+      onClickCapture={() => {
+        pressedHere.current = true;
+        setPressed(true);
+      }}
+    >
+      {/* Empty, it takes no room: its own gap is taken back. */}
+      <span ref={line} role={pressed ? 'status' : undefined} tabIndex={-1} className={`inline-flex empty:-mr-2 ${focusRing}`}>
+        {said}
+      </span>
+      {!answered &&
+        (decided ??
+          (children !== undefined && children !== null && children !== false && (
+            <span
+              data-row-buttons
+              role="group"
+              aria-label={about}
+              tabIndex={-1}
+              className={`inline-flex items-center gap-2 ${focusRing}`}
+            >
+              {children}
+            </span>
+          )))}
+    </div>
+  );
+};
+
 export const AfterCutoverNote: React.FC<{ withheld: readonly { domain: string }[] }> = ({ withheld }) => {
   const t = useT();
   const dataTypes = [...new Set(withheld.map((row) => row.domain))];

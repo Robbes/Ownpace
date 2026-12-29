@@ -109,6 +109,7 @@ import {
   FAILURE_GUIDANCE,
   MOVES_MEANING,
   MOVE_GUIDANCE,
+  QUEUE_EFFECTS,
   buildDomainStatusReports,
 } from '../../packages/shared/src/operating-contract.ts';
 import { unreadCollectionsNote } from '../../packages/shared/src/unread-collections.ts';
@@ -9452,6 +9453,105 @@ describe('Deletions and Failures, rows first, on a phone, in Dutch (0189 T14, F1
     } finally {
       delete FIXTURES[QUEUE];
       delete FIXTURES[FLAG];
+    }
+  });
+
+  /**
+   * A ROW'S ANSWER IS SAID, AND FOCUS STAYS IN THE LIST (workplan 0189 T17,
+   * finding F35). A press on a row took its buttons away and drew what it did
+   * in their place. Focus was on a button that went, so it fell to the top of
+   * the page, and somebody who works through a list with a keyboard started
+   * from the top after every row. Here a keyboard keeps a copy: the row's own
+   * line says what the press did, and focus is on the next row's buttons,
+   * which a screen reader names after their item. It is still there once the
+   * list was read again and the row went down the page.
+   */
+  it('Deletions, with a keyboard: a keep says what it did, and focus goes on to the next row (0189 T17, F35)', async () => {
+    const QUEUE = `GET /api/migrations/${MAPPING}/deletions`;
+    const FLAG = `GET /api/migrations/${MAPPING}/apply-deletions`;
+    const [march, april] = [row('a'.repeat(64), 'Factuur maart'), row('b'.repeat(64), 'Factuur april')];
+    const KEEP = `POST /api/migrations/${MAPPING}/deletions/${march.naturalKeyHash}/keep`;
+    const list = (confirmed: unknown[], acknowledged: unknown[]) => ({
+      [MAPPING]: {
+        migrationStatus: 'active',
+        afterCutover: [],
+        confirmed,
+        watching: [],
+        acknowledged,
+        whatThisMeans: DELETIONS_MEANING,
+        howToResolve: DELETION_GUIDANCE,
+        earlierExports: { waiting: [], kept: [] },
+      },
+    });
+    FIXTURES[QUEUE] = list([march, april], []);
+    FIXTURES[FLAG] = { autoApplyRelocations: false, source: 'mapping' };
+    // The door's own answer, in both languages. From then on the list is read without the row.
+    FIXTURES[KEEP] = new FromBody(() => {
+      FIXTURES[QUEUE] = list([april], [{ ...march, decided: 'kept' }]);
+      return new Answer(200, {}, {
+        status: 'ok',
+        action: 'keep',
+        naturalKeyHash: march.naturalKeyHash,
+        effect: QUEUE_EFFECTS.deletionKept.en,
+        effectNl: QUEUE_EFFECTS.deletionKept.nl,
+      });
+    });
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open(`/mappings/${MAPPING}/deletions`, { locale: 'nl' });
+      const { page } = l;
+      const hasFocus = (it: Locator) => expect.poll(() => it.evaluate((el) => el === document.activeElement), { timeout: 5_000 });
+      // A row's buttons are a group named after its item.
+      const buttonsOf = (item: string) => page.getByRole('group', { name: item, exact: true });
+      const keep = buttonsOf('Factuur maart').getByRole('button', { name: 'Behoud de kopie', exact: true }); // deletions.keep
+      await keep.waitFor({ timeout: 15_000 });
+      // A row's line is a status line from its own press on, and not before: a page of rows is not a page of announcements.
+      const said = page.getByRole('listitem').getByRole('status');
+      expect(await said.count(), 'a row is a status line before anybody pressed').toBe(0);
+
+      // The list is read again after the answer. Held back here, so that the page between the two is looked at.
+      let readAgain: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => (readAgain = resolve));
+      let answered = false;
+      await page.route(`**/api/migrations/${MAPPING}/deletions`, async (route) => {
+        if (answered) await held;
+        await route.continue();
+      });
+      page.on('response', (response) => {
+        if (response.url().endsWith('/keep')) answered = true;
+      });
+
+      await keep.focus();
+      await page.keyboard.press('Enter');
+
+      // WHAT THE PRESS DID, in the row's own line, which is a status line: a screen reader says it.
+      await expect.poll(async () => ((await said.count()) === 1 ? said.innerText() : ''), { timeout: 10_000 }).toBe(QUEUE_EFFECTS.deletionKept.nl);
+      expect(await said.evaluate((el) => el.closest('li')!.textContent), 'the line stands in the row that was answered').toContain('Factuur maart');
+      // AND FOCUS IS ON THE NEXT ROW'S BUTTONS: the group, so that Enter held down answers nothing.
+      await hasFocus(buttonsOf('Factuur april')).toBe(true);
+      expect(await page.evaluate(() => document.activeElement?.tagName), 'focus is on a button').not.toBe('BUTTON');
+      // A ring shows where the keyboard is.
+      expect(
+        await buttonsOf('Factuur april').evaluate((el) => getComputedStyle(el).boxShadow !== 'none' || getComputedStyle(el).outlineStyle !== 'none'),
+        'the group in focus is drawn as any other',
+      ).toBe(true);
+
+      // The list is read again: the row is under *Al beslist*, and focus is where it was.
+      readAgain();
+      await expect.poll(() => buttonsOf('Factuur maart').count(), { timeout: 10_000 }).toBe(0);
+      await hasFocus(buttonsOf('Factuur april')).toBe(true);
+      // Tab goes on from there, to that row's first button.
+      await page.keyboard.press('Tab');
+      await hasFocus(buttonsOf('Factuur april').getByRole('button', { name: 'Behoud de kopie', exact: true })).toBe(true);
+
+      await l.settled();
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Deletions, a keep with a keyboard');
+      await page.close();
+    } finally {
+      delete FIXTURES[QUEUE];
+      delete FIXTURES[FLAG];
+      delete FIXTURES[KEEP];
     }
   });
 
