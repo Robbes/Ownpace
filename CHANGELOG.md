@@ -31,6 +31,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **The Soverin, Infomaniak, Nextcloud and Cirrux guides start the same way** (0189 T19). What
   you need, what you press, where you make or find the password at the provider, what to do
   when it does not work, and how to stop. No code, and under 400 words.
+- **So do the guides for Dropbox and for any other provider** (0189 T19). The guides for IMAP,
+  JMAP, CalDAV, CardDAV and WebDAV say where you find the server's name and make an app
+  password at your own provider. And each Google card's part of the Google guide points back
+  to the short start.
 - **A recipient of a mail is one address, and nothing else** (0119). `NOTIFY_TO` and
   `REPORT_MAIL_TO` hold addresses alone, with commas between them. An entry with a name before
   the address, as in `Jan <jan@example.org>`, was read as that address, and an entry with a

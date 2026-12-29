@@ -1,19 +1,67 @@
 # IMAP — mail with a user name and a password
 
-IMAP is the standard way a mail program reads a mailbox. This service uses it on both sides: for the old account, to read mail from a mailbox at any provider that offers IMAP, and for the new account, to write mail into a mailbox at the provider you choose. On both sides this service signs in with a user name and a password. There is no consent button: the password is the access.
+Connecting a mailbox at another mail provider? What you need is in the first five parts. The rest follows.
 
 ## What you need {#before}
+
+- The name of your mail provider's IMAP server, and the port. Usually that is 993.
+- The mailbox's user name.
+- A password. Many providers want an app password here, and not the normal one.
+
+[What you will see at your mail provider](#at-the-provider) says where to find them.
+
+Is the account somebody else's? Then read [If the account is somebody else's](#somebody-else).
+
+## What you press {#press}
+
+1. Go to **Accounts** and press **Add an account**.
+2. Choose **Sources** for the old account, or **Destinations** for the new one. Then choose the **IMAP** card.
+3. Under **Host**, type the name of the server. Leave **Port** as it is, unless your provider names another.
+4. Fill in **Username** and **Password**.
+5. Press **Add and test**.
+
+The test writes nothing. Starting a migration? There the card is called **Another mail provider** for the old account, and **Add IMAP** for the new one.
+
+## What you will see at your mail provider {#at-the-provider}
+
+There is no button to give permission. The password is the access. So you look the details up yourself at your provider.
+
+- The name of the server and the port are on the provider's help pages. Search there for IMAP.
+- Is two-step verification on? Then you make an app password at the provider, for this one mailbox.
+
+## If it does not work {#if-it-fails}
+
+- The test says the server did not accept the sign-in details. Check the user name and the password. With two-step verification on, most providers want an app password.
+- The test says the server cannot be reached. Check **Host** and **Port**.
+- No answer comes. The test waits twenty seconds and then says so. Try again.
+- The test reports something else. [When the test reports a problem](#when-test-says) says more.
+
+Still stuck? Press **Report a problem** in the menu.
+
+## Stopping {#leaving}
+
+Delete the account on the **Accounts** page. Then the copy of the password at Ownpace is gone.
+
+At your provider the password stays valid. Revoke the app password there, or change the mailbox's password. Only the account holder can.
+
+A migration is deleted under **Migrations**. What was already copied stays in the new account.
+
+## Connecting {#connect}
+
+IMAP is the standard way a mail program reads a mailbox. This service uses it on both sides: for the old account, to read mail from a mailbox at any provider that offers IMAP, and for the new account, to write mail into a mailbox at the provider you choose. On both sides this service signs in with a user name and a password. There is no consent button: the password is the access.
+
+The **IMAP** card asks for the same fields on both sides. In **Start a migration** it is **Another mail provider** where a mailbox is left, and **Add IMAP** where the mail goes.
+
+What to have ready, in more words:
 
 - The IMAP server's name and its port for IMAP with SSL, which your mail provider publishes; usually that is port 993.
 - The mailbox's user name, as your provider gives it.
 - A password. Most providers refuse a normal account password for IMAP when two-factor authentication is on, and want an app-specific password instead. Create one at the provider, for this one mailbox.
 - For the new account: the mailbox exists already, with enough room for what is coming. This service creates no accounts.
 
-## Connecting {#connect}
-
-The **IMAP** card asks for the same fields on both sides. In **Start a migration** it is **Another mail provider** where a mailbox is left, and **Add IMAP** where the mail goes.
-
 ### IMAP for the old account {#imap-source}
+
+Connecting this account for the first time? Then start at [What you need](#before).
 
 1. On **Which account are you leaving or moving?**, tick **Another mail provider**. **Other ways to connect (IMAP)** leads to it too.
 2. On **Connect your accounts**, type the IMAP server's name in **Host**, such as `imap.example.com`: the name alone, with no `https://` or path.
@@ -25,6 +73,8 @@ The **IMAP** card asks for the same fields on both sides. In **Start a migration
 The test signs in read-only and writes nothing. When it works it says **Connected.**, with what it found underneath, and the account is saved. For the next migration, **Connect your accounts** offers it, so nothing is typed again. The **Setup steps** link under the form puts the preparation on a list that remembers what you have done.
 
 ### IMAP for the new account {#imap-target}
+
+Connecting this account for the first time? Then start at [What you need](#before).
 
 1. On **Where does it go?**, in the row for email, choose **Add IMAP** under **A new account**.
 2. In **Host**, type the name of the IMAP server the mail goes to, such as `imap.example.com`.
@@ -57,9 +107,3 @@ What a mail server itself answers, this service shows word for word, in the serv
 - **The server cannot be reached**, or refuses the connection. Check **Host** and **Port** against what your provider gives for IMAP with SSL.
 - **No answer within 20 seconds.** The test says so.
 - **A failed test starts afresh.** **Try again** takes away the account the failed test saved and opens the form again with what you typed, so a corrected **Host**, **Port** or **Username** is tested as typed. On the **Accounts** page, delete the account that failed and add it again. Was only the user name wrong? Then press **Replace credentials** there, and fill in the right one with its password. That is possible while nothing has been copied.
-
-## Stopping {#leaving}
-
-- A migration is deleted under **Migrations**. The confirmation says what that does: **This removes only the migration’s settings and record from Ownpace. Nothing in the old account or the new account is touched.** What was already copied stays in the new account.
-- An account is deleted under **Accounts**, with **Delete**. That deletes this service's copy of the password. The password itself stays valid at the provider, and the screen says so too: **We deleted our copy; this provider has no revocation we can trigger.**
-- So revoke the app password at your provider, or change the mailbox's password. Only the account holder can. An app password can be revoked without changing the person's own password.

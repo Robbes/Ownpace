@@ -67,6 +67,8 @@ Eén Google-account, één aanmelding. De regel onder de naam van de kaart zegt 
 
 ### Google Drive {#google-drive}
 
+Verbindt u voor het eerst een Google-account? Lees dan eerst [Wat u nodig hebt](#before).
+
 Het token vraagt `https://www.googleapis.com/auth/drive.readonly`, en verder niets. Een migratie leest. Het token dat deze dienst krijgt, kan in de Drive van het oude account niets maken, wijzigen of verwijderen. Dat is sterker dan een belofte op papier: Google dwingt het af.
 
 Het token is **gedelegeerd**: het leest de Drive van de persoon die toestemming geeft, met de gedeelde Drives die die persoon kan zien. Voor een hele Workspace is er een tweede weg, die u zelf kiest: **[domeinbrede delegatie](#domain-wide-delegation)**, aan het eind van deze handleiding. Tokens per gebruiker blijven de standaard: de kleinste toegang, per persoon in te trekken, en zonder beheerder.
@@ -94,6 +96,8 @@ Het geëxporteerde bestand krijgt de naam van het document **plus de extensie va
 
 ### Gmail {#gmail}
 
+Verbindt u voor het eerst een Google-account? Lees dan eerst [Wat u nodig hebt](#before).
+
 **Een grote mailbox kost dagen.** Google laat een Gmail-mailbox lezen tot 2,5 GB per dag. Deze dienst blijft kopiëren tot alles binnen is, en uw oude account werkt intussen gewoon.
 
 **De scope is `https://mail.google.com/`, en een smallere is er niet.** Ownpace leest Gmail via IMAP (XOAUTH2 op `imap.gmail.com:993`), en dat is de enige scope die de IMAP-server van Google accepteert. De fijnere `gmail.readonly`-scopes horen bij de REST-API en worden aan de IMAP-deur geweigerd. De scope komt neer op volledige toegang tot de mail. Deze dienst schrijft er nooit mee (de verbinding met het oude account kan niet schrijven, en een migratie gaat nooit naar Gmail), maar anders dan bij `drive.readonly` van Drive is dat een eigenschap van deze dienst en niet iets wat Google afdwingt. Het staat hier omdat doen alsof het anders is een onwaarheid is die een audit binnen een minuut vindt.
@@ -118,6 +122,8 @@ Het dagelijkse downloadplafond is **precies hetzelfde**: Google legt het op aan 
 
 ### Google Agenda {#google-calendar}
 
+Verbindt u voor het eerst een Google-account? Lees dan eerst [Wat u nodig hebt](#before).
+
 **Niet meer voor nieuwe migraties.** De kaart **Google-account** omvat agenda's, en **Migratie starten** vraagt Google alleen om wat u aanvinkt. Deze kaart blijft op de pagina **Accounts** staan voor accounts die ermee zijn toegevoegd, en die blijven werken. **Migratie starten** biedt zo'n account aan waar Agenda het enige is wat u bij Google aanvinkt.
 
 Google spreekt nog steeds de protocollen die deze dienst al kent, dus dit is de gewone CalDAV-verbinding, gericht op de agendaserver van Google, met één verschil: **de DAV-servers van Google accepteren alleen OAuth**, dus de verzoeken dragen een token dat uit uw refresh-token wordt gemaakt, geen wachtwoord.
@@ -125,6 +131,8 @@ Google spreekt nog steeds de protocollen die deze dienst al kent, dus dit is de 
 Het token moet toestemming hebben voor de agendascope, `https://www.googleapis.com/auth/calendar`. Een token met toestemming voor Drive, mail of contacten antwoordt hier `invalid_scope`. Google Tasks staan niet op de CalDAV van Google: de kaart **Google-account** leest ze, met `https://www.googleapis.com/auth/tasks.readonly`.
 
 ### Google Contacten {#google-contacts}
+
+Verbindt u voor het eerst een Google-account? Lees dan eerst [Wat u nodig hebt](#before).
 
 **Niet meer voor nieuwe migraties**, net als Google Agenda: de kaart **Google-account** omvat contacten, en een bewaard Google Contacten-account wordt aangeboden waar Contacten het enige is wat u bij Google aanvinkt.
 
