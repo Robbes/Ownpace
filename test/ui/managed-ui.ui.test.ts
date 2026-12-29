@@ -4190,6 +4190,190 @@ describe("a migration's page that cannot be read, on a phone, in Dutch (0189 T16
   });
 });
 
+/**
+ * A REPORT, PRINTED OR SAVED AS A PDF (workplan 0189 T16, finding F23).
+ *
+ * The report is the page people trust because they can check it, and the one
+ * they hand on. As a page it is in the reader's language. What it offered to
+ * keep was a Markdown file in English. So the page itself goes on paper.
+ *
+ * The unit tests hold the press and what is marked as not for paper. Only a
+ * browser shows what a sheet then carries, under the print rule of the built
+ * stylesheet: the report's own words and the bar's heading, and no menu, no
+ * banner, no press of the page's own and no way on to the next step.
+ *
+ * The page is opened with two notes over it, as `Layout` draws them. A hold
+ * is the service's state on the day of printing, and stays off the sheet.
+ * That the migration is a test says what the report counts, and goes on it.
+ */
+describe('the report on paper, in Dutch (0189 T16, F23)', () => {
+  const DETAIL = `GET /api/migrations/${MAPPING}`;
+  const HOLD = 'GET /api/platform-pause';
+  const COMPLETION = `GET /api/migrations/${MAPPING}/completion-report`;
+  const CHECK = `GET /api/migrations/${MAPPING}/verify/report`;
+  /** `pause.hold.heading`, and the opening of `testMigration.banner`. */
+  const HELD = 'Het kopiëren is gepauzeerd';
+  const A_TEST = 'Test: alleen items waarvan de titel [proef] bevat, worden gekopieerd.';
+  const REPORT = {
+    mappingId: MAPPING,
+    name: 'Anna — Gmail naar Soverin',
+    sourceType: 'gmail',
+    targetType: 'soverin',
+    lifecycle: 'active',
+    generatedAt: '2026-10-03T21:00:00.000Z',
+    domains: [
+      { domain: 'email', state: 'completed', itemsSynced: 18_234, itemsFailed: 3, bytesTransferred: 0, itemsFound: 18_300, lastError: 'IMAP FETCH failed: message too large' },
+      { domain: 'contact', state: 'completed', itemsSynced: 210, itemsFailed: 0, bytesTransferred: 0, itemsAdopted: 402 },
+      { domain: 'task', state: 'skipped', itemsSynced: 0, itemsFailed: 0, bytesTransferred: 0 },
+    ],
+    queues: { movesOpen: 0, movesAcknowledged: 0, relocationsOpen: 0, deletionsOpen: 2, deletionsAcknowledged: 1, failuresNeedingDecision: 3 },
+    applied: { deletionsApplied: 4, relocationsApplied: 1, refused: 0 },
+    sharing: { applied: 2, doneManual: 1, skipped: 0, open: 3, openManual: 1 },
+    verdict: 'complete_with_decisions_pending',
+  };
+  /** A check that ran, with what it compared: the report's last table. */
+  const CHECKED = {
+    state: 'done',
+    startedAt: '2026-10-02T20:00:00.000Z',
+    finishedAt: '2026-10-02T20:04:00.000Z',
+    report: {
+      [MAPPING]: {
+        canProceedToCutover: true,
+        mail: { status: 'PASS', sourceCount: 18_300, targetCount: 18_297, checksumMatches: 50, checksumSampleSize: 50 },
+        calendar: { status: 'SKIPPED', sourceCount: 0, targetCount: 0, checksumMatches: 0, checksumSampleSize: 0 },
+        contacts: { status: 'PASS', sourceCount: 612, targetCount: 612, checksumMatches: 20, checksumSampleSize: 20 },
+        files: { status: 'SKIPPED', sourceCount: 0, targetCount: 0, checksumMatches: 0, checksumSampleSize: 0 },
+        tasks: { status: 'SKIPPED', sourceCount: 0, targetCount: 0, checksumMatches: 0, checksumSampleSize: 0 },
+      },
+    },
+  };
+  /** The verdict, in counts (`migrationReport.verdict.decisionsPending`). */
+  const VERDICT = 'De kopie is klaar, maar sommige items wachten nog op uw beslissing. Aangekomen: 18.444. Niet meegekomen: 3.';
+  /** An A4 sheet between the print rule's margins of 10 millimetres, in CSS pixels. */
+  const SHEET = { width: Math.round(((210 - 20) / 25.4) * 96), height: Math.round(((297 - 20) / 25.4) * 96) };
+
+  /** What is drawn now: asked of the page under whatever medium it is shown in. */
+  const drawn = (page: Page) =>
+    page.evaluate(() => {
+      const shown = (el: Element | null): boolean => {
+        if (!el) return false;
+        const box = el.getBoundingClientRect();
+        return el.getClientRects().length > 0 && box.width > 1 && box.height > 1 && getComputedStyle(el).visibility !== 'hidden';
+      };
+      const words = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+      const main = document.querySelector('main')!;
+      const report = document.querySelector('[data-report-page]');
+      return {
+        menu: shown(document.querySelector('aside')),
+        presses: [...document.querySelectorAll('button')].filter(shown).map(words),
+        notForPaper: [...document.querySelectorAll('[data-not-on-paper]')].filter(shown).map(words),
+        besideTheReport: [...main.children].filter((el) => el !== report && shown(el)).map((el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim()),
+        wayBack: shown(document.querySelector('[data-top-bar] a[aria-label]')),
+        heading: shown(document.querySelector('[data-top-bar] h1')) ? words(document.querySelector('[data-top-bar] h1')!) : null,
+        report: shown(report) ? (report as HTMLElement).innerText : null,
+        left: report ? Math.round(report.getBoundingClientRect().left) : null,
+        barIsStuck: getComputedStyle(document.querySelector('[data-top-bar]')!).position === 'sticky',
+      };
+    });
+
+  it('offers the press on a phone, says the file is in English, and puts the report alone on the sheet', async () => {
+    const detail = FIXTURES[DETAIL] as Record<string, unknown>;
+    const lifted = FIXTURES[HOLD];
+    FIXTURES[DETAIL] = { ...detail, testMarker: '[proef]' };
+    FIXTURES[HOLD] = { held: true, since: '2026-12-24T03:28:00.000Z' };
+    FIXTURES[COMPLETION] = { report: REPORT, markdown: '# Completion report\n' };
+    FIXTURES[CHECK] = CHECKED;
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open(`/mappings/${MAPPING}/report`, { locale: 'nl', phone: true });
+      const { page } = l;
+      await page.getByText(VERDICT, { exact: true }).waitFor({ timeout: 15_000 });
+
+      // On the screen: the press first, then the file, which says its language.
+      const press = page.getByRole('button', { name: 'Printen of bewaren als pdf', exact: true }); // migrationReport.print
+      const file = page.getByRole('button', { name: 'Download het rapport', exact: true }); // migrationReport.download
+      const english = page.getByText('Het bestand is in het Engels.', { exact: true }); // migrationReport.download.english
+      await press.waitFor({ timeout: 10_000 });
+      const [pressBox, fileBox, englishBox] = [await press.boundingBox(), await file.boundingBox(), await english.boundingBox()];
+      expect(pressBox!.height, 'a press a finger finds').toBeGreaterThanOrEqual(44);
+      expect(pressBox!.y, 'the press stands before the file').toBeLessThanOrEqual(fileBox!.y);
+      expect(englishBox!.y, 'the file says its language after its press').toBeGreaterThanOrEqual(fileBox!.y);
+      const onScreen = await drawn(page);
+      expect(onScreen.presses, 'the screen keeps its presses').toContain('Printen of bewaren als pdf');
+      expect(onScreen.barIsStuck, 'the bar stays at the top of a screen').toBe(true);
+      // Both notes stand over the page on a screen.
+      expect(onScreen.besideTheReport.filter((said) => said.includes(HELD)), 'the hold on the screen').toHaveLength(1);
+      expect(onScreen.besideTheReport.filter((said) => said.includes(A_TEST)), 'the test note on the screen').toHaveLength(1);
+      await expectItFitsAPhone(page, 'the report with its print press');
+
+      // The press is the browser's own print, once.
+      await page.evaluate(() => {
+        const w = window as unknown as { printed: number; print: () => void };
+        w.printed = 0;
+        w.print = () => {
+          w.printed += 1;
+        };
+      });
+      await press.click();
+      expect(await page.evaluate(() => (window as unknown as { printed: number }).printed), 'prints asked of the browser').toBe(1);
+
+      // ON THE SHEET: the report, under the bar's heading, and nothing beside it.
+      await page.setViewportSize(SHEET);
+      await page.emulateMedia({ media: 'print' });
+      const onPaper = await drawn(page);
+      expect(onPaper.menu, 'the menu is printed').toBe(false);
+      expect(onPaper.presses, 'presses printed').toEqual([]);
+      expect(onPaper.notForPaper, 'printed although marked as not for paper').toEqual([]);
+      // Of what stands over the page, only that it is a test: it says what the report counts.
+      expect(onPaper.besideTheReport, 'printed beside the report').toHaveLength(1);
+      expect(onPaper.besideTheReport[0]).toContain(A_TEST);
+      expect(onPaper.wayBack, 'the way back is printed').toBe(false);
+      expect(onPaper.barIsStuck, 'the bar is stuck to the top of every sheet').toBe(false);
+      // The paper's title: the screen and the migration's name.
+      expect(onPaper.heading).toContain('Rapport');
+      // The report's own words, all of them.
+      expect(onPaper.report).toContain('Het rapport'); // migrationReport.open
+      expect(onPaper.report).toContain('Wat is aangetroffen, gekopieerd en gecontroleerd? Wat kwam niet mee en waarom?'); // migrationReport.lead
+      expect(onPaper.report).toContain(VERDICT);
+      expect(onPaper.report).toContain('Wat er is aangekomen'); // migrationReport.arrived.heading
+      expect(onPaper.report).toContain('Wat de verificatie heeft vergeleken'); // migrationReport.check.heading
+      expect(onPaper.report).toContain('50 van 50 gelijk'); // migrationReport.check.compared
+      expect(onPaper.report).not.toContain('Printen of bewaren als pdf');
+      expect(onPaper.report).not.toContain('Download het rapport');
+      expect(onPaper.report).not.toContain('Het bestand is in het Engels.');
+      // Nothing of it runs off the sheet.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), 'the report is wider than the sheet').toBeLessThanOrEqual(SHEET.width);
+
+      // On a sheet as wide as a desk's screen the menu's room is not left empty.
+      await page.setViewportSize({ width: 1280, height: 900 });
+      const wide = await drawn(page);
+      expect(wide.menu).toBe(false);
+      expect(wide.left, "the menu's room is left empty at the left of a wide sheet").toBeLessThanOrEqual(1);
+
+      // What the browser hands the printer: sheets of the asked format, upright.
+      await page.emulateMedia({ media: null });
+      const pdf = (await page.pdf({ format: 'A4' })).toString('latin1');
+      expect((pdf.match(/\/Type\s*\/Page(?![a-z])/g) ?? []).length, 'sheets printed').toBeGreaterThanOrEqual(1);
+      const box = /\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/.exec(pdf);
+      expect(box, 'the PDF names its sheet').not.toBeNull();
+      expect(Number(box![1]), 'upright').toBeLessThan(Number(box![2]));
+
+      // Back on the screen everything is where it was.
+      await page.setViewportSize(PHONE.viewport!);
+      const after = await drawn(page);
+      expect(after.presses).toContain('Printen of bewaren als pdf');
+      expect(apiMisses.slice(missesBefore), 'the report called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'the report on paper');
+      await page.close();
+    } finally {
+      FIXTURES[DETAIL] = detail;
+      FIXTURES[HOLD] = lifted;
+      delete FIXTURES[COMPLETION];
+      delete FIXTURES[CHECK];
+    }
+  });
+});
+
 describe("the app's own pages on a phone, in Dutch (0145 T8 (a))", () => {
   it('the sign-in page fits a phone', async () => {
     const l = await open('/login', { signedIn: false, locale: 'nl', phone: true });

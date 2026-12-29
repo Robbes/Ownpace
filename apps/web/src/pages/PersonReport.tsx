@@ -20,10 +20,13 @@ import { serverMessage } from '../services/api.ts';
 import { MigrationReport } from '../components/MigrationReport.tsx';
 import CompletionReportDownload from '../components/CompletionReportDownload.tsx';
 import { useT } from '../i18n/index.tsx';
+import { OFF_PAPER, PrintOrSave, useReportOnPaper } from '../components/ReportOnPaper.tsx';
 
 const PersonReport: React.FC = () => {
   const { personId } = useParams<{ personId: string }>();
   const t = useT();
+  // On paper the reports stand alone (workplan 0189 T16, F23).
+  useReportOnPaper();
   const people = useQuery({ queryKey: ['people'], queryFn: fetchPeople });
   const person = people.data?.people.find((p) => p.id === personId);
   const ids = person?.migrations.map((m) => m.id) ?? [];
@@ -43,7 +46,11 @@ const PersonReport: React.FC = () => {
   });
 
   const back = personId ? (
-    <Link to={`/people/${encodeURIComponent(personId)}`} className="inline-block text-sm text-blue-700 hover:underline">
+    <Link
+      to={`/people/${encodeURIComponent(personId)}`}
+      className="inline-block text-sm text-blue-700 hover:underline"
+      {...OFF_PAPER}
+    >
       ← {person?.displayName ?? t('people.implicit')}
     </Link>
   ) : null;
@@ -89,13 +96,17 @@ const PersonReport: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-report-page>
       {back}
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">
-          {t('migrationReport.person.title', { name: person.displayName ?? t('people.implicit') })}
-        </h1>
-        <p className="mt-1 text-sm text-gray-600">{t('migrationReport.lead')}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">
+            {t('migrationReport.person.title', { name: person.displayName ?? t('people.implicit') })}
+          </h1>
+          <p className="mt-1 text-sm text-gray-600">{t('migrationReport.lead')}</p>
+        </div>
+        {/* Every migration's report on paper, in one go, in the reader's language. */}
+        <PrintOrSave />
       </div>
       {person.migrations.length === 0 && <p className="text-sm text-gray-500">{t('people.noneYet')}</p>}
       {person.migrations.map((m, i) => {
@@ -114,7 +125,9 @@ const PersonReport: React.FC = () => {
                   {read?.data?.report.name ?? t('migrationReport.title')}
                 </Link>
               </h2>
-              <CompletionReportDownload mappingId={m.id} />
+              <span {...OFF_PAPER}>
+                <CompletionReportDownload mappingId={m.id} saysItsLanguage />
+              </span>
             </div>
             <div className="mt-3">
               {read?.isPending && <p className="text-sm text-gray-500">{t('common.loading')}</p>}

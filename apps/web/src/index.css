@@ -372,6 +372,54 @@
 }
 
 /*
+ * A REPORT, PRINTED ALONE (workplan 0189 T16, finding F23). While a report's
+ * page is open it puts `printing-report` on the body (`ReportOnPaper.tsx`),
+ * and the browser's print, or its *Save as PDF*, draws the report and nothing
+ * beside it: no menu, no banner over the page, no link to the next step, and
+ * none of the page's own presses, which carry `data-not-on-paper`.
+ *
+ * The bar's heading stays: it says the screen and the migration's name, and
+ * that is the paper's title. Its menu button and its way back do not.
+ *
+ * One note over the page stays too: that the migration is a test, which
+ * copies only what carries its marker. That is a fact about what the report
+ * counts, and a sheet without it would read as a whole account's report. A
+ * hold or the alpha note is the service's state on the day of printing, and
+ * the report has its own date.
+ *
+ * Unlike the card, a report runs over as many sheets as it needs, so nothing
+ * is held to one. A heading is kept with what follows it, and a row is not
+ * cut in two.
+ */
+@media print {
+  body.printing-report aside,
+  body.printing-report [data-top-bar] button,
+  body.printing-report [data-top-bar] a[aria-label],
+  body.printing-report main > :not([data-report-page]):not([data-test-migration]),
+  body.printing-report [data-not-on-paper] {
+    display: none;
+  }
+  /* The menu's room, which a wide sheet would leave empty at the left. */
+  body.printing-report [data-beside-the-menu] {
+    padding-left: 0;
+  }
+  body.printing-report [data-top-bar] {
+    position: static;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  body.printing-report main {
+    padding: 1rem 0 0;
+  }
+  body.printing-report [data-report-page] :is(h1, h2, h3, h4) {
+    break-after: avoid;
+  }
+  body.printing-report [data-report-page] :is(tr, li, [data-domain]) {
+    break-inside: avoid;
+  }
+}
+
+/*
  * A PERSON'S OWN PAGES, THE FOCUS (workplan 0176 T9, §13): wherever the
  * keyboard is on the link page and the progress page, a 2-pixel outline in
  * the page's blue, 2 pixels off the edge, at 8.9 to 1 on the paper. A rule

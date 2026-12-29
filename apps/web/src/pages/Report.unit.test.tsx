@@ -287,6 +287,59 @@ describe('a migration’s report, as a page', () => {
     );
   });
 
+  // PRINTED, OR SAVED AS A PDF (workplan 0189 T16, finding F23). The page is in
+  // the reader's language and the file it offered is English Markdown. So the
+  // page itself can go on paper, alone, and the file is the quieter second way.
+  it('offers a press that prints the page, or saves it as a PDF', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    try {
+      renderAt();
+      const press = await screen.findByRole('button', { name: 'Print or save as PDF' });
+      expect(print).not.toHaveBeenCalled();
+      press.click();
+      expect(print).toHaveBeenCalledTimes(1);
+    } finally {
+      print.mockRestore();
+    }
+  });
+
+  it('prints the report alone while the page is open, and no longer once it is left', async () => {
+    expect(document.body.classList.contains('printing-report')).toBe(false);
+    const page = renderAt();
+    await screen.findByRole('button', { name: 'Print or save as PDF' });
+    expect(document.body.classList.contains('printing-report')).toBe(true);
+    // The page is found by the rule that hides what stands beside it.
+    expect(document.querySelector('[data-report-page]')).not.toBeNull();
+    page.unmount();
+    expect(document.body.classList.contains('printing-report')).toBe(false);
+  });
+
+  it('keeps its own presses off the paper: the print, the download, and the way to the confirmed list', async () => {
+    renderAt();
+    const offPaper = (el: HTMLElement) => el.closest('[data-not-on-paper]') !== null;
+    expect(offPaper(await screen.findByRole('button', { name: 'Print or save as PDF' }))).toBe(true);
+    expect(offPaper(screen.getByRole('button', { name: 'Download the report' }))).toBe(true);
+    expect(offPaper(screen.getByRole('link', { name: 'What is confirmed, item by item →' }))).toBe(true);
+    // The report itself is for the paper.
+    await screen.findByText(PENDING);
+    expect(offPaper(document.querySelector('[data-report="m1"]') as HTMLElement)).toBe(false);
+  });
+
+  it('says in Dutch that the file is in English, and nothing of it in English', async () => {
+    const english = renderAt();
+    await screen.findByRole('button', { name: 'Download the report' });
+    expect(screen.queryByText('The file is in English.')).not.toBeInTheDocument();
+    english.unmount();
+
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    renderAt();
+    expect(await screen.findByRole('button', { name: 'Printen of bewaren als pdf' })).toBeInTheDocument();
+    // After the press it is about, where a reader of Dutch meets it.
+    const download = screen.getByRole('button', { name: 'Download het rapport' });
+    const note = screen.getByText('Het bestand is in het Engels.');
+    expect(download.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('says on an appliance that each removal is in the log, rather than zeros nobody counted', async () => {
     const { applied: _none, ...appliance } = REPORT;
     fetchReportMock.mockResolvedValue({ report: appliance, markdown: '' });

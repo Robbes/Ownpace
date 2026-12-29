@@ -111,6 +111,35 @@ describe('a person’s report', () => {
  * OWN_H1_PREFIXES); while it loaded, when the people could not be read and for
  * an address that names nobody, it drew none. Each state draws exactly one.
  */
+// PRINTED, OR SAVED AS A PDF (workplan 0189 T16, finding F23): every
+// migration's report of one person on paper, in one go.
+describe('a person’s report on paper', () => {
+  it('offers the press, prints the reports alone while the page is open, and keeps its own presses off the paper', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    try {
+      const page = renderAt();
+      const press = await screen.findByRole('button', { name: 'Print or save as PDF' });
+      press.click();
+      expect(print).toHaveBeenCalledTimes(1);
+      expect(document.body.classList.contains('printing-report')).toBe(true);
+      expect(document.querySelector('[data-report-page]')).not.toBeNull();
+
+      const offPaper = (el: Element) => el.closest('[data-not-on-paper]') !== null;
+      expect(offPaper(press)).toBe(true);
+      expect(offPaper(screen.getByRole('link', { name: '← Anna Jansen' }))).toBe(true);
+      for (const download of screen.getAllByRole('button', { name: 'Download the report' })) expect(offPaper(download)).toBe(true);
+      // The person's name and each report are for the paper.
+      expect(offPaper(screen.getByRole('heading', { level: 1 }))).toBe(false);
+      expect(offPaper(await screen.findByRole('heading', { level: 2, name: 'Anna — Gmail to Soverin' }))).toBe(false);
+
+      page.unmount();
+      expect(document.body.classList.contains('printing-report')).toBe(false);
+    } finally {
+      print.mockRestore();
+    }
+  });
+});
+
 describe('one heading on every state', () => {
   const h1s = () => screen.queryAllByRole('heading', { level: 1 }).map((h) => h.textContent);
 

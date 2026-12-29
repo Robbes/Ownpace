@@ -22,6 +22,7 @@ import { fetchVerifyReport } from '../services/operating-service.ts';
 import { serverMessage } from '../services/api.ts';
 import { MigrationReport } from '../components/MigrationReport.tsx';
 import CompletionReportDownload from '../components/CompletionReportDownload.tsx';
+import { OFF_PAPER, PrintOrSave, useReportOnPaper } from '../components/ReportOnPaper.tsx';
 import { useT } from '../i18n/index.tsx';
 
 const Report: React.FC = () => {
@@ -39,17 +40,24 @@ const Report: React.FC = () => {
     enabled: Boolean(mappingId),
     retry: false,
   });
+  // On paper the report stands alone (workplan 0189 T16, F23).
+  useReportOnPaper();
   if (!mappingId) return <p className="text-sm text-amber-800">{t('hub.noId')}</p>;
   const id = encodeURIComponent(mappingId);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-report-page>
       <div className="flex flex-wrap items-center justify-between gap-2">
         {/* The frame's header is the page's one h1, and it says the screen and
             the migration's name ("Report — Anna — …"); the page names itself
             under it rather than saying the name a second time. */}
         <h2 className="text-lg font-semibold text-gray-900">{t('migrationReport.open')}</h2>
-        <CompletionReportDownload mappingId={mappingId} />
+        {/* The page itself on paper first, in the reader's language. The file
+            is the quieter second way, and says that it is in English. */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2" {...OFF_PAPER}>
+          <PrintOrSave />
+          <CompletionReportDownload mappingId={mappingId} saysItsLanguage />
+        </div>
       </div>
       <p className="text-sm text-gray-600">{t('migrationReport.lead')}</p>
       {report.isPending && (
@@ -69,7 +77,7 @@ const Report: React.FC = () => {
       {report.data && (
         <MigrationReport level={3} report={report.data.report} check={check.isSuccess ? check.data : undefined} />
       )}
-      <p className="text-sm">
+      <p className="text-sm" {...OFF_PAPER}>
         <Link to={`/mappings/${id}/confirmed`} className="text-blue-700 hover:underline">
           {t('migrationReport.toConfirmed')} →
         </Link>
