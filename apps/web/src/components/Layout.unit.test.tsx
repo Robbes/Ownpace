@@ -73,6 +73,7 @@ const { whoWritesFetch } = vi.hoisted(() => ({
 vi.mock('../services/correspondent-service', () => ({ fetchWhoWritesOverview: whoWritesFetch }));
 
 import Layout from './Layout.tsx';
+import { usePageNamesTheTab } from './tab-title.tsx';
 
 /**
  * A QueryClient, because the layout now asks a question.
@@ -303,6 +304,38 @@ describe('the header on per-mapping routes (T3)', () => {
     mappingGet.mockResolvedValueOnce({ name: 'Goog2NC' } as never);
     renderLayout('/mappings/ff591fee-9e2a-4b64-9707-37de2233cb7b/deletions');
     await vi.waitFor(() => expect(document.title).toBe('Deletions — Goog2NC — Ownpace'));
+  });
+
+  // A PAGE WITH A HEADING OF ITS OWN NAMES THE TAB (workplan 0189 T17, F37).
+  // *Start a migration* stands under Migrations in the menu, so the bar says
+  // Migrations. Its six screens were six tabs of that one name.
+  it('a page with a heading of its own names the tab, and the bar keeps the part of the menu', async () => {
+    const Names: React.FC<{ name: string | null }> = ({ name }) => {
+      usePageNamesTheTab(name);
+      return <div>page-body</div>;
+    };
+    const at = (name: string | null, path = '/start') => (
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/" element={<Layout />}>
+              <Route path="*" element={<Names name={name} />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const { rerender, unmount } = render(at('Who is it for? — Start a migration'));
+    await vi.waitFor(() => expect(document.title).toBe('Who is it for? — Start a migration — Ownpace'));
+    expect(screen.getByRole('banner').textContent).toContain('Migrations');
+    // The next screen of the same page: the tab follows.
+    rerender(at('What moves? — Start a migration'));
+    await vi.waitFor(() => expect(document.title).toBe('What moves? — Start a migration — Ownpace'));
+    // A page that has no name yet leaves the tab to the frame.
+    rerender(at(null));
+    await vi.waitFor(() => expect(document.title).toBe('Migrations — Ownpace'));
+    unmount();
+    expect(document.title).toBe('Ownpace');
   });
 
   it('managed: on the hub the name is the page you are on — no link to itself', async () => {

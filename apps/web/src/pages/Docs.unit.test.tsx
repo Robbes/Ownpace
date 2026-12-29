@@ -70,7 +70,7 @@ import { GRANT_PROVIDERS } from '@openmig/shared';
 import { LocaleProvider } from '../i18n/index.tsx';
 import { STRINGS, LOCALES, type Locale } from '../i18n/strings.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
-import Docs, { GUIDE_SLUGS, GuideArticle, guideTitle, isTableDelimiter, pickGuide } from './Docs.tsx';
+import Docs, { GUIDE_SLUGS, GuideArticle, guideTabName, guideTitle, isTableDelimiter, pickGuide } from './Docs.tsx';
 
 /**
  * The deployment facts the page reads for the own-app fold, and the edition
@@ -373,6 +373,37 @@ describe('a renderer that keeps a guide\'s shape (0148 T6 (a)), on fixtures', ()
     expect(guideTitle('```\n# a comment\n```\n\n# Real title\n', 'x')).toBe('Real title');
     // A guide with no heading falls back to its slug rather than to nothing.
     expect(guideTitle('No heading here.\n', 'fallback-slug')).toBe('fallback-slug');
+  });
+
+  /**
+   * THE TAB SAYS WHICH GUIDE (workplan 0189 T17, F37). A guide's title says
+   * what it covers, *Google — Drive, Gmail, Calendar, Contacts and Tasks*. A
+   * tab shows twenty letters, so it takes the name before the dash or the
+   * colon. *Setup steps* opens a guide in a tab of its own, and two guides
+   * open were two tabs called *Help*.
+   */
+  it('takes a guide\'s name for the tab from its title: what stands before the dash or the colon', () => {
+    expect(guideTabName('Google — Drive, Gmail, Calendar, Contacts and Tasks')).toBe('Google');
+    expect(guideTabName('Uw adres verandert: wie u het vertelt, en hoe')).toBe('Uw adres verandert');
+    expect(guideTabName('Hoe een migratie kopieert')).toBe('Hoe een migratie kopieert');
+    // A dash or a colon inside a word, or at the very start, cuts nothing.
+    expect(guideTabName('CalDAV-servers: an example')).toBe('CalDAV-servers');
+    expect(guideTabName('— odd')).toBe('— odd');
+  });
+
+  it.each(LOCALES)('%s: every served guide has a short name of its own for the tab', (locale) => {
+    const names = [...GUIDE_SLUGS].map((slug) => {
+      const body = SOURCES[`${locale}/${slug}`];
+      expect(body, `${locale}/${slug} exists`).toBeDefined();
+      const title = guideTitle(body!, slug);
+      const name = guideTabName(title);
+      expect(title.startsWith(name), `${locale}/${slug}: "${name}" is not how "${title}" begins`).toBe(true);
+      expect(name.split(/\s+/).length, `${locale}/${slug}: "${name}" is long for a tab`).toBeLessThanOrEqual(5);
+      expect(name.length, `${locale}/${slug}`).toBeGreaterThan(2);
+      return name;
+    });
+    // Two guides of one name would be two tabs of one name again.
+    expect(new Set(names).size).toBe(names.length);
   });
 });
 

@@ -34,6 +34,7 @@
  * Each screen starts at the top with focus on its heading (0145 T3 (a)).
  */
 import React from 'react';
+import { usePageNamesTheTab } from '../components/tab-title.tsx';
 import axios from 'axios';
 import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -1373,6 +1374,9 @@ const StartMigration: React.FC = () => {
 
   const reasonId = React.useId();
   const setUpLineId = React.useId();
+  // Each screen is a page of its own to the browser (T13): Back goes one
+  // screen back. So each names the tab, the screen before the page (0189 T17, F37).
+  usePageNamesTheTab(`${t(HEADING[step])} — ${t('mappings.new')}`);
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">

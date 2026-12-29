@@ -2604,6 +2604,8 @@ describe('signed in by somebody who has not accepted the texts yet', () => {
     try {
       const l = (opened = await open('/mappings', { locale: 'nl', phone: true }));
       await l.page.getByRole('heading', { level: 1, name: 'Voordat u begint' }).waitFor({ timeout: 15_000 });
+      // The tab says the page, in the page's language (workplan 0189 T17, F37). It kept index.html's English line.
+      expect(await l.page.title()).toBe('Voordat u begint — Ownpace');
       const short = l.page.getByRole('region', { name: 'In het kort' });
       expect(await short.getByRole('listitem').allInnerTexts()).toEqual(IN_SHORT.nl);
       // The facts are the screen's body text: full size, and dark on white.
@@ -11556,6 +11558,73 @@ describe("the page a relative's sign-in ends on, on a phone of 320 pixels, in Du
       await page.close();
     } finally {
       delete FIXTURES[CALLBACK];
+    }
+  });
+});
+
+/**
+ * THE TAB SAYS THE PAGE (workplan 0189 T17, finding F37; criterion 2.4.2).
+ *
+ * A tab's title is what a screen reader says first on a new page, and what a
+ * phone lists when a person holds Back. Three screens kept `index.html`'s
+ * English line in Dutch: an address that is no screen, an invitation, and the
+ * acceptance screen, which its own case above holds. Every screen of *Start a
+ * migration* was called *Migraties*, and so were a person's page and report.
+ */
+describe('the tab says the page, in Dutch (0189 T17, F37)', () => {
+  it('an address that is no screen, an invitation, each screen of Start a migration, a person and their report, and a guide', async () => {
+    const { added } = startFlowFixtures();
+    Object.assign(FIXTURES, added);
+    try {
+      // Signed out, straight to an address that is no screen: nothing set a title before it.
+      const lost = await open('/hier-staat-niets', { locale: 'nl', signedIn: false });
+      await lost.page.getByRole('heading', { level: 1 }).waitFor({ timeout: 15_000 });
+      expect(await lost.page.title()).toBe('Pagina niet gevonden — Ownpace'); // notFound.title
+      // A guide, as the site's pages link it, before anybody signed in: which guide, then the page.
+      await lost.page.goto(`${BASE}/docs/google`, { waitUntil: 'networkidle' });
+      await lost.page.getByRole('heading', { level: 2, name: /^Google — / }).waitFor({ timeout: 15_000 });
+      await expect.poll(() => lost.page.title(), { timeout: 5_000 }).toBe('Google — Handleidingen — Ownpace');
+      await lost.page.close();
+
+      const l = await open('/invitations', { locale: 'nl' });
+      const { page } = l;
+      await page.getByRole('heading', { level: 1, name: 'U bent uitgenodigd', exact: true }).waitFor({ timeout: 15_000 }); // invite.title
+      expect(await page.title()).toBe('U bent uitgenodigd — Ownpace');
+
+      // Start a migration: the screen, then the page. Each screen is one step of Back, with a name of its own.
+      await page.goto(`${BASE}/start?person=${PERSON}`, { waitUntil: 'networkidle' });
+      await page.getByRole('heading', { level: 2, name: 'Voor wie?', exact: true }).waitFor({ timeout: 15_000 }); // start.who.heading
+      await expect.poll(() => page.title(), { timeout: 5_000 }).toBe('Voor wie? — Migratie starten — Ownpace');
+      // The bar keeps the part of the menu the page belongs to.
+      expect(await page.locator('[data-top-bar]').innerText()).toContain('Migraties');
+      await page.getByRole('button', { name: 'Volgende', exact: true }).click();
+      await page.getByRole('heading', { level: 2, name: 'Welk account verlaat of migreert u?', exact: true }).waitFor({ timeout: 10_000 }); // start.from.heading
+      await expect.poll(() => page.title(), { timeout: 5_000 }).toBe('Welk account verlaat of migreert u? — Migratie starten — Ownpace');
+      await page.goBack();
+      await expect.poll(() => page.title(), { timeout: 5_000 }).toBe('Voor wie? — Migratie starten — Ownpace');
+
+      // A person's page says whose it is, and their report whose report.
+      await page.goto(`${BASE}/people/${PERSON}`, { waitUntil: 'networkidle' });
+      await expect.poll(() => page.title(), { timeout: 10_000 }).toBe('Anna — Ownpace');
+      await page.goto(`${BASE}/people/${PERSON}/report`, { waitUntil: 'networkidle' });
+      await expect.poll(() => page.title(), { timeout: 10_000 }).toBe('Rapport: Anna — Ownpace'); // migrationReport.person.title
+
+      // A guide, as *Instelstappen* opens it in a tab of its own: two guides open are two names.
+      await page.goto(`${BASE}/docs/google`, { waitUntil: 'networkidle' });
+      await expect.poll(() => page.title(), { timeout: 10_000 }).toBe('Google — Handleidingen — Ownpace');
+      expect(await page.locator('[data-top-bar]').innerText()).toContain('Hulp'); // nav.help
+      await page.goto(`${BASE}/docs/apple`, { waitUntil: 'networkidle' });
+      await expect.poll(() => page.title(), { timeout: 10_000 }).toBe('Apple (iCloud) — Handleidingen — Ownpace');
+      // The list of guides keeps the frame's name.
+      await page.goto(`${BASE}/docs`, { waitUntil: 'networkidle' });
+      await expect.poll(() => page.title(), { timeout: 10_000 }).toBe('Hulp — Ownpace');
+
+      // And a page with no heading of its own keeps the frame's name for it.
+      await page.goto(`${BASE}/mappings`, { waitUntil: 'networkidle' });
+      await expect.poll(() => page.title(), { timeout: 10_000 }).toBe('Migraties — Ownpace');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
     }
   });
 });

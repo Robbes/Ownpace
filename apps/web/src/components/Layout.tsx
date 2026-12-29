@@ -1,5 +1,6 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 import React from 'react';
+import { TabNamedByThePage, tabTitle } from './tab-title.tsx';
 import { Outlet, Link, useLocation } from 'react-router';
 import {
   ArrowRightLeft,
@@ -508,12 +509,18 @@ const Layout: React.FC = () => {
   // has loaded. Leaving the frame (not found, an invitation, the sign-in's
   // return) says Ownpace again, not the last page's name; a page outside the
   // frame that names itself sets its title after this.
+  //
+  // A page with a heading of its own names the tab (`usePageNamesTheTab`,
+  // workplan 0189 T17, F37): the bar keeps the part of the menu, and the tab
+  // says the page. So *Start a migration* is no longer six tabs called
+  // *Migrations*.
+  const [namedByThePage, setNamedByThePage] = React.useState<string | null>(null);
   React.useEffect(() => {
-    document.title = headerText === 'Ownpace' ? 'Ownpace' : `${headerText} — Ownpace`;
+    document.title = tabTitle(namedByThePage ?? headerText);
     return () => {
       document.title = 'Ownpace';
     };
-  }, [headerText]);
+  }, [headerText, namedByThePage]);
   const pageHasOwnH1 =
     BOTH_EDITIONS_OWN_H1_PREFIXES.some((p) => under(location.pathname, p)) ||
     (!selfHostEdition && OWN_H1_PREFIXES.some((p) => under(location.pathname, p)));
@@ -816,7 +823,9 @@ const Layout: React.FC = () => {
               says it too. Nothing for a migration that is not a test, and
               nothing on the appliance, which has none. */}
           {routeCtx && <TestMigrationBanner marker={headerMapping.data?.testMarker} />}
-          <Outlet />
+          <TabNamedByThePage value={setNamedByThePage}>
+            <Outlet />
+          </TabNamedByThePage>
           {/* Under a step page of a migration, the way on to the next step. */}
           {routeCtx?.screen && <NextStepLink mappingId={routeCtx.mappingId} screen={routeCtx.screen} />}
         </main>

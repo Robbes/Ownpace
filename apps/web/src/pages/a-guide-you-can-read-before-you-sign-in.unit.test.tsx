@@ -276,14 +276,29 @@ describe('without a session, on managed, the guides are a page of their own (015
       const footer = screen.getByRole('contentinfo');
       expect(within(footer).getByRole('link', { name: STRINGS[locale]['access.backToSignIn'] })).toBeInTheDocument();
       expect(within(footer).getByText(STAMP)).toBeInTheDocument();
-      expect(document.title).toBe(`${STRINGS[locale]['nav.docs']} — Ownpace`);
+      // Which guide, and then the page (0189 T17, F37): *Setup steps* opens a
+      // guide in a tab of its own, and two guides open were two tabs of one name.
+      expect(document.title).toBe(`Google — ${STRINGS[locale]['nav.docs']} — Ownpace`);
     },
   );
+
+  it.each(['en', 'nl'] as const)('%s: the list of guides keeps the page’s own name in the tab', (locale) => {
+    renderAt('/docs', locale);
+
+    expect(document.title).toBe(`${STRINGS[locale]['nav.docs']} — Ownpace`);
+  });
+
+  it('an address that is no guide keeps the page’s own name in the tab', () => {
+    renderAt('/docs/no-such-guide');
+
+    expect(screen.getByText(STRINGS.en['docs.notFound'])).toBeInTheDocument();
+    expect(document.title).toBe(`${STRINGS.en['nav.docs']} — Ownpace`);
+  });
 
   it('gives the tab its old title back on the way out, for a page that sets none (UX sweep review)', () => {
     document.title = 'Ownpace';
     const { unmount } = renderAt('/docs/google');
-    expect(document.title).toBe(`${STRINGS.en['nav.docs']} — Ownpace`);
+    expect(document.title).toBe(`Google — ${STRINGS.en['nav.docs']} — Ownpace`);
 
     unmount();
 
@@ -300,6 +315,8 @@ describe('without a session, on managed, the guides are a page of their own (015
 
     expect(where()).toBe('/docs/microsoft');
     expect(screen.getByRole('heading', { level: 2, name: /^Microsoft 365 — / })).toBeInTheDocument();
+    // The tab follows to the guide that is open now (0189 T17, F37).
+    expect(document.title).toBe(`Microsoft 365 — ${STRINGS.en['nav.docs']} — Ownpace`);
     expect(screen.getByRole('link', { name: 'ownpace.eu' })).toBeInTheDocument();
     expect(scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'instant' });
     // A screen reader hears where the reader is: the frame's heading.
@@ -322,6 +339,8 @@ describe('with a session, nothing changes', () => {
     expect(screen.getByRole('link', { name: STRINGS.en['nav.mappings'] })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: STRINGS.en['nav.signOut'] })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: STRINGS.en['nav.help'] })).toBeInTheDocument();
+    // The bar says Help, the part of the menu. The tab says which guide (0189 T17, F37).
+    expect(document.title).toBe(`Google — ${STRINGS.en['nav.docs']} — Ownpace`);
     expect(screen.queryByRole('link', { name: 'ownpace.eu' })).not.toBeInTheDocument();
     expect(where()).toBe('/docs/google#gmail');
     // The control for every "nothing asked" above: the guide's one read goes

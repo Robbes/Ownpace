@@ -30,6 +30,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useTabTitle } from '../components/tab-title.tsx';
 import { FileText, Check } from 'lucide-react';
 import { useLocale } from '../i18n/index.tsx';
 import type { StringKey } from '../i18n/strings.ts';
@@ -107,6 +108,9 @@ const Acceptance: React.FC<{
       setBusy(false);
     }
   };
+
+  // The tab says what the page's heading says (0189 T17, F37).
+  useTabTitle(t(changed ? 'acceptance.changedTitle' : 'acceptance.title'));
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4 py-8">
