@@ -1483,7 +1483,7 @@ describe('the managed UI talks to its own origin', () => {
     });
 
     it('and a sign-in that ended meanwhile goes to the sign-in page, which says so and names nobody', async () => {
-      const l = await open('/connections', { locale: 'nl', on: await onAPhone() });
+      const l = await open('/mappings?status=active', { locale: 'nl', on: await onAPhone() });
       const { page } = l;
       await l.settled();
       failures.set('GET /api/me', { status: 401, body: { error: 'not_signed_in', message: 'You are not signed in.' } });
@@ -1501,7 +1501,7 @@ describe('the managed UI talks to its own origin', () => {
       // Signed in again, they are back on the page.
       await page.fill('#token', TOKEN);
       await page.click('form button[type=submit]');
-      await page.waitForURL((u) => u.pathname === '/connections', { timeout: 15_000 });
+      await page.waitForURL((u) => u.pathname + u.search === '/mappings?status=active', { timeout: 15_000 });
       await page.context().close();
     });
   });
