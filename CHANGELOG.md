@@ -60,6 +60,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   is now the failures that wait, a grace period nobody chose and a failure only you can end.
   The deletions and moves are said beside it as *Optional: 3*, in grey, and their two rows in
   the steps before a switch say *Optional* where they said *Needs you*.
+- ***Confirmed* says *Optional* until the account was read back** (0189, F22). In the steps
+  before a switch it said *Done* in green as soon as the check passed, though nothing had been
+  read back and its button starts a job of hours. It says *Not needed to switch. Takes hours.*
+  now, and *Done* with *Read back 2 hours ago* once it was. `GET /api/migrations/progress` says
+  of each migration whether it was read back (`readBack`), and the appliance's `/status` says
+  the same.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

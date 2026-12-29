@@ -1864,6 +1864,68 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
     }
   });
 
+  // *Bevestigd* showed *Klaar* in green once the check passed. Nothing had been
+  // read back, and the step's own button starts a job of hours. It says that
+  // it may be done and need not be, until the server says it was read back.
+  it('says of Confirmed that it may be done and need not be, until it was read back, on a phone, in Dutch (0189 T1, F22)', async () => {
+    const PROGRESS = 'GET /api/migrations/progress';
+    const saved = FIXTURES[PROGRESS] as { mappings: Record<string, unknown>[] };
+    const passed = { state: 'passed', at: new Date(Date.now() - 2 * 86_400_000).toISOString() };
+    const saying = (readBack?: Record<string, unknown>) => ({
+      mappings: [{ ...saved.mappings[0], check: passed, ...(readBack ? { readBack } : {}) }],
+    });
+    try {
+      // Checked, and nothing read back: the server says so.
+      FIXTURES[PROGRESS] = saying({ state: 'not_run' });
+      const before = await open(`/mappings/${MAPPING}`, { locale: 'nl', phone: true });
+      const row = before.page.locator('main [data-step="confirmed"]');
+      await row.getByText('Niet nodig om over te stappen. Duurt uren.', { exact: true }).waitFor({ timeout: 15_000 });
+      const pill = row.getByText('Kan, hoeft niet', { exact: true });
+      await pill.waitFor();
+      expect(await row.getByText('Klaar', { exact: true }).count(), 'Confirmed says Done before anything was read back').toBe(0);
+      // Quiet, as a step that asks for nothing: grey, and not the green of the check before it, which is done.
+      const toneOf = (el: Element) => getComputedStyle(el).backgroundColor;
+      const done = before.page.locator('main [data-step="check"]').getByText('Klaar', { exact: true });
+      await done.waitFor();
+      expect(await pill.getAttribute('class')).toContain('bg-gray-100');
+      expect(await pill.evaluate(toneOf), 'a step that need not be done is drawn as one that is done').not.toBe(
+        await done.evaluate(toneOf),
+      );
+      await expectItFitsAPhone(before.page, 'the steps with Confirmed not read back', 390);
+      expectClean(before, 'a migration checked and not read back');
+      await before.page.close();
+
+      // A server from before this says nothing of it: the same words, never Done.
+      FIXTURES[PROGRESS] = saying();
+      const older = await open(`/mappings/${MAPPING}`, { locale: 'nl' });
+      const olderRow = older.page.locator('main [data-step="confirmed"]');
+      await olderRow.getByText('Niet nodig om over te stappen. Duurt uren.', { exact: true }).waitFor({ timeout: 15_000 });
+      expect(await olderRow.getByText('Klaar', { exact: true }).count()).toBe(0);
+      await older.page.close();
+
+      // One runs.
+      FIXTURES[PROGRESS] = saying({ state: 'running' });
+      const during = await open(`/mappings/${MAPPING}`, { locale: 'nl' });
+      const duringRow = during.page.locator('main [data-step="confirmed"]');
+      await duringRow.getByText('Wordt nu teruggelezen', { exact: true }).waitFor({ timeout: 15_000 });
+      await duringRow.getByText('Kan, hoeft niet', { exact: true }).waitFor();
+      await during.page.close();
+
+      // Read back three hours ago: done, and when. At 320 pixels too.
+      FIXTURES[PROGRESS] = saying({ state: 'done', at: new Date(Date.now() - 3 * 3_600_000).toISOString() });
+      const after = await open(`/mappings/${MAPPING}`, { locale: 'nl', narrow: true });
+      const afterRow = after.page.locator('main [data-step="confirmed"]');
+      await afterRow.getByText('Teruggelezen 3 uur geleden', { exact: true }).waitFor({ timeout: 15_000 });
+      await afterRow.getByText('Klaar', { exact: true }).waitFor();
+      expect(await afterRow.getByText('Kan, hoeft niet', { exact: true }).count()).toBe(0);
+      await expectItFitsAPhone(after.page, 'the steps with Confirmed read back', 320);
+      expectClean(after, 'a migration checked and read back');
+      await after.page.close();
+    } finally {
+      FIXTURES[PROGRESS] = saved;
+    }
+  });
+
   it("opens a person's page from their card, with their steps before they switch, and a sheet to print with their link (0153 T5, 0163 T4)", async () => {
     // Their one migration ran, and waits for them to connect again.
     const waits = `GET /api/people/${PERSON}/awaiting-grant`;

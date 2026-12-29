@@ -305,6 +305,15 @@ step's page.
   *Confirmed* rest on the progress read. *Finish* and *Sharing*'s state rest on the migration's
   lifecycle, which on the migration's page is its detail, or the appliance's `/status`.
   - A read that failed says *Could not be read* on the rows that rest on it, and nowhere else.
+  - **Changed on 2026-12-29** (workplan 0189 T1, F22; the owner that day: *"'Kan, hoeft niet',
+    as you proposed"*). *Confirmed* said *Done*, *Ready to read*, as soon as the check passed.
+    Nothing had been read back then, and its button starts a job of hours that the switch does
+    not wait for. It says *Optional* / *Kan, hoeft niet* now, with *Not needed to switch. Takes
+    hours.*, until every migration was read back, and *Done* with *Read back 2 hours ago* after
+    that. While one runs it says so, and after one that did not get through it says that. The
+    progress read carries it (`readBack`: not run, running, unfinished, or done and when), by
+    the rule the Confirmed page reads its last pass by. The appliance's `/status` carries the
+    same. A server that says nothing of it leaves the step *Optional*, never *Done*.
   - A read still on its way says nothing. The person's page used to say *Could not be read*
     while it loaded.
 - **On a phone** the row is two columns, the number and the rest, so a count or a state that
