@@ -2185,6 +2185,20 @@ paths:
           content:
             text/html:
               schema: { type: string }
+        '303':
+          description: |
+            A grant link's sign-in was stored, and the person lands on an
+            address that can be asked again (workplan 0189 T15): their own
+            progress page, or their link's page while accounts are left on
+            it. `Location` is under this deployment's own web address and no
+            other, and the answer has no body. The callback's own page is the
+            answer only where the deployment names no web address or the
+            progress page could not be made. What Google recorded, and
+            when, are kept with the grant, and that page says them.
+          headers:
+            Location:
+              schema: { type: string, format: uri }
+              description: The person's own progress page, or their grant link's page.
         '400':
           description: |
             No state this server is waiting for, no authorization code, or a
@@ -2316,6 +2330,20 @@ paths:
           content:
             text/html:
               schema: { type: string }
+        '303':
+          description: |
+            A grant link's sign-in was stored, and the person lands on an
+            address that can be asked again (workplan 0189 T15): their own
+            progress page, or their link's page while accounts are left on
+            it. `Location` is under this deployment's own web address and no
+            other, and the answer has no body. The callback's own page is the
+            answer only where the deployment names no web address or the
+            progress page could not be made. What Dropbox recorded, and
+            when, are kept with the grant, and that page says them.
+          headers:
+            Location:
+              schema: { type: string, format: uri }
+              description: The person's own progress page, or their grant link's page.
         '400':
           description: No state this server is waiting for, no authorization code, a grant a migration cannot run on, or a grant carrying a scope this product does not read with.
           content:
@@ -2443,6 +2471,20 @@ paths:
           content:
             text/html:
               schema: { type: string }
+        '303':
+          description: |
+            A grant link's sign-in was stored, and the person lands on an
+            address that can be asked again (workplan 0189 T15): their own
+            progress page, or their link's page while accounts are left on
+            it. `Location` is under this deployment's own web address and no
+            other, and the answer has no body. The callback's own page is the
+            answer only where the deployment names no web address or the
+            progress page could not be made. What Microsoft recorded, and
+            when, are kept with the grant, and that page says them.
+          headers:
+            Location:
+              schema: { type: string, format: uri }
+              description: The person's own progress page, or their grant link's page.
         '400':
           description: No state this server is waiting for, or no authorization code.
           content:
@@ -2565,6 +2607,20 @@ paths:
           content:
             text/html:
               schema: { type: string }
+        '303':
+          description: |
+            A person's link's Drive sign-in was stored, and the person lands on
+            an address that can be asked again (workplan 0189 T15): their own
+            progress page once the link is spent, or their link's page while
+            something is left on it. `Location` is under this deployment's own
+            web address and no other, and the answer has no body. The
+            callback's own page is the answer only where the deployment names
+            no web address or the progress page could not be made. A member's
+            own Connect Cirrux Drive ends on the result page, as before.
+          headers:
+            Location:
+              schema: { type: string, format: uri }
+              description: The person's own progress page, or their grant link's page.
         '400':
           description: No state this server is waiting for, another issuer, no authorization code, a code Cirrux refused, a grant a migration cannot run on, or an account no longer there.
           content:
@@ -5491,6 +5547,13 @@ paths:
         Since workplan 0154 T8 each row also says its stage and what
         discovery found (`ProgressRow`), and each migration when its check
         passed and how long (`ProgressTime`), as the owner's pages say them.
+
+        Since workplan 0189 T15 a sign-in through a link ends on this page,
+        where it ended on a page of the callback's own, which could be shown
+        once. So the answer also says what that ending said, from what is
+        kept with the grant: `justConnected` while the sign-in is recent, and
+        on a `granted` grant what the permission the provider recorded allows
+        (`permission`).
       security: []
       responses:
         '200':
@@ -5521,6 +5584,15 @@ paths:
                         format: date-time
                         description: When the check passed (workplan 0154 T8); absent unless it passed.
                       time: { $ref: '#/components/schemas/ProgressTime' }
+                      justConnected:
+                        type: boolean
+                        enum: [true]
+                        description: |
+                          Present, and true, while the permission this page's grant holds
+                          was given within the last hour (workplan 0189 T15, F24). A sign-in
+                          through a link ends on this page, and it then says the thanks.
+                          The server's own record and clock: nothing in the address asks
+                          for it. Absent otherwise.
                       grant:
                         description: |
                           The grant this page may take back (workplan 0108 T8 (c)).
@@ -5533,6 +5605,18 @@ paths:
                             required: [state]
                             properties:
                               state: { type: string, enum: [granted] }
+                              permission:
+                                type: string
+                                enum: [read-only, allows-changes, widened]
+                                description: |
+                                  What the permission the provider recorded allows (workplan 0189
+                                  T15; 0144 T3 (c)), kept with the grant: `read-only` when every
+                                  data scope recorded is one the provider holds to reading,
+                                  `allows-changes` when the link asked for one that is not, and
+                                  `widened` when the link asked only for reading and the
+                                  provider's answer carries more. The page says it for as long as
+                                  the grant stands. Absent for a grant from before it was kept,
+                                  and for a password, which no provider records.
                           - type: object
                             required: [state, withdrawnAt]
                             properties:
@@ -12927,6 +13011,17 @@ components:
                   left: { type: integer }
                   locked: { type: boolean }
               granted: { type: boolean, description: 'Every one of its migrations has a way in already.' }
+              justConnected:
+                type: boolean
+                enum: [true]
+                description: |
+                  Present, and true, for an account the person signed in to,
+                  or a source they gave a password for, within the last hour
+                  (workplan 0189 T15, F24). A sign-in with accounts left on the
+                  link lands back on the link's page, and it then says which is
+                  connected and how many are left. Never on a destination's
+                  password card, which is answered on the page itself. The
+                  server's own record and clock. Absent otherwise.
               again:
                 type: boolean
                 description: |
@@ -13124,6 +13219,15 @@ components:
             How the page's Dutch speaks to the person (T7, D8): *u* or *je*.
             The server's own Dutch on this answer (`reasonNl`) says it too.
             Absent from a server before alpha.21's step B, which is *u*.
+        justConnected:
+          type: boolean
+          enum: [true]
+          description: |
+            Present, and true, while a permission of theirs that still stands,
+            or a password they gave, was given within the last hour (workplan
+            0189 T15, F24). A sign-in through their link ends on this page, and
+            it then says the thanks. The server's own record and clock: nothing
+            in the address asks for it. Absent otherwise.
         accounts:
           type: array
           items:
@@ -13137,6 +13241,15 @@ components:
                     required: [state]
                     properties:
                       state: { type: string, enum: [granted] }
+                      permission:
+                        type: string
+                        enum: [read-only, allows-changes, widened]
+                        description: |
+                          What the permission the provider recorded allows (workplan 0189
+                          T15; 0144 T3 (c)), kept with the grant. An account whose
+                          migrations hold more than one grant says the widest of them, and
+                          nothing where any of them is not known. Absent for a grant from
+                          before it was kept, and for a password.
                   - type: object
                     required: [state, withdrawnAt]
                     properties:
@@ -13608,6 +13721,22 @@ components:
           description: |
             Present when joining takes the caller out of an organisation of
             their own that holds nothing and nobody else. Absent otherwise.
+        invitedBy:
+          type: object
+          description: |
+            Who invited, as the page where the invitation is answered says
+            it: the member who made it, or who last sent it again. Kept with
+            the open invitation only, and emptied when it is answered. Absent
+            for an invitation made before this was kept, and for one whose
+            inviter's sign-in carried no address.
+          properties:
+            email:
+              type: string
+              description: The address the inviter signs in with, as the invitation's mail names them.
+            name:
+              type: string
+              description: The name that member gave on the Team page. Absent where they gave none.
+          required: [email]
       required: [tenantId, name, role]
 
     InvitationAnswer:

@@ -26,6 +26,10 @@
  *    Google asks, and what to do when Google does not allow the connection.
  *    Then the texts a person accepts, and the provider's button.
  *
+ * And back from the provider with more accounts to connect (workplan 0189
+ * T15, F24): the accounts' screen, with the thanks on top. Such a sign-in
+ * ended on a page of the API's own until then, which could be shown once.
+ *
  * ## Steps, as a browser and a screen reader meet them (§5.6)
  *
  * Each step is an entry in the browser's history, so Back goes one step back
@@ -469,6 +473,30 @@ export const PersonGrant: React.FC<{ data: PersonGrantSubject; link: string }> =
     </div>
   );
 
+  // BACK FROM THE PROVIDER, WITH MORE TO CONNECT (workplan 0189 T15, F24).
+  // A sign-in with accounts left on the link lands back here, where it used
+  // to end on a page of the API's own that could be shown once. This says
+  // what that page said: which account is connected, and how many are left.
+  // Only where the server says it was connected within the hour: nothing in
+  // the address says it. Free to break anywhere, since an address has no space.
+  const thankedFor = ordered.filter((a) => a.justConnected === true && stateOf(a) === 'connected');
+  const left = ordered.filter((a) => stateOf(a) !== 'connected').length;
+  const thanks = thankedFor.length > 0 && (
+    <p
+      role="status"
+      data-thanks
+      className="mt-4 flex items-start gap-2 text-lg font-medium text-green-900 [overflow-wrap:anywhere]"
+    >
+      <CheckCircle2 className="mt-0.5 w-6 h-6 flex-shrink-0" aria-hidden="true" />
+      <span>
+        {thankedFor.length === 1
+          ? t('grant.person.thanks.one', { account: thankedFor[0]!.account })
+          : t('grant.person.thanks', { accounts: list(thankedFor.map((a) => a.account)) })}
+        {left > 0 && ` ${left === 1 ? t('grant.person.left.one') : t('grant.person.left', { n: String(left) })}`}
+      </span>
+    </p>
+  );
+
   const allConnected = everyConnected && (
     <p role="status" className="mt-6 flex items-center gap-2 text-lg font-medium text-green-900">
       <CheckCircle2 className="w-6 h-6 flex-shrink-0" aria-hidden="true" />
@@ -578,6 +606,7 @@ export const PersonGrant: React.FC<{ data: PersonGrantSubject; link: string }> =
           .filter((g) => g.cards.length > 0);
         return (
           <>
+            {thanks}
             {groups.map((g) => (
               <section key={g.role} aria-labelledby={`grant-group-${g.role}`} className="mt-6" data-group={g.role}>
                 <h2 id={`grant-group-${g.role}`} className="text-xl font-semibold text-gray-900">

@@ -345,6 +345,10 @@ describe('the view page', () => {
   it('its waiting line is a status', async () => {
     viewReadMock.mockReturnValue(new Promise(() => {}));
     renderAt('/view/abc.def');
-    expect(await screen.findByRole('status')).toHaveTextContent('One moment…');
+    // By its words: the page has a second status, above its title, where the
+    // thanks is said once a sign-in has landed here (workplan 0189 T15). It is
+    // on the page before it speaks, and says nothing while the page waits.
+    expect(await screen.findByText('One moment…')).toHaveAttribute('role', 'status');
+    expect(screen.getAllByRole('status').map((s) => s.textContent)).toEqual(['', 'One moment…']);
   });
 });

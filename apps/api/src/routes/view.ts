@@ -70,6 +70,7 @@ import {
   MIGRATION_GONE,
   PERSON_PAGE_GONE,
   messagePair,
+  givenJustNow,
   viewGrantFor,
   type MigrationView,
   type TokenRevoker,
@@ -158,6 +159,11 @@ router.get(
             // page's `grant`. Read as a presence, never decrypted here.
             sourceSecretRef: schema.mailboxMapping.sourceSecretRef,
             grantWithdrawnAt: schema.mailboxMapping.grantWithdrawnAt,
+            // What the provider recorded, and when the person gave it (ledger
+            // 0080; workplan 0189 T15): the page says the first while the
+            // grant stands, and the thanks while the second is recent.
+            sourceGrantPermission: schema.mailboxMapping.sourceGrantPermission,
+            sourceGrantedAt: schema.mailboxMapping.sourceGrantedAt,
           })
           .from(schema.mailboxMapping)
           .innerJoin(schema.tenant, eq(schema.tenant.id, schema.mailboxMapping.tenantId))
@@ -212,6 +218,14 @@ router.get(
         ...(progress.time ? { time: progress.time } : {}),
         expiresAt: expiresAt.toISOString(),
         grant: viewGrantFor(mapping, stopped),
+        // The thanks, from the grant's own record (workplan 0189 T15, F24): a
+        // sign-in through a link ends on this page, and nothing in its
+        // address says so.
+        ...(mapping.sourceSecretRef !== null &&
+        mapping.grantWithdrawnAt === null &&
+        givenJustNow(mapping.sourceGrantedAt, new Date())
+          ? { justConnected: true as const }
+          : {}),
       };
       res.json(body);
     } catch (error) {

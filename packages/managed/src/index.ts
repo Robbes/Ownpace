@@ -88,6 +88,7 @@ export * from './address-change-person.ts';
 export * from './correspondent-person.ts';
 export * from './person-link-store.ts';
 export * from './links-a-removed-member-made.ts';
+export * from './who-invited-leaves-with-its-member.ts';
 // Sign-ins ended by signing out, which the token verification asks (workplan 0158, managed migration 0077).
 export * from './ended-sign-ins.ts';
 // A destination a person connected themselves, and the doors it holds (workplan 0174 §4.3, T5).

@@ -26,6 +26,7 @@ process.env.SECRET_ENCRYPTION_KEY =
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
+import { landedOn } from '../__tests__/where-a-sign-in-landed.ts';
 import {
   pgliteDriver,
   runMigrations,
@@ -688,7 +689,7 @@ describe("the deployment's client, where the source stores none (0108 T6)", () =
       const ended = await request(app)
         .get('/api/migrations/google/callback')
         .query({ state, code: 'auth-code' });
-      expect(ended.status).toBe(200);
+      landedOn(ended);
       expect(tokenRequests[0]!.get('client_id')).toBe(DEPLOYMENT_CLIENT_ID);
       expect(tokenRequests[0]!.get('client_secret')).toBe(DEPLOYMENT_CLIENT_SECRET);
       expect(ended.text).not.toContain(DEPLOYMENT_CLIENT_SECRET);
@@ -755,21 +756,20 @@ describe('the ending', () => {
     const { token, id } = await mintLink(MAPPING);
     const res = await grantThrough(token);
 
-    expect(res.status).toBe(200);
-    // Not in the page, in any form. This is the sentence the whole task exists
-    // for: the owner's ending hands the token to a window; this one does not.
-    expect(res.text).not.toContain(REFRESH);
-    expect(res.text).not.toContain('postMessage');
-    expect(res.text).toMatch(/that is done/i);
-    // Gmail's scope also allows changes, so the ending no longer calls the
-    // access read-only (0144 T3 (c)): it says what Ownpace does, and that the
-    // permission Google recorded allows more.
-    expect(res.text).not.toMatch(/read-only/i);
-    expect(res.text).toMatch(/Ownpace only reads/);
-    expect(res.text).toMatch(/also allows changes/);
+    // It lands on the page it hands over (workplan 0189 T15, F24), and the
+    // answer is that redirect alone. The token is in it in no form. This is
+    // the sentence the whole task exists for: the owner's ending hands the
+    // token to a window; this one does not.
+    expect(landedOn(res)).toMatch(/^https:\/\/app\.example\/view\//);
+    expect(JSON.stringify(res.headers)).not.toContain(REFRESH);
 
     const mapping = await mappingRow(MAPPING);
     expect(mapping?.source_secret_ref).toBeTruthy();
+    // Gmail's scope also allows changes, so what is kept with the grant is
+    // not *read-only* (0144 T3 (c)): the person's own page says what Ownpace
+    // does, and that the permission Google recorded allows more.
+    expect(mapping?.source_grant_permission).toBe('allows-changes');
+    expect(mapping?.source_granted_at).toBeInstanceOf(Date);
     const stored = SecretStore.decryptCredentials(String(mapping!.source_secret_ref));
     expect(stored.refreshToken).toBe(REFRESH);
     // Only the migrator's half — the owner's client stays on the connection.
@@ -788,12 +788,14 @@ describe('the ending', () => {
   });
 
   /**
-   * "Read-only" at the ending only where Google holds WHAT IT RECORDED to
-   * reading (0144 T3 (c)). The page before the button can judge only the ask.
-   * The consent asks with `include_granted_scopes`, so Google's answer also
-   * carries every permission this account already gave the same application,
-   * and on the managed edition every organisation shares that one application.
-   * The ending is the first moment the grant itself is known, so it says which.
+   * "Read-only" only where Google holds WHAT IT RECORDED to reading (0144 T3
+   * (c)). The page before the button can judge only the ask. The consent asks
+   * with `include_granted_scopes`, so Google's answer also carries every
+   * permission this account already gave the same application, and on the
+   * managed edition every organisation shares that one application. The
+   * ending is the first moment the grant itself is known, so it keeps which
+   * with the grant (workplan 0189 T15; ledger 0080), and the person's own
+   * page says it from there.
    */
   const DRIVE_SCOPE = GOOGLE_SOURCE_SCOPES['google-drive'];
   const grantedAs = (scope: string) => () => ({
@@ -801,13 +803,12 @@ describe('the ending', () => {
     body: { refresh_token: REFRESH, scope, id_token: idTokenFor(NAMED) },
   });
 
-  it('says read-only for a Drive grant Google recorded as Drive alone', async () => {
+  it('keeps read-only for a Drive grant Google recorded as Drive alone', async () => {
     tokenResponse = grantedAs(`${DRIVE_SCOPE} ${WHO}`);
     const { token } = await mintLink(DRIVE);
     const res = await grantThrough(token);
-    expect(res.status).toBe(200);
-    expect(res.text).toMatch(/that is done/i);
-    expect(res.text).toMatch(/read-only/i);
+    landedOn(res);
+    expect((await mappingRow(DRIVE))?.source_grant_permission).toBe('read-only');
   });
 
   it('does not, when Google hands back a Drive grant that also carries mail from an earlier consent', async () => {
@@ -817,15 +818,14 @@ describe('the ending', () => {
     tokenResponse = grantedAs(`${DRIVE_SCOPE} https://mail.google.com/ ${WHO}`);
     const { token } = await mintLink(DRIVE);
     const res = await grantThrough(token);
-    expect(res.status).toBe(200);
-    expect(res.text).toMatch(/that is done/i);
-    expect(res.text).not.toMatch(/read-only/i);
-    expect(res.text).toMatch(/Ownpace only reads/);
-    expect(res.text).toMatch(/already given the same app/);
+    landedOn(res);
     // Stored all the same: over-RECEIVING is reported, never refused
     // (`unsatisfiedScopes`), and refusing would strip nothing at Google.
     const mapping = await mappingRow(DRIVE);
     expect(mapping?.source_secret_ref).toBeTruthy();
+    // And kept as what it is: the page says Ownpace only reads, and that
+    // Google added a permission this account had already given the same app.
+    expect(mapping?.source_grant_permission).toBe('widened');
   });
 
   it('stores NOTHING when the owner revoked the link mid-flight', async () => {
@@ -886,7 +886,7 @@ describe('the ending', () => {
     const first = await request(app)
       .get('/api/migrations/google/callback')
       .query({ state, code: 'auth-code' });
-    expect(first.status).toBe(200);
+    landedOn(first);
 
     const replay = await request(app)
       .get('/api/migrations/google/callback')
@@ -1082,7 +1082,7 @@ describe('the account that signs in must be the one the page named (0108 T8 (b))
     // And it does: the same link, with the account it names.
     signedInAs(NAMED);
     const again = await end(await begin(token));
-    expect(again.status).toBe(200);
+    landedOn(again);
     expect((await mappingRow(MAPPING))?.source_secret_ref).toBeTruthy();
     expect(await linkState(id)).toBe('used');
   });
@@ -1091,7 +1091,7 @@ describe('the account that signs in must be the one the page named (0108 T8 (b))
     const { token } = await mintLink(MAPPING);
     signedInAs(NAMED.toUpperCase());
     const res = await end(await begin(token));
-    expect(res.status).toBe(200);
+    landedOn(res);
     expect((await mappingRow(MAPPING))?.source_secret_ref).toBeTruthy();
   });
 
@@ -1175,7 +1175,7 @@ describe('the record of every grant (0108 T8 (d))', () => {
   it('records the grant: which link, which account, which destination, and when', async () => {
     const { token, id } = await mintLink(MAPPING);
     const before = Date.now();
-    expect((await grantAs(token, NAMED)).status).toBe(200);
+    landedOn(await grantAs(token, NAMED));
 
     const rows = await auditRows('mapping.granted');
     expect(rows).toHaveLength(1);
@@ -1249,21 +1249,15 @@ describe('the progress link handed over at the ending', () => {
     return all.filter((l) => l.purpose === 'view');
   }
 
-  it('mints one, shows it once, and says to keep THIS one', async () => {
+  it('mints one, and lands on it: an address that can be asked again', async () => {
     const before = (await viewLinks(MAPPING)).length;
     const { token } = await mintLink(MAPPING);
     const res = await grantThrough(token);
 
-    expect(res.status).toBe(200);
-    // The address, in the page, as a real link somebody can click.
-    const found = /https:\/\/app\.example\/view\/[0-9a-f-]{36}\.[\w-]+/.exec(res.text);
-    expect(found).not.toBeNull();
-    expect(res.text).toContain(`href="${found![0]}"`);
-    // Both halves of the contrast: the credential link is spent, this one is
-    // theirs. Without the second sentence "here is a link" reads as the same
-    // link still working.
-    expect(res.text).toMatch(/keep this one/i);
-    expect(res.text).toMatch(/will not work again/i);
+    // The page itself, and no page of the callback's with its address on it
+    // (workplan 0189 T15, F24): that one could be shown once, and the address
+    // it told them to keep was on no other.
+    expect(landedOn(res)).toMatch(/^https:\/\/app\.example\/view\/[0-9a-f-]{36}\.[\w-]+$/);
 
     const after = await viewLinks(MAPPING);
     expect(after).toHaveLength(before + 1);
@@ -1290,6 +1284,8 @@ describe('the progress link handed over at the ending', () => {
     const res = await grantThrough(token);
     expect(res.text).not.toContain(REFRESH);
     expect(res.text).not.toContain('postMessage');
+    // Nor in the address it lands on, nor in any header beside it.
+    expect(JSON.stringify(res.headers)).not.toContain(REFRESH);
   });
 
   it('mints nothing, and says nothing, when the deployment has no WEB_URL', async () => {
@@ -1331,7 +1327,7 @@ describe('the progress link handed over at the ending', () => {
     // half-open transaction behind.
     const { token } = await mintLink(MAPPING);
     const res = await grantThrough(token);
-    expect(res.status).toBe(200);
+    landedOn(res);
     expect((await mappingRow(MAPPING))?.source_secret_ref).toBeTruthy();
   });
 });
@@ -1380,19 +1376,28 @@ describe('one language through the grant (0145 T6)', () => {
     expect(res.body.messageNl).toMatch(/^Deze link werkt niet meer\./);
   });
 
-  it('a grant begun in Dutch ends in Dutch, with the link to keep', async () => {
-    const { token } = await mintLink(MAPPING);
-    const started = await request(app).post(`/api/grant/${token}/google/authorize`).send({ locale: 'nl' });
-    expect(started.status).toBe(200);
-    const url = new URL(started.body.url);
-    expect(url.searchParams.has('locale')).toBe(false);
-    const ended = await request(app)
-      .get('/api/migrations/google/callback')
-      .query({ state: url.searchParams.get('state')!, code: 'auth-code' });
-    expect(ended.status).toBe(200);
-    expect(ended.text).toContain('<html lang="nl">');
-    expect(ended.text).toContain('Bewaar deze link');
-    expect(ended.text).not.toMatch(/Thank you|Bookmark it/);
+  it('a grant begun in Dutch ends in Dutch, where it ends on this API’s own page', async () => {
+    // Only where the deployment names no web address (workplan 0189 T15):
+    // everywhere else a stored sign-in lands on the person's own page, which
+    // is in the language their browser keeps.
+    const had = process.env.WEB_URL;
+    delete process.env.WEB_URL;
+    try {
+      const { token } = await mintLink(MAPPING);
+      const started = await request(app).post(`/api/grant/${token}/google/authorize`).send({ locale: 'nl' });
+      expect(started.status).toBe(200);
+      const url = new URL(started.body.url);
+      expect(url.searchParams.has('locale')).toBe(false);
+      const ended = await request(app)
+        .get('/api/migrations/google/callback')
+        .query({ state: url.searchParams.get('state')!, code: 'auth-code' });
+      expect(ended.status).toBe(200);
+      expect(ended.text).toContain('<html lang="nl">');
+      expect(ended.text).toContain('Dank u, het is gelukt');
+      expect(ended.text).not.toMatch(/Thank you|Bookmark it/);
+    } finally {
+      process.env.WEB_URL = had;
+    }
   });
 
   it('another account signing in is told so in Dutch, with both addresses as they are', async () => {

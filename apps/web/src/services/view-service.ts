@@ -22,7 +22,7 @@
  */
 
 import { z } from 'zod';
-import { DISCOVERY_DOMAINS, DOMAIN_STATES, MAPPING_LIFECYCLES, STAGES } from '@openmig/shared';
+import { DISCOVERY_DOMAINS, DOMAIN_STATES, MAPPING_LIFECYCLES, RECORDED_PERMISSIONS, STAGES } from '@openmig/shared';
 import type { DiscoveryDomain, MappingLifecycle, Stage, ViewTime } from '@openmig/shared';
 import { linkClient as client } from './link-client.ts';
 import { LinkAddressChangesField } from './link-address-service.ts';
@@ -94,6 +94,14 @@ const extras = {
   time: TimeSchema.optional().catch(undefined),
 };
 
+// THE THANKS IS THE SERVER'S TO SAY (workplan 0189 T15, F24): true while a
+// permission on this page was given within the last hour, by the grant's own
+// record and the server's clock. A sign-in through a link ends on this page,
+// and nothing in its address says so. Anything but `true` reads as absent.
+const JustConnectedField = {
+  justConnected: z.literal(true).optional().catch(undefined),
+};
+
 // The grant this page may take back (0108 T8 (c)). A state the page does not
 // know fails the parse rather than rendering a button it cannot explain.
 //
@@ -106,7 +114,14 @@ const WhatStoppedFields = {
   destination: z.string().optional(),
 };
 const GrantSchema = z.discriminatedUnion('state', [
-  z.object({ state: z.literal('granted') }),
+  z.object({
+    state: z.literal('granted'),
+    // What the permission the provider recorded allows (workplan 0189 T15,
+    // F24), where the grant kept it. Absent from a server before it, and for
+    // a grant nobody recorded one for; a word this page does not know reads
+    // as absent, so a newer server never blanks an older page.
+    permission: z.enum(RECORDED_PERMISSIONS).optional().catch(undefined),
+  }),
   z.object({ state: z.literal('withdrawn'), withdrawnAt: z.string(), ...WhatStoppedFields }),
   z.object({ state: z.literal('none') }),
 ]);
@@ -121,6 +136,7 @@ const ViewSchema = z.object({
   ...extras,
   expiresAt: z.string(),
   grant: GrantSchema,
+  ...JustConnectedField,
 });
 export type MigrationViewPayload = z.infer<typeof ViewSchema>;
 
@@ -167,6 +183,7 @@ const PersonViewSchema = z.object({
     .default([]),
   // The person's own rows of the address changes (0168 §4.4), where sent.
   addressChanges: LinkAddressChangesField,
+  ...JustConnectedField,
 });
 export type PersonViewPayload = z.infer<typeof PersonViewSchema>;
 

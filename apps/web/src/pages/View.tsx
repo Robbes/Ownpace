@@ -65,9 +65,26 @@
  * person too, and is drawn as one (§6): the same first line, refresh, words,
  * sizes and stop. It keeps only its own title and its sentence on who
  * migrates (`view.title`, `view.who`).
+ *
+ * ## Where a sign-in lands (workplan 0189 T15, F24)
+ *
+ * A sign-in through a link used to end on a page of the API's own, which
+ * could be shown once: pull to refresh, and it said the sign-in could not be
+ * finished. It ends here now, on an address that answers as often as it is
+ * asked. So this page says what that ending said:
+ *
+ * - **the thanks, on top** (`TheThanks`), while the server says the sign-in
+ *   is recent: that it worked, that this is the person's own page, and to
+ *   keep its address, with a button that copies it. The server decides, from
+ *   what is kept with the grant; nothing in the address can ask for it. Once
+ *   shown it stays while the page is open, whatever a later refresh says,
+ *   until they take an access back on this page: it does not outlast that;
+ * - **what the permission allows**, under *The access you gave*, for as long
+ *   as the grant stands (`RECORDED_KEY`).
  */
 
 import React from 'react';
+import { CheckCircle2 } from 'lucide-react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import {
@@ -75,6 +92,7 @@ import {
   isPauseReason,
   type FailureCategory,
   type MappingLifecycle,
+  type RecordedPermission,
   type ViewTime,
 } from '@openmig/shared';
 import {
@@ -201,6 +219,11 @@ const LOOK = {
 const MAIN_OUTLINED =
   'block w-full min-h-[60px] px-4 py-3 rounded-lg border-2 border-gray-700 bg-white text-gray-900 text-lg ' +
   'font-semibold text-center hover:bg-gray-50 disabled:opacity-60 break-words';
+
+/** *Copy link*, in the thanks: outlined at 3 to 1, its words 18 pixels, at least 44 by 44 (§13). */
+const COPY_BUTTON =
+  'inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-4 py-2 rounded-lg border-2 border-gray-700 ' +
+  'bg-white text-gray-900 text-lg font-semibold hover:bg-gray-50 break-words';
 
 /**
  * One data type: its stage and the owner's line under it (0154 T8), then what
@@ -400,6 +423,101 @@ function migrationNamesOf(one: MigrationViewPayload, t: T, locale: Locale): Acco
 }
 
 /**
+ * What the permission a provider recorded allows, as the page says it
+ * (workplan 0189 T15, F24; 0144 T3 (c)). Ownpace reads only, whichever it
+ * is: the two that are not *read-only* say what the provider would allow,
+ * and that Ownpace makes no change.
+ */
+const RECORDED_KEY: Readonly<Record<RecordedPermission, StringKey>> = {
+  'read-only': 'view.grant.recorded.readOnly',
+  'allows-changes': 'view.grant.recorded.allowsChanges',
+  widened: 'view.grant.recorded.widened',
+};
+
+/**
+ * THE THANKS, ON THE PAGE A SIGN-IN LANDS ON (workplan 0189 T15, F24).
+ *
+ * That it worked, that this is their own page, and to keep its address. The
+ * address is this page's own, shown so a phone that hides its address bar
+ * still has it, and free to break anywhere: a real link's secret has no
+ * hyphen, and a line that cannot break widens the page past the phone.
+ *
+ * *Copy link* copies it. Where the browser has no clipboard, or says no, the
+ * address is selected instead, so the phone's own Copy is one press away, and
+ * the line beside the button says which happened, as a status.
+ *
+ * WHAT A SCREEN READER HEARS. Two short sentences, in a status that is on the
+ * page before it speaks: that it worked, and that the account is connected.
+ * The address is outside it. Read out, a link's secret is forty characters
+ * of noise, and the button beside it copies it without anybody hearing them.
+ */
+const TheThanks: React.FC<{ readonly shown: boolean }> = ({ shown }) => {
+  const t = useT();
+  const addressRef = React.useRef<HTMLSpanElement>(null);
+  const [said, setSaid] = React.useState<'copied' | 'refused' | null>(null);
+  const address = window.location.href;
+  const select = () => {
+    const node = addressRef.current;
+    const selection = window.getSelection();
+    if (node && selection) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    setSaid('refused');
+  };
+  const copy = () => {
+    const clipboard = navigator.clipboard as Clipboard | undefined;
+    if (!clipboard?.writeText) return select();
+    clipboard.writeText(address).then(() => setSaid('copied'), select);
+  };
+  return (
+    <div
+      {...(shown ? { 'data-thanks': '' } : {})}
+      className={shown ? 'mb-8 rounded-lg border-2 border-green-700 bg-green-50 p-4' : undefined}
+    >
+      <div role="status" data-thanks-status>
+        {shown && (
+          <>
+            <p className="flex items-center gap-2 text-xl font-semibold text-gray-900">
+              <CheckCircle2 className="h-6 w-6 flex-shrink-0 text-green-800" aria-hidden="true" />
+              {t('view.thanks.title')}
+            </p>
+            <p className={`mt-2 ${LOOK.sentence}`}>{t('view.thanks.connected')}</p>
+          </>
+        )}
+      </div>
+      {shown && (
+        <>
+          <p className={`mt-3 ${LOOK.sentence} font-medium`}>{t('view.thanks.yourPage')}</p>
+          <p className="mt-2">
+            <span ref={addressRef} data-own-address className="text-lg text-gray-900 [overflow-wrap:anywhere]">
+              {address}
+            </span>
+          </p>
+          {/* The answer beside its button, and under it where it does not
+              fit: empty, it takes no room, so nothing moves but the line it
+              then pushes down. */}
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+            {/* A target that stands alone, at least 44 by 44, as on the ending
+                it comes from (§13): not a main button, which is as wide as the
+                page's column, and this one sits inside the thanks' own box. */}
+            <button type="button" onClick={copy} className={COPY_BUTTON}>
+              {t('view.thanks.copy')}
+            </button>
+            <p role="status" data-copy-status className={LOOK.sentence}>
+              {said === 'copied' ? t('view.thanks.copied') : said === 'refused' ? t('view.thanks.copyRefused') : ''}
+            </p>
+          </div>
+          <p className={`mt-3 ${LOOK.sentence}`}>{t('view.thanks.keepIt')}</p>
+        </>
+      )}
+    </div>
+  );
+};
+
+/**
  * THE ACCESS THEY GAVE (workplan 0108 T8 (c); 0176 T5, §9.1).
  *
  * Before 0108 the only way to stop a migration somebody had granted was
@@ -451,6 +569,12 @@ const TheAccessTheyGave: React.FC<{
   }
 
   if (grant.state !== 'granted') return null;
+  // A word this page has no sentence for is said as none: the page's own
+  // second reading, after the service's (`view-service.ts`).
+  const recorded =
+    grant.permission !== undefined && Object.prototype.hasOwnProperty.call(RECORDED_KEY, grant.permission)
+      ? RECORDED_KEY[grant.permission]
+      : null;
 
   return (
     <section className={frame}>
@@ -462,6 +586,14 @@ const TheAccessTheyGave: React.FC<{
             t('view.person.grant.body', { who: who || organisation, provider: names.provider })
           : t('view.grant.body', { organisation })}
       </p>
+      {/* What the permission allows, in the provider's own terms, for as
+          long as the grant stands (workplan 0189 T15, F24). Nothing where the
+          server does not know it: never *read-only* by default. */}
+      {recorded && (
+        <p className={`mt-2 ${LOOK.sentence}`} data-recorded={grant.permission}>
+          {t(recorded, { provider: names.provider })}
+        </p>
+      )}
       <p className={`mt-2 ${LOOK.sentence}`}>{t('view.grant.whatHappens')}</p>
       <button type="button" data-main onClick={onStop} className={`mt-4 ${MAIN_OUTLINED}`}>
         {t('view.grant.withdraw')}
@@ -588,7 +720,12 @@ type PersonViewDestination = PersonViewPayload['destinations'][number];
  * so there is no screen of its own (0176 §9.1), but the two answers are one
  * size, *Keep it* first, and neither is red.
  */
-const TheAccountTheyConnected: React.FC<{ link: string; destination: PersonViewDestination }> = ({ link, destination }) => {
+const TheAccountTheyConnected: React.FC<{
+  link: string;
+  destination: PersonViewDestination;
+  /** Told once the password is removed, before the page reads itself again. */
+  onRemoved: () => void;
+}> = ({ link, destination, onRemoved }) => {
   const t = useT();
   const { locale } = useLocale();
   const who = usePersonsPage()?.who ?? '';
@@ -600,7 +737,10 @@ const TheAccountTheyConnected: React.FC<{ link: string; destination: PersonViewD
   const remove = useMutation({
     mutationFn: () => viewApi.withdrawDestination(link, destination.ref),
     // Read the page again for its other sections; this one says what was done from the press.
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['view', link] }),
+    onSuccess: () => {
+      onRemoved();
+      void queryClient.invalidateQueries({ queryKey: ['view', link] });
+    },
   });
 
   return (
@@ -837,7 +977,9 @@ const PersonProgress: React.FC<{
   view: PersonViewPayload;
   names: ReadonlyMap<string, AccountNames>;
   onStop: (account: string) => void;
-}> = ({ link, view, names, onStop }) => {
+  /** A password of theirs was removed on this page: the thanks lets go (0189 T15). */
+  onTakenBack: () => void;
+}> = ({ link, view, names, onStop, onTakenBack }) => {
   const t = useT();
   const { locale } = useLocale();
   const others = view.migrations.filter((m) => m.account === null);
@@ -875,7 +1017,7 @@ const PersonProgress: React.FC<{
         </section>
       ))}
       {destinations.map((d) => (
-        <TheAccountTheyConnected key={d.ref} link={link} destination={d} />
+        <TheAccountTheyConnected key={d.ref} link={link} destination={d} onRemoved={onTakenBack} />
       ))}
       {others.length > 0 && (
         <section aria-labelledby="other-migrations" className="mt-8 border-t border-gray-300 pt-6">
@@ -989,6 +1131,30 @@ const ViewPage: React.FC<{
   const names = React.useMemo(() => (person ? accountNamesOf(person, t, locale) : null), [person, t, locale]);
   const oneNames = React.useMemo(() => (one ? migrationNamesOf(one, t, locale) : null), [one, t, locale]);
 
+  // THE THANKS STAYS WHILE THE PAGE IS OPEN (workplan 0189 T15, F24). The
+  // server says it for an hour, and the page reads itself again once a
+  // minute: a block that left under somebody's finger would take its button
+  // with it. So what a read once said, no later read takes back.
+  //
+  // BUT IT DOES NOT OUTLAST WHAT IT THANKS FOR. Somebody who stops the
+  // copying on this page, or removes their password, would read *your account
+  // is connected* above a page that says it stopped. So taking an access back
+  // here lets go of it (`takenBack`), and from then on only a read newer than
+  // that moment counts: the server still says it where another account of
+  // theirs, connected within the hour, stands.
+  const [thanked, setThanked] = React.useState(false);
+  const [letGoAt, setLetGoAt] = React.useState(0);
+  const readAt = view.dataUpdatedAt;
+  const saidNow = data?.justConnected === true && readAt > letGoAt;
+  React.useEffect(() => {
+    if (saidNow) setThanked(true);
+  }, [saidNow, readAt]);
+  const thanks = thanked || saidNow;
+  const takenBack = React.useCallback(() => {
+    setThanked(false);
+    setLetGoAt(readAt);
+  }, [readAt]);
+
   // THE STOP, STEP BY STEP (§9.1): a step is a place in the page, kept in the
   // browser's history; what the provider answered is kept here, by account,
   // since it is only known at the moment it answered.
@@ -1022,6 +1188,8 @@ const ViewPage: React.FC<{
       account === undefined ? viewApi.withdraw(link!) : viewApi.withdrawAccount(link!, account),
     onSuccess: (payload, account) => {
       setAnswers((prev) => ({ ...prev, [account ?? '']: payload }));
+      // The thanks does not outlast the access it was for (0189 T15).
+      takenBack();
       void navigate(here, {
         replace: true,
         state: {
@@ -1122,6 +1290,11 @@ const ViewPage: React.FC<{
     }
     return (
       <>
+        {/* On top, above the title (workplan 0189 T15, F24): where a sign-in
+            through a link lands, the first thing read is that it worked. The
+            line right under the title stays the one that says whether
+            anything is needed (§10). */}
+        <TheThanks shown={thanks} />
         <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold text-gray-900">
           {pageTitle}
         </h1>
@@ -1160,7 +1333,13 @@ const ViewPage: React.FC<{
                 : t('view.person.who', { who })}
             </p>
             {refreshLine}
-            <PersonProgress link={link} view={person} names={names} onStop={(account) => openStop(account)} />
+            <PersonProgress
+              link={link}
+              view={person}
+              names={names}
+              onStop={(account) => openStop(account)}
+              onTakenBack={takenBack}
+            />
             <YourNewAddress door="view" link={link} changes={person.addressChanges} queryKey={['view', link]} />
             {/* Who sent the link (0176 T6, §7): the name and how the reader
                 knows them, and a number to check (D11). Never an address:

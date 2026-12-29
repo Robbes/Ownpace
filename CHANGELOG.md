@@ -54,6 +54,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   Google Docs (1 file)*. It says *1 Google Doc* / *1 Google-document* now, and likewise for a
   sheet, a presentation, a drawing and a Dropbox Paper doc. The site's four pictures of a
   person's page were taken again.
+- **A sign-in through a link lands on a page you can open again, and an invitation says who
+  invited** (workplan 0189 T15 and T18, F24 and small finding i). A relative who signed in at
+  Google, Microsoft, Dropbox or Cirrux through a link ended on a page that answered once: pull to
+  refresh, and it said the sign-in could not be finished. The sign-in now ends on their own page,
+  with *Thank you, that is done* on top for an hour, its address for keeping and *Copy link*. With
+  accounts left on the link they land back on the link, which says which account is connected and
+  how many are left. Their page says under *The access you gave* what the permission the provider
+  recorded allows, for as long as it stands. The page where an invitation is answered says who
+  invited: the address the inviter signs in with, and the name they gave before it. Two
+  migrations, one in each chain. Ledger 0080 keeps what a sign-in recorded and when, and a
+  trigger holds both to the sign-in they were written with. Managed 0081 keeps who invited with
+  the open invitation. Both only add.
 - **The number beside *Needs you* counts only what stops, or what waits for your answer** (0189
   T18). It also counted deleted and moved items, which stop nothing, so it grew whenever
   somebody tidied their mailbox. Those are said beside it in small grey words now: *3 can wait*

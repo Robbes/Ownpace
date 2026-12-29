@@ -8,8 +8,9 @@
  * and its contacts to another, their work Gmail, and an old IMAP mailbox. One
  * progress link:
  *
- *  - is handed over at the end of each grant through their grant link, and
- *    the owner can issue one too;
+ *  - is where the last sign-in through their grant link lands (workplan 0189
+ *    T15, F24), and the owner can issue one too; a sign-in with an account
+ *    left on the link lands back on the link;
  *  - opens every migration of theirs with the counts and states a migration's
  *    own page shows, grouped by the Google account each reads under an opaque
  *    ref, with no migration id, no address and no host; the one address on it
@@ -19,7 +20,11 @@
  *    hold is revoked at Google once, and cleared from each of them, and only
  *    them, with an audit row each, whatever Google answered;
  *  - takes nothing when the page it was pressed on is stale, and says so;
- *  - is not a grant link, and a grant link is not it.
+ *  - is not a grant link, and a grant link is not it;
+ *  - answers as often as it is asked, where the callback that led to it
+ *    answers once (workplan 0189 T15, F24): it says the thanks for an hour
+ *    and what the provider recorded for as long as the grant stands, both
+ *    from what is kept with the grant, and neither once it is taken back.
  *
  * PGlite as `app_user`, both chains. Google's token and revoke endpoints are
  * the one thing stubbed. The names are invented.
@@ -36,6 +41,7 @@ import type { LedgerDriver } from '@openmig/ledger';
 import { linkAddressChangePerson, runManagedMigrations } from '@openmig/managed';
 import { SecretStore } from '@openmig/core/secret-store';
 import { specChecker } from '../__tests__/doors-that-start-work.ts';
+import { landedOn } from '../__tests__/where-a-sign-in-landed.ts';
 
 // UUID family 0153c5d2-…, unused elsewhere in the repo.
 const U = (n: string) => `0153c5d2-e29b-41d4-a716-4466554430${n}`;
@@ -119,6 +125,8 @@ function idTokenFor(email: string, aud: string): string {
 
 let signsInAs = 'anna@gmail.com';
 let askedScope = '';
+/** What Google's answer carries beside what was asked: a permission this account had already given the same app. */
+let alsoRecorded = '';
 let askedClient = DEPLOYMENT_CLIENT_ID;
 /** What Google's revoke endpoint answers, per test, and every call it received. */
 let revokeStatus = 200;
@@ -142,7 +150,11 @@ const tokenOf = async (mappingId: string): Promise<string | null> => {
 const issue = (body: Record<string, unknown> = {}) => request(app).post(`/api/people/${ANNA}/links`).send(body);
 const tokenAfter = (url: string, page: 'grant' | 'view') => url.slice(url.lastIndexOf(`/${page}/`) + page.length + 2);
 
-/** Grant one account through a fresh or given grant link, and answer the ending page. */
+/**
+ * Grant one account through a fresh or given grant link, and answer where it
+ * landed (workplan 0189 T15, F24): back on the link while an account is left
+ * on it, else on the person's own page.
+ */
 async function grantAs(account: string, token?: string) {
   const link = token ?? tokenAfter((await issue()).body.url, 'grant');
   signsInAs = account;
@@ -154,8 +166,7 @@ async function grantAs(account: string, token?: string) {
   const ended = await request(app)
     .get('/api/migrations/google/callback')
     .query({ state: url.searchParams.get('state')!, code: 'c' });
-  expect(ended.status, ended.text).toBe(200);
-  return { link, ended };
+  return { link, ended, landed: landedOn(ended) };
 }
 
 /** A progress link the owner issues, and the page it opens. */
@@ -183,7 +194,11 @@ beforeAll(async () => {
       return new Response(revokeStatus === 200 ? '' : 'unavailable', { status: revokeStatus });
     }
     return new Response(
-      JSON.stringify({ refresh_token: REFRESH, scope: askedScope, id_token: idTokenFor(signsInAs, askedClient) }),
+      JSON.stringify({
+        refresh_token: REFRESH,
+        scope: `${askedScope}${alsoRecorded}`,
+        id_token: idTokenFor(signsInAs, askedClient),
+      }),
       { status: 200, headers: { 'Content-Type': 'application/json' } },
     );
   });
@@ -260,7 +275,11 @@ beforeEach(async () => {
   revoked = [];
   await q('DELETE FROM person_link');
   await q('DELETE FROM mapping_link');
-  await q(`UPDATE mailbox_mapping SET source_secret_ref = NULL, grant_withdrawn_at = NULL, status = 'paused'`);
+  await q(
+    `UPDATE mailbox_mapping SET source_secret_ref = NULL, source_grant_permission = NULL, source_granted_at = NULL,
+            grant_withdrawn_at = NULL, status = 'paused'`,
+  );
+  alsoRecorded = '';
   await q('DELETE FROM path_lifecycle');
   await q('DELETE FROM audit_log');
   enqueued.length = 0;
@@ -309,31 +328,46 @@ describe('a person’s progress page', () => {
     expect(documented('/api/view/{link}', 'get', '200', page)).toBe(true);
   });
 
-  it('is handed over at the end of a grant through their grant link, and shows that account granted', async () => {
-    const { ended } = await grantAs('anna@gmail.com');
-    const url = /https:\/\/app\.example\/view\/(p\.[^"'<\s]+)/.exec(ended.text);
-    expect(url, ended.text).not.toBeNull();
-    const [row] = await q(`SELECT created_by FROM person_link WHERE purpose = 'view'`);
-    expect(row?.created_by).toBe('granted-by-link');
+  it('is where the last sign-in through their grant link lands, and shows each account granted', async () => {
+    const { link } = await grantAs('anna@gmail.com');
+    const { landed } = await grantAs('anna@work.example', link);
+    const url = /^https:\/\/app\.example\/view\/(p\.[^"'<\s]+)$/.exec(landed);
+    expect(url, landed).not.toBeNull();
+    // One page, made at the last sign-in: the one before it went back to the link.
+    const made = await q(`SELECT created_by FROM person_link WHERE purpose = 'view'`);
+    expect(made.map((r) => r.created_by)).toEqual(['granted-by-link']);
 
     const page = await request(app).get(`/api/view/${url![1]}`);
     expect(page.status).toBe(200);
-    expect(page.body.accounts.map((a: { grant: { state: string } }) => a.grant.state)).toEqual(['granted', 'none']);
+    expect(page.body.accounts.map((a: { grant: { state: string } }) => a.grant.state)).toEqual(['granted', 'granted']);
   });
 
   // The owner's decisions of 2026-11-26: with the work account still to
-  // connect, the ending said *this link will not work again*.
-  it('says one account is left, and goes back to the link, while the work account is still to connect', async () => {
-    const { link, ended } = await grantAs('anna@gmail.com');
-    expect(ended.text).toContain('<h1>Thank you, this account is connected.</h1>');
-    expect(ended.text).toContain('<p>There is one more.</p>');
-    expect(ended.text).toContain(`<a href="https://app.example/grant/${link}"`);
-    expect(ended.text).not.toContain('will not work again');
+  // connect, the ending said *this link will not work again*. It said one is
+  // left and offered the way back; since workplan 0189 T15 it goes back.
+  it('goes back to the link while the work account is still to connect, and the link says which was just connected', async () => {
+    const { link, landed } = await grantAs('anna@gmail.com');
+    expect(landed).toBe(`https://app.example/grant/${link}`);
 
-    // The last one ends as it always did.
+    // The link's own page, which answers as often as it is asked: the one
+    // they came back from is connected, and connected just now; the other waits.
+    for (const _asked of ['first', 'again']) {
+      const page = await request(app).get(`/api/grant/${link}`);
+      expect(page.status).toBe(200);
+      expect(
+        page.body.accounts.map((a: { granted: boolean; justConnected?: boolean }) => [a.granted, a.justConnected === true]),
+      ).toEqual([
+        [true, true],
+        [false, false],
+      ]);
+      expect(documented('/api/grant/{link}', 'get', '200', page.body), JSON.stringify(page.body)).toBe(true);
+    }
+    // No page of their own is made that nobody is shown.
+    expect(await q(`SELECT id FROM person_link WHERE purpose = 'view'`)).toEqual([]);
+
+    // The last one lands on their own page.
     const last = await grantAs('anna@work.example', link);
-    expect(last.ended.text).toContain('this link will not work again');
-    expect(last.ended.text).not.toContain('Back to the link');
+    expect(last.landed).toMatch(/^https:\/\/app\.example\/view\/p\./);
   });
 
   it('is what a migration’s link sent before hands over, once the migration is theirs (the owner, 2026-10-03)', async () => {
@@ -353,8 +387,7 @@ describe('a person’s progress page', () => {
       .get('/api/migrations/google/callback')
       .query({ state: url.searchParams.get('state')!, code: 'c' });
 
-    expect(ended.status, ended.text).toBe(200);
-    expect(ended.text).toMatch(/https:\/\/app\.example\/view\/p\./);
+    expect(landedOn(ended)).toMatch(/^https:\/\/app\.example\/view\/p\./);
     expect(await q(`SELECT id FROM mapping_link WHERE purpose = 'view'`)).toEqual([]);
     expect((await q(`SELECT created_by FROM person_link WHERE purpose = 'view'`)).map((r) => r.created_by)).toEqual([
       'granted-by-link',
@@ -374,7 +407,7 @@ describe('a person’s progress page', () => {
       .get('/api/migrations/google/callback')
       .query({ state: url.searchParams.get('state')!, code: 'c' });
 
-    expect(ended.status, ended.text).toBe(200);
+    landedOn(ended);
     expect((await q('SELECT status FROM mailbox_mapping WHERE id = $1', [CAL]))[0]?.status).toBe('active');
     expect(enqueued).toEqual([CAL]);
   });
@@ -390,6 +423,172 @@ describe('a person’s progress page', () => {
     const issued = await issue({ purpose: 'view' });
     await request(app).delete(`/api/people/${ANNA}/links/${issued.body.id}`);
     expect((await request(app).get(`/api/view/${tokenAfter(issued.body.url, 'view')}`)).status).toBe(401);
+  });
+});
+
+describe('a sign-in lands on a page that can be asked again (workplan 0189 T15, F24)', () => {
+  const viewTokenIn = (address: string) => address.slice(address.lastIndexOf('/view/') + 6);
+  const pageAt = (token: string) => request(app).get(`/api/view/${token}`);
+  /** Connect both of Anna's accounts through one link; where the last one landed. */
+  const connectBoth = async () => {
+    const { link } = await grantAs('anna@gmail.com');
+    return viewTokenIn((await grantAs('anna@work.example', link)).landed);
+  };
+
+  it('the callback asked again cannot finish anything, and the page it led to still answers', async () => {
+    const { link } = await grantAs('anna@gmail.com');
+    signsInAs = 'anna@work.example';
+    const started = await request(app).post(`/api/grant/${link}/google/authorize`).send({ account: 'anna@work.example' });
+    const url = new URL(started.body.url);
+    askedScope = url.searchParams.get('scope')!;
+    askedClient = url.searchParams.get('client_id')!;
+    const callback = () =>
+      request(app).get('/api/migrations/google/callback').query({ state: url.searchParams.get('state')!, code: 'c' });
+
+    const token = viewTokenIn(landedOn(await callback()));
+
+    // Pull to refresh on the old ending, or a tab the phone had dropped: the
+    // callback's own address, which answers once. Nobody is left on it now.
+    const again = await callback();
+    expect(again.status).toBe(400);
+    expect(again.text).toContain('This sign-in can no longer be finished here');
+
+    // Where they are now answers every time, and says the same.
+    const first = await pageAt(token);
+    const second = await pageAt(token);
+    expect([first.status, second.status]).toEqual([200, 200]);
+    expect(second.body).toEqual(first.body);
+    expect(first.body.justConnected).toBe(true);
+    expect(documented('/api/view/{link}', 'get', '200', first.body), JSON.stringify(first.body)).toBe(true);
+  });
+
+  it('says the thanks for an hour, by what is kept with the grant and the server’s own clock', async () => {
+    const token = await connectBoth();
+    expect((await pageAt(token)).body.justConnected).toBe(true);
+
+    // 59 minutes on, still. The page of an hour later says what it always says.
+    await q(`UPDATE mailbox_mapping SET source_granted_at = now() - interval '59 minutes'`);
+    expect((await pageAt(token)).body.justConnected).toBe(true);
+    await q(`UPDATE mailbox_mapping SET source_granted_at = now() - interval '61 minutes'`);
+    const later = await pageAt(token);
+    expect(later.body).not.toHaveProperty('justConnected');
+    expect(later.body.accounts.map((a: { grant: { state: string } }) => a.grant.state)).toEqual(['granted', 'granted']);
+    expect(documented('/api/view/{link}', 'get', '200', later.body), JSON.stringify(later.body)).toBe(true);
+  });
+
+  it('a page the owner made says it too, and nothing in an address does', async () => {
+    await connectBoth();
+    // Another link to the same page: the thanks is the grant's, not the link's.
+    const { token, page } = await progressPage();
+    expect((page as { justConnected?: boolean }).justConnected).toBe(true);
+    // An address is the reader's to write: asking for the thanks gets none.
+    await q(`UPDATE mailbox_mapping SET source_granted_at = now() - interval '2 hours'`);
+    const asked = await request(app).get(`/api/view/${token}`).query({ justConnected: 'true', connected: '1', thanks: '1' });
+    expect(asked.status).toBe(200);
+    expect(asked.body).not.toHaveProperty('justConnected');
+  });
+
+  it('keeps what Google recorded with each grant, and the page says it per account', async () => {
+    const token = await connectBoth();
+    const stored = await q('SELECT id, source_grant_permission AS permission FROM mailbox_mapping WHERE id = ANY($1::uuid[])', [
+      [CAL, CONTACTS, WORK_MAIL],
+    ]);
+    const byId = Object.fromEntries(stored.map((r) => [r.id, r.permission]));
+    // The account's two migrations hold one grant, and the word it was given.
+    expect(byId[CAL]).toBe(byId[CONTACTS]);
+    expect(['read-only', 'allows-changes']).toContain(byId[CAL]);
+    // Gmail's scope also allows changes, and the link said so before the button.
+    expect(byId[WORK_MAIL]).toBe('allows-changes');
+
+    const page = await pageAt(token);
+    expect(page.body.accounts.map((a: { grant: { permission?: string } }) => a.grant.permission)).toEqual([
+      byId[CAL],
+      'allows-changes',
+    ]);
+    // A word out of three, and nothing that names a scope or an address.
+    expect(JSON.stringify(page.body)).not.toMatch(/googleapis|anna@/);
+  });
+
+  it('keeps it as widened when Google’s answer carries a permission the link did not ask for', async () => {
+    // Their Google account already gave the same application its mail.
+    alsoRecorded = ' https://mail.google.com/';
+    const { link } = await grantAs('anna@gmail.com');
+    const [cal] = await q('SELECT source_grant_permission AS permission FROM mailbox_mapping WHERE id = $1', [CAL]);
+    // Asked for more than reading: said as that. Asked for reading only: said as added.
+    const page = await request(app).get(`/api/grant/${link}`);
+    const asksOnlyReading = page.body.accounts[0].readOnlyAtProvider === true;
+    expect(cal?.permission).toBe(asksOnlyReading ? 'widened' : 'allows-changes');
+  });
+
+  it('a grant from before this was kept says nothing of it, and never read-only', async () => {
+    const token = await connectBoth();
+    await q('UPDATE mailbox_mapping SET source_grant_permission = NULL, source_granted_at = NULL');
+    const page = await pageAt(token);
+    expect(page.body.accounts.map((a: { grant: unknown }) => a.grant)).toEqual([{ state: 'granted' }, { state: 'granted' }]);
+    expect(page.body).not.toHaveProperty('justConnected');
+  });
+
+  it('taking the access back empties both, for that account and no other', async () => {
+    const token = await connectBoth();
+    const before = await pageAt(token);
+    const account = before.body.migrations[0].account as string;
+
+    expect((await request(app).post(`/api/view/${token}/withdraw`).send({ account })).status).toBe(200);
+
+    const kept = await q(
+      'SELECT id, source_grant_permission AS permission, source_granted_at AS at FROM mailbox_mapping WHERE id = ANY($1::uuid[])',
+      [[CAL, CONTACTS, WORK_MAIL]],
+    );
+    const byId = Object.fromEntries(kept.map((r) => [r.id, r]));
+    expect([byId[CAL]!.permission, byId[CAL]!.at, byId[CONTACTS]!.permission, byId[CONTACTS]!.at]).toEqual([null, null, null, null]);
+    expect(byId[WORK_MAIL]!.permission).toBe('allows-changes');
+    expect(byId[WORK_MAIL]!.at).toBeInstanceOf(Date);
+
+    const after = await pageAt(token);
+    expect(after.body.accounts[0].grant).toMatchObject({ state: 'withdrawn' });
+    expect(after.body.accounts[0].grant).not.toHaveProperty('permission');
+    // The work account was connected within the hour, and still is.
+    expect(after.body.justConnected).toBe(true);
+    expect(documented('/api/view/{link}', 'get', '200', after.body), JSON.stringify(after.body)).toBe(true);
+  });
+
+  it('with nothing that stands any more, the page thanks for nothing', async () => {
+    const token = await connectBoth();
+    const page = await pageAt(token);
+    for (const account of new Set(page.body.migrations.map((m: { account: string | null }) => m.account).filter(Boolean))) {
+      // A withdrawal changes the page's refs: read it again for the next one.
+      const now = await pageAt(token);
+      const ref = now.body.accounts.find((a: { grant: { state: string } }) => a.grant.state === 'granted')?.ref ?? account;
+      await request(app).post(`/api/view/${token}/withdraw`).send({ account: ref });
+    }
+    const after = await pageAt(token);
+    expect(after.body.accounts.map((a: { grant: { state: string } }) => a.grant.state)).toEqual(['withdrawn', 'withdrawn']);
+    expect(after.body).not.toHaveProperty('justConnected');
+  });
+
+  it('where the web address is not there to go back to, the callback’s own page says what it always said', async () => {
+    // The link's page was named when the button was pressed; by the ending
+    // the deployment names no web address, so nothing is followed.
+    signsInAs = 'anna@gmail.com';
+    const link = tokenAfter((await issue()).body.url, 'grant');
+    const started = await request(app).post(`/api/grant/${link}/google/authorize`).send({ account: 'anna@gmail.com' });
+    const url = new URL(started.body.url);
+    askedScope = url.searchParams.get('scope')!;
+    askedClient = url.searchParams.get('client_id')!;
+    const had = process.env.WEB_URL;
+    delete process.env.WEB_URL;
+    try {
+      const ended = await request(app)
+        .get('/api/migrations/google/callback')
+        .query({ state: url.searchParams.get('state')!, code: 'c' });
+      expect(ended.status, ended.text).toBe(200);
+      expect(ended.text).toContain('<h1>Thank you, this account is connected.</h1>');
+      expect(ended.text).toContain('<p>There is one more.</p>');
+      expect(ended.text).toContain(`<a href="https://app.example/grant/${link}"`);
+      expect(ended.text).not.toContain('will not work again');
+    } finally {
+      process.env.WEB_URL = had;
+    }
   });
 });
 
