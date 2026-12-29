@@ -16,7 +16,7 @@
  * amber where it said *Failed*, and the migration says once what happened and
  * where it is mended. A line still copying says when a pass last touched it.
  */
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -87,6 +87,51 @@ describe('a migration’s lines, in Dutch', () => {
     inDutch(progress({ state: 'passed', at: ago(86_400_000) }));
     expect(screen.getByText('Klaar om over te stappen')).toBeInTheDocument();
     expect(screen.getByText('De verificatie is gisteren geslaagd')).toBeInTheDocument();
+  });
+});
+
+/**
+ * ALL OF THEM (workplan 0189 T18, small finding e; the owner, 2026-12-29). A
+ * line said *412 van ~412*: about, beside two equal numbers.
+ */
+describe('a data type whose copies are all of it, once a first round is in', () => {
+  const allIn = (over: Partial<LinesProgress> = {}, synced = 412): LinesProgress => ({
+    report: {
+      mappingId: 'm',
+      domains: [
+        { domain: 'email', state: 'completed', phase: 'active', itemsSynced: synced, itemsFound: 412, bytesTransferred: 0, lastSyncedAt: ago(120_000) },
+        { domain: 'calendar', state: 'completed', phase: 'active', itemsSynced: 1, itemsFound: 1, bytesTransferred: 0, lastSyncedAt: ago(120_000) },
+      ],
+      check: { state: 'not_run' },
+    },
+    failuresWaiting: 0,
+    ...over,
+  });
+
+  it('says all of them, in Dutch, and one as one', () => {
+    inDutch(allIn());
+    expect(screen.getByText('Alle 412 gekopieerd · laatste ronde 2 minuten geleden')).toBeInTheDocument();
+    expect(screen.getByText('1 gekopieerd · laatste ronde 2 minuten geleden')).toBeInTheDocument();
+    expect(screen.queryByText(/~/)).toBeNull();
+  });
+
+  it('and in English', () => {
+    render(<MigrationLines migration={MAIL} progress={allIn()} />);
+    expect(screen.getByText('All 412 copied · last pass 2 minutes ago')).toBeInTheDocument();
+    expect(screen.getByText('1 copied · last pass 2 minutes ago')).toBeInTheDocument();
+  });
+
+  it('keeps its two numbers while failures wait on somebody, or could not be counted', () => {
+    inDutch(allIn({ failuresWaiting: 2 }));
+    expect(screen.getByText('412 van ~412 · laatste ronde 2 minuten geleden')).toBeInTheDocument();
+    cleanup();
+    inDutch(allIn({ failuresWaiting: undefined }));
+    expect(screen.getByText('412 van ~412 · laatste ronde 2 minuten geleden')).toBeInTheDocument();
+  });
+
+  it('and while one is still missing', () => {
+    inDutch(allIn({}, 411));
+    expect(screen.getByText('411 van ~412 · laatste ronde 2 minuten geleden')).toBeInTheDocument();
   });
 });
 

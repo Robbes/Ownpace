@@ -150,6 +150,11 @@ export function useLineSentence(): (stage: Stage | undefined, facts: SentenceFac
           done: formatNumber(part.done, locale),
           total: formatNumber(part.total, locale),
         });
+      case 'allCopied':
+        // One is said as one (small finding r): never *All 1 copied*.
+        return part.count === 1
+          ? t('confirm.progress.allCopied.one')
+          : t('confirm.progress.allCopied', { count: formatNumber(part.count, locale) });
       case 'bytesOfAbout':
         return t('confirm.progress.ofAbout', { done: part.done, total: part.total });
       case 'totalNotKnown':

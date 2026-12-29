@@ -12,6 +12,7 @@
  * |------------------|--------------|
  * | Copying          | *1,204 of ~2,000 · last active 4 minutes ago* |
  * | Kept in step     | *18,234 of ~19,000 · last pass 2 minutes ago* |
+ * |                  | *All 412 copied · last pass 2 minutes ago* (once the copies are all of it) |
  * |                  | *210 of ~612 · 402 left as they are* (the last pass dropped for the budget) |
  * | Ready to switch  | *The check passed yesterday* |
  * | Failed, Paused   | *18,234 of ~19,000 · last pass 3 days ago* |
@@ -46,7 +47,7 @@ import {
   type Stage,
 } from '@openmig/shared';
 import type { Locale } from '../i18n/strings.ts';
-import { bytesOfAbout, progressTotals } from './progress-totals.ts';
+import { allCopied, bytesOfAbout, progressTotals } from './progress-totals.ts';
 
 /** What a line's sentence reads of a row: its counts and its last pass. */
 export type LineRow = Pick<
@@ -60,7 +61,16 @@ export type LineRow = Pick<
   | 'lastSyncedAt'
   | 'lastActiveAt'
   | 'listedButEmpty'
->;
+> & {
+  /**
+   * What failed, is tried again or waits for a decision, where the row says
+   * so itself: a person's progress page does (`ViewRow`), a member's progress
+   * read does not. Read by *All N copied* alone (`nothingWaits`).
+   */
+  readonly itemsFailed?: number;
+  readonly itemsRetrying?: number;
+  readonly itemsNeedingDecision?: number;
+};
 
 /**
  * What a line's sentence is read from: a row's counts and the migration's
@@ -70,6 +80,26 @@ export type LineRow = Pick<
 export interface SentenceFacts {
   readonly row: LineRow | undefined;
   readonly check: CheckFacts;
+  /**
+   * The failures that wait on a member, where the reader counted them: a
+   * member's card does, from the attention read, and says undefined where
+   * that could not look. Absent on a person's page, whose rows carry their
+   * own counts. Read by *All N copied* alone (`nothingWaits`).
+   */
+  readonly failuresWaiting?: number | undefined;
+}
+
+/**
+ * Whether nothing of a data type is known to have failed, to be tried again
+ * or to wait, AND that was counted: by the row's own counts where it carries
+ * them, else by what waits on a member. Where neither says, the answer is no
+ * (hard rule 9): *All 412 copied* is never said on a guess.
+ */
+function nothingWaits(f: SentenceFacts): boolean {
+  const row = f.row;
+  if (!row) return false;
+  if ((row.itemsFailed ?? 0) > 0 || (row.itemsRetrying ?? 0) > 0 || (row.itemsNeedingDecision ?? 0) > 0) return false;
+  return f.failuresWaiting === undefined ? row.itemsFailed !== undefined : f.failuresWaiting === 0;
 }
 
 /** What one line is read from. */
@@ -143,6 +173,8 @@ export function leastAdvancedChip(chips: readonly (ChipStage | undefined)[]): Ch
 /** One part of the sentence; the component says it in the reader's language. */
 export type LinePart =
   | { readonly kind: 'ofAbout'; readonly done: number; readonly total: number }
+  /** Every one of them is copied, and a pass completed (`allCopied`; workplan 0189, small finding e). */
+  | { readonly kind: 'allCopied'; readonly count: number }
   | { readonly kind: 'bytesOfAbout'; readonly done: string; readonly total: string }
   | { readonly kind: 'totalNotKnown'; readonly done: number }
   | { readonly kind: 'noneFound' }
@@ -154,10 +186,17 @@ export type LinePart =
   | { readonly kind: 'lastActive'; readonly at: string }
   | { readonly kind: 'checkPassed'; readonly at: string };
 
-/** How far it is: the bytes for files when both sides were measured, the items otherwise. */
-function countPart(row: LineRow | undefined, locale: Locale): LinePart | undefined {
+/**
+ * How far it is: all of them once they are (`allCopied`), else the bytes for
+ * files when both sides were measured, the items otherwise. All of them comes
+ * before a file's bytes: *37.2 of ~38 GB* under a copy that is complete would
+ * say less than all, and sizes are an estimate where counts are not.
+ */
+function countPart(row: LineRow | undefined, locale: Locale, nothingWaiting: boolean): LinePart | undefined {
   if (!row) return undefined;
   if (row.listedButEmpty !== undefined) return { kind: 'listedButEmpty', count: row.listedButEmpty };
+  const all = allCopied(row, nothingWaiting);
+  if (all !== undefined) return { kind: 'allCopied', count: all };
   if (row.domain === 'file') {
     const bytes = bytesOfAbout(row, locale);
     if (bytes) return { kind: 'bytesOfAbout', done: bytes.done, total: bytes.total };
@@ -170,7 +209,7 @@ function countPart(row: LineRow | undefined, locale: Locale): LinePart | undefin
 
 /** The sentence's parts for a data type at `stage`, most important first. */
 export function lineParts(stage: Stage | undefined, f: SentenceFacts, locale: Locale): LinePart[] {
-  const count = countPart(f.row, locale);
+  const count = countPart(f.row, locale, nothingWaits(f));
   // What the count leaves out but the new system holds: without it, contacts
   // kept in step read *210 of ~612*, a third done, while the other 402
   // were already there (0124 T2).
