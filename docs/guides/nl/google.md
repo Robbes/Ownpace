@@ -1,16 +1,59 @@
 # Google — Drive, Gmail, Agenda, Contacten en Taken
 
-De Microsoft-tegenhanger van deze handleiding is [de Microsoft-handleiding](microsoft.md).
-
-Deze handleiding gaat over de Google-kaarten: de kaart **Google-account**, en de kaarten die elk één Google-product lezen. Google Agenda en Google Contacten zijn niet meer voor nieuwe migraties, omdat het account ze allebei omvat. Heeft deze dienst een eigen Google-app, dan drukt u op **Verbinden met Google** en geeft u bij Google toestemming, en hoeft u op deze pagina niets aan te maken. De stappen om een eigen oauth-app te maken staan aan het eind, onder [Met een eigen oauth-app](#own-app), voor als u liever uw eigen oauth-app gebruikt.
+Verbindt u één Google-account? Dan staat wat u nodig hebt in de eerste vijf delen. Daarna volgt de rest, kaart voor kaart.
 
 ## Wat u nodig hebt {#before}
 
-- Het Google-account waarvan u de gegevens migreert, en de aanmelding ervan. **Verbinden met Google**, bij **Uw accounts verbinden**, opent het eigen toestemmingsscherm van Google voor dat account.
-- Is het account van iemand anders, dan hebt u diens wachtwoord niet nodig: [stuur een toegangslink](#grant-link).
-- Migreert u een hele Workspace met veel accounts? Lees dan eerst [domeinbrede delegatie](#domain-wide-delegation). Die vervangt een toestemming per persoon per product door één handeling van een beheerder, en er is een Workspace-beheerder voor nodig.
+- Het adres van het Google-account, en het wachtwoord ervan.
+- De telefoon die bij dat account hoort. Google vraagt soms om een code.
+
+Is het account van iemand anders? [Stuur een toegangslink](#grant-link). Die persoon meldt zich dan zelf aan, en u hebt het wachtwoord niet nodig.
+
+## Wat u aanklikt {#press}
+
+1. Ga naar **Accounts** en druk op **Account toevoegen**.
+2. Kies de kaart **Google-account**.
+3. Vul onder **Gebruikersnaam** het adres van het account in.
+4. Kijk onder **Wat dit account gaat leveren** wat er is aangevinkt. Google vraagt alleen daarvoor toestemming.
+5. Druk op **Verbinden met Google**.
+
+Start u een migratie? Daar staan dezelfde kaart en dezelfde knop.
+
+## Wat u bij Google ziet {#at-the-provider}
+
+Google opent in een eigen venster, en vraagt drie dingen.
+
+- Welk account. Kies het account dat u hebt ingevuld.
+- Uw wachtwoord, en soms een code op uw telefoon.
+- Of Ownpace bij het account mag. Staan er vakjes bij? Laat ze allemaal aangevinkt, en ga door.
+
+Google beschrijft de toegang soms ruimer dan Ownpace haar gebruikt. Ownpace leest alleen. Het wijzigt en verwijdert niets in dit account.
+
+Daarna sluit het venster vanzelf. De pagina zegt dat u bent aangemeld, en test het account.
+
+## Als het niet lukt {#if-it-fails}
+
+- Er opent geen venster. Uw browser hield het tegen. De pagina toont dan een link naar Google. Druk daarop.
+- U koos bij Google een ander account. Er is dan niets opgeslagen. Druk opnieuw op **Verbinden met Google** en kies het juiste.
+- U haalde bij Google een vinkje weg. Ook dan is er niets opgeslagen. Druk opnieuw op de knop en laat alles aangevinkt.
+- De pagina is geopend in een andere app, zoals een chat- of mailapp. Open haar in uw gewone browser.
+- De test noemt een code die u niet kent. [Als de test iets meldt](#when-test-says) zegt wat elke melding betekent.
+
+Komt u er niet uit? Druk in het menu op **Een probleem melden**.
+
+## Stoppen {#leaving}
+
+De toegang haalt u altijd zelf weer weg. Dat doet u bij Google, in de beveiligingsinstellingen van het Google-account, in de lijst met apps van derden die toegang hebben. Ownpace kan het account dan niet meer lezen.
+
+Verwijder het account ook op de pagina **Accounts**. Dan bewaart Ownpace de aanmelding niet langer.
 
 ## Verbinden {#connect}
+
+Vanaf hier staat alles per kaart, en wat een beheerder nodig heeft. De Microsoft-tegenhanger van deze handleiding is [de Microsoft-handleiding](microsoft.md).
+
+Deze handleiding gaat over de Google-kaarten: de kaart **Google-account**, en de kaarten die elk één Google-product lezen. Google Agenda en Google Contacten zijn niet meer voor nieuwe migraties, omdat het account ze allebei omvat. Heeft deze dienst een eigen Google-app, dan drukt u op **Verbinden met Google** en geeft u bij Google toestemming, en hoeft u op deze pagina niets aan te maken. De stappen om een eigen oauth-app te maken staan aan het eind, onder [Met een eigen oauth-app](#own-app), voor als u liever uw eigen oauth-app gebruikt.
+
+Migreert u een hele Workspace met veel accounts? Lees dan eerst [domeinbrede delegatie](#domain-wide-delegation). Die vervangt een toestemming per persoon per product door één handeling van een beheerder, en er is een Workspace-beheerder voor nodig. Hoe u een app-wachtwoord, een service-account of een eigen oauth-app intrekt, staat bij die delen zelf.
 
 Elke kaart vraagt het adres van het account, onder **Gebruikersnaam**, en een **Refresh-token**, dat **Verbinden met Google** invult: druk op de knop, kies het account bij Google en geef toestemming. Het token komt vanzelf in het veld, en het account wordt in één keer bewaard en getest: de test leest het één keer, via precies wat een ronde zou opbouwen, voordat er iets wordt gekopieerd.
 
@@ -18,6 +61,8 @@ Het account dat zich aanmeldt, moet het account onder **Gebruikersnaam** zijn. G
 
 ### Google-account {#google}
 
+
+Verbindt u dit account voor het eerst? Begin dan bij [Wat u aanklikt](#press).
 Eén Google-account, één aanmelding. De regel onder de naam van de kaart zegt wat ze bij deze dienst meeneemt: agenda's, contacten en taken, of ook mail en bestanden. Staan er alleen de eerste drie, dan lopen mail en bestanden via de kaarten **Gmail** en **Google Drive** hieronder.
 
 ### Google Drive {#google-drive}
@@ -161,13 +206,6 @@ Daarom komt het gemeten Drive-getal van een verbinding overeen met de regel Goog
   3. het zes maanden niet wordt gebruikt.
 
   Elk van deze geeft dezelfde `invalid_grant` van Google, en de melding van de test noemt ze, samen met de twee oorzaken die bij de app horen, hieronder. Verbind opnieuw om een nieuw token te maken. Wordt de app van deze dienst gebruikt en sterft een nieuw token steeds binnen een paar dagen, dan ligt het aan de app, niet aan het account: meld het aan wie deze dienst beheert. Met [uw eigen oauth-app](#own-app) moet u nog twee oorzaken nakijken, en de eerste keert elke week terug: de app is External en staat nog in Testing (zie [van wie is het Google-account?](#own-app-whose-account)), of de OAuth-client ervan is verwijderd.
-
-## Stoppen {#leaving}
-
-- Een toestemming die met **Verbinden met Google** is gegeven, trekt u in bij Google, in de beveiligingsinstellingen van het Google-account, in de lijst met apps van derden die toegang hebben.
-- Een **app-wachtwoord** trekt u in door de regel ervan te verwijderen uit de eigen lijst met app-wachtwoorden van het account. De toegang is meteen weg, en verder wordt niets aangeraakt.
-- Een **service-account** trekt u in door de delegatie in de Admin-console te verwijderen, en de sleutel.
-- Met [uw eigen oauth-app](#own-app) trekt het verwijderen van de OAuth-client elk token in dat ermee is gemaakt.
 
 ## Met een eigen oauth-app {#own-app}
 

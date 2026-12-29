@@ -906,15 +906,36 @@ describe('every served guide keeps its shape (0148 T6 (a) and (b))', () => {
     ],
   ]);
   const PROVIDER_GUIDES = SERVED.filter((key) => !ABOUT_EVERY_MIGRATION.has(key.split('/')[1]!));
+  /**
+   * A GUIDE THAT OPENS WITH A FIRST SCREEN (workplan 0189 T19, finding F40)
+   * keeps every id of T4's outline, and puts five sections first for the
+   * person who connects one account: what they need, what they press, what
+   * they see at the provider, what to do when it does not work, and how to
+   * stop. So `leaving` stands fifth there, and no longer near the end. The
+   * guides join this list as their first screen is written, and
+   * `a-guide-for-every-card.unit.test.tsx` holds what that screen is.
+   */
+  const OPENS_WITH_A_FIRST_SCREEN: ReadonlySet<string> = new Set(['google', 'microsoft', 'apple']);
   it.each(PROVIDER_GUIDES)('%s: the outline, in order, with its ids', (key) => {
     const ids = linesOutsideFences(SOURCES[key]!)
       .map((line) => /^## .*\{#([\w-]+)\}\s*$/.exec(line)?.[1])
       .filter((id): id is string => id !== undefined);
-    const outline = ['before', 'connect', 'what-moves', 'when-test-says', 'leaving', 'own-app'];
+    const outline = OPENS_WITH_A_FIRST_SCREEN.has(key.split('/')[1]!)
+      ? ['before', 'press', 'at-the-provider', 'if-it-fails', 'leaving', 'connect', 'what-moves', 'when-test-says', 'own-app']
+      : ['before', 'connect', 'what-moves', 'when-test-says', 'leaving', 'own-app'];
 
     expect(ids.filter((id) => outline.includes(id)), key).toEqual(
       outline.filter((id) => id !== 'own-app' || ids.includes('own-app')),
     );
+  });
+
+  it('a guide that does not open with a first screen has none of its three own ids', () => {
+    // So a guide cannot be half moved: the three ids come with the order above, or not at all.
+    for (const key of PROVIDER_GUIDES.filter((k) => !OPENS_WITH_A_FIRST_SCREEN.has(k.split('/')[1]!))) {
+      for (const id of ['press', 'at-the-provider', 'if-it-fails']) {
+        expect(SOURCES[key]!, `${key} has {#${id}} and is not listed as opening with a first screen`).not.toContain(`{#${id}}`);
+      }
+    }
   });
 
   it('pins an outline for start and for new-address, and each is a guide this build serves', () => {

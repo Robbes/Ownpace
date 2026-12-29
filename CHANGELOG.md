@@ -15,6 +15,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   *Team*, and the box that shows a link you have just made, were wider than their card, and the
   phone zoomed out to fit them. Each is as wide as its card now. In a report, the address of
   your provider's own settings breaks inside its card.
+- **The Google, Microsoft and Apple guides start with what you need to connect one account**
+  (0189 T19). What you need, what you press, what you will see at the provider, what to do
+  when it does not work, and how to stop. No code, and under 400 words. What an administrator
+  needs comes after it, as it was.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

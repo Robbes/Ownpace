@@ -1,19 +1,69 @@
 # Microsoft 365 — mail, calendars, contacts, OneDrive and tasks
 
+Connecting one Microsoft account? What you need is in the first five parts. The rest follows, card by card.
+
+## What you need {#before}
+
+- The address of the Microsoft account, and its password. It can be a personal account, or one from work or school.
+- The phone that belongs to that account. Microsoft sometimes asks for a code.
+
+Is it an account from work or school? Then an administrator sometimes has to approve Ownpace first. A personal account does not need that.
+
+## What you press {#press}
+
+1. Go to **Accounts** and press **Add an account**.
+2. Choose the **Microsoft 365 account** card.
+3. Under **Username**, type the address of the account.
+4. Under **What this account will serve**, look at what is ticked. Microsoft asks permission for that and nothing else.
+5. Press **Connect with Microsoft**.
+
+Starting a migration? The same card and the same button are there.
+
+## What you will see at Microsoft {#at-the-provider}
+
+Microsoft opens in a window of its own, and asks three things.
+
+- Which account. Choose the one you typed.
+- Your password, and sometimes a code on your phone.
+- Whether Ownpace may have access to the account. Microsoft shows what Ownpace wants to read. Accept.
+
+Ownpace asks only to read. It cannot change or delete anything in this account.
+
+Then the window closes by itself. The page says that you are signed in, and tests the account.
+
+## If it does not work {#if-it-fails}
+
+- No window opens. Your browser stopped it. The page then shows a link to Microsoft. Press that.
+- You chose another account at Microsoft. Nothing was saved. Press **Connect with Microsoft** again and choose the right one.
+- Microsoft says an administrator has to approve. Trying again does not help then. Ask your organisation's administrator to approve Ownpace.
+- The page was opened inside another app, such as a chat or mail app. Open it in your usual browser.
+- The test names a code you do not know. [When the test reports a problem](#when-test-says) says what each message means.
+
+Still stuck? Press **Report a problem** in the menu.
+
+## Stopping {#leaving}
+
+You can always take the access away again yourself. You do that at Microsoft: [My Account](https://myaccount.microsoft.com), then Privacy, then **Apps and services you have given access to**.
+
+Delete the account on the **Accounts** page as well. Then Ownpace no longer keeps the sign-in. The permission at Microsoft stays until you remove it there, because Microsoft gives us no way to do that for you.
+
+## Connecting {#connect}
+
+From here on, everything is card by card, with what an administrator needs.
+
 The **Microsoft 365 account** card authenticates with an **app registration in Microsoft Entra ID** and a refresh token consented by the account being migrated. That card is read-only by construction: the consent asks only for the `.Read` delegated permissions listed under [With your own app](#own-app), so this service could not write to the mailbox, calendar, contacts or OneDrive even if it wanted to — an enforced guarantee, not a promise in a document. The **Via the Graph API** and **Via IMAP** cards work differently, with an administrator's registration: see [the registration these two cards need](#application).
 
 **Most people need only the first card.** Where this service has its own registration, **Start a migration** and the **Accounts** page show a **Connect with Microsoft** button, and nothing under [With your own app](#own-app) is your problem. Read it if you would rather use your own registration.
 
-## What you need {#before}
+What you may need for those:
 
-- The Microsoft account whose data moves, and its sign-in: a work or school account, or a personal Microsoft account.
 - Where the organisation requires an administrator to approve applications, that administrator. The consent says so if it is needed: see [When the test reports a problem](#when-test-says).
 - For the **Via IMAP** and **Via the Graph API** cards: an app registration in your own tenant, with an administrator's consent. See [the registration they need](#application).
 
-## Connecting {#connect}
-
 ### Microsoft 365 account {#microsoft}
 
+
+Connecting this account for the first time? Start at [What you press](#press).
 One Microsoft 365 account, one sign-in: mail, calendars, contacts and OneDrive, whichever you tick.
 
 **The short way: press Connect with Microsoft.** It opens Microsoft's consent screen for the account being migrated, and when that account approves, the refresh token lands in the **Refresh token** field by itself and the connection is saved and tested in one go. Nothing is typed, and the client secret never leaves the server.
@@ -85,6 +135,14 @@ Add-MailboxPermission -Identity <the mailbox address> -User <the service princip
 
 Repeat step 4 for each mailbox the card should read. FullAccess is the permission Microsoft documents for this, and it would let an application change the mailbox as well as read it. So for this card, read-only is a property of this service, not something Microsoft enforces. For **Via the Graph API** Microsoft does enforce it: `Mail.Read` can only read.
 
+### Withdrawing an administrator's consent {#application-leaving}
+
+When we delete your credentials, a permission at Microsoft stays until somebody removes it there. An erasure receipt says so in as many words, because the two are different things.
+
+An **administrator's** consent — the one **Via IMAP** and **Via the Graph API** carry — lives somewhere else and only an administrator can remove it: Entra → Enterprise applications → Permissions.
+
+For **Via IMAP**, an Exchange administrator also takes the mailbox back with `Remove-MailboxPermission`, and removes the application from Exchange Online with `Remove-ServicePrincipal`. Deleting the app registration stops the application from signing in at all.
+
 ## What moves {#what-moves}
 
 The **Microsoft 365 account** card is one connection holding one delegated grant, serving **four faces** — mail, calendars, contacts and OneDrive — whichever you tick.
@@ -115,16 +173,6 @@ Both are rendered as sentences rather than codes, so the person reading them kno
 With your own registration, **`AADSTS700016`** — "Application with identifier '…' was not found in the directory '…'" — is the [supported account types](#own-app-account-types) setting, not a typo in the client id.
 
 Was the **Tenant ID** of a saved account wrong? On the **Accounts** page, press **Replace credentials** on it and fill in the right one, with the **Client secret**. That is possible while nothing has been copied.
-
-## Stopping {#leaving}
-
-Microsoft publishes no OAuth revocation endpoint, so deleting our copy of your refresh token does not withdraw the consent at Microsoft. You remove it yourself: [My Account](https://myaccount.microsoft.com) → Privacy → **Apps and services you have given access to**.
-
-An erasure receipt says this in as many words, because a credential we deleted and a permission still standing at the provider are two different things.
-
-An **administrator's** consent — the one **Via IMAP** and **Via the Graph API** carry — lives somewhere else and only an administrator can remove it: Entra → Enterprise applications → Permissions.
-
-For **Via IMAP**, an Exchange administrator also takes the mailbox back with `Remove-MailboxPermission`, and removes the application from Exchange Online with `Remove-ServicePrincipal`. Deleting the app registration stops the application from signing in at all.
 
 ## With your own app {#own-app}
 

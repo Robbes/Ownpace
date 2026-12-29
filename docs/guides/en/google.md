@@ -1,16 +1,59 @@
 # Google — Drive, Gmail, Calendar, Contacts and Tasks
 
-The Microsoft equivalent of this guide is [the Microsoft guide](microsoft.md).
-
-This guide is for the Google cards: the **Google account**, and the cards that each read one Google product. Google Calendar and Google Contacts are retired for new migrations, since the account carries both. Where this service has its own Google app, you press **Connect with Google** and approve at Google, and nothing on this page asks you to create anything. The steps to create an app of your own are at the end, under [With your own app](#own-app), for when you would rather use yours.
+Connecting one Google account? What you need is in the first five parts. The rest follows, card by card.
 
 ## What you need {#before}
 
-- The Google account whose data moves, and its sign-in. **Connect with Google**, on **Connect your accounts**, opens Google's own consent screen for that account.
-- If the account belongs to somebody else, you do not need their password: [send them a grant link](#grant-link) instead.
-- Migrating a whole Workspace with many accounts? Read [domain-wide delegation](#domain-wide-delegation) first — it replaces one consent per person per product with a single admin action, and it needs a Workspace administrator.
+- The address of the Google account, and its password.
+- The phone that belongs to that account. Google sometimes asks for a code.
+
+Is the account somebody else's? [Send a grant link](#grant-link). They sign in themselves, and you do not need the password.
+
+## What you press {#press}
+
+1. Go to **Accounts** and press **Add an account**.
+2. Choose the **Google account** card.
+3. Under **Username**, type the address of the account.
+4. Under **What this account will serve**, look at what is ticked. Google asks permission for that and nothing else.
+5. Press **Connect with Google**.
+
+Starting a migration? The same card and the same button are there.
+
+## What you will see at Google {#at-the-provider}
+
+Google opens in a window of its own, and asks three things.
+
+- Which account. Choose the one you typed.
+- Your password, and sometimes a code on your phone.
+- Whether Ownpace may have access to the account. Are there tick boxes? Leave every one ticked, and continue.
+
+Google sometimes describes the access as wider than Ownpace uses it. Ownpace only reads. It changes and deletes nothing in this account.
+
+Then the window closes by itself. The page says that you are signed in, and tests the account.
+
+## If it does not work {#if-it-fails}
+
+- No window opens. Your browser stopped it. The page then shows a link to Google. Press that.
+- You chose another account at Google. Nothing was saved. Press **Connect with Google** again and choose the right one.
+- You unticked a box at Google. Nothing was saved then either. Press the button again and leave every box ticked.
+- The page was opened inside another app, such as a chat or mail app. Open it in your usual browser.
+- The test names a code you do not know. [When the test reports a problem](#when-test-says) says what each message means.
+
+Still stuck? Press **Report a problem** in the menu.
+
+## Stopping {#leaving}
+
+You can always take the access away again yourself. You do that at Google, under the Google account's **Security** settings, in the list of third-party apps with access to the account. Ownpace can then no longer read the account.
+
+Delete the account on the **Accounts** page as well. Then Ownpace no longer keeps the sign-in.
 
 ## Connecting {#connect}
+
+From here on, everything is card by card, with what an administrator needs. The Microsoft equivalent of this guide is [the Microsoft guide](microsoft.md).
+
+This guide is for the Google cards: the **Google account**, and the cards that each read one Google product. Google Calendar and Google Contacts are retired for new migrations, since the account carries both. Where this service has its own Google app, you press **Connect with Google** and approve at Google, and nothing on this page asks you to create anything. The steps to create an app of your own are at the end, under [With your own app](#own-app), for when you would rather use yours.
+
+Migrating a whole Workspace with many accounts? Read [domain-wide delegation](#domain-wide-delegation) first. It replaces one consent per person per product with a single admin action, and it needs a Workspace administrator. How to withdraw an app password, a service account or an app of your own is said in those parts themselves.
 
 Each card asks for the account's address, under **Username**, and for a **Refresh token**, which **Connect with Google** fills in: press it, choose the account at Google, and approve. The token lands in the field by itself, and the account is saved and tested in one go: the test reads it once, through exactly what a pass would build, before anything is copied.
 
@@ -18,6 +61,8 @@ The account that signs in must be the one under **Username**. Google offers that
 
 ### Google account {#google}
 
+
+Connecting this account for the first time? Start at [What you press](#press).
 One Google account, one sign-in. The line under the card's name says what it carries on this service: calendars, contacts and tasks, or also mail and files. Where it says only the first three, mail and files come through the **Gmail** and **Google Drive** cards below.
 
 ### Google Drive {#google-drive}
@@ -159,13 +204,6 @@ That is why the measured Drive figure on a connection matches Google's own Googl
   3. it goes six months unused.
 
   Each produces the same `invalid_grant` from Google, and the test's message lists these causes along with the two that concern the app, below. Connect again to mint a new one. Where this service's app is used and a new token keeps dying within days, that is the app, not the account: tell whoever runs it. With [your own app](#own-app), two more causes are yours to check, and the first recurs every week: the app is External and still in Testing (see [whose Google account is it?](#own-app-whose-account)), or its OAuth client was deleted.
-
-## Stopping {#leaving}
-
-- A consent given with **Connect with Google** is withdrawn at Google, under the Google account's **Security** settings, in the list of third-party apps with access to the account.
-- An **app password** is withdrawn by deleting its row from the account's own app-password list. The access is gone at once, and nothing else is touched.
-- A **service account** is withdrawn by deleting its Admin-console delegation entry, and the key.
-- With [your own app](#own-app), deleting the OAuth client revokes every token it minted.
 
 ## With your own app {#own-app}
 
