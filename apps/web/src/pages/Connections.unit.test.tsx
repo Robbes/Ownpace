@@ -1682,7 +1682,9 @@ describe('adding a connection through the front door', () => {
       expect(add).toHaveBeenCalledTimes(1);
 
       const done = screen.getByRole('button', { name: /^Added$/ });
-      expect(done).toBeDisabled();
+      // It cannot be pressed, and says so. Not `disabled`, which takes focus
+      // from a button in every browser (workplan 0189 T17, F35).
+      expect(done).toHaveAttribute('aria-disabled', 'true');
       fireEvent.click(done);
       await act(async () => {});
       expect(add).toHaveBeenCalledTimes(1);
@@ -2842,7 +2844,7 @@ describe('three traps on the Accounts page (0189 T12)', () => {
       // It works now: said, and the form is done.
       expect(await screen.findByText(new RegExp(said(locale, 'connections.ok').slice(0, 12)))).toBeVisible();
       expect(screen.queryByText(SAVED_NOT_WORKING[locale])).toBeNull();
-      expect(screen.getByRole('button', { name: said(locale, 'connections.added') })).toBeDisabled();
+      expect(screen.getByRole('button', { name: said(locale, 'connections.added') })).toHaveAttribute('aria-disabled', 'true');
       expect(screen.queryByRole('button', { name: said(locale, 'connections.testAgain') })).toBeNull();
     });
 
@@ -2877,7 +2879,7 @@ describe('three traps on the Accounts page (0189 T12)', () => {
     await waitFor(() => expect(testConnection).toHaveBeenCalledWith('c-first'));
     expect(add).toHaveBeenCalledTimes(1);
     expect(remove).not.toHaveBeenCalled();
-    expect(await screen.findByRole('button', { name: 'Added' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Added' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByText(SAVED_NOT_WORKING.en)).toBeNull();
   });
 
@@ -2935,7 +2937,7 @@ describe('three traps on the Accounts page (0189 T12)', () => {
       await waitFor(() => expect(testConnection).toHaveBeenCalledWith('c-gmail'));
       expect(remove).not.toHaveBeenCalled();
       expect(add).toHaveBeenCalledTimes(1);
-      expect(await screen.findByRole('button', { name: 'Added' })).toBeDisabled();
+      expect(await screen.findByRole('button', { name: 'Added' })).toHaveAttribute('aria-disabled', 'true');
     });
 
     it('a new sign-in for an account that does not work yet replaces the saved one in place', async () => {
@@ -2959,7 +2961,7 @@ describe('three traps on the Accounts page (0189 T12)', () => {
       expect(testConnection).not.toHaveBeenCalled();
       expect(remove).not.toHaveBeenCalled();
       expect(add).toHaveBeenCalledTimes(1);
-      expect(await screen.findByRole('button', { name: 'Added' })).toBeDisabled();
+      expect(await screen.findByRole('button', { name: 'Added' })).toHaveAttribute('aria-disabled', 'true');
     });
 
     it('a second sign-in goes to the account that is saved, and adds no second one', async () => {
@@ -3024,5 +3026,182 @@ describe('three traps on the Accounts page (0189 T12)', () => {
       expect(del).toHaveFocus();
       expect(screen.getByText('Acme migration (source)')).toBeVisible();
     });
+  });
+});
+
+/**
+ * ADD AN ACCOUNT KEEPS THE KEYBOARD, AND SAYS HOW IT WENT (workplan 0189 T17,
+ * finding F35). Four presses on this form put a keyboard back at the top of
+ * the page:
+ *
+ * 1. *Add an account* took itself away and drew the form under it.
+ * 2. *Add and test* was `disabled` while it tested, which takes focus from a
+ *    button in every browser.
+ * 3. Once the account was added it stayed `disabled`, and how the test went
+ *    was plain text that no screen reader said.
+ * 4. *Close* and *Cancel* took the form away, themselves included.
+ *
+ * jsdom does not take focus from a button that becomes `disabled`, as every
+ * browser does. So what is held here is that the button is never `disabled`,
+ * and that focus is where it was. The browser suite holds the same with a
+ * keyboard.
+ */
+describe('Add an account keeps the keyboard, and says how it went (0189 T17, F35)', () => {
+  function renderPage() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={client}>
+        <LocaleProvider>
+          <MemoryRouter>
+            <Connections />
+          </MemoryRouter>
+        </LocaleProvider>
+      </QueryClientProvider>,
+    );
+  }
+  /** The page with no account yet, and *Add an account* pressed with the keyboard in it. */
+  const opened = async (): Promise<void> => {
+    list.mockResolvedValue([]);
+    renderPage();
+    const open = await screen.findByRole('button', { name: 'Add an account' });
+    open.focus();
+    fireEvent.click(open);
+  };
+  /** The card for any mail provider, filled in. */
+  const aMailAccount = async (): Promise<HTMLElement> => {
+    await opened();
+    fireEvent.click(screen.getByRole('button', { name: /^IMAP/ }));
+    const type = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    type(/^Host/, 'imap.example.org');
+    type(/^Port/, '993');
+    type(/^Username/, 'anna@example.org');
+    type(/^Password/, 'an-app-password');
+    const press = screen.getByRole('button', { name: 'Add and test' });
+    press.focus();
+    return press;
+  };
+  /** An answer that waits until the test lets it go. */
+  const held = <T,>(): { promise: Promise<T>; answer: (value: T) => void } => {
+    let answer: (value: T) => void = () => undefined;
+    const promise = new Promise<T>((resolve) => (answer = resolve));
+    return { promise, answer };
+  };
+
+  it('the form takes focus at its heading when it opens', async () => {
+    await opened();
+    const heading = screen.getByRole('heading', { name: 'Add an account' });
+    expect(heading).toHaveFocus();
+    // The button that opened it is gone, as before: the form is its own way back.
+    expect(screen.queryByRole('button', { name: 'Add an account' })).toBeNull();
+  });
+
+  it('Cancel gives focus back to the button that opened the form', async () => {
+    await opened();
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    cancel.focus();
+    fireEvent.click(cancel);
+    expect(screen.queryByRole('heading', { name: 'Add an account' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add an account' })).toHaveFocus();
+  });
+
+  it('the button keeps focus while it tests, and a second press adds nothing', async () => {
+    const answer = held<{ ok: boolean; id: string }>();
+    add.mockReturnValue(answer.promise);
+    const press = await aMailAccount();
+    fireEvent.click(press);
+
+    const working = await screen.findByRole('button', { name: 'Testing…' });
+    expect(working, 'another button was drawn in its place').toBe(press);
+    expect(working, 'a disabled button loses focus in every browser').not.toBeDisabled();
+    expect(working).toHaveAttribute('aria-disabled', 'true');
+    expect(working).toHaveFocus();
+    fireEvent.click(working);
+    fireEvent.click(working);
+    expect(add, 'a press on a working button added an account again').toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      answer.answer({ ok: true, id: 'c-first' });
+      await answer.promise;
+    });
+  });
+
+  it('a test that works is said, in a line that was there before the answer', async () => {
+    const answer = held<{ ok: boolean; id: string }>();
+    add.mockReturnValue(answer.promise);
+    const press = await aMailAccount();
+    // A form nobody pressed is no announcement.
+    expect(screen.queryByRole('status')).toBeNull();
+    fireEvent.click(press);
+    await screen.findByRole('button', { name: 'Testing…' });
+    // There and empty while the test runs: a screen reader says what is put into a line it knows.
+    const line = screen.getByRole('status');
+    expect(line).toBeEmptyDOMElement();
+
+    await act(async () => {
+      answer.answer({ ok: true, id: 'c-first' });
+      await answer.promise;
+    });
+    await waitFor(() => expect(line.textContent).toContain(STRINGS.en['connections.ok']));
+    expect(screen.getByRole('status'), 'the line was replaced, so nothing is said').toBe(line);
+    expect(screen.queryByRole('alert'), 'a test that works is no alert').toBeNull();
+  });
+
+  it('once added the button says so and cannot be pressed, and it still has focus', async () => {
+    add.mockResolvedValue({ ok: true, id: 'c-first' });
+    const press = await aMailAccount();
+    fireEvent.click(press);
+
+    const done = await screen.findByRole('button', { name: 'Added' });
+    expect(done).toBe(press);
+    expect(done).not.toBeDisabled();
+    expect(done).toHaveAttribute('aria-disabled', 'true');
+    expect(done).toHaveFocus();
+    fireEvent.click(done);
+    expect(add).toHaveBeenCalledTimes(1);
+    // The way onward is Close, which gives focus back to the page's own button.
+    const close = screen.getByRole('button', { name: 'Close' });
+    close.focus();
+    fireEvent.click(close);
+    expect(screen.getByRole('button', { name: 'Add an account' })).toHaveFocus();
+  });
+
+  it('a test that is refused is an alert, and the button that tests again has focus', async () => {
+    add.mockResolvedValue({ ok: false, id: 'c-first', reason: 'The server did not accept these sign-in details.' });
+    const press = await aMailAccount();
+    fireEvent.click(press);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Saved, but the sign-in does not work yet.');
+    expect(alert.textContent).toContain('The server did not accept these sign-in details.');
+    // Not in the line for a test that works as well: it would be said twice.
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    const again = screen.getByRole('button', { name: 'Test again' });
+    expect(again).toBe(press);
+    expect(again).not.toHaveAttribute('aria-disabled');
+    expect(again).toHaveFocus();
+  });
+
+  it('says it in Dutch too', async () => {
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    try {
+      list.mockResolvedValue([]);
+      add.mockResolvedValue({ ok: true, id: 'c-first' });
+      renderPage();
+      const open = await screen.findByRole('button', { name: 'Account toevoegen' });
+      open.focus();
+      fireEvent.click(open);
+      expect(screen.getByRole('heading', { name: 'Account toevoegen' })).toHaveFocus();
+      fireEvent.click(screen.getByRole('button', { name: /^IMAP/ }));
+      const type = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+      type(/^Host/, 'imap.example.org');
+      type(/^Poort/, '993');
+      type(/^Gebruikersnaam/, 'anna@example.org');
+      type(/^Wachtwoord/, 'een-app-wachtwoord');
+      fireEvent.click(screen.getByRole('button', { name: 'Toevoegen en testen' }));
+      await waitFor(() => expect(screen.getByRole('status').textContent).toContain(STRINGS.nl['connections.ok']));
+      expect(screen.getByRole('button', { name: 'Toegevoegd' })).toHaveAttribute('aria-disabled', 'true');
+    } finally {
+      window.localStorage.removeItem('ownpace.locale');
+    }
   });
 });

@@ -310,6 +310,36 @@ describe('the two presses are two decisions', () => {
     fireEvent.keyDown(button(), { key: 'Escape' });
     expect(said()).toHaveTextContent('');
   });
+
+  // A press that is refused can leave its button where it was, with focus: on
+  // the sharing checklist the row stays open. It stood there with its
+  // question still asked, and the next press would have acted at once.
+  it('asks again once its press was answered: the press after that sends nothing', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    const onClick = vi.fn();
+    const drawn = (pending: boolean) => (
+      <ConfirmButton onClick={onClick} pending={pending} label="Share in the new account" armedLabel="Press again" />
+    );
+    const { rerender } = render(drawn(false));
+    const button = screen.getByRole('button');
+    fireEvent.click(button, { detail: 1 });
+    vi.advanceTimersByTime(CONFIRM_GUARD_MS + 100);
+    fireEvent.click(button, { detail: 1 });
+    expect(onClick).toHaveBeenCalledTimes(1);
+
+    // On its way: the same button, with the question it was asked.
+    rerender(drawn(true));
+    expect(button).toHaveTextContent('Press again');
+    // Answered, and the button is still there.
+    rerender(drawn(false));
+    expect(screen.getByRole('button')).toBe(button);
+    expect(button).toHaveTextContent('Share in the new account');
+    expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent('');
+    vi.advanceTimersByTime(CONFIRM_GUARD_MS + 100);
+    fireEvent.click(button, { detail: 1 });
+    expect(onClick, 'one press after an answer acted at once').toHaveBeenCalledTimes(1);
+    expect(button).toHaveTextContent('Press again');
+  });
 });
 
 /**

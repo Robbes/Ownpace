@@ -910,11 +910,13 @@ function accountCards(role: 'source' | 'target'): ReadonlyArray<FrontDoorCard> {
   return isSelfHost() ? cards : cards.filter((card) => card.id !== EXPORT_CARD);
 }
 
-const AddConnection: React.FC<{ open: boolean; onClose: () => void; onAdded: () => void }> = ({
-  open,
-  onClose,
-  onAdded,
-}) => {
+const AddConnection: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  onAdded: () => void;
+  /** The form's heading, which takes focus when the form opens (`Connections`). */
+  heading: React.RefObject<HTMLHeadingElement | null>;
+}> = ({ open, onClose, onAdded, heading }) => {
   const t = useT();
   const [role, setRole] = React.useState<'source' | 'target'>('source');
   // NO CARD CHOSEN FOR THE PERSON (UX sweep 2026-10-17; 0153's "Provider
@@ -962,7 +964,9 @@ const AddConnection: React.FC<{ open: boolean; onClose: () => void; onAdded: () 
 
   return (
     <section aria-labelledby="accounts-add" className="bg-white rounded-lg border border-gray-200 p-4 sm:p-6">
-      <h2 id="accounts-add" className="text-lg font-semibold text-gray-900">{t('connections.add')}</h2>
+      <h2 id="accounts-add" ref={heading} tabIndex={-1} className="text-lg font-semibold text-gray-900 focus:outline-none">
+        {t('connections.add')}
+      </h2>
 
       {/* THE SAME DOOR THE WIZARD DRAWS (workplan 0107; owner remark
           2026-09-01). This used to be two drop-downs — role, then a
@@ -1075,6 +1079,22 @@ const Connections: React.FC = () => {
   });
   const [removed, setRemoved] = React.useState<{ name: string; answer: ConnectionDeleted | null } | null>(null);
   const [adding, setAdding] = React.useState(false);
+  /**
+   * THE FORM TAKES THE KEYBOARD AND GIVES IT BACK (workplan 0189 T17, finding
+   * F35). *Add an account* goes when it is pressed, and *Cancel* and *Close*
+   * go with the form they close. Focus was on a button that went each time,
+   * so it fell to the top of the page. The form's heading takes it when the
+   * form opens, as a new screen's heading does, and the page's button takes it
+   * back when the form closes.
+   */
+  const addButton = React.useRef<HTMLButtonElement>(null);
+  const addHeading = React.useRef<HTMLHeadingElement>(null);
+  const wasAdding = React.useRef(false);
+  React.useEffect(() => {
+    if (adding && !wasAdding.current) addHeading.current?.focus();
+    if (!adding && wasAdding.current) addButton.current?.focus();
+    wasAdding.current = adding;
+  }, [adding]);
 
   // ONE HEADING ON EVERY STATE (the UX sweep's follow-ups): the frame's bar
   // is a line of text here, because the page draws its own `<h1>` (`Layout`'s
@@ -1115,6 +1135,7 @@ const Connections: React.FC = () => {
         </div>
         {!adding && (
           <button
+            ref={addButton}
             type="button"
             onClick={() => setAdding(true)}
             className="flex min-h-[44px] items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
@@ -1125,7 +1146,7 @@ const Connections: React.FC = () => {
         )}
       </div>
 
-      <AddConnection open={adding} onClose={() => setAdding(false)} onAdded={() => void refetch()} />
+      <AddConnection open={adding} onClose={() => setAdding(false)} onAdded={() => void refetch()} heading={addHeading} />
 
       {removed && (
         <div role="status" className={`text-sm border rounded-lg p-3 ${removalText(t, removed.answer).tone}`}>

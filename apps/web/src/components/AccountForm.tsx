@@ -437,6 +437,8 @@ export const AccountForm: React.FC<AccountFormProps> = ({
    * down, out of sight.
    */
   const [resultUnderConnect, setResultUnderConnect] = React.useState(false);
+  /** The form's own button was pressed: from then on its result has a line that is said (below). */
+  const [ownPress, setOwnPress] = React.useState(false);
 
   /**
    * ONE GO (owner remark 2026-09-02): a consent that lands saves and tests
@@ -615,15 +617,25 @@ export const AccountForm: React.FC<AccountFormProps> = ({
 
   /** The form's own button tests again: its account is saved, and the sign-in does not work yet. Not in the flow, which has *Try again*. */
   const testsAgain = !flow && saved !== null && !saved.works;
+  /**
+   * WORKING, OR DONE, AND STILL IN FOCUS (workplan 0189 T17, finding F35). The
+   * form's own button was `disabled` while it tested and once the account was
+   * added. That takes focus from a button in every browser, so a person with a
+   * keyboard was at the top of the page with the result out of reach. It says
+   * `aria-disabled` now, is drawn pale as before, and its press does nothing.
+   */
+  const pressDoesNothing = busy || (added && !testsAgain);
   /** How the door's test went, drawn by the button that was pressed (above). */
   const resultLine = result && (
     <p
       // Brought into view when it lands (`landsInView`): by the button that was pressed.
       ref={landsInView}
-      // Heard as well as seen where a sign-in that landed was stored with no
-      // press of its own: nothing else says how that went. A row's *Reconnect*
-      // says it the same way (0145 T4).
-      role={resultUnderConnect ? (result.ok ? 'status' : 'alert') : undefined}
+      // Heard as well as seen. A test that is refused is an alert, whichever
+      // button was pressed. One that works is a status line: under the
+      // provider's button the line itself, as a row's *Reconnect* says it
+      // (0145 T4), and by the form's own button a line that was there before
+      // the answer (below).
+      role={!result.ok ? 'alert' : resultUnderConnect ? 'status' : undefined}
       className={`mt-3 text-sm border rounded p-2 ${result.ok ? 'text-green-800 bg-green-50 border-green-200' : 'text-amber-900 bg-amber-50 border-amber-200'}`}
     >
       {/* What became of the account, said first (workplan 0189 T12, F10): it
@@ -911,22 +923,31 @@ export const AccountForm: React.FC<AccountFormProps> = ({
         )}
       </p>
 
-      {!resultUnderConnect && resultLine}
+      {/* HOW THE FORM'S OWN PRESS WENT, SAID (workplan 0189 T17, F35). It was
+          plain text, which no screen reader says. A test that works stands in
+          a line that is there from the press on, empty while the test runs: a
+          screen reader says what is put into a line it knows, and not one
+          that arrives with its words. A refusal is an alert, and stands
+          outside that line, or it would be said twice. */}
+      {!resultUnderConnect && ownPress && <div role="status">{result?.ok ? resultLine : null}</div>}
+      {!resultUnderConnect && result && !result.ok ? resultLine : null}
 
       <div className="mt-3 flex gap-2">
         {(!flow || !consent.isGrantKind || typedAny(manualKeys) || busy || added || result !== null) && (
         <button
           type="button"
           // Alive while the saved account does not work yet: it tests again.
-          disabled={busy || (added && !testsAgain)}
+          aria-disabled={pressDoesNothing || undefined}
           onClick={() => {
+            if (pressDoesNothing) return;
+            setOwnPress(true);
             setResultUnderConnect(false);
             void submit();
           }}
           className={
             flow
-              ? 'min-h-[44px] px-5 py-2 font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed'
-              : 'text-sm px-3 py-1.5 bg-blue-600 text-white rounded disabled:opacity-50'
+              ? 'min-h-[44px] px-5 py-2 font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-blue-600'
+              : 'text-sm px-3 py-1.5 bg-blue-600 text-white rounded aria-disabled:opacity-50 aria-disabled:cursor-not-allowed'
           }
         >
           {busy

@@ -69,6 +69,66 @@ import { refusalSentence, refusalWords } from '../services/refusal-words.ts';
 import { Hint } from '../components/Hint.tsx';
 import { fetchAddressChanges } from '../services/address-change-service.ts';
 
+/** Where the keyboard is, drawn on what takes focus without being a button. */
+const FOCUS_RING = 'rounded outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2';
+
+/**
+ * AFTER A PRESS WHOSE BUTTON GOES (workplan 0189 T17, finding F35).
+ *
+ * Every press on this page took its own buttons away while it was on its way,
+ * and again once it was answered. Focus was on a button that went, so it fell
+ * to the top of the page: somebody who settles forty shares with a keyboard
+ * started from the top forty times.
+ *
+ * The buttons now stay while a press is on its way (`pending`). They go when
+ * the list says the share is settled, and then focus lands on what says so:
+ * `lands`, a line or a group by its name, never a button. A key held down a
+ * moment too long would press that one too.
+ *
+ * - **Only the button whose press was sent** (`sent`). A first press that only
+ *   asks *press again* sends nothing, and moves nothing later.
+ * - **Only while its person is still there.** Focus on anything else is
+ *   somebody who went on, and nothing is taken from them. Focus nowhere is
+ *   the button that went, or a phone, which gives a pressed button none.
+ * - **A press that is answered with its button still there** is over: a
+ *   refusal. What takes that button away later is not its doing.
+ */
+function useFocusAfterPress<T extends HTMLElement>(working = false) {
+  const lands = React.useRef<T>(null);
+  /** The button last pressed here. */
+  const last = React.useRef<Element | null>(null);
+  /** The button whose press was sent, until that press is over. */
+  const button = React.useRef<Element | null>(null);
+  /** A press was sent from here: its refusal is this place's to say aloud. */
+  const [pressed, setPressed] = React.useState(false);
+  const wasWorking = React.useRef(working);
+  // After every draw, because what takes a button away is the list read again.
+  React.useEffect(() => {
+    const over = wasWorking.current && !working;
+    wasWorking.current = working;
+    const its = button.current;
+    if (!its) return;
+    if (!its.isConnected) {
+      button.current = null;
+      const active = document.activeElement;
+      if (active === null || active === document.body) lands.current?.focus();
+    } else if (over) {
+      button.current = null;
+    }
+  });
+  return {
+    lands,
+    pressed,
+    onClickCapture: (event: React.MouseEvent): void => {
+      last.current = event.target instanceof Element ? event.target.closest('button') : null;
+    },
+    sent: (): void => {
+      button.current = last.current;
+      setPressed(true);
+    },
+  };
+}
+
 /**
  * A grant, as copy — never as the key it is compared on.
  *
@@ -281,6 +341,8 @@ const Row: React.FC<{
   refusal?: string;
   /** `en` when the refusal is English on a page in another language. */
   refusalLang?: 'en';
+  /** The sentence is what a folder press was told, and the folder says it aloud itself. */
+  refusalFromFolder?: boolean;
   /** A pair the owner already confirmed on another row of the same grantee. */
   confirmedGrantee?: string;
   /** The pair is a confirmed row of the address changes (0168 T6), and says so. */
@@ -294,10 +356,26 @@ const Row: React.FC<{
    * about, or the reader has to guess which one it points at.
    */
   note?: React.ReactNode;
-}> = ({ row, busy, onDecide, refusal, refusalLang, confirmedGrantee, fromAddressChanges = false, note }) => {
+}> = ({
+  row,
+  busy,
+  onDecide,
+  refusal,
+  refusalLang,
+  refusalFromFolder = false,
+  confirmedGrantee,
+  fromAddressChanges = false,
+  note,
+}) => {
   // The grantee box and its label are joined by id (0067 T7 (a)); one Row per share.
   const granteeId = React.useId();
   const { t, locale } = useLocale();
+  // The row's buttons go once it is settled, and focus lands on the line that says how.
+  const after = useFocusAfterPress<HTMLSpanElement>(busy);
+  const decide = (action: 'apply' | 'done' | 'skip', to?: string): void => {
+    after.sent();
+    onDecide(row, action, to);
+  };
   // The line under the row in the reader's language: the Dutch the server
   // said beside the English where it sent one, the English as served where it
   // did not (an older server), marked as English so a reader of Dutch hears it
@@ -358,8 +436,12 @@ const Row: React.FC<{
           </span>
         )}
         <div className="ml-auto flex items-center gap-2">
-          <StateBadge row={row} />
-          {busy && <Loader2 className="w-4 h-4 animate-spin text-gray-400" />}
+          {/* How the row was settled. It takes focus when the row's own press
+              settled it (`useFocusAfterPress`). The buttons say that a press
+              is on its way, so nothing spins here any more. */}
+          <span ref={after.lands} tabIndex={-1} className={`empty:hidden ${FOCUS_RING}`}>
+            <StateBadge row={row} />
+          </span>
         </div>
       </div>
       {note}
@@ -372,8 +454,8 @@ const Row: React.FC<{
           {row.verdictTarget}
         </p>
       )}
-      {!settled && !busy && (
-        <div className="mt-2 flex items-center gap-2 flex-wrap">
+      {!settled && (
+        <div className="mt-2 flex items-center gap-2 flex-wrap" onClickCapture={after.onClickCapture}>
           {applicable && (
             <>
               <label htmlFor={granteeId} className="text-xs text-gray-500">
@@ -398,12 +480,12 @@ const Row: React.FC<{
                   nothing. See ConfirmButton's header. A calendar's mails
                   nobody from here, and shows somebody all of it. */}
               <ConfirmButton
-                pending={false}
+                pending={busy}
                 tone="outward"
                 icon={<UserPlus className="w-3 h-3" />}
                 label={t('sharing.apply')}
                 armedLabel={t(calendar ? 'sharing.applyArmed.calendar' : 'sharing.applyArmed')}
-                onClick={() => onDecide(row, 'apply', grantee.trim() || undefined)}
+                onClick={() => decide('apply', grantee.trim() || undefined)}
               />
             </>
           )}
@@ -411,18 +493,10 @@ const Row: React.FC<{
               cutover "we rebuilt it" and "we decided to drop it" are
               different answers to why somebody can no longer open this. The
               titles say which is which, because the labels cannot. */}
-          <ActionButton
-            pending={false}
-            title={t('sharing.done.why')}
-            onClick={() => onDecide(row, 'done')}
-          >
+          <ActionButton pending={busy} title={t('sharing.done.why')} onClick={() => decide('done')}>
             {t('sharing.done')}
           </ActionButton>
-          <ActionButton
-            pending={false}
-            title={t('sharing.skip.why')}
-            onClick={() => onDecide(row, 'skip')}
-          >
+          <ActionButton pending={busy} title={t('sharing.skip.why')} onClick={() => decide('skip')}>
             {t('sharing.skip')}
           </ActionButton>
         </div>
@@ -432,10 +506,64 @@ const Row: React.FC<{
           {t(calendar ? 'sharing.inviteNote.calendar' : 'sharing.inviteNote')}
         </p>
       )}
+      {/* An alert where it answers this row's own press: the button that was
+          pressed is still there, with focus, and this is why. A row that is
+          drawn with what an earlier press was told says it to nobody again. */}
       {refusal && (
-        <div className="mt-2" lang={refusalLang}>
+        <div className="mt-2" lang={refusalLang} role={after.pressed && !refusalFromFolder ? 'alert' : undefined}>
           <Refused text={refusal} />
         </div>
+      )}
+    </li>
+  );
+};
+
+/**
+ * One address a folder press would invite, to check and to confirm (ADR-0032
+ * §6, at folder scale). *Confirm* goes when it is pressed, and the word that
+ * says so takes focus where it stood, with the address right before it
+ * (workplan 0189 T17, F35).
+ */
+const AddressToConfirm: React.FC<{
+  id: string;
+  value: string;
+  onChange: (typed: string) => void;
+  /** What stands beside the address once it is confirmed. Null while it is not. */
+  confirmed: string | null;
+  onConfirm: () => void;
+}> = ({ id, value, onChange, confirmed, onConfirm }) => {
+  const t = useT();
+  const after = useFocusAfterPress<HTMLSpanElement>();
+  return (
+    <li className="flex items-center gap-2 flex-wrap" onClickCapture={after.onClickCapture}>
+      <label htmlFor={id} className="text-xs text-gray-500">
+        {t('sharing.group.addressLabel')}
+      </label>
+      <input
+        id={id}
+        type="text"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="input text-sm py-1 w-56"
+      />
+      <span ref={after.lands} tabIndex={-1} className={`empty:hidden inline-flex items-center gap-1 text-xs text-emerald-700 ${FOCUS_RING}`}>
+        {confirmed !== null && (
+          <>
+            <Check className="w-3 h-3" />
+            {confirmed}
+          </>
+        )}
+      </span>
+      {confirmed === null && (
+        <ActionButton
+          onClick={() => {
+            // An empty box is no confirmation, and its button stays.
+            if (value.trim()) after.sent();
+            onConfirm();
+          }}
+        >
+          {t('sharing.group.confirmOne')}
+        </ActionButton>
       )}
     </li>
   );
@@ -466,14 +594,14 @@ const GroupCard: React.FC<{
   group: ShareGroup;
   rows: ReadonlyArray<ShareGrantRow>;
   busy: boolean;
-  onDecideMany: (rows: ReadonlyArray<ShareGrantRow>, action: 'done' | 'skip') => void;
+  onDecideMany: (group: ShareGroup, rows: ReadonlyArray<ShareGrantRow>, action: 'done' | 'skip') => void;
   /** Addresses a person has confirmed this session, by the source's grantee. */
   confirmed: Readonly<Record<string, string>>;
   /** Whether a grantee's confirmed address is a row of the address changes (0168 T6). */
   fromAddressChanges?: (grantee: string) => boolean;
   onConfirm: (grantee: string, address: string) => void;
   onApplyFolder: (group: ShareGroup, grantees: readonly string[]) => void;
-  /** The server's own words when a folder press was refused. */
+  /** The server's own words when a press for the whole folder was refused. */
   refusal?: string;
   /** The rows the last folder press here went ahead without (the 200's `refused`). */
   notShared?: ReadonlyArray<ShareRowRefused>;
@@ -499,6 +627,14 @@ const GroupCard: React.FC<{
   const [open, setOpen] = React.useState(false);
   const [asking, setAsking] = React.useState(false);
   const [drafts, setDrafts] = React.useState<Record<string, string>>({});
+  // Once a press for the whole folder took its buttons away, focus lands on
+  // the folder, by its name. Not on its lid, which is a button.
+  const after = useFocusAfterPress<HTMLDivElement>(busy);
+  // The press that opens the addresses goes, and what it opened takes focus.
+  const panel = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (asking) panel.current?.focus();
+  }, [asking]);
   const openRows = rows.filter((r) => r.state === 'open');
   // Only rows still open: one settled since, by hand or by somebody else, no
   // longer stays open, and the heading would say it does.
@@ -529,9 +665,14 @@ const GroupCard: React.FC<{
     if (address) onConfirm(g, address);
   };
 
+  // A folder nobody named is told apart by what is in it, here as on the screen.
+  const named =
+    group.label ??
+    `${t('sharing.group.unnamedFolder')}${group.sample !== undefined ? ` ${t('sharing.group.holds')} ${group.sample}` : ''}`;
+
   return (
     <li className="bg-white border border-gray-200 rounded-lg">
-      <div className="p-3">
+      <div ref={after.lands} role="group" aria-label={named} tabIndex={-1} className={`p-3 ${FOCUS_RING}`}>
         <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
@@ -564,7 +705,6 @@ const GroupCard: React.FC<{
             <span className="text-xs text-gray-500 flex-shrink-0">
               {group.items} {t('sharing.group.items')}
             </span>
-            {busy && <Loader2 className="w-4 h-4 animate-spin text-gray-400" />}
           </div>
         </div>
         {/* Who it is shared with, on a line of its own. The folder's NAME and
@@ -574,19 +714,27 @@ const GroupCard: React.FC<{
           <span className="text-gray-500">{t('sharing.group.sharedWith')}</span> {sharedWith}
         </p>
       </div>
-      {openRows.length > 0 && !busy && (
-        <div className="px-3 pb-3 flex items-center gap-2 flex-wrap">
+      {/* The buttons stay while a press is on its way, and say so
+          (`useFocusAfterPress`). */}
+      {openRows.length > 0 && (
+        <div className="px-3 pb-3 flex items-center gap-2 flex-wrap" onClickCapture={after.onClickCapture}>
           <ActionButton
-            pending={false}
+            pending={busy}
             title={t('sharing.done.why')}
-            onClick={() => onDecideMany(openRows, 'done')}
+            onClick={() => {
+              after.sent();
+              onDecideMany(group, openRows, 'done');
+            }}
           >
             {t('sharing.group.doneAll')} ({openRows.length})
           </ActionButton>
           <ActionButton
-            pending={false}
+            pending={busy}
             title={t('sharing.skip.why')}
-            onClick={() => onDecideMany(openRows, 'skip')}
+            onClick={() => {
+              after.sent();
+              onDecideMany(group, openRows, 'skip');
+            }}
           >
             {t('sharing.group.skipAll')} ({openRows.length})
           </ActionButton>
@@ -597,7 +745,7 @@ const GroupCard: React.FC<{
               address per grantee, each shown and editable, each confirmed
               (ADR-0032 §6), and only then a two-step press. */}
           {grantees.length > 0 && !asking && (
-            <ActionButton pending={false} onClick={() => setAsking(true)}>
+            <ActionButton pending={busy} onClick={() => setAsking(true)}>
               {t('sharing.group.applyFolder')}
             </ActionButton>
           )}
@@ -608,8 +756,15 @@ const GroupCard: React.FC<{
           )}
         </div>
       )}
-      {asking && grantees.length > 0 && !busy && (
-        <div className="px-3 pb-3 space-y-2">
+      {asking && grantees.length > 0 && (
+        <div
+          ref={panel}
+          role="group"
+          aria-label={t('sharing.group.applyFolder')}
+          tabIndex={-1}
+          className={`px-3 pb-3 space-y-2 ${FOCUS_RING}`}
+          onClickCapture={after.onClickCapture}
+        >
           <Hint
             tone="caution"
             className="mt-0"
@@ -618,30 +773,20 @@ const GroupCard: React.FC<{
           />
           <ul className="space-y-1">
             {grantees.map((g) => (
-              <li key={g} className="flex items-center gap-2 flex-wrap">
-                <label htmlFor={`${group.parentKey}-${g}`} className="text-xs text-gray-500">
-                  {t('sharing.group.addressLabel')}
-                </label>
-                <input
-                  id={`${group.parentKey}-${g}`}
-                  type="text"
-                  value={draftFor(g)}
-                  onChange={(e) => setDrafts((d) => ({ ...d, [g]: e.target.value }))}
-                  className="input text-sm py-1 w-56"
-                />
-                {confirmed[g] ? (
-                  <span className="inline-flex items-center gap-1 text-xs text-emerald-700">
-                    <Check className="w-3 h-3" />
-                    {fromAddressChanges(g) && drafts[g] === undefined
+              <AddressToConfirm
+                key={g}
+                id={`${group.parentKey}-${g}`}
+                value={draftFor(g)}
+                onChange={(typed) => setDrafts((d) => ({ ...d, [g]: typed }))}
+                confirmed={
+                  confirmed[g]
+                    ? fromAddressChanges(g) && drafts[g] === undefined
                       ? t('addresses.sharing.fromTable')
-                      : t('sharing.group.confirmed')}
-                  </span>
-                ) : (
-                  <ActionButton pending={false} onClick={() => confirmOne(g)}>
-                    {t('sharing.group.confirmOne')}
-                  </ActionButton>
-                )}
-              </li>
+                      : t('sharing.group.confirmed')
+                    : null
+                }
+                onConfirm={() => confirmOne(g)}
+              />
             ))}
           </ul>
           {unconfirmed.length > 0 ? (
@@ -652,18 +797,25 @@ const GroupCard: React.FC<{
             </p>
           ) : (
             <ConfirmButton
-              pending={false}
+              pending={busy}
               tone="outward"
               icon={<UserPlus className="w-3 h-3" />}
               label={`${t('sharing.group.applyFolder')} (${grantees.length})`}
               armedLabel={t('sharing.group.applyFolderArmed')}
-              onClick={() => onApplyFolder(group, grantees)}
+              onClick={() => {
+                after.sent();
+                onApplyFolder(group, grantees);
+              }}
             />
           )}
         </div>
       )}
-      {refusal && (
-        <div className="px-3 pb-3">
+      {/* Why a press for the whole folder did not work, as an alert: it
+          arrives as that press's answer, and the button has focus still. Only
+          while the folder has a row left to press for: once all are settled,
+          what an earlier press was told is about nothing. */}
+      {refusal && openRows.length > 0 && (
+        <div className="px-3 pb-3" role="alert">
           <Refused text={refusal} />
         </div>
       )}
@@ -717,7 +869,23 @@ const Sharing: React.FC = () => {
   const { mappingId } = useParams<{ mappingId: string }>();
   const { t, locale } = useLocale();
   const queryClient = useQueryClient();
-  const [busyId, setBusyId] = React.useState<string | null>(null);
+  // The rows with a press on its way. A set, because a second row can be
+  // pressed while the first one's answer is not there yet.
+  const [busyIds, setBusyIds] = React.useState<ReadonlySet<string>>(new Set());
+  /**
+   * ANSWERED, AND NOT YET READ AGAIN (workplan 0189 T17, F35). The server said
+   * yes, and the list is read again a moment later. Until then a row is still
+   * drawn open, and its buttons, which now stay, would send a second answer
+   * for a share that is settled. So a row the server said yes to keeps working
+   * until the list was read again, whatever that read says and also when it
+   * fails: a row never waits longer than one read. By whose press, since a
+   * row's own press is not the folder working.
+   */
+  const [saidYesTo, setSaidYesTo] = React.useState<ReadonlyMap<string, { by: 'row' | 'folder'; at: number }>>(new Map());
+  const saidYes = (ids: ReadonlyArray<string>, by: 'row' | 'folder'): void => {
+    const at = Date.now();
+    if (ids.length > 0) setSaidYesTo((m) => new Map([...m, ...ids.map((id) => [id, { by, at }] as const)]));
+  };
   const [busyGroup, setBusyGroup] = React.useState<string | null>(null);
   const [refusals, setRefusals] = React.useState<Record<string, string>>({});
   // Confirm-once address mapping (ADR-0032 §6): a corrected address, applied
@@ -750,13 +918,18 @@ const Sharing: React.FC = () => {
     locale === 'nl' && blindSpotLists.nl !== undefined ? blindSpotLists.nl : blindSpotLists.en;
 
   const queryKey = ['sharing', mappingId];
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, dataUpdatedAt, errorUpdatedAt } = useQuery({
     queryKey,
     queryFn: () => fetchSharing(mappingId!),
     enabled: Boolean(mappingId),
     refetchOnWindowFocus: true,
     staleTime: 30_000,
   });
+  /** Whose press a row waits on: the server said yes, and no read has ended since. */
+  const settling = (id: string): 'row' | 'folder' | undefined => {
+    const yes = saidYesTo.get(id);
+    return yes !== undefined && dataUpdatedAt < yes.at && errorUpdatedAt < yes.at ? yes.by : undefined;
+  };
   // THE ORGANISATION'S ADDRESS CHANGES (workplan 0168 §2.4, T6; ADR-0055
   // decision 7): a CONFIRMED row is a person's confirmation of a grantee's new
   // address, as a correction typed here is. It pre-fills the grantee and
@@ -796,10 +969,11 @@ const Sharing: React.FC = () => {
   };
 
   const onDecide = (row: ShareGrantRow, action: 'apply' | 'done' | 'skip', grantee?: string) => {
-    setBusyId(row.id);
+    setBusyIds((ids) => new Set([...ids, row.id]));
     setRefusals((r) => ({ ...r, [row.id]: '' }));
     decideSharing(mappingId, row.id, { action, ...(grantee ? { grantee } : {}) })
       .then(() => {
+        saidYes([row.id], 'row');
         // A successful apply IS a confirmation of the address it used —
         // remember the pair for this grantee's remaining rows (ADR-0032 §6).
         // Recorded even when the address was left unchanged: §6 asks for a
@@ -817,7 +991,7 @@ const Sharing: React.FC = () => {
             refusalText(err),
         }));
       })
-      .finally(() => setBusyId(null));
+      .finally(() => setBusyIds((ids) => new Set([...ids].filter((id) => id !== row.id))));
   };
 
   /**
@@ -830,19 +1004,29 @@ const Sharing: React.FC = () => {
    * against THAT row, and the rest still go — settling ten of eleven is a
    * better outcome than abandoning the press because one was already decided.
    */
-  const onDecideMany = (rows: ReadonlyArray<ShareGrantRow>, action: 'done' | 'skip') => {
+  const onDecideMany = (group: ShareGroup, rows: ReadonlyArray<ShareGrantRow>, action: 'done' | 'skip') => {
     const key = rows.map((r) => r.id).join(',');
     setBusyGroup(key);
+    setFolderRefusals((r) => ({ ...r, [group.parentKey]: '' }));
     void (async () => {
       const failures: Record<string, string> = {};
+      const yes: string[] = [];
       for (const row of rows) {
         try {
           await decideSharing(mappingId, row.id, { action });
+          yes.push(row.id);
         } catch (err: unknown) {
           failures[row.id] = refusalText(err);
         }
       }
       setRefusals((r) => ({ ...r, ...failures }));
+      // WHY, AT THE FOLDER TOO (workplan 0189 T17, F35). The rows are under
+      // its lid, so a press that was refused seemed to do nothing, to a
+      // screen reader and to the eye alike. Each sentence once: a closed
+      // organisation refuses every row in the same words.
+      const why = [...new Set(Object.values(failures))];
+      if (why.length > 0) setFolderRefusals((r) => ({ ...r, [group.parentKey]: why.join(' ') }));
+      saidYes(yes, 'folder');
       setBusyGroup(null);
       refresh();
     })();
@@ -886,6 +1070,7 @@ const Sharing: React.FC = () => {
         // own answer.
         const answered = new Set([...(outcome.applied ?? []), ...refused, ...waiting].map((r) => r.id));
         setRefusals((r) => Object.fromEntries(Object.entries(r).filter(([id]) => !answered.has(id))));
+        saidYes((outcome.applied ?? []).map((r) => r.id), 'folder');
         setFolderNotShared((r) => ({ ...r, [group.parentKey]: refused }));
         const limit = outcome.limit;
         setFolderWaiting((r) => ({
@@ -975,16 +1160,19 @@ const Sharing: React.FC = () => {
     return r && row.state === 'open' ? notSharedSaid(r, locale) : undefined;
   };
   const renderRow = (row: ShareGrantRow, note?: React.ReactNode) => {
-    const own = refusals[row.id];
+    // Only while the row is open: once it is settled, by whoever, what an
+    // earlier press was told is about nothing.
+    const own = row.state === 'open' ? refusals[row.id] : undefined;
     const fromFolder = own ? undefined : notSharedLine(row);
     return (
       <Row
         key={row.id}
         row={row}
-        busy={busyId === row.id}
+        busy={busyIds.has(row.id) || settling(row.id) !== undefined}
         onDecide={onDecide}
         refusal={own || fromFolder?.text}
         refusalLang={fromFolder?.english ? 'en' : undefined}
+        refusalFromFolder={fromFolder !== undefined}
         confirmedGrantee={row.grantee ? pairs[row.grantee] : undefined}
         fromAddressChanges={tableSays(row.grantee)}
         note={note}
@@ -1001,11 +1189,15 @@ const Sharing: React.FC = () => {
       <Hint className="mt-1" label="more" text={t('sharing.intro')} why={t('sharing.intro.more')} />
 
       <div className="mt-3 flex items-center gap-3 flex-wrap">
-        {summary && summary.total > 0 && (
-          <span className="text-sm font-medium text-gray-900">
-            {settledCount} / {summary.total} {t('sharing.progressSettled')}
-          </span>
-        )}
+        {/* HOW FAR THE LIST IS, SAID (workplan 0189 T17, F35). Every press on
+            this page changes this count, and it was plain text. It is a
+            status line now, there from the start and empty on a list with no
+            shares yet, so that the first count is said as well. Empty, it
+            takes no room: its own gap is taken back. Not hidden, which would
+            take it away from a screen reader until its words arrive. */}
+        <span role="status" className="text-sm font-medium text-gray-900 empty:-mr-3">
+          {summary && summary.total > 0 ? `${settledCount} / ${summary.total} ${t('sharing.progressSettled')}` : null}
+        </span>
         <ActionButton pending={rescanning} onClick={rescan}>
           {t('sharing.rescan')}
         </ActionButton>
@@ -1020,20 +1212,24 @@ const Sharing: React.FC = () => {
       {data?.reportingClosed && (
         <p className="mt-2 text-sm text-gray-500">{data.reportingClosed}</p>
       )}
-      {blindSpots.length > 0 && (
-        <div className="mt-3 p-3 rounded-lg border border-amber-200 bg-amber-50">
-          <p className="text-sm font-medium text-amber-900">{t('sharing.blindSpots')}</p>
-          {/* The scans' own sentences, verbatim — a blind spot is a checklist
-              item too, just one the tool cannot enumerate. */}
-          <ul className="mt-1 space-y-1">
-            {blindSpots.map((b, i) => (
-              <li key={i} className="text-sm text-amber-800">
-                {b}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {/* What a refresh could not read, said: a line that is there before the
+          answer, so that a screen reader says what is put into it. */}
+      <div role="status">
+        {blindSpots.length > 0 && (
+          <div className="mt-3 p-3 rounded-lg border border-amber-200 bg-amber-50">
+            <p className="text-sm font-medium text-amber-900">{t('sharing.blindSpots')}</p>
+            {/* The scans' own sentences, verbatim — a blind spot is a checklist
+                item too, just one the tool cannot enumerate. */}
+            <ul className="mt-1 space-y-1">
+              {blindSpots.map((b, i) => (
+                <li key={i} className="text-sm text-amber-800">
+                  {b}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
 
       {isLoading && <Loader2 className="mt-6 w-5 h-5 animate-spin text-gray-400" />}
       {error != null && (
@@ -1061,7 +1257,9 @@ const Sharing: React.FC = () => {
               rows={g.rowIds.map(rowById).filter(isRow)}
               busy={
                 busyFolder === g.parentKey ||
-                busyGroup === g.rowIds.filter((id) => rowById(id)?.state === 'open').join(',')
+                busyGroup === g.rowIds.filter((id) => rowById(id)?.state === 'open').join(',') ||
+                // A press for the folder was answered, and the list is not read again yet.
+                g.rowIds.some((id) => settling(id) === 'folder')
               }
               onDecideMany={onDecideMany}
               confirmed={pairs}

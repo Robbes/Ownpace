@@ -325,6 +325,16 @@ export const ConfirmButton: React.FC<{
     };
   }, [armed]);
 
+  // ANSWERED, SO IT ASKS AGAIN (workplan 0189 T17, F35). A press that is
+  // refused can leave its button where it was, with focus (the sharing
+  // checklist). It stood there with its question still asked, and the next
+  // press would have acted at once.
+  const wasPending = React.useRef(false);
+  React.useEffect(() => {
+    if (wasPending.current && !pending) setArmed(false);
+    wasPending.current = Boolean(pending);
+  }, [pending]);
+
   const dressing =
     tone === 'destructive'
       ? armed
