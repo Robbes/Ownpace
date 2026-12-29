@@ -52,6 +52,7 @@ import {
   ReceiptStatus,
   Refused,
   Resolved,
+  RowAnswer,
   ServedEffect,
   servedOf,
 } from '../components/queues/primitives.tsx';
@@ -216,19 +217,23 @@ const Row: React.FC<{
         {relativeToNow(mv.recordedAt)} <time dateTime={mv.recordedAt}>({dateTime(mv.recordedAt)})</time>
       </span>
     )}
-    <div className="flex items-center gap-2 ml-auto">
-      {outcome?.state === 'done' ? (
-        <ServedEffect served={outcome.served} />
-      ) : outcome?.state === 'refused' ? (
-        <Refused text={outcome.text} />
-      ) : outcome?.state === 'receipt' ? (
-        <MoveReceipt receipt={outcome.receipt} />
-      ) : mv.decided ? (
-        <Resolved effect={t(DECIDED[mv.decided])} />
-      ) : (
-        actions
-      )}
-    </div>
+    {/* What a press did is said and keeps focus in the list (0189 T17, F35). */}
+    <RowAnswer
+      about={label ?? was}
+      said={
+        outcome?.state === 'done' ? (
+          <ServedEffect served={outcome.served} />
+        ) : outcome?.state === 'refused' ? (
+          <Refused text={outcome.text} />
+        ) : outcome?.state === 'receipt' ? (
+          <MoveReceipt receipt={outcome.receipt} />
+        ) : null
+      }
+      leaves={outcome?.state === 'done' || (outcome?.state === 'receipt' && outcome.receipt.state === 'applied')}
+      decided={mv.decided ? <Resolved effect={t(DECIDED[mv.decided])} /> : undefined}
+    >
+      {actions}
+    </RowAnswer>
   </ItemRow>
   );
 };

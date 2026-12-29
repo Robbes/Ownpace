@@ -101,6 +101,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   before its yes. After the yes, the line that says what happened is read too. A button that
   asks twice, such as *Delete it here too*, took its question back after five seconds. It now
   waits until you leave it, press Escape, or press somewhere else.
+- **Answering a row keeps you in the list** (0189 T17). On *Deletions*, *Moves* and *Failures*, a
+  press on a row put a keyboard back at the top of the page, and a screen reader said nothing
+  of what the press did. Now the row says it, and the keyboard goes on to the next row. A
+  screen reader also says which item a row's buttons belong to.
 
 ### Fixed
 

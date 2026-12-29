@@ -13,7 +13,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { STRINGS } from '../i18n/strings.ts';
 import { LocaleProvider } from '../i18n/index.tsx';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { DeletionsResponse, EarlierExport, ItemDeletion } from '@openmig/shared';
@@ -1194,5 +1194,90 @@ describe('the safe answer is cheap, and the rows come first (0189 T14, F17)', ()
     fireEvent.click(screen.getAllByText('Keep our copy')[0]!);
     await waitFor(() => expect(keepDeletion).toHaveBeenCalledTimes(1));
     expect(fold).not.toHaveAttribute('open');
+  });
+});
+
+/**
+ * A ROW'S ANSWER IS SAID, AND FOCUS STAYS IN THE LIST (workplan 0189 T17,
+ * finding F35). The shared part is held in `queues/primitives.unit.test.tsx`.
+ * Here: that this page's rows are wired to it. Which item a row's buttons are
+ * of, which answers take a row off the list, and that a queued removal moves
+ * focus on only once it is done.
+ */
+describe('a row’s answer is said, and focus stays in the list (0189 T17, F35)', () => {
+  const TWO = [
+    deletion({ naturalKeyHash: 'h1', displayName: 'Factuur maart' }),
+    deletion({ naturalKeyHash: 'h2', displayName: 'Factuur april' }),
+  ];
+  const KEPT = 'Choice recorded. The copy stays in the new account.';
+  const buttonsOf = (item: string) => screen.findByRole('group', { name: item });
+
+  it('names each row’s buttons after its item, and a folder where the item has no name', async () => {
+    fetchDeletions.mockResolvedValue(queue({ confirmed: [TWO[0]!, deletion({ naturalKeyHash: 'h9', collection: 'Archief/2019' })] }));
+    renderScreen();
+
+    expect(within(await buttonsOf('Factuur maart')).getByRole('button', { name: 'Keep our copy' })).toBeInTheDocument();
+    expect(within(await buttonsOf('Archief/2019')).getByRole('button', { name: 'Keep our copy' })).toBeInTheDocument();
+  });
+
+  it('after a keep, says what it did in the row’s own line and moves focus to the next row’s buttons', async () => {
+    fetchDeletions.mockResolvedValue(queue({ confirmed: TWO }));
+    let land: (answer: unknown) => void = () => undefined;
+    keepDeletion.mockReturnValue(new Promise((resolve) => (land = resolve)));
+    renderScreen();
+
+    const keep = within(await buttonsOf('Factuur maart')).getByRole('button', { name: 'Keep our copy' });
+    keep.focus();
+    fireEvent.click(keep);
+    // Working: in focus, and the row's line is a status line, still empty.
+    await waitFor(() => expect(keep).toHaveAttribute('aria-disabled', 'true'));
+    expect(keep).toHaveFocus();
+    const line = screen.getByRole('status');
+    expect(line).toBeEmptyDOMElement();
+
+    // From the answer on, the list is read without the row that was kept.
+    fetchDeletions.mockResolvedValue(queue({ confirmed: [TWO[1]!], acknowledged: [{ ...TWO[0]!, decided: 'kept' }] }));
+    await act(async () => land({ status: 'ok', action: 'keep', naturalKeyHash: 'h1', effect: KEPT }));
+    expect(line).toHaveTextContent(KEPT);
+    const next = await buttonsOf('Factuur april');
+    await waitFor(() => expect(next).toHaveFocus());
+    // And focus is still there once the list was read again and the row went down the page.
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Factuur maart' })).toBeNull());
+    expect(next).toHaveFocus();
+  });
+
+  it('a refused keep takes focus itself: the row stays, and has no button left', async () => {
+    fetchDeletions.mockResolvedValue(queue({ confirmed: TWO }));
+    keepDeletion.mockRejectedValue(
+      new DecisionRefusedError({ error: 'deletion_not_found', message: 'No confirmed, open disappearance under that natural key.' }, 404),
+    );
+    renderScreen();
+
+    fireEvent.click(within(await buttonsOf('Factuur maart')).getByRole('button', { name: 'Keep our copy' }));
+    const line = await screen.findByRole('status');
+    await waitFor(() => expect(line).toHaveTextContent('No confirmed, open disappearance under that natural key.'));
+    expect(line).toHaveFocus();
+  });
+
+  it('a queued removal takes focus as it says so, and moves it on once the item is deleted', async () => {
+    fetchDeletions.mockResolvedValue(queue({ confirmed: TWO }));
+    applyDeletion.mockResolvedValue({ mode: 'queued', receipt: { state: 'queued', requestedAt: '2026-08-01T12:00:00Z' } });
+    let finish: (receipt: unknown) => void = () => undefined;
+    fetchApplyReceipt.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    renderScreen();
+
+    const row = await buttonsOf('Factuur maart');
+    fireEvent.click(within(row).getByRole('button', { name: 'Delete it here too' }));
+    fireEvent.click(within(row).getByRole('button', { name: 'Confirm delete' }));
+
+    const line = await screen.findByRole('status');
+    await waitFor(() => expect(line).toHaveTextContent(/Removal requested/));
+    expect(line).toHaveFocus();
+
+    await act(async () =>
+      finish({ state: 'applied', requestedAt: '2026-08-01T12:00:00Z', finishedAt: '2026-08-01T12:00:06Z', kind: 'binned' }),
+    );
+    await waitFor(() => expect(line).toHaveTextContent(/It is in the new account’s bin/));
+    await waitFor(async () => expect(await buttonsOf('Factuur april')).toHaveFocus());
   });
 });

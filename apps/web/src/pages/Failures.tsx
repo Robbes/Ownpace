@@ -41,6 +41,7 @@ import {
   ItemRow,
   QueueSection,
   Refused,
+  RowAnswer,
   ServedEffect,
 } from '../components/queues/primitives.tsx';
 import { acceptFailure, fetchFailures, retryFailure } from '../services/operating-service.ts';
@@ -142,15 +143,20 @@ const Row: React.FC<{
         : `${f.attempts} ${f.attempts === 1 ? t('failures.try.one') : t('failures.try.many')}`}
     </span>
     <HashChip hash={f.naturalKeyHash} />
-    <div className="flex items-center gap-2 ml-auto">
-      {outcome?.state === 'done' ? (
-        <ServedEffect served={outcome.served} />
-      ) : outcome?.state === 'refused' ? (
-        <Refused text={outcome.text} />
-      ) : (
-        actions
-      )}
-    </div>
+    {/* What a press did is said and keeps focus in the list (0189 T17, F35). */}
+    <RowAnswer
+      about={f.displayName ?? f.collection ?? f.naturalKeyHash.slice(0, 12)}
+      said={
+        outcome?.state === 'done' ? (
+          <ServedEffect served={outcome.served} />
+        ) : outcome?.state === 'refused' ? (
+          <Refused text={outcome.text} />
+        ) : null
+      }
+      leaves={outcome?.state === 'done'}
+    >
+      {actions}
+    </RowAnswer>
   </ItemRow>
   );
 };
