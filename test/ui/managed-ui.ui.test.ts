@@ -1816,6 +1816,43 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
     }
   });
 
+  // A count that grew whenever somebody tidied their old mailbox was a count
+  // nobody read. Deletions and moves block nothing, so they are no part of
+  // it: the menu shows them as a quiet number, and the card says them beside
+  // its count, in the words of a step that may be done and need not be.
+  it('counts only what stops or blocks, and says deletions and moves quieter, in Dutch (0189 T18, d)', async () => {
+    const saved = FIXTURES['GET /api/attention'] as { mappings: Record<string, unknown>[] };
+    const waiting = (over: Record<string, unknown>) => ({
+      mappings: [{ ...saved.mappings[0], failuresWaiting: 0, pendingDecisions: 0, ...over }],
+    });
+    try {
+      // Deletions and moves alone: a quiet number, never the amber one.
+      FIXTURES['GET /api/attention'] = waiting({ deletionsWaiting: 2, movesWaiting: 1 });
+      const quiet = await open('/mappings', { locale: 'nl' });
+      await quiet.page.waitForSelector('#nav-needs-you-count');
+      expect(await quiet.page.textContent('#nav-needs-you-count')).toContain('Kan, hoeft niet: 3');
+      expect(await quiet.page.getAttribute('#nav-needs-you-count', 'data-quiet')).not.toBeNull();
+      const tone = await quiet.page.$eval('#nav-needs-you-count', (el) => getComputedStyle(el).backgroundColor);
+      expect(tone, 'the quiet number is drawn in the amber of what waits').not.toBe('rgb(254, 243, 199)');
+      const card = quiet.page.getByRole('link', { name: 'Kan, hoeft niet: 3' });
+      await card.waitFor();
+      expect(await quiet.page.getByText(/Wacht op u: /).count(), 'a card counts deletions as waiting on somebody').toBe(0);
+      expectClean(quiet, 'Migrations with only deletions and moves waiting');
+      await quiet.page.close();
+
+      // With a failure beside them: the count is the failure, and the rest follows it.
+      FIXTURES['GET /api/attention'] = waiting({ failuresWaiting: 1, deletionsWaiting: 2, movesWaiting: 1 });
+      const both = await open('/mappings', { locale: 'nl', phone: true });
+      await both.page.getByRole('link', { name: 'Wacht op u: 1 →' }).waitFor();
+      await both.page.getByRole('link', { name: 'Kan, hoeft niet: 3' }).waitFor();
+      await expectItFitsAPhone(both.page, 'a card with what waits and what need not be done', 390);
+      expectClean(both, 'Migrations with a failure, deletions and moves waiting');
+      await both.page.close();
+    } finally {
+      FIXTURES['GET /api/attention'] = saved;
+    }
+  });
+
   it("opens a person's page from their card, with their steps before they switch, and a sheet to print with their link (0153 T5, 0163 T4)", async () => {
     // Their one migration ran, and waits for them to connect again.
     const waits = `GET /api/people/${PERSON}/awaiting-grant`;

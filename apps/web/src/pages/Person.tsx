@@ -70,7 +70,7 @@ import {
 } from '../services/operating-service.ts';
 import { referenceIn, serverMessage } from '../services/api.ts';
 import { SendItToUs } from '../components/SendItToUs.tsx';
-import { waitingOn, whereItWaits } from '../services/needs-you.ts';
+import { optionalOn, waitingOn, whereItWaits } from '../services/needs-you.ts';
 import { checksOf } from '../services/cutover-steps.ts';
 import StateChip from '../components/StateChip.tsx';
 import { PaceLine } from '../components/PaceLine.tsx';
@@ -416,6 +416,17 @@ const Person: React.FC = () => {
     }
     needs += n;
   }
+  // What may be done and need not be: the deletions and moves that wait
+  // (workplan 0189 T18, small finding d). Said beside the count, quieter.
+  let optional: number | undefined = 0;
+  for (const m of migrations) {
+    const n = optionalOn(attention?.get(m.id), attentionQuery.isSuccess);
+    if (n === undefined) {
+      optional = undefined;
+      break;
+    }
+    optional += n;
+  }
 
   return (
     <div className="space-y-6">
@@ -439,13 +450,26 @@ const Person: React.FC = () => {
         />
         {needs === undefined ? (
           attentionQuery.isLoading ? null : <p className="mt-1 text-sm text-gray-600">{t('people.needsUnknown')}</p>
-        ) : needs > 0 ? (
-          <a
-            href={whereItWaits(migrations.map((m) => attention?.get(m.id)))}
-            className="mt-1 inline-block text-sm font-medium text-blue-700 hover:underline"
-          >
-            {t('people.needsYou', { n: needs })} →
-          </a>
+        ) : needs > 0 || (optional ?? 0) > 0 ? (
+          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+            {needs > 0 && (
+              <a
+                href={whereItWaits(migrations.map((m) => attention?.get(m.id)))}
+                className="inline-block text-sm font-medium text-blue-700 hover:underline"
+              >
+                {t('people.needsYou', { n: needs })} →
+              </a>
+            )}
+            {/* Beside it, quieter: what blocks nothing (small finding d). */}
+            {(optional ?? 0) > 0 && (
+              <a
+                href="#before-you-switch"
+                className="inline-block text-sm text-gray-700 underline decoration-gray-400 underline-offset-2 hover:text-gray-900"
+              >
+                {t('people.optional', { n: optional! })}
+              </a>
+            )}
+          </p>
         ) : null}
       </div>
 

@@ -841,8 +841,27 @@ describe('the count beside Needs you', () => {
     });
     renderLayout('/mappings');
 
-    await vi.waitFor(() => expect(needsYou()).toHaveAccessibleDescription('5 waiting on you'));
+    // The move blocks nothing: it is said after the count, and is not in it
+    // (0189 T18, small finding d).
+    await vi.waitFor(() => expect(needsYou()).toHaveAccessibleDescription('4 waiting on you. Optional: 1'));
     expect(needsYou().textContent?.trim()).toBe('Needs you');
+    expect(document.getElementById('nav-needs-you-count')!.querySelector('[aria-hidden="true"]')!.textContent).toBe('4');
+    expect(document.getElementById('nav-needs-you-count')).not.toHaveAttribute('data-quiet');
+  });
+
+  // A count that grew whenever somebody tidied their old mailbox was a count
+  // nobody read. Deletions and moves alone show a quiet number, never the
+  // amber one.
+  it('shows a quiet number where only deletions and moves wait, and says what it counts', async () => {
+    attentionFetch.mockResolvedValue({
+      mappings: [quiet('m1', { deletionsWaiting: 2 }), quiet('m2', { movesWaiting: 1 })],
+    });
+    renderLayout('/mappings');
+    await vi.waitFor(() => expect(needsYou()).toHaveAccessibleDescription('Optional: 3'));
+    const badge = document.getElementById('nav-needs-you-count')!;
+    expect(badge).toHaveAttribute('data-quiet');
+    expect(badge.querySelector('[aria-hidden="true"]')!.textContent).toBe('3');
+    expect(badge.className).not.toMatch(/amber/);
   });
 
   it('counts a migration that failed until somebody acts as one thing, however many data types it is (2026-12-23)', async () => {
@@ -850,7 +869,7 @@ describe('the count beside Needs you', () => {
       mappings: [quiet('m1', { failing: ['email', 'calendar', 'contact'] }), quiet('m2', { movesWaiting: 1 })],
     });
     renderLayout('/mappings');
-    await vi.waitFor(() => expect(needsYou()).toHaveAccessibleDescription('2 waiting on you'));
+    await vi.waitFor(() => expect(needsYou()).toHaveAccessibleDescription('1 waiting on you. Optional: 1'));
   });
 
   it("counts the organisation's decisions when no migration reported", async () => {

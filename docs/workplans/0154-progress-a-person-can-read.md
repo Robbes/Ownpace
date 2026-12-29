@@ -366,6 +366,13 @@ ago*, or *The check passed yesterday*.
 - **(c) was built by 0153 T3 (c)**: *Needs you: 3* on the card counts failures, deletions,
   moves and grace periods nobody chose. The organisation's own drift decisions belong to no card
   and are counted beside *Needs you* in the menu.
+  - **Changed on 2026-12-29** (workplan 0189 T18, small finding d; the owner that day: *"yes,
+    as proposed"*). The count is what stops a migration or blocks its switch: failures that
+    wait, a grace period nobody chose, a failure only a person can end, and in the menu the
+    organisation's decisions. Deletions and moves that wait block nothing, and are no part of
+    it. A card says them beside its count, quieter, as *Optional: 3* / *Kan, hoeft niet: 3*, and
+    the menu says them after its count. T4's two rows for them say *Optional* where they said
+    *Needs you*.
 - **Not yet:**
   - the migration's own page still shows its lifecycle word over T2's strip ((d)'s last place);
   - the person's steps can now tell a check not run from one not passed. The progress read

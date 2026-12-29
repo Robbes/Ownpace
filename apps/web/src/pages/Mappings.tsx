@@ -63,7 +63,7 @@ import { useT, useFormatters, useLocale, type StringKey } from '../i18n/index.ts
 import type { Locale } from '../i18n/strings.ts';
 import { Hint } from '../components/Hint.tsx';
 import PaleBecause from '../components/PaleBecause.tsx';
-import { waitingOn, whereItWaits } from '../services/needs-you.ts';
+import { optionalOn, waitingOn, whereItWaits } from '../services/needs-you.ts';
 
 
 /** The names on one side of a person's migrations, once each, in the order met. */
@@ -255,6 +255,17 @@ const Mappings: React.FC = () => {
     let total = 0;
     for (const m of migrations) {
       const n = waitingOn(attentionById.get(m.id), attentionRead);
+      if (n === undefined) return undefined;
+      total += n;
+    }
+    return total;
+  };
+  // What may be done and need not be: the deletions and moves that wait
+  // (workplan 0189 T18, small finding d). Said beside the count, quieter.
+  const optionalOf = (migrations: readonly MappingListItem[]): number | undefined => {
+    let total = 0;
+    for (const m of migrations) {
+      const n = optionalOn(attentionById.get(m.id), attentionRead);
       if (n === undefined) return undefined;
       total += n;
     }
@@ -512,6 +523,7 @@ const Mappings: React.FC = () => {
             // that holds them back is a sign-in that ended (workplan 0189 T2).
             const stage = leastAdvancedChip(migrations.flatMap((m) => lineChips(m, linesOf(m))));
             const needs = needsOf(migrations);
+            const optional = optionalOf(migrations);
             const from = providerNames(migrations, 'sourceType', locale);
             const to = providerNames(migrations, 'targetType', locale);
             const headingId = `person-${person.id}`;
@@ -534,17 +546,33 @@ const Mappings: React.FC = () => {
                   </div>
                   {needs === undefined ? (
                     attentionQuery.isLoading ? null : <span className="text-sm text-gray-600">{t('people.needsUnknown')}</span>
-                  ) : needs > 0 ? (
-                    <Link
-                      to={
-                        person.implicit
-                          ? '/decisions'
-                          : `/people/${encodeURIComponent(person.id)}${whereItWaits(migrations.map((m) => attentionById.get(m.id)))}`
-                      }
-                      className="text-sm font-medium text-blue-700 hover:underline"
-                    >
-                      {t('people.needsYou', { n: needs })} →
-                    </Link>
+                  ) : needs > 0 || (optional ?? 0) > 0 ? (
+                    <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+                      {needs > 0 && (
+                        <Link
+                          to={
+                            person.implicit
+                              ? '/decisions'
+                              : `/people/${encodeURIComponent(person.id)}${whereItWaits(migrations.map((m) => attentionById.get(m.id)))}`
+                          }
+                          className="text-sm font-medium text-blue-700 hover:underline"
+                        >
+                          {t('people.needsYou', { n: needs })} →
+                        </Link>
+                      )}
+                      {/* BESIDE IT, QUIETER (workplan 0189 T18, small finding d):
+                          the deletions and moves that wait block nothing, and
+                          are no part of the count. To the steps, where the two
+                          rows say the same words. */}
+                      {(optional ?? 0) > 0 && (
+                        <Link
+                          to={person.implicit ? '/decisions' : `/people/${encodeURIComponent(person.id)}#before-you-switch`}
+                          className="text-sm text-gray-700 underline decoration-gray-400 underline-offset-2 hover:text-gray-900"
+                        >
+                          {t('people.optional', { n: optional! })}
+                        </Link>
+                      )}
+                    </span>
                   ) : null}
                 </div>
                 {from.length > 0 && to.length > 0 && (

@@ -220,8 +220,13 @@ describe("a person's page (0153 T5)", () => {
     expect(screen.getByText('From Google and Dropbox to Soverin and Nextcloud')).toBeInTheDocument();
     // One stage: the least advanced of the two.
     expect(screen.getAllByText('Copying').length).toBeGreaterThan(0);
-    const needs = await screen.findByRole('link', { name: 'Needs you: 3 →' });
+    // The one failure waits on them. The two deletions block nothing, and
+    // are said beside it, quieter (0189 T18, small finding d).
+    const needs = await screen.findByRole('link', { name: 'Needs you: 1 →' });
     expect(needs).toHaveAttribute('href', '#before-you-switch');
+    const optional = screen.getByRole('link', { name: 'Optional: 2' });
+    expect(optional).toHaveAttribute('href', '#before-you-switch');
+    expect(optional.className).not.toMatch(/font-medium|font-semibold/);
     expect(screen.getByRole('link', { name: '← Migrations' })).toHaveAttribute('href', '/mappings');
   });
 
@@ -231,7 +236,9 @@ describe("a person's page (0153 T5)", () => {
     });
     renderAt();
     await answered();
-    expect(await screen.findByRole('link', { name: 'Needs you: 2 →' })).toHaveAttribute('href', '#migrations');
+    expect(await screen.findByRole('link', { name: 'Needs you: 1 →' })).toHaveAttribute('href', '#migrations');
+    // The move that waits is in the steps, whatever stopped beside it.
+    expect(screen.getByRole('link', { name: 'Optional: 1' })).toHaveAttribute('href', '#before-you-switch');
     // The link's own end: the section with each migration's lines.
     const section = document.getElementById('migrations');
     expect(within(section!).getByText('Anna mail')).toBeInTheDocument();
@@ -262,7 +269,9 @@ describe("a person's page (0153 T5)", () => {
     expect(keys).toEqual(['deletions', 'moves', 'failures', 'sharing', 'check', 'confirmed', 'finish']);
 
     expect(step('deletions').textContent).toContain('2 to look at');
-    expect(step('deletions').textContent).toContain('Needs you');
+    // They block nothing: may be done, need not be (0189 T18, small finding d).
+    expect(step('deletions').textContent).toContain('Optional');
+    expect(step('deletions').textContent).not.toContain('Needs you');
     expect(step('moves').textContent).toContain('None');
     expect(step('moves').textContent).toContain('Done');
     expect(step('failures').textContent).toContain('1 could not be copied');

@@ -93,6 +93,9 @@ export const en = {
   'people.needYou.many': '{n} need you',
   'people.fromTo': 'From {from} to {to}',
   'people.needsYou': 'Needs you: {n}',
+  // Beside it, quieter: the deletions and moves that wait, which block
+  // nothing (small finding d).
+  'people.optional': 'Optional: {n}',
   'people.needsUnknown': 'Could not count what needs you.',
   'people.implicit': 'Your migrations',
   'people.addMigration': 'Add a migration',
@@ -230,6 +233,9 @@ export const en = {
   'person.steps.hint': 'Each step, summed across this person’s migrations.',
   'person.state.done': 'Done',
   'person.state.needsYou': 'Needs you',
+  // May be done and need not be: nothing stops for it and the switch does
+  // not wait for it (workplan 0189 T18, small finding d, and F22's words).
+  'person.state.optional': 'Optional',
   'person.state.notYet': 'Not yet',
   'person.step.none': 'None',
   'person.step.unread': 'Could not be read',
@@ -330,6 +336,7 @@ export const nl: Record<keyof typeof en, string> = {
   'people.needYou.many': '{n} wachten op u',
   'people.fromTo': 'Van {from} naar {to}',
   'people.needsYou': 'Wacht op u: {n}',
+  'people.optional': 'Kan, hoeft niet: {n}',
   'people.needsUnknown': 'Het is niet gelukt te bepalen wat op u wacht.',
   'people.implicit': 'Uw migraties',
   'people.addMigration': 'Migratie toevoegen',
@@ -420,6 +427,7 @@ export const nl: Record<keyof typeof en, string> = {
   'person.steps.hint': 'Elke stap, opgeteld over de migraties van deze persoon.',
   'person.state.done': 'Klaar',
   'person.state.needsYou': 'Wacht op u',
+  'person.state.optional': 'Kan, hoeft niet',
   'person.state.notYet': 'Nog niet',
   'person.step.none': 'Geen',
   'person.step.unread': 'Niet gelezen',

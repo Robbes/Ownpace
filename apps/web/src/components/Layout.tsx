@@ -33,7 +33,7 @@ import SiteMark from './SiteMark.tsx';
 import { fetchReportingAvailable } from '../services/problem-report-service.ts';
 import { fetchAttention } from '../services/operating-service.ts';
 import { fetchWhoWritesOverview } from '../services/correspondent-service.ts';
-import { needsYouTotal } from '../services/needs-you.ts';
+import { needsYouTotal, optionalTotal } from '../services/needs-you.ts';
 import OrganisationClosedBanner from './OrganisationClosedBanner.tsx';
 import OrganisationHeldBanner from './OrganisationHeldBanner.tsx';
 import PlatformPauseBanner from './PlatformPauseBanner.tsx';
@@ -333,17 +333,24 @@ const Layout: React.FC = () => {
    * agree. A read that failed, or a queue it could not look in, shows `?` and
    * says it could not count: a menu with no number would read as nothing
    * waiting (hard rule 9). Nothing is shown while it loads, or at nought.
+   *
+   * WHAT STOPS IS WHAT COUNTS (workplan 0189 T18, small finding d). The
+   * number is what stops a migration or blocks its switch. The deletions and
+   * moves that wait block nothing: they are said after it, in the count's
+   * description, and where they are all there is, as a quiet number in the
+   * amber one's place. A count that grew whenever somebody tidied their old
+   * mailbox was a count nobody read.
    */
   const attention = useQuery({ queryKey: ['attention'], queryFn: fetchAttention, enabled: member });
-  const needsYouBadge = ((): { text: string; description: string } | undefined => {
+  const needsYouBadge = ((): { text: string; description: string; quiet?: true } | undefined => {
     if (!member || attention.isPending) return undefined;
     const total = attention.isSuccess ? needsYouTotal(attention.data) : undefined;
     if (total === undefined) return { text: '?', description: t('people.needsUnknown') };
-    if (total === 0) return undefined;
-    return {
-      text: String(total),
-      description: total === 1 ? t('nav.needsYou.count.one') : t('nav.needsYou.count.many', { n: total }),
-    };
+    const optional = optionalTotal(attention.data!) ?? 0;
+    const alsoOptional = optional > 0 ? t('people.optional', { n: optional }) : undefined;
+    if (total === 0) return alsoOptional ? { text: String(optional), description: alsoOptional, quiet: true } : undefined;
+    const waits = total === 1 ? t('nav.needsYou.count.one') : t('nav.needsYou.count.many', { n: total });
+    return { text: String(total), description: alsoOptional ? `${waits}. ${alsoOptional}` : waits };
   })();
 
   /**
@@ -612,7 +619,10 @@ const Layout: React.FC = () => {
                   {badge && (
                     <span
                       id="nav-needs-you-count"
-                      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 inline-flex min-w-6 h-6 px-2 items-center justify-center rounded-full bg-amber-100 text-amber-900 text-xs font-semibold"
+                      {...(badge.quiet ? { 'data-quiet': '' } : {})}
+                      className={`pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 inline-flex min-w-6 h-6 px-2 items-center justify-center rounded-full text-xs ${
+                        badge.quiet ? 'bg-gray-100 text-gray-800 font-medium' : 'bg-amber-100 text-amber-900 font-semibold'
+                      }`}
                     >
                       <span aria-hidden="true">{badge.text}</span>
                       <span className="sr-only">{badge.description}</span>

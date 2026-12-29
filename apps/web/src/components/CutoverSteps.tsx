@@ -7,8 +7,8 @@
  * count two ways. In cutover order, with 0034's numbers, each row has:
  *
  * - **its count**: *"3 to look at"*, *"Not run yet"*, *"Passed 2 days ago"*;
- * - **its state** in words beside its colour (0145 T2): *Done*, *Needs you* or
- *   *Not yet*;
+ * - **its state** in words beside its colour (0145 T2): *Done*, *Needs you*,
+ *   *Optional* or *Not yet*;
  * - **one line on what the step is**, the hub's own, within 0118's budget.
  *
  * Of one migration, a step's name opens that migration's own page for it. Of
@@ -51,12 +51,15 @@ const SCREEN_OF: Readonly<Record<Step['key'], (typeof SCREENS)[number]>> = {
 const STATE_WORD: Readonly<Record<StepState, StringKey>> = {
   done: 'person.state.done',
   needsYou: 'person.state.needsYou',
+  optional: 'person.state.optional',
   notYet: 'person.state.notYet',
 };
 
 const STATE_TONE: Readonly<Record<StepState, string>> = {
   done: 'bg-green-50 text-green-800',
   needsYou: 'bg-amber-100 text-amber-900',
+  // Quiet, as *Not yet* is: it asks for nothing (small finding d).
+  optional: 'bg-gray-100 text-gray-800',
   notYet: 'bg-gray-100 text-gray-700',
 };
 

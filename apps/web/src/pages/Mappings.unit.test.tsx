@@ -342,12 +342,36 @@ describe('Migrations — one card per person (0153 T3)', () => {
 
     renderMappings();
 
-    const count = await screen.findByRole('link', { name: 'Needs you: 3 →' });
+    // What blocks the switch is what waits on her: the two failures. The
+    // deletion blocks nothing, and is said beside it (0189 T18, small finding d).
+    const count = await screen.findByRole('link', { name: 'Needs you: 2 →' });
     // To the person's own page, where their steps are (0153 T5).
     expect(count).toHaveAttribute('href', '/people/p-anna#before-you-switch');
+    const optional = screen.getByRole('link', { name: 'Optional: 1' });
+    expect(optional).toHaveAttribute('href', '/people/p-anna#before-you-switch');
+    // Quieter: after the count, and not in its weight.
+    expect(count.compareDocumentPosition(optional) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(optional.className).not.toMatch(/font-medium|font-semibold/);
     expect(screen.getByRole('link', { name: 'Anna' })).toHaveAttribute('href', '/people/p-anna');
     expect(screen.getByText(/1 person/)).toBeInTheDocument();
     expect(screen.getByText(/1 needs you/)).toBeInTheDocument();
+  });
+
+  // A count that grew whenever somebody tidied their old mailbox was a count
+  // nobody read (0189 T18, small finding d).
+  it('says deletions and moves that wait beside it, quieter, and counts nobody as needing you for them', async () => {
+    listMock.mockResolvedValue([MAIL, FILES]);
+    peopleMock.mockResolvedValue({ people: [ANNA], unassigned: [] });
+    attentionMock.mockResolvedValue({
+      mappings: [quiet('m-mail', { deletionsWaiting: 2 }), quiet('m-files', { movesWaiting: 1 })],
+    });
+
+    renderMappings();
+
+    const optional = await screen.findByRole('link', { name: 'Optional: 3' });
+    expect(optional).toHaveAttribute('href', '/people/p-anna#before-you-switch');
+    expect(screen.queryByText(/Needs you:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/needs you/)).not.toBeInTheDocument();
   });
 
   it("counts a grace period nobody chose, and not the organisation's decisions, which are nobody's card", async () => {
@@ -362,7 +386,8 @@ describe('Migrations — one card per person (0153 T3)', () => {
 
     renderMappings();
 
-    expect(await screen.findByRole('link', { name: 'Needs you: 2 →' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Needs you: 1 →' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Optional: 1' })).toBeInTheDocument();
   });
 
   it('counts a migration that failed until somebody acts as one, and leads to where it stands (2026-12-23)', async () => {
@@ -375,8 +400,10 @@ describe('Migrations — one card per person (0153 T3)', () => {
 
     renderMappings();
 
-    const count = await screen.findByRole('link', { name: 'Needs you: 2 →' });
+    const count = await screen.findByRole('link', { name: 'Needs you: 1 →' });
     expect(count).toHaveAttribute('href', '/people/p-anna#migrations');
+    // The move that waits is in the steps, whatever stopped beside it.
+    expect(screen.getByRole('link', { name: 'Optional: 1' })).toHaveAttribute('href', '/people/p-anna#before-you-switch');
   });
 
   it('says it could not count, never zero, when what needs the person cannot be read', async () => {
@@ -388,6 +415,7 @@ describe('Migrations — one card per person (0153 T3)', () => {
 
     expect(await screen.findByText('Could not count what needs you.')).toBeInTheDocument();
     expect(screen.queryByText(/Needs you:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Optional:/)).not.toBeInTheDocument();
   });
 
   it('offers Add a migration for the person, which Start a migration adds to them', async () => {

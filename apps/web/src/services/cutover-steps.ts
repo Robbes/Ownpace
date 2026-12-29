@@ -12,17 +12,22 @@
  *   The check's is what it last said, from the progress read
  *   (`MigrationProgressReport.check`): not run, running, could not run, not
  *   passed, or passed, and when;
- * - **its state**, *Done*, *Needs you* or *Not yet*;
+ * - **its state**, *Done*, *Needs you*, *Optional* or *Not yet*;
  * - which migrations it comes from, so the row opens each migration's own
  *   page for that step.
  *
  * WHAT DECIDES A STATE:
- * - Deletions, Moves and Failures need the person while anything waits in
- *   them, and are done when nothing does. Where none of the migrations has
- *   started, nothing was compared yet, so an empty queue is *Not yet*, not
- *   *Done*. A finished migration's are no longer read by anybody: it counts
- *   in none of the three, and where every one is finished the row says they
- *   no longer report, and claims no state (2026-12-23).
+ * - Failures need the person while anything waits in them: a failure that
+ *   waits blocks the switch. Deletions and Moves are *Optional* while
+ *   anything waits in them (workplan 0189 T18, small finding d; the owner,
+ *   2026-12-29): the copy stays as it is until somebody decides, so nothing
+ *   stops and nothing is blocked. They said *Needs you* until then, which
+ *   0154 T4 had for all three. Each of the three is done when nothing waits.
+ *   Where none of the migrations has started, nothing was compared yet, so an
+ *   empty queue is *Not yet*, not *Done*. A finished migration's are no
+ *   longer read by anybody: it counts in none of the three, and where every
+ *   one is finished the row says they no longer report, and claims no state
+ *   (2026-12-23).
  * - Sharing is worked after finishing, so it is *Not yet* until every one of
  *   the migrations has switched (done, or kept in step after its switch); then
  *   it needs the person while rows are open.
@@ -54,7 +59,11 @@
 import { isAfterCutover, leastAdvancedStage, type CheckFacts, type MappingAttention, type Stage } from '@openmig/shared';
 
 export type StepKey = 'deletions' | 'moves' | 'failures' | 'sharing' | 'check' | 'confirmed' | 'finish';
-export type StepState = 'done' | 'needsYou' | 'notYet';
+/**
+ * `optional`: something is there to look at, and it may be done and need not
+ * be. Nothing stops for it and the switch does not wait for it.
+ */
+export type StepState = 'done' | 'needsYou' | 'optional' | 'notYet';
 
 export interface StepsMigration {
   readonly id: string;
@@ -158,7 +167,7 @@ export function cutoverSteps(
     else if (key === 'sharing') {
       const allSwitched = migrations.length > 0 && migrations.every(switched);
       state = lifecycleUnread ? undefined : !allSwitched ? 'notYet' : count > 0 ? 'needsYou' : 'done';
-    } else if (count > 0) state = 'needsYou';
+    } else if (count > 0) state = key === 'failures' ? 'needsYou' : 'optional';
     // Nothing has run, so nothing was compared: not done, only not yet.
     else state = noneStarted ? 'notYet' : 'done';
     return { key, count, perMigration, state };

@@ -43,7 +43,10 @@ describe("a person's steps before they switch (0154 T4)", () => {
     ]);
   });
 
-  it('sums each queue across the migrations, and it needs the person while anything waits', () => {
+  // Deletions and moves that wait block nothing: the copy stays as it is
+  // until somebody decides. They said *Needs you*, and the card and the menu
+  // counted them with the failures (workplan 0189 T18, small finding d).
+  it('sums each queue across the migrations: failures need the person, deletions and moves may be done and need not', () => {
     const steps = byKey(
       stepsWith(
         [
@@ -53,13 +56,16 @@ describe("a person's steps before they switch (0154 T4)", () => {
         read(quiet('m1', { deletionsWaiting: 2, failuresWaiting: 1 }), quiet('m2', { failuresWaiting: 3 })),
       ),
     );
-    expect(steps['deletions']).toMatchObject({ count: 2, state: 'needsYou' });
+    expect(steps['deletions']).toMatchObject({ count: 2, state: 'optional' });
     expect(steps['deletions']!.perMigration).toEqual([
       { id: 'm1', count: 2 },
       { id: 'm2', count: 0 },
     ]);
     expect(steps['failures']).toMatchObject({ count: 4, state: 'needsYou' });
     expect(steps['moves']).toMatchObject({ count: 0, state: 'done' });
+    const moved = byKey(stepsWith([{ id: 'm1', status: 'active' }], read(quiet('m1', { movesWaiting: 3 }))));
+    expect(moved['moves']).toMatchObject({ count: 3, state: 'optional' });
+    expect(moved['deletions']).toMatchObject({ count: 0, state: 'done' });
   });
 
   it('keeps sharing for after finishing: not yet, until every migration is done', () => {
@@ -93,7 +99,7 @@ describe("a person's steps before they switch (0154 T4)", () => {
         read(quiet('m1', { finished: true }), quiet('m2', { deletionsWaiting: 2 })),
       ),
     );
-    expect(both['deletions']).toMatchObject({ count: 2, state: 'needsYou' });
+    expect(both['deletions']).toMatchObject({ count: 2, state: 'optional' });
     expect(both['deletions']!.closed).toBeUndefined();
     expect(both['deletions']!.perMigration).toEqual([
       { id: 'm1', count: undefined, closed: true },
@@ -340,11 +346,15 @@ describe('a migration that has not started', () => {
     }
   });
 
-  it('still needs the person where something waits, and is done once any has started', () => {
+  it('still says what waits where something does, and is done once any has started', () => {
     const waiting = byKey(
-      stepsWith([{ id: 'm1', status: 'paused', stages: ['not_started'] }], read(quiet('m1', { deletionsWaiting: 1 }))),
+      stepsWith(
+        [{ id: 'm1', status: 'paused', stages: ['not_started'] }],
+        read(quiet('m1', { deletionsWaiting: 1, failuresWaiting: 1 })),
+      ),
     );
-    expect(waiting['deletions']).toMatchObject({ count: 1, state: 'needsYou' });
+    expect(waiting['deletions']).toMatchObject({ count: 1, state: 'optional' });
+    expect(waiting['failures']).toMatchObject({ count: 1, state: 'needsYou' });
     const oneRuns = byKey(
       stepsWith(
         [

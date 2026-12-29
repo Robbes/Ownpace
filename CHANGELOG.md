@@ -54,6 +54,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   Google Docs (1 file)*. It says *1 Google Doc* / *1 Google-document* now, and likewise for a
   sheet, a presentation, a drawing and a Dropbox Paper doc. The site's four pictures of a
   person's page were taken again.
+- **The count beside *Needs you* is what stops or blocks** (0189, small finding d). It added a
+  migration's deletions and moves to its failures, so it grew whenever somebody tidied their old
+  mailbox. A deletion or a move that waits blocks nothing. The count on a card and in the menu
+  is now the failures that wait, a grace period nobody chose and a failure only you can end.
+  The deletions and moves are said beside it as *Optional: 3*, in grey, and their two rows in
+  the steps before a switch say *Optional* where they said *Needs you*.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 
