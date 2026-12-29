@@ -530,10 +530,10 @@ export const en = {
   'connections.targets': 'Destinations',
   'connections.test': 'Test',
   // A password account saved for a person (0174 §8.2), in place of its error.
-  'connections.waitingFor': 'Waiting for {person}: they type its password themselves, with their grant link.',
+  'connections.waitingFor': 'Waiting for {person}: they type its password themselves, with their link.',
   // A Google, Microsoft or Dropbox account saved for a person (0174 §8.2,
   // 2026-11-25): their sign-in lands on their migrations, never on the row.
-  'connections.waitingForSignIn': 'Waiting for {person}: they sign in themselves, with their grant link.',
+  'connections.waitingForSignIn': 'Waiting for {person}: they sign in themselves, with their link.',
   // A destination the person connected themselves (0174 §4.3, D6): the
   // rotation door's own sentence (`connectedByThemselves`), word for word.
   'connections.connectedBy': '{person} connected this account themselves. If the connection stops, they connect it again through their own link.',
@@ -589,7 +589,7 @@ export const en = {
   // A person's sign-in account that none of their migrations holds a
   // sign-in for yet (0174 §8.2): the API's `reason` in the same words.
   'probe.waitingForPerson':
-    'Waiting for {person}: they have not signed in with the grant link yet, so there is nothing to test. The account itself is fine.',
+    'Waiting for {person}: they have not signed in with their link yet, so there is nothing to test. The account itself is fine.',
   // The export is in the migration's own file target (0116 T4, the relay), and
   // a connection is tested before any migration names one. Unknown, never a
   // measured no — the owner's answer of 2026-09-20.
@@ -1248,8 +1248,8 @@ export const nl: Record<keyof typeof en, string> = {
   'connections.sources': 'Bronnen',
   'connections.targets': 'Bestemmingen',
   'connections.test': 'Testen',
-  'connections.waitingFor': 'Wacht op {person}: die typt het wachtwoord zelf, met de toegangslink.',
-  'connections.waitingForSignIn': 'Wacht op {person}: die meldt zich zelf aan, met de toegangslink.',
+  'connections.waitingFor': 'Wacht op {person}: die typt het wachtwoord zelf, met de eigen link.',
+  'connections.waitingForSignIn': 'Wacht op {person}: die meldt zich zelf aan, met de eigen link.',
   'connections.connectedBy': '{person} heeft dit account zelf verbonden. Stopt de verbinding, dan verbindt {person} het opnieuw via de eigen link.',
   'connections.testing': 'Bezig met testen…',
   'connections.usedBy.one': 'Gebruikt door 1 migratie',
@@ -1274,7 +1274,7 @@ export const nl: Record<keyof typeof en, string> = {
   'probe.timedOut':
     'Er kwam binnen {seconds} seconden geen antwoord. Het account is wel bewaard. Test het later opnieuw.',
   'probe.waitingForPerson':
-    'Wacht op {person}: die heeft zich nog niet aangemeld met de toegangslink, dus er valt niets te testen. Er is niets mis met dit account.',
+    'Wacht op {person}: die heeft zich nog niet aangemeld met de eigen link, dus er valt niets te testen. Er is niets mis met dit account.',
   'probe.countedAtPreflight':
     'Deze export staat in uw nieuwe bestanden, dus hier valt nog niets te testen. Hij wordt geteld wanneer u de migratie controleert.',
   'probe.said.server': 'De server',

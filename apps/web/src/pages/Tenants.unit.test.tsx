@@ -555,7 +555,7 @@ describe("the organisation's phone number", () => {
     renderScreen();
     const field = await screen.findByLabelText('Phone number');
     await waitFor(() => expect(field).toHaveValue('+31 20 123 4567'));
-    expect(screen.getByText('Optional; shown to people you send a grant link to.')).toBeInTheDocument();
+    expect(screen.getByText('Optional; shown to people you send a link to.')).toBeInTheDocument();
 
     await userEvent.clear(field);
     await userEvent.type(field, '+31 6  1234 5678');

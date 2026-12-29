@@ -408,11 +408,11 @@ describe('a migration waiting on somebody’s grant may not start', () => {
     const refusal = awaitingGrantRefusal(google);
     // The refusal is where an owner learns the feature exists at the moment
     // they need it, so it names the remedy rather than the deficiency.
-    expect(refusal?.en).toMatch(/grant link/);
+    expect(refusal?.en).toMatch(/Create a link and send it/);
     expect(refusal?.en).toMatch(/their password never reaches you or us/);
     // And the same in Dutch: the page shows the reader's own (2026-12-23).
     expect(refusal?.nl).toMatch(/het Google-account is nog niet verbonden/);
-    expect(refusal?.nl).toMatch(/toegangslink/);
+    expect(refusal?.nl).toMatch(/Maak een link en stuur die/);
     expect(refusal?.nl).toMatch(/het wachtwoord komt nooit bij u of bij ons/);
   });
 

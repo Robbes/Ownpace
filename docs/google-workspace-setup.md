@@ -148,9 +148,10 @@ migrated, and often you cannot.
 > is stored encrypted against those migrations, and not against the connection, so it gives
 > nothing away about any other account.
 >
-> You choose how long the link works — a day, a week, or a month — and you can revoke it at
-> any moment. A link is spent once every account on it is connected. If it goes astray, revoke
-> it and make another; issuing one takes a moment.
+> You choose how long they can connect through the link. That is a day, a week or a month.
+> The same link is also their own page, with how far the copying is, for ninety days from the
+> day you make it. If Google ends the sign-in, the link asks for that account again. You can revoke
+> the link at any moment. If it goes astray, revoke it and make another.
 >
 > **We never send the link.** You do, however you normally reach that person. Ownpace never
 > learns their address, which means Ownpace cannot leak it. See

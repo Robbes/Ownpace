@@ -234,7 +234,7 @@ describe('the connections screen', () => {
     ]);
     renderPage();
     const anna = (await screen.findByText('Anna · iCloud')).closest('li') as HTMLElement;
-    expect(within(anna).getByText('Waiting for Anna: they type its password themselves, with their grant link.')).toBeTruthy();
+    expect(within(anna).getByText('Waiting for Anna: they type its password themselves, with their link.')).toBeTruthy();
     expect(within(anna).queryByRole('button', { name: 'Test' })).toBeNull();
     const mine = screen.getByText('Mine').closest('li') as HTMLElement;
     expect(within(mine).getByRole('button', { name: 'Test' })).toBeTruthy();
@@ -265,7 +265,7 @@ describe('the connections screen', () => {
     ]);
     renderPage();
     const waits = (await screen.findByText('Family · Google')).closest('li') as HTMLElement;
-    expect(within(waits).getByText('Waiting for A family member: they sign in themselves, with their grant link.')).toBeTruthy();
+    expect(within(waits).getByText('Waiting for A family member: they sign in themselves, with their link.')).toBeTruthy();
     expect(within(waits).queryByRole('button', { name: 'Test' })).toBeNull();
     expect(waits.querySelector('.text-red-600')).toBeNull();
     expect(within(waits).queryByText(/Unmeasured|Not measured|clientId|refreshToken/)).toBeNull();

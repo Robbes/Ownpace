@@ -206,8 +206,8 @@ describe('awaitingGrantRefusal, per role', () => {
     expect(new Set(each.map((said) => said?.en)).size).toBe(6);
     expect(new Set(each.map((said) => said?.nl)).size).toBe(6);
     for (const said of each) {
-      expect(said?.en).toMatch(/^This migration cannot start yet: .*grant link/);
-      expect(said?.nl).toMatch(/^Deze migratie kan nog niet starten: .*toegangslink/);
+      expect(said?.en).toMatch(/^This migration cannot start yet: .*\ba link\b/);
+      expect(said?.nl).toMatch(/^Deze migratie kan nog niet starten: .*\been link\b/);
       expect(said?.nl).not.toMatch(/grant link|provider|connection|password/i);
     }
   });

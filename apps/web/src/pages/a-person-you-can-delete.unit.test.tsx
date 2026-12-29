@@ -118,7 +118,7 @@ describe('the card on a person’s page', () => {
       .getAllByRole('listitem')
       .map((li) => li.textContent);
     expect(lines).toEqual([
-      'The name, the email address for a grant link and how the page speaks to Anna Jansen are deleted.',
+      'The name, the email address for their link and how the page speaks to Anna Jansen are deleted.',
       'Every link you made for Anna Jansen stops working. Anna Jansen can then no longer follow the migrations, or take back access.',
       'The migrations stay as they are. You find them under Not with a person yet.',
       'You cannot undo this.',
@@ -298,7 +298,7 @@ describe('in Dutch', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Anna Jansen verwijderen…' }));
     const question = screen.getByRole('group', { name: 'Anna Jansen verwijderen?' });
     expect(within(question).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'De naam, het e-mailadres voor een toegangslink en hoe de pagina Anna Jansen aanspreekt, worden verwijderd.',
+      'De naam, het e-mailadres voor de link en hoe de pagina Anna Jansen aanspreekt, worden verwijderd.',
       'Elke link die u voor Anna Jansen maakte, werkt niet meer. Anna Jansen kan de migraties dan niet meer volgen, en toegang niet meer intrekken.',
       'De migratie blijft zoals die is. U vindt die onder Nog niet bij een persoon.',
       'Dit kunt u niet terugdraaien.',

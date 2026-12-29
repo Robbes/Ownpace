@@ -7,7 +7,7 @@ Connecting one Google account? What you need is in the first five parts. The res
 - The address of the Google account, and its password.
 - The phone that belongs to that account. Google sometimes asks for a code.
 
-Is the account somebody else's? [Send a grant link](#grant-link). They sign in themselves, and you do not need the password.
+Is the account somebody else's? [Send a link](#grant-link). They sign in themselves, and you do not need the password.
 
 ## What you press {#press}
 
@@ -146,7 +146,7 @@ If the account belongs to a colleague, a family member or a client, the honest w
 
 They open it, see who is asking and exactly what will be read, sign in to Google on Google's own page, and press one button per account. The token goes straight into each of their migrations that reads that account. **You never see it, and neither does anyone else** — it is stored encrypted against those migrations, and not against the connection, so it gives nothing away about any other account.
 
-You choose how long the link works — a day, a week, or a month — and you can revoke it at any moment. A link is spent once every account on it is connected. If it goes astray, revoke it and make another; issuing one takes a moment.
+You choose how long they can connect through the link. That is a day, a week or a month. The same link is also their own page, with how far the copying is, for ninety days from the day you make it. If Google ends the sign-in, the link asks for that account again. You can revoke the link at any moment. If it goes astray, revoke it and make another.
 
 **We never send the link.** You do, however you normally reach that person. Ownpace never learns their address, which means Ownpace cannot leak it.
 

@@ -564,7 +564,7 @@ describe('Migrations — a migration with nobody, and a new person (ADR-0050 rul
     renderMappings();
 
     fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Bram' } });
-    fireEvent.change(screen.getByLabelText('Email address, for a grant link (optional)'), {
+    fireEvent.change(screen.getByLabelText('Email address, for their link (optional)'), {
       target: { value: 'bram@example.org' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Add person' }));

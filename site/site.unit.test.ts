@@ -2008,21 +2008,21 @@ describe('the home page says how it goes for a family member (workplan 0176 D17 
     const WHO_DOES_WHAT = {
       en: [
         /tell them first/i,
-        /grant link/,
+        /make a link for that person/,
         /We never send it\./,
         /type their own password, on their own page/,
         /you never see it/,
-        /a page of their own/,
+        /the same link is their own page/,
         /how far the copying is, and nothing from their account/,
         /stop the copying there/,
       ],
       nl: [
         /vertelt het eerst zelf/i,
-        /toegangslink/,
+        /maakt u een link voor die persoon/,
         /Wij sturen hem nooit\./,
         /typt zelf het wachtwoord, op de eigen pagina/,
         /u ziet het nooit/,
-        /een eigen pagina/,
+        /dezelfde link de eigen pagina/,
         /hoe ver het kopiëren is, en niets uit het account/,
         /het kopiëren ook stoppen/,
       ],
@@ -2034,14 +2034,15 @@ describe('the home page says how it goes for a family member (workplan 0176 D17 
     }
   });
 
-  it('promises nothing that step A does not build: not one link, not the member by name, and no picture', async () => {
+  it('promises nothing that is not built: not the member by name, and no picture', async () => {
     const COPY = await copy();
     for (const locale of LOCALES) {
       const { html, file } = await homeOf(locale);
       const block = blockOf(html, COPY[locale]);
       const text = said(block);
-      // Step C makes it one link. Until then the page a person follows the copying on has a link of its own.
-      expect(text.match(/\b(one|a single|the same|één|een enkele|dezelfde) link\b/i)?.[0], `${file} promises one link`).toBeUndefined();
+      // Step C made it one link (workplan 0176 T4). Until then this block might not say so, and this
+      // test held it to that. Now it says that the same link is their own page.
+      expect(text, `${file} no longer says that it is the same link`).toMatch(/\b(the same|dezelfde) link\b/i);
       // Step B gives the sender a name. Until then the link page shows the member's address.
       expect(text.match(/\b(your name|by name|uw naam|bij naam|met naam)\b/i)?.[0], `${file} promises a name`).toBeUndefined();
       // No screen of a person's pages is photographed for the site yet.

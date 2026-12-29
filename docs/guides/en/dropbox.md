@@ -7,7 +7,7 @@ Connecting one Dropbox account? What you need is in the first five parts. The re
 - The address of the Dropbox account, and its password.
 - Does only one folder move? Then the name of that folder.
 
-Is the account somebody else's? [Send a grant link](#somebody-else). They then sign in themselves, and you do not need the password.
+Is the account somebody else's? [Send a link](#somebody-else). They then sign in themselves, and you do not need the password.
 
 ## What you press {#press}
 
@@ -73,7 +73,7 @@ Test asks Dropbox for the top level of the root folder only, so it answers in se
 
 ## If the account is somebody else's {#somebody-else}
 
-If the Dropbox account belongs to a colleague, a family member or a client, do not ask for their password. In **Start a migration**, under **Who signs in to the accounts?**, choose **They do, with a link**, and send them the grant link from the last screen. They press **Continue with Dropbox as** *their account* and sign in on Dropbox's own page; the token goes straight to their migration, encrypted, and nobody sees it, you included. Dropbox is asked which account signed in, and only the named one, with a verified address, is accepted. This needs the deployment's Dropbox app, or [your own](#own-app) on the connection.
+If the Dropbox account belongs to a colleague, a family member or a client, do not ask for their password. In **Start a migration**, under **Who signs in to the accounts?**, choose **They do, with a link**, and send them the link from the last screen. They press **Continue with Dropbox as** *their account* and sign in on Dropbox's own page; the token goes straight to their migration, encrypted, and nobody sees it, you included. Dropbox is asked which account signed in, and only the named one, with a verified address, is accepted. This needs the deployment's Dropbox app, or [your own](#own-app) on the connection.
 
 ## What moves {#what-moves}
 

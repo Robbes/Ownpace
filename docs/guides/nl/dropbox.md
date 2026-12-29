@@ -7,7 +7,7 @@ Verbindt u één Dropbox-account? Dan staat wat u nodig hebt in de eerste vijf d
 - Het adres van het Dropbox-account, en het wachtwoord ervan.
 - Gaat er maar één map mee? Dan de naam van die map.
 
-Is het account van iemand anders? [Stuur een toegangslink](#somebody-else). Die persoon meldt zich dan zelf aan, en u hebt het wachtwoord niet nodig.
+Is het account van iemand anders? [Stuur een link](#somebody-else). Die persoon meldt zich dan zelf aan, en u hebt het wachtwoord niet nodig.
 
 ## Wat u aanklikt {#press}
 
@@ -73,7 +73,7 @@ De test vraagt Dropbox alleen naar het bovenste niveau van de hoofdmap, en antwo
 
 ## Als het account van iemand anders is {#somebody-else}
 
-Is het Dropbox-account van een collega, een familielid of een klant, vraag dan niet om het wachtwoord. Kies in **Migratie starten**, bij **Wie meldt zich aan bij de accounts?**, voor **Die persoon zelf, met een link** (met een naam ingevuld staat daar die naam), en stuur de toegangslink van het laatste scherm. Die persoon drukt op **Doorgaan met Dropbox als** *het eigen account* en meldt zich aan op de pagina van Dropbox zelf; het token gaat versleuteld rechtstreeks naar de migratie, en niemand ziet het, u ook niet. Dropbox wordt gevraagd welk account zich aanmeldde, en alleen het genoemde account, met een bevestigd adres, wordt aanvaard. Daarvoor is de Dropbox-app van de dienst nodig, of [uw eigen app](#own-app) op de verbinding.
+Is het Dropbox-account van een collega, een familielid of een klant, vraag dan niet om het wachtwoord. Kies in **Migratie starten**, bij **Wie meldt zich aan bij de accounts?**, voor **Die persoon zelf, met een link** (met een naam ingevuld staat daar die naam), en stuur de link van het laatste scherm. Die persoon drukt op **Doorgaan met Dropbox als** *het eigen account* en meldt zich aan op de pagina van Dropbox zelf; het token gaat versleuteld rechtstreeks naar de migratie, en niemand ziet het, u ook niet. Dropbox wordt gevraagd welk account zich aanmeldde, en alleen het genoemde account, met een bevestigd adres, wordt aanvaard. Daarvoor is de Dropbox-app van de dienst nodig, of [uw eigen app](#own-app) op de verbinding.
 
 ## Wat er meegaat {#what-moves}
 

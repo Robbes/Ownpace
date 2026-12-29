@@ -240,7 +240,7 @@ export const en = {
   // The organisation's phone number (workplan 0108 T8a): optional, and shown
   // on the grant page to the people the organisation asks.
   'tenants.org.phone': 'Phone number',
-  'tenants.org.phone.hint': 'Optional; shown to people you send a grant link to.',
+  'tenants.org.phone.hint': 'Optional; shown to people you send a link to.',
   'tenants.org.phone.save': 'Save',
   'tenants.org.phone.saved': 'Saved.',
   // What a member says of themselves on a person's page (workplan 0176 §7,
@@ -543,7 +543,7 @@ export const nl: Record<keyof typeof en, string> = {
   'tenants.selfDemotionConfirm': 'Bevestig rolwijziging',
   'tenants.org.heading': 'Organisatie',
   'tenants.org.phone': 'Telefoonnummer',
-  'tenants.org.phone.hint': 'Optioneel; getoond aan wie u een toegangslink stuurt.',
+  'tenants.org.phone.hint': 'Optioneel; getoond aan wie u een link stuurt.',
   'tenants.org.phone.save': 'Opslaan',
   'tenants.org.phone.saved': 'Opgeslagen.',
   'tenants.sender.heading': 'Als u iemand een link stuurt',

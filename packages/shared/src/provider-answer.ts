@@ -240,10 +240,10 @@ export function plainFailureText(failure: PlainFailure): Bilingual {
     return {
       en:
         `This account holds no sign-in from ${p} yet, so nothing was measured. Connect it with ` +
-        `${p}, or send a grant link to the person whose account it is.`,
+        `${p}, or send a link to the person whose account it is.`,
       nl:
         `Dit account heeft nog geen aanmelding bij ${p}, dus er is niets gemeten. Verbind het met ` +
-        `${p}, of stuur een toegangslink naar de persoon van wie het account is.`,
+        `${p}, of stuur een link naar de persoon van wie het account is.`,
     };
   }
   if (failure.kind === 'unreachable') {

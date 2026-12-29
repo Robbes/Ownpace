@@ -133,6 +133,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   card, on a migration's page, in two refusals and in the mail about a connection that ended.
   A grant link or a progress link sent before does not ask again. For that person you make a
   new link once, and each sentence says so: *If that does not work, make them a new link.*
+- **The words follow the one link** (workplan 0176 T10 and T15, step C). Where a screen, a
+  refusal, a guide or the site said *grant link* for the link you now make as *a link*, it says
+  *link*. On Accounts, for example: *Waiting for Anna: they sign in themselves, with their
+  link.* The Google guide no longer says that a link is spent once every account is connected.
+  It says how long a person can connect, that the same link stays their own page for ninety
+  days, and that it asks again when Google ends the sign-in. The tester guide says what to do
+  when Google asks again for a family member's account: they open their own link once more.
+  Links sent before keep their names, such as *A grant link, sent before.* The three legal
+  texts are not changed.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

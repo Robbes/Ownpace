@@ -70,7 +70,7 @@ export function forPersonRefusal(
       body: {
         error: 'not_by_link',
         reason:
-          'This account is not one a person connects with their own password on a grant link, ' +
+          'This account is not one a person connects with their own password on their link, ' +
           'so it cannot be saved for them without its credentials.',
       },
     };
@@ -84,7 +84,7 @@ export function forPersonRefusal(
         fields: sent,
         reason:
           'An account saved for somebody else takes no password: they type it themselves, on the ' +
-          'page their grant link opens, and it never passes through you.',
+          'page their link opens, and it never passes through you.',
       },
     };
   }

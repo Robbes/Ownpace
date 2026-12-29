@@ -163,8 +163,8 @@ probeer het opnieuw na ons antwoord.
 
 ### Als een familielid een link krijgt {#familielid-link}
 
-Is het account van een familielid? Vraag dan niet om het wachtwoord. U maakt een toegangslink, en
-uw familielid geeft zelf toestemming.
+Is het account van een familielid? Vraag dan niet om het wachtwoord. U maakt een link, en uw
+familielid geeft zelf toestemming.
 
 1. **Vertel het eerst zelf.** Bel, of zeg het als u elkaar ziet: er komt een link van u, en
    waarvoor die is. De pagina vraagt uw familielid of u dat hebt gedaan. Is het antwoord nee, dan
@@ -184,8 +184,8 @@ van u is. Vul uw naam en nummer in bij *Team*. Hebt u geen eigen
 nummer ingevuld, dan toont de pagina dat van uw organisatie, als die er een heeft, en zegt van wie
 het is.
 
-Daarna heeft uw familielid een eigen pagina. Daar staat hoe ver het kopiëren is. Daar kan uw
-familielid het ook stoppen.
+Daarna is dezelfde link de eigen pagina van uw familielid. Daar staat hoe ver het kopiëren is.
+Daar kan uw familielid het ook stoppen.
 
 Zo werkt het voor familie en kennissen die u helpt.
 
@@ -196,8 +196,9 @@ ongeveer zeven dagen. Stopt daardoor een migratie? Dan krijgt u een e-mail. Ga n
 Kies bij dat account *Opnieuw verbinden*, en dan *Verbinden met Google*. Meld u aan met datzelfde
 account. De migratie gaat verder waar ze stopte. Er gaat niets verloren.
 
-Is het het account van een familielid? Maak dan een nieuwe toegangslink voor die persoon, en
-vertel het weer eerst.
+Is het het account van een familielid? Dan vraagt de eigen link van die persoon opnieuw om dat
+account. Vertel die persoon dat de link weer open moet, en dat aanmelden daar kan. Vraagt de link
+er niet om? Maak dan een nieuwe link voor die persoon, en vertel het weer eerst.
 
 ## Wat experimenteel is {#wat-experimenteel-is}
 
