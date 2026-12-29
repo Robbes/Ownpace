@@ -50,7 +50,9 @@ export interface EnvNotifier {
  * that on Windows keeps ProgramData's permissive defaults and whose last lines
  * `collect-evidence.ps1` pastes into a file meant for chats and issues. Each
  * domain is named once, in the order `NOTIFY_TO` gives it; a value that is not
- * an address is counted and never echoed.
+ * an address is counted and never echoed. The line says that it gets no mail,
+ * because since 2026-12-29 the transport holds back an entry that is not one
+ * address (`smtp-transport.ts`, by the same rule, `isAddress`).
  */
 function recipientsInOneLine(to: ReadonlyArray<string>): string {
   const domains = new Set<string>();
@@ -62,7 +64,10 @@ function recipientsInOneLine(to: ReadonlyArray<string>): string {
   }
   const count = `${to.length} recipient${to.length === 1 ? '' : 's'}`;
   const where = domains.size > 0 ? ` at ${[...domains].join(', ')}` : '';
-  const odd = notAnAddress > 0 ? `; ${notAnAddress} ${notAnAddress === 1 ? 'is' : 'are'} not an address` : '';
+  const odd =
+    notAnAddress > 0
+      ? `; ${notAnAddress} ${notAnAddress === 1 ? 'is not an address, and gets no mail' : 'are not addresses, and get no mail'}`
+      : '';
   return count + where + odd;
 }
 

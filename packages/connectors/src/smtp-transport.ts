@@ -28,7 +28,7 @@
 
 import { createTransport, type Transporter } from 'nodemailer';
 import type { MailTransport, SmtpSettings } from '@openmig/shared';
-import { log, tlsFloorFor } from '@openmig/shared';
+import { isAddress, log, tlsFloorFor } from '@openmig/shared';
 
 /**
  * How long a send may wait on the relay, in milliseconds, at each of
@@ -42,6 +42,36 @@ export interface SmtpTimeouts {
   readonly greetingMs: number;
   readonly socketMs: number;
 }
+
+/**
+ * ONE ENTRY IS ONE ADDRESS (workplan 0119; the owner, 2026-12-29).
+ *
+ * Handed to the mail library as text, a recipient was the library's to read.
+ * A comma or a semicolon in it made two recipients of one entry. A name
+ * before an address in angle brackets was read as that address, and so was an
+ * address after a colon. An entry could reach a mailbox it did not look like.
+ *
+ * Now the transport hands an entry over as an address and nothing else, and
+ * only when it is one: one `@`, a part before it and a part after it, and no
+ * white space (`isAddress`, the rule the doors hold a typed address to). The
+ * library still judges what is left, and refuses an address inside quotes or
+ * after a colon. The rule comes first because the library, handed an address
+ * this way, no longer asks for an `@`: a bare name would be offered to the
+ * mail server as a mailbox of its own.
+ *
+ * An entry that is not one address gets no mail, and `saysWhoGotNone` counts
+ * it. A message with no address among its recipients fails before a connection
+ * is made, with the library's own code for it. A Reply-To that is not one
+ * address is left out, and one line says so: a reply then goes to the sender.
+ *
+ * The sender is not held to this. The settings file names two forms for it, a
+ * bare address and a name in quotes before an address in angle brackets, and
+ * the library reads both.
+ */
+const alone = (address: string): { name: string; address: string } => ({ name: '', address });
+
+/** The mail library's code for a message whose recipients hold no address. */
+const NO_RECIPIENT = 'EENVELOPE';
 
 /**
  * Build a transport from resolved settings.
@@ -97,14 +127,22 @@ export function smtpTransport(smtp: SmtpSettings, timeouts?: SmtpTimeouts): Mail
   };
 
   return async (message) => {
+    const to = message.to.filter((entry) => isAddress(entry));
+    if (to.length === 0) {
+      throw Object.assign(new Error('The message has no recipient that is one address, so nothing was sent.'), { code: NO_RECIPIENT });
+    }
+    const replyTo = message.replyTo && isAddress(message.replyTo) ? message.replyTo : undefined;
+    if (message.replyTo && replyTo === undefined) {
+      log.warn('[mail] the Reply-To of a message is not one address, and is left out: a reply goes to the sender.');
+    }
     const sent: unknown = await connect().sendMail({
       from: message.from,
-      to: [...message.to],
+      to: to.map(alone),
       subject: message.subject,
       text: message.body,
       // A problem report's (workplan 0130): the reporter, so a reply reaches
       // them, and the screenshot they chose. Nothing else sets either.
-      ...(message.replyTo ? { replyTo: message.replyTo } : {}),
+      ...(replyTo ? { replyTo: alone(replyTo) } : {}),
       ...(message.attachments && message.attachments.length > 0
         ? {
             attachments: message.attachments.map((file) => ({
@@ -116,7 +154,7 @@ export function smtpTransport(smtp: SmtpSettings, timeouts?: SmtpTimeouts): Mail
           }
         : {}),
     });
-    saysWhoGotNone(sent);
+    saysWhoGotNone(sent, message.to.length - to.length);
   };
 }
 
@@ -127,16 +165,17 @@ export function smtpTransport(smtp: SmtpSettings, timeouts?: SmtpTimeouts): Mail
  * server may refuse another, and since its release 11 the mail library leaves
  * out an entry that is no address. Either way the send resolves, and what it
  * reports as `rejected` was read by nobody: a mail that reached two of three
- * looked like a mail that reached all.
+ * looked like a mail that reached all. `noAddress` is how many entries the
+ * transport itself held back, because they were not one address.
  *
  * One line in the log, with counts and no address: the privacy policy's
  * *Server logs* names what a log may hold, and an address is not in it. A
  * message that no recipient took does not come this far. The send fails, and
  * its caller says so.
  */
-function saysWhoGotNone(sent: unknown): void {
+function saysWhoGotNone(sent: unknown, noAddress: number): void {
   const report = (sent ?? {}) as { accepted?: unknown; rejected?: unknown };
-  const none = Array.isArray(report.rejected) ? report.rejected.length : 0;
+  const none = noAddress + (Array.isArray(report.rejected) ? report.rejected.length : 0);
   if (none === 0) return;
   const took = Array.isArray(report.accepted) ? report.accepted.length : 0;
   log.warn(

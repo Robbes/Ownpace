@@ -31,6 +31,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **The Soverin, Infomaniak, Nextcloud and Cirrux guides start the same way** (0189 T19). What
   you need, what you press, where you make or find the password at the provider, what to do
   when it does not work, and how to stop. No code, and under 400 words.
+- **A recipient of a mail is one address, and nothing else** (0119). `NOTIFY_TO` and
+  `REPORT_MAIL_TO` hold addresses alone, with commas between them. An entry with a name before
+  the address, as in `Jan <jan@example.org>`, was read as that address, and an entry with a
+  semicolon in it as two. Such an entry gets no mail now. The line at start-up counts it, and
+  the log says how many recipients got no message. If a setting of yours has a name in it,
+  write the address alone. The sender, `NOTIFY_FROM`, keeps both of its forms.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 
