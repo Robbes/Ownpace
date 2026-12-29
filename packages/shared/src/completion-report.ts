@@ -84,8 +84,7 @@ export interface CompletionAppliedSummary {
 /**
  * The sharing checklist's closing state (ADR-0032, workplan 0052 T6b): what
  * was carried over, by whom's tick, and what is still open. Open rows do NOT
- * hold the verdict — the checklist is worked AFTER finishing (the cutover
- * gate on apply says so) — but a closing document that hid them would be the
+ * hold the verdict — a share can be carried across after finishing too — but a closing document that hid them would be the
  * silence the checklist exists to prevent.
  */
 export interface CompletionSharingSummary {

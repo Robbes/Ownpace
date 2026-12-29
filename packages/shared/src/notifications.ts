@@ -181,11 +181,18 @@ export interface MappingAttention {
   readonly autoApplied: number;
   /**
    * Sharing-checklist rows still waiting on a decision (ADR-0032, workplan
-   * 0052 T6a). The checklist is worked AFTER finishing, so these do not block
-   * anything — but a list with open rows the owner forgot is exactly what the
-   * digest exists to prevent.
+   * 0052 T6a). They do not block anything — but a list with open rows the
+   * owner forgot is exactly what the digest exists to prevent.
    */
   readonly sharingOpen: number;
+  /**
+   * The sharing checklist has no row at all, settled ones included (workplan
+   * 0189 T1, F22). It is read only when somebody asks for it, so this is no
+   * word that nothing was shared: a screen must not call such a list done.
+   * Absent when it has rows, when it could not be read (`blindSpots`), and on
+   * a finished migration, which is asked for no list any more.
+   */
+  readonly sharingListEmpty?: true;
   /**
    * The data types whose grace period ended while nobody chose (workplan 0128
    * D7, T5 slice 7c): still in their cutover, no longer copying, and waiting
@@ -249,6 +256,17 @@ export interface FailureRow {
   readonly needsDecision: boolean;
 }
 
+/** What a screen says of a sharing checklist: the rows still open, and whether it has any row at all. */
+export interface SharingCount {
+  readonly open: number;
+  readonly listEmpty: boolean;
+}
+
+/** Count a sharing checklist, from its rows as the Sharing page reads them. One rule, for both editions. */
+export function countSharing(rows: ReadonlyArray<{ readonly state: string }>): SharingCount {
+  return { open: rows.filter((r) => r.state === 'open').length, listEmpty: rows.length === 0 };
+}
+
 /** What one mapping's four reads came back with. */
 export interface QueueReads {
   readonly deletions: readonly DeletionRow[];
@@ -262,6 +280,8 @@ export interface QueueReads {
   readonly autoApplied?: number;
   /** Open sharing-checklist rows; absent = zero. */
   readonly sharingOpen?: number;
+  /** The checklist has no row at all, for the screens that say so; absent = it has, or nobody asked. */
+  readonly sharingListEmpty?: boolean;
   /** The data types whose grace period ended while nobody chose (0128 D7); absent = none. */
   readonly graceEnded?: readonly DiscoveryDomain[];
   /** The data types that failed until somebody acts (2026-12-23); absent = none. */
@@ -331,6 +351,7 @@ export function summariseQueues(mapping: MappingRef, reads: QueueReads): Mapping
     readyForCutover: reads.status === 'cutover',
     autoApplied: reads.autoApplied ?? 0,
     sharingOpen: reads.sharingOpen ?? 0,
+    ...(reads.sharingListEmpty === true ? { sharingListEmpty: true as const } : {}),
     ...(reads.graceEnded !== undefined && reads.graceEnded.length > 0 ? { graceEnded: reads.graceEnded } : {}),
     ...(reads.failing !== undefined && reads.failing.length > 0 ? { failing: reads.failing } : {}),
     ...(reads.blindSpots.length > 0 ? { blindSpots: reads.blindSpots } : {}),
@@ -340,8 +361,8 @@ export function summariseQueues(mapping: MappingRef, reads: QueueReads): Mapping
 /**
  * A finished migration, as the screens report it (2026-12-23): its open
  * sharing rows, and nothing else, since its queues stopped reporting
- * (`reportsToDigest`). The checklist is worked after finishing (ADR-0032), so
- * leaving such a migration out whole left out the one list that waits then.
+ * (`reportsToDigest`). A share can still be open after finishing, so leaving
+ * such a migration out whole left out the one list that waits then.
  * Never in the digest, which a finished migration no longer sends.
  */
 export function finishedAttention(

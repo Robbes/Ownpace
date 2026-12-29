@@ -132,6 +132,7 @@ import {
   readDestinationSpace,
 } from '@openmig/orchestration/destination-space';
 import {
+  hasBeenReadBack,
   readConfirmedList,
   runningConfirmation,
   streamConfirmedListCsv,
@@ -170,6 +171,7 @@ import {
   renderEvent,
   renderDigest,
   digestSchedule,
+  countSharing,
   wantsAttention,
   type Notifier,
   type NotificationEvent,
@@ -768,13 +770,13 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       },
       // Open checklist rows, from the same table the Sharing screen reads
       // (ADR-0032) — the digest and the page cannot disagree.
-      countSharingOpen: async (c) =>
-        (
+      countSharing: async (c) =>
+        countSharing(
           await ledger.listShareGrants(
             byId(c).config.tenantId as TenantId,
             byId(c).mailboxMappingId as MappingId,
-          )
-        ).filter((g) => g.state === 'open').length,
+          ),
+        ),
       // A grace period that ended while nobody chose (0128 D7), by the rows
       // the Finish page offers.
       graceEndedWithoutAChoice: async (c) => {
@@ -2080,6 +2082,10 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
                 m.config.recentOnly,
               ),
             ),
+            // Whether a read-back finished, for the step list (workplan 0189 T1).
+            readBack: await withTenant(persistenceBackend.driver, tenantId, (tdb) =>
+              hasBeenReadBack(tdb, m.config.tenantId as TenantId, m.mailboxMappingId as MappingId),
+            ),
           });
         }
         // The channel's state travels with the status an owner already polls.
@@ -3382,9 +3388,9 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         // The rule itself lives in `attentionForScreen`, beside the collector,
         // because a rule in a handler is a rule with no test.
         //
-        // And each finished migration's sharing checklist, which is worked
-        // after finishing (2026-12-23). It is no report of a running one, so
-        // the organisation's rule reads `collected` alone.
+        // And each finished migration's sharing checklist, which can still have
+        // open rows (2026-12-23). It is no report of a running one, so the
+        // organisation's rule reads `collected` alone.
         const listed = [...collected, ...(await collectFinished(collectDeps(), collected))];
         return sendJson(
           res,

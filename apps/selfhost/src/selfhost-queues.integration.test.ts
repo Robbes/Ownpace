@@ -434,7 +434,7 @@ describe('the digest counts what the screens count', () => {
       listFailures: () =>
         ledger.listFailures(asTenantId(TENANT_ID), asMappingId(LEDGER_MAPPING_ID)),
       countAutoApplied: async () => 0,
-    countSharingOpen: async () => 0,
+      countSharing: async () => ({ open: 0, listEmpty: false }),
       countPendingDecisions: async (tenantId) =>
         (await decisions.list(asTenantId(tenantId), { status: 'pending' })).length,
     });
@@ -816,10 +816,49 @@ describe('the appliance answers one decision over a group', () => {
 });
 
 /**
+ * WHAT THE LIST OF STEPS IS TOLD ON THE APPLIANCE (workplan 0189 T1, F22; the
+ * owner, 2026-12-29): whether a read-back has finished, on `/status`, and
+ * whether the sharing checklist has a row at all, on `/attention`. The managed
+ * twin is `what-the-step-list-is-told.integration.test.ts`.
+ */
+describe('what the list of steps before a switch is told', () => {
+  const status = async () => {
+    const said = (await (await fetch(`${base}/status`)).json()) as { mappings: Array<Record<string, unknown>> };
+    return said.mappings.find((m) => m.mappingId === MAPPING_ID)!;
+  };
+  const leaveARun = (stats: object) =>
+    pool.query(
+      `INSERT INTO run (tenant_id, mapping_id, kind, trigger, status, stats, started_at, finished_at)
+       VALUES ($1, $2, 'confirm', 'manual', 'succeeded', $3, now(), now())`,
+      [TENANT_ID, LEDGER_MAPPING_ID, JSON.stringify(stats)],
+    );
+
+  it('a read-back that finished, and not one that goes on in a next part', async () => {
+    try {
+      expect(await status()).not.toHaveProperty('readBack');
+      const part = { id: 'one', since: '2026-12-29T08:00:00.000Z', before: 0 };
+      await leaveARun({ readBack: { ...part, continues: true } });
+      expect(await status()).not.toHaveProperty('readBack');
+      await leaveARun({ readBack: { ...part, before: 4 } });
+      expect(await status()).toMatchObject({ readBack: true });
+    } finally {
+      await pool.query(`DELETE FROM run WHERE mapping_id = $1 AND kind = 'confirm'`, [LEDGER_MAPPING_ID]);
+    }
+  });
+
+  it('a sharing checklist nobody read yet', async () => {
+    const said = (await (await fetch(`${base}/attention?all=true`)).json()) as { mappings: unknown[] };
+    expect(said.mappings).toEqual([
+      expect.objectContaining({ mappingId: MAPPING_ID, sharingOpen: 0, sharingListEmpty: true }),
+    ]);
+  });
+});
+
+/**
  * A FINISHED MIGRATION'S OPEN SHARES (ADR-0032; workplan 0006 AI).
  *
- * They are worked after finishing, and *Attention* is where the owner is told
- * of them. The page read each status twice until 2026-12-24, once for what goes
+ * They can still be open after finishing, and *Attention* is where the owner is
+ * told of them. The page read each status twice until 2026-12-24, once for what goes
  * on and once for what is finished, and a finished migration whose second read
  * failed was in neither list: its open shares were nowhere, with nothing said.
  *

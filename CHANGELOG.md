@@ -46,6 +46,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   and the pages did not say so. Each now lists those days under *Last updated*, with what
   changed, in English and in Dutch. The version is still 1.0, and nobody is asked to accept
   again.
+- **You are asked to share your folders and calendars again before you switch, not after** (0189
+  T1). The list of steps called *Sharing* a checklist for after the end, while *Finish* said to
+  carry the permissions across before that. The step needs you from the first copy on now, and
+  says *No list yet* until there is a list of shares. The copy is already in the new account, so
+  sharing it there breaks nothing, and nobody stands before a closed calendar on the first day.
+  At a Nextcloud the button that shares for you still works only after the switch: share it there
+  yourself before that, and press *Mark done*. The list also says at once what you just did on a
+  step's own page.
+- **Confirmed is a choice until something was read back** (0189 T1). That step said *Done* in
+  green once the check had passed, though nothing was read back, and its button starts a job of
+  hours. It says *Optional* in grey now, with *Not needed to switch. Takes hours.* It is *Done*
+  once a read-back has finished.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

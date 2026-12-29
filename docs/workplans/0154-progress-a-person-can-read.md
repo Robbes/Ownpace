@@ -683,6 +683,16 @@ On a move's page (0153 T5) each row sums the move's migrations and opens a list 
 migration's page it is that migration's. The counts come from the same routes the queue pages
 read. A count that could not be read shows *"could not be read"*.
 
+**2026-12-29: two of the seven no longer mean what this plan built** (workplan 0189 T1, F22; the
+owner's answers of that day).
+
+- ***Sharing* comes before the switch.** The step was *Not yet* until every migration had switched.
+  It needs the person from the first copy on, while a share is open or nobody has asked for the list
+  of shares. *Not yet* is only for a migration that has copied nothing.
+- ***Confirmed* no longer follows the check.** *Done* meant *a list ready to read* once the check had
+  passed, with nothing read back. It has a fourth state, *Optional* / *Kan, hoeft niet*, until a
+  read-back has finished, and is *Done* after it. It rests on the progress read alone.
+
 ### T5 — the report of what arrived, as a page (before the first invitation)
 
 - **A page, `/mappings/:id/report`.** It renders the completion report per migration: what was

@@ -17,7 +17,7 @@
  *   the menu counts them wherever they ride.
  *
  * Not *Ready to switch*, which a card says in its stage, and not the sharing
- * checklist, which is worked after finishing and blocks nothing.
+ * checklist, which blocks nothing and has its step in the list of steps.
  *
  * A COUNT THAT COULD NOT BE TAKEN IS UNDEFINED, never zero (hard rule 9): a
  * failed read, or a queue the read could not look in (a blind spot). Not a

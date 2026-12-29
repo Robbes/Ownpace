@@ -12,7 +12,8 @@
  *   The check's is what it last said, from the progress read
  *   (`MigrationProgressReport.check`): not run, running, could not run, not
  *   passed, or passed, and when;
- * - **its state**, *Done*, *Needs you* or *Not yet*;
+ * - **its state**, *Done*, *Needs you* or *Not yet*, and on Confirmed alone
+ *   *Optional*;
  * - which migrations it comes from, so the row opens each migration's own
  *   page for that step.
  *
@@ -23,16 +24,23 @@
  *   *Done*. A finished migration's are no longer read by anybody: it counts
  *   in none of the three, and where every one is finished the row says they
  *   no longer report, and claims no state (2026-12-23).
- * - Sharing is worked after finishing, so it is *Not yet* until every one of
- *   the migrations has switched (done, or kept in step after its switch); then
- *   it needs the person while rows are open.
+ * - Sharing is carried across before the switch (workplan 0189 T1, F22; the
+ *   owner, 2026-12-29), so it needs the person from the first copy on: while a
+ *   share is open, and while its list has no share at all. The list is read
+ *   only when somebody asks for it, so an empty one is no word that nothing was
+ *   shared. A migration that has switched is asked for no list any more.
+ *   Before the first copy there is nothing to share again, so it is *Not yet*.
  * - Check is done when every migration's check has passed, or the migration
  *   is already in its cutover, done, or kept in step after its switch, which
  *   only a passed check lets it be. A check that did not pass, or never ran, is
  *   *Not yet*: the copy may still be catching up, and the check's own page says
  *   what differed.
- * - Confirmed follows the check: *Not yet* until it passes, then *Done*, a list
- *   ready to read. It is never a queue, so it has no count.
+ * - Confirmed rests on the read-back alone (workplan 0189 T1, F22; the owner,
+ *   2026-12-29): *Optional* until one has finished of every migration, then
+ *   *Done*, a list ready to read. Nobody needs it to switch and it takes hours,
+ *   so it is never *Not yet*, which would say that something waits for it. It
+ *   said *Done* once the check passed, with nothing read back. It is never a
+ *   queue, so it has no count.
  * - Finish needs the person while a migration is in its cutover or ready to
  *   switch, and is done when every one has switched. Ready is a passed check,
  *   no failure that blocks Finish, and what its own lines say: one of its data
@@ -54,7 +62,7 @@
 import { isAfterCutover, leastAdvancedStage, type CheckFacts, type MappingAttention, type Stage } from '@openmig/shared';
 
 export type StepKey = 'deletions' | 'moves' | 'failures' | 'sharing' | 'check' | 'confirmed' | 'finish';
-export type StepState = 'done' | 'needsYou' | 'notYet';
+export type StepState = 'done' | 'needsYou' | 'notYet' | 'optional';
 
 export interface StepsMigration {
   readonly id: string;
@@ -94,6 +102,7 @@ export interface Step {
     readonly id: string;
     readonly count: number | undefined;
     readonly closed?: true;
+    readonly listEmpty?: true;
   }>;
   /** Undefined when the count could not be read: a state from half a read would be a guess. */
   readonly state: StepState | undefined;
@@ -103,6 +112,8 @@ export interface Step {
   readonly continuous?: boolean;
   /** Every migration is finished, so this queue no longer reports: neither counted nor unread. */
   readonly closed?: true;
+  /** On Sharing: a migration that copies has no share on its list at all, so nobody may have read it. */
+  readonly listEmpty?: true;
 }
 
 const QUEUE: Readonly<Record<'deletions' | 'moves' | 'failures' | 'sharing', keyof MappingAttention>> = {
@@ -122,29 +133,41 @@ const pastCheck = (m: StepsMigration): boolean => m.status !== undefined && isAf
 const switched = (m: StepsMigration): boolean => m.status === 'done' || m.status === 'continuous';
 
 /**
- * The seven steps for one migration, or for a person's several. `attention`
- * and `checks` are keyed by migration id, and undefined when their read
- * failed: every count resting on one is then unknown, and so is every state.
+ * The seven steps for one migration, or for a person's several. `attention`,
+ * `checks` and `readBacks` are keyed by migration id, and undefined when their
+ * read failed: every count resting on one is then unknown, and so is every
+ * state. `readBacks` says of each whether a read-back of it has finished.
  */
 export function cutoverSteps(
   migrations: readonly StepsMigration[],
   attention: ReadonlyMap<string, MappingAttention> | undefined,
   checks: ReadonlyMap<string, CheckFacts> | undefined,
+  readBacks: ReadonlyMap<string, boolean> | undefined,
 ): Step[] {
   const lifecycleUnread = migrations.some((m) => m.status === undefined);
-  const noneStarted = migrations.length > 0 && migrations.every((m) => leastAdvancedStage(m.stages ?? []) === 'not_started');
+  const notStarted = (m: StepsMigration): boolean => leastAdvancedStage(m.stages ?? []) === 'not_started';
+  const noneStarted = migrations.length > 0 && migrations.every(notStarted);
   const read = (m: StepsMigration): MappingAttention | 'unread' => {
     const a = attention?.get(m.id);
     return a === undefined || (a.blindSpots?.length ?? 0) > 0 ? 'unread' : a;
   };
 
+  /** It copies, has not switched, and its sharing list has no share: somebody still has to ask for the list. */
+  const wantsList = (m: StepsMigration, a: MappingAttention): boolean =>
+    a.sharingListEmpty === true && !notStarted(m) && !switched(m);
+
   const queueStep = (key: 'deletions' | 'moves' | 'failures' | 'sharing'): Step => {
-    // Sharing is worked after finishing; the other three stop reporting then.
+    // A share can still be open after finishing; the other three stop reporting then.
     const closed = (m: StepsMigration): boolean => key !== 'sharing' && m.status === 'done';
-    const perMigration = migrations.map((m) => {
-      if (closed(m)) return { id: m.id, count: undefined, closed: true as const };
+    const perMigration = migrations.map((m): Step['perMigration'][number] => {
+      if (closed(m)) return { id: m.id, count: undefined, closed: true };
       const a = read(m);
-      return { id: m.id, count: a === 'unread' ? undefined : Number(a[QUEUE[key]] ?? 0) };
+      if (a === 'unread') return { id: m.id, count: undefined };
+      return {
+        id: m.id,
+        count: Number(a[QUEUE[key]] ?? 0),
+        ...(key === 'sharing' && wantsList(m, a) ? { listEmpty: true } : {}),
+      };
     });
     if (migrations.length > 0 && migrations.every(closed)) {
       return { key, count: undefined, perMigration, state: undefined, closed: true };
@@ -153,15 +176,19 @@ export function cutoverSteps(
     const count = counted.some((p) => p.count === undefined)
       ? undefined
       : counted.reduce((sum, p) => sum + (p.count ?? 0), 0);
+    const listEmpty = perMigration.some((p) => p.listEmpty === true);
     let state: StepState | undefined;
     if (count === undefined) state = undefined;
     else if (key === 'sharing') {
-      const allSwitched = migrations.length > 0 && migrations.every(switched);
-      state = lifecycleUnread ? undefined : !allSwitched ? 'notYet' : count > 0 ? 'needsYou' : 'done';
+      const open = migrations.some((m, i) => !notStarted(m) && (perMigration[i]!.count ?? 0) > 0);
+      if (lifecycleUnread) state = undefined;
+      else if (open || listEmpty) state = 'needsYou';
+      // One that has copied nothing yet has nothing to share again.
+      else state = migrations.some(notStarted) ? 'notYet' : 'done';
     } else if (count > 0) state = 'needsYou';
     // Nothing has run, so nothing was compared: not done, only not yet.
     else state = noneStarted ? 'notYet' : 'done';
-    return { key, count, perMigration, state };
+    return { key, count, perMigration, state, ...(count !== undefined && listEmpty ? { listEmpty: true as const } : {}) };
   };
 
   // Each migration's check: past it by its lifecycle, or what the progress
@@ -218,11 +245,13 @@ export function cutoverSteps(
     const stages = m.stages ?? [];
     return stages.includes('ready_to_switch') && !stages.some((s) => s === 'copying' || s === 'failed');
   };
+  // One the read does not list is unread, never *not read back* (hard rule 9).
+  const readBackUnread = migrations.length === 0 || migrations.some((m) => readBacks?.get(m.id) === undefined);
   const confirmed: Step = {
     key: 'confirmed',
     count: undefined,
     perMigration: migrations.map((m) => ({ id: m.id, count: undefined })),
-    state: checkUnread ? undefined : everyCheckPassed ? 'done' : 'notYet',
+    state: readBackUnread ? undefined : migrations.every((m) => readBacks!.get(m.id)) ? 'done' : 'optional',
   };
   const finishState: StepState | undefined = lifecycleUnread
     ? undefined
@@ -258,4 +287,11 @@ export function checksOf(
   progress: { readonly mappings: ReadonlyArray<{ readonly mappingId: string; readonly check: CheckFacts }> } | undefined,
 ): ReadonlyMap<string, CheckFacts> | undefined {
   return progress === undefined ? undefined : new Map(progress.mappings.map((m) => [m.mappingId, m.check]));
+}
+
+/** Whether a read-back of each migration has finished, by id, from the same read; undefined where that read is not in. */
+export function readBacksOf(
+  progress: { readonly mappings: ReadonlyArray<{ readonly mappingId: string; readonly readBack?: true }> } | undefined,
+): ReadonlyMap<string, boolean> | undefined {
+  return progress === undefined ? undefined : new Map(progress.mappings.map((m) => [m.mappingId, m.readBack === true]));
 }

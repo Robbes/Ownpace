@@ -145,7 +145,7 @@ export const en = {
     'Items that could not be copied and now wait for you to decide. These block finishing.',
   'hub.sharing.name': 'Sharing',
   'hub.sharing.blurb':
-    'Who you shared things with in the old account. A checklist to go through after you finish.',
+    'Who could reach the shared folders and calendars. Share them again in the new account before you switch.',
   'hub.check.name': 'Check',
   'hub.check.blurb': 'Compare the two accounts and sample the content.',
   'hub.confirmed.name': 'Confirmed',
@@ -726,7 +726,8 @@ export const nl: Record<keyof typeof en, string> = {
   'hub.failures.name': 'Mislukkingen',
   'hub.failures.blurb': 'Items die niet gekopieerd konden worden. U beslist erover voordat u kunt afronden.',
   'hub.sharing.name': 'Delen',
-  'hub.sharing.blurb': 'Wie wat kon bereiken in het oude account. Een checklist voor na het afronden.',
+  'hub.sharing.blurb':
+    "Wie bij de gedeelde mappen en agenda's kon. Deel ze opnieuw in het nieuwe account voordat u overstapt.",
   'hub.check.name': 'Verificatie',
   'hub.check.blurb': 'Vergelijk de twee accounts en controleer steekproeven van de inhoud.',
   'hub.confirmed.name': 'Bevestigd',

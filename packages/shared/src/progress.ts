@@ -127,6 +127,12 @@ export interface MigrationProgressReport {
    * never *Ready to switch*, whatever its check says. Absent for every other.
    */
   readonly recentOnly?: true;
+  /**
+   * A read-back of it has finished (`hasBeenReadBack`; workplan 0189 T1, F22):
+   * *Confirmed* is a list ready to read, and a choice nobody has to make until
+   * then. Absent while none has, also while one runs or after one that stopped.
+   */
+  readonly readBack?: true;
 }
 
 /** What `GET /api/migrations/progress` answers. */
@@ -210,6 +216,7 @@ export function progressFromStatus(
       ),
       check: checkFactsOf(verify, m.mappingId),
       ...(m.window?.recentOnly === true ? { recentOnly: true as const } : {}),
+      ...(m.readBack === true ? { readBack: true as const } : {}),
     };
   });
 }

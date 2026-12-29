@@ -34,6 +34,7 @@ import {
   type DeletionRow,
   type MoveRow,
   type FailureRow,
+  type SharingCount,
 } from '@openmig/shared';
 
 /** One configured mapping, as the collector needs to see it. */
@@ -53,8 +54,8 @@ export interface CollectDeps {
   listFailures(mapping: CollectMapping): Promise<readonly FailureRow[]>;
   /** Relocations auto-applied for this mapping in the digest window (ADR-0031, 0048). */
   countAutoApplied(mapping: CollectMapping): Promise<number>;
-  /** Open sharing-checklist rows for this mapping (ADR-0032, 0052 T6a). */
-  countSharingOpen(mapping: CollectMapping): Promise<number>;
+  /** This mapping's sharing checklist: its open rows, and whether it has any (ADR-0032, 0052 T6a). */
+  countSharing(mapping: CollectMapping): Promise<SharingCount>;
   /**
    * The data types whose grace period ended while nobody chose (0128 D7, T5
    * slice 7c). Optional: a caller that does not ask reports none.
@@ -101,11 +102,10 @@ export async function collectAttention(deps: CollectDeps): Promise<MappingAttent
       () => deps.countAutoApplied(mapping),
       0,
     );
-    const sharingOpen = await guarded(
-      'the sharing checklist',
-      () => deps.countSharingOpen(mapping),
-      0,
-    );
+    const sharing = await guarded('the sharing checklist', () => deps.countSharing(mapping), {
+      open: 0,
+      listEmpty: false,
+    });
     const graceEnded = deps.graceEndedWithoutAChoice
       ? await guarded('the grace periods', () => deps.graceEndedWithoutAChoice!(mapping), [] as readonly DiscoveryDomain[])
       : [];
@@ -137,7 +137,8 @@ export async function collectAttention(deps: CollectDeps): Promise<MappingAttent
         pendingDecisions,
         status,
         autoApplied,
-        sharingOpen,
+        sharingOpen: sharing.open,
+        sharingListEmpty: sharing.listEmpty,
         graceEnded,
         failing,
         blindSpots,
@@ -150,7 +151,7 @@ export async function collectAttention(deps: CollectDeps): Promise<MappingAttent
 
 /**
  * The finished migrations, for the SCREEN and never the digest: each with its
- * open sharing rows, which ADR-0032 has worked after finishing, and nothing
+ * open sharing rows, which can still wait after finishing, and nothing
  * else read (2026-12-23). The managed twin is `finished` in
  * `routes/attention.ts`.
  *
@@ -170,8 +171,8 @@ export async function collectFinished(
     if (goesOn.has(mapping.mappingId)) continue;
     const ref = { id: mapping.mappingId };
     out.push(
-      await deps.countSharingOpen(mapping).then(
-        (open) => finishedAttention(ref, open),
+      await deps.countSharing(mapping).then(
+        ({ open }) => finishedAttention(ref, open),
         (err) =>
           finishedAttention(ref, 0, [`the sharing checklist: ${err instanceof Error ? err.message : String(err)}`]),
       ),

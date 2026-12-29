@@ -25,7 +25,7 @@
  *     it is not waiting on anybody;
  *   - a `done` migration's queues are not read at all — a finished migration
  *     keeps its history and stops nagging — and its sharing checklist, which
- *     is worked after finishing, is (2026-12-23);
+ *     can still have open rows, is (2026-12-23);
  *   - a queue that could not be READ is a blind spot carrying the reason, and
  *     the migration stays on screen because of it. "I found nothing" and "I
  *     could not look" arriving as the same empty page is how somebody decides
@@ -204,7 +204,7 @@ describe('the collector, on the rules a screen full of migrations depends on', (
     deletions: async () => [],
     moves: async () => [],
     failures: async () => [],
-    sharingOpen: async () => 0,
+    sharing: async () => ({ open: 0, listEmpty: false }),
     pendingDecisions: async () => 0,
     ...over,
   });
@@ -330,12 +330,12 @@ describe('the collector, on the rules a screen full of migrations depends on', (
 
 /**
  * A FINISHED MIGRATION'S SHARING (2026-12-23). Its queues stop reporting, and
- * its sharing checklist starts: ADR-0032 has it worked after finishing. The
+ * its sharing checklist can still have open rows. The
  * collector left a finished migration out whole, so the one list that waits
  * then was never on *Needs you*, and the steps on its own page read its
  * absence as four zeros, each *Done*.
  */
-describe('a finished migration, whose sharing is worked now', () => {
+describe('a finished migration, whose shares can still be open', () => {
   const never = async () => {
     throw new Error('a finished migration’s queue was read');
   };
@@ -344,14 +344,14 @@ describe('a finished migration, whose sharing is worked now', () => {
     moves: never,
     failures: never,
     graceEnded: never,
-    sharingOpen: async () => 0,
+    sharing: async () => ({ open: 0, listEmpty: false }),
     pendingDecisions: async () => 0,
     ...over,
   });
   const DONE = { id: 'ended', name: 'Files to Nextcloud', status: 'done' };
 
   it('reports its open sharing rows, reads nothing else of it, and says it is finished', async () => {
-    const out = await collectTenantAttention([DONE], readers({ sharingOpen: async () => 3 }));
+    const out = await collectTenantAttention([DONE], readers({ sharing: async () => ({ open: 3, listEmpty: false }) }));
     expect(out.finished).toEqual([
       expect.objectContaining({ mappingId: 'ended', name: 'Files to Nextcloud', finished: true, sharingOpen: 3 }),
     ]);
@@ -368,9 +368,27 @@ describe('a finished migration, whose sharing is worked now', () => {
   });
 
   it('says a checklist it could not read as that, never as none', async () => {
-    const out = await collectTenantAttention([DONE], readers({ sharingOpen: never }));
+    const out = await collectTenantAttention([DONE], readers({ sharing: never }));
     expect(out.finished[0]!.blindSpots).toEqual([expect.stringMatching(unread('The sharing checklist'))]);
     expect(wantsAttention(out.finished[0]!)).toBe(true);
+  });
+});
+
+/** Whether anybody asked for the list of shares (workplan 0189 T1, F22): the step list says so. */
+describe('a sharing checklist with no row at all', () => {
+  it('is told from one whose every row is settled, and is no reason to want a person by itself', async () => {
+    const reads = (listEmpty: boolean): AttentionReaders => ({
+      deletions: async () => [],
+      moves: async () => [],
+      failures: async () => [],
+      sharing: async () => ({ open: 0, listEmpty }),
+      pendingDecisions: async () => 0,
+    });
+    const runs = [{ id: 'm', name: null, status: 'active' }];
+    const [unread] = (await collectTenantAttention(runs, reads(true))).mappings;
+    expect(unread).toMatchObject({ sharingOpen: 0, sharingListEmpty: true });
+    expect(wantsAttention(unread!)).toBe(false);
+    expect((await collectTenantAttention(runs, reads(false))).mappings[0]).not.toHaveProperty('sharingListEmpty');
   });
 });
 
@@ -379,7 +397,7 @@ describe('the organisation, which is not one of its migrations', () => {
     deletions: async () => [],
     moves: async () => [],
     failures: async () => [],
-    sharingOpen: async () => 0,
+    sharing: async () => ({ open: 0, listEmpty: false }),
     pendingDecisions: async () => 0,
     ...over,
   });
