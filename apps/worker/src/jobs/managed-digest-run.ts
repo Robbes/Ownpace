@@ -104,6 +104,12 @@ export interface DigestDeps {
   ): Promise<void>;
   warn(message: string): void;
   error(message: string, err: unknown): void;
+  /**
+   * Where the app is, for the line under the summary's last sentence, which
+   * says to open it (workplan 0189 T22, F34). Absent where the deployment
+   * names no address: the summary then ends on its sentence.
+   */
+  readonly appUrl?: string;
 }
 
 export interface DigestSummary {
@@ -284,7 +290,7 @@ export async function runDigest(deps: DigestDeps): Promise<DigestSummary> {
           }
         : undefined;
 
-    const message = renderDigest(attention, prefs.locale, cadence, tenantAttention);
+    const message = renderDigest(attention, prefs.locale, cadence, tenantAttention, deps.appUrl);
     if (!message) {
       // The rule that makes this channel worth reading: nothing waiting, no
       // email at all.

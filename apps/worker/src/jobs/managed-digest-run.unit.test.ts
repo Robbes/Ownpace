@@ -122,6 +122,26 @@ describe('who is asked', () => {
   });
 });
 
+/**
+ * A LINK WHERE ONE IS WANTED (workplan 0189 T22, F34). The summary ends *"Open
+ * the app to act on any of the above"*, and did not say where the app is.
+ */
+describe('the summary says where the app is', () => {
+  it('on a line of its own under its last sentence, where the run is handed the address', async () => {
+    const d = deps({ appUrl: 'https://app.example.test' });
+    await runDigest(d);
+    const lines = d.sent[0]!.message.body.split('\n');
+    expect(lines.at(-1)).toBe('https://app.example.test');
+    expect(lines.at(-2)).toMatch(/Open the app to act on any of the above\.$/);
+  });
+
+  it('and names no address where it is handed none', async () => {
+    const d = deps();
+    await runDigest(d);
+    expect(d.sent[0]!.message.body).not.toContain('http');
+  });
+});
+
 describe('nothing waiting means no email', () => {
   it('sends nothing when every queue is empty', async () => {
     const d = deps({ listMoves: async () => [] });

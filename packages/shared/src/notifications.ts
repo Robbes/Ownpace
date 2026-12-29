@@ -525,6 +525,12 @@ export function renderDigest(
   locale: NotificationLocale,
   cadence: DigestCadence,
   tenant?: TenantAttention,
+  /**
+   * Where the app is (workplan 0189 T22, F34): the footer says to open it, and
+   * did not say where. On a line of its own under that sentence. Absent where
+   * the sender knows no address, as on the appliance.
+   */
+  appUrl?: string,
 ): NotificationMessage | undefined {
   const waiting = mappings.filter(wantsAttention);
   const tenantDecisions = tenant?.pendingDecisions ?? 0;
@@ -574,6 +580,7 @@ export function renderDigest(
   }
 
   lines.push(t.footer);
+  if (appUrl !== undefined) lines.push(appUrl);
   return { subject: DIGEST_SUBJECT[locale][cadence], body: lines.join('\n') };
 }
 
@@ -1089,6 +1096,13 @@ export type NotificationEvent =
        * more. Absent on a paid tier, during the alpha, and on the appliance.
        */
       readonly onePassADay?: boolean;
+      /**
+       * The person's page, where what arrived is seen and checked (workplan
+       * 0189 T22, F34): the mail's last sentence says to open the migration in
+       * the app, and did not say where the app is. Absent when the sender
+       * knows no address, as on the appliance: the sentence then stands alone.
+       */
+      readonly url?: string;
     }
   | {
       /**
@@ -1922,11 +1936,112 @@ function isOperatorEvent(
   return event.kind in TO_THE_OPERATOR;
 }
 
+/**
+ * A SUBJECT SAYS WHO AND WHAT (workplan 0189 T22, finding F34).
+ *
+ * In a list of mails the subject is all a person reads. One subject for every
+ * invitation named neither who invites nor the organisation, and one subject
+ * for every migration that stopped came, during the Alpha, each week for each
+ * Google account. So three mails name the person and what happened after the
+ * dash, which the owner keeps (2026-12-28), in the words their bodies use.
+ * Where a name is not known, or is nothing a mail may carry, the subject is
+ * the fixed one of `EVENT`.
+ */
+const SUBJECT = {
+  en: {
+    invitedByTo: 'Ownpace — {who} invites you to {organisation}',
+    invitedBy: 'Ownpace — {who} invites you',
+    invitedTo: 'Ownpace — you are invited to {organisation}',
+    expiredOf: "Ownpace — {person}'s connection to {account} has expired",
+    expired: 'Ownpace — the connection to {account} has expired',
+    oneExpiredOf: 'Ownpace — a connection of {person} has expired',
+    oneExpired: 'Ownpace — a connection has expired',
+    failingOf: "Ownpace — {person}'s migration keeps failing",
+    failing: 'Ownpace — a migration keeps failing',
+    needsYouOf: "Ownpace — {person}'s migration needs you",
+    firstCopyOf: "Ownpace — {person}'s first copy is done",
+  },
+  nl: {
+    invitedByTo: 'Ownpace — {who} nodigt u uit bij {organisation}',
+    invitedBy: 'Ownpace — {who} nodigt u uit',
+    invitedTo: 'Ownpace — u bent uitgenodigd bij {organisation}',
+    expiredOf: 'Ownpace — de verbinding van {person} met {account} is verlopen',
+    expired: 'Ownpace — de verbinding met {account} is verlopen',
+    oneExpiredOf: 'Ownpace — een verbinding van {person} is verlopen',
+    oneExpired: 'Ownpace — een verbinding is verlopen',
+    failingOf: 'Ownpace — de migratie van {person} blijft mislukken',
+    failing: 'Ownpace — een migratie blijft mislukken',
+    needsYouOf: 'Ownpace — de migratie van {person} wacht op u',
+    firstCopyOf: 'Ownpace — de eerste kopie van {person} is klaar',
+  },
+} as const satisfies Record<NotificationLocale, Record<string, string>>;
+
+/** The most of a name a subject carries. An address a person signs in with fits; a sentence does not. */
+const NAME_IN_A_SUBJECT = 60;
+
+/**
+ * A name as a subject may carry it: on one line, with nothing in it that
+ * nobody sees, and no longer than a list of mails shows. Undefined where
+ * nothing a person reads is left. A subject is a header, so a line break in a
+ * name must never reach it.
+ */
+function forSubject(name: string | undefined): string | undefined {
+  if (name === undefined) return undefined;
+  const plain = name
+    .replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (plain === '') return undefined;
+  return plain.length > NAME_IN_A_SUBJECT ? `${plain.slice(0, NAME_IN_A_SUBJECT - 1).trimEnd()}…` : plain;
+}
+
+/** A subject's sentence with its names written in. Split and joined, so a name is written as it is. */
+function named(sentence: string, names: Readonly<Record<string, string>>): string {
+  return Object.entries(names).reduce((said, [key, value]) => said.split(`{${key}}`).join(value), sentence);
+}
+
+/** The subject that names who and what, or undefined where the event's fixed one says it. */
+function namedSubjectOf(event: NotificationEvent, locale: NotificationLocale): string | undefined {
+  const s = SUBJECT[locale];
+  switch (event.kind) {
+    case 'member_invited': {
+      // The organisation's name only where the mail itself carries it (`organisation-name.ts`).
+      const organisation = forSubject(organisationNameForMail(event.organisation) ?? undefined);
+      const who = forSubject(event.invitedBy);
+      if (who !== undefined && organisation !== undefined) return named(s.invitedByTo, { who, organisation });
+      if (who !== undefined) return named(s.invitedBy, { who });
+      if (organisation !== undefined) return named(s.invitedTo, { organisation });
+      return undefined;
+    }
+    case 'migration_needs_you': {
+      const person = forSubject(event.person);
+      const [only, ...more] = event.stopped;
+      // Two things stopped it: the subject says whose it is, and the mail says both.
+      if (only === undefined || more.length > 0) return person === undefined ? undefined : named(s.needsYouOf, { person });
+      if (only.why === 'failing') return person === undefined ? s.failing : named(s.failingOf, { person });
+      // One account, named by the pass that placed it; else the pass could not tell which of the two it was.
+      const account = only.accounts.length === 1 ? forSubject(only.accounts[0]) : undefined;
+      if (account === undefined) return person === undefined ? s.oneExpired : named(s.oneExpiredOf, { person });
+      return person === undefined ? named(s.expired, { account }) : named(s.expiredOf, { person, account });
+    }
+    case 'first_copy_complete': {
+      const person = forSubject(event.person);
+      return person === undefined ? undefined : named(s.firstCopyOf, { person });
+    }
+    default:
+      return undefined;
+  }
+}
+
 /** The subject, in the event's language: an operator's is English. */
 function subjectOf(event: NotificationEvent, locale: NotificationLocale): string {
   // A let-in is not a knock, and its subject says what happened (0177 §8).
   if (event.kind === 'access_requested' && event.withCode) return ACCESS_REQUESTED.letInSubject;
-  if (locale === 'en' || isOperatorEvent(event)) return EVENT.en[event.kind];
+  if (isOperatorEvent(event)) return EVENT.en[event.kind];
+  // Who and what, where the event knows them (0189 T22).
+  const naming = namedSubjectOf(event, locale);
+  if (naming !== undefined) return naming;
+  if (locale === 'en') return EVENT.en[event.kind];
   return EVENT.nl[event.kind];
 }
 
@@ -2171,6 +2286,8 @@ export function renderEvent(
         lines.push('');
       }
       lines.push(b.arrivedCheck);
+      // The page it means, on a line of its own, where the sender knows it (0189 T22).
+      if (event.url !== undefined) lines.push(event.url);
       break;
     }
     case 'looking_less_often':

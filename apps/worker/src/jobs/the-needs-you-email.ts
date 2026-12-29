@@ -63,7 +63,6 @@ import {
   providerDisplayName,
   readTenantNotificationPrefs,
   renderEvent,
-  withoutTrailing,
   wizardTypeForConnectionKind,
   type DiscoveryDomain,
   type FailureCategory,
@@ -74,6 +73,7 @@ import {
   loggableWords,
 } from '@openmig/shared';
 import { firstCopyChannel, type FirstCopyDeps } from './the-first-copy-email.ts';
+import { whereTheAppIs } from './where-the-app-is.ts';
 
 /** What asking came to, for the pass's log. */
 export type NeedsYouAnswer =
@@ -341,7 +341,7 @@ async function whatToSay(
   const connectedTarget = target ? await readGrantedBy(db, tenantId, target.id) : null;
   const { to, locale } = await whomToTell(db, tenantId);
 
-  const site = process.env.WEB_URL ? withoutTrailing(process.env.WEB_URL, '/') : undefined;
+  const site = whereTheAppIs();
   const page = (path: string) => (site === undefined ? {} : { url: `${site}${path}` });
   const itsPage = { wayBack: 'its_page', ...page(`/mappings/${mappingId}`) } as const;
   const newLinkFor = (who: { readonly id: string; readonly name: string }) =>

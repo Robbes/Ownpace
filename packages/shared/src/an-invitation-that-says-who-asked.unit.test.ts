@@ -189,8 +189,11 @@ describe('the invitation mail', () => {
     expect(body).not.toContain(LINKED[locale].testerGuide);
   });
 
-  it('has its own subject in both languages', () => {
-    expect(renderEvent(INVITED, 'en').subject).toBe('Ownpace — you are invited to join an organisation');
-    expect(renderEvent(INVITED, 'nl').subject).toBe('Ownpace — u bent uitgenodigd deel te nemen');
+  // The subject names who invites and the organisation (workplan 0189 T22,
+  // F34): in a list of mails it is all that somebody reads. The cases where
+  // one of the two is not known are `notifications.unit.test.ts`'s.
+  it('has its own subject in both languages, which says who invites and where', () => {
+    expect(renderEvent(INVITED, 'en').subject).toBe('Ownpace — rob@example.test invites you to Familie Jansen');
+    expect(renderEvent(INVITED, 'nl').subject).toBe('Ownpace — rob@example.test nodigt u uit bij Familie Jansen');
   });
 });

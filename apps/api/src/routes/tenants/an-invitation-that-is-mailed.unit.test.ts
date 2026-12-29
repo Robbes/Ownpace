@@ -164,7 +164,8 @@ describe('inviting mails the invited person', () => {
     const mail = SENT[0]!;
     expect(mail.to).toEqual(['test@ownpace.test']);
     // In the organisation's language, which is Dutch here.
-    expect(mail.subject).toBe('Ownpace — u bent uitgenodigd deel te nemen');
+    // Who invites and where, in the subject too (workplan 0189 T22, F34).
+    expect(mail.subject).toBe('Ownpace — rob@example.test nodigt u uit bij Familie Jansen');
     expect(mail.body).toContain('Organisatie: Familie Jansen');
     expect(mail.body).toContain('De uitnodiging komt van: rob@example.test');
     // The grant mail's link (0095 T6), with the address it was sent to.

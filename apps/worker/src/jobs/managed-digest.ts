@@ -59,6 +59,7 @@ import { PgLedger, PgDecisionStore, readFailingUntilSomebodyActs, readGraceEnded
 import { log, createNotifier, asTenantId, asMappingId, loggableWords } from '@openmig/shared';
 import { notifierFromEnv, smtpTransport } from '@openmig/connectors';
 import { runDigest, type DigestDeps, type DigestTenant, type DigestMapping } from './managed-digest-run.ts';
+import { whereTheAppIs } from './where-the-app-is.ts';
 
 /** The rows a statement answers in a scope: node-postgres carries them under `rows`. */
 const rowsOf = <R>(result: unknown): R[] => (result as { rows: R[] }).rows;
@@ -242,6 +243,7 @@ export const managedDigestRun = leavesAReference(
     // re-do TLS for every customer on the box.
     const transport = smtpTransport(channel.config.smtp);
 
+    const site = whereTheAppIs();
     const summary = await runDigest({
       weekday: new Date().getDay(),
       // The one question across organisations, on the owner's connection; the
@@ -253,6 +255,8 @@ export const managedDigestRun = leavesAReference(
 
       warn: (message) => log.warn(message),
       error: (message, err) => log.error(message, loggableWords(err)),
+      // Where the app is, under the sentence that says to open it (0189 T22).
+      ...(site === undefined ? {} : { appUrl: site }),
     });
 
     log.info('[digest]', summary);
