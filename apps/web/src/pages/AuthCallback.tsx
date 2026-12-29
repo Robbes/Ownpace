@@ -50,7 +50,8 @@ const AuthCallback: React.FC = () => {
   const navigate = useNavigate();
   const { search } = useLocation();
   const signOut = useSignOut();
-  const signedIn = useAuthStore((s) => s.isAuthenticated);
+  // Known or not: this page loaded again asks who it is itself, below.
+  const signedIn = useAuthStore((s) => s.signIn !== null);
   const loginToStore = useAuthStore((s) => s.login);
   /** What went wrong, and at which of the two: a sign-in, or asking again who is signed in. */
   const [failure, setFailure] = useState<{ readonly at: 'signIn' | 'reading'; readonly text: string } | null>(null);

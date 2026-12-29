@@ -3,9 +3,27 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { forgetRecentErrors } from '../services/recent-errors.ts';
 import { forgetUnreadableAnswers } from '../services/unreadable-answer.ts';
-import { KEPT_SIGN_IN } from './last-signed-in.ts';
+import { KEPT_SIGN_IN, drawMark } from './last-signed-in.ts';
+
+/** The part of `GET /api/me`'s answer that this store takes. */
+interface MeOfASignIn {
+  readonly userId: string;
+  readonly email?: string;
+  readonly tenantId?: string;
+  readonly role?: string;
+  readonly operator?: boolean;
+  readonly tenants: readonly unknown[];
+}
 
 interface AuthState {
+  /**
+   * The mark of this browser's sign-in, or null for nobody
+   * (`last-signed-in.ts`). The one thing here that outlives the page. With a
+   * mark and not `isAuthenticated`, somebody is signed in and this page has not
+   * heard who yet (`WhoIsSignedIn.tsx`).
+   */
+  signIn: string | null;
+  /** Whether this page knows who is signed in. */
   isAuthenticated: boolean;
   user: {
     id: string;
@@ -49,15 +67,16 @@ interface AuthState {
    * may name stay. Not for an answer about somebody else, who signed in in
    * another tab of this browser: nothing is written then, because `persist`
    * writes what this tab holds with every `set`, one that changes nothing too,
-   * and that browser's storage is the other person's by now.
+   * and the mark in that browser's storage is of the other sign-in by now.
    */
-  belongsNow: (me: {
-    readonly userId: string;
-    readonly tenantId?: string;
-    readonly role?: string;
-    readonly operator?: boolean;
-    readonly tenants: readonly unknown[];
-  }) => void;
+  belongsNow: (me: MeOfASignIn) => void;
+  /**
+   * What `GET /api/me` says of the sign-in that `mark` stands for: on a page
+   * loaded again, which knew nobody, or where the same person signed in again
+   * in another tab. No new sign-in either, so the mark stays the one the other
+   * tabs know.
+   */
+  itIs: (me: MeOfASignIn, mark: string) => void;
   logout: () => void;
 }
 
@@ -66,10 +85,14 @@ interface AuthState {
  * T2; an outside, read-only check of 2026-12-22, RSK-02). This store kept the
  * token, and wrote it to `localStorage` twice: as `auth_token`, and inside
  * `auth-storage`, where any script in the page could read it. The API keeps it
- * in a cookie no script reads (`startSession`); what is kept here is whether
- * somebody is signed in, and the hints `/api/me` gave. A browser that signed
- * in before this release still holds the old keys: they are removed when this
- * module loads, and the persisted state drops its token (version 1).
+ * in a cookie no script reads (`startSession`). A browser that signed in before
+ * that release still holds the old key: it is removed when this module loads.
+ *
+ * AND WHAT IS KEPT NAMES NOBODY (workplan 0189 T18, F31; the owner, 2026-12-29:
+ * keep less). The person, their role and their organisation stood in
+ * `auth-storage` until somebody signed out, on a computer a family may share.
+ * They are this page's own now, and go with it. The storage has the sign-in's
+ * mark alone, and a page loaded again asks the server who that is.
  */
 const LEGACY_TOKEN_KEY = 'auth_token';
 try {
@@ -78,11 +101,13 @@ try {
   // A browser that refuses storage holds no old token either.
 }
 
-type Kept = Pick<AuthState, 'isAuthenticated' | 'user' | 'tenantId' | 'operator' | 'tenantCount'>;
+/** What outlives the page. `scripts/the-privacy-text-names-the-sign-in-cookie.unit.test.ts` holds it to this. */
+type Kept = Pick<AuthState, 'signIn'>;
 
 export const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
+      signIn: null,
       isAuthenticated: false,
       user: null,
       tenantId: null,
@@ -93,7 +118,7 @@ export const useAuthStore = create<AuthState>()(
         // and so are the unreadable answers numbered in it (0145).
         forgetRecentErrors();
         forgetUnreadableAnswers();
-        set({ isAuthenticated: true, user, tenantId, operator, tenantCount });
+        set({ signIn: drawMark(), isAuthenticated: true, user, tenantId, operator, tenantCount });
       },
       belongsNow: (me) => {
         const was = get();
@@ -107,10 +132,23 @@ export const useAuthStore = create<AuthState>()(
           role === was.user.role;
         if (!same) set({ ...now, user: { ...was.user, role } });
       },
+      itIs: (me, mark) => {
+        const email = me.email ?? me.userId;
+        set({
+          signIn: mark,
+          isAuthenticated: true,
+          // As the pages that sign somebody in fill it (`AuthCallback.tsx`).
+          user: { id: me.userId, email, name: email.split('@')[0] ?? email, role: me.role ?? '' },
+          tenantId: me.tenantId ?? '',
+          operator: me.operator === true,
+          tenantCount: me.tenants.length,
+        });
+      },
       logout: () => {
         forgetRecentErrors();
         forgetUnreadableAnswers();
         set({
+          signIn: null,
           isAuthenticated: false,
           user: null,
           tenantId: null,
@@ -121,20 +159,15 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: KEPT_SIGN_IN,
-      // What is kept, named: never a token.
-      partialize: (state): Kept => ({
-        isAuthenticated: state.isAuthenticated,
-        user: state.user,
-        tenantId: state.tenantId,
-        operator: state.operator,
-        tenantCount: state.tenantCount,
+      // What is kept, named: never a token, and nobody.
+      partialize: (state): Kept => ({ signIn: state.signIn }),
+      // Version 0 kept the token too, and both it and version 1 the person. Of
+      // either, only that somebody was signed in is read back, and what stood
+      // there is written over at once.
+      version: 2,
+      migrate: (persisted): Kept => ({
+        signIn: (persisted as { isAuthenticated?: unknown } | null)?.isAuthenticated === true ? drawMark() : null,
       }),
-      // Version 0 kept the token too; what it kept is read back without it.
-      version: 1,
-      migrate: (persisted): Kept => {
-        const { token: _dropped, ...kept } = (persisted ?? {}) as Kept & { token?: unknown };
-        return kept;
-      },
     }
   )
 );

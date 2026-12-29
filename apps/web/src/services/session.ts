@@ -140,6 +140,8 @@ export function signOutAddress(): string {
 export async function fetchMe(): Promise<Me> {
   // `signInClient`, NOT `apiClient`: a 401 has to reach AuthCallback so it can
   // say why, rather than send the page to /login first. The cookie goes by itself.
+  // And it names no page's person, so it is also how a page asks who this browser
+  // is signed in as, whoever that is (`WhoIsSignedIn.tsx`, `SomebodyElse.tsx`).
   const response = await signInClient.get<Me>('/me');
   return response.data;
 }
