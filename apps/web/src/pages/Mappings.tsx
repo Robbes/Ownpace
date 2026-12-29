@@ -63,7 +63,7 @@ import { useT, useFormatters, useLocale, type StringKey } from '../i18n/index.ts
 import type { Locale } from '../i18n/strings.ts';
 import { Hint } from '../components/Hint.tsx';
 import PaleBecause from '../components/PaleBecause.tsx';
-import { waitingOn, whereItWaits } from '../services/needs-you.ts';
+import { addedUp, canWait, waitingOn, whereItWaits } from '../services/needs-you.ts';
 
 
 /** The names on one side of a person's migrations, once each, in the order met. */
@@ -251,15 +251,8 @@ const Mappings: React.FC = () => {
   const grouped = new Set(cards.flatMap((c) => c.migrations.map((m) => m.id)));
   const withNobody = allMappings.filter((m) => !grouped.has(m.id));
 
-  const needsOf = (migrations: readonly MappingListItem[]): number | undefined => {
-    let total = 0;
-    for (const m of migrations) {
-      const n = waitingOn(attentionById.get(m.id), attentionRead);
-      if (n === undefined) return undefined;
-      total += n;
-    }
-    return total;
-  };
+  const needsOf = (migrations: readonly MappingListItem[], count = waitingOn): number | undefined =>
+    addedUp(migrations.map((m) => attentionById.get(m.id)), attentionRead, count);
 
   const namedPeople = people.filter((p) => !p.implicit);
   const canAddPeople = !people.some((p) => p.implicit);
@@ -512,6 +505,7 @@ const Mappings: React.FC = () => {
             // that holds them back is a sign-in that ended (workplan 0189 T2).
             const stage = leastAdvancedChip(migrations.flatMap((m) => lineChips(m, linesOf(m))));
             const needs = needsOf(migrations);
+            const wait = needsOf(migrations, canWait) ?? 0;
             const from = providerNames(migrations, 'sourceType', locale);
             const to = providerNames(migrations, 'targetType', locale);
             const headingId = `person-${person.id}`;
@@ -547,6 +541,17 @@ const Mappings: React.FC = () => {
                     </Link>
                   ) : null}
                 </div>
+                {/* What stops nothing, apart from the number and quieter (workplan 0189 T18). */}
+                {wait > 0 && (
+                  <p className="mt-1 text-sm">
+                    <Link
+                      to={person.implicit ? '/decisions' : `/people/${encodeURIComponent(person.id)}#before-you-switch`}
+                      className="text-gray-600 underline underline-offset-2 hover:text-gray-900"
+                    >
+                      {wait === 1 ? t('people.canWait.one') : t('people.canWait.many', { n: wait })} →
+                    </Link>
+                  </p>
+                )}
                 {from.length > 0 && to.length > 0 && (
                   <p className="mt-1 text-sm text-gray-600">{t('people.fromTo', { from: list(from), to: list(to) })}</p>
                 )}

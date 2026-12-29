@@ -164,6 +164,9 @@ export const en = {
   'nav.help': 'Help',
   'nav.needsYou.count.one': '1 waiting on you',
   'nav.needsYou.count.many': '{n} waiting on you',
+  // Under the entry, in small grey words: what stops nothing (0189 T18).
+  'nav.canWait.one': '1 can wait',
+  'nav.canWait.many': '{n} can wait',
 } as const;
 
 export const nl: Record<keyof typeof en, string> = {
@@ -251,4 +254,6 @@ export const nl: Record<keyof typeof en, string> = {
   'nav.help': 'Hulp',
   'nav.needsYou.count.one': '1 wacht op u',
   'nav.needsYou.count.many': '{n} wachten op u',
+  'nav.canWait.one': '1 kan wachten',
+  'nav.canWait.many': '{n} kunnen wachten',
 };

@@ -98,6 +98,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   green once the check had passed, though nothing was read back, and its button starts a job of
   hours. It says *Optional* in grey now, with *Not needed to switch. Takes hours.* It is *Done*
   once a read-back has finished.
+- **The number beside *Needs you* counts only what stops, or what waits for your answer** (0189
+  T18). It also counted deleted and moved items, which stop nothing, so it grew whenever
+  somebody tidied their mailbox. Those are said beside it in small grey words now: *3 can wait*
+  in the menu, and *3 deleted or moved items can wait* on Migrations and on a person's page,
+  with the way to them. In the steps before a switch, Deletions and Moves say *Can wait* where
+  they said *Needs you*.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

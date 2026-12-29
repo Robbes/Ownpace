@@ -7,14 +7,21 @@
  * same things, so the menu's number is what the cards say added up, plus
  * what belongs to no card:
  *
- * - a migration's failures, deletions and moves waiting, and each data type
- *   whose grace period ended while nobody chose;
+ * - a migration's failures, which hold Finish back until somebody decides, and
+ *   each data type whose grace period ended while nobody chose, which is no
+ *   longer copied;
  * - a migration that failed until somebody acts (2026-12-23), as one thing: a
  *   sign-in that ended stops every data type, and is one button to press;
  * - the organisation's own decisions about a new mailbox, which belong to no
  *   migration. The read hangs them on the first migration that reports, or
  *   on the organisation's line when none does, so no card claims them and
  *   the menu counts them wherever they ride.
+ *
+ * NOT ITS DELETIONS AND MOVES (workplan 0189 T18, small finding d; the owner's
+ * yes, 2026-12-29). Nothing stops for them: the copying goes on, and Finish
+ * does not ask about them. They were in the number, so it grew whenever
+ * somebody tidied their mailbox, and a number that does that gets ignored.
+ * `canWait` counts them apart, for the quieter words beside the number.
  *
  * Not *Ready to switch*, which a card says in its stage, and not the sharing
  * checklist, which is worked after finishing and blocks nothing.
@@ -28,13 +35,39 @@
 import type { MappingAttention, TenantAttention } from '@openmig/shared';
 
 /** What waits on a person about one of their migrations. Undefined when it could not be counted. */
-export function waitingOn(a: MappingAttention | undefined, attentionRead: boolean): number | undefined {
+export const waitingOn: Count = (a, attentionRead) =>
+  counted(a, attentionRead, (m) => m.failuresWaiting + (m.graceEnded?.length ?? 0) + (hasStopped(m) ? 1 : 0));
+
+/** What somebody may look at when it suits them: nothing stops for it. Undefined when it could not be counted. */
+export const canWait: Count = (a, attentionRead) => counted(a, attentionRead, (m) => m.deletionsWaiting + m.movesWaiting);
+
+/** One of the two counts of one migration; undefined when it could not be taken. */
+type Count = (a: MappingAttention | undefined, attentionRead: boolean) => number | undefined;
+
+function counted(
+  a: MappingAttention | undefined,
+  attentionRead: boolean,
+  of: (m: MappingAttention) => number,
+): number | undefined {
   if (!attentionRead) return undefined;
   if (!a || a.finished === true) return 0;
   if ((a.blindSpots?.length ?? 0) > 0) return undefined;
-  return (
-    a.failuresWaiting + a.deletionsWaiting + a.movesWaiting + (a.graceEnded?.length ?? 0) + (hasStopped(a) ? 1 : 0)
-  );
+  return of(a);
+}
+
+/** One of the two counts, over a person's migrations. Undefined when any of it could not be counted. */
+export function addedUp(
+  attention: ReadonlyArray<MappingAttention | undefined>,
+  attentionRead: boolean,
+  count: Count,
+): number | undefined {
+  let total = 0;
+  for (const a of attention) {
+    const n = count(a, attentionRead);
+    if (n === undefined) return undefined;
+    total += n;
+  }
+  return total;
 }
 
 /** Whether a data type of it failed until somebody acts (`failing`, by the server's own rule). */
@@ -55,11 +88,12 @@ export function needsYouTotal(attention: {
   readonly tenant?: TenantAttention;
 }): number | undefined {
   if ((attention.tenant?.blindSpots?.length ?? 0) > 0) return undefined;
-  let total = attention.tenant?.pendingDecisions ?? 0;
-  for (const m of attention.mappings) {
-    const n = waitingOn(m, true);
-    if (n === undefined) return undefined;
-    total += n + m.pendingDecisions;
-  }
-  return total;
+  const total = addedUp(attention.mappings, true, waitingOn);
+  if (total === undefined) return undefined;
+  return attention.mappings.reduce((sum, m) => sum + m.pendingDecisions, total + (attention.tenant?.pendingDecisions ?? 0));
+}
+
+/** Everything that can wait, for the quieter words under the menu's entry. Undefined as above. */
+export function canWaitTotal(attention: { readonly mappings: readonly MappingAttention[] }): number | undefined {
+  return addedUp(attention.mappings, true, canWait);
 }

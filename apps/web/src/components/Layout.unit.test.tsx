@@ -12,7 +12,8 @@
 import { render, screen, within, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
+import { LocaleProvider } from '../i18n/index.tsx';
 
 const { editionFlag, authState } = vi.hoisted(() => ({
   editionFlag: { selfhost: false },
@@ -89,13 +90,15 @@ const renderLayout = (path = '/') =>
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/" element={<Layout />}>
-            <Route path="*" element={<div>page-body</div>} />
-          </Route>
-        </Routes>
-      </MemoryRouter>
+      <LocaleProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/" element={<Layout />}>
+              <Route path="*" element={<div>page-body</div>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </LocaleProvider>
     </QueryClientProvider>,
   );
 
@@ -835,19 +838,19 @@ describe('the count beside Needs you', () => {
         // Two failures and a grace period nobody chose; and the organisation's
         // decision riding on the first migration that reported.
         quiet('m1', { failuresWaiting: 2, graceEnded: ['email'], pendingDecisions: 1 }),
-        // Neither Ready to switch nor the sharing checklist is counted.
+        // Neither a move, nor Ready to switch, nor the sharing checklist is counted.
         quiet('m2', { movesWaiting: 1, readyForCutover: true, sharingOpen: 3 }),
       ],
     });
     renderLayout('/mappings');
 
-    await vi.waitFor(() => expect(needsYou()).toHaveAccessibleDescription('5 waiting on you'));
+    await vi.waitFor(() => expect(needsYou()).toHaveAccessibleDescription('4 waiting on you 1 deleted or moved item can wait'));
     expect(needsYou().textContent?.trim()).toBe('Needs you');
   });
 
   it('counts a migration that failed until somebody acts as one thing, however many data types it is (2026-12-23)', async () => {
     attentionFetch.mockResolvedValue({
-      mappings: [quiet('m1', { failing: ['email', 'calendar', 'contact'] }), quiet('m2', { movesWaiting: 1 })],
+      mappings: [quiet('m1', { failing: ['email', 'calendar', 'contact'] }), quiet('m2', { failuresWaiting: 1 })],
     });
     renderLayout('/mappings');
     await vi.waitFor(() => expect(needsYou()).toHaveAccessibleDescription('2 waiting on you'));
@@ -857,6 +860,41 @@ describe('the count beside Needs you', () => {
     attentionFetch.mockResolvedValue({ mappings: [], tenant: { pendingDecisions: 1 } });
     renderLayout('/mappings');
     await vi.waitFor(() => expect(needsYou()).toHaveAccessibleDescription('1 waiting on you'));
+  });
+
+  /**
+   * SMALL FINDING D OF WORKPLAN 0189 (T18). A deletion and a move stop nothing,
+   * so they give the menu no number. They are said under the entry in small
+   * grey words, and a screen reader hears what they are.
+   */
+  it.each([
+    ['en', 'Needs you', { deletionsWaiting: 2, movesWaiting: 1 }, '3 can wait', '3 deleted or moved items can wait'],
+    ['nl', 'Wacht op u', { deletionsWaiting: 2, movesWaiting: 1 }, '3 kunnen wachten', '3 verwijderde of verplaatste items kunnen wachten'],
+    ['en', 'Needs you', { movesWaiting: 1 }, '1 can wait', '1 deleted or moved item can wait'],
+    ['nl', 'Wacht op u', { movesWaiting: 1 }, '1 kan wachten', '1 verwijderd of verplaatst item kan wachten'],
+  ] as const)('gives what stops nothing no number, and says it quietly (%s, %s, %o)', async (locale, name, waiting, short, full) => {
+    window.localStorage.setItem('ownpace.locale', locale);
+    onTestFinished(() => window.localStorage.removeItem('ownpace.locale'));
+    attentionFetch.mockResolvedValue({ mappings: [quiet('m1', waiting)] });
+    renderLayout('/mappings');
+    const link = await screen.findByRole('link', { name });
+    await vi.waitFor(() => expect(link).toHaveAccessibleDescription(full));
+    expect(link).toHaveAttribute('href', '/decisions');
+    expect(document.getElementById('nav-needs-you-count')).toBeNull();
+    const said = screen.getByText(short);
+    expect(said).toBeInTheDocument();
+    expect(document.getElementById('nav-can-wait')!.className).not.toMatch(/amber|red|blue/);
+  });
+
+  it('says both in Dutch, the number first', async () => {
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    onTestFinished(() => window.localStorage.removeItem('ownpace.locale'));
+    attentionFetch.mockResolvedValue({ mappings: [quiet('m1', { failuresWaiting: 2, deletionsWaiting: 4 })] });
+    renderLayout('/mappings');
+    const link = await screen.findByRole('link', { name: 'Wacht op u' });
+    await vi.waitFor(() =>
+      expect(link).toHaveAccessibleDescription('2 wachten op u 4 verwijderde of verplaatste items kunnen wachten'),
+    );
   });
 
   it('shows nothing when nothing waits', async () => {
