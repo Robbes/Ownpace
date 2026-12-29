@@ -56,7 +56,7 @@
 
 import { and, asc, eq } from 'drizzle-orm';
 import type { PgDatabase } from '@openmig/ledger/db';
-import type { PauseReason, TenantId } from '@openmig/shared';
+import { BYTES_PER_GB, gbOf, type PauseReason, type TenantId } from '@openmig/shared';
 import { PgBytesMovedStore } from './bytes-moved.ts';
 import { readStandingRoom, type Room } from './ceiling-override.ts';
 import { dataAllowance } from './schema-managed.ts';
@@ -71,7 +71,7 @@ import { MANAGED_TIERS, paidTierIdOfRecord, type ManagedTier, type PaidTierId } 
 export interface AllowanceGrant {
   readonly kind: 'tier' | 'top_up';
   readonly tierId: PaidTierId;
-  /** The band this yes adds, in decimal GB (1 TB = 1000 GB, the table's unit). */
+  /** The band this yes adds, in GB of 1,024 MB (the table's unit, `gb.ts`). */
   readonly bandGb: number;
 }
 
@@ -85,13 +85,13 @@ export interface Allowance {
    */
   readonly paths: number;
   /**
-   * The data ceiling in decimal GB: the tier's band, or the operator's room
+   * The data ceiling in GB of 1,024 MB: the tier's band, or the operator's room
    * while it stands and is more, plus every band bought.
    */
   readonly ceilingGb: number;
   /** How many top-up bands were bought. */
   readonly topUps: number;
-  /** What the bands bought add, in decimal GB. */
+  /** What the bands bought add, in GB of 1,024 MB. */
   readonly topUpGb: number;
   /** The operator's room past the tier, while it stands (managed 0069); null for none. */
   readonly room: Room | null;
@@ -182,7 +182,7 @@ export interface TopUpOffer {
 
 export interface Ceiling {
   readonly allowance: Allowance;
-  /** Cumulative first-copy data, in decimal GB (`bytes_moved`). */
+  /** Cumulative first-copy data, in GB of 1,024 MB (`bytes_moved`). */
   readonly gbMoved: number;
   /** `gbMoved` over the ceiling: 1 or more at the ceiling. */
   readonly share: number;
@@ -324,9 +324,6 @@ export function holdsAtCeiling(stage: string | undefined): boolean {
   return stage?.trim().toLowerCase() !== 'alpha';
 }
 
-/** Decimal, like the published table: the meter counts bytes, the table GB. */
-const BYTES_PER_GB = 1_000_000_000;
-
 /**
  * The question a pass asks before each new first copy (the hold, workplan 0109
  * T6): is the meter, with what this pass has copied so far, still below the
@@ -372,7 +369,7 @@ export function ceilingHoldReason(ceiling: Ceiling, held: number): PauseReason {
 export async function readCeiling(db: PgDatabase, tenantId: TenantId, now: Date = new Date()): Promise<Ceiling> {
   const allowance = await readAllowance(db, tenantId, now);
   const bytes = await new PgBytesMovedStore(db).counted(tenantId);
-  return ceilingOf(allowance, Number(bytes) / BYTES_PER_GB);
+  return ceilingOf(allowance, gbOf(bytes));
 }
 
 /**

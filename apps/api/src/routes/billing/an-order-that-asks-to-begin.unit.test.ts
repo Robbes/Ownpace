@@ -33,6 +33,8 @@ const NOT_ASKED = '01117e00-e29b-41d4-a716-446655440002';
 const BUSINESS = '01117e00-e29b-41d4-a716-446655440003';
 const PICKS = '01117e00-e29b-41d4-a716-446655440004';
 const STARTS = '01117e00-e29b-41d4-a716-446655440005';
+/** On Medium, and buys another band of it. */
+const BAND = '01117e00-e29b-41d4-a716-446655440009';
 
 let driver: LedgerDriver;
 let current = CONSUMER;
@@ -103,6 +105,12 @@ beforeAll(async () => {
   await organisation(BUSINESS, 'Jansen Advies BV', 'business', 'en');
   await organisation(PICKS, 'Bakker thuis', 'consumer', 'en');
   await organisation(STARTS, 'Visser thuis', 'consumer', 'en');
+  await organisation(BAND, 'Mulder thuis', 'consumer', 'nl');
+  await owner(
+    `INSERT INTO data_allowance (tenant_id, kind, tier_id, band_gb, price_eur, consented_by)
+     VALUES ($1, 'tier', 'medium', $2, $3, 'the-owner')`,
+    [BAND, MANAGED_TIERS.find((t) => t.id === 'medium')!.dataGb, MEDIUM],
+  );
 }, 120_000);
 
 afterAll(async () => {
@@ -207,6 +215,23 @@ describe('the order buttons ask to begin, without a tick box', () => {
     expect(await yeses(STARTS)).toEqual([{ axis: 'paths', began_on_request: true }]);
     expect(told).toHaveLength(1);
     expect(said.mock.calls.flat().join(' ')).toContain('its confirmation was not sent (failed)');
+  });
+
+  it('says a band bought as the plan’s own size is said: 1,5 TB, and never a count of GB', async () => {
+    // The owner, 2026-12-29: *"use the same: 1,024 MB is 1 GB"*. Medium's 1.5
+    // TB is 1,536 GB by that rule, and the mail wrote the band as its number
+    // of GB: *1536 GB*, under a Billing page that says *1,5 TB*.
+    current = BAND;
+    const res = await request(app)
+      .post('/api/billing/ceiling/yes')
+      .send({ choice: 'top_up', tierId: 'medium', priceEur: MEDIUM, beginNow: true });
+
+    expect(res.status).toBe(200);
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatchObject({
+      locale: 'nl',
+      event: { kind: 'order_confirmed', order: { kind: 'top_up', band: '1,5 TB' } },
+    });
   });
 
   it('takes nothing but true for beginNow', async () => {

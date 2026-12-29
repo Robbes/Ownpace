@@ -45,6 +45,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   down the page. Each order button now says *The price includes VAT*, under the sentence that
   names the money. And two notes about your data limit said a plan's English name on a Dutch
   screen. They say *Klein*, *Middel* and *Groot* now.
+- **One unit for a size: 1,024 MB is 1 GB** (0189, small finding q; ADR-0014). Sizes on a screen
+  counted 1,024 MB to a GB, and the plans, the data limit and the invoice counted 1,000. So one
+  mailbox read 3.2 GB on one line and 3.4 GB on the next. Everything counts by 1,024 now. A
+  plan's words are the same, 150 GB, 500 GB, 1.5 TB and 6 TB, and each of those GB holds a
+  little more than it did. Gmail's daily limit is the same number of bytes and reads 2.3 GB a
+  day, where it read 2.5. For the operator, `ceilings` reads `15TB` as 15,360 GB.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

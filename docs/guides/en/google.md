@@ -98,7 +98,7 @@ The exported file lands under the document's name **plus the extension of whatev
 
 Connecting a Google account for the first time? Then read [What you need](#before) first.
 
-**A large mailbox takes days.** Google lets a Gmail mailbox be read at up to 2.5 GB a day. This service keeps copying until all of it is in, and your old account works as usual meanwhile.
+**A large mailbox takes days.** Google lets a Gmail mailbox be read at up to 2.3 GB a day. This service keeps copying until all of it is in, and your old account works as usual meanwhile.
 
 **The scope is `https://mail.google.com/`, and there is no narrower choice.** Ownpace reads Gmail over IMAP (XOAUTH2 at `imap.gmail.com:993`), and that is the only scope Google's IMAP endpoint accepts — the granular `gmail.readonly` scopes belong to the REST API and are refused at the IMAP door. The scope reads as full mail access; this service never writes through it (the connection to the old account has no write path, and a migration never goes to Gmail), but unlike Drive's `drive.readonly` that is a property of this service, not one Google enforces. It is stated here because pretending otherwise is a lie an audit finds in a minute.
 

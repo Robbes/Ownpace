@@ -120,7 +120,8 @@ const businessPartyFixture = {
  * — the formatter's own unit, so the screen forwards it untouched.
  */
 // ADR-0014's table as it stands (the four plans of the owner's decision of 2026-11-24).
-const MEDIUM = { id: 'medium' as const, name: 'Medium', paths: 60, dataGb: 1500, monthlyCents: 1200, annualCents: 7200 };
+// 1.5 TB is 1,536 GB: a TB is 1,024 of them (the owner, 2026-12-29).
+const MEDIUM = { id: 'medium' as const, name: 'Medium', paths: 60, dataGb: 1536, monthlyCents: 1200, annualCents: 7200 };
 const FREE = { id: 'free' as const, name: 'Free', paths: 12, dataGb: 150, monthlyCents: 0, annualCents: 0 };
 
 const usageFixture = {
@@ -139,7 +140,7 @@ const usageFixture = {
   period: '2026-08',
   // Agreed to Medium: the month bills what it used.
   billed: { tier: MEDIUM, beyond: [] as Array<'bands' | 'room' | 'paths' | 'data'> },
-  ceilingGb: 1500,
+  ceilingGb: 1536,
   topUps: 0,
   gbMovedInTheAlpha: 0,
   holds: true,
@@ -178,7 +179,7 @@ const UNDER_THE_CEILING = {
 /** The highest tier billed, Large since the owner's decision of 2026-11-24: nothing above it to pick (0157 T6). */
 const NOTHING_TO_PICK = {
   holds: true,
-  billed: { id: 'large' as const, name: 'Large', paths: 120, dataGb: 6000, monthlyEur: 40, annualEur: 240 },
+  billed: { id: 'large' as const, name: 'Large', paths: 120, dataGb: 6144, monthlyEur: 40, annualEur: 240 },
   picked: { now: null, next: null, nextFrom: '2026-11-01T00:00:00.000Z' },
   raise: [],
   lower: [],
@@ -609,7 +610,7 @@ describe('a VAT number that was actually checked (0111 T2)', () => {
  */
 describe('what this month bills', () => {
   const SMALL = { id: 'small' as const, name: 'Small', paths: 24, dataGb: 500, monthlyCents: 500, annualCents: 3000 };
-  const LARGE = { id: 'large' as const, name: 'Large', paths: 120, dataGb: 6000, monthlyCents: 4000, annualCents: 24000 };
+  const LARGE = { id: 'large' as const, name: 'Large', paths: 120, dataGb: 6144, monthlyCents: 4000, annualCents: 24000 };
 
   it('names the tier a band keeps, not the one the data measures, and says why', async () => {
     usageMock.mockResolvedValue({
@@ -628,7 +629,8 @@ describe('what this month bills', () => {
     expect(screen.getByText(/per month/).textContent).toContain('5.00');
     // One band is said as one (0189 T18, r): it read *1 extra band(s)*.
     expect(screen.getByText('That includes 1 extra band bought, so Small still covers it.')).toBeInTheDocument();
-    expect(screen.getByText('800 GB of 1 TB')).toBeInTheDocument();
+    // Small's 500 GB and one band of it: a thousand GB, which is not yet a TB.
+    expect(screen.getByText('800 GB of 1,000 GB')).toBeInTheDocument();
   });
 
   it('says when the room set past the plan covers what was used, in English and Dutch (0180 T4)', async () => {
@@ -636,9 +638,9 @@ describe('what this month bills', () => {
       ...usageFixture,
       tier: null,
       decidedBy: 'paths' as const,
-      evidence: { peakPaths: 40, peakAt: '2026-08-12', gbMoved: 9000 },
+      evidence: { peakPaths: 40, peakAt: '2026-08-12', gbMoved: 9 * 1024 },
       billed: { tier: LARGE, beyond: ['room' as const] },
-      ceilingGb: 15000,
+      ceilingGb: 15 * 1024,
     };
     usageMock.mockResolvedValue(PAST_LARGE);
     renderBilling();
@@ -925,8 +927,9 @@ describe('the price on the screen is the published price (0121 T4)', () => {
   it('says the size in MB below a GB, and counts what the alpha moved in all the data', async () => {
     usageMock.mockResolvedValue({
       ...usageFixture,
-      evidence: { ...usageFixture.evidence, gbMoved: 0.0004 },
-      gbMovedInTheAlpha: 0.012,
+      // A GB is 1,024 MB (the owner, 2026-12-29).
+      evidence: { ...usageFixture.evidence, gbMoved: 0.4 / 1024 },
+      gbMovedInTheAlpha: 12 / 1024,
     });
     renderBilling();
 

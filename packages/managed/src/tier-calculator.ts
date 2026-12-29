@@ -40,11 +40,15 @@
  */
 
 import type { PgDatabase } from '@openmig/ledger/db';
-import type { NotificationLocale, TenantId } from '@openmig/shared';
+import { GB_PER_TB as STEP_TO_TB, gbOf, type NotificationLocale, type TenantId } from '@openmig/shared';
 import { PgOccupancyPeakStore } from './occupancy-peak.ts';
 import { PgBytesMovedStore } from './bytes-moved.ts';
 
-export const GB_PER_TB = 1000;
+/**
+ * A TB in GB: 1,024, as every size is counted since the owner's decision of
+ * 2026-12-29 (`@openmig/shared`, `gb.ts`). Until then the table was decimal.
+ */
+export const GB_PER_TB = STEP_TO_TB;
 
 /** The four plans' ids (the owner decided on 2026-11-24: Free, Small, Medium and Large). */
 export type TierId = 'free' | 'small' | 'medium' | 'large';
@@ -64,7 +68,7 @@ export interface ManagedTier {
   readonly name: string;
   /** Migrations at the same time this tier fits. */
   readonly paths: number;
-  /** Cumulative data ceiling, in GB (decimal — 1 TB = 1000 GB, the site's convention). */
+  /** Cumulative data ceiling, in GB. A GB is 1,024 MB and a TB 1,024 GB (`gb.ts`, the owner, 2026-12-29). */
   readonly dataGb: number;
   /** Per month, in euro CENTS (VAT included). There is no setup fee (ADR-0014, 2026-10-03). */
   readonly monthlyCents: number;
@@ -189,7 +193,7 @@ export interface TierEvidence {
   readonly peakPaths: number;
   /** When the peak was set — "6 paths at the same time on 12 August". */
   readonly peakAt?: string;
-  /** Cumulative first-copy data, in decimal GB. */
+  /** Cumulative first-copy data, in GB of 1,024 MB (`gb.ts`). */
   readonly gbMoved: number;
 }
 
@@ -249,9 +253,8 @@ export async function currentTier(db: PgDatabase, tenantId: TenantId): Promise<T
   const peak = await peaks.forMonth(tenantId, now);
   // What counts: the alpha's data does not (managed 0040).
   const bytes = await new PgBytesMovedStore(db).counted(tenantId);
-  // Decimal GB, matching the published table's unit; Number is exact far past
-  // any ceiling in it (2^53 bytes ≈ 9 million TB).
-  const gbMoved = Number(bytes) / 1e9;
+  // In the one unit every size has (`gbOf`): a GB is 1,024 MB.
+  const gbMoved = gbOf(bytes);
   const peakPaths = peak?.peakPaths ?? 0;
   return {
     ...tierAMonthUsed(peakPaths, gbMoved),

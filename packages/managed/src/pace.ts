@@ -36,7 +36,7 @@
 
 import type { PgDatabase } from '@openmig/ledger/db';
 import { PgPathLifecycleStore } from '@openmig/ledger';
-import type { TenantId } from '@openmig/shared';
+import { gbOf, type TenantId } from '@openmig/shared';
 import { allowanceOf, holdsAtCeiling, PgDataAllowanceStore, type Allowance } from './data-ceiling.ts';
 import { billedTierOf, tierAPathBringsBack, type BilledTier } from './billed-tier.ts';
 import { PgBytesMovedStore } from './bytes-moved.ts';
@@ -56,9 +56,6 @@ export function leastMinutesBetweenPasses(billed: ManagedTier, stage: string | u
   if (!holdsAtCeiling(stage)) return 0;
   return billed.id === 'free' ? FREE_PASS_EVERY_MINUTES : 0;
 }
-
-/** Decimal GB, the tier table's unit, as every reader of the meter divides it. */
-const BYTES_PER_GB = 1e9;
 
 /** What this month bills an organisation, with the agreement and the picks it was read from. */
 export interface BilledNow {
@@ -99,7 +96,7 @@ export async function readBilledNow(db: PgDatabase, tenantId: TenantId, now: Dat
   const peak = await new PgOccupancyPeakStore(db).forMonth(tenantId, now);
   const pathsNow = await new PgPathLifecycleStore(db).slotsHeld(tenantId);
   // What counts toward the tier: the alpha's data does not (managed 0040).
-  const gb = Number(await new PgBytesMovedStore(db).counted(tenantId)) / BYTES_PER_GB;
+  const gb = gbOf(await new PgBytesMovedStore(db).counted(tenantId));
   const measured = observedTier(peak?.peakPaths ?? 0, pathsNow, gb);
   const allowance = allowanceOf(grants);
   const floor = pickedFloorOf(picks, now);

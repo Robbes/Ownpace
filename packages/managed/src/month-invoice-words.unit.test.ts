@@ -67,27 +67,32 @@ describe("the line's words, as decision 8 took them", () => {
 });
 
 describe('the amount moved, never on or under the line it crossed', () => {
+  // A TB is 1,024 GB and Medium's ceiling 1,536 GB, as every size is counted
+  // (the owner, 2026-12-29: *"use the same: 1,024 MB is 1 GB"*; `gb.ts`).
   it('is tenths of a TB from 1 TB, without a trailing zero', () => {
-    expect(dataAmount(1_640, 'nl', 1_500)).toBe('1,6 TB');
-    expect(dataAmount(5_960, 'en', 1_500)).toBe('6 TB');
-    expect(dataAmount(12_345, 'nl', 6_000)).toBe('12,3 TB');
+    expect(dataAmount(1_640, 'nl', 1_536)).toBe('1,6 TB');
+    expect(dataAmount(6_100, 'en', 1_536)).toBe('6 TB');
+    expect(dataAmount(12_600, 'nl', 6_144)).toBe('12,3 TB');
   });
 
   it('is whole GB under 1 TB, with the language’s separators', () => {
     expect(dataAmount(640.4, 'nl', 500)).toBe('640 GB');
     expect(dataAmount(999.4, 'en', 500)).toBe('999 GB');
-    expect(dataAmount(999.6, 'en', 500)).toBe('1 TB');
+    // A thousand GB is not yet a TB: 1,024 are.
+    expect(dataAmount(1_000, 'en', 500)).toBe('1,000 GB');
+    expect(dataAmount(1_023.4, 'nl', 500)).toBe('1.023 GB');
+    expect(dataAmount(1_023.6, 'en', 500)).toBe('1 TB');
   });
 
   it('turns to GB where tenths of a TB would read as the ceiling below', () => {
-    // 1.52 TB on Large: "1,5 TB" would say it fits Medium.
-    expect(dataAmount(1_520, 'nl', 1_500)).toBe('1.520 GB');
-    expect(dataAmount(1_520, 'en', 1_500)).toBe('1,520 GB');
+    // A little over 1.5 TB on Large: "1,5 TB" would say it fits Medium.
+    expect(dataAmount(1_560, 'nl', 1_536)).toBe('1.560 GB');
+    expect(dataAmount(1_560, 'en', 1_536)).toBe('1,560 GB');
   });
 
   it('rounds up at the line itself, and only there', () => {
     expect(dataAmount(150.4, 'nl', 150)).toBe('151 GB');
-    expect(dataAmount(1_500.3, 'en', 1_500)).toBe('1,501 GB');
+    expect(dataAmount(1_536.3, 'en', 1_536)).toBe('1,537 GB');
     expect(dataAmount(150.6, 'nl', 150)).toBe('151 GB');
     expect(dataAmount(320.2, 'nl', 150)).toBe('320 GB');
   });

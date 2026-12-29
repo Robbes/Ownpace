@@ -55,7 +55,8 @@ const ON_SMALL: Ceiling = {
   breakEven: { extraOnceEur: 5, savedMonthlyEur: 7, paysBackInDays: 22 },
 };
 
-const GB = 1_000_000_000;
+/** A GB as every size is counted: 1,024 MB (the owner, 2026-12-29). */
+const GB = 1024 ** 3;
 
 function renderNote(bytes: number) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

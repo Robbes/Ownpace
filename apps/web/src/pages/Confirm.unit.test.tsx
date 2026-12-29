@@ -328,7 +328,7 @@ describe('how long, before the start', () => {
     fetchAllDiscovery.mockResolvedValue({ 'acme-mail': [{ ...discovery['acme-mail'][0], bytes: 6e9 }] });
     renderScreen();
     expect(
-      await screen.findByText('About 2 to 3 days, because Google lets a mailbox download 2.5 GB a day.'),
+      await screen.findByText('About 2 to 3 days, because Google lets a mailbox download 2.3 GB a day.'),
     ).toBeInTheDocument();
   });
 

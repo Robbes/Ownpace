@@ -112,6 +112,7 @@ import {
   logEventPattern,
   parseLogFilters,
   readTestMarker,
+  gbOf,
   type LogFilters,
 } from '@openmig/shared';
 import { authenticateSubject, getDbPool } from '../middleware/auth.ts';
@@ -249,7 +250,7 @@ function usageForScreen(row: Row | undefined) {
     return known && holdsASlot(state as PathState, stopped !== undefined) ? n + Number(count) : n;
   }, 0);
   const recordedPeak = row?.peak_paths == null ? 0 : Number(row.peak_paths);
-  const gbMoved = Number(row?.bytes_moved ?? 0) / 1e9;
+  const gbMoved = gbOf(Number(row?.bytes_moved ?? 0));
   const { tier, decidedBy, evidence } = observedTier(recordedPeak, pathsNow, gbMoved);
   return {
     // Null past the table's end — the same deliberate "talk to us" the site

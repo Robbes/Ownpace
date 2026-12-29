@@ -19,6 +19,7 @@ import request from 'supertest';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations, MANAGED_TIERS } from '@openmig/managed';
+import { BYTES_PER_GB } from '@openmig/shared';
 
 const TENANT = '5f5e0000-e29b-41d4-a716-446655441901';
 const OTHER = '5f5e0000-e29b-41d4-a716-446655441902';
@@ -66,12 +67,12 @@ const OFFER_CHANGED = 'What is offered has changed since the page was shown. Loo
 /** What a top-up refused on Free says. */
 const NO_TOP_UP_ON_FREE = 'Free has no top-up: from Free the way on is moving up.';
 
-/** Set the meter, in decimal GB. */
+/** Set the meter, in GB of 1,024 MB (`gb.ts`). */
 async function moved(gb: number, id = TENANT) {
   await owner(
     `INSERT INTO bytes_moved (tenant_id, bytes) VALUES ($1, $2)
      ON CONFLICT (tenant_id) DO UPDATE SET bytes = EXCLUDED.bytes`,
-    [id, Math.round(gb * 1e9)],
+    [id, Math.round(gb * BYTES_PER_GB)],
   );
 }
 

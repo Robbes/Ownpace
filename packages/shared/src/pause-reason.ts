@@ -85,7 +85,7 @@ export type PauseReason =
        * both prices, as ADR-0014 asks: never a silent throttle.
        */
       readonly kind: 'data-ceiling';
-      /** The ceiling, in decimal GB. */
+      /** The ceiling, in GB of 1,024 MB (`gb.ts`). */
       readonly ceilingGb: number;
       /** How many items waited on the pass that set this. */
       readonly held: number;

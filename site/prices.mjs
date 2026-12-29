@@ -24,8 +24,13 @@
 
 /** @typedef {{ id: string, name: string, people: number, paths: number, dataGb: number, monthly: number, annual: number }} Tier */
 
-/** Bytes are quoted in whole GB up to 1 TB and in TB above it. */
-export const GB_PER_TB = 1000;
+/**
+ * Sizes are quoted in whole GB up to 1 TB and in TB above it. A TB is 1,024 GB,
+ * as a GB is 1,024 MB: the one unit every size has since the owner's decision
+ * of 2026-12-29 (`packages/shared/src/gb.ts`, which the app's table takes it
+ * from; `site/site.unit.test.ts` holds this table to that one).
+ */
+export const GB_PER_TB = 1024;
 
 /**
  * What one person counts for: twelve migrations at the same time (the owner,

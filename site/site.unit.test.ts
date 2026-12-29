@@ -285,7 +285,8 @@ describe('four plans, and past Large we talk (the owner, 2026-11-24)', () => {
     const large = TIERS[TIERS.length - 1]!;
     expect(large.id).toBe('large');
     expect(BEYOND).toEqual({ people: large.people, paths: large.paths, dataGb: large.dataGb });
-    expect(BEYOND).toEqual({ people: 10, paths: 120, dataGb: 6000 });
+    // 6 TB is 6,144 GB: a TB is 1,024 of them (the owner, 2026-12-29).
+    expect(BEYOND).toEqual({ people: 10, paths: 120, dataGb: 6144 });
     const pages = await renderedPages();
     for (const [file, opening] of [
       ['pricing.html', 'More than 10 people, 120 migrations at once or 6 TB'],
@@ -534,19 +535,23 @@ describe('the published prices agree with the decision that set them', () => {
     expect(money(605, 'nl')).toBe('€6,05');
     expect(money(500, 'nl')).toBe('€5');
     expect(money(250, 'en')).toBe('€2.50');
-    expect(size(1500, 'nl')).toBe('1,5 TB');
-    expect(size(1500, 'en')).toBe('1.5 TB');
-    expect(size(1500)).toBe('1.5 TB');
+    expect(size(1536, 'nl')).toBe('1,5 TB');
+    expect(size(1536, 'en')).toBe('1.5 TB');
+    expect(size(1536)).toBe('1.5 TB');
     expect(size(150, 'nl')).toBe('150 GB');
   });
 
   it('writes a size in the page’s decimals: 1.5 TB in English, 1,5 TB in Dutch', async () => {
     const { size } = await import('./prices.mjs');
-    expect(size(1500)).toBe('1.5 TB');
-    expect(size(1500, 'en')).toBe('1.5 TB');
-    expect(size(1500, 'nl')).toBe('1,5 TB');
-    expect(size(6000, 'nl')).toBe('6 TB');
+    // A TB is 1,024 GB, as a GB is 1,024 MB (the owner, 2026-12-29): the
+    // table's 1.5 TB is 1,536 GB and its 6 TB 6,144.
+    expect(size(1536)).toBe('1.5 TB');
+    expect(size(1536, 'en')).toBe('1.5 TB');
+    expect(size(1536, 'nl')).toBe('1,5 TB');
+    expect(size(6144, 'nl')).toBe('6 TB');
     expect(size(150, 'nl')).toBe('150 GB');
+    // A thousand GB is not yet a TB.
+    expect(size(1000, 'nl')).toBe('1000 GB');
   });
 
   it('says "free" for the free tier, and never "€0", on every page (ADR-0014, 2026-09-24)', async () => {

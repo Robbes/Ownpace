@@ -23,6 +23,7 @@ import {
   type AllowanceGrant,
 } from './data-ceiling.ts';
 import { MANAGED_TIERS } from './tier-calculator.ts';
+import { BYTES_PER_GB } from '@openmig/shared';
 
 const tier = (id: string) => MANAGED_TIERS.find((t) => t.id === id)!;
 const small = tier('small');
@@ -112,7 +113,8 @@ describe('the ceiling', () => {
 
   it("keeps Large's top-up: another 6 TB for €40, once (the owner, 2026-11-24)", () => {
     const c = ceilingOf(allowanceOf([{ kind: 'tier', tierId: 'large', bandGb: large.dataGb }]), large.dataGb);
-    expect(c.topUp).toEqual({ tierId: 'large', bandGb: 6000, priceEur: 40, ceilingGb: 12000 });
+    // 6 TB is 6,144 GB: a TB is 1,024 of them (the owner, 2026-12-29; `gb.ts`).
+    expect(c.topUp).toEqual({ tierId: 'large', bandGb: 6144, priceEur: 40, ceilingGb: 12288 });
     expect(topUpPriceEur(large)).toBe(40);
   });
 });
@@ -132,20 +134,21 @@ describe("the operator's room past the plan (workplan 0180 T4)", () => {
   it('never lowers a ceiling: a room below the plan leaves the plan’s', () => {
     const a = allowanceOf(onLarge, { paths: 3, dataGb: 100, until: null });
     expect(a.paths).toBe(120);
-    expect(a.ceilingGb).toBe(6000);
+    expect(a.ceilingGb).toBe(6144);
   });
 
   it('keeps every band bought on top of the room', () => {
     const a = allowanceOf([...onLarge, { kind: 'top_up', tierId: 'large', bandGb: large.dataGb }], room);
-    expect(a.topUpGb).toBe(6000);
-    expect(a.ceilingGb).toBe(21000);
+    expect(a.topUpGb).toBe(6144);
+    expect(a.ceilingGb).toBe(15000 + 6144);
   });
 
   it('holds new first copies only past the room, and says the room as the ceiling', () => {
     const c = ceilingOf(allowanceOf(onLarge, room), 10000);
     expect(c.state).toBe('under');
-    expect(firstCopyGate(c)(4_999_999_999_999)).toBe(true);
-    expect(firstCopyGate(c)(5_000_000_000_000)).toBe(false);
+    // 5,000 GB of room are left, to the byte.
+    expect(firstCopyGate(c)(5000 * BYTES_PER_GB - 1)).toBe(true);
+    expect(firstCopyGate(c)(5000 * BYTES_PER_GB)).toBe(false);
     expect(ceilingHoldReason(c, 1)).toMatchObject({ ceilingGb: 15000, moveUp: null });
   });
 
@@ -153,12 +156,12 @@ describe("the operator's room past the plan (workplan 0180 T4)", () => {
     const c = ceilingOf(allowanceOf(onLarge, room), 14000);
     expect(c.state).toBe('near');
     expect(c.moveUp).toBeNull();
-    expect(c.topUp).toEqual({ tierId: 'large', bandGb: 6000, priceEur: 40, ceilingGb: 21000 });
+    expect(c.topUp).toEqual({ tierId: 'large', bandGb: 6144, priceEur: 40, ceilingGb: 15000 + 6144 });
   });
 
   it('keeps the room under a move up: the ceiling after the yes is the higher of the two', () => {
     const c = ceilingOf(allowanceOf([{ kind: 'tier', tierId: 'medium', bandGb: medium.dataGb }], { paths: 12, dataGb: 3000, until: null }), 2900);
-    expect(c.moveUp).toEqual({ tier: large, monthlyEur: 40, ceilingGb: 6000 });
+    expect(c.moveUp).toEqual({ tier: large, monthlyEur: 40, ceilingGb: 6144 });
     expect(ceilingOf(allowanceOf([], { paths: 6, dataGb: 3000, until: null }), 1000).moveUp).toMatchObject({ ceilingGb: 3000 });
   });
 });
@@ -227,8 +230,11 @@ describe('the hold', () => {
   it('lets a first copy through while the meter, with this pass, is below the ceiling', () => {
     const gate = firstCopyGate(ceilingOf(allowanceOf([]), 149));
     expect(gate(0)).toBe(true);
-    expect(gate(999_999_999)).toBe(true);
-    expect(gate(1_000_000_000)).toBe(false);
+    // One GB is left of Free's 150, and a GB is 1,024 MB (`gb.ts`).
+    expect(gate(BYTES_PER_GB - 1)).toBe(true);
+    expect(gate(BYTES_PER_GB)).toBe(false);
+    // By the thousand it would have stopped 73 MB short of what the screen says is left.
+    expect(gate(1_000_000_000)).toBe(true);
   });
 
   it('holds every first copy from the first when the ceiling was reached before the pass', () => {

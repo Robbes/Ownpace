@@ -29,9 +29,8 @@ import { isSelfHost } from '../services/edition.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { useT, useFormatters } from '../i18n/index.tsx';
 import { tierName } from '../i18n/tier-name.ts';
-
-/** Decimal, like the published table: the meter counts bytes, the table GB. */
-const BYTES_PER_GB = 1_000_000_000;
+import { planSize } from '../i18n/plan-size.ts';
+import { BYTES_PER_GB } from '@openmig/shared';
 
 export const CeilingAtStart: React.FC<{ bytes: number }> = ({ bytes }) => {
   const t = useT();
@@ -50,8 +49,8 @@ export const CeilingAtStart: React.FC<{ bytes: number }> = ({ bytes }) => {
   const startingGb = bytes / BYTES_PER_GB;
   if (c.gbMoved + startingGb <= c.ceilingGb) return null;
 
-  const size = (gb: number): string =>
-    gb >= 1000 ? `${number(Math.round(gb / 100) / 10)} TB` : `${number(Math.round(gb * 10) / 10)} GB`;
+  // In the one unit, as the count above it on the same screen (`planSize`).
+  const size = (gb: number): string => planSize(gb, number);
 
   return (
     <div role="note" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 space-y-1">

@@ -18,6 +18,7 @@ import type { Pool } from 'pg';
 import { sql } from 'drizzle-orm';
 import { pgliteDriver, runMigrations, withTenant, type LedgerDriver } from '@openmig/ledger';
 import { PgDataAllowanceStore, runManagedMigrations } from '@openmig/managed';
+import { BYTES_PER_GB } from '@openmig/shared';
 import { monthOfOrganisation } from './managed-month-invoices.ts';
 
 const OCT_1 = new Date('2026-10-01T00:23:00Z');
@@ -59,7 +60,7 @@ describe("one organisation's month, in its own scope and language", () => {
       // Past Free's 150 GB, counted, with a yes to Small at €5.
       await owner(`INSERT INTO bytes_moved (tenant_id, bytes, alpha_bytes) VALUES ($1, $2, 0)`, [
         tenantId,
-        String(200_000_000_000n),
+        String(200 * BYTES_PER_GB),
       ]);
       await withTenant(driver, tenantId, (db) =>
         new PgDataAllowanceStore(db).record(

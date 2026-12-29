@@ -24,9 +24,10 @@ import request from 'supertest';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations, MANAGED_TIERS } from '@openmig/managed';
+import { BYTES_PER_GB } from '@openmig/shared';
 
 const TENANT = '0109fb00-e29b-41d4-a716-446655440001';
-const GB = 1_000_000_000;
+const GB = BYTES_PER_GB;
 const small = MANAGED_TIERS.find((t) => t.id === 'small')!;
 
 let driver: LedgerDriver;
@@ -59,7 +60,7 @@ async function owner(sql: string, params: unknown[] = []) {
   }
 }
 
-/** The meter: in total, and the alpha's share of it, in decimal GB. */
+/** The meter: in total, and the alpha's share of it, in GB of 1,024 MB (`gb.ts`). */
 const moved = (totalGb: number, alphaGb = 0) =>
   owner('INSERT INTO bytes_moved (tenant_id, bytes, alpha_bytes) VALUES ($1, $2, $3)', [
     TENANT,

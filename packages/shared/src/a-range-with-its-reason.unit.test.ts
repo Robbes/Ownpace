@@ -12,7 +12,7 @@ const GB = 1_000_000_000;
 
 describe('mail from Gmail that the count measured', () => {
   it('takes the days the ceiling takes, ending on the last of them', () => {
-    // 10.4 GB is five days' worth of 2.5 GB: it ends on the fifth day, four after it starts.
+    // 10.4 thousand million bytes is five days' worth of 2.5: it ends on the fifth day, four after it starts.
     expect(timeBeforeStart({ source: 'gmail', domains: ['email'], mailBytes: 10.4 * GB })).toEqual({
       kind: 'gmailDays',
       low: 4,

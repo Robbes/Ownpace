@@ -12207,7 +12207,7 @@ components:
             id: { type: string, enum: [free, small, medium, large] }
             name: { type: string }
             paths: { type: integer, description: The tier's simultaneous-path capacity. }
-            data_gb: { type: number, description: The tier's cumulative-data ceiling, decimal GB. }
+            data_gb: { type: number, description: "The tier's cumulative-data ceiling, in GB of 1,024 MB." }
             monthly_cents: { type: integer, description: Per month, euro cents, VAT included. No setup fee. }
             annual_cents: { type: integer, description: A year paid ahead, euro cents (six months' price). }
         decided_by:
@@ -14425,7 +14425,7 @@ components:
       type: object
       description: |
         A tier as a pick names it (workplan 0157 T6): its room (migrations at
-        the same time, and data in decimal GB) and its prices in whole euros,
+        the same time, and data in GB of 1,024 MB) and its prices in whole euros,
         the unit a pick is recorded in.
       properties:
         id: { type: string, enum: [free, small, medium, large] }

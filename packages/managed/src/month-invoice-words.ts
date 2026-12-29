@@ -37,7 +37,7 @@
  */
 
 import type { NotificationLocale } from '@openmig/shared';
-import { MANAGED_TIERS, type ManagedTier } from './tier-calculator.ts';
+import { GB_PER_TB, MANAGED_TIERS, type ManagedTier } from './tier-calculator.ts';
 
 /** Why a month bills its tier, as the line says it. */
 export type BilledBy = 'paths' | 'data' | 'picked' | 'agreed';
@@ -67,9 +67,10 @@ function whole(n: number, locale: NotificationLocale): string {
  */
 export function dataAmount(gb: number, locale: NotificationLocale, aboveGb: number): string {
   const past = gb > aboveGb;
-  if (Math.round(gb) >= 1000) {
-    const tenths = Math.round(gb / 100);
-    if (!past || tenths * 100 > aboveGb) {
+  // A TB is 1,024 GB, as every size is counted (`gb.ts`, the owner, 2026-12-29).
+  if (Math.round(gb) >= GB_PER_TB) {
+    const tenths = Math.round((gb / GB_PER_TB) * 10);
+    if (!past || (tenths / 10) * GB_PER_TB > aboveGb) {
       const units = Math.floor(tenths / 10);
       const tenth = tenths % 10;
       return `${whole(units, locale)}${tenth === 0 ? '' : `${DECIMAL[locale]}${tenth}`} TB`;
@@ -89,7 +90,7 @@ export interface MonthLineFacts {
   /** The month's peak of migrations at the same time, and when it was set (ISO), for `paths`. */
   readonly peakPaths: number;
   readonly peakAt: string | null;
-  /** The data counted, in decimal GB, for `data`. */
+  /** The data counted, in GB of 1,024 MB, for `data`. */
   readonly gbCounted: number;
   /** The highest tier the month's invoices already name, when this line is a move up's difference. */
   readonly after: ManagedTier | null;

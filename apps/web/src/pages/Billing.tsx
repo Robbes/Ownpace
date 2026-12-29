@@ -30,6 +30,7 @@ import { checkoutToFollow } from '../services/address-to-follow.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { useT, useFormatters, useLocale, type StringKey } from '../i18n/index.tsx';
 import { tierName } from '../i18n/tier-name.ts';
+import { planSize } from '../i18n/plan-size.ts';
 import StateChip from '../components/StateChip.tsx';
 import { isAlpha } from '../components/AlphaNote.tsx';
 import DataCeiling from '../components/DataCeiling.tsx';
@@ -561,15 +562,11 @@ const Subtitle: React.FC<{ figuresShown: boolean }> = ({ figuresShown }) => {
 const shownTier = (usage: UsageResponse) => (usage.holds ? usage.billed.tier : usage.tier);
 
 /**
- * Decimal, like the published table: 1 TB = 1000 GB, and 1 GB = 1000 MB. Below
- * a GB it says MB, so a migration that has begun does not read *0.0 GB*.
+ * In the one unit every size has: 1 TB is 1,024 GB, and 1 GB is 1,024 MB
+ * (`planSize`; the owner, 2026-12-29). Below a GB it says MB, so a migration
+ * that has begun does not read *0.0 GB*.
  */
-function sizeOf(gb: number, number: (n: number) => string): string {
-  if (gb >= 1000) return `${number(Math.round(gb / 100) / 10)} TB`;
-  const mb = Math.round(gb * 1000);
-  if (gb > 0 && mb < 1000) return `${number(Math.max(1, mb))} MB`;
-  return `${number(Math.round(gb * 10) / 10)} GB`;
-}
+const sizeOf = (gb: number, number: (n: number) => string): string => planSize(gb, number, true);
 
 /**
  * Items moved, per data type, over every migration: the counts each

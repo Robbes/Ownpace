@@ -753,7 +753,7 @@ describe('stage, totals and time, as the owner’s pages say them (0154 T8)', ()
     );
     renderPage();
     expect(await screen.findByText('Nothing has been copied yet.')).toBeInTheDocument();
-    expect(screen.getByText(/About 2 to 3 days, because Google lets a mailbox download 2.5 GB a day\./)).toBeInTheDocument();
+    expect(screen.getByText(/About 2 to 3 days, because Google lets a mailbox download 2.3 GB a day\./)).toBeInTheDocument();
   });
 
   it('says no time once the access is withdrawn: nothing reads the account, so nothing is coming', async () => {

@@ -13,7 +13,7 @@
  * is set here. The first form says where the organisation stands: its agreed
  * plan, the room set past it, and the ceilings that apply. The second sets the
  * room, how many migrations may run at the same time and how much data may be
- * moved (`15TB`, `800GB`; decimal, 1 TB = 1000 GB), through the day `--until`
+ * moved (`15TB`, `800GB`; a TB is 1,024 GB, `gb.ts`), through the day `--until`
  * names or until it is cleared. The third clears it, and the plan's ceilings
  * stand again. The room never lowers a ceiling: each one is the higher of the
  * plan's and the room's (`ceiling-override.ts`). While it stands, the room's
@@ -61,7 +61,7 @@ export const CEILINGS_USAGE = `Usage:
   operator:ceilings <tenant-id> --tier                                          the plan's ceilings again
 
   <migrations> is how many may run at the same time (${OVERRIDE_PATHS_MIN}-${OVERRIDE_PATHS_MAX});
-  <data> is decimal, with its unit: 15TB, 800GB (1 GB to ${OVERRIDE_DATA_GB_MAX / GB_PER_TB} TB).`;
+  <data> is a size with its unit: 15TB, 800GB (${OVERRIDE_DATA_GB_MIN} GB to ${OVERRIDE_DATA_GB_MAX} GB). A TB is ${GB_PER_TB} GB.`;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -73,7 +73,7 @@ export type CeilingsCommand =
       readonly kind: 'set';
       readonly tenantId: string;
       readonly paths: number;
-      /** Decimal GB, whole. */
+      /** Whole GB, of 1,024 MB each. */
       readonly dataGb: number;
       /** The end of the named day, UTC; null keeps it until it is cleared. */
       readonly until: Date | null;
@@ -81,14 +81,18 @@ export type CeilingsCommand =
     }
   | { readonly kind: 'clear'; readonly tenantId: string };
 
-/** `15TB` or `800GB` as whole decimal GB, or undefined for anything else. */
+/**
+ * `15TB` or `800GB` as whole GB, a TB being 1,024 of them, or undefined for
+ * anything else. A part of a TB is the nearest whole GB (`1.1TB` is 1126):
+ * by 1,024 few tenths of a TB are whole, and the command says back what it
+ * set. A GB is typed whole.
+ */
 export function dataGbOf(text: string): number | undefined {
   const found = DATA.exec(text);
   if (!found) return undefined;
-  const gb = Number(found[1]) * (found[2]!.toUpperCase() === 'TB' ? GB_PER_TB : 1);
-  // A whole GB, and no float drift from a decimal TB: 1.5TB is 1500.
-  const rounded = Math.round(gb * 1000) / 1000;
-  return Number.isInteger(rounded) ? rounded : undefined;
+  const typed = Number(found[1]);
+  if (found[2]!.toUpperCase() === 'TB') return Math.round(typed * GB_PER_TB);
+  return Number.isInteger(typed) ? typed : undefined;
 }
 
 /**
@@ -115,7 +119,7 @@ export function parseCeilingsCommand(args: readonly string[], now: Date = new Da
   const dataGb = data === undefined ? undefined : dataGbOf(data);
   if (dataGb === undefined || dataGb < OVERRIDE_DATA_GB_MIN || dataGb > OVERRIDE_DATA_GB_MAX) {
     return {
-      error: `The data is a size with its unit, whole GB from ${OVERRIDE_DATA_GB_MIN} GB to ${OVERRIDE_DATA_GB_MAX / GB_PER_TB} TB (15TB, 800GB), not "${data ?? ''}".\n\n${CEILINGS_USAGE}`,
+      error: `The data is a size with its unit, whole GB from ${OVERRIDE_DATA_GB_MIN} GB to ${OVERRIDE_DATA_GB_MAX} GB (15TB, 800GB), not "${data ?? ''}".\n\n${CEILINGS_USAGE}`,
     };
   }
   let until: Date | null = null;
@@ -210,8 +214,13 @@ export const ROOM_ALSO_RAISES_THE_CAP = (paths: number): string =>
   `While it stands, the organisation may also have ${paths} migrations that are not finished, ` +
   'where that is more than this deployment’s number (MAX_MIGRATIONS_PER_ORGANISATION).';
 
-/** A data ceiling in the table's words: `15 TB`, `1.5 TB`, `800 GB`. */
-const size = (gb: number): string => (gb >= GB_PER_TB ? `${gb / GB_PER_TB} TB` : `${gb} GB`);
+/**
+ * A data ceiling in the table's words: `15 TB`, `1.5 TB`, `800 GB`. In TB where
+ * that is a number with one decimal at most, else in GB: a ceiling set before
+ * a TB was 1,024 GB (`1500`) reads as the GB it is.
+ */
+const size = (gb: number): string =>
+  gb >= GB_PER_TB && Number.isInteger((gb * 10) / GB_PER_TB) ? `${gb / GB_PER_TB} TB` : `${gb} GB`;
 
 /** What `ceilings` prints about an organisation. */
 export function describeCeilings(s: CeilingsStanding, now: Date = new Date()): string[] {

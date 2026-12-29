@@ -61,7 +61,7 @@ import {
   PgMigrationStatusStore,
   RunStore,
 } from '@openmig/ledger';
-import { PgBytesMovedStore, ceilingHoldReason, firstCopyGate, holdsAtCeiling, readCeiling } from '@openmig/managed';
+import { PgBytesMovedStore, ceilingHoldReason, dataAmount, firstCopyGate, holdsAtCeiling, readCeiling } from '@openmig/managed';
 import * as schemaPg from '@openmig/ledger/schema-pg';
 import {
   log,
@@ -1105,7 +1105,7 @@ export const runDeltaSyncRun = leavesAReference(
                 runId,
                 'info',
                 `${domain}: ${held} new item(s) wait at the organisation's data ceiling of ` +
-                  `${ceiling.allowance.ceilingGb} GB, for its yes to a move up or a top-up on the ` +
+                  `${dataAmount(ceiling.allowance.ceilingGb, 'en', 0)}, for its yes to a move up or a top-up on the ` +
                   'Billing page. Changes to what was already copied carried on, nothing failed, ' +
                   'and the cursors stayed where they are, so the pass after the yes copies them.',
                 { domain, heldAtCeiling: held, ceilingGb: ceiling.allowance.ceilingGb },

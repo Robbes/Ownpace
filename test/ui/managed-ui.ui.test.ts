@@ -2425,6 +2425,14 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
       // never blocks: Start opens all the same.
       await l.page.getByText(/pass your data ceiling of 250 GB/).waitFor({ timeout: 15_000 });
       await l.page.getByText('Move up to Small: €5 a month.', { exact: false }).waitFor();
+      // ONE UNIT FOR A SIZE (the owner, 2026-12-29: *"use the same: 1,024 MB is
+      // 1 GB"*). The mailbox is 3.4 thousand million bytes. The list of what
+      // was found wrote it as 3.2 GB, and this note, which counted by the
+      // thousand as the plans did, wrote 3.4 GB under it. One number now.
+      await l.page.getByText(/What these migrations hold, about 3\.2 GB, and the 248 GB already moved/).waitFor();
+      const said = await l.page.locator('body').innerText();
+      expect(said.match(/3\.2 GB/g)?.length ?? 0, 'the mailbox’s size, in the list and in the note').toBeGreaterThanOrEqual(2);
+      expect(said).not.toContain('3.4 GB');
       // The limits, in the server's numbers, before the press.
       await l.page.getByText('Your organisation can have 12 migrations at once', { exact: false }).waitFor();
       const start = l.page.getByRole('button', { name: 'Start', exact: true });

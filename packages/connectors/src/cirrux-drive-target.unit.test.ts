@@ -393,6 +393,18 @@ describe('what does not go, and says why, before a byte is read', () => {
     expect(target.refuseBeforeRead({ ...raw('ok.iso', new Uint8Array(1)).item, size: 2 })).toBeUndefined();
   });
 
+  it('says the file’s size as every screen counts it, 1,024 MB to a GB, and never as the limit itself', () => {
+    // The owner, 2026-12-29: *"use the same: 1,024 MB is 1 GB"*. This sentence
+    // counted the file by the thousand and named the limit twice, *2 GB (2
+    // GiB)*: a file of 3 GB in the list beside it read 3.2 GB here.
+    const { target } = setup();
+    const said = (size: number) => String(target.refuseBeforeRead({ ...raw('huge.iso', new Uint8Array(1)).item, size }));
+    expect(said(3 * 1024 ** 3)).toContain('huge.iso is 3.0 GB, and Cirrux Drive takes files up to 2 GB each, however');
+    // One byte over the limit is not *2.0 GB*, beside *up to 2 GB*: it rounds up.
+    expect(said(2 * 1024 ** 3 + 1)).toContain('huge.iso is 2.1 GB, and');
+    expect(said(3 * 1024 ** 3)).not.toContain('GiB');
+  });
+
   it('a file that would not fit in the workspace’s pool is refused before it is sent', async () => {
     const { cirrux, target } = setup();
     cirrux.poolBytes = 1100;

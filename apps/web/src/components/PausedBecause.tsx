@@ -40,6 +40,7 @@ import type { PauseReason } from '@openmig/shared';
 import { useT, useFormatters } from '../i18n/index.tsx';
 import { PAUSE_KEY, PAUSE_WHY_KEY, PERSON_PAUSE_KEY, PERSON_PAUSE_WHY_KEY } from '../i18n/pause-key.ts';
 import { tierName } from '../i18n/tier-name.ts';
+import { planSize } from '../i18n/plan-size.ts';
 import { Hint } from './Hint.tsx';
 import { usePersonsPage } from './persons-page.tsx';
 
@@ -54,8 +55,8 @@ export const PausedBecause: React.FC<{
   const personsPage = usePersonsPage();
   const keyOf = personsPage ? PERSON_PAUSE_KEY : PAUSE_KEY;
   const whyOf = personsPage ? PERSON_PAUSE_WHY_KEY : PAUSE_WHY_KEY;
-  // Decimal, like the published table: 1 TB = 1000 GB.
-  const size = (gb: number): string => (gb >= 1000 ? `${number(gb / 1000)} TB` : `${number(gb)} GB`);
+  // In the one unit every size has: a TB is 1,024 GB (`planSize`).
+  const size = (gb: number): string => planSize(gb, number);
 
   // The sentence, through the one map, with whatever the reason carries.
   const sentence = ((): string => {

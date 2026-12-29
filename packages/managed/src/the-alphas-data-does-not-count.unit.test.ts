@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pgliteDriver, runMigrations, withTenant } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
-import type { TenantId } from '@openmig/shared';
+import { BYTES_PER_GB, type TenantId } from '@openmig/shared';
 import {
   MANAGED_ADVISORY_LOCK_KEY,
   MANAGED_BOOKKEEPING_TABLE,
@@ -35,7 +35,8 @@ import { readCeiling } from './data-ceiling.ts';
 import { currentTier } from './tier-calculator.ts';
 
 const TENANT = '0109fa00-e29b-41d4-a716-446655440001';
-const GB = 1_000_000_000;
+/** A GB as the meter is read: 1,024 MB (`gb.ts`). */
+const GB = BYTES_PER_GB;
 
 let driver: LedgerDriver;
 

@@ -1493,8 +1493,8 @@ transaction.
 plans, Free, Small, Medium and Large, and past Large the answer is *contact
 us*: the owner quotes it (the owner decided on 2026-11-24). What the owner
 agrees is set here, for that one organisation: how many migrations may run at
-the same time, and how much data may be moved, in decimal units with the unit
-written (`15TB`, `800GB`):
+the same time, and how much data may be moved, with the unit written (`15TB`,
+`800GB`). A GB is 1,024 MB and a TB is 1,024 GB, as on every screen:
 
 ```bash
 ./deploy/compose/operator.sh ceilings <tenant-id>                                  # where it stands
