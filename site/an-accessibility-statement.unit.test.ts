@@ -18,9 +18,24 @@
  *   that day is at most twelve months before the day the tests run. The last
  *   rule goes red on its own a year after the date: that is the point. The
  *   fix is to review the statement again, and move the date in both texts.
+ *
+ * AND IT LISTS WHAT IS KNOWN AND NOT FIXED (workplan 0189 T17, finding F37;
+ * the owner, 2026-12-29: *"yes, list what is known and not mended yet"*). It
+ * said that the site and the app do not meet the standard in full, *see
+ * Known gaps*, and under that heading that no problem was known. A review
+ * knew of five. A statement is worth what can be checked in it, so:
+ *
+ * - *Known gaps* is a list, each item opening on what does not work, and the
+ *   languages list the same number;
+ * - it does not say that no problem is known while it lists some;
+ * - three of the gaps are read in the source they are about, so that the day
+ *   one is mended this fails until its line leaves the statement.
  */
 
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 // The build asks which app its buttons reach; the OTA's, as `site.unit.test.ts` sets it.
 // Set before `prices.mjs` loads, which reads it at load: so that import is dynamic.
 process.env.OWNPACE_APP_URL ??= 'https://app.ota.ownpace.eu';
@@ -140,5 +155,79 @@ describe('the accessibility statement (0145 T9 (b))', () => {
       ).toBeGreaterThanOrEqual(yearAgo.getTime());
     }
     expect([...days], 'the languages give different review dates').toHaveLength(1);
+  });
+});
+
+/**
+ * WHAT IS KNOWN AND NOT FIXED (workplan 0189 T17, F37).
+ */
+describe('the known gaps', () => {
+  const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const source = (path: string): string => readFileSync(join(REPO, path), 'utf8');
+
+  /** The section under *Known gaps*, by the anchor each language gives it. */
+  const GAPS: Record<string, string> = { en: 'gaps', nl: 'tekortkomingen' };
+  const NONE_KNOWN = /no problem that we have not fixed|geen probleem dat we nog niet hebben verholpen/i;
+
+  async function gapsOf(locale: string): Promise<{ readonly html: string; readonly items: string[] }> {
+    const anchor = GAPS[locale];
+    expect(anchor, `no anchor known for the gaps in "${locale}"; add it to GAPS`).toBeDefined();
+    const main = mainOf((await statement(locale)).html);
+    const from = main.indexOf(`id="${anchor}"`);
+    expect(from, `${locale}: the statement has no section #${anchor}`).toBeGreaterThan(-1);
+    const next = main.indexOf('<h2', from);
+    const html = main.slice(from, next === -1 ? undefined : next);
+    const items = [...html.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim());
+    return { html, items };
+  }
+
+  it('is a list, each item opening on what does not work, the same number in every language', async () => {
+    const counts = new Set<number>();
+    for (const locale of await locales()) {
+      const { html, items } = await gapsOf(locale);
+      expect(items.length, `${locale}: Known gaps lists nothing`).toBeGreaterThan(0);
+      counts.add(items.length);
+      // Each opens in bold on the thing itself, so the list can be read by its first lines.
+      expect([...html.matchAll(/<li><strong>/g)].length, `${locale}: an item does not open on what does not work`).toBe(
+        items.length,
+      );
+    }
+    expect([...counts], 'the languages list a different number of gaps').toHaveLength(1);
+  });
+
+  it('does not say that no problem is known while it lists some', async () => {
+    for (const locale of await locales()) {
+      const { html, items } = await gapsOf(locale);
+      if (items.length > 0) expect(html.replace(/<[^>]+>/g, ''), `${locale}: says none are known, above a list of them`).not.toMatch(NONE_KNOWN);
+    }
+  });
+
+  // Each of these is read where it is true. Mend one, and this fails until
+  // its line leaves the statement in both languages.
+  it('the site’s phone menu still opens without a script, so no key closes it', async () => {
+    const build = source('site/build.mjs');
+    expect(build).toContain('<details class="menu">');
+    expect(build, 'the site now handles a key: does Escape close its menu? Then take that gap out').not.toMatch(/keydown|['"]Escape['"]/);
+    for (const locale of await locales()) expect((await gapsOf(locale)).items.join(' ')).toMatch(/Escape/);
+  });
+
+  it('a link for one migration still opens the page with 14 and 12 pixel text and a 40 pixel button', async () => {
+    const page = source('apps/web/src/pages/Grant.tsx');
+    // Tailwind: text-sm is 14 pixels, text-xs 12, and py-2.5 with a 20 pixel line is 40 high.
+    expect(page).toMatch(/personsPage \? '[^']*text-lg[^']*' : '[^']*text-sm/);
+    expect(page).toMatch(/text-xs/);
+    expect(page).toMatch(/px-4 py-2\.5 text-sm font-medium rounded-lg bg-blue-600/);
+    for (const locale of await locales()) {
+      const said = (await gapsOf(locale)).items.join(' ');
+      expect(said).toMatch(/14 pixels/);
+      expect(said).toMatch(/40 pixels/);
+    }
+  });
+
+  it('a report still names Google’s screen by its English name alone', async () => {
+    const grants = source('packages/shared/src/standing-grants.ts');
+    const name = 'Third-party apps with account access';
+    expect(grants).toContain(`whatTheyCallIt: '${name}'`);
+    for (const locale of await locales()) expect((await gapsOf(locale)).items.join(' ')).toContain(name);
   });
 });

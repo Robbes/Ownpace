@@ -76,6 +76,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   load again asks the server who you are before it shows anything. What an older version kept
   is removed the first time this one loads. And *Sign out* forgets what you had typed in *Start
   a migration*.
+- **The accessibility statement lists what we know does not work yet** (0189 T17). It said the
+  site and the app do not meet the standard in full, and under *Known gaps* that no problem was
+  known. It lists five now, in English and in Dutch: the site's phone menu and the Escape key,
+  the smaller text of a link made for one migration, one English name in a Dutch report, one
+  table that is too wide on a narrow phone, and text at twice its size on a phone.
 - **You are asked for the list of your shares before you switch, and to share again right after**
   (0189 T1). *Finish* said to carry the permissions across before the switch, while the button that
   shares works only after it (ADR-0032). The list of steps and *Finish* say one thing now. The list
