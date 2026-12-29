@@ -4,6 +4,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **A box to type in has an edge you can see** (0189 T17). The edge of a text field was a pale
+  grey that many people cannot tell from the page. It is a darker grey now, on every field.
+
 ## [0.2.0-alpha.54] - 2026-12-29
 
 The second step of workplan 0189 as far as it was built: connecting an account on a phone, *Start a

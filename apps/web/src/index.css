@@ -177,11 +177,38 @@
     scroll-margin-top: calc(var(--bar-height, 0px) + 0.5rem);
   }
   /* A field is white on the paper, as on the site, so it looks like somewhere
-   * to type. A class on the field still says otherwise where one does. */
+   * to type. A class on the field still says otherwise where one does.
+   * Its edge is the grey that can be seen: see FIELD EDGES below. */
   input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
   textarea,
   select {
     background-color: hsl(var(--card));
+    border-color: var(--color-gray-500);
+  }
+}
+
+/*
+ * FIELD EDGES (workplan 0189 T17, finding F36). A box to type in is found by
+ * its edge, and the edge was `gray-300`: 1.6 to 1 on white and 1.5 on the
+ * paper, where WCAG 1.4.11 asks 3 to 1. Almost every field in the app says
+ * `border-gray-300` itself. So one rule says what that means on a field:
+ * `gray-500`, 5.3 to 1 on white, the palette's next grey that passes. A
+ * relative's pages already drew `gray-600`, and keep it.
+ *
+ * In the utilities layer, one element name stronger than the class alone. So
+ * it beats `border-gray-300` on a field wherever that is written, and loses to
+ * a class that names a state: `focus:border-site-teal`, or a red edge that a
+ * field swaps for the grey one. A button, a card and a line keep `gray-300`:
+ * they are found by their words or are no control at all.
+ */
+@layer utilities {
+  input.border-gray-300,
+  input.border-gray-200,
+  textarea.border-gray-300,
+  textarea.border-gray-200,
+  select.border-gray-300,
+  select.border-gray-200 {
+    border-color: var(--color-gray-500);
   }
 }
 
@@ -269,7 +296,7 @@
   /* A box's example (someone@example.com) goes once the box is clicked, and
      comes back if it is left empty (the owner, 2026-09-29). The label stays. */
   .input {
-    @apply flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus:placeholder:text-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50;
+    @apply flex h-10 w-full rounded-md border border-gray-500 bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus:placeholder:text-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   /* On a phone the same box has letters of 16 px (workplan 0189 F7). The

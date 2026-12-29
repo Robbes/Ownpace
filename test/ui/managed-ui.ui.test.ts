@@ -4612,6 +4612,84 @@ describe('seeing: the text twice as large on a phone, and forced colours, in Dut
   });
 });
 
+/**
+ * A FIELD IS FOUND BY ITS EDGE (workplan 0189 T17, finding F36). A box to type
+ * in was drawn with an edge of 1.6 to 1 on white, and 1.5 on the paper. WCAG
+ * 1.4.11 asks 3 to 1 for what a control is found by. One rule in the
+ * stylesheet says what `border-gray-300` means on a field, so this asks the
+ * browser what it drew: on pages with many fields, each one's edge against
+ * what the field stands on.
+ */
+describe('a field is found by its edge (0189 T17, F36)', () => {
+  it('every box to type in has an edge at 3 to 1 or more against what it stands on, and keeps it in focus', async () => {
+    type Edge = { what: string; edge: string; on: string; ratio: number; focused: number };
+    const drawn: Edge[] = [];
+    for (const [path, signedIn] of [
+      ['/login', false],
+      ['/request-access', false],
+      ['/tenants', true],
+      ['/support', true],
+    ] as const) {
+      const l = await open(path, { signedIn, locale: 'nl' });
+      await l.page.locator('input, textarea, select').first().waitFor({ state: 'attached', timeout: 15_000 });
+      await l.settled();
+      await openEveryFold(l.page);
+      drawn.push(
+        ...(await l.page.evaluate((page) => {
+          const parse = (colour: string): [number, number, number, number] => {
+            const [r, g, b, a = '1'] = colour.match(/[\d.]+/g) ?? ['0', '0', '0', '0'];
+            return [Number(r), Number(g), Number(b), Number(a)];
+          };
+          const luminance = ([r, g, b]: readonly number[]): number => {
+            const channel = (c: number) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+            return 0.2126 * channel(r!) + 0.7152 * channel(g!) + 0.0722 * channel(b!);
+          };
+          const ratio = (a: string, b: string): number => {
+            const [one, other] = [luminance(parse(a)), luminance(parse(b))];
+            return (Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05);
+          };
+          /** What a field stands on: the nearest thing around it that paints itself. */
+          const under = (el: Element): string => {
+            for (let on = el.parentElement; on; on = on.parentElement) {
+              const painted = getComputedStyle(on).backgroundColor;
+              if (parse(painted)[3] > 0) return painted;
+            }
+            return 'rgb(255, 255, 255)';
+          };
+          const out: Array<{ what: string; edge: string; on: string; ratio: number; focused: number }> = [];
+          const fields = document.querySelectorAll<HTMLElement>(
+            'input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), textarea, select',
+          );
+          for (const el of fields) {
+            if (el.getClientRects().length === 0) continue;
+            const style = getComputedStyle(el);
+            // A field with no edge of its own stands in something that has one.
+            if (parseFloat(style.borderTopWidth) === 0) continue;
+            const on = under(el);
+            const edge = style.borderTopColor;
+            el.focus();
+            const focused = ratio(getComputedStyle(el).borderTopColor, on);
+            el.blur();
+            out.push({ what: `${page} ${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}`, edge, on, ratio: ratio(edge, on), focused });
+          }
+          return out;
+        }, path)),
+      );
+      await l.page.close();
+    }
+    expect(drawn.length, 'too few fields were found to say anything').toBeGreaterThan(10);
+    const round = (n: number) => Math.round(n * 100) / 100;
+    expect(
+      drawn.filter((d) => d.ratio < 3).map((d) => `${d.what}: ${d.edge} on ${d.on} is ${round(d.ratio)} to 1`),
+      'fields with an edge under 3 to 1',
+    ).toEqual([]);
+    expect(
+      drawn.filter((d) => d.focused < 3).map((d) => `${d.what}: ${round(d.focused)} to 1 with the keyboard in it`),
+      'fields whose edge goes pale when they take focus',
+    ).toEqual([]);
+  });
+});
+
 describe("the app's own pages on a phone, in Dutch (0145 T8 (a))", () => {
   it('the sign-in page fits a phone', async () => {
     const l = await open('/login', { signedIn: false, locale: 'nl', phone: true });
@@ -10106,6 +10184,11 @@ describe('a tab left open across a deploy (workplan 0145)', () => {
       await page.getByRole('button', { name: 'Start migration', exact: true }).click(); // confirm.start
       await expect.poll(() => apiHits.slice(hitsBefore), { timeout: 15_000 }).toContain(`/api/migrations/${NEW}/start`);
       expect(brokeThePolicy(l)).toEqual([]);
+      // What a start reads afterwards is let through first. Closed at once, the
+      // page's read of its migration was still on its way when this case took
+      // its answers back, and landed in the next case as a door nobody answers
+      // (seen 2026-12-29, in *the last step, on a phone*).
+      await l.settled();
       await page.close();
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];
