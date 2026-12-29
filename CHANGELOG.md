@@ -31,6 +31,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **The Soverin, Infomaniak, Nextcloud and Cirrux guides start the same way** (0189 T19). What
   you need, what you press, where you make or find the password at the provider, what to do
   when it does not work, and how to stop. No code, and under 400 words.
+- **So do the guides for Dropbox and for any other provider** (0189 T19). The guides for IMAP,
+  JMAP, CalDAV, CardDAV and WebDAV say where you find the server's name and make an app
+  password at your own provider. And each Google card's part of the Google guide points back
+  to the short start.
 - **The privacy policy, the terms and the Alpha conditions say what changed since the Alpha
   opened** (0189 T18). Their words changed under version 1.0 on some days after 22 December,
   and the pages did not say so. Each now lists those days under *Last updated*, with what
