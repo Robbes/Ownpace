@@ -39,6 +39,7 @@ import React from 'react';
 import type { PauseReason } from '@openmig/shared';
 import { useT, useFormatters } from '../i18n/index.tsx';
 import { PAUSE_KEY, PAUSE_WHY_KEY, PERSON_PAUSE_KEY, PERSON_PAUSE_WHY_KEY } from '../i18n/pause-key.ts';
+import { tierName } from '../i18n/tier-name.ts';
 import { Hint } from './Hint.tsx';
 import { usePersonsPage } from './persons-page.tsx';
 
@@ -76,7 +77,12 @@ export const PausedBecause: React.FC<{
         t(PAUSE_KEY[reason.kind], { ceiling: size(reason.ceilingGb), held: number(reason.held) }),
         reason.moveUp
           ? t('pause.dataCeiling.moveUp', {
-              tier: reason.moveUp.name,
+              // The plan in the page's language (0189, small finding q). The
+              // reason is kept with the migration and carries the English
+              // name and no id. The four names are the four ids, so the id is
+              // read from the name. A name that is none of them is said as
+              // it was sent.
+              tier: tierName(t, { id: reason.moveUp.name.toLowerCase(), name: reason.moveUp.name }),
               monthly: number(reason.moveUp.monthlyEur),
             })
           : '',

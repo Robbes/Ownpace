@@ -1337,6 +1337,25 @@ describe('the withdrawal, on the page (0111 T7, slice 7c)', () => {
     expect(screen.queryByRole('button', { name: 'Withdraw from contract here' })).not.toBeInTheDocument();
   });
 
+  /**
+   * HIGH ON THE PAGE WHILE THE FOURTEEN DAYS RUN (workplan 0189, small finding
+   * q). The card stood under the invoice form, about four and a half phone
+   * screens down. The directive asks that the function is easy to find through
+   * the whole period. It stands right under the usage now, above the plans, the
+   * year, the data ceiling and the invoice form.
+   */
+  it('stands right under the usage, above everything that can be ordered and the invoice form (0189, small finding q)', async () => {
+    renderBilling();
+    const heading = await screen.findByRole('heading', { name: 'Withdraw from your contract' });
+    const follows = (other: HTMLElement) => Boolean(heading.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(await screen.findByRole('heading', { name: 'Current usage' })), 'the usage stands under the card').toBe(false);
+    expect(follows(await screen.findByRole('heading', { name: 'Invoice details' })), 'the invoice form stands above the card').toBe(true);
+    for (const name of ['Pick a plan', 'A year ahead', 'Your data ceiling', 'Invoices']) {
+      const other = screen.queryByRole('heading', { name });
+      if (other) expect(follows(other), `${name} stands above the card`).toBe(true);
+    }
+  });
+
   it('does not offer the button again to someone who comes back to the page', async () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: 5 * 60 * 1000 }, mutations: { retry: false } },

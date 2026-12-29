@@ -114,6 +114,14 @@ describe('past the tier', () => {
     expect(sayYesToPaths).toHaveBeenCalledWith({ tierId: 'medium', priceEur: 12 });
   });
 
+  // THE PRICE INCLUDES VAT, SAID AT THE ORDER BUTTON (workplan 0189, small
+  // finding q; terms section 6: "Prices include VAT. What you see is what you pay.").
+  it('says at the order button that the price includes VAT (0189, small finding q)', async () => {
+    renderQuestion();
+    await userEvent.click(await screen.findByRole('button', { name: 'Move up to Medium and start' }));
+    expect(screen.getByRole('alertdialog').textContent).toContain('The price includes VAT.');
+  });
+
   it('says beside the order button that ordering asks us to begin, and sends that it was said', async () => {
     getWithdrawal.mockResolvedValue({ ...WINDOW, yesAsksToBegin: true });
     renderQuestion();

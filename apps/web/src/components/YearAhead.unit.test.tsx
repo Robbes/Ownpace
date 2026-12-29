@@ -188,6 +188,15 @@ describe('an order', () => {
     ).toBeVisible();
   });
 
+  // THE PRICE INCLUDES VAT, SAID AT THE ORDER BUTTON (workplan 0189, small
+  // finding q; terms section 6: "Prices include VAT. What you see is what you pay.").
+  it('says at the order button that the price includes VAT (0189, small finding q)', async () => {
+    getYear.mockResolvedValue(ON_SMALL);
+    renderCard();
+    fireEvent.click(await screen.findByRole('button', { name: 'A year of Small' }));
+    expect(within(screen.getByRole('alertdialog')).getByText('The price includes VAT.')).toBeVisible();
+  });
+
   it('says a year above the tier the month bills is a pick of it too', async () => {
     getYear.mockResolvedValue(ON_SMALL);
     renderCard();

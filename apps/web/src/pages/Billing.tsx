@@ -944,6 +944,14 @@ const Billing: React.FC = () => {
         )}
       </div>
 
+      {/* The withdrawal function (0111 T7, terms §7): there while a consumer
+          may withdraw from the paid contract. Right under what the month
+          bills, above everything that can be ordered and the invoice form
+          (workplan 0189, small finding q): it stood about four and a half
+          phone screens down, and the directive asks that the function is easy
+          to find for the whole of the fourteen days. */}
+      <Withdrawal />
+
       {/* A tier the person picks, for its pace or its room (0157 T6): each
           month then bills at least it, until they lower it. */}
       <TierPick />
@@ -961,10 +969,6 @@ const Billing: React.FC = () => {
           answer to open question 7), so the card says so as it does on a
           free tier, instead of asking for details nobody needs yet. */}
       <InvoiceDetailsCard free={isAlpha() || (usage != null && shownTier(usage) != null && isFreeTier(shownTier(usage)!))} />
-
-      {/* The withdrawal function (0111 T7, terms §7): there while a consumer
-          may withdraw from the paid contract, above the invoices it credits. */}
-      <Withdrawal />
 
       {/* Invoices */}
       <div className="bg-white rounded-lg border border-gray-200">

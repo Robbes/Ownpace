@@ -28,6 +28,7 @@ import { billingApi, YearSchema, type YearOffer, type YearOfferTier } from '../s
 import { serverMessage } from '../services/api.ts';
 import InvoiceDetailsFirst from './InvoiceDetailsFirst.tsx';
 import { BeginNow, useYesAsksToBegin } from './BeginNow.tsx';
+import { PriceIncludesVat } from './PriceIncludesVat.tsx';
 import { useFormatters, useT } from '../i18n/index.tsx';
 import { tierName } from '../i18n/tier-name.ts';
 
@@ -213,7 +214,12 @@ const YearBody: React.FC<{
                     t('billing.year.confirm', { tier: named(tier), year }),
                     ...(picks ? [t('billing.year.confirm.pick', { tier: named(tier) })] : []),
                   ].join(' ')}
-                  note={asksToBegin ? <BeginNow /> : null}
+                  note={
+                    <>
+                      <PriceIncludesVat />
+                      {asksToBegin ? <BeginNow /> : null}
+                    </>
+                  }
                   onYes={() => onOrder(tier, asksToBegin)}
                   onNo={() => setAsking(null)}
                   pending={pending}
@@ -252,7 +258,7 @@ const Question: React.FC<{
       aria-label={sentence}
     >
       <p className="text-gray-900">{sentence}</p>
-      {note && <div className="text-gray-700">{note}</div>}
+      {note && <div className="text-gray-700 space-y-3">{note}</div>}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"

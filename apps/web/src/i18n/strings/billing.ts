@@ -127,6 +127,8 @@ export const en = {
   // The order button, wherever a yes is given (the data ceiling, Start, a
   // pick): the words of article 8(2) of the Consumer Rights Directive (terms §6).
   'billing.order.button': 'Order with obligation to pay',
+  // Under the sentence that names the money, at every order button (0189, small finding q; terms §6).
+  'billing.order.vat': 'The price includes VAT.',
   // Beside it while a yes begins within a consumer's withdrawal window: the
   // request to begin, which is not a tick box (0111 slice 7e; terms §7).
   'billing.order.beginNow':
@@ -377,6 +379,7 @@ export const nl: Record<keyof typeof en, string> = {
     'U blijft als basis elke maand {tier} betalen, {monthly} per maand, tot u het verlaagt.',
   // De woorden van artikel 6:230v lid 3 BW.
   'billing.order.button': 'Bestelling met betalingsverplichting',
+  'billing.order.vat': 'De prijs is inclusief btw.',
   'billing.order.beginNow':
     'Met uw bestelling vraagt u ons direct te beginnen, binnen uw bedenktijd van 14 dagen. Herroept u daarna, dan betaalt u voor het deel dat al geleverd is, naar verhouding van de afgesproken prijs, en niet meer.',
   'billing.pick.notNow': 'Nu niet',

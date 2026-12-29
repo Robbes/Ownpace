@@ -186,6 +186,19 @@ describe('a pick', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
+  // THE PRICE INCLUDES VAT, SAID AT THE ORDER BUTTON (workplan 0189, small
+  // finding q; terms section 6: "Prices include VAT. What you see is what you pay.").
+  it('says at the order button that the price includes VAT, in both languages (0189, small finding q)', async () => {
+    getPick.mockResolvedValue(ON_FREE);
+    const en = renderCard();
+    fireEvent.click(await screen.findByRole('button', { name: 'Pick Small' }));
+    expect(within(screen.getByRole('alertdialog')).getByText('The price includes VAT.')).toBeVisible();
+    en.unmount();
+    renderCard('nl');
+    fireEvent.click(await screen.findByRole('button', { name: 'Kies Klein' }));
+    expect(within(screen.getByRole('alertdialog')).getByText('De prijs is inclusief btw.')).toBeVisible();
+  });
+
   it('sends nothing on Not now', async () => {
     getPick.mockResolvedValue(ON_FREE);
     renderCard();
