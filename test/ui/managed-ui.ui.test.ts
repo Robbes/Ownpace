@@ -6302,6 +6302,157 @@ describe('a calendar somebody else shares with the account, on a phone (0171 T6)
 });
 
 /**
+ * THE SHARING CHECKLIST, WITH A KEYBOARD, IN DUTCH (workplan 0189 T17, finding
+ * F35). Every press on this page took its own buttons away while it was on its
+ * way. Focus was on a button that went, so it fell to the top of the page, and
+ * what the press did was plain text that no screen reader said.
+ *
+ * The unit tests hold each rule. What only a browser shows is the keyboard
+ * itself: Enter on a row's button, the answer held back so that the page in
+ * between is looked at, and where focus is once the list was read again.
+ */
+describe('the sharing checklist with a keyboard, in Dutch (0189 T17, F35)', () => {
+  const at = `/api/migrations/${MAPPING}/sharing`;
+  /** The API's rate limit, in its own Dutch (`api-rate-limit.ts`): a refusal that leaves a row open. */
+  const TOO_MANY = {
+    error: 'rate_limited',
+    message: 'That is more requests than we expected from one place in a minute. Wait a moment, then try again. Nothing is lost.',
+    messageNl: 'Dat waren meer verzoeken dan wij in een minuut van één plek verwachten. Wacht even en probeer het dan opnieuw. Er gaat niets verloren.',
+  };
+  /** One share of a file, as the API lists it. In a folder where `parentKey` says so. */
+  const share = (id: string, onLabel: string, grantee: string, placed: Record<string, unknown> = {}) => ({
+    id,
+    subject: 'drive_item',
+    onLabel,
+    itemKey: id,
+    grantee,
+    role: 'reader',
+    viaLink: false,
+    raw: '{}',
+    verdict: 'clean',
+    verdictTarget: 'a share of this file, read only',
+    verdictTargetNl: 'een deling van dit bestand, alleen lezen',
+    state: 'open',
+    scannedAt: new Date().toISOString(),
+    ...placed,
+  });
+
+  it('a press keeps its button while it works, and leaves focus on what says how it went', async () => {
+    let rows: Array<Record<string, unknown>> = [
+      // A folder and two files in it that carry its share: one card with a lid.
+      share('map', 'Vakantie 2026', 'tante@example.org', { itemKey: 'F', parentKey: 'root', isContainer: true }),
+      share('foto1', 'IMG_1.jpg', 'tante@example.org', { parentKey: 'F' }),
+      share('foto2', 'IMG_2.jpg', 'tante@example.org', { parentKey: 'F' }),
+      // Three files that sit in no folder: each a row of its own.
+      share('r1', 'Begroting.xlsx', 'anna@example.org'),
+      share('r2', 'Notulen.docx', 'opa@example.org'),
+      share('r3', 'Rooster.pdf', 'koor@example.org'),
+    ];
+    const list = () => {
+      const open = rows.filter((r) => r.state === 'open');
+      FIXTURES[`GET ${at}`] = {
+        migrationStatus: 'cutover',
+        summary: { total: rows.length, open: open.length, applied: 0, doneManual: rows.length - open.length, skipped: 0, openManual: 0 },
+        grants: rows,
+      };
+    };
+    const settle = (id: string) => {
+      rows = rows.map((r) => (r.id === id ? { ...r, state: 'done_manual', decidedBy: 'bea@example.org', decidedAt: new Date().toISOString() } : r));
+      list();
+      return { status: 'ok', grant: rows.find((r) => r.id === id) };
+    };
+    const added: Record<string, unknown> = Object.fromEntries(
+      ['map', 'foto1', 'foto2', 'r1', 'r2', 'r3'].map((id) => [`POST ${at}/${id}/decision`, new FromBody(() => settle(id))]),
+    );
+    list();
+    Object.assign(FIXTURES, added);
+    failures.set(`POST ${at}/r3/decision`, { status: 429, body: TOO_MANY });
+    const [missesBefore, bodiesBefore] = [apiMisses.length, apiBodies.length];
+    try {
+      const l = await open(`/mappings/${MAPPING}/sharing`, { locale: 'nl' });
+      const { page } = l;
+      const hasFocus = (it: Locator) => expect.poll(() => it.evaluate((el) => el === document.activeElement), { timeout: 5_000 });
+      const inFocus = () => page.evaluate(() => ({ tag: document.activeElement?.tagName ?? '', text: document.activeElement?.textContent ?? '' }));
+      const sent = () => apiBodies.slice(bodiesBefore).filter(({ key }) => key.endsWith('/decision')).map(({ key }) => key);
+      const rowOf = (what: string) => page.getByRole('listitem').filter({ hasText: what });
+      await rowOf('Begroting.xlsx').waitFor({ timeout: 15_000 });
+      // HOW FAR THE LIST IS, in a line that is said, and there before any press.
+      const progress = page.getByRole('status').filter({ hasText: 'afgewerkt' }); // sharing.progressSettled
+      expect(await progress.innerText()).toBe('0 / 6 afgewerkt');
+
+      // A press's answer is held back here, so that the page between the press and its answer is looked at.
+      let letGo: () => void = () => undefined;
+      let held = new Promise<void>((resolve) => (letGo = resolve));
+      await page.route(`**${at}/*/decision`, async (route) => {
+        await held;
+        await route.continue();
+      });
+
+      // A ROW. Enter on *Afvinken*: the same button, working, with the keyboard still on it.
+      const done = rowOf('Begroting.xlsx').getByRole('button', { name: 'Afvinken', exact: true }); // sharing.done
+      await done.focus();
+      await page.keyboard.press('Enter');
+      await expect.poll(() => done.getAttribute('aria-disabled'), { timeout: 5_000 }).toBe('true');
+      await hasFocus(done).toBe(true);
+      // Enter held down a moment too long answers nothing a second time.
+      await page.keyboard.press('Enter');
+      letGo();
+      // The list is read again: the row's buttons are gone, and focus is on the line that says how it was settled.
+      await rowOf('Begroting.xlsx').getByText('handmatig gedaan').waitFor({ timeout: 10_000 }); // sharing.state.doneManual
+      await expect.poll(async () => (await inFocus()).text, { timeout: 5_000 }).toContain('handmatig gedaan');
+      expect((await inFocus()).tag, 'focus is on a button').not.toBe('BUTTON');
+      expect(
+        await rowOf('Begroting.xlsx').evaluate((row) => row.contains(document.activeElement)),
+        'focus is in another row than the one that was answered',
+      ).toBe(true);
+      await expect.poll(() => progress.innerText(), { timeout: 5_000 }).toBe('1 / 6 afgewerkt');
+      expect(sent(), 'the second Enter answered the row again').toEqual([`POST ${at}/r1/decision`]);
+      // Tab goes on from there, into the next row.
+      await page.keyboard.press('Tab');
+      await hasFocus(rowOf('Notulen.docx').getByLabel('delen met', { exact: true })).toBe(true); // sharing.granteeLabel
+
+      // A REFUSAL. The row stays open: its sentence is an alert, in Dutch, and the button has the keyboard still.
+      held = Promise.resolve();
+      const skip = rowOf('Rooster.pdf').getByRole('button', { name: 'Overslaan', exact: true }); // sharing.skip
+      await skip.focus();
+      await page.keyboard.press('Enter');
+      const alert = rowOf('Rooster.pdf').getByRole('alert');
+      await alert.waitFor({ timeout: 10_000 });
+      expect(await alert.innerText()).toBe(TOO_MANY.messageNl);
+      await hasFocus(skip).toBe(true);
+      await expect.poll(() => skip.getAttribute('aria-disabled'), { timeout: 5_000 }).toBeNull();
+
+      // A FOLDER. Enter on *Alles afvinken*: its rows are answered one by one, and then focus is on the folder, by its name.
+      const all = page.getByRole('button', { name: 'Alles afvinken (3)', exact: true }); // sharing.group.doneAll
+      await all.focus();
+      await page.keyboard.press('Enter');
+      const folder = page.getByRole('group', { name: 'Vakantie 2026', exact: true });
+      await hasFocus(folder).toBe(true);
+      expect(await page.getByRole('button', { name: /^Alles afvinken/ }).count(), 'the folder still offers a press').toBe(0);
+      expect((await inFocus()).tag, 'focus is on the lid, which is a button').not.toBe('BUTTON');
+      await expect.poll(() => progress.innerText(), { timeout: 5_000 }).toBe('4 / 6 afgewerkt');
+      // A ring shows where the keyboard is.
+      expect(
+        await folder.evaluate((el) => getComputedStyle(el).boxShadow !== 'none' || getComputedStyle(el).outlineStyle !== 'none'),
+        'the folder in focus is drawn as any other',
+      ).toBe(true);
+      // Tab goes on to its lid.
+      await page.keyboard.press('Tab');
+      await hasFocus(folder.getByRole('button', { name: 'Vakantie 2026', exact: true })).toBe(true);
+
+      await l.settled();
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      // The refusal itself is the one thing the browser may log.
+      expect(l.errors.filter((e) => !/status of 429/.test(e)), 'the sharing list raised errors in the browser').toEqual([]);
+      await page.close();
+    } finally {
+      failures.delete(`POST ${at}/r3/decision`);
+      for (const key of [...Object.keys(added), `GET ${at}`]) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
  * A CALENDAR SHARED AGAIN, ON A PHONE, IN DUTCH (workplan 0171 T7; ADR-0032).
  * The family's calendar has moved, and nobody else can see it there yet. The
  * unit tests hold what each row says, and
@@ -8743,6 +8894,95 @@ describe('what a new account starts with, on a phone, in Dutch (0153)', () => {
       expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
       expectClean(l, 'the Accounts page with a card picked, on a phone');
       await page.context().close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
+ * ADD AN ACCOUNT, WITH A KEYBOARD, IN DUTCH (workplan 0189 T17, finding F35).
+ * Four presses on this form put a keyboard back at the top of the page: the
+ * one that opens it, *Toevoegen en testen* while it tested and once it was
+ * done, and the one that closes it. How the test went was plain text.
+ */
+describe('Add an account with a keyboard, in Dutch (0189 T17, F35)', () => {
+  it('the form takes focus as it opens, its button keeps it while it tests, the result is said, and closing gives focus back', async () => {
+    const added: Record<string, unknown> = {
+      'GET /api/connections': { connections: [] },
+      'GET /api/provider-accounts': {
+        google: { domains: ['email', 'calendar', 'contact', 'file', 'task'], client: 'deployment' },
+        microsoft: { domains: ['email', 'calendar', 'contact', 'task'], client: 'deployment' },
+      },
+      'GET /api/provider-clients': { google: 'deployment', dropbox: 'deployment', microsoft: 'deployment' },
+      'POST /api/connections': new FromBody(() => ({ id: 'c0000000-0000-4000-8000-0000000000f5', ok: true })),
+    };
+    Object.assign(FIXTURES, added);
+    const [missesBefore, bodiesBefore] = [apiMisses.length, apiBodies.length];
+    try {
+      const l = await open('/connections', { locale: 'nl' });
+      const { page } = l;
+      const hasFocus = (it: Locator) => expect.poll(() => it.evaluate((el) => el === document.activeElement), { timeout: 5_000 });
+      const stored = () => apiBodies.slice(bodiesBefore).filter((b) => b.key === 'POST /api/connections').length;
+
+      // THE PRESS THAT OPENS THE FORM goes, and the form's heading takes focus.
+      const add = page.getByRole('button', { name: 'Account toevoegen', exact: true }); // connections.add
+      await add.waitFor({ timeout: 15_000 });
+      await add.focus();
+      await page.keyboard.press('Enter');
+      const form = page.getByRole('region', { name: 'Account toevoegen', exact: true });
+      await hasFocus(form.getByRole('heading', { name: 'Account toevoegen', exact: true })).toBe(true);
+
+      await form.getByRole('button', { name: /^IMAP/ }).click();
+      await form.getByLabel(/^Host/).fill('imap.example.org');
+      await form.getByLabel(/^Poort/).fill('993');
+      await form.getByLabel(/^Gebruikersnaam/).fill('bea@example.org');
+      await form.getByLabel(/^Wachtwoord/).fill('een-app-wachtwoord');
+      // A form nobody pressed is no announcement.
+      expect(await form.getByRole('status').count()).toBe(0);
+
+      // The answer is held back, so that the form between the press and its answer is looked at.
+      let letGo: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => (letGo = resolve));
+      await page.route('**/api/connections', async (route) => {
+        if (route.request().method() === 'POST') await held;
+        await route.continue();
+      });
+
+      // WHILE IT TESTS: the same button, with the keyboard on it, and a line that waits for the answer.
+      const press = form.getByRole('button', { name: 'Toevoegen en testen', exact: true }); // connections.addAndTest
+      await press.focus();
+      await page.keyboard.press('Enter');
+      const working = form.getByRole('button', { name: 'Bezig met testen…', exact: true }); // connections.testing
+      await working.waitFor({ timeout: 5_000 });
+      await hasFocus(working).toBe(true);
+      expect(await working.getAttribute('aria-disabled')).toBe('true');
+      const line = form.getByRole('status');
+      expect(await line.count(), 'the line for the answer is not there before the answer').toBe(1);
+      expect(await line.innerText()).toBe('');
+      // Enter held down a moment too long adds nothing a second time.
+      await page.keyboard.press('Enter');
+      letGo();
+
+      // THE ANSWER is put into that line, and the button says it is done, with the keyboard still on it.
+      await expect.poll(() => line.innerText(), { timeout: 10_000 }).toContain('Bereikt. De inloggegevens werken nog.'); // connections.ok
+      const done = form.getByRole('button', { name: 'Toegevoegd', exact: true }); // connections.added
+      await hasFocus(done).toBe(true);
+      expect(await done.getAttribute('aria-disabled')).toBe('true');
+      await page.keyboard.press('Enter');
+      expect(stored(), 'a press on a button that is working or done added the account again').toBe(1);
+
+      // THE PRESS THAT CLOSES THE FORM gives focus back to the one that opened it.
+      await page.keyboard.press('Tab');
+      await hasFocus(form.getByRole('button', { name: 'Sluiten', exact: true })).toBe(true); // common.close
+      await page.keyboard.press('Enter');
+      await hasFocus(page.getByRole('button', { name: 'Account toevoegen', exact: true })).toBe(true);
+      expect(await form.count()).toBe(0);
+
+      await l.settled();
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Add an account with a keyboard');
+      await page.close();
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];
     }

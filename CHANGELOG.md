@@ -18,6 +18,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   stored. The line in §4.6 now says *under Team & organisation or where you make a link*, in both
   languages. The policy stays version 1.0, on the owner's word (*"The privacy policy sentence:
   ok"*), so nobody is asked to accept again.
+- **The sharing checklist and *Add an account* keep the keyboard** (0189 T17). On the sharing
+  checklist a press put a keyboard back at the top of the page, and a screen reader said nothing
+  of what the press did. The buttons now stay while a press is on its way, and then the keyboard
+  is on the line that says how it went. A folder says why when a press for all of it was
+  refused. *Add an account* does the same: its form takes the keyboard when it opens, and how
+  the test went is said.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 
