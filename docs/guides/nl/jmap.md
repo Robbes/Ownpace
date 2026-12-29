@@ -1,16 +1,64 @@
 # JMAP — een postvak op een JMAP-server
 
-JMAP is een nieuwer protocol voor mail en contacten, dat een mailserver via het web aanbiedt. Deze dienst schrijft naar een JMAP-account mail, contacten en bestanden, en meldt zich aan met een gebruikersnaam en een wachtwoord; er is geen knop om toestemming te geven.
+Verbindt u een postvak op een JMAP-server? Dan staat wat u nodig hebt in de eerste vijf delen. Daarna volgt de rest.
 
 ## Wat u nodig hebt {#before}
+
+- De naam van de JMAP-server van uw mailaanbieder, en de poort. Meestal is dat 443.
+- De gebruikersnaam van het postvak.
+- Een wachtwoord. Biedt uw aanbieder een app-wachtwoord, gebruik dan dat.
+
+Het postvak moet al bestaan, met genoeg ruimte voor wat eraan komt.
+
+Is het account van iemand anders? Lees dan [Als het account van iemand anders is](#somebody-else).
+
+## Wat u aanklikt {#press}
+
+1. Ga naar **Accounts** en druk op **Account toevoegen**.
+2. Kies **Bestemmingen**, en dan de kaart **JMAP**.
+3. Vul onder **Host** de naam van de server in. Laat **Poort** staan als uw aanbieder geen andere noemt.
+4. Vul **Gebruikersnaam** en **Wachtwoord** in.
+5. Druk op **Toevoegen en testen**.
+
+De test schrijft niets, en zegt wat het account omvat. Start u een migratie? Kies dan **JMAP toevoegen** bij **Waar gaat het naartoe?**. Daar staat hetzelfde formulier.
+
+## Wat u bij uw mailaanbieder ziet {#at-the-provider}
+
+Er is geen knop om toestemming te geven. Het wachtwoord is de toegang. U zoekt de gegevens daarom zelf op bij uw aanbieder.
+
+- De naam van de server en de poort staan op de hulppagina's van de aanbieder. Zoek daar op JMAP.
+- Een app-wachtwoord maakt u in de instellingen van uw account, als de aanbieder dat biedt.
+
+## Als het niet lukt {#if-it-fails}
+
+- De test zegt dat de server de inloggegevens niet accepteerde. Controleer de gebruikersnaam en het wachtwoord, of maak een nieuw app-wachtwoord.
+- De test zegt dat de server antwoordde met een ander getal. Dan antwoordt op dat adres geen JMAP-server. Controleer **Host** en **Poort**.
+- Er komt geen antwoord. De test wacht twintig seconden en zegt het dan. Probeer het opnieuw.
+- De test meldt iets anders. [Als de test iets meldt](#when-test-says) zegt meer.
+
+Komt u er niet uit? Druk in het menu op **Een probleem melden**.
+
+## Stoppen {#leaving}
+
+Verwijder het account op de pagina **Accounts**. Dan is de kopie van het wachtwoord bij Ownpace weg.
+
+Bij uw aanbieder blijft het wachtwoord geldig. Trek daar het app-wachtwoord in, of wijzig het wachtwoord. Dat kan alleen de houder van het account.
+
+Een migratie verwijdert u onder **Migraties**. Wat al gekopieerd is, blijft in het nieuwe account staan.
+
+## Verbinden {#connect}
+
+JMAP is een nieuwer protocol voor mail en contacten, dat een mailserver via het web aanbiedt. Deze dienst schrijft naar een JMAP-account mail, contacten en bestanden, en meldt zich aan met een gebruikersnaam en een wachtwoord; er is geen knop om toestemming te geven.
+
+### JMAP {#jmap}
+
+Verbindt u dit account voor het eerst? Begin dan bij [Wat u nodig hebt](#before).
+
+Wat u klaarzet, in meer woorden:
 
 - Een postvak op de JMAP-server dat al bestaat, met genoeg ruimte voor wat eraan komt. Deze dienst maakt zelf geen accounts aan.
 - De naam van de server en de poort.
 - De gebruikersnaam van dat postvak en een wachtwoord. Maak in de instellingen van de server zelf een app-wachtwoord voor dat account, als die dat aanbiedt; deze dienst meldt zich aan met de gebruikersnaam en dat wachtwoord.
-
-## Verbinden {#connect}
-
-### JMAP {#jmap}
 
 1. Kies bij **Waar gaat het naartoe?** **JMAP toevoegen** onder **Een nieuw account**, in elke rij waarvan de gegevens daarheen gaan: e-mail, contacten of bestanden. Eén formulier voegt het account voor allemaal toe.
 2. Vul bij **Host** de naam van de server in, zoals `jmap.example.com`: alleen de naam, zonder `https://` ervoor.
@@ -44,9 +92,3 @@ Is het account van een collega, een familielid of een klant, dan hebt u diens wa
 - **Een mislukte test begint opnieuw.** **Opnieuw proberen** haalt het account weg dat de mislukte test bewaarde en opent het formulier weer met wat u typte, zodat een verbeterde **Host** of **Poort** getest wordt zoals getypt. Verwijder op de pagina **Accounts** het account dat mislukte, en voeg het opnieuw toe. Klopte alleen de gebruikersnaam niet? Druk daar dan op **Inloggegevens vervangen**, en vul de juiste in met het wachtwoord erbij. Dat kan zolang er nog niets is gekopieerd.
 
 Wat de server zelf antwoordt, toont deze dienst woordelijk, in de taal van de server; meestal is dat Engels.
-
-## Stoppen {#leaving}
-
-- Een migratie verwijdert u onder **Migraties**. De bevestiging zegt wat dat doet: **Dit verwijdert alleen de instellingen en de registratie van de migratie uit Ownpace. In het oude en het nieuwe account verandert niets.** Wat al gekopieerd is, blijft in het nieuwe account staan.
-- Een account verwijdert u onder **Accounts** met **Verwijderen**. Daarmee verdwijnt de kopie van het wachtwoord bij deze dienst. Het wachtwoord zelf blijft bij de server geldig, en het scherm zegt dat ook: **Wij hebben onze kopie verwijderd; deze aanbieder biedt geen manier om intrekking door ons te forceren.**
-- Trek daarom het app-wachtwoord in bij de server, of wijzig het wachtwoord. Dat kan alleen de houder van het account.

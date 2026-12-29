@@ -312,28 +312,73 @@ describe('the account form links the picked card’s section, at both doors (014
  * screen was written for never sees it.
  *
  * Google, Microsoft and Apple first. Then the four new accounts a family
- * moves to: Soverin, Infomaniak, Nextcloud and Cirrux. A guide joins
+ * moves to: Soverin, Infomaniak, Nextcloud and Cirrux. Then Dropbox, and the
+ * three for any provider: IMAP, JMAP and the DAV protocols. A guide joins
  * `FIRST_SCREEN` here, and `OPENS_WITH_A_FIRST_SCREEN` in `Docs.unit.test.tsx`,
  * when its own is written.
  */
 describe('a guide opens with a first screen for the person who connects one account (0189 T19, F40)', () => {
-  const FIRST_SCREEN = [
-    { slug: 'google', provider: 'Google', card: 'google', press: 'account.google.connect' },
-    { slug: 'microsoft', provider: 'Microsoft', card: 'microsoft', press: 'account.microsoft.connect' },
+  /**
+   * `provider` is how the third heading names where the person goes: a
+   * provider's name, or, where the card is for any provider, what a person
+   * calls theirs in each language. `cards` are the sections the account cards
+   * link to (`front-door-cards.ts`): each points back to the first screen.
+   */
+  const FIRST_SCREEN: ReadonlyArray<{
+    slug: string;
+    provider: string | Readonly<Record<Locale, string>>;
+    cards: readonly string[];
+    press: keyof (typeof STRINGS)['en'];
+  }> = [
+    // Every Google card opens the same window at Google, so each of their sections points back.
+    {
+      slug: 'google',
+      provider: 'Google',
+      cards: ['google', 'gmail', 'google-drive', 'google-calendar', 'google-contacts'],
+      press: 'account.google.connect',
+    },
+    { slug: 'microsoft', provider: 'Microsoft', cards: ['microsoft'], press: 'account.microsoft.connect' },
     // Apple offers no button of its own: the press is the form's.
-    { slug: 'apple', provider: 'Apple', card: 'apple', press: 'connections.addAndTest' },
+    { slug: 'apple', provider: 'Apple', cards: ['apple'], press: 'connections.addAndTest' },
     // The new accounts a family moves to. Each signs in with a password, so the press is the form's too.
-    { slug: 'soverin', provider: 'Soverin', card: 'soverin', press: 'connections.addAndTest' },
-    { slug: 'infomaniak', provider: 'Infomaniak', card: 'infomaniak', press: 'connections.addAndTest' },
-    { slug: 'nextcloud', provider: 'Nextcloud', card: 'nextcloud', press: 'connections.addAndTest' },
-    { slug: 'cirrux', provider: 'Cirrux', card: 'cirrux', press: 'connections.addAndTest' },
-  ] as const;
+    { slug: 'soverin', provider: 'Soverin', cards: ['soverin'], press: 'connections.addAndTest' },
+    { slug: 'infomaniak', provider: 'Infomaniak', cards: ['infomaniak'], press: 'connections.addAndTest' },
+    { slug: 'nextcloud', provider: 'Nextcloud', cards: ['nextcloud'], press: 'connections.addAndTest' },
+    { slug: 'cirrux', provider: 'Cirrux', cards: ['cirrux'], press: 'connections.addAndTest' },
+    { slug: 'dropbox', provider: 'Dropbox', cards: ['dropbox'], press: 'account.dropbox.connect' },
+    // Any mail provider: the card names a protocol, and the person has a provider.
+    {
+      slug: 'imap',
+      provider: { en: 'your mail provider', nl: 'uw mailaanbieder' },
+      cards: ['imap-source', 'imap-target'],
+      press: 'connections.addAndTest',
+    },
+    {
+      slug: 'jmap',
+      provider: { en: 'your mail provider', nl: 'uw mailaanbieder' },
+      cards: ['jmap'],
+      press: 'connections.addAndTest',
+    },
+    // Three protocols, each a card on both sides.
+    {
+      slug: 'dav',
+      provider: { en: 'your provider', nl: 'uw aanbieder' },
+      cards: ['caldav', 'carddav', 'webdav', 'caldav-source', 'carddav-source', 'webdav-source'],
+      press: 'connections.addAndTest',
+    },
+  ];
   const IDS = ['before', 'press', 'at-the-provider', 'if-it-fails', 'leaving'];
   const HEADINGS: Record<Locale, (provider: string) => string[]> = {
     en: (provider) => ['What you need', 'What you press', `What you will see at ${provider}`, 'If it does not work', 'Stopping'],
     nl: (provider) => ['Wat u nodig hebt', 'Wat u aanklikt', `Wat u bij ${provider} ziet`, 'Als het niet lukt', 'Stoppen'],
   };
-  const cases = FIRST_SCREEN.flatMap((guide) => LOCALES.map((locale) => ({ ...guide, locale })));
+  const cases = FIRST_SCREEN.flatMap((guide) =>
+    LOCALES.map((locale) => ({
+      ...guide,
+      locale,
+      provider: typeof guide.provider === 'string' ? guide.provider : guide.provider[locale],
+    })),
+  );
 
   /** A guide's parts: what stands before its first `##`, and each `##` section with its title, its id and its lines. */
   const partsOf = (body: string) => {
@@ -397,12 +442,24 @@ describe('a guide opens with a first screen for the person who connects one acco
     expect(said('leaving')).toContain(label('nav.connections'));
   });
 
-  it.each(cases)('$locale/$slug: the account card’s own section points back to the first screen', ({ slug, locale, card }) => {
+  it.each(cases)('$locale/$slug: each account card’s own section points back to the first screen', ({ slug, locale, cards }) => {
     const lines = SOURCES[`${locale}/${slug}`]!.split('\n');
-    const start = lines.findIndex((line) => new RegExp(`^#{3,4} .*\\{#${card}\\}\\s*$`).test(line));
-    expect(start, `no section {#${card}}`).toBeGreaterThan(-1);
-    // Its first words: the next line that is not empty.
-    const first = lines.slice(start + 1).find((line) => line.trim() !== '')!;
-    expect(first, `the first line of {#${card}}`).toMatch(/\]\(#(press|before)\)/);
+    for (const card of cards) {
+      const start = lines.findIndex((line) => new RegExp(`^#{3,4} .*\\{#${card}\\}\\s*$`).test(line));
+      expect(start, `no section {#${card}}`).toBeGreaterThan(-1);
+      // Its first words: the next line that is not empty.
+      const first = lines.slice(start + 1).find((line) => line.trim() !== '')!;
+      expect(first, `the first line of {#${card}}`).toMatch(/\]\(#(press|before)\)/);
+    }
+  });
+
+  it('every card of a guide with a first screen is named above, or is an administrator’s', () => {
+    // A card added to a guide later lands below the first screen without a way back, unless it is listed.
+    const ADMINISTRATORS = new Set(['microsoft#oauth2', 'microsoft#graph']);
+    const listed = new Set(FIRST_SCREEN.flatMap((guide) => guide.cards.map((card) => `${guide.slug}#${card}`)));
+    const slugs = new Set(FIRST_SCREEN.map((guide) => guide.slug));
+    const linked = [...SOURCE_CARDS, ...TARGET_CARDS].map((card) => card.guide).filter((guide) => slugs.has(guide.split('#')[0]!));
+    expect(linked.length).toBeGreaterThan(10);
+    expect(linked.filter((guide) => !listed.has(guide) && !ADMINISTRATORS.has(guide))).toEqual([]);
   });
 });

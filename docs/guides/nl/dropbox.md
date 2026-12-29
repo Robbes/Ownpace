@@ -1,15 +1,61 @@
 # Dropbox — bestanden en Paper-documenten
 
-Een Dropbox-migratie meldt zich aan met een Dropbox-app, die van deze dienst als die er een heeft, of uw eigen, en een refresh-token waarvoor het account dat u migreert toestemming geeft. Het leest alleen, en dat zit in de opbouw zelf: de app vraagt alleen de leesscopes, dus deze dienst kan niet in de Dropbox schrijven, ook niet als hij dat zou willen. Dat is een afgedwongen garantie, geen belofte op papier.
+Verbindt u één Dropbox-account? Dan staat wat u nodig hebt in de eerste vijf delen. Daarna volgt de rest.
 
 ## Wat u nodig hebt {#before}
 
-- Het Dropbox-account waarvan u de bestanden migreert, en de aanmelding ervan.
-- Moet er maar één map mee: het pad ervan, zoals `/Team Docs`.
+- Het adres van het Dropbox-account, en het wachtwoord ervan.
+- Gaat er maar één map mee? Dan de naam van die map.
+
+Is het account van iemand anders? [Stuur een toegangslink](#somebody-else). Die persoon meldt zich dan zelf aan, en u hebt het wachtwoord niet nodig.
+
+## Wat u aanklikt {#press}
+
+1. Ga naar **Accounts** en druk op **Account toevoegen**.
+2. Kies de kaart **Dropbox**.
+3. Vul onder **Gebruikersnaam** het adres van het account in.
+4. Druk op **Verbinden met Dropbox**.
+
+Start u een migratie? Daar staan dezelfde kaart en dezelfde knop.
+
+## Wat u bij Dropbox ziet {#at-the-provider}
+
+Dropbox opent in een eigen venster, en vraagt of Ownpace bij het account mag. Ownpace leest alleen. Het kan niets in uw Dropbox wijzigen of verwijderen.
+
+Dropbox biedt het account aan waarmee deze browser daar is aangemeld. Kijk of dat het account is dat u hebt ingevuld.
+
+Daarna sluit het venster vanzelf. De pagina zegt dat het account is verbonden, en test het.
+
+## Als het niet lukt {#if-it-fails}
+
+- Er opent geen venster. Uw browser hield het tegen. De pagina toont dan een link naar Dropbox. Druk daarop.
+- Dropbox meldde een ander account aan. Er is dan niets opgeslagen, en de pagina zegt welk account het was. Meld u in deze browser af bij Dropbox, en druk opnieuw op de knop.
+- Er staat geen knop **Verbinden met Dropbox**. Dan heeft deze dienst geen eigen Dropbox-app. [Met een eigen oauth-app](#own-app) zegt wat u dan doet.
+- De test geeft geen antwoord. Hij wacht twintig seconden en zegt het dan. Test het account opnieuw.
+- De test meldt iets anders. [Als de test iets meldt](#when-test-says) zegt meer.
+
+Komt u er niet uit? Druk in het menu op **Een probleem melden**.
+
+## Stoppen {#leaving}
+
+De toegang haalt u altijd zelf weer weg. Dat doet u bij Dropbox, in de instellingen van het account, onder **Connected apps**. Ownpace kan het account dan niet meer lezen.
+
+Verwijder het account ook op de pagina **Accounts**. Dan bewaart Ownpace de aanmelding niet langer.
+
+Met [uw eigen oauth-app](#own-app) trekt het verwijderen van de app in de App Console elke toestemming in die eraan is gegeven.
 
 ## Verbinden {#connect}
 
+Een Dropbox-migratie meldt zich aan met een Dropbox-app, die van deze dienst als die er een heeft, of uw eigen, en een refresh-token waarvoor het account dat u migreert toestemming geeft. Het leest alleen, en dat zit in de opbouw zelf: de app vraagt alleen de leesscopes, dus deze dienst kan niet in de Dropbox schrijven, ook niet als hij dat zou willen. Dat is een afgedwongen garantie, geen belofte op papier.
+
 ### Dropbox {#dropbox}
+
+Verbindt u dit account voor het eerst? Begin dan bij [Wat u aanklikt](#press).
+
+Wat u klaarzet, in meer woorden:
+
+- Het Dropbox-account waarvan u de bestanden migreert, en de aanmelding ervan.
+- Moet er maar één map mee: het pad ervan, zoals `/Team Docs`.
 
 Bij **Uw accounts verbinden** vraagt het formulier van Dropbox het adres van het account, onder **Gebruikersnaam**, en een **Refresh-token**, dat de knop invult.
 
@@ -41,10 +87,6 @@ Verwijderingen worden gelezen uit wat Dropbox zelf over verwijderde bestanden bi
 
 - Een test die niet binnen 20 seconden antwoordt, zegt dat en houdt de verbinding, zodat u haar opnieuw kunt testen.
 - Het bekijken van gedeelde mappen wordt geweigerd met de eigen woorden van Dropbox, die de scope `sharing.read` noemen, als de app zonder die scope is gemaakt, of als het token van **Verbinden met Dropbox** komt, dat er niet om vraagt. Migraties werken gewoon; alleen het bekijken heeft hem nodig.
-
-## Stoppen {#leaving}
-
-Een toestemming trekt u in bij Dropbox, in de instellingen van het account onder **Connected apps**. Met [uw eigen oauth-app](#own-app) trekt het verwijderen van de app in de App Console elke toestemming in die eraan is gegeven.
 
 ## Met een eigen oauth-app {#own-app}
 
