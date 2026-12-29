@@ -1824,6 +1824,13 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
    */
   it('gives old copies no number in the menu and says that they can wait, and gives a failure the number (0189 T18, d)', async () => {
     const saved = FIXTURES['GET /api/attention'] as { mappings: Record<string, unknown>[] };
+    // What the page *Wacht op u* reads beside it.
+    const added: Record<string, unknown> = {
+      'GET /api/decisions': { decisions: [] },
+      'GET /api/decisions/presets': { presets: [] },
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
     const waits = (over: Record<string, unknown>) => {
       FIXTURES['GET /api/attention'] = {
         mappings: [{ ...saved.mappings[0], failuresWaiting: 0, deletionsWaiting: 0, movesWaiting: 0, ...over }],
@@ -1874,6 +1881,8 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
       await page.waitForURL('**/decisions', { timeout: 10_000 });
       const row = page.getByRole('listitem').filter({ hasText: '3 verplaatsingen om te bevestigen · kan wachten' }).last();
       await row.getByRole('link').waitFor({ timeout: 10_000 });
+      await l.settled();
+      expect(apiMisses.slice(missesBefore), 'the pages called endpoints with no fixture').toEqual([]);
       expectClean(l, 'old copies that can wait');
       await page.close();
 
@@ -1887,6 +1896,7 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
       await f.page.close();
     } finally {
       FIXTURES['GET /api/attention'] = saved;
+      for (const key of Object.keys(added)) delete FIXTURES[key];
     }
   });
 
