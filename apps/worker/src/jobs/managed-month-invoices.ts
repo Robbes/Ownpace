@@ -74,6 +74,7 @@ import {
   creditNoticeEvent,
   monthOf,
   openTheMonth,
+  whomToTell,
   whyNobodyIsInvoiced,
   type CreditNotice,
   type MonthOutcome,
@@ -82,7 +83,6 @@ import { notifierFromEnv, smtpTransport } from '@openmig/connectors';
 import { leavesAReference } from './what-a-run-leaves.ts';
 import type { RunContext } from './run-context.ts';
 import { activeOrganisations, openTaskPools } from './task-pools.ts';
-import { whomToTell } from './the-slower-cadence-email.ts';
 
 const rowsOf = <R>(result: unknown): R[] => (result as { rows: R[] }).rows;
 

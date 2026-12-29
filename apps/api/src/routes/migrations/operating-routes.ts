@@ -161,6 +161,7 @@ import { NO_SUCH_MIGRATION, NOT_FOUND_BY_ID } from './not-found-by-id.ts';
 import { readFailureAnswers, receiptInOurWords, verificationInOurWords } from '../../failure-answer.ts';
 import { refusedAsClosed } from '../../closed-organisation.ts';
 import { announcementLimits, announcementsAgainAfterSeconds } from './announcement-mails.ts';
+import { mailThatItIsFinished } from './finish-mail.ts';
 
 // An id that is no UUID is refused under the code its door refuses a row it
 // does not find with (`not-found-by-id.ts`, 0182 T3).
@@ -1490,6 +1491,8 @@ router.post('/:mappingId/finish', authenticate, async (req: AuthenticatedRequest
         'lane, where deletions at the old provider are no longer mirrored.',
     };
     res.json(body);
+    // After the answer, which waits for no mail server: it never throws (0189 T22).
+    await mailThatItIsFinished(pool(), s.tenantId, s.mappingId);
   } catch (error) {
     serverError(res, 'finish_failed', 'finishing the migration', error);
   }

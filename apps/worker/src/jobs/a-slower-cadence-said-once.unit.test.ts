@@ -33,9 +33,9 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import type { Pool } from 'pg';
 import { pgliteDriver, runMigrations, withTenant, type LedgerDriver } from '@openmig/ledger';
-import { runManagedMigrations } from '@openmig/managed';
+import { runManagedMigrations, whomToTell } from '@openmig/managed';
 import type { NotificationLocale, NotificationMessage } from '@openmig/shared';
-import { claimSlowerSteps, whomToTell } from './the-slower-cadence-email.ts';
+import { claimSlowerSteps } from './the-slower-cadence-email.ts';
 import { cadenceOfOrganisation } from './managed-cadence-email.ts';
 
 // UUID family 0157c7e0-…, unused elsewhere in the repo.

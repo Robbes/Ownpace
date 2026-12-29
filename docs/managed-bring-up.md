@@ -3699,6 +3699,7 @@ mailbox.
 | Email-change confirmation | The identity provider, to the new address | **Yes** | The same, to the new address. |
 | Add a passkey | The identity provider, when they ask its console for a link to add a passkey on another device | **Yes**, in the button's link | Forward the mail as it is within the hour, by the rule below. |
 | The digest, *what needs your attention* | The jobs, at 08:00 UTC, daily or weekly as the organisation chooses, to its active owners and admins, and only when something waits | No | Nothing. The tester sees the same on screen. |
+| *Ownpace — {person}'s migration is finished* (`migration_finished`; Dutch *de migratie van {person} is afgerond*) | The API, to the organisation's active owners and admins, when somebody ended the last data type of a migration | No | Nothing. It ends with the migration's Finish page, which has the report and what is left to do. |
 | *Ownpace — everything is in step, so we look less often* (`looking_less_often`; Dutch *alles is bijgewerkt, dus we doen het wat rustiger aan*) | The jobs, at 07:30 UTC, to the organisation's active owners and admins, when a migration on *Automatic* stepped down to every 6 hours or once a day since they were last told | No | Nothing. Opening the migration brings back the hour, and its page says so. |
 
 Each of the four codes lives one hour. In Zitadel v4.17.3's defaults,
