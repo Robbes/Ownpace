@@ -27,7 +27,7 @@
  *    appliance, which has no accounts.
  */
 import type { ReactNode } from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
 import { MemoryRouter } from 'react-router';
@@ -195,7 +195,9 @@ describe('Daan signed in in another tab', () => {
 
     // Out of sight at once, before the server has said whose sign-in it is.
     expect(hers(), 'the page of somebody who is not signed in any more').toBeNull();
-    expect(await comesInItsPlace(locale)).toHaveFocus();
+    // It comes with an answer now, and focus right after it is drawn.
+    const heading = await comesInItsPlace(locale);
+    await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.queryByText('page:migrations')).toBeNull();
     expect(screen.getAllByRole('main')).toHaveLength(1);
     expect(screen.getByText(now)).toBeInTheDocument();
