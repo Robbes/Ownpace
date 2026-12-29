@@ -12,6 +12,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   keep the day until which it asks. The Alpha conditions say which link to send to somebody who
   wants to follow a migration. The versions are still 1.0, and each list of changes under *Last
   updated* has it.
+- **A relative's password box keeps what was typed when no answer came, and a person's report
+  says once which language its files are in** (0189, F27 and F23). The box was emptied after an
+  answer that never came. It keeps what was typed now, masked, as it did when the server could
+  not be reached. And a person's report said *The file is in English.* beside every download.
+  It says once, under its title, *What you download is in English.* That line is for a reader
+  of Dutch.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

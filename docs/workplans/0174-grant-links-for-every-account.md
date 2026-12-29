@@ -1066,9 +1066,15 @@ The owner sees the category and the count (§4.6), never the server's words.
 2026-12-27: *"Yes, keep it then"*). After *not reachable* the boxes keep what was typed: the
 server was at fault and the password was never judged. It is kept in the card's own state and
 written nowhere, and a password that was shown is masked again. After every other answer the
-form stays, empty, as above. That holds for an answer that never came too, since nobody can say
+form stays, empty, as above. That held for an answer that never came too, since nobody can say
 whether that password was judged. Since the same change the sentence stands at the box, the box
 is described by it, and the focus goes back into the box.
+
+**Changed again on 2026-12-29 for an answer that never came** (workplan 0189 T15; the owner
+that day: *"yes, keep what was typed also when the page got no answer at all"*). The connection
+dropped or the request timed out, the page says to check the connection and try again, and the
+boxes keep what was typed, masked again. Where the server did judge that password and refused
+it, the next press may count a second try, and its answer says so with the tries left.
 
 ### 5.8 Anti-phishing (T4; D3)
 

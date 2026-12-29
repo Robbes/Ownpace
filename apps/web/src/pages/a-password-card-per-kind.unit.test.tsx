@@ -26,9 +26,10 @@
  * where a keyboard hides it, and the box emptied even when the server could
  * not be reached and the password was never judged. Pinned: the sentence
  * stands at the box and the box is described by it; the focus is back in the
- * box; the box keeps what was typed after *not reachable* alone (the owner,
- * 2026-12-27), in the page's memory only and masked again; and it is emptied
- * after every other answer, as §5.7 says.
+ * box; the box keeps what was typed after *not reachable* (the owner,
+ * 2026-12-27) and after an answer that never came (the owner, 2026-12-29),
+ * in the page's memory only and masked again; and it is emptied after every
+ * other answer, as §5.7 says.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -647,9 +648,20 @@ describe('the box after an answer (workplan 0189 T15, finding F27)', () => {
     expect(boxOf(el).getAttribute('aria-describedby')).toBe(`${hint.id} ${said.id}`);
   });
 
-  it('not reachable: keeps what was typed, masked, in the page\u2019s memory only, and the next press sends it again', async () => {
+  /**
+   * The two answers after which the password is still there. *Not reachable*:
+   * the server was at fault and the password was never judged. No answer at
+   * all: the connection dropped, and the sentence says to check it and try
+   * again, which nobody does gladly with sixteen characters to type anew.
+   */
+  const KEEPS_WHAT_WAS_TYPED = [
+    ['not reachable', { kind: 'unreachable' }],
+    ['no answer at all', { kind: 'no_answer' }],
+  ] as ReadonlyArray<readonly [string, PasswordAnswer]>;
+
+  it.each(KEEPS_WHAT_WAS_TYPED)('%s: keeps what was typed, masked, in the page\u2019s memory only, and the next press sends it again', async (_, got) => {
     readMock.mockResolvedValue(subject([card('source', 'imap'), card('target', 'soverin', { granted: true })]));
-    putMock.mockResolvedValue({ kind: 'unreachable' });
+    putMock.mockResolvedValue(got);
     renderPage();
     const el = await cardOf('anna-imap@example.com');
     fireEvent.change(boxOf(el), { target: { value: TYPED } });
@@ -659,7 +671,7 @@ describe('the box after an answer (workplan 0189 T15, finding F27)', () => {
     fireEvent.click(submitOf(el));
     await within(el).findByRole('alert');
 
-    // The server was at fault and the password was never judged: it is still there.
+    // Nothing said the password was wrong: it is still there.
     expect(boxOf(el).value).toBe(TYPED);
     // Masked again: the sentence says to try again in a few minutes, and a phone lies on a table meanwhile.
     expect(boxOf(el).type).toBe('password');
@@ -675,8 +687,8 @@ describe('the box after an answer (workplan 0189 T15, finding F27)', () => {
     expect(putMock).toHaveBeenLastCalledWith('p.abc.def', 'ref-source-imap', { password: TYPED }, 'en');
   });
 
-  it.each(LEAVES_THE_FORM.filter(([, got]) => got.kind !== 'unreachable'))(
-    '%s: the box is emptied, as after every answer but that one',
+  it.each(LEAVES_THE_FORM.filter(([, got]) => !KEEPS_WHAT_WAS_TYPED.some(([, kept]) => kept.kind === got.kind)))(
+    '%s: the box is emptied, as after every answer but those two',
     async (_, got) => {
       const el = await answer(got);
       await within(el).findByRole('alert');

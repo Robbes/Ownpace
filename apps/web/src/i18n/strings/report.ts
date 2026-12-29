@@ -155,6 +155,9 @@ export const en = {
   // file is not. Said in Dutch only, where it is news.
   'migrationReport.print': 'Print or save as PDF',
   'migrationReport.download.english': 'The file is in English.',
+  // Once, at the top of a person's report, which has a download per migration
+  // (the owner, 2026-12-29). Shown to a reader of another language only.
+  'migrationReport.person.downloadsEnglish': 'What you download is in English.',
   // What a saved file is called: this word, the migration's name and the
   // day (download-name.ts), where it was `completion-report-<id>.md`.
   'download.report': 'Ownpace report',
@@ -282,6 +285,7 @@ export const nl: Record<keyof typeof en, string> = {
   'migrationReport.download': 'Download het rapport',
   'migrationReport.print': 'Printen of bewaren als pdf',
   'migrationReport.download.english': 'Het bestand is in het Engels.',
+  'migrationReport.person.downloadsEnglish': 'Wat u downloadt, is in het Engels.',
   'download.report': 'Ownpace-rapport',
   'download.permissions': 'Ownpace-rechtenlijst',
   'download.confirmed': 'Ownpace bevestigde items',
