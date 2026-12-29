@@ -62,6 +62,38 @@ export function progressTotals(row: TotalsFacts): ProgressTotals {
   return { kind: 'ofAbout', total, copiedShare: row.itemsSynced / total, leftShare: left / total };
 }
 
+/** What `allCopied` reads besides the counts: whether a pass has completed. */
+export interface AllCopiedFacts extends TotalsFacts {
+  /** When a pass last completed; absent while the first copy runs. */
+  readonly lastSyncedAt?: string | undefined;
+}
+
+/**
+ * ALL OF THEM (workplan 0189 T18, small finding e; the owner, 2026-12-29).
+ *
+ * *"412 of ~412"* says about beside two equal numbers, on a row whose copy is
+ * complete. Once a first pass has completed the row says *All 412 copied*:
+ * the count when it may, and nothing otherwise.
+ *
+ * It may when every one of these holds:
+ *
+ * - **a pass completed** (`lastSyncedAt`). While the first copy runs the
+ *   source is still being read, and *about* is literal;
+ * - **the copies are the whole total**, which is what discovery found, or
+ *   more where more arrived. Items left as they were are in the new account
+ *   and were not copied, so a row with any keeps its two numbers and says the
+ *   rest beside them;
+ * - **nothing is known to have failed, to be tried again or to wait for a
+ *   decision**, and that was counted (`nothingWaits`; hard rule 9). The
+ *   caller says so from what it can read: a row's own counts, or what waits
+ *   on a member.
+ */
+export function allCopied(row: AllCopiedFacts, nothingWaits: boolean): number | undefined {
+  if (!nothingWaits || !row.lastSyncedAt) return undefined;
+  const totals = progressTotals(row);
+  return totals.kind === 'ofAbout' && row.itemsSynced === totals.total ? totals.total : undefined;
+}
+
 /**
  * The bar's value for a screen reader, in whole percent, rounded DOWN: a copy
  * at 99.6% is not announced as done.

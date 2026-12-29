@@ -5,7 +5,7 @@
  * GB"*. Each case is one sentence of the plan.
  */
 import { describe, it, expect } from 'vitest';
-import { barWidth, bytesOfAbout, progressTotals, wholePercent } from './progress-totals.ts';
+import { allCopied, barWidth, bytesOfAbout, progressTotals, wholePercent } from './progress-totals.ts';
 
 const GB = 1024 ** 3;
 const MB = 1024 ** 2;
@@ -142,5 +142,43 @@ describe('the bytes, as one quantity', () => {
     expect(bytesOfAbout({ itemsSynced: 612, bytesFound: 4 * MB }, 'en')).toBeNull();
     // Nothing found and nothing arrived: *"0 of ~0 B"* says nothing.
     expect(bytesOfAbout({ itemsSynced: 0, bytesTransferred: 0, bytesFound: 0 }, 'en')).toBeNull();
+  });
+});
+
+/**
+ * ALL OF THEM (workplan 0189 T18, small finding e; the owner, 2026-12-29).
+ * *"412 of ~412"* says about beside two equal numbers. Once a first pass has
+ * completed and nothing waits, the row says *All 412 copied*.
+ */
+describe('all of them', () => {
+  const PASSED = '2026-12-29T10:00:00.000Z';
+
+  it('is the total, once a first pass completed and the copies are all of it', () => {
+    expect(allCopied({ itemsSynced: 412, itemsFound: 412, lastSyncedAt: PASSED }, true)).toBe(412);
+  });
+
+  it('and where more arrived than discovery found: the total grew with them', () => {
+    expect(allCopied({ itemsSynced: 430, itemsFound: 412, lastSyncedAt: PASSED }, true)).toBe(430);
+  });
+
+  it('is not said while the first copy runs: no pass completed, and about is still literal', () => {
+    expect(allCopied({ itemsSynced: 412, itemsFound: 412 }, true)).toBeUndefined();
+  });
+
+  it('nor where fewer arrived than were found', () => {
+    expect(allCopied({ itemsSynced: 411, itemsFound: 412, lastSyncedAt: PASSED }, true)).toBeUndefined();
+  });
+
+  it('nor where some were left as they were: they are in the new account, and were not copied', () => {
+    expect(allCopied({ itemsSynced: 400, itemsAdopted: 12, itemsFound: 412, lastSyncedAt: PASSED }, true)).toBeUndefined();
+  });
+
+  it('nor where something failed, is tried again or waits, or nobody counted that', () => {
+    expect(allCopied({ itemsSynced: 412, itemsFound: 412, lastSyncedAt: PASSED }, false)).toBeUndefined();
+  });
+
+  it('nor of a total nobody took, or of none', () => {
+    expect(allCopied({ itemsSynced: 412, lastSyncedAt: PASSED }, true)).toBeUndefined();
+    expect(allCopied({ itemsSynced: 0, itemsFound: 0, lastSyncedAt: PASSED }, true)).toBeUndefined();
   });
 });

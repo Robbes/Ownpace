@@ -46,13 +46,21 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   and the pages did not say so. Each now lists those days under *Last updated*, with what
   changed, in English and in Dutch. The version is still 1.0, and nobody is asked to accept
   again.
+- **A line whose copy is complete says *All 412 copied*, and one Google file is called by its own
+  name** (0189, small findings e and r). A line said *412 of ~412* of a copy that was complete.
+  Once a first pass is in, the copies are the whole total and nothing failed, is tried again or
+  waits, it says *All 412 copied* / *Alle 412 gekopieerd*, and *1 copied* for one: on a member's
+  card, on a migration's page and on a relative's own page. And the tick before Start read *1
+  Google Docs (1 file)*. It says *1 Google Doc* / *1 Google-document* now, and likewise for a
+  sheet, a presentation, a drawing and a Dropbox Paper doc. The site's four pictures of a
+  person's page were taken again.
 - **Add an account shows what a family needs first** (0189 T12). The page listed fifteen cards,
   sorted by technique, so somebody who looked for their provider met *Via the Graph API*. Five
   cards come first now, and the rest are under *More ways to connect*. One of the five is
   Google's, where there were five Google cards, and its line says what it covers on this
   service. The page asks whether this is the account you are leaving or the one you are moving
-  to, where it asked *Source or destination?*. And the card for any other mail provider is called *Another mail provider*, as
-  in *Start a migration*.
+  to, where it asked *Source or destination?*. And the card for any other mail provider is
+  called *Another mail provider*, as in *Start a migration*.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 
