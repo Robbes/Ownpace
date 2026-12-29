@@ -50,7 +50,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   address and role until you signed out, also on a computer that others use. It holds one
   random mark for each sign-in now, which says that somebody signed in and not who. A page you
   load again asks the server who you are before it shows anything. What an older version kept
-  is removed the first time this one loads.
+  is removed the first time this one loads. And *Sign out* forgets what you had typed in *Start
+  a migration*.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

@@ -10127,6 +10127,48 @@ describe('Start a migration remembers, on a phone, in Dutch (0189 T13)', () => {
       for (const key of Object.keys(added)) delete FIXTURES[key];
     }
   });
+
+  /** What was typed is for whoever typed it (T18, F31; the owner, 2026-12-29). By the menu, with the keyboard. */
+  it('and a sign-out forgets it all, so the next person at the computer finds no address', async () => {
+    const END = 'GET /api/session/end';
+    const { added } = startFlowFixtures();
+    Object.assign(FIXTURES, {
+      ...added,
+      'GET /api/connections': { connections: [] },
+      // As the API answers it where there is no address of a sign-in service to go to.
+      [END]: new Answer(303, {
+        location: '/login',
+        'set-cookie': `${SESSION_COOKIE}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax`,
+      }),
+    });
+    try {
+      const { page } = await open(`/start?person=${PERSON}`, { locale: 'nl', phone: true });
+      const next = () => page.getByRole('button', { name: 'Volgende', exact: true }).click();
+      await page.getByRole('radio', { name: 'Anna', exact: true }).waitFor({ timeout: 15_000 });
+      await next();
+      await page.getByRole('checkbox', { name: /^Een andere mailaanbieder/ }).check(); // start.from.otherMail
+      await next();
+      await page.getByRole('heading', { level: 2, name: 'Wat wilt u migreren?' }).waitFor({ timeout: 10_000 });
+      await next();
+      await page.getByLabel(/^Gebruikersnaam/).fill('anna@example.org');
+      const kept = () => page.evaluate(() => JSON.stringify({ ...window.sessionStorage, ...window.localStorage }));
+      expect(await kept(), 'the case itself: the tab keeps what is typed').toContain('anna@example.org');
+
+      await page.getByRole('button', { name: 'Menu', exact: true }).focus();
+      await page.keyboard.press('Enter');
+      const signOut = page.getByRole('button', { name: 'Afmelden', exact: true }); // nav.signOut
+      await signOut.waitFor({ timeout: 10_000 });
+      await signOut.focus();
+      await page.keyboard.press('Enter');
+      await page.waitForURL((u) => u.pathname === '/login', { timeout: 15_000 });
+      await page.waitForSelector('#token', { state: 'attached' });
+      expect(await kept(), 'the browser still keeps an address after the sign-out').not.toContain('@');
+      expect(await kept()).not.toContain('ownpace.start');
+      await page.close();
+    } finally {
+      for (const key of [...Object.keys(added), END]) delete FIXTURES[key];
+    }
+  });
 });
 
 /**
