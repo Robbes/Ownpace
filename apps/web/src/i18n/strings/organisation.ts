@@ -36,8 +36,11 @@ export const en = {
     'The next pass tries Google files again and will close a previous refusal of old format.',
   // The same sentence with the count, used only when the count is KNOWN and
   // above zero: a queue we could not read must not read as a queue of none.
+  // One and many each have their sentence (workplan 0189 T18, r): these read *file(s)* and *doc(s)*.
   'settings.exportPolicy.refusedBefore.count':
-    'The next pass tries {count} Google file(s) with the new format that were refused under the old format.',
+    'The next pass tries {count} Google files with the new format that were refused under the old format.',
+  'settings.exportPolicy.refusedBefore.count.one':
+    'The next pass tries 1 Google file with the new format that was refused under the old format.',
   'settings.exportPolicy.refusedBefore.why':
     'A Google file’s name comes from its format (Report.docx, Report.odt), and the name is how a migration recognises a file, so under a new format each one is new to it. The next pass tries each under its new name. The refusal recorded under the old name closes by itself, because the file is no longer listed by it. If the new format cannot carry a file either, it stays on the Failures screen, under its new name. Saving changes nothing by itself: the pass does. A file you chose to leave behind stays left behind.',
   'settings.exportPolicy.toFailures': 'See them on the Failures screen',
@@ -55,7 +58,9 @@ export const en = {
     'The next pass tries the Paper docs again that were left behind.',
   // With the count, only when it is KNOWN and above zero, as Drive's.
   'settings.exportPolicy.paper.refusedBefore.count':
-    'The next pass tries {count} Paper doc(s) in this format again that were left behind.',
+    'The next pass tries {count} Paper docs in this format again that were left behind.',
+  'settings.exportPolicy.paper.refusedBefore.count.one':
+    'The next pass tries 1 Paper doc in this format again that was left behind.',
   'settings.exportPolicy.paper.refusedBefore.why':
     'Under a format a Paper doc arrives under a new name (Notes.paper.md), so it is new to the migration. The next pass copies each one, and the line recorded under its old name closes by itself, because the doc is no longer listed by it. A doc Dropbox does not offer in this format stays on the Failures screen. Saving changes nothing by itself: the pass does. Other documents Dropbox keeps in a format of its own stay behind.',
   // HOW OFTEN A MIGRATION SYNCS, changed on its own page (the owner,
@@ -391,7 +396,9 @@ export const nl: Record<keyof typeof en, string> = {
   'settings.exportPolicy.refusedBefore':
     'De volgende ronde probeert Google-bestanden die het oude formaat weigerde opnieuw, maar dan in dit formaat.',
   'settings.exportPolicy.refusedBefore.count':
-    'De volgende ronde probeert {count} Google-bestand(en) opnieuw die met het oude formaat werden geweigerd.',
+    'De volgende ronde probeert {count} Google-bestanden opnieuw die met het oude formaat werden geweigerd.',
+  'settings.exportPolicy.refusedBefore.count.one':
+    'De volgende ronde probeert 1 Google-bestand opnieuw dat met het oude formaat werd geweigerd.',
   'settings.exportPolicy.refusedBefore.why':
     'De naam van een Google-bestand komt van het bestandsformaat (Rapport.docx, Rapport.odt), en aan de naam herkent een migratie een bestand, dus onder een nieuw formaat is elk bestand nieuw voor de migratie. De volgende ronde probeert elk bestand onder de nieuwe naam, en de weigering die onder de oude naam is vastgelegd, wordt daarmee vanzelf opgelost. Past het nieuwe formaat ook niet, dan komt dat opnieuw te staan bij Mislukkingen, onder de nieuwe naam. Opslaan verandert zelf niets: de ronde moet dit tegenkomen. Een bestand dat u hebt laten achterblijven, blijft achter.',
   'settings.exportPolicy.toFailures': 'Bekijk ze bij Mislukkingen',
@@ -405,7 +412,9 @@ export const nl: Record<keyof typeof en, string> = {
   'settings.exportPolicy.paper.refusedBefore':
     'De volgende ronde probeert de Paper-documenten die tot nu toe bleven staan opnieuw, in dit formaat.',
   'settings.exportPolicy.paper.refusedBefore.count':
-    'De volgende ronde probeert {count} Paper-document(en) die tot nu toe bleven staan opnieuw, in dit formaat.',
+    'De volgende ronde probeert {count} Paper-documenten die tot nu toe bleven staan opnieuw, in dit formaat.',
+  'settings.exportPolicy.paper.refusedBefore.count.one':
+    'De volgende ronde probeert 1 Paper-document dat tot nu toe bleef staan opnieuw, in dit formaat.',
   'settings.exportPolicy.paper.refusedBefore.why':
     'Onder een bestandsformaat komt een Paper-document aan met een nieuwe naam (Notities.paper.md), dus het is nieuw voor de migratie. De volgende ronde kopieert elk document, en de regel die onder de oude naam is vastgelegd, sluit vanzelf, omdat het document niet meer onder die naam voorkomt. Een document dat Dropbox niet in dit formaat aanbiedt, komt bij Mislukkingen te staan met die reden. Opslaan verandert zelf niets: dat doet de volgende ronde. Andere documenten die Dropbox in een eigen formaat bewaart, blijven achter.',
   'settings.schedule': 'Frequentie om naar wijzigingen te kijken',

@@ -449,6 +449,22 @@ describe('how many were refused by the format it had (0125 T5)', () => {
     expect(fetchFailures).toHaveBeenCalledWith('m-1');
   });
 
+  // It read *1 Google file(s) … that were refused* (workplan 0189 T18, r).
+  it('says one refused file as one', async () => {
+    fetchFailures.mockResolvedValue(
+      queueOf([
+        failure({ naturalKeyHash: 'a', category: 'policy_refused' }),
+        failure({ naturalKeyHash: 'd', category: 'quota_exceeded' }),
+      ]),
+    );
+    renderPanel({ current: { nativeFilePolicy: 'refuse' } });
+    await saveExportPdf();
+
+    expect(
+      await screen.findByText('The next pass tries 1 Google file with the new format that was refused under the old format.'),
+    ).toBeInTheDocument();
+  });
+
   /**
    * HARD RULE 9. The queue could not be read, so there is no number to say —
    * and the sentence that was always there says what it always said. What must

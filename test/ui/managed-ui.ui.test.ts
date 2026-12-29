@@ -5449,7 +5449,12 @@ describe('help a finger can reach, on a phone, in Dutch (0145 T7 (b))', () => {
       contentEvidence: 'partial',
       score: 0.96,
       mail: checked('mail', 'PASS', 3, 3, 3000),
-      calendar: checked('calendar', 'WARN', 40, 39, 39_000),
+      // One calendar item that is not in the new account: what a first check
+      // finds most often, and it was said as many (workplan 0189 T18, r).
+      calendar: {
+        ...checked('calendar', 'WARN', 40, 39, 39_000),
+        issues: [{ id: 'MISSING_calendar', severity: 'WARNING', message: '1 calendar item(s) exist on source but not target', dataType: 'calendar' }],
+      },
       // Two contacts that are in the new account and not in the old: the finding
       // every account that was not empty gives (workplan 0189 T1, F23).
       contacts: {
@@ -5489,6 +5494,11 @@ describe('help a finger can reach, on a phone, in Dutch (0145 T7 (b))', () => {
       await extra.waitFor({ timeout: 10_000 });
       expect(await extra.isVisible()).toBe(true);
       expect(await page.getByText('exist on target but not source', { exact: false }).isVisible(), 'the server’s English is on the screen').toBe(false);
+      // One is said as one, and two as two (0189 T18, r): it read *1 items (agenda) staan*.
+      const one = page.getByText('1 item (agenda) staat in het oude account maar niet in het nieuwe.', { exact: false }); // verify.issue.missing.one
+      await one.waitFor({ timeout: 10_000 });
+      expect(await one.isVisible()).toBe(true);
+      expect(await page.locator('main').getByText('1 items', { exact: false }).count(), 'one is said as many').toBe(0);
       // Where this page is in the list of seven, beside its way on (F22).
       const where = page.getByText('Stap 5 van 7.', { exact: true }); // hub.stepOf
       await where.waitFor();

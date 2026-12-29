@@ -107,7 +107,8 @@ export const RefusedNativeAcknowledgement: React.FC<{
         className="mt-0.5 flex-shrink-0"
       />
       <span>
-        {t('confirm.refusedAck', {
+        {/* One file is said as one (workplan 0189 T18, r). */}
+        {t(refusedTotal(domains) === 1 ? 'confirm.refusedAck.one' : 'confirm.refusedAck', {
           n: refusedTotal(domains),
           kinds: kinds.map(([kind, n]) => `${n} ${t(nativeKindKey(kind))}`).join(', '),
         })}

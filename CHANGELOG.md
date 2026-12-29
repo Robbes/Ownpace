@@ -24,6 +24,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   the tab, also in Dutch. Each says its own name now. So does each screen of *Start a
   migration*, and a person's page and report. A guide's tab says which guide it is, where
   each said *Help*.
+- **A count of one is said as one** (0189 T18). The Check page said *1 email items are in the
+  old account*, a report *1 old copies of moved items removed*, and the tick before Start
+  *(1 files)*. Each says one as one now. Five lines that wrote *file(s)* or *day(s)* have a
+  sentence for one and a sentence for many.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

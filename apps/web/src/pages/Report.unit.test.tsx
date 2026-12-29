@@ -199,14 +199,39 @@ describe('a migration’s report, as a page', () => {
     expect(screen.getByText(/3 could not be copied/)).toBeInTheDocument();
   });
 
+  // It said *1 old copies of moved items removed* (seen on a phone, 0189 T20):
+  // a noun after the number is wrong for one or for many. No noun follows a
+  // number now, as in the two counts beside it.
   it('says what was removed and on whose decision, and the access carried over', async () => {
     renderAt();
     expect(
       await screen.findByText(
-        '4 removed on a decision, 1 old copies of moved items removed, 0 refused by a safeguard.',
+        '4 removed on a decision, 1 removed as the old copy of a moved item, 0 refused by a safeguard.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByText('2 re-created, 1 done by hand, 0 not carried over, 3 still open.')).toBeInTheDocument();
+  });
+
+  it('says the same in Dutch, for one and for many', async () => {
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    const { unmount } = renderAt();
+    expect(
+      await screen.findByText(
+        '4 verwijderd na een beslissing, 1 verwijderd als oude kopie van een verplaatst item, 0 geweigerd door een beveiligingsregel.',
+      ),
+    ).toBeInTheDocument();
+    unmount();
+
+    fetchReportMock.mockResolvedValue({
+      report: { ...REPORT, applied: { deletionsApplied: 0, relocationsApplied: 12, refused: 1 } },
+      markdown: '# report',
+    });
+    renderAt();
+    expect(
+      await screen.findByText(
+        '0 verwijderd na een beslissing, 12 verwijderd als oude kopie van een verplaatst item, 1 geweigerd door een beveiligingsregel.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('says what the check compared, with when, per data type', async () => {

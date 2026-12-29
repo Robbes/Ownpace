@@ -89,6 +89,8 @@ export const en = {
   // The tick-box beside that sentence. Named counts, never "some files": a
   // person who reads "3 items" goes hunting through their Drive.
   'confirm.refusedAck': 'I understand that {kinds} ({n} files) will not be copied.',
+  // One file is said as one (workplan 0189 T18, r): it read *(1 files)*.
+  'confirm.refusedAck.one': 'I understand that {kinds} (1 file) will not be copied.',
   // After a format is saved where the count is read (workplan 0189 T13, F14).
   // The numbers above it go at that moment, and the second sentence says why.
   // It is shown until the new count is in.
@@ -406,6 +408,7 @@ export const nl: Record<keyof typeof en, string> = {
   'discovery.refusedNative.post':
     'met dit exportformaat. Kies er een die wel zou passen, of laat ze achter.',
   'confirm.refusedAck': 'Ik begrijp dat {kinds} ({n} bestanden) niet worden gekopieerd.',
+  'confirm.refusedAck.one': 'Ik begrijp dat {kinds} (1 bestand) niet wordt gekopieerd.',
   'confirm.format.saved': 'Opgeslagen.',
   'confirm.format.countingAgain': 'De bestanden worden opnieuw geteld.',
   'confirm.format.office': '{kinds} komen aan als Microsoft Office-bestanden ({exts}).',

@@ -25,7 +25,10 @@ export const en = {
   'billing.monthBills': 'What this month bills',
   'billing.tierDataOf': '{moved} of {ceiling}',
   'billing.tierAlphaMoved': 'Moved during the Alpha, not counted',
-  'billing.tierBeyond.bands': 'That includes {count} extra band(s) bought, so {tier} still covers it.',
+  // One and many each have their sentence (workplan 0189 T18, r): these read
+  // *band(s)*, *day(s)* and *zit(ten) … bijgekocht(e) blok(ken)*.
+  'billing.tierBeyond.bands': 'That includes {count} extra bands bought, so {tier} still covers it.',
+  'billing.tierBeyond.bands.one': 'That includes 1 extra band bought, so {tier} still covers it.',
   // Past the plan, within the room the operator set for the organisation
   // (workplan 0180 T4; the owner decided on 2026-11-24: past Large, contact us).
   'billing.tierBeyond.room': 'What was used goes past {tier}, within the extra room we set for your organisation.',
@@ -53,7 +56,8 @@ export const en = {
   // amendment of 2026-10-03): both ways on from 80%, with the break-even.
   'billing.ceiling.title': 'Your data ceiling',
   'billing.ceiling.moved': '{moved} of {ceiling} moved, on {tier}.',
-  'billing.ceiling.bands': 'That includes {count} extra band(s) bought.',
+  'billing.ceiling.bands': 'That includes {count} extra bands bought.',
+  'billing.ceiling.bands.one': 'That includes 1 extra band bought.',
   'billing.ceiling.alphaMoved': 'Another {moved} was moved during the Alpha, which never counts toward your ceiling.',
   'billing.ceiling.under':
     'From 80% of the ceiling, this card offers you a choice: moving to a larger plan, or another band once.',
@@ -72,7 +76,9 @@ export const en = {
   'billing.ceiling.topUp.button': 'Buy another {band}',
   'billing.ceiling.noTopUp': '{tier} has no top-up: move to a larger plan.',
   'billing.ceiling.breakEven':
-    'Topping up costs {extra} more once and saves {saved} a month, so it pays back in about {days} day(s).',
+    'Topping up costs {extra} more once and saves {saved} a month, so it pays back in about {days} days.',
+  'billing.ceiling.breakEven.one':
+    'Topping up costs {extra} more once and saves {saved} a month, so it pays back in about a day.',
   'billing.ceiling.breakEven.cheaper': 'Topping up costs no more once, and saves {saved} a month.',
   'billing.ceiling.betterBuy':
     'Moving up is the better buy when you need more migrations at once: {next} runs {nextPaths} at the same time, {tier} {paths}.',
@@ -274,7 +280,8 @@ export const nl: Record<keyof typeof en, string> = {
   'billing.monthBills': 'Wat deze maand kost',
   'billing.tierDataOf': '{moved} van {ceiling}',
   'billing.tierAlphaMoved': 'Gemigreerd tijdens de Alpha, telt niet mee',
-  'billing.tierBeyond.bands': 'Daar zit(ten) {count} bijgekocht(e) blok(ken) bij, dus valt binnen {tier}.',
+  'billing.tierBeyond.bands': 'Daar zitten {count} bijgekochte blokken bij, dus het valt binnen {tier}.',
+  'billing.tierBeyond.bands.one': 'Daar zit 1 bijgekocht blok bij, dus het valt binnen {tier}.',
   'billing.tierBeyond.room':
     'Wat er werd gebruikt, gaat boven {tier} uit en past binnen de extra ruimte die we voor uw organisatie hebben ingesteld.',
   'billing.tierBeyond.paths':
@@ -296,7 +303,8 @@ export const nl: Record<keyof typeof en, string> = {
   'billing.noUsage': 'Nog geen verbruiksgegevens beschikbaar',
   'billing.ceiling.title': 'Uw datalimiet',
   'billing.ceiling.moved': '{moved} van {ceiling} gemigreerd, op {tier}.',
-  'billing.ceiling.bands': 'Inclusief {count} extra blok(ken) data bijgekocht.',
+  'billing.ceiling.bands': 'Inclusief {count} extra blokken data bijgekocht.',
+  'billing.ceiling.bands.one': 'Inclusief 1 extra blok data bijgekocht.',
   'billing.ceiling.alphaMoved': 'Daarnaast is {moved} gemigreerd tijdens de Alpha; dit telt niet mee voor uw limiet.',
   'billing.ceiling.under':
     'Vanaf 80% van de limiet kunt u hier kiezen: naar een groter pakket, of eenmalig extra data.',
@@ -315,7 +323,9 @@ export const nl: Record<keyof typeof en, string> = {
   'billing.ceiling.topUp.button': 'Koop {band} erbij',
   'billing.ceiling.noTopUp': '{tier} biedt geen optie tot extra data: stap over naar een groter pakket.',
   'billing.ceiling.breakEven':
-    'Bijkopen kost eenmalig {extra} meer en bespaart {saved} per maand, dus u hebt dat in ongeveer {days} dag(en) terugverdiend.',
+    'Bijkopen kost eenmalig {extra} meer en bespaart {saved} per maand, dus u hebt dat in ongeveer {days} dagen terugverdiend.',
+  'billing.ceiling.breakEven.one':
+    'Bijkopen kost eenmalig {extra} meer en bespaart {saved} per maand, dus u hebt dat in ongeveer een dag terugverdiend.',
   'billing.ceiling.breakEven.cheaper': 'Bijkopen kost eenmalig niet meer, en bespaart {saved} per maand.',
   'billing.ceiling.betterBuy':
     'Een groter pakket wordt aangeraden als u meer migraties gelijktijdig wenst te draaien: {next} draait er {nextPaths} tegelijk, {tier} {paths}.',

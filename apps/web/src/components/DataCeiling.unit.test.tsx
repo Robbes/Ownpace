@@ -101,10 +101,16 @@ describe('where the data stands', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  // One band is said as one (workplan 0189 T18, r): it read *1 extra band(s) bought*.
   it('says the bands bought', async () => {
     getCeiling.mockResolvedValue({ ...NEAR_ON_SMALL, ceilingGb: 1500, topUps: 1, gbMoved: 1300, share: 1300 / 1500 });
+    const { unmount } = renderCard();
+    expect(await screen.findByText(/1\.3 TB of 1\.5 TB moved, on Small\. That includes 1 extra band bought\./)).toBeVisible();
+    unmount();
+
+    getCeiling.mockResolvedValue({ ...NEAR_ON_SMALL, ceilingGb: 2000, topUps: 2, gbMoved: 1300, share: 1300 / 2000 });
     renderCard();
-    expect(await screen.findByText(/1\.3 TB of 1\.5 TB moved, on Small\. That includes 1 extra band\(s\) bought/)).toBeVisible();
+    expect(await screen.findByText(/That includes 2 extra bands bought\./)).toBeVisible();
   });
 
   it('says what the alpha moved on a line of its own: it never counts (the owner, 2026-10-04)', async () => {

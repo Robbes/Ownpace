@@ -303,7 +303,7 @@ const HELD: Readonly<Record<string, Readonly<Partial<Record<'en' | 'nl' | 'both'
   'apps/web/src/i18n/strings/report.ts': { en: { semicolon: 1, colon: 3, long: 2 }, nl: { colon: 3, long: 2 } },
   'apps/web/src/i18n/strings/sign-in.ts': { en: { semicolon: 5, colon: 4 }, nl: { semicolon: 2, colon: 6 } },
   'apps/web/src/i18n/strings/start.ts': { en: { dash: 1, semicolon: 2, colon: 10, long: 1 }, nl: { dash: 1, semicolon: 3, colon: 10 } },
-  'apps/web/src/i18n/strings/verify.ts': { en: { semicolon: 4, colon: 4, long: 2 }, nl: { semicolon: 3, colon: 5, long: 2 } },
+  'apps/web/src/i18n/strings/verify.ts': { en: { semicolon: 4, colon: 1, long: 1 }, nl: { semicolon: 3, colon: 2, long: 1 } },
   'apps/web/src/i18n/strings/who-writes.ts': { en: { semicolon: 5, colon: 4, long: 2 }, nl: { semicolon: 5, colon: 6, long: 1 } },
   'apps/web/src/i18n/informal.ts': { nl: { semicolon: 3, colon: 4 } },
   'packages/shared/src/notifications.ts': { both: { dash: 4, semicolon: 4, colon: 22, long: 4, capitals: 2 } },
