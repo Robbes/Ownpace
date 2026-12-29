@@ -6232,6 +6232,142 @@ describe('what stays behind of a mailbox is in the list before Start, on a phone
 });
 
 /**
+ * A PERSON YOU CAN DELETE (workplan 0189 T18, finding F31). The privacy policy
+ * says a person's name, their address for links and how their pages speak to
+ * them are kept *until you delete that person* (§4.6), and no screen could.
+ *
+ * Walked in Dutch on a phone, with the keyboard: the card asks first and says
+ * what goes and what stays, the safe answer holds focus, a no gives focus
+ * back, the yes keeps focus while it works and sends once, and Migrations
+ * says it once, with the migrations that are nobody's now under their heading.
+ */
+describe('a person can be deleted from their page, in Dutch on a phone (0189 T18, F31)', () => {
+  it('asks first with what goes and what stays, deletes once, and Migrations says it above the migrations that are nobody’s now', async () => {
+    const peopleKey = 'GET /api/people';
+    const before = FIXTURES[peopleKey];
+    const gone = `DELETE /api/people/${PERSON}`;
+    // Answered as `deletePerson` answers, and from then on the lists name nobody.
+    FIXTURES[gone] = new FromBody(() => {
+      FIXTURES[peopleKey] = { people: [], unassigned: [{ id: MAPPING, status: 'active' }] };
+      return new Answer(200, {}, { deleted: true, unassigned: [MAPPING] });
+    });
+    // Anna has a progress link that works, so the question says what ends with it.
+    const linksKey = `GET /api/people/${PERSON}/links`;
+    const linksBefore = FIXTURES[linksKey];
+    FIXTURES[linksKey] = {
+      links: [
+        {
+          id: 'd0000000-0000-4000-8000-0000000000d7',
+          purpose: 'view',
+          state: 'live',
+          createdAt: new Date(Date.now() - 86_400_000).toISOString(),
+          createdBy: 'owner-a',
+          expiresAt: new Date(Date.now() + 89 * 86_400_000).toISOString(),
+          usedAt: null,
+          revokedAt: null,
+        },
+      ],
+    };
+    const [missesBefore, askedBefore] = [apiMisses.length, apiAsked.length];
+    try {
+      const l = await open(`/people/${PERSON}`, { locale: 'nl', phone: true });
+      const { page } = l;
+      const hasFocus = (it: Locator) => expect.poll(() => it.evaluate((el) => el === document.activeElement), { timeout: 5_000 });
+      const deletes = () => apiAsked.slice(askedBefore).filter((key) => key === gone).length;
+
+      // THE CARD is the last of the page, and says what it does before anything is pressed.
+      const card = page.getByRole('region', { name: 'Deze persoon verwijderen', exact: true }); // person.delete.title
+      await card.waitFor({ timeout: 15_000 });
+      expect(await card.innerText()).toContain('Dit verwijdert wat u voor Anna hebt ingevuld, niet de migraties.'); // person.delete.hint
+      expect(
+        await card.evaluate((el) => {
+          const cards = [...document.querySelectorAll('main section')];
+          return cards[cards.length - 1] === el;
+        }),
+        'the card to delete a person is not the last on their page',
+      ).toBe(true);
+
+      // THE PRESS ASKS, and sends nothing.
+      const ask = card.getByRole('button', { name: 'Anna verwijderen…', exact: true }); // person.delete.open
+      await ask.focus();
+      await page.keyboard.press('Enter');
+      const question = card.getByRole('group', { name: 'Anna verwijderen?', exact: true }); // person.delete.question
+      await question.waitFor({ timeout: 5_000 });
+      expect(deletes()).toBe(0);
+      expect(await question.getByRole('listitem').allInnerTexts()).toEqual([
+        'De naam, het e-mailadres voor een toegangslink en hoe de pagina Anna aanspreekt, worden verwijderd.', // person.delete.goes
+        'Elke link die u voor Anna maakte, werkt niet meer. Anna kan de migraties dan niet meer volgen, en toegang niet meer intrekken.', // person.delete.links
+        'De migratie blijft zoals die is. U vindt die onder Nog niet bij een persoon.', // person.delete.migrationsStay.one
+        'Dit kunt u niet terugdraaien.', // person.delete.final
+      ]);
+      // Two answers of one size, the safe one first and holding focus.
+      const no = question.getByRole('button', { name: 'Nee, niet verwijderen', exact: true }); // person.delete.no
+      const yes = question.getByRole('button', { name: 'Ja, Anna verwijderen', exact: true }); // person.delete.yes
+      await hasFocus(no).toBe(true);
+      const [noBox, yesBox] = [await no.boundingBox(), await yes.boundingBox()];
+      expect(noBox && yesBox, 'an answer is not drawn').toBeTruthy();
+      expect(Math.round(noBox!.width)).toBe(Math.round(yesBox!.width));
+      expect(Math.round(noBox!.height)).toBe(Math.round(yesBox!.height));
+      expect(noBox!.height).toBeGreaterThanOrEqual(44);
+      expect(noBox!.y, 'the safe answer is not the first').toBeLessThan(yesBox!.y);
+      await expectItFitsAPhone(page, 'A person’s page with the question to delete them');
+
+      // A NO deletes nothing and gives focus back to the press that asked.
+      await page.keyboard.press('Enter');
+      await hasFocus(ask).toBe(true);
+      expect(await question.count()).toBe(0);
+      expect(deletes()).toBe(0);
+
+      // THE YES, with its answer held back so that the page in between is looked at.
+      await page.keyboard.press('Enter');
+      await hasFocus(no).toBe(true);
+      await page.keyboard.press('Tab');
+      await hasFocus(yes).toBe(true);
+      let letGo: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => (letGo = resolve));
+      await page.route(`**/api/people/${PERSON}`, async (route) => {
+        if (route.request().method() === 'DELETE') await held;
+        await route.continue();
+      });
+      await page.keyboard.press('Enter');
+      const working = question.getByRole('button', { name: 'Anna wordt verwijderd…', exact: true }); // person.delete.working
+      await working.waitFor({ timeout: 5_000 });
+      await hasFocus(working).toBe(true);
+      expect(await working.getAttribute('aria-disabled')).toBe('true');
+      // Enter held down a moment too long deletes nothing a second time.
+      await page.keyboard.press('Enter');
+      letGo();
+
+      // MIGRATIONS SAYS IT, above the migration that is nobody's now, and Anna's card is gone.
+      await page.waitForURL('**/mappings', { timeout: 10_000 });
+      const said = page.locator('[data-person-gone]');
+      await said.waitFor({ timeout: 10_000 });
+      expect(await said.getAttribute('role')).toBe('status');
+      expect(await said.innerText()).toBe('Anna is verwijderd. De migratie staat onder Nog niet bij een persoon.'); // person.delete.done, .done.migrations.one
+      await page.getByRole('heading', { name: 'Nog niet bij een persoon', exact: true }).waitFor({ timeout: 10_000 }); // people.unassigned.title
+      expect(await page.getByRole('link', { name: 'Anna', exact: true }).count()).toBe(0);
+      await l.settled();
+      expect(deletes(), 'the person was deleted more or less than once').toBe(1);
+      await expectItFitsAPhone(page, 'Migrations after a person is deleted');
+
+      // SAID ONCE: the page loaded again says nothing of it.
+      await page.reload();
+      await page.getByRole('heading', { name: 'Nog niet bij een persoon', exact: true }).waitFor({ timeout: 15_000 });
+      expect(await page.locator('[data-person-gone]').count()).toBe(0);
+
+      await l.settled();
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Deleting a person');
+      await page.close();
+    } finally {
+      delete FIXTURES[gone];
+      FIXTURES[peopleKey] = before;
+      FIXTURES[linksKey] = linksBefore;
+    }
+  });
+});
+
+/**
  * A CALENDAR SOMEBODY ELSE SHARES, ON A PHONE, IN DUTCH (workplan 0171 T6,
  * D1 (a); the owner's "yes to all", 2026-12-24). It is left to its owner's own
  * migration, said before *Start*, and copied when the person ticks it. The

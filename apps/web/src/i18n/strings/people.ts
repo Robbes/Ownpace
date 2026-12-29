@@ -180,6 +180,28 @@ export const en = {
   // A person's page (0153 T5): their migrations, and the steps before they
   // switch as one list (0154 T4). The steps keep the hub's names (hub.*).
   'person.back': '← Migrations',
+  // ---- Deleting a person, asked first (workplan 0189 T18, F31). The privacy
+  // policy says the name, the address and how the page speaks to them are kept
+  // until the person is deleted (§4.6), and no screen could. What goes and what
+  // stays is said before the yes. *Not with a person yet* is the Migrations
+  // page's own heading (`people.unassigned.title`), letter for letter.
+  'person.delete.title': 'Delete this person',
+  'person.delete.hint': 'This deletes what you entered for {name}, not the migrations.',
+  'person.delete.open': 'Delete {name}…',
+  'person.delete.question': 'Delete {name}?',
+  'person.delete.goes': 'The name, the email address for a grant link and how the page speaks to {name} are deleted.',
+  'person.delete.links':
+    'Every link you made for {name} stops working. {name} can then no longer follow the migrations, or take back access.',
+  'person.delete.migrationsStay.one': 'The migration stays as it is. You find it under Not with a person yet.',
+  'person.delete.migrationsStay.many': 'The migrations stay as they are. You find them under Not with a person yet.',
+  'person.delete.final': 'You cannot undo this.',
+  'person.delete.no': 'No, do not delete',
+  'person.delete.yes': 'Yes, delete {name}',
+  'person.delete.working': 'Deleting {name}…',
+  'person.delete.failed': 'The person was not deleted.',
+  'person.delete.done': '{name} is deleted.',
+  'person.delete.done.migrations.one': 'The migration is under Not with a person yet.',
+  'person.delete.done.migrations.many': 'The migrations are under Not with a person yet.',
   'person.notFound': 'There is no such person here.',
   'person.loadFailed': 'Could not load this person.',
   'person.details': 'Details',
@@ -362,6 +384,23 @@ export const nl: Record<keyof typeof en, string> = {
   'person.me.unmark': 'Dit ben ik niet',
   'person.me.failed': 'Het is niet gelukt op te slaan of u dit bent.',
   'person.back': '← Migraties',
+  'person.delete.title': 'Deze persoon verwijderen',
+  'person.delete.hint': 'Dit verwijdert wat u voor {name} hebt ingevuld, niet de migraties.',
+  'person.delete.open': '{name} verwijderen…',
+  'person.delete.question': '{name} verwijderen?',
+  'person.delete.goes': 'De naam, het e-mailadres voor een toegangslink en hoe de pagina {name} aanspreekt, worden verwijderd.',
+  'person.delete.links':
+    'Elke link die u voor {name} maakte, werkt niet meer. {name} kan de migraties dan niet meer volgen, en toegang niet meer intrekken.',
+  'person.delete.migrationsStay.one': 'De migratie blijft zoals die is. U vindt die onder Nog niet bij een persoon.',
+  'person.delete.migrationsStay.many': 'De migraties blijven zoals ze zijn. U vindt ze onder Nog niet bij een persoon.',
+  'person.delete.final': 'Dit kunt u niet terugdraaien.',
+  'person.delete.no': 'Nee, niet verwijderen',
+  'person.delete.yes': 'Ja, {name} verwijderen',
+  'person.delete.working': '{name} wordt verwijderd…',
+  'person.delete.failed': 'De persoon is niet verwijderd.',
+  'person.delete.done': '{name} is verwijderd.',
+  'person.delete.done.migrations.one': 'De migratie staat onder Nog niet bij een persoon.',
+  'person.delete.done.migrations.many': 'De migraties staan onder Nog niet bij een persoon.',
   'person.notFound': 'Deze persoon bestaat hier niet.',
   'person.loadFailed': 'Het is niet gelukt om deze persoon te laden.',
   'person.details': 'Details',

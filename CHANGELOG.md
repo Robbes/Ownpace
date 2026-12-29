@@ -4,6 +4,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **You can delete a person** (0189 T18). The privacy policy says a person's name, their email
+  address for links and how their pages speak to them are kept until you delete that person.
+  No screen could. The last card of a person's page now can. It asks first, and says what goes
+  and what stays: what you entered goes, the links you made stop working, and the migrations
+  stay as they are, under *Not with a person yet*.
+
 ## [0.2.0-alpha.54] - 2026-12-29
 
 The second step of workplan 0189 as far as it was built: connecting an account on a phone, *Start a

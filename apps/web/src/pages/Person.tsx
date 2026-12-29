@@ -81,6 +81,7 @@ import { progressRefetchInterval } from '../services/progress-poll.ts';
 import { leastAdvancedChip, linesProgressOf } from '../services/stage-line.ts';
 import { useBroughtIntoView } from '../components/BroughtIntoView.tsx';
 import { JustStarted } from '../components/JustStarted.tsx';
+import { DeleteThisPerson } from '../components/DeleteThisPerson.tsx';
 import { FOR_THEM_ANCHOR } from '../components/SignInEnded.tsx';
 import { providerName } from '../components/ProviderTile.tsx';
 import { PersonGrantLinkSection, PersonViewLinkSection, isGoogleKind } from '../components/MappingLinksPanel.tsx';
@@ -597,6 +598,19 @@ const Person: React.FC = () => {
           )}
           <PersonViewLinkSection personId={person.id} links={linksQuery.data} loadFailed={linksQuery.error != null} />
         </section>
+      )}
+
+      {/* The last card, and a quiet one: what the privacy policy says can be
+          done, and no screen could (workplan 0189 T18, F31). Not on the
+          appliance, which keeps no people: its one person is nobody anyone
+          entered, and there is nothing of theirs to delete. */}
+      {!person.implicit && !selfHost && (
+        <DeleteThisPerson
+          person={person}
+          migrations={migrations.length}
+          // A link that was revoked or ran out works no more. Not read yet, or not readable: it may.
+          linksMayWork={linksQuery.data ? linksQuery.data.some((l) => l.state === 'live' || l.state === 'used') : true}
+        />
       )}
     </div>
   );

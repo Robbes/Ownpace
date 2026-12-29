@@ -54,6 +54,8 @@ vi.mock('../services/operating-service', () => ({
   fetchVerifyReport: vi.fn(),
   markMyself: vi.fn(),
   unmarkMyself: vi.fn(),
+  // Deleting a person has a test of its own (`a-person-you-can-delete.unit.test.tsx`).
+  deletePerson: vi.fn(),
 }));
 // The progress read (0154 T1 (b)) runs for real: managed's through its client,
 // whose GET is all that is replaced, and the appliance's from the status above.
@@ -724,6 +726,77 @@ describe('this is me (ADR-0050, amended 2026-11-19)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Your migrations' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'This is me' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'This is not me' })).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * A PERSON CAN BE DELETED FROM THEIR OWN PAGE (workplan 0189 T18, finding
+ * F31). The privacy policy says a person's name, address and form of address
+ * are kept until the person is deleted, and no screen could. What the card
+ * asks and does is held by `a-person-you-can-delete.unit.test.tsx`. Here:
+ * where it stands, and for whom.
+ */
+describe('delete this person, on their page (0189 T18, F31)', () => {
+  it('is the last card of a person’s page, outside what the home page photographs', async () => {
+    renderAt();
+    await answered();
+
+    const card = screen.getByRole('region', { name: 'Delete this person' });
+    const press = within(card).getByRole('button', { name: 'Delete Anna Jansen…' });
+    expect(press.closest('[data-app-screen]')).toBeNull();
+    // Under every other card: the migrations, the steps and the links come first.
+    const cards = [...document.querySelectorAll('section')];
+    expect(cards[cards.length - 1]).toBe(card);
+    // Both of her migrations stay, and the question says so.
+    await userEvent.setup().click(press);
+    expect(within(card).getByText('The migrations stay as they are. You find them under Not with a person yet.')).toBeVisible();
+    // No link was made for her, so nothing is said of links that stop.
+    expect(within(card).queryByText(/^Every link you made/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['live', true],
+    ['used', true],
+    ['revoked', false],
+    ['expired', false],
+  ] as const)('a link of theirs that is %s: the question says links stop working = %s', async (state, said) => {
+    vi.mocked(personLinkApi.list).mockResolvedValue([
+      {
+        id: 'l1',
+        purpose: 'view',
+        state,
+        createdAt: '2026-12-01T10:00:00.000Z',
+        createdBy: 'karin',
+        expiresAt: '2027-03-01T10:00:00.000Z',
+        usedAt: null,
+        revokedAt: state === 'revoked' ? '2026-12-02T10:00:00.000Z' : null,
+      },
+    ]);
+    renderAt();
+    await answered();
+    const card = screen.getByRole('region', { name: 'Delete this person' });
+    await userEvent.setup().click(within(card).getByRole('button', { name: 'Delete Anna Jansen…' }));
+    const line = within(card).queryByText(
+      'Every link you made for Anna Jansen stops working. Anna Jansen can then no longer follow the migrations, or take back access.',
+    );
+    if (said) expect(line).toBeVisible();
+    else expect(line).not.toBeInTheDocument();
+  });
+
+  it('is not on the appliance’s page, which keeps no people', async () => {
+    edition.selfhost = true;
+    peopleMock.mockResolvedValue(implicitPeople([{ id: 'mail', status: 'active' }]));
+    vi.mocked(fetchStatus).mockResolvedValue({
+      status: 'ok',
+      mappings: [{ mappingId: 'mail', migrationStatus: 'active', sourceType: 'gmail', targetType: 'jmap', domains: [] }],
+    });
+    attentionMock.mockResolvedValue({ mappings: [quiet('mail')] });
+    renderAt('/people/implicit');
+    await answered();
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your migrations' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Delete this person' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Delete / })).not.toBeInTheDocument();
   });
 });
 

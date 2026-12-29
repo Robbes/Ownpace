@@ -43,6 +43,7 @@ import type {
   CreatePersonRequest,
   PeopleResponse,
   Person,
+  PersonDeleted,
   DestinationCapacity,
   DiscoveryDomain,
 } from '@openmig/shared';
@@ -161,6 +162,8 @@ const PersonSchema = z.object({
   }),
 });
 
+const PersonDeletedSchema = z.object({ deleted: z.literal(true), unassigned: z.array(z.string()) });
+
 const PeopleResponseSchema = z.object({
   people: z.array(PersonSchema),
   unassigned: z.array(PersonMigrationSchema),
@@ -195,6 +198,15 @@ export async function markMyself(personId: string): Promise<Person> {
 /** *This is not me*: only the signed-in member's own link is undone. */
 export async function unmarkMyself(personId: string): Promise<Person> {
   return PersonSchema.parse((await client.delete(`/people/${encodeURIComponent(personId)}/myself`)).data) as Person;
+}
+
+/**
+ * Delete a person: what was entered for them, and the links made for them.
+ * Their migrations are not deleted. They are nobody's again, and the answer
+ * names them. Managed only.
+ */
+export async function deletePerson(personId: string): Promise<PersonDeleted> {
+  return PersonDeletedSchema.parse((await client.delete(`/people/${encodeURIComponent(personId)}`)).data) as PersonDeleted;
 }
 
 /**
