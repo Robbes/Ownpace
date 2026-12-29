@@ -2,7 +2,19 @@
 
 > **In one line:** Whether this repository needs more static analysis (SAST) and a test of the running app (DAST): each class of fault against what catches it today, the tools weighed, and four guards, CodeQL and Schemathesis advised, each with its first step, its proof and what blocks.
 
-## Status — 2026-12-25 (update this block at the end of every session)
+## Status — 2026-12-29 (update this block at the end of every session)
+
+**2026-12-29: the scan's guard starts its fixture on a port that is free (T7, T10), tests only.**
+Two cases of `a-scan-that-tried-the-running-api` start the known-bad fixture for real. Each drew a
+port at random from a fixed range of its own. On 2026-12-29, in a run of the guards before
+alpha.54's fold, one of them drew a port that was in use: the fixture ended at once, printed
+nothing, and the case waited out its six minutes and failed. The file passed by itself, and
+nothing in the scan was at fault. Both cases now go through one helper, `startFixture`: the system
+is asked for a free port, a fixture that ends before it listens is seen when it ends, and the next
+port is tried, three in all. A new case holds a port and hands it to the helper first: the fixture
+starts on the next one, the helper says so when none of three is free, and no case starts the
+fixture by itself. Three breaks, each failing that case. The scan's own run in the workflow is not
+changed.
 
 **2026-12-25: the one address without a limit costs one check a second (T6), for alpha.46.** The
 limit of 2026-11-27 passes `/api/ready`, so that a status page is never told to come back later, and
