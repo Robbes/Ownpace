@@ -71,6 +71,10 @@ export * from './notifications.ts';
 export * from './registration-link.ts';
 export * from './tenant-contact.ts';
 export * from './sender.ts';
+// Workplan 0189 T18: who invited, as an invitation's page may show them.
+export * from './who-invited.ts';
+// Workplan 0189 T15: what a sign-in through a link recorded, and when.
+export * from './recorded-permission.ts';
 export * from './organisation-name.ts';
 export * from './voice.ts';
 export * from './share-announcement.ts';

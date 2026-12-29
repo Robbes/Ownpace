@@ -32,6 +32,7 @@ import { GRANT_PROVIDERS } from '../grant-providers.ts';
 import { storeGrantedToken } from './grant-ending.ts';
 import { mintPersonProgressLink, mintProgressLinkForMigration, storePersonGrant } from './person-grant-ending.ts';
 import { startWhenGranted } from './start-when-granted.ts';
+import { landOn, whereALinkHolderLands } from './link-landing.ts';
 import { decideDropboxLinkEnding } from './dropbox-link-ending.ts';
 import type { AuthenticatedRequest } from '../../types/api.ts';
 import { inLocale, localeOf, log, resolveDropboxClient, type Bilingual, withoutTrailing } from '@openmig/shared';
@@ -168,12 +169,17 @@ router.get('/dropbox/callback', async (req: Request, res: Response) => {
           await startWhenGranted(getDbPool(), { tenantId: target.tenantId, mappingIds: [target.mappingId] });
           return mintProgressLinkForMigration(getDbPool(), target);
         },
-        afterPerson: async (target, granted) => {
+        afterPerson: async (target, granted, { handOver }) => {
           await startWhenGranted(getDbPool(), { tenantId: target.tenantId, mappingIds: granted });
-          return mintPersonProgressLink(getDbPool(), target);
+          return handOver ? mintPersonProgressLink(getDbPool(), target) : null;
         },
       },
     );
+    // A stored sign-in lands on an address that can be asked again (workplan
+    // 0189 T15, F24): the person's own page, or their link while accounts are
+    // left on it. This API's own page only where there is nowhere to send them.
+    const landsOn = decided.ok ? whereALinkHolderLands(decided) : null;
+    if (landsOn) return landOn(res, landsOn);
     const html = decided.ok
       ? grantResultPage(
           {

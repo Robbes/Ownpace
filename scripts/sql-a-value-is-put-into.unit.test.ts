@@ -83,6 +83,11 @@ const PLACES: Record<string, { spots: number; reason: string }> = {
     reason:
       'LINKS_MADE_BY_END is built once from the constant LINK_TABLES (each table and its column); the organisation, the subject and the time are $1 to $3. withValues hands each numbered value over through the sql tag, and only the constant text between them through sql.raw.',
   },
+  'packages/managed/src/who-invited-leaves-with-its-member.ts': {
+    spots: 1,
+    reason:
+      'WHO_INVITED_FORGOTTEN is one constant text with no value in it; the organisation and the address are $1 and $2. forgetWhoInvited hands each numbered value over through the sql tag, and only the constant text between them through sql.raw, as links-a-removed-member-made.ts does for the same two doors.',
+  },
   'packages/managed/src/offboarding.ts': {
     spots: 3,
     reason: 'sql.identifier over the constant PURGED_TABLES, and two arrays built by pgUuidArray and pgTextArray, each value checked against its pattern first.',

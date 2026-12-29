@@ -34,6 +34,7 @@ import type { FailureCategory, FailureSide } from './failure-category.ts';
 import type { PauseReason } from './pause-reason.ts';
 import type { MigrationStatus } from './ports.ts';
 import type { CheckFacts, PhaseFacts } from './progress.ts';
+import { recordedPermissionFrom, type RecordedPermission } from './recorded-permission.ts';
 import type { SenderOnAPage } from './sender.ts';
 import type { Register } from './voice.ts';
 import { stageOf, type Stage } from './stage.ts';
@@ -159,11 +160,28 @@ export interface MigrationView {
    * nothing.
    */
   readonly grant: ViewGrant;
+  /**
+   * Present, and true, while the permission this page's grant holds was given
+   * within the last hour (workplan 0189 T15, F24; `givenJustNow`): the page
+   * then says the thanks the sign-in's own ending used to say once. The
+   * server's own record and clock. Absent otherwise, and from a server
+   * before it.
+   */
+  readonly justConnected?: true;
 }
 
 /** See `MigrationView.grant`. */
 export type ViewGrant =
-  | { readonly state: 'granted' }
+  | {
+      readonly state: 'granted';
+      /**
+       * What the permission the provider recorded allows (workplan 0189 T15,
+       * F24; ledger 0080), where the grant kept it: the page says it for as
+       * long as the grant stands. Absent for a grant from before that was
+       * kept, and for a password, which no provider records.
+       */
+      readonly permission?: RecordedPermission;
+    }
   | ({ readonly state: 'withdrawn'; readonly withdrawnAt: string } & WhatStopped)
   | { readonly state: 'none' };
 
@@ -197,12 +215,17 @@ export function viewGrantFor(
   row: {
     readonly sourceSecretRef: string | null;
     readonly grantWithdrawnAt: Date | null;
+    /** What the provider recorded, as the grant kept it (ledger 0080). Read only beside a token. */
+    readonly sourceGrantPermission?: string | null;
   },
   /** What the withdrawal took back, where it is known (`WhatStopped`). */
   stopped: WhatStopped = {},
 ): ViewGrant {
   if (row.grantWithdrawnAt) return { state: 'withdrawn', withdrawnAt: row.grantWithdrawnAt.toISOString(), ...stopped };
-  return row.sourceSecretRef ? { state: 'granted' } : { state: 'none' };
+  if (!row.sourceSecretRef) return { state: 'none' };
+  // Read again when read: a word this build does not know is said as none.
+  const permission = recordedPermissionFrom(row.sourceGrantPermission);
+  return { state: 'granted', ...(permission ? { permission } : {}) };
 }
 
 /**
@@ -443,6 +466,14 @@ export interface PersonView {
    */
   readonly language?: 'en' | 'nl' | null;
   readonly register?: Register;
+  /**
+   * Present, and true, while a permission or a password of theirs was given
+   * within the last hour (workplan 0189 T15, F24; `givenJustNow`): the page
+   * then says the thanks, and that this is the page to keep. The server's own
+   * record and clock: nothing in the address says it. Absent otherwise, and
+   * from a server before it.
+   */
+  readonly justConnected?: true;
 }
 
 /**

@@ -434,6 +434,9 @@ async function answerForAPerson(res: Response, link: PersonLink): Promise<void> 
       // §3.2). Password: the connection kind, for the page's words.
       provider: a.provider,
       granted: a.granted,
+      // Connected within the hour (workplan 0189 T15, F24): the page thanks
+      // somebody who comes back from the provider with more to connect.
+      ...(a.justConnected ? { justConnected: true } : {}),
       // Connected, and asked for again all the same (`asksAgain`).
       again: asksAgainFor(link, a),
       // Password cards (0174 §5.2, §5.5, §5.8): where it is tried, what the
@@ -653,6 +656,9 @@ async function authorizeTargetForAPerson(
       account: account.account,
       mappingIds: account.migrations.map((m) => m.mappingId),
       register,
+      // The link's own page, for the ending to land back on while something
+      // is left on the link (workplan 0189 T15, F24), as a source's records it.
+      ...grantPageBack(req),
     },
   });
   res.json({
