@@ -27,11 +27,16 @@
  *  - a sender that is no address, or a list with no address in it, fails the
  *    send before anything is said to the server.
  *
- * NOT A REFUSAL, AND SAID. A comma or a semicolon inside one entry is a list to
- * the library, in release 10 as in 11: both addresses get the message. The
- * transport hands each entry on as it got it, so that one entry is one
- * address is held where an address comes in, not here. The last case below
- * shows what happens, so that nobody has to guess.
+ * ONE ENTRY IS ONE ADDRESS (the owner, 2026-12-29). Release 11 still read an
+ * entry handed over as text. A comma or a semicolon inside it was a list, and
+ * both addresses got the message. A name before an address in angle brackets
+ * was that address, and so was an address after a colon. Until that day the
+ * transport handed each entry on as it got it, and this file showed what
+ * happened, so that nobody had to guess. Now the transport hands an entry
+ * over as an address and nothing else, and only when it is one: an entry of
+ * any of those forms gets no mail. A bare name with no `@` is held back by the
+ * transport itself, because the library, handed an address that way, would
+ * offer it to the mail server as a mailbox. A Reply-To is held to the same.
  *
  * A RECIPIENT THAT GOT NO MESSAGE IS SAID. The send resolves when one
  * recipient took the message, and what it reports as left out was read by
@@ -179,15 +184,27 @@ describe('the forms the product hands the mail library, as they arrive', () => {
 });
 
 describe('an entry that is no address', () => {
-  // Each of these was repaired into an address before release 11, and one of
-  // them into another mailbox than it looked like.
   const NO_ADDRESS = [
+    // Each of these was repaired into an address before release 11, and one of
+    // them into another mailbox than it looked like.
     ['an address where a name stands, before another in angle brackets', 'owner@example.org <intruder@example.net>'],
     ['two addresses in angle brackets', '<owner@example.org> <intruder@example.net>'],
     ['text after the address', 'owner@example.org and friends'],
     ['an address inside quotes', '"owner@example.org"'],
     ['white space inside the domain', 'owner@exam ple.org'],
     ['a comment that is never closed', 'owner@example.org (unclosed'],
+    // Each of these release 11 still reads as one address or two, when it gets
+    // the entry as text. Until 2026-12-29 the transport handed it over so.
+    ['two addresses with a comma between them', 'owner@example.org, intruder@example.net'],
+    ['two addresses with a semicolon between them', 'owner@example.org;intruder@example.net'],
+    ['a name before the address in angle brackets', 'The Owner <owner@example.org>'],
+    ['a name in quotes before the address in angle brackets', '"The Owner" <owner@example.org>'],
+    ['a comment after the address', 'owner@example.org (the owner)'],
+    ['an address after a colon', 'intruder:owner@example.org'],
+    ['a group', 'owners: owner@example.org;'],
+    // And this one the library takes as a mailbox when it is handed over as an
+    // address, where it refused it as text. The transport holds it back itself.
+    ['a name with no @', 'owner'],
   ] as const;
 
   it.each(NO_ADDRESS)('%s gets no mail, and the good recipients beside it get theirs', async (_what, entry) => {
@@ -195,8 +212,8 @@ describe('an entry that is no address', () => {
     await transportTo(server.port)({ ...MESSAGE, from: 'ownpace@ownpace.example', to: ['admin@example.org', entry, 'second.admin@example.net'] });
     expect(server.arrived).toHaveLength(1);
     expect(server.arrived[0]?.to).toEqual(['admin@example.org', 'second.admin@example.net']);
-    // Nothing was made of the entry: no RCPT names any part of it.
-    expect(server.said.filter((line) => /^RCPT TO:/i.test(line)).join('\n')).not.toMatch(/owner@example\.org|intruder@example\.net/);
+    // Nothing was made of the entry: the server was offered the two good recipients and no other.
+    expect(server.said.filter((line) => /^RCPT TO:/i.test(line))).toEqual(['RCPT TO:<admin@example.org>', 'RCPT TO:<second.admin@example.net>']);
   });
 
   it.each(NO_ADDRESS)('%s as the only recipient fails the send, and nothing is said to the server about a message', async (_what, entry) => {
@@ -208,14 +225,23 @@ describe('an entry that is no address', () => {
     expect(server.said.filter((line) => /^(MAIL FROM|RCPT TO|DATA)/i.test(line))).toEqual([]);
   });
 
-  it('a comma or a semicolon inside one entry is a list to the library: each address in it gets the message', async () => {
+  it('an address in angle brackets and nothing else is one address, and gets its mail', async () => {
     const server = await catcher();
-    await transportTo(server.port)({
-      ...MESSAGE,
-      from: 'ownpace@ownpace.example',
-      to: ['owner@example.org, admin@example.org', 'second.admin@example.net;third.admin@example.net'],
-    });
-    expect(server.arrived[0]?.to).toEqual(['owner@example.org', 'admin@example.org', 'second.admin@example.net', 'third.admin@example.net']);
+    await transportTo(server.port)({ ...MESSAGE, from: 'ownpace@ownpace.example', to: ['<owner@example.org>'] });
+    expect(server.arrived[0]?.to).toEqual(['owner@example.org']);
+  });
+
+  it('a Reply-To that is not one address is left out, and one line says so without the value', async () => {
+    const lines: string[] = [];
+    vi.spyOn(log, 'warn').mockImplementation((...parts: unknown[]) => void lines.push(parts.join(' ')));
+    for (const replyTo of ['reporter@example.org, intruder@example.net', 'The Reporter <reporter@example.org>', 'reporter']) {
+      const server = await catcher();
+      await transportTo(server.port)({ ...MESSAGE, from: 'ownpace@ownpace.example', to: ['reports@ownpace.example'], replyTo });
+      expect(server.arrived, replyTo).toHaveLength(1);
+      expect(header(server.arrived[0]!.headers, 'Reply-To'), replyTo).toBeUndefined();
+      expect(server.arrived[0]!.headers, replyTo).not.toMatch(/reporter|intruder/);
+    }
+    expect(lines).toEqual(Array(3).fill('[mail] the Reply-To of a message is not one address, and is left out: a reply goes to the sender.'));
   });
 
   it('a sender inside quotes, as a setting quoted twice would be, fails the send', async () => {
@@ -263,6 +289,21 @@ describe('a recipient that got no message is said, with counts and no address', 
     ]);
     // An address is no part of a log line (the privacy policy's *Server logs*).
     expect(said.join('\n')).not.toMatch(/@|friends/);
+  });
+
+  it('an entry that is two addresses is one that got none, and neither address is in the line', async () => {
+    const said = warnings();
+    const server = await catcher();
+    await transportTo(server.port)({
+      ...MESSAGE,
+      from: 'ownpace@ownpace.example',
+      to: ['admin@example.org', 'owner@example.org, intruder@example.net', 'The Owner <owner@example.org>'],
+    });
+    expect(server.arrived[0]?.to).toEqual(['admin@example.org']);
+    expect(said).toEqual([
+      '[mail] 2 recipient(s) got no message: the mail server refused the address, or it is no address. 1 got theirs.',
+    ]);
+    expect(said.join('\n')).not.toMatch(/@|Owner/);
   });
 
   it('one of each: both are counted', async () => {
