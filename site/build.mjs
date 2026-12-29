@@ -403,7 +403,9 @@ const CSS = `
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
-  font: 16px/1.65 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  /* A share of the browser's own size, and not 16 pixels: a reader who set
+     larger text gets larger sentences too (workplan 0189 T17, F36). */
+  font: 100%/1.65 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   font-synthesis-weight: none;
 }
 .wrap { max-width: var(--max); margin: 0 auto; padding: 0 1.25rem; }
@@ -634,7 +636,8 @@ nav.menu .leaving-list a { display: flex; align-items: center; gap: 0.6rem; padd
 .fineprint { color: var(--muted); font-size: 0.9rem; margin-top: 0.75rem; }
 
 /* cards */
-.cards { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); margin: 1.5rem 0; }
+/* Never wider than the page, also where 15rem is: with larger text it is (0189 T17, F36). */
+.cards { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); margin: 1.5rem 0; }
 /* The data-type icons (icons.mjs): one sprite per page, each icon 24 px in the text's colour. */
 .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 .icon { width: 1.25rem; height: 1.25rem; flex: none; color: var(--teal); }

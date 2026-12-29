@@ -63,9 +63,14 @@ const VERDICT: Readonly<Record<ReadReport['verdict'], { key: StringKey; tone: st
 };
 
 /**
- * One count on a data type's line. Below 640 pixels the line is a grid and
- * the table's header is not shown, so the count says its own label above
- * itself; from 640 the header says it, and the label goes.
+ * One count on a data type's line. Below 640 pixels the line is a row that
+ * wraps and the table's header is not shown, so the count says its own label
+ * above itself; from 640 the header says it, and the label goes.
+ *
+ * FOUR ACROSS WHILE THEY FIT (workplan 0189 T17, finding F36). They stood in
+ * four fixed columns, and with the text twice as large a number ran into the
+ * next. A count is never narrower than its number now, and goes to the next
+ * line when the four do not fit side by side.
  */
 const Count: React.FC<{ label: string; last?: boolean; children: React.ReactNode }> = ({
   label,
@@ -73,10 +78,10 @@ const Count: React.FC<{ label: string; last?: boolean; children: React.ReactNode
   children,
 }) => (
   <td
-    className={`flex flex-col justify-between tabular-nums sm:table-cell sm:whitespace-nowrap sm:py-1.5 sm:text-right ${last ? '' : 'sm:pr-4'}`}
+    className={`flex min-w-min flex-1 basis-16 flex-col justify-between tabular-nums sm:table-cell sm:whitespace-nowrap sm:py-1.5 sm:text-right ${last ? '' : 'sm:pr-4'}`}
   >
     <span className="text-xs text-gray-500 sm:hidden">{label}</span>
-    <span>{children}</span>
+    <span className="whitespace-nowrap">{children}</span>
   </td>
 );
 
@@ -159,10 +164,10 @@ export const MigrationReport: React.FC<{
             {lines.map((d) => (
               <React.Fragment key={d.domain}>
                 <tr
-                  className="grid grid-cols-4 gap-x-2 gap-y-1 border-t border-gray-100 py-2 sm:table-row sm:py-0"
+                  className="flex flex-wrap gap-x-2 gap-y-1 border-t border-gray-100 py-2 sm:table-row sm:py-0"
                   data-domain={d.domain}
                 >
-                  <td className="col-span-4 text-gray-900 sm:table-cell sm:py-1.5 sm:pr-4">
+                  <td className="w-full text-gray-900 sm:table-cell sm:w-auto sm:py-1.5 sm:pr-4">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="whitespace-nowrap">
                         <DataTypeLabel domain={d.domain} size={16} />

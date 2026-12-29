@@ -163,17 +163,34 @@ const Layout: React.FC = () => {
   // (workplan 0189, F35): `index.css` reads it as `--bar-height`. Measured and
   // not written down, because the bar grows with a long name and with larger
   // text, and said again whenever it does.
+  //
+  // AND WHETHER IT STAYS AT THE TOP AT ALL (workplan 0189 T17, finding F36).
+  // With the text twice as large and a long name, the bar took a third of a
+  // phone's screen, over a page that scrolled under it. It stays at the top
+  // while it takes at most a fifth of the window. Taller than that, it
+  // scrolls away with the page, and then nothing has to be kept clear under
+  // it. A fifth leaves a bar of three lines in place on a small phone at the
+  // usual text size, which is what most people see.
   const topBar = React.useRef<HTMLElement>(null);
+  const [barStays, setBarStays] = React.useState(true);
   React.useEffect(() => {
     const bar = topBar.current;
     if (!bar) return;
     const page = document.documentElement;
-    const say = () => page.style.setProperty('--bar-height', `${Math.ceil(bar.getBoundingClientRect().height)}px`);
+    const say = () => {
+      const height = Math.ceil(bar.getBoundingClientRect().height);
+      const stays = height <= window.innerHeight / 5;
+      setBarStays(stays);
+      page.style.setProperty('--bar-height', `${stays ? height : 0}px`);
+    };
     say();
     const seen = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(say);
     seen?.observe(bar);
+    // A phone turned on its side has another window, and the same bar.
+    window.addEventListener('resize', say);
     return () => {
       seen?.disconnect();
+      window.removeEventListener('resize', say);
       page.style.removeProperty('--bar-height');
     };
   }, []);
@@ -697,7 +714,7 @@ const Layout: React.FC = () => {
         <header
           ref={topBar}
           data-top-bar=""
-          className="sticky top-0 z-10 flex items-center min-h-16 py-2 px-4 bg-white border-b border-gray-200 lg:px-8"
+          className={`${barStays ? 'sticky top-0 ' : ''}z-10 flex items-center min-h-16 py-2 px-4 bg-white border-b border-gray-200 lg:px-8`}
         >
           <button
             ref={menuButtonRef}

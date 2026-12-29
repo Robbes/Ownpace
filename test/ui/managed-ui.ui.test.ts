@@ -4375,6 +4375,243 @@ describe('the report on paper, in Dutch (0189 T16, F23)', () => {
   });
 });
 
+/**
+ * SEEING (workplan 0189 T17, finding F36). Three things with the text twice
+ * as large on a phone, and one with Windows' forced colours.
+ *
+ * With larger text, *Klaarzetten* covered *Terug*: the button's group was
+ * allowed to shrink to nothing, so the button stood outside it, over its
+ * neighbour. The report's four counts stood in four fixed columns, and a
+ * number ran into the next. And the bar that stays at the top grew with its
+ * text, up to a third of the screen, over a page that scrolls under it.
+ *
+ * In forced colours a browser draws no shadow, and the app's ring around
+ * what has focus is one. Nothing showed where the keyboard was.
+ *
+ * The text is doubled as a browser's own setting does it: on the root.
+ */
+describe('seeing: the text twice as large on a phone, and forced colours, in Dutch (0189 T17, F36)', () => {
+  type Box = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+  const twiceTheText = (page: Page) =>
+    page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+  /** How far two boxes lie over each other, in pixels: zero where they only touch. */
+  const over = (a: Box, b: Box): number =>
+    Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
+    Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+
+  it('Start a migration: Klaarzetten stands beside Terug or under it, never over it', async () => {
+    const { added } = startFlowFixtures();
+    Object.assign(FIXTURES, added);
+    try {
+      const l = await open(`/start?person=${PERSON}`, { locale: 'nl', phone: true });
+      const page = l.page;
+      const next = (name: string) => page.getByRole('button', { name, exact: true }).click();
+      await page.getByRole('radio', { name: 'Anna', exact: true }).waitFor({ timeout: 15_000 });
+      await next('Volgende');
+      await page.getByRole('checkbox', { name: 'Een andere mailaanbieder' }).check({ timeout: 10_000 });
+      await next('Volgende');
+      await page.getByRole('heading', { level: 2, name: 'Wat wilt u migreren?' }).waitFor({ timeout: 10_000 });
+      await next('Volgende');
+      await page.getByText('Verbonden als anna@example.nl').waitFor({ timeout: 10_000 });
+      await next('Volgende');
+      await page.getByRole('heading', { level: 2, name: 'Waar gaat het naartoe?' }).waitFor({ timeout: 10_000 });
+      const back = page.getByRole('button', { name: 'Terug', exact: true }); // account.back
+      const setUp = page.getByRole('button', { name: 'Klaarzetten', exact: true }); // start.to.setUp
+      await setUp.waitFor({ timeout: 10_000 });
+
+      // As it is drawn for everybody: side by side.
+      const [b1, s1] = [(await back.boundingBox())!, (await setUp.boundingBox())!];
+      expect(over(b1, s1), 'the two buttons lie over each other').toBe(0);
+      expect(Math.abs(b1.y - s1.y), 'the two buttons stand on one line at the usual text size').toBeLessThan(2);
+
+      await twiceTheText(page);
+      const [b2, s2] = [(await back.boundingBox())!, (await setUp.boundingBox())!];
+      expect(over(b2, s2), 'with the text twice as large, Klaarzetten lies over Terug').toBe(0);
+      // Both wholly on the screen, each on one line.
+      for (const [name, box] of [['Terug', b2], ['Klaarzetten', s2]] as const) {
+        expect(box.x, `${name} starts off the screen`).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width, `${name} ends off the screen`).toBeLessThanOrEqual(PHONE.viewport!.width);
+      }
+      expect(await setUp.evaluate((el) => el.getClientRects().length > 0 && el.scrollWidth <= el.clientWidth + 1), 'Klaarzetten is cut off').toBe(true);
+      await expectItFitsAPhone(page, 'Start a migration, where it goes, with the text twice as large');
+      expectClean(l, 'Start a migration with the text twice as large');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+
+  it('the report: no count runs into the next, and each keeps its label above it', async () => {
+    const COMPLETION = `GET /api/migrations/${MAPPING}/completion-report`;
+    const CHECK = `GET /api/migrations/${MAPPING}/verify/report`;
+    FIXTURES[COMPLETION] = {
+      report: {
+        mappingId: MAPPING,
+        name: 'Anna — Gmail naar Soverin',
+        sourceType: 'gmail',
+        targetType: 'soverin',
+        lifecycle: 'active',
+        generatedAt: '2026-10-03T21:00:00.000Z',
+        domains: [
+          { domain: 'email', state: 'completed', itemsSynced: 118_234, itemsFailed: 1_203, bytesTransferred: 0, itemsFound: 118_300, itemsAdopted: 14_402 },
+          { domain: 'contact', state: 'completed', itemsSynced: 210, itemsFailed: 0, bytesTransferred: 0, itemsAdopted: 402 },
+        ],
+        queues: { movesOpen: 0, movesAcknowledged: 0, relocationsOpen: 0, deletionsOpen: 0, deletionsAcknowledged: 0, failuresNeedingDecision: 0 },
+        verdict: 'complete_with_items_not_copied',
+      },
+      markdown: '# Completion report\n',
+    };
+    FIXTURES[CHECK] = { state: 'never-run' };
+    try {
+      const l = await open(`/mappings/${MAPPING}/report`, { locale: 'nl', phone: true });
+      const { page } = l;
+      const mail = page.locator('[data-domain="email"]');
+      await mail.waitFor({ timeout: 15_000 });
+      /** Each count of mail's line: its label, its number, and where the number is drawn. */
+      const counts = () =>
+        mail.locator('td').evaluateAll((cells) =>
+          cells.slice(1).map((cell) => {
+            const [label, number] = [...cell.querySelectorAll('span')].filter((span) => span.children.length === 0 || span.parentElement === cell);
+            const range = document.createRange();
+            range.selectNodeContents(number ?? cell);
+            const box = range.getBoundingClientRect();
+            const labelBox = label!.getBoundingClientRect();
+            return {
+              label: label!.textContent!.trim(),
+              number: (number ?? cell).textContent!.trim(),
+              x: box.x,
+              y: box.y,
+              width: box.width,
+              height: box.height,
+              labelBottom: labelBox.bottom,
+              lines: Math.round(box.height / parseFloat(getComputedStyle(number ?? cell).lineHeight)),
+            };
+          }),
+        );
+      const check = async (when: string): Promise<void> => {
+        const drawn = await counts();
+        expect(drawn.map((c) => c.label), `${when}: the four counts, each with its label`).toEqual(['Aangetroffen', 'Aangekomen', 'Ongemoeid gelaten', 'Niet meegekomen']);
+        expect(drawn.map((c) => c.number)).toEqual(['118.300', '118.234', '14.402', '1.203']);
+        for (const [i, a] of drawn.entries()) {
+          expect(a.lines, `${when}: ${a.number} is broken over lines`).toBe(1);
+          expect(a.y, `${when}: ${a.number} stands above its label`).toBeGreaterThanOrEqual(a.labelBottom - 1);
+          expect(a.x + a.width, `${when}: ${a.number} runs off the screen`).toBeLessThanOrEqual(PHONE.viewport!.width);
+          for (const b of drawn.slice(i + 1)) expect(over(a, b), `${when}: ${a.number} runs into ${b.number}`).toBe(0);
+        }
+      };
+      await check('at the usual text size');
+      // Four across, as it was: nothing changes for a reader who changed nothing.
+      const usual = await counts();
+      expect(new Set(usual.map((c) => Math.round(c.y))).size, 'the four counts stand on one line at the usual text size').toBe(1);
+
+      await twiceTheText(page);
+      await check('with the text twice as large');
+      // And the line as a whole stays on the screen: it wraps, and is not pushed out to the right.
+      const line = (await mail.boundingBox())!;
+      expect(line.x + line.width, 'mail’s line is wider than the screen').toBeLessThanOrEqual(PHONE.viewport!.width);
+      expectClean(l, 'the report with the text twice as large');
+      await page.close();
+    } finally {
+      delete FIXTURES[COMPLETION];
+      delete FIXTURES[CHECK];
+    }
+  });
+
+  it('the bar stays at the top while it is low, and scrolls away with the page once it takes more than a fifth of the window', async () => {
+    const DETAIL = `GET /api/migrations/${MAPPING}`;
+    const detail = FIXTURES[DETAIL] as Record<string, unknown>;
+    // A name as long as a person gives one: the bar says it in full, on as many lines as it takes.
+    FIXTURES[DETAIL] = { ...detail, name: 'Annemarieke van den Heijden, Gmail naar Soverin, met agenda en contacten' };
+    try {
+    const l = await open(`/mappings/${MAPPING}`, { locale: 'nl', phone: true });
+    const { page } = l;
+    const bar = page.locator('[data-top-bar]');
+    await page.locator('main [data-step]').first().waitFor({ timeout: 15_000 });
+    const measured = () =>
+      page.evaluate(() => {
+        const el = document.querySelector('[data-top-bar]')!;
+        return {
+          height: el.getBoundingClientRect().height,
+          window: window.innerHeight,
+          position: getComputedStyle(el).position,
+          said: getComputedStyle(document.documentElement).getPropertyValue('--bar-height').trim(),
+        };
+      });
+    const scrolledDown = async (): Promise<number> => {
+      await page.evaluate(() => window.scrollTo(0, 600));
+      await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 5_000 }).toBeGreaterThan(300);
+      return (await bar.boundingBox())!.y;
+    };
+
+    // The usual text size: a low bar, which stays.
+    const usual = await measured();
+    expect(usual.height, 'the bar is low at the usual text size').toBeLessThanOrEqual(usual.window / 5);
+    expect(usual.position).toBe('sticky');
+    expect(usual.said, 'what is scrolled to keeps the bar’s height from the top').toBe(`${Math.ceil(usual.height)}px`);
+    expect(await scrolledDown(), 'the low bar stays at the top of the screen').toBeGreaterThanOrEqual(-1);
+    await page.evaluate(() => window.scrollTo(0, 0));
+
+    // Twice the text, and the migration's name on more lines: more than a fifth of the screen.
+    await twiceTheText(page);
+    await expect.poll(async () => (await measured()).height, { timeout: 5_000 }).toBeGreaterThan(usual.window / 5);
+    await expect.poll(async () => (await measured()).position, { timeout: 5_000 }).not.toBe('sticky');
+    const large = await measured();
+    expect(large.said, 'nothing stays at the top, so nothing is kept clear under it').toBe('0px');
+    expect(await scrolledDown(), 'the tall bar scrolled away with the page').toBeLessThan(-large.height / 2);
+    await page.evaluate(() => window.scrollTo(0, 0));
+
+    // Back at the usual size, it stays at the top again.
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '';
+    });
+    await expect.poll(async () => (await measured()).position, { timeout: 5_000 }).toBe('sticky');
+    expectClean(l, 'the bar with the text twice as large');
+    await page.close();
+    } finally {
+      FIXTURES[DETAIL] = detail;
+    }
+  });
+
+  it('forced colours: what has focus is outlined, where the ring is a shadow that is not drawn', async () => {
+    const l = await open('/login', { signedIn: false, locale: 'nl' });
+    const { page } = l;
+    await page.waitForSelector('#token');
+    /** The outline of whatever has focus, as it is drawn. */
+    const outline = () =>
+      page.evaluate(() => {
+        const style = getComputedStyle(document.activeElement!);
+        return { tag: document.activeElement!.tagName, style: style.outlineStyle, width: parseFloat(style.outlineWidth), shadow: style.boxShadow };
+      });
+    // Reached with the keyboard, as a ring is only drawn then.
+    const reach = async (): Promise<Array<Awaited<ReturnType<typeof outline>>>> => {
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      const seen: Array<Awaited<ReturnType<typeof outline>>> = [];
+      for (let i = 0; i < 6; i += 1) {
+        await page.keyboard.press('Tab');
+        seen.push(await outline());
+      }
+      return seen;
+    };
+
+    await page.emulateMedia({ forcedColors: 'active' });
+    const forced = await reach();
+    expect(forced.map((f) => f.tag), 'Tab reached nothing').not.toContain('BODY');
+    for (const f of forced) {
+      expect(f.style, `a ${f.tag} in focus has no outline in forced colours`).not.toBe('none');
+      expect(f.width, `a ${f.tag} in focus has a thin outline in forced colours`).toBeGreaterThanOrEqual(2);
+    }
+
+    // And as it was for everybody else: the rule is for forced colours alone.
+    await page.emulateMedia({ forcedColors: 'none' });
+    const usual = await reach();
+    expect(usual.some((f) => f.shadow !== 'none'), 'the ring is still drawn where colours are not forced').toBe(true);
+    expectClean(l, 'the sign-in page in forced colours');
+    await page.close();
+  });
+});
+
 describe("the app's own pages on a phone, in Dutch (0145 T8 (a))", () => {
   it('the sign-in page fits a phone', async () => {
     const l = await open('/login', { signedIn: false, locale: 'nl', phone: true });

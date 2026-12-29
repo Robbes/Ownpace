@@ -1539,7 +1539,10 @@ const StartMigration: React.FC = () => {
         )}
         {next !== undefined && (
           // Beside Back, also on a phone: what it says under it wraps here.
-          <div className="flex min-w-0 flex-1 flex-col items-end">
+          // Never narrower than its own button (workplan 0189 T17, F36): it
+          // could shrink to nothing, and with larger text the button then
+          // stood outside it, over Back. Now it goes under Back instead.
+          <div className="flex min-w-min flex-1 flex-col items-end">
             <button
               type="button"
               // Leaving *Where does it go?* sets the migrations up, paused,
