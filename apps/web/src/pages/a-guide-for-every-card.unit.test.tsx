@@ -290,3 +290,112 @@ describe('the account form links the picked card’s section, at both doors (014
     }
   });
 });
+
+/**
+ * A FIRST SCREEN FOR THE PERSON WHO CONNECTS ONE ACCOUNT (workplan 0189 T19,
+ * finding F40).
+ *
+ * Somebody opens a guide at the moment they are stuck on connecting. On a
+ * phone the Dutch Google guide was about 5,000 words and thirty screens, with
+ * 47 fragments of code, and its first line was about the Microsoft guide. All
+ * that a person with one account needs was in there, between the scopes and
+ * the delegation that a Workspace administrator needs.
+ *
+ * So a guide opens with five sections, the same five everywhere: what you
+ * need, what you press, what you will see at the provider, what to do when it
+ * does not work, and how to stop. Together they are one screen to read: no
+ * code, and under 400 words. Everything for an administrator comes after
+ * them, from `connect` on, where each card keeps its own section.
+ *
+ * A card's link opens that card's own section, which is below the first
+ * screen. So the account card's section points back to it, or the person the
+ * screen was written for never sees it.
+ *
+ * Google, Microsoft and Apple first. A guide joins `FIRST_SCREEN` here, and
+ * `OPENS_WITH_A_FIRST_SCREEN` in `Docs.unit.test.tsx`, when its own is written.
+ */
+describe('a guide opens with a first screen for the person who connects one account (0189 T19, F40)', () => {
+  const FIRST_SCREEN = [
+    { slug: 'google', provider: 'Google', card: 'google', press: 'account.google.connect' },
+    { slug: 'microsoft', provider: 'Microsoft', card: 'microsoft', press: 'account.microsoft.connect' },
+    // Apple offers no button of its own: the press is the form's.
+    { slug: 'apple', provider: 'Apple', card: 'apple', press: 'connections.addAndTest' },
+  ] as const;
+  const IDS = ['before', 'press', 'at-the-provider', 'if-it-fails', 'leaving'];
+  const HEADINGS: Record<Locale, (provider: string) => string[]> = {
+    en: (provider) => ['What you need', 'What you press', `What you will see at ${provider}`, 'If it does not work', 'Stopping'],
+    nl: (provider) => ['Wat u nodig hebt', 'Wat u aanklikt', `Wat u bij ${provider} ziet`, 'Als het niet lukt', 'Stoppen'],
+  };
+  const cases = FIRST_SCREEN.flatMap((guide) => LOCALES.map((locale) => ({ ...guide, locale })));
+
+  /** A guide's parts: what stands before its first `##`, and each `##` section with its title, its id and its lines. */
+  const partsOf = (body: string) => {
+    const lines = body.split('\n');
+    const starts = lines.flatMap((line, i) => (/^## /.test(line) ? [i] : []));
+    const sections = starts.map((start, n) => {
+      const heading = /^## (.*?)\s*\{#([\w-]+)\}\s*$/.exec(lines[start]!);
+      return { title: heading?.[1], id: heading?.[2], lines: lines.slice(start + 1, starts[n + 1]) };
+    });
+    return { opening: lines.slice(1, starts[0]), sections };
+  };
+  /** The words a reader reads: no heading marks, list marks, ids, link targets or emphasis marks. */
+  const wordsIn = (lines: readonly string[]): number =>
+    lines
+      .join('\n')
+      .replace(/\{#[^}]*\}/g, ' ')
+      .replace(/\]\([^)]*\)/g, ' ')
+      .replace(/^\s*(#+|[-*]|\d+\.)\s/gm, ' ')
+      .replace(/[*[\]`]/g, '')
+      .split(/\s+/)
+      // A full stop left alone where a link's target stood is no word.
+      .filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+
+  it('counts words as a reader does', () => {
+    expect(wordsIn(['## What you need {#before}', '', '1. Press **Add an account**, then [read this](#press).'])).toBe(10);
+  });
+
+  it.each(cases)('$locale/$slug begins with the five sections, by name and by id', ({ slug, locale, provider }) => {
+    const { sections } = partsOf(SOURCES[`${locale}/${slug}`]!);
+    expect(sections.slice(0, 5).map((s) => s.id)).toEqual(IDS);
+    expect(sections.slice(0, 5).map((s) => s.title)).toEqual(HEADINGS[locale](provider));
+    // And the cards' own sections come after them.
+    expect(sections[5]?.id).toBe('connect');
+  });
+
+  it.each(cases)('$locale/$slug: one short paragraph stands before them, and it names no other guide', ({ slug, locale }) => {
+    const opening = partsOf(SOURCES[`${locale}/${slug}`]!).opening.filter((line) => line.trim() !== '');
+    expect(opening, 'what stands between the title and the first section').toHaveLength(1);
+    expect(wordsIn(opening)).toBeLessThanOrEqual(30);
+    expect(opening[0]).not.toMatch(/\.md|`/);
+  });
+
+  it.each(cases)('$locale/$slug: the first screen holds no code and stays under 400 words', ({ slug, locale }) => {
+    const first = partsOf(SOURCES[`${locale}/${slug}`]!).sections.slice(0, 5);
+    const lines = first.flatMap((s) => [s.title ?? '', ...s.lines]);
+    expect(lines.filter((line) => line.includes('`')), 'code on the first screen').toEqual([]);
+    expect(wordsIn(lines)).toBeLessThan(400);
+    // Short enough to be a screen, and long enough to say something under each heading.
+    for (const section of first) expect(wordsIn(section.lines), section.id).toBeGreaterThanOrEqual(15);
+  });
+
+  it.each(cases)('$locale/$slug: it names the page, the two presses and the way to ask for help, as the screens do', ({ slug, locale, press }) => {
+    const { sections } = partsOf(SOURCES[`${locale}/${slug}`]!);
+    const said = (id: string) => sections.find((s) => s.id === id)!.lines.join('\n');
+    const label = (key: keyof (typeof STRINGS)['en']) => `**${STRINGS[locale][key]}**`;
+    expect(said('press')).toContain(label('nav.connections'));
+    expect(said('press')).toContain(label('connections.add'));
+    expect(said('press')).toContain(label(press));
+    expect(said('if-it-fails')).toContain(label('nav.reportProblem'));
+    // Stopping is two things: at the provider, and the account here.
+    expect(said('leaving')).toContain(label('nav.connections'));
+  });
+
+  it.each(cases)('$locale/$slug: the account card’s own section points back to the first screen', ({ slug, locale, card }) => {
+    const lines = SOURCES[`${locale}/${slug}`]!.split('\n');
+    const start = lines.findIndex((line) => new RegExp(`^#{3,4} .*\\{#${card}\\}\\s*$`).test(line));
+    expect(start, `no section {#${card}}`).toBeGreaterThan(-1);
+    // Its first words: the next line that is not empty.
+    const first = lines.slice(start + 1).find((line) => line.trim() !== '')!;
+    expect(first, `the first line of {#${card}}`).toMatch(/\]\(#(press|before)\)/);
+  });
+});

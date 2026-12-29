@@ -1,19 +1,69 @@
 # Microsoft 365 — mail, agenda's, contacten, OneDrive en taken
 
+Verbindt u één Microsoft-account? Dan staat wat u nodig hebt in de eerste vijf delen. Daarna volgt de rest, kaart voor kaart.
+
+## Wat u nodig hebt {#before}
+
+- Het adres van het Microsoft-account, en het wachtwoord ervan. Dat kan een persoonlijk account zijn, of een account van werk of school.
+- De telefoon die bij dat account hoort. Microsoft vraagt soms om een code.
+
+Is het een account van werk of school? Dan moet soms een beheerder Ownpace eerst goedkeuren. Voor een persoonlijk account is dat niet nodig.
+
+## Wat u aanklikt {#press}
+
+1. Ga naar **Accounts** en druk op **Account toevoegen**.
+2. Kies de kaart **Microsoft 365-account**.
+3. Vul onder **Gebruikersnaam** het adres van het account in.
+4. Kijk onder **Wat dit account gaat leveren** wat er is aangevinkt. Microsoft vraagt alleen daarvoor toestemming.
+5. Druk op **Verbinden met Microsoft**.
+
+Start u een migratie? Daar staan dezelfde kaart en dezelfde knop.
+
+## Wat u bij Microsoft ziet {#at-the-provider}
+
+Microsoft opent in een eigen venster, en vraagt drie dingen.
+
+- Welk account. Kies het account dat u hebt ingevuld.
+- Uw wachtwoord, en soms een code op uw telefoon.
+- Of Ownpace bij het account mag. Microsoft toont wat Ownpace wil lezen. Ga akkoord.
+
+Ownpace vraagt alleen om te lezen. Het kan in dit account niets wijzigen of verwijderen.
+
+Daarna sluit het venster vanzelf. De pagina zegt dat u bent aangemeld, en test het account.
+
+## Als het niet lukt {#if-it-fails}
+
+- Er opent geen venster. Uw browser hield het tegen. De pagina toont dan een link naar Microsoft. Druk daarop.
+- U koos bij Microsoft een ander account. Er is dan niets opgeslagen. Druk opnieuw op **Verbinden met Microsoft** en kies het juiste.
+- Microsoft zegt dat een beheerder moet goedkeuren. Opnieuw proberen helpt dan niet. Vraag de beheerder van uw organisatie om Ownpace goed te keuren.
+- De pagina is geopend in een andere app, zoals een chat- of mailapp. Open haar in uw gewone browser.
+- De test noemt een code die u niet kent. [Als de test iets meldt](#when-test-says) zegt wat elke melding betekent.
+
+Komt u er niet uit? Druk in het menu op **Een probleem melden**.
+
+## Stoppen {#leaving}
+
+De toegang haalt u altijd zelf weer weg. Dat doet u bij Microsoft: [My Account](https://myaccount.microsoft.com), dan Privacy, dan **Apps and services you have given access to**.
+
+Verwijder het account ook op de pagina **Accounts**. Dan bewaart Ownpace de aanmelding niet langer. De toestemming bij Microsoft blijft staan tot u haar daar weghaalt, want Microsoft biedt ons geen manier om dat voor u te doen.
+
+## Verbinden {#connect}
+
+Vanaf hier staat alles per kaart, en wat een beheerder nodig heeft.
+
 De kaart **Microsoft 365-account** meldt zich aan met een **appregistratie in Microsoft Entra ID** en een refresh-token waarvoor het account dat u migreert toestemming geeft. Die kaart leest alleen, en dat zit in de opbouw zelf: de toestemming vraagt alleen de gedelegeerde `.Read`-rechten die onder [Met een eigen oauth-app](#own-app) staan, dus deze dienst kan niet in het postvak, de agenda's, de contacten of OneDrive schrijven, ook niet als hij dat zou willen. Dat is een afgedwongen garantie, geen belofte op papier. De kaarten **Via de Graph-API** en **Via IMAP** werken anders, met de registratie van een beheerder: zie [de registratie die deze twee kaarten nodig hebben](#application).
 
 **De meeste mensen hebben alleen de eerste kaart nodig.** Heeft deze dienst een eigen registratie, dan tonen **Migratie starten** en de pagina **Accounts** een knop **Verbinden met Microsoft**, en hoeft u niets onder [Met een eigen oauth-app](#own-app) te doen. Lees dat deel alleen als u liever uw eigen registratie gebruikt.
 
-## Wat u nodig hebt {#before}
+Wat u daarbij nodig kunt hebben:
 
-- Het Microsoft-account waarvan u de gegevens migreert, en de aanmelding ervan: een werk- of schoolaccount, of een persoonlijk Microsoft-account.
 - Als uw organisatie wil dat een beheerder apps goedkeurt: die beheerder. De toestemming zegt het als dat nodig is; zie [Als de test iets meldt](#when-test-says).
 - Voor de kaarten **Via IMAP** en **Via de Graph-API**: een appregistratie in uw eigen tenant, met toestemming van een beheerder. Zie [de registratie die ze nodig hebben](#application).
 
-## Verbinden {#connect}
-
 ### Microsoft 365-account {#microsoft}
 
+
+Verbindt u dit account voor het eerst? Begin dan bij [Wat u aanklikt](#press).
 Eén Microsoft 365-account, één aanmelding: e-mail, agenda's, contacten en OneDrive, wat u aanvinkt.
 
 **De korte weg: druk op Verbinden met Microsoft.** De knop opent het toestemmingsscherm van Microsoft voor het account dat u migreert. Keurt dat account het goed, dan komt het refresh-token vanzelf in het veld **Refresh-token**, en wordt de verbinding in één keer bewaard en getest. U typt niets, en het clientsecret verlaat de server niet.
@@ -85,6 +135,14 @@ Add-MailboxPermission -Identity <adres van het postvak> -User <identiteit van de
 
 Herhaal stap 4 voor elk postvak dat de kaart moet lezen. FullAccess is het recht dat Microsoft hiervoor beschrijft, en daarmee zou een toepassing het postvak ook kunnen wijzigen, niet alleen lezen. Dat deze kaart alleen leest, is dus een eigenschap van deze dienst, niet iets wat Microsoft afdwingt. Bij **Via de Graph-API** dwingt Microsoft het wel af: `Mail.Read` kan alleen lezen.
 
+### De toestemming van een beheerder intrekken {#application-leaving}
+
+Verwijderen wij uw inloggegevens, dan blijft een toestemming bij Microsoft staan tot iemand haar daar weghaalt. Een verwijderingsbewijs zegt dat met zoveel woorden, want het zijn twee verschillende dingen.
+
+De toestemming van een **beheerder** — die van **Via IMAP** en **Via de Graph-API** — staat ergens anders, en alleen een beheerder kan haar weghalen: Entra → Enterprise applications → Permissions.
+
+Voor **Via IMAP** neemt een Exchange-beheerder daarnaast het postvak terug met `Remove-MailboxPermission`, en haalt hij de toepassing uit Exchange Online met `Remove-ServicePrincipal`. Wie de appregistratie verwijdert, zorgt dat de toepassing zich helemaal niet meer kan aanmelden.
+
 ## Wat er meegaat {#what-moves}
 
 De kaart **Microsoft 365-account** is één verbinding met één gedelegeerde toestemming, voor **vier onderdelen**: e-mail, agenda's, contacten en OneDrive, wat u aanvinkt.
@@ -115,16 +173,6 @@ Beide verschijnen als zinnen en niet als codes, zodat wie ze leest weet dat hij 
 Met een eigen registratie betekent **`AADSTS700016`** — "Application with identifier '…' was not found in the directory '…'" — dat de instelling [supported account types](#own-app-account-types) niet klopt, niet dat er een tikfout in de client-ID zit.
 
 Klopte de **Tenant-ID** van een bewaard account niet? Druk op de pagina **Accounts** bij dat account op **Inloggegevens vervangen**, en vul de juiste in, met het **Clientsecret** erbij. Dat kan zolang er nog niets is gekopieerd.
-
-## Stoppen {#leaving}
-
-Microsoft publiceert geen adres om OAuth-toestemming in te trekken. Als wij ons exemplaar van uw refresh-token verwijderen, staat de toestemming bij Microsoft dus nog. U trekt die zelf in: [My Account](https://myaccount.microsoft.com) → Privacy → **Apps and services you have given access to**.
-
-Een verwijderingsbewijs zegt dat met zoveel woorden, want inloggegevens die wij verwijderden en een toestemming die bij de aanbieder blijft staan, zijn twee verschillende dingen.
-
-De toestemming van een **beheerder** — die van **Via IMAP** en **Via de Graph-API** — staat ergens anders, en alleen een beheerder kan haar weghalen: Entra → Enterprise applications → Permissions.
-
-Voor **Via IMAP** neemt een Exchange-beheerder daarnaast het postvak terug met `Remove-MailboxPermission`, en haalt hij de toepassing uit Exchange Online met `Remove-ServicePrincipal`. Wie de appregistratie verwijdert, zorgt dat de toepassing zich helemaal niet meer kan aanmelden.
 
 ## Met een eigen oauth-app {#own-app}
 

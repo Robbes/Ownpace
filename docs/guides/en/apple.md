@@ -1,23 +1,54 @@
 # Apple (iCloud) — mail, calendars and contacts with one password
 
-An Apple migration authenticates with **one app-specific password**. There is no consent screen to click, and that is a fact about Apple rather than a gap in this service — [the reason](#no-button) is below, because it is the first question everybody asks.
-
-What one Apple connection carries:
-
-- **Mail**: yes, over IMAP at `imap.mail.me.com:993`.
-- **Calendars**: yes, over CalDAV at `caldav.icloud.com`.
-- **Contacts**: yes, over CardDAV at `contacts.icloud.com` — a **different host**.
-- **Reminders**: only lists that were never upgraded to the new Reminders (iOS 13 and macOS Catalina and later); see [What Reminders bring](#reminders).
-- **iCloud Drive**: **no**. There is no API. See [Files](#files).
-
-You do not type any of those hosts. They are Apple's published values, recorded in this service with the address and the day they were read, and the card fills them in.
+Connecting one Apple account? What you need is in the first five parts. The rest follows.
 
 ## What you need {#before}
 
-- Your Apple Account, and the address you sign in to iCloud with.
-- An [app-specific password](#app-password) for it, made at `account.apple.com`. Not your Apple Account password.
+- The address you sign in to iCloud with.
+- An app-specific password. That is not your Apple Account password. You make it yourself at Apple, and [What you will see at Apple](#at-the-provider) says how.
+- A device Apple can send a code to.
+
+Is the account somebody else's? Then read [If the account is somebody else's](#somebody-else).
+
+## What you press {#press}
+
+1. Go to **Accounts** and press **Add an account**.
+2. Choose the **Apple account (iCloud)** card.
+3. Under **Username**, type your iCloud address.
+4. Under **App-specific password**, paste the password Apple showed you.
+5. Press **Add and test**.
+
+The test says what it found for each part: mail, calendars and contacts. Starting a migration? The same form is there.
+
+## What you will see at Apple {#at-the-provider}
+
+There is no button to connect with Apple, because Apple does not offer one. So you make a password yourself that is for Ownpace alone.
+
+1. Sign in at [account.apple.com](https://account.apple.com). Apple asks for a code on one of your devices.
+2. Choose **Sign-In and Security**, and then **App-Specific Passwords**.
+3. Make one, and give it a name you will recognise later, such as Ownpace.
+4. Apple shows the password once. Copy it at once.
+
+## If it does not work {#if-it-fails}
+
+- The test says the password is of the wrong kind. Then you typed your Apple Account password. Typing it more carefully does not help. Make an app-specific password and paste that.
+- You lost the app-specific password. Apple does not show it again. Revoke it at Apple and make a new one.
+- It worked, and now it does not. Did you change your Apple Account password? Then Apple revoked every app-specific password. Make a new one, and press **Replace credentials** on the **Accounts** page.
+- The test reports something else. [When the test reports a problem](#when-test-says) says more.
+
+Still stuck? Press **Report a problem** in the menu.
+
+## Stopping {#leaving}
+
+You revoke the app-specific password at account.apple.com → **Sign-In and Security** → **App-Specific Passwords**, and nowhere else. That touches this one password alone. Your Apple Account password stays as it is, and every other app keeps working.
+
+Delete the account on the **Accounts** page, and the copy at Ownpace is gone. At Apple the password stays valid until you revoke it there.
+
+Revoke it as soon as the migration is finished.
 
 ## Connecting {#connect}
+
+From here on, the same in more detail, with what comes with it when you start a migration. An Apple migration authenticates with **one app-specific password**. There is no consent screen to click, and that is a fact about Apple rather than a gap in this service — [the reason](#no-button) is below, because it is the first question everybody asks.
 
 ### 1. Make an app-specific password {#app-password}
 
@@ -30,6 +61,8 @@ You do not type any of those hosts. They are Apple's published values, recorded 
 
 ### 2. Add the account {#apple}
 
+
+Connecting this account for the first time? Start at [What you need](#before).
 On **Which account are you leaving or moving?**, tick **Apple iCloud**. On **Connect your accounts**, its form has two boxes:
 
 - **Username** — your iCloud address, `you@icloud.com`.
@@ -52,6 +85,16 @@ If the account belongs to a colleague, a family member or a client, you do not n
 ## What moves {#what-moves}
 
 Mail, calendars and contacts, whichever you tick, and the few reminders another app can read. Not iCloud Drive.
+
+What one Apple connection carries:
+
+- **Mail**: yes, over IMAP at `imap.mail.me.com:993`.
+- **Calendars**: yes, over CalDAV at `caldav.icloud.com`.
+- **Contacts**: yes, over CardDAV at `contacts.icloud.com` — a **different host**.
+- **Reminders**: only lists that were never upgraded to the new Reminders (iOS 13 and macOS Catalina and later); see [What Reminders bring](#reminders).
+- **iCloud Drive**: **no**. There is no API. See [Files](#files).
+
+You do not type any of those hosts. They are Apple's published values, recorded in this service with the address and the day they were read, and the card fills them in.
 
 ### What Reminders bring {#reminders}
 
@@ -128,11 +171,3 @@ This service does not guess a server address or a provider's behaviour — it me
 ## When the test reports a problem {#when-test-says}
 
 If you type your account password by mistake, the connection test says so in these words rather than passing Apple's rejection through: it explains that the password is the wrong kind, not wrong, and says where to make the right one. That sentence exists because Apple's own error (`AUTHENTICATIONFAILED`) tells you something true and useless. Make an [app-specific password](#app-password) and paste that instead.
-
-## Stopping {#leaving}
-
-An app-specific password is **revoked at `account.apple.com` → Sign-In and Security → App-Specific Passwords**, and nowhere else. Apple publishes no revocation endpoint, so this service cannot revoke one for you and does not claim to — deleting the connection here removes our stored copy and leaves the password valid at Apple until you revoke it there.
-
-The good news is that revoking one is **surgical**. It affects that password alone: your Apple Account password is untouched, every other app keeps working, and nothing else needs re-authenticating. That is the opposite of the usual advice to change your account password, which is the most disruptive thing you could do and the one action that would not revoke this.
-
-Revoke it as soon as the migration is finished. Nothing here depends on it outliving the move.

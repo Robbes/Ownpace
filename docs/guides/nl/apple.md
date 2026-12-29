@@ -1,23 +1,54 @@
 # Apple (iCloud) — mail, agenda's en contacten met één wachtwoord
 
-Een Apple-migratie meldt zich aan met **één app-specifiek wachtwoord**. Er is geen toestemmingsscherm om op te klikken, en dat ligt aan Apple, niet aan een gat in deze dienst. [De reden](#no-button) staat hieronder, want het is de eerste vraag die iedereen stelt.
-
-Wat één Apple-verbinding meeneemt:
-
-- **E-mail**: ja, via IMAP op `imap.mail.me.com:993`.
-- **Agenda's**: ja, via CalDAV op `caldav.icloud.com`.
-- **Contacten**: ja, via CardDAV op `contacts.icloud.com`, een **andere server**.
-- **Herinneringen**: alleen lijsten die nooit zijn bijgewerkt naar de nieuwe Herinneringen (iOS 13 en macOS Catalina en later); zie [Wat herinneringen meebrengen](#reminders).
-- **iCloud Drive**: **nee**. Er is geen API. Zie [Bestanden](#files).
-
-U typt geen van die servers. Het zijn de gepubliceerde waarden van Apple, in deze dienst vastgelegd met het adres en de dag waarop ze zijn gelezen, en de kaart vult ze in.
+Verbindt u één Apple-account? Dan staat wat u nodig hebt in de eerste vijf delen. Daarna volgt de rest.
 
 ## Wat u nodig hebt {#before}
 
-- Uw Apple-account, en het adres waarmee u zich bij iCloud aanmeldt.
-- Een [app-specifiek wachtwoord](#app-password) daarvoor, gemaakt op `account.apple.com`. Niet het wachtwoord van uw Apple-account.
+- Het adres waarmee u zich bij iCloud aanmeldt.
+- Een app-specifiek wachtwoord. Dat is niet het wachtwoord van uw Apple-account. U maakt het zelf bij Apple, en [Wat u bij Apple ziet](#at-the-provider) zegt hoe.
+- Een apparaat waarop Apple u een code kan sturen.
+
+Is het account van iemand anders? Lees dan [Als het account van iemand anders is](#somebody-else).
+
+## Wat u aanklikt {#press}
+
+1. Ga naar **Accounts** en druk op **Account toevoegen**.
+2. Kies de kaart **Apple-account (iCloud)**.
+3. Vul onder **Gebruikersnaam** uw iCloud-adres in.
+4. Plak onder **App-specifiek wachtwoord** het wachtwoord dat Apple u toonde.
+5. Druk op **Toevoegen en testen**.
+
+De test zegt per onderdeel wat hij vond: mail, agenda's en contacten. Start u een migratie? Daar staat hetzelfde formulier.
+
+## Wat u bij Apple ziet {#at-the-provider}
+
+Er is geen knop om met Apple te verbinden, want Apple biedt die niet aan. U maakt daarom zelf een wachtwoord dat alleen voor Ownpace is.
+
+1. Meld u aan op [account.apple.com](https://account.apple.com). Apple vraagt om een code op een van uw apparaten.
+2. Kies **Inloggen en beveiliging**, en dan **App-specifieke wachtwoorden**.
+3. Maak er een, en geef het een naam die u later herkent, zoals Ownpace.
+4. Apple toont het wachtwoord één keer. Kopieer het meteen.
+
+## Als het niet lukt {#if-it-fails}
+
+- De test zegt dat het wachtwoord van de verkeerde soort is. Dan typte u het wachtwoord van uw Apple-account. Zorgvuldiger typen helpt niet. Maak een app-specifiek wachtwoord en plak dat.
+- U bent het app-specifieke wachtwoord kwijt. Apple toont het niet nog eens. Trek het in bij Apple en maak een nieuw.
+- Het werkte, en nu niet meer. Wijzigde u het wachtwoord van uw Apple-account? Dan trok Apple elk app-specifiek wachtwoord in. Maak een nieuw, en druk op de pagina **Accounts** op **Inloggegevens vervangen**.
+- De test meldt iets anders. [Als de test iets meldt](#when-test-says) zegt meer.
+
+Komt u er niet uit? Druk in het menu op **Een probleem melden**.
+
+## Stoppen {#leaving}
+
+Het app-specifieke wachtwoord trekt u in op account.apple.com → **Inloggen en beveiliging** → **App-specifieke wachtwoorden**, en nergens anders. Dat raakt alleen dit ene wachtwoord. Het wachtwoord van uw Apple-account blijft zoals het is, en elke andere app blijft werken.
+
+Verwijdert u het account op de pagina **Accounts**, dan is de kopie bij Ownpace weg. Bij Apple blijft het wachtwoord geldig tot u het daar intrekt.
+
+Trek het in zodra de migratie klaar is.
 
 ## Verbinden {#connect}
+
+Vanaf hier staat hetzelfde uitgebreider, met wat erbij komt als u een migratie start. Een Apple-migratie meldt zich aan met **één app-specifiek wachtwoord**. Er is geen toestemmingsscherm om op te klikken, en dat ligt aan Apple, niet aan een gat in deze dienst. [De reden](#no-button) staat hieronder, want het is de eerste vraag die iedereen stelt.
 
 ### 1. Maak een app-specifiek wachtwoord {#app-password}
 
@@ -30,6 +61,8 @@ U typt geen van die servers. Het zijn de gepubliceerde waarden van Apple, in dez
 
 ### 2. Voeg het account toe {#apple}
 
+
+Verbindt u dit account voor het eerst? Begin dan bij [Wat u nodig hebt](#before).
 Vink bij **Welk account verlaat of migreert u?** **Apple iCloud** aan. Bij **Uw accounts verbinden** heeft het formulier twee vakken:
 
 - **Gebruikersnaam**: uw iCloud-adres, `you@icloud.com`.
@@ -52,6 +85,16 @@ Is het account van een collega, een familielid of een klant, dan hebt u diens wa
 ## Wat er meegaat {#what-moves}
 
 E-mail, agenda's en contacten, wat u aanvinkt, en de paar herinneringen die een andere app kan lezen. Niet iCloud Drive.
+
+Wat één Apple-verbinding meeneemt:
+
+- **E-mail**: ja, via IMAP op `imap.mail.me.com:993`.
+- **Agenda's**: ja, via CalDAV op `caldav.icloud.com`.
+- **Contacten**: ja, via CardDAV op `contacts.icloud.com`, een **andere server**.
+- **Herinneringen**: alleen lijsten die nooit zijn bijgewerkt naar de nieuwe Herinneringen (iOS 13 en macOS Catalina en later); zie [Wat herinneringen meebrengen](#reminders).
+- **iCloud Drive**: **nee**. Er is geen API. Zie [Bestanden](#files).
+
+U typt geen van die servers. Het zijn de gepubliceerde waarden van Apple, in deze dienst vastgelegd met het adres en de dag waarop ze zijn gelezen, en de kaart vult ze in.
 
 ### Wat herinneringen meebrengen {#reminders}
 
@@ -128,11 +171,3 @@ Deze dienst gokt geen serveradres of gedrag van een aanbieder: hij meet ze, of z
 ## Als de test iets meldt {#when-test-says}
 
 Typt u per ongeluk het wachtwoord van uw account, dan zegt de verbindingstest dat in zijn eigen woorden, in plaats van de weigering van Apple door te geven: hij legt uit dat het wachtwoord van de verkeerde soort is, niet fout, en zegt waar u het goede maakt. Die zin bestaat omdat de eigen foutmelding van Apple (`AUTHENTICATIONFAILED`) iets zegt wat waar is en niet helpt. Maak een [app-specifiek wachtwoord](#app-password) en plak dat.
-
-## Stoppen {#leaving}
-
-Een app-specifiek wachtwoord wordt **ingetrokken op `account.apple.com` → Inloggen en beveiliging → App-specifieke wachtwoorden**, en nergens anders. Apple publiceert geen adres om het in te trekken, dus deze dienst kan het niet voor u intrekken en beweert dat ook niet: de verbinding hier verwijderen haalt ons bewaarde exemplaar weg, en laat het wachtwoord bij Apple geldig tot u het daar intrekt.
-
-Het goede nieuws is dat intrekken **precies** is. Het raakt alleen dat wachtwoord: het wachtwoord van uw Apple-account blijft zoals het is, elke andere app blijft werken, en niets hoeft opnieuw te worden aangemeld. Dat is het tegenovergestelde van het gebruikelijke advies om het wachtwoord van uw account te wijzigen, wat het meest verstorende is wat u kunt doen, en de ene handeling die dit wachtwoord niet intrekt.
-
-Trek het in zodra de migratie klaar is. Niets hier hangt ervan af dat het langer leeft dan de migratie.
