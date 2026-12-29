@@ -15,12 +15,12 @@ Is the account somebody else's? Then read [If the account is somebody else's](#s
 ## What you press {#press}
 
 1. Go to **Accounts** and press **Add an account**.
-2. Choose **Sources** for the old account, or **Destinations** for the new one. Then choose the **IMAP** card.
+2. For the old account, choose **Sources** and then the **Another mail provider** card. For the new one, choose **Destinations** and then the **IMAP** card.
 3. Under **Host**, type the name of the server. Leave **Port** as it is, unless your provider names another.
 4. Fill in **Username** and **Password**.
 5. Press **Add and test**.
 
-The test writes nothing. Starting a migration? There the card is called **Another mail provider** for the old account, and **Add IMAP** for the new one.
+The test writes nothing. Starting a migration? There too you choose **Another mail provider** for the old account. For the new one you choose **Add IMAP**.
 
 ## What you will see at your mail provider {#at-the-provider}
 
@@ -50,7 +50,7 @@ A migration is deleted under **Migrations**. What was already copied stays in th
 
 IMAP is the standard way a mail program reads a mailbox. This service uses it on both sides: for the old account, to read mail from a mailbox at any provider that offers IMAP, and for the new account, to write mail into a mailbox at the provider you choose. On both sides this service signs in with a user name and a password. There is no consent button: the password is the access.
 
-The **IMAP** card asks for the same fields on both sides. In **Start a migration** it is **Another mail provider** where a mailbox is left, and **Add IMAP** where the mail goes.
+The card asks for the same fields on both sides. Where a mailbox is left it is called **Another mail provider**, on the **Accounts** page and in **Start a migration**. Where the mail goes it is **IMAP** on the **Accounts** page, and **Add IMAP** in **Start a migration**.
 
 What to have ready, in more words:
 
@@ -86,7 +86,7 @@ Here too the test writes nothing: it signs in and counts the new mailbox's folde
 
 **Where the copies land**, under the rows, says where the mail goes in that account. Left as it is, the mail merges into the account: the old account's folders arrive beside the folders already there. Open **Put it in a folder of its own** and type a name in **Folder**, such as `Gmail`, and everything lands under that folder. Where two migrations send mail to the same account, it opens by itself, filled in with the account each comes from.
 
-You can also add an IMAP account in advance, under **Accounts** → **Add an account**. Choose **Sources** or **Destinations** under **Source or destination?**, then the **IMAP** card, and press **Add and test**.
+You can also add an IMAP account in advance, under **Accounts** → **Add an account**. Choose **Destinations**, then the **IMAP** card, and press **Add and test**.
 
 ## If the account is somebody else's {#somebody-else}
 

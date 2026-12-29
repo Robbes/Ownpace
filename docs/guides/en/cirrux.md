@@ -86,7 +86,7 @@ There is no box for SSL/TLS: this service always uses it, for calendars, contact
 
 The test writes nothing. It signs in to the calendars and also measures each part of the account on its own: what the account carries follows **Carries:**, and what it found follows **Found:**. Files show as not carried, with the reason, until Cirrux Drive is connected on the account ([Files: Cirrux Drive](#drive)).
 
-You can also add the account in advance, under **Accounts** → **Add an account**: choose **Destinations** under **Source or destination?**, then the **Cirrux** card, and press **Add and test**. The boxes are pre-filled there in the same way, in plain view.
+You can also add the account in advance, under **Accounts** → **Add an account**: choose **Destinations**, then the **Cirrux** card, and press **Add and test**. The boxes are pre-filled there in the same way, in plain view.
 
 ## If the account is somebody else's {#somebody-else}
 

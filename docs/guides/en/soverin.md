@@ -85,7 +85,7 @@ Telling a Suite mailbox apart is not finished yet: it is being measured on a rea
 
 An account added before this test existed has its kind found once, by its next migration run, before it writes calendars, contacts or tasks.
 
-You can also add the account in advance, under **Accounts** → **Add an account**: choose **Destinations** under **Source or destination?**, then the **Soverin** card, and press **Add and test**. The boxes are pre-filled there in the same way, in plain view.
+You can also add the account in advance, under **Accounts** → **Add an account**: choose **Destinations**, then the **Soverin** card, and press **Add and test**. The boxes are pre-filled there in the same way, in plain view.
 
 ## Personal or Suite {#kind}
 

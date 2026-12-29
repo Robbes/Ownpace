@@ -15,7 +15,7 @@ Is the account somebody else's? Then read [If the account is somebody else's](#s
 ## What you press {#press}
 
 1. Go to **Accounts** and press **Add an account**.
-2. Choose **Destinations**, and then the **JMAP** card.
+2. Choose **Destinations**. Open **More ways to connect**, and choose the **JMAP** card.
 3. Under **Host**, type the name of the server. Leave **Port** as it is, unless your provider names another.
 4. Fill in **Username** and **Password**.
 5. Press **Add and test**.
@@ -70,7 +70,7 @@ The test asks for the session document every JMAP server offers, at `/.well-know
 
 **Where the copies land**, under the rows, says where the mail goes in that account. Left as it is, it merges into the account. Open **Put it in a folder of its own** and type a name in **Folder**, and everything lands under that folder.
 
-You can also add a JMAP account in advance, under **Accounts** → **Add an account**: choose **Destinations** under **Source or destination?**, then the **JMAP** card, and press **Add and test**. The **Setup checklist** has the preparation for a JMAP account as a list that remembers what you have done.
+You can also add a JMAP account in advance, under **Accounts** → **Add an account**: choose **Destinations**, then the **JMAP** card under **More ways to connect**, and press **Add and test**. The **Setup checklist** has the preparation for a JMAP account as a list that remembers what you have done.
 
 ## If the account is somebody else's {#somebody-else}
 

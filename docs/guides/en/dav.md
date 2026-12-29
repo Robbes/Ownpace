@@ -15,7 +15,7 @@ Is the account somebody else's? Then read [If the account is somebody else's](#s
 ## What you press {#press}
 
 1. Go to **Accounts** and press **Add an account**.
-2. Choose **Sources** for the old account, or **Destinations** for the new one. Then choose the card for the kind of data.
+2. Choose **Sources** for the old account, or **Destinations** for the new one. Then choose the card under **More ways to connect**.
 3. Under **Host**, type the name of the server. Leave **Port** as it is, unless your server uses another.
 4. Fill in **Username** and **Password**.
 5. Press **Add and test**.
@@ -84,13 +84,13 @@ For files. Fill in **Host**, **Port**, **Username** and **Password** as [The fie
 - **DAV base URL**, under **Server settings** on **Where does it go?**: only when the server’s DAV root is not at the host root. When filled in, this full URL is used and host and port are ignored.
 - **Username** and **Password**: those of the account on the server, with an app password where the server offers one.
 
-You can also add the account in advance, under **Accounts** → **Add an account**: choose **Destinations** under **Source or destination?**, then the card, and press **Add and test**. **Where does it go?** then offers it under **Your accounts**. The **Setup checklist** has the preparation for each of the three as a list that remembers what you have done.
+You can also add the account in advance, under **Accounts** → **Add an account**: choose **Destinations**, then the card under **More ways to connect**, and press **Add and test**. **Where does it go?** then offers it under **Your accounts**. The **Setup checklist** has the preparation for each of the three as a list that remembers what you have done.
 
 ### CalDAV for the old account {#caldav-source}
 
 Connecting this account for the first time? Then start at [What you need](#before).
 
-The same three cards also read from a server you are leaving, a Nextcloud among them: there is no Nextcloud card for leaving one, so a Nextcloud is left through these three. On **Which account are you leaving or moving?**, tick **Calendar server (CalDAV)** for calendars and task lists, **Contacts server (CardDAV)** for contacts or **File server (WebDAV)** for files. On **Connect your accounts**, fill in the fields [The fields](#fields) describes, for the account you are leaving. That account is only read: nothing is written to it or deleted from it. The three carry the **Experimental** label until a real run proves them.
+The same three cards also read from a server you are leaving, a Nextcloud among them: there is no Nextcloud card for leaving one, so a Nextcloud is left through these three. On **Which account are you leaving or moving?**, tick **Calendar server (CalDAV)** for calendars and task lists, **Contacts server (CardDAV)** for contacts or **File server (WebDAV)** for files. The **Accounts** page has the same three cards under **Sources**, by the same names. On **Connect your accounts**, fill in the fields [The fields](#fields) describes, for the account you are leaving. That account is only read: nothing is written to it or deleted from it. The three carry the **Experimental** label until a real run proves them.
 
 For calendars and task lists. Fill in **Host**, **Port**, **Username** and **Password** as [The fields](#fields) says. The test lists the account's calendars, looked up from the server's address. A server whose DAV root is behind a path, such as `/remote.php/dav` on a Nextcloud, needs that full address in **DAV base URL**.
 

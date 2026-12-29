@@ -121,6 +121,7 @@ const DOORS = {
       </QueryClientProvider>,
     );
     fireEvent.click(await screen.findByText(STRINGS[locale]['connections.add']));
+    fireEvent.click(screen.getByRole('button', { name: STRINGS[locale]['account.moreWays'] }));
   },
 } as const;
 

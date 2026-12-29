@@ -63,7 +63,7 @@ Het account dat zich aanmeldt, moet het account onder **Gebruikersnaam** zijn. G
 
 
 Verbindt u dit account voor het eerst? Begin dan bij [Wat u aanklikt](#press).
-Eén Google-account, één aanmelding. De regel onder de naam van de kaart zegt wat ze bij deze dienst meeneemt: agenda's, contacten en taken, of ook mail en bestanden. Staan er alleen de eerste drie, dan lopen mail en bestanden via de kaarten **Gmail** en **Google Drive** hieronder.
+Eén Google-account, één aanmelding. De regel onder de naam van de kaart zegt wat ze bij deze dienst meeneemt: agenda's, contacten en taken, of ook mail en bestanden. Staan er alleen de eerste drie, dan lopen mail en bestanden via de kaarten **Gmail** en **Google Drive** hieronder. Op de pagina **Accounts** staan die onder **Meer manieren om te verbinden**.
 
 ### Google Drive {#google-drive}
 
@@ -124,7 +124,7 @@ Het dagelijkse downloadplafond is **precies hetzelfde**: Google legt het op aan 
 
 Verbindt u voor het eerst een Google-account? Lees dan eerst [Wat u nodig hebt](#before).
 
-**Niet meer voor nieuwe migraties.** De kaart **Google-account** omvat agenda's, en **Migratie starten** vraagt Google alleen om wat u aanvinkt. Deze kaart blijft op de pagina **Accounts** staan voor accounts die ermee zijn toegevoegd, en die blijven werken. **Migratie starten** biedt zo'n account aan waar Agenda het enige is wat u bij Google aanvinkt.
+**Niet meer voor nieuwe migraties.** De kaart **Google-account** omvat agenda's, en **Migratie starten** vraagt Google alleen om wat u aanvinkt. Deze kaart blijft op de pagina **Accounts** staan, onder **Meer manieren om te verbinden**, voor accounts die ermee zijn toegevoegd, en die blijven werken. **Migratie starten** biedt zo'n account aan waar Agenda het enige is wat u bij Google aanvinkt.
 
 Google spreekt nog steeds de protocollen die deze dienst al kent, dus dit is de gewone CalDAV-verbinding, gericht op de agendaserver van Google, met één verschil: **de DAV-servers van Google accepteren alleen OAuth**, dus de verzoeken dragen een token dat uit uw refresh-token wordt gemaakt, geen wachtwoord.
 

@@ -15,12 +15,12 @@ Is het account van iemand anders? Lees dan [Als het account van iemand anders is
 ## Wat u aanklikt {#press}
 
 1. Ga naar **Accounts** en druk op **Account toevoegen**.
-2. Kies **Bronnen** voor het oude account, of **Bestemmingen** voor het nieuwe. Kies dan de kaart **IMAP**.
+2. Kies voor het oude account **Bronnen**, en dan de kaart **Een andere mailaanbieder**. Kies voor het nieuwe **Bestemmingen**, en dan de kaart **IMAP**.
 3. Vul onder **Host** de naam van de server in. Laat **Poort** staan als uw aanbieder geen andere noemt.
 4. Vul **Gebruikersnaam** en **Wachtwoord** in.
 5. Druk op **Toevoegen en testen**.
 
-De test schrijft niets. Start u een migratie? Daar heet de kaart **Een andere mailaanbieder** voor het oude account, en **IMAP toevoegen** voor het nieuwe.
+De test schrijft niets. Start u een migratie? Ook daar kiest u **Een andere mailaanbieder** voor het oude account. Voor het nieuwe kiest u **IMAP toevoegen**.
 
 ## Wat u bij uw mailaanbieder ziet {#at-the-provider}
 
@@ -50,7 +50,7 @@ Een migratie verwijdert u onder **Migraties**. Wat al gekopieerd is, blijft in h
 
 IMAP is de standaardmanier waarop een mailprogramma een postvak leest. Deze dienst gebruikt het aan twee kanten: voor het oude account, om mail te lezen uit een postvak bij een aanbieder die IMAP aanbiedt, en voor het nieuwe account, om mail te schrijven in een postvak bij de aanbieder van uw keuze. Aan beide kanten meldt deze dienst zich aan met een gebruikersnaam en een wachtwoord. Er is geen knop om toestemming te geven: het wachtwoord is de toegang.
 
-Aan beide kanten vraagt de kaart **IMAP** dezelfde velden. In **Migratie starten** is ze **Een andere mailaanbieder** waar een postvak verlaten wordt, en **IMAP toevoegen** waar de mail naartoe gaat.
+De kaart vraagt aan beide kanten dezelfde velden. Waar een postvak verlaten wordt, heet ze **Een andere mailaanbieder**, op de pagina **Accounts** en in **Migratie starten**. Waar de mail naartoe gaat, heet ze **IMAP** op de pagina **Accounts**, en **IMAP toevoegen** in **Migratie starten**.
 
 Wat u klaarzet, in meer woorden:
 
@@ -86,7 +86,7 @@ Ook hier schrijft de test niets: hij meldt zich aan en telt de mappen van het ni
 
 **Waar de kopieën komen**, onder de rijen, zegt waar de mail in dat account terechtkomt. Laat u het zoals het is, dan voegt de mail samen in het account: de mappen van het oude account komen naast de mappen die er al zijn. Open **In een eigen map zetten** en typ een naam bij **Map**, zoals `Gmail`, en alles komt onder die map terecht. Sturen twee migraties mail naar hetzelfde account, dan opent het vanzelf, ingevuld met het account waar elk vandaan komt.
 
-U kunt een IMAP-account ook vooraf toevoegen, onder **Accounts** → **Account toevoegen**. Kies daar bij **Bron of bestemming?** **Bronnen** of **Bestemmingen**, dan de kaart **IMAP**, en druk op **Toevoegen en testen**.
+U kunt een IMAP-account ook vooraf toevoegen, onder **Accounts** → **Account toevoegen**. Kies daar **Bestemmingen**, dan de kaart **IMAP**, en druk op **Toevoegen en testen**.
 
 ## Als het account van iemand anders is {#somebody-else}
 
