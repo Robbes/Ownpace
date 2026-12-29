@@ -22,6 +22,7 @@ import { Pool } from 'pg';
 import supertest from 'supertest';
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'crypto';
+import { BYTES_PER_GB } from '@openmig/shared';
 
 const PG_CONNECTION_STRING = process.env.TEST_DATABASE_URL;
 if (!PG_CONNECTION_STRING) {
@@ -164,14 +165,14 @@ describe('Billing Route Isolation', () => {
     });
 
     it('derives the tier from the HIGHER axis and serves the evidence (0121 T4)', async () => {
-      // 900 decimal GB. Small's ceiling is 500 and Medium's is 1.5 TB, so DATA
+      // 900 GB, of 1,024 MB each. Small's ceiling is 500 and Medium's is 1.5 TB, so DATA
       // decides — while a recorded peak of 3 paths would stay on Free.
       // The two axes must DISAGREE, or this passes against a route that reads
       // whichever one it likes.
       await superuserPool.query(
         `INSERT INTO bytes_moved (tenant_id, bytes) VALUES ($1, $2)
          ON CONFLICT (tenant_id) DO UPDATE SET bytes = EXCLUDED.bytes`,
-        [API_TENANT_A, '900000000000'],
+        [API_TENANT_A, String(900 * BYTES_PER_GB)],
       );
       const now = new Date();
       const firstOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));

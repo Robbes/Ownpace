@@ -15,7 +15,10 @@
  *    the product would not put that arithmetic on a bill, and did put it on
  *    the customer's screen, where it read exactly like one.
  *
- * 2. **Decimal GB in one half of the file, binary in the other.** The route
+ * 2. **Decimal GB in one half of the file, binary in the other.** (Since
+ *    2026-12-29 the unit is the binary one everywhere, by the owner's
+ *    decision, and it lives in one place. The defect described here is why
+ *    this guard exists, whichever the unit.) The route
  *    file defines `BYTES_PER_GB = 1_000_000_000` — "a price list is not
  *    binary" — and `/usage/history` uses it. `/usage`, three hundred lines
  *    up, divided by 1024³. Same screen, same tenant, same bytes: the current
@@ -71,33 +74,39 @@ function usageHandler(): string {
 }
 
 describe('a screen that quoted a retired price', () => {
-  it('no billing surface converts bytes to GB in BINARY', () => {
-    // 1024³ written any of the three ways a hurried edit reaches for.
-    const binary = /1024\s*\*\s*1024\s*\*\s*1024|1024\s*\*\*\s*3|1073741824/;
-    const offenders = [BILLING_ROUTES, USAGE_HISTORY].filter((f) =>
-      binary.test(read(f)),
-    );
+  /**
+   * THE UNIT CHANGED, THE RULE DID NOT (the owner, 2026-12-29: *"use the same:
+   * 1,024 MB is 1 GB"*; ADR-0014, *Amendment 2026-12-29*). These two cases
+   * held both files to a thousand million bytes, because the price table
+   * counted that way and the screens' sizes did not. The owner chose the
+   * screens' unit for everything. What the cases guard is what they always
+   * guarded: two readers of the same bytes, on one screen, must not divide by
+   * different numbers. So neither keeps a divisor of its own any more. Both
+   * take the one in `packages/shared/src/gb.ts`, whose value its own test
+   * holds, and `scripts/one-unit-for-a-size.unit.test.ts` holds the rest.
+   */
+  it('no billing surface keeps a divisor of its own, in either unit', () => {
+    // A GB written out as bytes, by the thousand or by 1,024, any way a hurried edit reaches for.
+    const ownDivisor =
+      /BYTES_PER_GB\s*=|1024\s*\*\s*1024\s*\*\s*1024|1024\s*\*\*\s*3|1073741824|1_000_000_000|\b1e9\b|1000\s*\*\*\s*3/;
+    const stripped = (f: string) => read(f).replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/.*$/gm, '$1');
+    const offenders = [BILLING_ROUTES, USAGE_HISTORY].filter((f) => ownDivisor.test(stripped(f)));
     expect(
       offenders,
-      'these files divide bytes by 1024³. A price list is not binary: ADR-0014 and the tier ' +
-        'calculator publish decimal GB ("1 TB = 1000 GB, the site\'s convention"), so a binary ' +
-        'divisor here shows the customer a number ~7% smaller than the one that prices them.',
+      'these files write a GB out as bytes themselves. The unit is one constant, ' +
+        '`BYTES_PER_GB` in `@openmig/shared`: a second copy is how one screen came to show ' +
+        'the same bytes as two sizes.',
     ).toEqual([]);
   });
 
-  it('both readers of these bytes agree on the divisor, to the digit', () => {
+  it('both readers of these bytes take the one divisor', () => {
     // Three until 0111 slice 4a removed the retired generator, the third.
-    const divisors = [BILLING_ROUTES, USAGE_HISTORY].map((f) => {
-      const m = /BYTES_PER_GB\s*=\s*([0-9_]+)/.exec(read(f));
-      expect(m, `${f} no longer declares BYTES_PER_GB`).not.toBeNull();
-      return Number(m![1]!.replace(/_/g, ''));
-    });
-    expect(
-      new Set(divisors).size,
-      `the copies disagree: ${divisors.join(', ')}. They read the SAME bytes for the ` +
-        'same tenant and render them on the same screen.',
-    ).toBe(1);
-    expect(divisors[0], 'decimal GB, per ADR-0014').toBe(1_000_000_000);
+    for (const f of [BILLING_ROUTES, USAGE_HISTORY]) {
+      const src = read(f);
+      expect(src, `${f} no longer divides by BYTES_PER_GB`).toMatch(/\/ BYTES_PER_GB\b/);
+      const imported = /import\s*\{[^}]*\bBYTES_PER_GB\b[^}]*\}\s*from\s*'@openmig\/shared'/.test(src);
+      expect(imported, `${f} does not take BYTES_PER_GB from @openmig/shared`).toBe(true);
+    }
   });
 
   it('the usage read derives the tier WITHOUT writing — observedTier, never currentTier', () => {

@@ -21,7 +21,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { pgliteDriver, runMigrations, withTenant } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
-import type { TenantId } from '@openmig/shared';
+import { BYTES_PER_GB, type TenantId } from '@openmig/shared';
 import { runManagedMigrations } from './migrate-managed.ts';
 import { PgDataAllowanceStore } from './data-ceiling.ts';
 import { openTheMonth } from './month-invoice.ts';
@@ -42,7 +42,7 @@ const NO_DETAILS = '01117e10-e29b-41d4-a716-446655440004' as TenantId;
 const OCT_1 = new Date('2026-10-01T10:23:00Z');
 const OCT_3 = new Date('2026-10-03T10:04:00Z');
 const NOV_1 = new Date('2026-11-01T00:23:00Z');
-const GB = 1_000_000_000n;
+const GB = BigInt(BYTES_PER_GB);
 
 const tier = (id: string) => MANAGED_TIERS.find((t) => t.id === id)!;
 

@@ -34,6 +34,7 @@ import { isSelfHost } from '../services/edition.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { useT, useFormatters } from '../i18n/index.tsx';
 import { tierName } from '../i18n/tier-name.ts';
+import { planSize } from '../i18n/plan-size.ts';
 
 export interface PathsAtStartProps {
   /** The migrations *Start* would start, in the order it starts them. */
@@ -104,9 +105,8 @@ export const PathsAtStart: React.FC<PathsAtStartProps> = ({ mappingIds, disabled
 
   // The table is in whole euros; `currency` takes cents.
   const eur = (whole: number): string => currency(whole * 100, 'EUR');
-  // Decimal, like the published table and the note at the data ceiling (`CeilingAtStart`).
-  const size = (gb: number): string =>
-    gb >= 1000 ? `${number(Math.round(gb / 100) / 10)} TB` : `${number(Math.round(gb * 10) / 10)} GB`;
+  // In the one unit, as the note at the data ceiling (`CeilingAtStart`).
+  const size = (gb: number): string => planSize(gb, number);
   if (!f) return null;
   if (!f.past) {
     // ANNOUNCED BEFORE IT HAPPENS (ADR-0014; workplan 0189 T21): no migration

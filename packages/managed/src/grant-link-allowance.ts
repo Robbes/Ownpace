@@ -32,7 +32,7 @@
 import { sql } from 'drizzle-orm';
 import type { PgDatabase } from '@openmig/ledger/db';
 import { PgPathLifecycleStore } from '@openmig/ledger';
-import type { TenantId } from '@openmig/shared';
+import { gbOf, type TenantId } from '@openmig/shared';
 import { PgOccupancyPeakStore } from './occupancy-peak.ts';
 import { PgBytesMovedStore } from './bytes-moved.ts';
 import { readStandingRoom, type Room } from './ceiling-override.ts';
@@ -138,8 +138,8 @@ export async function tierNow(db: PgDatabase, tenantId: string): Promise<Managed
   const pathsNow = await new PgPathLifecycleStore(db).slotsHeld(id);
   // What counts toward the tier: the alpha's data does not (managed 0040).
   const bytes = await new PgBytesMovedStore(db).counted(id);
-  // Decimal GB, the tier table's unit, as every reader of the meter divides it.
-  return deriveTier(Math.max(peak?.peakPaths ?? 0, pathsNow), Number(bytes) / 1e9).tier;
+  // In GB of 1,024 MB, the tier table's unit, as every reader of the meter divides it.
+  return deriveTier(Math.max(peak?.peakPaths ?? 0, pathsNow), gbOf(bytes)).tier;
 }
 
 /** The organisation's limit now: its tier's number, the room's, or the operator's number while it stands. */

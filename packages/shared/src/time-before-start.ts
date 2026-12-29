@@ -5,9 +5,11 @@
  * Said on the review screens (*Start a migration*'s last screen and Review &
  * confirm, on both editions) and on a migration's page until its first pass
  * reports, from what the count found and the one limit the product states:
- * Gmail lets a mailbox download 2.5 GB a day over IMAP
- * (`GMAIL_IMAP_DOWNLOAD_BYTES_PER_DAY`, the number the site's calculator
- * states too; `site/calculator.unit.test.ts` keeps the two equal).
+ * Gmail lets a mailbox download 2.5 thousand million bytes a day over IMAP
+ * (`GMAIL_IMAP_DOWNLOAD_BYTES_PER_DAY`): 2.3 GB as a size is counted, 1,024
+ * MB to a GB. The site states the number too, and
+ * `scripts/leaving-pages-say-what-the-app-says.unit.test.ts` keeps the two
+ * equal.
  *
  * - **Mail from Gmail that the count measured**: the days that ceiling takes.
  *   The `gmail` card reads it, and so does a Google account, whose mail face

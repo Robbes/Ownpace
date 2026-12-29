@@ -39,7 +39,7 @@ import { parse as parseYaml } from 'yaml';
 import { pgliteDriver, runMigrations, withTenant } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations, tenantRef, currentTier } from '@openmig/managed';
-import { DISCOVERY_DOMAINS, FAILURE_CATEGORIES } from '@openmig/shared';
+import { BYTES_PER_GB, DISCOVERY_DOMAINS, FAILURE_CATEGORIES } from '@openmig/shared';
 import type { TenantId } from '@openmig/shared';
 
 const TENANT_A = '5f5c0000-e29b-41d4-a716-446655442201';
@@ -682,7 +682,7 @@ describe('the tier the month has earned so far (0109 T4, surfaced)', () => {
          VALUES ($1, date_trunc('month', now())::date, 1, TIMESTAMPTZ '2026-08-12T10:00:00Z')`,
         [TENANT_A],
       );
-      await q('INSERT INTO bytes_moved (tenant_id, bytes) VALUES ($1, 100000000000)', [TENANT_A]);
+      await q('INSERT INTO bytes_moved (tenant_id, bytes) VALUES ($1, $2)', [TENANT_A, 100 * BYTES_PER_GB]);
       // Four data types the migration carries, one of them stopped in the
       // lane (0128 T4, D2 (c)), and one it no longer carries.
       for (const [domain, state, included, stopped] of [
@@ -726,7 +726,7 @@ describe('the tier the month has earned so far (0109 T4, surfaced)', () => {
       }
       // A second organisation where only the DATA axis says anything: 800 GB
       // moved, nothing running, nothing recorded.
-      await q('INSERT INTO bytes_moved (tenant_id, bytes) VALUES ($1, 800000000000)', [TENANT_B]);
+      await q('INSERT INTO bytes_moved (tenant_id, bytes) VALUES ($1, $2)', [TENANT_B, 800 * BYTES_PER_GB]);
     } finally {
       await conn.release();
     }

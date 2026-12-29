@@ -1,14 +1,14 @@
 # ADR-0014: Cost-recovery billing for the managed edition
 
-- **Status:** Accepted 2026-06-20; amended thirteen times and retitled once (latest 2026-12-06,
-  when plans came to be counted in people, twelve paths at the same time each);
+- **Status:** Accepted 2026-06-20; amended fourteen times and retitled once (latest 2026-12-29,
+  when a GB became 1,024 MB for the plans, as it was for every size on a screen);
   consolidated 2026-10-03 (ADR-0051)
 - **Date:** 2026-06-20; consolidated 2026-10-03
 - **Deciders:** owner
 - **Relates to:** [ADR-0029](./0029-public-site-is-server-rendered-and-legible.md) (the public
   page), [ADR-0036](./0036-the-managed-edition-is-its-own-package-and-its-own-chain.md) (where
   the machinery lives), [ADR-0039](./0039-no-open-core-and-what-ops-privacy-means.md) (the
-  mission outranks the subgoal); workplans 0088, 0109, 0117, 0128, 0152 and 0180
+  mission outranks the subgoal); workplans 0088, 0109, 0117, 0128, 0152, 0180 and 0189
 - **History:** the record as it read before consolidation, word for word —
   [history/0014-cost-recovery-billing.md](./history/0014-cost-recovery-billing.md)
 
@@ -97,6 +97,9 @@ publishes them (`scripts/a-screen-that-quoted-a-retired-price.unit.test.ts`).
 
 **Amended 2026-11-30** (*Amendment 2026-11-30*, below): four plans, so the end of the scale is
 Large on either axis, and the operator sets the room past it for one organisation.
+
+**Amended 2026-12-29** (*Amendment 2026-12-29*, below): a GB is 1,024 MB and a TB is 1,024 GB,
+for the plans as for every size a screen shows. *"Sizes are decimal"* no longer holds.
 
 **The data axis is cumulative and counts each item's first successful copy.** The cost it
 stands for, the initial copy, is spent once, so a monthly allowance would be blown in month one
@@ -892,6 +895,49 @@ the same time and up to 150 GB*, where it said six, edited in place under 1.0 on
 word that there are no users yet (*"We have no users yet, so text versioning stayes 1.0"*,
 2026-12-06; `site/legal/README.md`).
 
+## Amendment 2026-12-29 — one unit for a size: 1,024 MB is 1 GB
+
+The review of the screens (workplan 0189, small finding q) found two units side by side. The
+plan table, the meter, the data ceiling and the invoice counted a GB as a thousand million
+bytes (*The tiers*: *"Sizes are decimal (1 TB = 1,000 GB)"*). Every size a screen writes for
+something a person can count themselves, a mailbox, a folder or a file, went by 1,024. So one
+mailbox read 3.2 GB on its own line and 3.4 GB on Billing, and each number was right by its own
+rule. Advised to count by the thousand everywhere, the owner decided the other way on
+2026-12-29: *"use the same: 1,024 MB is 1 GB"*.
+
+- **A GB is 1,024 MB and a TB is 1,024 GB, everywhere**: the plan table, the meter
+  (`bytes_moved`, read as GB), the data ceiling and its hold, a band bought, the operator's
+  room (`ceiling_override`), the invoice's line, the screens and the site.
+- **The table's words do not change**: 150 GB, 500 GB, 1.5 TB and 6 TB. Each GB holds about
+  7% more bytes than it did, so nobody's room shrinks. In GB, Medium is 1,536 and Large 6,144,
+  where they were 1,500 and 6,000.
+- **One constant.** `packages/shared/src/gb.ts` holds the number, and the billing package, the
+  API, the jobs and the app take it from there. The site cannot import the workspace, so
+  `site/prices.mjs` writes it once more, and a guard holds the two equal.
+- **A number of GB already stored keeps its number**: a band bought (`data_allowance.band_gb`)
+  and a room set (`ceiling_override.data_gb`). Each of those GB is the larger one from now on.
+  No migration rewrites a row.
+- **A provider's own limit is said in the same unit.** Gmail's daily download is 2.5 thousand
+  million bytes, the smaller reading of Google's *2500 MB* (workplan 0090). That is 2.3 GB a
+  day, in the app, on the site and in the guide, where they said 2.5. The limit itself, and the
+  days a mailbox takes, do not change.
+
+**What it replaces.** In *The tiers*, *"Sizes are decimal (1 TB = 1,000 GB), as the site
+publishes them"*. In *Amendment 2026-11-30*, *"data in decimal GB"* for the operator's room.
+Their text stays as the record.
+
+**What follows:** `gb.ts` and its test; `MANAGED_TIERS`, `site/prices.mjs` and the guards that
+hold them to each other and to the operative table; `scripts/one-unit-for-a-size.unit.test.ts`,
+which holds that no file of the service, the app, the jobs or a connector counts by the
+thousand; `scripts/a-screen-that-quoted-a-retired-price.unit.test.ts`, whose two cases on the
+divisor now hold that neither reader of the meter keeps one of its own; `operator.sh ceilings`,
+where `15TB` is 15,360 GB and a part of a TB is the nearest whole GB; the invoice's line
+(`month-invoice-words.ts`), whose words the mail that confirms an order and the run's log use
+too; the app's one rule for writing a plan's size (`plan-size.ts`); a destination's sentence
+for a file over its limit (`cirrux-drive-target.ts`). Not changed: the
+comment on the table `ceiling_override` in the database still says *decimal GB*. It is a
+comment, and it goes with the next migration that touches billing.
+
 ## Amendment log
 
 - **2026-06-20** — Accepted: cost recovery, with a flat baseline and a metered pass-through for
@@ -976,6 +1022,11 @@ word that there are no users yet (*"We have no users yet, so text versioning sta
   says twelve for one person on Free, edited in place under 1.0 (owner: *"We have no users yet,
   so text versioning stayes 1.0"*). Record: *Amendment 2026-12-06 — plans
   counted in people, twelve at the same time each, and no estimate page*.
+- **2026-12-29** — One unit for a size (owner: *"use the same: 1,024 MB is 1 GB"*): a GB is
+  1,024 MB and a TB 1,024 GB in the plan table, the meter, the data ceiling, the invoice and
+  on every screen, where the plans counted by the thousand. The table's words are unchanged;
+  in GB, Medium is 1,536 and Large 6,144. Gmail's daily limit reads 2.3 GB. Record:
+  *Amendment 2026-12-29 — one unit for a size: 1,024 MB is 1 GB*.
 
 The full record, word for word as it read before this consolidation:
 [history/0014-cost-recovery-billing.md](./history/0014-cost-recovery-billing.md).

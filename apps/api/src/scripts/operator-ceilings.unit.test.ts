@@ -48,7 +48,8 @@ describe('what the command reads', () => {
       kind: 'set',
       tenantId: TENANT,
       paths: 50,
-      dataGb: 15000,
+      // A TB is 1,024 GB, as every size is counted (the owner, 2026-12-29).
+      dataGb: 15360,
       until: null,
       note: 'quoted on 2026-11-30',
     });
@@ -63,12 +64,16 @@ describe('what the command reads', () => {
       until: new Date('2027-01-01T00:00:00.000Z'),
       note: null,
     });
-    expect(parseCeilingsCommand([TENANT, '30', '8tb', '--until', '2026-11-30'], NOW)).toMatchObject({ kind: 'set', dataGb: 8000 });
+    expect(parseCeilingsCommand([TENANT, '30', '8tb', '--until', '2026-11-30'], NOW)).toMatchObject({ kind: 'set', dataGb: 8192 });
   });
 
-  it('reads a size in decimal, with its unit, as whole GB', () => {
-    expect(dataGbOf('15TB')).toBe(15000);
-    expect(dataGbOf('1.5TB')).toBe(1500);
+  it('reads a size with its unit as whole GB, a TB being 1,024 of them', () => {
+    // The owner, 2026-12-29: *"use the same: 1,024 MB is 1 GB"*.
+    expect(dataGbOf('15TB')).toBe(15360);
+    expect(dataGbOf('1.5TB')).toBe(1536);
+    // A part of a TB that is no whole number of GB is the nearest whole one:
+    // by the thousand every tenth of a TB was whole, and by 1,024 few are.
+    expect(dataGbOf('1.1TB')).toBe(1126);
     expect(dataGbOf('0.001TB')).toBe(1);
     expect(dataGbOf('750GB')).toBe(750);
     for (const not of ['15', '15 TB', '1.5GB', 'TB', '-1TB', 'lots']) expect(dataGbOf(not), not).toBeUndefined();
@@ -108,7 +113,7 @@ describe('what it prints', () => {
 
   it('says the room, its last day, the ceilings that apply and who set it', () => {
     const until = new Date('2027-01-01T00:00:00.000Z');
-    const room = { paths: 150, dataGb: 15000, until };
+    const room = { paths: 150, dataGb: 15360, until };
     const lines = describeCeilings(
       {
         name: 'Example Works BV',
@@ -125,6 +130,22 @@ describe('what it prints', () => {
       "Applies now: 150 migrations at the same time and 15 TB of data, the higher of the plan's and the room's.",
       'Set by operator.sh ops@host on 2026-11-30: quoted past Large',
     ]);
+  });
+
+  it('says a room set before a TB was 1,024 GB in the GB it holds', () => {
+    // `15TB` wrote 15000 until 2026-12-29. The row keeps its number, and the
+    // line says that number: *14.6 TB* would be a size nobody typed.
+    const room = { paths: 150, dataGb: 15000, until: null };
+    const lines = describeCeilings(
+      {
+        name: 'Example Works BV',
+        allowance: allowanceOf([{ kind: 'tier', tierId: 'large', bandGb: large.dataGb }], room),
+        override: { ...room, setBy: 'operator.sh ops@host', setAt: new Date('2026-11-30T09:00:00Z'), note: null },
+      },
+      NOW,
+    );
+    expect(lines[1]).toBe('Room set past it, until cleared: 150 at the same time and 15000 GB.');
+    expect(lines.join('\n')).toContain('and 15000 GB of data, the higher of');
   });
 
   it('says so when the room has ended', () => {
@@ -163,7 +184,7 @@ describe('what it writes, over the owner connection', () => {
     await runManagedMigrations({ driver, logger: () => {} });
     await owner(`INSERT INTO tenant (id, name) VALUES ($1, 'Ceilings BV')`, [TENANT]);
     await owner(
-      `INSERT INTO data_allowance (tenant_id, kind, tier_id, band_gb, price_eur, consented_by) VALUES ($1, 'tier', 'large', 6000, 40, 'x')`,
+      `INSERT INTO data_allowance (tenant_id, kind, tier_id, band_gb, price_eur, consented_by) VALUES ($1, 'tier', 'large', 6144, 40, 'x')`,
       [TENANT],
     );
   }, 120_000);
@@ -176,11 +197,11 @@ describe('what it writes, over the owner connection', () => {
     const command = parseCeilingsCommand([TENANT, '150', '15TB', '--until', '2026-12-31', 'quoted'], NOW);
     if ('error' in command) throw new Error(command.error);
     const now = await runCeilingsCommand(pool(), command, 'operator.sh test', NOW);
-    expect(now.allowance).toMatchObject({ tier: { id: 'large' }, paths: 150, ceilingGb: 15000 });
-    expect(now.override).toMatchObject({ paths: 150, dataGb: 15000, setBy: 'operator.sh test', note: 'quoted' });
+    expect(now.allowance).toMatchObject({ tier: { id: 'large' }, paths: 150, ceilingGb: 15360 });
+    expect(now.override).toMatchObject({ paths: 150, dataGb: 15360, setBy: 'operator.sh test', note: 'quoted' });
     const audit = await owner(`SELECT action, actor, detail FROM audit_log WHERE tenant_id = $1 ORDER BY at`, [TENANT]);
     expect(audit).toEqual([
-      { action: OVERRIDE_SET_ACTION, actor: 'operator', detail: { paths: 150, dataGb: 15000, until: '2027-01-01T00:00:00.000Z' } },
+      { action: OVERRIDE_SET_ACTION, actor: 'operator', detail: { paths: 150, dataGb: 15360, until: '2027-01-01T00:00:00.000Z' } },
     ]);
   });
 
@@ -188,7 +209,7 @@ describe('what it writes, over the owner connection', () => {
     const command = parseCeilingsCommand([TENANT, '130', '10TB'], NOW);
     if ('error' in command) throw new Error(command.error);
     const now = await runCeilingsCommand(pool(), command, 'operator.sh test', NOW);
-    expect(now.allowance).toMatchObject({ paths: 130, ceilingGb: 10000, room: { paths: 130, dataGb: 10000, until: null } });
+    expect(now.allowance).toMatchObject({ paths: 130, ceilingGb: 10240, room: { paths: 130, dataGb: 10240, until: null } });
     expect(await owner(`SELECT count(*)::int AS n FROM ceiling_override WHERE tenant_id = $1`, [TENANT])).toEqual([{ n: 1 }]);
     expect(await owner(`SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1`, [TENANT])).toEqual([{ n: 2 }]);
   });
@@ -197,12 +218,12 @@ describe('what it writes, over the owner connection', () => {
     const clear = parseCeilingsCommand([TENANT, '--tier'], NOW);
     if ('error' in clear) throw new Error(clear.error);
     const now = await runCeilingsCommand(pool(), clear, 'operator.sh test', NOW);
-    expect(now.allowance).toMatchObject({ tier: { id: 'large' }, paths: 120, ceilingGb: 6000, room: null });
+    expect(now.allowance).toMatchObject({ tier: { id: 'large' }, paths: 120, ceilingGb: 6144, room: null });
     expect(now.override).toBeUndefined();
     await runCeilingsCommand(pool(), clear, 'operator.sh test', NOW);
     const audit = await owner(`SELECT action, detail FROM audit_log WHERE tenant_id = $1 ORDER BY at`, [TENANT]);
     expect(audit.map((a) => a.action)).toEqual([OVERRIDE_SET_ACTION, OVERRIDE_SET_ACTION, OVERRIDE_CLEARED_ACTION]);
-    expect(audit.at(-1)!.detail).toEqual({ paths: 130, dataGb: 10000 });
+    expect(audit.at(-1)!.detail).toEqual({ paths: 130, dataGb: 10240 });
   });
 
   it('writes nothing for an id that names no organisation', async () => {

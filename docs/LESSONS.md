@@ -973,6 +973,10 @@ reading a file drops off its entry by itself.
 
 - [one-thought-then-a-full-stop](../scripts/one-thought-then-a-full-stop.unit.test.ts) — ONE THOUGHT, THEN A FULL STOP (the owner, 2026-12-27: *"Also make sure text do not have the default AI LLM pitfalls, but sound normal human."*; workplan 0189 T9).
 
+### `apps/web/src/i18n/bytes.ts`
+
+- [one-unit-for-a-size](../scripts/one-unit-for-a-size.unit.test.ts) — ONE UNIT FOR A SIZE (the owner, 2026-12-29: *"use the same: 1,024 MB is 1 GB"*; ADR-0014, *Amendment 2026-12-29*; workplan 0189, small finding q).
+
 ### `apps/web/src/i18n/i18n.unit.test.tsx`
 
 - [a-word-the-owner-retired](../scripts/a-word-the-owner-retired.unit.test.ts) — A WORD THE OWNER RETIRED: NO FORM OF *VERHUIZEN* WHERE THE PRODUCT SPEAKS DUTCH (workplan 0152 D6, 0153 T6 (b)), AND NO *DRAAGT* FOR WHAT AN ACCOUNT HOLDS (the owner, 2026-10-05).
@@ -3713,6 +3717,11 @@ reading a file drops off its entry by itself.
 - [a-proof-that-was-written-down](../scripts/a-proof-that-was-written-down.unit.test.ts) — A PROOF THAT WAS WRITTEN DOWN (workplan 0141 T1, with 0131 T2 (a)).
 - [a-target-vocabulary-typed-out-in-nine-places](../scripts/a-target-vocabulary-typed-out-in-nine-places.unit.test.ts) — THE TARGET VOCABULARY IS ONE LIST, TYPED OUT IN NINE PLACES.
 
+### `packages/shared/src/gb.ts`
+
+- [a-screen-that-quoted-a-retired-price](../scripts/a-screen-that-quoted-a-retired-price.unit.test.ts) — The customer's usage screen quoted a price list nothing would bill them at, in a unit its own file already knew was wrong (workplan 0121 T4).
+- [one-unit-for-a-size](../scripts/one-unit-for-a-size.unit.test.ts) — ONE UNIT FOR A SIZE (the owner, 2026-12-29: *"use the same: 1,024 MB is 1 GB"*; ADR-0014, *Amendment 2026-12-29*; workplan 0189, small finding q).
+
 ### `packages/shared/src/google-deployment-client.ts`
 
 - [a-refusal-that-links-its-guide](../scripts/a-refusal-that-links-its-guide.unit.test.ts) — A REFUSAL THAT LINKS ITS GUIDE (workplan 0148 T7, the second half).
@@ -3855,6 +3864,10 @@ reading a file drops off its entry by itself.
 ### `packages/shared/src/tls-floor.ts`
 
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
+
+### `packages/shared/src/unreadable-answer.ts`
+
+- [one-unit-for-a-size](../scripts/one-unit-for-a-size.unit.test.ts) — ONE UNIT FOR A SIZE (the owner, 2026-12-29: *"use the same: 1,024 MB is 1 GB"*; ADR-0014, *Amendment 2026-12-29*; workplan 0189, small finding q).
 
 ### `packages/shared/src/verification-report.ts`
 
@@ -4332,6 +4345,10 @@ reading a file drops off its entry by itself.
 
 - [the-old-engine-only-carries-over](../scripts/the-old-engine-only-carries-over.unit.test.ts) — THE OLD ENGINE ONLY CARRIES OVER (workplan 0181 §3.2, D4, D5).
 
+### `scripts/one-unit-for-a-size.unit.test.ts`
+
+- [a-screen-that-quoted-a-retired-price](../scripts/a-screen-that-quoted-a-retired-price.unit.test.ts) — The customer's usage screen quoted a price list nothing would bill them at, in a unit its own file already knew was wrong (workplan 0121 T4).
+
 ### `scripts/osv-report.mjs`
 
 - [a-malicious-package-nothing-read](../scripts/a-malicious-package-nothing-read.unit.test.ts) — A MALICIOUS PACKAGE NOTHING HERE WOULD HAVE NAMED (workplan 0163 T2; the owner's D1 of 2026-11-20).
@@ -4717,6 +4734,7 @@ reading a file drops off its entry by itself.
 - [a-policy-link-that-answers](../scripts/a-policy-link-that-answers.unit.test.ts) — A POLICY LINK THAT ANSWERS (workplan 0139 T10 (a)).
 - [a-sign-in-page-in-our-own-words](../scripts/a-sign-in-page-in-our-own-words.unit.test.ts) — A SIGN-IN PAGE IN OUR OWN WORDS (workplan 0135 T6): the languages, and the mails.
 - [leaving-pages-say-what-the-app-says](../scripts/leaving-pages-say-what-the-app-says.unit.test.ts) — THE LEAVING… PAGES SAY WHAT THE APP SAYS (workplan 0152 T5).
+- [one-unit-for-a-size](../scripts/one-unit-for-a-size.unit.test.ts) — ONE UNIT FOR A SIZE (the owner, 2026-12-29: *"use the same: 1,024 MB is 1 GB"*; ADR-0014, *Amendment 2026-12-29*; workplan 0189, small finding q).
 - [pages-that-do-not-exist](../scripts/pages-that-do-not-exist.unit.test.ts) — PAGES THAT DO NOT EXIST, AND THE PAGE THAT SAYS WHETHER ANYTHING IS DOWN.
 - [the-alpha-said-to-a-visitor](../scripts/the-alpha-said-to-a-visitor.unit.test.ts) — THE ALPHA, SAID TO A VISITOR WHO WAS NOT INVITED (workplan 0152 T1 (a), open question 5; the owner, 2026-10-05: *"Do suggestions for non alpha viewers"*).
 - [the-test-site-sent-people-to-production](../scripts/the-test-site-sent-people-to-production.unit.test.ts) — THE TEST SITE HANDED VISITORS TO PRODUCTION.
@@ -7470,6 +7488,8 @@ Reads:
 - `apps/web/src/i18n/strings.ts`
 - `apps/web/src/pages/Billing.tsx`
 - `apps/web/src/services/billing-service.ts`
+- `packages/shared/src/gb.ts`
+- `scripts/one-unit-for-a-size.unit.test.ts`
 
 ### [a-screenshot-the-front-door-lets-through](../scripts/a-screenshot-the-front-door-lets-through.unit.test.ts)
 
@@ -9147,6 +9167,17 @@ Reads:
 - `site/pages/nl/hoe-het-werkt.md`
 - `site/pages/nl/prijzen.md`
 - `site/pages/nl/toegankelijkheid.md`
+
+### [one-unit-for-a-size](../scripts/one-unit-for-a-size.unit.test.ts)
+
+ONE UNIT FOR A SIZE (the owner, 2026-12-29: *"use the same: 1,024 MB is 1 GB"*; ADR-0014, *Amendment 2026-12-29*; workplan 0189, small finding q).
+
+Reads:
+
+- `apps/web/src/i18n/bytes.ts`
+- `packages/shared/src/gb.ts`
+- `packages/shared/src/unreadable-answer.ts`
+- `site/prices.mjs`
 
 ### [one-way-to-report-a-vulnerability](../scripts/one-way-to-report-a-vulnerability.unit.test.ts)
 

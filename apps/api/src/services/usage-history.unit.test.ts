@@ -18,6 +18,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { BYTES_PER_GB } from '@openmig/shared';
 import {
   ISSUED_INVOICE_STATUSES,
   mergeUsageHistory,
@@ -40,8 +41,8 @@ function issued(overrides: Partial<IssuedInvoiceRow> = {}): IssuedInvoiceRow {
       measured: {
         computeHours: 12.5,
         syncCount: 340,
-        storageBytes: 3_000_000_000,
-        egressBytes: 2_000_000_000,
+        storageBytes: 3 * BYTES_PER_GB,
+        egressBytes: 2 * BYTES_PER_GB,
       },
       generatedAt: '2026-04-01T00:00:00.000Z',
     },
@@ -77,7 +78,8 @@ describe('usage history reaches back past what the run ledger still holds', () =
     expect(row!.period).toBe('2026-03');
     expect(row!.source).toBe('invoice');
     // Quantities come off `measured`, bytes converted the way the rest of
-    // billing converts them (decimal GB — a price list is not binary).
+    // billing converts them: 1,024 MB to a GB, as every size is counted
+    // (the owner, 2026-12-29; `gb.ts`).
     expect(row!.computeHours).toBe(12.5);
     expect(row!.syncCount).toBe(340);
     expect(row!.storageUsedGB).toBe(3);

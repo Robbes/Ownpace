@@ -26,7 +26,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { pgliteDriver, runMigrations, withTenant } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
-import { DISCOVERY_DOMAINS, type TenantId } from '@openmig/shared';
+import { BYTES_PER_GB, DISCOVERY_DOMAINS, type TenantId } from '@openmig/shared';
 import { runManagedMigrations } from './migrate-managed.ts';
 import { MANAGED_TIERS, type ManagedTier } from './tier-calculator.ts';
 import { PgDataAllowanceStore } from './data-ceiling.ts';
@@ -123,8 +123,8 @@ const PICKED_SMALL = '0111b000-e29b-41d4-a716-446655440004' as TenantId;
 /** Copied 320 GB, said yes to Small, and finished everything: nothing runs (workplan 0189 T21, F30). */
 const FINISHED = '0111b000-e29b-41d4-a716-446655440009' as TenantId;
 
-/** Decimal GB as the meter counts bytes. */
-const GB = 1_000_000_000n;
+/** A GB as the meter is read: 1,024 MB (`gb.ts`). */
+const GB = BigInt(BYTES_PER_GB);
 
 describe('a month invoiced on a real database, as the task runs it', () => {
   let driver: LedgerDriver;
@@ -277,7 +277,7 @@ describe('a month invoiced on a real database, as the task runs it', () => {
     // Twenty-five slots, one past Small's 24, were held all month and nobody
     // pressed anything: no peak was ever recorded for October.
     await owner(`INSERT INTO data_allowance (tenant_id, kind, tier_id, band_gb, price_eur, consented_by, axis, consented_at)
-                 VALUES ($1, 'tier', 'medium', 1500, 12, 'someone@example.invalid', 'paths', '2026-09-01T00:00:00Z')`, [
+                 VALUES ($1, 'tier', 'medium', 1536, 12, 'someone@example.invalid', 'paths', '2026-09-01T00:00:00Z')`, [
       STANDING_FLEET,
     ]);
     await seedHeldSlots(STANDING_FLEET, 25);

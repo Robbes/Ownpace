@@ -42,8 +42,8 @@ const WINDOW = {
 
 const FREE: PickTier = { id: 'free', name: 'Free', paths: 12, dataGb: 150, monthlyEur: 0, annualEur: 0 };
 const SMALL: PickTier = { id: 'small', name: 'Small', paths: 24, dataGb: 500, monthlyEur: 5, annualEur: 30 };
-const MEDIUM: PickTier = { id: 'medium', name: 'Medium', paths: 60, dataGb: 1500, monthlyEur: 12, annualEur: 72 };
-const LARGE: PickTier = { id: 'large', name: 'Large', paths: 120, dataGb: 6000, monthlyEur: 40, annualEur: 240 };
+const MEDIUM: PickTier = { id: 'medium', name: 'Medium', paths: 60, dataGb: 1536, monthlyEur: 12, annualEur: 72 };
+const LARGE: PickTier = { id: 'large', name: 'Large', paths: 120, dataGb: 6144, monthlyEur: 40, annualEur: 240 };
 
 const NEXT_FROM = '2026-11-01T00:00:00.000Z';
 

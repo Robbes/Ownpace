@@ -30,7 +30,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pgliteDriver, runMigrations, withTenant } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
-import type { TenantId } from '@openmig/shared';
+import { BYTES_PER_GB, type TenantId } from '@openmig/shared';
 import { runManagedMigrations } from './migrate-managed.ts';
 import {
   MANAGED_TIERS,
@@ -130,6 +130,13 @@ describe('four plans, and Extra large only in history (the owner, 2026-11-24; wo
     expect(MANAGED_TIERS.map((t) => t.paths / 12)).toEqual([1, 2, 5, 10]);
   });
 
+  it('counts a plan’s data in GB of 1,024 MB, and a TB as 1,024 GB (the owner, 2026-12-29)', () => {
+    // *"use the same: 1,024 MB is 1 GB"*. The labels are the table's, 150 GB,
+    // 500 GB, 1.5 TB and 6 TB. Medium and Large are these many GB, where they
+    // were 1,500 and 6,000.
+    expect(MANAGED_TIERS.map((t) => t.dataGb)).toEqual([150, 500, 1536, 6144]);
+  });
+
   it('keeps Large at 6 TB, €40 a month and €240 a year, for up to ten people: 120 at the same time', () => {
     expect(MANAGED_TIERS.at(-1)).toEqual({
       id: 'large',
@@ -142,9 +149,11 @@ describe('four plans, and Extra large only in history (the owner, 2026-11-24; wo
   });
 
   it('derives nothing past Large: 121 at once, or 6 TB and a byte, is "talk to us"', () => {
-    expect(deriveTier(120, 6000).tier?.id).toBe('large');
+    // 6 TB is 6,144 GB: a TB is 1,024 of them (the owner, 2026-12-29; `gb.ts`).
+    expect(deriveTier(120, 6 * GB_PER_TB).tier?.id).toBe('large');
+    expect(deriveTier(120, 6144).tier?.id).toBe('large');
     expect(deriveTier(121, 0)).toEqual({ tier: null, decidedBy: 'paths' });
-    expect(deriveTier(0, 6000.001)).toEqual({ tier: null, decidedBy: 'data' });
+    expect(deriveTier(0, 6 * GB_PER_TB + 0.001)).toEqual({ tier: null, decidedBy: 'data' });
     expect(deriveTier(200, 15000)).toEqual({ tier: null, decidedBy: 'both' });
   });
 
@@ -211,7 +220,7 @@ describe('observedTier — the read-only twin', () => {
     // recorded and live crossed both ways round — the twin must not care
     // which of the two is the higher one.
     const pathPoints = [0, 1, 12, 13, 24, 25, 60, 61, 120, 121];
-    const gbPoints = [0, 150, 151, 1500, 6000, 6001, 15000];
+    const gbPoints = [0, 150, 151, 1.5 * GB_PER_TB, 6 * GB_PER_TB, 6 * GB_PER_TB + 1, 15000];
     for (const recorded of pathPoints) {
       for (const now of pathPoints) {
         for (const gb of gbPoints) {
@@ -254,7 +263,7 @@ describe('observedTier — the read-only twin', () => {
  */
 describe('the data floor ends when the last path ends (ADR-0014; workplan 0189 T21, F30)', () => {
   it('a month with no path derives Free, whatever was copied before, and still says what was', () => {
-    for (const gb of [0, 150, 200, 1500, 6000, 6001, 15000]) {
+    for (const gb of [0, 150, 200, 1.5 * GB_PER_TB, 6 * GB_PER_TB, 6 * GB_PER_TB + 1, 15000]) {
       const month = observedTier(0, 0, gb);
       expect(month.tier?.id, `${gb} GB`).toBe('free');
       // Nothing was used on either axis, as in a month with nothing copied.
@@ -268,7 +277,7 @@ describe('the data floor ends when the last path ends (ADR-0014; workplan 0189 T
     expect(observedTier(0, 1, 200).tier?.id).toBe('small');
     expect(observedTier(0, 1, 200).decidedBy).toBe('data');
     // And past the table it is still "talk to us".
-    expect(observedTier(1, 0, 6001).tier).toBeNull();
+    expect(observedTier(1, 0, 6 * GB_PER_TB + 1).tier).toBeNull();
   });
 
   it('leaves the table as it was: what something WOULD use is not a month’s measurement', () => {
@@ -382,7 +391,7 @@ describe('currentTier — the live derivation, with its evidence', () => {
 
   it('the data axis wins when it is the higher one, and the evidence says so', async () => {
     await seedPaths([['email', 'active']]); // 1 path → Free by paths
-    await seedBytes(400e9); // 400 GB → Small by data
+    await seedBytes(400 * BYTES_PER_GB); // 400 GB → Small by data
     const answer = await ask();
     expect(answer.tier?.id).toBe('small');
     expect(answer.decidedBy).toBe('data');
@@ -401,7 +410,7 @@ describe('currentTier — the live derivation, with its evidence', () => {
 
   it('everything finished and more than Free’s data counted derives Free (0189 T21, F30)', async () => {
     // The review's own case: no migration running, 200 GB counted.
-    await seedBytes(200e9);
+    await seedBytes(200 * BYTES_PER_GB);
     const answer = await ask();
     expect(answer.evidence.peakPaths).toBe(0);
     // The data is still counted, and still said: it counts again with the next path.
@@ -412,7 +421,7 @@ describe('currentTier — the live derivation, with its evidence', () => {
 
   it('past the table the answer is null — talk to us', async () => {
     await seedPaths([['email', 'active']]); // a path: the data counts while one runs (0189 T21)
-    await seedBytes(6_001e9); // past Large's 6 TB, the last plan since 2026-11-24
+    await seedBytes((6 * GB_PER_TB + 1) * BYTES_PER_GB); // past Large's 6 TB, the last plan since 2026-11-24
     const answer = await ask();
     expect(answer.tier).toBeNull();
     expect(answer.decidedBy).toBe('data');

@@ -4,13 +4,13 @@
  *
  * The rule is `timeBeforeStart` in `packages/shared`; this says it in the
  * reader's language: *"About 4 to 5 days, because Google lets a mailbox
- * download 2.5 GB a day."*, or *"Depends on the provider; we will know after
+ * download 2.3 GB a day."*, or *"Depends on the provider; we will know after
  * the first hour."* The ceiling is read from the same constant the rule
  * divides by, in the reader's decimals, so the sentence cannot state a number
  * the arithmetic did not use.
  */
 import React from 'react';
-import { GMAIL_IMAP_DOWNLOAD_BYTES_PER_DAY, type TimeBeforeStart } from '@openmig/shared';
+import { BYTES_PER_GB, GMAIL_IMAP_DOWNLOAD_BYTES_PER_DAY, type TimeBeforeStart } from '@openmig/shared';
 import { useLocale } from '../i18n/index.tsx';
 
 export const TimeBeforeStartLine: React.FC<{ time: TimeBeforeStart; className?: string }> = ({
@@ -19,7 +19,8 @@ export const TimeBeforeStartLine: React.FC<{ time: TimeBeforeStart; className?: 
 }) => {
   const { t, locale } = useLocale();
   const ceiling = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(
-    GMAIL_IMAP_DOWNLOAD_BYTES_PER_DAY / 1_000_000_000,
+    // In the one unit, as the mailbox's own size on this screen (`formatBytes`).
+    GMAIL_IMAP_DOWNLOAD_BYTES_PER_DAY / BYTES_PER_GB,
   );
   let sentence: string;
   switch (time.kind) {

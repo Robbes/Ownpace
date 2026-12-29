@@ -107,6 +107,8 @@ export * from './throttling.ts';
 export * from './pass-deadline.ts';
 export * from './read-back.ts';
 export * from './rate-budget.ts';
+// One unit for a size: 1,024 MB is 1 GB (the owner, 2026-12-29).
+export * from './gb.ts';
 export * from './pause-reason.ts';
 export * from './file-body.ts';
 export * from './credential-refusals.ts';

@@ -98,7 +98,7 @@ Het geëxporteerde bestand krijgt de naam van het document **plus de extensie va
 
 Verbindt u voor het eerst een Google-account? Lees dan eerst [Wat u nodig hebt](#before).
 
-**Een grote mailbox kost dagen.** Google laat een Gmail-mailbox lezen tot 2,5 GB per dag. Deze dienst blijft kopiëren tot alles binnen is, en uw oude account werkt intussen gewoon.
+**Een grote mailbox kost dagen.** Google laat een Gmail-mailbox lezen tot 2,3 GB per dag. Deze dienst blijft kopiëren tot alles binnen is, en uw oude account werkt intussen gewoon.
 
 **De scope is `https://mail.google.com/`, en een smallere is er niet.** Ownpace leest Gmail via IMAP (XOAUTH2 op `imap.gmail.com:993`), en dat is de enige scope die de IMAP-server van Google accepteert. De fijnere `gmail.readonly`-scopes horen bij de REST-API en worden aan de IMAP-deur geweigerd. De scope komt neer op volledige toegang tot de mail. Deze dienst schrijft er nooit mee (de verbinding met het oude account kan niet schrijven, en een migratie gaat nooit naar Gmail), maar anders dan bij `drive.readonly` van Drive is dat een eigenschap van deze dienst en niet iets wat Google afdwingt. Het staat hier omdat doen alsof het anders is een onwaarheid is die een audit binnen een minuut vindt.
 

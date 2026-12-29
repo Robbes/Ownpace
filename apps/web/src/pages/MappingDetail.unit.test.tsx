@@ -1434,7 +1434,7 @@ describe('how long, before the first pass reports (0154 T3 (a))', () => {
     mappingDiscoveryMock.mockResolvedValue({ mappingId: 'acme-mail', discovered: true, domains: [counted(10.4e9)] });
     renderHub();
     expect(
-      await screen.findByText('About 4 to 5 days, because Google lets a mailbox download 2.5 GB a day.'),
+      await screen.findByText('About 4 to 5 days, because Google lets a mailbox download 2.3 GB a day.'),
     ).toBeInTheDocument();
     expect(screen.getByText('How long:')).toBeInTheDocument();
   });
@@ -1487,7 +1487,7 @@ describe('how long, before the first pass reports (0154 T3 (a))', () => {
     fetchAllDiscoveryMock.mockResolvedValue({ 'acme-mail': [counted(1.2e9)], other: [counted(99e9)] });
     renderHub();
     expect(
-      await screen.findByText('Within a day, because this mailbox holds less than the 2.5 GB Google lets one download a day.'),
+      await screen.findByText('Within a day, because this mailbox holds less than the 2.3 GB Google lets one download a day.'),
     ).toBeInTheDocument();
   });
 });
@@ -1558,7 +1558,7 @@ describe('how long, during the copy (0154 T3 (b))', () => {
     fetchRunsMock.mockResolvedValue({ runs: passes(2_000, 1_500, 1_200) });
     const { unmount } = renderHub();
     expect(
-      await screen.findByText('About 4 to 5 days, because Google lets a mailbox download 2.5 GB a day.'),
+      await screen.findByText('About 4 to 5 days, because Google lets a mailbox download 2.3 GB a day.'),
     ).toBeInTheDocument();
     expect(document.querySelector('[data-time-while-copying]')).toBeNull();
     unmount();

@@ -50,11 +50,13 @@
  * `managed-retention` treats as proof a period is settled.
  */
 
+import { BYTES_PER_GB } from '@openmig/shared';
+
 /** The invoice statuses that count as a settled record of a period. */
 export const ISSUED_INVOICE_STATUSES = ['sent', 'paid', 'overdue'] as const;
 
-/** Decimal GB, as the tier table uses — a price list is not binary. */
-const BYTES_PER_GB = 1_000_000_000;
+// A GB is 1,024 MB, as the tier table and every screen count it (`BYTES_PER_GB`
+// in `@openmig/shared`; the owner, 2026-12-29).
 
 /** The cost breakdown an invoice froze, shaped as the retired `calculateCost` returned it. */
 export interface UsageCost {

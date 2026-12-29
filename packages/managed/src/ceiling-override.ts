@@ -56,7 +56,7 @@ import type { PgDatabase } from '@openmig/ledger/db';
 export const OVERRIDE_PATHS_MIN = 1;
 export const OVERRIDE_PATHS_MAX = 1000;
 
-/** The least and the most data an override may set, in decimal GB: 1 GB to 1,000 TB (the CHECK says the same). */
+/** The least and the most data an override may set, in GB: 1 GB to a million GB (the CHECK says the same numbers). */
 export const OVERRIDE_DATA_GB_MIN = 1;
 export const OVERRIDE_DATA_GB_MAX = 1_000_000;
 
@@ -64,7 +64,7 @@ export const OVERRIDE_DATA_GB_MAX = 1_000_000;
 export interface CeilingOverride {
   /** Migrations at the same time. */
   readonly paths: number;
-  /** The data ceiling, in decimal GB (1 TB = 1000 GB, the table's unit). */
+  /** The data ceiling, in GB of 1,024 MB (the table's unit, `gb.ts`). */
   readonly dataGb: number;
   /** When it stops applying by itself; null keeps it until it is cleared. */
   readonly until: Date | null;

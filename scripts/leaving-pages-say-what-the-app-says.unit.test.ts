@@ -75,6 +75,7 @@ import { ARCHIVE_READABLE_TARGETS } from '../packages/shared/src/archive-in-targ
 import type { DiscoveryDomain } from '../packages/shared/src/discovery.ts';
 import { STRINGS } from '../apps/web/src/i18n/strings.ts';
 import { GMAIL_IMAP_DOWNLOAD_BYTES_PER_DAY } from '../packages/shared/src/rate-budget.ts';
+import { BYTES_PER_GB } from '../packages/shared/src/gb.ts';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p: string) => readFileSync(join(REPO_ROOT, p), 'utf8');
@@ -435,10 +436,14 @@ describe('the Leaving… pages say what the app says (0152 T5)', () => {
    * screen promise a mailbox different numbers of days. Held in
    * `site/calculator.unit.test.ts` until the estimate went (2026-12-06).
    */
-  it("states Gmail's ceiling as the app reads it, in the same decimal gigabytes", async () => {
+  it("states Gmail's ceiling as the app reads it, in the same gigabytes, 1,024 MB each", async () => {
+    // The owner, 2026-12-29: *"use the same: 1,024 MB is 1 GB"*. The ceiling
+    // is 2.5 thousand million bytes, the smaller reading of Google's *2500
+    // MB*. In the unit a mailbox's size is written in, that is 2.3 GB, and
+    // the app's own sentence says it with one decimal (`TimeBeforeStartLine`).
     const { GMAIL_IMAP_GB_PER_DAY } = await sources();
-    expect(GMAIL_IMAP_GB_PER_DAY).toBe(2.5);
-    expect(GMAIL_IMAP_GB_PER_DAY * 1_000_000_000).toBe(GMAIL_IMAP_DOWNLOAD_BYTES_PER_DAY);
+    expect(GMAIL_IMAP_GB_PER_DAY).toBe(2.3);
+    expect(GMAIL_IMAP_GB_PER_DAY).toBe(Math.round((GMAIL_IMAP_DOWNLOAD_BYTES_PER_DAY / BYTES_PER_GB) * 10) / 10);
   });
 
   it('builds all six in both languages, and links them from the header, the phone’s menu and the hero', async () => {

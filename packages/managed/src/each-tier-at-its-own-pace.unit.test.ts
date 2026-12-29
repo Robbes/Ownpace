@@ -20,7 +20,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { pgliteDriver, runMigrations, withTenant } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
-import type { TenantId } from '@openmig/shared';
+import { BYTES_PER_GB, type TenantId } from '@openmig/shared';
 import { runManagedMigrations } from './migrate-managed.ts';
 import { MANAGED_TIERS } from './tier-calculator.ts';
 import { PgDataAllowanceStore } from './data-ceiling.ts';
@@ -35,7 +35,7 @@ const ALPHAS_DATA = '0157a000-e29b-41d4-a716-446655440005' as TenantId;
 
 const NOW = new Date();
 const tier = (id: string) => MANAGED_TIERS.find((t) => t.id === id)!;
-const GB = 1_000_000_000;
+const GB = BYTES_PER_GB;
 
 let driver: LedgerDriver;
 

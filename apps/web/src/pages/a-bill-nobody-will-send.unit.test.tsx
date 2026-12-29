@@ -340,7 +340,7 @@ beforeEach(() => {
   });
   vi.mocked(billingApi.getPick).mockResolvedValue({
     holds: true,
-    billed: { id: 'large', name: 'Large', paths: 120, dataGb: 6000, monthlyEur: 40, annualEur: 240 },
+    billed: { id: 'large', name: 'Large', paths: 120, dataGb: 6144, monthlyEur: 40, annualEur: 240 },
     picked: { now: null, next: null, nextFrom: '2026-11-01T00:00:00.000Z' },
     raise: [],
     lower: [],

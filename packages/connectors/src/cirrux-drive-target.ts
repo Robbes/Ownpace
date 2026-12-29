@@ -64,7 +64,7 @@ import {
   type CirruxDriveFolder,
   type CirruxFolderListing,
 } from './cirrux-drive-api.ts';
-import { capacityFromCirruxStorage, type DestinationCapacity } from '@openmig/shared';
+import { BYTES_PER_GB, MB_PER_GB, capacityFromCirruxStorage, type DestinationCapacity } from '@openmig/shared';
 import { dataKeyBytes, encryptedParts, expectedCiphertextBytes, cxdrv2ChunkCount } from './cirrux-drive-format.ts';
 
 /** Cirrux's own name for the Drive in a sentence. */
@@ -146,18 +146,21 @@ export function parseCirruxTargetVersion(version: string | undefined): { ctag: n
   return m ? { ctag: Number(m[1]), uuid: m[2]! } : undefined;
 }
 
-/** A size as a file manager writes it. */
-function sizeText(bytes: number): string {
-  const MB = 1000 * 1000;
-  const GB = 1000 * MB;
-  if (bytes >= GB) return `${(bytes / GB).toFixed(1)} GB`;
+/**
+ * A size as every screen writes it: 1,024 MB to a GB (`gb.ts`; the owner,
+ * 2026-12-29). `round` is how the tenth of a GB is reached: a file over a
+ * limit rounds up, so that it never reads as the limit itself.
+ */
+function sizeText(bytes: number, round: (tenths: number) => number = Math.round): string {
+  const MB = BYTES_PER_GB / MB_PER_GB;
+  if (bytes >= BYTES_PER_GB) return `${(round((bytes / BYTES_PER_GB) * 10) / 10).toFixed(1)} GB`;
   return `${Math.max(1, Math.round(bytes / MB))} MB`;
 }
 
 /** Over Cirrux's own limit for one file, at every size path: not moved, with the reason. */
 export function overCirruxLimit(path: string, sizeBytes: number): Error {
   const error = new Error(
-    `${path} is ${sizeText(sizeBytes)}, and ${DRIVE} takes files up to 2 GB each (2 GiB), however ` +
+    `${path} is ${sizeText(sizeBytes, Math.ceil)}, and ${DRIVE} takes files up to 2 GB each, however ` +
       'they are sent. It was not moved. Nothing was copied and nothing was changed; every other file ' +
       'continues. Split it, or keep it elsewhere.',
   );

@@ -40,6 +40,7 @@ import { BeginNow, useYesAsksToBegin } from './BeginNow.tsx';
 import { PriceIncludesVat } from './PriceIncludesVat.tsx';
 import { useFormatters, useLocale, useT } from '../i18n/index.tsx';
 import { tierName } from '../i18n/tier-name.ts';
+import { planSize } from '../i18n/plan-size.ts';
 import { formatDateTime } from '../i18n/datetime.ts';
 
 const QUERY_KEY = ['billing-pick'] as const;
@@ -146,8 +147,8 @@ const PickBody: React.FC<{
   const { holds, picked, raise, lower } = offer;
   // The table is in whole euros; `currency` takes cents.
   const eur = (whole: number): string => currency(whole * 100, 'EUR');
-  // Decimal, like the published table: 1 TB = 1000 GB.
-  const size = (gb: number): string => (gb >= 1000 ? `${number(gb / 1000)} TB` : `${number(gb)} GB`);
+  // In the one unit every size has: a TB is 1,024 GB (`planSize`).
+  const size = (gb: number): string => planSize(gb, number);
   // The month a lower pick counts from begins at midnight UTC, as the bill's
   // months do: said as that day, wherever the reader is.
   const nextFrom = formatDateTime(picked.nextFrom, locale, { dateStyle: 'long', timeStyle: undefined, timeZone: 'UTC' });

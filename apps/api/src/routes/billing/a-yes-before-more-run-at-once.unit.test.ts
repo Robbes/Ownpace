@@ -31,7 +31,7 @@ import request from 'supertest';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations, MANAGED_TIERS } from '@openmig/managed';
-import { DISCOVERY_DOMAINS } from '@openmig/shared';
+import { BYTES_PER_GB, DISCOVERY_DOMAINS } from '@openmig/shared';
 
 const TENANT = '0109f700-e29b-41d4-a716-446655440001';
 const OTHER = '0109f700-e29b-41d4-a716-446655440002';
@@ -211,7 +211,7 @@ describe('GET /api/billing/paths: what a start brings back, in a month in which 
     owner(
       `INSERT INTO bytes_moved (tenant_id, bytes, alpha_bytes) VALUES ($1, $2, 0)
        ON CONFLICT (tenant_id) DO UPDATE SET bytes = EXCLUDED.bytes`,
-      [QUIET, String(BigInt(gb) * 1_000_000_000n)],
+      [QUIET, String(BigInt(gb) * BigInt(BYTES_PER_GB))],
     );
   const quietSaidYesTo = (tierId: string) =>
     owner(

@@ -238,7 +238,8 @@ describe('the readers, over what 0069 left', () => {
 
   it('read a band bought on Extra large at its size, on top of the plan', async () => {
     const c = await withTenant(driver, BOUGHT_XL_BAND, (db) => readCeiling(db, BOUGHT_XL_BAND, NOW));
-    expect(c.allowance).toMatchObject({ tier: { id: 'large' }, topUps: 1, topUpGb: 15000, ceilingGb: 21000, room: null });
+    // Large's 6 TB is 6,144 GB since a TB is 1,024 of them (the owner, 2026-12-29); the band keeps the number it was bought with.
+    expect(c.allowance).toMatchObject({ tier: { id: 'large' }, topUps: 1, topUpGb: 15000, ceilingGb: 6144 + 15000, room: null });
   });
 
   it('read the moved pick as Large, the least the month bills', async () => {

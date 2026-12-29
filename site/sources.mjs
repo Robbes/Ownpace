@@ -47,11 +47,13 @@ export const EXPORT_TARGETS = ['nextcloud', 'webdav'];
  * names — the number workplan 0090 is named after, verified from Google's own
  * bandwidth-limits page (0090 T1, 2026-08-26): 2 500 MB of IMAP download per
  * account per day, equal across app passwords and XOAUTH2. Decimal megabytes,
- * the smaller reading. It lived in the estimate's `calculator.mjs` until the
+ * the smaller reading: 2.5 thousand million bytes. Said here as the app says
+ * it and as every size is counted, 1,024 MB to a GB (the owner, 2026-12-29),
+ * which makes it 2.3 GB. It lived in the estimate's `calculator.mjs` until the
  * estimate went (2026-12-06); `scripts/leaving-pages-say-what-the-app-says`
  * holds it to the ceiling the app reads (`packages/shared`'s rate budget).
  */
-export const GMAIL_IMAP_GB_PER_DAY = 2.5;
+export const GMAIL_IMAP_GB_PER_DAY = 2.3;
 
 /**
  * The six pages. Each has:

@@ -44,6 +44,7 @@ import {
   readCeiling,
   readStandingRoom,
   tierNameIn,
+  dataAmount,
   type BilledNow,
   type Ceiling,
   type ManagedTier,
@@ -76,6 +77,7 @@ import { run as runTable, tenant as tenantTable } from '@openmig/ledger/schema-p
 // (`holdsASlot`, wrapped by `slotsHeld`) rather than a second list here.
 import { PgPathLifecycleStore, type PgDatabase } from '@openmig/ledger';
 import {
+  BYTES_PER_GB,
   log,
   readTenantNotificationPrefs,
   termsUrl,
@@ -90,8 +92,9 @@ import {
   vatConsultationColumns,
 } from '../../services/vat-standing.ts';
 
-/** Decimal GB, as the tier table uses — a price list is not binary. */
-const BYTES_PER_GB = 1_000_000_000;
+// A GB is 1,024 MB, here as on every screen (`BYTES_PER_GB` in `@openmig/shared`;
+// the owner, 2026-12-29: "use the same: 1,024 MB is 1 GB"). Until then this
+// file divided by a thousand million, as the price table did.
 
 /** The authenticated tenant id in the ledger's branded type, said once. */
 const asTenantId = (id: string): TenantId => id as never as TenantId;
@@ -279,16 +282,16 @@ router.get('/usage', authenticate, requireBillingRead, async (req: Authenticated
       }),
     );
 
-    // DECIMAL GB, like every other reader of these bytes: `usage/history`
-    // below, and the tier table's own data axis
-    // ("1 TB = 1000 GB, the site's convention" — ADR-0014, tier-calculator).
+    // IN THE ONE UNIT, like every other reader of these bytes: `usage/history`
+    // below, the tier table's own data axis, and every size a screen shows
+    // (`BYTES_PER_GB`, 1024³, since the owner's decision of 2026-12-29).
     //
-    // These two lines divided by 1024³ until 2026-09-09 — with BYTES_PER_GB
-    // declared at the top of this same file, and used by `/usage/history` a
-    // hundred lines below. So one screen showed the current month ~7% SMALLER
-    // than the same tenant's earlier months, and smaller than the figure that
-    // decides which tier they are on. Nothing was wrong with either number on
-    // its own, which is why it survived: the defect existed only between them.
+    // These two lines divided by 1024³ until 2026-09-09, while `/usage/history`
+    // a hundred lines below divided by a thousand million. So one screen showed
+    // the current month about 7% smaller than the same tenant's earlier months,
+    // and smaller than the figure that decides which tier they are on. Nothing
+    // was wrong with either number on its own, which is why it survived: the
+    // defect existed only between them. One constant, in one place, ends it.
     const usage = {
       tenantId,
       period,
@@ -406,7 +409,7 @@ function ceilingBody(c: Ceiling, holds: boolean, gbMovedInTheAlpha: number) {
   };
 }
 
-/** What the alpha moved, in decimal GB: shown beside the ceiling, never counted against it. */
+/** What the alpha moved, in GB of 1,024 MB: shown beside the ceiling, never counted against it. */
 async function alphaGbOf(db: Parameters<typeof readCeiling>[0], tenantId: string): Promise<number> {
   return Number((await new PgBytesMovedStore(db).read(asTenantId(tenantId))).inTheAlpha) / BYTES_PER_GB;
 }
@@ -524,7 +527,8 @@ async function confirmOrder(req: AuthenticatedRequest, tenantId: string, order: 
           order:
             grant.kind === 'tier'
               ? { kind: 'tier', tier: tierNameIn(grant.tierId, locale), monthly: euros(grant.priceEur, locale) }
-              : { kind: 'top_up', band: `${grant.bandGb} GB`, price: euros(grant.priceEur, locale) },
+              : // As the plan's own size is said on the page and the invoice: *1,5 TB*, not a count of GB.
+                { kind: 'top_up', band: dataAmount(grant.bandGb, locale, 0), price: euros(grant.priceEur, locale) },
           orderedAt: momentInWords(order.at, locale),
           // The last day: `until` is the end of it, exclusive.
           withdrawUntil: window.kind === 'open' ? dayInWords(new Date(window.until.getTime() - 1), locale) : null,
