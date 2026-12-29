@@ -461,14 +461,17 @@ describe('an export’s line (0153 open question 5, item 2)', () => {
     draw(EXPORT);
     expect(screen.getByText('Photos')).toBeInTheDocument();
     expect(screen.getByText('Not started')).toBeInTheDocument();
-    expect(screen.getByText(/Waiting for the Takeout export/)).toBeInTheDocument();
+    // The row does not say whose export it is, and Apple's is no Takeout
+    // (workplan 0189, small finding s). So the line names none.
+    expect(screen.getByText(/Waiting for the export/)).toBeInTheDocument();
+    expect(screen.queryByText(/Takeout/)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'how to make one →' })).toHaveAttribute('href', '/docs/archive#from-the-flow');
     expect(screen.queryByText('No pass yet')).not.toBeInTheDocument();
   });
 
   it('waits no longer once it has run', () => {
     draw({ ...EXPORT, status: 'active', lastSyncAt: ago(120_000) });
-    expect(screen.queryByText(/Waiting for the Takeout export/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Waiting for the export/)).not.toBeInTheDocument();
     expect(screen.getByText('Photos')).toBeInTheDocument();
   });
 
@@ -476,7 +479,7 @@ describe('an export’s line (0153 open question 5, item 2)', () => {
     window.localStorage.setItem('ownpace.locale', 'nl');
     draw(EXPORT);
     expect(screen.getByText("Foto's")).toBeInTheDocument();
-    expect(screen.getByText(/Wacht op de Takeout-export/)).toBeInTheDocument();
+    expect(screen.getByText(/Wacht op de export/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'zo maakt u er een →' })).toBeInTheDocument();
   });
 });

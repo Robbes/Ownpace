@@ -133,7 +133,9 @@ export const en = {
   // glossary's word for a round of copying; *the check* is the verification,
   // as the menu's *Check* names it, and the two are kept apart.
   // An export's line before it starts (0153 open question 5, item 2).
-  'people.line.waitsForExport': 'Waiting for the Takeout export',
+  // The row does not say whose export it is, and Apple's is no Takeout
+  // (workplan 0189, small finding s). So the line names none.
+  'people.line.waitsForExport': 'Waiting for the export',
   'people.line.howToExport': 'how to make one',
   'people.line.lastPass': 'last pass {when}',
   // A sign of life while a first copy runs (workplan 0189, F16).
@@ -397,7 +399,7 @@ export const nl: Record<keyof typeof en, string> = {
   'people.noneYet': 'Nog niets voor deze persoon.',
   'people.lastPass': 'Laatste ronde {when}',
   'people.noPassYet': 'Nog geen ronde',
-  'people.line.waitsForExport': 'Wacht op de Takeout-export',
+  'people.line.waitsForExport': 'Wacht op de export',
   'people.line.howToExport': 'zo maakt u er een',
   'people.line.lastPass': 'laatste ronde {when}',
   'people.line.lastActive': 'laatst actief {when}',

@@ -110,8 +110,8 @@ import {
   migrationsFor,
   offers,
   EXPORT_CARD,
-  TAKEOUT_FOLDER,
   exportDestinations,
+  exportFolderOf,
   exportMigration,
   exportOf,
   folderKeyOf,
@@ -1075,7 +1075,8 @@ const StartMigration: React.FC = () => {
   const titles: Readonly<Record<string, string>> = Object.fromEntries(
     planned.map((m) => {
       // An export's files are its photos (owner decision D5), and it says so.
-      const types = m.sourceCard === EXPORT_CARD ? t('start.what.photos') : typeWords(m.types);
+      // Apple's holds iCloud Drive's files beside them, and says that.
+      const types = m.sourceCard === EXPORT_CARD ? t(EXPORT_CARRIES[exportOf(m.provider)!.archive]) : typeWords(m.types);
       return [
         pairKey(m),
         t('start.check.route', {
@@ -1137,7 +1138,13 @@ const StartMigration: React.FC = () => {
         sourceType: 'archive',
         targetType: m.targetCard,
         targetConnectionId: m.targetConnectionId,
-        sourceConfig: { username: '', provider: exportOf(m.provider)!.archive, path: TAKEOUT_FOLDER, where: 'target' },
+        sourceConfig: {
+          username: '',
+          provider: exportOf(m.provider)!.archive,
+          // A folder of its own for each export (workplan 0189, small finding s).
+          path: exportFolderOf(exportOf(m.provider)!.archive),
+          where: 'target',
+        },
         targetConfig: { username: m.targetUsername ?? '', password: '' },
         syncConfig: { domains: [...m.types] },
         ...prefixFor(m),
@@ -1497,7 +1504,13 @@ const StartMigration: React.FC = () => {
                 });
               }}
               exportRow={
-                exporting.length === 0 ? undefined : { choice: exportDestinationOf(), onChoice: setExportTo }
+                exporting.length === 0
+                  ? undefined
+                  : {
+                      choice: exportDestinationOf(),
+                      onChoice: setExportTo,
+                      archives: exporting.map((p) => exportOf(p)!.archive),
+                    }
               }
               onLeaveOut={
                 types.length > 1 || exporting.length > 0
@@ -2061,6 +2074,44 @@ const EXPORT_WORDS: Readonly<Record<ArchiveProvider, StringKey>> = {
   'apple-privacy': 'start.what.export.apple-privacy',
 };
 
+/**
+ * EVERY SENTENCE ABOUT AN EXPORT FOLLOWS WHOSE EXPORT IT IS (workplan 0189,
+ * small finding s). Apple's export waited *for the Takeout export*, was to be
+ * asked of Google *with only Google Photos ticked*, and went into the folder
+ * *Takeout*: the sentences were written when Google's was the only export a
+ * reader opened, and Apple's joined in alpha.20 with the tick box alone.
+ */
+const EXPORT_CARRIES: Readonly<Record<ArchiveProvider, StringKey>> = {
+  'google-takeout': 'start.what.photos',
+  'apple-privacy': 'start.to.export.apple-privacy',
+};
+const EXPORT_NO_SIGN_IN: Readonly<Record<ArchiveProvider, StringKey>> = {
+  'google-takeout': 'start.connect.exportNoSignIn',
+  'apple-privacy': 'start.connect.exportNoSignIn.apple-privacy',
+};
+/** The check screen's block for an export that waits: its sentences, and the part of the guide that says how to ask. */
+const EXPORT_WAITS: Readonly<
+  Record<
+    ArchiveProvider,
+    { readonly waits: StringKey; readonly ask: StringKey; readonly put: StringKey; readonly guide: StringKey; readonly guideAt: string }
+  >
+> = {
+  'google-takeout': {
+    waits: 'start.check.export.waits',
+    ask: 'start.check.export.ask',
+    put: 'start.check.export.put',
+    guide: 'start.check.export.guide',
+    guideAt: '/docs/archive#from-the-flow',
+  },
+  'apple-privacy': {
+    waits: 'start.check.export.waits.apple-privacy',
+    ask: 'start.check.export.ask.apple-privacy',
+    put: 'start.check.export.put.apple-privacy',
+    guide: 'start.check.export.guide.apple-privacy',
+    guideAt: '/docs/archive#apple-request',
+  },
+};
+
 /** What a readable export's tick box says under it, and why: the company's own words differ. */
 const EXPORT_LINES: Readonly<Partial<Record<ArchiveProvider, { readonly line: StringKey; readonly why: StringKey }>>> = {
   'google-takeout': { line: 'start.what.export.google-takeout.line', why: 'start.what.export.google-takeout.why' },
@@ -2575,7 +2626,11 @@ export const ConnectStep: React.FC<{
           ),
         )}
       </ul>
-      {exporting.length > 0 && <p className="text-sm text-gray-700">{t('start.connect.exportNoSignIn')}</p>}
+      {exporting.map((provider) => (
+        <p key={provider} className="text-sm text-gray-700">
+          {t(EXPORT_NO_SIGN_IN[exportOf(provider)!.archive])}
+        </p>
+      ))}
     </div>
   );
 };
@@ -3135,8 +3190,18 @@ export const ToStep: React.FC<{
   destinationOf: (type: DiscoveryDomain) => string;
   onDestination: (type: DiscoveryDomain, choice: string) => void;
   onAddedFor: (card: WizardTargetType, connectionId: string) => void;
-  /** Where an export is read from, on a row of its own (0153 open question 5, item 2). */
-  exportRow?: { readonly choice: string; readonly onChoice: (choice: string) => void } | undefined;
+  /**
+   * Where an export is read from, on a row of its own (0153 open question 5,
+   * item 2). `archives` are the exports on it: one row serves them all, and
+   * each has a folder of its own in those files (0189, small finding s).
+   */
+  exportRow?:
+    | {
+        readonly choice: string;
+        readonly onChoice: (choice: string) => void;
+        readonly archives: ReadonlyArray<ArchiveProvider>;
+      }
+    | undefined;
   /** Where each migration's copies land, once its accounts are chosen (0153 open question 5, item 4). */
   lands?: LandsProps;
   /**
@@ -3214,7 +3279,22 @@ export const ToStep: React.FC<{
       </div>
     );
   };
-  const photos = t('start.what.photos');
+  // The export's row: *Photos* for Google's alone, as it was. Apple's export
+  // holds iCloud Drive's files too, so its row says so, and so does a row
+  // that serves both (0189, small finding s).
+  const rowArchives = exportRow?.archives ?? [];
+  const applesToo = rowArchives.includes('apple-privacy');
+  const both = applesToo && rowArchives.length > 1;
+  const photos = both
+    ? t('start.to.export.both')
+    : applesToo
+      ? t('start.to.export.apple-privacy')
+      : t('start.what.photos');
+  const exportRowName = both
+    ? t('start.to.exportRow.both')
+    : applesToo
+      ? t('start.to.exportRow.apple-privacy')
+      : t('start.to.row', { type: photos.toLocaleLowerCase(locale) });
   const savedForExport = savedExportTargets(accounts.saved);
   return (
     <div className="space-y-6">
@@ -3330,7 +3410,7 @@ export const ToStep: React.FC<{
                 →
               </span>
               <select
-                aria-label={t('start.to.row', { type: photos.toLocaleLowerCase(locale) })}
+                aria-label={exportRowName}
                 value={exportRow.choice}
                 onChange={(e) => exportRow.onChoice(e.target.value)}
                 className="input min-h-[44px] w-full sm:w-auto sm:flex-1"
@@ -3353,7 +3433,17 @@ export const ToStep: React.FC<{
                 </optgroup>
               </select>
             </div>
-            <p className="mt-1 text-sm text-gray-600 sm:ml-36">{t('start.to.exportFolder', { folder: TAKEOUT_FOLDER })}</p>
+            {/* One export: where it is read from. Two: each by its name, with the folder of its own. */}
+            {rowArchives.map((archive) => (
+              <p key={archive} data-export-folder={archive} className="mt-1 text-sm text-gray-600 sm:ml-36">
+                {rowArchives.length > 1
+                  ? t('start.to.exportFolder.named', {
+                      export: ARCHIVE_PROVIDER_NAMES[archive],
+                      folder: exportFolderOf(archive),
+                    })
+                  : t('start.to.exportFolder', { folder: exportFolderOf(archive) })}
+              </p>
+            ))}
             {newAccountUnder(EXPORT_ROW, exportRow.choice)}
           </li>
         )}
@@ -3903,6 +3993,8 @@ const ExportWaits: React.FC<{
   notAdded?: string;
 }> = ({ archive, title, destination, notAdded }) => {
   const { t } = useLocale();
+  // In the words of whose export it is (workplan 0189, small finding s).
+  const says = EXPORT_WAITS[archive];
   return (
     <div data-export-waits={archive} className="rounded-lg border border-gray-200 p-4">
       {notAdded !== undefined && (
@@ -3914,10 +4006,10 @@ const ExportWaits: React.FC<{
         </div>
       )}
       <h3 className="text-sm font-medium text-gray-900">{title}</h3>
-      <p className="mt-1 text-sm text-gray-700">{t('start.check.export.waits')}</p>
+      <p className="mt-1 text-sm text-gray-700">{t(says.waits)}</p>
       <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-gray-700">
         <li>
-          {t('start.check.export.ask')}{' '}
+          {t(says.ask)}{' '}
           <a
             href={ARCHIVE_PROVIDER_ORIGINS[archive]}
             target="_blank"
@@ -3927,12 +4019,12 @@ const ExportWaits: React.FC<{
             {ARCHIVE_PROVIDER_NAMES[archive]}
           </a>
         </li>
-        <li>{t('start.check.export.put', { folder: TAKEOUT_FOLDER, destination })}</li>
+        <li>{t(says.put, { folder: exportFolderOf(archive), destination })}</li>
         <li>{t('start.check.export.start')}</li>
       </ol>
       <p className="mt-2 text-sm">
-        <Link to="/docs/archive#from-the-flow" className="text-blue-700 hover:underline">
-          {t('start.check.export.guide')} →
+        <Link to={says.guideAt} className="text-blue-700 hover:underline">
+          {t(says.guide)} →
         </Link>
       </p>
     </div>

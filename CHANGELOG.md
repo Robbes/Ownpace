@@ -23,6 +23,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   that an app is needed, which a Box administrator authorises, and which four things you then
   fill in. The export-archive guide says first how Google's photos come along: the tick box in
   *Start a migration*, what to press at Google, and where to put the export.
+- **Apple's export is asked for in Apple's words** (0189, small finding s). In *Start a
+  migration*, the tick box under Apple's tile set up a migration that waited *for the Takeout
+  export*, said to ask Google *with only Google Photos ticked*, and named the folder *Takeout*.
+  Each sentence now names whose export it is, and Apple's export has a folder of its own,
+  *Apple-export*. With both exports ticked, both were sent to one folder, where neither could
+  be read. A card's line says *Waiting for the export*.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 
