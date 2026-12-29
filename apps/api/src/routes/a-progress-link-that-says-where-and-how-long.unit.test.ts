@@ -273,10 +273,14 @@ describe('a progress link, after 0154 T8', () => {
     try {
       const body = await page(CHECKED);
       expect(body.domains[0]).toMatchObject({ stage: 'kept_in_step', itemsSynced: 80, itemsFound: 80 });
+      // So the page does not say that all of it is copied (workplan 0189 T18, e).
+      expect(body.recentOnly).toBe(true);
     } finally {
       await override(null);
     }
-    expect((await page(CHECKED)).domains[0]!.stage).toBe('ready_to_switch');
+    const everything = await page(CHECKED);
+    expect(everything.domains[0]!.stage).toBe('ready_to_switch');
+    expect(everything).not.toHaveProperty('recentOnly');
   });
 
   it('reads each data type’s own stop: paused, and nothing of whose stop it was', async () => {

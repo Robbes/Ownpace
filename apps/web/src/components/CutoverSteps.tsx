@@ -8,7 +8,8 @@
  *
  * - **its count**: *"3 to look at"*, *"Not run yet"*, *"Passed 2 days ago"*;
  * - **its state** in words beside its colour (0145 T2): *Done*, *Needs you* or
- *   *Not yet*;
+ *   *Not yet*. Deletions and moves that wait to be looked at have none, since
+ *   nothing stops for them (workplan 0189 T18, d);
  * - **one line on what the step is**, the hub's own, within 0118's budget.
  *
  * Of one migration, a step's name opens that migration's own page for it. Of
@@ -48,13 +49,15 @@ const SCREEN_OF: Readonly<Record<Step['key'], (typeof SCREENS)[number]>> = {
   finish: SCREENS.find((s) => s.path === 'finish')!,
 };
 
-const STATE_WORD: Readonly<Record<StepState, StringKey>> = {
+type SaidState = Exclude<StepState, 'toLookAt'>;
+
+const STATE_WORD: Readonly<Record<SaidState, StringKey>> = {
   done: 'person.state.done',
   needsYou: 'person.state.needsYou',
   notYet: 'person.state.notYet',
 };
 
-const STATE_TONE: Readonly<Record<StepState, string>> = {
+const STATE_TONE: Readonly<Record<SaidState, string>> = {
   done: 'bg-green-50 text-green-800',
   needsYou: 'bg-amber-100 text-amber-900',
   notYet: 'bg-gray-100 text-gray-700',
@@ -204,7 +207,7 @@ export const CutoverSteps: React.FC<{
                   <span className="font-medium text-gray-900">{name}</span>
                 )}
                 {!waiting && <span className="text-sm text-gray-700">{countWords(step)}</span>}
-                {!waiting && step.state && (
+                {!waiting && step.state && step.state !== 'toLookAt' && (
                   <span className={`text-xs font-medium rounded-full px-2 py-0.5 ${STATE_TONE[step.state]}`}>
                     {t(STATE_WORD[step.state])}
                   </span>

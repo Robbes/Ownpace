@@ -91,6 +91,7 @@ const TimeSchema: z.ZodType<ViewTime> = z.discriminatedUnion('kind', [
 /** What a migration's progress adds to its rows (0154 T8): the check that passed, and how long. */
 const extras = {
   checkPassedAt: z.string().optional(),
+  recentOnly: z.literal(true).optional().catch(undefined),
   time: TimeSchema.optional().catch(undefined),
 };
 

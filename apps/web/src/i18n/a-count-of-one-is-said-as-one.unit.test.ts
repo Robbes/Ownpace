@@ -23,8 +23,11 @@
  *  3. a finding of exactly one gets the twin, and none, two and a thousand
  *     get the sentence for many;
  *  4. the other twins exist in both languages: the tick before Start, the
- *     two lines about bands, the days a top-up pays back in, and the two
- *     lines of the format chooser.
+ *     two lines about bands, the days a top-up pays back in, the two lines
+ *     of the format chooser, and *All 412 copied*;
+ *  5. one Google file has the name of one, and so has every other kind the
+ *     screens name: *1 Google-document*, never *1 Google Documenten*. The
+ *     owner gave the first three Dutch names on 2026-12-29.
  *
  * The sentence in the report that started it has no twin: no noun follows a
  * number there now (`Report.unit.test.tsx` reads it for one and for twelve).
@@ -33,6 +36,7 @@ import { describe, it, expect } from 'vitest';
 import type { DataTypeVerification } from '@openmig/shared';
 import { STRINGS, LOCALES, type StringKey } from './strings.ts';
 import { issueSentence, ONE } from './verdict-words.ts';
+import { countedKindKey, nativeKindKey } from './native-kind-key.ts';
 
 const blanks = (text: string): string[] => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!).sort();
 
@@ -137,6 +141,8 @@ describe('a count of one is said as one (0189 T18, r)', () => {
       ['billing.ceiling.breakEven', 'billing.ceiling.breakEven.one'],
       ['settings.exportPolicy.refusedBefore.count', 'settings.exportPolicy.refusedBefore.count.one'],
       ['settings.exportPolicy.paper.refusedBefore.count', 'settings.exportPolicy.paper.refusedBefore.count.one'],
+      ['confirm.progress.allCopied', 'confirm.progress.allCopied.one'],
+      ['discovery.refusedNative.post', 'discovery.refusedNative.post.one'],
     ];
     for (const [many, one] of TWINS) {
       const twin = STRINGS[locale][one];
@@ -144,8 +150,30 @@ describe('a count of one is said as one (0189 T18, r)', () => {
       expect(twin, `${locale} ${one}`).not.toBe(STRINGS[locale][many]);
       // The twin says its one in words or as a digit, never through the blank.
       expect(blanks(twin), `${locale} ${one}`).toEqual(
-        blanks(STRINGS[locale][many]).filter((blank) => !['n', 'count', 'days'].includes(blank)),
+        blanks(STRINGS[locale][many]).filter((blank) => !['n', 'count', 'days', 'total'].includes(blank)),
       );
+    }
+  });
+
+  /** Each kind a count can name, `other` standing for one nobody has met yet: English, then Dutch. */
+  const ONE_FILE: Readonly<Record<string, readonly [en: string, nl: string]>> = {
+    document: ['Google Doc', 'Google-document'],
+    spreadsheet: ['Google Sheet', 'Google-spreadsheet'],
+    presentation: ['Google Slides presentation', 'Google-presentatie'],
+    drawing: ['Google Drawing', 'Google-tekening'],
+    paper: ['Dropbox Paper doc', 'Dropbox Paper-document'],
+    other: ['Google file', 'Google-bestand'],
+  };
+
+  it('one file of a kind has a name of its own, and none, two and more have the kind’s', () => {
+    // Every kind the dictionary names is in the table above.
+    const PREFIX = 'discovery.refusedNative.kind.';
+    const named = Object.keys(STRINGS.en).filter((key) => key.startsWith(PREFIX) && !key.endsWith('.one'));
+    expect(named.map((key) => key.slice(PREFIX.length)).sort()).toEqual(Object.keys(ONE_FILE).sort());
+    for (const [kind, [en, nl]] of Object.entries(ONE_FILE)) {
+      expect([STRINGS.en[countedKindKey(kind, 1)], STRINGS.nl[countedKindKey(kind, 1)]], kind).toEqual([en, nl]);
+      for (const n of [0, 2, 412]) expect(countedKindKey(kind, n), kind).toBe(nativeKindKey(kind));
+      for (const locale of LOCALES) expect(STRINGS[locale][nativeKindKey(kind)], kind).not.toBe(STRINGS[locale][countedKindKey(kind, 1)]);
     }
   });
 });

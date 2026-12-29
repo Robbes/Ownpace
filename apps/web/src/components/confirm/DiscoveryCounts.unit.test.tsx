@@ -529,3 +529,26 @@ describe('the numbers that came from an earlier check', () => {
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
   });
 });
+
+/** One file is said as one, in the whole sentence (workplan 0189 T18, r). */
+describe('the Google files a format leaves behind', () => {
+  const said = (refusedNative: Record<string, number>, locale: 'en' | 'nl') => {
+    window.localStorage.setItem('ownpace.locale', locale);
+    render(
+      <LocaleProvider>
+        <DiscoveryCounts domains={[record({ domain: 'file', refusedNative })]} />
+      </LocaleProvider>,
+    );
+    return screen.getByRole('note').textContent;
+  };
+  afterEach(() => window.localStorage.removeItem('ownpace.locale'));
+
+  it.each([
+    ['nl', { document: 1 }, '1 Google-document wordt niet gekopieerd met dit exportformaat. Kies er een die wel zou passen, of laat het achter.'],
+    ['nl', { document: 1, spreadsheet: 2 }, '2 Google Spreadsheets, 1 Google-document worden niet gekopieerd met dit exportformaat. Kies er een die wel zou passen, of laat ze achter.'],
+    ['en', { presentation: 1 }, "1 Google Slides presentation will not be copied with this migration's export format. Choose one that covers it, or accept leaving it behind."],
+    ['en', { document: 12 }, "12 Google Docs will not be copied with this migration's export format. Choose one that covers them, or accept leaving them behind."],
+  ] as const)('%s: %o', (locale, refused, sentence) => {
+    expect(said(refused, locale)).toBe(sentence);
+  });
+});

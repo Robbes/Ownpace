@@ -222,7 +222,7 @@ const Confirm: React.FC = () => {
               <StateChip entity="lifecycle" state={m.migrationStatus} />
             </div>
 
-            {m.migrationStatus !== 'paused' && <LiveProgress domains={m.domains} />}
+            {m.migrationStatus !== 'paused' && <LiveProgress domains={m.domains} recentOnly={m.window?.recentOnly === true} />}
 
             {m.migrationStatus === 'paused' ? (
               // Before the start, the scan IS the decision input -- prominent.

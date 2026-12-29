@@ -70,7 +70,7 @@ import {
 } from '../services/operating-service.ts';
 import { referenceIn, serverMessage } from '../services/api.ts';
 import { SendItToUs } from '../components/SendItToUs.tsx';
-import { waitingOn, whereItWaits } from '../services/needs-you.ts';
+import { countOver, toLookAt, waitingOn, whereItWaits } from '../services/needs-you.ts';
 import { checksOf } from '../services/cutover-steps.ts';
 import StateChip from '../components/StateChip.tsx';
 import { PaceLine } from '../components/PaceLine.tsx';
@@ -407,15 +407,9 @@ const Person: React.FC = () => {
   const from = names(migrations, 'sourceType', locale);
   const to = names(migrations, 'targetType', locale);
 
-  let needs: number | undefined = 0;
-  for (const m of migrations) {
-    const n = waitingOn(attention?.get(m.id), attentionQuery.isSuccess);
-    if (n === undefined) {
-      needs = undefined;
-      break;
-    }
-    needs += n;
-  }
+  const theirs = migrations.map((m) => attention?.get(m.id));
+  const needs = countOver(waitingOn, theirs, attentionQuery.isSuccess);
+  const looks = countOver(toLookAt, theirs, attentionQuery.isSuccess) ?? 0;
 
   return (
     <div className="space-y-6">
@@ -441,12 +435,18 @@ const Person: React.FC = () => {
           attentionQuery.isLoading ? null : <p className="mt-1 text-sm text-gray-600">{t('people.needsUnknown')}</p>
         ) : needs > 0 ? (
           <a
-            href={whereItWaits(migrations.map((m) => attention?.get(m.id)))}
-            className="mt-1 inline-block text-sm font-medium text-blue-700 hover:underline"
+            href={whereItWaits(theirs)}
+            className="mt-1 mr-4 inline-block text-sm font-medium text-blue-700 hover:underline"
           >
             {t('people.needsYou', { n: needs })} →
           </a>
         ) : null}
+        {/* Deletions and moves, for which nothing stops: quieter (workplan 0189 T18, d). */}
+        {looks > 0 && (
+          <a href="#before-you-switch" className="mt-1 inline-block text-sm text-gray-600 hover:underline">
+            {t('people.toLookAt', { n: looks })} →
+          </a>
+        )}
       </div>
 
       {/* A start that landed here says so, once (workplan 0189 T3). */}

@@ -122,6 +122,8 @@ const SHARED_ON_A_PERSONS_PAGE = [
   'grant.loading',
   'account.consent.notTheProvider',
   'confirm.progress.ofAbout',
+  'confirm.progress.allCopied',
+  'confirm.progress.allCopied.one',
   'confirm.progress.listedButEmpty.one',
   'confirm.progress.listedButEmpty.many',
   'people.line.leftAsIs',

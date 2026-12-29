@@ -63,7 +63,7 @@ import { useT, useFormatters, useLocale, type StringKey } from '../i18n/index.ts
 import type { Locale } from '../i18n/strings.ts';
 import { Hint } from '../components/Hint.tsx';
 import PaleBecause from '../components/PaleBecause.tsx';
-import { waitingOn, whereItWaits } from '../services/needs-you.ts';
+import { countOver, toLookAt, waitingOn, whereItWaits } from '../services/needs-you.ts';
 
 
 /** The names on one side of a person's migrations, once each, in the order met. */
@@ -251,15 +251,8 @@ const Mappings: React.FC = () => {
   const grouped = new Set(cards.flatMap((c) => c.migrations.map((m) => m.id)));
   const withNobody = allMappings.filter((m) => !grouped.has(m.id));
 
-  const needsOf = (migrations: readonly MappingListItem[]): number | undefined => {
-    let total = 0;
-    for (const m of migrations) {
-      const n = waitingOn(attentionById.get(m.id), attentionRead);
-      if (n === undefined) return undefined;
-      total += n;
-    }
-    return total;
-  };
+  const needsOf = (migrations: readonly MappingListItem[], count = waitingOn): number | undefined =>
+    countOver(count, migrations.map((m) => attentionById.get(m.id)), attentionRead);
 
   const namedPeople = people.filter((p) => !p.implicit);
   const canAddPeople = !people.some((p) => p.implicit);
@@ -512,6 +505,7 @@ const Mappings: React.FC = () => {
             // that holds them back is a sign-in that ended (workplan 0189 T2).
             const stage = leastAdvancedChip(migrations.flatMap((m) => lineChips(m, linesOf(m))));
             const needs = needsOf(migrations);
+            const looks = needsOf(migrations, toLookAt) ?? 0;
             const from = providerNames(migrations, 'sourceType', locale);
             const to = providerNames(migrations, 'targetType', locale);
             const headingId = `person-${person.id}`;
@@ -532,20 +526,31 @@ const Mappings: React.FC = () => {
                     </h2>
                     {stage && <StateChip entity="stage" state={stage} />}
                   </div>
-                  {needs === undefined ? (
-                    attentionQuery.isLoading ? null : <span className="text-sm text-gray-600">{t('people.needsUnknown')}</span>
-                  ) : needs > 0 ? (
-                    <Link
-                      to={
-                        person.implicit
-                          ? '/decisions'
-                          : `/people/${encodeURIComponent(person.id)}${whereItWaits(migrations.map((m) => attentionById.get(m.id)))}`
-                      }
-                      className="text-sm font-medium text-blue-700 hover:underline"
-                    >
-                      {t('people.needsYou', { n: needs })} →
-                    </Link>
-                  ) : null}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    {needs === undefined ? (
+                      attentionQuery.isLoading ? null : <span className="text-sm text-gray-600">{t('people.needsUnknown')}</span>
+                    ) : needs > 0 ? (
+                      <Link
+                        to={
+                          person.implicit
+                            ? '/decisions'
+                            : `/people/${encodeURIComponent(person.id)}${whereItWaits(migrations.map((m) => attentionById.get(m.id)))}`
+                        }
+                        className="text-sm font-medium text-blue-700 hover:underline"
+                      >
+                        {t('people.needsYou', { n: needs })} →
+                      </Link>
+                    ) : null}
+                    {/* Deletions and moves, for which nothing stops: quieter (workplan 0189 T18, d). */}
+                    {looks > 0 && (
+                      <Link
+                        to={person.implicit ? '/decisions' : `/people/${encodeURIComponent(person.id)}#before-you-switch`}
+                        className="text-sm text-gray-600 hover:underline"
+                      >
+                        {t('people.toLookAt', { n: looks })} →
+                      </Link>
+                    )}
+                  </div>
                 </div>
                 {from.length > 0 && to.length > 0 && (
                   <p className="mt-1 text-sm text-gray-600">{t('people.fromTo', { from: list(from), to: list(to) })}</p>

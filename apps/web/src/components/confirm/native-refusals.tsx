@@ -29,7 +29,7 @@
 import React from 'react';
 import type { DiscoveryRecord } from '@openmig/shared';
 import { useT } from '../../i18n/index.tsx';
-import { nativeKindKey } from '../../i18n/native-kind-key.ts';
+import { countedKindKey } from '../../i18n/native-kind-key.ts';
 
 /**
  * A domain count, as far as this file is concerned.
@@ -110,7 +110,7 @@ export const RefusedNativeAcknowledgement: React.FC<{
         {/* One file is said as one (workplan 0189 T18, r). */}
         {t(refusedTotal(domains) === 1 ? 'confirm.refusedAck.one' : 'confirm.refusedAck', {
           n: refusedTotal(domains),
-          kinds: kinds.map(([kind, n]) => `${n} ${t(nativeKindKey(kind))}`).join(', '),
+          kinds: kinds.map(([kind, n]) => `${n} ${t(countedKindKey(kind, n))}`).join(', '),
         })}
       </span>
     </label>

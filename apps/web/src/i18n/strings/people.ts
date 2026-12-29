@@ -93,6 +93,9 @@ export const en = {
   'people.needYou.many': '{n} need you',
   'people.fromTo': 'From {from} to {to}',
   'people.needsYou': 'Needs you: {n}',
+  // Deletions and moves, beside that number and in the menu: nothing stops for
+  // them (workplan 0189 T18, d).
+  'people.toLookAt': '{n} to look at',
   'people.needsUnknown': 'Could not count what needs you.',
   'people.implicit': 'Your migrations',
   'people.addMigration': 'Add a migration',
@@ -330,6 +333,7 @@ export const nl: Record<keyof typeof en, string> = {
   'people.needYou.many': '{n} wachten op u',
   'people.fromTo': 'Van {from} naar {to}',
   'people.needsYou': 'Wacht op u: {n}',
+  'people.toLookAt': '{n} om te bekijken',
   'people.needsUnknown': 'Het is niet gelukt te bepalen wat op u wacht.',
   'people.implicit': 'Uw migraties',
   'people.addMigration': 'Migratie toevoegen',

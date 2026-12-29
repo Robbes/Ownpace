@@ -27,8 +27,8 @@ import { formatBytes } from '../../i18n/bytes.ts';
 // copies of the same map, and a fifth domain reached only whichever was
 // remembered.
 import { DOMAIN_STRING_KEY as DOMAIN_KEY } from '../../i18n/domain-words.ts';
-import { nativeKindKey } from '../../i18n/native-kind-key.ts';
-import { refusedByKind } from './native-refusals.tsx';
+import { countedKindKey } from '../../i18n/native-kind-key.ts';
+import { refusedByKind, refusedTotal } from './native-refusals.tsx';
 
 // Moved to `i18n/bytes.ts` (2026-09-02) so the measured-volume line can share
 // it; re-exported here for the importers this file already has.
@@ -323,9 +323,11 @@ export const DiscoveryCounts: React.FC<{
 
       {refused.length > 0 && (
         <p className="mt-2 text-sm text-amber-700" role="note">
-          {refused.map(([kind, n]) => `${number(n)} ${t(nativeKindKey(kind))}`).join(', ')}{' '}
-          <strong>{t('discovery.refusedNative.strong')}</strong>{' '}
-          {t('discovery.refusedNative.post')}
+          {refused.map(([kind, n]) => `${number(n)} ${t(countedKindKey(kind, n))}`).join(', ')}{' '}
+          <strong>
+            {t(refusedTotal(domains) === 1 ? 'discovery.refusedNative.strong.one' : 'discovery.refusedNative.strong')}
+          </strong>{' '}
+          {t(refusedTotal(domains) === 1 ? 'discovery.refusedNative.post.one' : 'discovery.refusedNative.post')}
         </p>
       )}
     </div>

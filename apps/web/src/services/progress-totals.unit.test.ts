@@ -5,7 +5,7 @@
  * GB"*. Each case is one sentence of the plan.
  */
 import { describe, it, expect } from 'vitest';
-import { barWidth, bytesOfAbout, progressTotals, wholePercent } from './progress-totals.ts';
+import { allCopied, barWidth, bytesOfAbout, copiedSize, progressTotals, wholePercent } from './progress-totals.ts';
 
 const GB = 1024 ** 3;
 const MB = 1024 ** 2;
@@ -142,5 +142,44 @@ describe('the bytes, as one quantity', () => {
     expect(bytesOfAbout({ itemsSynced: 612, bytesFound: 4 * MB }, 'en')).toBeNull();
     // Nothing found and nothing arrived: *"0 of ~0 B"* says nothing.
     expect(bytesOfAbout({ itemsSynced: 0, bytesTransferred: 0, bytesFound: 0 }, 'en')).toBeNull();
+  });
+});
+
+/** *412 of ~412* said *about* beside two equal numbers (workplan 0189 T18, small finding e). */
+describe('all of it copied', () => {
+  const row = { domain: 'email', itemsSynced: 412, itemsFound: 412, lastSyncedAt: '2026-12-29T09:00:00.000Z' } as const;
+
+  it('is said once a first full pass is in, and the copies are as many as were found, or more', () => {
+    expect(allCopied(row)).toBe(true);
+    expect(allCopied({ ...row, itemsSynced: 430 })).toBe(true);
+  });
+
+  it('is not said before that pass, however equal the numbers are', () => {
+    expect(allCopied({ ...row, lastSyncedAt: undefined })).toBe(false);
+  });
+
+  it('is not said while something is missing, was left as it was, or failed', () => {
+    expect(allCopied({ ...row, itemsSynced: 411 })).toBe(false);
+    expect(allCopied({ ...row, itemsAdopted: 3 })).toBe(false);
+    // The total grew with what arrived, so the numbers are equal with one still missing.
+    expect(allCopied({ ...row, itemsSynced: 430, itemsFailed: 1 })).toBe(false);
+  });
+
+  it('is not said where nobody counted, or where nothing was found', () => {
+    expect(allCopied({ ...row, itemsFound: undefined })).toBe(false);
+    expect(allCopied({ ...row, itemsSynced: 0, itemsFound: 0 })).toBe(false);
+  });
+
+  it('is not said of only the last 90 days, except of a data type that is copied whole', () => {
+    expect(allCopied(row, true)).toBe(false);
+    expect(allCopied({ ...row, domain: 'contact' }, true)).toBe(true);
+  });
+
+  it('has a size of its own, where both sides were measured', () => {
+    const files = { itemsSynced: 120, itemsFound: 120, bytesFound: 3.3 * GB, bytesTransferred: 3.4 * GB };
+    expect(copiedSize(files, 'en')).toBe('3.4 GB');
+    expect(copiedSize(files, 'nl')).toBe('3,4 GB');
+    expect(copiedSize({ ...files, bytesFound: undefined }, 'en')).toBeNull();
+    expect(copiedSize({ ...files, bytesTransferred: 0 }, 'en')).toBeNull();
   });
 });

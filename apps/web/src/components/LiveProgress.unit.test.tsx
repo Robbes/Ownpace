@@ -437,6 +437,22 @@ describe('of about how many', () => {
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('100');
   });
 
+  /** Workplan 0189 T18, small finding e. */
+  it('says all of it is copied once a first full pass is in, with its size, and the bar says the same', () => {
+    const all = mail({ itemsSynced: 19_250, lastSyncedAt: '2026-12-29T09:00:00.000Z', bytesTransferred: 3.4 * GB, bytesFound: 3.4 * GB });
+    const { rerender } = render(<LiveProgress domains={[all]} />);
+    expect(screen.getByText('All 19,250 copied · 3.4 GB')).toBeTruthy();
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe('All 19,250 copied');
+    // Of only the last 90 days it is not all, and neither is it with one that failed.
+    rerender(<LiveProgress domains={[all]} recentOnly />);
+    expect(screen.getByText('19,250 of ~19,250 · 3.4 of ~3.4 GB')).toBeTruthy();
+    rerender(<LiveProgress domains={[{ ...all, itemsFailed: 1 }]} />);
+    expect(screen.getByText('19,250 of ~19,250 · 3.4 of ~3.4 GB')).toBeTruthy();
+    // One is said as one.
+    rerender(<LiveProgress domains={[mail({ itemsSynced: 1, itemsFound: 1, lastSyncedAt: '2026-12-29T09:00:00.000Z' })]} />);
+    expect(screen.getByText('1 copied')).toBeTruthy();
+  });
+
   it('draws what was left as it was after the copies, in the same bar', () => {
     render(<LiveProgress domains={[row({ domain: 'contact', state: 'completed', itemsSynced: 210, itemsFailed: 0, itemsAdopted: 402, itemsFound: 612 })]} />);
     const parts = screen.getByRole('progressbar').children;

@@ -19,7 +19,8 @@
  * | Not started      | nothing: the stage says it |
  *
  * The count is T2's (`progress-totals.ts`): *of ~* a total discovery found,
- * *total not known* where it found none, never *of 0*. Files lead with their
+ * *total not known* where it found none, never *of 0*. Once a first full pass is
+ * in and all of it is copied, *All 19,250 copied* (workplan 0189 T18, e). Files lead with their
  * bytes when both sides were measured, *12.4 of ~38 GB*, as the drawing
  * has them (`wf-migrations-page.svg`): for files the bytes are the measure a
  * person knows. T3's time left joins the sentence when it is built.
@@ -46,7 +47,7 @@ import {
   type Stage,
 } from '@openmig/shared';
 import type { Locale } from '../i18n/strings.ts';
-import { bytesOfAbout, progressTotals } from './progress-totals.ts';
+import { allCopied, bytesOfAbout, copiedSize, progressTotals } from './progress-totals.ts';
 
 /** What a line's sentence reads of a row: its counts and its last pass. */
 export type LineRow = Pick<
@@ -55,6 +56,7 @@ export type LineRow = Pick<
   | 'itemsSynced'
   | 'itemsFound'
   | 'itemsAdopted'
+  | 'itemsFailed'
   | 'bytesTransferred'
   | 'bytesFound'
   | 'lastSyncedAt'
@@ -70,6 +72,8 @@ export type LineRow = Pick<
 export interface SentenceFacts {
   readonly row: LineRow | undefined;
   readonly check: CheckFacts;
+  /** It copies only the last 90 days: not switched over before *Copy everything* (workplan 0170, D8). */
+  readonly recentOnly?: boolean;
 }
 
 /** What one line is read from. */
@@ -82,8 +86,6 @@ export interface LineFacts extends SentenceFacts {
   readonly check: CheckFacts;
   /** The failures that block Finish, or undefined when they could not be counted. */
   readonly failuresWaiting: number | undefined;
-  /** It copies only the last 90 days: not switched over before *Copy everything* (workplan 0170, D8). */
-  readonly recentOnly?: boolean;
 }
 
 /** A data type's stage, from its own facts. */
@@ -144,6 +146,10 @@ export function leastAdvancedChip(chips: readonly (ChipStage | undefined)[]): Ch
 export type LinePart =
   | { readonly kind: 'ofAbout'; readonly done: number; readonly total: number }
   | { readonly kind: 'bytesOfAbout'; readonly done: string; readonly total: string }
+  /** Everything found is copied, and a first full pass is in (workplan 0189 T18, e). */
+  | { readonly kind: 'allCopied'; readonly total: number }
+  /** The size of it, for files, which lead with their bytes until then. */
+  | { readonly kind: 'copiedSize'; readonly size: string }
   | { readonly kind: 'totalNotKnown'; readonly done: number }
   | { readonly kind: 'noneFound' }
   /** Calendars found and no event read from them: said in amber, never as *none found* (`listedButEmpty`). */
@@ -155,9 +161,10 @@ export type LinePart =
   | { readonly kind: 'checkPassed'; readonly at: string };
 
 /** How far it is: the bytes for files when both sides were measured, the items otherwise. */
-function countPart(row: LineRow | undefined, locale: Locale): LinePart | undefined {
+function countPart(row: LineRow | undefined, locale: Locale, recentOnly: boolean): LinePart | undefined {
   if (!row) return undefined;
   if (row.listedButEmpty !== undefined) return { kind: 'listedButEmpty', count: row.listedButEmpty };
+  if (allCopied(row, recentOnly)) return { kind: 'allCopied', total: row.itemsSynced };
   if (row.domain === 'file') {
     const bytes = bytesOfAbout(row, locale);
     if (bytes) return { kind: 'bytesOfAbout', done: bytes.done, total: bytes.total };
@@ -170,7 +177,9 @@ function countPart(row: LineRow | undefined, locale: Locale): LinePart | undefin
 
 /** The sentence's parts for a data type at `stage`, most important first. */
 export function lineParts(stage: Stage | undefined, f: SentenceFacts, locale: Locale): LinePart[] {
-  const count = countPart(f.row, locale);
+  const count = countPart(f.row, locale, f.recentOnly === true);
+  const size = count?.kind === 'allCopied' && f.row?.domain === 'file' ? copiedSize(f.row, locale) : null;
+  const sized: LinePart | undefined = size !== null ? { kind: 'copiedSize', size } : undefined;
   // What the count leaves out but the new system holds: without it, contacts
   // kept in step read *210 of ~612*, a third done, while the other 402
   // were already there (0124 T2).
@@ -185,16 +194,16 @@ export function lineParts(stage: Stage | undefined, f: SentenceFacts, locale: Lo
   const parts: (LinePart | undefined)[] = (() => {
     switch (stage) {
       case 'copying':
-        return [count, left, lastActive];
+        return [count, sized, left, lastActive];
       case 'switching':
       case 'done':
-        return [count, left];
+        return [count, sized, left];
       case 'kept_in_step':
       case 'failed':
       case 'paused':
-        return [count, left, lastPass];
+        return [count, sized, left, lastPass];
       case 'ready_to_switch':
-        return f.check.state === 'passed' ? [{ kind: 'checkPassed', at: f.check.at }] : [count, left];
+        return f.check.state === 'passed' ? [{ kind: 'checkPassed', at: f.check.at }] : [count, sized, left];
       default:
         return [];
     }

@@ -33,7 +33,7 @@ import SiteMark from './SiteMark.tsx';
 import { fetchReportingAvailable } from '../services/problem-report-service.ts';
 import { fetchAttention } from '../services/operating-service.ts';
 import { fetchWhoWritesOverview } from '../services/correspondent-service.ts';
-import { needsYouTotal } from '../services/needs-you.ts';
+import { countOver, needsYouTotal, toLookAt } from '../services/needs-you.ts';
 import OrganisationClosedBanner from './OrganisationClosedBanner.tsx';
 import OrganisationHeldBanner from './OrganisationHeldBanner.tsx';
 import PlatformPauseBanner from './PlatformPauseBanner.tsx';
@@ -333,6 +333,9 @@ const Layout: React.FC = () => {
    * agree. A read that failed, or a queue it could not look in, shows `?` and
    * says it could not count: a menu with no number would read as nothing
    * waiting (hard rule 9). Nothing is shown while it loads, or at nought.
+   *
+   * Deletions and moves are not in it: nothing stops for them. They are said
+   * under the entry's name, in small grey words (workplan 0189 T18, d).
    */
   const attention = useQuery({ queryKey: ['attention'], queryFn: fetchAttention, enabled: member });
   const needsYouBadge = ((): { text: string; description: string } | undefined => {
@@ -345,6 +348,8 @@ const Layout: React.FC = () => {
       description: total === 1 ? t('nav.needsYou.count.one') : t('nav.needsYou.count.many', { n: total }),
     };
   })();
+
+  const looks = member && attention.isSuccess ? (countOver(toLookAt, attention.data.mappings, true) ?? 0) : 0;
 
   /**
    * THE MENU A MEMBER READS (0153 T3 (c), T6 (b); the owner's D7, 2026-09-28):
@@ -595,16 +600,18 @@ const Layout: React.FC = () => {
               // Beside the link, not in it: the link's name stays the page's
               // name, and the count is its description.
               const badge = member && item.href === '/decisions' ? needsYouBadge : undefined;
+              const rest = member && item.href === '/decisions' && looks > 0 ? t('people.toLookAt', { n: looks }) : undefined;
+              const describedBy = [badge && 'nav-needs-you-count', rest && 'nav-needs-you-rest'].filter(Boolean).join(' ');
               return (
                 <div key={item.href} className="relative">
                   <Link
                     to={item.href}
                     lang={item.lang}
                     onClick={() => followLink(item.href)}
-                    aria-describedby={badge ? 'nav-needs-you-count' : undefined}
+                    aria-describedby={describedBy || undefined}
                     className={`flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-colors ${
                       badge ? 'pr-14 ' : ''
-                    }${isActive ? 'bg-blue-50 text-blue-700' : 'text-gray-700 hover:bg-gray-100'}`}
+                    }${rest ? 'pb-7 ' : ''}${isActive ? 'bg-blue-50 text-blue-700' : 'text-gray-700 hover:bg-gray-100'}`}
                   >
                     <item.icon className="w-5 h-5 mr-3" />
                     {item.name}
@@ -616,6 +623,15 @@ const Layout: React.FC = () => {
                     >
                       <span aria-hidden="true">{badge.text}</span>
                       <span className="sr-only">{badge.description}</span>
+                    </span>
+                  )}
+                  {/* On the link's own ground, so a press on the words opens the page. */}
+                  {rest && (
+                    <span
+                      id="nav-needs-you-rest"
+                      className="pointer-events-none absolute left-12 bottom-2 text-xs text-gray-600"
+                    >
+                      {rest}
                     </span>
                   )}
                 </div>

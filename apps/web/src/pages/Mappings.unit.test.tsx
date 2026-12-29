@@ -342,12 +342,27 @@ describe('Migrations — one card per person (0153 T3)', () => {
 
     renderMappings();
 
-    const count = await screen.findByRole('link', { name: 'Needs you: 3 →' });
+    const count = await screen.findByRole('link', { name: 'Needs you: 2 →' });
+    // Nothing stops for a deletion, so it stands beside the number (workplan 0189 T18, d).
+    expect(screen.getByRole('link', { name: '1 to look at →' })).toHaveAttribute('href', '/people/p-anna#before-you-switch');
     // To the person's own page, where their steps are (0153 T5).
     expect(count).toHaveAttribute('href', '/people/p-anna#before-you-switch');
     expect(screen.getByRole('link', { name: 'Anna' })).toHaveAttribute('href', '/people/p-anna');
     expect(screen.getByText(/1 person/)).toBeInTheDocument();
     expect(screen.getByText(/1 needs you/)).toBeInTheDocument();
+  });
+
+  it('says deletions and moves alone beside the name, and counts nobody as needing the person (0189 T18, d)', async () => {
+    listMock.mockResolvedValue([MAIL, FILES]);
+    peopleMock.mockResolvedValue({ people: [ANNA], unassigned: [] });
+    attentionMock.mockResolvedValue({
+      mappings: [quiet('m-mail', { movesWaiting: 2 }), quiet('m-files', { deletionsWaiting: 1 })],
+    });
+
+    renderMappings();
+
+    expect(await screen.findByRole('link', { name: '3 to look at →' })).toBeInTheDocument();
+    expect(screen.queryByText(/needs? you/i)).not.toBeInTheDocument();
   });
 
   it("counts a grace period nobody chose, and not the organisation's decisions, which are nobody's card", async () => {
@@ -356,7 +371,7 @@ describe('Migrations — one card per person (0153 T3)', () => {
     attentionMock.mockResolvedValue({
       mappings: [
         quiet('m-mail', { pendingDecisions: 4, graceEnded: ['email'] }),
-        quiet('m-files', { movesWaiting: 1, readyForCutover: true }),
+        quiet('m-files', { failuresWaiting: 1, readyForCutover: true }),
       ],
     });
 
@@ -375,8 +390,10 @@ describe('Migrations — one card per person (0153 T3)', () => {
 
     renderMappings();
 
-    const count = await screen.findByRole('link', { name: 'Needs you: 2 →' });
+    const count = await screen.findByRole('link', { name: 'Needs you: 1 →' });
     expect(count).toHaveAttribute('href', '/people/p-anna#migrations');
+    // The move is where the steps are, whatever stopped.
+    expect(screen.getByRole('link', { name: '1 to look at →' })).toHaveAttribute('href', '/people/p-anna#before-you-switch');
   });
 
   it('says it could not count, never zero, when what needs the person cannot be read', async () => {

@@ -214,7 +214,7 @@ const MAIN_OUTLINED =
  * worked out none, reads as it always has. On a person's page each part says
  * a person's words (D14).
  */
-const DomainRow: React.FC<{ row: ViewRow; checkPassedAt?: string }> = ({ row, checkPassedAt }) => {
+const DomainRow: React.FC<{ row: ViewRow; checkPassedAt?: string; recentOnly?: true }> = ({ row, checkPassedAt, recentOnly }) => {
   const t = useT();
   const { dateTime } = useFormatters();
   const sentenceOf = useLineSentence();
@@ -234,6 +234,7 @@ const DomainRow: React.FC<{ row: ViewRow; checkPassedAt?: string }> = ({ row, ch
     ? sentenceOf(row.stage, {
         row,
         check: checkPassedAt ? { state: 'passed', at: checkPassedAt } : { state: 'not_run' },
+        ...(recentOnly ? { recentOnly } : {}),
       })
     : undefined;
   // When, once: not where the line already says it, and not where the stage
@@ -732,6 +733,7 @@ const PersonMigration: React.FC<{ migration: PersonViewMigration; grant: PageGra
               key={row.domain}
               row={row}
               {...(migration.checkPassedAt ? { checkPassedAt: migration.checkPassedAt } : {})}
+              {...(migration.recentOnly ? { recentOnly: true as const } : {})}
             />
           ))}
         </ul>
@@ -1204,6 +1206,7 @@ const ViewPage: React.FC<{
                       key={row.domain}
                       row={row}
                       {...(one.checkPassedAt ? { checkPassedAt: one.checkPassedAt } : {})}
+                      {...(one.recentOnly ? { recentOnly: true as const } : {})}
                     />
                   ))}
                 </ul>

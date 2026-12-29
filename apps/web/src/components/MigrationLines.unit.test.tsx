@@ -16,7 +16,7 @@
  * amber where it said *Failed*, and the migration says once what happened and
  * where it is mended. A line still copying says when a pass last touched it.
  */
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -81,6 +81,27 @@ describe('a migration’s lines, in Dutch', () => {
     expect(screen.getByText('Wordt bijgehouden')).toBeInTheDocument();
     expect(screen.getByText('18.234 van ~19.000 · laatste ronde 2 minuten geleden')).toBeInTheDocument();
     expect(screen.getByText('1.204 gekopieerd · totaal niet bekend')).toBeInTheDocument();
+  });
+
+  /** Workplan 0189 T18, small finding e. */
+  it('says all of it is copied once a first full pass is in, and one as one', () => {
+    const lines = progress({ state: 'not_run' });
+    const having = (n: number): LinesProgress => ({
+      ...lines,
+      report: { ...lines.report, domains: lines.report.domains.map((d) => (d.lastSyncedAt ? { ...d, itemsSynced: n, itemsFound: n } : d)) },
+    });
+    inDutch(having(19_250));
+    expect(screen.getByText('Alle 19.250 gekopieerd · laatste ronde 2 minuten geleden')).toBeInTheDocument();
+    cleanup();
+    inDutch(having(1));
+    expect(screen.getByText('1 gekopieerd · laatste ronde 2 minuten geleden')).toBeInTheDocument();
+    cleanup();
+    // Not while one failed, and the page keeps that count when it reads the answer.
+    const failed = having(19_250);
+    const report = { ...failed.report, domains: failed.report.domains.map((d) => ({ ...d, itemsFailed: 1 })) };
+    expect(ProgressReportSchema.parse({ mappings: [report] }).mappings[0]).toEqual(report);
+    inDutch({ ...failed, report });
+    expect(screen.getByText('19.250 van ~19.250 · laatste ronde 2 minuten geleden')).toBeInTheDocument();
   });
 
   it('says when the check passed, in Dutch word order', () => {

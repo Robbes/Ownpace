@@ -144,6 +144,8 @@ export interface MigrationView {
   readonly from?: string;
   /** See `ViewProgressExtras.checkPassedAt`. */
   readonly checkPassedAt?: string;
+  /** See `ViewProgressExtras.recentOnly`. */
+  readonly recentOnly?: true;
   /** See `ViewProgressExtras.time`. */
   readonly time?: ViewTime;
   /** When the link stops working. Somebody who bookmarked it is owed the date. */
@@ -305,6 +307,11 @@ export interface ViewProgressExtras {
    * which stays *Kept in step* until the check opens the way.
    */
   readonly checkPassedAt?: string;
+  /**
+   * It copies only the last 90 days (workplan 0170), so the page never says
+   * that all of a data type is copied. Absent for every other migration.
+   */
+  readonly recentOnly?: true;
   /** How long; absent where nothing should be said (`viewTimeOf`). */
   readonly time?: ViewTime;
 }
@@ -474,6 +481,8 @@ export interface PersonViewMigration {
   readonly domains: readonly ViewDomainRow[];
   /** See `ViewProgressExtras.checkPassedAt`. */
   readonly checkPassedAt?: string;
+  /** See `ViewProgressExtras.recentOnly`. */
+  readonly recentOnly?: true;
   /** See `ViewProgressExtras.time`. */
   readonly time?: ViewTime;
   /** The `ref` of the account it reads, or null when it reads none through a link. */

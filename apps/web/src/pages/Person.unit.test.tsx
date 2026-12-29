@@ -220,8 +220,10 @@ describe("a person's page (0153 T5)", () => {
     expect(screen.getByText('From Google and Dropbox to Soverin and Nextcloud')).toBeInTheDocument();
     // One stage: the least advanced of the two.
     expect(screen.getAllByText('Copying').length).toBeGreaterThan(0);
-    const needs = await screen.findByRole('link', { name: 'Needs you: 3 →' });
+    const needs = await screen.findByRole('link', { name: 'Needs you: 1 →' });
     expect(needs).toHaveAttribute('href', '#before-you-switch');
+    // Two deletions, for which nothing stops: beside it, and not in it (workplan 0189 T18, d).
+    expect(screen.getByRole('link', { name: '2 to look at →' })).toHaveAttribute('href', '#before-you-switch');
     expect(screen.getByRole('link', { name: '← Migrations' })).toHaveAttribute('href', '/mappings');
   });
 
@@ -231,7 +233,8 @@ describe("a person's page (0153 T5)", () => {
     });
     renderAt();
     await answered();
-    expect(await screen.findByRole('link', { name: 'Needs you: 2 →' })).toHaveAttribute('href', '#migrations');
+    expect(await screen.findByRole('link', { name: 'Needs you: 1 →' })).toHaveAttribute('href', '#migrations');
+    expect(screen.getByRole('link', { name: '1 to look at →' })).toHaveAttribute('href', '#before-you-switch');
     // The link's own end: the section with each migration's lines.
     const section = document.getElementById('migrations');
     expect(within(section!).getByText('Anna mail')).toBeInTheDocument();
@@ -262,10 +265,12 @@ describe("a person's page (0153 T5)", () => {
     expect(keys).toEqual(['deletions', 'moves', 'failures', 'sharing', 'check', 'confirmed', 'finish']);
 
     expect(step('deletions').textContent).toContain('2 to look at');
-    expect(step('deletions').textContent).toContain('Needs you');
+    // Its count says it, and no state beside it: nothing stops for a deletion (workplan 0189 T18, d).
+    expect(step('deletions').textContent).not.toMatch(/Needs you|Done|Not yet/);
     expect(step('moves').textContent).toContain('None');
     expect(step('moves').textContent).toContain('Done');
     expect(step('failures').textContent).toContain('1 could not be copied');
+    expect(step('failures').textContent).toContain('Needs you');
     // Sharing is worked after finishing.
     expect(step('sharing').textContent).toContain('5 to go through');
     expect(step('sharing').textContent).toContain('Not yet');
@@ -1130,7 +1135,7 @@ describe('a person’s lines say where each data type is (0154 T1 (b))', () => {
 
       await screen.findByRole('heading', { level: 1, name: 'Your migrations' });
       await vi.waitFor(() => expect(line('mail', 'email').getAttribute('data-stage')).toBe('kept_in_step'));
-      expect(within(line('mail', 'email')).getByText('412 of ~412 · last pass 1 hour ago')).toBeInTheDocument();
+      expect(within(line('mail', 'email')).getByText('All 412 copied · last pass 1 hour ago')).toBeInTheDocument();
     });
   });
 });

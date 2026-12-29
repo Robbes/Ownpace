@@ -3547,7 +3547,8 @@ paths:
         (d)): for each migration of the organisation, each data type it copies
         with the facts its stage is read from (`state`, `phase`, `stopped`),
         its counts against what discovery found (`itemsFound`, `bytesFound`,
-        absent when discovery could not count), and the migration's `check`.
+        absent when discovery could not count), how many could not be copied
+        (`itemsFailed`, absent when none), and the migration's `check`.
         `lastActiveAt` is when a pass last began or ended the data type, or
         last recorded an item of it, whichever is later.
 
@@ -5520,6 +5521,7 @@ paths:
                         type: string
                         format: date-time
                         description: When the check passed (workplan 0154 T8); absent unless it passed.
+                      recentOnly: { type: boolean, enum: [true], description: It copies only the last 90 days; absent for every other migration. }
                       time: { $ref: '#/components/schemas/ProgressTime' }
                       grant:
                         description: |
@@ -13016,6 +13018,7 @@ components:
                     itemsSynced: { type: integer }
                     itemsFound: { type: integer }
                     itemsAdopted: { type: integer }
+                    itemsFailed: { type: integer, description: Items that could not be copied; absent when none. }
                     bytesTransferred: { type: integer }
                     bytesFound: { type: integer }
                     lastSyncedAt: { type: string, format: date-time }
@@ -13075,6 +13078,7 @@ components:
                 type: string
                 format: date-time
                 description: When the check passed (workplan 0154 T8); absent unless it passed.
+              recentOnly: { type: boolean, enum: [true], description: It copies only the last 90 days; absent for every other migration. }
               time: { $ref: '#/components/schemas/ProgressTime' }
               account: { type: string, nullable: true, description: "The ref of the Google account it reads; null when it reads none through a link." }
               stopped:

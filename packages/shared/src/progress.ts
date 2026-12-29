@@ -49,6 +49,8 @@ export interface DomainProgress {
   readonly itemsFound?: number;
   /** Left as they were (0124 T2); absent when nobody counted. */
   readonly itemsAdopted?: number;
+  /** Items that could not be copied, waiting or tried again. Absent when none did. */
+  readonly itemsFailed?: number;
   readonly bytesTransferred: number;
   readonly bytesFound?: number;
   /** When a pass over it last completed. */
@@ -152,6 +154,7 @@ export function domainProgressOf(row: DomainStatusReport, path: PhaseFacts): Dom
     itemsSynced: row.itemsSynced,
     ...(row.itemsFound !== undefined ? { itemsFound: row.itemsFound } : {}),
     ...(row.itemsAdopted !== undefined ? { itemsAdopted: row.itemsAdopted } : {}),
+    ...(row.itemsFailed > 0 ? { itemsFailed: row.itemsFailed } : {}),
     bytesTransferred: row.bytesTransferred,
     ...(row.bytesFound !== undefined ? { bytesFound: row.bytesFound } : {}),
     ...(row.lastSyncedAt !== undefined ? { lastSyncedAt: row.lastSyncedAt } : {}),

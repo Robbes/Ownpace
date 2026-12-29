@@ -689,6 +689,19 @@ describe('stage, totals and time, as the owner’s pages say them (0154 T8)', ()
     expect(within(mail).queryByText('4211 copied')).not.toBeInTheDocument();
   });
 
+  /** Workplan 0189 T18, small finding e. */
+  it('says all of it is copied once a first full pass is in, and not of only the last 90 days', async () => {
+    const all = { ...kept, itemsFound: 4211 };
+    readMock.mockResolvedValue(payload({ domains: [all] }));
+    const { unmount } = renderPage();
+    expect(await screen.findByText(/^All 4,211 copied · last copied /)).toBeInTheDocument();
+    unmount();
+
+    readMock.mockResolvedValue(payload({ domains: [all], recentOnly: true }));
+    renderPage();
+    expect(await screen.findByText(/^4,211 of ~4,211 · last copied /)).toBeInTheDocument();
+  });
+
   it('keeps its own *last worked* where the line does not say when, as while copying', async () => {
     readMock.mockResolvedValue(
       payload({ domains: [row({ stage: 'copying', itemsFound: 5000, lastActiveAt: YESTERDAY })] }),

@@ -33,6 +33,7 @@ const DomainProgressSchema = z.object({
   itemsSynced: z.number(),
   itemsFound: z.number().optional(),
   itemsAdopted: z.number().optional(),
+  itemsFailed: z.number().optional(),
   bytesTransferred: z.number(),
   bytesFound: z.number().optional(),
   lastSyncedAt: z.string().optional(),

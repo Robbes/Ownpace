@@ -26,8 +26,14 @@
  *   count of copies with no size recorded for any of them, and the row says
  *   nothing about bytes rather than *"0 of ~3.4 GB"*.
  *
+ * - **All of it, once a first full pass is in** (workplan 0189 T18, small
+ *   finding e; the owner, 2026-12-29). *"412 of ~412"* said *about* beside two
+ *   equal numbers, so from then on the row says *"All 412 copied"*. See
+ *   `allCopied` for when.
+ *
  * Pure, so a test can hold every rule; the strip draws what this returns.
  */
+import { isWindowedDomain, type DiscoveryDomain } from '@openmig/shared';
 import type { Locale } from '../i18n/strings.ts';
 
 /** What a row carries that the totals read. `DomainStatusReport` satisfies it. */
@@ -60,6 +66,31 @@ export function progressTotals(row: TotalsFacts): ProgressTotals {
   const total = Math.max(row.itemsFound, row.itemsSynced + left);
   if (total === 0) return { kind: 'noneFound' };
   return { kind: 'ofAbout', total, copiedShare: row.itemsSynced / total, leftShare: left / total };
+}
+
+/** What `allCopied` reads of a row, beside its counts. */
+export interface AllCopiedFacts extends TotalsFacts {
+  readonly domain: DiscoveryDomain;
+  readonly itemsFailed?: number;
+  /** When a pass over it last completed. Empty again after *Copy everything*, until the older items are in. */
+  readonly lastSyncedAt?: string;
+}
+
+/**
+ * Whether the row may say *All 412 copied*: a first full pass is in, and the
+ * copies are as many as the total.
+ *
+ * `lastSyncedAt` is that pass. A migration of only the last 90 days completes
+ * passes over those days alone, so for the data types a window applies to none
+ * of them is a full one. And never while an item failed: the total is only what
+ * was found once, or more where more arrived, so the two can be equal with one
+ * still missing.
+ */
+export function allCopied(row: AllCopiedFacts, recentOnly = false): boolean {
+  if (!row.lastSyncedAt || (row.itemsFailed ?? 0) > 0) return false;
+  if (recentOnly && isWindowedDomain(row.domain)) return false;
+  const totals = progressTotals(row);
+  return totals.kind === 'ofAbout' && row.itemsSynced === totals.total;
 }
 
 /**
@@ -139,4 +170,11 @@ export function bytesOfAbout(row: TotalsFacts, locale: Locale): BytesOfAbout | n
     done: fitsTheUnit ? inUnit(row.bytesTransferred, u, locale) : `${inUnit(row.bytesTransferred, own, locale)} ${UNITS[own]}`,
     total: totalText,
   };
+}
+
+/** The size of what was copied, *"3.4 GB"*, for a row that says all of it is. Nothing where `bytesOfAbout` says nothing. */
+export function copiedSize(row: TotalsFacts, locale: Locale): string | null {
+  if (!row.bytesTransferred || bytesOfAbout(row, locale) === null) return null;
+  const u = unitOf(row.bytesTransferred);
+  return `${inUnit(row.bytesTransferred, u, locale)} ${UNITS[u]}`;
 }

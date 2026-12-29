@@ -48,7 +48,7 @@ import { DOMAIN_STRING_KEY } from '../i18n/domain-words.ts';
 import PausedBecause from './PausedBecause.tsx';
 import { Hint } from './Hint.tsx';
 import { SendItToUs } from './SendItToUs.tsx';
-import { barWidth, bytesOfAbout, progressTotals, wholePercent } from '../services/progress-totals.ts';
+import { allCopied, barWidth, bytesOfAbout, copiedSize, progressTotals, wholePercent } from '../services/progress-totals.ts';
 
 export const DOMAIN_KEY = DOMAIN_STRING_KEY satisfies Record<
   DomainStatusReport['domain'],
@@ -138,7 +138,9 @@ const LiveProgress: React.FC<{
    * alone chooses the sentence.
    */
   targetKind?: string;
-}> = ({ domains, stages, headingLevel = 4, targetKind }) => {
+  /** It copies only the last 90 days, so no pass over them is a full one (`allCopied`). */
+  recentOnly?: boolean;
+}> = ({ domains, stages, headingLevel = 4, targetKind, recentOnly = false }) => {
   const t = useT();
   const { locale } = useLocale();
   const { relativeToNow } = useFormatters();
@@ -162,17 +164,26 @@ const LiveProgress: React.FC<{
           // CALENDARS FOUND, NO EVENT READ (2026-11-24): never *none found
           // to copy* in green, which is what a source with nothing in it says.
           const emptyCalendars = listedButEmpty(d);
+          // ALL OF IT, once a first full pass is in (workplan 0189 T18, e).
+          const all = allCopied(d, recentOnly);
           const count =
             emptyCalendars !== undefined
               ? emptyCalendars === 1
                 ? t('confirm.progress.listedButEmpty.one')
                 : t('confirm.progress.listedButEmpty.many', { count: formatNumber(emptyCalendars, locale) })
+              : all
+              ? d.itemsSynced === 1
+                ? t('confirm.progress.allCopied.one')
+                : t('confirm.progress.allCopied', { total: done })
               : totals.kind === 'ofAbout'
               ? t('confirm.progress.ofAbout', { done, total: formatNumber(totals.total, locale) })
               : totals.kind === 'noneFound'
                 ? t('confirm.progress.noneFound')
                 : t('confirm.progress.totalNotKnown', { done });
-          const bytes = bytesOfAbout(d, locale);
+          const about = bytesOfAbout(d, locale);
+          const bytes = all
+            ? copiedSize(d, locale)
+            : about && t('confirm.progress.ofAbout', { done: about.done, total: about.total });
           const rest: { key: string; className: string; text: string }[] = [];
           if (d.itemsFailed > 0) {
             rest.push({
@@ -233,7 +244,7 @@ const LiveProgress: React.FC<{
                 {bytes && (
                   <>
                     {' · '}
-                    {t('confirm.progress.ofAbout', { done: bytes.done, total: bytes.total })}
+                    {bytes}
                   </>
                 )}
               </span>

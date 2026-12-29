@@ -217,6 +217,7 @@ export async function migrationProgress(
     ),
     ...(source ? { from: source.kind } : {}),
     ...(check.state === 'passed' ? { checkPassedAt: check.at } : {}),
+    ...(recentOnly ? { recentOnly: true as const } : {}),
     ...(time ? { time } : {}),
   };
 }
@@ -434,6 +435,7 @@ export async function readPersonView(
       started: progress.started,
       domains: progress.domains,
       ...(progress.checkPassedAt ? { checkPassedAt: progress.checkPassedAt } : {}),
+      ...(progress.recentOnly ? { recentOnly: true as const } : {}),
       ...(progress.time ? { time: progress.time } : {}),
       account: refFor(m.mappingId),
       ...(m.withdrawnAt ? { stopped: { at: m.withdrawnAt.toISOString(), ...stopped.get(m.mappingId) } } : {}),

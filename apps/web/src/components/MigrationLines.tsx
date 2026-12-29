@@ -152,6 +152,12 @@ export function useLineSentence(): (stage: Stage | undefined, facts: SentenceFac
         });
       case 'bytesOfAbout':
         return t('confirm.progress.ofAbout', { done: part.done, total: part.total });
+      case 'allCopied':
+        return part.total === 1
+          ? t('confirm.progress.allCopied.one')
+          : t('confirm.progress.allCopied', { total: formatNumber(part.total, locale) });
+      case 'copiedSize':
+        return part.size;
       case 'totalNotKnown':
         return t(personsPage ? 'view.person.line.totalNotKnown' : 'confirm.progress.totalNotKnown', {
           done: formatNumber(part.done, locale),

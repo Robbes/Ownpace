@@ -150,6 +150,41 @@ describe('a page asks its transaction one thing at a time', () => {
     expect(askedOver, 'asked of a connection that was still answering').toEqual([]);
   });
 
+  /**
+   * What a page needs before it may say *All 412 copied* (workplan 0189 T18,
+   * small finding e): that nothing failed, and that the passes were over
+   * everything and not over the last 90 days alone.
+   */
+  it('says what failed, and that only the last 90 days are copied, and neither where it is not so', async () => {
+    const lines = async () =>
+      ((await request.get('/api/migrations/progress').set(owner)).body as { mappings: { domains: Record<string, unknown>[] }[] }).mappings[0]!.domains[0]!;
+    const links = async () => {
+      const one = await request.get(`/api/view/${progressLinks.ofTheMigration}`);
+      const all = await request.get(`/api/view/${progressLinks.ofThePerson}`);
+      return [one.body, (all.body as { migrations: unknown[] }).migrations[0]] as Record<string, unknown>[];
+    };
+    expect(await lines()).not.toHaveProperty('itemsFailed');
+    for (const said of await links()) expect(said).not.toHaveProperty('recentOnly');
+
+    await pool.query(
+      `INSERT INTO item (tenant_id, mapping_id, domain, collection, natural_key, natural_key_hash, status)
+       VALUES ($1, $2, 'calendar', 'Agenda', 'b@example.test', 'b', 'failed')`,
+      [TENANT, MAPPING],
+    );
+    const { rows } = await pool.query('SELECT source_config_override AS was FROM mailbox_mapping WHERE id = $1', [MAPPING]);
+    await pool.query(
+      `UPDATE mailbox_mapping SET source_config_override = coalesce(source_config_override, '{}'::jsonb) || $2::jsonb WHERE id = $1`,
+      [MAPPING, JSON.stringify({ recentOnly: { days: 90, anchor: '2026-11-24T10:00:00.000Z' } })],
+    );
+    try {
+      expect(await lines()).toMatchObject({ domain: 'calendar', itemsFailed: 1 });
+      for (const said of await links()) expect(said.recentOnly).toBe(true);
+    } finally {
+      await pool.query(`DELETE FROM item WHERE mapping_id = $1 AND natural_key = 'b@example.test'`, [MAPPING]);
+      await pool.query('UPDATE mailbox_mapping SET source_config_override = $2 WHERE id = $1', [MAPPING, (rows[0] as { was: unknown }).was]);
+    }
+  });
+
   it('and one that did not would be counted', async () => {
     askedOver.length = 0;
     const client = await pool.connect();

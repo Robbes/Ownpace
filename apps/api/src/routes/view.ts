@@ -209,6 +209,7 @@ router.get(
         // same as each migration on a person's page.
         ...(progress.from ? { from: progress.from } : {}),
         ...(progress.checkPassedAt ? { checkPassedAt: progress.checkPassedAt } : {}),
+        ...(progress.recentOnly ? { recentOnly: true as const } : {}),
         ...(progress.time ? { time: progress.time } : {}),
         expiresAt: expiresAt.toISOString(),
         grant: viewGrantFor(mapping, stopped),

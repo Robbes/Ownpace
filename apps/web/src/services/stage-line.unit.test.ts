@@ -174,6 +174,26 @@ describe('the sentence under it', () => {
     expect(lineParts('copying', unmeasured, 'en')).toEqual([{ kind: 'ofAbout', done: 18_234, total: 19_000 }]);
   });
 
+  /** Workplan 0189 T18, small finding e. */
+  it('all of it, once a first full pass is in: no about beside two equal numbers', () => {
+    const all = facts({ row: row({ itemsSynced: 19_000 }) });
+    expect(lineParts('kept_in_step', all, 'en')).toEqual([
+      { kind: 'allCopied', total: 19_000 },
+      { kind: 'lastPass', at: '2026-10-03T10:00:00.000Z' },
+    ]);
+    expect(lineParts('kept_in_step', { ...all, recentOnly: true }, 'en')[0]).toEqual({ kind: 'ofAbout', done: 19_000, total: 19_000 });
+    const first = facts({ row: row({ state: 'in_progress', itemsSynced: 19_000, lastSyncedAt: undefined }) });
+    expect(lineParts('copying', first, 'en')).toEqual([{ kind: 'ofAbout', done: 19_000, total: 19_000 }]);
+    // Files keep their size beside it.
+    const files = facts({ row: row({ domain: 'file', itemsSynced: 19_000, bytesTransferred: 3.4 * GB }) });
+    for (const stage of ['switching', 'done', 'failed', 'kept_in_step'] as const) {
+      expect(lineParts(stage, files, 'nl').slice(0, 2), stage).toEqual([
+        { kind: 'allCopied', total: 19_000 },
+        { kind: 'copiedSize', size: '3,4 GB' },
+      ]);
+    }
+  });
+
   it('says the total is not known where discovery found none, and none found for a counted zero', () => {
     expect(lineParts('copying', facts({ row: row({ itemsFound: undefined }) }), 'en')).toEqual([
       { kind: 'totalNotKnown', done: 18_234 },

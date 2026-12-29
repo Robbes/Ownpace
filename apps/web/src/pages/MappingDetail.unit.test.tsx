@@ -336,10 +336,12 @@ describe('the steps before a switch, with their counts (0154 T4)', () => {
     fetchAttentionMock.mockResolvedValue(attention({ deletionsWaiting: 3, failuresWaiting: 12, sharingOpen: 4 }));
     renderHub();
     await vi.waitFor(() => expect(step('deletions').textContent).toContain('3 to look at'));
-    expect(step('deletions').textContent).toContain('Needs you');
+    // Nothing stops for a deletion, so its count stands alone (workplan 0189 T18, d).
+    expect(step('deletions').textContent).not.toMatch(/Needs you|Done|Not yet/);
     expect(step('moves').textContent).toContain('None');
     expect(step('moves').textContent).toContain('Done');
     expect(step('failures').textContent).toContain('12 could not be copied');
+    expect(step('failures').textContent).toContain('Needs you');
     // Sharing is worked after finishing.
     expect(step('sharing').textContent).toContain('4 to go through');
     expect(step('sharing').textContent).toContain('Not yet');
@@ -2031,6 +2033,24 @@ describe('the last 90 days first (0170)', () => {
     expect(fetchProgressMock.mock.calls.length).toBeGreaterThan(progressReads);
     await vi.waitFor(() => expect(step('check').textContent).toContain('Not run yet'));
     expect(step('finish').textContent).toContain('Not yet');
+  });
+
+  /** Workplan 0189 T18, small finding e: a pass over the last 90 days is not a full one. */
+  it('never says all of the mail is copied while only the last 90 days are, in the strip', async () => {
+    const all = { ...kept, itemsSynced: 412, itemsFound: 412 };
+    const page = (recentOnly: boolean) =>
+      aMapping({
+        syncConfig: { domains: ['email'] },
+        domainStatus: [stripRow('email', 'completed', all)],
+        window: windowOf({ recentOnly, in: ['email'] }),
+      });
+    mappingApiGet.mockResolvedValue(page(true));
+    const { unmount } = renderHub();
+    expect(await screen.findByText(/^412 of ~412/)).toBeInTheDocument();
+    unmount();
+    mappingApiGet.mockResolvedValue(page(false));
+    renderHub();
+    expect(await screen.findByText(/^All 412 copied/)).toBeInTheDocument();
   });
 
   it('is not offered of a finished one: no pass runs over it, and the server refuses it', async () => {

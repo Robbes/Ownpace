@@ -10192,6 +10192,35 @@ describe('Google Docs through Start a migration, on a phone, in Dutch (0189 T13,
     }
   });
 
+  /** One Google file has the name of one (workplan 0189 T18, r): the tick read *1 Google Documenten (1 bestand)*. */
+  it('says one Google file as one, in the count and on the tick, which the keyboard sets', async () => {
+    const { added } = driveFixtures({ ...EVERY_KIND_OFFICE, document: 'refuse' }, { document: 1 });
+    Object.assign(FIXTURES, added);
+    try {
+      const l = await open(`/start?person=${PERSON}`, { locale: 'nl', phone: true });
+      const { page } = l;
+      await walkToTheLastScreen(page, async (chooser) => {
+        await chooser.getByLabel('Google Documenten', { exact: true }).selectOption('refuse');
+      });
+      // confirm.refusedAck.one, with discovery.refusedNative.kind.document.one
+      const tick = page.getByRole('checkbox', { name: 'Ik begrijp dat 1 Google-document (1 bestand) niet wordt gekopieerd.', exact: true });
+      await tick.waitFor({ timeout: 15_000 });
+      const note = page.getByRole('note').filter({ hasText: 'exportformaat' });
+      expect((await note.innerText()).replace(/\s+/g, ' ')).toBe(
+        '1 Google-document wordt niet gekopieerd met dit exportformaat. Kies er een die wel zou passen, of laat het achter.',
+      );
+      await expectItFitsAPhone(page, 'Check, then start, with one Google file left behind');
+      await tick.focus();
+      await page.keyboard.press('Space');
+      await startIsOpen(page);
+      await l.settled();
+      expectClean(l, 'one Google file left behind, on a phone');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+
   /**
    * THE FORMAT IS ALWAYS SAID (the owner, 2026-12-28). With each kind started
    * on a format, the count names nothing, and the last screen named no format
@@ -11109,6 +11138,83 @@ describe('a sign-in that Google ended, on a phone, in Dutch (0189 T2)', () => {
         if (was === undefined) delete FIXTURES[key];
         else FIXTURES[key] = was;
       }
+    }
+  });
+});
+
+/**
+ * TWO NUMBERS THAT SAID MORE THAN THEY KNEW (workplan 0189 T18, small findings
+ * d and e; the owner's yes, 2026-12-29). *Wacht op u: 8* added deletions and
+ * moves, for which nothing stops, to failures, which hold up finishing. And
+ * *412 van ~412* said *about* beside two equal numbers. On a phone, in Dutch:
+ * the card, the menu and the person's page count only what blocks, say the rest
+ * beside it, and the mail whose first pass is in reads *Alle 412 gekopieerd*.
+ */
+describe('what waits and what is copied, on a phone, in Dutch (0189 T18)', () => {
+  const LIST = 'GET /api/migrations';
+  const PROGRESS = 'GET /api/migrations/progress';
+  const ATTENTION = 'GET /api/attention';
+
+  it('counts only what blocks, says the rest beside it, and says all of it is copied', async () => {
+    const saved = [LIST, PROGRESS, ATTENTION].map((key) => [key, FIXTURES[key]] as const);
+    const mapping = (FIXTURES[LIST] as { mappings: Record<string, unknown>[] }).mappings[0]!;
+    const waiting = (FIXTURES[ATTENTION] as { mappings: Record<string, unknown>[] }).mappings[0]!;
+    const minutesAgo = new Date(Date.now() - 5 * 60_000).toISOString();
+    FIXTURES[LIST] = { mappings: [{ ...mapping, domains: ['email', 'calendar'] }] };
+    FIXTURES[PROGRESS] = {
+      mappings: [
+        {
+          mappingId: MAPPING,
+          domains: [
+            { domain: 'email', state: 'completed', phase: 'active', itemsSynced: 412, itemsFound: 412, bytesTransferred: 0, lastSyncedAt: minutesAgo },
+            // Every event found is copied, and its first pass is not in yet.
+            { domain: 'calendar', state: 'in_progress', phase: 'active', itemsSynced: 60, itemsFound: 60, bytesTransferred: 0, lastActiveAt: minutesAgo },
+          ],
+          check: { state: 'not_run' },
+        },
+      ],
+    };
+    FIXTURES[ATTENTION] = { mappings: [{ ...waiting, failuresWaiting: 2, deletionsWaiting: 5, movesWaiting: 1 }] };
+    try {
+      const l = await open('/mappings', { locale: 'nl', phone: true });
+      const { page } = l;
+      const card = page.getByRole('region', { name: 'Anna' });
+      await card.getByRole('link', { name: 'Wacht op u: 2 →', exact: true }).waitFor({ timeout: 15_000 }); // people.needsYou
+      const rest = card.getByRole('link', { name: '6 om te bekijken →', exact: true }); // people.toLookAt
+      await rest.waitFor();
+      expect(await card.locator('[data-domain="email"]').innerText()).toContain('Alle 412 gekopieerd · laatste ronde 5 minuten geleden');
+      expect(await card.locator('[data-domain="calendar"]').innerText()).toContain('60 van ~60');
+      await expectItFitsAPhone(page, 'Migrations with deletions and moves to look at');
+
+      // THE MENU says the same two, the rest in words under the entry's name.
+      await page.getByRole('button', { name: 'Menu', exact: true }).tap(); // nav.menu
+      const entry = page.getByRole('navigation').getByRole('link', { name: 'Wacht op u', exact: true });
+      await entry.waitFor({ timeout: 10_000 });
+      expect(await entry.getAttribute('aria-describedby')).toBe('nav-needs-you-count nav-needs-you-rest');
+      expect(await page.textContent('#nav-needs-you-count')).toContain('2 wachten op u'); // nav.needsYou.count.many
+      expect(await page.textContent('#nav-needs-you-rest')).toBe('6 om te bekijken');
+      const [link, words, count] = await Promise.all(
+        [entry, page.locator('#nav-needs-you-rest'), page.locator('#nav-needs-you-count')].map((it) => it.boundingBox()),
+      );
+      expect(words!.y + words!.height, 'the words run out of their entry').toBeLessThanOrEqual(link!.y + link!.height);
+      expect(words!.x + words!.width, 'the words run into the number').toBeLessThanOrEqual(count!.x);
+      await page.getByRole('button', { name: 'Sluiten', exact: true }).tap(); // common.close
+
+      // THE KEYBOARD opens the steps, where they are counted and claim no state.
+      await rest.focus();
+      await page.keyboard.press('Enter');
+      await page.waitForURL(`**/people/${PERSON}#before-you-switch`, { timeout: 10_000 });
+      const deletions = page.locator('[data-step="deletions"]');
+      await deletions.getByText('5 om te bekijken').waitFor({ timeout: 10_000 }); // person.step.deletions
+      expect(await deletions.innerText()).not.toContain('Wacht op u');
+      expect(await page.locator('[data-step="failures"]').innerText()).toContain('Wacht op u'); // person.state.needsYou
+      await page.getByRole('link', { name: 'Wacht op u: 2 →', exact: true }).waitFor();
+      await page.getByRole('link', { name: '6 om te bekijken →', exact: true }).waitFor();
+      await expectItFitsAPhone(page, "a person's page with deletions and moves to look at");
+      expectClean(l, 'what waits and what is copied, on a phone, in Dutch');
+      await page.close();
+    } finally {
+      for (const [key, was] of saved) FIXTURES[key] = was;
     }
   });
 });

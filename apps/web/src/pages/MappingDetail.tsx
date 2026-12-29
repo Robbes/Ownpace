@@ -636,6 +636,7 @@ const MappingDetail: React.FC = () => {
             stages={stages}
             headingLevel={3}
             {...(detail.data?.targetType ? { targetKind: detail.data.targetType } : {})}
+            recentOnly={migrationWindow?.recentOnly === true}
           />
         </div>
       )}

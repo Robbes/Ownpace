@@ -210,6 +210,40 @@ function activeStatusWithProgress(): StatusReport {
 }
 
 describe('once it is running', () => {
+  /** Workplan 0189 T18, small finding e: a pass over the last 90 days is not a full one. */
+  it('says all of it is copied, but not of only the last 90 days', async () => {
+    const running = (recentOnly: boolean): StatusReport => ({
+      status: 'ok',
+      mappings: [
+        {
+          mappingId: 'acme-mail',
+          migrationStatus: 'active',
+          domains: [
+            {
+              domain: 'email',
+              state: 'completed',
+              itemsSynced: 412,
+              itemsFound: 412,
+              itemsFailed: 0,
+              bytesTransferred: 0,
+              itemsRetrying: 0,
+              itemsNeedingDecision: 0,
+              lastSyncedAt: '2026-12-29T09:00:00.000Z',
+            },
+          ],
+          window: { recentOnly, since: '2026-09-30T00:00:00.000Z', in: ['email'], copying: [] },
+        },
+      ],
+    });
+    fetchStatus.mockResolvedValue(running(true));
+    const { unmount } = renderScreen();
+    expect(await screen.findByText('412 of ~412')).toBeInTheDocument();
+    unmount();
+    fetchStatus.mockResolvedValue(running(false));
+    renderScreen();
+    expect(await screen.findByText('All 412 copied')).toBeInTheDocument();
+  });
+
   it('offers no green light, and points at the console instead', async () => {
     // Pressing "start" on a running migration is meaningless; the operator's
     // next question is what needs them.

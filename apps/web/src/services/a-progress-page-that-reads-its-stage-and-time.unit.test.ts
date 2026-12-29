@@ -58,6 +58,7 @@ describe('a progress page’s stage, totals and time, as it receives them', () =
         domains: [row({ stage: 'kept_in_step', itemsFound: 5000, bytesFound: 95_000_000, itemsAdopted: 17 })],
         from: 'gmail',
         checkPassedAt: '2026-10-02T09:00:00.000Z',
+        recentOnly: true,
         time,
       }),
     );
@@ -71,6 +72,8 @@ describe('a progress page’s stage, totals and time, as it receives them', () =
     expect(page.from).toBe('gmail');
     expect(page.checkPassedAt).toBe('2026-10-02T09:00:00.000Z');
     expect(page.time).toEqual(time);
+    // Without it the page would say *All 412 copied* of 90 days (workplan 0189 T18, e).
+    expect(page.recentOnly).toBe(true);
   });
 
   it('reads a stage it does not know as none, and the rest of the page still stands', async () => {
@@ -100,6 +103,7 @@ describe('a progress page’s stage, totals and time, as it receives them', () =
             state: 'active',
             started: false,
             domains: [],
+            recentOnly: true,
             time: { kind: 'beforeStart', estimate: { kind: 'notKnownYet' } },
             account: null,
           },
@@ -109,6 +113,7 @@ describe('a progress page’s stage, totals and time, as it receives them', () =
     });
     const page = await viewApi.read('p.abc.def');
     if (!('kind' in page)) throw new Error('read as a migration’s page');
+    expect(page.migrations[0]!.recentOnly).toBe(true);
     expect(page.migrations[0]!.time).toEqual({ kind: 'beforeStart', estimate: { kind: 'notKnownYet' } });
   });
 });

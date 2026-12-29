@@ -112,7 +112,7 @@ describe('the tick-box itself', () => {
       <RefusedNativeAcknowledgement domains={[row({ document: 1 })]} checked={false} onChange={() => {}} />,
     );
     const label = screen.getByRole('checkbox').closest('label');
-    expect(label?.textContent).toBe('I understand that 1 Google Docs (1 file) will not be copied.');
+    expect(label?.textContent).toBe('I understand that 1 Google Doc (1 file) will not be copied.');
   });
 
   it('reports the press, so the screen above it can hold Start', () => {

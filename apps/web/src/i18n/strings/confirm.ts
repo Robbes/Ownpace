@@ -73,6 +73,14 @@ export const en = {
   // templates alike, which the same setting decides.
   'discovery.refusedNative.kind.paper': 'Dropbox Paper docs',
   'discovery.refusedNative.kind.other': 'Google files',
+  // One file of each kind (workplan 0189 T18, r): the tick before Start read
+  // *1 Google Docs (1 file)*. The three first Dutch names are the owner's.
+  'discovery.refusedNative.kind.document.one': 'Google Doc',
+  'discovery.refusedNative.kind.spreadsheet.one': 'Google Sheet',
+  'discovery.refusedNative.kind.presentation.one': 'Google Slides presentation',
+  'discovery.refusedNative.kind.drawing.one': 'Google Drawing',
+  'discovery.refusedNative.kind.paper.one': 'Dropbox Paper doc',
+  'discovery.refusedNative.kind.other.one': 'Google file',
   'discovery.refusedNative.strong': 'will not be copied',
   // Fifteen words, like every `discovery.*.post` beside it (0118). The whole
   // reasoning — the measurement, or that this policy exports nothing for the
@@ -86,6 +94,10 @@ export const en = {
   // carries these, or decide to leave them.
   'discovery.refusedNative.post':
     "with this migration's export format. Choose one that covers them, or accept leaving them behind.",
+  // The same sentence where one file in all is left behind.
+  'discovery.refusedNative.strong.one': 'will not be copied',
+  'discovery.refusedNative.post.one':
+    "with this migration's export format. Choose one that covers it, or accept leaving it behind.",
   // The tick-box beside that sentence. Named counts, never "some files": a
   // person who reads "3 items" goes hunting through their Drive.
   'confirm.refusedAck': 'I understand that {kinds} ({n} files) will not be copied.',
@@ -195,6 +207,11 @@ export const en = {
   // changing. One sentence for the items and for the bytes (*"3.1 of
   // ~3.4 GB"*).
   'confirm.progress.ofAbout': '{done} of ~{total}',
+  // Everything found is copied and a first full pass is in (workplan 0189 T18,
+  // e): *412 of ~412* said *about* beside two equal numbers. `allCopied` in
+  // `progress-totals.ts` says when.
+  'confirm.progress.allCopied': 'All {total} copied',
+  'confirm.progress.allCopied.one': '1 copied',
   // Discovery has no count of this data type: the copies stand alone, and the
   // row says so rather than *"of 0"* (hard rule 9).
   'confirm.progress.totalNotKnown': '{done} copied · total not known',
@@ -404,9 +421,18 @@ export const nl: Record<keyof typeof en, string> = {
   'discovery.refusedNative.kind.drawing': 'Google Tekeningen',
   'discovery.refusedNative.kind.paper': 'Dropbox Paper-documenten',
   'discovery.refusedNative.kind.other': 'Google-bestanden',
+  'discovery.refusedNative.kind.document.one': 'Google-document',
+  'discovery.refusedNative.kind.spreadsheet.one': 'Google-spreadsheet',
+  'discovery.refusedNative.kind.presentation.one': 'Google-presentatie',
+  'discovery.refusedNative.kind.drawing.one': 'Google-tekening',
+  'discovery.refusedNative.kind.paper.one': 'Dropbox Paper-document',
+  'discovery.refusedNative.kind.other.one': 'Google-bestand',
   'discovery.refusedNative.strong': 'worden niet gekopieerd',
   'discovery.refusedNative.post':
     'met dit exportformaat. Kies er een die wel zou passen, of laat ze achter.',
+  'discovery.refusedNative.strong.one': 'wordt niet gekopieerd',
+  'discovery.refusedNative.post.one':
+    'met dit exportformaat. Kies er een die wel zou passen, of laat het achter.',
   'confirm.refusedAck': 'Ik begrijp dat {kinds} ({n} bestanden) niet worden gekopieerd.',
   'confirm.refusedAck.one': 'Ik begrijp dat {kinds} (1 bestand) niet wordt gekopieerd.',
   'confirm.format.saved': 'Opgeslagen.',
@@ -477,6 +503,8 @@ export const nl: Record<keyof typeof en, string> = {
     'Migraties hier zijn gestart. Live voortgang staat per migratie; de telling blijft als momentopname.',
   'confirm.progress.heading': 'Live voortgang',
   'confirm.progress.ofAbout': '{done} van ~{total}',
+  'confirm.progress.allCopied': 'Alle {total} gekopieerd',
+  'confirm.progress.allCopied.one': '1 gekopieerd',
   'confirm.progress.totalNotKnown': '{done} gekopieerd · totaal niet bekend',
   'confirm.progress.noneFound': 'niets gevonden om te kopiëren',
   'confirm.progress.listedButEmpty.one': '1 agenda gevonden, maar er is geen enkele afspraak uit gelezen',

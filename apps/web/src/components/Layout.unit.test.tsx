@@ -836,18 +836,38 @@ describe('the count beside Needs you', () => {
         // decision riding on the first migration that reported.
         quiet('m1', { failuresWaiting: 2, graceEnded: ['email'], pendingDecisions: 1 }),
         // Neither Ready to switch nor the sharing checklist is counted.
-        quiet('m2', { movesWaiting: 1, readyForCutover: true, sharingOpen: 3 }),
+        quiet('m2', { readyForCutover: true, sharingOpen: 3 }),
       ],
     });
     renderLayout('/mappings');
 
-    await vi.waitFor(() => expect(needsYou()).toHaveAccessibleDescription('5 waiting on you'));
+    await vi.waitFor(() => expect(needsYou()).toHaveAccessibleDescription('4 waiting on you'));
     expect(needsYou().textContent?.trim()).toBe('Needs you');
+  });
+
+  /**
+   * Nothing stops for a deletion or a move, and the number grew whenever
+   * somebody tidied their mailbox (workplan 0189 T18, d).
+   */
+  it('says deletions and moves beside the number, and not in it', async () => {
+    attentionFetch.mockResolvedValue({
+      mappings: [quiet('m1', { failuresWaiting: 2, deletionsWaiting: 5 }), quiet('m2', { movesWaiting: 1 })],
+    });
+    renderLayout('/mappings');
+    await vi.waitFor(() => expect(needsYou()).toHaveAccessibleDescription('2 waiting on you 6 to look at'));
+    expect(needsYou().textContent?.trim()).toBe('Needs you');
+  });
+
+  it('shows no number for deletions and moves alone, only the quieter words', async () => {
+    attentionFetch.mockResolvedValue({ mappings: [quiet('m1', { deletionsWaiting: 5, movesWaiting: 1 })] });
+    renderLayout('/mappings');
+    await vi.waitFor(() => expect(needsYou()).toHaveAccessibleDescription('6 to look at'));
+    expect(document.getElementById('nav-needs-you-count')).toBeNull();
   });
 
   it('counts a migration that failed until somebody acts as one thing, however many data types it is (2026-12-23)', async () => {
     attentionFetch.mockResolvedValue({
-      mappings: [quiet('m1', { failing: ['email', 'calendar', 'contact'] }), quiet('m2', { movesWaiting: 1 })],
+      mappings: [quiet('m1', { failing: ['email', 'calendar', 'contact'] }), quiet('m2', { failuresWaiting: 1 })],
     });
     renderLayout('/mappings');
     await vi.waitFor(() => expect(needsYou()).toHaveAccessibleDescription('2 waiting on you'));
@@ -891,7 +911,10 @@ describe('the count beside Needs you', () => {
 
   it('says it could not count when a queue could not be read', async () => {
     attentionFetch.mockResolvedValue({
-      mappings: [quiet('m1', { failuresWaiting: 2, blindSpots: ['the moves queue: timeout'] })],
+      mappings: [
+        quiet('m1', { failuresWaiting: 2, blindSpots: ['the moves queue: timeout'] }),
+        quiet('m2', { deletionsWaiting: 4 }),
+      ],
     });
     renderLayout('/mappings');
     await vi.waitFor(() => expect(needsYou()).toHaveAccessibleDescription('Could not count what needs you.'));

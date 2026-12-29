@@ -46,6 +46,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   and the pages did not say so. Each now lists those days under *Last updated*, with what
   changed, in English and in Dutch. The version is still 1.0, and nobody is asked to accept
   again.
+- **The number beside *Needs you* counts only what stops or blocks** (0189 T18). It added
+  deletions and moves, so it grew whenever somebody tidied their mailbox, and nothing stops for
+  those. The menu, the card and a person's page say them beside it now, in quieter words:
+  *6 to look at*. In the steps before you switch, deletions and moves have their count and no
+  *Needs you*.
+- **A line says *All 412 copied* once a first full pass is in** (0189 T18). It read *412 of
+  ~412*, with *about* beside two equal numbers. Before that pass it reads as it did. So it does
+  while an item could not be copied, and where only the last 90 days are copied.
+- **One Google file has the name of one** (0189 T18). The tick before Start said *1 Google Docs
+  (1 file)*. It says *1 Google Doc (1 file)*, and so do the other kinds. The sentence above the
+  tick follows: *it* for one file, *them* for more.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 
