@@ -4,6 +4,28 @@
 
 ## Status — 2026-12-29 (update this block at the end of every session)
 
+**2026-12-29, morning: alpha.54 folded a second time (T2).** The first fold (`f80faa3e6`, #2629,
+04:11 UTC) was not tagged. Every run on it was green, the two end-to-end suites among them, and the
+owner had the tag's inputs. The owner then chose: *"Put more in this alpha, take until 9:00"*. So
+`[Unreleased]` is folded into `0.2.0-alpha.54` again and the paragraph above it is rewritten.
+Beside what the first fold carried, it carries more of the second step of workplan 0189: a box to
+type in with an edge that can be seen, which changes a look and merged once the owner had agreed to
+it (#2628), *Sync now* and *Pause* that say what they did (#2630), the sharing checklist and *Add
+an account* that keep the keyboard (#2632), the sign-in page asked for in the language chosen in
+the app, with the invite form that says what the Alpha's conditions ask (#2634), and the list
+before Start that says six more things that stay behind, which the site named alone (#2635). It
+carries the privacy policy's line that names both places where a member gives a name and a number,
+in place under 1.0 on the owner's word of that day, *"The privacy policy sentence: ok"* (#2631;
+0139's Status has the words and the digests). And, tests only, the scan's guard starts its fixture
+on a port that is free (#2633; 0178's Status). The section keeps its date, 2026-12-29, which is
+also the day this fold merges. The version, the waiver in the owner's standing words of 2026-12-21
+and both list guards are as the first fold left them. No migration of the ledger and no managed
+one, and no job schema version (49), pg-boss version or identity provider version moved since
+alpha.50, so a deploy of it over alpha.50, alpha.51, alpha.52 or alpha.53 is reversible; over
+alpha.49 it is one-way, by alpha.50's four migrations. C is this commit now, and it owes again one
+green run of E2E (managed) and one of E2E (self-hosted), the Windows run and the image scan. The
+runs on the first fold's commit were all green and count for nothing now.
+
 **2026-12-29, early morning: alpha.54 folded (T2), its nights waived in the owner's standing words
 (T4).** alpha.53 was tagged on 2026-12-28 at 16:34 UTC and published at 16:36 (Release run #108;
 all four images carry their signature). The owner chose not to deploy it (*"I skip deploy"*), so
