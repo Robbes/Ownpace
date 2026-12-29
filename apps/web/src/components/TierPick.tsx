@@ -37,6 +37,7 @@ import { billingApi, PickSchema, type PickOffer, type PickTier } from '../servic
 import { serverMessage } from '../services/api.ts';
 import InvoiceDetailsFirst from './InvoiceDetailsFirst.tsx';
 import { BeginNow, useYesAsksToBegin } from './BeginNow.tsx';
+import { PriceIncludesVat } from './PriceIncludesVat.tsx';
 import { useFormatters, useLocale, useT } from '../i18n/index.tsx';
 import { tierName } from '../i18n/tier-name.ts';
 import { formatDateTime } from '../i18n/datetime.ts';
@@ -233,7 +234,12 @@ const PickBody: React.FC<{
                     }
                     yes={t('billing.order.button')}
                     // Keeping a pick orders nothing new, so it asks nothing.
-                    note={asksToBegin && !keeps(tier) ? <BeginNow /> : null}
+                    note={
+                      <>
+                        <PriceIncludesVat />
+                        {asksToBegin && !keeps(tier) ? <BeginNow /> : null}
+                      </>
+                    }
                     onYes={() => onPick(tier, asksToBegin && !keeps(tier))}
                     onNo={() => setAsking(null)}
                     pending={pending}
@@ -308,7 +314,7 @@ const Question: React.FC<{
       aria-label={sentence}
     >
       <p className="text-gray-900">{sentence}</p>
-      {note && <div className="text-gray-700">{note}</div>}
+      {note && <div className="text-gray-700 space-y-3">{note}</div>}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"

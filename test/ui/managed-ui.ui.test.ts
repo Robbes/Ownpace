@@ -9365,6 +9365,77 @@ describe("the Alpha's build on a phone, in Dutch (0145 T8 (a))", () => {
     }
   });
 
+  // BILLING WHILE THE FOURTEEN DAYS RUN (workplan 0189, small finding q). After
+  // the Alpha, on a phone, in Dutch: an organisation on Klein, five days into
+  // its fourteen. The card to withdraw stood under the invoice form, about
+  // four and a half phone screens down. It stands right under the usage. And
+  // an order says that the price includes VAT, above its button.
+  it('Billing puts the withdrawal right under the usage, and an order says the price includes VAT (0189, small finding q)', async () => {
+    const small = { id: 'small', name: 'Small', paths: 24, dataGb: 500, monthlyCents: 500, annualCents: 3000 };
+    const added: Record<string, unknown> = {
+      ...BILLING_ANSWERS,
+      'GET /api/billing/usage': {
+        ...(BILLING_ANSWERS['GET /api/billing/usage'] as object),
+        tier: small,
+        decidedBy: 'data',
+        evidence: { peakPaths: 3, peakAt: '2026-12-12', gbMoved: 200 },
+        billed: { tier: small, beyond: [] },
+        ceilingGb: 500,
+      },
+      'GET /api/billing/pick': {
+        holds: true,
+        billed: { id: 'small', name: 'Small', paths: 24, dataGb: 500, monthlyEur: 5, annualEur: 30 },
+        picked: { now: null, next: null, nextFrom: '2027-01-01T00:00:00.000Z' },
+        raise: [{ id: 'medium', name: 'Medium', paths: 60, dataGb: 1500, monthlyEur: 12, annualEur: 72 }],
+        lower: [],
+      },
+      'GET /api/billing/withdrawal': {
+        open: true,
+        since: '2026-12-16T09:30:00.000Z',
+        until: '2026-12-31T00:00:00.000Z',
+        tier: { id: 'small', name: 'Small' },
+        name: 'Sam de Vries',
+        confirmTo: 'sam@example.invalid',
+        yesAsksToBegin: true,
+      },
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open('/billing', { locale: 'nl', phone: true });
+      const page = l.page;
+      const heading = (name: string) => page.getByRole('heading', { level: 2, name, exact: true });
+      await heading('Uw overeenkomst herroepen').waitFor({ timeout: 15_000 }); // billing.withdrawal.title
+      await heading('Kies een pakket').waitFor({ timeout: 15_000 }); // billing.pick.title
+      await l.settled();
+      // Down the page: the usage, the card to withdraw, then what can be ordered, then the invoice form.
+      const top = async (name: string) => (await heading(name).boundingBox())!.y;
+      const order = ['Huidig verbruik', 'Uw overeenkomst herroepen', 'Kies een pakket', 'Factuurgegevens'];
+      const tops = [];
+      for (const name of order) tops.push(await top(name));
+      expect(tops, `down the page: ${order.join(', ')}`).toEqual([...tops].sort((a, b) => a - b));
+      await page.getByRole('button', { name: 'Hier de overeenkomst herroepen', exact: true }).waitFor(); // billing.withdrawal.button
+      await expectItFitsAPhone(page, 'Billing while the fourteen days run');
+
+      // An order: the money, that it includes VAT, the request to begin, and then the button.
+      await page.getByRole('button', { name: 'Kies Middel', exact: true }).click(); // billing.pick.button
+      const question = page.getByRole('alertdialog');
+      await question.waitFor({ timeout: 10_000 });
+      const said = (await question.innerText()).replace(/\u00a0/g, ' ');
+      expect(said).toContain('Vanaf vandaag betaalt u als basis elke maand Middel, € 12,00 per maand, tot u het verlaagt.'); // billing.pick.confirm
+      expect(said).toContain('De prijs is inclusief btw.'); // billing.order.vat
+      const vat = (await question.getByText('De prijs is inclusief btw.', { exact: true }).boundingBox())!;
+      const button = (await question.getByRole('button', { name: 'Bestelling met betalingsverplichting', exact: true }).boundingBox())!;
+      expect(vat.y + vat.height, 'the sentence stands under the order button').toBeLessThanOrEqual(button.y);
+      await expectItFitsAPhone(page, 'Billing, asked to order a plan');
+      expect(apiMisses.slice(missesBefore), 'Billing called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Billing while the fourteen days run, on a phone');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+
   it("Start a migration's accounts fit a phone with the Alpha's Google line above the Google card", async () => {
     const { added } = startFlowFixtures();
     Object.assign(FIXTURES, added);

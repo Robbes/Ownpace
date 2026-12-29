@@ -29,6 +29,7 @@ import { billingApi } from '../services/billing-service.ts';
 import { serverMessage } from '../services/api.ts';
 import InvoiceDetailsFirst, { isInvoiceDetailsFirst } from './InvoiceDetailsFirst.tsx';
 import { BeginNow, useYesAsksToBegin } from './BeginNow.tsx';
+import { PriceIncludesVat } from './PriceIncludesVat.tsx';
 import { isSelfHost } from '../services/edition.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { useT, useFormatters } from '../i18n/index.tsx';
@@ -157,6 +158,7 @@ export const PathsAtStart: React.FC<PathsAtStartProps> = ({ mappingIds, disabled
               {confirming ? (
                 <div role="alertdialog" aria-live="polite" className="space-y-2">
                   <p>{t('billing.ceiling.confirm.moveUp', { monthly: eur(needs.monthlyEur), tier: named(needs) })}</p>
+                  <PriceIncludesVat />
                   {asksToBegin && <BeginNow />}
                   <div className="flex flex-wrap gap-2">
                     <button

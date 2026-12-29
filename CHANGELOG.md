@@ -40,6 +40,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   Every plan's card is drawn alike now, and the page still opens on yearly. Past your plan,
   *Start* asks which way you want, and the way that costs money had the only filled button too.
   Both ways have one shape. The order button after it is still the filled one.
+- **Billing, for when paying starts** (0189, small finding q). While your 14 days to withdraw
+  run, the card to withdraw stands right under your usage. It stood under the invoice form, far
+  down the page. Each order button now says *The price includes VAT*, under the sentence that
+  names the money. And two notes about your data limit said a plan's English name on a Dutch
+  screen. They say *Klein*, *Middel* and *Groot* now.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

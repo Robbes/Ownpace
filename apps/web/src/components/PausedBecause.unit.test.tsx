@@ -15,6 +15,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import PausedBecause from './PausedBecause.tsx';
+import { LocaleProvider } from '../i18n/index.tsx';
 import LiveProgress from './LiveProgress.tsx';
 import type { LiveProgressRow } from './LiveProgress.tsx';
 import { STRINGS, LOCALES } from '../i18n/strings.ts';
@@ -244,6 +245,28 @@ describe('new items waiting at the data ceiling (0109 T6)', () => {
     const text = screen.getByRole('note').textContent ?? '';
     expect(text).toContain('data ceiling of 2 TB');
     expect(text).not.toContain('Or buy another');
+  });
+
+  /**
+   * ONE NAME FOR A PLAN (workplan 0189, small finding q). The reason carries
+   * the plan's English name and no id, as it is kept with the migration. A
+   * Dutch page said "Ga naar Medium". It says the Dutch name now, found by the
+   * name itself: the four names are the four ids.
+   */
+  it("names the plan to move up to in the page's language (0189, small finding q)", () => {
+    localStorage.setItem('ownpace.locale', 'nl');
+    try {
+      render(
+        <LocaleProvider>
+          <PausedBecause reason={AT_THE_CEILING} />
+        </LocaleProvider>,
+      );
+      const text = screen.getByRole('note').textContent ?? '';
+      expect(text).toContain('Ga naar Middel: €12 per maand.');
+      expect(text).not.toContain('Medium');
+    } finally {
+      localStorage.removeItem('ownpace.locale');
+    }
   });
 
   it('is a note, not an alert: nothing failed', () => {

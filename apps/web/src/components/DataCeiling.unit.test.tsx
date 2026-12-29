@@ -161,6 +161,17 @@ describe('the yes', () => {
     expect(sayYes).not.toHaveBeenCalled();
   });
 
+  // THE PRICE INCLUDES VAT, SAID AT THE ORDER BUTTON (workplan 0189, small
+  // finding q; terms section 6: "Prices include VAT. What you see is what you pay.").
+  it('says at the order button that the price includes VAT, for a move up and for a band (0189, small finding q)', async () => {
+    getCeiling.mockResolvedValue(NEAR_ON_SMALL);
+    renderCard();
+    fireEvent.click(await screen.findByRole('button', { name: 'Move up to Medium' }));
+    expect(screen.getByRole('alertdialog').textContent).toContain('The price includes VAT.');
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByText('The price includes VAT.')).toBeNull();
+  });
+
   it('carries the tier and the price the card showed, and the card follows', async () => {
     getCeiling.mockResolvedValue(NEAR_ON_SMALL);
     sayYes.mockResolvedValue({

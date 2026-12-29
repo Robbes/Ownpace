@@ -29,6 +29,7 @@ import { useT, useFormatters } from '../i18n/index.tsx';
 import { tierName } from '../i18n/tier-name.ts';
 import InvoiceDetailsFirst from './InvoiceDetailsFirst.tsx';
 import { BeginNow, useYesAsksToBegin } from './BeginNow.tsx';
+import { PriceIncludesVat } from './PriceIncludesVat.tsx';
 
 const QUERY_KEY = ['billing-ceiling'] as const;
 
@@ -252,11 +253,10 @@ const CeilingBody: React.FC<{
                 ? t('billing.ceiling.confirm.topUp', { price: eur(topUp.priceEur), band: size(topUp.bandGb) })
                 : null}
           </p>
-          {asksToBegin && (
-            <div className="text-gray-700">
-              <BeginNow />
-            </div>
-          )}
+          <div className="text-gray-700 space-y-3">
+            <PriceIncludesVat />
+            {asksToBegin && <BeginNow />}
+          </div>
           <div className="flex gap-2">
             <button
               type="button"

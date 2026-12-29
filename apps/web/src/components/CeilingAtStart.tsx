@@ -28,6 +28,7 @@ import { billingApi } from '../services/billing-service.ts';
 import { isSelfHost } from '../services/edition.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { useT, useFormatters } from '../i18n/index.tsx';
+import { tierName } from '../i18n/tier-name.ts';
 
 /** Decimal, like the published table: the meter counts bytes, the table GB. */
 const BYTES_PER_GB = 1_000_000_000;
@@ -59,7 +60,13 @@ export const CeilingAtStart: React.FC<{ bytes: number }> = ({ bytes }) => {
       </p>
       <p>
         {t('ceiling.atStart.holds')}{' '}
-        {c.moveUp && t('pause.dataCeiling.moveUp', { tier: c.moveUp.name, monthly: number(c.moveUp.monthlyEur) })}{' '}
+        {c.moveUp &&
+          t('pause.dataCeiling.moveUp', {
+            // The plan in the page's language (0189, small finding q): a Dutch
+            // screen said "Ga naar Small" under "uw pakket, Klein".
+            tier: tierName(t, { id: c.moveUp.tierId, name: c.moveUp.name }),
+            monthly: number(c.moveUp.monthlyEur),
+          })}{' '}
         {c.topUp && t('pause.dataCeiling.topUp', { band: size(c.topUp.bandGb), price: number(c.topUp.priceEur) })}{' '}
         {t('ceiling.atStart.choose')}{' '}
         <Link to="/billing" className="underline font-medium">

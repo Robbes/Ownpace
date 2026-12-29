@@ -15,6 +15,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { CeilingAtStart } from './CeilingAtStart.tsx';
+import { LocaleProvider } from '../i18n/index.tsx';
 import { measuredBytes } from './CeilingAtStartNote.tsx';
 import { billingApi, type Ceiling } from '../services/billing-service.ts';
 
@@ -92,6 +93,36 @@ describe('past the ceiling', () => {
     expect(screen.getByRole('button', { name: 'Start migration' })).toBeEnabled();
   });
 
+});
+
+/**
+ * ONE NAME FOR A PLAN ON ONE SCREEN (workplan 0189, small finding q). The note
+ * printed the name as the server sends it, in English: a Dutch screen said
+ * "Ga naar Small" under a line that said "uw pakket, Klein". The owner decided
+ * on 2026-11-24 that Dutch copy says the Dutch names.
+ */
+describe('in Dutch', () => {
+  it("names the plan to move up to in the page's language (0189, small finding q)", async () => {
+    localStorage.setItem('ownpace.locale', 'nl');
+    getCeiling.mockResolvedValue({ ...ON_SMALL, moveUp: { tierId: 'medium', name: 'Medium', paths: 60, monthlyEur: 12, ceilingGb: 1500 } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    try {
+      render(
+        <QueryClientProvider client={client}>
+          <MemoryRouter>
+            <LocaleProvider>
+              <CeilingAtStart bytes={200 * GB} />
+            </LocaleProvider>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+      const note = await screen.findByRole('note');
+      expect(note.textContent).toContain('Ga naar Middel: €12 per maand.');
+      expect(note.textContent).not.toContain('Medium');
+    } finally {
+      localStorage.removeItem('ownpace.locale');
+    }
+  });
 });
 
 describe('where it does not apply, nothing', () => {
