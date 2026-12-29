@@ -2,7 +2,36 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-12-28 (update this block at the end of every session)
+## Status — 2026-12-29 (update this block at the end of every session)
+
+**2026-12-29, early morning: alpha.54 folded (T2), its nights waived in the owner's standing words
+(T4).** alpha.53 was tagged on 2026-12-28 at 16:34 UTC and published at 16:36 (Release run #108;
+all four images carry their signature). The owner chose not to deploy it (*"I skip deploy"*), so
+live stays on alpha.50 and this release goes there over alpha.50. `[Unreleased]` is folded into
+`0.2.0-alpha.54`, dated 2026-12-29, and `package.json`, the API description's `info.version` and
+`scripts/release-line.json` name it. It carries the second step of workplan 0189 as far as it was
+built by that morning: connecting an account on a phone (#2607, #2609, #2610), three traps on the
+Accounts page (#2611), *Start a migration* that remembers (#2615), Google's own documents on a
+format that can be edited, by the owner's decision of 2026-12-27, which amends ADR-0046 (#2617),
+that format said on the last screen every time, by the owner's wish of 2026-12-28 (#2620), a pause
+that starts again at once (#2618), the rows first on *Deleted in the old account* and *Could not be
+copied* (#2619), a relative's pages on a phone (#2621), the link form that asks for the member's
+phone number too (#2622), a migration's page that says which cause (#2623), the report as a page to
+print (#2624), questions and answers that a screen reader is given (#2625, #2626), and larger text
+on a phone with forced colours (#2627). It carries the privacy policy without the sentence about a
+person who reads what arrives, under version 1.0 on the owner's word (#2608). And it carries the
+mail library's new major release in two moves, nodemailer 11.1.0 and 11.2.0 (#2612, #2616), the log
+line for a recipient that got no mail (#2614), and PGlite 0.6.4 with its dump tool (#2613); 0119's
+Status has what was read. No migration of the ledger and no managed one, and no job schema version
+(49), pg-boss version or identity provider version moved since alpha.50, so a deploy of it over
+alpha.50, alpha.51, alpha.52 or alpha.53 is reversible; over alpha.49 it is one-way, by alpha.50's
+four migrations. The nights are waived in the owner's words of 2026-12-21, *"For what it matters,
+ik waive all nights for alpha releases."*: `v0.2.0-alpha.54` joins `WAIVER_VERSIONS`; both list
+guards name it, `v0.2.0-alpha.55` is now the version a waiver is refused for, and `docs/release.md`
+lists it. A waiver waives the wait, not the proof, so C owes one green run of E2E (managed) and one
+of E2E (self-hosted). C is the fold itself. The second step of 0189 is still being built, one pull
+request after another, so one may merge after this fold and before the tag: a tag on a commit
+behind `main`'s head is supported, and what merges after the fold is for the next release.
 
 **2026-12-28, afternoon: alpha.53 folded a second time (T2).** The first fold (`82056906`, #2591)
 was not tagged. The owner had the sentences of workplan 0189's first step merged one by one
