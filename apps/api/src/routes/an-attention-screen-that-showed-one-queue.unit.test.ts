@@ -204,7 +204,7 @@ describe('the collector, on the rules a screen full of migrations depends on', (
     deletions: async () => [],
     moves: async () => [],
     failures: async () => [],
-    sharingOpen: async () => 0,
+    sharing: async () => ({ open: 0, listEmpty: false }),
     pendingDecisions: async () => 0,
     ...over,
   });
@@ -344,14 +344,14 @@ describe('a finished migration, whose sharing is worked now', () => {
     moves: never,
     failures: never,
     graceEnded: never,
-    sharingOpen: async () => 0,
+    sharing: async () => ({ open: 0, listEmpty: false }),
     pendingDecisions: async () => 0,
     ...over,
   });
   const DONE = { id: 'ended', name: 'Files to Nextcloud', status: 'done' };
 
   it('reports its open sharing rows, reads nothing else of it, and says it is finished', async () => {
-    const out = await collectTenantAttention([DONE], readers({ sharingOpen: async () => 3 }));
+    const out = await collectTenantAttention([DONE], readers({ sharing: async () => ({ open: 3, listEmpty: false }) }));
     expect(out.finished).toEqual([
       expect.objectContaining({ mappingId: 'ended', name: 'Files to Nextcloud', finished: true, sharingOpen: 3 }),
     ]);
@@ -368,9 +368,27 @@ describe('a finished migration, whose sharing is worked now', () => {
   });
 
   it('says a checklist it could not read as that, never as none', async () => {
-    const out = await collectTenantAttention([DONE], readers({ sharingOpen: never }));
+    const out = await collectTenantAttention([DONE], readers({ sharing: never }));
     expect(out.finished[0]!.blindSpots).toEqual([expect.stringMatching(unread('The sharing checklist'))]);
     expect(wantsAttention(out.finished[0]!)).toBe(true);
+  });
+});
+
+/** Whether anybody asked for the list of shares (workplan 0189 T1, F22): the step list says so. */
+describe('a sharing checklist with no row at all', () => {
+  it('is told from one whose every row is settled, and is no reason to want a person by itself', async () => {
+    const reads = (listEmpty: boolean): AttentionReaders => ({
+      deletions: async () => [],
+      moves: async () => [],
+      failures: async () => [],
+      sharing: async () => ({ open: 0, listEmpty }),
+      pendingDecisions: async () => 0,
+    });
+    const runs = [{ id: 'm', name: null, status: 'active' }];
+    const [unread] = (await collectTenantAttention(runs, reads(true))).mappings;
+    expect(unread).toMatchObject({ sharingOpen: 0, sharingListEmpty: true });
+    expect(wantsAttention(unread!)).toBe(false);
+    expect((await collectTenantAttention(runs, reads(false))).mappings[0]).not.toHaveProperty('sharingListEmpty');
   });
 });
 
@@ -379,7 +397,7 @@ describe('the organisation, which is not one of its migrations', () => {
     deletions: async () => [],
     moves: async () => [],
     failures: async () => [],
-    sharingOpen: async () => 0,
+    sharing: async () => ({ open: 0, listEmpty: false }),
     pendingDecisions: async () => 0,
     ...over,
   });

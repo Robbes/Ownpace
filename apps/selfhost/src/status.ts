@@ -68,6 +68,8 @@ export interface MappingStatusInput {
   readonly endings?: readonly PathEndingChoice[];
   /** The last 90 days (workplan 0170 §5.4), from `readWindowView`. Omitted, as `stops` may be. */
   readonly window?: MigrationWindowView;
+  /** Whether a read-back of it has finished, from `hasBeenReadBack`. The row says it only when one has. */
+  readonly readBack?: boolean;
 }
 
 /**
@@ -91,7 +93,7 @@ export function buildStatusReport(
     status: 'ok',
     ...(notifications ? { notifications } : {}),
     mappings: inputs.map(
-      ({ mappingId, migrationStatus, sourceType, targetType, name, statuses, failures = [], adopted, found, stops, endings, window }) => ({
+      ({ mappingId, migrationStatus, sourceType, targetType, name, statuses, failures = [], adopted, found, stops, endings, window, readBack }) => ({
         mappingId,
         migrationStatus,
         // Spread, not `sourceType: sourceType`: a caller that did not supply
@@ -108,6 +110,7 @@ export function buildStatusReport(
         ...(stops === undefined ? {} : { stops }),
         ...(endings === undefined ? {} : { endings }),
         ...(window === undefined ? {} : { window }),
+        ...(readBack === true ? { readBack: true as const } : {}),
       }),
     ),
   };

@@ -231,6 +231,8 @@ export const en = {
   'person.state.done': 'Done',
   'person.state.needsYou': 'Needs you',
   'person.state.notYet': 'Not yet',
+  // Confirmed's alone, until a read-back has finished (workplan 0189 T1, F22; the owner, 2026-12-29).
+  'person.state.optional': 'Optional',
   'person.step.none': 'None',
   'person.step.unread': 'Could not be read',
   // Deletions, Moves and Failures of a finished migration (2026-12-23):
@@ -244,6 +246,10 @@ export const en = {
   'person.step.failures.one': '1 could not be copied',
   'person.step.failures.many': '{n} could not be copied',
   'person.step.sharing': '{n} to go through',
+  // The list has no share on it. It is read only when somebody asks, so this is never *None*.
+  'person.step.sharing.noList': 'No list yet',
+  // There is a list, and the shares on it are made right after the switch (ADR-0032).
+  'person.step.sharing.waits': '{n} for after the switch',
   'person.step.check.passed': 'Passed',
   'person.step.check.partly': 'Passed for {n} of {total}',
   'person.step.check.notYet': 'Not passed yet',
@@ -252,7 +258,7 @@ export const en = {
   'person.step.check.couldNotRun': 'Could not run {when}',
   'person.step.check.notPassedWhen': 'Did not pass {when}',
   'person.step.check.passedWhen': 'Passed {when}',
-  'person.step.confirmed.notYet': 'After the check',
+  'person.step.confirmed.optional': 'Not needed to switch. Takes hours.',
   'person.step.confirmed.done': 'Ready to read',
   'person.step.finish.notYet': 'Switch mail delivery, then end',
   // Finish of migrations that move no mail: there is no mail delivery to switch.
@@ -421,6 +427,7 @@ export const nl: Record<keyof typeof en, string> = {
   'person.state.done': 'Klaar',
   'person.state.needsYou': 'Wacht op u',
   'person.state.notYet': 'Nog niet',
+  'person.state.optional': 'Kan, hoeft niet',
   'person.step.none': 'Geen',
   'person.step.unread': 'Niet gelezen',
   'person.step.closed': 'Wordt niet meer gemeld: deze migratie is afgerond',
@@ -431,6 +438,8 @@ export const nl: Record<keyof typeof en, string> = {
   'person.step.failures.one': '1 kon niet worden gekopieerd',
   'person.step.failures.many': '{n} konden niet worden gekopieerd',
   'person.step.sharing': '{n} om door te lopen',
+  'person.step.sharing.noList': 'Nog geen lijst',
+  'person.step.sharing.waits': '{n} voor na de overstap',
   'person.step.check.passed': 'Geslaagd',
   'person.step.check.partly': 'Geslaagd voor {n} van {total}',
   'person.step.check.notYet': 'Nog niet geslaagd',
@@ -439,7 +448,7 @@ export const nl: Record<keyof typeof en, string> = {
   'person.step.check.couldNotRun': 'Uitvoeren mislukt {when}',
   'person.step.check.notPassedWhen': 'Niet geslaagd {when}',
   'person.step.check.passedWhen': 'Geslaagd {when}',
-  'person.step.confirmed.notYet': 'Na de verificatie',
+  'person.step.confirmed.optional': 'Niet nodig om over te stappen. Duurt uren.',
   'person.step.confirmed.done': 'Klaar om te lezen',
   'person.step.finish.notYet': 'Zet de e-mailbezorging om, en rond dan af',
   'person.step.finish.notYet.noMail': 'Stap over op het nieuwe account, en rond dan af',

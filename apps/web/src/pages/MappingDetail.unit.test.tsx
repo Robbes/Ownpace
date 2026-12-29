@@ -340,27 +340,60 @@ describe('the steps before a switch, with their counts (0154 T4)', () => {
     expect(step('moves').textContent).toContain('None');
     expect(step('moves').textContent).toContain('Done');
     expect(step('failures').textContent).toContain('12 could not be copied');
-    // Sharing is worked after finishing.
-    expect(step('sharing').textContent).toContain('4 to go through');
+    // A list of shares waits for the switch (ADR-0032; workplan 0189 T1).
+    expect(step('sharing').textContent).toContain('4 for after the switch');
     expect(step('sharing').textContent).toContain('Not yet');
     expect(step('finish').textContent).toContain('Switch mail delivery, then end');
   });
 
-  it('says the check as it last ran, and when, and Confirmed follows it', async () => {
+  it('says the check as it last ran, and when, and Confirmed is a choice all the same', async () => {
     fetchProgressMock.mockResolvedValue({
       mappings: [{ mappingId: 'acme-mail', domains: [], check: { state: 'passed', at: daysAgo(2) } }],
     });
     renderHub();
     await vi.waitFor(() => expect(step('check').textContent).toContain('Passed 2 days ago'));
     expect(step('check').textContent).toContain('Done');
-    expect(step('confirmed').textContent).toContain('Ready to read');
+    expect(step('confirmed').textContent).toContain('Optional');
+    expect(step('confirmed').textContent).toContain('Not needed to switch. Takes hours.');
+    expect(step('confirmed').textContent).not.toContain('Done');
+  });
+
+  it('says Confirmed is done and ready to read once the progress read says that it was read back', async () => {
+    fetchProgressMock.mockResolvedValue({
+      mappings: [{ mappingId: 'acme-mail', domains: [], check: { state: 'passed', at: daysAgo(2) }, readBack: true }],
+    });
+    renderHub();
+    await vi.waitFor(() => expect(step('confirmed').textContent).toContain('Ready to read'));
+    expect(step('confirmed').textContent).toContain('Done');
+  });
+
+  it('asks for the sharing list where nobody read it yet', async () => {
+    fetchAttentionMock.mockResolvedValue(attention({ sharingListEmpty: true }));
+    renderHub();
+    await vi.waitFor(() => expect(step('sharing').textContent).toContain('No list yet'));
+    expect(step('sharing').textContent).toContain('Needs you');
+  });
+
+  // The app keeps an answer for five minutes. Back from a step's page, the list
+  // went on asking for what was just done there.
+  it('reads both answers again each time the list is opened, also when it has them', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 5 * 60_000 } } });
+    const passed = { mappingId: 'acme-mail', domains: [], check: { state: 'passed', at: daysAgo(2) } };
+    qc.setQueryData(['attention'], attention({ sharingListEmpty: true }));
+    qc.setQueryData(['progress'], { mappings: [passed] });
+    fetchAttentionMock.mockResolvedValue(attention());
+    fetchProgressMock.mockResolvedValue({ mappings: [{ ...passed, readBack: true }] });
+    renderHub('acme-mail', qc);
+    await vi.waitFor(() => expect(step('confirmed').textContent).toContain('Ready to read'));
+    await vi.waitFor(() => expect(step('sharing').textContent).toContain('Done'));
+    expect(step('sharing').textContent).not.toContain('No list yet');
   });
 
   it('says a check nobody ran as not run, never as one that failed', async () => {
     renderHub();
     await vi.waitFor(() => expect(step('check').textContent).toContain('Not run yet'));
     expect(step('check').textContent).toContain('Not yet');
-    expect(step('confirmed').textContent).toContain('After the check');
+    expect(step('confirmed').textContent).toContain('Optional');
   });
 
   it('says a check that could not run as that, with when', async () => {

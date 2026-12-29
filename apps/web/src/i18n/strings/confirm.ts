@@ -269,18 +269,15 @@ export const en = {
     'Could not read the standing answers; some categories may be answered without showing which.',
   'decisions.presets.readOnly': 'An owner or admin sets these.',
   // The permission handover, on Finish (workplan 0029 T4, SAD §14.2).
-  'permissions.heading': 'Carry the permissions across before you move delivery',
-  // The same panel on a migration that carries no mail (a files-only one):
-  // it has no delivery to move, so it is told the switch instead.
-  'permissions.heading.noMail': 'Carry the permissions across before you switch',
-  'permissions.body':
-    'Sharing rights do not move with the mail; work the list before delivery moves.',
+  // The list before the switch, the shares right after it (ADR-0032 §5; the
+  // owner, 2026-12-29). The heading and its line are the same with mail and
+  // without. Only what was shared differs.
+  'permissions.heading': 'Share again right after the switch',
+  'permissions.body': 'Shares do not come along, so get the list before you switch.',
   'permissions.body.more':
-    'Who could see whose calendar, who had access to which shared files: none of that came along. Get the list, work through it in the new account, and do it before delivery moves; rights added afterwards were missing for however long that took. The list starts with naming what it could not read.',
-  'permissions.body.noMail':
-    'Sharing rights do not come along; work through the list in the new account before you switch.',
-  'permissions.body.noMail.more':
-    'Who had access to which shared files and folders: none of that came along. Get the list and work through it in the new account before you switch; rights added afterwards are missing until then. The list starts with naming what it could not read.',
+    'Who could see whose calendar, and who had access to which shared files. None of that comes along. Get the list before you switch, because it is read from the old account. Work through it in the new account right after the switch. Until you share something again, the other person cannot open it there. The list starts with naming what it could not read.',
+  'permissions.body.more.noMail':
+    'Who had access to which shared files and folders. None of that comes along. Get the list before you switch, because it is read from the old account. Work through it in the new account right after the switch. Until you share something again, the other person cannot open it there. The list starts with naming what it could not read.',
   // In step with the managed report's own sentence for the second blind spot
   // (`DRIVE_SHARING_NOT_INVENTORIED_FOR_A_TESTER` in connectors, the owner,
   // 2026-10-14): a permission that reaches every file in the organisation,
@@ -544,15 +541,12 @@ export const nl: Record<keyof typeof en, string> = {
   'decisions.presets.readError':
     'De vaste antwoorden zijn niet gelezen; sommige categorieën worden mogelijk beantwoord zonder te tonen welke.',
   'decisions.presets.readOnly': 'Een eigenaar of beheerder stelt dit in.',
-  'permissions.heading': 'Zet de rechten over voordat u de e-mailbezorging omzet',
-  'permissions.heading.noMail': 'Zet de rechten over voordat u overstapt',
-  'permissions.body': 'Deelrechten gaan niet mee met de e-mail; werk de lijst door vóór het omzetten.',
+  'permissions.heading': 'Deel opnieuw, meteen na de overstap',
+  'permissions.body': 'Deelrechten gaan niet mee, dus haal de lijst op voordat u overstapt.',
   'permissions.body.more':
-    'Wie wiens agenda kon zien, wie toegang had tot welke gedeelde bestanden: dat gaat niet mee. Haal de lijst op, werk hem door in het nieuwe account, en doe dat vóór het omzetten van de bezorging; rechten die daarna worden toegevoegd ontbreken. De lijst heeft bovenaan staan wat niet kon worden geraadpleegd.',
-  'permissions.body.noMail':
-    'Deelrechten gaan niet mee; werk de lijst door in het nieuwe account voordat u overstapt.',
-  'permissions.body.noMail.more':
-    'Wie toegang had tot welke gedeelde bestanden en mappen: dat gaat niet mee. Haal de lijst op en werk hem door in het nieuwe account voordat u overstapt; rechten die daarna worden toegevoegd, ontbreken tot dan. De lijst heeft bovenaan staan wat niet kon worden geraadpleegd.',
+    'Wie wiens agenda kon zien, en wie bij welke gedeelde bestanden kon. Dat gaat niet mee. Haal de lijst op voordat u overstapt, want die wordt uit het oude account gelezen. Werk de lijst meteen na de overstap door in het nieuwe account. Tot u iets opnieuw deelt, kan de ander er daar niet bij. Bovenaan de lijst staat wat niet kon worden gelezen.',
+  'permissions.body.more.noMail':
+    'Wie bij welke gedeelde bestanden en mappen kon. Dat gaat niet mee. Haal de lijst op voordat u overstapt, want die wordt uit het oude account gelezen. Werk de lijst meteen na de overstap door in het nieuwe account. Tot u iets opnieuw deelt, kan de ander er daar niet bij. Bovenaan de lijst staat wat niet kon worden gelezen.',
   'permissions.blindSpot':
     'Twee blinde vlekken: wie het postvak van een ander kon openen of eruit kon verzenden, en delen op OneDrive en SharePoint.',
   'permissions.blindSpot.more':

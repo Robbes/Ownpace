@@ -43,7 +43,7 @@ import {
   type LedgerDriver,
   type PgDatabase,
 } from '@openmig/ledger';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import * as schema from '@openmig/ledger';
 import {
   addressTableDigest,
@@ -476,6 +476,36 @@ export async function readBackThatIsOver(scope: ConfirmedListScope): Promise<str
   const part = readBackPartOf(row?.stats);
   const over = (row?.status === 'succeeded' || row?.status === 'cancelled') && part?.continues !== true;
   return over ? part?.id : undefined;
+}
+
+/**
+ * Has a read-back of this migration finished? What *Confirmed* says it is done
+ * by, on the list of steps before a switch (workplan 0189 T1, F22; the owner,
+ * 2026-12-29). For the reads those pages poll, so it reads one run row and
+ * walks no item, inside the caller's own tenant transaction.
+ *
+ * Any read-back, not the newest: one that was cut off later takes nothing back
+ * from the list an earlier one filled. Finished is a row that succeeded, that
+ * asked for no next part (`continues`), and that no spent budget stopped
+ * half way. A run row goes after its retention, and the Confirmed page then
+ * says too that nothing was read back (`latestConfirmationPass`).
+ */
+export async function hasBeenReadBack(db: PgDatabase, tenantId: TenantId, mappingId: MappingId): Promise<boolean> {
+  const rows = await db
+    .select({ id: schema.run.id })
+    .from(schema.run)
+    .where(
+      and(
+        eq(schema.run.tenantId, tenantId),
+        eq(schema.run.mappingId, mappingId),
+        eq(schema.run.kind, 'confirm'),
+        eq(schema.run.status, 'succeeded'),
+        sql`${schema.run.stats} -> 'readBack' ->> 'continues' IS DISTINCT FROM 'true'`,
+        sql`${schema.run.stats} ->> 'budgetPause' IS NULL`,
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
 }
 
 /** Re-exported so a caller needs one import for the whole read. */

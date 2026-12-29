@@ -8,7 +8,7 @@
  *
  * - **its count**: *"3 to look at"*, *"Not run yet"*, *"Passed 2 days ago"*;
  * - **its state** in words beside its colour (0145 T2): *Done*, *Needs you* or
- *   *Not yet*;
+ *   *Not yet*, and on Confirmed *Optional* until something was read back;
  * - **one line on what the step is**, the hub's own, within 0118's budget.
  *
  * Of one migration, a step's name opens that migration's own page for it. Of
@@ -17,7 +17,8 @@
  * person sees which one the work is in. A queue's step lists only the
  * migrations with something in it, or whose count could not be read: a
  * *(0)* link points at no work, and a finished migration's queue no longer
- * reports any.
+ * reports any. Sharing also lists a migration that has no list yet, without a
+ * number: asking for the list is the work.
  *
  * Finish says the mail's switch only where a migration carries mail; one
  * that moves no mail switches to the new system and ends. One of only the
@@ -52,12 +53,14 @@ const STATE_WORD: Readonly<Record<StepState, StringKey>> = {
   done: 'person.state.done',
   needsYou: 'person.state.needsYou',
   notYet: 'person.state.notYet',
+  optional: 'person.state.optional',
 };
 
 const STATE_TONE: Readonly<Record<StepState, string>> = {
   done: 'bg-green-50 text-green-800',
   needsYou: 'bg-amber-100 text-amber-900',
   notYet: 'bg-gray-100 text-gray-700',
+  optional: 'bg-gray-100 text-gray-700',
 };
 
 /** The steps that count a queue, whose link to each migration carries that migration's own count. */
@@ -87,7 +90,7 @@ const waitsForEverything = (m: StepsRow): boolean =>
 export interface StepsPending {
   /** `GET /api/attention`: the four queues. */
   readonly queues: boolean;
-  /** The progress read: the check, and Confirmed after it. */
+  /** The progress read: the check, and Confirmed, which rests on nothing else. */
   readonly check: boolean;
   /** The migration's lifecycle: Sharing's state, the check's cutover, and Finish. */
   readonly lifecycle: boolean;
@@ -99,11 +102,13 @@ export const CutoverSteps: React.FC<{
   attention: ReadonlyMap<string, MappingAttention> | undefined;
   /** Each migration's check, by id, from the progress read; undefined likewise. */
   checks: ReadonlyMap<string, CheckFacts> | undefined;
+  /** Whether a read-back of each has finished, by id, from the same read; undefined likewise. */
+  readBacks: ReadonlyMap<string, boolean> | undefined;
   pending: StepsPending;
-}> = ({ migrations, attention, checks, pending: reads }) => {
+}> = ({ migrations, attention, checks, readBacks, pending: reads }) => {
   const t = useT();
   const { relativeToNow } = useFormatters();
-  const steps = cutoverSteps(migrations, attention, checks);
+  const steps = cutoverSteps(migrations, attention, checks, readBacks);
   const only = migrations.length === 1 ? migrations[0]! : undefined;
   // Mail-less only where every migration's data types are known and none is
   // mail: an unknown one keeps the mail's switch in the sentence.
@@ -114,8 +119,9 @@ export const CutoverSteps: React.FC<{
   const pending = (step: Step): boolean => {
     switch (step.key) {
       case 'check':
-      case 'confirmed':
         return reads.check || reads.lifecycle;
+      case 'confirmed':
+        return reads.check;
       case 'finish':
         return reads.lifecycle;
       case 'sharing':
@@ -151,7 +157,7 @@ export const CutoverSteps: React.FC<{
     if (step.key === 'check') return checkWords(step.check);
     if (step.key === 'confirmed') {
       if (step.state === undefined) return t('person.step.unread');
-      return step.state === 'done' ? t('person.step.confirmed.done') : t('person.step.confirmed.notYet');
+      return step.state === 'done' ? t('person.step.confirmed.done') : t('person.step.confirmed.optional');
     }
     if (step.key === 'finish') {
       if (step.state === undefined) return t('person.step.unread');
@@ -161,6 +167,9 @@ export const CutoverSteps: React.FC<{
     }
     if (step.closed) return t(migrations.length > 1 ? 'person.step.closed.many' : 'person.step.closed');
     if (step.count === undefined) return t('person.step.unread');
+    if (step.sharing?.kind === 'noList') return t('person.step.sharing.noList');
+    if (step.sharing?.kind === 'waits') return t('person.step.sharing.waits', { n: step.sharing.n });
+    if (step.sharing?.kind === 'due') return t('person.step.sharing', { n: step.sharing.n });
     if (step.count === 0) return t('person.step.none');
     if (step.key === 'failures') {
       return step.count === 1 ? t('person.step.failures.one') : t('person.step.failures.many', { n: step.count });
@@ -180,7 +189,7 @@ export const CutoverSteps: React.FC<{
           if (!QUEUE_STEPS.has(step.key) || waiting) return true;
           const own = step.perMigration.find((p) => p.id === m.id);
           if (own?.closed) return false;
-          return own === undefined || own.count === undefined || own.count > 0;
+          return own === undefined || own.count === undefined || own.count > 0 || own.listEmpty === true;
         });
         return (
           <li key={step.key} data-step={step.key} className="flex items-baseline gap-2 py-3">
@@ -226,7 +235,7 @@ export const CutoverSteps: React.FC<{
                           to={`/mappings/${encodeURIComponent(m.id)}/${screen.path}`}
                           className="text-blue-700 hover:underline"
                         >
-                          {own === undefined
+                          {own === undefined || own.listEmpty === true
                             ? m.label
                             : own.count === undefined
                               ? t('person.step.linkUnread', { name: m.label })

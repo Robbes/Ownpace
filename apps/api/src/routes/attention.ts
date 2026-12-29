@@ -67,6 +67,7 @@ import { PgLedger, PgDecisionStore, readFailingUntilSomebodyActs, readGraceEnded
 import {
   asTenantId,
   asMappingId,
+  countSharing,
   finishedAttention,
   summariseQueues,
   reportsToDigest,
@@ -76,6 +77,7 @@ import {
   type MoveRow,
   type TenantAttention,
   type FailureRow,
+  type SharingCount,
   type DiscoveryDomain,
   log,
   newReference,
@@ -127,7 +129,7 @@ export interface AttentionReaders {
   deletions(mappingId: string): Promise<readonly DeletionRow[]>;
   moves(mappingId: string): Promise<readonly MoveRow[]>;
   failures(mappingId: string): Promise<readonly FailureRow[]>;
-  sharingOpen(mappingId: string): Promise<number>;
+  sharing(mappingId: string): Promise<SharingCount>;
   /**
    * The data types whose grace period ended while nobody chose (0128 D7, T5
    * slice 7c), as the digest names them. Optional: a caller that does not ask
@@ -195,8 +197,8 @@ export async function collectTenantAttention(
     // well as costing its owner no line on the screen, but for its sharing.
     if (!reportsToDigest(row.status ?? undefined)) {
       finished.push(
-        await read.sharingOpen(row.id).then(
-          (open) => finishedAttention(row, open),
+        await read.sharing(row.id).then(
+          ({ open }) => finishedAttention(row, open),
           (err) => finishedAttention(row, 0, [unreadList('the sharing checklist', err)]),
         ),
       );
@@ -218,7 +220,7 @@ export async function collectTenantAttention(
     const deletions = await guarded('the list of deletions', () => read.deletions(row.id), []);
     const moves = await guarded('the list of moves', () => read.moves(row.id), []);
     const failures = await guarded('the list of failures', () => read.failures(row.id), []);
-    const sharingOpen = await guarded('the sharing checklist', () => read.sharingOpen(row.id), 0);
+    const sharing = await guarded('the sharing checklist', () => read.sharing(row.id), { open: 0, listEmpty: false });
     const graceEnded = read.graceEnded
       ? await guarded('the grace periods', () => read.graceEnded!(row.id), [] as readonly DiscoveryDomain[])
       : [];
@@ -246,7 +248,8 @@ export async function collectTenantAttention(
           status: row.status ?? undefined,
           // Not a queue — see this file's header.
           autoApplied: 0,
-          sharingOpen,
+          sharingOpen: sharing.open,
+          sharingListEmpty: sharing.listEmpty,
           graceEnded,
           failing,
           blindSpots,
@@ -310,9 +313,7 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
         deletions: (id) => ledger.listDeletions(tenant, asMappingId(id)),
         moves: (id) => ledger.listMoves(tenant, asMappingId(id)),
         failures: (id) => ledger.listFailures(tenant, asMappingId(id)),
-        sharingOpen: async (id) =>
-          (await ledger.listShareGrants(tenant, asMappingId(id))).filter((g) => g.state === 'open')
-            .length,
+        sharing: async (id) => countSharing(await ledger.listShareGrants(tenant, asMappingId(id))),
         graceEnded: async (id) => (await readGraceEndedWithoutAChoice(db, tenantId, id)).map((g) => g.domain),
         failing: async (id) => (await readFailingUntilSomebodyActs(db, tenantId, id)).map((f) => f.domain),
         pendingDecisions: async () =>

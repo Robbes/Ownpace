@@ -146,6 +146,13 @@ describe('the appliance’s lines, from its /status', () => {
     expect('recentOnly' in progressFromStatus(status)[0]!).toBe(false);
   });
 
+  /** Confirmed on the list of steps is done by this alone (workplan 0189 T1). */
+  it('says a migration was read back only where the status says so', () => {
+    const readBack: StatusReport = { ...status, mappings: status.mappings.map((m) => ({ ...m, readBack: true as const })) };
+    expect(progressFromStatus(readBack)[0]?.readBack).toBe(true);
+    expect('readBack' in progressFromStatus(status)[0]!).toBe(false);
+  });
+
   it('says the check was not run when the appliance holds no report, as after a restart', () => {
     expect(progressFromStatus(status)[0]?.check).toEqual({ state: 'not_run' });
   });

@@ -88,6 +88,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   service. The page asks whether this is the account you are leaving or the one you are moving
   to, where it asked *Source or destination?*. And the card for any other mail provider is
   called *Another mail provider*, as in *Start a migration*.
+- **You are asked for the list of your shares before you switch, and to share again right after**
+  (0189 T1). *Finish* said to carry the permissions across before the switch, while the button that
+  shares works only after it (ADR-0032). The list of steps and *Finish* say one thing now. The list
+  is read from the old account, so *Sharing* needs you while there is *No list yet*. With a list it
+  waits: *3 for after the switch*. From the switch on it needs you until each share is settled. The
+  list of steps also says at once what you just did on a step's own page.
+- **Confirmed is a choice until something was read back** (0189 T1). That step said *Done* in
+  green once the check had passed, though nothing was read back, and its button starts a job of
+  hours. It says *Optional* in grey now, with *Not needed to switch. Takes hours.* It is *Done*
+  once a read-back has finished.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

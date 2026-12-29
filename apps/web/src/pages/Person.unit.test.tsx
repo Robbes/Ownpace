@@ -127,8 +127,12 @@ const ANNA = person('p-anna', 'Anna Jansen', [
 /** The client of the page `renderAt` drew last, which `answered` reads. */
 let client: QueryClient;
 
-const renderAt = (path: string | { pathname: string; state: unknown } = '/people/p-anna') => {
+const renderAt = (
+  path: string | { pathname: string; state: unknown } = '/people/p-anna',
+  before?: (qc: QueryClient) => void,
+) => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  before?.(client);
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
@@ -266,11 +270,12 @@ describe("a person's page (0153 T5)", () => {
     expect(step('moves').textContent).toContain('None');
     expect(step('moves').textContent).toContain('Done');
     expect(step('failures').textContent).toContain('1 could not be copied');
-    // Sharing is worked after finishing.
-    expect(step('sharing').textContent).toContain('5 to go through');
+    // A list of shares waits for the switch (ADR-0032; workplan 0189 T1).
+    expect(step('sharing').textContent).toContain('5 for after the switch');
     expect(step('sharing').textContent).toContain('Not yet');
     expect(step('check').textContent).toContain('Not passed yet');
-    expect(step('confirmed').textContent).toContain('After the check');
+    expect(step('confirmed').textContent).toContain('Not needed to switch. Takes hours.');
+    expect(step('confirmed').textContent).toContain('Optional');
     expect(step('finish').textContent).toContain('Switch mail delivery, then end');
   });
 
@@ -338,7 +343,45 @@ describe("a person's page (0153 T5)", () => {
     await answered();
     await vi.waitFor(() => expect(step('check').textContent).toContain('Passed 2 days ago'));
     expect(step('check').textContent).toContain('Done');
-    expect(step('confirmed').textContent).toContain('Ready to read');
+    // Nothing was read back, so Confirmed claims nothing of the kind.
+    expect(step('confirmed').textContent).toContain('Optional');
+  });
+
+  // The app keeps an answer for five minutes: see the migration's own page.
+  it('reads both answers again each time the list is opened, also when it has them', async () => {
+    const report = (mappingId: string) => ({ mappingId, domains: [], check: { state: 'not_run' } });
+    apiGet.mockResolvedValue({
+      data: { mappings: ['m-mail', 'm-files'].map((id) => ({ ...report(id), readBack: true })) },
+    });
+    renderAt('/people/p-anna', (qc) => {
+      qc.setDefaultOptions({ queries: { retry: false, staleTime: 5 * 60_000 } });
+      qc.setQueryData(['attention'], { mappings: [quiet('m-mail', { sharingListEmpty: true }), quiet('m-files')] });
+      qc.setQueryData(['progress'], { mappings: ['m-mail', 'm-files'].map(report) });
+    });
+    await answered();
+    await vi.waitFor(() => expect(step('confirmed').textContent).toContain('Ready to read'));
+    await vi.waitFor(() => expect(step('sharing').textContent).toContain('5 for after the switch'));
+  });
+
+  // Through the parser too, which keeps only the fields it names.
+  it('says Confirmed is ready to read only once each of their migrations was read back (0189 T1)', async () => {
+    const report = (mappingId: string, readBack: boolean) => ({
+      mappingId,
+      domains: [],
+      check: { state: 'not_run' },
+      ...(readBack ? { readBack: true } : {}),
+    });
+    apiGet.mockResolvedValue({ data: { mappings: [report('m-mail', true), report('m-files', false)] } });
+    const { unmount } = renderAt();
+    await answered();
+    await vi.waitFor(() => expect(step('confirmed').textContent).toContain('Optional'));
+    unmount();
+
+    apiGet.mockResolvedValue({ data: { mappings: [report('m-mail', true), report('m-files', true)] } });
+    renderAt();
+    await answered();
+    await vi.waitFor(() => expect(step('confirmed').textContent).toContain('Ready to read'));
+    expect(step('confirmed').textContent).toContain('Done');
   });
 
   /** The owner's D8 (workplan 0170): "no, not before" Copy everything. */

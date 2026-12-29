@@ -71,7 +71,7 @@ import {
 import { referenceIn, serverMessage } from '../services/api.ts';
 import { SendItToUs } from '../components/SendItToUs.tsx';
 import { waitingOn, whereItWaits } from '../services/needs-you.ts';
-import { checksOf } from '../services/cutover-steps.ts';
+import { checksOf, readBacksOf } from '../services/cutover-steps.ts';
 import StateChip from '../components/StateChip.tsx';
 import { PaceLine } from '../components/PaceLine.tsx';
 import { MigrationLines, MigrationTiles, lineChips, lineStages } from '../components/MigrationLines.tsx';
@@ -279,13 +279,16 @@ const Person: React.FC = () => {
   const peopleQuery = useQuery({ queryKey: ['people'], queryFn: fetchPeople });
   // The pace their migrations run at (0157 T5): managed only, as tiers are.
   const paceQuery = useQuery({ queryKey: ['pace'], queryFn: mappingApi.pace, enabled: !selfHost });
-  const attentionQuery = useQuery({ queryKey: ['attention'], queryFn: fetchAttention });
+  // Read again each time the page opens, as the migration's own page does and
+  // for its reason: the steps say what was just done on a step's page.
+  const attentionQuery = useQuery({ queryKey: ['attention'], queryFn: fetchAttention, refetchOnMount: 'always' });
   // Where each data type is (0154 T1 (b)), for each line's own stage and the
   // sentence under it: the progress route on managed, the status and the last
   // check on the appliance. A failed read leaves the lines what the rows carry.
   const progressQuery = useQuery({
     queryKey: ['progress'],
     queryFn: fetchProgress,
+    refetchOnMount: 'always',
     refetchInterval: (query) => progressRefetchInterval(query.state.data?.mappings.flatMap((m) => m.domains)),
   });
   // Their one grant link (ADR-0035, amended 2026-09-29; 0153 T5 (b)). Managed
@@ -536,6 +539,7 @@ const Person: React.FC = () => {
             })}
             attention={attention}
             checks={checksOf(progressQuery.data)}
+            readBacks={readBacksOf(progressQuery.data)}
             pending={{ queues: attentionQuery.isPending, check: progressQuery.isPending, lifecycle: false }}
           />
         </section>

@@ -57,6 +57,8 @@ export const ProgressReportSchema = z.object({
       waitsForItsTurn: z.literal(true).optional(),
       // Left out here, and a 90-day migration's lines would say *Ready to switch* (0170, D8).
       recentOnly: z.literal(true).optional(),
+      // Left out here, and Confirmed would stay *Optional* after a read-back (workplan 0189 T1).
+      readBack: z.literal(true).optional(),
     }),
   ),
 });

@@ -61,7 +61,7 @@ This is about calendars. Task lists are all copied, shared ones too.
 
 ## Calendars you share with others {#calendars-you-share}
 
-Who you share your own calendars with does not come along by itself. The migration's **Sharing checklist** lists it: press **Refresh from the old account** there, and each person on each calendar the migration copies is a row.
+Who you share your own calendars with does not come along by itself. The migration's **Sharing checklist** lists it: press **Refresh from the old account** there, and each person on each calendar the migration copies is a row. Get the list before you switch, because it is read from the old account. Share again right after the switch.
 
 - **Where it can be read.** At Google, and at a calendar server that keeps a list of who a calendar is shared with, as Nextcloud does. Where it was not read, the checklist says so, and why. That is not the same as sharing nothing: then note it yourself before you switch over. For a Microsoft account connected with your own sign-in it is not read.
 - **Is your new account a Nextcloud?** Then press **Share in the new account** at the row, once your calendars have switched. Ownpace shares the calendar there, reads back that it worked, and leaves a share that is there already as it is.

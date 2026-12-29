@@ -5,8 +5,8 @@
  * Every rule `cutover-steps.ts`'s header states is held here.
  */
 import { describe, it, expect } from 'vitest';
-import type { CheckFacts, MappingAttention } from '@openmig/shared';
-import { checksOf, cutoverSteps, type Step, type StepsMigration } from './cutover-steps.ts';
+import { PHASES_PAST_A_CUTOVER, type CheckFacts, type MappingAttention } from '@openmig/shared';
+import { checksOf, cutoverSteps, readBacksOf, type Step, type StepsMigration } from './cutover-steps.ts';
 
 const quiet = (mappingId: string, over: Partial<MappingAttention> = {}): MappingAttention => ({
   mappingId,
@@ -25,9 +25,16 @@ const checks = (...rows: [string, CheckFacts][]) => new Map(rows);
 const NOT_RUN: CheckFacts = { state: 'not_run' };
 const AT = '2026-10-01T09:05:00.000Z';
 
-/** The queues' rules, with every migration's check read and not run. */
+/** No read-back of any of these has finished: the progress read says so of each. */
+const noneReadBack = (migrations: readonly StepsMigration[]) => new Map(migrations.map((m): [string, boolean] => [m.id, false]));
+/** The queues' rules, with every migration's check read and not run, and nothing read back. */
 const stepsWith = (migrations: StepsMigration[], attention: ReadonlyMap<string, MappingAttention> | undefined) =>
-  cutoverSteps(migrations, attention, checks(...migrations.map((m): [string, CheckFacts] => [m.id, NOT_RUN])));
+  cutoverSteps(
+    migrations,
+    attention,
+    checks(...migrations.map((m): [string, CheckFacts] => [m.id, NOT_RUN])),
+    noneReadBack(migrations),
+  );
 const read = (...rows: MappingAttention[]) => new Map(rows.map((r) => [r.mappingId, r]));
 
 describe("a person's steps before they switch (0154 T4)", () => {
@@ -60,15 +67,6 @@ describe("a person's steps before they switch (0154 T4)", () => {
     ]);
     expect(steps['failures']).toMatchObject({ count: 4, state: 'needsYou' });
     expect(steps['moves']).toMatchObject({ count: 0, state: 'done' });
-  });
-
-  it('keeps sharing for after finishing: not yet, until every migration is done', () => {
-    const before = byKey(stepsWith([{ id: 'm1', status: 'active' }], read(quiet('m1', { sharingOpen: 5 }))));
-    expect(before['sharing']).toMatchObject({ count: 5, state: 'notYet' });
-    const after = byKey(stepsWith([{ id: 'm1', status: 'done' }], read(quiet('m1', { sharingOpen: 5 }))));
-    expect(after['sharing']).toMatchObject({ count: 5, state: 'needsYou' });
-    const through = byKey(stepsWith([{ id: 'm1', status: 'done' }], read(quiet('m1'))));
-    expect(through['sharing']).toMatchObject({ count: 0, state: 'done' });
   });
 
   // 2026-12-23. The three queues of a finished migration are no longer read,
@@ -118,10 +116,14 @@ describe("a person's steps before they switch (0154 T4)", () => {
       { id: 'm2', status: 'active' },
     ];
     const partly = byKey(
-      cutoverSteps(two, read(quiet('m1'), quiet('m2')), checks(['m1', { state: 'passed', at: AT }], ['m2', NOT_RUN])),
+      cutoverSteps(
+        two,
+        read(quiet('m1'), quiet('m2')),
+        checks(['m1', { state: 'passed', at: AT }], ['m2', NOT_RUN]),
+        noneReadBack(two),
+      ),
     );
     expect(partly['check']).toMatchObject({ count: 1, state: 'notYet', check: { kind: 'partly', passed: 1, total: 2 } });
-    expect(partly['confirmed']!.state).toBe('notYet');
 
     const all = byKey(
       cutoverSteps(
@@ -131,11 +133,10 @@ describe("a person's steps before they switch (0154 T4)", () => {
         ],
         read(quiet('m1'), quiet('m2')),
         checks(['m1', { state: 'passed', at: AT }], ['m2', NOT_RUN]),
+        noneReadBack(two),
       ),
     );
     expect(all['check']).toMatchObject({ count: 2, state: 'done', check: { kind: 'passed' } });
-    // Confirmed follows the check: a list, ready to read.
-    expect(all['confirmed']!.state).toBe('done');
   });
 
   it('needs the person to finish while a migration is in its cutover, and is done when all are', () => {
@@ -171,7 +172,7 @@ describe("a person's steps before they switch (0154 T4)", () => {
     expect(steps['deletions']!.count).toBeUndefined();
     // The check has a read of its own, and says what it read.
     expect(steps['check']).toMatchObject({ state: 'notYet', check: { kind: 'notRun' } });
-    const neither = byKey(cutoverSteps([{ id: 'm1', status: 'active' }], undefined, undefined));
+    const neither = byKey(cutoverSteps([{ id: 'm1', status: 'active' }], undefined, undefined, undefined));
     for (const key of ['deletions', 'moves', 'failures', 'sharing', 'check', 'confirmed']) {
       expect(neither[key]!.state, `${key} claims a state it could not read`).toBeUndefined();
     }
@@ -197,7 +198,7 @@ describe("a person's steps before they switch (0154 T4)", () => {
 
 describe('the check, as the row says it (0154 T4)', () => {
   const one = (facts: CheckFacts | undefined, status = 'active') =>
-    byKey(cutoverSteps([{ id: 'm1', status }], read(quiet('m1')), facts ? checks(['m1', facts]) : new Map()))['check']!;
+    byKey(cutoverSteps([{ id: 'm1', status }], read(quiet('m1')), facts ? checks(['m1', facts]) : new Map(), new Map()))['check']!;
 
   it('says each of the five things a check can be, and when, for one migration', () => {
     expect(one({ state: 'passed', at: AT })).toMatchObject({ state: 'done', check: { kind: 'passed', at: AT } });
@@ -223,13 +224,13 @@ describe('the check, as the row says it (0154 T4)', () => {
     const unlisted = one(undefined);
     expect(unlisted).toMatchObject({ count: undefined, state: undefined });
     expect(unlisted.check).toBeUndefined();
-    const failed = byKey(cutoverSteps([{ id: 'm1', status: 'active' }], read(quiet('m1')), undefined));
+    const failed = byKey(cutoverSteps([{ id: 'm1', status: 'active' }], read(quiet('m1')), undefined, undefined));
     expect(failed['check']).toMatchObject({ count: undefined, state: undefined });
     expect(failed['confirmed']!.state).toBeUndefined();
   });
 
   it('needs no read for migrations all past their check', () => {
-    const past = byKey(cutoverSteps([{ id: 'm1', status: 'done' }], read(), undefined));
+    const past = byKey(cutoverSteps([{ id: 'm1', status: 'done' }], read(), undefined, undefined));
     expect(past['check']).toMatchObject({ count: 1, state: 'done', check: { kind: 'passed' } });
   });
 
@@ -239,7 +240,7 @@ describe('the check, as the row says it (0154 T4)', () => {
       { id: 'm2', status: 'active' },
     ];
     const attention = read(quiet('m1'), quiet('m2'));
-    const said = (rows: [string, CheckFacts][]) => byKey(cutoverSteps(two, attention, checks(...rows)))['check']!.check;
+    const said = (rows: [string, CheckFacts][]) => byKey(cutoverSteps(two, attention, checks(...rows), noneReadBack(two)))['check']!.check;
     expect(said([['m1', NOT_RUN], ['m2', NOT_RUN]])).toEqual({ kind: 'notRun' });
     expect(said([['m1', NOT_RUN], ['m2', { state: 'not_passed', at: AT }]])).toEqual({ kind: 'notPassed' });
   });
@@ -259,7 +260,7 @@ describe('Finish, once a migration is ready to switch', () => {
     attention: ReadonlyMap<string, MappingAttention> | undefined,
     check: CheckFacts = PASSED,
     stages: StepsMigration['stages'] = ['ready_to_switch'],
-  ) => byKey(cutoverSteps([{ id: 'm1', status: 'active', stages }], attention, checks(['m1', check])))['finish']!;
+  ) => byKey(cutoverSteps([{ id: 'm1', status: 'active', stages }], attention, checks(['m1', check]), new Map()))['finish']!;
 
   it('needs the person once the check passed and no failure blocks Finish', () => {
     expect(finishOf(read(quiet('m1')))).toMatchObject({ state: 'needsYou' });
@@ -303,10 +304,10 @@ describe('Finish, once a migration is ready to switch', () => {
  * that read as if it had started over.
  */
 describe('a migration kept in step after its switch', () => {
-  it('has its check and Confirmed done, with no check read', () => {
-    const steps = byKey(cutoverSteps([{ id: 'm1', status: 'continuous' }], read(quiet('m1')), undefined));
+  it('has its check done, with no check read, and claims nothing of a read-back it could not ask about', () => {
+    const steps = byKey(cutoverSteps([{ id: 'm1', status: 'continuous' }], read(quiet('m1')), undefined, undefined));
     expect(steps['check']).toMatchObject({ count: 1, state: 'done', check: { kind: 'passed' } });
-    expect(steps['confirmed']!.state).toBe('done');
+    expect(steps['confirmed']!.state).toBeUndefined();
   });
 
   it('needs the person for sharing while rows are open', () => {
@@ -361,7 +362,12 @@ describe('a migration that has not started', () => {
 describe('a lifecycle that could not be read (0154 T4)', () => {
   it('leaves Finish and Sharing’s state unknown, rather than guessed', () => {
     const steps = byKey(
-      cutoverSteps([{ id: 'm1', status: undefined }], read(quiet('m1', { sharingOpen: 2 })), checks(['m1', NOT_RUN])),
+      cutoverSteps(
+        [{ id: 'm1', status: undefined }],
+        read(quiet('m1', { sharingOpen: 2 })),
+        checks(['m1', NOT_RUN]),
+        new Map([['m1', false]]),
+      ),
     );
     expect(steps['finish']).toMatchObject({ count: undefined, state: undefined });
     expect(steps['sharing']).toMatchObject({ count: 2, state: undefined });
@@ -376,5 +382,153 @@ describe('each migration’s check, from the progress read', () => {
     const fromRead = checksOf({ mappings: [{ mappingId: 'm1', check: NOT_RUN }] });
     expect(fromRead?.get('m1')).toEqual(NOT_RUN);
     expect(fromRead?.get('m2')).toBeUndefined();
+  });
+});
+
+/**
+ * SHARED AGAIN RIGHT AFTER THE SWITCH (ADR-0032 §5; workplan 0189 T1, F22; the
+ * owner, 2026-12-29: *"Right after the switch, as the rule says"*). Before it
+ * the step asks for one thing: the list, which is read from the old account.
+ */
+describe('sharing: the list before the switch, the shares right after it', () => {
+  const sharingOf = (migrations: StepsMigration[], ...rows: MappingAttention[]) =>
+    byKey(stepsWith(migrations, read(...rows)))['sharing']!;
+  const copying: StepsMigration = { id: 'm1', status: 'active', stages: ['copying'] };
+
+  it('is not yet before anything was copied, whatever its list holds', () => {
+    const draft: StepsMigration = { id: 'm1', status: 'paused', stages: ['not_started', 'not_started'] };
+    expect(sharingOf([draft], quiet('m1', { sharingListEmpty: true }))).toMatchObject({ count: 0, state: 'notYet' });
+    expect(sharingOf([draft], quiet('m1', { sharingListEmpty: true })).sharing).toBeUndefined();
+    expect(sharingOf([draft], quiet('m1', { sharingOpen: 5 }))).toMatchObject({
+      state: 'notYet',
+      sharing: { kind: 'waits', n: 5 },
+    });
+  });
+
+  it('needs the person before the switch for one thing: a list that has no share at all', () => {
+    for (const status of ['active', 'paused']) {
+      const step = sharingOf([{ ...copying, status }], quiet('m1', { sharingListEmpty: true }));
+      expect(step, status).toMatchObject({ count: 0, state: 'needsYou', sharing: { kind: 'noList' } });
+      expect(step.perMigration, status).toEqual([{ id: 'm1', count: 0, listEmpty: true }]);
+    }
+  });
+
+  it('waits for the switch once there is a list, and asks for nothing', () => {
+    for (const status of ['active', 'paused']) {
+      expect(sharingOf([{ ...copying, status }], quiet('m1', { sharingOpen: 5 })), status).toMatchObject({
+        count: 5,
+        state: 'notYet',
+        sharing: { kind: 'waits', n: 5 },
+      });
+    }
+  });
+
+  // The phases a share may be applied in (`PHASES_PAST_A_CUTOVER`): from the cutover on, not only once it is done.
+  it('needs the person from the switch on, while a share is open', () => {
+    for (const status of PHASES_PAST_A_CUTOVER) {
+      expect(sharingOf([{ ...copying, status }], quiet('m1', { sharingOpen: 5 })), status).toMatchObject({
+        count: 5,
+        state: 'needsYou',
+        sharing: { kind: 'due', n: 5 },
+      });
+    }
+  });
+
+  it('is done when the list has shares and every one is settled', () => {
+    for (const status of ['active', ...PHASES_PAST_A_CUTOVER]) {
+      const step = sharingOf([{ ...copying, status }], quiet('m1'));
+      expect(step, status).toMatchObject({ count: 0, state: 'done' });
+      expect(step.sharing, status).toBeUndefined();
+    }
+  });
+
+  it('asks for no list any more once the migration has switched', () => {
+    for (const status of PHASES_PAST_A_CUTOVER) {
+      const step = sharingOf([{ ...copying, status }], quiet('m1', { sharingListEmpty: true }));
+      expect(step, status).toMatchObject({ count: 0, state: 'done' });
+      expect(step.sharing, status).toBeUndefined();
+    }
+  });
+
+  it('of several, counts what is due and not what still waits', () => {
+    const switched: StepsMigration = { id: 'm2', status: 'done' };
+    expect(sharingOf([copying, switched], quiet('m1', { sharingOpen: 4 }), quiet('m2', { sharingOpen: 2 }))).toMatchObject({
+      count: 6,
+      state: 'needsYou',
+      sharing: { kind: 'due', n: 2 },
+    });
+    expect(sharingOf([copying, switched], quiet('m1', { sharingOpen: 4 }), quiet('m2'))).toMatchObject({
+      state: 'notYet',
+      sharing: { kind: 'waits', n: 4 },
+    });
+  });
+
+  it('of several, asks for the list one of them lacks, and is done only when every one is', () => {
+    const draft: StepsMigration = { id: 'm2', status: 'paused', stages: ['not_started'] };
+    const second: StepsMigration = { id: 'm2', status: 'active', stages: ['kept_in_step'] };
+    expect(sharingOf([copying, second], quiet('m1', { sharingOpen: 3 }), quiet('m2', { sharingListEmpty: true }))).toMatchObject({
+      state: 'needsYou',
+      sharing: { kind: 'noList' },
+    });
+    expect(sharingOf([copying, second], quiet('m1'), quiet('m2')).state).toBe('done');
+    // Settled where it copies, and the other has copied nothing yet.
+    expect(sharingOf([copying, draft], quiet('m1'), quiet('m2')).state).toBe('notYet');
+  });
+
+  it('claims nothing of a list that could not be read', () => {
+    const step = sharingOf([copying], quiet('m1', { blindSpots: ['the sharing checklist: timeout'] }));
+    expect(step).toMatchObject({ count: undefined, state: undefined });
+    expect(step.sharing).toBeUndefined();
+  });
+});
+
+/**
+ * CONFIRMED IS DONE ONCE SOMETHING WAS READ BACK (workplan 0189 T1, F22; the
+ * owner, 2026-12-29). It said *Done* as soon as the check passed, though
+ * nothing was read back, and its button starts a job of hours.
+ */
+describe('Confirmed, before a read-back and after it', () => {
+  const PASSED: CheckFacts = { state: 'passed', at: AT };
+  const two: StepsMigration[] = [
+    { id: 'm1', status: 'active' },
+    { id: 'm2', status: 'active' },
+  ];
+  const confirmedOf = (readBacks: ReadonlyMap<string, boolean> | undefined, check: CheckFacts = PASSED, of = two) =>
+    byKey(cutoverSteps(of, read(...of.map((m) => quiet(m.id))), checks(...of.map((m): [string, CheckFacts] => [m.id, check])), readBacks))[
+      'confirmed'
+    ]!.state;
+
+  it('is optional until a read-back has finished, whatever the check said', () => {
+    for (const check of [PASSED, NOT_RUN, { state: 'not_passed', at: AT } as const]) {
+      expect(confirmedOf(noneReadBack(two), check), check.state).toBe('optional');
+    }
+  });
+
+  it('is optional past the switch too, where nothing was read back', () => {
+    for (const status of ['cutover', 'continuous', 'done']) {
+      expect(confirmedOf(new Map([['m1', false]]), PASSED, [{ id: 'm1', status }]), status).toBe('optional');
+    }
+  });
+
+  it('is done when every one was read back, and not when only some were', () => {
+    expect(confirmedOf(new Map([['m1', true], ['m2', false]]))).toBe('optional');
+    expect(confirmedOf(new Map([['m1', true], ['m2', true]]))).toBe('done');
+  });
+
+  it('rests on the read-back and not on the check', () => {
+    expect(confirmedOf(new Map([['m1', true], ['m2', true]]), NOT_RUN)).toBe('done');
+  });
+
+  it('claims no state where the read failed, or does not list a migration', () => {
+    expect(confirmedOf(undefined)).toBeUndefined();
+    expect(confirmedOf(new Map([['m1', true]]))).toBeUndefined();
+  });
+
+  it('is keyed by migration, from the progress read', () => {
+    expect(readBacksOf(undefined)).toBeUndefined();
+    const fromRead = readBacksOf({ mappings: [{ mappingId: 'm1', readBack: true }, { mappingId: 'm2' }] });
+    expect(fromRead?.get('m1')).toBe(true);
+    expect(fromRead?.get('m2')).toBe(false);
+    expect(fromRead?.get('m3')).toBeUndefined();
   });
 });
