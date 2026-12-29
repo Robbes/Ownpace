@@ -82,6 +82,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   the value goes under its label where the two do not fit. After an answer the sentence stands at
   the password box, and the focus is back in it. After *not reachable* the box keeps what was
   typed, masked again. After every other answer it is emptied, as before.
+- **The form that makes a relative's link asks for your phone number too** (0189 T15). A
+  relative's page offers a number to check, and the form asked for your name alone: the number
+  was asked on *Team & organisation*. Now the form asks for both where you have given none, and
+  says what each is for. Neither is required.
 
 ### Fixed
 

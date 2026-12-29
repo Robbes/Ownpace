@@ -15,6 +15,11 @@
  *    like not to..."*). No question, no list, and nothing goes with the link;
  *  - **your name, as they know you**, asked here once: only while you have
  *    given none, and saved for you before the link is made;
+ *  - **your number, as they have it** (workplan 0189 T15, finding F26), asked
+ *    the same way. The person's page offers it as a number to check, and the
+ *    form that makes the link asked for the name alone: the number was asked
+ *    on Team, where few go before their first link. Left empty, nothing is
+ *    saved, and the link is made all the same;
  *  - during the Alpha, for a Google account: that the address must be on
  *    Google's list of test users first, with the tester guide's part, and
  *    that the Google step is best done together;
@@ -115,9 +120,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   written = [];
   memberList.mockResolvedValue([member()]);
-  memberSetMine.mockImplementation(async (_t: string, body: { displayName?: string }) => ({
+  memberSetMine.mockImplementation(async (_t: string, body: { displayName?: string; phone?: string }) => ({
     displayName: body.displayName ?? null,
-    phone: null,
+    phone: body.phone ?? null,
   }));
   issueMock.mockResolvedValue(ISSUED);
   Object.defineProperty(navigator, 'clipboard', {
@@ -210,6 +215,82 @@ describe('your name, as they know you (§7)', () => {
     await userEvent.click(make());
     expect(await screen.findByText(/That is not a name a person’s page can show/)).toBeInTheDocument();
     expect(issueMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('your number, as they have it (workplan 0189 T15, F26)', () => {
+  const refusedWith = (error: string) =>
+    Object.assign(new Error('400'), { response: { status: 400, data: { error, message: 'en' } } });
+
+  it('is asked here while you have given none, with what it is for, and saved for you before the link is made', async () => {
+    renderSection();
+    const number = await screen.findByLabelText('Your phone number, as Anna has it');
+    // A phone's keyboard for a number, and its own number offered.
+    expect(number).toHaveAttribute('type', 'tel');
+    expect(number).toHaveAttribute('autocomplete', 'tel');
+    const hint = screen.getByText('Shown on Anna’s page, so Anna can call you to check.');
+    expect(number.getAttribute('aria-describedby')).toBe(hint.id);
+    await userEvent.type(number, '020 000 0000');
+    await userEvent.click(tick());
+    await userEvent.click(make());
+    await waitFor(() => expect(issueMock).toHaveBeenCalled());
+    // The number alone: a name that was given before is left as it is.
+    expect(memberSetMine).toHaveBeenCalledTimes(1);
+    expect(memberSetMine).toHaveBeenCalledWith('acme', { phone: '020 000 0000' });
+    expect(memberSetMine.mock.invocationCallOrder[0]!).toBeLessThan(issueMock.mock.invocationCallOrder[0]!);
+  });
+
+  it('in Dutch', async () => {
+    renderSection({ locale: 'nl' });
+    const number = await screen.findByLabelText('Uw telefoonnummer, zoals Anna het heeft');
+    expect(number.getAttribute('aria-describedby')).toBe(
+      screen.getByText('Staat op de pagina van Anna, zodat Anna u kan bellen.').id,
+    );
+  });
+
+  it('saves a name and a number in one go, where both were still to give', async () => {
+    memberList.mockResolvedValue([member({ displayName: null })]);
+    renderSection();
+    await userEvent.type(await screen.findByLabelText('Your name, as Anna knows you'), 'Pat de Vries');
+    await userEvent.type(screen.getByLabelText('Your phone number, as Anna has it'), '020 000 0000');
+    // The name first, then the number: who it is, and how to check.
+    const boxes = screen.getAllByRole('textbox').map((box) => box.id);
+    expect(boxes.indexOf(screen.getByLabelText('Your name, as Anna knows you').id)).toBeLessThan(
+      boxes.indexOf(screen.getByLabelText('Your phone number, as Anna has it').id),
+    );
+    await userEvent.click(tick());
+    await userEvent.click(make());
+    await waitFor(() => expect(issueMock).toHaveBeenCalled());
+    expect(memberSetMine).toHaveBeenCalledTimes(1);
+    expect(memberSetMine).toHaveBeenCalledWith('acme', { displayName: 'Pat de Vries', phone: '020 000 0000' });
+  });
+
+  it('is not asked once you have given one: that is on Team', async () => {
+    memberList.mockResolvedValue([member({ phone: '020 000 0000' })]);
+    renderSection();
+    await screen.findByLabelText('How does the page speak to Anna?');
+    expect(screen.queryByLabelText('Your phone number, as Anna has it')).not.toBeInTheDocument();
+  });
+
+  it('left empty, nothing is saved, and the link is made all the same', async () => {
+    renderSection();
+    await screen.findByLabelText('Your phone number, as Anna has it');
+    await userEvent.click(tick());
+    await userEvent.click(make());
+    await waitFor(() => expect(issueMock).toHaveBeenCalled());
+    expect(memberSetMine).not.toHaveBeenCalled();
+  });
+
+  it('a number refused makes no link, and says why', async () => {
+    memberSetMine.mockRejectedValue(refusedWith('sender_phone_refused'));
+    renderSection();
+    await userEvent.type(await screen.findByLabelText('Your phone number, as Anna has it'), 'call me');
+    await userEvent.click(tick());
+    await userEvent.click(make());
+    expect(await screen.findByText(/That is not a phone number a person’s page can show/)).toBeInTheDocument();
+    expect(issueMock).not.toHaveBeenCalled();
+    // What was typed is still there to mend.
+    expect(screen.getByLabelText('Your phone number, as Anna has it')).toHaveValue('call me');
   });
 });
 
