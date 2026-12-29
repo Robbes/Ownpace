@@ -7,6 +7,22 @@
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
 
+  Still 1.0, edited in place on 2026-12-29 once more, on the owner's word that day (workplan
+  0189 T18, small finding o). The words of this policy changed under 1.0 on five days after the
+  launch of 2026-12-22, and the page said so nowhere: somebody who accepted it on the 22nd could
+  not see that anything had changed, or what.
+  Put to the owner as three small findings of the review that needed a yes, the third being a
+  dated line of what changed under the Last updated line of the legal texts, the owner answered:
+  "18: yes to each" (18 was the number the three were asked under).
+  So a list stands under the header now, one line for each day since the launch on which these
+  words changed, with the sections it touched, and a line for the list's own day. It names the
+  sentence that went on 2026-12-28 by what it was about and does not repeat it. The Dutch list
+  says of that day that the word changed in the English text alone. No section changed.
+  a-version-the-tester-accepted holds the list to the legal README's row, for all three texts:
+  every edit in place since the launch that the row names is a line of the list, the list names
+  no other day, both languages name the same days, and the newest is the Last updated line.
+  ACCEPTED_WORDS re-pins both files under 1.0.
+
   Still 1.0, edited in place on 2026-12-29, on the owner's word that day (workplan 0139). §4.6's
   line "You, on the pages of the people you send a link to" named one place where a member gives
   a name and a phone number of their own: Team & organisation. There are two. The form that
@@ -912,6 +928,22 @@
 **Applies to:** the Ownpace **managed service** at `ownpace.eu`, and this website.
 **Version:** 1.0
 **Last updated:** 2026-12-29
+
+**What changed since the Alpha opened on 2026-12-22.** The version is still 1.0.
+
+- **2026-12-23.** §5 says that the app keeps your sign-in in one cookie of its own. It said
+  that the app keeps it in your browser's own storage.
+- **2026-12-24.** §4.4, §5 and §9 say that ten wrong codes in a row lock your sign-in account,
+  as ten wrong passwords do. §4.5 says that the sign-in service logs the address you register
+  with when you arrive from the mail that invites you. §4.3 and §4.6 say that for a calendar
+  that somebody else shares with the account, the count also stores whose it is.
+- **2026-12-26.** §4.7 is new, and is about the list of who writes to a mailbox. That list is
+  made only if you say yes for that mailbox. §2, §4.6, §5, §6, §9 and §10 each gained a line
+  about that list.
+- **2026-12-28.** §4.4 says *plan* where it said *package*. In §1, under the contact address,
+  the sentence about who reads your message is gone.
+- **2026-12-29.** §4.6 names both places where you give a name and a phone number of your own.
+  This list is new.
 
 > **If you run Ownpace yourself**, this policy does not apply to you and there is nothing for
 > us to state: the software runs on your infrastructure, your data never reaches us, and we

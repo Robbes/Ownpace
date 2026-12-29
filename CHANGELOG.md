@@ -31,6 +31,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **The Soverin, Infomaniak, Nextcloud and Cirrux guides start the same way** (0189 T19). What
   you need, what you press, where you make or find the password at the provider, what to do
   when it does not work, and how to stop. No code, and under 400 words.
+- **The privacy policy, the terms and the Alpha conditions say what changed since the Alpha
+  opened** (0189 T18). Their words changed under version 1.0 on some days after 22 December,
+  and the pages did not say so. Each now lists those days under *Last updated*, with what
+  changed, in English and in Dutch. The version is still 1.0, and nobody is asked to accept
+  again.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

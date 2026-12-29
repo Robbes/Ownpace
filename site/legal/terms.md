@@ -622,13 +622,32 @@
   thing than it did. The comments keep the word they were written with. The Dutch said pakket
   all along and is unchanged but for its Last updated line, which moved to 2026-12-28 with the
   English; ACCEPTED_WORDS re-pins both files under 1.0.
+
+  Still 1.0, edited in place on 2026-12-29, on the owner's word that day (workplan 0189 T18,
+  small finding o). The words of these terms changed under 1.0 on two days after the launch of
+  2026-12-22, and the page said so nowhere.
+  Put to the owner as three small findings of the review that needed a yes, the third being a
+  dated line of what changed under the Last updated line of the legal texts, the owner answered:
+  "18: yes to each" (18 was the number the three were asked under).
+  So a list stands under the header now: §11's sentence of 2026-12-24, the word of 2026-12-28,
+  and a line for the list's own day. No section changed. The Last updated line moved to
+  2026-12-29, in both languages; ACCEPTED_WORDS re-pins both files under 1.0. The first comment
+  of privacy.md says what holds the list to the legal README.
 -->
 
 # Terms of service
 
 **Applies to:** the Ownpace **managed service** at `ownpace.eu`.
 **Version:** 1.0
-**Last updated:** 2026-12-28
+**Last updated:** 2026-12-29
+
+**What changed since the Alpha opened on 2026-12-22.** The version is still 1.0.
+
+- **2026-12-24.** §11 says that you can also close your account yourself, in the app on the
+  *Team* page.
+- **2026-12-28.** §5, §6, §7 and §8 say *plan* where they said *tier*. No sentence says another
+  thing than it did.
+- **2026-12-29.** This list is new. Nothing else changed.
 
 > **These terms do not govern the software.** Ownpace is open source under the Apache
 > License 2.0, and running it yourself is governed by that licence, not by these terms. These

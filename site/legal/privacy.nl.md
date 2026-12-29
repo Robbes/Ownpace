@@ -6,6 +6,10 @@
   texts. A change of words after the first tester accepts takes a new number again: 1.1, 1.2,
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
+  Still 1.0, edited in place on 2026-12-29 once more: under the Laatst bijgewerkt line a list
+  says what changed on each day since the launch on 2026-12-22, as the English does (the owner,
+  that day: "18: yes to each"; workplan 0189 T18, small finding o). Its line for 2026-12-28 says
+  that the word changed in the English text alone. privacy.md's briefing has why.
   Still 1.0, edited in place on 2026-12-29: §4.6's line about the pages of the people you send a
   link to says "bij Team & organisatie of waar u een link maakt", where it named Team &
   organisatie alone, as the English says "under Team & organisation or where you make a link"
@@ -97,6 +101,22 @@
 **Geldt voor:** de **beheerde Ownpace-dienst** op `ownpace.eu`, en deze website.
 **Versie:** 1.0
 **Laatst bijgewerkt:** 2026-12-29
+
+**Wat er is gewijzigd sinds het begin van de Alpha op 2026-12-22.** De versie is nog steeds 1.0.
+
+- **2026-12-23.** §5 zegt dat de app uw aanmelding in één eigen cookie bewaart. Er stond dat de
+  app die in de eigen opslag van uw browser bewaart.
+- **2026-12-24.** §4.4, §5 en §9 zeggen dat tien verkeerde codes op rij uw inlogaccount
+  blokkeren, net als tien verkeerde wachtwoorden. §4.5 zegt dat de inlogdienst het adres logt
+  waarmee u zich registreert, ook als u via de mail komt die u uitnodigt. §4.3 en §4.6 zeggen
+  dat we van een agenda die iemand anders met het account deelt, ook bewaren van wie die is.
+- **2026-12-26.** §4.7 is nieuw, en gaat over de lijst van wie er naar een mailbox schrijft.
+  Die lijst wordt alleen gemaakt als u voor die mailbox ja zegt. §2, §4.6, §5, §6, §9 en §10
+  kregen elk een regel over die lijst.
+- **2026-12-28.** In §1 is onder het contactadres de zin weg over wie uw bericht leest. In de
+  Engelse tekst zegt §4.4 *plan* waar *package* stond. Deze Nederlandse tekst zei al *pakket*.
+- **2026-12-29.** §4.6 noemt beide plekken waar u een eigen naam en telefoonnummer opgeeft.
+  Deze lijst is nieuw.
 
 > **Draait u Ownpace zelf**, dan geldt deze verklaring niet voor u en valt er voor ons niets
 > te verklaren: de software draait op uw eigen infrastructuur, uw gegevens bereiken ons nooit,

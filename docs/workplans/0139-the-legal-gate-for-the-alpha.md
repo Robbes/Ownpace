@@ -4,6 +4,34 @@
 
 ## Status — 2026-12-29 (update this block at the end of every session)
 
+**2026-12-29, later that day: each of the three texts lists, under its *Last updated* line, what
+changed since the launch, in place under 1.0 (T3; 0189 T18, small finding o).** Since the launch
+on 2026-12-22 the words of the privacy policy changed under 1.0 on five days (2026-12-23, 24,
+26, 28 and 29), those of the terms on two (24 and 28) and those of the Alpha conditions on one
+(24). Each time the owner decided to keep the number, and each decision is recorded here or in
+the plan the change belonged to. No page said so: somebody who accepted on the 22nd could not
+see that anything had changed, or what. The UX review found it (0189, small finding o), and
+proposed to keep 1.0, as decided, and to add a dated line of what changed under *Last updated*.
+It was put to the owner under one number with two other small findings that needed a yes, and
+the owner answered that day: *"18: yes to each"*. So each text now has, under its header, the
+sentence *What changed since the Alpha opened on 2026-12-22. The version is still 1.0.*, then
+one line for each of those days with the sections it touched, and a line for the list's own
+day. The Dutch texts say the same, and say of 2026-12-28 that the word changed in the English
+text alone. The sentence that went from the privacy policy on 2026-12-28 is named by what it
+was about and not repeated. No section changed, and nobody is asked to accept again. The *Last
+updated* line moved to 2026-12-29 in the terms and the Alpha conditions, and read that day
+already in the privacy policy. The legal README's rows moved with them, and it says the rule: an
+edit in place adds its line to the list in the same change. The words pinned on 2026-12-29 for
+this, by the start of their digest: `alpha.md` 84d3d0156785, `alpha.nl.md`
+7698cb62ecaa, `privacy.md` 1c2b455fbe56, `privacy.nl.md` 6e8dd075464a,
+`terms.md` 56ae48e38731, `terms.nl.md` e3218c80881a. **Held by**
+`scripts/a-version-the-tester-accepted.unit.test.ts`: each text's list, in both languages, names
+every day the README's row says it was edited in place since the launch and no other day,
+oldest first, and its newest day is the *Last updated* line. One case tries the comparison with
+a day left out, a day too many, days out of order and a list that stops before the last update.
+And by `site/a-legal-page-that-says-what-changed.unit.test.ts`: each of the six pages draws it
+as a list right under its header, before the list of sections.
+
 **2026-12-29: the privacy policy names both places where a member gives a name and a number, in
 place under 1.0 (T3).** §4.6's line *You, on the pages of the people you send a link to* said
 that those pages show the name and phone number a member gave *under Team & organisation*. There
