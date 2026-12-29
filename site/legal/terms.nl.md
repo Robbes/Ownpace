@@ -52,8 +52,8 @@
 
 - **2026-12-24.** §11 zegt dat u uw account ook zelf kunt sluiten, in de app op de pagina
   *Team*.
-- **2026-12-28.** In de Engelse tekst zeggen §5, §6, §7 en §8 *plan* waar *tier* stond. Deze
-  Nederlandse tekst zei al *pakket*, en is die dag niet gewijzigd.
+- **2026-12-28.** In de Engelse tekst zeggen §5, §6, §7 en §8 *plan* waar een ander woord voor
+  hetzelfde stond. Deze Nederlandse tekst zei al *pakket*, en is die dag niet gewijzigd.
 - **2026-12-29.** Deze lijst is nieuw. Verder is er niets gewijzigd.
 
 > **Deze voorwaarden gelden niet voor de software.** Ownpace is open source onder de Apache

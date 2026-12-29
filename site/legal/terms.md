@@ -645,8 +645,8 @@
 
 - **2026-12-24.** §11 says that you can also close your account yourself, in the app on the
   *Team* page.
-- **2026-12-28.** §5, §6, §7 and §8 say *plan* where they said *tier*. No sentence says another
-  thing than it did.
+- **2026-12-28.** §5, §6, §7 and §8 say *plan* where they used another word for the same thing.
+  No sentence says another thing than it did.
 - **2026-12-29.** This list is new. Nothing else changed.
 
 > **These terms do not govern the software.** Ownpace is open source under the Apache

@@ -362,11 +362,11 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // languages. Workplan 0139 has the day and these words.
   // Re-pinned on 2026-12-29 once more, with the other four (the comment above the alpha pins).
   'privacy.md@1.0': {
-    words: '1c2b455fbe56fe4fd5c2d597db0cbbaadcc996bb9fac868005bb2f8825f872a2',
+    words: '730a6088d10213b626244223d66f7b9c9159db5fc8daddc620be134acd4461ce',
     kept: { by: 'the owner', on: '2026-12-29', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   'privacy.nl.md@1.0': {
-    words: '6e8dd075464ac73e7194f82ff3efe00afcabaa175a79056c8863ea279e5c0be5',
+    words: 'edd45d8da6ab5883bfd547439641500c1b09f4b51d04607a97f756cdf85c547a',
     kept: { by: 'the owner', on: '2026-12-29', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   // TERMS RE-PINNED UNDER 1.0 on 2026-12-06 (the owner, verbatim: "We have no users yet, so text
@@ -385,11 +385,11 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // English says plan where it said tier, and the Dutch moves only its Last updated line.
   // Re-pinned on 2026-12-29 with the other four (the comment above the alpha pins).
   'terms.md@1.0': {
-    words: '56ae48e3873147e42cbef932192f61f047acf0b128b500de5052291449e66b2e',
+    words: '91cf73bec06d7de3cf97ffaae0593514a9bc1af36d0628031abdf9b47a104cb9',
     kept: { by: 'the owner', on: '2026-12-29', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   'terms.nl.md@1.0': {
-    words: 'e3218c80881ab3e98f071baaee1dce2d0fd4cc0c765e224455f75b593cc911db',
+    words: '21f61a526b137bb6911f3e6133f33bc1181ea8f4e31db731ee9515c6d5171b6c',
     kept: { by: 'the owner', on: '2026-12-29', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
 };

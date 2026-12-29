@@ -114,7 +114,8 @@
   Die lijst wordt alleen gemaakt als u voor die mailbox ja zegt. §2, §4.6, §5, §6, §9 en §10
   kregen elk een regel over die lijst.
 - **2026-12-28.** In §1 is onder het contactadres de zin weg over wie uw bericht leest. In de
-  Engelse tekst zegt §4.4 *plan* waar *package* stond. Deze Nederlandse tekst zei al *pakket*.
+  Engelse tekst zegt §4.4 *plan* waar een ander woord voor hetzelfde stond. Deze Nederlandse
+  tekst zei al *pakket*.
 - **2026-12-29.** §4.6 noemt beide plekken waar u een eigen naam en telefoonnummer opgeeft.
   Deze lijst is nieuw.
 

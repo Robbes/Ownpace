@@ -16,8 +16,10 @@
   "18: yes to each" (18 was the number the three were asked under).
   So a list stands under the header now, one line for each day since the launch on which these
   words changed, with the sections it touched, and a line for the list's own day. It names the
-  sentence that went on 2026-12-28 by what it was about and does not repeat it. The Dutch list
-  says of that day that the word changed in the English text alone. No section changed.
+  sentence that went on 2026-12-28 by what it was about and does not repeat it. Of the word that
+  changed that day it says the new one alone: no English page says the old one for a plan, and
+  site.unit.test.ts holds every page to that, this one too. The Dutch list says that the word
+  changed in the English text alone. No section changed.
   a-version-the-tester-accepted holds the list to the legal README's row, for all three texts:
   every edit in place since the launch that the row names is a line of the list, the list names
   no other day, both languages name the same days, and the newest is the Last updated line.
@@ -940,8 +942,8 @@
 - **2026-12-26.** §4.7 is new, and is about the list of who writes to a mailbox. That list is
   made only if you say yes for that mailbox. §2, §4.6, §5, §6, §9 and §10 each gained a line
   about that list.
-- **2026-12-28.** §4.4 says *plan* where it said *package*. In §1, under the contact address,
-  the sentence about who reads your message is gone.
+- **2026-12-28.** §4.4 says *plan* where it used another word for the same thing. In §1, under
+  the contact address, the sentence about who reads your message is gone.
 - **2026-12-29.** §4.6 names both places where you give a name and a phone number of your own.
   This list is new.
 

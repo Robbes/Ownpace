@@ -23,8 +23,8 @@ updated* line moved to 2026-12-29 in the terms and the Alpha conditions, and rea
 already in the privacy policy. The legal README's rows moved with them, and it says the rule: an
 edit in place adds its line to the list in the same change. The words pinned on 2026-12-29 for
 this, by the start of their digest: `alpha.md` 84d3d0156785, `alpha.nl.md`
-7698cb62ecaa, `privacy.md` 1c2b455fbe56, `privacy.nl.md` 6e8dd075464a,
-`terms.md` 56ae48e38731, `terms.nl.md` e3218c80881a. **Held by**
+7698cb62ecaa, `privacy.md` 730a6088d102, `privacy.nl.md` edd45d8da6ab,
+`terms.md` 91cf73bec06d, `terms.nl.md` 21f61a526b13. **Held by**
 `scripts/a-version-the-tester-accepted.unit.test.ts`: each text's list, in both languages, names
 every day the README's row says it was edited in place since the launch and no other day,
 oldest first, and its newest day is the *Last updated* line. One case tries the comparison with
