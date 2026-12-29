@@ -4,6 +4,64 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.54] - 2026-12-29
+
+The second step of workplan 0189 as far as it was built: connecting an account on a phone, *Start a
+migration*, a pause, the pages *Deleted in the old account* and *Could not be copied*, a relative's
+pages on a phone, the report on paper, and questions and answers that a screen reader says. With it
+the mail library's new major release, and the appliance's embedded database one release on.
+
+Connecting an account on a phone (T11). A box no longer makes an iPhone zoom in, and it shows the
+keyboard that fits. After the provider's window the answer stands under the button and in view,
+and a sign-in that was not finished says so. Where Google asks three times, the address is typed
+once and the lines about the button stand once. On the Accounts page a refused test can be tested
+again, *Setup steps* opens a tab of its own, and *Delete* asks first (T12).
+
+*Start a migration* remembers its screens and its answers for the tab, and never a password (T13).
+Google Docs, Sheets and Slides come along as files that can be edited unless a person chooses
+otherwise: the owner's decision of 2026-12-27, which amends ADR-0046. A migration that exists
+keeps the formats it has. The last screen always says which format each kind arrives in, with one
+press to change it there, and it holds nothing back: the owner's wish of 2026-12-28. A paused
+migration that copied before starts again at once (T14). On *Deleted in the old account* and
+*Could not be copied* the rows come first, keeping is one press, and the answer that cannot be
+undone asks a second one.
+
+A relative's pages fit a phone with an address of an ordinary length, and with large text (T15).
+After an answer the sentence stands at the password box and the focus is back in it. After *not
+reachable* the box keeps what was typed. The form that makes a relative's link asks for the
+member's phone number too, where none was given, and neither the name nor the number is required. A
+migration's page that cannot be read says which cause, and one that is not there says so with the
+way back (T16). The report can be printed, or saved as a PDF: the page as it is read, in the
+reader's language, without the menu and the buttons. A person's report prints every migration of
+that person at once. The download stays beside it.
+
+A question in two presses is heard before its yes (T17). On *Finish* the question takes the
+keyboard's focus, so a screen reader reads it, and after the yes the line that says what happened
+is read too. A button that asks twice took its question back after five seconds. It now waits until
+the person leaves it, presses Escape or presses somewhere else. On *Deletions*, *Moves* and
+*Failures* a row says what a press did, and the keyboard goes on to the next row where it fell back
+to the top of the page. With the text twice as large on a phone, the step buttons of *Start a
+migration* no longer cover each other and the report's counts no longer run together. The bar at
+the top scrolls away with the page once it would take more than a fifth of the screen. What has the
+keyboard's focus is outlined in Windows' forced colours, and on the site the sentences grow with
+the browser's text size.
+
+nodemailer 11.2.0 refuses an entry that is no address, where release 10 repaired it into one. The
+forms Ownpace hands it were tried against it first. When a recipient of a mail gets none, the log
+now says so, with counts and no address. PGlite moves to 0.6.4 with its dump tool, PostgreSQL 19.0
+both, so a data directory needs no carry-over.
+
+The privacy policy no longer says that a person reads what arrives at its contact address. It
+keeps version 1.0, on the owner's word, so nobody is asked to accept again.
+
+alpha.53 was tagged on 2026-12-28 and was not deployed before this release was folded, so whoever
+deploys this one over alpha.50 gets alpha.51's, alpha.52's and alpha.53's changes with it.
+
+No migration of the ledger and no managed one, and no job schema version (49), pg-boss version or
+identity provider version moved since alpha.50. **A deploy of this release over alpha.50,
+alpha.51, alpha.52 or alpha.53 is reversible**; over alpha.49 it is one-way, by alpha.50's four
+migrations.
+
 ### Changed
 
 - **Boxes a phone can fill** (0189 T11). On a phone every box you type in has letters of 16
