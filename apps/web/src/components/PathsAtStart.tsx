@@ -45,6 +45,16 @@ export interface PathsAtStartProps {
   readonly onStart: (only?: ReadonlyArray<string>) => void;
 }
 
+/**
+ * THE TWO WAYS ARE DRAWN ALIKE (workplan 0189, small finding p; the owner,
+ * 2026-12-28: *"Yearly, nothing pre-chosen"*). The paid way was the only
+ * filled button of the two, which chooses for the person on a question that
+ * is theirs. One shape for both. The order button in the question that
+ * follows keeps its own, filled: an order has to be unmistakable.
+ */
+const WAY =
+  'min-h-[44px] px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 font-medium';
+
 export const PathsAtStart: React.FC<PathsAtStartProps> = ({ mappingIds, disabled, onAsking, onStart }) => {
   const t = useT();
   // The plan's name in the page's language (the owner, 2026-11-24: Dutch names in Dutch copy).
@@ -172,12 +182,7 @@ export const PathsAtStart: React.FC<PathsAtStartProps> = ({ mappingIds, disabled
                   </div>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirming(true)}
-                  disabled={busy}
-                  className="min-h-[44px] px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50"
-                >
+                <button type="button" onClick={() => setConfirming(true)} disabled={busy} className={WAY}>
                   {t('paths.atStart.moveUp.button', { tier: named(needs) })}
                 </button>
               )}
@@ -191,12 +196,7 @@ export const PathsAtStart: React.FC<PathsAtStartProps> = ({ mappingIds, disabled
           {f.fits.length > 0 ? (
             <>
               <p>{t('paths.atStart.fits.what', { count: f.fits.length, total, tier: named(f.tier) })}</p>
-              <button
-                type="button"
-                onClick={() => onStart(f.fits)}
-                disabled={busy}
-                className="min-h-[44px] px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 font-medium"
-              >
+              <button type="button" onClick={() => onStart(f.fits)} disabled={busy} className={WAY}>
                 {t('paths.atStart.fits.button', { count: f.fits.length, total })}
               </button>
             </>

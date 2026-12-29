@@ -1841,6 +1841,25 @@ describe('the pricing page opens on yearly, and compares only prices on sale now
     }
   });
 
+  /**
+   * NO PLAN IS DRAWN AS THE CHOSEN ONE (workplan 0189, small finding p; the
+   * owner, 2026-12-28: *"Yearly, nothing pre-chosen"*). The page opened on
+   * yearly, which D10 decided and which stays, and drew Small with a coloured
+   * edge and the only filled button. The page itself says *"We do not steer
+   * you either way."* So every card is drawn alike, and so is every card's
+   * button.
+   */
+  it('draws no plan as the chosen one: every card and every card’s button has one shape (0189, small finding p)', async () => {
+    const { TIERS } = (await import('./prices.mjs')) as unknown as { TIERS: Array<{ id: string }> };
+    for (const { file, html } of await pricing()) {
+      const cards = [...html.matchAll(/<div class="(tier(?: [^"]*)?)">/g)].map((m) => m[1]!);
+      expect(cards, `${file}: a card is drawn apart from the others`).toEqual(TIERS.map(() => 'tier'));
+      const buttons = [...html.matchAll(/<p class="start"><a class="([^"]+)"/g)].map((m) => m[1]!);
+      expect(buttons).toHaveLength(TIERS.length);
+      expect(new Set(buttons).size, `${file}: the cards' buttons differ: ${buttons.join(' | ')}`).toBe(1);
+    }
+  });
+
   it('strikes no price through and calls none a former price', async () => {
     for (const { file, html } of await pricing()) {
       expect(html, `${file} strikes a price through`).not.toMatch(/<s>|<s\s|<del\b|<strike\b|line-through/);

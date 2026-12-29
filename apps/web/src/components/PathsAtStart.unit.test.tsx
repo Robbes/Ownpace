@@ -139,6 +139,23 @@ describe('past the tier', () => {
     expect(sayYesToPaths).not.toHaveBeenCalled();
   });
 
+  /**
+   * BUTTONS OF ONE SHAPE (workplan 0189, small finding p; the owner,
+   * 2026-12-28: *"Yearly, nothing pre-chosen"*). The paid way was the only
+   * filled button of the two, on a question that leaves the choice to the
+   * person. Both ways are drawn alike. The order button in the question that
+   * follows stays the filled one: an order has to be unmistakable.
+   */
+  it('draws the two ways with buttons of one shape, and keeps the order button the filled one (0189, small finding p)', async () => {
+    renderQuestion();
+    const moveUp = await screen.findByRole('button', { name: 'Move up to Medium and start' });
+    const fits = screen.getByRole('button', { name: 'Start 1 of 2' });
+    expect(moveUp.className).toBe(fits.className);
+    await userEvent.click(moveUp);
+    expect(screen.getByRole('button', { name: 'Order with obligation to pay' }).className).toContain('bg-blue-600');
+    expect(screen.getByRole('button', { name: 'Not now' }).className).not.toContain('bg-blue-600');
+  });
+
   it('says when nothing fits beside what runs now, and that a paused migration keeps its place', async () => {
     getPathsAtStart.mockResolvedValue({ ...PAST, fits: [] });
     renderQuestion();

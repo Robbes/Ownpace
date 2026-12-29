@@ -2452,6 +2452,74 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
     }
   });
 
+  // THE PAID WAY IS NOT THE FILLED ONE (workplan 0189, small finding p; the
+  // owner, 2026-12-28: *"Yearly, nothing pre-chosen"*). Past the plan, Start
+  // asks which way. The way that costs money had the only filled button. It is
+  // drawn with an edge now, as the other way's is, and the order button in the
+  // question that follows is the filled one. On a phone, in Dutch.
+  it('Start asks which way without filling the paid one, and the order button is the filled one (0189, small finding p)', async () => {
+    const { added } = startFlowFixtures();
+    Object.assign(FIXTURES, added);
+    // This start would make 25 run where Klein runs 24, and nothing fits beside what runs.
+    FIXTURES['GET /api/billing/paths'] = {
+      holds: true,
+      tier: { id: 'small', name: 'Small', paths: 24, monthlyEur: 5 },
+      held: 24,
+      after: 25,
+      past: true,
+      needs: { id: 'medium', name: 'Medium', paths: 60, monthlyEur: 12 },
+      reason: 'Starting this would make 25 migrations run at the same time, and your plan, Small, runs 24.',
+      fits: [],
+    };
+    const withdrawal = 'GET /api/billing/withdrawal';
+    const hadWithdrawal = withdrawal in FIXTURES;
+    if (!hadWithdrawal) FIXTURES[withdrawal] = BILLING_ANSWERS[withdrawal];
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open(`/start?person=${PERSON}`, { locale: 'nl', phone: true });
+      const page = l.page;
+      const next = (name: string) => page.getByRole('button', { name, exact: true }).click();
+      await page.getByRole('radio', { name: 'Anna', exact: true }).waitFor({ timeout: 15_000 });
+      await next('Volgende');
+      await page.getByRole('checkbox', { name: 'Een andere mailaanbieder' }).check({ timeout: 10_000 });
+      await next('Volgende');
+      await page.getByRole('heading', { level: 2, name: 'Wat wilt u migreren?' }).waitFor({ timeout: 10_000 });
+      await next('Volgende');
+      await page.getByText('Verbonden als anna@example.nl').waitFor({ timeout: 10_000 });
+      await next('Volgende');
+      await page.getByRole('heading', { level: 2, name: 'Waar gaat het naartoe?' }).waitFor({ timeout: 10_000 });
+      await next('Klaarzetten'); // start.to.setUp
+      await page.getByRole('heading', { level: 2, name: 'Controleren, dan starten' }).waitFor({ timeout: 15_000 }); // start.check.heading
+      const question = page.locator('[data-paths-at-start]');
+      await question.waitFor({ timeout: 15_000 });
+      const said = (await question.innerText()).replace(/\u00a0/g, ' ');
+      // paths.atStart, paths.atStart.moveUp.what, paths.atStart.fits.none
+      expect(said).toContain(
+        'Nu starten laat 25 migraties gelijktijdig lopen (elke soort gegevens telt als één), en uw pakket, Klein, laat er 24 lopen.',
+      );
+      expect(said).toContain('60 tegelijk, voor € 12,00 per maand. Alles hier start.');
+      expect(said).toContain('Geen hiervan past naast wat al actief is.');
+      const fill = (name: string) =>
+        question.getByRole('button', { name, exact: true }).evaluate((el) => getComputedStyle(el).backgroundColor);
+      const NONE = 'rgba(0, 0, 0, 0)';
+      // An edge and no fill: the page does not choose the way that costs money.
+      expect(await fill('Ga naar Middel en start'), 'the paid way is the filled button').toBe(NONE); // paths.atStart.moveUp.button
+      await expectItFitsAPhone(page, 'Start a migration, asked which way');
+      await question.getByRole('button', { name: 'Ga naar Middel en start', exact: true }).click();
+      await question.getByText('U gaat akkoord met € 12,00 per maand voor Middel.').waitFor({ timeout: 10_000 }); // billing.ceiling.confirm.moveUp
+      // An order is unmistakable: its button is the one that is filled.
+      expect(await fill('Bestelling met betalingsverplichting'), 'the order button has no fill').not.toBe(NONE); // billing.order.button
+      expect(await fill('Nu niet')).toBe(NONE); // billing.ceiling.confirm.no
+      await expectItFitsAPhone(page, 'Start a migration, asked to order');
+      expect(apiMisses.slice(missesBefore), 'the flow called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Start a migration, past the plan, on a phone');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+      if (!hadWithdrawal) delete FIXTURES[withdrawal];
+    }
+  });
+
   it("offers Apple's export under Apple's tile, Experimental, saying what Advanced Data Protection leaves out (0171 T2)", async () => {
     const { added } = startFlowFixtures();
     Object.assign(FIXTURES, added);
