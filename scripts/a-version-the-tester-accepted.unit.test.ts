@@ -326,13 +326,22 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // GDPR's one month stay, and so does the Last updated line, which read 2026-12-28 already.
   // Workplan 0139 has the day and these words. Only the two privacy pins move; the terms' pins
   // of the same day still point at workplan 0189.
+  // PRIVACY RE-PINNED UNDER 1.0 on 2026-12-29, for one line (workplan 0139). §4.6 said that the
+  // pages of the people a member sends a link to show the name and phone number the member gave
+  // "under Team & organisation". The form that makes a link asks for the name too since workplan
+  // 0176, and for the number since 2026-12-29 (workplan 0189 T15), saved in the same place and
+  // shown on the same pages. The line now says "under Team & organisation or where you make a
+  // link" and "bij Team & organisatie of waar u een link maakt". The owner was shown the line as
+  // it was and as proposed, in both languages, to be changed in place under 1.0, and answered:
+  // "The privacy policy sentence: ok". The Last updated line moved to 2026-12-29 in both
+  // languages. Workplan 0139 has the day and these words.
   'privacy.md@1.0': {
-    words: '71957dfcb1761e7508f94a7f5ade2f29506f479becd1e8928dbbf95994eba890',
-    kept: { by: 'the owner', on: '2026-12-28', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
+    words: '6702711f247a2de4ebd74ffea60faad24dbc2b5d5a9dea2cec77a79b55d5bd08',
+    kept: { by: 'the owner', on: '2026-12-29', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   'privacy.nl.md@1.0': {
-    words: '332027e93665286d858b9845e6932052b38feed778fb0c6c1a60a047a4fdb33d',
-    kept: { by: 'the owner', on: '2026-12-28', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
+    words: '3be88a36225203832bd191bd6b2f137284346f8f6184988d28ed8221b06a1b80',
+    kept: { by: 'the owner', on: '2026-12-29', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   // TERMS RE-PINNED UNDER 1.0 on 2026-12-06 (the owner, verbatim: "We have no users yet, so text
   // versioning stayes 1.0"): plans are counted in people since ADR-0014's amendment of 2026-12-06,
