@@ -1832,8 +1832,7 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
       await quiet.page.waitForSelector('#nav-needs-you-count');
       expect(await quiet.page.textContent('#nav-needs-you-count')).toContain('Kan, hoeft niet: 3');
       expect(await quiet.page.getAttribute('#nav-needs-you-count', 'data-quiet')).not.toBeNull();
-      const tone = await quiet.page.$eval('#nav-needs-you-count', (el) => getComputedStyle(el).backgroundColor);
-      expect(tone, 'the quiet number is drawn in the amber of what waits').not.toBe('rgb(254, 243, 199)');
+      const quietTone = await quiet.page.$eval('#nav-needs-you-count', (el) => getComputedStyle(el).backgroundColor);
       const card = quiet.page.getByRole('link', { name: 'Kan, hoeft niet: 3' });
       await card.waitFor();
       expect(await quiet.page.getByText(/Wacht op u: /).count(), 'a card counts deletions as waiting on somebody').toBe(0);
@@ -1842,6 +1841,18 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
 
       // With a failure beside them: the count is the failure, and the rest follows it.
       FIXTURES['GET /api/attention'] = waiting({ failuresWaiting: 1, deletionsWaiting: 2, movesWaiting: 1 });
+      // The number of what waits is the amber one, and the quiet number was not drawn in it.
+      const loud = await open('/mappings', { locale: 'nl' });
+      await loud.page.waitForSelector('#nav-needs-you-count');
+      const amber = await loud.page.$eval('#nav-needs-you-count', (el) => ({
+        tone: getComputedStyle(el).backgroundColor,
+        quiet: el.hasAttribute('data-quiet'),
+        says: el.textContent ?? '',
+      }));
+      expect(amber.quiet, 'a count with a failure in it is drawn quiet').toBe(false);
+      expect(amber.says).toContain('Kan, hoeft niet: 3');
+      expect(quietTone, 'the quiet number is drawn in the amber of what waits').not.toBe(amber.tone);
+      await loud.page.close();
       const both = await open('/mappings', { locale: 'nl', phone: true });
       await both.page.getByRole('link', { name: 'Wacht op u: 1 →' }).waitFor();
       await both.page.getByRole('link', { name: 'Kan, hoeft niet: 3' }).waitFor();
