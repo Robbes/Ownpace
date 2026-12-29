@@ -4,45 +4,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
-### Changed
-
-- **A box to type in has an edge you can see** (0189 T17). The edge of a text field was a pale
-  grey that many people cannot tell from the page. It is a darker grey now, on every field.
-- ***Sync now* and *Pause* say what they did** (0189 T17). *Sync now* on the Migrations list
-  said nothing once you pressed it. It now says that a pass was asked for. *Pause* says that
-  the migration is paused and what that means. Both keep the keyboard where you were.
-- **The privacy policy names both places where you give your name and number** (0139, 0189 T15).
-  It said that the pages of the people you send a link to show a name and a phone number you gave
-  under *Team & organisation*. The form that makes a link asks for both too, the number since
-  this release. They are saved in the same place and shown on the same pages, and nothing new is
-  stored. The line in §4.6 now says *under Team & organisation or where you make a link*, in both
-  languages. The policy stays version 1.0, on the owner's word (*"The privacy policy sentence:
-  ok"*), so nobody is asked to accept again.
-- **The sharing checklist and *Add an account* keep the keyboard** (0189 T17). On the sharing
-  checklist a press put a keyboard back at the top of the page, and a screen reader said nothing
-  of what the press did. The buttons now stay while a press is on its way, and then the keyboard
-  is on the line that says how it went. A folder says why when a press for all of it was
-  refused. *Add an account* does the same: its form takes the keyboard when it opens, and how
-  the test went is said.
-- **The sign-in page comes in your language** (0189 T18). *Sign in* now asks the sign-in page
-  for the language you chose here. A line under the button says that you sign in on that page
-  and come back.
-- **The invite form says what the Alpha asks** (0189 T18). During the Alpha the form on *Team*
-  says, above its boxes, what the Alpha's conditions ask: invite nobody else, and send a
-  progress link to somebody who wants to follow a migration.
-- **The list before Start says more of what stays behind** (0189 T18). Six things that the
-  site's *Known limitations* page names are now also in the list you read before you start. A
-  mailbox's filter rules, signatures and out-of-office replies. A calendar's colours and
-  notifications. A file's earlier versions, comments and stars. Single files somebody shares
-  with you in Google Drive. Two files of one name in one folder. And team folders in a business
-  Dropbox. The site's *Leaving…* pages list them too.
-
 ## [0.2.0-alpha.54] - 2026-12-29
 
 The second step of workplan 0189 as far as it was built: connecting an account on a phone, *Start a
 migration*, a pause, the pages *Deleted in the old account* and *Could not be copied*, a relative's
 pages on a phone, the report on paper, and questions and answers that a screen reader says. With it
-the mail library's new major release, and the appliance's embedded database one release on.
+the mail library's new major release, and the appliance's embedded database one release on. Folded
+a second time on the day it was made: the first fold was not tagged, and the owner chose to put
+more in this release before its tag.
 
 Connecting an account on a phone (T11). A box no longer makes an iPhone zoom in, and it shows the
 keyboard that fits. After the provider's window the answer stands under the button and in view,
@@ -77,15 +46,28 @@ to the top of the page. With the text twice as large on a phone, the step button
 migration* no longer cover each other and the report's counts no longer run together. The bar at
 the top scrolls away with the page once it would take more than a fifth of the screen. What has the
 keyboard's focus is outlined in Windows' forced colours, and on the site the sentences grow with
-the browser's text size.
+the browser's text size. A box to type in has an edge that can be seen: a darker grey on every
+field. It changes a look, so it waited for the owner, who agreed to it before it merged. *Sync now*
+and *Pause* say what they did in a line under the migration, and keep the keyboard. The sharing
+checklist and *Add an account* keep the keyboard too, and say how a press went. *Sign in* asks the
+sign-in page for the language chosen in the app, and a line under it says that you sign in there
+and come back. During the Alpha the form that invites somebody says what the Alpha's conditions
+ask, in their own words, and blocks nothing (T18). The list a person reads before Start names six
+more things that stay behind, which the site's *Known limitations* page named alone: a mailbox's
+filter rules, signatures and out-of-office replies, a calendar's colours and notifications, a
+file's earlier versions, comments and stars, single files somebody shares in Google Drive, two
+files of one name in one folder, and team folders in a business Dropbox. The site's *Leaving* pages
+are held to that list. No code that copies changed.
 
 nodemailer 11.2.0 refuses an entry that is no address, where release 10 repaired it into one. The
 forms Ownpace hands it were tried against it first. When a recipient of a mail gets none, the log
 now says so, with counts and no address. PGlite moves to 0.6.4 with its dump tool, PostgreSQL 19.0
 both, so a data directory needs no carry-over.
 
-The privacy policy no longer says that a person reads what arrives at its contact address. It
-keeps version 1.0, on the owner's word, so nobody is asked to accept again.
+The privacy policy no longer says that a person reads what arrives at its contact address. And its
+line about the pages of the people you send a link to names both places where a member gives a name
+and a phone number: *Team & organisation*, and the form that makes a link. Nothing new is stored.
+It keeps version 1.0 for both, on the owner's word, so nobody is asked to accept again.
 
 alpha.53 was tagged on 2026-12-28 and was not deployed before this release was folded, so whoever
 deploys this one over alpha.50 gets alpha.51's, alpha.52's and alpha.53's changes with it.
@@ -201,6 +183,36 @@ migrations.
   longer run together. The bar at the top scrolls away with the page once it would take more
   than a fifth of the screen. In Windows' forced colours, what has the keyboard's focus is
   outlined. On the site, the sentences grow with the text size you set in your browser.
+- **A box to type in has an edge you can see** (0189 T17). The edge of a text field was a pale
+  grey that many people cannot tell from the page. It is a darker grey now, on every field.
+- ***Sync now* and *Pause* say what they did** (0189 T17). *Sync now* on the Migrations list
+  said nothing once you pressed it. It now says that a pass was asked for. *Pause* says that
+  the migration is paused and what that means. Both keep the keyboard where you were.
+- **The privacy policy names both places where you give your name and number** (0139, 0189 T15).
+  It said that the pages of the people you send a link to show a name and a phone number you gave
+  under *Team & organisation*. The form that makes a link asks for both too, the number since
+  this release. They are saved in the same place and shown on the same pages, and nothing new is
+  stored. The line in §4.6 now says *under Team & organisation or where you make a link*, in both
+  languages. The policy stays version 1.0, on the owner's word (*"The privacy policy sentence:
+  ok"*), so nobody is asked to accept again.
+- **The sharing checklist and *Add an account* keep the keyboard** (0189 T17). On the sharing
+  checklist a press put a keyboard back at the top of the page, and a screen reader said nothing
+  of what the press did. The buttons now stay while a press is on its way, and then the keyboard
+  is on the line that says how it went. A folder says why when a press for all of it was
+  refused. *Add an account* does the same: its form takes the keyboard when it opens, and how
+  the test went is said.
+- **The sign-in page comes in your language** (0189 T18). *Sign in* now asks the sign-in page
+  for the language you chose here. A line under the button says that you sign in on that page
+  and come back.
+- **The invite form says what the Alpha asks** (0189 T18). During the Alpha the form on *Team*
+  says, above its boxes, what the Alpha's conditions ask: invite nobody else, and send a
+  progress link to somebody who wants to follow a migration.
+- **The list before Start says more of what stays behind** (0189 T18). Six things that the
+  site's *Known limitations* page names are now also in the list you read before you start. A
+  mailbox's filter rules, signatures and out-of-office replies. A calendar's colours and
+  notifications. A file's earlier versions, comments and stars. Single files somebody shares
+  with you in Google Drive. Two files of one name in one folder. And team folders in a business
+  Dropbox. The site's *Leaving…* pages list them too.
 
 ### Fixed
 
