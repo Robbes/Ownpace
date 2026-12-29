@@ -464,7 +464,16 @@ export const SCOPE_MANIFEST: ScopeManifest = {
   // Bumped on 2026-12-24, at the owner's word (*"yes to all"*, 0171 D1): a
   // calendar somebody else shares is now left to its owner's migration, unless
   // the person asks for a copy. A migration made before that copies it still.
-  version: '2026-12-24',
+  //
+  // Bumped on 2026-12-29 (workplan 0189 T18, small finding c), because six
+  // things the site's page *Known limitations* says stay behind were not in
+  // this list, which is the one a person reads at the moment they start: a
+  // mailbox's settings, a calendar's colours and notifications, a file's
+  // comments and stars beside its versions, and for every provider that has
+  // them, single files shared in Google Drive, two files of one name there,
+  // and a business Dropbox's team folders. No code changed: each was already
+  // true, and said on the site alone. In the site's own sentences.
+  version: '2026-12-29',
   migrates: [
     // MAIL, CALENDARS AND CONTACTS, for the families that carry them (2026-10-16).
     // Read from the code, not from memory: Google (its account, and `gmail`),
@@ -910,6 +919,52 @@ export const SCOPE_MANIFEST: ScopeManifest = {
           'De telling voordat u start, zegt hoeveel er achterblijft, en in welke mappen.',
       },
     },
+    // ---- What the site's page names, for every provider that has it -------
+    // (workplan 0189 T18, small finding c; the site's `mail-settings`,
+    // `calendar-settings` and `file-history`, in its own sentences).
+    {
+      // No source reads a rule, a signature or an automatic reply, and no
+      // target is written one. Tags and colour categories are said in Email's
+      // fold, where the marks that do travel are.
+      item: 'Mailbox settings',
+      detail: 'Filter rules, signatures and out-of-office replies do not come along.',
+      more:
+        'Neither does who else may open your mailbox. You set these up again at your new provider.',
+      appliesTo: ['google', 'microsoft', 'standards', 'imap'],
+      domains: ['email'],
+      nl: {
+        item: 'Instellingen van uw mailbox',
+        detail: 'Filterregels, handtekeningen en afwezigheidsberichten gaan niet mee.',
+        more:
+          'Wie er verder bij uw mailbox mag, gaat ook niet mee. U stelt dat bij uw nieuwe aanbieder ' +
+          'opnieuw in.',
+      },
+    },
+    {
+      item: 'Calendar colours and notifications',
+      detail: 'The colours and the default notifications do not come along.',
+      appliesTo: ['google', 'microsoft', 'standards'],
+      domains: ['calendar'],
+      nl: {
+        item: 'Kleuren en meldingen van uw agenda',
+        detail: 'De kleuren en de standaardmeldingen gaan niet mee.',
+      },
+    },
+    {
+      // Was *Revision history*, for Google Drive alone and of versions only.
+      // Every source that reads a drive reads each file as it is now, and none
+      // reads a comment or a star. Not an export archive, which holds neither,
+      // and not a file server, whose page on the site says nothing of files.
+      item: 'Earlier versions and comments',
+      detail: 'A file arrives as it is now. Its earlier versions, comments and stars stay behind.',
+      appliesTo: ['google', 'microsoft', 'dropbox', 'box'],
+      domains: ['file'],
+      nl: {
+        item: 'Eerdere versies en opmerkingen',
+        // *niet*, where the site says *blijven achter*: the line is a column wide.
+        detail: 'Een bestand komt aan zoals het nu is. Eerdere versies, opmerkingen en sterren niet.',
+      },
+    },
     {
       // NOT YET, and said so (2026-11-24, the owner). The drive source reads
       // the signed-in person's own OneDrive and nothing else: no site, no
@@ -1075,13 +1130,53 @@ export const SCOPE_MANIFEST: ScopeManifest = {
       nl: { item: 'Google Sites en Formulieren', detail: 'Worden niet gekopieerd.' },
     },
     {
-      item: 'Revision history',
-      detail: 'A Drive document arrives as it is now; its earlier versions stay behind.',
+      // The site's `drive-loose-files` (workplan 0189 T18, c). The drive
+      // source lists the person's own Drive, and a file somebody else shares
+      // singly is not in it. A shared folder is a migration of its own, and
+      // the fold names the two labels of *What moves?* that make one.
+      item: 'Single files shared with you in Drive',
+      detail: 'Ownpace does not see those. Put a copy in your own Drive, and it comes along.',
+      more:
+        'A shared folder or a shared drive can be migrated on its own: at Which files, choose ' +
+        'Only one folder.',
+      appliesTo: ['google'],
+      domains: ['file'],
+      // No `guide`: the column offers each guide once, under its rows, and
+      // Google's has the one for photos. The line says what to do.
+      nl: {
+        item: 'Losse bestanden die iemand in Drive met u deelt',
+        detail: 'Die ziet Ownpace niet. Zet een kopie in uw eigen Drive, dan gaat die mee.',
+        more:
+          'Een gedeelde map of een gedeelde drive kan wel, als een migratie op zich: kies bij ' +
+          'Welke bestanden voor Alleen één map.',
+      },
+    },
+    {
+      // The site's `same-name` (workplan 0189 T18, c).
+      // Without the site's *Google Drive allows that*: the line is a column
+      // wide, and this row is shown to a migration from Google Drive only.
+      item: 'Two files with the same name in one folder',
+      detail: 'They cannot both come along. Rename one of them in your old account.',
       appliesTo: ['google'],
       domains: ['file'],
       nl: {
-        item: 'Versiegeschiedenis',
-        detail: 'Een document uit Drive komt aan zoals het nu is; eerdere versies blijven achter.',
+        item: 'Twee bestanden met dezelfde naam in één map',
+        detail: 'Ze kunnen niet allebei mee. Geef er in uw oude account een van een andere naam.',
+      },
+    },
+    // ---- Dropbox ----------------------------------------------------------
+    {
+      // The site's `dropbox-team-folders` (workplan 0189 T18, c).
+      // What to do is the line, and why is the fold: together the site's sentence.
+      item: 'Team folders in a business Dropbox',
+      detail: 'Not read. First put a copy of what you need in your own folder.',
+      more: 'Ownpace was not built to read those, and it has not been tried.',
+      appliesTo: ['dropbox'],
+      domains: ['file'],
+      nl: {
+        item: 'Teammappen in een zakelijke Dropbox',
+        detail: 'Worden niet gelezen. Zet eerst een kopie van wat u nodig hebt in uw eigen map.',
+        more: 'Ownpace is niet gemaakt om die te lezen, en het is niet geprobeerd.',
       },
     },
   ],

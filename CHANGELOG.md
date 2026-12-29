@@ -30,6 +30,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **The invite form says what the Alpha asks** (0189 T18). During the Alpha the form on *Team*
   says, above its boxes, what the Alpha's conditions ask: invite nobody else, and send a
   progress link to somebody who wants to follow a migration.
+- **The list before Start says more of what stays behind** (0189 T18). Six things that the
+  site's *Known limitations* page names are now also in the list you read before you start. A
+  mailbox's filter rules, signatures and out-of-office replies. A calendar's colours and
+  notifications. A file's earlier versions, comments and stars. Single files somebody shares
+  with you in Google Drive. Two files of one name in one folder. And team folders in a business
+  Dropbox. The site's *Leaving…* pages list them too.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

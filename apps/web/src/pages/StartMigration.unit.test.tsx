@@ -1927,7 +1927,12 @@ describe('what migrates, for each source on the check screen', () => {
     expect(rows.getByText(/— Files and folders\./)).toBeInTheDocument();
     expect(rows.queryByText(/Google Drive: files and folders/)).not.toBeInTheDocument();
     expect(rows.queryByText('Google-native files')).not.toBeInTheDocument();
-    expect(rows.queryByText('Revision history')).not.toBeInTheDocument();
+    expect(rows.queryByText('Single files shared with you in Drive')).not.toBeInTheDocument();
+    expect(rows.queryByText('Two files with the same name in one folder')).not.toBeInTheDocument();
+    // A file's versions and comments stay behind at Dropbox too, and that row
+    // is the Dropbox migration's (workplan 0189 T18, small finding c). It was
+    // Google Drive's alone, and this case held that it was not shown.
+    expect(rows.getByText('Earlier versions and comments')).toBeInTheDocument();
     // Google's own rows about no data type in particular still stand.
     expect(rows.getByText('Google Keep')).toBeInTheDocument();
   });

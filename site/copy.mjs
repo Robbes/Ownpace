@@ -207,9 +207,18 @@ export const COPY = {
       staysBehind: 'Stays behind:',
       staysBehindItems: {
         'Trash and Spam': 'mail in Trash and Spam (move a message to another folder and it comes along)',
+        // What *Known limitations* names, and the app's list with it (workplan 0189 T18, c).
+        'Mailbox settings': 'your mailbox’s filter rules, signatures and out-of-office replies',
+        'Calendar colours and notifications': 'your calendar’s colours and default notifications',
+        'Earlier versions and comments': 'a file’s earlier versions, comments and stars',
         'Google Keep': 'Google Keep',
         'Google Sites, Forms': 'Google Sites and Forms',
-        'Revision history': 'a document’s earlier versions',
+        'Single files shared with you in Drive':
+          'single files somebody shares with you in Google Drive (put a copy in your own Drive first)',
+        'Two files with the same name in one folder':
+          'one of two files with the same name in one folder (rename one of them first)',
+        'Team folders in a business Dropbox':
+          'team folders in a business Dropbox (put a copy of what you need in your own folder first)',
         'SharePoint and Teams files': 'files in SharePoint sites and Teams, by a detour (copy them into OneDrive first)',
         'SharePoint extras': 'SharePoint’s version history, permissions, metadata, lists and pages',
         'Online archive': 'the online archive, by a detour (move its folders into the mailbox first)',
@@ -559,9 +568,17 @@ export const COPY = {
       staysBehind: 'Blijft achter:',
       staysBehindItems: {
         'Trash and Spam': 'mail in de prullenbak en in spam (een bericht in een andere map komt wel mee)',
+        'Mailbox settings': 'de filterregels, handtekeningen en afwezigheidsberichten van uw mailbox',
+        'Calendar colours and notifications': 'de kleuren en standaardmeldingen van uw agenda',
+        'Earlier versions and comments': 'eerdere versies, opmerkingen en sterren van een bestand',
         'Google Keep': 'Google Keep',
         'Google Sites, Forms': 'Google Sites en Formulieren',
-        'Revision history': 'eerdere versies van een document',
+        'Single files shared with you in Drive':
+          'losse bestanden die iemand in Google Drive met u deelt (zet eerst een kopie in uw eigen Drive)',
+        'Two files with the same name in one folder':
+          'één van twee bestanden met dezelfde naam in één map (geef er eerst een een andere naam)',
+        'Team folders in a business Dropbox':
+          'teammappen in een zakelijke Dropbox (zet eerst een kopie van wat u nodig hebt in uw eigen map)',
         'SharePoint and Teams files': 'bestanden in SharePoint-sites en Teams, via omleiding (kopieer ze eerst naar OneDrive)',
         'SharePoint extras': 'de versiegeschiedenis, rechten, metagegevens, lijsten en pagina’s van SharePoint',
         'Online archive': 'het onlinearchief, via omleiding (zet de mappen eerst terug in het postvak)',

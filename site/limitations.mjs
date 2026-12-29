@@ -28,6 +28,8 @@
  * - `always`: worth knowing before starting, and true after the Alpha too.
  *   `manifestRow` names the row of the app's own list (`SCOPE_MANIFEST` in
  *   `packages/shared/src/scope-manifest.ts`) that says the same, where one does.
+ *   A `gap` names one too, where the app's list says it as well (workplan 0189
+ *   T18, small finding c): what stays behind is said in both places.
  * - `alpha`: true during the Alpha only; such an entry is on the page of an
  *   alpha build alone (`ALPHA` in `build.mjs`), and leaves the file in the
  *   change that lifts the limit.
@@ -98,6 +100,7 @@ export const LIMITATIONS = [
   // -------------------------------------------- gaps: what stays behind --
   {
     id: 'mail-settings',
+    manifestRow: 'Mailbox settings',
     kind: 'gap',
     matrixRow: 'Sieve rules, signatures, OOF, ACLs, invitation state, version history',
     nl: {
@@ -111,6 +114,7 @@ export const LIMITATIONS = [
   },
   {
     id: 'calendar-settings',
+    manifestRow: 'Calendar colours and notifications',
     kind: 'gap',
     matrixRow: 'Sieve rules, signatures, OOF, ACLs, invitation state, version history',
     nl: {
@@ -124,6 +128,7 @@ export const LIMITATIONS = [
   },
   {
     id: 'file-history',
+    manifestRow: 'Earlier versions and comments',
     kind: 'gap',
     matrixRow: 'Sieve rules, signatures, OOF, ACLs, invitation state, version history',
     nl: {
@@ -150,6 +155,7 @@ export const LIMITATIONS = [
   },
   {
     id: 'drive-loose-files',
+    manifestRow: 'Single files shared with you in Drive',
     kind: 'gap',
     matrixRow: 'Drive loose shared *files*',
     guide: 'google#google-drive',
@@ -356,6 +362,7 @@ export const LIMITATIONS = [
   },
   {
     id: 'same-name',
+    manifestRow: 'Two files with the same name in one folder',
     kind: 'always',
     guide: 'google#drive-not-yet',
     nl: {
@@ -369,6 +376,7 @@ export const LIMITATIONS = [
   },
   {
     id: 'dropbox-team-folders',
+    manifestRow: 'Team folders in a business Dropbox',
     kind: 'always',
     nl: {
       title: 'Teammappen in een zakelijke Dropbox',
