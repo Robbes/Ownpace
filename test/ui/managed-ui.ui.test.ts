@@ -4374,6 +4374,99 @@ describe('the report on paper, in Dutch (0189 T16, F23)', () => {
       delete FIXTURES[CHECK];
     }
   });
+
+  // A PERSON'S REPORT (workplan 0189 T20, §8): every migration of theirs on one
+  // page, which the suite did not open. Each under a heading of its own with
+  // its own file, and one press that puts them all on paper.
+  it("a person's report: each migration under its own heading, one press for paper, and it fits a phone of 320 pixels", async () => {
+    FIXTURES[COMPLETION] = { report: REPORT, markdown: '# Completion report\n' };
+    FIXTURES[CHECK] = CHECKED;
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open(`/people/${PERSON}/report`, { locale: 'nl', phone: true });
+      const { page } = l;
+      await page.getByText(VERDICT, { exact: true }).waitFor({ timeout: 15_000 });
+
+      // Whose report it is, and the way back to them.
+      await page.getByRole('heading', { level: 1, name: 'Rapport: Anna', exact: true }).waitFor({ timeout: 5_000 }); // migrationReport.person.title
+      expect(await page.getByRole('link', { name: '← Anna', exact: true }).getAttribute('href')).toBe(`/people/${PERSON}`);
+      // The migration under a heading of its own, which opens its own report, and its parts one level under it.
+      const own = page.getByRole('heading', { level: 2, name: 'Anna — Gmail naar Soverin', exact: true });
+      expect(await own.getByRole('link').getAttribute('href')).toBe(`/mappings/${MAPPING}/report`);
+      expect(await page.locator(`[data-report="${MAPPING}"]`).getByRole('heading', { level: 3 }).allInnerTexts()).toEqual([
+        'Wat er is aangekomen', // migrationReport.arrived.heading
+        'Wat op uw beslissing wacht', // migrationReport.queues.heading
+        'Wat er is verwijderd, en na wiens beslissing', // migrationReport.applied.heading
+        'Meegenomen deelrechten', // migrationReport.sharing.heading
+        'Wat de verificatie heeft vergeleken', // migrationReport.check.heading
+        'Toegang die u gaf en die alleen u kunt intrekken', // migrationReport.access.heading
+      ]);
+      // One press for paper, for the whole page. The file is the migration's, and says its language.
+      expect(await page.getByRole('button', { name: 'Printen of bewaren als pdf', exact: true }).count()).toBe(1); // migrationReport.print
+      expect(await page.getByRole('button', { name: 'Download het rapport', exact: true }).count()).toBe(1); // migrationReport.download
+      await page.getByText('Het bestand is in het Engels.', { exact: true }).waitFor({ timeout: 5_000 }); // migrationReport.download.english
+
+      /** The check's table in the box it may scroll in: how much room, and how much it takes. */
+      const checksTable = () =>
+        page.evaluate(() => {
+          const box = document.querySelector('[data-checked]')!.closest('table')!.parentElement!;
+          return { room: box.clientWidth, takes: box.scrollWidth };
+        });
+      /** How far the words of each card under *Toegang die u gaf* run past the card, in pixels. */
+      const pastItsCard = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll('[data-report] li')].flatMap((card) => {
+            const edge = card.getBoundingClientRect().right;
+            return [...card.querySelectorAll('p')].flatMap((line) => {
+              const words = document.createRange();
+              words.selectNodeContents(line);
+              const over = Math.round(words.getBoundingClientRect().right - edge);
+              return over > 0 ? [`${(line.textContent ?? '').slice(0, 40)}: ${over}px`] : [];
+            });
+          }),
+        );
+
+      // ON A PHONE the check's table has room for its four columns: none is cut off.
+      const onAPhone = await checksTable();
+      expect(onAPhone.takes, "the check's table is cut off on a phone").toBeLessThanOrEqual(onAPhone.room);
+      expect(await pastItsCard()).toEqual([]);
+      await expectItFitsAPhone(page, "A person's report");
+
+      // AT 320 PIXELS the page fits, and the address of Google's own screen breaks inside its card.
+      // The check's table is 24 pixels wider than its box there, and scrolls in it, as a table may.
+      await page.setViewportSize(NARROW.viewport!);
+      await l.settled();
+      expect(await pastItsCard(), 'words run out of their card at 320 pixels').toEqual([]);
+      const narrow = await checksTable();
+      expect(narrow.takes - narrow.room, "the check's table scrolls further than it did").toBeLessThanOrEqual(24);
+      await expectItFitsAPhone(page, "A person's report at 320 pixels", NARROW.viewport!.width);
+
+      // ON THE SHEET: the reports under the person's name, and no press, menu or way back.
+      await page.setViewportSize(SHEET);
+      await page.emulateMedia({ media: 'print' });
+      const onPaper = await drawn(page);
+      expect(onPaper.menu, 'the menu is printed').toBe(false);
+      expect(onPaper.presses, 'presses printed').toEqual([]);
+      expect(onPaper.notForPaper, 'printed although marked as not for paper').toEqual([]);
+      expect(onPaper.report).toContain('Rapport: Anna');
+      expect(onPaper.report).toContain('Anna — Gmail naar Soverin');
+      expect(onPaper.report).toContain(VERDICT);
+      expect(onPaper.report).toContain('50 van 50 gelijk'); // migrationReport.check.compared
+      expect(onPaper.report).not.toContain('Download het rapport');
+      expect(onPaper.report).not.toContain('Het bestand is in het Engels.');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), 'the reports are wider than the sheet').toBeLessThanOrEqual(SHEET.width);
+      const sheet = await checksTable();
+      expect(sheet.takes, "the check's table is cut off on the sheet").toBeLessThanOrEqual(sheet.room);
+
+      await page.emulateMedia({ media: null });
+      expect(apiMisses.slice(missesBefore), 'the report called endpoints with no fixture').toEqual([]);
+      expectClean(l, "a person's report");
+      await page.close();
+    } finally {
+      delete FIXTURES[COMPLETION];
+      delete FIXTURES[CHECK];
+    }
+  });
 });
 
 /**
@@ -11173,6 +11266,296 @@ describe('boxes a phone can fill, in Dutch (0189 T11)', () => {
       await l.page.close();
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
+ * A PHONE OF 320 PIXELS, AND A LINK OF A REAL SHAPE (workplan 0189 T20, §8).
+ *
+ * The review found what the suite did not open: its links have hyphens, where
+ * a browser can break a line, and a real link's secret is 43 characters with
+ * none. And it opened the pages a member uses at 390 pixels only. Opened at
+ * 320 with a link of a real shape, two pages were wider than the phone, which
+ * zooms out to fit and makes every word smaller:
+ *
+ *  - on a person's page, the box that shows a link once it is made had a
+ *    least width of 16rem, inside a box that is narrower than that;
+ *  - on Team, four boxes had a fixed width or the browser's own.
+ *
+ * Each is as wide as its card on a phone now, and as it was on a desk. The
+ * last case walks the pages a member uses, so that the next one is found here.
+ */
+describe('a phone of 320 pixels, and a link of a real shape (0189 T20)', () => {
+  /** A link as the server makes one: its id, a full stop, and a secret of 43 characters with no hyphen. */
+  const REAL = 'a0000000-0000-4000-8000-0000000000f2.Zk3Qw9LmN2pXr7TvB4yHc8JdF6gSa1UeO5iRt0PqWxY';
+  const ORGANISATION = `GET /api/tenants/${TENANT}`;
+  const organisation = {
+    id: TENANT,
+    name: 'Acme Families',
+    slug: 'acme-families',
+    createdAt: new Date(Date.now() - 30 * 86_400_000).toISOString(),
+  };
+
+  it.each([
+    ['nl', 'Iemand uitnodigen', 'E-mailadres'],
+    ['en', 'Invite someone', 'Email address'],
+  ] as const)('Team fits, with each box as wide as its card (%s)', async (locale, heading, address) => {
+    FIXTURES[ORGANISATION] = organisation;
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open('/tenants', { locale, narrow: true });
+      const { page } = l;
+      await page.getByRole('heading', { name: heading, exact: true }).waitFor({ timeout: 15_000 }); // tenants.invite.heading
+      await l.settled();
+      await expectItFitsAPhone(page, `Team (${locale})`, NARROW.viewport!.width);
+      // The four boxes that stuck out: each as wide as its card allows, and none squeezed.
+      const boxes = [page.locator('#org-phone'), page.locator('#sender-name'), page.locator('#sender-phone'), page.getByLabel(address, { exact: true })];
+      for (const box of boxes) {
+        const drawn = await box.boundingBox();
+        expect(drawn, 'a box of the page is not drawn').not.toBeNull();
+        expect(drawn!.width, 'a box is squeezed').toBeGreaterThanOrEqual(200);
+        expect(drawn!.x + drawn!.width, 'a box ends past the phone').toBeLessThanOrEqual(NARROW.viewport!.width);
+      }
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, `Team at 320 pixels (${locale})`);
+      await page.close();
+
+      // On a desk the invite form is one row, as it was: the address, the role and the button.
+      const wide = await open('/tenants', { locale });
+      await wide.page.getByRole('heading', { name: heading, exact: true }).waitFor({ timeout: 15_000 });
+      const form = wide.page.locator('form').filter({ has: wide.page.getByLabel(address, { exact: true }) });
+      const [box, press] = [await form.getByLabel(address, { exact: true }).boundingBox(), await form.getByRole('button').boundingBox()];
+      expect(Math.abs(box!.y + box!.height - (press!.y + press!.height)), 'on a desk the address and the button stand on two rows').toBeLessThan(4);
+      expect(box!.width, 'on a desk the address box is not its usual width').toBe(288);
+      await wide.page.close();
+    } finally {
+      delete FIXTURES[ORGANISATION];
+    }
+  });
+
+  it("a person's page fits with both links made, each of a real shape, in Dutch", async () => {
+    // Their mail reads Gmail, so that a grant link is offered beside the progress link.
+    const listKey = 'GET /api/migrations';
+    const savedList = FIXTURES[listKey];
+    FIXTURES[listKey] = {
+      mappings: [{ ...(savedList as { mappings: Record<string, unknown>[] }).mappings[0], sourceType: 'gmail' }],
+    };
+    const myself = `PUT /api/tenants/${TENANT}/members/me`;
+    FIXTURES[myself] = new FromBody((sent) => new Answer(200, {}, { displayName: null, phone: null, ...(sent as object) }));
+    const made = `POST /api/people/${PERSON}/links`;
+    FIXTURES[made] = new FromBody((sent) => {
+      const purpose = (sent as { purpose?: string } | null)?.purpose === 'view' ? 'view' : 'grant';
+      return {
+        id: purpose === 'view' ? 'd0000000-0000-4000-8000-0000000000d8' : 'd0000000-0000-4000-8000-0000000000d9',
+        purpose,
+        url: `${BASE}/${purpose}/${REAL}`,
+        expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+        expiryDays: 30,
+        distribution: 'Send this link yourself.',
+        copies: { domains: ['email'], to: ['jmap'] },
+        voice: 'nl',
+      };
+    });
+    const missesBefore = apiMisses.length;
+    /** Both links made, as a member makes them. */
+    const makeBoth = async (page: Page): Promise<void> => {
+      await page.getByRole('heading', { name: 'Voor Anna' }).waitFor({ timeout: 15_000 }); // person.forThem
+      await page.getByLabel('Uw naam, zoals Anna u kent', { exact: true }).fill('Karin'); // personLink.name.label
+      await page.getByLabel('Uw telefoonnummer, zoals Anna het heeft', { exact: true }).fill('020 000 0000'); // personLink.phone.label
+      await page.getByRole('checkbox', { name: /^Ik heb Anna verteld dat er een link komt/ }).check(); // personLink.told
+      await page.getByRole('button', { name: 'Toegangslink maken', exact: true }).click(); // personLink.issue
+      await page.getByRole('button', { name: 'Voortgangslink maken', exact: true }).click(); // personViewLink.issue
+      await page.locator('input[readonly]').nth(1).waitFor({ timeout: 10_000 });
+    };
+    /** Each link's box with its *Kopiëren*: what it holds, how wide it is, and whether the button stands beside it. */
+    const linkBoxes = (page: Page) =>
+      page.evaluate(() =>
+        [...document.querySelectorAll<HTMLInputElement>('input[readonly]')].map((box) => {
+          const [b, press] = [box.getBoundingClientRect(), box.nextElementSibling!.getBoundingClientRect()];
+          return { holds: box.value, width: Math.round(b.width), right: Math.round(b.right), beside: Math.abs(press.top - b.top) < 12 };
+        }),
+      );
+    try {
+      const l = await open(`/people/${PERSON}`, { locale: 'nl', narrow: true });
+      const { page } = l;
+      await makeBoth(page);
+      await l.settled();
+      const narrow = await linkBoxes(page);
+      // Each link whole in its box: the box scrolls, and *Kopiëren* takes all of it.
+      expect(narrow.map((b) => b.holds)).toEqual([`${BASE}/grant/${REAL}`, `${BASE}/view/${REAL}`]);
+      for (const box of narrow) {
+        expect(box.right, 'a link’s box ends past the phone').toBeLessThanOrEqual(NARROW.viewport!.width);
+        expect(box.width, 'a link’s box is squeezed').toBeGreaterThanOrEqual(200);
+        expect(box.beside, 'at 320 pixels the button stands beside the box, which leaves the box no room').toBe(false);
+      }
+      await expectItFitsAPhone(page, "A person's page with both links made", NARROW.viewport!.width);
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, "a person's page at 320 pixels with both links made");
+      await page.close();
+
+      // On a desk each box has its button beside it, as it had.
+      const wide = await open(`/people/${PERSON}`, { locale: 'nl' });
+      await makeBoth(wide.page);
+      for (const box of await linkBoxes(wide.page)) {
+        expect(box.beside, 'on a desk the button stands under the box').toBe(true);
+        expect(box.width).toBeGreaterThanOrEqual(256);
+      }
+      await wide.page.close();
+    } finally {
+      FIXTURES[listKey] = savedList;
+      delete FIXTURES[myself];
+      delete FIXTURES[made];
+    }
+  });
+
+  it('every page a member uses fits, as it opens, in Dutch', async () => {
+    FIXTURES[ORGANISATION] = organisation;
+    // One page, walked from address to address: what is measured is each page as it first draws.
+    const paths = [
+      '/mappings',
+      `/people/${PERSON}`,
+      `/people/${PERSON}/report`,
+      '/connections',
+      '/start',
+      '/decisions',
+      '/deletions',
+      '/moves',
+      '/failures',
+      `/mappings/${MAPPING}`,
+      `/mappings/${MAPPING}/sharing`,
+      `/mappings/${MAPPING}/verify`,
+      `/mappings/${MAPPING}/confirmed`,
+      `/mappings/${MAPPING}/finish`,
+      `/mappings/${MAPPING}/report`,
+      `/mappings/${MAPPING}/who-writes`,
+      '/billing',
+      '/tenants',
+      '/give',
+      '/docs',
+      '/conditions',
+      '/report',
+      '/setup',
+    ];
+    try {
+      const l = await open(paths[0]!, { locale: 'nl', narrow: true });
+      const { page } = l;
+      const wider: string[] = [];
+      for (const path of paths) {
+        if (path !== paths[0]) await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle', timeout: 30_000 });
+        await l.settled();
+        await openEveryFold(page);
+        const width = await page.evaluate(() => ({ window: window.innerWidth, page: document.documentElement.scrollWidth }));
+        const sticksOut = await whatSticksOutOfItsCard(page);
+        const fights = await boxesAPhoneFights(page);
+        if (width.window !== NARROW.viewport!.width || width.page > NARROW.viewport!.width + 1 || sticksOut.length > 0 || fights.length > 0) {
+          wider.push(`${path}: window ${width.window}, page ${width.page}${sticksOut.length ? `, sticks out: ${sticksOut.join('; ')}` : ''}${fights.length ? `, a phone fights: ${fights.join('; ')}` : ''}`);
+        }
+      }
+      expect(wider, 'pages that do not fit a phone of 320 pixels').toEqual([]);
+      await page.close();
+    } finally {
+      delete FIXTURES[ORGANISATION];
+    }
+  }, 180_000);
+});
+
+/**
+ * THE PAGE A RELATIVE'S SIGN-IN ENDS ON (workplan 0189 T20, §8; findings F24
+ * and F27). The provider's screen ends on a page the API draws, with no app
+ * behind it. The suite did not open it: not the first time, and not when it
+ * is asked for again, which a phone does when the page is pulled down to
+ * refresh or its tab is opened again a day later.
+ *
+ * The first time it says thank you, hands the person their own page as a
+ * button first, and shows its address, which is a link of a real shape. The
+ * address may break anywhere, so the page is no wider than the phone. *Link
+ * kopiëren* is drawn by the page's own script, under the policy the page is
+ * served with, so it is here that a policy that forbids the script would show.
+ *
+ * Asked for again, the sign-in is spent. The page then says what holds either
+ * way, and neither that nothing was saved nor which button to press: the
+ * person's sign-in was stored, and a relative has no such button.
+ */
+describe("the page a relative's sign-in ends on, on a phone of 320 pixels, in Dutch (0189 T20)", () => {
+  it('says thank you with their own page first, fits with its address of a real shape, and says what holds when asked for again', async () => {
+    const api = (await import(join(REPO, 'apps/api/src/routes/migrations/google-consent.ts'))) as {
+      readonly grantResultPage: (outcome: Readonly<Record<string, unknown>>, locale?: string, register?: string) => string;
+      readonly consentResultPage: (p: Readonly<Record<string, unknown>>) => string;
+      readonly callbackPageHeaders: (html: string) => Record<string, string>;
+      readonly CONSENT_NOT_AWAITED: { readonly en: string; readonly nl: string };
+    };
+    /** Their progress link as the ending mints it: a link of a real shape. */
+    const OWN_PAGE = `${BASE}/view/a0000000-0000-4000-8000-0000000000f4.Zk3Qw9LmN2pXr7TvB4yHc8JdF6gSa1UeO5iRt0PqWxY`;
+    const CALLBACK = 'GET /api/migrations/google/callback';
+    let asked = 0;
+    // As the route answers: the ending once, and from then on a sign-in nobody is waiting for.
+    FIXTURES[CALLBACK] = new PageAt(() => {
+      asked += 1;
+      const html =
+        asked === 1
+          ? api.grantResultPage({ ok: true, provider: 'google', progressUrl: OWN_PAGE, permission: 'read-only' }, 'nl')
+          : api.consentResultPage({ outcome: { ok: false, reason: api.CONSENT_NOT_AWAITED.nl }, locale: 'nl' });
+      return { html, headers: api.callbackPageHeaders(html) };
+    });
+    try {
+      const l = await open('/api/migrations/google/callback?state=the-press&code=ui-smoke', { locale: 'nl', narrow: true, signedIn: false });
+      const { page } = l;
+      const WIDTH = NARROW.viewport!.width;
+
+      // THE FIRST TIME.
+      await page.getByRole('heading', { level: 1, name: 'Dank u, het is gelukt', exact: true }).waitFor({ timeout: 10_000 }); // GRANT_ENDING.nl.done
+      expect(await page.evaluate(() => document.documentElement.lang)).toBe('nl');
+      // Their own page: a button first, as wide as the column and high enough for a thumb.
+      const open1 = page.getByRole('link', { name: 'Uw eigen pagina openen', exact: true }); // GRANT_ENDING.nl.openIt
+      expect(await open1.getAttribute('href')).toBe(OWN_PAGE);
+      const button = (await open1.boundingBox())!;
+      expect(button.height).toBeGreaterThanOrEqual(60);
+      // The column is what the heading fills: the phone less the page's own edge on both sides.
+      const column = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
+      expect(Math.abs(button.width - column.width), 'the button is not as wide as the column').toBeLessThanOrEqual(1);
+      expect(column.width, 'the column is squeezed').toBeGreaterThanOrEqual(WIDTH - 64);
+      // Its address under it, whole, and broken over lines where a real link has no place to break.
+      const address = page.locator('#progress-link');
+      expect(await address.innerText()).toBe(OWN_PAGE);
+      const written = (await address.boundingBox())!;
+      expect(written.x + written.width, 'the address runs past the phone').toBeLessThanOrEqual(WIDTH);
+      expect(await address.evaluate((el) => el.getClientRects().length), 'the address stands on one line').toBeGreaterThan(1);
+      expect((await open1.boundingBox())!.y, 'the button stands under the address').toBeLessThan(written.y);
+      // *Link kopiëren* is the script's: drawn only where the script ran, under the page's own policy.
+      const copy = page.getByRole('button', { name: 'Link kopiëren', exact: true }); // GRANT_ENDING.nl.copy
+      await copy.waitFor({ timeout: 5_000 });
+      const copyBox = (await copy.boundingBox())!;
+      expect(Math.min(copyBox.width, copyBox.height), 'Link kopiëren is smaller than a finger').toBeGreaterThanOrEqual(44);
+      await copy.click();
+      // Copied, or selected for the phone's own Copy where the browser said no. Said either way.
+      const said = page.locator('#copy-status');
+      await expect
+        .poll(() => said.innerText(), { timeout: 5_000 })
+        .toMatch(/^(Gekopieerd\.|Deze browser stond kopiëren niet toe\. De link is geselecteerd: kopieer hem vanaf daar\.)$/); // .copied, .copyRefused
+      expect(await said.getAttribute('role')).toBe('status');
+      const first = await page.locator('main').innerText();
+      expect(first).toContain('U hoeft verder niets te doen, en deze link werkt niet meer.');
+      expect(first).toContain('De toegang is alleen-lezen: aan uw kant wordt nooit iets verwijderd of gewijzigd.');
+      expect(first).toContain('U kunt dit altijd weer stoppen op uw eigen pagina, hierboven.');
+      await expectItFitsAPhone(page, "The page a relative's sign-in ends on", WIDTH);
+      expectClean(l, "the page a relative's sign-in ends on");
+
+      // ASKED FOR AGAIN: pulled down to refresh.
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.getByRole('heading', { level: 1, name: 'Deze aanmelding kan hier niet meer worden afgerond', exact: true }).waitFor({ timeout: 10_000 }); // OWNER_ENDING.nl.notAwaited
+      const again = await page.locator('main').innerText();
+      expect(again).toContain('Zag u al dat het gelukt was? Dan is het gelukt, en hoeft u niets meer te doen.'); // .notAwaitedThen
+      expect(again).toContain('Zo niet, dan is er niets opgeslagen. Ga terug naar waar u begon en begin opnieuw.');
+      // Neither a button a relative does not have, nor a window they did not open.
+      expect(again).not.toMatch(/Verbinden met|venster/);
+      expect(await page.locator('button, a').count(), 'the page offers a press that goes nowhere').toBe(0);
+      await expectItFitsAPhone(page, 'The same page, asked for again', WIDTH);
+      expectClean(l, 'the ending, asked for again');
+      expect(asked).toBe(2);
+      await page.close();
+    } finally {
+      delete FIXTURES[CALLBACK];
     }
   });
 });

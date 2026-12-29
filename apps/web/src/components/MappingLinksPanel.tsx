@@ -361,7 +361,10 @@ const LinkSection: React.FC<{
               value={issued.url}
               aria-label={t(words.urlLabel)}
               onFocus={(e) => e.currentTarget.select()}
-              className="flex-1 min-w-64 px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono text-gray-900 bg-white"
+              // Sixteen rem where there is room, and never wider than its
+              // box: a least width of 16rem stuck out of the card on a phone
+              // of 320 pixels (workplan 0189 T20).
+              className="grow shrink basis-64 min-w-0 px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono text-gray-900 bg-white"
             />
             <button
               type="button"
