@@ -8,6 +8,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 - **A box to type in has an edge you can see** (0189 T17). The edge of a text field was a pale
   grey that many people cannot tell from the page. It is a darker grey now, on every field.
+- ***Sync now* and *Pause* say what they did** (0189 T17). *Sync now* on the Migrations list
+  said nothing once you pressed it. It now says that a pass was asked for. *Pause* says that
+  the migration is paused and what that means. Both keep the keyboard where you were.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

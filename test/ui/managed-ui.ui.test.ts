@@ -4690,6 +4690,78 @@ describe('a field is found by its edge (0189 T17, F36)', () => {
   });
 });
 
+/**
+ * SYNC NOW AND PAUSE SAY WHAT THEY DID, AND KEEP THE KEYBOARD (workplan 0189
+ * T17, finding F35). On the Migrations list *Synchroniseer nu* went pale, lost
+ * the keyboard's focus, and then said nothing at all. *Pauzeren* took both
+ * buttons away, and focus fell to the top of the page.
+ *
+ * The unit tests hold each rule. What only a browser shows is the keyboard
+ * itself: Enter on a button, where focus is afterwards, and that the line is
+ * one a screen reader is told of.
+ */
+describe('Sync now and Pause say what they did, with a keyboard, in Dutch (0189 T17, F35)', () => {
+  it('on the Migrations list: the button keeps the keyboard, the line says a pass was asked for, and a pause says what paused means', async () => {
+    const LIST = 'GET /api/migrations';
+    const DETAIL = `GET /api/migrations/${MAPPING}`;
+    const SYNC = `POST /api/migrations/${MAPPING}/sync`;
+    const PAUSE = `PUT /api/migrations/${MAPPING}`;
+    const list = FIXTURES[LIST] as { mappings: Record<string, unknown>[] };
+    const detail = FIXTURES[DETAIL] as Record<string, unknown>;
+    FIXTURES[SYNC] = new FromBody(() => new Answer(202, {}, { queued: true }));
+    // From the pause on, the list and the migration's own page read it as paused.
+    FIXTURES[PAUSE] = new FromBody(() => {
+      FIXTURES[LIST] = { mappings: [{ ...list.mappings[0], status: 'paused' }] };
+      FIXTURES[DETAIL] = { ...detail, status: 'paused' };
+      return new Answer(200, {}, { id: MAPPING, status: 'paused', updatedAt: new Date().toISOString() });
+    });
+    const [missesBefore, bodiesBefore] = [apiMisses.length, apiBodies.length];
+    try {
+      const l = await open('/mappings', { locale: 'nl' });
+      const { page } = l;
+      const hasFocus = (it: Locator) => expect.poll(() => it.evaluate((el) => el === document.activeElement), { timeout: 5_000 });
+      const row = page.locator(`[data-migration="${MAPPING}"]`).locator('..');
+      const sync = row.getByRole('button', { name: 'Synchroniseer nu', exact: true }); // mappings.action.triggerSync
+      const pause = row.getByRole('button', { name: 'Pauzeren', exact: true }); // mappings.action.pause
+      await sync.waitFor({ timeout: 15_000 });
+      expect(await row.getByRole('status').count(), 'a migration is a status line before anybody pressed').toBe(0);
+
+      // SYNC NOW, with the keyboard: the button keeps it, and the line under the migration says what was asked.
+      await sync.focus();
+      await page.keyboard.press('Enter');
+      const said = row.getByRole('status');
+      await expect.poll(() => said.innerText(), { timeout: 10_000 }).toBe('Aangevraagd. De volgende ronde begint vanzelf zodra er plaats is.'); // mappings.sync.asked
+      await hasFocus(sync).toBe(true);
+      expect(await sync.isEnabled(), 'the button is ready again').toBe(true);
+      expect(apiBodies.slice(bodiesBefore).filter((b) => b.key === SYNC), 'one pass was asked for').toHaveLength(1);
+
+      // PAUSE: both buttons go, and the line that says what paused means takes focus where they stood.
+      await pause.focus();
+      await page.keyboard.press('Enter');
+      await expect
+        .poll(() => said.innerText(), { timeout: 10_000 })
+        .toBe('Gepauzeerd. Er wordt niets gekopieerd tot u weer start. Wat al gekopieerd is, blijft staan.'); // state.lifecycle.paused, people.line.paused
+      await hasFocus(said).toBe(true);
+      expect(await pause.count(), 'Pauzeren is still offered on a paused migration').toBe(0);
+      expect(await sync.count()).toBe(0);
+      // What it offers now is one step back with the keyboard.
+      await page.keyboard.press('Shift+Tab');
+      const focused = await page.evaluate(() => (document.activeElement?.textContent ?? '').trim());
+      expect(['Verwijderen', 'Details →', 'Controleren en starten'], `Shift+Tab went to "${focused}"`).toContain(focused);
+
+      await l.settled();
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Sync now and Pause on the Migrations list');
+      await page.close();
+    } finally {
+      FIXTURES[LIST] = list;
+      FIXTURES[DETAIL] = detail;
+      delete FIXTURES[SYNC];
+      delete FIXTURES[PAUSE];
+    }
+  });
+});
+
 describe("the app's own pages on a phone, in Dutch (0145 T8 (a))", () => {
   it('the sign-in page fits a phone', async () => {
     const l = await open('/login', { signedIn: false, locale: 'nl', phone: true });
