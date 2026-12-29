@@ -63,7 +63,7 @@ Het account dat zich aanmeldt, moet het account onder **Gebruikersnaam** zijn. G
 
 
 Verbindt u dit account voor het eerst? Begin dan bij [Wat u aanklikt](#press).
-Eén Google-account, één aanmelding. De regel onder de naam van de kaart zegt wat ze bij deze dienst meeneemt: agenda's, contacten en taken, of ook mail en bestanden. Staan er alleen de eerste drie, dan lopen mail en bestanden via de kaarten **Gmail** en **Google Drive** hieronder.
+Eén Google-account, één aanmelding. De regel onder de naam van de kaart zegt wat ze bij deze dienst meeneemt: agenda's, contacten en taken, of ook mail en bestanden. Staan er alleen de eerste drie, dan lopen mail en bestanden via de kaarten **Gmail** en **Google Drive** hieronder. Op de pagina **Accounts** staan die onder **Meer manieren om te verbinden**.
 
 ### Google Drive {#google-drive}
 

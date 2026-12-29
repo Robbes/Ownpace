@@ -63,7 +63,7 @@ The account that signs in must be the one under **Username**. Google offers that
 
 
 Connecting this account for the first time? Start at [What you press](#press).
-One Google account, one sign-in. The line under the card's name says what it carries on this service: calendars, contacts and tasks, or also mail and files. Where it says only the first three, mail and files come through the **Gmail** and **Google Drive** cards below.
+One Google account, one sign-in. The line under the card's name says what it carries on this service: calendars, contacts and tasks, or also mail and files. Where it says only the first three, mail and files come through the **Gmail** and **Google Drive** cards below. On the **Accounts** page those are under **More ways to connect**.
 
 ### Google Drive {#google-drive}
 

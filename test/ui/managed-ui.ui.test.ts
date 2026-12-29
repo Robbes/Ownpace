@@ -9240,13 +9240,13 @@ describe('what a new account starts with, on a phone, in Dutch (0153)', () => {
 
 /**
  * A FAMILY FINDS ITS PROVIDER FIRST (workplan 0189 T12, finding F11). The list
- * was some 3,000 pixels on a phone: fifteen cards sorted by technique. Seven
- * stand first now, and the rest are under a button that is closed until
- * somebody opens it. The order and the names are pinned beside the chooser.
+ * was some 3,000 pixels on a phone: fifteen cards sorted by technique. Five
+ * stand first now, one of them Google's, and the rest are under a button that
+ * is closed until somebody opens it. The order and the names are pinned beside the chooser.
  * Only a browser can say what a phone draws, and where Enter leaves the focus.
  */
 describe('Add an account shows a family its provider first, in Dutch on a phone (0189 T12, F11)', () => {
-  it('the seven first and the fold closed; Enter opens it and keeps focus; a card under it brings its form', async () => {
+  it('five first, one Google card that says it covers everything, and the fold closed; Enter opens it and keeps focus; a card under it brings its form', async () => {
     const added: Record<string, unknown> = {
       'GET /api/connections': { connections: [] },
       'GET /api/provider-accounts': {
@@ -9275,28 +9275,25 @@ describe('Add an account shows a family its provider first, in Dutch on a phone 
       });
       expect(await question.getByRole('radio').allTextContents()).toEqual(['Bronnen', 'Bestemmingen']);
 
-      // THE SEVEN, by the name a person reads, and nothing else to choose from.
+      // THE FIRST FIVE, by the name a person reads, and nothing else to choose from.
       const cards = form.locator('button[data-card]');
-      const seven = [
-        'Google-account',
-        'Gmail',
-        'Google Drive',
-        'Microsoft 365-account',
-        'Apple-account (iCloud)',
-        'Dropbox',
-        'Een andere mailaanbieder',
-      ];
+      const five = ['Google-account', 'Microsoft 365-account', 'Apple-account (iCloud)', 'Dropbox', 'Een andere mailaanbieder'];
       await cards.first().waitFor({ timeout: 10_000 });
       const names = await cards.locator('p.font-medium').allTextContents();
-      expect(names).toHaveLength(seven.length);
-      seven.forEach((name, i) => expect(names[i]!.startsWith(name), `${names[i]} where ${name} should stand`).toBe(true));
+      expect(names).toHaveLength(five.length);
+      five.forEach((name, i) => expect(names[i]!.startsWith(name), `${names[i]} where ${name} should stand`).toBe(true));
+      // One Google card, and what it covers as this service answered it (account.proto.google.everything.hint).
+      await cards
+        .first()
+        .getByText('Eén Google-account, één aanmelding: e-mail, agenda’s, taken, contacten en bestanden.', { exact: true })
+        .waitFor({ timeout: 10_000 });
       const more = form.getByRole('button', { name: 'Meer manieren om te verbinden', exact: true }); // account.moreWays
       expect(await more.getAttribute('aria-expanded')).toBe('false');
       expect((await more.boundingBox())!.height, 'the fold is too low for a finger').toBeGreaterThanOrEqual(44);
       await expectItFitsAPhone(page, 'Add an account with the fold closed');
       const closed = await page.evaluate(() => document.documentElement.scrollHeight);
 
-      // WITH THE KEYBOARD: Tab goes from the last of the seven to the fold, and Enter opens it.
+      // WITH THE KEYBOARD: Tab goes from the last of the five to the fold, and Enter opens it.
       await cards.last().focus();
       await page.keyboard.press('Tab');
       // A card with a tag has its fold beside it, a stop of its own.
@@ -9682,6 +9679,7 @@ describe('the answer after the provider’s window, on a phone, in Dutch (0189 T
       await page.context().route('https://accounts.google.com/**', googlesPage);
       await page.getByRole('button', { name: 'Account toevoegen', exact: true }).tap(); // connections.add
       const form = page.getByRole('region', { name: 'Account toevoegen', exact: true });
+      await form.getByRole('button', { name: 'Meer manieren om te verbinden', exact: true }).tap(); // account.moreWays
       await form.getByRole('button', { name: /^Gmail/ }).tap();
       await form.getByLabel(/^Gebruikersnaam/).fill(ACCOUNT); // account.sourceUsername
       const connect = form.getByRole('button', { name: 'Verbinden met Google', exact: true }); // account.google.connect

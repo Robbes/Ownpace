@@ -1190,6 +1190,7 @@ describe('adding a connection through the front door', () => {
 
   it('picking a card asks for that provider’s own fields', async () => {
     await open();
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
     fireEvent.click(screen.getByRole('button', { name: /^Gmail/ }));
     // Exactly the server's rule, from the same descriptor — not a list copied
     // into this test to agree by hand.
@@ -1256,6 +1257,7 @@ describe('adding a connection through the front door', () => {
   it('marks the client pair where the deployment carries no client of its own', async () => {
     providerClients.mockResolvedValue({ google: 'connection', dropbox: 'connection', microsoft: 'connection' });
     await open();
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
     fireEvent.click(screen.getByRole('button', { name: /^Gmail/ }));
 
     await waitFor(() => expect(isMarked('Client ID')).toBe(true));
@@ -1267,6 +1269,7 @@ describe('adding a connection through the front door', () => {
   it('marks neither half where it does — the button supplies them', async () => {
     providerClients.mockResolvedValue({ google: 'deployment', dropbox: 'connection', microsoft: 'connection' });
     await open();
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
     fireEvent.click(screen.getByRole('button', { name: /^Gmail/ }));
 
     await waitFor(() => expect(isMarked('Client ID')).toBe(false));
@@ -1278,6 +1281,7 @@ describe('adding a connection through the front door', () => {
   it('marks both again the moment one half is typed — half a pair is refused', async () => {
     providerClients.mockResolvedValue({ google: 'deployment', dropbox: 'connection', microsoft: 'connection' });
     await open();
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
     fireEvent.click(screen.getByRole('button', { name: /^Gmail/ }));
     await waitFor(() => expect(isMarked('Client ID')).toBe(false));
 
@@ -1297,6 +1301,7 @@ describe('adding a connection through the front door', () => {
     // descriptor's answer — an id paired with its secret — not a list here.
     providerClients.mockResolvedValue({ google: 'deployment', dropbox: 'connection', microsoft: 'connection' });
     await open();
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
     fireEvent.click(screen.getByRole('button', { name: /^Gmail/ }));
     const fold = (
       await screen.findByText('Use your own Google client')
@@ -1322,6 +1327,7 @@ describe('adding a connection through the front door', () => {
     try {
       add.mockResolvedValue({ ok: true, id: 'c1', detail: 'reachable' });
       await open();
+      fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
       fireEvent.click(screen.getByRole('button', { name: /^Gmail/ }));
       fireEvent.change(screen.getByPlaceholderText('someone@example.com'), {
         target: { value: 'owner@gmail.com' },
@@ -1487,6 +1493,7 @@ describe('adding a connection through the front door', () => {
     const opened = vi.spyOn(window, 'open').mockReturnValue(null);
     try {
       await open();
+      fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
       fireEvent.click(screen.getByRole('button', { name: /^Gmail/ }));
       fireEvent.change(screen.getByPlaceholderText('someone@example.com'), {
         target: { value: 'owner@gmail.com' },
@@ -1516,6 +1523,7 @@ describe('adding a connection through the front door', () => {
 
   it('keeps the pair in plain view where each connection brings its own', async () => {
     await open();
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
     fireEvent.click(screen.getByRole('button', { name: /^Gmail/ }));
     expect(screen.queryByText('Use your own Google client')).toBeNull();
     expect(screen.getByPlaceholderText('…apps.googleusercontent.com').closest('details')).toBeNull();
@@ -2524,6 +2532,7 @@ describe('the consent asks for its ending in the page’s language (0145 T6)', (
     try {
       renderInDutch();
       fireEvent.click(await screen.findByText(STRINGS.nl['connections.add']));
+      fireEvent.click(screen.getByRole('button', { name: STRINGS.nl['account.moreWays'] }));
       fireEvent.click(screen.getByRole('button', { name: card }));
       // The example is Dutch on the Dutch screen (workplan 0189 T11).
       fireEvent.change(screen.getByPlaceholderText(STRINGS.nl['account.address.placeholder']), {
@@ -2930,6 +2939,7 @@ describe('three traps on the Accounts page (0189 T12)', () => {
       vi.spyOn(window, 'open').mockReturnValue({ closed: false, location: { href: '' }, close: () => undefined } as unknown as Window);
       renderIn('en');
       fireEvent.click(await screen.findByText('Add an account'));
+      fireEvent.click(screen.getByRole('button', { name: 'More ways to connect' }));
       fireEvent.click(screen.getByRole('button', { name: /^Gmail/ }));
       fireEvent.change(screen.getByLabelText(/^Username/), { target: { value: 'anna@gmail.com' } });
     };

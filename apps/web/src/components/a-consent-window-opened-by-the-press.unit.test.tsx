@@ -248,6 +248,7 @@ const DOORS: ReadonlyArray<{ readonly name: string; readonly open: (locale: Loca
 ];
 
 const pickGmail = async (locale: Locale): Promise<HTMLElement> => {
+  fireEvent.click(screen.getByRole('button', { name: words(locale, 'account.moreWays') }));
   fireEvent.click(screen.getByRole('button', { name: /^Gmail/ }));
   // The example is in the reader's language (workplan 0189 T11).
   fireEvent.change(screen.getByPlaceholderText(words(locale, 'account.address.placeholder')), {

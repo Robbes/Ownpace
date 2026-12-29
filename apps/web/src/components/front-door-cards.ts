@@ -190,18 +190,20 @@ export const TARGET_CARDS = [
  * on 2026-12-29). The Accounts page draws these cards first, in this order,
  * and every other card under *More ways to connect*.
  *
- * SEVEN SOURCES, in the order of the tiles of *Start a migration*: the cards
- * that a tile with a provider's name leads to, and *Another mail provider*.
- * Google has three, because Gmail and Google Drive are the only way to mail
- * and files on a deployment that has not declared Google's restricted scopes.
- * Box is the one such card that is left out: an administrator of the
- * enterprise has to authorise its app first (its guide's *What you need*).
+ * FIVE SOURCES, in the order of the tiles of *Start a migration*: the account
+ * a tile with a provider's name leads to, and *Another mail provider*. Google
+ * is one card (the owner, 2026-12-29: *"I want the one Google card that covers
+ * everything, so we dont confuse people"*). Gmail and Google Drive are under
+ * the fold, and the Google card's line says so where the account does not
+ * carry mail and files (`googleCardSays`). Box is the one such tile that is
+ * left out: an administrator of the enterprise has to authorise its app first
+ * (its guide's *What you need*).
  *
  * FIVE DESTINATIONS: the four providers with a card of their own, and IMAP,
  * which is how a mailbox at any other provider is reached.
  */
 export const FIRST_CARDS = {
-  source: ['google', 'gmail', 'google-drive', 'microsoft', 'apple', 'dropbox', 'imap'],
+  source: ['google', 'microsoft', 'apple', 'dropbox', 'imap'],
   target: ['soverin', 'nextcloud', 'cirrux', 'infomaniak', 'imap'],
 } as const satisfies Readonly<Record<'source' | 'target', ReadonlyArray<string>>>;
 
@@ -215,6 +217,19 @@ export function cardsInTwoParts<C extends FrontDoorCard>(
     first: ids.flatMap((id) => cards.filter((c) => c.id === id)),
     more: cards.filter((c) => !ids.includes(c.id)),
   };
+}
+
+/**
+ * The Google card's line, for what the account carries on this deployment
+ * (`GET /api/provider-accounts`). Mail and files take Google's restricted
+ * scopes, which a deployment declares or does not (ADR-0041). Until it has
+ * answered, and where it does not say, the line promises the three that every
+ * deployment has, and no mail and no files.
+ */
+export function googleCardSays(served: ReadonlyArray<string> | undefined): StringKey {
+  return served?.includes('email') && served.includes('file')
+    ? 'account.proto.google.everything.hint'
+    : 'account.proto.google.hint';
 }
 
 export type SourceCard = (typeof SOURCE_CARDS)[number];

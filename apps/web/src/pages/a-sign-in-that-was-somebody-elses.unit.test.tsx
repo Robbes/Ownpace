@@ -131,6 +131,7 @@ const DOORS = {
     shown(<Connections />, locale);
     fireEvent.click(await screen.findByRole('button', { name: said(locale, 'connections.add') }));
     const at = (await screen.findByRole('region', { name: said(locale, 'connections.add') })) as HTMLElement;
+    fireEvent.click(within(at).getByRole('button', { name: said(locale, 'account.moreWays') }));
     fireEvent.click(within(at).getByRole('button', { name: CARD[provider].name }));
     // The example is in the reader's language (workplan 0189 T11).
     const account = () => within(at).getByPlaceholderText(said(locale, 'account.address.placeholder')) as HTMLInputElement;

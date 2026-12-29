@@ -245,10 +245,12 @@ export const en = {
   'account.m365.viaGraph': 'Via the Graph API',
   'account.proto.oauth2.hint': "Mail only, through your organisation's own OAuth app, with IMAP",
   'account.proto.graph.hint': "Mail only, through your organisation's own OAuth app, with Microsoft Graph",
-  // The ACCOUNT card (workplan 0106 T3b). It names the faces it serves (three
-  // since Tasks joined, 0126 T2), because "why is Gmail a separate card" is
-  // the first question this card raises.
-  'account.proto.google.hint': 'One Google account, one sign-in: calendars, contacts and tasks.',
+  // The ACCOUNT card (workplan 0106 T3b). It names the faces it serves, and
+  // that is this deployment's to say (`googleCardSays`): everything, or three
+  // and not the other two (workplan 0189 T12).
+  'account.proto.google.everything.hint':
+    'One Google account, one sign-in: mail, calendars, tasks, contacts and files.',
+  'account.proto.google.hint': 'One Google account for calendars, contacts and tasks (no mail, no files)',
   'account.proto.googleDrive.hint': 'Files from a Google Drive, read-only',
   'account.proto.dropbox.hint': 'Files from a Dropbox (read-only OAuth app)',
   'account.proto.box.hint': 'Files from a Box account (read-only platform app)',
@@ -1061,7 +1063,9 @@ export const nl: Record<keyof typeof en, string> = {
   'account.m365.viaGraph': 'Via de Graph-API',
   'account.proto.oauth2.hint': 'Alleen e-mail, via de eigen oauth-app van uw organisatie, met IMAP',
   'account.proto.graph.hint': 'Alleen e-mail, via de eigen oauth-app van uw organisatie, met Microsoft Graph',
-  'account.proto.google.hint': 'Eén Google-account, één aanmelding: agenda’s, contacten en taken.',
+  'account.proto.google.everything.hint':
+    'Eén Google-account, één aanmelding: e-mail, agenda’s, taken, contacten en bestanden.',
+  'account.proto.google.hint': 'Eén Google-account voor agenda’s, contacten en taken (geen e-mail, geen bestanden)',
   'account.proto.googleDrive.hint': 'Bestanden uit een Google Drive, alleen-lezen',
   'account.proto.dropbox.hint': 'Bestanden uit een Dropbox (alleen-lezen OAuth-app)',
   'account.proto.box.hint': 'Bestanden uit een Box-account (alleen-lezen platform-app)',

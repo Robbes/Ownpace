@@ -33,13 +33,14 @@ import {
 } from '@openmig/shared';
 import { connectionKindName } from '../components/ProviderTile.tsx';
 import { FrontDoorChooser } from '../components/FrontDoorChooser.tsx';
-import { frontDoorCards, type FrontDoorCard } from '../components/front-door-cards.ts';
+import { frontDoorCards, googleCardSays, type FrontDoorCard } from '../components/front-door-cards.ts';
 import { isSelfHost } from '../services/edition.ts';
 import { EXPORT_CARD } from '../services/start-plan.ts';
 import {
   type ConnectionDeleted,
   connectionsApi,
   type ConnectionSummary,
+  providerAccountsApi,
   type TestConnectionResult,
 } from '../services/mapping-service.ts';
 import { useT, useLocale, useFormatters, type StringKey } from '../i18n/index.tsx';
@@ -905,8 +906,14 @@ const Row: React.FC<{
  * reads a Takeout from the folder `Takeout` of the destination's files, and
  * an archive saved here led nowhere. The appliance keeps the card, as before.
  */
-function accountCards(role: 'source' | 'target'): ReadonlyArray<FrontDoorCard> {
-  const cards = frontDoorCards(role);
+function accountCards(
+  role: 'source' | 'target',
+  googleServes: ReadonlyArray<DiscoveryDomain> | undefined,
+): ReadonlyArray<FrontDoorCard> {
+  const cards = frontDoorCards(role).map((card) =>
+    // What the one Google card covers is this deployment's to say (workplan 0189 T12).
+    card.id === 'google' ? { ...card, hintKey: googleCardSays(googleServes) } : card,
+  );
   return isSelfHost() ? cards : cards.filter((card) => card.id !== EXPORT_CARD);
 }
 
@@ -957,6 +964,12 @@ const AddConnection: React.FC<{
     if (added.current) startOver();
     onClose();
   };
+  // The read the Google form makes too, under the same key.
+  const { data: providerAccounts } = useQuery({
+    queryKey: ['provider-accounts'],
+    queryFn: providerAccountsApi.get,
+    enabled: open,
+  });
 
   // Mounted while closed, so what was typed is still here at the next opening.
   // Its button is the page's, beside the title (`Connections`).
@@ -1004,7 +1017,7 @@ const AddConnection: React.FC<{
         <FrontDoorChooser
           // Each side starts with its fold closed.
           key={role}
-          cards={accountCards(role)}
+          cards={accountCards(role, providerAccounts?.google?.domains)}
           role={role}
           selectedId={type}
           onPick={(card) => startOver(card.id)}

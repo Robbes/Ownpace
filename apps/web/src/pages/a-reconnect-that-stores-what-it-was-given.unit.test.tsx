@@ -257,6 +257,7 @@ describe('only the row that asked hears the answer', () => {
   const aNewAccount = async (): Promise<HTMLElement> => {
     fireEvent.click(screen.getByRole('button', { name: STRINGS.en['connections.add'] }));
     const form = (await screen.findByRole('region', { name: STRINGS.en['connections.add'] })) as HTMLElement;
+    fireEvent.click(within(form).getByRole('button', { name: STRINGS.en['account.moreWays'] }));
     fireEvent.click(within(form).getByRole('button', { name: /^Gmail/ }));
     fireEvent.change(within(form).getByPlaceholderText('someone@example.com'), { target: { value: 'new@example.org' } });
     return form;
