@@ -50,13 +50,13 @@ export type GrantProvider = (typeof GRANT_PROVIDERS)[number];
 
 export type ProviderClientEnv = GoogleClientEnv & DropboxClientEnv & MicrosoftClientEnv;
 
-/** That provider's application as this deployment carries it, by its client ID; undefined where it carries none. */
+/** Does this deployment carry that provider's application? One probe per row. */
 const DEPLOYMENT_CLIENTS: Readonly<
-  Record<GrantProvider, (env: ProviderClientEnv) => string | undefined>
+  Record<GrantProvider, (env: ProviderClientEnv) => boolean>
 > = {
-  google: (env) => googleDeploymentClient(env)?.clientId,
-  dropbox: (env) => dropboxDeploymentClient(env)?.clientId,
-  microsoft: (env) => microsoftDeploymentClient(env)?.clientId,
+  google: (env) => googleDeploymentClient(env) !== null,
+  dropbox: (env) => dropboxDeploymentClient(env) !== null,
+  microsoft: (env) => microsoftDeploymentClient(env) !== null,
 };
 
 export type ProviderClientFacts = Readonly<Record<GrantProvider, ProviderClientSource>>;
@@ -65,10 +65,19 @@ export function providerClientFacts(env: ProviderClientEnv = process.env): Provi
   return Object.fromEntries(
     GRANT_PROVIDERS.map((provider) => [
       provider,
-      DEPLOYMENT_CLIENTS[provider](env) === undefined ? 'connection' : 'deployment',
+      DEPLOYMENT_CLIENTS[provider](env) ? 'deployment' : 'connection',
     ]),
   ) as ProviderClientFacts;
 }
+
+/** The client ID of that application; undefined where the deployment carries none. */
+const DEPLOYMENT_CLIENT_IDS: Readonly<
+  Record<GrantProvider, (env: ProviderClientEnv) => string | undefined>
+> = {
+  google: (env) => googleDeploymentClient(env)?.clientId,
+  dropbox: (env) => dropboxDeploymentClient(env)?.clientId,
+  microsoft: (env) => microsoftDeploymentClient(env)?.clientId,
+};
 
 /**
  * Whether `clientId` is this deployment's own application at that provider, and
@@ -81,5 +90,5 @@ export function isTheDeploymentsClient(
   clientId: string,
   env: ProviderClientEnv = process.env,
 ): boolean {
-  return DEPLOYMENT_CLIENTS[provider](env) === clientId.trim();
+  return DEPLOYMENT_CLIENT_IDS[provider](env) === clientId.trim();
 }
