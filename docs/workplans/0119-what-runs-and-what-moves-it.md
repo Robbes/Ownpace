@@ -4,6 +4,28 @@
 
 ## Status — 2026-12-30 (update this block at the end of every session)
 
+**2026-12-30, at midday: nodemailer 11.4.1, by hand, a few days before Dependabot would offer it.**
+The entry of 2026-12-28 left five releases to be taken as Dependabot offers them, on a Monday. The
+last of them passed the three-day floor by itself this morning (published 2026-12-27 at 04:52 UTC),
+and the owner asked for work on the next alpha. So 11.2.1, 11.3.0, 11.3.1, 11.4.0 and 11.4.1 are taken
+in one move, and no waiver is used.
+
+- **What was read:** the package the lockfile pins (`sha512-Vfj6SpGM…`), its notes, and the difference
+  with 11.2.0 in every file that a send of the product goes through. The lockfile moves in the
+  library's own entries and nowhere else.
+- **On that path:** what a transport is given is read by one set of rules now, which also turn a word
+  like *false* into what it means. The product gives it a host, a port, and values that have their
+  type already, so nothing changes for it. A message's bytes are looked at only where a line can end,
+  which costs less for a problem report with a screenshot. An address with letters outside ASCII is
+  read in linear time. A subject too long for a header line is encoded.
+- **Not on it:** two security notes, about settings that are given as one web address
+  (GHSA-7pv9-32cg-2c45: such an address could name a program to run) and about a polluted
+  prototype (GHSA-cmwp-c7pw-77gh). The product hands over an object that it makes itself, and
+  never an address. Nor the headers for mailing lists, DKIM, or the list of well-known services.
+- **What was tried:** the address forms, the login that is never sent in the clear, the TLS floors,
+  the problem report and the notifications' words, 11 files, 310 passed; and over SMTP, against a mail
+  server in the test and a PostgreSQL, the morning job and the pass that says it stopped, 9 passed.
+
 **2026-12-30: minimatch 11.0.28, past a new advisory, the night it came.** At 02:07
 UTC Dependabot started a security update: minimatch from 11.0.0 to below 11.0.25. The tree had
 11.0.10. It stopped by itself, because pnpm took 11.0.31 for it, which was half a day old,

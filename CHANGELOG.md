@@ -41,6 +41,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   one link asks, is the person's page, and does not ask for what they stopped. It asks when the owner
   presses *Ask again*, and by itself when the password stops working, which the gate does for real at
   its own Nextcloud.
+- **nodemailer 11.4.1** (0119). The library Ownpace sends its own mail through, five releases on. A
+  message with a screenshot costs it less work, an address with letters outside ASCII is read in
+  linear time, and a long subject is encoded. Two security notes in these releases are about settings
+  given as one web address, which Ownpace never does.
 
 ## [0.2.0-alpha.55] - 2026-12-30
 
