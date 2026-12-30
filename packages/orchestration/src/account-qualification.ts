@@ -387,6 +387,15 @@ function counted(count: number, unit: ProbeUnit): string {
   return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
 
+/**
+ * An account of files, asked for the folders at its top alone. A pass walks the
+ * tree below them a request per folder (`WebdavFileSource.listFolders`), and a
+ * Test has a person waiting.
+ */
+export const topOf = (source: { listTopLevelFolders(): Promise<{ readonly folders: ReadonlyArray<unknown> }> }): Listable => ({
+  listFolders: async () => (await source.listTopLevelFolders()).folders,
+});
+
 async function askListable(
   build: () => Listable,
   unit: ProbeUnit,
@@ -843,7 +852,7 @@ export async function qualifyAccount(
           () =>
             (() => {
               const e = fileEndpoint();
-              return new WebdavFileSource({ url: e.url, username: e.username, password: e.password });
+              return topOf(new WebdavFileSource({ url: e.url, username: e.username, password: e.password }));
             })(),
           'folder',
         ),
