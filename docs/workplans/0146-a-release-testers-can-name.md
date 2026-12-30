@@ -4,6 +4,27 @@
 
 ## Status — 2026-12-30 (update this block at the end of every session)
 
+**2026-12-30, afternoon: alpha.56 folded (T2), its nights waived in the owner's standing words
+(T4).** alpha.55 was tagged on 2026-12-30 at 09:52 UTC on its fold (`c6b0f576d`, #2675) and
+published at 09:53 (Release run #110; all four images carry their signature). It is on live since
+that morning, one-way from alpha.50 (0132's Status). `[Unreleased]` is folded into
+`0.2.0-alpha.56`, dated 2026-12-30, and `package.json`, the API description's `info.version` and
+`scripts/release-line.json` name it. It carries what merged since: the nightly run's own mails told
+from an older night's (#2676); what the terms say of a year paid ahead, and the legal texts without
+their lists of changes, both in place under 1.0 on the owner's word (#2677; 0139's Status); a new
+account that no longer lets Ownpace in, said at once on any pass (#2678; 0150's Status); a deploy
+in one command (#2679; 0187's Status); a relative's link that asks no more for what was just given
+on it (#2680; 0176's Status); the nightly run's walk of that link (#2681) and of an owner's
+*Reconnect* (#2683; 0094's Status); and nodemailer 11.4.1 (#2682; 0119's Status). This release adds
+no migration of the ledger and no managed one, and no job schema version (49), pg-boss version or
+identity provider version moved. A deploy of it over alpha.55 or alpha.54 is reversible. **A deploy
+over alpha.50, alpha.51, alpha.52 or alpha.53 is one-way**, by alpha.54's three migrations: the way
+back is the copy the deploy takes before it. The nights are waived in the owner's words of
+2026-12-21, *"For what it matters, ik waive all nights for alpha releases."*: `v0.2.0-alpha.56`
+joins `WAIVER_VERSIONS`; both list guards name it, `v0.2.0-alpha.57` is now the version a waiver is
+refused for, and `docs/release.md` lists it. A waiver waives the wait, not the proof, so C owes one
+green run of E2E (managed) and one of E2E (self-hosted). C is the fold itself.
+
 **2026-12-30, early morning: alpha.55 folded (T2), its nights waived in the owner's standing words
 (T4).** alpha.54 was tagged on 2026-12-29 at 17:50 UTC on its third fold (`20365200e`, #2658) and
 published at 17:51 (Release run #109; all four images carry their signature). It is not deployed
