@@ -196,10 +196,10 @@ if (!IMAP_HOST || !JMAP_URL) {
       };
       const first = await pass();
       expect(first.unreadCollections ?? []).toEqual([]);
-      expect(first).toMatchObject({ created: FOLDERS.length, failed: 0 });
+      expect(first).toMatchObject({ created: FOLDERS.length, skipped: 0 });
       expect(await tree(NEW)).toEqual(whole());
 
-      expect(await pass()).toMatchObject({ created: 0, failed: 0 });
+      expect(await pass()).toMatchObject({ created: 0, adopted: 0 });
       expect(await tree(NEW)).toEqual(whole());
     }, 120_000);
   });
