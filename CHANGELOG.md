@@ -4,6 +4,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **Two of CI's scanners move: Semgrep 1.190.0 and Schemathesis 4.36.5** (0119). Each is pinned by its
+  tag and index digest, read from Docker Hub's registry and its tag API, and each is past its
+  three-day floor. Semgrep reads the same languages. Schemathesis writes the same report, with the same
+  failure codes, and asks one thing more of the running API: a media type that an operation does not
+  produce, where a server error is a finding. Nothing a release ships changes.
 - **The test stack's site goes with its app** (0132 T1g). The nightly gate brought the app on the test
   stack to `main` every night, and its site moved only when a person rebuilt it, so whoever went to look
   at a release there before it went to live could find an older site beside it. The gate moves it now,
@@ -34,6 +39,11 @@ Alpha. With these two, both promises of terms section 8 are kept.
 A password that is renewed while Ownpace is copying is not called ended any more (0176 T4). The
 copy that still ran with the old one was refused, and that was said as a sign-in that had ended: by
 mail, on *Accounts*, and on a relative's own link. It carries on with the new password now.
+
+Files over WebDAV, and so at a Nextcloud, are read and checked whole now (0058). From an old
+account only the top folder and one level below it were copied, and nothing said so. A migration
+that still runs copies the rest on its next pass. And the check said of a new account that every
+file was missing, where the user name or the folder has an `@`, a space or an accent in it.
 
 The nightly run on the test stack presses two more buttons that a tester meets. It reports a
 problem with a picture as large as the form takes, and reads the mail that arrives (0130). And it
@@ -74,6 +84,9 @@ back is the copy the deploy takes before it.
   admin, the mail reaches them in the inviter's name and signs nobody in, they join, and the owner takes
   them out again. The gate walked the three answers to an invitation already, on rows it wrote itself.
   Nothing had pressed the button that makes one on a running stack.
+- ***Recommend someone* looks as the app's other pages** (0177 T6). Its text and its buttons were larger
+  than on any other page of the menu. The card you give keeps its large letters, and so does the page
+  where somebody types the code.
 
 ### Fixed
 - **A migration on *Automatic* now does look less often once everything is copied** (0157 T7). The
@@ -90,6 +103,22 @@ back is the copy the deploy takes before it.
   still running with the old one was refused on it, and that was said as a sign-in that had ended: by
   mail, on *Accounts*, and on a relative's own link, which asked for the password again. Now that data
   type starts over with the new one, in the same run. A sign-in that really ended is said as it was.
+- **An old account over WebDAV is copied whole** (0058 T9). Where files come from a Nextcloud or
+  another WebDAV server, only those in the top folder and in the folders right below it were copied.
+  What stood deeper was passed over, nothing failed, and the check could not tell. Every folder is
+  read now, however deep, and one that will not open is named with the reason. A migration that still
+  runs copies the rest on its next pass. For one that is finished, a new migration does.
+- **The check finds every file that was copied, whatever a name holds** (0058 T10). At a Nextcloud or
+  another WebDAV server, with an `@`, a space or an accent in the user name or in the folder the copies
+  go to, all files were copied and the check said that not one had arrived, so nobody could switch over.
+  The app names such a folder itself where two accounts go to one place: `anna@gmail.com`.
+- **A file deleted in one folder of a Nextcloud is seen as deleted** (0058 T10). Where the address of
+  the old account leads to a folder, a file thrown away there was never found in the bin. *Deleted in
+  the old account* then only guessed that it was gone, and offered no way to delete it in the new
+  account too.
+- **Other WebDAV servers than Nextcloud** (0058 T11). A server such as Apache writes its answer in
+  another form. Its files read as having no size and as changed on every pass, and from a server that
+  uses no prefix at all, an account read as empty. Both forms are read now.
 
 ## [0.2.0-alpha.56] - 2026-12-30
 
