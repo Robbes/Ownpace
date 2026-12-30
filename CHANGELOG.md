@@ -40,6 +40,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   two are thrown away after they were copied. The owner is asked about all four, has one of each removed
   and keeps the other, and the worker carries it out. The job that removes a moved file's old copy had never
   run on the managed service's test stack.
+- **The check does not miss a copy that you had removed yourself** (0179 T11). Somebody deletes a file in the
+  old account and has it deleted in the new one too, or has the old copy of a moved file removed. The check
+  then went on counting that copy among what belongs in the new account, and said that it was missing. Of a
+  few files that was enough to keep somebody from switching over. It counts what belongs there now, and
+  still misses what is really gone. The nightly gate found it, on the first night it had a copy removed and
+  checked afterwards.
 
 ## [0.2.0-alpha.57] - 2026-12-30
 
