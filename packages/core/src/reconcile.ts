@@ -321,9 +321,14 @@ export const runShadowPass: RunShadowPass = async (deps) => {
         // must later open, and two spellings of it is how an IMAP UID gets
         // looked up in the wrong one.
         deps.targetFolderPrefix
-          ? { ...folder, path: applyTargetFolderPrefix(deps.targetFolderPrefix, folder.path) }
+          ? {
+              ...folder,
+              path: applyTargetFolderPrefix(deps.targetFolderPrefix, folder.path),
+              ...(folder.place ? { place: [...deps.targetFolderPrefix.split('/'), ...folder.place] } : {}),
+            }
           : folder,
       ),
+    ...(target.idsWithinMailbox ? { idsWithinCollection: true } : {}),
     ...(onCollision ? { onCollision } : {}),
     // The endpoint's daily download meter (0090 T4) — absent means no
     // ceiling; present means the loop stops at zero remaining, as a

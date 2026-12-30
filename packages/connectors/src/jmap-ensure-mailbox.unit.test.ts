@@ -431,3 +431,57 @@ describe('JmapTargetWriter.ensureMailbox — the merge-or-subfolder choice', () 
     ).rejects.toThrow(/no path or name/);
   });
 });
+
+describe('JmapTargetWriter.ensureMailbox — a folder whose path does not say where it stands (0092 T7)', () => {
+  /** Mailbox/set hands out an id per creation, and later gets see what was made. */
+  function growing(list: Array<Record<string, unknown>>) {
+    let next = 1;
+    return mockJmap({
+      'Mailbox/get': () => ({ accountId: 'a1', list }),
+      'Mailbox/set': (args) => {
+        const made = { ...(args.create as Record<string, Record<string, unknown>>)['0'], id: `mb-new-${next++}` };
+        list.push(made);
+        return { accountId: 'a1', created: { '0': { id: made.id } } };
+      },
+    });
+  }
+  const made = (calls: MethodCall[]) =>
+    calls
+      .filter((c) => c.method === 'Mailbox/set')
+      .map((c) => (c.args.create as Record<string, { name: string; parentId: string | null; role?: string }>)['0']!)
+      .map(({ name, parentId, role }) => ({ name, parentId, ...(role !== undefined ? { role } : {}) }));
+
+  it('makes the tree of a server that separates with a dot, and finds it again', async () => {
+    const list: Array<Record<string, unknown>> = [...STALWART_DEFAULTS];
+    const calls = growing(list);
+    const deep = folder({ path: 'INBOX.Werk.2024', place: ['Werk', '2024'] });
+    const id = await new JmapTargetWriter(CONFIG).ensureMailbox(deep);
+    expect(made(calls)).toEqual([{ name: 'Werk', parentId: null }, { name: '2024', parentId: 'mb-new-1' }]);
+    expect(id).toBe('mb-new-2');
+    // The next pass, a writer of its own.
+    expect(await new JmapTargetWriter(CONFIG).ensureMailbox(deep)).toBe('mb-new-2');
+    expect(made(calls)).toHaveLength(2);
+  });
+
+  it("puts such a server's own Sent in the account's, by its role", async () => {
+    const calls = growing([...STALWART_DEFAULTS]);
+    const id = await new JmapTargetWriter(CONFIG).ensureMailbox(
+      folder({ path: 'INBOX.Sent', place: ['Sent'], specialUse: 'sent' }),
+    );
+    expect(id).toBe('mb-sent');
+    expect(made(calls)).toEqual([]);
+  });
+
+  it('stays with the one folder that an earlier version made of it, prefix and all', async () => {
+    const calls = growing([
+      ...STALWART_DEFAULTS,
+      { id: 'mb-flat', name: 'INBOX.Werk.2024', parentId: null },
+      { id: 'mb-old', name: 'Oud', parentId: null },
+      { id: 'mb-flat-under', name: 'INBOX.Werk.2024', parentId: 'mb-old' },
+    ]);
+    const writer = new JmapTargetWriter(CONFIG);
+    expect(await writer.ensureMailbox(folder({ path: 'INBOX.Werk.2024', place: ['Werk', '2024'] }))).toBe('mb-flat');
+    expect(await writer.ensureMailbox(folder({ path: 'Oud/INBOX.Werk.2024', place: ['Oud', 'Werk', '2024'] }))).toBe('mb-flat-under');
+    expect(made(calls)).toEqual([]);
+  });
+});

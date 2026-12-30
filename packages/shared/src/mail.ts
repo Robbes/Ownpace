@@ -17,6 +17,18 @@ export interface MailFolder {
   readonly path: string;
   /** Human label (usually the last path segment) if known. */
   readonly name?: string;
+  /**
+   * Where the folder stands in the old account: the names of the folders it lies
+   * in, from the top down, and its own (0092 T7, 2026-12-31). Set by a source whose
+   * server separates them with something else than the `/` of our paths, or puts
+   * every folder under a prefix: `INBOX.Werk.2024` stands at `Werk`, `2024`.
+   *
+   * BESIDE `path`, which stays as the server wrote it. The ledger and the cursors
+   * know the folder by that, and another spelling would read as every message in it
+   * moved. A destination makes the folder at its place, unless an earlier pass made
+   * it by its path.
+   */
+  readonly place?: ReadonlyArray<string>;
   /** Detected special-use role (RFC 6154); 'normal' if none. */
   readonly specialUse: SpecialUse;
   /**

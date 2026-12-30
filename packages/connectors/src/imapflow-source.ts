@@ -299,6 +299,7 @@ export class ImapFlowSource implements SourceConnector, HeaderLineReader {
     const roles = new Map(listed.map((box) => [box.path, mapImapSpecialUse([...(box.flags ?? [])])]));
     return selectable.map((box) => {
       const insideOf = trashOrSpamAround(box, roles);
+      const place = placeInTheAccount(box, client.namespace?.prefix ?? '');
       return {
         path: box.path,
         name: box.name,
@@ -307,6 +308,7 @@ export class ImapFlowSource implements SourceConnector, HeaderLineReader {
         // contents are the same attributes.
         specialUse: roles.get(box.path) ?? 'normal',
         ...(insideOf !== undefined ? { insideOf } : {}),
+        ...(place !== undefined ? { place } : {}),
         // And the attributes themselves, for consumers whose question is not one
         // of the six roles — see MailFolder.listAttributes.
         listAttributes: [...(box.flags ?? [])],
@@ -1052,6 +1054,24 @@ export function isSelectableFolder(flags: Iterable<string> | undefined): boolean
     if (UNSELECTABLE_ATTRIBUTES.has(flag.toLowerCase())) return false;
   }
   return true;
+}
+
+/**
+ * Where a folder stands in the account (`MailFolder.place`, 0092 T7): its path cut
+ * at the separator the server gave with it, without the prefix that the server puts
+ * before every folder (`INBOX.`). Such a folder stands beside the inbox, as the
+ * server's own webmail shows it. Undefined where the path says the same already.
+ */
+function placeInTheAccount(
+  box: { readonly path: string; readonly delimiter?: string },
+  prefix: string,
+): ReadonlyArray<string> | undefined {
+  const { path, delimiter } = box;
+  if (!delimiter) return undefined;
+  const inside = prefix !== '' && path.startsWith(prefix) && path !== prefix ? path.slice(prefix.length) : path;
+  if (delimiter === '/' && inside === path) return undefined;
+  const names = inside.split(delimiter).filter((name) => name !== '');
+  return names.length === 0 || (names.length === 1 && names[0] === path) ? undefined : names;
 }
 
 /**

@@ -474,11 +474,18 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    * account's one Sent; a folder nested under a prefix is a folder that happens
    * to be called Sent, and asking for the role there is asking for the
    * collision above. See `targetSegments`.
+   *
+   * **At its place in the old account, where the source said it** (`MailFolder.place`,
+   * 0092 T7). Until 2026-12-31 a folder of a server that separates with a dot was
+   * made as one, called `INBOX.Werk.2024`. One that an earlier pass made so stays the
+   * one in use, or the next pass would start a second folder beside it.
    */
   async ensureMailbox(folder: MailFolder): Promise<string> {
     await this.ensureConnected();
 
-    const segments = targetSegments(folder);
+    const byItsPath = targetSegments(folder);
+    const place = (folder.place ?? []).map((name) => name.trim()).filter((name) => name !== '');
+    const segments = place.length > 0 && !(await this.holds(byItsPath)) ? place : byItsPath;
     const role = SPECIAL_USE_ROLE_MAP[folder.specialUse];
 
     // Walk the tree top-down, adopting what is there and creating what is not.
@@ -494,6 +501,18 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       parentId = id;
     }
     return id;
+  }
+
+  /** Whether the account has this folder, name by name from the top. Makes nothing. */
+  private async holds(segments: ReadonlyArray<string>): Promise<boolean> {
+    const mailboxes = await this.allMailboxes();
+    let parentId: string | null = null;
+    for (const name of segments) {
+      const there = matchChild(mailboxes, name, parentId);
+      if (!there) return false;
+      parentId = there.id;
+    }
+    return true;
   }
 
   /**
@@ -1398,12 +1417,10 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
  * expresses hierarchy as `parentId`), so the mapping from our path strings to a
  * tree is ours to define, and `/` is the only separator we actually control:
  * `parseTargetFolderPrefix` enforces it for the prefix and rejects a backslash.
- * A SOURCE path uses the source server's own delimiter, which no part of this
- * codebase records — `MailFolder` has no delimiter field and `ImapFlowSource`
- * passes `box.path` through verbatim. So a Gmail or Dovecot-with-`/` source
- * nests properly, and a Dovecot-with-`.` source yields one level whose name
- * contains dots: what the source called it, which is truthful and no worse than
- * the flattening this replaces.
+ * A SOURCE path uses the source server's own delimiter, and the ledger knows the
+ * folder by it, so it is passed through verbatim. A Gmail or Dovecot-with-`/`
+ * source nests by its path. One with another delimiter says where the folder
+ * stands beside it (`MailFolder.place`), and `ensureMailbox` goes by that.
  *
  * That flattening was its own bug, incidentally: `name || path` made a source
  * `Archive/2024` into a ROOT mailbox called `2024`, so two folders of the same

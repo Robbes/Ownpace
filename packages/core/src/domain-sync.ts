@@ -1057,6 +1057,11 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
   /** Ensure target collection exists */
   readonly ensureCollection: (folder: Folder) => Promise<string>;
   /**
+   * The target's ids hold inside one collection only (`TargetWriter.idsWithinMailbox`),
+   * so what `ensureCollection` answered is written down with each copy.
+   */
+  readonly idsWithinCollection?: boolean;
+  /**
    * Whether the SOURCE is still the authority on what exists (0117 D4).
    *
    * `!isAfterCutover(phase)`, where the phase is this data type's own
@@ -1530,6 +1535,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     addressDigestNow,
     addressRewritePastCutover,
     ensureCollection,
+    idsWithinCollection = false,
     sourceVersion,
     versionIsKeywords = false,
     updateKeywords,
@@ -3363,6 +3369,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           naturalKeyHash,
           contentHash: ch,
           targetId: result.targetId,
+          ...(idsWithinCollection ? { targetCollection: collectionId } : {}),
           createdAt: new Date().toISOString(),
           sizeBytes,
           status: result.created ? 'copied' : result.adopted ? 'adopted' : 'updated',

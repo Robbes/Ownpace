@@ -95,6 +95,9 @@ import { imapRefusalParts, isCertificateError, isSelectableFolder } from './imap
  */
 export const ARCHIVE_COLLECTION = 'Archive';
 
+/** One of the account's mailboxes, with what this server puts between a folder and the one it is in. */
+type ListedMailbox = MailFolder & { readonly separator?: string };
+
 /**
  * The mail write path, on `imapflow`.
  *
@@ -103,6 +106,8 @@ export const ARCHIVE_COLLECTION = 'Archive';
  * is a changed `new`, not a changed call site.
  */
 export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, TargetRemover {
+  /** A UID means nothing outside its mailbox, so the pass writes that down with it. */
+  readonly idsWithinMailbox = true as const;
   private readonly config: ImapDavTargetConfig;
   private client: ImapFlow | null = null;
   private connectPromise: Promise<void> | null = null;
@@ -268,7 +273,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
    * value, so a folder that imapflow decided was `\Trash` because of its NAME
    * would become the place this writer moves a customer's deleted mail to.
    */
-  private async listMailboxes(): Promise<MailFolder[]> {
+  private async listMailboxes(): Promise<ListedMailbox[]> {
     const client = await this.live();
     const listed = await client.list();
     // A CONTAINER IS NOT A MAILBOX (2026-09-03), the same reading
@@ -280,6 +285,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       path: box.path,
       name: box.name,
       specialUse: mapImapSpecialUse([...(box.flags ?? [])]),
+      ...(box.delimiter ? { separator: box.delimiter } : {}),
     }));
   }
 
@@ -293,35 +299,52 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
    * `Archive` is created only on a server that marks none. A JMAP target does
    * the same by role (`JmapTarget.ensureMailbox`).
    *
-   * BY PATH ALONE, never by the folder's own special use, because a removal
-   * knows only the ledger's collection path (`apply-deletion.ts`): the mailbox
-   * a copy was written to must be the one its removal opens, or a UID is
-   * looked up in the wrong mailbox. Both `ensureMailbox` and `removeItem` ask
-   * here. Under a folder prefix the path is not at the root, and it is left as
-   * it is, as the JMAP role is.
+   * BY PATH ALONE, never by the folder's own special use, because a removal of a
+   * copy from before 2026-12-31 knows only the ledger's collection path
+   * (`apply-deletion.ts`): the mailbox a copy was written to must be the one its
+   * removal opens, or a UID is looked up in the wrong mailbox. Both `ensureMailbox`
+   * and `removeItem` ask here. A copy made since then has its mailbox written down
+   * with it (`idsWithinMailbox`). Under a folder prefix the path is not at the root,
+   * and it is left as it is, as the JMAP role is.
    *
-   * A FOLDER IN A FOLDER, AS THIS SERVER WRITES ONE (2026-12-31). Our paths have
-   * a `/` between the two, as Gmail's do and the wizard's prefix does. Another
-   * server may put a dot there, and every folder under a prefix (`INBOX.`), as
-   * Courier did and Dovecot can. imapflow puts the prefix before a path and sends
+   * A FOLDER IN A FOLDER, AS THIS SERVER WRITES ONE (0092 T6 and T7, 2026-12-31).
+   * Our paths have a `/` between the two, as Gmail's do and the wizard's prefix does.
+   * Another server may put a dot there, and every folder under a prefix (`INBOX.`),
+   * as Courier did and Dovecot can. imapflow puts the prefix before a path and sends
    * the rest as it is, so `Reizen/2024` was asked for as one folder with a slash in
    * its name. Such servers refuse that name, and the mail in it stayed behind on
-   * every pass. So the `/` becomes the server's own separator. A folder that is
-   * there under our path as it is, on a server that did take the slash, stays the
-   * one in use, or its copies would be looked for in another.
+   * every pass. And an old account at such a server gave `INBOX.Werk.2024`, which
+   * became one folder by that name here. So the names are put together with the
+   * separator this server lists its own folders with: those of the folder's `place`,
+   * or else of its path. A name that holds the separator gets a `-` for it: `v1.2`
+   * would be a folder `2` in a folder `v1`.
+   *
+   * ONE THAT IS THERE BY THE PATH AS IT IS stays the one in use, or the copies of an
+   * earlier pass would be looked for in another folder, and the next ones put there.
    */
-  private async mailboxFor(collection: string, listed?: ReadonlyArray<MailFolder>): Promise<string> {
-    if (collection === ARCHIVE_COLLECTION) {
-      const marked = (listed ?? (await this.listMailboxes())).find((f) => f.specialUse === 'archive');
-      if (marked) return marked.path;
-    }
-    const { prefix = '', delimiter = '/' } = (await this.live()).namespace ?? {};
+  private async mailboxFor(
+    collection: string,
+    listed?: ReadonlyArray<ListedMailbox>,
+    place?: ReadonlyArray<string>,
+  ): Promise<string> {
+    // Not its `delimiter` where it can be asked otherwise: imapflow answers a dot
+    // for a server that names no namespace of the account's own.
+    const { prefix = '', delimiter } = (await this.live()).namespace ?? {};
     const under = (name: string): string =>
       name.toUpperCase() === 'INBOX' ? 'INBOX' : name.startsWith(prefix) ? name : `${prefix}${name}`;
     const asItIs = under(collection);
-    if (!delimiter || delimiter === '/' || !collection.includes('/')) return asItIs;
-    if ((listed ?? (await this.listMailboxes())).some((f) => f.path === asItIs)) return asItIs;
-    return under(collection.split('/').filter((name) => name !== '').join(delimiter));
+    if (place === undefined && collection !== ARCHIVE_COLLECTION && (delimiter || '/') === '/') return asItIs;
+
+    const mailboxes = listed ?? (await this.listMailboxes());
+    const names = (place ?? collection.split('/')).filter((name) => name !== '');
+    const inUse = mailboxes.some((f) => f.path === asItIs);
+    if (names.length === 1 && names[0] === ARCHIVE_COLLECTION && !(inUse && place !== undefined)) {
+      const marked = mailboxes.find((f) => f.specialUse === 'archive');
+      if (marked) return marked.path;
+    }
+    if (inUse || names.length === 0) return asItIs;
+    const separator = mailboxes.find((f) => f.separator !== undefined)?.separator ?? (delimiter || '/');
+    return under(names.map((name) => name.split(separator).join('-')).join(separator));
   }
 
   async ensureMailbox(folder: MailFolder): Promise<string> {
@@ -332,8 +355,9 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     }
 
     const existing = await this.listMailboxes();
-    // The server's own archive folder, for `Archive` (`mailboxFor`).
-    const mailboxName = await this.mailboxFor(asked, existing);
+    // The server's own archive folder, for `Archive`, and a folder in a folder as this
+    // server writes one (`mailboxFor`).
+    const mailboxName = await this.mailboxFor(asked, existing, folder.place);
     if (existing.some((f) => f.path === mailboxName)) {
       return mailboxName;
     }
@@ -835,13 +859,19 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
    */
   async removeItem(
     targetId: string,
-    options?: { readonly expectedTargetVersion?: string; readonly collection?: string; readonly goneCounts?: boolean },
+    options?: {
+      readonly expectedTargetVersion?: string;
+      readonly collection?: string;
+      readonly writtenIn?: string;
+      readonly goneCounts?: boolean;
+    },
   ): Promise<RemovalResult> {
     const client = await this.live();
 
-    // The mailbox the copy was written to: the same resolution `ensureMailbox`
-    // made, so `Archive` opens the server's own archive folder.
-    const mailbox = options?.collection ? await this.mailboxFor(options.collection) : undefined;
+    // The mailbox the copy was written to, as written down with it. For a row that
+    // says none, the same resolution `ensureMailbox` made, so `Archive` opens the
+    // server's own archive folder.
+    const mailbox = options?.writtenIn ?? (options?.collection ? await this.mailboxFor(options.collection) : undefined);
     if (!mailbox) {
       throw new Error(
         `Cannot remove IMAP message ${targetId}: no mailbox was supplied. An IMAP UID only ` +
