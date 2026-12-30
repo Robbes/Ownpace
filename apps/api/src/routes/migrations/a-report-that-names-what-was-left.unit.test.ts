@@ -3,7 +3,7 @@
 /**
  * WHAT SOMEBODY LEFT BEHIND, IN THE REPORT, FROM THE PRESS TO THE PAGE (2026-12-30).
  *
- * *Leave behind* takes an item off the queue of failures. The report counted
+ * *Migrate without it* takes an item off the queue of failures. The report counted
  * it from then on and named nothing, while the mail of a finished migration
  * says that the report names each one and why. Here the real doors, one after
  * the other, over a real in-process ledger:
@@ -142,7 +142,11 @@ describe('what somebody left behind, in the report', () => {
     expect((await waiting(OURS)).map((f) => f.displayName)).toEqual(['trip.mp4']);
     expect((await read(OURS)).report.notCopied).toBeUndefined();
 
-    expect((await leaveBehind(OURS, hash)).status).toBe(200);
+    // The press says where to find it from now on, and so it is.
+    const pressed = await leaveBehind(OURS, hash);
+    expect(pressed.status).toBe(200);
+    expect(pressed.body.effect).toMatch(/It stays in the report\.$/);
+    expect(pressed.body.effectNl).toMatch(/Het blijft wel in het rapport staan\.$/);
     expect(await waiting(OURS)).toEqual([]);
     const { report, markdown } = await read(OURS);
     expect(report.notCopied).toMatchObject([
