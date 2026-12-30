@@ -93,7 +93,7 @@ import { grantLinkAsk, viewLinkRefusal } from './migrations/grant-link-readiness
 import { grantReadiness, readGrantRows } from './migrations/grant-subject.ts';
 import { readPersonGrantSubject, type PersonGrantAccount } from './migrations/person-grant-subject.ts';
 import { askAgainWithinTheLimit, atTheLimit, issuePersonLinkWithinTheLimit } from './migrations/live-link-limit.ts';
-import { aLinkAsksFor } from './migrations/what-a-link-asks.ts';
+import { aLinkAsksFor, namesOf } from './migrations/what-a-link-asks.ts';
 import { awaitingTheirGrant } from './migrations/start-when-granted.ts';
 import { onePageUrl } from './migrations/progress-page-url.ts';
 
@@ -306,7 +306,7 @@ router.post(
         // stopped by itself is asked for by the link itself (§8.4), so a new
         // one made then is the person's page, and says so to the member.
         const again = asked === 'one' ? stopped : everyConnected ? askable : [];
-        if (again.length > 0) asksAgain = again.flatMap((a) => a.migrations.map((m) => m.mappingId));
+        if (again.length > 0) asksAgain = again.flatMap(namesOf);
         copies = whatTheLinkCopies(askable);
       }
 
@@ -476,9 +476,7 @@ router.post(
         // seen it fail (managed migration 0036's rule, which making a grant
         // link applied; the press is where a member says it now).
         const everyConnected = askable.length > 0 && askable.every((a) => a.granted);
-        const named = (everyConnected ? askable : askable.filter((a) => a.stopped)).flatMap((a) =>
-          a.migrations.map((m) => m.mappingId),
-        );
+        const named = (everyConnected ? askable : askable.filter((a) => a.stopped)).flatMap(namesOf);
         const outcome = await askAgainWithinTheLimit(db, {
           tenantId: s.tenantId,
           personId: s.personId,

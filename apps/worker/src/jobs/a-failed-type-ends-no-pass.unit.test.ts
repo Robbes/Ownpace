@@ -39,6 +39,12 @@
  * the answer is read from, on both ways a pass with a failure ends, and never
  * so that a mail changes what the pass fails with.
  *
+ * **And what an earlier pass failed on ends with a pass that ended by itself
+ * (2026-12-30).** Every pass of a large first copy stops at its own deadline,
+ * and none of them took the older failure off the status row, so it stood
+ * until the last item was in. A pass that was told to stop takes nothing off:
+ * it may have asked neither side anything.
+ *
  * The folder names are invented.
  */
 
@@ -75,6 +81,8 @@ const stand = vi.hoisted(() => {
      * neither.
      */
     quiet: {} as Record<string, unknown>,
+    /** How each data type's pass ends when it neither fails nor finishes: its deadline, or a stop. */
+    endsBy: undefined as undefined | Record<string, unknown>,
   };
   /** A scripted pass for one data type: noted, then failing as told, or finishing two items. */
   const pass =
@@ -98,7 +106,7 @@ const stand = vi.hoisted(() => {
           ...(found ? { scannedNothing: found } : {}),
         };
       }
-      return { collectionsListed: 1, scanned: 2, created: 2, updated: 0, adopted: 0, skipped: 0 };
+      return { collectionsListed: 1, scanned: 2, created: 2, updated: 0, adopted: 0, skipped: 0, ...s.endsBy };
     };
   return { s, pass };
 });
@@ -308,6 +316,7 @@ beforeEach(async () => {
   stand.s.needsYouAsked = [];
   stand.s.needsYouFails = false;
   stand.s.quiet = {};
+  stand.s.endsBy = undefined;
   events.length = 0;
   setAppEventSink({ record: async (event) => void events.push(event) });
   // No data ceiling to read: the alpha's stage, as the tests of the first copy set it.
@@ -631,6 +640,43 @@ describe('a pass whose sign-in was refused (2026-12-23)', () => {
     expect(thrown).toBeInstanceOf(RunNotRetried);
     // Asked, as after every failed pass, and what it is asked with says that nobody has to act.
     expect(stand.s.needsYouAsked.at(-1)).toMatchObject({ failed: { email: { category: 'fault_on_our_side', side: 'source' } } });
+  });
+});
+
+describe('what an earlier pass failed on (2026-12-30)', () => {
+  const refused = () => withFailureSide('target', new Error('401 Unauthorized'));
+  const everyTypeRefused = { contact: refused, calendar: refused, task: refused, email: refused, file: refused };
+  const EVERY_TYPE = ['contact', 'calendar', 'task', 'email', 'file'];
+  /** One pass that every data type failed, and then one that ends as `endsBy` says. */
+  async function refusedAndThen(endsBy: Record<string, unknown> | undefined) {
+    stand.s.failing = everyTypeRefused;
+    await aPass();
+    const rows = await statusRows();
+    for (const domain of EVERY_TYPE) expect(rows[domain], domain).toMatchObject({ state: 'failed', last_error_category: 'auth_expired' });
+    stand.s.failing = {};
+    stand.s.endsBy = endsBy;
+    expect(await aPass()).toBeNull();
+    return statusRows();
+  }
+  const NOTHING = { last_error: null, last_error_category: null, failed_side: null, last_error_reference: null };
+
+  it('is over once a pass worked until its own deadline, for each data type, and none of them is called finished', async () => {
+    const rows = await refusedAndThen({ deadlinePause: { deadlineAt: new Date().toISOString(), ranForMs: 600_000 } });
+    for (const domain of EVERY_TYPE) expect(rows[domain], domain).toEqual({ state: 'in_progress', ...NOTHING });
+  });
+
+  it('is over once one finished, as it always was', async () => {
+    const rows = await refusedAndThen(undefined);
+    for (const domain of EVERY_TYPE) expect(rows[domain], domain).toEqual({ state: 'completed', ...NOTHING });
+  });
+
+  it('stands after a pass that was told to stop, which may have asked neither side anything', async () => {
+    const rows = await refusedAndThen({
+      haltPause: { reason: 'no_longer_runs', noticedAt: new Date().toISOString(), ranForMs: 10 },
+    });
+    for (const domain of EVERY_TYPE) {
+      expect(rows[domain], domain).toMatchObject({ state: 'in_progress', last_error_category: 'auth_expired', failed_side: 'target' });
+    }
   });
 });
 

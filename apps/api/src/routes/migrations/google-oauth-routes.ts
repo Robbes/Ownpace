@@ -419,7 +419,7 @@ router.get('/google/callback', async (req: Request, res: Response) => {
     // What the grant lets start, then the person's own progress page, handed
     // over while they are here: both after the consent's transaction, as a
     // migration's are below, and neither can undo it.
-    await startWhenGranted(getDbPool(), { tenantId: personLink.tenantId, mappingIds: stored.granted });
+    await startWhenGranted(getDbPool(), { tenantId: personLink.tenantId, mappingIds: stored.granted, side: 'source' });
     // More accounts left on the link: it still works (the owner's decisions of
     // 2026-11-26), and they go back to it. Their own page is made after the
     // last one, so none is made here that nobody is shown (workplan 0189 T15).
@@ -485,7 +485,7 @@ router.get('/google/callback', async (req: Request, res: Response) => {
   // the person's when the migration has one (`mintProgressLinkForMigration`).
   // And as for a person's link, a migration that never ran starts by itself
   // when its person's move is running (`startWhenGranted`).
-  await startWhenGranted(getDbPool(), { tenantId: link.tenantId, mappingIds: [link.mappingId] });
+  await startWhenGranted(getDbPool(), { tenantId: link.tenantId, mappingIds: [link.mappingId], side: 'source' });
   const progressUrl = await mintProgressLinkForMigration(getDbPool(), link);
   // On the page it hands over, an address that can be asked again (workplan
   // 0189 T15, F24); this API's own page only where none could be made.

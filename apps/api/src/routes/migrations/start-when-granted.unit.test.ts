@@ -208,9 +208,65 @@ beforeEach(async () => {
   ]);
 });
 
+/**
+ * WHAT THEY FAILED ON IS ANSWERED (2026-12-30). A pass had said of these
+ * migrations that a sign-in ended; the grant is that sign-in, given again. A
+ * pass that begins keeps the failure before it, so the person's link asked
+ * them again for as long as the first pass with the new one ran.
+ */
+describe('what a pass had said of the migrations a grant lands on', () => {
+  const failedOn = async (id: string, side: 'source' | 'target', category = 'auth_expired') =>
+    void (await q(
+      `INSERT INTO migration_status (tenant_id, mapping_id, domain, state, last_error, last_error_category, failed_side)
+       VALUES ($1, $2, 'email', 'failed', 'the providerâ€™s words', $3, $4)`,
+      [TENANT, id, category, side],
+    ));
+  const saidOf = async () =>
+    Object.fromEntries(
+      (await q('SELECT mapping_id, state, last_error_category FROM migration_status WHERE tenant_id = $1', [TENANT])).map(
+        (r) => [r.mapping_id, [r.state, r.last_error_category]],
+      ),
+    );
+  beforeEach(async () => {
+    await q('DELETE FROM migration_status WHERE tenant_id = $1', [TENANT]);
+  });
+
+  it('goes on the side the grant is for, before a pass is asked for, whether or not one starts', async () => {
+    await failedOn(ALSO_RUNNING, 'source');
+    await failedOn(PAUSED, 'source');
+    await failedOn(RUNNING, 'source');
+    await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [PAUSED, ALSO_RUNNING], side: 'source' });
+    expect(await saidOf()).toEqual({
+      [ALSO_RUNNING]: ['in_progress', null],
+      [PAUSED]: ['in_progress', null],
+      // The grant did not land on this one.
+      [RUNNING]: ['failed', 'auth_expired'],
+    });
+    expect(enqueued.map((e) => e.payload.mappingId)).toEqual([ALSO_RUNNING]);
+  });
+
+  it('stays where the grant is for the other account, or where a sign-in mends nothing', async () => {
+    await failedOn(ALSO_RUNNING, 'target');
+    await failedOn(RUNNING, 'source', 'source_refused');
+    await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [RUNNING, ALSO_RUNNING], side: 'source' });
+    expect(await saidOf()).toEqual({
+      [ALSO_RUNNING]: ['failed', 'auth_expired'],
+      [RUNNING]: ['failed', 'source_refused'],
+    });
+  });
+
+  it('goes while a hold is on too: no pass starts, and nobody is asked for what they gave', async () => {
+    await failedOn(ALSO_RUNNING, 'source');
+    await q(`INSERT INTO platform_pause (message, started_by) VALUES ('Updating.', 'operator-sub')`);
+    await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [ALSO_RUNNING], side: 'source' });
+    expect(await saidOf()).toEqual({ [ALSO_RUNNING]: ['in_progress', null] });
+    expect(enqueued).toEqual([]);
+  });
+});
+
 describe('a grant lands on a migration of a person whose move was started', () => {
   it('starts the one that never ran: active, its path, the change recorded by the grant, and its first pass', async () => {
-    expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [DRAFT] })).toEqual([DRAFT]);
+    expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [DRAFT], side: 'source' })).toEqual([DRAFT]);
 
     expect(await statusOf(DRAFT)).toBe('active');
     expect(await q('SELECT state FROM path_lifecycle WHERE mapping_id = $1', [DRAFT])).toEqual([{ state: 'active' }]);
@@ -228,7 +284,7 @@ describe('a grant lands on a migration of a person whose move was started', () =
   });
 
   it('moves none of the rest: one the owner paused after it ran, and one that runs', async () => {
-    expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [PAUSED, ALSO_RUNNING] })).toEqual([]);
+    expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [PAUSED, ALSO_RUNNING], side: 'source' })).toEqual([]);
     expect(await statusOf(PAUSED)).toBe('paused');
     expect(await statusOf(ALSO_RUNNING)).toBe('active');
     expect(enqueued.map((e) => e.payload.mappingId), 'the paused one was asked for a pass').not.toContain(PAUSED);
@@ -259,7 +315,7 @@ describe('a grant lands on a migration of a person whose move was started', () =
           [TENANT, mapping, domain, state],
         );
       }
-      expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [DRAFT] })).toEqual([]);
+      expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [DRAFT], side: 'source' })).toEqual([]);
       expect(await statusOf(DRAFT)).toBe('paused');
       expect(await q('SELECT state FROM path_lifecycle WHERE mapping_id = $1', [DRAFT])).toEqual([]);
       expect(enqueued).toEqual([]);
@@ -278,7 +334,7 @@ describe('a grant lands on a migration of a person whose move was started', () =
 
   it('while an operator hold is open, starts no pass, and leaves the draft for the tick to start', async () => {
     await q(`INSERT INTO platform_pause (message, started_by) VALUES ('Updating.', 'operator-sub')`);
-    expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [DRAFT] })).toEqual([DRAFT]);
+    expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [DRAFT], side: 'source' })).toEqual([DRAFT]);
     // Active, with its path and the record of it, as without a hold: what the
     // tick picks up on its first run after the hold is lifted.
     expect(await statusOf(DRAFT)).toBe('active');
@@ -290,7 +346,7 @@ describe('a grant lands on a migration of a person whose move was started', () =
   it('starts nothing of a closed organisation, not even its row', async () => {
     await q(`UPDATE tenant SET status = 'closed' WHERE id = $1`, [TENANT]);
     try {
-      expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [DRAFT, ALSO_RUNNING] })).toEqual([]);
+      expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [DRAFT, ALSO_RUNNING], side: 'source' })).toEqual([]);
       expect(await statusOf(DRAFT)).toBe('paused');
       expect(enqueued).toEqual([]);
     } finally {
@@ -303,7 +359,7 @@ describe('a grant lands on a migration that runs (2026-12-23)', () => {
   const pressed = () => enqueued.map((e) => e.payload.mappingId);
 
   it('asks for a pass at once, as Sync now does, and does not wait for the back-off', async () => {
-    expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [ALSO_RUNNING] })).toEqual([]);
+    expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [ALSO_RUNNING], side: 'source' })).toEqual([]);
     expect(enqueued).toEqual([
       {
         taskId: 'run-delta-sync',
@@ -317,7 +373,7 @@ describe('a grant lands on a migration that runs (2026-12-23)', () => {
     await q(`UPDATE mailbox_mapping SET status = 'done' WHERE id = $1`, [RUNNING]);
     await q(`UPDATE path_lifecycle SET state = 'done' WHERE mapping_id = $1`, [RUNNING]);
     expect(
-      await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [DRAFT, PAUSED, RUNNING, ALSO_RUNNING] }),
+      await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [DRAFT, PAUSED, RUNNING, ALSO_RUNNING], side: 'source' }),
     ).toEqual([DRAFT]);
     expect(pressed().sort()).toEqual([DRAFT, ALSO_RUNNING].sort());
   });
@@ -325,7 +381,7 @@ describe('a grant lands on a migration that runs (2026-12-23)', () => {
   it('asks for none of one whose access is still taken back: its other account waits for a new grant', async () => {
     await q('UPDATE mailbox_mapping SET grant_withdrawn_at = now() WHERE id = $1', [ALSO_RUNNING]);
     try {
-      await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [ALSO_RUNNING] });
+      await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [ALSO_RUNNING], side: 'source' });
       expect(enqueued).toEqual([]);
     } finally {
       await q('UPDATE mailbox_mapping SET grant_withdrawn_at = NULL WHERE id = $1', [ALSO_RUNNING]);
@@ -334,7 +390,7 @@ describe('a grant lands on a migration that runs (2026-12-23)', () => {
 
   it('asks for none while an operator hold is on', async () => {
     await q(`INSERT INTO platform_pause (message, started_by) VALUES ('Updating.', 'operator-sub')`);
-    await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [ALSO_RUNNING] });
+    await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [ALSO_RUNNING], side: 'source' });
     expect(enqueued).toEqual([]);
   });
 
@@ -342,7 +398,7 @@ describe('a grant lands on a migration that runs (2026-12-23)', () => {
     failingFor = ALSO_RUNNING;
     const said = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [ALSO_RUNNING, RUNNING] })).toEqual([]);
+      expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [ALSO_RUNNING, RUNNING], side: 'source' })).toEqual([]);
       expect(pressed()).toEqual([RUNNING]);
       expect(said.mock.calls.flat().join(' ')).toContain(ALSO_RUNNING);
     } finally {
@@ -354,7 +410,7 @@ describe('a grant lands on a migration that runs (2026-12-23)', () => {
 
 describe('a grant lands where no move was ever started', () => {
   it('starts nothing of a person nothing of whose was ever started, or of nobody', async () => {
-    expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [BRAMS, NOBODYS] })).toEqual([]);
+    expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [BRAMS, NOBODYS], side: 'source' })).toEqual([]);
 
     for (const id of [BRAMS, NOBODYS]) expect(await statusOf(id)).toBe('paused');
     expect(enqueued).toEqual([]);
@@ -365,7 +421,7 @@ describe('a grant lands on a move started before and paused or finished since (t
   it('starts the draft though nothing of Annaâ€™s runs now, and leaves the migration paused after it ran as it is', async () => {
     // Anna's move, paused since it was started: their paths stay, which is what says it was.
     await q(`UPDATE mailbox_mapping SET status = 'paused' WHERE id IN ($1, $2)`, [RUNNING, ALSO_RUNNING]);
-    expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [DRAFT, PAUSED] })).toEqual([DRAFT]);
+    expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [DRAFT, PAUSED], side: 'source' })).toEqual([DRAFT]);
 
     expect(await statusOf(DRAFT)).toBe('active');
     // A migration's own pause stands, and nothing asks for a pass of it.
@@ -375,7 +431,7 @@ describe('a grant lands on a move started before and paused or finished since (t
 
   it('starts the draft once the rest of Annaâ€™s move has finished', async () => {
     await q(`UPDATE mailbox_mapping SET status = 'done' WHERE id IN ($1, $2, $3)`, [RUNNING, ALSO_RUNNING, PAUSED]);
-    expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [DRAFT] })).toEqual([DRAFT]);
+    expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [DRAFT], side: 'source' })).toEqual([DRAFT]);
     expect(await statusOf(DRAFT)).toBe('active');
   });
 });
@@ -396,7 +452,7 @@ describe('a grant lands on one side while the other still waits (workplan 0174 Â
     await q('UPDATE mailbox_mapping SET target_mailbox_id = $2 WHERE id = $1', [DRAFT, SOVERIN_BOX]);
 
     // The source's grant is in; the destination waits for its person's password.
-    expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [DRAFT] })).toEqual([]);
+    expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [DRAFT], side: 'source' })).toEqual([]);
     expect(await statusOf(DRAFT)).toBe('paused');
     expect(enqueued).toEqual([]);
 
@@ -405,13 +461,13 @@ describe('a grant lands on one side while the other still waits (workplan 0174 Â
       SOVERIN,
       JSON.stringify(SecretStore.encryptCredentials({ password: 'theirs' }).encrypted),
     ]);
-    expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [DRAFT] })).toEqual([DRAFT]);
+    expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [DRAFT], side: 'source' })).toEqual([DRAFT]);
     expect(await statusOf(DRAFT)).toBe('active');
   });
 
   it('starts nothing while the source has no way in, whatever lands on the destination', async () => {
     await q('UPDATE mailbox_mapping SET source_secret_ref = NULL WHERE id = $1', [DRAFT]);
-    expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [DRAFT] })).toEqual([]);
+    expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [DRAFT], side: 'source' })).toEqual([]);
     expect(await statusOf(DRAFT)).toBe('paused');
   });
 });

@@ -31,6 +31,16 @@
  * 2026-11-15): through `pressSyncNow`, the button's own gates and its one
  * enqueue. Never one that is paused, finished or closed, nor while a hold is on.
  *
+ * ## And what they failed on is answered (2026-12-30)
+ *
+ * The status rows of those migrations may still say that this account's sign-in
+ * ended, which was about the password or the permission from before. A pass
+ * that begins keeps the failure before it, so the person's link asked them
+ * again for what they had just given, for as long as that pass ran: hours, for
+ * a large mailbox. So the failure goes with the grant (`signedInAgain`), on the
+ * side the grant is for, before a pass is asked for. A pass the new sign-in does
+ * not help fails, and says so again.
+ *
  * ## After the grant, never inside it
  *
  * Called once the grant's own transaction has committed, as the progress link
@@ -90,10 +100,16 @@
 import { and, desc, eq } from 'drizzle-orm';
 import type { Pool } from 'pg';
 import * as schema from '@openmig/ledger';
-import { readPathPhases, recordMappingStatusChange, type LedgerDriver, type PgDatabase } from '@openmig/ledger';
+import {
+  PgMigrationStatusStore,
+  readPathPhases,
+  recordMappingStatusChange,
+  type LedgerDriver,
+  type PgDatabase,
+} from '@openmig/ledger';
 import { person, personLink, personMigration } from '@openmig/managed/schema-managed';
 import { personLinkStillAsks } from '@openmig/managed';
-import { log, loggableError, loggableWords } from '@openmig/shared';
+import { log, loggableError, loggableWords, type MappingId, type TenantId } from '@openmig/shared';
 import { withTenantDb } from '../../middleware/auth.ts';
 import { enqueueIfFree } from '../../enqueue-unless-held.ts';
 import type { Answerable } from '../../types/api.ts';
@@ -303,16 +319,41 @@ export async function awaitingTheirGrant(
 }
 
 /**
+ * A sign-in was stored on this side of these migrations: a failure that said it
+ * had ended is about the one before. First, before any pass is asked for, so
+ * it can never take away what that pass finds. Never throws, like the rest: the
+ * old line then stands until a pass ends well.
+ */
+async function answerTheFailure(
+  source: Pool | LedgerDriver,
+  input: { readonly tenantId: string; readonly mappingIds: readonly string[]; readonly side: GrantRole },
+): Promise<void> {
+  try {
+    await withTenantDb(input.tenantId, source, (db) =>
+      new PgMigrationStatusStore(db).signedInAgain(
+        input.tenantId as TenantId,
+        input.mappingIds as readonly MappingId[],
+        input.side,
+      ),
+    );
+  } catch (error) {
+    log.error('[api] a grant landed, and the failure that asked for it could not be cleared:', loggableError(error));
+  }
+}
+
+/**
  * Start each of these migrations that has never run, when its person's move was
  * ever started, and ask for a pass of each that runs already; the grant has just
- * landed on them. Answers the ones it started. Never throws: see the header.
+ * landed on them, for the account on `side`. Answers the ones it started. Never
+ * throws: see the header.
  */
 export async function startWhenGranted(
   source: Pool | LedgerDriver,
-  input: { readonly tenantId: string; readonly mappingIds: readonly string[] },
+  input: { readonly tenantId: string; readonly mappingIds: readonly string[]; readonly side: GrantRole },
 ): Promise<readonly string[]> {
   const { tenantId } = input;
   if (input.mappingIds.length === 0) return [];
+  await answerTheFailure(source, input);
   try {
     const free = await enqueueIfFree(tenantId, source);
     if ('stopped' in free && free.stopped === 'closed') {
@@ -444,5 +485,7 @@ export async function carryOnIntoAccount(
     log.error(`[api] a grant is stored on ${connectionId}, and what runs into it could not be read:`, loggableError(error));
     return;
   }
-  await carryOnWhenGranted(source, { tenantId, mappingIds: into.map((m) => m.id) });
+  const mappingIds = into.map((m) => m.id);
+  await answerTheFailure(source, { tenantId, mappingIds, side: 'target' });
+  await carryOnWhenGranted(source, { tenantId, mappingIds });
 }

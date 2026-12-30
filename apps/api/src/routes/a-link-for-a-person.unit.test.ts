@@ -43,9 +43,10 @@ import { landedOn } from '../__tests__/where-a-sign-in-landed.ts';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
 import { LEGAL_VERSIONS, recordAcceptance, runManagedMigrations } from '@openmig/managed';
-import { withTenant } from '@openmig/ledger';
+import { PgMigrationStatusStore, withTenant } from '@openmig/ledger';
 import { SecretStore } from '@openmig/core/secret-store';
 import { join } from 'node:path';
+import type { MappingId, TenantId } from '@openmig/shared';
 import { specChecker } from '../__tests__/doors-that-start-work.ts';
 
 // UUID family 0153c5d0-…, unused elsewhere in the repo.
@@ -518,8 +519,10 @@ describe('a link made while every account is connected asks each again (managed 
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     expect(res.body.asksAgain).toBe(true);
     expect(documented('/api/people/{personId}/links', 'post', '201', res.body)).toBe(true);
+    // One name for each of the two accounts, and no migration's: two of the three read one account.
     const [row] = await q('SELECT asks_again FROM person_link');
-    expect([...(row?.asks_again as string[])].sort()).toEqual([CAL, CONTACTS, WORK_MAIL].sort());
+    expect(row?.asks_again).toHaveLength(2);
+    for (const mapping of [CAL, CONTACTS, WORK_MAIL]) expect(row?.asks_again).not.toContain(mapping);
   });
 
   it('offers each account again, and is spent once each has been connected through it', async () => {
@@ -998,6 +1001,11 @@ describe('the one link asks again by itself when a connection stopped by itself 
        VALUES (gen_random_uuid(), $1, $2, 'calendar', 'failed', 'invalid_grant', 'auth_expired', ${at}, $3)`,
       [TENANT, mappingId, side],
     );
+  /** What a pass over this migration's calendars writes, by the store it writes it with. */
+  const aPass = (mappingId: string, writes: (store: PgMigrationStatusStore, on: readonly [TenantId, MappingId, 'calendar']) => Promise<void>) =>
+    withTenant(driver, TENANT, (db) =>
+      writes(new PgMigrationStatusStore(db), [TENANT as TenantId, mappingId as MappingId, 'calendar']),
+    );
   /** Anna connected both accounts through her link. */
   async function bothConnected(body: Record<string, unknown> = {}) {
     const made = await one(body);
@@ -1033,14 +1041,40 @@ describe('the one link asks again by itself when a connection stopped by itself 
     expect(other.body.error).toBe('already_granted');
     signsInAs = 'anna@gmail.com';
 
-    // Connected again through the same link: the failure is older than the new sign-in.
+    // Connected again through the same link: what the pass had said goes with it.
     await q('UPDATE mailbox_mapping SET source_secret_ref = NULL WHERE id = $1', [CAL]);
     const again = await (await grant(token, 'anna@gmail.com')).callback();
     expect(again.status).toBe(303);
     expect(await tokenOf(CAL)).toBe(REFRESH);
-    await q(`UPDATE migration_status SET updated_at = now() - interval '1 minute'`);
     expect((await request(app).get(`/api/view/${token}`)).body.asks).toEqual({ until: made.body.asksUntil, accounts: 0 });
     expect(await accountOn(token, 'anna@gmail.com')).toMatchObject({ granted: true, again: false });
+  });
+
+  // A pass that begins keeps the failure before it and renews the row's time,
+  // so it read as newer than the sign-in it was older than (the nightly run,
+  // 2026-12-30). A large first copy is passes of an hour each, for days.
+  it('does not ask again while the first passes with the new sign-in run, and does when one of them is refused', async () => {
+    const { token } = await bothConnected();
+    const asked = async () => (await request(app).get(`/api/view/${token}`)).body.asks.accounts;
+    const refused = () => aPass(CAL, (store, on) => store.markFailed(...on, 'invalid_grant', 'source', undefined, 'auth_expired'));
+    await aPass(CAL, async (store, on) => {
+      await store.initDomainStatus(...on);
+      await store.markInProgress(...on);
+    });
+    await refused();
+    expect(await asked()).toBe(1);
+
+    expect((await (await grant(token, 'anna@gmail.com')).callback()).status).toBe(303);
+    await aPass(CAL, (store, on) => store.markInProgress(...on));
+    expect(await asked(), 'the first pass with the new sign-in runs').toBe(0);
+    expect(await accountOn(token, 'anna@gmail.com')).toMatchObject({ granted: true, again: false });
+    // It stops at its deadline, and the next one begins.
+    await aPass(CAL, (store, on) => store.forgetTheLastFailure(...on));
+    await aPass(CAL, (store, on) => store.markInProgress(...on));
+    expect(await asked()).toBe(0);
+
+    await refused();
+    expect(await asked()).toBe(1);
   });
 
   it('goes on asking for it for as long as the page lives, and shows no other account then', async () => {

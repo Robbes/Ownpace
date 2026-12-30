@@ -1451,7 +1451,7 @@ person's migrations. Its URL reads `…/grant/p.<link id>.<secret>`, its row is 
 for each migration its grant landed on, refused on, or was taken back from. A migration's own
 link (`mapping_link`) is no longer made, and one sent before keeps working until it expires. A
 person's link made while every account of theirs was connected asks each again
-(`person_link.asks_again`, the migrations it still waits for).
+(`person_link.asks_again`, a name for each account it still waits for).
 
 ### When a link is reported
 

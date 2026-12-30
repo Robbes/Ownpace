@@ -31,6 +31,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   waits ten minutes and asks the check after. It stops at the first thing that is not well, and says
   whether anything was moved. A deploy with no way back but the copy has to be asked for with
   `--one-way`. The runner, the hold and the check from outside stay by hand.
+- **A password just given on a relative's own link is not asked for again** (0176 T4). After *Ask again*, a
+  typed password stayed on the list of what the link asks for, for thirty days. And after a connection
+  that stopped by itself, the link asked on for as long as the first pass with the new password ran.
+  *Accounts* said the same of an account that was just reconnected. What a link asks for again is named by the
+  account now, no longer by the migration, which has two.
 
 ## [0.2.0-alpha.55] - 2026-12-30
 

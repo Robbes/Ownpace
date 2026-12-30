@@ -29,7 +29,11 @@
  *    listed in the gate's own words, and the rotation still stands;
  *  - a press that fails is logged with a reference and listed, a read that
  *    fails leaves both lists out, and neither is a 500;
- *  - a probe that refuses the new account stores nothing and presses nothing.
+ *  - a probe that refuses the new account stores nothing and presses nothing;
+ *  - and what a pass had said of the account goes with the old credential
+ *    (2026-12-30): *the sign-in ended*, on the side that was reconnected, also
+ *    where no pass starts. Every other cause stays until a pass says otherwise,
+ *    and so does one the pass could not place, which may be the other account's.
  *
  * An IMAP source and a Nextcloud destination: past the store the door does not
  * look at the kind. Every address here is under `.invalid`, which names
@@ -302,14 +306,6 @@ beforeAll(async () => {
        VALUES ($1, $2, $3, $4, $5, $6)`,
       [m.id, TENANT, box, BOX_T, m.status, `migration ${n + 1}`],
     );
-    for (const [domain, category, side] of m.failures) {
-      await sql(
-        `INSERT INTO migration_status
-           (id, tenant_id, mapping_id, domain, state, last_error, last_error_category, failed_side, updated_at)
-         VALUES (gen_random_uuid(), $1, $2, $3, 'failed', 'the pass threw', $4, $5, now() - interval '20 hours')`,
-        [TENANT, m.id, domain, category, side],
-      );
-    }
     if (m.graceHoursIn !== undefined) {
       await sql(
         `INSERT INTO cutover_state (tenant_id, mapping_id, state, grace_period_hours, copies_through_grace,
@@ -328,7 +324,18 @@ afterAll(async () => {
   await driver?.end();
 });
 
-beforeEach(() => {
+beforeEach(async () => {
+  await sql('DELETE FROM migration_status WHERE tenant_id = $1', [TENANT]);
+  for (const m of MIGRATIONS) {
+    for (const [domain, category, side] of m.failures) {
+      await sql(
+        `INSERT INTO migration_status
+           (id, tenant_id, mapping_id, domain, state, last_error, last_error_category, failed_side, updated_at)
+         VALUES (gen_random_uuid(), $1, $2, $3, 'failed', 'the pass threw', $4, $5, now() - interval '20 hours')`,
+        [TENANT, m.id, domain, category, side],
+      );
+    }
+  }
   resetProbeTestLimit();
   enqueued.length = 0;
   probe.ok = true;
@@ -343,6 +350,47 @@ beforeEach(() => {
 
 afterEach(() => {
   errorSpy?.mockRestore();
+});
+
+/** What still stands against each migration: its data types that carry a failure, and why. */
+async function standing(): Promise<Record<string, readonly string[]>> {
+  const rows = (await sql(
+    `SELECT mapping_id, domain, last_error_category AS category FROM migration_status
+      WHERE tenant_id = $1 AND last_error_category IS NOT NULL ORDER BY domain`,
+    [TENANT],
+  )) as unknown as ReadonlyArray<{ mapping_id: string; domain: string; category: string }>;
+  const out: Record<string, string[]> = {};
+  for (const r of rows) (out[r.mapping_id] ??= []).push(`${r.domain} ${r.category}`);
+  return out;
+}
+
+describe('what a pass had said of the account that was reconnected (2026-12-30)', () => {
+  it('goes where it said that the sign-in ended there, and nothing else goes with it', async () => {
+    const before = await standing();
+    expect((await reconnect(SRC, NEW_SOURCE)).status).toBe(200);
+    const after = await standing();
+    expect(after).toEqual({
+      ...before,
+      // The two data types whose sign-in expired; the network's blip stays.
+      [EXPIRED]: ['file network'],
+      [IN_GRACE]: undefined,
+      // No pass starts for a paused one, and what was said of it is as old.
+      [PAUSED]: undefined,
+      [ENDED]: undefined,
+    });
+    // Not the one on another account, though its sign-in ended too.
+    expect(after[ELSEWHERE]).toEqual(before[ELSEWHERE]);
+    expect(after[ELSEWHERE]?.join()).toContain('auth_expired');
+  });
+
+  it('stays where the new account was refused, and where the other account was reconnected', async () => {
+    const before = await standing();
+    await reconnect(TGT, NEW_TARGET);
+    expect(await standing()).toEqual(before);
+    probe.ok = false;
+    await reconnect(SRC, NEW_SOURCE);
+    expect(await standing()).toEqual(before);
+  });
 });
 
 describe('a reconnect that stores its credential carries on what was failing on it', () => {
