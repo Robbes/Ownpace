@@ -43,7 +43,7 @@
 import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -88,6 +88,11 @@ const SUBJECT = '330194772417845251';
 const TARGET_PASSWORD = 'fixture-not-a-password-target';
 /** The app password that the demo Nextcloud makes for this run. */
 const APP_PASSWORD = 'fixture-not-an-app-password';
+/** Who the gate signs in as for the apply half, and what this run's own mails are found by. */
+const REPORTER = 'owner-b@demo.example.test';
+const MAIL_RUN = '20261230120000-7';
+/** The report's picture here: small, because each case sends one. The gate's own size is held apart. */
+const PICTURE_BYTES = 2000;
 /** A code as the API mints one: shown once, never to be printed or passed as an argument. */
 const CODE = 'K7QM-3XPD-W9RT-HC4N';
 
@@ -107,8 +112,9 @@ const keyFile = (key: string): string => createHash('md5').update(key).digest('h
 function run(
   section: string,
   api: Api,
-): { out: string; calls: string[]; argv: string; stdin: string; sql: string[]; fail: boolean } {
+): { out: string; calls: string[]; argv: string; stdin: string; sql: string[]; fail: boolean; leftInTmp: string[] } {
   const dir = mkdtempSync(join(tmpdir(), 'smoke-door-grant-'));
+  mkdirSync(join(dir, 'tmp'));
   try {
     for (const [key, value] of Object.entries(api)) {
       const answers = (Array.isArray(value[0]) ? value : [value]) as readonly Answer[];
@@ -126,6 +132,13 @@ function run(
       'NOT_PROVEN=""',
       `API="${API}"`,
       `NC="${NC}"`,
+      'WEB="http://web.test"',
+      'MAILPIT="http://mail.test"',
+      `SMOKE_MAIL_RUN="${MAIL_RUN}"`,
+      `RC_PICTURE_BYTES=${PICTURE_BYTES}`,
+      `export TMPDIR="${join(dir, 'tmp')}"`,
+      `SENT="${join(dir, 'sent')}"`,
+      `APPLY_EMAIL="${REPORTER}"`,
       'APPLY_TOKEN="aaaa.bbbb.cccc"',
       `APPLY_TENANT="${TENANT}"`,
       `APPLY_SUB="${SUB}"`,
@@ -153,6 +166,8 @@ function run(
       'http() {',
       '  argv "$@"',
       '  local path="${2#"$API"}" key',
+      // The web app's own server, which a browser talks to; what it is asked with stays in argv.
+      '  case "$path" in "$WEB"/*) path="web ${path#"$WEB"}"; path="${path%%\\?*}" ;; esac',
       '  key="$1 $path"',
       '  case "$1 $path ${4:-}" in',
       '    "POST /api/migrations "*"(first)"*) key="$key first" ;;',
@@ -166,9 +181,11 @@ function run(
       // Answers "<body>\\n<code>", or the code alone under `-o /dev/null`.
       'curl() {',
       '  argv "$@"',
-      '  local url="${*: -1}" method=GET prev="" a body="" key got quiet=""',
+      '  local url="${*: -1}" method=GET prev="" a body="" key got quiet="" into=""',
       '  for a in "$@"; do',
       '    [ "$prev" = "-X" ] && method="$a"',
+      '    [ "$prev" = "-o" ] && into="$a"',
+      '    case "$a" in "$MAILPIT"/*) url="$a" ;; esac',
       '    [ "$a" = "/dev/null" ] && quiet=1',
       '    case "$a" in Authorization:*) echo "OPEN-WITH-A-SESSION" >> "$CALLS" ;; esac',
       '    prev="$a"',
@@ -181,6 +198,25 @@ function run(
       '      [ "$(jq -r .code <<<"$body")" = "ZZZZ-ZZZZ-ZZZZ-ZZZZ" ] && class=nobody',
       '      key="POST ${url#"$API"} $class" ;;',
       '    "$API"*) key="$method ${url#"$API"}" ;;',
+      // The report, and its picture as it left.
+      '    "$WEB"/*)',
+      '      key="$method web ${url#"$WEB"}"',
+      '      jq -r ".screenshot.data // empty" <<<"$body" | base64 -d > "$SENT" ;;',
+      // The mail catcher, which answers a body and no code, and fails as curl -f does.
+      '    "$MAILPIT"/*)',
+      '      case "${url#"$MAILPIT"/api/v1/}" in',
+      '        search) key="mail found" ;;',
+      '        message/*/part/*) key="mail picture" ;;',
+      '        message/*) key="mail read" ;;',
+      '        *) key="mail $method" ;;',
+      '      esac',
+      '      printf "%s\\n" "$key" >> "$CALLS"',
+      '      got="$(answer "$key")"',
+      '      [ "${got%% *}" = 200 ] || return 22',
+      '      if [ "$key" = "mail picture" ] && [ "${got#* }" = "as it was sent" ]; then cat "$SENT" > "$into"',
+      '      elif [ -n "$into" ] && [ -z "$quiet" ]; then printf "%s" "${got#* }" > "$into"',
+      '      elif [ -z "$quiet" ]; then printf "%s" "${got#* }"; fi',
+      '      return 0 ;;',
       // This run's own event has the clock in its name.
       '    "$NC"*/openmig-gate-journey-*) key="$method the event" ;;',
       '    "$NC"*) key="$method ${url#"$NC"}" ;;',
@@ -211,6 +247,7 @@ function run(
       '    *"SELECT coalesce(target_ref"*) key=gc-copies ;;',
       '    *"SELECT m.status"*) key=gc-state ;;',
       '    *"SELECT s.state"*"last_error_category"*) key=gc-ended ;;',
+      '    "SELECT last_error_reference"*) key=gc-reference ;;',
       '    *"SELECT count(*) FROM item WHERE"*"openmig-gate-journey-"*) key=gc-copied ;;',
       '    *"string_agg"*) key=gc-met ;;',
       '    *"grant_withdrawn_at IS NOT NULL"*) key=gc-held ;;',
@@ -234,6 +271,7 @@ function run(
       defined('fail_at'),
       defined('not_proven'),
       defined('to_fail_on_purpose'),
+      defined('mail_came'),
       section,
       'echo "fail=$fail"',
       'printf "%s" "$FAIL_REASONS"',
@@ -245,7 +283,7 @@ function run(
     const argv = readFileSync(join(dir, 'argv'), 'utf8');
     const stdin = readFileSync(join(dir, 'stdin'), 'utf8');
     const sql = readFileSync(join(dir, 'sql'), 'utf8').split('\0').filter(Boolean);
-    return { out, calls, argv, stdin, sql, fail: out.includes('fail=1') };
+    return { out, calls, argv, stdin, sql, fail: out.includes('fail=1'), leftInTmp: readdirSync(join(dir, 'tmp')) };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -823,9 +861,43 @@ const accounts = (onIt: readonly string[], onTheSource: readonly string[] = []) 
 };
 const LISTS: readonly Answer[] = [[200, accounts(['auth_expired'])], [200, accounts([])]];
 
-/** The whole of it, as alpha.56 answers. */
+/** What the owner writes, which no other run's report says, and the reference on that failure's line. */
+const WORDS = `Smoke report ${MAIL_RUN}`;
+const REFERENCE = '9f8e7d6c';
+/** The facts as the form shows them for the page of a migration whose sign-in ended (`reportFactLines`). */
+const FACTS = [
+  `Page: /mappings/${INTO_IT}`,
+  `Reference: ${REFERENCE}`,
+  'Category: auth_expired',
+  `Organisation: ${TENANT}`,
+  'Role: owner',
+  'Organisation status: active',
+  `Migration: ${INTO_IT}, active`,
+  `Data type calendar: failed, auth_expired, target side, reference ${REFERENCE}`,
+  `Reference match: the current failure of calendar on migration ${INTO_IT}`,
+  'Browser: curl/8.5.0',
+];
+/** The mail it becomes, as the catcher hands it over: each line ends as mail's lines do. */
+const reportMail = (over: Record<string, unknown> = {}) => ({
+  ID: 'mail-1',
+  To: [{ Name: '', Address: 'support@example.test' }],
+  ReplyTo: [{ Name: '', Address: REPORTER }],
+  Subject: `Ownpace: ${WORDS}`,
+  Text: [WORDS, '', '---', ...FACTS, `Reply to: ${REPORTER} (sign-in address)`, 'Report reference: 0a1b2c3d', ''].join('\r\n'),
+  Attachments: [{ PartID: '2', FileName: 'screenshot.png', ContentType: 'image/png', Size: PICTURE_BYTES }],
+  ...over,
+});
+
+/** The whole of it, as it is built. */
 function reconnect(over: Api = {}): Api {
   return {
+    'q gc-reference': [0, REFERENCE],
+    'GET web /api/problem-reports/preview': [200, { to: { kind: 'mail' }, lines: FACTS }],
+    'POST web /api/problem-reports': [201, { reference: '0a1b2c3d' }],
+    'mail found': [200, { messages_count: 1, messages: [reportMail()] }],
+    'mail read': [200, reportMail()],
+    'mail picture': [200, 'as it was sent'],
+    'mail DELETE': [200, 'ok'],
     'q gc-running': [[0, ''], [0, INTO_IT]],
     'q gc-inprogress': [0, '0'],
     'q gc-queued': [0, '0'],
@@ -856,13 +928,14 @@ function reconnect(over: Api = {}): Api {
 }
 
 describe('the gate walks an account its owner reconnects (0094 T5)', () => {
-  it('passes against a stack that answers as alpha.56 is built', () => {
+  it('passes against a stack that answers as it is built', () => {
     expect(RECONNECT.length).toBeGreaterThan(6000);
     const { out, fail } = reconnected({});
     expect(fail, out).toBe(false);
     for (const said of [
       "the owner's account is saved, and the first pass of a migration into it completed",
       "the account's password stopped working: the pass says the sign-in ended there, and Accounts says it of that account and of no other",
+      `the owner reported it from that page with a picture of ${PICTURE_BYTES} bytes: support has their words, every fact the form showed, an address to answer to, and the picture as it was`,
       'the owner replaced it: Accounts says no more that a sign-in ended, the migration carried on, and what was waiting is copied',
       'the copies the passes made, the migration, the account and the event are taken back',
     ]) {
@@ -934,6 +1007,72 @@ describe('the gate walks an account its owner reconnects (0094 T5)', () => {
     expect(calls).toContain(`DELETE /api/connections/${ACCOUNT}`);
     expect(calls).toContain('DELETE /ocs/v2.php/core/apppassword');
     expect(calls).toContain('DELETE the event');
+  });
+
+  it('reports the failure where a browser would, while it stands, in words no other run sent', () => {
+    const { calls, argv, stdin, leftInTmp } = reconnected({});
+    const at = (c: string): number => calls.indexOf(c);
+    expect(at('GET web /api/problem-reports/preview')).toBeGreaterThan(at('q gc-ended'));
+    expect(at('POST web /api/problem-reports')).toBeGreaterThan(at('GET web /api/problem-reports/preview'));
+    expect(at('POST web /api/problem-reports')).toBeLessThan(at(`PUT /api/connections/${ACCOUNT}/credentials`));
+    // The same page, reference and category are asked about first and then reported.
+    expect(argv).toContain(`preview?page=/mappings/${INTO_IT}&reference=${REFERENCE}&category=auth_expired`);
+    const sent = JSON.parse(stdin.split('\n').find((l) => l.includes('"screenshot"'))!) as Record<string, unknown> & { screenshot: { data: string } };
+    expect(sent).toMatchObject({ description: WORDS, page: `/mappings/${INTO_IT}`, reference: REFERENCE, category: 'auth_expired' });
+    const picture = Buffer.from(sent.screenshot.data, 'base64');
+    expect(picture.byteLength).toBe(PICTURE_BYTES);
+    expect(picture.subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    // One mail goes again, by its id, and nothing stays on the machine.
+    expect(calls.filter((c) => c === 'mail DELETE')).toHaveLength(1);
+    expect(JSON.parse(stdin.split('\n').find((l) => l.includes('"IDs"'))!)).toEqual({ IDs: ['mail-1'] });
+    expect(leftInTmp).toEqual([]);
+  });
+
+  it('sends a picture as large as the form takes, unless it is told another size', () => {
+    const limit = /^export const MAX_SCREENSHOT_BYTES = ([\d* ]+);$/m.exec(readFileSync(join(dirname(SMOKE), '..', '..', 'apps/api/src/problem-report.ts'), 'utf8'))![1]!;
+    const bytes = limit.split('*').reduce((n, f) => n * Number(f.trim()), 1);
+    expect(RECONNECT).toContain(`RC_PICTURE_BYTES="\${RC_PICTURE_BYTES:-${bytes}}"`);
+  });
+
+  it.each<[string, Api, string]>([
+    [
+      'the form does not know the failure on its page',
+      { 'GET web /api/problem-reports/preview': [200, { to: { kind: 'mail' }, lines: [...FACTS.slice(0, 5), 'Facts: could not be read [ref 0a1b2c3d]'] }] },
+      "the form's facts were answered 200, and do not name the failure on its page",
+    ],
+    ['the front refuses the picture', { 'POST web /api/problem-reports': [413, 'too large'] }, 'the report was answered 413: too large'],
+    ['no mail comes', { 'mail found': [200, { messages_count: 0, messages: [] }] }, 'the report was taken, and no such mail came within 20s'],
+    [
+      'the mail leaves a fact out',
+      { 'mail read': [200, reportMail({ Text: [WORDS, '---', ...FACTS.filter((l) => !l.startsWith('Reference match'))].join('\r\n') })] },
+      `the mail leaves out a line the form showed: Reference match: the current failure of calendar on migration ${INTO_IT}`,
+    ],
+    ['nobody can be answered', { 'mail read': [200, reportMail({ ReplyTo: [] })] }, 'an answer to that mail would not go to who reported it'],
+    [
+      'it went to who reported it',
+      { 'mail read': [200, reportMail({ To: [{ Name: '', Address: REPORTER }] })] },
+      'an answer to that mail would not go to who reported it, or it went to them',
+    ],
+    ['the mail cannot be read', { 'mail read': [404, ''] }, 'that mail came, and could not be read'],
+    ['the picture is not on it', { 'mail read': [200, reportMail({ Attachments: [] })] }, `the picture of ${PICTURE_BYTES} bytes did not arrive as it was`],
+    ['the picture is another', { 'mail picture': [200, 'something else'] }, `the picture of ${PICTURE_BYTES} bytes did not arrive as it was`],
+    ['the picture cannot be read', { 'mail picture': [404, ''] }, `the picture of ${PICTURE_BYTES} bytes did not arrive as it was`],
+    ['that mail stays', { 'mail DELETE': [400, ''] }, 'that mail could not be taken back'],
+  ])('fails when %s, and goes on with the account all the same', (_what, over, said) => {
+    const { out, fail, calls, leftInTmp } = reconnected(over);
+    expect(fail, out).toBe(true);
+    expect(out).toContain('a problem that somebody reported did not reach support as they sent it');
+    expect(out).toContain(said);
+    // The rest of the section is about something else, and is walked as before.
+    expect(out).toContain('the owner replaced it: Accounts says no more that a sign-in ended');
+    expect(calls).toContain(`DELETE /api/connections/${ACCOUNT}`);
+    expect(leftInTmp).toEqual([]);
+  });
+
+  it('never hands the catcher an empty id, which it reads as every mail it holds', () => {
+    const { calls, out } = reconnected({ 'mail found': [200, { messages: [{ ...reportMail(), ID: '' }] }] });
+    expect(out).toContain('that mail came, and could not be read');
+    expect(calls).not.toContain('mail DELETE');
   });
 
   it('reads another cause on that account as no sign-in that ended', () => {

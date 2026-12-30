@@ -4,6 +4,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **The nightly gate presses *Report a problem*** (0130). At a migration whose sign-in just ended, the
+  owner reports it from that page, through the web app's own server and with a picture as large as the
+  form takes. The gate then reads the mail that reached support: their words, every fact the form showed
+  them first, an address to answer to, and the picture byte for byte. Until now each part of that had
+  tests of its own, and nothing had sent a report on a running stack.
+
 ## [0.2.0-alpha.56] - 2026-12-30
 
 Until now, what a relative and an owner are told when a connection stops was tested with the

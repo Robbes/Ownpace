@@ -449,6 +449,7 @@ reading a file drops off its entry by itself.
 
 ### `apps/api/src/problem-report.ts`
 
+- [a-door-and-a-grant-the-gate-walks](../scripts/a-door-and-a-grant-the-gate-walks.unit.test.ts) — A DOOR AND A GRANT THE GATE WALKS (workplan 0179 T2, T3 and T4; the maintainer's D1 (a) of 2026-11-27: new sections of the managed smoke).
 - [a-screenshot-the-front-door-lets-through](../scripts/a-screenshot-the-front-door-lets-through.unit.test.ts) — A SCREENSHOT THE FRONT DOOR LETS THROUGH (workplan 0130).
 
 ### `apps/api/src/report-browser-facts.ts`
@@ -5763,6 +5764,7 @@ A DOOR AND A GRANT THE GATE WALKS (workplan 0179 T2, T3 and T4; the maintainer's
 
 Reads:
 
+- `apps/api/src/problem-report.ts`
 - `deploy/compose/smoke-managed.sh`
 - `scripts/a-password-link-the-gate-types.unit.test.ts`
 

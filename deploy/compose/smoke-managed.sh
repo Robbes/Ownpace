@@ -8728,7 +8728,13 @@ fi
 #     an event of its own in the source, so that the next pass has something to
 #     write. The pass says that the sign-in ended, on the destination's side, and
 #     *Accounts* says it of that account, for that migration, and of no other;
-#  3. THE OWNER REPLACES IT with one that works, tried against that server. The
+#  3. THE OWNER REPORTS IT (workplan 0130), as anybody is asked to when something
+#     goes wrong: *Report a problem* under the failure, with a picture of the
+#     screen as large as the form takes. It goes by mail, and no gate had ever
+#     sent one. The mail that reaches support holds their words, every line of
+#     facts the form showed them first, their own address to answer to, and the
+#     picture as it was;
+#  4. THE OWNER REPLACES IT with one that works, tried against that server. The
 #     answer names the migration as carrying on, *Accounts* says no more that a
 #     sign-in ended, and the event is copied. (Whether the line goes at that
 #     moment or once the pass with it is over is held by the route's own test:
@@ -8744,6 +8750,9 @@ GC_EVENT="openmig-gate-journey-$(date -u +%Y%m%d-%H%M%S)-$$-owner"
 GC_OURS="tenant_id = '${APPLY_TENANT}' AND mapping_id IN (SELECT id FROM mailbox_mapping WHERE tenant_id = '${APPLY_TENANT}' AND name LIKE '${GC_PREFIX}%')"
 RC_ACCOUNT=""
 RC_MAPPING=""
+RC_WORDS="Smoke report ${SMOKE_MAIL_RUN}"
+# As large as the form takes: MAX_SCREENSHOT_BYTES, apps/api/src/problem-report.ts.
+RC_PICTURE_BYTES="${RC_PICTURE_BYTES:-5242880}"
 
 # rc_values <password> — what the owner types for this account, as JSON. The
 # password reaches jq in its environment, never as an argument.
@@ -8770,6 +8779,63 @@ rc_accounts_say() {
   jq -r --arg id "$RC_ACCOUNT" --arg m "$RC_MAPPING" \
     '[.connections[] | {id, n: ([.standingFailures[]? | select(.mappingId == $m and .category == "auth_expired")] | length)}]
      | "\(map(select(.id == $id) | .n) | add // 0) \(map(.n) | add // 0)"' <<<"$body" 2>/dev/null || echo "?"
+}
+
+# rc_report <folder> — *Report a problem*, pressed on this migration's page under
+# its failure, and the mail it became. 0 when that mail holds all it should;
+# otherwise it says what is missing. It goes through the web app's own server,
+# which is what a browser talks to: that one refused a picture over 1 MB until
+# 2026-09-28 (scripts/a-screenshot-the-front-door-lets-through.unit.test.ts).
+rc_report() {
+  local dir="$1" page="/mappings/${RC_MAPPING}" ref code body out id part line wrong=0
+  ref="$(q "SELECT last_error_reference FROM migration_status WHERE mapping_id = '${RC_MAPPING}' AND domain = 'calendar'")"
+
+  # The facts, as the form shows them before anything is sent.
+  read -r code body <<<"$(http GET "$WEB/api/problem-reports/preview?page=${page}&reference=${ref}&category=auth_expired" "$APPLY_TOKEN")"
+  jq -r '.lines[]?' <<<"$body" >"$dir/facts" 2>/dev/null
+  if ! grep -qxF "Reference match: the current failure of calendar on migration ${RC_MAPPING}" "$dir/facts"; then
+    echo "the form's facts were answered $code, and do not name the failure on its page: ${body:0:300}"
+    return 1
+  fi
+
+  # A picture is known by its first eight bytes. The rest of this one is noise.
+  { printf '\211PNG\r\n\032\n' && head -c "$((RC_PICTURE_BYTES - 8))" /dev/urandom; } >"$dir/picture"
+  base64 <"$dir/picture" | tr -d '\n' >"$dir/picture.b64"
+  out="$(jq -nc --arg d "$RC_WORDS" --arg p "$page" --arg r "$ref" --rawfile s "$dir/picture.b64" \
+    '{description:$d, page:$p, reference:$r, category:"auth_expired", screenshot:{data:$s}}' |
+    curl -sS -X POST -H "Authorization: Bearer $APPLY_TOKEN" -H 'Content-Type: application/json' --data-binary @- -w '\n%{http_code}' \
+      "$WEB/api/problem-reports")"
+  if [ "${out##*$'\n'}" != "201" ]; then
+    echo "the report was answered ${out##*$'\n'}: ${out:0:300}"
+    return 1
+  fi
+  if ! mail_came "\"${RC_WORDS}\"" "${RC_WORDS}"; then
+    echo "the report was taken, and no such mail came within 20s: the api container's log says why, at 'a problem report'"
+    return 1
+  fi
+
+  id="$(curl -fsS --get "${MAILPIT}/api/v1/search" --data-urlencode "query=\"${RC_WORDS}\"" | jq -r '.messages[0].ID // empty')"
+  if [ -z "$id" ] || ! curl -fsS "${MAILPIT}/api/v1/message/${id}" >"$dir/mail"; then
+    echo "that mail came, and could not be read"
+    return 1
+  fi
+  jq -r '.Text // empty' "$dir/mail" | tr -d '\r' >"$dir/text"
+  while IFS= read -r line; do
+    grep -qxF -- "$line" "$dir/text" || { echo "the mail leaves out a line the form showed: ${line}"; wrong=1; }
+  done <"$dir/facts"
+  jq -e --arg who "$APPLY_EMAIL" '([.ReplyTo[]?.Address] == [$who]) and ([.To[]?.Address] | index($who) == null)' >/dev/null "$dir/mail" ||
+    { echo "an answer to that mail would not go to who reported it, or it went to them"; wrong=1; }
+  part="$(jq -r '[.Attachments[]? | select(.ContentType == "image/png")] | if length == 1 then .[0].PartID else empty end' "$dir/mail")"
+  if [ -z "$part" ] || ! curl -fsS -o "$dir/arrived" "${MAILPIT}/api/v1/message/${id}/part/${part}" || ! cmp -s "$dir/picture" "$dir/arrived"; then
+    echo "the picture of ${RC_PICTURE_BYTES} bytes did not arrive as it was"
+    wrong=1
+  fi
+  # This one mail goes again, for its size. By its id, which is not empty here:
+  # the catcher deletes everything it holds when it is handed none.
+  jq -nc --arg id "$id" '{IDs:[$id]}' |
+    curl -fsS -o /dev/null -X DELETE -H 'Content-Type: application/json' --data-binary @- "${MAILPIT}/api/v1/messages" ||
+    { echo "that mail could not be taken back"; wrong=1; }
+  return "$wrong"
 }
 
 if ! gc_take_back; then
@@ -8850,7 +8916,19 @@ elif [ -n "$RC_COPIED" ]; then
   fail_at "the passes into the owner's account did not end, so its password was not taken back"
 fi
 
-# 3. THE OWNER REPLACES IT, AND THE MIGRATION CARRIES ON.
+# 3. THE OWNER REPORTS IT, WITH A PICTURE.
+if [ -n "$RC_ENDED" ]; then
+  RC_DIR="$(mktemp -d)"
+  if rc_report "$RC_DIR"; then
+    echo "the owner reported it from that page with a picture of ${RC_PICTURE_BYTES} bytes: support has their words, every fact the form showed, an address to answer to, and the picture as it was"
+  else
+    fail_at "a problem that somebody reported did not reach support as they sent it"
+  fi
+  rm -f "$RC_DIR"/{facts,picture,picture.b64,mail,text,arrived}
+  rmdir "$RC_DIR"
+fi
+
+# 4. THE OWNER REPLACES IT, AND THE MIGRATION CARRIES ON.
 if [ -n "$RC_ENDED" ]; then
   read -r code body <<<"$(rc_values "$TARGET_DAV_PASSWORD" | jq -c '{values:.}' | rc_send PUT "connections/$RC_ACCOUNT/credentials")"
   said="$(rc_accounts_say)"
