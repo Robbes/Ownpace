@@ -36,7 +36,7 @@ import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { landedOn } from '../../__tests__/where-a-sign-in-landed.ts';
 import { expiryFromDays, pgliteDriver, runMigrations, withTenant, type LedgerDriver } from '@openmig/ledger';
-import { issuePersonLink, runManagedMigrations } from '@openmig/managed';
+import { askAgainThroughPersonLink, issuePersonLink, runManagedMigrations } from '@openmig/managed';
 import { SecretStore } from '@openmig/core/secret-store';
 import { CIRRUX_DRIVE_GRANT_KEY, CIRRUX_DRIVE_WORKSPACE_KEY, CONSENT_HOSTS } from '@openmig/shared';
 import { FakeCirrux } from '../../../../../packages/connectors/src/__testing__/cirrux-fake.ts';
@@ -88,6 +88,7 @@ vi.mock('@openmig/orchestration/probe-connection', async (importOriginal) => {
 
 const { default: grantRoutes } = await import('../grant.ts');
 const { storePersonPassword } = await import('./person-grant-ending.ts');
+const { namesOf } = await import('./what-a-link-asks.ts');
 const { default: migrationRoutes } = await import('./index.ts');
 const { default: connectionRoutes } = await import('../connections.ts');
 const { default: peopleRoutes } = await import('../people.ts');
@@ -317,6 +318,58 @@ describe('the link’s spend after her app password (0174 §4.4, §5.3 step 7)',
     }
     // No page of her own is made that nobody is shown.
     expect(await rows(`SELECT id FROM person_link WHERE tenant_id = $1 AND purpose = 'view'`, [TENANT])).toEqual([]);
+  });
+});
+
+/**
+ * AN ACCOUNT THEY STOPPED, AND A MEMBER ASKED FOR AGAIN (workplan 0176 §8.4).
+ * The stop holds both of its ways in, and the Drive has no card until the
+ * password is back. So the link names both from the start: named by the
+ * password alone, the Drive came back as something the person had stopped, with
+ * no button on it (2026-12-30).
+ */
+describe('a Cirrux account the person stopped, asked for again on their one link', () => {
+  it('asks for its password, then for its Drive, and then for nothing', async () => {
+    await sql('UPDATE mailbox_mapping SET grant_withdrawn_at = now() WHERE id = $1', [ANNAS_MIGRATION]);
+    const asksUntil = expiryFromDays(30);
+    const { id, token } = await withTenant(driver, TENANT, (db) =>
+      issuePersonLink(db, { tenantId: TENANT, personId: ANNA, purpose: 'view', createdBy: 'pat', expiresAt: expiryFromDays(90), asksUntil }),
+    );
+    const passwordCard = async () => (await cardsOf(token)).find((c) => c.role === 'target' && c.way === 'password')!;
+    const held = await passwordCard();
+    expect(held).toMatchObject({ granted: false, stopped: true });
+
+    // The member's *Ask again* names the account as the route does.
+    await withTenant(driver, TENANT, (db) =>
+      askAgainThroughPersonLink(db, {
+        tenantId: TENANT,
+        personId: ANNA,
+        linkId: id,
+        asksUntil,
+        asksAgain: namesOf({ ref: held.ref, role: 'target', way: 'password', provider: 'cirrux' }),
+      }),
+    );
+    expect(await passwordCard()).not.toHaveProperty('stopped');
+
+    const stored = await storePersonPassword(
+      driver,
+      { linkId: id, tenantId: TENANT, personId: ANNA, ref: held.ref },
+      { password: ANNAS_APP_PASSWORD },
+    );
+    expect(stored).toMatchObject({ ok: true, linkSpent: false });
+    // The password is not asked for again, and the Drive has its button.
+    expect(await passwordCard()).toMatchObject({ granted: true, again: false });
+    const drive = driveCard(await cardsOf(token))!;
+    expect(drive).toMatchObject({ granted: false });
+    expect(drive).not.toHaveProperty('stopped');
+
+    await connectDrive(cirrux, token, drive.ref);
+    for (const c of (await cardsOf(token)).filter((x) => x.role === 'target')) expect(c).toMatchObject({ granted: true, again: false });
+    const [row] = await rows('SELECT asks_again, used_at FROM person_link WHERE id = $1', [id]);
+    expect(row).toEqual({ asks_again: [], used_at: null });
+    // Both ways in are back, so the stop is over.
+    const [m] = await rows('SELECT grant_withdrawn_at FROM mailbox_mapping WHERE id = $1', [ANNAS_MIGRATION]);
+    expect(m!.grant_withdrawn_at).toBeNull();
   });
 });
 
