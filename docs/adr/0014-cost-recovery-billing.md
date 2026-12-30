@@ -156,7 +156,7 @@ the count, a move into the lane and the operator's usage view all derive from it
 
 | state | meaning | holds a slot |
 |---|---|---|
-| `ready` | configured, connection-tested, never run — the column default | no |
+| `ready` | configured, connection-tested, never run — the column default; since 2026-12-30 also one that stopped because nobody confirmed it for twelve months | no |
 | `active` | running | yes |
 | `paused` | ran, then stopped by the owner — it resumes in a second | **yes**: reserved capacity |
 | `cutover` / `done` | ended, having run | no — released from that instant; it still counts in the month's peak if it ran during it |
@@ -1018,21 +1018,36 @@ either (workplan 0189, F30). The owner on 2026-12-30: *"Ja, bouw de twee belofte
 **The confirmation.**
 
 - **After twelve months without one the copying stops**, and the migration counts no more for the
-  plan. What was copied stays. A mail says so a month before, a week before and on the day, and one
-  press goes on.
+  plan. What was copied stays. A mail says so a month before, a week before and on the day, and
+  *Review and start* goes on where it was.
 - **Every deliberate choice of the last twelve months is one:** starting the migration, *Keep*,
   *Keep copying*, ordering a plan, and paying a year ahead, for that year's own twelve months. So
-  *Keep* says, beside the button, that it confirms that the migration counts for the plan.
-- **Nothing stops on Free**, where there is no bill.
+  *Keep* says, beside the button, that it confirms that the migration counts for the plan. A pause,
+  a data type added, a visit, or a start nobody pressed is none.
+- **Months are the bill's.** A month is billed on its first day for the whole of it, so a choice
+  stands for the month it was made in and the eleven after it: twelve bills at most. The stop comes
+  in the last hour of the last of them, before the next month's highest count is taken.
+- **The day is said once, and then it is fixed.** In the last month a choice stands for, the day is
+  put on record, and the card, the mails and the stop all read that record. Found with less than
+  seven days to go, it is the month after. Nothing stops that was not said.
+- **What stops gives its places back.** A path before its switch is `ready` again, beside everything
+  it copied; one kept copying after its switch has ended (`done`), and the Finish page can keep it
+  copying again. That is another thing than a person's pause, which keeps its place and is billed.
+- **Nothing stops on Free**, where there is no bill, and nothing before invoices are made.
 
 **What it replaces.** In *What it will not do*, *"in the existing summary mail"*. Its text stays as
 the record.
 
-**What follows.** The question is built: its rule and its two records on the audit log
+**What follows.** The question: its rule and its two records on the audit log
 (`packages/managed/src/keep-or-finish.ts`), the mail (`keep_or_finish`, sent by
 `managed-cadence-email`), the answer (`POST /api/migrations/{mappingId}/kept`), and the card on the
-migration's page, on its person's and under *Needs you*. The confirmation is decided, and is built
-next (workplan 0189 T21).
+migration's page, on its person's and under *Needs you*. The confirmation: its rule, its records on
+the same log and the stop (`packages/managed/src/twelve-months.ts`), two mails
+(`stops_unless_confirmed` and `stopped_unconfirmed`, sent by `managed-cadence-email`), the stop
+itself in `managed-month-invoices`, the day on the same card, and a line that says why a migration
+stands still. The pricing page and *Keep copying* on the Finish page say what happens without an
+answer. Terms §8 do not say it yet. The owner's words for it are ready for the new terms that come
+with the end of the Alpha (`docs/ending-the-alpha.md`).
 
 ## Amendment log
 
@@ -1133,8 +1148,8 @@ next (workplan 0189 T21).
   beloften uit paragraaf 8"*, and four answers): *keep it, or finish it?* is asked 30 days after
   nothing was left to do, then monthly, of everybody, in the app and by a mail of its own; *Keep*
   gives three months. After twelve months without a deliberate choice the copying stops and the
-  migration counts no more, except on Free. The question is built. Record: *Amendment 2026-12-30 —
-  how the two commitments of terms §8 are kept*.
+  migration counts no more, except on Free. Both are built. Record: *Amendment 2026-12-30 — how the
+  two commitments of terms §8 are kept*.
 
 The full record, word for word as it read before this consolidation:
 [history/0014-cost-recovery-billing.md](./history/0014-cost-recovery-billing.md).

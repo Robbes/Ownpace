@@ -33,6 +33,7 @@ reading the stage fails that guard until it has a line here.
 | The mail about a migration that stopped: `apps/worker/src/jobs/the-needs-you-email.ts` | the same `holdsAtCeiling`, in the **jobs' environment** | Where a Google sign-in ended, it adds that Google ends a connection after about seven days, and that this is normal. | It leaves that sentence out. The connections still end for as long as the service's app is in Google's test phase. |
 | The slower-cadence email: `apps/worker/src/jobs/the-slower-cadence-email.ts` | `holdsAtCeiling(process.env.OWNPACE_STAGE)`, in the **jobs' environment**, as the sync tasks read it | Each slower step of a migration on *Automatic* is said by the morning mail, on every tier: every 6 hours after 14 days in step, once a day after 30 (workplan 0157 T7). | On Free nothing is said, and a step said before is no longer in force: a migration there runs one pass a day whatever its cadence. A paid tier as during the alpha. |
 | The question *keep it, or finish it?*: `packages/managed/src/keep-or-finish.ts`, and its mail, `apps/worker/src/jobs/the-keep-or-finish-email.ts` | the same `holdsAtCeiling`, in the **API's environment** for the screens and in the **jobs' environment** for the mail | Everybody is asked, 30 days after nothing was left to do in a migration. No plan is named: it costs nothing, and the question says so (terms §8; workplan 0189 T21). | The same question at the same time. Where the month costs something it names the plan, and *Keep* says that it confirms that the migration counts for it. |
+| The year that nobody confirmed: `apps/worker/src/jobs/managed-cadence-email.ts`, which says it, and `managed-month-invoices.ts` below, which stops | `whyNobodyIsInvoiced`, in the **jobs' environment**, beside `OWNPACE_BILLING_FROM` | Nothing is said of it, and nothing stops. | From the month `OWNPACE_BILLING_FROM` names: a migration on a paid plan that nobody confirmed for twelve months gets a day, a mail about a month before it, one in the last week and one when it stopped (terms §8; workplan 0189 T21). The first morning of that month says it to everybody it is true for. |
 | The sync tick: `apps/worker/src/jobs/managed-sync-tick.ts` | `holdsAtCeiling(process.env.OWNPACE_STAGE)`, in the **jobs' environment**, as the sync tasks read it | Every tier runs at a paid tier's pace: the first copy back to back, then the migration's schedule. | A migration on Free runs one pass a day, 24 hours after its last pass started, its first copy included, and a Free organisation's files-only migrations take its later turns (workplan 0157 T2, T3). |
 | The month's invoices: `apps/worker/src/jobs/managed-month-invoices.ts` | `holdsAtCeiling(process.env.OWNPACE_STAGE)`, in the **jobs' environment**, as the sync tasks read it, beside `OWNPACE_BILLING_FROM` | Nobody is invoiced, whatever `OWNPACE_BILLING_FROM` says. The hourly run says so and reads nothing about any organisation. | From the month `OWNPACE_BILLING_FROM` names, and never while it is empty: each organisation's month is invoiced in advance, on its first day at the tier it starts on, and after a move up for the difference (workplan 0111, slice 4). Free is never invoiced. |
 | The invoices' push: `apps/worker/src/jobs/managed-invoice-push.ts` | the same `whyNobodyIsInvoiced`, in the **jobs' environment** | Nothing is sent to Moneybird. The hourly run says so and reads nothing about any organisation. | Each draft is numbered by Moneybird, within the hour it was made, once `OWNPACE_BILLING_FROM` is set and the `MONEYBIRD_*` keys reach the jobs (workplan 0111, slice 5). |
@@ -65,6 +66,19 @@ the owner's job.
    carrying on needs: a restore procedure if the service moves host (0134 T5), the new host in
    the privacy texts (0139 T5), the run-row retention rule (0143 T6), and the Google test-user
    entries kept.
+
+   **Two sentences are ready for the new terms, in §8** (the owner, 2026-12-30: *"Ja, zet die zin
+   klaar voor de nieuwe voorwaarden"*; workplan 0189 T21). A migration that nobody confirmed for
+   twelve months stops copying, and §8 say only that it is not billed. They go in the second
+   commitment, right after the sentence that ends with *opnieuw te bevestigen* / *confirm it
+   again*:
+
+   - Nederlands: *"Bevestigt u dat niet, dan stopt het kopiëren en telt de migratie niet meer mee.
+     Wat gekopieerd is, blijft staan."*
+   - English: *"If you do not, the copying stops and the migration no longer counts. What was
+     copied stays."*
+
+   The terms of today stay as they are, under 1.0. Nothing stops while nobody is invoiced.
 2. **The invoice.** After the switch a yes is taken and recorded with its price, and the Billing
    page names what the month bills. The month task makes each month's invoice in advance, as a
    draft, from the month `OWNPACE_BILLING_FROM` names (workplan 0111, slice 4,
@@ -141,13 +155,16 @@ the owner's job.
    migration that starts. A paused migration still holds its path. The Billing page says how
    paying stops, and *Start* says what a start brings back before the press. A plan a person
    picked themselves rests in such a month too, unless a year was paid ahead for it (the owner,
-   2026-12-29), which terms §8 says since 2026-12-30. **Of the two commitments of terms §8 one is
-   built.** *"We do not bill you for inattention"*: since 2026-12-30 an organisation is asked
-   whether to keep a migration in which nothing is left to do, or finish it, in the app and by
-   mail, during the Alpha too. **The other has nothing behind it yet.** *"We do not bill beyond
-   twelve months without your explicit confirmation"*: the owner decided that day that the copying
-   then stops and the migration counts no more (ADR-0014, *Amendment 2026-12-30*). Build it, or
-   change the terms, before the first paid month (workplan 0189 T21).
+   2026-12-29), which terms §8 says since 2026-12-30. **The two commitments of terms §8 are
+   built** (workplan 0189 T21; ADR-0014, *Amendment 2026-12-30*). *"We do not bill you for
+   inattention"*: an organisation is asked whether to keep a migration in which nothing is left to
+   do, or finish it, in the app and by mail, during the Alpha too. *"We do not bill beyond twelve
+   months without your explicit confirmation"*: after twelve months without a deliberate choice a
+   migration stops and counts no more. That one waits for this switch, since nothing of it is said
+   or done while nobody is invoiced. **So on the first morning of the first month that is
+   invoiced** (07:30 UTC) everybody on a paid plan whose last choice is a year or longer ago is
+   mailed that their migration stops on the first of the next month, unless they choose *Keep*.
+   **Terms §8 do not say that the copying stops.** The new terms do, in the words of point 1.
 
 ## The switch
 

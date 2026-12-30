@@ -177,3 +177,73 @@ describe('POST /api/migrations/:mappingId/kept', () => {
     expect([400, 404]).toContain((await keep('not-an-id')).status);
   });
 });
+
+/**
+ * WITH A DAY ON IT (terms §8, the second commitment; the rule and its records
+ * are `twelve-months.unit.test.ts`'s): the same question carries the day the
+ * migration stops, *Keep* takes it away, and once it stopped the lists say so.
+ */
+describe('a year nobody confirmed', () => {
+  const now = new Date();
+  const FIRST_OF_NEXT_MONTH = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString().slice(0, 10);
+  const asRecorded = (id: string, action: string, at = new Date()) =>
+    sql(`INSERT INTO audit_log (tenant_id, actor, action, entity, detail, at) VALUES ($1,'system:twelve-months',$2,'mapping',$3::jsonb,$4)`, [
+      TENANT,
+      action,
+      JSON.stringify({ mappingId: id, until: FIRST_OF_NEXT_MONTH }),
+      at,
+    ]);
+  const inTheList = async (id: string) =>
+    (await request(app).get('/api/migrations')).body.mappings.find((m: { id: string }) => m.id === id);
+  const onItsPage = async (id: string) => (await request(app).get(`/api/migrations/${id}`)).body;
+
+  beforeEach(async () => {
+    await sql('UPDATE path_lifecycle SET first_activated_at = $1', [daysAgo(400)]);
+    await sql(
+      `INSERT INTO data_allowance (tenant_id, kind, tier_id, band_gb, price_eur, consented_by, axis, consented_at)
+       VALUES ($1,'tier','small',500,5,'pat','pick',$2)`,
+      [TENANT, daysAgo(400)],
+    );
+    await sql(`INSERT INTO tier_pick (tenant_id, tier_id, price_eur, picked_by, picked_at) VALUES ($1,'small',5,'pat',$2)`, [
+      TENANT,
+      daysAgo(400),
+    ]);
+  });
+  afterEach(async () => {
+    await sql('UPDATE path_lifecycle SET first_activated_at = $1', [daysAgo(45)]);
+    await sql('DELETE FROM tier_pick');
+    await sql('DELETE FROM data_allowance');
+  });
+
+  it('the question carries the day, also where something is left to do, and Keep takes it away', async () => {
+    for (const id of [DONE_COPYING, COPYING]) await asRecorded(id, 'confirmation_due');
+    expect((await listed(DONE_COPYING)).keepOrFinish).toEqual({
+      why: 'copied',
+      since: expect.any(String),
+      plan: 'small',
+      stopsFrom: FIRST_OF_NEXT_MONTH,
+    });
+    const { keepOrFinish } = await listed(COPYING);
+    expect(keepOrFinish).toMatchObject({ why: 'a_year', plan: 'small', stopsFrom: FIRST_OF_NEXT_MONTH });
+    expect(Math.round((Date.now() - Date.parse(keepOrFinish.since)) / DAY)).toBe(400);
+
+    // Something is left to do in it, so nothing asks again before the next year is over.
+    expect((await keep(COPYING)).body).toEqual({ id: COPYING, kept: true, askedAgainFrom: null });
+    expect(await listed(COPYING)).not.toHaveProperty('keepOrFinish');
+    expect(await answers()).toHaveLength(1);
+  });
+
+  it('one that stopped says so in the list and on its own page, until somebody starts it again', async () => {
+    expect(await inTheList(DONE_COPYING)).not.toHaveProperty('stoppedUnconfirmed');
+    expect(await onItsPage(DONE_COPYING)).not.toHaveProperty('stoppedUnconfirmed');
+    await asRecorded(DONE_COPYING, 'migration_unconfirmed', new Date(Date.now() - 60_000));
+    expect((await inTheList(DONE_COPYING)).stoppedUnconfirmed).toBe(FIRST_OF_NEXT_MONTH);
+    expect((await onItsPage(DONE_COPYING)).stoppedUnconfirmed).toBe(FIRST_OF_NEXT_MONTH);
+    expect(await inTheList(COPYING)).not.toHaveProperty('stoppedUnconfirmed');
+    await sql(
+      `INSERT INTO audit_log (tenant_id, actor, action, entity, detail) VALUES ($1,'pat','mapping.status','mapping',$2::jsonb)`,
+      [TENANT, JSON.stringify({ mappingId: DONE_COPYING, from: 'paused', to: 'active', via: 'start' })],
+    );
+    expect(await inTheList(DONE_COPYING)).not.toHaveProperty('stoppedUnconfirmed');
+  });
+});

@@ -1538,6 +1538,13 @@ describe('the bring-up document names each mail by its subject (2026-12-23)', ()
       { kind: 'grace_ends_soon', mapping: { id: 'm' }, person: '{person}', when: 'tomorrow', ends: [] },
       { kind: 'looking_less_often', migrations: [{ mapping: { id: 'm' }, step: 'daily' }] },
       { kind: 'keep_or_finish', migrations: [{ mapping: { id: 'm' }, why: 'copied', since: '28 November 2026' }] },
+      {
+        kind: 'stops_unless_confirmed',
+        migrations: [{ mapping: { id: 'm' }, person: '{person}', confirmed: '12 April 2027' }],
+        stops: '{when}',
+        plan: 'Small',
+      },
+      { kind: 'stopped_unconfirmed', migrations: [{ mapping: { id: 'm' }, person: '{person}' }], stopped: '1 March 2028' },
     ];
     expect(table).toEqual(events.map((e) => [e.kind, renderEvent(e, 'en').subject, renderEvent(e, 'nl').subject]));
   });

@@ -174,7 +174,7 @@ import { startsWhenGrantedFor } from './start-when-granted.ts';
 import { accountOnConnection } from './account-on-connection.ts';
 import { nameToSave } from './signed-in-account.ts';
 import { holdTheCap, maxMigrationsPerOrganisationFromEnv, PastTheCap } from './migration-cap.ts';
-import { addMigrationToPerson, migrationReceivingRefusal, receivingRefusal, testMarkerOfOrganisation } from '@openmig/managed';
+import { addMigrationToPerson, migrationReceivingRefusal, readStopped, receivingRefusal, testMarkerOfOrganisation } from '@openmig/managed';
 import { PERSON_NOT_FOUND } from '../account-for-a-person.ts';
 export { accountOnConnection };
 import {
@@ -2612,7 +2612,7 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
     // row (0033 T1). The real kinds live on the connection rows, reached via
     // each mapping's mailboxes; domains live in scope_selection; lastSyncAt is
     // the newest domain completion, same definition as GET /:mappingId.
-    const { mappings, mailboxes, connections, scopeRows, statusRows } = await withTenantDb(
+    const { mappings, mailboxes, connections, scopeRows, statusRows, stopped } = await withTenantDb(
       tenantId,
       pool,
       async (db) => {
@@ -2621,7 +2621,7 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
           .from(schema.mailboxMapping)
           .where(eq(schema.mailboxMapping.tenantId, tenantId));
         if (mappings.length === 0) {
-          return { mappings, mailboxes: [], connections: [], scopeRows: [], statusRows: [] };
+          return { mappings, mailboxes: [], connections: [], scopeRows: [], statusRows: [], stopped: [] };
         }
         // One after another, here and below: a transaction is one connection,
         // and pg asks it one thing at a time (2026-12-24;
@@ -2654,7 +2654,8 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
           })
           .from(schema.migrationStatus)
           .where(eq(schema.migrationStatus.tenantId, tenantId));
-        return { mappings, mailboxes, connections, scopeRows, statusRows };
+        const stopped = await readStopped(db, tenantId);
+        return { mappings, mailboxes, connections, scopeRows, statusRows, stopped };
       },
     );
 
@@ -2668,6 +2669,7 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
       list.push(row.domain);
       domainsByMapping.set(row.mappingId, list);
     }
+    const stoppedFrom = new Map(stopped.map((one) => [one.mappingId, one.stopsFrom.toISOString().slice(0, 10)]));
     const lastSyncByMapping = new Map<string, string>();
     for (const row of statusRows) {
       if (!row.completedAt) continue;
@@ -2694,6 +2696,9 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
         // A test migration's own marker (0162 T1), for the list's *Test*
         // badge. Absent for every other.
         ...(m.testMarker !== null ? { testMarker: m.testMarker } : {}),
+        // The day it stopped because nobody confirmed it for a year (terms §8;
+        // 0189 T21), until somebody takes it up again. Absent for every other.
+        ...(stoppedFrom.has(m.id) ? { stoppedUnconfirmed: stoppedFrom.get(m.id) } : {}),
         createdAt: m.createdAt,
         updatedAt: m.updatedAt,
       })),
@@ -3310,7 +3315,7 @@ router.get('/:mappingId', authenticate, async (req: AuthenticatedRequest, res: R
     // Previously this handler returned hardcoded placeholder data (imap.example.com,
     // a fixed lastSyncAt, domains: ['email']) regardless of the mapping's actual
     // config or sync state — this is the real fix, not a Docker/environment issue.
-    const { mapping, sourceConn, targetConn, scopeRows, domainStatus, failures, adopted, discovery, stopFacts, graceEnds } =
+    const { mapping, sourceConn, targetConn, scopeRows, domainStatus, failures, adopted, discovery, stopFacts, graceEnds, stopped } =
       await withTenantDb(
       tenantId,
       pool,
@@ -3336,6 +3341,7 @@ router.get('/:mappingId', authenticate, async (req: AuthenticatedRequest, res: R
             discovery: [],
             stopFacts: undefined,
             graceEnds: undefined,
+            stopped: undefined,
           };
         }
 
@@ -3396,6 +3402,8 @@ router.get('/:mappingId', authenticate, async (req: AuthenticatedRequest, res: R
         const graceEnds = await readGraceEnds(db, tenantId, mappingId);
         // How this migration's failures are said (0136 T3, second step).
         const said = await readFailureAnswers(db, tenantId, mappingId);
+        // Whether it stopped because nobody confirmed it for a year (0189 T21).
+        const stopped = (await readStopped(db, tenantId)).find((one) => one.mappingId === mappingId);
 
         return {
           mapping,
@@ -3412,6 +3420,7 @@ router.get('/:mappingId', authenticate, async (req: AuthenticatedRequest, res: R
           discovery,
           stopFacts,
           graceEnds,
+          stopped,
         };
       },
     );
@@ -3575,6 +3584,8 @@ router.get('/:mappingId', authenticate, async (req: AuthenticatedRequest, res: R
       // `testMarker`): every page of it says so in a banner, and that it
       // cannot be finished. Absent for every migration that is not a test.
       ...(mapping.testMarker !== null ? { testMarker: mapping.testMarker } : {}),
+      // The day it stopped because nobody confirmed it for a year, as the list says it.
+      ...(stopped !== undefined ? { stoppedUnconfirmed: stopped.stopsFrom.toISOString().slice(0, 10) } : {}),
       createdAt: mapping.createdAt,
       updatedAt: mapping.updatedAt,
     });

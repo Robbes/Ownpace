@@ -3683,6 +3683,13 @@ paths:
         carries, by the rule `…/discovery` reads by. Both are absent, never 0,
         when discovery could not count the data type.
 
+        `stoppedUnconfirmed` is a day, `YYYY-MM-DD`: the migration stopped on
+        it because nobody confirmed it for twelve months (terms §8; workplan
+        0189 T21), and gave its places in the plan back. It is `paused` then, or
+        `done` where it had been kept copying after its switch, and what was
+        copied stays. Absent for every other, and once somebody started it
+        again or keeps it copying. `GET /api/migrations` carries it too.
+
         `testMarker` (workplan 0162 T1) is a test migration's marker: the text
         an item's own title must contain to be copied, copied from its
         organisation when it was made and never changed. Absent for every
@@ -4375,7 +4382,10 @@ paths:
         is written and `kept` is false.
 
         An owner's or an admin's: in a month that costs something the answer
-        also confirms that the migration counts for the plan. Managed only.
+        also confirms that the migration counts for the plan, for the month it
+        is given in and the eleven after it (terms §8). So it is the answer too
+        where the question carries a day on which the migration stops
+        (`stopsFrom`), and then nothing stops. Managed only.
       responses:
         '200':
           description: Kept, or no question stood.
@@ -4394,7 +4404,8 @@ paths:
                     format: date-time
                     description: |
                       From when it is asked again; null when nothing says so,
-                      because something is left to do in it.
+                      because something is left to do in it. Where `kept` is
+                      true, only a year without a choice then asks again.
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -7622,6 +7633,13 @@ paths:
         email leaves it out: the question has a mail of its own. It is answered
         with `POST /api/migrations/{mappingId}/kept`, or by finishing. Managed
         only.
+
+        `keepOrFinish.stopsFrom` is a day, `YYYY-MM-DD`: nobody confirmed the
+        migration for twelve months, so without an answer it stops on that day
+        and counts no more for the plan (terms §8). It is there from the morning
+        that day was first said, about a month ahead, only while invoices are
+        made and never on Free. The question then stands also where something is
+        left to do: `why` is `a_year`, and `since` the latest confirmation.
 
         `sharingListEmpty` is there, and `true`, when the sharing checklist of a
         migration that is not finished has no row at all, settled ones included

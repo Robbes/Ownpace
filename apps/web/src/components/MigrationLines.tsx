@@ -49,6 +49,7 @@ import {
 } from '../services/stage-line.ts';
 import StateChip from './StateChip.tsx';
 import { SignInEnded } from './SignInEnded.tsx';
+import { StoppedUnconfirmed } from './StoppedUnconfirmed.tsx';
 import ProviderTile from './ProviderTile.tsx';
 import { DataTypeIcon, DataTypeLabel } from './icons/data-type-icons.tsx';
 import { useT, useFormatters, useLocale } from '../i18n/index.tsx';
@@ -64,7 +65,9 @@ export function listStage(m: Pick<MappingListItem, 'status' | 'lastSyncAt'>): St
  * What a migration's lines read: the list's row on managed, and the status's
  * on the appliance, which has no list (0153 T8).
  */
-export type MigrationLineFacts = Pick<MappingListItem, 'sourceType' | 'targetType' | 'status' | 'domains' | 'lastSyncAt'>;
+export type MigrationLineFacts = Pick<MappingListItem, 'sourceType' | 'targetType' | 'status' | 'domains' | 'lastSyncAt'> &
+  // Managed only: an appliance has no plan, so nothing of it stops for want of a confirmation (0189 T21).
+  Partial<Pick<MappingListItem, 'id' | 'stoppedUnconfirmed'>>;
 
 function factsOf(m: Pick<MigrationLineFacts, 'status'>, domain: string, progress: LinesProgress): LineFacts {
   return {
@@ -247,6 +250,8 @@ export const PausedNote: React.FC<{ migration: MigrationLineFacts; progress?: Li
   className,
 }) => {
   const t = useT();
+  // One that nobody confirmed for a year stopped by itself, and says so (`StoppedUnconfirmed`).
+  if (migration.stoppedUnconfirmed !== undefined) return null;
   if (migration.status !== 'paused' || !lineStages(migration, progress).includes('paused')) return null;
   return (
     <p className={className} data-paused>
@@ -333,6 +338,14 @@ export const MigrationLines: React.FC<{ migration: MigrationLineFacts; progress?
     <DataTypeLines migration={migration} progress={progress} />
     <WaitsForItsTurn progress={progress} className="py-1 text-sm text-gray-700" />
     <PausedNote migration={migration} progress={progress} className="py-1 text-sm text-gray-700" />
+    {migration.id !== undefined && (
+      <StoppedUnconfirmed
+        mappingId={migration.id}
+        stoppedFrom={migration.stoppedUnconfirmed}
+        afterTheSwitch={migration.status === 'done'}
+        className="py-1 text-sm text-gray-700"
+      />
+    )}
     {progress && waitsForASignIn(migration, progress) && (
       <SignInEnded mappingId={progress.report.mappingId} className="py-1 text-sm" />
     )}

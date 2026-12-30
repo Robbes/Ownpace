@@ -21,14 +21,31 @@ export const NOTHING_LEFT = [
 ] as const;
 export type NothingLeft = (typeof NOTHING_LEFT)[number];
 
+/**
+ * Why it is asked. `a_year`: something may still be left to do, but nobody
+ * confirmed it for a year (terms §8, the second commitment), and then it stops
+ * on the day the question carries.
+ */
+export const WHY_ASKED = [...NOTHING_LEFT, 'a_year'] as const;
+export type WhyAsked = (typeof WHY_ASKED)[number];
+
 /** The question as it stands on one migration. */
 export interface KeepOrFinishQuestion {
-  readonly why: NothingLeft;
-  /** Since when, ISO: when everything was copied, when it was paused, or when its owner chose to keep copying. */
+  readonly why: WhyAsked;
+  /**
+   * Since when, ISO: when everything was copied, when it was paused, or when
+   * its owner chose to keep copying. For `a_year`, when it was last confirmed.
+   */
   readonly since: string;
   /**
    * The plan this month bills, by its id, while the migration counts for one
    * that is paid for. Absent where the month costs nothing.
    */
   readonly plan?: string;
+  /**
+   * The day it stops without an answer, `YYYY-MM-DD`: nobody confirmed it for
+   * twelve months, and that month is not billed. Only once that day was said,
+   * about a month ahead, and never where the month costs nothing.
+   */
+  readonly stopsFrom?: string;
 }

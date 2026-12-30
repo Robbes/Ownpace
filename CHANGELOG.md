@@ -20,6 +20,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   opens the page that takes you through it, and says first what has to come before it. Without an
   answer nothing changes. Everybody is asked, on Free and during the Alpha too. The first question
   can come 30 days after this update.
+- **After twelve months without a confirmation the copying stops, and so does the bill** (0189 T21).
+  Terms §8 promise that nobody is billed beyond twelve months without an explicit confirmation.
+  Nothing kept that promise. Every deliberate choice is one: starting a migration, *Keep*, *Keep
+  copying*, ordering a plan, and a year paid ahead, for its own twelve months. When a year goes by
+  without one, the question *Keep it, or finish it?* says on which day the migration stops. A mail
+  says so a month before, a week before, and when it stopped. What was copied stays, the migration
+  no longer counts for the plan, and *Review and start* goes on where it was. Nothing stops on
+  Free, nor while nobody is billed, as during the Alpha.
+- **The link to the export guide opens the guide** (0189 T21). On *Migrations* a press anywhere on
+  a card opens that migration, and so did a press on *how to make one*, beside *Waiting for the
+  export*. A link on a card goes where it says now.
 
 ## [0.2.0-alpha.56] - 2026-12-30
 

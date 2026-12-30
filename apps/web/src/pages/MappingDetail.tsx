@@ -29,6 +29,7 @@ import { Pause } from 'lucide-react';
 import { isSelfHost } from '../services/edition.ts';
 import { MigrationAddresses } from '../components/MigrationAddresses.tsx';
 import { KeepOrFinish } from '../components/KeepOrFinish.tsx';
+import { StoppedUnconfirmed } from '../components/StoppedUnconfirmed.tsx';
 
 // The strip's refresh rule, shared with a person's lines (0154 T1 (b)).
 export { progressRefetchInterval, PROGRESS_POLL_ACTIVE_MS, PROGRESS_POLL_IDLE_MS } from '../services/progress-poll.ts';
@@ -539,6 +540,13 @@ const MappingDetail: React.FC = () => {
         mappingId={id}
         name={detail.data?.name ?? id}
         question={attentionQuery.data?.mappings.find((a) => a.mappingId === id)?.keepOrFinish}
+      />
+      {/* It stopped because nobody confirmed it for a year (terms §8). */}
+      <StoppedUnconfirmed
+        className="mt-3 text-sm text-gray-700"
+        mappingId={id}
+        stoppedFrom={detail.data?.stoppedUnconfirmed}
+        afterTheSwitch={detail.data?.status === 'done'}
       />
       {/* THE MILESTONE (0170 §7.3): the last 90 days first, then the rest. */}
       {windowLine && (

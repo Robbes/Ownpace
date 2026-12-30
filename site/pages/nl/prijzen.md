@@ -74,7 +74,8 @@ kent geen bijkoop: voorbij de 150 GB is het Klein.
 
 **We verdienen niet aan onoplettendheid.** Loopt er een migratie zonder dat er nog iets te
 doen valt, dan vragen we u — met één klik — of u haar wilt houden of afronden. En we brengen
-nooit langer dan twaalf maanden in rekening zonder dat u dat opnieuw bevestigt.
+nooit langer dan twaalf maanden in rekening zonder dat u dat opnieuw bevestigt. Antwoordt u
+niet, dan stopt het kopiëren, en blijft staan wat gekopieerd is.
 
 **Opzeggen wanneer u wilt.** Geen minimumduur, geen opzegtermijn, geen opzegkosten.
 

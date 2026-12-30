@@ -28,7 +28,9 @@
  *
  * NOR THE QUESTION WHETHER TO KEEP A MIGRATION in which nothing is left to do
  * (workplan 0189 T21). Nothing stops for it either, and it is no count: it is
- * said in words where the migration stands, and has a mail of its own.
+ * said in words where the migration stands, and has a mail of its own. But
+ * once it carries a day, that is the day the migration stops unless somebody
+ * answers, since nobody confirmed it for a year. Then it is one thing that waits.
  *
  * A COUNT THAT COULD NOT BE TAKEN IS UNDEFINED, never zero (hard rule 9): a
  * failed read, or a queue the read could not look in (a blind spot). Not a
@@ -40,7 +42,11 @@ import type { MappingAttention, TenantAttention } from '@openmig/shared';
 
 /** What waits on a person about one of their migrations. Undefined when it could not be counted. */
 export const waitingOn: Count = (a, attentionRead) =>
-  counted(a, attentionRead, (m) => m.failuresWaiting + (m.graceEnded?.length ?? 0) + (hasStopped(m) ? 1 : 0));
+  counted(
+    a,
+    attentionRead,
+    (m) => m.failuresWaiting + (m.graceEnded?.length ?? 0) + (hasStopped(m) ? 1 : 0) + (stopsSoon(m) ? 1 : 0),
+  );
 
 /** What somebody may look at when it suits them: nothing stops for it. Undefined when it could not be counted. */
 export const canWait: Count = (a, attentionRead) => counted(a, attentionRead, (m) => m.deletionsWaiting + m.movesWaiting);
@@ -77,13 +83,16 @@ export function addedUp(
 /** Whether a data type of it failed until somebody acts (`failing`, by the server's own rule). */
 const hasStopped = (a: MappingAttention | undefined): boolean => (a?.failing?.length ?? 0) > 0;
 
+/** Whether it stops on a day that was said, unless somebody confirms it (terms §8). */
+const stopsSoon = (a: MappingAttention | undefined): boolean => a?.keepOrFinish?.stopsFrom !== undefined;
+
 /**
  * Where on a person's page what waits on them is said: beside their migrations
- * when one has stopped, since the steps before switching say nothing of that;
- * else the steps, which say the rest.
+ * when one has stopped, or stops soon, since the steps before switching say
+ * nothing of that; else the steps, which say the rest.
  */
 export function whereItWaits(attention: ReadonlyArray<MappingAttention | undefined>): '#migrations' | '#before-you-switch' {
-  return attention.some(hasStopped) ? '#migrations' : '#before-you-switch';
+  return attention.some((a) => hasStopped(a) || stopsSoon(a)) ? '#migrations' : '#before-you-switch';
 }
 
 /** Everything waiting on the organisation, for the menu. Undefined when any of it could not be counted. */
