@@ -93,6 +93,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   month before a certificate, `security.txt` or the Microsoft client secret ends, and its runs
   stayed green to the last day. With fewer than 7 days left the run now fails, every day until a
   later date is read.
+- **minimatch 11.0.28, past a new advisory** (0119). ESLint uses it to match file names, and
+  nothing that ships does. Its two dependencies move with it.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

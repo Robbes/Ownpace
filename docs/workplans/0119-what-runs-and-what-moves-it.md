@@ -2,7 +2,27 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-12-29 (update this block at the end of every session)
+## Status — 2026-12-30 (update this block at the end of every session)
+
+**2026-12-30: minimatch 11.0.28, past a new advisory, the night it came.** At 02:07
+UTC Dependabot started a security update: minimatch from 11.0.0 to below 11.0.25. The tree had
+11.0.10. It stopped by itself, because pnpm took 11.0.31 for it, which was half a day old,
+where Dependabot had asked for 11.0.28. It is a moderate one (Dependabot's alert #25), so it fails
+no gate, and the registry's own audit does not name it yet. But nothing would have moved it by
+itself. So the override in `pnpm-workspace.yaml` moves past the fix, and the lockfile takes 11.0.28,
+the newest release past the three-day floor (published 2026-12-27 at 01:10 UTC). The exemption that
+let 11.0.10 in before its three days went with that version.
+
+- **Only a developer tool.** ESLint and typescript-eslint take it, and nothing that ships does.
+  testcontainers 12 no longer brings the archiver that did.
+- **What moves with it:** `brace-expansion` 5.0.12 to 5.1.6 (2026-12-17) and
+  `@isaacs/nonrecursive-glob-match` 1.1.0 to 1.1.13 (2026-12-25), its two dependencies.
+- **What was read:** minimatch's changed code, line by line, from the published packages, whose sums
+  are the lockfile's. They are fixes to how patterns match, and a bound on how often it goes over
+  the rows of a pattern to merge them. A pattern could be made that kept it at that, as the code's
+  own comment says. The package now runs from a minified bundle, with the readable build beside it.
+  None of the three has an install script, or asks for the network, another process or a file.
+- **What was run:** ESLint on the whole repository, and the guards.
 
 **2026-12-29: one entry is one address.** The trying of nodemailer 11 left this open, and it
 waited for the owner's word: a comma or a semicolon inside one entry was a list to the library,
