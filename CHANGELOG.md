@@ -4,6 +4,44 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.56] - 2026-12-30
+
+Until now, what a relative and an owner are told when a connection stops was tested with the
+servers replaced. The nightly run on the test stack takes a password back at its own Nextcloud for
+it now, once halfway a relative's own link and once on an owner's own account. Building that found
+three mistakes which every other test had passed, and this release mends them.
+
+A new account that no longer lets Ownpace in is said at once, also long after the first copy (0150
+T1). Until now a pass with only a few new items marked each of them as failed and ended as if all
+was well: nothing on *Accounts*, no mail, and after five tries each item waited for somebody to
+decide about it.
+
+A relative's own link asks no more for a password they have just given on it (0176 T4). After the
+owner had pressed *Ask again*, it asked on for thirty days. After a connection that stopped by
+itself, it asked on until a pass with the new password had finished, which for a large mailbox
+takes days. *Accounts* said the same of an account that its owner had just reconnected. What was
+typed was stored and worked, each time. And when an owner asks again for both accounts of a
+migration, both are asked for: connecting the first took the other off the link before.
+
+A deploy of the hosted service is one command from the hold to the last check (0187 T8). It waits
+for the hold, counts the site's visits, deploys and checks, and it stops at the first thing that is
+not well. The runner, the hold and the check from outside stay by hand.
+
+The terms say what a year keeps of a plan somebody chose (0189 T21; 0139): it applies in every
+month of that year, also when nothing runs, until they lower it. The three legal texts no longer
+list each change under the same number. They keep version 1.0, on the owner's word, so nobody is
+asked to accept again.
+
+The library that sends the service's own mail, nodemailer, goes from 11.2.0 to 11.4.1 (0119).
+Nothing changes in how a mail of the service looks or arrives.
+
+This release adds no migration of the ledger and no managed one, and no job schema version (49),
+pg-boss version or identity provider version moved. A deploy of it over alpha.55 or alpha.54 is
+reversible. **A deploy over alpha.50, alpha.51, alpha.52 or alpha.53 is one-way**, by alpha.54's
+three migrations: the way back is the copy the deploy takes before it. After a way back to
+alpha.55, an *Ask again* pressed on this version has to be pressed once more.
+
+### Changed
 - **The nightly gate finds this night's mails, and looks for the new ones** (0144 T8, 0189 T22). The
   managed gate closes an organisation of its own every night and asks its mail catcher whether the
   operator was told. That organisation had the same id every night, and the catcher keeps older
@@ -19,23 +57,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   privacy policy, the terms and the Alpha conditions listed each change since the launch under
   version 1.0. Those lists are gone. The date at the top still says when a text last changed, and
   a new version will say what is new in it.
-- **A new account that no longer lets Ownpace in is said at once, also long after the first copy**
-  (0150 T1). When the password of the new account was changed, or its access was taken back, a pass
-  with only a few new items marked each of them as failed and ended as if all was well. Nobody was
-  told that the sign-in had ended. After five tries each item waited for somebody to decide about it,
-  and still did once the account was connected again. Now the pass stops at once and says so: on
-  Accounts, by mail to the organisation's owners and admins, and on a relative's link, which asks for
-  the account again. Once it is connected, everything that waited is copied. It was so since alpha.1.
 - **A deploy of the hosted service is one command from the hold to the last check** (0187 T8).
   `deploy-day.sh` asks the check before until the hold is ready, counts the site's visits, deploys,
   waits ten minutes and asks the check after. It stops at the first thing that is not well, and says
   whether anything was moved. A deploy with no way back but the copy has to be asked for with
   `--one-way`. The runner, the hold and the check from outside stay by hand.
-- **A password just given on a relative's own link is not asked for again** (0176 T4). After *Ask again*, a
-  typed password stayed on the list of what the link asks for, for thirty days. And after a connection
-  that stopped by itself, the link asked on for as long as the first pass with the new password ran.
-  *Accounts* said the same of an account that was just reconnected. What a link asks for again is named by the
-  account now, no longer by the migration, which has two.
 - **The nightly gate walks a relative's one link, from the first grant to a password that stopped
   working** (0176 T4, 0179 T3 and T4). It still made the two kinds of link from before alpha.54. Now
   one link asks, is the person's page, and does not ask for what they stopped. It asks when the owner
@@ -48,6 +74,20 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **The nightly gate presses an owner's *Reconnect*** (0094 T5). It takes a password back at its own
   Nextcloud, sees *Accounts* say that the sign-in there ended, replaces the password as the button does,
   and sees the migration carry on. Until now that promise had been tested with the server replaced.
+
+### Fixed
+- **A new account that no longer lets Ownpace in is said at once, also long after the first copy**
+  (0150 T1). When the password of the new account was changed, or its access was taken back, a pass
+  with only a few new items marked each of them as failed and ended as if all was well. Nobody was
+  told that the sign-in had ended. After five tries each item waited for somebody to decide about it,
+  and still did once the account was connected again. Now the pass stops at once and says so: on
+  Accounts, by mail to the organisation's owners and admins, and on a relative's link, which asks for
+  the account again. Once it is connected, everything that waited is copied. It was so since alpha.1.
+- **A password just given on a relative's own link is not asked for again** (0176 T4). After *Ask again*, a
+  typed password stayed on the list of what the link asks for, for thirty days. And after a connection
+  that stopped by itself, the link asked on for as long as the first pass with the new password ran.
+  *Accounts* said the same of an account that was just reconnected. What a link asks for again is named by the
+  account now, no longer by the migration, which has two.
 
 ## [0.2.0-alpha.55] - 2026-12-30
 

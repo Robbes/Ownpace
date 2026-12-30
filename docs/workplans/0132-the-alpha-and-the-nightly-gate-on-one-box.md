@@ -2,7 +2,31 @@
 
 > **In one line:** `ownpace-live`, a second compose stack at the production names beside the OTA `ownpace-managed` stack and nightly gate: project-derived container and network names, own `.env`, database passwords, Trigger.dev plane and Zitadel, loopback ports, tag deploys.
 
-## Status — 2026-12-27 (update this block at the end of every session)
+## Status — 2026-12-30 (update this block at the end of every session)
+
+**2026-12-30, records: live runs alpha.55 (T6), one-way from alpha.50.** Read from what the owner
+pasted and said; times are UTC.
+- **alpha.55 took on 2026-12-30 at 10:52**, an hour after its release was published (Release run
+  52723866694, at 09:53). It is one-way over alpha.50, by alpha.54's three migrations,
+  one of the ledger and two managed, applied under the hold.
+- **It carries five releases.** alpha.51 to alpha.54 were tagged, and the owner skipped their deploys,
+  so most of the UX review's work (0189) reached live in one go.
+- **The way back is a copy of right before it.** alpha.50 was proven on 2026-12-27, so live held no
+  copy of an earlier state, and the deploy took one before its migrations.
+- **`before` said ok to all twenty-two checks, and `after` to all twenty-one.**
+- **The outside probe ended green at 11:16** (run 52738457767), started on the owner's word (*"Go
+  probe"*), and the hold was lifted right after it, at about 11:18. That is the sheet's order. At the
+  two deploys before this one the hold went while the probe still ran.
+- **With it on live:** the first two steps of the UX review and the beginning of the third (0189), one
+  link for a person's whole journey (0176), and three new mails.
+- **Proven the same day.** Live's own checks found the update proven, by the rule the copy before an
+  update has (0139), said so to the owner by mail (*Update proven*), and deleted that copy. From then
+  on a bad update is fixed forward with a new tag, and the next deploy takes a copy of its own.
+- **`afternoon` said ok to all nine checks**, after the daily duties of 13:17. Nothing of this deploy is
+  open.
+- **What this version does wrong, found the same day:** a relative's link goes on asking for a
+  password that was just given on it, and a new account that no longer lets Ownpace in is not said
+  after the first copy. Both are mended for alpha.56 (0176's and 0150's Status).
 
 **2026-12-27, records: alpha.50 is proven on live (T6).** About an hour after its hold was lifted
 at 10:55 UTC, live's own checks found the update proven, by the rule the copy before an update
