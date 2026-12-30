@@ -28,7 +28,7 @@
  */
 
 import { sql } from 'drizzle-orm';
-import { cutoverGraceEndedAt } from '@openmig/shared';
+import { cutoverCopiesUntil, cutoverGraceEndedAt, type CutoverWindow } from '@openmig/shared';
 import type { PgDatabase } from './db-types.ts';
 
 /** The cutover still copies. Over `cutover_state c`; any other state reads false. */
@@ -79,6 +79,56 @@ export async function cutoverStillCopies(
   return (await readCutoverWindows(db, tenantId, mappingId)).of(domain);
 }
 
+/** One cutover ledger's timing, with whose it is: a data type's, or the whole migration's (null). */
+interface CutoverRow {
+  readonly domain: string | null;
+  readonly window: CutoverWindow & { readonly completedAt: Date | null };
+}
+
+/** Each of a migration's cutover ledgers, for the two readers below. Read inside the organisation's transaction. */
+async function readCutoverRows(db: PgDatabase, tenantId: string, mappingId: string): Promise<readonly CutoverRow[]> {
+  const found = (await db.execute(sql`
+    SELECT c.domain, c.state, c.copies_through_grace, c.updated_at,
+           c.grace_period_started_at, c.grace_period_hours, c.grace_period_completed_at
+      FROM cutover_state c
+     WHERE c.tenant_id = ${tenantId}::uuid AND c.mapping_id = ${mappingId}::uuid
+  `)) as unknown as {
+    rows: Array<{
+      domain: string | null;
+      state: string;
+      copies_through_grace: boolean;
+      updated_at: Date | string;
+      grace_period_started_at: Date | string | null;
+      grace_period_hours: number;
+      grace_period_completed_at: Date | string | null;
+    }>;
+  };
+  const asDate = (v: Date | string | null): Date | null => (v === null ? null : new Date(v));
+  return found.rows.map((r) => ({
+    domain: r.domain,
+    window: {
+      state: r.state,
+      copiesThroughGrace: r.copies_through_grace,
+      enteredAt: new Date(r.updated_at),
+      graceStartedAt: asDate(r.grace_period_started_at),
+      graceHours: r.grace_period_hours,
+      completedAt: asDate(r.grace_period_completed_at),
+    },
+  }));
+}
+
+/**
+ * What `read` says of a data type's own ledger, or of the whole migration's
+ * where it has none; without a data type, of the whole migration's. A data
+ * type with its own ledger is answered by that ledger alone.
+ */
+function perLedger<T>(rows: readonly CutoverRow[], read: (row: CutoverRow) => T | null): (domain?: string) => T | null {
+  const wholeRow = rows.find((r) => r.domain === null);
+  const whole = wholeRow === undefined ? null : read(wholeRow);
+  const own = new Map(rows.filter((r) => r.domain !== null).map((r) => [r.domain!, read(r)]));
+  return (domain) => (domain !== undefined && own.has(domain) ? (own.get(domain) ?? null) : whole);
+}
+
 /** When a migration's cutover grace periods ended, read once. */
 export interface GraceEnds {
   /**
@@ -102,37 +152,34 @@ export async function readGraceEnds(
   mappingId: string,
   now: Date = new Date(),
 ): Promise<GraceEnds> {
-  const found = (await db.execute(sql`
-    SELECT c.domain, c.state, c.copies_through_grace, c.updated_at,
-           c.grace_period_started_at, c.grace_period_hours, c.grace_period_completed_at
-      FROM cutover_state c
-     WHERE c.tenant_id = ${tenantId}::uuid AND c.mapping_id = ${mappingId}::uuid
-  `)) as unknown as {
-    rows: Array<{
-      domain: string | null;
-      state: string;
-      copies_through_grace: boolean;
-      updated_at: Date | string;
-      grace_period_started_at: Date | string | null;
-      grace_period_hours: number;
-      grace_period_completed_at: Date | string | null;
-    }>;
+  const rows = await readCutoverRows(db, tenantId, mappingId);
+  return { of: perLedger(rows, (r) => cutoverGraceEndedAt(r.window, now)) };
+}
+
+/** For how long a cutover copies: from when it began to until when. */
+export interface CopyingWindow {
+  readonly since: Date;
+  readonly until: Date;
+}
+
+/** Until when each of a migration's cutovers copies, read once. */
+export interface CopyingWindows {
+  /** A data type's own ledger's, or the whole migration's, as `GraceEnds.of`; null where it copies nothing because of one. */
+  readonly of: (domain?: string) => CopyingWindow | null;
+}
+
+/**
+ * Until when each of a migration's cutovers copies (workplan 0189 T22), and
+ * since when: the mail that says so in time says it once for each such period.
+ * By `cutoverCopiesUntil` in shared, ended or not. Read inside the
+ * organisation's transaction.
+ */
+export async function readCopyingWindows(db: PgDatabase, tenantId: string, mappingId: string): Promise<CopyingWindows> {
+  const rows = await readCutoverRows(db, tenantId, mappingId);
+  return {
+    of: perLedger(rows, ({ window }) => {
+      const until = cutoverCopiesUntil(window);
+      return until === null ? null : { since: window.graceStartedAt ?? window.enteredAt, until };
+    }),
   };
-  const asDate = (v: Date | string | null): Date | null => (v === null ? null : new Date(v));
-  const endOf = (r: (typeof found.rows)[number]): Date | null =>
-    cutoverGraceEndedAt(
-      {
-        state: r.state,
-        copiesThroughGrace: r.copies_through_grace,
-        enteredAt: new Date(r.updated_at),
-        graceStartedAt: asDate(r.grace_period_started_at),
-        graceHours: r.grace_period_hours,
-        completedAt: asDate(r.grace_period_completed_at),
-      },
-      now,
-    );
-  const wholeRow = found.rows.find((r) => r.domain === null);
-  const whole = wholeRow === undefined ? null : endOf(wholeRow);
-  const own = new Map(found.rows.filter((r) => r.domain !== null).map((r) => [r.domain!, endOf(r)]));
-  return { of: (domain) => (domain !== undefined && own.has(domain) ? (own.get(domain) ?? null) : whole) };
 }

@@ -300,7 +300,9 @@ it sooner):
   (counted as `changedAfterCutover`). `status` prints until when; after that no
   pass runs,
   and the migration's own ending (finish, or keep copying in the continuous
-  lane) is the Finish page's.
+  lane) is the Finish page's. On the managed service its owners and admins are
+  mailed on the morning before the day it stops, while nobody chose
+  (`grace_ends_soon`, workplan 0189 T22).
 - A pass that was already running when `execute` landed finishes its copying,
   but asks the data type's phase again before it concludes anything, and after
   cutover concludes nothing: it does not read the old system's bin, resolve a

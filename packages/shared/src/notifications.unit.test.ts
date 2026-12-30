@@ -1535,6 +1535,7 @@ describe('the bring-up document names each mail by its subject (2026-12-23)', ()
         privacyPolicy: 'https://site.example.test/privacy.html',
         access: [],
       },
+      { kind: 'grace_ends_soon', mapping: { id: 'm' }, person: '{person}', when: 'tomorrow', ends: [] },
       { kind: 'looking_less_often', migrations: [{ mapping: { id: 'm' }, step: 'daily' }] },
     ];
     expect(table).toEqual(events.map((e) => [e.kind, renderEvent(e, 'en').subject, renderEvent(e, 'nl').subject]));
