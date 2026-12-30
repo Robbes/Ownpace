@@ -112,17 +112,26 @@ if (!NEXTCLOUD_WEBDAV_URL) {
     return { status: answer.status, text: await answer.text() };
   }
 
-  /** What Nextcloud puts in a new account by itself, taken out of one of its collections. */
-  async function emptied(user: string, collection: string): Promise<void> {
+  /** What stands in one of an account's collections, by its address: every one but the collection's own, which ends in a `/`. */
+  async function objectsIn(user: string, collection: string): Promise<string[]> {
     const listing = await fetch(`${DAV}/${collection.split('/').map(encodeURIComponent).join('/')}`, {
       method: 'PROPFIND',
       headers: { Authorization: basic(user), Depth: '1' },
     });
     expect(listing.status, collection).toBe(207);
-    for (const [, href] of (await listing.text()).matchAll(/<(?:\w+:)?href>([^<]+\.(?:ics|vcf))<\//gi)) {
-      const gone = await fetch(new URL(href!, DAV), { method: 'DELETE', headers: { Authorization: basic(user) } });
+    return [...(await listing.text()).matchAll(/<(?:\w+:)?href>([^<]*[^/<])<\//gi)].map(([, href]) => href!);
+  }
+
+  /**
+   * What Nextcloud puts in a new account by itself, taken out of one of its collections. By no ending
+   * in `.ics` or `.vcf`: version 34 calls its example contact by a name without one.
+   */
+  async function emptied(user: string, collection: string): Promise<void> {
+    for (const href of await objectsIn(user, collection)) {
+      const gone = await fetch(new URL(href, DAV), { method: 'DELETE', headers: { Authorization: basic(user) } });
       expect(gone.status, href).toBe(204);
     }
+    expect(await objectsIn(user, collection), collection).toEqual([]);
   }
 
   const ics = (component: 'VEVENT' | 'VTODO', uid: string): string =>
