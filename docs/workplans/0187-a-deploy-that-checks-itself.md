@@ -2,7 +2,23 @@
 
 > **In one line:** Live's deploy ran from a sheet of some 37 pasted blocks whose expected output was written out by hand; `deploy-check.sh before`, `after` and `afternoon` work out every expectation from the tag, deploys.log, the copy's note and the stack, and print one short line per check, `ok` or `STOP`.
 
-## Status — 2026-12-27 (update this block at the end of every session)
+## Status — 2026-12-30 (update this block at the end of every session)
+
+**2026-12-30: what stands between the hold and the runner is one command (T8).** In a pull request of
+its own, for alpha.56. The owner asked on 2026-12-21 whether *"most of the steps"* could be merged
+*"into one or a few scripts"*. T1 to T3 took the reading out of a deploy. The steps stayed: at
+alpha.55's deploy the owner pasted ten times, and sat out two waits of which a machine knows the end.
+`deploy/compose/deploy-day.sh <tag>` runs `before` until the hold is ready, `site-visits.sh`,
+`deploy-live.sh`, and `after` ten minutes later, once more when that stopped. It adds no check, and
+three rules. It goes on only after an ok. It does not begin outside `tmux`, where a lost connection
+would end it halfway. And a deploy that `before` calls one-way wants `--one-way` on the command line:
+in a row of pastes somebody reads that line before the next one, and here nobody has to. **What stays
+by hand is what §4 says**: the runner, which takes sudo, the hold on
+and off, the look in the app and the check from outside. It answers question 3 of §7: the visits are
+counted by the command, right before the deploy. **Held by**
+`scripts/a-deploy-in-one-command.unit.test.ts`, 15 cases in a real git checkout with a real tag and
+stand-ins for the four scripts; seven ways to break it each fail a case. **Open:** the first deploy
+with it, which is alpha.56's, run out of git's objects because live's checkout has no copy yet.
 
 **2026-12-27: `after` reads two more settings through `settings-check.sh`**, the switches of *who
 writes* (0139's Status). Its own line does not change: *the containers' agree with the privacy
@@ -178,6 +194,7 @@ from a pipe (§6), and T7, what that first real run shows.
 | T4 The guard | ✅ Written 2026-12-22 | S. `scripts/a-deploy-that-checks-itself.unit.test.ts`, 54 cases since 2026-12-23. |
 | T5 The docs | ✅ Written 2026-12-22 | S. docs/managed-bring-up.md, *A deploy, step by step*; the runbook's Upgrade; docs/release.md §5; the changelog. |
 | T6 The first deploy with it | ✅ **done** 2026-12-25: `before` and `after` on 2026-12-24, twice, with two stops of its own at alpha.44's deploy, and all 21 ok at alpha.45's; a third deploy, of alpha.46, on 2026-12-25, whose `afternoon` said ok to all nine checks | S. From alpha.37, whose checkout has no copy of the script: `before` from the tag's copy, through a pipe (§6). |
+| T8 One command from the hold to the last check: `deploy-day.sh` | ✅ Built 2026-12-30, for alpha.56 | S. `before` until the hold is ready, the visits, the deploy, `after`; `--one-way` for a deploy with no way back. The runner, the hold and the check from outside stay by hand. Its first run is alpha.56's deploy. |
 | T7 What the first real run shows | ⏳ The owner's run | S. A check a stub answered and live answers otherwise is fixed in the script, with a case. |
 
 ## 1. Why
@@ -312,4 +329,5 @@ run from the checkout, at the tag by then.
    alpha.33 and alpha.37). `before` says STOP when it does not pass. Keep, or let it inform?
 3. **The count by hand before the deploy (2b)** stays a command of its own, because it writes.
    `deploy-live.sh` could run it right before the site step, inside the hold; that is a change to
-   the deploy, not to its checks.
+   the deploy, not to its checks. **Answered 2026-12-30:** `deploy-day.sh` runs it, right before
+   the deploy (T8). By hand it stays a command of its own.

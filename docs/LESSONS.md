@@ -1588,7 +1588,12 @@ reading a file drops off its entry by itself.
 
 ### `deploy/compose/deploy-check.sh`
 
+- [a-deploy-in-one-command](../scripts/a-deploy-in-one-command.unit.test.ts) — A DEPLOY IN ONE COMMAND (workplan 0187 T8; the owner, 2026-12-21: *"The deployment now costs a lot of steps, that I copy paste.
 - [a-deploy-that-checks-itself](../scripts/a-deploy-that-checks-itself.unit.test.ts) — A DEPLOY THAT CHECKS ITSELF (workplan 0187).
+
+### `deploy/compose/deploy-day.sh`
+
+- [a-deploy-in-one-command](../scripts/a-deploy-in-one-command.unit.test.ts) — A DEPLOY IN ONE COMMAND (workplan 0187 T8; the owner, 2026-12-21: *"The deployment now costs a lot of steps, that I copy paste.
 
 ### `deploy/compose/deploy-live.sh`
 
@@ -1596,6 +1601,7 @@ reading a file drops off its entry by itself.
 - [a-demo-on-a-real-address](../scripts/a-demo-on-a-real-address.unit.test.ts) — A DEMO ON A REAL ADDRESS (workplan 0132 T5, the code that keeps the demo off live).
 - [a-deploy-a-dropped-connection-could-stop](../scripts/a-deploy-a-dropped-connection-could-stop.unit.test.ts) — A DEPLOY A DROPPED CONNECTION COULD STOP (live's deploy of 2026-11-08; workplan 0132 T6).
 - [a-deploy-from-a-named-tag](../scripts/a-deploy-from-a-named-tag.unit.test.ts) — A DEPLOY FROM A NAMED TAG (workplan 0132 T6 (a), with 0146 T5 (a)).
+- [a-deploy-in-one-command](../scripts/a-deploy-in-one-command.unit.test.ts) — A DEPLOY IN ONE COMMAND (workplan 0187 T8; the owner, 2026-12-21: *"The deployment now costs a lot of steps, that I copy paste.
 - [a-deploy-that-checks-itself](../scripts/a-deploy-that-checks-itself.unit.test.ts) — A DEPLOY THAT CHECKS ITSELF (workplan 0187).
 - [a-deploy-the-owner-waited-hours-to-prove](../scripts/a-deploy-the-owner-waited-hours-to-prove.unit.test.ts) — A DEPLOY THE OWNER WAITED HOURS TO PROVE (workplan 0132 T9; the owner, 2026-10-28).
 - [a-first-bring-up-of-live](../scripts/a-first-bring-up-of-live.unit.test.ts) — A FIRST BRING-UP OF LIVE (workplan 0132 T1b to T1e, with T2's check and T5).
@@ -2217,6 +2223,7 @@ reading a file drops off its entry by itself.
 
 ### `deploy/compose/site-visits.sh`
 
+- [a-deploy-in-one-command](../scripts/a-deploy-in-one-command.unit.test.ts) — A DEPLOY IN ONE COMMAND (workplan 0187 T8; the owner, 2026-12-21: *"The deployment now costs a lot of steps, that I copy paste.
 - [a-disk-that-says-it-is-filling](../scripts/a-disk-that-says-it-is-filling.unit.test.ts) — A DISK THAT SAYS IT IS FILLING, AND DUTIES THAT SAY THEY FAILED (workplan 0142 T3).
 - [a-duty-the-gate-used-to-do](../scripts/a-duty-the-gate-used-to-do.unit.test.ts) — A DUTY THE GATE USED TO DO (workplan 0132 T7).
 - [a-month-of-container-output](../scripts/a-month-of-container-output.unit.test.ts) — A MONTH OF CONTAINER OUTPUT (workplan 0129 T3; the owner's decision, D2: application and container logs are kept for a month).
@@ -5501,6 +5508,17 @@ Reads:
 - `scripts/app-headers.mjs`
 - `scripts/nginx-config.mjs`
 - `site/build.mjs`
+
+### [a-deploy-in-one-command](../scripts/a-deploy-in-one-command.unit.test.ts)
+
+A DEPLOY IN ONE COMMAND (workplan 0187 T8; the owner, 2026-12-21: *"The deployment now costs a lot of steps, that I copy paste.
+
+Reads:
+
+- `deploy/compose/deploy-check.sh`
+- `deploy/compose/deploy-day.sh`
+- `deploy/compose/deploy-live.sh`
+- `deploy/compose/site-visits.sh`
 
 ### [a-deploy-that-checks-itself](../scripts/a-deploy-that-checks-itself.unit.test.ts)
 

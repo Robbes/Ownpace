@@ -5452,6 +5452,26 @@ reads, and writes one line: `after` cites the Release run, what proved the
 tag and a waiver in `deploys.log`, once (docs/release.md §5). From
 `~/ownpace-live`, as yourself:
 
+**Steps 4 to 7 are one command since alpha.56** (workplan 0187 T8). In the deploy
+shell, with the runner off:
+
+```bash
+./deploy/compose/deploy-day.sh <tag>
+```
+
+It asks `before` until the hold is ready, counts the visits, deploys, waits ten
+minutes and asks `after`. It goes on only when the step before said that all is
+well, and its last lines say what is left by hand. It can be started before the
+hold is on: it says that it waits for it. A deploy that `before` calls one-way
+wants `--one-way` in front of the tag, because nobody has to be looking at that
+line when it goes by. From a release that does not have the script yet:
+
+```bash
+git fetch -q --tags origin && bash <(git show <tag>:deploy/compose/deploy-day.sh) <tag>
+```
+
+One step at a time, which is also what to do when it stopped:
+
 1. **The deploy shell.** `tmux new -s deploy -c ~/ownpace-live`, or
    `tmux attach -t deploy`. Everything below runs there. A session that is
    still there from another day opens in the directory it was left in, which
