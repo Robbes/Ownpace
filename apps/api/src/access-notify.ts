@@ -208,7 +208,8 @@ export function memberInvitedEvent(
 }
 
 /**
- * Send one event to one address, and say what became of it.
+ * Send one event to one address, and say what became of it. Or to several who
+ * read one mail together: an organisation's owners and admins (0189 T22).
  *
  * Never throws. The caller is a route that has already committed something
  * real, and an exception here would report a completed grant as a failure —
@@ -220,7 +221,7 @@ export function memberInvitedEvent(
  * no place for it (the privacy policy's *Server logs*).
  */
 export async function tell(
-  to: string,
+  to: string | readonly string[],
   locale: NotificationLocale,
   event: NotificationEvent,
   about?: string,
@@ -234,7 +235,7 @@ export async function tell(
  * "one transport, many envelopes" stays one implementation.
  */
 export async function tellMessage(
-  to: string,
+  to: string | readonly string[],
   locale: NotificationLocale,
   message: NotificationMessage,
   about?: string,
@@ -250,7 +251,7 @@ export async function tellMessage(
   try {
     const notifier = createNotifier(smtpTransport(config.smtp), {
       from: config.settings.from,
-      to: [to],
+      to: typeof to === 'string' ? [to] : to,
       locale,
     });
     await notifier.notify(message);

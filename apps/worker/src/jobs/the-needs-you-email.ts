@@ -52,7 +52,7 @@ import { SecretStore } from '@openmig/core/secret-store';
 import { organisationIsOpen, readPathPhases, withTenant, type LedgerDriver, type PgDatabase } from '@openmig/ledger';
 import * as schemaPg from '@openmig/ledger/schema-pg';
 import { person, personMigration } from '@openmig/managed/schema-managed';
-import { BILLABLE_RUN_KINDS, holdsAtCeiling, readGrantedBy } from '@openmig/managed';
+import { BILLABLE_RUN_KINDS, holdsAtCeiling, readGrantedBy, whomToTell } from '@openmig/managed';
 import {
   credentialFieldsFor,
   DISCOVERY_DOMAINS,
@@ -61,7 +61,6 @@ import {
   log,
   onlyAPersonEnds,
   providerDisplayName,
-  readTenantNotificationPrefs,
   renderEvent,
   wizardTypeForConnectionKind,
   type DiscoveryDomain,
@@ -278,24 +277,6 @@ function signsInByConsent(secretRefs: ReadonlyArray<string | null | undefined>):
   } catch {
     return false;
   }
-}
-
-/** The organisation's active owners and admins, and its language, as the first-copy email reads them. */
-async function whomToTell(
-  db: PgDatabase,
-  tenantId: string,
-): Promise<{ readonly to: readonly string[]; readonly locale: NotificationLocale }> {
-  const rowsOf = <R>(result: unknown): R[] => (result as { rows: R[] }).rows;
-  const to = rowsOf<{ email: string }>(
-    await db.execute(
-      sql`SELECT email FROM tenant_member
-           WHERE tenant_id = ${tenantId} AND status = 'active' AND role IN ('owner', 'admin')`,
-    ),
-  ).map((r) => r.email);
-  const [organisation] = rowsOf<{ settings: unknown }>(
-    await db.execute(sql`SELECT settings FROM tenant WHERE id = ${tenantId}`),
-  );
-  return { to, locale: readTenantNotificationPrefs(organisation?.settings).locale };
 }
 
 /** What the mail says, read in the organisation's own scope. */

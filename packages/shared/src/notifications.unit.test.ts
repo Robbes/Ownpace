@@ -795,7 +795,7 @@ describe('access granted — the one event addressed to a non-member (0095)', ()
     // Every other event closes with "open the app to take action". This one is
     // read by somebody who has no account, so that line would be an instruction
     // they cannot follow.
-    const other = renderEvent({ kind: 'migration_finished', mapping: { id: 'm-1' } }, 'en');
+    const other = renderEvent({ kind: 'verification_finished', mapping: { id: 'm-1' }, passed: true }, 'en');
     expect(other.body).toContain('Open the app');
     expect(renderEvent(event, 'en').body).not.toContain('Open the app');
   });
@@ -1505,7 +1505,8 @@ describe('the bring-up document names each mail by its subject (2026-12-23)', ()
   // the document prints. Two of the Dutch ones were no mail's. An invitation's
   // subject names who invites and the organisation since 0189 T22, so the
   // document prints it with `{who}` and `{organisation}` where the two stand,
-  // and this renders it with those words for names.
+  // and a finished migration's with `{person}`. This renders them with those
+  // words for names.
   it('in both languages', () => {
     const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
     const table = [
@@ -1524,6 +1525,7 @@ describe('the bring-up document names each mail by its subject (2026-12-23)', ()
         invitedBy: '{who}',
         privacyPolicy: 'https://site.example.test/privacy.html',
       },
+      { kind: 'migration_finished', mapping: { id: 'm' }, person: '{person}' },
       { kind: 'looking_less_often', migrations: [{ mapping: { id: 'm' }, step: 'daily' }] },
     ];
     expect(table).toEqual(events.map((e) => [e.kind, renderEvent(e, 'en').subject, renderEvent(e, 'nl').subject]));

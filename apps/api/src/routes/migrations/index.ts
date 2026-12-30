@@ -161,6 +161,7 @@ import cirruxOauthRoutes from './cirrux-oauth-routes.ts';
 // live behind their own middleware rather than behind `authenticate`.
 import linkRoutes from './link-routes.ts';
 import finishChecksRoutes from './finish-checks-routes.ts';
+import { mailThatItIsFinished } from './finish-mail.ts';
 import destinationSpaceRoutes from './destination-space-route.ts';
 import { awaitingGrantRefusal } from './grant-link-readiness.ts';
 import { readGrantRows, storedCredentials } from './grant-subject.ts';
@@ -5241,6 +5242,11 @@ function endOrKeepRoute(ending: PathEnding) {
         );
       }
       res.json({ id: mappingId, domain, ending, ...outcome });
+      // The press that ended the last data type finished the migration, and
+      // that is mailed after the answer: it never throws (0189 T22).
+      if (outcome.changed && outcome.migration?.to === 'done') {
+        await mailThatItIsFinished(getSharedPool(), tenantId, mappingId);
+      }
     } catch (error) {
       if (refusedPastTheTier(res, error)) return;
       serverFault(res, `${ending}_domain_failed`, `${ending === 'end' ? 'ending' : 'keeping'} a data type`, error);

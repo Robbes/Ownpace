@@ -31,7 +31,8 @@
  *    deletes one too, and says on the migration's page what it brought back
  *    (`visits.ts` in the API).
  * 4. **To whom.** The organisation's active owners and admins, in its
- *    language, as the first-copy email and the digest read them.
+ *    language (`whomToTell`, `@openmig/managed`), in its own scope, after the
+ *    claim has committed.
  *
  * The claim is made before the send and stands whatever the send does, as the
  * first-copy email's does: a step is something that happened, and a channel
@@ -44,9 +45,7 @@ import { paceTierNow, FREE_PASS_EVERY_MINUTES, holdsAtCeiling, leastMinutesBetwe
 import { automaticSince, automaticStep } from '@openmig/orchestration/sync-due';
 import {
   PASS_RUNNING_STATES,
-  readTenantNotificationPrefs,
   type NotificationEvent,
-  type NotificationLocale,
   type TenantId,
 } from '@openmig/shared';
 
@@ -198,25 +197,4 @@ export async function claimSlowerSteps(
     });
   }
   return claimed.length === 0 ? { kind: 'none', cleared } : { kind: 'claimed', cleared, migrations: claimed };
-}
-
-/**
- * 4. To whom, and in which language: the organisation's active owners and
- * admins, in the language its notification settings name. In its own scope,
- * after the claim has committed.
- */
-export async function whomToTell(
-  db: PgDatabase,
-  tenantId: string,
-): Promise<{ readonly to: readonly string[]; readonly locale: NotificationLocale }> {
-  const to = rowsOf<{ email: string }>(
-    await db.execute(
-      sql`SELECT email FROM tenant_member
-           WHERE tenant_id = ${tenantId} AND status = 'active' AND role IN ('owner', 'admin')`,
-    ),
-  ).map((r) => r.email);
-  const [organisation] = rowsOf<{ settings: unknown }>(
-    await db.execute(sql`SELECT settings FROM tenant WHERE id = ${tenantId}`),
-  );
-  return { to, locale: readTenantNotificationPrefs(organisation?.settings).locale };
 }

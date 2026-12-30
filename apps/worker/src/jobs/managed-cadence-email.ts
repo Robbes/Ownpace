@@ -33,12 +33,13 @@ import './refuse-internal-addresses.ts';
 import { z } from 'zod';
 import type { Pool } from 'pg';
 import { withTenant } from '@openmig/ledger';
+import { whomToTell } from '@openmig/managed';
 import { createNotifier, log, renderEvent, type NotificationLocale, type NotificationMessage, loggableWords } from '@openmig/shared';
 import { notifierFromEnv, smtpTransport } from '@openmig/connectors';
 import { leavesAReference } from './what-a-run-leaves.ts';
 import type { RunContext } from './run-context.ts';
 import { activeOrganisations, openTaskPools } from './task-pools.ts';
-import { claimSlowerSteps, whomToTell } from './the-slower-cadence-email.ts';
+import { claimSlowerSteps } from './the-slower-cadence-email.ts';
 
 /** What one organisation's morning came to, for the run's summary. */
 export type CadenceAnswer =

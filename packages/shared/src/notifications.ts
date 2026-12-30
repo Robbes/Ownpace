@@ -860,7 +860,29 @@ export type NotificationEvent =
       readonly mapping: MappingRef;
       readonly passed: boolean;
     }
-  | { readonly kind: 'migration_finished'; readonly mapping: MappingRef }
+  | {
+      /**
+       * A migration is finished: the copying of every data type in it was ended.
+       *
+       * The appliance has sent it since workplan 0030, and the managed service
+       * since 0189 T22 (the owner, 2026-12-29), from the request of the press
+       * that ended the last data type (`finish-mail.ts`, the API), to the
+       * organisation's active owners and admins. It says what somebody asks at
+       * that moment: whose it is, whether anything is missing, and what they
+       * may do with the old account now. An appliance knows neither the person
+       * nor an address, and its mail says the rest.
+       */
+      readonly kind: 'migration_finished';
+      readonly mapping: MappingRef;
+      /** Whose migration, by the name the owner gave them; absent when it is nobody's, and on the appliance. */
+      readonly person?: string;
+      /** How many other migrations of that person are not finished: the subject then says one of theirs. */
+      readonly othersOpen?: number;
+      /** What was not copied, as its report counts it (`readFirstCopyCounts`, ledger); absent or 0 where everything was. */
+      readonly notCopied?: number;
+      /** The migration's Finish page, where the report is and what is left to do. Absent when the sender knows no address. */
+      readonly url?: string;
+    }
   | {
       readonly kind: 'rollback_finished';
       readonly mapping: MappingRef;
@@ -1447,6 +1469,10 @@ interface EventLines {
   readonly verifyPassed: string;
   readonly verifyFailed: string;
   readonly finished: string;
+  readonly finishedNotCopied: { readonly one: string; readonly many: string };
+  readonly finishedOldAccount: string;
+  readonly finishedOthers: { readonly one: string; readonly many: string };
+  readonly finishedPage: string;
   readonly rolledBack: string;
   readonly rollbackReason: string;
   readonly act: string;
@@ -1559,7 +1585,20 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     failingTail: 'times in a row. The most recent error was:',
     verifyPassed: 'The check passed: the new account matches the old one.',
     verifyFailed: 'The check did not pass. Open the app to see what differs.',
-    finished: 'This migration is finished and no longer syncs.',
+    finished:
+      'This migration is finished. Nothing is copied any more. What was copied stays in the new account. ' +
+      'Ownpace deleted nothing in the old one.',
+    finishedNotCopied: {
+      one: '1 item was not copied. The report says which one, and why.',
+      many: '{n} items were not copied. The report says which ones, and why.',
+    },
+    // The Finish page's own two sentences (`finish.done.oldAccount`), held to it by a test.
+    finishedOldAccount: 'Do not close the old account yet. Wait until you are sure that nothing is missing.',
+    finishedOthers: {
+      one: '{person} has 1 other migration that is not finished.',
+      many: '{person} has {n} other migrations that are not finished.',
+    },
+    finishedPage: 'On the Finish page of this migration you find the report, and what is left for you to do.',
     // Says what is true NOW, because that is the question somebody reading
     // this at 22:00 actually has: where is my mail arriving?
     rolledBack:
@@ -1764,7 +1803,19 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     failingTail: 'keer achter elkaar mislukt. De laatste fout was:',
     verifyPassed: 'De controle is geslaagd: het nieuwe account komt overeen met het oude.',
     verifyFailed: 'De controle is niet geslaagd. Open de app om te zien wat afwijkt.',
-    finished: 'Deze migratie is afgerond en synchroniseert niet meer.',
+    finished:
+      'Deze migratie is afgerond. Er wordt niets meer gekopieerd. Wat gekopieerd is, blijft in het nieuwe ' +
+      'account staan. Ownpace heeft in het oude account niets verwijderd.',
+    finishedNotCopied: {
+      one: '1 item is niet gekopieerd. In het rapport staat welk, en waarom.',
+      many: '{n} items zijn niet gekopieerd. In het rapport staat welke, en waarom.',
+    },
+    finishedOldAccount: 'Zeg het oude account nog niet op. Wacht tot u zeker weet dat er niets ontbreekt.',
+    finishedOthers: {
+      one: '{person} heeft nog 1 migratie die niet is afgerond.',
+      many: '{person} heeft nog {n} migraties die niet zijn afgerond.',
+    },
+    finishedPage: 'Op de pagina Afronden van deze migratie vindt u het rapport, en wat u zelf nog kunt doen.',
     rolledBack:
       'Deze migratie is teruggedraaid. Het oude account is weer leidend en de ' +
       'synchronisatie loopt weer. Is het MX-record gewijzigd, zet het dan handmatig ' +
@@ -1943,7 +1994,7 @@ function isOperatorEvent(
  * In a list of mails the subject is all a person reads. One subject for every
  * invitation named neither who invites nor the organisation, and one subject
  * for every migration that stopped came, during the Alpha, each week for each
- * Google account. So three mails name the person and what happened after the
+ * Google account. So these mails name the person and what happened after the
  * dash, which the owner keeps (2026-12-28), in the words their bodies use.
  * Where a name is not known, or is nothing a mail may carry, the subject is
  * the fixed one of `EVENT`.
@@ -1961,6 +2012,8 @@ const SUBJECT = {
     failing: 'Ownpace — a migration keeps failing',
     needsYouOf: "Ownpace — {person}'s migration needs you",
     firstCopyOf: "Ownpace — {person}'s first copy is done",
+    finishedOf: "Ownpace — {person}'s migration is finished",
+    oneFinishedOf: "Ownpace — one of {person}'s migrations is finished",
   },
   nl: {
     invitedByTo: 'Ownpace — {who} nodigt u uit bij {organisation}',
@@ -1974,6 +2027,8 @@ const SUBJECT = {
     failing: 'Ownpace — een migratie blijft mislukken',
     needsYouOf: 'Ownpace — de migratie van {person} wacht op u',
     firstCopyOf: 'Ownpace — de eerste kopie van {person} is klaar',
+    finishedOf: 'Ownpace — de migratie van {person} is afgerond',
+    oneFinishedOf: 'Ownpace — een migratie van {person} is afgerond',
   },
 } as const satisfies Record<NotificationLocale, Record<string, string>>;
 
@@ -2028,6 +2083,12 @@ function namedSubjectOf(event: NotificationEvent, locale: NotificationLocale): s
     case 'first_copy_complete': {
       const person = forSubject(event.person);
       return person === undefined ? undefined : named(s.firstCopyOf, { person });
+    }
+    case 'migration_finished': {
+      const person = forSubject(event.person);
+      if (person === undefined) return undefined;
+      // Mail is done and files are not: the first to finish is not the end of a person's move.
+      return named((event.othersOpen ?? 0) > 0 ? s.oneFinishedOf : s.finishedOf, { person });
     }
     default:
       return undefined;
@@ -2193,10 +2254,22 @@ export function renderEvent(
       lines.push(`${b.migration}: ${mappingLabel(event.mapping)}`, '');
       lines.push(event.passed ? b.verifyPassed : b.verifyFailed);
       break;
-    case 'migration_finished':
-      lines.push(`${b.migration}: ${mappingLabel(event.mapping)}`, '');
-      lines.push(b.finished);
+    case 'migration_finished': {
+      const number = new Intl.NumberFormat(locale === 'nl' ? 'nl-NL' : 'en-GB');
+      const counted = (n: number, words: { readonly one: string; readonly many: string }, person = ''): string =>
+        named(n === 1 ? words.one : words.many, { n: number.format(n), person });
+      lines.push(`${b.migration}: ${mappingLabel(event.mapping)}`);
+      if (event.person) lines.push(`${b.person}: ${event.person}`);
+      lines.push('', b.finished);
+      // Before the old account: it is why not to close it yet.
+      if (event.notCopied) lines.push('', counted(event.notCopied, b.finishedNotCopied));
+      lines.push('', b.finishedOldAccount);
+      if (event.person && event.othersOpen) lines.push('', counted(event.othersOpen, b.finishedOthers, event.person));
+      lines.push('', b.finishedPage);
+      // The page it means, on a line of its own, where the sender knows it.
+      if (event.url !== undefined) lines.push(event.url);
       break;
+    }
     case 'access_requested':
       // A let-in, in its own words (0177 §8), the address as a knock names it.
       lines.push(event.withCode ? ACCESS_REQUESTED.letIn : ACCESS_REQUESTED.intro, '');
@@ -2390,11 +2463,13 @@ export function renderEvent(
   // Nor under the operator's notice of a let-in, which has just said that
   // nothing waits for them (0177 §8), or of an owner's own close, whose two
   // steps are taken outside the app (0144 T8). Nor after a migration that
-  // stopped, whose mail ends with the page to open and the button to press.
+  // stopped, whose mail ends with the page to open and the button to press, or
+  // one that is finished, whose mail ends with its page (0189 T22).
   const nothingWaits = event.kind === 'access_requested' && event.withCode === true;
   if (
     readerHasAnApp &&
     !nothingWaits &&
+    event.kind !== 'migration_finished' &&
     event.kind !== 'first_copy_complete' &&
     event.kind !== 'looking_less_often' &&
     event.kind !== 'migration_needs_you' &&

@@ -68,6 +68,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   answer of an account's test could not be saved. A text is cut between two characters now. And a
   request that holds half a character is refused as one the service cannot read, where it could
   end as a fault on our side.
+- **A mail says that a migration is finished** (0189 T22). When somebody ends the last data type
+  of a migration, the organisation's owners and admins get a mail. It says whose migration it
+  is, how much was not copied, not to close the old account yet, and on which page the report
+  is. It says so too when that person has another migration that is not finished. The
+  self-hosted edition already sent such a mail, and it uses the same words now.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 

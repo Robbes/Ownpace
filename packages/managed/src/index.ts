@@ -100,3 +100,5 @@ export * from './test-organisation.ts';
 export * from './gift-store.ts';
 // The language a new organisation's mails are in: its first person's.
 export * from './mail-language.ts';
+// Whom a mail about an organisation's migrations is for, and its language (workplan 0189 T22).
+export * from './whom-to-tell.ts';

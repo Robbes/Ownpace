@@ -417,6 +417,15 @@ which `managed.yml` hands the API and the worker:
   migration's person, so somebody who had the mail before gets it once more then. While one of
   their migrations has stopped until somebody acts, the mail leaves out that things are kept in
   step and that nothing needs attention.
+- **the mail that a migration is finished** (workplan 0189 T22) — from the API, after the answer
+  to the press that finished it: the whole migration's Finish, or the *End* of its last data
+  type. To the tenant's **active owners and admins**, in its language: whose migration it is, how
+  much was not copied (what still failed when it ended and what a decision left behind, as its
+  report counts them), not to close the old account yet, how many other migrations of that person
+  are not finished, and the Finish page, with a link made from `WEB_URL`. A press that changed
+  nothing sends nothing. At most three go out a day for one migration, which can be ended and
+  kept in turn. A mail that did not go is not tried again, since the Finish page says the same:
+  the API logs `[finish] <mapping> is finished, and …`, by the migration's id alone.
 - **the mail about a migration that stopped** (2026-12-23) — from the pass that failed, when a
   data type stopped for a cause that only a person can end. At once when a sign-in has ended, as
   Google's does after about seven days while its app is in Google's test phase; at the third

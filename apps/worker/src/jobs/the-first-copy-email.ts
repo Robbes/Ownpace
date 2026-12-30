@@ -51,7 +51,7 @@
  * fails is the caller's to log, never thrown into the pass it reports on.
  */
 import type { Pool } from 'pg';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import {
   readFailingUntilSomebodyActs,
   readFirstCopyCounts,
@@ -60,13 +60,12 @@ import {
   type LedgerDriver,
 } from '@openmig/ledger';
 import { person, personMigration } from '@openmig/managed/schema-managed';
-import { paceTierNow, holdsAtCeiling, leastMinutesBetweenPasses, FREE_PASS_EVERY_MINUTES } from '@openmig/managed';
+import { paceTierNow, holdsAtCeiling, leastMinutesBetweenPasses, whomToTell, FREE_PASS_EVERY_MINUTES } from '@openmig/managed';
 import {
   countFirstCopy,
   createNotifier,
   firstCopyOf,
   log,
-  readTenantNotificationPrefs,
   renderEvent,
   type CountedFirstCopy,
   type NotificationLocale,
@@ -95,9 +94,6 @@ export interface FirstCopyDeps {
   /** Sends one message, or is absent where no channel is configured. */
   readonly send?: (to: readonly string[], locale: NotificationLocale, message: NotificationMessage) => Promise<void>;
 }
-
-/** The rows a statement answers in a scope: node-postgres carries them under `rows`. */
-const rowsOf = <R>(result: unknown): R[] => (result as { rows: R[] }).rows;
 
 /** The SMTP channel the digest uses, or none where it is not configured. */
 export function firstCopyChannel(): FirstCopyDeps {
@@ -142,15 +138,7 @@ export async function announceFirstCopy(
       counted.push({ facts: facts[i]!, counts: await readFirstCopyCounts(db, tenantId, m.mappingId) });
       stopped ||= (await readFailingUntilSomebodyActs(db, tenantId, m.mappingId)).length > 0;
     }
-    const recipients = rowsOf<{ email: string }>(
-      await db.execute(
-        sql`SELECT email FROM tenant_member
-             WHERE tenant_id = ${tenantId} AND status = 'active' AND role IN ('owner', 'admin')`,
-      ),
-    ).map((r) => r.email);
-    const [organisation] = rowsOf<{ settings: unknown }>(
-      await db.execute(sql`SELECT settings FROM tenant WHERE id = ${tenantId}`),
-    );
+    const { to, locale } = await whomToTell(db, tenantId);
     // Free's pace, outside the alpha (0157 T5), in this same transaction.
     const stage = process.env.OWNPACE_STAGE;
     const onePassADay =
@@ -158,8 +146,8 @@ export async function announceFirstCopy(
       leastMinutesBetweenPasses(await paceTierNow(db, tenantId as TenantId, new Date()), stage) >=
         FREE_PASS_EVERY_MINUTES;
     return {
-      to: recipients,
-      locale: readTenantNotificationPrefs(organisation?.settings).locale,
+      to,
+      locale,
       personId: mine.personId,
       person: claimed.name,
       counts: countFirstCopy(counted),

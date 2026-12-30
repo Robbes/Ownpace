@@ -4144,9 +4144,10 @@ paths:
         stays. From before its cutover it ends as the whole migration's Finish
         does. The data type's own failures still waiting on a decision refuse
         it unless `force=true`. The migration's status is then its data types'
-        roll-up: with every data type ended, the migration is finished. Each
-        move is recorded (`path.phase`, and `mapping.status` when the
-        migration's status moved).
+        roll-up: with every data type ended, the migration is finished, and
+        the organisation's active owners and admins are mailed that it is
+        (workplan 0189 T22). Each move is recorded (`path.phase`, and
+        `mapping.status` when the migration's status moved).
       responses:
         '200':
           description: Ended, or already ended (`changed` false, with its `phase`).
@@ -7501,6 +7502,11 @@ paths:
         Refused while the queues still hold undecided items unless the caller
         says explicitly to finish anyway, because finishing with items
         outstanding leaves them behind silently.
+
+        The press that finishes it mails the organisation's active owners and
+        admins, after the answer: whose migration it is, how much was not
+        copied, and the Finish page (workplan 0189 T22). One that finds it
+        finished already mails nobody.
       requestBody:
         required: false
         content:
