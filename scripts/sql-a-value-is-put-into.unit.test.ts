@@ -83,6 +83,10 @@ const PLACES: Record<string, { spots: number; reason: string }> = {
     spots: 1,
     reason: 'SET LOCAL ROLE, the role name through assertRoleName.',
   },
+  'packages/managed/src/keep-or-finish.ts': {
+    spots: 2,
+    reason: 'sql.raw of two constants, FIRST_COPY_FINISHED_AT and AN_OPEN_ORGANISATION_WHERE. Every value of the question is a parameter.',
+  },
   'packages/managed/src/links-a-removed-member-made.ts': {
     spots: 3,
     reason:

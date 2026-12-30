@@ -609,7 +609,7 @@ export const en = {
   // complaint. `.why` is unbudgeted (0118) and carries the whole of it.
   'lane.intro': 'The old account keeps feeding the new one, and nothing is deleted.',
   'lane.why':
-    'Your plan does not go down while this runs. It counts like a migration that has not finished, until you end it. What you delete in the old account stays in the new account. What you change in the old account no longer overwrites the copy in the new account. We will not bill past twelve months without asking you again.',
+    'Your plan does not go down while this runs. It counts like a migration that has not finished, until you end it. What you delete in the old account stays in the new account. What you change in the old account no longer overwrites the copy in the new account. We will not bill past twelve months without asking you again. If you do not answer then, the copying stops.',
   'lane.confirm': 'Keep copying, on the same plan',
   'lane.cancel': 'Not now',
   // The lane on the appliance (0128 D4): the same choice, and no tier to keep.
@@ -1037,7 +1037,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Deze pauze geldt alleen voor uw organisatie en verandert niets aan wat al gekopieerd is. Een migratie die bezig was, is gestopt. Het kopiëren gaat vanaf daar vanzelf verder zodra we de pauze opheffen. Wat u tijdens de pauze probeerde te starten, is niet gestart: probeer het daarna opnieuw.',
   'lane.intro': 'Nieuwe items in het oude account komen ook in het nieuwe, en niets wordt verwijderd.',
   'lane.why':
-    'Uw pakket daalt niet zolang dit loopt: het pad houdt zijn plek tot u het beëindigt, net als een migratie die nog niet klaar is. Verwijderingen in het oude account worden niet meer gesynchroniseerd. Wat u daar weghaalt, blijft in het nieuwe account staan. Wat u daar wijzigt, overschrijft de kopieën in het nieuwe account niet meer. We factureren niet langer dan twaalf maanden zonder het u opnieuw te vragen.',
+    'Uw pakket daalt niet zolang dit loopt: het pad houdt zijn plek tot u het beëindigt, net als een migratie die nog niet klaar is. Verwijderingen in het oude account worden niet meer gesynchroniseerd. Wat u daar weghaalt, blijft in het nieuwe account staan. Wat u daar wijzigt, overschrijft de kopieën in het nieuwe account niet meer. We factureren niet langer dan twaalf maanden zonder het u opnieuw te vragen. Antwoordt u dan niet, dan stopt het kopiëren.',
   'lane.confirm': 'Blijven kopiëren, uw pakket blijft gelijk',
   'lane.cancel': 'Nu niet',
   'lane.selfhost.why':

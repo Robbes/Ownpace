@@ -41,9 +41,6 @@ export const SignInEnded: React.FC<{ mappingId: string; className?: string }> = 
   const accounts = useQuery({ queryKey: ['connections'], queryFn: connectionsApi.list, enabled: !selfHost });
   if (!selfHost && accounts.isLoading) return null;
   const { byGoogle, mends } = endedSignInOf(mappingId, accounts.data);
-  // A card on Migrations opens its migration wherever it is pressed: a link
-  // inside it goes its own way, as the migration's name does.
-  const own = (e: React.MouseEvent) => e.stopPropagation();
   return (
     <p
       data-sign-in-ended={selfHost ? 'unknown' : mends.by}
@@ -55,7 +52,7 @@ export const SignInEnded: React.FC<{ mappingId: string; className?: string }> = 
         <>
           {' '}
           {t('people.signIn.newLink', { name: mends.name })}{' '}
-          <Link to={theirLinkPage(mends.personId)} onClick={own} className={LINK}>
+          <Link to={theirLinkPage(mends.personId)} className={LINK}>
             {t('people.signIn.toTheirLink', { name: mends.name })}
           </Link>
         </>
@@ -63,7 +60,7 @@ export const SignInEnded: React.FC<{ mappingId: string; className?: string }> = 
         <>
           {' '}
           {t('people.signIn.reconnect')}{' '}
-          <Link to="/connections" onClick={own} className={LINK}>
+          <Link to="/connections" className={LINK}>
             {t('connections.reconnect')}
           </Link>
         </>
@@ -71,7 +68,7 @@ export const SignInEnded: React.FC<{ mappingId: string; className?: string }> = 
         <>
           {' '}
           {t('people.signIn.onAccounts')}{' '}
-          <Link to="/connections" onClick={own} className={LINK}>
+          <Link to="/connections" className={LINK}>
             {t('failure.openAccounts')}
           </Link>
         </>

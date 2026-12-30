@@ -10,6 +10,27 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   first copy, so every hour the count began again, and the mail that says it never went. The moment
   a first copy finished is kept now, and the days count from it. For a migration that already ran
   they count from the day of this update.
+- **Keep it, or finish it?** (0189 T21). Terms §8 promise that nobody pays for inattention: *"we ask
+  you periodically whether you want to keep this migration or finish it; you answer in one click"*.
+  Nothing asked, until now. Where nothing is left to do in a migration that still holds its place,
+  its own page, its person's page and *Needs you* ask, and a mail of its own does: the first time 30
+  days after everything was copied, or after it was paused, then once a month. *Keep* is one click
+  and gives three months of quiet. It says beside the button what it does: nothing changes, and
+  where the month costs something, you confirm that the migration counts for your plan. *Finish*
+  opens the page that takes you through it, and says first what has to come before it. Without an
+  answer nothing changes. Everybody is asked, on Free and during the Alpha too. The first question
+  can come 30 days after this update.
+- **After twelve months without a confirmation the copying stops, and so does the bill** (0189 T21).
+  Terms §8 promise that nobody is billed beyond twelve months without an explicit confirmation.
+  Nothing kept that promise. Every deliberate choice is one: starting a migration, *Keep*, *Keep
+  copying*, ordering a plan, and a year paid ahead, for its own twelve months. When a year goes by
+  without one, the question *Keep it, or finish it?* says on which day the migration stops. A mail
+  says so a month before, a week before, and when it stopped. What was copied stays, the migration
+  no longer counts for the plan, and *Review and start* goes on where it was. Nothing stops on
+  Free, nor while nobody is billed, as during the Alpha.
+- **The link to the export guide opens the guide** (0189 T21). On *Migrations* a press anywhere on
+  a card opens that migration, and so did a press on *how to make one*, beside *Waiting for the
+  export*. A link on a card goes where it says now.
 - **A password renewed while Ownpace was copying is not called ended** (0176 T4, 0094 T5). Whoever renews
   a password stores the new one first, and then takes the old one back at the provider. A copy that was
   still running with the old one was refused on it, and that was said as a sign-in that had ended: by

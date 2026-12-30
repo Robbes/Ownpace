@@ -31,6 +31,8 @@ try first.
   |---|---|---|
   | The first copy is in (`the-first-copy-email.ts`) | Before the send, by design: it is about something that happened | Loses it. So does one that stops after the last data type finished and before it asked: no later pass asks. The migration's page shows the stage of each data type, *Kept in step* |
   | We look less often (`managed-cadence-email.ts`) | Before the send, by the same design | Loses it. The migration's page says it |
+  | Keep it, or finish it? (`managed-cadence-email.ts`; since 2026-12-30) | After the send | Loses none. One that stops between the two asks a second time the next morning |
+  | A migration stops, or stopped, because nobody confirmed it (`managed-cadence-email.ts`; since 2026-12-30) | After the send; the day itself is on record before it | Loses none. One that stops between the two sends it a second time the next morning |
   | Your credit runs out (`managed-month-invoices.ts`) | Before the send, once per year bought | Loses it. Nothing is charged during the Alpha |
   | Money to give back (`managed-invoice-push.ts`), to the operator | Before the send, with a line in the log | Loses it. The log and the support page say it |
   | The daily and weekly summary (`managed-digest-run.ts`) | After the send | Loses none. A run that is tried again writes a second time to the organisations it had already written to |

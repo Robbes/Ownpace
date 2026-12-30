@@ -53,6 +53,7 @@ import { SendItToUs } from '../components/SendItToUs.tsx';
 import StateChip from '../components/StateChip.tsx';
 import { providerName } from '../components/ProviderTile.tsx';
 import { MigrationLines, MigrationTiles, lineChips } from '../components/MigrationLines.tsx';
+import { KeepOrFinishLink } from '../components/KeepOrFinish.tsx';
 import { JustStarted } from '../components/JustStarted.tsx';
 import { PersonGone } from '../components/DeleteThisPerson.tsx';
 import { TestBadge } from '../components/TestMigration.tsx';
@@ -266,12 +267,14 @@ const Mappings: React.FC = () => {
         {/* The whole migration opens it, as the table's row did (owner
             feedback 2026-08-11: a list where only a small icon navigates is
             a hunt). The name is also a real link, for a keyboard and a
-            middle click, and the actions stop the click, so a button never
-            doubles as the way in. */}
+            middle click. A link or a button inside it goes its own way, also
+            one in the lines, and so does the space between the actions. */}
         <div
           data-migration={m.id}
           className="-mx-2 px-2 rounded-lg hover:bg-gray-50 cursor-pointer"
-          onClick={() => navigate(`/mappings/${m.id}`)}
+          onClick={(e) => {
+            if (!(e.target as Element).closest('a, button')) void navigate(`/mappings/${m.id}`);
+          }}
         >
           {/* The actions wrap onto their own line on a phone, rather than
               running off the edge (0073: a control that cannot be reached does
@@ -279,7 +282,6 @@ const Mappings: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Link
               to={`/mappings/${m.id}`}
-              onClick={(e) => e.stopPropagation()}
               className="text-sm font-medium text-gray-900 hover:underline"
             >
               {m.name}
@@ -350,6 +352,8 @@ const Mappings: React.FC = () => {
           </div>
           <MigrationLines migration={m} progress={linesOf(m)} />
         </div>
+        {/* Nothing is left to do in it: one line, to its page, where it is answered (0189 T21). */}
+        <KeepOrFinishLink className="mt-1" mappingId={m.id} name={m.name} question={attentionById.get(m.id)?.keepOrFinish} />
         {extra}
         {deleteArm?.id === m.id && (
           <div className="mt-2 px-3 py-3 rounded-lg bg-red-50 text-sm text-red-900">

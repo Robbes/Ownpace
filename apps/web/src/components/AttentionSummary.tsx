@@ -38,6 +38,7 @@ import { queueScreenPath } from '../services/edition.ts';
 import { useT, type StringKey } from '../i18n/index.tsx';
 import { DOMAIN_STRING_KEY } from '../i18n/domain-words.ts';
 import { Hint } from './Hint.tsx';
+import { KeepOrFinish } from './KeepOrFinish.tsx';
 
 /**
  * Does this migration want a person?
@@ -46,6 +47,9 @@ import { Hint } from './Hint.tsx';
  * reports as zero anyway, because it is news the digest bounds by its own
  * window rather than a queue. Kept here as well so a screen asked for `all`
  * can still tell the loud rows from the quiet ones.
+ *
+ * And plus the question whether to keep a migration in which nothing is left
+ * to do (workplan 0189 T21), which the digest leaves to a mail of its own.
  */
 export function wantsSomeone(m: MappingAttention): boolean {
   return (
@@ -57,6 +61,7 @@ export function wantsSomeone(m: MappingAttention): boolean {
     m.sharingOpen > 0 ||
     (m.graceEnded?.length ?? 0) > 0 ||
     (m.failing?.length ?? 0) > 0 ||
+    m.keepOrFinish !== undefined ||
     (m.blindSpots?.length ?? 0) > 0
   );
 }
@@ -112,10 +117,12 @@ export const AttentionSummary: React.FC<{
   failed?: boolean;
 }> = ({ mappings, tenant, failed }) => {
   const t = useT();
-  const loud = mappings.filter(wantsSomeone);
+  // Answered here with *Keep*: the row stays, saying so, until the page is left.
+  const [kept, setKept] = React.useState<ReadonlySet<string>>(new Set());
+  const loud = mappings.filter((m) => wantsSomeone(m) || kept.has(m.mappingId));
   // A finished migration is here for its sharing checklist, and runs nothing.
   const running = mappings.filter((m) => m.finished !== true);
-  const quiet = running.filter((m) => !wantsSomeone(m)).length;
+  const quiet = running.filter((m) => !loud.includes(m)).length;
   const org = organisationWants(tenant);
 
   return (
@@ -270,6 +277,17 @@ export const AttentionSummary: React.FC<{
                   {spot}
                 </p>
               ))}
+              {/* Nothing is left to do in it: asked, and answered, right here
+                  (0189 T21), since the mail about several opens this page. */}
+              {(m.keepOrFinish !== undefined || kept.has(m.mappingId)) && (
+                <KeepOrFinish
+                  className="mt-2"
+                  mappingId={m.mappingId}
+                  name={m.name ?? m.mappingId}
+                  question={m.keepOrFinish}
+                  onKept={(id) => setKept((before) => new Set(before).add(id))}
+                />
+              )}
             </li>
           ))}
         </ul>

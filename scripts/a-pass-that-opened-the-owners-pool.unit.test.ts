@@ -319,15 +319,22 @@ const SPLIT: Record<string, string> = {
   'apps/worker/src/jobs/managed-cadence-email.ts':
     'which organisations are active, to tell each which of its migrations on Automatic now look ' +
     'less often (workplan 0157 T7), and which stop copying tomorrow because a grace period ends ' +
-    '(0189 T22). Per organisation, in its own scope: the tier its month bills, its migrations on ' +
-    'the automatic cadence with their data types, last visit and person, the steps already said, ' +
-    'which it claims and clears; its migrations that still copy after a switch, with their data ' +
-    'types and person, a hold on it, and what was said of them, which it records on its own audit ' +
-    'log; and its active owners and admins and notification settings. Split from the start, as ' +
-    '0138 split the three before it (0138 T2)',
+    '(0189 T22), to ask it whether to keep a migration in which nothing is left to do, or finish ' +
+    'it, and, while invoices are made, to say which stop because nobody confirmed them for a year ' +
+    '(0189 T21). Per organisation, in its own scope: the tier its month bills, its ' +
+    'migrations on the automatic cadence with their data types, last visit and person, the steps ' +
+    'already said, which it claims and clears; its migrations that still copy after a switch, with ' +
+    'their data types and person, a hold on it, and what was said of them; its migrations with ' +
+    'nothing left to do, since when, and what was asked and answered, which stands with what was ' +
+    'said on its own audit log; the latest choice behind each migration that holds a place, its ' +
+    'orders and its years paid ahead, and the day it stops, recorded there too; and its active ' +
+    'owners and admins and notification settings. Split from the start, as 0138 split the three ' +
+    'before it (0138 T2)',
   'apps/worker/src/jobs/managed-month-invoices.ts':
     "which organisations are active, to keep each one's month invoiced in advance (workplan 0111, " +
-    'slice 4). Per organisation, in its own scope: its notification settings for the language, the ' +
+    'slice 4), and before that to stop its migrations that nobody confirmed for a year (0189 T21). ' +
+    'Per organisation, in its own scope: those migrations, the choices behind them and their paths, ' +
+    'which the stop moves; its notification settings for the language, the ' +
     'paths it holds (the true-up writes its month\'s peak), what its month bills (its peak, the data ' +
     'counted, its yeses and picks), the prices it agreed to, its month\'s invoices, and the draft the ' +
     'run makes; then whether its year\'s credit pays all of next month, the notice it claims once ' +

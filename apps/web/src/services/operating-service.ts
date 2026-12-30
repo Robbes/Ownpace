@@ -865,6 +865,8 @@ export interface MappingDataTypes {
    * everything* (D8), so the Finish page reads it to offer no switch-over.
    */
   readonly window?: MigrationWindowView;
+  /** The day it stopped because nobody confirmed it for a year, `YYYY-MM-DD` (0189 T21); managed only. */
+  readonly stoppedUnconfirmed?: string;
 }
 
 /** Endings as the page offers them, or undefined when there are none it can read. */
@@ -900,9 +902,12 @@ export async function fetchMappingDataTypes(mappingId: string): Promise<MappingD
     };
   }
   const detail = (
-    await client.get<{ domainStatus?: DomainStatusReport[]; endingChoices?: unknown; window?: unknown }>(
-      mappingPath(mappingId),
-    )
+    await client.get<{
+      domainStatus?: DomainStatusReport[];
+      endingChoices?: unknown;
+      window?: unknown;
+      stoppedUnconfirmed?: unknown;
+    }>(mappingPath(mappingId))
   ).data;
   const endings = readEndings(detail.endingChoices);
   const window = readWindow(detail.window);
@@ -910,6 +915,7 @@ export async function fetchMappingDataTypes(mappingId: string): Promise<MappingD
     domains: detail.domainStatus ?? [],
     ...(endings === undefined ? {} : { endings }),
     ...(window === undefined ? {} : { window }),
+    ...(typeof detail.stoppedUnconfirmed === 'string' ? { stoppedUnconfirmed: detail.stoppedUnconfirmed } : {}),
   };
 }
 

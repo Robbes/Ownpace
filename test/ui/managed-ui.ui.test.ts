@@ -4981,11 +4981,12 @@ describe("a person's link with addresses of an ordinary length (0189 T15, F27)",
           await page.locator('[data-server-host]').evaluate((host) => new Set([...host.getClientRects()].map((r) => Math.round(r.top))).size),
           'the lines the server\u2019s name stands on',
         ).toBe(size.twice ? 2 : 1);
-        /** The button that shows the password: beside the box, or under it. */
-        const besideTheBox = async (name: string): Promise<boolean> => {
-          const [input, button] = [(await box.boundingBox())!, (await page.getByRole('button', { name, exact: true }).boundingBox())!];
-          return button.y < input.y + input.height;
-        };
+        const boxId = (await box.getAttribute('id'))!;
+        /** The button that shows the password: beside the box, or under it. Both measured at one moment, since a late answer can move the page. */
+        const besideTheBox = (name: string): Promise<boolean> =>
+          page
+            .getByRole('button', { name, exact: true })
+            .evaluate((button, id) => button.getBoundingClientRect().y < document.getElementById(id)!.getBoundingClientRect().bottom, boxId);
         const showIsBeside = await besideTheBox('Tonen');
         expect(showIsBeside, 'Tonen beside the box').toBe(size.width === 390 && !size.twice);
         await box.fill(TYPED_IN_THE_BOX);
@@ -5014,7 +5015,6 @@ describe("a person's link with addresses of an ordinary length (0189 T15, F27)",
                 return r.top >= 0 && r.top < window.innerHeight - 100;
               })
             : inView(locator);
-        const boxId = await box.getAttribute('id');
         const said = page.getByRole('alert');
 
         // NOT REACHABLE: the server was at fault, so the box keeps what was typed, masked again.
@@ -5024,7 +5024,8 @@ describe("a person's link with addresses of an ordinary length (0189 T15, F27)",
         expect(await said.innerText()).toContain('imap.example.net was niet bereikbaar. Dat ligt niet aan uw wachtwoord.'); // grant.password.unreachable
         expect(await box.inputValue(), 'what was typed is still there').toBe(TYPED_IN_THE_BOX);
         expect(await box.getAttribute('type'), 'and masked again').toBe('password');
-        expect(await focused(), 'the focus is back in the box').toBe(boxId);
+        // The page puts it there once the sentence is drawn, so it can come a moment after it.
+        await expect.poll(focused, { message: 'the focus is back in the box', timeout: 5_000 }).toBe(boxId);
         expect((await box.getAttribute('aria-describedby'))?.split(' '), 'the box is described by the sentence').toContain(await said.getAttribute('id'));
         expect(await sentenceInView(said), 'the sentence is in view').toBe(true);
         expect(await inView(box), 'and so is the box').toBe(true);
@@ -5035,7 +5036,7 @@ describe("a person's link with addresses of an ordinary length (0189 T15, F27)",
         await box.press('Enter');
         await page.getByText('Pogingen over: 4', { exact: false }).waitFor({ timeout: 15_000 }); // grant.password.refused
         expect(await box.inputValue(), 'a password that was refused is not kept').toBe('');
-        expect(await focused()).toBe(boxId);
+        await expect.poll(focused, { message: 'the focus is back in the box', timeout: 5_000 }).toBe(boxId);
         expect(await sentenceInView(said), 'the sentence is in view').toBe(true);
         await fits('the password card after a refusal');
 
@@ -12625,6 +12626,213 @@ describe('a sign-in that Google ended, on a phone, in Dutch (0189 T2)', () => {
         if (was === undefined) delete FIXTURES[key];
         else FIXTURES[key] = was;
       }
+    }
+  });
+});
+
+/**
+ * NOTHING LEFT TO DO: KEEP IT, OR FINISH IT? (terms §8, *you answer in one
+ * click*; workplan 0189 T21, F30.) On the narrow phone, in Dutch, as the mail
+ * opens it. Two answers under each other, each with what it does under its
+ * button, so that somebody has read what *Houden* confirms before they press.
+ * What only a browser shows: that it fits a phone of 320 pixels with a
+ * migration's real name, that one press answers it and the keyboard lands on
+ * the answer, and that the answer stays on *Wacht op u* once the list is read
+ * again without the question.
+ */
+describe('a migration with nothing left to do, on a phone of 320 pixels, in Dutch (0189 T21)', () => {
+  const LIST = 'GET /api/migrations';
+  const ATTENTION = 'GET /api/attention';
+  const DETAIL = `GET /api/migrations/${MAPPING}`;
+  const KEPT = `POST /api/migrations/${MAPPING}/kept`;
+  const NAME = 'Gmail anna.jansen-van-den-berg@gmail.example naar Soverin';
+
+  it('is asked on Wacht op u and on its own page, and Houden answers it with one press', async () => {
+    const saved = [LIST, ATTENTION, DETAIL].map((key) => [key, FIXTURES[key]] as const);
+    const mapping = (FIXTURES[LIST] as { mappings: Record<string, unknown>[] }).mappings[0]!;
+    const waiting = (FIXTURES[ATTENTION] as { mappings: Record<string, unknown>[] }).mappings[0]!;
+    const asks = (question: Record<string, unknown> | undefined) => {
+      FIXTURES[ATTENTION] = { mappings: [{ ...waiting, name: NAME, ...(question ? { keepOrFinish: question } : {}) }] };
+    };
+    FIXTURES[LIST] = { mappings: [{ ...mapping, name: NAME }] };
+    FIXTURES[DETAIL] = { ...(FIXTURES[DETAIL] as Record<string, unknown>), name: NAME };
+    asks({ why: 'copied', since: '2026-11-28T12:00:00.000Z', plan: 'small' });
+    const added: Record<string, unknown> = {
+      'GET /api/decisions': { decisions: [] },
+      'GET /api/decisions/presets': { presets: [] },
+      // Its answer, and from then on the list has no question.
+      [KEPT]: new FromBody(() => {
+        asks(undefined);
+        return { id: MAPPING, kept: true, askedAgainFrom: '2027-03-30T12:00:00.000Z' };
+      }),
+    };
+    Object.assign(FIXTURES, added);
+    const [missesBefore, askedBefore] = [apiMisses.length, apiAsked.length];
+    try {
+      const l = await open('/decisions', { locale: 'nl', narrow: true });
+      const { page } = l;
+      const card = page.getByRole('group', { name: `${NAME}: houden of afronden?`, exact: true }); // keepOrFinish.of
+      await card.waitFor({ timeout: 15_000 });
+      expect((await card.innerText()).replace(/\s+/g, ' ')).toBe(
+        [
+          'Houden of afronden?',
+          'Alles is gekopieerd sinds 28 november 2026. Tot u de migratie afrondt, telt ze mee voor uw pakket, deze maand Klein.',
+          'Houden',
+          'Er verandert niets, en u bevestigt dat de migratie meetelt voor uw pakket. We vragen het over drie maanden opnieuw.',
+          'Afronden',
+          'Het kopiëren stopt. Wat gekopieerd is, blijft staan. De app helpt u er stap voor stap bij.',
+        ].join(' '),
+      );
+      // What it does stands right under each button, not beside the other one's.
+      const keep = card.getByRole('button', { name: 'Houden', exact: true });
+      const finish = card.getByRole('link', { name: 'Afronden', exact: true });
+      const under = async (button: Locator, words: string) => {
+        const [b, w] = [(await button.boundingBox())!, (await card.getByText(words, { exact: false }).boundingBox())!];
+        return w.y - (b.y + b.height);
+      };
+      for (const [button, words] of [
+        [keep, 'Er verandert niets, en u bevestigt'],
+        [finish, 'Het kopiëren stopt.'],
+      ] as const) {
+        const gap = await under(button, words);
+        expect(gap, words).toBeGreaterThanOrEqual(0);
+        expect(gap, words).toBeLessThan(16);
+      }
+      expect(await finish.getAttribute('href')).toBe(`/mappings/${MAPPING}/finish`);
+      await expectItFitsAPhone(page, 'the question on Wacht op u', NARROW.viewport!.width);
+
+      // One press. The list is read again, without the question, and the row keeps its answer.
+      await keep.press('Enter');
+      const said = page.getByText('U houdt deze migratie. Op 30 maart 2027 vragen we het opnieuw.', { exact: true }); // keepOrFinish.kept
+      await said.waitFor({ timeout: 10_000 });
+      await expect.poll(() => said.evaluate((el) => el === document.activeElement), { timeout: 5_000 }).toBe(true);
+      await l.settled();
+      expect(await said.isVisible(), 'the answer left with the question').toBe(true);
+      expect(await card.count()).toBe(0);
+      expect(apiAsked.slice(askedBefore).filter((key) => key === KEPT)).toEqual([KEPT]);
+      await expectItFitsAPhone(page, 'the answer on Wacht op u', NARROW.viewport!.width);
+      expectClean(l, 'the question keep or finish, on Wacht op u');
+      await page.close();
+
+      // PAUSED, and at no cost: the page its mail opens, and what comes before Finish by the name of its button.
+      asks({ why: 'paused', since: '2026-11-28T12:00:00.000Z' });
+      FIXTURES[DETAIL] = { ...(FIXTURES[DETAIL] as Record<string, unknown>), status: 'paused' };
+      const own = await open(`/mappings/${MAPPING}`, { locale: 'nl', narrow: true });
+      const there = own.page.getByRole('group', { name: `${NAME}: houden of afronden?`, exact: true });
+      await there.waitFor({ timeout: 15_000 });
+      const text = (await there.innerText()).replace(/\s+/g, ' ');
+      expect(text).toContain('Gepauzeerd sinds 28 november 2026. Er wordt niets gekopieerd, en de migratie houdt haar plek. Dit kost u niets.');
+      expect(text).toContain('Kies daarvoor eerst Controleer en start. Daarna helpt de app u er stap voor stap bij.');
+      await own.page.getByRole('link', { name: 'Controleer en start', exact: true }).first().waitFor();
+      await expectItFitsAPhone(own.page, "the question on the migration's page", NARROW.viewport!.width);
+      expect(apiMisses.slice(missesBefore), 'a page called endpoints with no fixture').toEqual([]);
+      expectClean(own, "the question keep or finish, on the migration's page");
+      await own.page.close();
+    } finally {
+      for (const [key, was] of saved) FIXTURES[key] = was;
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
+ * IT STOPS ON A DAY, SINCE NOBODY CONFIRMED IT FOR A YEAR (terms §8, *we do not
+ * bill beyond twelve months without your explicit confirmation*; workplan 0189
+ * T21, F30). On the narrow phone, in Dutch. The same question and the same two
+ * answers, with the day and why above them, also where something is still left
+ * to do. It is counted on its person's card, since something does stop. And once
+ * it stopped, one sentence says since when, why, and how one goes on, where a
+ * pause says what a pause means.
+ */
+describe('a migration that stops because nobody confirmed it, on a phone of 320 pixels, in Dutch (0189 T21)', () => {
+  const LIST = 'GET /api/migrations';
+  const ATTENTION = 'GET /api/attention';
+  const PROGRESS = 'GET /api/migrations/progress';
+  const DETAIL = `GET /api/migrations/${MAPPING}`;
+  const KEPT = `POST /api/migrations/${MAPPING}/kept`;
+  const NAME = 'Gmail anna.jansen-van-den-berg@gmail.example naar Soverin';
+
+  it('says the day before it stops, and afterwards why it stands still and how to go on', async () => {
+    const saved = [LIST, ATTENTION, PROGRESS, DETAIL].map((key) => [key, FIXTURES[key]] as const);
+    const mapping = (FIXTURES[LIST] as { mappings: Record<string, unknown>[] }).mappings[0]!;
+    const waiting = (FIXTURES[ATTENTION] as { mappings: Record<string, unknown>[] }).mappings[0]!;
+    const detail = FIXTURES[DETAIL] as { domainStatus: Record<string, unknown>[] } & Record<string, unknown>;
+    const progress = (FIXTURES[PROGRESS] as { mappings: ({ domains: Record<string, unknown>[] } & Record<string, unknown>)[] }).mappings[0]!;
+    const asks = (question: Record<string, unknown> | undefined) => {
+      FIXTURES[ATTENTION] = { mappings: [{ ...waiting, name: NAME, ...(question ? { keepOrFinish: question } : {}) }] };
+    };
+    const stands = (over: Record<string, unknown>, phase: string) => {
+      FIXTURES[LIST] = { mappings: [{ ...mapping, name: NAME, ...over }] };
+      FIXTURES[DETAIL] = { ...detail, name: NAME, ...over, domainStatus: [{ ...detail.domainStatus[0], phase }] };
+      FIXTURES[PROGRESS] = { mappings: [{ ...progress, domains: [{ ...progress.domains[0], phase }] }] };
+    };
+    stands({}, 'active');
+    asks({ why: 'a_year', since: '2027-02-12T12:00:00.000Z', plan: 'small', stopsFrom: '2028-02-01' });
+    FIXTURES[KEPT] = new FromBody(() => {
+      asks(undefined);
+      // Something is left to do in it, so nothing asks again before the next year is over.
+      return { id: MAPPING, kept: true, askedAgainFrom: null };
+    });
+    const [missesBefore, askedBefore] = [apiMisses.length, apiAsked.length];
+    try {
+      // MIGRATIONS: counted for its person, with the day in its line, and the way to the page where it is answered.
+      const l = await open('/mappings', { locale: 'nl', narrow: true });
+      const line = l.page.locator('[data-keep-or-finish-link]');
+      await line.waitFor({ timeout: 15_000 });
+      expect((await line.innerText()).replace(/\s+/g, ' ')).toBe(
+        'U hebt deze migratie voor het laatst bevestigd op 12 februari 2027. Stopt op 1 februari 2028, tenzij u kiest. Houden of afronden?',
+      );
+      const counted = l.page.getByRole('region', { name: 'Anna' }).getByRole('link', { name: 'Wacht op u: 1 →', exact: true });
+      expect(await counted.getAttribute('href')).toBe(`/people/${PERSON}#migrations`);
+      await expectItFitsAPhone(l.page, 'the day in its line on Migrations', NARROW.viewport!.width);
+      await line.getByRole('link', { name: `${NAME}: houden of afronden?`, exact: true }).tap(); // keepOrFinish.of
+      await l.page.waitForURL((u) => u.pathname === `/mappings/${MAPPING}`, { timeout: 10_000 });
+
+      // ITS OWN PAGE, where the mail about one migration leads too.
+      const card = l.page.getByRole('group', { name: `${NAME}: houden of afronden?`, exact: true });
+      await card.waitFor({ timeout: 15_000 });
+      expect((await card.innerText()).replace(/\s+/g, ' ')).toBe(
+        [
+          'Houden of afronden?',
+          'U hebt deze migratie voor het laatst bevestigd op 12 februari 2027. Tot u de migratie afrondt, telt ze mee voor uw pakket, deze maand Klein.',
+          'We rekenen niet langer dan twaalf maanden zonder dat u dat bevestigt. Zonder antwoord wordt er vanaf 1 februari 2028 niets meer gekopieerd, en telt de migratie niet meer mee.',
+          'Houden',
+          'Er verandert niets, en u bevestigt dat de migratie meetelt voor uw pakket.',
+          'Afronden',
+          'Wat gekopieerd is, blijft staan. De app helpt u er stap voor stap bij.',
+        ].join(' '),
+      );
+      await expectItFitsAPhone(l.page, "the day on the migration's page", NARROW.viewport!.width);
+      await card.getByRole('button', { name: 'Houden', exact: true }).press('Enter');
+      const said = l.page.getByText('U houdt deze migratie.', { exact: true }); // keepOrFinish.kept.noDay
+      await said.waitFor({ timeout: 10_000 });
+      await expect.poll(() => said.evaluate((el) => el === document.activeElement), { timeout: 5_000 }).toBe(true);
+      await l.settled();
+      expect(apiAsked.slice(askedBefore).filter((key) => key === KEPT)).toEqual([KEPT]);
+      expectClean(l, 'the question with a day on it');
+      await l.page.close();
+
+      // NOBODY ANSWERED, and the day has come. Its lines say why it stands still, and the link opens the way on.
+      stands({ status: 'paused', stoppedUnconfirmed: '2028-02-01' }, 'ready');
+      const s = await open('/mappings', { locale: 'nl', narrow: true });
+      const stopped = s.page.locator('[data-stopped-unconfirmed]');
+      await stopped.waitFor({ timeout: 15_000 });
+      expect((await stopped.innerText()).replace(/\s+/g, ' ')).toBe(
+        'Gestopt op 1 februari 2028. U hebt deze migratie twaalf maanden niet bevestigd, dus ze telt niet meer mee voor uw pakket. Wat gekopieerd is, blijft staan. Om verder te gaan waar ze gebleven was, kiest u Controleer en start.',
+      );
+      expect(await s.page.locator('[data-paused]').count(), 'a pause keeps its place, and this one gave it back').toBe(0);
+      await expectItFitsAPhone(s.page, 'one that stopped, on Migrations', NARROW.viewport!.width);
+      await s.page.getByRole('link', { name: `${NAME}`, exact: true }).tap();
+      await s.page.waitForURL((u) => u.pathname === `/mappings/${MAPPING}`, { timeout: 10_000 });
+      await stopped.waitFor({ timeout: 15_000 });
+      await expectItFitsAPhone(s.page, 'one that stopped, on its own page', NARROW.viewport!.width);
+      expect(await stopped.getByRole('link', { name: 'Controleer en start', exact: true }).getAttribute('href')).toBe(`/mappings/${MAPPING}/confirm`);
+      expect(apiMisses.slice(missesBefore), 'a page called endpoints with no fixture').toEqual([]);
+      expectClean(s, 'a migration that stopped unconfirmed');
+      await s.page.close();
+    } finally {
+      for (const [key, was] of saved) FIXTURES[key] = was;
+      delete FIXTURES[KEPT];
     }
   });
 });

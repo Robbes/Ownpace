@@ -60,10 +60,10 @@ export const STAGES = [
 ] as const;
 export type Stage = (typeof STAGES)[number];
 
-/** A data type's phase: the lifecycle word, or `ready` for a path row that has not started. */
+/** A data type's phase: the lifecycle word, or `ready` for a path row that holds no place: not started, or stopped unconfirmed. */
 export type StagePhase = MappingLifecycle | 'ready';
 
-/** Every phase `stageOf` places. `ready` is `path_lifecycle.state`'s, before Start. */
+/** Every phase `stageOf` places. `ready` is `path_lifecycle.state`'s: before Start, or after a year that nobody confirmed. */
 export const STAGE_PHASES: readonly StagePhase[] = ['ready', 'paused', 'active', 'cutover', 'done', 'continuous'];
 
 /** What the server reports about one data type of one migration. */
@@ -124,8 +124,9 @@ export function stageOf(facts: StageFacts): Stage | undefined {
       return 'done';
     case 'cutover':
       return 'switching';
+    // `ready` holds no place in a plan: never started, or stopped since nobody
+    // confirmed it for a year (0189 T21), and then it stands as a pause does.
     case 'ready':
-      return 'not_started';
     case 'paused':
       return neverRan(facts) ? 'not_started' : 'paused';
     case 'continuous':

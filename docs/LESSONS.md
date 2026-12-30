@@ -3444,6 +3444,10 @@ reading a file drops off its entry by itself.
 
 - [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
 
+### `packages/managed/src/keep-or-finish.ts`
+
+- [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
+
 ### `packages/managed/src/legal-versions.ts`
 
 - [a-version-the-tester-accepted](../scripts/a-version-the-tester-accepted.unit.test.ts) — A VERSION THE TESTER ACCEPTED (workplan 0139 T3).
@@ -9418,6 +9422,7 @@ Reads:
 - `packages/ledger/src/migrate.ts`
 - `packages/ledger/src/pglite-carry-over.ts`
 - `packages/managed/src/gift-store.ts`
+- `packages/managed/src/keep-or-finish.ts`
 - `packages/managed/src/links-a-removed-member-made.ts`
 - `packages/managed/src/offboarding.ts`
 - `packages/managed/src/who-invited-leaves-with-its-member.ts`

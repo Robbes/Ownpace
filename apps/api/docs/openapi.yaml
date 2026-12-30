@@ -3683,6 +3683,13 @@ paths:
         carries, by the rule `…/discovery` reads by. Both are absent, never 0,
         when discovery could not count the data type.
 
+        `stoppedUnconfirmed` is a day, `YYYY-MM-DD`: the migration stopped on
+        it because nobody confirmed it for twelve months (terms §8; workplan
+        0189 T21), and gave its places in the plan back. It is `paused` then, or
+        `done` where it had been kept copying after its switch, and what was
+        copied stays. Absent for every other, and once somebody started it
+        again or keeps it copying. `GET /api/migrations` carries it too.
+
         `testMarker` (workplan 0162 T1) is a test migration's marker: the text
         an item's own title must contain to be copied, copied from its
         organisation when it was made and never changed. Absent for every
@@ -4352,6 +4359,56 @@ paths:
                     enum: [six-hourly, daily, null]
                     description: The slower step this visit ended, once said by email; null when none was.
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/migrations/{mappingId}/kept:
+    parameters:
+      - $ref: '#/components/parameters/MappingId'
+    post:
+      tags: [Migrations]
+      summary: Keep a migration in which nothing is left to do
+      description: |
+        *Keep*, one of the two answers to the question whether to keep this
+        migration or finish it (terms §8; workplan 0189 T21). The question
+        stands on a migration that holds a place in the plan while nothing is
+        left to do in it: `keepOrFinish` on `GET /api/attention` says on which,
+        why and since when. The other answer has no route of its own: a
+        migration is finished step by step (`…/finish`).
+
+        It writes one line on the organisation's audit log, `migration_kept`,
+        under who pressed it, and changes nothing about the migration. The
+        question comes back three months later, on the calendar. Where no
+        question stands, answered already or with something left to do, nothing
+        is written and `kept` is false.
+
+        An owner's or an admin's: in a month that costs something the answer
+        also confirms that the migration counts for the plan, for the month it
+        is given in and the eleven after it (terms §8). So it is the answer too
+        where the question carries a day on which the migration stops
+        (`stopsFrom`), and then nothing stops. Managed only.
+      responses:
+        '200':
+          description: Kept, or no question stood.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, kept, askedAgainFrom]
+                properties:
+                  id: { type: string, format: uuid }
+                  kept:
+                    type: boolean
+                    description: Whether this press was recorded as the answer.
+                  askedAgainFrom:
+                    type: [string, 'null']
+                    format: date-time
+                    description: |
+                      From when it is asked again; null when nothing says so,
+                      because something is left to do in it. Where `kept` is
+                      true, only a year without a choice then asks again.
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /api/migrations/{mappingId}/address-changes/apply:
@@ -7565,6 +7622,24 @@ paths:
         network that did not reach or a fault of the service, which clear
         without anybody. Such a migration has nothing in any queue, and is one
         thing that waits. Its own page says why. Absent when none.
+
+        `keepOrFinish` is there when nothing is left to do in a migration that
+        still holds its place, and its owner is asked whether to keep it or
+        finish it (terms §8; workplan 0189 T21). `why` is `copied`,
+        `recent_copied` (the last 90 days only), `kept_copying` (*Keep copying*
+        after the switch) or `paused`; `since` is that moment; `plan` is the id
+        of the plan the month bills, absent where it costs nothing, as on Free
+        and during the Alpha. A migration is listed for it alone. The summary by
+        email leaves it out: the question has a mail of its own. It is answered
+        with `POST /api/migrations/{mappingId}/kept`, or by finishing. Managed
+        only.
+
+        `keepOrFinish.stopsFrom` is a day, `YYYY-MM-DD`: nobody confirmed the
+        migration for twelve months, so without an answer it stops on that day
+        and counts no more for the plan (terms §8). It is there from the morning
+        that day was first said, about a month ahead, only while invoices are
+        made and never on Free. The question then stands also where something is
+        left to do: `why` is `a_year`, and `since` the latest confirmation.
 
         `sharingListEmpty` is there, and `true`, when the sharing checklist of a
         migration that is not finished has no row at all, settled ones included
