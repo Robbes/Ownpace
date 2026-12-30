@@ -806,10 +806,12 @@ What they teach, for any test against a database or a clock:
     takes the app password back at the Nextcloud and puts an event in the source, so that the next
     pass has something to write. The pass says that the sign-in ended at the destination
     (0150 T1), the same link asks again with nobody pressing anything, and with a password that works
-    the event is copied. The copies the passes made are removed from the demo target by their ledger
+    it asks nothing from that moment, while the pass with it still has to run, and the event is
+    copied. The job of the pass that was refused ends failed, as it is meant to: the run hands its id
+    to the check of every job, which leaves out that one and wants it failed. The copies the passes made are removed from the demo target by their ledger
     ids before the rows go, and the event from the source.
     `scripts/a-door-and-a-grant-the-gate-walks.unit.test.ts` runs both sections against a fake
-    API, database and DAV server, this one with sixteen ways to go wrong;
+    API, database and DAV server, this one with seventeen ways to go wrong;
   - a person's own passwords on their grant link (workplan 0174 T8): five wrong ones and the lock
     after them, the right ones on a new link, and none of them in a log, an audit row or a try row.
     The owner then counts that mailbox, as *Review and start* does, and reads how much is in it with

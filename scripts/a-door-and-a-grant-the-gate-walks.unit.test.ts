@@ -428,7 +428,9 @@ const CARDS: readonly Answer[] = [
   [200, asks({})],
   [200, asks({ granted: true, again: true, ended: true })],
 ];
-const PAGES: readonly Answer[] = [[200, page(1)], [200, page(0)], [200, page(0)], [200, page(1)], [200, page(0)]];
+const PAGES: readonly Answer[] = [[200, page(1)], [200, page(0)], [200, page(0)], [200, page(1)], [200, page(0)], [200, page(0)]];
+/** The pass that meets the password the walk took back: the one job of the run that is to fail. */
+const BROKEN = '0179dddd-e29b-41d4-a716-446655440031';
 /** One of a list, changed. */
 const but = (list: readonly Answer[], at: number, answer: Answer): readonly Answer[] => list.map((a, i) => (i === at ? answer : a));
 
@@ -459,7 +461,7 @@ function grant(over: Api = {}): Api {
       [409, { error: 'awaiting_grant', startsWhenGranted: true }],
       [409, { error: 'grant_withdrawn' }],
     ],
-    [`POST /api/migrations/${SECOND}/sync`]: [202, { success: true }],
+    [`POST /api/migrations/${SECOND}/sync`]: [202, { success: true, runId: BROKEN }],
     [`POST /api/people/${PERSON}/links one`]: [201, MADE],
     [`POST /api/people/${PERSON}/links/${LINK}/ask-again`]: [200, { id: LINK, asks: 1 }],
     [`GET /api/grant/${TOKEN}`]: CARDS,
@@ -506,7 +508,7 @@ describe("the gate walks a person's one link from first to last (0179 T3, T4; 01
       'and the link does not ask for what they stopped',
       'asked again on the same link, they connected: the migration is held no longer, and a pass was asked for at once and completed',
       "the destination's password stopped working: the pass says the sign-in ended there, and the same link asks again by itself",
-      'they typed one that works: what was waiting is copied, and the link asks nothing any more',
+      'they typed one that works: the link asked nothing any more from that moment, and what was waiting is copied',
       'the copies the passes made, the two migrations, the destination and the person are taken back',
     ]) {
       expect(out).toContain(said);
@@ -623,9 +625,15 @@ describe("the gate walks a person's one link from first to last (0179 T3, T4; 01
       "what waited for a person's new password was not copied once they gave it",
     ],
     [
-      'the link goes on asking',
+      // As it was until 2026-12-30: it asked for as long as the first pass with the new one ran.
+      'the link asks for the password it was just given',
       { [`GET /api/view/${TOKEN}`]: but(PAGES, 4, [200, page(1)]) },
-      "what waited for a person's new password was not copied once they gave it",
+      "a person's link asked again for the password they had just given",
+    ],
+    [
+      'the link asks for it once the item is copied',
+      { [`GET /api/view/${TOKEN}`]: but(PAGES, 5, [200, page(1)]) },
+      "a person's link asked again for the password they had just given",
     ],
   ])('fails when %s, and still takes everything back', (_what, over, said) => {
     const { out, fail, calls } = run(GRANT, grant(over));
@@ -689,6 +697,13 @@ describe("the gate walks a person's one link from first to last (0179 T3, T4; 01
     expect(calls[calls.indexOf('q gc-goes-on') - 1]).toBe('q gc-queued');
     const put = `PUT /api/grant/${TOKEN}/password`;
     expect(calls.indexOf(put, calls.indexOf(put) + 1)).toBeGreaterThan(calls.indexOf('q gc-goes-on'));
+  });
+
+  it('tells the job check which job is to fail, and only once the password was taken back', () => {
+    const told = 'echo "to fail: ${BROKEN_ON_PURPOSE:-none}"';
+    expect(run(`${GRANT}\n${told}`, grant()).out).toContain(`to fail: ${BROKEN}`);
+    const kept = run(`${GRANT}\n${told}`, grant({ 'DELETE /ocs/v2.php/core/apppassword': [[403, ''], [200, '']] }));
+    expect(kept.out).toContain('to fail: none');
   });
 
   it('takes the password back before Sync now, and gives the pass something to write first', () => {

@@ -235,7 +235,7 @@ router.get('/cirrux/callback', async (req: Request, res: Response) => {
         },
         store: (target, secret) => storePersonDriveGrant(pool(), target, secret),
         after: async (target, granted, access) => {
-          await startWhenGranted(pool(), { tenantId: target.tenantId, mappingIds: granted });
+          await startWhenGranted(pool(), { tenantId: target.tenantId, mappingIds: granted, side: 'target' });
           try {
             await requalifyStoredConnection(target.tenantId, target.connectionId, GRANT_ACTOR, access);
           } catch (err) {

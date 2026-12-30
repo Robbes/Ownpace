@@ -18,11 +18,41 @@ on a running stack.
   typed the item that was waiting is copied.
 - **What it found before it ran:** the last part could not have worked. After the first copy, a pass
   did not say that the sign-in at the destination had ended (0150's Status of the same day), and §8.4
-  rests on that. It is mended in the pull request before this one.
+  rests on that. It is mended in #2678.
+- **What it found when it ran:** the link asked them again for the password they had just typed,
+  while the first pass with it was copying. It is mended in the pull request before this one (the
+  entry below). The walk now asks the link at once, and again when the item is copied.
 - **The two older kinds are still walked** by the sections beside it, because links people were sent
   work until they expire.
 - **Not walked there:** a sign-in at Google or Microsoft, which no gate can press, and what a page
   looks like, which the browser tests hold. A stop of the *old* account stays in the unit tests.
+
+**2026-12-30: the link asks no more for what was just given on it (T4).** In a pull request of its
+own, for alpha.56. The nightly run was made to walk the one link from first to last, and it stopped
+at the last step: the person had given a new password, the pass with it was copying, and the same
+link asked them for that password again.
+
+- **Why.** The link asks again when a pass said that the sign-in ended, after the person last gave
+  it. It reads that from the data type's status row and compares the row's time with theirs. A pass
+  that begins renews the row's time and leaves the failure before it standing. So the old failure
+  read as newer than the new password, for as long as that pass ran.
+- **And it could last for days.** A pass that stops at its own deadline finished nothing, so it left
+  the older failure on the row too. A first copy of a large mailbox is one such pass after another.
+- **Since** #2656, so in alpha.54 and alpha.55. *Accounts* and the migration's own page have shown
+  an older failure that way for longer.
+- **Now a new sign-in answers the failure that asked for it**, at the moment it is stored: on the
+  person's link, on *Accounts*, and with *Connect Cirrux Drive*. Only *the sign-in ended*, and only on
+  the side that was signed in to. A pass that the new one does not help says so again.
+- **And a pass that worked until its own deadline ends the failure before it**, as a pass that
+  finished always did. One that was told to stop ends nothing: it may have asked neither side
+  anything.
+- **Held by** `packages/ledger/src/a-failure-that-is-over.unit.test.ts`, and cases where each of
+  them is used: the link, the grant, the reconnect, the hosted pass and the appliance's. The link's
+  own case set the row's time back by hand before, which is what a beginning pass undoes. It goes
+  through a real beginning now.
+- **Left:** a pass that was already running with the old password when the new one was given can
+  still fail on it afterwards. The link then asks until the next pass is done. That takes a pass
+  that was past its listing at that very moment, and typing the password once more settles it.
 
 **2026-12-29, in the evening, after the fold of alpha.54: step C's legal texts (T10, T15; §14,
 §22.4), #2659** (`claude/0176-step-c-the-legal-texts-say-a-link`). In place under 1.0, on

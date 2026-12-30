@@ -19,7 +19,7 @@ import {
   copiesOnlyRecent,
 } from '@openmig/shared';
 import type { PgDatabase } from './db.ts';
-import { eq, and, inArray, like, sql } from 'drizzle-orm';
+import { eq, and, inArray, isNotNull, like, sql } from 'drizzle-orm';
 import * as schemaPg from './schema-pg.ts';
 import type { DiscoveryDomain, FailureCategory, FailureSide } from '@openmig/shared';
 
@@ -30,6 +30,9 @@ import type { DiscoveryDomain, FailureCategory, FailureSide } from '@openmig/sha
  * gives are the same number.
  */
 export const SYNCED_STATUSES = ['copied', 'updated', 'skipped'] as const;
+
+/** A failure's four columns, emptied together: a side or a reference that outlived its cause would name nothing. */
+const NO_FAILURE = { lastError: null, lastErrorCategory: null, failedSide: null, lastErrorReference: null } as const;
 
 /** Rows from `db.execute`, which some drivers return bare and some under `rows`. */
 function resultRows<T>(result: unknown): T[] {
@@ -288,6 +291,81 @@ export class PgMigrationStatusStore implements MigrationStatusStore {
   }
 
   /**
+   * The pass ended by itself and threw nothing, so what an earlier pass failed
+   * on is over (2026-12-30).
+   *
+   * For the ends that are neither a finish nor a pause: a pass that stopped at
+   * its own deadline, as every pass of a large first copy does, and one that
+   * has the last 90 days and leaves the older items to the next. `markCompleted`
+   * and `markPaused` clear the failure for the same reason. These two did not,
+   * so the line of a failure from a first copy's first day stood through every
+   * pass that worked after it, until the last: on the migration's page, on
+   * Accounts, and on a person's own link, which asks for the password again
+   * while the line says that the sign-in ended (`person-grant-subject.ts`).
+   *
+   * Not for a pass that was told to stop. It may have stopped before it asked
+   * either side anything, and then it proves nothing about them.
+   *
+   * Only a row that carries a failure is written, so a pass over a healthy
+   * data type leaves its row as it was.
+   */
+  async forgetTheLastFailure(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<void> {
+    await this.db
+      .update(schemaPg.migrationStatus)
+      .set({ ...NO_FAILURE, updatedAt: sql`now()` })
+      .where(
+        and(
+          eq(schemaPg.migrationStatus.tenantId, tenantId),
+          eq(schemaPg.migrationStatus.mappingId, mappingId),
+          eq(schemaPg.migrationStatus.domain, domain),
+          isNotNull(schemaPg.migrationStatus.lastError),
+        ),
+      );
+  }
+
+  /**
+   * Another sign-in was stored on this side of these migrations, so a failure
+   * that said the sign-in there had ended is answered (2026-12-30).
+   *
+   * It is about a password or a permission that is no longer there. Left on the
+   * row, it outlived it for as long as the first pass with the new one ran:
+   * `markInProgress` keeps the failure before it, and renews `updated_at`, by
+   * which a person's link tells a failure from before their grant from one
+   * after it. So the link asked them again for the password they had just
+   * typed, for the hour or the days that pass and the ones after it took.
+   *
+   * ONLY `auth_expired`, AND ONLY ON THE SIDE IT NAMES. Another cause is not
+   * known to be mended by a sign-in, and one the pass could not place may be
+   * the other account's. Both stay until a pass says otherwise.
+   *
+   * The state goes back to `in_progress`, as a data type between two passes
+   * reads. `failed` without a cause would say that something is wrong and not
+   * what; the pass that is asked for next says how it is.
+   */
+  async signedInAgain(
+    tenantId: TenantId,
+    mappingIds: ReadonlyArray<MappingId>,
+    side: FailureSide,
+  ): Promise<void> {
+    if (mappingIds.length === 0) return;
+    await this.db
+      .update(schemaPg.migrationStatus)
+      .set({
+        ...NO_FAILURE,
+        state: sql`CASE WHEN ${schemaPg.migrationStatus.state} = 'failed' THEN 'in_progress' ELSE ${schemaPg.migrationStatus.state} END`,
+        updatedAt: sql`now()`,
+      })
+      .where(
+        and(
+          eq(schemaPg.migrationStatus.tenantId, tenantId),
+          inArray(schemaPg.migrationStatus.mappingId, [...mappingIds]),
+          eq(schemaPg.migrationStatus.lastErrorCategory, 'auth_expired'),
+          eq(schemaPg.migrationStatus.failedSide, side),
+        ),
+      );
+  }
+
+  /**
    * Name the collections this pass could not list, or clear what an earlier
    * pass said about them (0055 T3 (e), the owner's "2a"). See the port.
    *
@@ -311,7 +389,8 @@ export class PgMigrationStatusStore implements MigrationStatusStore {
     const said = unreadCollectionsNote(domain, unread);
     if (!said) {
       // Only a note: a failure's line is the provider's prose, and clearing it
-      // is `markCompleted`'s, on a pass that finished. The prefix is ours and
+      // is for the pass's end to say (`markCompleted`, `markPaused`,
+      // `forgetTheLastFailure`). The prefix is ours and
       // holds neither `%` nor `_`, so it matches itself and nothing else.
       await this.db
         .update(schemaPg.migrationStatus)

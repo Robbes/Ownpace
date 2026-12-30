@@ -225,11 +225,11 @@ router.get('/microsoft/callback', async (req: Request, res: Response) => {
         storeGrantedToken: (target, granted) => storeGrantedToken(getDbPool(), target, granted),
         storePersonGrant: (target, granted) => storePersonGrant(getDbPool(), target, granted),
         afterMigration: async (target) => {
-          await startWhenGranted(getDbPool(), { tenantId: target.tenantId, mappingIds: [target.mappingId] });
+          await startWhenGranted(getDbPool(), { tenantId: target.tenantId, mappingIds: [target.mappingId], side: 'source' });
           return mintProgressLinkForMigration(getDbPool(), target);
         },
         afterPerson: async (target, granted, { handOver }) => {
-          await startWhenGranted(getDbPool(), { tenantId: target.tenantId, mappingIds: granted });
+          await startWhenGranted(getDbPool(), { tenantId: target.tenantId, mappingIds: granted, side: 'source' });
           return handOver ? mintPersonProgressLink(getDbPool(), target) : null;
         },
       },

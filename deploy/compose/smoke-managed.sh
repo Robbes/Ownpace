@@ -3819,13 +3819,19 @@ catalog_queues() { # catalog_queues [catalog.ts] — the names; 1 and nothing wh
 #  - when the organisations could not be read, every job is this run's, as
 #    before this rule, the preflights say so, and no job's ids are printed.
 pgboss_jobs() {
-  local queues rows i=0 waiting name state n retried sched mine completed=0 refs ref got settled=0 mine_sql left q_tenant q_mapping q_state q_secs
+  local queues rows i=0 waiting name state n retried sched mine completed=0 refs ref got settled=0 mine_sql left q_tenant q_mapping q_state q_secs broken=""
   # THIS RUN'S, as SQL on `j`. No `$`, double quote or backquote in it: `q`
   # hands its SQL to a shell inside double quotes. Without the organisations,
   # every job: a column test, not the constant `true`, which Postgres refuses
   # in the ORDER BY below ("non-integer constant in ORDER BY").
   mine_sql="j.name IS NOT NULL"
   [ -n "${OTHER_TENANTS_SQL:-}" ] && mine_sql="coalesce(j.data->'payload'->>'tenantId', '') NOT IN (${OTHER_TENANTS_SQL})"
+  # THE ONE PASS THIS RUN BROKE ON PURPOSE: the walk of a person's one link takes
+  # their password back and lets a pass meet it, and such a pass ends its job as
+  # failed. Left out of the counts by its id and by nothing else, so every other
+  # failed job still fails the run, and asked for by itself after them: a pass
+  # that did not fail there is a fault too.
+  [[ "${BROKEN_ON_PURPOSE:-}" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] && broken=" AND j.id <> '${BROKEN_ON_PURPOSE}'"
   if ! queues="$(catalog_queues)"; then
     echo "no queue could be read from packages/scheduler/src/pg-boss/catalog.ts's JOB_CATALOG, so which jobs are this stack's cannot be told"
     fail_at "the catalog's queues could not be read"
@@ -3843,7 +3849,7 @@ pgboss_jobs() {
     sleep "$POLL_SLEEP"
   done
   [ "$i" -gt 0 ] && echo "waited $((i * POLL_SLEEP))s for the jobs this run asked for to settle"
-  if ! rows="$(q "SELECT j.name || '|' || j.state || '|' || count(*) || '|' || count(*) FILTER (WHERE j.retry_count > 0) || '|' || (EXISTS (SELECT 1 FROM pgboss.schedule s WHERE s.name = j.name) OR left(j.name, 10) = '__pgboss__') || '|' || (${mine_sql}) FROM pgboss.job j WHERE j.created_on >= timestamptz '${SMOKE_STARTED_AT}' GROUP BY j.name, j.state, (${mine_sql}) ORDER BY j.name, j.state, (${mine_sql}) DESC" 2>&1)"; then
+  if ! rows="$(q "SELECT j.name || '|' || j.state || '|' || count(*) || '|' || count(*) FILTER (WHERE j.retry_count > 0) || '|' || (EXISTS (SELECT 1 FROM pgboss.schedule s WHERE s.name = j.name) OR left(j.name, 10) = '__pgboss__') || '|' || (${mine_sql}) FROM pgboss.job j WHERE j.created_on >= timestamptz '${SMOKE_STARTED_AT}'${broken} GROUP BY j.name, j.state, (${mine_sql}) ORDER BY j.name, j.state, (${mine_sql}) DESC" 2>&1)"; then
     echo "pg-boss's jobs could not be read: ${rows}"
     fail_at "pgboss.job could not be read"
     return 0
@@ -3895,6 +3901,14 @@ pgboss_jobs() {
     fi
   else
     echo "the organisations on this stack were not read in the preflights, so every job above is judged as this run's, and none is named by its ids"
+  fi
+  if [ -n "$broken" ]; then
+    got="$(q "SELECT j.name || ' ' || j.state FROM pgboss.job j WHERE j.id = '${BROKEN_ON_PURPOSE}'" 2>&1)"
+    if [ "$got" = "run-delta-sync failed" ]; then
+      echo "  run-delta-sync: 1 failed, as this run made it: the walk of a person's one link had taken their password back"
+    else
+      fail_at "the pass that met a password this run had taken back is '${got}' on pg-boss, not failed"
+    fi
   fi
   if [ "$completed" = 0 ]; then
     echo "NO job somebody asked for completed on pg-boss during this smoke."
@@ -8621,6 +8635,8 @@ END:VCALENDAR")"
   taken="$(gc_take_app_password_back)"
   [ "$taken" != "200" ] || GC_APP_PASSWORD=""
   read -r code body <<<"$(http POST "$API/api/migrations/$GC_MAPPING/sync" "$APPLY_TOKEN" '{"type":"delta"}')"
+  # The job check at the end is told which job this one is: it is to fail.
+  [ "$taken" != "200" ] || BROKEN_ON_PURPOSE="$(jq -r '.runId // empty' <<<"$body" 2>/dev/null)"
   i=0
   state=""
   while [ "$taken" = "200" ] && [ "$code" = "202" ] && [ "$i" -lt "$POLLS" ]; do
@@ -8638,6 +8654,10 @@ END:VCALENDAR")"
   else
     echo "the destination's password stopped working: the pass says the sign-in ended there, and the same link asks again by itself"
     read -r code body <<<"$(gc_put "$TARGET_DAV_PASSWORD")"
+    # Asked at once, while the pass with it has yet to run: until 2026-12-30 the
+    # link went on asking for the password it had just been given until that pass
+    # had ended.
+    asked="$(gc_asks)"
     i=0
     copied=""
     while [ "$code" = "200" ] && [ "$i" -lt "$POLLS" ]; do
@@ -8646,10 +8666,13 @@ END:VCALENDAR")"
       sleep "$POLL_SLEEP"
       i=$((i + 1))
     done
-    if [ "$copied" = "1" ] && [ "$(gc_asks)" = "0" ]; then
-      echo "they typed one that works: what was waiting is copied, and the link asks nothing any more"
+    if [ "$asked" != "0" ] || [ "$(gc_asks)" != "0" ]; then
+      echo "after a password that works (HTTP $code: ${body:0:200}): the link asked for ${asked:-<unread>} account(s) at once, and for $(gc_asks) after $((i * POLL_SLEEP))s (expected 0 and 0)"
+      fail_at "a person's link asked again for the password they had just given"
+    elif [ "$copied" = "1" ]; then
+      echo "they typed one that works: the link asked nothing any more from that moment, and what was waiting is copied"
     else
-      echo "after a password that works (HTTP $code: ${body:0:200}): copies of the event '${copied:-<unread>}' after $((i * POLL_SLEEP))s, and the link asks for $(gc_asks) account(s) (expected 1 and 0)"
+      echo "after a password that works (HTTP $code: ${body:0:200}): copies of the event '${copied:-<unread>}' after $((i * POLL_SLEEP))s (expected 1)"
       fail_at "what waited for a person's new password was not copied once they gave it"
     fi
   fi
