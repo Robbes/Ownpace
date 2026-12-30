@@ -4,6 +4,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **A migration on *Automatic* now does look less often once everything is copied** (0157 T7). The
+  schedule says: hourly for 14 days, then every 6 hours, and once a day from day 30. It stayed
+  hourly for good. The days were counted from the last pass that got through instead of from the
+  first copy, so every hour the count began again, and the mail that says it never went. The moment
+  a first copy finished is kept now, and the days count from it. For a migration that already ran
+  they count from the day of this update.
+
 ## [0.2.0-alpha.56] - 2026-12-30
 
 Until now, what a relative and an owner are told when a connection stops was tested with the
