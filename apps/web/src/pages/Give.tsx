@@ -8,8 +8,8 @@
  * here, right after it is made: only a fingerprint is kept, so nothing can
  * show it again, as with a grant link. In code it is still a gift.
  *
- * **What it says, in this order** (0177 §9, R10): what a recommendation does,
- * at reading size: you tell us you know somebody, that is enough, and they
+ * **What it says, in this order** (0177 §9, R10): what a recommendation does:
+ * you tell us you know somebody, that is enough, and they
  * are let in at once (D6); that they get an account of their own; how many
  * the member may recommend; that whoever has the code is let in, so the card
  * is given by hand; *tell them first*, as advice and never a tick box; and
@@ -185,18 +185,28 @@ const GiftCard: React.FC<{
   );
 };
 
-/** A person's sizes on this page too (0177 §10): sentences at 18 pixels, edges at 3 to 1, targets 44 by 44. */
-const SENTENCE = 'text-lg text-gray-900';
+/**
+ * THE APP'S OWN SIZES, AS ON ANY OTHER PAGE OF THE MENU (the owner, 2026-12-30:
+ * *"same text size / style as the others"*). 0177 §10 gave this page a person's
+ * sizes too, sentences at 18 pixels and a button of 60, and beside its
+ * neighbours it read as a page of another app. Who reads it is a member, signed
+ * in, who reads the rest of the app at these sizes. The card keeps the large
+ * ones (`CARD_SENTENCE`), and so does the door the code opens: those are for the
+ * person who is recommended.
+ */
+const SENTENCE = 'text-sm text-gray-800';
 const FIELD =
-  'block w-full min-h-[44px] rounded-md border-2 border-gray-700 bg-white px-3 py-2 text-lg text-gray-900 ' +
-  'focus:outline-none focus:ring-4 focus:ring-blue-300';
-const LABEL = 'block text-lg font-medium text-gray-900 mb-1';
+  'mt-1 block w-full min-h-[44px] rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 ' +
+  'focus:outline-none focus:ring-2 focus:ring-blue-500';
+const LABEL = 'block text-sm font-medium text-gray-700';
+const HINT = 'mt-1 text-sm text-gray-600';
 const MAIN =
-  'inline-flex w-full sm:w-auto min-h-[60px] items-center justify-center gap-2 rounded-lg bg-blue-700 px-6 py-3 ' +
-  'text-lg font-semibold text-white hover:bg-blue-800 disabled:opacity-60';
+  'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium ' +
+  'text-white hover:bg-blue-700 disabled:opacity-50';
 const SMALL =
-  'inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border-2 border-gray-700 bg-white ' +
-  'px-3 py-2 text-base font-medium text-gray-900 hover:bg-gray-50 disabled:opacity-60';
+  'inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-gray-300 bg-white ' +
+  'px-3 py-1.5 text-sm text-gray-800 hover:bg-gray-50 disabled:opacity-50';
+const REFUSED = 'text-sm text-red-700';
 
 /** Your name was not saved, so no card was made: `why` is the refusal. */
 class NameNotSaved extends Error {
@@ -324,16 +334,16 @@ const Give: React.FC = () => {
   };
 
   return (
-    <div className="max-w-3xl space-y-8">
-      <header className="space-y-3">
+    <div className="max-w-3xl space-y-6">
+      <header>
         <h1 className="text-2xl font-bold text-gray-900">{t('give.title')}</h1>
-        <p className={SENTENCE}>{t('give.intro')}</p>
-        {/* What it does, first and at reading size (§9). */}
-        <p className={`${SENTENCE} font-medium`}>{t('give.does')}</p>
-        <p className={SENTENCE}>{t('give.fact')}</p>
+        <p className="mt-1 text-sm text-gray-600">{t('give.intro')}</p>
+        {/* What it does, first (§9). */}
+        <p className={`mt-2 ${SENTENCE} font-medium`}>{t('give.does')}</p>
+        <p className={`mt-2 ${SENTENCE}`}>{t('give.fact')}</p>
       </header>
 
-      <section className="space-y-3">
+      <section className="space-y-2">
         {mine.data && <p className={SENTENCE}>{t('give.limit', { limit: mine.data.limit, held: mine.data.held })}</p>}
         <p className={SENTENCE}>{t('give.handOver')}</p>
         {/* Advice, one line, and no tick box: a box would force an untruth on a
@@ -342,23 +352,23 @@ const Give: React.FC = () => {
         <p className={SENTENCE}>{t('give.willSee')}</p>
         {/* What is kept, and that the card's name and message are never received (§9). */}
         <p className={SENTENCE}>{t('give.privacy')}</p>
-        <details className="rounded-lg border-2 border-gray-300 bg-white p-4">
-          <summary className="cursor-pointer text-lg font-semibold text-gray-900 min-h-[44px] flex items-center">
+        <details className="rounded-lg border border-gray-200 bg-white px-4 py-2">
+          <summary className="cursor-pointer text-sm font-medium text-gray-900 min-h-[44px] flex items-center">
             {t('give.theySee')}
           </summary>
-          <ol className={`${SENTENCE} mt-2 list-decimal space-y-1 pl-7`}>
+          <ol className={`${SENTENCE} mt-1 list-decimal space-y-1 pl-5`}>
             <li className="break-words">{t('give.theySee.code', { address: typedAddress(door) })}</li>
             <li>{t('give.theySee.question')}</li>
             <li>{t('give.theySee.address')}</li>
           </ol>
           <p className={`${SENTENCE} mt-2`}>{t('give.theySee.mail')}</p>
-          <p className={`${SENTENCE} mt-2`}>{t('give.theySee.you')}</p>
+          <p className={`${SENTENCE} mt-2 pb-2`}>{t('give.theySee.you')}</p>
         </details>
         {isAlpha() && (
           <p>
             <a
               href={recommendationPageUrl(locale)}
-              className="inline-flex min-h-[44px] items-center text-lg text-blue-700 underline underline-offset-4"
+              className="inline-flex min-h-[44px] items-center text-sm text-blue-700 underline"
             >
               {t('code.readMore')}
             </a>
@@ -367,7 +377,7 @@ const Give: React.FC = () => {
       </section>
 
       {!made && (
-        <section className="space-y-4 rounded-lg border-2 border-gray-300 bg-white p-6">
+        <section className="space-y-4 rounded-lg border border-gray-200 bg-white p-4 sm:p-6">
           {noCard !== null ? (
             <p className={SENTENCE}>{t(noCard)}</p>
           ) : (
@@ -377,7 +387,7 @@ const Give: React.FC = () => {
                   <label htmlFor="your-name" className={LABEL}>
                     {t('tenants.sender.name')}
                   </label>
-                  <p id="your-name-hint" className="text-base text-gray-800">
+                  <p id="your-name-hint" className={HINT}>
                     {t('give.yourName.hint')}
                   </p>
                   <input
@@ -406,13 +416,13 @@ const Give: React.FC = () => {
                 </select>
               </div>
               <button type="button" onClick={() => make.mutate()} disabled={make.isPending || mine.isLoading} className={MAIN}>
-                <Handshake className="h-5 w-5" aria-hidden="true" />
+                <Handshake className="h-4 w-4" aria-hidden="true" />
                 {make.isPending ? t('give.making') : t('give.make')}
               </button>
             </>
           )}
           {make.isError && (
-            <p role="alert" className="text-lg text-red-700">
+            <p role="alert" className={REFUSED}>
               {t('give.failed')} {madeRefusal(make.error)}
             </p>
           )}
@@ -421,7 +431,7 @@ const Give: React.FC = () => {
 
       {made && (
         <section className="space-y-6">
-          <p role="status" className="rounded-md border-2 border-amber-700 bg-amber-50 p-4 text-lg text-amber-900">
+          <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
             {t('give.once')}
           </p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -455,7 +465,7 @@ const Give: React.FC = () => {
                 onChange={(e) => setMessage(e.target.value)}
                 className={FIELD}
               />
-              <p className="mt-1 text-base text-gray-800">{t('give.notStored')}</p>
+              <p className={HINT}>{t('give.notStored')}</p>
             </div>
           </div>
           <GiftCard made={made} locale={cardLocale} giver={giver} recipient={recipient} message={message} />
@@ -471,7 +481,7 @@ const Give: React.FC = () => {
                 readOnly
                 value={link}
                 onFocus={(e) => e.currentTarget.select()}
-                className={`${FIELD} grow basis-64 font-mono text-base`}
+                className={`${FIELD} grow basis-64 font-mono`}
               />
               <button type="button" onClick={() => void copy()} className={SMALL}>
                 {copied ? t('grantLink.copied') : t('grantLink.copy')}
@@ -480,7 +490,7 @@ const Give: React.FC = () => {
           </div>
           <div className="text-center">
             <button type="button" onClick={() => window.print()} className={MAIN}>
-              <Printer className="h-5 w-5" aria-hidden="true" />
+              <Printer className="h-4 w-4" aria-hidden="true" />
               {t('give.print')}
             </button>
           </div>
@@ -488,35 +498,37 @@ const Give: React.FC = () => {
       )}
 
       <section className="space-y-3">
-        <h2 className="text-xl font-semibold text-gray-900">{t('give.mine')}</h2>
+        <h2 className="text-lg font-semibold text-gray-900">{t('give.mine')}</h2>
         {mine.isError && (
-          <p role="alert" className="text-lg text-red-700">
+          <p role="alert" className={REFUSED}>
             {serverMessage(mine.error)}
           </p>
         )}
         {mine.data && mine.data.gifts.length === 0 && <p className={SENTENCE}>{t('give.none')}</p>}
-        <ul className="divide-y divide-gray-300 rounded-lg border-2 border-gray-300 bg-white">
-          {mine.data?.gifts.map((g) => (
-            <li key={g.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
-              <div>
-                <p className="text-lg font-medium text-gray-900">{stateWords(g, locale, t)}</p>
-                <p className="text-base text-gray-800">
-                  {t('give.made', {
-                    date: cardDay(g.createdAt, locale),
-                    until: cardDay(g.expiresAt, locale),
-                  })}
-                </p>
-              </div>
-              {g.state === 'unused' && (
-                <button type="button" onClick={() => revoke.mutate(g.id)} disabled={revoke.isPending} className={SMALL}>
-                  {t('give.revoke')}
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
+        {mine.data && mine.data.gifts.length > 0 && (
+          <ul className="divide-y divide-gray-200 rounded-lg border border-gray-200 bg-white">
+            {mine.data.gifts.map((g) => (
+              <li key={g.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                <div>
+                  <p className="text-sm font-medium text-gray-900">{stateWords(g, locale, t)}</p>
+                  <p className="text-sm text-gray-600">
+                    {t('give.made', {
+                      date: cardDay(g.createdAt, locale),
+                      until: cardDay(g.expiresAt, locale),
+                    })}
+                  </p>
+                </div>
+                {g.state === 'unused' && (
+                  <button type="button" onClick={() => revoke.mutate(g.id)} disabled={revoke.isPending} className={SMALL}>
+                    {t('give.revoke')}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
         {revoke.isError && (
-          <p role="alert" className="text-lg text-red-700">
+          <p role="alert" className={REFUSED}>
             {t('give.revokeFailed')}
             {!withdrawalOutdated(revoke.error) && ` ${serverMessage(revoke.error)}`}
           </p>

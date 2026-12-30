@@ -514,6 +514,16 @@ describe('a folder that will not open, in a tree the source has to walk', () => 
     expect(result.deletions.map((d) => d.collection)).toEqual(['Workshop']);
   });
 
+  it('hides nothing a source names all the same, as Google Drive does: what is gone from there is said to be', async () => {
+    const w = files(TREE);
+    await w.run();
+    w.refusing.set('Work', 'files.list failed with status 403: Forbidden');
+    w.listing.set('Work/2024', []);
+    await w.run();
+    const result = await w.run();
+    expect(result.deletions.map((d) => d.collection)).toEqual(['Work/2024']);
+  });
+
   it('is said to have lost what it lost, once it opens again', async () => {
     const w = files(TREE, { walked: true });
     await w.run();
