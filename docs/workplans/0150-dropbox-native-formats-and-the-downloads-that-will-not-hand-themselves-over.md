@@ -2,7 +2,35 @@
 
 > **In one line:** Dropbox entries marked `is_downloadable: false` (Paper docs as `.paper` files, and any other kind T2 finds) refuse `files/download` with 409 `unsupported_file`; export each kind in the user's chosen format via `files/export`, or state a refusal and park it on first sight, as Drive does.
 
-## Status — 2026-10-04 (update this block at the end of every session)
+## Status — 2026-12-30 (update this block at the end of every session)
+
+**2026-12-30: a destination that refuses the connection ends the pass again, whatever the pass has to
+write (T1).** In a pull request of its own, for alpha.56. Since the change of 2026-09-29 (*a folder
+made ready on every pass*, below) a folder that an earlier pass made ready is asked for only when
+something is written into it, and a refusal there failed the items that were to go in.
+
+- **What that did.** It is right for a refusal of the one folder. It was done for a refusal of the
+  account too. The day after a first copy a pass has a handful of new items, and only 25 failures in
+  a row end one. So when a password at the new account was changed or taken back, each new item
+  failed, the pass read as finished, and no status said that the sign-in had ended. Accounts showed
+  nothing, the mail about a connection that stopped did not go (0030 T2), and a person's link did not
+  ask again (0176 §8.4). After five passes each item waited for somebody to decide about it, and
+  connecting the account again did not change that.
+- **Found** while the nightly run was given the new link for a person to walk (0176 T4), by asking how
+  that run could make a password stop working. No tester had reported it.
+- **Now** the rule for a folder that a pass sees for the first time holds there too: a sign-in that
+  ended, an allowance that is spent or a server that asks to slow down ends the pass at once, on the
+  destination's side, and nothing is counted against an item. So does a provider that refuses this
+  service's own application (0182 T10), which it took three folders in a row to say. A refusal of one
+  folder still fails its items, and one item that is refused is still that item's.
+- **The top folder of a file destination is asked for as well**, by the WebDAV writer and by Cirrux
+  Drive's. It is always there, so nothing was asked about it, and a refused password was first met by
+  a file's own write. It is the listing that the first file written there asks for anyway, so a pass
+  asks nothing more than it did.
+- **Proved** by `packages/core/src/a-new-account-that-no-longer-lets-us-in.unit.test.ts` (most of its
+  cases fail on the code before), `packages/engines/src/a-top-folder-that-is-asked-for.unit.test.ts`
+  and a case in `cirrux-drive-target.unit.test.ts`. The nightly run plays it on the test stack in the
+  pull request after this one.
 
 **2026-10-04: the smoke's drain reaches the jobs that can mail, and the rest of the queue runs
 detached (the owner: *"M fixes it now"*, then *"Detached after the check"*)**, on branch
