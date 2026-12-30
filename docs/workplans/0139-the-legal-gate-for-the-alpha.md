@@ -2,7 +2,41 @@
 
 > **In one line:** Legal gate for the alpha: `site/legal` placeholders filled and published, a lawyer's pass, alpha conditions, acceptance recorded at first sign-in, notices where data is collected, sub-processors, retention, account closure, breach procedure, `SECURITY.md`.
 
-## Status — 2026-12-29 (update this block at the end of every session)
+## Status — 2026-12-30 (update this block at the end of every session)
+
+**2026-12-30, in the morning: the terms say what a year keeps of a plan somebody chose, and no legal
+text lists its edits in place any more, both under 1.0 (T3; 0189 T21, and T18, small finding o).**
+
+**The sentence.** Since #2668 a plan that a person picks by the month costs nothing in a month in
+which no migration runs. One they pick for a year paid ahead goes on for its twelve months, a
+migration or none, until they lower it (the owner, 2026-12-29). §8 of the terms said that each
+month of a year pays for the plan it used and that a month on Free pays nothing. It did not name
+that year, and a customer could read the opposite in it. The owner had the rules explained, and
+asked which of them do right by the room that is kept for somebody who does not use it. Asked
+whether to leave the three rules as they are and to put a sentence in §8, the owner answered: *"Ja,
+laat de regels staan en voeg de zin toe"*. Told that the plan can be lowered during the year too,
+and asked about four words for that: *"Ja, voeg "tot u het verlaagt" toe. Blijf op versie 1.0 van
+voorwaarden en dergelijke. De wijzigingen hoeven nu nog niet vermeld te worden. Die is
+waarschijnlijk de laatste keer dat dit kan/ we dit zo doen."* So §8 gains *If you chose a higher
+plan yourself for that year, that plan applies in every month of the year, also in a month in
+which no migration runs, until you lower it.* and the Dutch *Hebt u voor dat jaar zelf een hoger
+pakket gekozen, dan geldt dat pakket in elke maand van het jaar, ook in een maand waarin geen
+migratie loopt, tot u het verlaagt.* The owner read the Dutch, and the English says the same.
+`a-tier-a-person-picks.unit.test.ts` holds both beside the rule they describe.
+
+**The lists are out.** Since the day before, each of the three texts listed under its *Last updated*
+line what had changed since the launch. The owner: *"Haal ook het noemen van de oudere wijzigingen
+weg, zodat die er alleen bij komen bij versie wijzigingen."* So the lists are gone from the privacy
+policy, the terms and the Alpha conditions, in both languages, and no section changed. The *Last
+updated* line says 2026-12-30 in all six files. What changed under 1.0 stays in the legal README's
+table, by its day, and in each file's history on GitHub, where privacy §13 sends a reader. **From now
+on a page says what changed when its number changes,** a line for each number, in both languages.
+The guard on the versions holds both halves: no such line under 1.0, and no new number without
+one. **The next change of a legal text is asked about first:** whether it takes a new number.
+
+Nobody is asked to accept again. The words pinned on 2026-12-30 for both, by the start of their
+digest: `privacy.md` d6f128acf59b, `privacy.nl.md` 05fbb616d7d9, `terms.md` 631cc44012b0,
+`terms.nl.md` 6d03f32be83f, `alpha.md` ea45b77dba4b, `alpha.nl.md` b5f555f4d747.
 
 **2026-12-29, in the evening: the three legal texts say *a link* where they said *grant link*,
 and the privacy policy says that the link stays the person's page and can ask again, in place

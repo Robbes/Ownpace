@@ -967,6 +967,19 @@ Two readers follow. The pace is that of the plan a start brings back, so nobody 
 after a quiet month is held to Free's pass a day. And the mail that a year's credit runs out names
 no price for a month that will bill nothing.
 
+**Weighed again and kept, 2026-12-30.** The owner asked which of these rules do right by the room
+that is kept for somebody who does not use it. On the machine none is kept: every organisation
+shares it, a pass goes to the migration that waited longest, and what one leaves another takes.
+What a plan gives is a promise, to start that many at once and at its pace. **The year does right
+by it:** the plan was chosen for twelve months, at half the price, so a quiet month counts. Lowered
+during the year, it counts from the next month, as any pick does. **A pick by the month does not,**
+and that is chosen: billing it brings back the bill that does not stop, for somebody who is done
+and forgot. **A year without a pick** bought no room, only what the use costs, ahead and at half
+the price. A paused migration does hold a place in its plan, and counts as one that runs. The
+owner: *"Ja, laat de regels staan en voeg de zin toe"*. The sentence is the year's, in terms §8:
+*"If you chose a higher plan yourself for that year, that plan applies in every month of the year,
+also in a month in which no migration runs, until you lower it."*
+
 **What it replaces.** In *Amendment 2026-10-04, evening*, *"The month bills the higher of the
 picked tier and the derived one, and the automatic downgrade stops at the picked tier"*, for a
 month in which no migration held a path. Its text stays as the record.
@@ -974,9 +987,9 @@ month in which no migration held a path. Its text stays as the record.
 **What follows:** `tier-pick.ts` (`quiet`), `year-credit.ts` (`yearTierFor`, `keptByAYear`),
 `billed-tier.ts`, `pace.ts`, `credit-notice.ts` and `year-offer.ts`; the Billing page, *Start*,
 the plan picker and the year's question, in both languages; the pricing page, in both languages;
-`docs/ending-the-alpha.md`. Not changed: the comment on the table `tier_pick` in the database,
-which says that a month bills at least the pick. It is a comment, and it goes with the next
-migration that touches billing.
+terms §8, in both languages, since 2026-12-30; `docs/ending-the-alpha.md`. Not changed: the
+comment on the table `tier_pick` in the database, which says that a month bills at least the pick.
+It is a comment, and it goes with the next migration that touches billing.
 
 ## Amendment log
 
@@ -1069,9 +1082,10 @@ migration that touches billing.
   *Amendment 2026-12-29 — one unit for a size: 1,024 MB is 1 GB*.
 - **2026-12-29, a chosen plan** — A plan somebody picked rests in a month in which no migration
   runs, as what was copied does, and counts again with the next one (owner: *"a chosen plan, when
-  for a year. continues during that period."*). A year paid ahead for it keeps it billing. Record:
-  *Amendment 2026-12-29, a chosen plan — it rests in a month in which nothing runs, unless it is
-  for a year*.
+  for a year. continues during that period."*). A year paid ahead for it keeps it billing. Weighed
+  again on 2026-12-30 against the room kept for somebody who does not use it, and kept; terms §8
+  say the year's rule since. Record: *Amendment 2026-12-29, a chosen plan — it rests in a month in
+  which nothing runs, unless it is for a year*.
 
 The full record, word for word as it read before this consolidation:
 [history/0014-cost-recovery-billing.md](./history/0014-cost-recovery-billing.md).

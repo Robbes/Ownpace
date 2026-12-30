@@ -642,21 +642,38 @@
   wachtwoord vraagt". The rule is the same rule. §1's "a progress link" stays: a link sent
   before is still that. The list's line for that day says so; ACCEPTED_WORDS re-pins both
   files under 1.0. The first comment of privacy.md has the owner's second answer.
+
+  Still 1.0, edited in place on 2026-12-30, on the owner's word that day (workplan 0189 T21;
+  ADR-0014, Amendment 2026-12-29, a chosen plan). A plan somebody picks by the month costs
+  nothing in a month in which no migration runs. One picked for a year paid ahead goes on for
+  its twelve months, a migration or none, until they lower it. §8 said that a month pays for the
+  plan it used and that a month on Free pays nothing, and did not name that year. The owner had
+  it explained, asked which rules do right by the room that is kept for somebody who does not
+  use it, and was shown a sentence for §8 in Dutch. The first answer: "Ja, laat de regels staan
+  en voeg de zin toe". Told that a plan can be lowered during the year too, and asked about four
+  words for that, the second: "Ja, voeg "tot u het verlaagt" toe. Blijf op versie 1.0 van
+  voorwaarden en dergelijke. De wijzigingen hoeven nu nog niet vermeld te worden. Die is
+  waarschijnlijk de laatste keer dat dit kan/ we dit zo doen."
+  So §8 gains "If you chose a higher plan yourself for that year, that plan applies in every
+  month of the year, also in a month in which no migration runs, until you lower it." The Dutch
+  is the sentence the owner read. The Last updated line moved to 2026-12-30, in both languages.
+  ACCEPTED_WORDS re-pins both files under 1.0. By the owner's own words this is probably the
+  last change made like this: ask about the number before the next. For the lawyer: it is about
+  the same credit as question 27.
+
+  Still 1.0, edited in place on 2026-12-30 once more, on the owner's word that day (workplan
+  0189 T18, small finding o): "Haal ook het noemen van de oudere wijzigingen weg, zodat die er
+  alleen bij komen bij versie wijzigingen." So the list of what changed since the launch, which
+  stood under the Last updated line since 2026-12-29, is out of all three texts, in both
+  languages, and no section changed. What changed is said on the page again when the number
+  does, one line for each number. The first comment of privacy.md has what holds that.
 -->
 
 # Terms of service
 
 **Applies to:** the Ownpace **managed service** at `ownpace.eu`.
 **Version:** 1.0
-**Last updated:** 2026-12-29
-
-**What changed since the Alpha opened on 2026-12-22.** The version is still 1.0.
-
-- **2026-12-24.** §11 says that you can also close your account yourself, in the app on the
-  *Team* page.
-- **2026-12-28.** §5, §6, §7 and §8 say *plan* where they used another word for the same thing.
-  No sentence says another thing than it did.
-- **2026-12-29.** §5 says *a link* where it said *grant link*. This list is new.
+**Last updated:** 2026-12-30
 
 > **These terms do not govern the software.** Ownpace is open source under the Apache
 > License 2.0, and running it yourself is governed by that licence, not by these terms. These
@@ -808,7 +825,9 @@ registered, carried out by our payment provider Mollie. If the month
 moves up to a higher plan, the difference for that month is invoiced when it does. On Free
 nothing is billed, so there is nothing to register. If you choose to **pay a year ahead**, it is
 billed at its start, at six months' price, and it is credit: each month of the year pays half
-the monthly price of the plan it used, and a month on Free pays nothing.
+the monthly price of the plan it used, and a month on Free pays nothing. If you chose a higher
+plan yourself for that year, that plan applies in every month of the year, also in a month in
+which no migration runs, until you lower it.
 
 **You can cancel a monthly subscription at any time**, effective at the end of the current
 month. There is no minimum term, no notice period and no cancellation fee.

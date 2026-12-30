@@ -8,7 +8,7 @@
  *    it began and every pick made during it: a raise counts at once, a lower
  *    pick from the next month, and Free is no floor;
  *  - in a month in which none runs a pick rests, but for a year paid ahead
- *    for it (the owner, 2026-12-29);
+ *    for it (the owner, 2026-12-29), which section 8 of the terms says too;
  *  - offered: every tier above the one this month bills, and the tier picked
  *    now while a lower pick waits; lower: every tier below the pick standing
  *    for the next month;
@@ -22,6 +22,9 @@
  * transaction. The names are invented.
  */
 
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { pgliteDriver, runMigrations, withTenant } from '@openmig/ledger';
@@ -45,6 +48,7 @@ import {
   type TierPickRow,
 } from './tier-pick.ts';
 
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const tier = (id: string): ManagedTier => MANAGED_TIERS.find((t) => t.id === id)!;
 const ids = (tiers: readonly ManagedTier[] | readonly { id: string }[]) => tiers.map((t) => t.id);
 const at = (iso: string) => new Date(iso);
@@ -145,6 +149,27 @@ describe('a pick in a month in which no migration runs', () => {
     const dropped = [...standing, pick('free', '2026-10-25T09:00:00Z')];
     expect(pickedFloorOf(dropped, NOV_20, tier('medium')).quiet).toBeNull();
     expect(pickedFloorOf([], NOV_20, tier('medium')).quiet).toBeNull();
+  });
+
+  // The owner, 2026-12-30: *"Ja, laat de regels staan en voeg de zin toe"*, and *"Ja, voeg 'tot u het
+  // verlaagt' toe"*. Section 8 said that a month on Free pays nothing, and left out the month that a
+  // year keeps. Its last words are the case above: a pick that is lowered or dropped is no floor.
+  it.each([
+    [
+      'terms.md',
+      'If you chose a higher plan yourself for that year, that plan applies in every month of the year, ' +
+        'also in a month in which no migration runs, until you lower it.',
+    ],
+    [
+      'terms.nl.md',
+      'Hebt u voor dat jaar zelf een hoger pakket gekozen, dan geldt dat pakket in elke maand van het jaar, ' +
+        'ook in een maand waarin geen migratie loopt, tot u het verlaagt.',
+    ],
+  ])('continues for its year in the terms too: %s, section 8', (file, sentence) => {
+    const text = readFileSync(join(repoRoot, 'site/legal', file), 'utf8');
+    const section = text.slice(text.indexOf('\n## 8. '), text.indexOf('\n## 9. ')).replace(/\s+/g, ' ');
+    expect(section.length, `${file} has no section 8`).toBeGreaterThan(200);
+    expect(section).toContain(sentence);
   });
 
   it('says which of the two counts for a month as it was measured', () => {

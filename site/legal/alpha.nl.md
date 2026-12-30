@@ -26,7 +26,10 @@
      §9 and §10 say *een link* where they said *toegangslink*, and §8 says to
      send somebody who wants to follow a migration *de link van degene voor
      wie de migratie is*, where it said *de voortgangslink van die migratie*
-     (workplan 0176 T10); alpha.md's briefing has the owner's words.
+     (workplan 0176 T10); alpha.md's briefing has the owner's words. Edited in
+     place again on 2026-12-30, still 1.0: the list under the *Laatst bijgewerkt*
+     line is out (workplan 0189 T18, small finding o); alpha.md's briefing has the
+     owner's words.
      The briefing for the reviewing lawyer,
      including which language governs and which answer changed which section,
      is the comment at the top of alpha.md — it applies to both files.
@@ -38,14 +41,7 @@
 
 **Gelden voor:** de Alpha van de **beheerde Ownpace-dienst** op `ownpace.eu`.
 **Versie:** 1.0
-**Laatst bijgewerkt:** 2026-12-29
-
-**Wat er is gewijzigd sinds het begin van de Alpha op 2026-12-22.** De versie is nog steeds 1.0.
-
-- **2026-12-24.** §10 zegt dat u uw account ook zelf kunt sluiten, in de app op de pagina
-  *Team*.
-- **2026-12-29.** §9 en §10 zeggen *een link* waar *toegangslink* stond. §8 zegt welke link u
-  stuurt aan iemand die een migratie wil volgen. Deze lijst is nieuw.
+**Laatst bijgewerkt:** 2026-12-30
 
 ---
 
