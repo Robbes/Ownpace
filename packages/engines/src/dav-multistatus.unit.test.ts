@@ -102,6 +102,22 @@ describe('href handling', () => {
     const base = 'https://cloud.example.com/remote.php/dav/files/alice';
     expect(hrefRelativeTo('/remote.php/dav/files/bob/secret.txt', base)).toBeUndefined();
   });
+
+  // Our own side was not decoded, so an endpoint with anything escaped in it held
+  // nothing, and the check called every file in it missing (2026-12-30).
+  it.each([
+    ['a mail address', 'alice@example.com', '/files/alice%40example.com'],
+    ['a space', 'Alice Smith', '/files/Alice%20Smith'],
+    ['an accent, escaped in capitals', 'Financiën', '/files/Financi%C3%ABn'],
+    ['an accent, escaped in small letters', 'Financiën', '/files/Financi%c3%abn'],
+    ["an apostrophe, which we leave and Nextcloud escapes", "O'Brien", '/files/O%27Brien'],
+  ])('finds what is in an endpoint with %s in it', (_what, name, theirs) => {
+    const base = `https://cloud.example.com/files/${encodeURIComponent(name)}/`;
+    expect(hrefRelativeTo(`${theirs}/Mijn%20map/a.txt`, base)).toBe('Mijn map/a.txt');
+    expect(hrefRelativeTo(`${theirs}/`, base)).toBe('');
+    expect(hrefRelativeTo(`https://cloud.example.com${theirs}/Mijn%20map/a%23b.txt`, base)).toBe('Mijn map/a#b.txt');
+    expect(hrefRelativeTo(`${theirs}x/a.txt`, base)).toBeUndefined();
+  });
 });
 
 describe('unescapeXml', () => {
