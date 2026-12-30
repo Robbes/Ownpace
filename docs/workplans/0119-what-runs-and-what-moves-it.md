@@ -4,13 +4,14 @@
 
 ## Status — 2026-12-30 (update this block at the end of every session)
 
-**2026-12-30: minimatch 11.0.28, past a new advisory, before a gate could stop on it.** At 02:07
+**2026-12-30: minimatch 11.0.28, past a new advisory, the night it came.** At 02:07
 UTC Dependabot started a security update: minimatch from 11.0.0 to below 11.0.25. The tree had
 11.0.10. It stopped by itself, because pnpm took 11.0.31 for it, which was half a day old,
-where Dependabot had asked for 11.0.28. The registry's own audit did not name the advisory yet. The
-day it does, a high one fails every pull request, and the release's own scan. So the override in
-`pnpm-workspace.yaml` moves past the fix, and the lockfile takes 11.0.28, the newest release past
-the three-day floor (published 2026-12-27 at 01:10 UTC).
+where Dependabot had asked for 11.0.28. It is a moderate one (Dependabot's alert #25), so it fails
+no gate, and the registry's own audit does not name it yet. But nothing would have moved it by
+itself. So the override in `pnpm-workspace.yaml` moves past the fix, and the lockfile takes 11.0.28,
+the newest release past the three-day floor (published 2026-12-27 at 01:10 UTC). The exemption that
+let 11.0.10 in before its three days went with that version.
 
 - **Only a developer tool.** ESLint and typescript-eslint take it, and nothing that ships does.
   testcontainers 12 no longer brings the archiver that did.
