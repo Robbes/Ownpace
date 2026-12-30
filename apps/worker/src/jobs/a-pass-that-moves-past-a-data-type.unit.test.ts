@@ -115,7 +115,7 @@ describe('a data type its owner stopped (0128 T4, slice 3a)', () => {
 
 describe('the pass', () => {
   const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'run-delta-sync.ts'), 'utf8');
-  const loop = src.slice(src.indexOf('for (const domain of domains) {'));
+  const loop = src.slice(src.indexOf('for (const domain of turnsOf(domains, startsOver)) {'));
 
   it('asks before every data type, and moves on past one that no longer runs', () => {
     expect(loop).toContain('await passStepBefore(pool, tenantId, mappingId, domain)');

@@ -186,7 +186,7 @@ function code(text: string): string {
 
 describe('the runner hands every data type the question', () => {
   const src = code(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'run-delta-sync.ts'), 'utf8'));
-  const loop = src.slice(src.indexOf('for (const domain of domains) {'));
+  const loop = src.slice(src.indexOf('for (const domain of turnsOf(domains, startsOver)) {'));
 
   it('builds it per data type, beside the deadline, from the same answer as the between-types read', () => {
     expect(loop).toMatch(

@@ -37,6 +37,7 @@ import {
   type PassSkip,
 } from './stopping-a-pass.ts';
 import { leavesAReference, planeErrorFor, planeErrorForEach, type RecordedFailure } from './what-a-run-leaves.ts';
+import { signInWasReplaced, storedSignIns, turnsOf, type StoredSignIns } from './a-sign-in-replaced-meanwhile.ts';
 import type { RunContext } from './run-context.ts';
 import { announceFirstCopy } from './the-first-copy-email.ts';
 import { sayItNeedsYou, type WhyItFailed } from './the-needs-you-email.ts';
@@ -443,6 +444,43 @@ export const runDeltaSyncRun = leavesAReference(
       }
     };
 
+    /** The data types that start over with a sign-in that was stored while they ran: once each. */
+    const startsOver = new Set<(typeof domains)[number]>();
+
+    /**
+     * REFUSED ON A SIGN-IN THAT WAS REPLACED WHILE IT RAN? (2026-12-30,
+     * `a-sign-in-replaced-meanwhile.ts`.) Then this data type has its turn
+     * again, once, in this pass, and the run log says why. Asked of a data type
+     * whose sign-in was refused, and of no other failure.
+     *
+     * A question that cannot be asked is answered no, and the refusal is said as
+     * it always was: it must never be lost to a fault of ours.
+     */
+    const hasANewSignIn = async (
+      domain: (typeof domains)[number],
+      beganWith: StoredSignIns | undefined,
+      side: ReturnType<typeof failureSideOf>,
+    ): Promise<boolean> => {
+      if (beganWith === undefined || startsOver.has(domain)) return false;
+      try {
+        if (!signInWasReplaced(beganWith, await storedSignIns(pool, tenantId, mappingId), side)) return false;
+        startsOver.add(domain);
+        const line =
+          `${domain}: the sign-in this pass was using was replaced while it ran, and is no longer let in, so ` +
+          'this data type starts over with the new one — nothing failed';
+        log.info(`[delta-sync] ${line}`);
+        await withTenant(pool, tenantId, async (db) => {
+          await new RunStore(db).logEvent(tenantId, runId, 'info', line, { domain });
+        });
+      } catch (err) {
+        log.error(
+          `[delta-sync] ${domain}: could not ask, or not note, whether its sign-in was replaced:`,
+          loggableWords(err),
+        );
+      }
+      return startsOver.has(domain);
+    };
+
     /**
      * Seconds per domain for THIS run, closed over by the domain loop and
      * handed to `finishRun` below.
@@ -593,7 +631,7 @@ export const runDeltaSyncRun = leavesAReference(
           );
         }
       };
-      for (const domain of domains) {
+      for (const domain of turnsOf(domains, startsOver)) {
         // THE MAPPING MAY HAVE BEEN PAUSED SINCE THIS RUN WAS ENQUEUED.
         //
         // The tick never enqueues a paused mapping, but a run already in the
@@ -667,6 +705,9 @@ export const runDeltaSyncRun = leavesAReference(
 
         log.info(`Running delta sync for domain: ${domain}`);
 
+        // What is stored of the two sign-ins as this data type begins, asked
+        // again if it is refused on one.
+        let beganWith: StoredSignIns | undefined;
         try {
           // EVERY domain opens and closes its own migration_status row, email
           // included. That row is what the mapping list's "last sync" column
@@ -754,6 +795,10 @@ export const runDeltaSyncRun = leavesAReference(
             firstCopyOwed = ran.firstCopyOwed;
             return ran.result;
           };
+
+          // Before the builders read them: a sign-in stored in between is then
+          // one more try, and never one that is missed.
+          beganWith = await storedSignIns(pool, tenantId, mappingId);
 
           // Build + run + close the deps per domain, on this job's pool (0138
           // T1 part 2). Literal domain args pick the right overload.
@@ -1382,6 +1427,11 @@ export const runDeltaSyncRun = leavesAReference(
             // it (0182 T10): the same one `markFailed` stores below.
             stated: categoryOfWhatThrew(error),
           });
+          // Not a failure where only the sign-in it was using is refused: it has
+          // its turn again with the one stored now, and nobody is told of anything.
+          if (failed.category === 'auth_expired' && (await hasANewSignIn(domain, beganWith, failureSideOf(error)))) {
+            continue;
+          }
           log.error(`Domain ${domain} sync failed [ref ${failed.reference}]:`, loggableWords(error));
           // What the run log and the status row keep (0182 T10; the owner's
           // "3 and 4: yes", 2026-12-02): for a fault of ours, our sentence
