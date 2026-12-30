@@ -4,6 +4,22 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **A migration on *Automatic* now does look less often once everything is copied** (0157 T7). The
+  schedule says: hourly for 14 days, then every 6 hours, and once a day from day 30. It stayed
+  hourly for good. The days were counted from the last pass that got through instead of from the
+  first copy, so every hour the count began again, and the mail that says it never went. The moment
+  a first copy finished is kept now, and the days count from it. For a migration that already ran
+  they count from the day of this update.
+- **Keep it, or finish it?** (0189 T21). Terms §8 promise that nobody pays for inattention: *"we ask
+  you periodically whether you want to keep this migration or finish it; you answer in one click"*.
+  Nothing asked, until now. Where nothing is left to do in a migration that still holds its place,
+  its own page, its person's page and *Needs you* ask, and a mail of its own does: the first time 30
+  days after everything was copied, or after it was paused, then once a month. *Keep* is one click
+  and gives three months of quiet. It says beside the button what it does: nothing changes, and
+  where the month costs something, you confirm that the migration counts for your plan. *Finish*
+  opens the page that takes you through it, and says first what has to come before it. Without an
+  answer nothing changes. Everybody is asked, on Free and during the Alpha too. The first question
+  can come 30 days after this update.
 - **The nightly gate presses *Report a problem*** (0130). At a migration whose sign-in just ended, the
   owner reports it from that page, through the web app's own server and with a picture as large as the
   form takes. The gate then reads the mail that reached support: their words, every fact the form showed

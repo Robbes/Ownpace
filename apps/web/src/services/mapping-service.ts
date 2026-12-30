@@ -1382,6 +1382,18 @@ export const mappingApi = {
   },
 
   /**
+   * *Keep* (terms §8; workplan 0189 T21): the one-click answer to the question
+   * whether to keep a migration in which nothing is left to do, or finish it.
+   * `askedAgainFrom` is the day it is asked again, or null where the server
+   * knows none: something is left to do again, so nobody asks.
+   */
+  keep: async (mappingId: string): Promise<{ askedAgainFrom: string | null }> => {
+    const response = await apiClient.post(`/migrations/${mappingId}/kept`);
+    const from = (response.data as { askedAgainFrom?: unknown } | undefined)?.askedAgainFrom;
+    return { askedAgainFrom: typeof from === 'string' ? from : null };
+  },
+
+  /**
    * RENAME A MIGRATION (0153 open question 5, item 4: *Rename* on the
    * migration page, the owner's choice of 2026-10-04).
    *

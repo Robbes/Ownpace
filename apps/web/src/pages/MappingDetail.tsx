@@ -28,6 +28,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pause } from 'lucide-react';
 import { isSelfHost } from '../services/edition.ts';
 import { MigrationAddresses } from '../components/MigrationAddresses.tsx';
+import { KeepOrFinish } from '../components/KeepOrFinish.tsx';
 
 // The strip's refresh rule, shared with a person's lines (0154 T1 (b)).
 export { progressRefetchInterval, PROGRESS_POLL_ACTIVE_MS, PROGRESS_POLL_IDLE_MS } from '../services/progress-poll.ts';
@@ -530,6 +531,15 @@ const MappingDetail: React.FC = () => {
       {detail.data?.status === 'active' && (
         <Hint text={t('mappings.action.pause.hint')} why={t('mappings.action.pause.why')} />
       )}
+      {/* NOTHING IS LEFT TO DO: keep it, or finish it? (terms §8; workplan
+          0189 T21.) Above what the page says about the migration, since the
+          mail that asks this opens here. */}
+      <KeepOrFinish
+        className="mt-3"
+        mappingId={id}
+        name={detail.data?.name ?? id}
+        question={attentionQuery.data?.mappings.find((a) => a.mappingId === id)?.keepOrFinish}
+      />
       {/* THE MILESTONE (0170 §7.3): the last 90 days first, then the rest. */}
       {windowLine && (
         <p className="mt-1 text-sm text-gray-700" data-window-line>

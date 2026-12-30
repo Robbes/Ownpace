@@ -55,7 +55,12 @@ const PLACES: Record<string, { spots: number; reason: string }> = {
   },
   'apps/worker/src/jobs/managed-sync-tick.ts': {
     spots: 1,
-    reason: 'ACTIVE_MAPPINGS_SQL puts in constant fragments only (FIRST_COPY_UNFINISHED, CUTOVER_STILL_COPIES_WHERE, A_PATH_KEPT_AFTER_A_CUTOVER_WHERE).',
+    reason:
+      'ACTIVE_MAPPINGS_SQL puts in constant fragments only (FIRST_COPY_FINISHED_AT, FIRST_COPY_UNFINISHED, CUTOVER_STILL_COPIES_WHERE, A_PATH_KEPT_AFTER_A_CUTOVER_WHERE).',
+  },
+  'apps/worker/src/jobs/the-slower-cadence-email.ts': {
+    spots: 1,
+    reason: 'sql.raw of the constant FIRST_COPY_FINISHED_AT, the moment the tick counts from too.',
   },
   'packages/ledger/src/cutover-grace.ts': {
     spots: 1,
@@ -77,6 +82,10 @@ const PLACES: Record<string, { spots: number; reason: string }> = {
   'packages/managed/src/gift-store.ts': {
     spots: 1,
     reason: 'SET LOCAL ROLE, the role name through assertRoleName.',
+  },
+  'packages/managed/src/keep-or-finish.ts': {
+    spots: 2,
+    reason: 'sql.raw of two constants, FIRST_COPY_FINISHED_AT and AN_OPEN_ORGANISATION_WHERE. Every value of the question is a parameter.',
   },
   'packages/managed/src/links-a-removed-member-made.ts': {
     spots: 3,

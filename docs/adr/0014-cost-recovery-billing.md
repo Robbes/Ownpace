@@ -1,9 +1,8 @@
 # ADR-0014: Cost-recovery billing for the managed edition
 
-- **Status:** Accepted 2026-06-20; amended fifteen times and retitled once (latest 2026-12-29,
-  twice: a GB became 1,024 MB for the plans, as it was for every size on a screen, and a plan
-  somebody picked rests in a month in which nothing runs, unless it is for a year);
-  consolidated 2026-10-03 (ADR-0051)
+- **Status:** Accepted 2026-06-20; amended sixteen times and retitled once (latest 2026-12-30:
+  how the two commitments of terms §8 are kept, a question now and then and a confirmation every
+  twelve months); consolidated 2026-10-03 (ADR-0051)
 - **Date:** 2026-06-20; consolidated 2026-10-03
 - **Deciders:** owner
 - **Relates to:** [ADR-0029](./0029-public-site-is-server-rendered-and-legible.md) (the public
@@ -280,7 +279,8 @@ announced before it happens, and ended when the last path ends.
 - **We do not take money from inattention.** A path billing with nothing to show gets a periodic,
   one-click *"keep it or finish it"* in the existing summary mail, and **billing never runs past
   12 months without an explicit re-confirmation.** A product promising "it ends when you say"
-  cannot fund itself on people forgetting.
+  cannot fund itself on people forgetting. **Amended 2026-12-30** (*Amendment 2026-12-30*, below):
+  the question has a mail of its own, and the twelve months say what stops.
 - **There is no separate backup product or price.** A path kept copying after cutover is the
   continuous lane, and a copy to a third destination is a new path with its own initial copy;
   both are billed as paths, by the same slot rule.
@@ -938,9 +938,9 @@ divisor now hold that neither reader of the meter keeps one of its own; `operato
 where `15TB` is 15,360 GB and a part of a TB is the nearest whole GB; the invoice's line
 (`month-invoice-words.ts`), whose words the mail that confirms an order and the run's log use
 too; the app's one rule for writing a plan's size (`plan-size.ts`); a destination's sentence
-for a file over its limit (`cirrux-drive-target.ts`). Not changed: the
-comment on the table `ceiling_override` in the database still says *decimal GB*. It is a
-comment, and it goes with the next migration that touches billing.
+for a file over its limit (`cirrux-drive-target.ts`). The
+comment on the table `ceiling_override` in the database said *decimal GB* until managed 0083
+(2026-12-30).
 
 ## Amendment 2026-12-29, a chosen plan — it rests in a month in which nothing runs, unless it is for a year
 
@@ -987,9 +987,52 @@ month in which no migration held a path. Its text stays as the record.
 **What follows:** `tier-pick.ts` (`quiet`), `year-credit.ts` (`yearTierFor`, `keptByAYear`),
 `billed-tier.ts`, `pace.ts`, `credit-notice.ts` and `year-offer.ts`; the Billing page, *Start*,
 the plan picker and the year's question, in both languages; the pricing page, in both languages;
-terms §8, in both languages, since 2026-12-30; `docs/ending-the-alpha.md`. Not changed: the
-comment on the table `tier_pick` in the database, which says that a month bills at least the pick.
-It is a comment, and it goes with the next migration that touches billing.
+terms §8, in both languages, since 2026-12-30; `docs/ending-the-alpha.md`. The
+comment on the table `tier_pick` in the database said that a month bills at least the pick until
+managed 0083 (2026-12-30).
+
+## Amendment 2026-12-30 — how the two commitments of terms §8 are kept
+
+*What it will not do* promised two things that nothing did: a question now and then, *"keep it or
+finish it"*, where a path bills with nothing to show, and no billing past twelve months without a
+confirmation. Terms §8 promise both. The review of the screens found no screen, mail or record of
+either (workplan 0189, F30). The owner on 2026-12-30: *"Ja, bouw de twee beloften uit paragraaf
+8"*. Four things were asked, each with one advice, and the owner took all four.
+
+**The question.**
+
+- **When.** The first time 30 days after nothing was left to do, then every month until there is an
+  answer. *Keep* gives three months of quiet, and so does *Keep copying* after a switch, which
+  answers the same question.
+- **Who.** Everybody, on Free and during the Alpha too. There it is about being done, and no plan
+  is named.
+- **On what.** A migration that holds a place while nothing is left to do in it: everything is
+  copied, its owner chose *Keep copying*, or it is paused. A paused one most of all, since it
+  copies nothing and it counts. Not one that stopped until somebody acts: something is left to do
+  there, and it is said elsewhere.
+- **Where.** In the app, where one click answers it, and by a mail of its own. This decision said
+  *in the existing summary mail*. An organisation may have the summary weekly or not at all, and
+  what the terms promise cannot hang on that.
+- **Without an answer nothing changes**, and it is asked again.
+
+**The confirmation.**
+
+- **After twelve months without one the copying stops**, and the migration counts no more for the
+  plan. What was copied stays. A mail says so a month before, a week before and on the day, and one
+  press goes on.
+- **Every deliberate choice of the last twelve months is one:** starting the migration, *Keep*,
+  *Keep copying*, ordering a plan, and paying a year ahead, for that year's own twelve months. So
+  *Keep* says, beside the button, that it confirms that the migration counts for the plan.
+- **Nothing stops on Free**, where there is no bill.
+
+**What it replaces.** In *What it will not do*, *"in the existing summary mail"*. Its text stays as
+the record.
+
+**What follows.** The question is built: its rule and its two records on the audit log
+(`packages/managed/src/keep-or-finish.ts`), the mail (`keep_or_finish`, sent by
+`managed-cadence-email`), the answer (`POST /api/migrations/{mappingId}/kept`), and the card on the
+migration's page, on its person's and under *Needs you*. The confirmation is decided, and is built
+next (workplan 0189 T21).
 
 ## Amendment log
 
@@ -1086,6 +1129,12 @@ It is a comment, and it goes with the next migration that touches billing.
   again on 2026-12-30 against the room kept for somebody who does not use it, and kept; terms §8
   say the year's rule since. Record: *Amendment 2026-12-29, a chosen plan — it rests in a month in
   which nothing runs, unless it is for a year*.
+- **2026-12-30** — How the two commitments of terms §8 are kept (owner: *"Ja, bouw de twee
+  beloften uit paragraaf 8"*, and four answers): *keep it, or finish it?* is asked 30 days after
+  nothing was left to do, then monthly, of everybody, in the app and by a mail of its own; *Keep*
+  gives three months. After twelve months without a deliberate choice the copying stops and the
+  migration counts no more, except on Free. The question is built. Record: *Amendment 2026-12-30 —
+  how the two commitments of terms §8 are kept*.
 
 The full record, word for word as it read before this consolidation:
 [history/0014-cost-recovery-billing.md](./history/0014-cost-recovery-billing.md).

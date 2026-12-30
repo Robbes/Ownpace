@@ -4354,6 +4354,52 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /api/migrations/{mappingId}/kept:
+    parameters:
+      - $ref: '#/components/parameters/MappingId'
+    post:
+      tags: [Migrations]
+      summary: Keep a migration in which nothing is left to do
+      description: |
+        *Keep*, one of the two answers to the question whether to keep this
+        migration or finish it (terms §8; workplan 0189 T21). The question
+        stands on a migration that holds a place in the plan while nothing is
+        left to do in it: `keepOrFinish` on `GET /api/attention` says on which,
+        why and since when. The other answer has no route of its own: a
+        migration is finished step by step (`…/finish`).
+
+        It writes one line on the organisation's audit log, `migration_kept`,
+        under who pressed it, and changes nothing about the migration. The
+        question comes back three months later, on the calendar. Where no
+        question stands, answered already or with something left to do, nothing
+        is written and `kept` is false.
+
+        An owner's or an admin's: in a month that costs something the answer
+        also confirms that the migration counts for the plan. Managed only.
+      responses:
+        '200':
+          description: Kept, or no question stood.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, kept, askedAgainFrom]
+                properties:
+                  id: { type: string, format: uuid }
+                  kept:
+                    type: boolean
+                    description: Whether this press was recorded as the answer.
+                  askedAgainFrom:
+                    type: [string, 'null']
+                    format: date-time
+                    description: |
+                      From when it is asked again; null when nothing says so,
+                      because something is left to do in it.
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /api/migrations/{mappingId}/address-changes/apply:
     parameters:
       - $ref: '#/components/parameters/MappingId'
@@ -7565,6 +7611,17 @@ paths:
         network that did not reach or a fault of the service, which clear
         without anybody. Such a migration has nothing in any queue, and is one
         thing that waits. Its own page says why. Absent when none.
+
+        `keepOrFinish` is there when nothing is left to do in a migration that
+        still holds its place, and its owner is asked whether to keep it or
+        finish it (terms §8; workplan 0189 T21). `why` is `copied`,
+        `recent_copied` (the last 90 days only), `kept_copying` (*Keep copying*
+        after the switch) or `paused`; `since` is that moment; `plan` is the id
+        of the plan the month bills, absent where it costs nothing, as on Free
+        and during the Alpha. A migration is listed for it alone. The summary by
+        email leaves it out: the question has a mail of its own. It is answered
+        with `POST /api/migrations/{mappingId}/kept`, or by finishing. Managed
+        only.
 
         `sharingListEmpty` is there, and `true`, when the sharing checklist of a
         migration that is not finished has no row at all, settled ones included

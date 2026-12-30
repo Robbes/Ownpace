@@ -60,7 +60,8 @@ CREATE INDEX idx_migration_status_state ON migration_status(state);
 | `bytes_transferred` | BIGINT | Total bytes transferred |
 | `started_at` | TIMESTAMPTZ | When sync started |
 | `updated_at` | TIMESTAMPTZ | Last update timestamp |
-| `completed_at` | TIMESTAMPTZ | When sync completed (nullable) |
+| `completed_at` | TIMESTAMPTZ | When a pass last completed (nullable): every completed pass writes it |
+| `first_completed_at` | TIMESTAMPTZ | When one first did (nullable): the first copy's end, which no later pass moves (ledger 0081, 2026-12-30) |
 | `last_error` | TEXT | Last error message (nullable) |
 
 ### Indexes
