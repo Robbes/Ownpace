@@ -12,6 +12,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocaleProvider } from '../i18n/index.tsx';
+import { WHY_NOT_COPIED } from '@openmig/shared';
 import type { ReadReport } from '../services/report-service.ts';
 
 const { fetchReportMock, fetchVerifyReportMock, edition } = vi.hoisted(() => ({
@@ -189,6 +190,76 @@ describe('a migration’s report, as a page', () => {
     for (const name of ['See which, and why', 'Deletions', 'Failures']) {
       expect(screen.getByRole('link', { name }).className.split(' '), name).toContain('underline');
     }
+  });
+
+  // The mail of a finished migration says that the report names what was not
+  // copied, and why. It counted an item somebody left behind, and named none
+  // (2026-12-30).
+  describe('what was not copied', () => {
+    const NOT_COPIED: NonNullable<ReadReport['notCopied']> = [
+      {
+        domain: 'file',
+        category: 'too_large',
+        why: WHY_NOT_COPIED.too_large,
+        count: 1_202,
+        items: [{ name: 'trip.mp4', place: 'Videos/2019' }, { place: 'Videos/2020' }],
+      },
+      { domain: 'file', category: 'unknown', why: WHY_NOT_COPIED.unknown, count: 1, items: [{ name: 'odd.bin', words: 'PUT failed with status 418' }] },
+    ];
+    const withThem = (notCopied: ReadReport['notCopied']) =>
+      fetchReportMock.mockResolvedValue({ report: { ...REPORT, notCopied }, markdown: '# report' });
+    const under = (why: string) => within(document.querySelector(`[data-why="${why}"]`) as HTMLElement);
+
+    it('names each item with its folder, under the reason, and says where the rest are', async () => {
+      withThem(NOT_COPIED);
+      renderAt();
+      expect(await screen.findByRole('heading', { level: 3, name: 'What was not copied' })).toBeInTheDocument();
+      const large = under('too_large');
+      expect(large.getByText('Too large to copy in one go (1,202)')).toBeInTheDocument();
+      expect(large.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['trip.mp4Videos/2019', 'Videos/2020']);
+      expect(large.getByText(/And 1,200 more\./)).toBeInTheDocument();
+      expect(large.getByRole('link', { name: 'What is confirmed, item by item' })).toHaveAttribute('href', '/mappings/m1/confirmed');
+      // What was recorded, only where the reason is not known.
+      expect(under('unknown').getByText('PUT failed with status 418')).toBeInTheDocument();
+      expect(under('unknown').queryByRole('link')).toBeNull();
+    });
+
+    it('in Dutch, in the report’s own words', async () => {
+      window.localStorage.setItem('ownpace.locale', 'nl');
+      withThem(NOT_COPIED);
+      renderAt();
+      expect(await screen.findByRole('heading', { level: 3, name: 'Wat niet is meegekomen' })).toBeInTheDocument();
+      expect(under('too_large').getByText('Te groot om in één keer te kopiëren (1.202)')).toBeInTheDocument();
+      expect(under('too_large').getByText(/En nog 1\.200\./)).toBeInTheDocument();
+      expect(under('unknown').getByText('Wij weten niet wat hier misging (1)')).toBeInTheDocument();
+    });
+
+    it('goes on paper with the rest of the report', async () => {
+      withThem(NOT_COPIED);
+      renderAt();
+      const section = (await screen.findByRole('heading', { name: 'What was not copied' })).closest('section')!;
+      expect(section.closest('[data-not-on-paper]')).toBeNull();
+      expect(section.querySelector('[data-not-on-paper], details')).toBeNull();
+    });
+
+    it('says why, and that the names are not shown, of an account the person connected', async () => {
+      withThem([{ domain: 'file', category: 'too_large', why: WHY_NOT_COPIED.too_large, count: 3, items: [], namesWithheld: true }]);
+      renderAt();
+      expect(await screen.findByText('Too large to copy in one go (3)')).toBeInTheDocument();
+      expect(under('too_large').getByText(/Which ones is not shown here\. The person connected this account themselves, and the names can show what is in it\./)).toBeInTheDocument();
+      expect(under('too_large').queryByText(/more/)).toBeNull();
+      expect(under('too_large').queryByRole('listitem')).toBeNull();
+    });
+
+    it('has no such section where everything came, or from a server that names nothing', async () => {
+      for (const none of [undefined, []]) {
+        withThem(none);
+        const { unmount } = renderAt();
+        await screen.findByRole('heading', { name: 'What arrived' });
+        expect(screen.queryByText('What was not copied')).toBeNull();
+        unmount();
+      }
+    });
   });
 
   it('lists what waits on a decision, each opening its own queue', async () => {

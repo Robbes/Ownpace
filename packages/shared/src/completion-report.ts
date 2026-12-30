@@ -26,8 +26,10 @@ import {
   type OutlivingAccess,
 } from './standing-grants.ts';
 import type { DomainStatusReport } from './operating-contract.ts';
+import type { FailureCategory } from './failure-category.ts';
+import type { Bilingual } from './link-holder-refusals.ts';
 import { WINDOWED_DOMAINS, type WindowedDomain } from './recent-window.ts';
-import type { AddressChangeWaitsFor, ItemDeletion, ItemFailure, ItemMove } from './ports.ts';
+import type { AddressChangeWaitsFor, ItemDeletion, ItemFailure, ItemMove, NotCopied, NotCopiedStatus } from './ports.ts';
 
 /** One domain's line in the report. */
 export interface CompletionDomainLine {
@@ -54,6 +56,68 @@ export interface CompletionDomainLine {
    * (2026-12-23). Absent where nothing was.
    */
   readonly itemsLeftBehind?: number;
+}
+
+/**
+ * WHY AN ITEM IS NOT IN THE NEW ACCOUNT, in a few words and in both languages
+ * (2026-12-30): what the report says over the items it names.
+ *
+ * The app has a sentence for each of these already, and every one of those
+ * says what to do next: *try again*, *make room there*. In a report on what
+ * was decided nothing is left to press, so this says what happened, in those
+ * sentences' own words, and stops.
+ * Exhaustive by type: a category added later cannot reach a report unsaid.
+ */
+export const WHY_NOT_COPIED: Readonly<Record<FailureCategory, Bilingual>> = {
+  auth_expired: { en: 'The connection to an account had expired', nl: 'De verbinding met een account was verlopen' },
+  rate_limited: { en: 'A provider asked us to slow down', nl: 'Een aanbieder vroeg ons om rustiger aan te doen' },
+  quota_exceeded: { en: 'The daily limit of a provider was reached', nl: 'De daglimiet van een aanbieder was bereikt' },
+  policy_refused: { en: 'Left out by a setting of this migration', nl: 'Overgeslagen door een instelling van deze migratie' },
+  too_large: { en: 'Too large to copy in one go', nl: 'Te groot om in één keer te kopiëren' },
+  internal_address: { en: 'The address of a server could not be used', nl: 'Het adres van een server kon niet worden gebruikt' },
+  fault_on_our_side: { en: 'Something went wrong on our side', nl: 'Er ging bij ons iets mis' },
+  source_refused: { en: 'The old provider would not hand this over', nl: 'De oude aanbieder liet dit niet lezen' },
+  target_full: { en: 'The new account was full', nl: 'Het nieuwe account was vol' },
+  target_refused: { en: 'The new provider refused to accept this', nl: 'De nieuwe aanbieder weigerde dit te accepteren' },
+  format_refused: {
+    en: 'The new provider does not accept this kind of file, or its name',
+    nl: 'De nieuwe aanbieder accepteert dit soort bestand of deze naam niet',
+  },
+  network: { en: 'A server could not be reached', nl: 'Een server was niet bereikbaar' },
+  unknown: { en: 'We do not know what went wrong here', nl: 'Wij weten niet wat hier misging' },
+};
+
+/** How many items the report names for one reason. The confirmed list names every one. */
+export const NAMED_PER_REASON = 200;
+
+/**
+ * Which items a report names as not copied: what a decision left behind, and
+ * once the migration is finished what still failed then, which nothing tries
+ * any more. While it runs, what fails is on a page of its own, with a press.
+ */
+export function notCopiedStatuses(lifecycle: string): ReadonlyArray<NotCopiedStatus> {
+  return lifecycle === 'done' ? ['left_behind', 'failed'] : ['left_behind'];
+}
+
+/** One item the report names. */
+export interface NotCopiedItem {
+  readonly name?: string;
+  /** The folder it is in at the old account. */
+  readonly place?: string;
+  /** What was recorded of it, only where the reason is not known. */
+  readonly words?: string;
+}
+
+/** The items of one data type that did not come along for one reason. */
+export interface CompletionNotCopied {
+  readonly domain: DomainStatusReport['domain'];
+  readonly category: FailureCategory;
+  readonly why: Bilingual;
+  /** All of them: more than `items` where the list is long, or the names are withheld. */
+  readonly count: number;
+  readonly items: ReadonlyArray<NotCopiedItem>;
+  /** The person connected this account themselves, so their files are not named (ADR-0035 decision 5). */
+  readonly namesWithheld?: true;
 }
 
 /** The queues, summarised — open items are the reasons a migration is not done. */
@@ -237,6 +301,10 @@ export interface CompletionReportInputs {
   readonly failures: ReadonlyArray<ItemFailure>;
   /** How many items of each data type a decision left behind (`countLeftBehindByDomain`). */
   readonly leftBehind?: Readonly<Partial<Record<DomainStatusReport['domain'], number>>>;
+  /** What is not in the new account, by name (`Ledger.listNotCopied`, for `notCopiedStatuses`). */
+  readonly notCopied?: ReadonlyArray<NotCopied>;
+  /** The person connected the account themselves: say why and how many, and name nothing. */
+  readonly withholdNames?: boolean;
   /** It copies only the last 90 days, until its owner broadens it (workplan 0170). */
   readonly recentOnly?: boolean;
   readonly applied?: CompletionAppliedSummary;
@@ -253,6 +321,12 @@ export interface CompletionReport {
   readonly lifecycle: string;
   readonly generatedAt: string;
   readonly domains: ReadonlyArray<CompletionDomainLine>;
+  /**
+   * What is not in the new account, by name and with why (2026-12-30). Until
+   * then the report counted what a decision left behind, and the mail of a
+   * finished migration said that it names each one. Absent where nothing was.
+   */
+  readonly notCopied?: ReadonlyArray<CompletionNotCopied>;
   readonly queues: CompletionQueueSummary;
   readonly applied?: CompletionAppliedSummary;
   readonly sharing?: CompletionSharingSummary;
@@ -353,6 +427,9 @@ export function buildCompletionReport(inputs: CompletionReportInputs): Completio
     lifecycle: inputs.lifecycle,
     generatedAt: inputs.generatedAt,
     domains,
+    ...(inputs.notCopied && inputs.notCopied.length > 0
+      ? { notCopied: inputs.notCopied.map((group) => namedNotCopied(group, inputs.withholdNames === true)) }
+      : {}),
     queues,
     ...(inputs.applied ? { applied: inputs.applied } : {}),
     ...(inputs.sharing ? { sharing: inputs.sharing } : {}),
@@ -369,6 +446,22 @@ export function buildCompletionReport(inputs: CompletionReportInputs): Completio
             ? 'complete_with_items_not_copied'
             : 'complete',
   };
+}
+
+/** One reason's items as the report names them: what a person can look for, and nothing they cannot. */
+function namedNotCopied(group: NotCopied, withhold: boolean): CompletionNotCopied {
+  const { domain, category, count } = group;
+  const why = WHY_NOT_COPIED[category];
+  if (withhold) return { domain, category, why, count, items: [], namesWithheld: true };
+  const items = group.items
+    .map(({ displayName, collection, lastError }): NotCopiedItem => ({
+      ...(displayName ? { name: displayName } : {}),
+      ...(collection ? { place: collection } : {}),
+      ...(category === 'unknown' && lastError ? { words: lastError } : {}),
+    }))
+    // An item with neither a name nor a folder names nothing. The count still holds it.
+    .filter((item) => item.name !== undefined || item.place !== undefined);
+  return { domain, category, why, count, items };
 }
 
 /**
@@ -436,6 +529,33 @@ const VERDICT_SENTENCES: Record<CompletionReport['verdict'], (n: VerdictFacts) =
     'Not every enabled domain has completed. This is a progress snapshot, not a closing document.',
 };
 
+/** A name somebody gave a file, as text in Markdown: on one line, and none of it read as markup. */
+const asText = (name: string): string => name.replace(/\s+/g, ' ').replace(/([\\`*_[\]<>|#])/g, '\\$1');
+
+/** *What was not copied*, in the document: each reason with the items it names. */
+function notCopiedInMarkdown(groups: ReadonlyArray<CompletionNotCopied>): string[] {
+  const lines = [
+    '',
+    '## What was not copied',
+    '',
+    'These items are not in the new account. Take what is still needed from the old account by hand.',
+  ];
+  for (const group of groups) {
+    lines.push('', `### ${group.domain}: ${group.why.en} (${group.count})`, '');
+    for (const item of group.items) {
+      const where = item.place !== undefined && item.name !== undefined ? `, in ${asText(item.place)}` : '';
+      lines.push(`- ${asText(item.name ?? item.place ?? '')}${where}${item.words === undefined ? '' : `: ${asText(item.words)}`}`);
+    }
+    const more = group.count - group.items.length;
+    if (group.namesWithheld) {
+      lines.push('Which ones is not said here. The person connected this account themselves, and the names of their files stay with them.');
+    } else if (more > 0) {
+      lines.push(`- and ${more} more, which the list of what is confirmed names`);
+    }
+  }
+  return lines;
+}
+
 /** Render the report as the Markdown document an owner downloads and hands over. */
 export function renderCompletionReportMarkdown(report: CompletionReport): string {
   const lines: string[] = [];
@@ -501,6 +621,7 @@ export function renderCompletionReportMarkdown(report: CompletionReport): string
         'no longer follow the source; resuming it continues where it stopped.',
     );
   }
+  if (report.notCopied) lines.push(...notCopiedInMarkdown(report.notCopied));
   lines.push('');
   lines.push('## What is waiting on a decision');
   lines.push('');

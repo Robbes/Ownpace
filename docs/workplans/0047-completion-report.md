@@ -2,7 +2,30 @@
 
 > **In one line:** The migration completion report: one Markdown document of what moved, what awaits a decision and what was removed, assembled by `buildCompletionReport` with a queue-derived verdict, served by both editions and downloaded from the mapping hub.
 
-## Status — 2026-08-16 (update this block at the end of every session)
+## Status — 2026-12-30 (update this block at the end of every session)
+
+**2026-12-30: the report names what was not copied, and says why.** The mail that says a migration is
+finished (0189 T22) says of what was not copied: *"The report says which ones, and why."* The report
+counted. *Leave behind* takes an item off the page of failures, and the report then had it as a number,
+with no name and no reason. *Finish* is refused while something waits for a decision, so at the finish
+that is all there is to name: nothing told the person which items to fetch from the old account by hand.
+- **Which, and why** (`Ledger.listNotCopied`): by data type and by the reason the last refusal was filed
+  under, with the whole count of each and its first 200 items by name, each with its folder. *What is
+  confirmed, item by item* names every one of a longer list.
+- **The reasons in a few words**, in both languages and in one place (`WHY_NOT_COPIED`), so the page and
+  the file cannot say two things. The app's own sentence for each says what to do next, and in a report on
+  what was decided nothing is left to press.
+- **While a migration runs** it names what a decision left behind. What still fails has a page of its
+  own, with the presses. Once the migration is finished nothing tries those any more, so they are named too.
+- **Of an account the person connected themselves** it says why and how many, and no name (ADR-0035
+  decision 5). The mail then promises only why.
+- **The finished page links the report**, in the reader's language. It had the file alone, in English.
+- **No migration.** The rows have kept the name, the folder and the reason all along.
+- **Tested** from the press to the report on both editions, on PostgreSQL for the account of a person, on
+  paper and at a phone's width in the browser suite, and the mail's sentence against the report itself.
+- **The managed gate presses *Finish* each night**, on the migration whose new account it fills up (0110):
+  refused while something waits, and then done, mailed, and reported with the one that was left behind.
+  It had never pressed that button; the appliance's own end-to-end test does.
 
 | Task | Status | Evidence |
 |---|---|---|
