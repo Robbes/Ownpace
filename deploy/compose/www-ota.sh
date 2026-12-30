@@ -77,7 +77,7 @@ fi
 # This stack's own site, by the name www.yml gives it where managed.yml's own
 # name is the stack's. A stack with a name of its own has that name with -www
 # after it, as live's copy does.
-COMPOSE_PROJECT="$(compose_project "$SCRIPT_DIR")" || exit 1
+COMPOSE_PROJECT="$(compose_project "${SCRIPT_DIR}")" || exit 1
 SITE_PROJECT="${COMPOSE_PROJECT}-www"
 [ "$COMPOSE_PROJECT" != "$(own_name "${SCRIPT_DIR}/managed.yml")" ] || SITE_PROJECT="$(own_name "${SCRIPT_DIR}/www.yml")"
 

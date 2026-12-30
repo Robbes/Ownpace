@@ -2384,6 +2384,7 @@ reading a file drops off its entry by itself.
 
 ### `deploy/compose/www-ota.sh`
 
+- [a-duty-the-gate-used-to-do](../scripts/a-duty-the-gate-used-to-do.unit.test.ts) — A DUTY THE GATE USED TO DO (workplan 0132 T7).
 - [a-test-site-that-stayed-behind](../scripts/a-test-site-that-stayed-behind.unit.test.ts) — A TEST SITE THAT STAYED BEHIND ITS APP (workplan 0132 T1g).
 
 ### `deploy/compose/www.yml`
@@ -5857,6 +5858,7 @@ Reads:
 - `deploy/compose/stack-kind.sh`
 - `deploy/compose/support-read-prune.sh`
 - `deploy/compose/www-live.sh`
+- `deploy/compose/www-ota.sh`
 - `docs/managed-bring-up.md`
 
 ### [a-face-a-provider-account-cannot-build](../scripts/a-face-a-provider-account-cannot-build.unit.test.ts)

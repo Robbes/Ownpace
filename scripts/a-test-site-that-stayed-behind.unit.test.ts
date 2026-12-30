@@ -39,10 +39,12 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
+// Each run builds the whole site, and one case builds it five times.
+vi.setConfig({ testTimeout: 60_000 });
 const COMPOSE = join(REPO, 'deploy/compose');
 /** An address nobody has (RFC 5737), where a front's would stand. */
 const FRONT = '192.0.2.10';
@@ -180,18 +182,31 @@ describe('the site beside the test stack’s app', () => {
     expect(page(w, 'index.html')).toContain(`v${version} · ${commit}`);
   });
 
-  it('says what the app beside it says: its address, its stage, its country and its Google scopes, and is not for a search engine', async () => {
-    const w = world({ OWNPACE_STAGE: 'alpha', OWNPACE_COUNTRY: 'NL', GOOGLE_ACCOUNT_SCOPE_CLASS: 'restricted' });
+  it('sends people to the app beside it, and is not for a search engine', async () => {
+    const w = world({});
     expect((await run(w)).code).toBe(0);
     expect(page(w, 'index.html')).toContain('https://app.test.example/');
     expect(page(w, 'index.html')).not.toContain('https://app.ownpace.eu');
     expect(page(w, 'index.html')).toMatch(/<meta name="robots" content="noindex/);
-    const alpha = readdirSync(join(siteOf(w), 'site/dist'));
-    const other = world({});
-    expect((await run(other)).code).toBe(0);
-    expect(alpha.filter((f) => !readdirSync(join(siteOf(other), 'site/dist')).includes(f)), 'pages of the alpha alone').toContain('alpha-guide.html');
-    expect(page(w, 'index.html'), 'the country').not.toBe(page(other, 'index.html'));
-    expect(page(w, 'leaving-google.html'), 'the Google scopes').not.toBe(page(other, 'leaving-google.html'));
+  });
+
+  it('says what that app says of its stage, its country and its Google scopes', async () => {
+    // Builds that differ in one setting alone; the commit in the stamp is each checkout's own.
+    const built = async (env: Record<string, string>) => {
+      const w = world(env);
+      expect((await run(w)).code).toBe(0);
+      return (path: string) =>
+        existsSync(join(siteOf(w), 'site/dist', path)) ? page(w, path).replace(/( · )[0-9a-f]{7}/g, '$1') : 'no such page';
+    };
+    const [plain, again] = [await built({}), await built({})];
+    for (const [setting, value, path] of [
+      ['OWNPACE_STAGE', 'alpha', 'alpha-guide.html'],
+      ['OWNPACE_COUNTRY', 'NL', 'index.html'],
+      ['GOOGLE_ACCOUNT_SCOPE_CLASS', 'restricted', 'leaving-google.html'],
+    ] as const) {
+      expect(again(path), 'two builds of the same settings read the same').toBe(plain(path));
+      expect((await built({ [setting]: value }))(path), `${setting} did not reach the build`).not.toBe(plain(path));
+    }
   });
 
   it('stands on its own directory: a checkout cleaned by the next job takes nothing from it', async () => {
