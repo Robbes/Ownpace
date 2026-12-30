@@ -1328,7 +1328,7 @@ describe('on pg-boss, every job this run saw completed, and at least one it aske
    */
   function jobs(
     rows: string[],
-    opts: { waiting?: string; refs?: string; jobs?: Record<string, string>; broken?: boolean; catalog?: string | null; others?: string; left?: string[] } = {},
+    opts: { waiting?: string; refs?: string; jobs?: Record<string, string>; broken?: boolean; onPurpose?: string; catalog?: string | null; others?: string; left?: string[] } = {},
   ) {
     const dir = mkdtempSync(join(tmpdir(), 'pgboss-jobs-'));
     try {
@@ -1362,6 +1362,7 @@ sleep() { :; }
         FOLLOWED_REFS: opts.refs ?? '',
         WAITING: opts.waiting ?? '0',
         ...(opts.broken ? { BROKEN: '1' } : {}),
+        ...(opts.onPurpose !== undefined ? { BROKEN_ON_PURPOSE: opts.onPurpose } : {}),
         ...(opts.others !== undefined ? { OTHER_TENANTS_READ: '1', OTHER_TENANTS_SQL: opts.others } : {}),
       });
       return { ...r, asked: readFileSync(join(dir, 'asked'), 'utf8') };
@@ -1369,6 +1370,40 @@ sleep() { :; }
       rmSync(dir, { recursive: true, force: true });
     }
   }
+
+  // The walk of a person's one link takes their password back and lets a pass meet it (0176 T4).
+  it('one pass this run broke on purpose is left out by its id, and has to have failed', () => {
+    const FINE = ['run-delta-sync|completed|2|0|false'];
+    const was = (state: string | null) => jobs(FINE, { onPurpose: UUID, ...(state === null ? {} : { jobs: { [UUID]: state } }) });
+    const failed = was('run-delta-sync failed');
+    expect(failed.fail, failed.out).toBe('0');
+    expect(failed.out).toContain('run-delta-sync: 1 failed, as this run made it');
+    // Out of the counts by its id, and by nothing else: the database is asked for every other job.
+    const counted = failed.asked.split('\n').find((l) => l.includes('GROUP BY'))!;
+    expect(counted).toContain(`AND j.id <> '${UUID}'`);
+    expect(counted.match(/ AND /g)).toHaveLength(1);
+    // It did not fail, it ran on another queue, or it is not there.
+    for (const state of ['run-delta-sync completed', 'run-verification failed', null]) {
+      const r = was(state);
+      expect(r.fail, String(state)).toBe('1');
+      expect(r.reasons, String(state)).toContain('the pass that met a password this run had taken back is');
+    }
+  });
+
+  it('any other failed job still fails the run, and without that one nothing is left out', () => {
+    const r = jobs(['run-delta-sync|completed|2|0|false', 'run-delta-sync|failed|1|0|false'], {
+      onPurpose: UUID,
+      jobs: { [UUID]: 'run-delta-sync failed' },
+    });
+    expect(r.fail, r.out).toBe('1');
+    expect(r.reasons).toContain('1 job(s) on run-delta-sync ended failed');
+    for (const onPurpose of [undefined, '', "x' OR true --"]) {
+      const none = jobs(['run-delta-sync|completed|2|0|false'], onPurpose === undefined ? {} : { onPurpose });
+      expect(none.fail, none.out).toBe('0');
+      expect(none.asked).not.toContain('j.id <>');
+      expect(none.out).not.toContain('as this run made it');
+    }
+  });
 
   it('the jobs this run asked for completed, a tick completed, the runIds followed completed: a pass', () => {
     // `__pgboss__send-it` is pg-boss's own: its timekeeper puts one job there per schedule

@@ -3819,13 +3819,19 @@ catalog_queues() { # catalog_queues [catalog.ts] — the names; 1 and nothing wh
 #  - when the organisations could not be read, every job is this run's, as
 #    before this rule, the preflights say so, and no job's ids are printed.
 pgboss_jobs() {
-  local queues rows i=0 waiting name state n retried sched mine completed=0 refs ref got settled=0 mine_sql left q_tenant q_mapping q_state q_secs
+  local queues rows i=0 waiting name state n retried sched mine completed=0 refs ref got settled=0 mine_sql left q_tenant q_mapping q_state q_secs broken=""
   # THIS RUN'S, as SQL on `j`. No `$`, double quote or backquote in it: `q`
   # hands its SQL to a shell inside double quotes. Without the organisations,
   # every job: a column test, not the constant `true`, which Postgres refuses
   # in the ORDER BY below ("non-integer constant in ORDER BY").
   mine_sql="j.name IS NOT NULL"
   [ -n "${OTHER_TENANTS_SQL:-}" ] && mine_sql="coalesce(j.data->'payload'->>'tenantId', '') NOT IN (${OTHER_TENANTS_SQL})"
+  # THE ONE PASS THIS RUN BROKE ON PURPOSE: the walk of a person's one link takes
+  # their password back and lets a pass meet it, and such a pass ends its job as
+  # failed. Left out of the counts by its id and by nothing else, so every other
+  # failed job still fails the run, and asked for by itself after them: a pass
+  # that did not fail there is a fault too.
+  [[ "${BROKEN_ON_PURPOSE:-}" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] && broken=" AND j.id <> '${BROKEN_ON_PURPOSE}'"
   if ! queues="$(catalog_queues)"; then
     echo "no queue could be read from packages/scheduler/src/pg-boss/catalog.ts's JOB_CATALOG, so which jobs are this stack's cannot be told"
     fail_at "the catalog's queues could not be read"
@@ -3843,7 +3849,7 @@ pgboss_jobs() {
     sleep "$POLL_SLEEP"
   done
   [ "$i" -gt 0 ] && echo "waited $((i * POLL_SLEEP))s for the jobs this run asked for to settle"
-  if ! rows="$(q "SELECT j.name || '|' || j.state || '|' || count(*) || '|' || count(*) FILTER (WHERE j.retry_count > 0) || '|' || (EXISTS (SELECT 1 FROM pgboss.schedule s WHERE s.name = j.name) OR left(j.name, 10) = '__pgboss__') || '|' || (${mine_sql}) FROM pgboss.job j WHERE j.created_on >= timestamptz '${SMOKE_STARTED_AT}' GROUP BY j.name, j.state, (${mine_sql}) ORDER BY j.name, j.state, (${mine_sql}) DESC" 2>&1)"; then
+  if ! rows="$(q "SELECT j.name || '|' || j.state || '|' || count(*) || '|' || count(*) FILTER (WHERE j.retry_count > 0) || '|' || (EXISTS (SELECT 1 FROM pgboss.schedule s WHERE s.name = j.name) OR left(j.name, 10) = '__pgboss__') || '|' || (${mine_sql}) FROM pgboss.job j WHERE j.created_on >= timestamptz '${SMOKE_STARTED_AT}'${broken} GROUP BY j.name, j.state, (${mine_sql}) ORDER BY j.name, j.state, (${mine_sql}) DESC" 2>&1)"; then
     echo "pg-boss's jobs could not be read: ${rows}"
     fail_at "pgboss.job could not be read"
     return 0
@@ -3895,6 +3901,14 @@ pgboss_jobs() {
     fi
   else
     echo "the organisations on this stack were not read in the preflights, so every job above is judged as this run's, and none is named by its ids"
+  fi
+  if [ -n "$broken" ]; then
+    got="$(q "SELECT j.name || ' ' || j.state FROM pgboss.job j WHERE j.id = '${BROKEN_ON_PURPOSE}'" 2>&1)"
+    if [ "$got" = "run-delta-sync failed" ]; then
+      echo "  run-delta-sync: 1 failed, as this run made it: the walk of a person's one link had taken their password back"
+    else
+      fail_at "the pass that met a password this run had taken back is '${got}' on pg-boss, not failed"
+    fi
   fi
   if [ "$completed" = 0 ]; then
     echo "NO job somebody asked for completed on pg-boss during this smoke."
@@ -8156,13 +8170,21 @@ else
   fail_at "the recommendation section could not take back what it added"
 fi
 
-# ---------- a person's grant that starts their migration, and their stop (workplan 0179 T3, T4) ----------
+# ---------- a person's one link, from their first grant to a password that stopped working (workplans 0179 T3, T4; 0176 T4) ----------
 #
 # The section above proves a person's password is tried and stored. Its two
 # migrations stay drafts, on purpose, so it never shows what the person's grant
 # is FOR: their migration starting by itself and copying (ADR-0035's amendment,
-# `start-when-granted.ts`), nor the stop they can take on their progress page
-# (0174 §4.3, *Stop copying* for a destination). Workplan 0179 G2, G3 and G4:
+# `start-when-granted.ts`), nor the stop they can take on their own page
+# (0174 §4.3, *Stop copying* for a destination). Workplan 0179 G2, G3 and G4.
+#
+# ON ONE LINK, FROM FIRST TO LAST (0176 T4). Since alpha.54 the app makes one
+# kind of link: it asks, and afterwards it is the person's page. The gate still
+# made the two kinds before it, one that asks and is spent and one that shows,
+# and nothing had walked the new one on a running stack until 2026-12-30. The
+# section above still types passwords on a link of the old kind, and *a person,
+# their migration and the link that shows it* still opens the other: the ones
+# people were sent before work until they expire.
 #
 #  1. a person, a `nextcloud` destination saved for them without a password, and
 #     two migrations of theirs from the demo CalDAV source: the FIRST into the
@@ -8170,14 +8192,25 @@ fi
 #     person's destination;
 #  2. the owner starts the first, so the person's move was started; Start on the
 #     second answers 409 `awaiting_grant`, saying it starts by itself;
-#  3. the person types their destination's password on their grant link;
+#  3. the owner makes the person's one link, with *je* chosen for them. The
+#     person types their destination's password on it: an app password this run
+#     made at the demo Nextcloud, as somebody makes one on that server's own
+#     settings page. The link is not spent, and hands out no second one;
 #  4. the second migration starts by itself, and its first pass completes;
-#  5. their progress link, made in *je* (T4): the page says Dutch, informal; they
-#     stop copying to their destination, the migration is held, and the owner's
-#     Start says why; a second stop is refused in the *je* twin of its sentence;
-#  6. a new grant link asks for that password again, and with it the migration
-#     goes on at once: the hold is gone and a pass completes, which the tick
-#     would not have started for an hour (0153 T5 (b)).
+#  5. THE SAME LINK IS NOW THEIR PAGE. It asks nothing, and says so in Dutch,
+#     informal. They stop copying to their destination on it: the migration is
+#     held, and the owner's Start says why; a second stop is refused in the *je*
+#     twin of its sentence; and the link does not ask for what they stopped;
+#  6. the owner presses *Ask again* on that link, and it asks: with the password
+#     the migration goes on at once. The hold is gone and a pass completes,
+#     which the tick would not have started for an hour (0153 T5 (b));
+#  7. THE PASSWORD STOPS WORKING BY ITSELF, with nobody's stop. This run takes the
+#     app password back at the demo Nextcloud, and puts an event of its own in
+#     the source, so that the next pass has something to write. The pass says
+#     that the sign-in ended, on the destination's side, and THE SAME LINK ASKS
+#     AGAIN with nobody pressing anything (0176 §8.4). They type a password that
+#     works, a pass is asked for at once, and the event is copied. The link then
+#     asks nothing any more.
 #
 # WHAT A PASS HERE COPIES, AND WHY IT IS TAKEN BACK BY THE LEDGER. Both
 # migrations read the same demo calendar the apply mapping already copied into
@@ -8186,8 +8219,10 @@ fi
 # own ledger as `copied` or `updated`, with its target id, and the take-back
 # removes exactly those copies from the target before it deletes the migrations,
 # whatever happened above: what a run adds, the run takes back. A copy it cannot
-# place or remove keeps the migrations, so the record of it is not lost.
-note "a person's grant that starts their migration, and their stop (0179 T3, T4)"
+# place or remove keeps the migrations, so the record of it is not lost. The
+# event goes from the source by its name, an earlier run's with it, and an app
+# password still in use goes from the account.
+note "a person's one link, from their first grant to a password that stopped working (0179 T3, T4; 0176 T4)"
 GC_NAME="Smoke run: a grant that copies"
 GC_PREFIX="gate: grant that copies"
 GC_NC_URL="http://nextcloud/remote.php/dav"
@@ -8196,17 +8231,24 @@ GC_TARGET=""
 GC_STARTER=""
 GC_MAPPING=""
 GC_CODE=""
+GC_LINK=""
+GC_URL=""
 GC_TOKEN=""
 GC_REF=""
+GC_APP_PASSWORD=""
+GC_SOURCE_CALENDAR="/remote.php/dav/calendars/tenant-b-source/personal/"
+# In lower case, as this product keeps the UID of an event it looks up by.
+GC_EVENT="openmig-gate-journey-$(date -u +%Y%m%d-%H%M%S)-$$"
 GC_OURS="tenant_id = '${APPLY_TENANT}' AND mapping_id IN (SELECT id FROM mailbox_mapping WHERE tenant_id = '${APPLY_TENANT}' AND name LIKE '${GC_PREFIX}%')"
 
-# gc_put <token> <ref> — "<code> <body>": the destination's password, as the
-# person types it: through jq's environment and curl's stdin, never an argument.
+# gc_put <password> — "<code> <body>": a password for the destination, as the
+# person types it on their link: through jq's environment and curl's stdin,
+# never an argument.
 gc_put() {
   local out
-  out="$(GC_TYPED="$TARGET_DAV_PASSWORD" jq -nc --arg r "$2" '{ref:$r, values:{password:$ENV.GC_TYPED}, locale:"en"}' |
+  out="$(GC_TYPED="$1" jq -nc --arg r "$GC_REF" '{ref:$r, values:{password:$ENV.GC_TYPED}, locale:"en"}' |
     curl -sS -X PUT -H 'Content-Type: application/json' --data-binary @- -w '\n%{http_code}' \
-      "$API/api/grant/$1/password")"
+      "$API/api/grant/$GC_TOKEN/password")"
   printf '%s %s\n' "${out##*$'\n'}" "${out%$'\n'*}"
 }
 
@@ -8217,19 +8259,52 @@ gc_open() {
   printf '%s %s\n' "${out##*$'\n'}" "${out%$'\n'*}"
 }
 
-# gc_link — a new grant link for the person, and on the page it opens the card
-# that asks for their destination's password. Sets GC_TOKEN and GC_REF, empty
-# where there is no such card, and GC_CODE, the last answer's code.
-gc_link() {
-  local body url
-  GC_TOKEN=""
+# gc_card <a jq test> — 0 when the link's page that asks has a card for their
+# destination that passes the test. The card's ref is then in GC_REF, and the
+# answer's code in GC_CODE whatever came.
+gc_card() {
+  local body card
   GC_REF=""
-  read -r GC_CODE body <<<"$(http POST "$API/api/people/$GC_PERSON/links" "$APPLY_TOKEN" '{"purpose":"grant"}')"
-  url="$(jq -r '.url // empty' <<<"$body" 2>/dev/null)"
-  GC_TOKEN="${url##*/}"
-  [ "$GC_CODE" = "201" ] && [ -n "$GC_TOKEN" ] || return 0
   read -r GC_CODE body <<<"$(gc_open "grant/$GC_TOKEN")"
-  GC_REF="$(jq -r '[.accounts[]? | select(.way == "password" and .role == "target" and .provider == "nextcloud")][0].ref // empty' <<<"$body" 2>/dev/null)"
+  card="$(jq -c '[.accounts[]? | select(.way == "password" and .role == "target" and .provider == "nextcloud")][0] // empty' <<<"$body" 2>/dev/null)"
+  [ -n "$card" ] && jq -e "$1" >/dev/null 2>&1 <<<"$card" || return 1
+  GC_REF="$(jq -r '.ref // empty' <<<"$card")"
+}
+
+# gc_asks — for how many accounts the person's page says that their link asks,
+# or "?" when it could not be read.
+gc_asks() {
+  local code body
+  read -r code body <<<"$(gc_open "view/$GC_TOKEN")"
+  [ "$code" = "200" ] || { echo "?"; return 0; }
+  jq -r '.asks.accounts // 0' <<<"$body" 2>/dev/null || echo "?"
+}
+
+# gc_app_password — a new app password of the demo destination's account, made
+# as that server's own settings page makes one, or nothing. The account's
+# password reaches curl on its standard input, and the new one is never printed.
+gc_app_password() {
+  printf 'user = "%s:%s"\n' "$TARGET_DAV_USER" "$TARGET_DAV_PASSWORD" |
+    curl -sS -m 30 -K - -A 'openmig-gate' -H 'OCS-APIRequest: true' -H 'Accept: application/json' \
+      "${NC}/ocs/v2.php/core/getapppassword" | jq -r '.ocs.data.apppassword // empty' 2>/dev/null
+}
+
+# gc_take_app_password_back — the code that answered. Nextcloud deletes the app
+# password a request signs in with. Nothing is left to take back afterwards.
+gc_take_app_password_back() {
+  local code
+  code="$(printf 'user = "%s:%s"\n' "$TARGET_DAV_USER" "$GC_APP_PASSWORD" |
+    curl -sS -m 30 -K - -o /dev/null -w '%{http_code}' -X DELETE -H 'OCS-APIRequest: true' "${NC}/ocs/v2.php/core/apppassword")"
+  echo "$code"
+}
+
+# gc_source <method> <path> [curl's own arguments] — what the demo source
+# answered, its body and then the code on a line of its own.
+gc_source() {
+  local method="$1" path="$2"
+  shift 2
+  printf 'user = "%s:%s"\n' "tenant-b-source" "tenant_b_source_pw" |
+    curl -sS -m 30 -K - -X "$method" "$@" -w '\n%{http_code}' "${NC}${path}"
 }
 
 # gc_goes_on — "<whether the second migration is free of the hold> <how many
@@ -8238,12 +8313,12 @@ gc_goes_on() {
   q "SELECT (m.grant_withdrawn_at IS NULL) || ' ' || (SELECT count(*) FROM run r WHERE r.mapping_id = m.id AND r.kind IN ('initial_copy', 'incremental') AND r.status = 'succeeded') FROM mailbox_mapping m WHERE m.id = '${GC_MAPPING}'"
 }
 
-# gc_stop <view token> <ref> — "<code> <body>" of the person's *Stop copying*.
+# gc_stop <ref> — "<code> <body>" of the person's *Stop copying*.
 gc_stop() {
   local out
-  out="$(jq -nc --arg r "$2" '{destination:$r}' |
+  out="$(jq -nc --arg r "$1" '{destination:$r}' |
     curl -sS -X POST -H 'Content-Type: application/json' --data-binary @- -w '\n%{http_code}' \
-      "$API/api/view/$1/withdraw")"
+      "$API/api/view/$GC_TOKEN/withdraw")"
   printf '%s %s\n' "${out##*$'\n'}" "${out%$'\n'*}"
 }
 
@@ -8299,7 +8374,7 @@ gc_remove_copy() {
 # made, whatever happened above. Paused first, and no pass running, so nothing
 # writes behind the removal.
 gc_take_back() {
-  local id code
+  local id code out
   for id in $(q "SELECT id FROM mailbox_mapping WHERE tenant_id = '${APPLY_TENANT}' AND name LIKE '${GC_PREFIX}%' AND status <> 'paused'"); do
     read -r code _ <<<"$(http PUT "$API/api/migrations/$id" "$APPLY_TOKEN" '{"status":"paused"}')"
     case "$code" in 200) ;; *) echo "pausing migration $id answered $code"; return 1 ;; esac
@@ -8320,6 +8395,17 @@ gc_take_back() {
     read -r code _ <<<"$(http DELETE "$API/api/people/$id" "$APPLY_TOKEN")"
     case "$code" in 200|204) ;; *) echo "taking back person $id answered $code"; return 1 ;; esac
   done
+  out="$(gc_source PROPFIND "$GC_SOURCE_CALENDAR" -H 'Depth: 1')"
+  [ "${out##*$'\n'}" = "207" ] || { echo "listing the demo source's calendar answered ${out##*$'\n'}"; return 1; }
+  while IFS= read -r id; do
+    code="$(gc_source DELETE "${GC_SOURCE_CALENDAR}${id}" -o /dev/null)"
+    case "${code##*$'\n'}" in 200|204|404) ;; *) echo "removing ${id} from the demo source answered ${code##*$'\n'}"; return 1 ;; esac
+  done < <(grep -oE 'openmig-gate-journey-[A-Za-z0-9-]+[.]ics' <<<"$out" | sort -u)
+  if [ -n "$GC_APP_PASSWORD" ]; then
+    code="$(gc_take_app_password_back)"
+    [ "$code" = "200" ] || { echo "taking the run's app password back answered $code"; return 1; }
+    GC_APP_PASSWORD=""
+  fi
   return 0
 }
 
@@ -8392,21 +8478,30 @@ if [ -n "$GC_STARTER" ] && [ -n "$GC_MAPPING" ]; then
   fi
 fi
 
-# 3. THE PERSON TYPES THEIR DESTINATION'S PASSWORD ON THEIR GRANT LINK.
+# 3. THE ONE LINK, AND THE PERSON TYPES THEIR DESTINATION'S PASSWORD ON IT.
 GC_GRANTED=""
 if [ -n "$GC_STARTED" ]; then
-  gc_link
-  if [ -z "$GC_REF" ]; then
-    echo "the person's grant link: HTTP $GC_CODE, no password card for the destination"
-    fail_at "the person's grant link did not ask for their destination's password"
-  else
-    read -r code body <<<"$(gc_put "$GC_TOKEN" "$GC_REF")"
-    if [ "$code" = "200" ] && jq -e '.connected == true and .linkSpent == true' >/dev/null <<<"$body"; then
+  GC_APP_PASSWORD="$(gc_app_password)"
+  [ -n "$GC_APP_PASSWORD" ] || fail_at "the demo Nextcloud made no app password for its account"
+  read -r GC_CODE body <<<"$(http POST "$API/api/people/$GC_PERSON/links" "$APPLY_TOKEN" '{"purpose":"one","voice":"nl-je"}')"
+  GC_LINK="$(jq -r '.id // empty' <<<"$body" 2>/dev/null)"
+  GC_URL="$(jq -r '.url // empty' <<<"$body" 2>/dev/null)"
+  GC_TOKEN="${GC_URL##*/}"
+  if [ "$GC_CODE" != "201" ] || [[ "$GC_URL" != */link/?* ]] ||
+    ! jq -e '.voice == "nl-je" and (.asksUntil | type) == "string" and .asksUntil < .expiresAt' >/dev/null <<<"$body"; then
+    echo "making the person's one link answered $GC_CODE: $(jq -c 'del(.url)' <<<"$body" 2>/dev/null)"
+    fail_at "a person's one link could not be made, with how long it asks and the voice chosen for them"
+  elif ! gc_card '.granted == false' || [ "$(gc_asks)" != "1" ]; then
+    echo "the person's one link: HTTP $GC_CODE, and their page says that it asks for $(gc_asks) account(s) (expected 1, with a password card for the destination)"
+    fail_at "the person's link did not ask for their destination's password"
+  elif [ -n "$GC_APP_PASSWORD" ]; then
+    read -r code body <<<"$(gc_put "$GC_APP_PASSWORD")"
+    if [ "$code" = "200" ] && jq -e --arg own "$GC_URL" '.connected == true and .linkSpent == false and .progressUrl == $own' >/dev/null <<<"$body"; then
       GC_GRANTED=1
-      echo "the person typed their destination's password: connected, and the link is spent"
+      echo "the person typed their destination's password: connected, and the link they were sent stays theirs"
     else
-      echo "the destination's password answered $code: ${body:0:200}"
-      fail_at "the person's destination did not connect"
+      echo "the destination's password answered $code: connected $(jq -r '.connected // "?"' <<<"$body" 2>/dev/null), spent $(jq -r '.linkSpent' <<<"$body" 2>/dev/null)"
+      fail_at "the person's destination did not connect, or their link did not stay theirs"
     fi
   fi
 fi
@@ -8430,28 +8525,26 @@ if [ -n "$GC_GRANTED" ]; then
   fi
 fi
 
-# 5. THEIR PROGRESS LINK, IN JE; STOP COPYING; HELD; A SECOND STOP REFUSED IN JE.
+# 5. THE SAME LINK IS THEIR PAGE, IN JE; STOP COPYING; HELD; A SECOND STOP
+# REFUSED IN JE; AND THE LINK DOES NOT ASK FOR WHAT THEY STOPPED.
 GC_STOPPED=""
 if [ -n "$GC_GRANTED" ]; then
-  read -r code body <<<"$(http POST "$API/api/people/$GC_PERSON/links" "$APPLY_TOKEN" '{"purpose":"view","voice":"nl-je"}')"
-  url="$(jq -r '.url // empty' <<<"$body" 2>/dev/null)"
-  view="${url##*/}"
-  if [ "$code" != "201" ] || [ -z "$view" ] || [ "$(jq -r '.voice // empty' <<<"$body")" != "nl-je" ]; then
-    echo "the person's progress link in je answered $code: ${body:0:200}"
-    fail_at "a progress link could not be made with the voice chosen for the person"
+  read -r code page <<<"$(gc_open "view/$GC_TOKEN")"
+  if [ "$code" != "200" ] || [ "$(jq -r '.asks.accounts // 0' <<<"$page" 2>/dev/null)" != "0" ]; then
+    echo "their link, once they connected: HTTP $code, and it asks for $(jq -r '.asks.accounts // 0' <<<"$page" 2>/dev/null) account(s) (expected their page, asking nothing)"
+    fail_at "the link did not become the person's page once they had connected"
   else
-    read -r code page <<<"$(gc_open "view/$view")"
     ref="$(jq -r '[.destinations[]? | select(.provider == "nextcloud")][0].ref // empty' <<<"$page" 2>/dev/null)"
     if [ "$code" = "200" ] && jq -e '.language == "nl" and .register == "informal"' >/dev/null <<<"$page"; then
-      echo "their progress page speaks Dutch, with je, as chosen for them"
+      echo "the same link is now their page, asks nothing, and speaks Dutch, with je, as chosen for them"
     else
-      echo "their progress page: HTTP $code, language $(jq -r '.language // "?"' <<<"$page" 2>/dev/null), register $(jq -r '.register // "?"' <<<"$page" 2>/dev/null)"
+      echo "their page: HTTP $code, language $(jq -r '.language // "?"' <<<"$page" 2>/dev/null), register $(jq -r '.register // "?"' <<<"$page" 2>/dev/null)"
       fail_at "the person's page did not speak in the voice chosen for them"
     fi
     if [ -z "$ref" ]; then
       fail_at "the person's page did not list the destination they connected"
     else
-      read -r code body <<<"$(gc_stop "$view" "$ref")"
+      read -r code body <<<"$(gc_stop "$ref")"
       held="$(q "SELECT (grant_withdrawn_at IS NOT NULL) || ' ' || (SELECT count(*) FROM person_granted_connection WHERE connection_id = '${GC_TARGET}') FROM mailbox_mapping WHERE id = '${GC_MAPPING}'")"
       if [ "$code" = "200" ] && [ "$(jq -r '.provider // empty' <<<"$body")" = "nextcloud" ] && [ "$held" = "true 0" ]; then
         GC_STOPPED=1
@@ -8467,7 +8560,7 @@ if [ -n "$GC_GRANTED" ]; then
         echo "Start after the stop answered $code: ${body:0:200} (expected 409 grant_withdrawn)"
         fail_at "the owner's Start did not say the person had stopped it"
       fi
-      read -r code body <<<"$(gc_stop "$view" "$ref")"
+      read -r code body <<<"$(gc_stop "$ref")"
       # Its Dutch is `messageNl`, the one shape of a refusal (workplan 0182 T3).
       nl="$(jq -r '.messageNl // empty' <<<"$body" 2>/dev/null)"
       if [ "$code" = "409" ] && [[ "$nl" == "Je toestemming"* ]]; then
@@ -8476,27 +8569,37 @@ if [ -n "$GC_GRANTED" ]; then
         echo "a second stop answered $code, its Dutch: '${nl:0:80}' (expected 409, *Je toestemming …*)"
         fail_at "a refusal on the person's page was not said in their voice"
       fi
+      if gc_card '.granted == false and .stopped == true' && [ "$(gc_asks)" = "0" ]; then
+        echo "and the link does not ask for what they stopped"
+      else
+        echo "their link after their stop: HTTP $GC_CODE, and it asks for $(gc_asks) account(s) (expected 0, with the destination said to be stopped)"
+        fail_at "a person's link asked by itself for what they had stopped"
+      fi
     fi
   fi
 fi
 
-# 6. A NEW GRANT LINK, THE SAME PASSWORD, AND THE MIGRATION GOES ON AT ONCE. Its
-# last pass ended moments ago, and the tick starts one of these an hour after
-# the last: a pass that completes inside this wait is the one the grant asked
-# for. The first pass's run is over before the runs are counted, or its own end
-# would count as the second's.
+# 6. *ASK AGAIN* ON THE SAME LINK, THE PASSWORD, AND THE MIGRATION GOES ON AT
+# ONCE. Its last pass ended moments ago, and the tick starts one of these an
+# hour after the last: a pass that completes inside this wait is the one the
+# grant asked for. The first pass's run is over before the runs are counted, or
+# its own end would count as the second's.
+GC_WENT_ON=""
 if [ -n "$GC_STOPPED" ]; then
-  gc_link
+  read -r code body <<<"$(http POST "$API/api/people/$GC_PERSON/links/$GC_LINK/ask-again" "$APPLY_TOKEN" '{}')"
   before=""
   if gc_settled; then before="$(gc_goes_on)"; fi
-  if [ -z "$GC_REF" ]; then
-    echo "a new grant link after their stop: HTTP $GC_CODE, no password card for the destination"
+  if [ "$code" != "200" ] || ! gc_card '.granted == false and (.stopped // false) == false'; then
+    echo "Ask again answered $code: ${body:0:200}; then their link: HTTP $GC_CODE, no password card for the destination"
     fail_at "a person who stopped copying was not asked for their password again"
   elif [[ ! "$before" =~ ^false\ [1-9][0-9]*$ ]]; then
     echo "the held migration, before its person connects again: '${before:-<a pass that did not end, or unread>}' (expected 'false', and the passes it completed)"
     fail_at "the migration a person's stop held was not still held, with its passes over"
   else
-    read -r code body <<<"$(gc_put "$GC_TOKEN" "$GC_REF")"
+    read -r code body <<<"$(gc_put "$GC_APP_PASSWORD")"
+    # What the owner asked for again leaves the link with the password. A typed
+    # one stayed on it until 2026-12-30, and was asked for thirty days.
+    asked="$(gc_asks)"
     i=0
     now="$before"
     while [ "$code" = "200" ] && [ "$i" -lt "$POLLS" ]; do
@@ -8506,12 +8609,82 @@ if [ -n "$GC_STOPPED" ]; then
       i=$((i + 1))
     done
     if [[ "$now" == "true "* ]] && [ "${now#true }" != "${before#false }" ]; then
-      echo "they connected again on a new link: the migration is held no longer, and a pass was asked for at once and completed"
+      GC_WENT_ON=1
+      echo "asked again on the same link, they connected: the migration is held no longer, and a pass was asked for at once and completed"
+      if [ "$asked" != "0" ]; then
+        echo "and their link, right after that password: it asks for ${asked:-<unread>} account(s) (expected 0)"
+        fail_at "a person's link asked again for the password they had just given"
+      fi
     else
-      echo "after the password on the new link (HTTP $code: ${body:0:200}), held no longer / passes completed: '${now:-<unread>}' after $((i * POLL_SLEEP))s (before: '${before}')"
+      echo "after the password on the link that asked again (HTTP $code: ${body:0:200}), held no longer / passes completed: '${now:-<unread>}' after $((i * POLL_SLEEP))s (before: '${before}')"
       fail_at "a person who connected again did not get their migration going at once"
     fi
   fi
+fi
+
+# 7. THE PASSWORD STOPS WORKING BY ITSELF, AND THE SAME LINK ASKS AGAIN BY ITSELF.
+# A pass speaks to the destination only when it has something to write, so the
+# source gets an event first. The password is taken back before *Sync now*.
+if [ -n "$GC_WENT_ON" ] && gc_settled; then
+  out="$(gc_source PUT "${GC_SOURCE_CALENDAR}${GC_EVENT}.ics" -H 'Content-Type: text/calendar; charset=utf-8' \
+    --data-binary "BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Ownpace//managed smoke//EN
+BEGIN:VEVENT
+UID:${GC_EVENT}
+DTSTAMP:20260101T000000Z
+DTSTART:20260601T100000Z
+DTEND:20260601T103000Z
+SUMMARY:Ownpace gate event ${GC_EVENT}
+DESCRIPTION:Put here by smoke-managed.sh to be copied once its person connected again, and removed by the same run.
+END:VEVENT
+END:VCALENDAR")"
+  taken="$(gc_take_app_password_back)"
+  [ "$taken" != "200" ] || GC_APP_PASSWORD=""
+  read -r code body <<<"$(http POST "$API/api/migrations/$GC_MAPPING/sync" "$APPLY_TOKEN" '{"type":"delta"}')"
+  # The job check at the end is told which job this one is: it is to fail.
+  [ "$taken" != "200" ] || BROKEN_ON_PURPOSE="$(jq -r '.runId // empty' <<<"$body" 2>/dev/null)"
+  i=0
+  state=""
+  while [ "$taken" = "200" ] && [ "$code" = "202" ] && [ "$i" -lt "$POLLS" ]; do
+    state="$(q "SELECT s.state || ' ' || coalesce(s.last_error_category, '-') || ' ' || coalesce(s.failed_side, '-') FROM migration_status s WHERE s.mapping_id = '${GC_MAPPING}' AND s.domain = 'calendar'")"
+    [[ "$state" == "failed "* ]] && break
+    sleep "$POLL_SLEEP"
+    i=$((i + 1))
+  done
+  if [ "$state" != "failed auth_expired target" ]; then
+    echo "the event in the source answered ${out##*$'\n'}, taking the app password back ${taken}, Sync now ${code}; the pass then says '${state:-<unread>}' after $((i * POLL_SLEEP))s (expected 'failed auth_expired target')"
+    fail_at "a pass that a destination no longer lets in did not say that the sign-in there had ended"
+  elif ! gc_card '.granted == true and .again == true and .ended == true' || [ "$(gc_asks)" != "1" ]; then
+    echo "their link, once the password had stopped working: HTTP $GC_CODE, and it asks for $(gc_asks) account(s) (expected 1, the destination, as one that ended)"
+    fail_at "a person's link did not ask again by itself for an account whose password stopped working"
+  else
+    echo "the destination's password stopped working: the pass says the sign-in ended there, and the same link asks again by itself"
+    read -r code body <<<"$(gc_put "$TARGET_DAV_PASSWORD")"
+    # Asked at once, while the pass with it has yet to run: until 2026-12-30 the
+    # link went on asking for the password it had just been given until that pass
+    # had ended.
+    asked="$(gc_asks)"
+    i=0
+    copied=""
+    while [ "$code" = "200" ] && [ "$i" -lt "$POLLS" ]; do
+      copied="$(q "SELECT count(*) FROM item WHERE ${GC_OURS} AND mapping_id = '${GC_MAPPING}' AND status = 'copied' AND ${HREF_EXPR} LIKE '%${GC_EVENT}.ics'")"
+      [ "$copied" = "1" ] && break
+      sleep "$POLL_SLEEP"
+      i=$((i + 1))
+    done
+    if [ "$asked" != "0" ] || [ "$(gc_asks)" != "0" ]; then
+      echo "after a password that works (HTTP $code: ${body:0:200}): the link asked for ${asked:-<unread>} account(s) at once, and for $(gc_asks) after $((i * POLL_SLEEP))s (expected 0 and 0)"
+      fail_at "a person's link asked again for the password they had just given"
+    elif [ "$copied" = "1" ]; then
+      echo "they typed one that works: the link asked nothing any more from that moment, and what was waiting is copied"
+    else
+      echo "after a password that works (HTTP $code: ${body:0:200}): copies of the event '${copied:-<unread>}' after $((i * POLL_SLEEP))s (expected 1)"
+      fail_at "what waited for a person's new password was not copied once they gave it"
+    fi
+  fi
+elif [ -n "$GC_WENT_ON" ]; then
+  fail_at "the passes of the person's migrations did not end, so their password was not taken back"
 fi
 
 # THE TAKE-BACK, whatever happened above: the copies first, then the rows.
