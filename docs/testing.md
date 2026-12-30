@@ -808,10 +808,19 @@ What they teach, for any test against a database or a clock:
     (0150 T1), the same link asks again with nobody pressing anything, and with a password that works
     it asks nothing from that moment, while the pass with it still has to run, and the event is
     copied. The job of the pass that was refused ends failed, as it is meant to: the run hands its id
-    to the check of every job, which leaves out that one and wants it failed. The copies the passes made are removed from the demo target by their ledger
-    ids before the rows go, and the event from the source.
-    `scripts/a-door-and-a-grant-the-gate-walks.unit.test.ts` runs both sections against a fake
-    API, database and DAV server, this one with eighteen ways to go wrong;
+    to the check of every job, which leaves out that one and wants it failed. The copies the passes
+    made are removed from the demo target by their ledger ids before the rows go, and the event from
+    the source.
+    `scripts/a-door-and-a-grant-the-gate-walks.unit.test.ts` runs both sections and the next against
+    a fake API, database and DAV server, this one with eighteen ways to go wrong;
+  - an account its owner reconnects, and what was failing on it carries on (workplan 0094 T5): the
+    owner saves an account at the demo Nextcloud, with an app password this run made there, and
+    a migration of the demo calendar into it copies. Then the run takes that password back at the
+    server. The next pass says that the sign-in ended at the destination, and *Accounts* says it of
+    that account and of no other. The owner replaces the password there, as *Reconnect* and *Replace
+    credentials* do: the answer names the migration as carrying on, *Accounts* says it no more, and
+    the event that was waiting is copied. Its refused pass is told to the check of every job too, and
+    what it added is taken back;
   - a person's own passwords on their grant link (workplan 0174 T8): five wrong ones and the lock
     after them, the right ones on a new link, and none of them in a log, an audit row or a try row.
     The owner then counts that mailbox, as *Review and start* does, and reads how much is in it with

@@ -1371,7 +1371,24 @@ sleep() { :; }
     }
   }
 
-  // The walk of a person's one link takes their password back and lets a pass meet it (0176 T4).
+  // Two sections take a password back and let a pass meet it (0176 T4; 0094 T5).
+  it('two passes this run broke on purpose are left out by their ids, and each has to have failed', () => {
+    const SECOND = '1a8d4c63-7c2f-4d2b-8b62-3f8e9d7c5b4b';
+    const both = jobs(['run-delta-sync|completed|2|0|false'], {
+      onPurpose: `${UUID} ${SECOND}`,
+      jobs: { [UUID]: 'run-delta-sync failed', [SECOND]: 'run-delta-sync failed' },
+    });
+    expect(both.fail, both.out).toBe('0');
+    expect(both.out.match(/run-delta-sync: 1 failed, as this run made it/g)).toHaveLength(2);
+    expect(both.asked.split('\n').find((l) => l.includes('GROUP BY'))).toContain(`AND j.id <> '${UUID}' AND j.id <> '${SECOND}'`);
+    const one = jobs(['run-delta-sync|completed|3|0|false'], {
+      onPurpose: `${UUID} ${SECOND}`,
+      jobs: { [UUID]: 'run-delta-sync failed', [SECOND]: 'run-delta-sync completed' },
+    });
+    expect(one.fail).toBe('1');
+    expect(one.reasons).toContain("is 'run-delta-sync completed' on pg-boss, not failed");
+  });
+
   it('one pass this run broke on purpose is left out by its id, and has to have failed', () => {
     const FINE = ['run-delta-sync|completed|2|0|false'];
     const was = (state: string | null) => jobs(FINE, { onPurpose: UUID, ...(state === null ? {} : { jobs: { [UUID]: state } }) });

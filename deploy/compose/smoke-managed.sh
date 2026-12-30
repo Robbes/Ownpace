@@ -3818,6 +3818,15 @@ catalog_queues() { # catalog_queues [catalog.ts] — the names; 1 and nothing wh
 #    it has run, so the next such failure names its mapping in the public log;
 #  - when the organisations could not be read, every job is this run's, as
 #    before this rule, the preflights say so, and no job's ids are printed.
+# to_fail_on_purpose <what *Sync now* answered> — the job it names is meant to end
+# failed: a section took a password back and lets that pass meet it. The check of
+# every job, at the end, is told by the job's id.
+to_fail_on_purpose() {
+  local id
+  id="$(jq -r '.runId // empty' <<<"$1" 2>/dev/null)"
+  [ -z "$id" ] || BROKEN_ON_PURPOSE="${BROKEN_ON_PURPOSE:-}${BROKEN_ON_PURPOSE:+ }${id}"
+}
+
 pgboss_jobs() {
   local queues rows i=0 waiting name state n retried sched mine completed=0 refs ref got settled=0 mine_sql left q_tenant q_mapping q_state q_secs broken=""
   # THIS RUN'S, as SQL on `j`. No `$`, double quote or backquote in it: `q`
@@ -3826,12 +3835,14 @@ pgboss_jobs() {
   # in the ORDER BY below ("non-integer constant in ORDER BY").
   mine_sql="j.name IS NOT NULL"
   [ -n "${OTHER_TENANTS_SQL:-}" ] && mine_sql="coalesce(j.data->'payload'->>'tenantId', '') NOT IN (${OTHER_TENANTS_SQL})"
-  # THE ONE PASS THIS RUN BROKE ON PURPOSE: the walk of a person's one link takes
-  # their password back and lets a pass meet it, and such a pass ends its job as
-  # failed. Left out of the counts by its id and by nothing else, so every other
-  # failed job still fails the run, and asked for by itself after them: a pass
-  # that did not fail there is a fault too.
-  [[ "${BROKEN_ON_PURPOSE:-}" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] && broken=" AND j.id <> '${BROKEN_ON_PURPOSE}'"
+  # THE PASSES THIS RUN BROKE ON PURPOSE (`to_fail_on_purpose`): two sections take
+  # a password back and let a pass meet it, and such a pass ends its job as
+  # failed. Each is left out of the counts by its id and by nothing else, so
+  # every other failed job still fails the run, and asked for by itself after
+  # them: a pass that did not fail there is a fault too.
+  for ref in ${BROKEN_ON_PURPOSE:-}; do
+    [[ "$ref" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] && broken="${broken} AND j.id <> '${ref}'"
+  done
   if ! queues="$(catalog_queues)"; then
     echo "no queue could be read from packages/scheduler/src/pg-boss/catalog.ts's JOB_CATALOG, so which jobs are this stack's cannot be told"
     fail_at "the catalog's queues could not be read"
@@ -3902,14 +3913,15 @@ pgboss_jobs() {
   else
     echo "the organisations on this stack were not read in the preflights, so every job above is judged as this run's, and none is named by its ids"
   fi
-  if [ -n "$broken" ]; then
-    got="$(q "SELECT j.name || ' ' || j.state FROM pgboss.job j WHERE j.id = '${BROKEN_ON_PURPOSE}'" 2>&1)"
+  for ref in ${BROKEN_ON_PURPOSE:-}; do
+    [[ "$ref" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || continue
+    got="$(q "SELECT j.name || ' ' || j.state FROM pgboss.job j WHERE j.id = '${ref}'" 2>&1)"
     if [ "$got" = "run-delta-sync failed" ]; then
-      echo "  run-delta-sync: 1 failed, as this run made it: the walk of a person's one link had taken their password back"
+      echo "  run-delta-sync: 1 failed, as this run made it: it met a password this run had taken back"
     else
       fail_at "the pass that met a password this run had taken back is '${got}' on pg-boss, not failed"
     fi
-  fi
+  done
   if [ "$completed" = 0 ]; then
     echo "NO job somebody asked for completed on pg-boss during this smoke."
     fail_at "no job ran: no job this run asked for completed on pg-boss"
@@ -8307,6 +8319,24 @@ gc_source() {
     curl -sS -m 30 -K - -X "$method" "$@" -w '\n%{http_code}' "${NC}${path}"
 }
 
+# gc_put_event <what it says it is for> — an event of this run's own in the demo
+# source, under GC_EVENT, and what the source answered, as gc_source says it.
+gc_put_event() {
+  gc_source PUT "${GC_SOURCE_CALENDAR}${GC_EVENT}.ics" -H 'Content-Type: text/calendar; charset=utf-8' \
+    --data-binary "BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Ownpace//managed smoke//EN
+BEGIN:VEVENT
+UID:${GC_EVENT}
+DTSTAMP:20260101T000000Z
+DTSTART:20260601T100000Z
+DTEND:20260601T103000Z
+SUMMARY:Ownpace gate event ${GC_EVENT}
+DESCRIPTION:$1
+END:VEVENT
+END:VCALENDAR"
+}
+
 # gc_goes_on — "<whether the second migration is free of the hold> <how many
 # passes of it completed>", from its own row and its own runs.
 gc_goes_on() {
@@ -8397,10 +8427,10 @@ gc_take_back() {
   done
   out="$(gc_source PROPFIND "$GC_SOURCE_CALENDAR" -H 'Depth: 1')"
   [ "${out##*$'\n'}" = "207" ] || { echo "listing the demo source's calendar answered ${out##*$'\n'}"; return 1; }
-  for id in $(grep -oE 'openmig-gate-journey-[A-Za-z0-9-]+[.]ics' <<<"$out" | sort -u); do
+  while IFS= read -r id; do
     code="$(gc_source DELETE "${GC_SOURCE_CALENDAR}${id}" -o /dev/null)"
     case "${code##*$'\n'}" in 200|204|404) ;; *) echo "removing ${id} from the demo source answered ${code##*$'\n'}"; return 1 ;; esac
-  done
+  done < <(grep -oE 'openmig-gate-journey-[A-Za-z0-9-]+[.]ics' <<<"$out" | sort -u)
   if [ -n "$GC_APP_PASSWORD" ]; then
     code="$(gc_take_app_password_back)"
     [ "$code" = "200" ] || { echo "taking the run's app password back answered $code"; return 1; }
@@ -8626,24 +8656,11 @@ fi
 # A pass speaks to the destination only when it has something to write, so the
 # source gets an event first. The password is taken back before *Sync now*.
 if [ -n "$GC_WENT_ON" ] && gc_settled; then
-  out="$(gc_source PUT "${GC_SOURCE_CALENDAR}${GC_EVENT}.ics" -H 'Content-Type: text/calendar; charset=utf-8' \
-    --data-binary "BEGIN:VCALENDAR
-VERSION:2.0
-PRODID:-//Ownpace//managed smoke//EN
-BEGIN:VEVENT
-UID:${GC_EVENT}
-DTSTAMP:20260101T000000Z
-DTSTART:20260601T100000Z
-DTEND:20260601T103000Z
-SUMMARY:Ownpace gate event ${GC_EVENT}
-DESCRIPTION:Put here by smoke-managed.sh to be copied once its person connected again, and removed by the same run.
-END:VEVENT
-END:VCALENDAR")"
+  out="$(gc_put_event "Put here by smoke-managed.sh to be copied once its person connected again, and removed by the same run.")"
   taken="$(gc_take_app_password_back)"
   [ "$taken" != "200" ] || GC_APP_PASSWORD=""
   read -r code body <<<"$(http POST "$API/api/migrations/$GC_MAPPING/sync" "$APPLY_TOKEN" '{"type":"delta"}')"
-  # The job check at the end is told which job this one is: it is to fail.
-  [ "$taken" != "200" ] || BROKEN_ON_PURPOSE="$(jq -r '.runId // empty' <<<"$body" 2>/dev/null)"
+  [ "$taken" != "200" ] || to_fail_on_purpose "$body"
   i=0
   state=""
   while [ "$taken" = "200" ] && [ "$code" = "202" ] && [ "$i" -lt "$POLLS" ]; do
@@ -8692,6 +8709,180 @@ if gc_take_back; then
   echo "the copies the passes made, the two migrations, the destination and the person are taken back"
 else
   fail_at "the grant-that-copies section could not take back what it added"
+fi
+
+# ---------- an account its owner reconnects, and what was failing on it carries on (workplan 0094 T5) ----------
+#
+# A connection that stops is what an owner meets most. Google ends a sign-in
+# after about seven days while its application is in testing, and a password is
+# changed at its provider. *Accounts* then says which migration failed on that
+# account and why, and *Reconnect* or *Replace credentials* is the remedy: the
+# page promises that the migration then carries on from where it stopped (since
+# 2026-11-15). The promise had tests with the server replaced. Nothing had
+# pressed it on a running stack, and nothing had read that list there.
+#
+#  1. the owner saves an account at the demo Nextcloud, with an app password this
+#     run makes there, and a migration of the demo calendar into it; its first
+#     pass completes;
+#  2. THE PASSWORD STOPS WORKING. The run takes it back at the Nextcloud and puts
+#     an event of its own in the source, so that the next pass has something to
+#     write. The pass says that the sign-in ended, on the destination's side, and
+#     *Accounts* says it of that account, for that migration, and of no other;
+#  3. THE OWNER REPLACES IT with one that works, tried against that server. The
+#     answer names the migration as carrying on, *Accounts* says no more that a
+#     sign-in ended, and the event is copied. (Whether the line goes at that
+#     moment or once the pass with it is over is held by the route's own test:
+#     the answer comes after the account is measured, and the pass may be done.)
+#
+# It borrows the helpers of the section above, under a name of its own: what is
+# taken back, first and after, is what stands under GC_PREFIX.
+note "an account its owner reconnects, and what was failing on it carries on (0094 T5)"
+GC_NAME="Smoke run: an account reconnected"
+GC_PREFIX="gate: account reconnected"
+GC_APP_PASSWORD=""
+GC_EVENT="openmig-gate-journey-$(date -u +%Y%m%d-%H%M%S)-$$-owner"
+GC_OURS="tenant_id = '${APPLY_TENANT}' AND mapping_id IN (SELECT id FROM mailbox_mapping WHERE tenant_id = '${APPLY_TENANT}' AND name LIKE '${GC_PREFIX}%')"
+RC_ACCOUNT=""
+RC_MAPPING=""
+
+# rc_values <password> — what the owner types for this account, as JSON. The
+# password reaches jq in its environment, never as an argument.
+rc_values() {
+  RC_TYPED="$1" jq -nc --arg u "$TARGET_DAV_USER" --arg url "$GC_NC_URL" '{url:$url, username:$u, password:$ENV.RC_TYPED}'
+}
+
+# rc_send <method> <path under /api/> — "<code> <body>", as the owner, of the body
+# on its standard input: a password on it is on no command line either.
+rc_send() {
+  local out
+  out="$(curl -sS -X "$1" -H "Authorization: Bearer $APPLY_TOKEN" -H 'Content-Type: application/json' --data-binary @- -w '\n%{http_code}' \
+    "$API/api/$2")"
+  printf '%s %s\n' "${out##*$'\n'}" "${out%$'\n'*}"
+}
+
+# rc_accounts_say — "<n> <m>": how many times *Accounts* says of this section's
+# account that the sign-in ended for its migration, and how many times it says so
+# of any account at all. "?" when the list could not be read.
+rc_accounts_say() {
+  local code body
+  read -r code body <<<"$(http GET "$API/api/connections" "$APPLY_TOKEN")"
+  [ "$code" = "200" ] || { echo "?"; return 0; }
+  jq -r --arg id "$RC_ACCOUNT" --arg m "$RC_MAPPING" \
+    '[.connections[] | {id, n: ([.standingFailures[]? | select(.mappingId == $m and .category == "auth_expired")] | length)}]
+     | "\(map(select(.id == $id) | .n) | add // 0) \(map(.n) | add // 0)"' <<<"$body" 2>/dev/null || echo "?"
+}
+
+if ! gc_take_back; then
+  fail_at "an earlier run's reconnected account could not be taken back"
+fi
+
+# 1. THE OWNER'S ACCOUNT, AND A MIGRATION INTO IT.
+GC_APP_PASSWORD="$(gc_app_password)"
+if [ -z "$GC_APP_PASSWORD" ]; then
+  fail_at "the demo Nextcloud made no app password for the owner's account"
+else
+  read -r code body <<<"$(rc_values "$GC_APP_PASSWORD" |
+    jq -c --arg name "$GC_PREFIX (destination)" '{role:"target", type:"nextcloud", displayName:$name, values:.}' |
+    rc_send POST connections)"
+  RC_ACCOUNT="$(jq -r '.id // empty' <<<"$body" 2>/dev/null)"
+  if [ "$code" != "201" ] || [ -z "$RC_ACCOUNT" ]; then
+    echo "saving the owner's account answered $code: ${body:0:250}"
+    fail_at "the owner's account at the demo Nextcloud could not be saved"
+    RC_ACCOUNT=""
+  fi
+fi
+if [ -n "$RC_ACCOUNT" ]; then
+  RC_MAPPING="$(gc_migration "$(jq -nc --arg url "$GC_NC_URL" --arg t "$RC_ACCOUNT" --arg tu "$TARGET_DAV_USER" --arg n "$GC_PREFIX (migration)" \
+    '{name:$n, sourceType:"caldav",
+      sourceConfig:{url:$url, username:"tenant-b-source", password:"tenant_b_source_pw"},
+      targetType:"nextcloud", targetConnectionId:$t, targetConfig:{url:$url, username:$tu, password:""},
+      syncConfig:{domains:["calendar"]}}')")"
+  [ -n "$RC_MAPPING" ] || fail_at "the migration into the owner's account could not be made"
+fi
+RC_COPIED=""
+if [ -n "$RC_MAPPING" ]; then
+  read -r code body <<<"$(http POST "$API/api/migrations/$RC_MAPPING/start" "$APPLY_TOKEN" '{}')"
+  i=0
+  state=""
+  while [ "$code" = "200" ] && [ "$i" -lt "$POLLS" ]; do
+    state="$(q "SELECT m.status || ' ' || coalesce((SELECT s.state FROM migration_status s WHERE s.mapping_id = m.id AND s.domain = 'calendar'), 'none') FROM mailbox_mapping m WHERE m.id = '${RC_MAPPING}'")"
+    case "$state" in "active completed" | *" failed") break ;; esac
+    sleep "$POLL_SLEEP"
+    i=$((i + 1))
+  done
+  if [ "$state" = "active completed" ]; then
+    RC_COPIED=1
+    echo "the owner's account is saved, and the first pass of a migration into it completed"
+  else
+    echo "starting the migration answered $code: ${body:0:200}; then '${state:-<unread>}' (expected 'active completed')"
+    fail_at "the first pass into the owner's account did not complete"
+  fi
+fi
+
+# 2. THE PASSWORD STOPS WORKING, AND ACCOUNTS SAYS SO.
+RC_ENDED=""
+if [ -n "$RC_COPIED" ] && gc_settled; then
+  out="$(gc_put_event "Put here by smoke-managed.sh to be copied once its owner reconnected the account, and removed by the same run.")"
+  taken="$(gc_take_app_password_back)"
+  [ "$taken" != "200" ] || GC_APP_PASSWORD=""
+  read -r code body <<<"$(http POST "$API/api/migrations/$RC_MAPPING/sync" "$APPLY_TOKEN" '{"type":"delta"}')"
+  [ "$taken" != "200" ] || to_fail_on_purpose "$body"
+  i=0
+  state=""
+  while [ "$taken" = "200" ] && [ "$code" = "202" ] && [ "$i" -lt "$POLLS" ]; do
+    state="$(q "SELECT s.state || ' ' || coalesce(s.last_error_category, '-') || ' ' || coalesce(s.failed_side, '-') FROM migration_status s WHERE s.mapping_id = '${RC_MAPPING}' AND s.domain = 'calendar'")"
+    [[ "$state" == "failed "* ]] && break
+    sleep "$POLL_SLEEP"
+    i=$((i + 1))
+  done
+  said="$(rc_accounts_say)"
+  if [ "$state" != "failed auth_expired target" ]; then
+    echo "the event in the source answered ${out##*$'\n'}, taking the app password back ${taken}, Sync now ${code}; the pass then says '${state:-<unread>}' after $((i * POLL_SLEEP))s (expected 'failed auth_expired target')"
+    fail_at "a pass that the owner's account no longer lets in did not say that the sign-in there had ended"
+  elif [ "$said" != "1 1" ]; then
+    echo "Accounts says of that account, and of all accounts, that the sign-in ended for this migration: '${said}' time(s) (expected '1 1')"
+    fail_at "Accounts did not say which account's sign-in had ended"
+  else
+    RC_ENDED=1
+    echo "the account's password stopped working: the pass says the sign-in ended there, and Accounts says it of that account and of no other"
+  fi
+elif [ -n "$RC_COPIED" ]; then
+  fail_at "the passes into the owner's account did not end, so its password was not taken back"
+fi
+
+# 3. THE OWNER REPLACES IT, AND THE MIGRATION CARRIES ON.
+if [ -n "$RC_ENDED" ]; then
+  read -r code body <<<"$(rc_values "$TARGET_DAV_PASSWORD" | jq -c '{values:.}' | rc_send PUT "connections/$RC_ACCOUNT/credentials")"
+  said="$(rc_accounts_say)"
+  if [ "$code" != "200" ] || ! jq -e --arg m "$RC_MAPPING" '.rotated == true and ([.resumed[]? | select(.mappingId == $m)] | length) == 1' >/dev/null 2>&1 <<<"$body"; then
+    echo "replacing the account's password answered $code: $(jq -c '{ok, rotated, resumed, notResumed, error}' <<<"$body" 2>/dev/null || echo "${body:0:200}")"
+    fail_at "an account that was reconnected did not carry its migration on"
+  else
+    i=0
+    copied=""
+    while [ "$i" -lt "$POLLS" ]; do
+      copied="$(q "SELECT count(*) FROM item WHERE ${GC_OURS} AND mapping_id = '${RC_MAPPING}' AND status = 'copied' AND ${HREF_EXPR} LIKE '%${GC_EVENT}.ics'")"
+      [ "$copied" = "1" ] && break
+      sleep "$POLL_SLEEP"
+      i=$((i + 1))
+    done
+    if [ "$said" != "0 0" ]; then
+      echo "after the new password, Accounts says '${said}' time(s) that the sign-in ended for this migration (expected '0 0')"
+      fail_at "Accounts went on saying that a sign-in had ended after the account was reconnected"
+    elif [ "$copied" = "1" ]; then
+      echo "the owner replaced it: Accounts says no more that a sign-in ended, the migration carried on, and what was waiting is copied"
+    else
+      echo "after the new password: copies of the event '${copied:-<unread>}' after $((i * POLL_SLEEP))s (expected 1)"
+      fail_at "what waited for the owner's new password was not copied once the account was reconnected"
+    fi
+  fi
+fi
+
+# THE TAKE-BACK, whatever happened above.
+if gc_take_back; then
+  echo "the copies the passes made, the migration, the account and the event are taken back"
+else
+  fail_at "the section of the reconnected account could not take back what it added"
 fi
 
 # ---------- one data type ended, one kept, and everything read back (workplan 0179 T10) ----------

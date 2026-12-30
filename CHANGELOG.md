@@ -41,6 +41,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   one link asks, is the person's page, and does not ask for what they stopped. It asks when the owner
   presses *Ask again*, and by itself when the password stops working, which the gate does for real at
   its own Nextcloud.
+- **The nightly gate presses an owner's *Reconnect*** (0094 T5). It takes a password back at its own
+  Nextcloud, sees *Accounts* say that the sign-in there ended, replaces the password as the button does,
+  and sees the migration carry on. Until now that promise had been tested with the server replaced.
 
 ## [0.2.0-alpha.55] - 2026-12-30
 
