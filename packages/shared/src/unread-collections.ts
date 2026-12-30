@@ -86,6 +86,20 @@ export interface UnreadCollectionsNote {
 const ABOUT_ONE_FOLDER = Symbol.for('ownpace.aboutOneFolder');
 
 /**
+ * An answer about ONE folder and no other, marked by whoever asked for it. A
+ * pass leaves such a folder out and goes on however many it meets, where any
+ * other three failures in a row may be the server's own and end it.
+ *
+ * Its own use is the old side's (2026-12-30): a folder in a folder that this
+ * login may not open, or that is gone since the one above it was read. Several
+ * of those stand side by side in one tree, and the rest of it is to be copied.
+ */
+export function aboutOneFolder<E extends Error>(refusal: E): E {
+  Object.defineProperty(refusal, ABOUT_ONE_FOLDER, { value: true, enumerable: false, configurable: true });
+  return refusal;
+}
+
+/**
  * A destination's answer about ONE folder, marked by the writer that asked for
  * it: the server was reached, and said no to this one. It has no room for one
  * more, will not take that name, or will not have one there. A pass cannot
@@ -102,13 +116,13 @@ const ABOUT_ONE_FOLDER = Symbol.for('ownpace.aboutOneFolder');
  */
 export function wouldNotMakeIt<E extends Error>(refusal: E, names: ReadonlyArray<string | undefined>): E {
   aboutThese(refusal, names);
-  Object.defineProperty(refusal, ABOUT_ONE_FOLDER, { value: true, enumerable: false, configurable: true });
+  aboutOneFolder(refusal);
   return classifyFailure(refusal.message, 'target', statedFailureCategoryOf(refusal)) === 'unknown'
     ? withFailureCategory('target_refused', refusal)
     : refusal;
 }
 
-/** Whether `wouldNotMakeIt` marked this. */
+/** Whether `aboutOneFolder` or `wouldNotMakeIt` marked this. */
 export function isAboutOneFolder(thrown: unknown): boolean {
   return thrown instanceof Error && ABOUT_ONE_FOLDER in thrown;
 }
