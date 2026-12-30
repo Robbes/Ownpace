@@ -4,12 +4,41 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
-- **A migration on *Automatic* now does look less often once everything is copied** (0157 T7). The
-  schedule says: hourly for 14 days, then every 6 hours, and once a day from day 30. It stayed
-  hourly for good. The days were counted from the last pass that got through instead of from the
-  first copy, so every hour the count began again, and the mail that says it never went. The moment
-  a first copy finished is kept now, and the days count from it. For a migration that already ran
-  they count from the day of this update.
+## [0.2.0-alpha.57] - 2026-12-30
+
+This release is about a migration in which everything is copied. It looks for what is new less
+often now, and Ownpace asks whether to keep it or finish it.
+
+A migration on *Automatic* does look less often: every hour for 14 days after its first copy, then
+every 6 hours, and once a day from day 30 (0157 T7). That was decided in October and built, and it
+never happened, because the days were counted from the last pass and not from the first copy. For a
+migration that already ran, the days count from this update.
+
+Ownpace asks whether to keep a migration in which nothing is left to do, or to finish it (0189
+T21). It asks 30 days after there was nothing left, and then every month until there is an answer:
+on the migration's page, under *Needs you*, and in one mail to the organisation's owners and
+admins. *Keep* is one click, and gives three months of quiet. Without an answer nothing changes.
+Everybody is asked, during the Alpha too.
+
+And nobody is billed for longer than twelve months without saying so again (0189 T21; ADR-0014).
+Every deliberate choice counts as saying so. Without one the copying stops, after two mails, and
+what was copied stays. None of this happens on Free, nor while nobody is billed, so not during the
+Alpha. With these two, both promises of terms section 8 are kept.
+
+A password that is renewed while Ownpace is copying is not called ended any more (0176 T4). The
+copy that still ran with the old one was refused, and that was said as a sign-in that had ended: by
+mail, on *Accounts*, and on a relative's own link. It carries on with the new password now.
+
+The nightly run on the test stack presses two more buttons that a tester meets. It reports a
+problem with a picture as large as the form takes, and reads the mail that arrives (0130). And it
+invites somebody by mail, who joins and is taken out again (0156 T3).
+
+This release adds one migration of the ledger (0081, one column that starts empty) and one managed
+one (0083, two comments), and no job schema version (49), pg-boss version or identity provider
+version moved. **A deploy of it is one-way over every release before it**, by these two: the way
+back is the copy the deploy takes before it.
+
+### Added
 - **Keep it, or finish it?** (0189 T21). Terms §8 promise that nobody pays for inattention: *"we ask
   you periodically whether you want to keep this migration or finish it; you answer in one click"*.
   Nothing asked, until now. Where nothing is left to do in a migration that still holds its place,
@@ -20,6 +49,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   opens the page that takes you through it, and says first what has to come before it. Without an
   answer nothing changes. Everybody is asked, on Free and during the Alpha too. The first question
   can come 30 days after this update.
+
+### Changed
 - **After twelve months without a confirmation the copying stops, and so does the bill** (0189 T21).
   Terms §8 promise that nobody is billed beyond twelve months without an explicit confirmation.
   Nothing kept that promise. Every deliberate choice is one: starting a migration, *Keep*, *Keep
@@ -28,14 +59,6 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   says so a month before, a week before, and when it stopped. What was copied stays, the migration
   no longer counts for the plan, and *Review and start* goes on where it was. Nothing stops on
   Free, nor while nobody is billed, as during the Alpha.
-- **The link to the export guide opens the guide** (0189 T21). On *Migrations* a press anywhere on
-  a card opens that migration, and so did a press on *how to make one*, beside *Waiting for the
-  export*. A link on a card goes where it says now.
-- **A password renewed while Ownpace was copying is not called ended** (0176 T4, 0094 T5). Whoever renews
-  a password stores the new one first, and then takes the old one back at the provider. A copy that was
-  still running with the old one was refused on it, and that was said as a sign-in that had ended: by
-  mail, on *Accounts*, and on a relative's own link, which asked for the password again. Now that data
-  type starts over with the new one, in the same run. A sign-in that really ended is said as it was.
 - **The nightly gate presses *Report a problem*** (0130). At a migration whose sign-in just ended, the
   owner reports it from that page, through the web app's own server and with a picture as large as the
   form takes. The gate then reads the mail that reached support: their words, every fact the form showed
@@ -45,6 +68,22 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   admin, the mail reaches them in the inviter's name and signs nobody in, they join, and the owner takes
   them out again. The gate walked the three answers to an invitation already, on rows it wrote itself.
   Nothing had pressed the button that makes one on a running stack.
+
+### Fixed
+- **A migration on *Automatic* now does look less often once everything is copied** (0157 T7). The
+  schedule says: hourly for 14 days, then every 6 hours, and once a day from day 30. It stayed
+  hourly for good. The days were counted from the last pass that got through instead of from the
+  first copy, so every hour the count began again, and the mail that says it never went. The moment
+  a first copy finished is kept now, and the days count from it. For a migration that already ran
+  they count from the day of this update.
+- **The link to the export guide opens the guide** (0189 T21). On *Migrations* a press anywhere on
+  a card opens that migration, and so did a press on *how to make one*, beside *Waiting for the
+  export*. A link on a card goes where it says now.
+- **A password renewed while Ownpace was copying is not called ended** (0176 T4, 0094 T5). Whoever renews
+  a password stores the new one first, and then takes the old one back at the provider. A copy that was
+  still running with the old one was refused on it, and that was said as a sign-in that had ended: by
+  mail, on *Accounts*, and on a relative's own link, which asked for the password again. Now that data
+  type starts over with the new one, in the same run. A sign-in that really ended is said as it was.
 
 ## [0.2.0-alpha.56] - 2026-12-30
 
