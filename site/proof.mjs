@@ -29,6 +29,13 @@ export const PROOF = {
   cannotMove: 'packages/shared/src/scope-manifest.ts',
   // "Run it yourself": the self-hosting quickstart.
   selfHost: 'docs/selfhost-quickstart.md',
+  // About Ownpace (`pages/en/about.md`): what one may do with the software and
+  // with its name, how to help with code or words, and what to do with a
+  // security hole.
+  license: 'LICENSE',
+  trademark: 'TRADEMARK.md',
+  contributing: 'CONTRIBUTING.md',
+  security: 'SECURITY.md',
 };
 
 /** A file in the repository, as a link a visitor can open. */
@@ -37,5 +44,8 @@ export const proofUrl = (path) => `${REPOSITORY_URL}/blob/main/${path}`;
 /** Every claim's link, by its name in PROOF, plus the repository's own. */
 export const PROOF_LINKS = {
   repository: REPOSITORY_URL,
+  // Where somebody who runs it themselves says what went wrong: the choice of
+  // forms, which sends a user of our service to support instead.
+  issues: `${REPOSITORY_URL}/issues/new/choose`,
   ...Object.fromEntries(Object.entries(PROOF).map(([name, path]) => [name, proofUrl(path)])),
 };

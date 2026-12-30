@@ -4,6 +4,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **About Ownpace: why it was made, who makes it, who owns what, and how you can help.** A page of the
+  site tells it in the maker's own words, and says that you can run Ownpace yourself. It says whose the
+  data, the software, the name and the service are, and what you may do with each. And it names the ways
+  to help: taking part in the Alpha, trying what still needs a good test, saying what is not right, helping
+  somebody move, and working on it. Every page of the site links it at the foot, in both languages. The
+  contribution guide says that what you contribute stays yours, and the trademark policy names *powered by
+  Ownpace* as something you may say.
+
 ## [0.2.0-alpha.57] - 2026-12-30
 
 This release is about a migration in which everything is copied. It looks for what is new less
