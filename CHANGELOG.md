@@ -9,6 +9,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   three-day floor. Semgrep reads the same languages. Schemathesis writes the same report, with the same
   failure codes, and asks one thing more of the running API: a media type that an operation does not
   produce, where a server error is a finding. Nothing a release ships changes.
+- **The test stack's site goes with its app** (0132 T1g). The nightly gate brought the app on the test
+  stack to `main` every night, and its site moved only when a person rebuilt it, so whoever went to look
+  at a release there before it went to live could find an older site beside it. The gate moves it now,
+  after everything else passed, with `www-ota.sh`, and asks it for its version and for every page. Your
+  own look at the test stack is a step of a release now (`docs/release.md`).
 - **A mail folder in a folder arrives at a server that separates them with a dot** (0092 T6). Ownpace writes a
   folder in a folder with a slash between them. Some mail servers put a dot there, and every folder under
   `INBOX.`. They were asked for one folder with a slash in its name, and refuse that: the folder was not made,
