@@ -32,7 +32,7 @@ first.
 
 | ADR | Decision | Status |
 |---|---|---|
-| [0001](./0001-license-apache-2.0.md) | License is Apache-2.0 | Accepted |
+| [0001](./0001-license-apache-2.0.md) | License is Apache-2.0 | Accepted; reaffirmed 2026-12-25 |
 | [0002](./0002-language-typescript.md) | Implementation language is TypeScript | Accepted |
 | [0003](./0003-two-editions-one-core.md) | Two editions from one core (self-host + managed) | Accepted |
 | [0004](./0004-orchestration-triggerdev-and-inprocess.md) | Orchestration via Trigger.dev (managed) + in-process scheduler (self-host) | Accepted — managed half superseded by 0054 (accepted 2026-11-22, in force since workplan 0167 T7; Trigger.dev removed from managed in alpha.18, 0167 T9); the in-process scheduler for self-host stands |

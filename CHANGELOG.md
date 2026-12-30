@@ -4,6 +4,65 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.55] - 2026-12-30
+
+The third step of workplan 0189 begins: what a bill counts and when it stops, and mails that say
+who and what. With it come the last parts of the second step: the words that follow the one link in
+the legal texts, the last two guides, and Apple's export asked for in Apple's words.
+
+A month in which no migration runs costs nothing (T21). The pricing decision (ADR-0014) says that
+what was copied sets the least a month bills, and that this ends with the last migration. That end
+was never built. It is now: what was copied counts again from the first migration that starts,
+*Start* says so before the press, and *Billing* says how paying stops. A plan somebody chose rests
+in such a month too, and counts again with the next migration, unless a year was paid ahead for it.
+Then it goes on for that year: the owner's answer of 2026-12-29, which amends ADR-0014. No plan is
+drawn as the chosen one, on the pricing page or at *Start*. While the 14 days to withdraw run, the
+card to withdraw stands right under the usage, and every order button says that the price includes
+VAT. A GB is 1,024 MB for the plans, the data limit and the invoice too, as it was for every size
+on a screen, so one mailbox reads the same on every line. The plans' words are the same, and each
+of their GB holds a little more. The owner chose that unit on 2026-12-29, which amends ADR-0014.
+Nothing is charged during the Alpha, so no tester was billed by an old rule.
+
+A mail's subject says who and what (T22): who invites and to which organisation, whose connection
+to which account expired, whose first copy is done. The first-copy mail ends with the person's page
+and the summary with the app's address, and a link to the app pasted in a chat shows its name and
+one plain sentence. Three mails are new, on the owner's yes of 2026-12-29, all three to the
+organisation's own owners and admins. A migration is finished: whose it is, what was not copied,
+and that the old account is better kept for now. An organisation is closed: until when it can be
+reopened, and on which day its data goes. A grace period ends tomorrow: which kinds of data stop
+being copied, and where to choose. A long name in a subject is cut between two characters, as every
+shortened text is now (0178): an emoji at the cut could be halved, which a mail shows as a question
+mark in a box and the database refuses to store.
+
+When a provider no longer accepts Ownpace's own application, which every account connected with a
+button uses, that is said as a fault on our side (0182 T10). Until now it read as a sign-in that
+ended, so each organisation would have been mailed to press *Reconnect*, in vain. At Microsoft that
+day has a date, and the daily watch on it is red in the last week now (0142). Before, it opened an
+issue a month ahead and stayed green to the last day.
+
+A relative's password box keeps what was typed when no answer came, as it did when the server could
+not be reached (T15). A person's report says once, under its title, which language its files are in
+(T16). The Box guide and the export-archive guide open with what you need, what you press and what
+you see at the provider, so every guide does now (T19). In *Start a migration*, Apple's export of
+iCloud Drive and photos is asked for in Apple's words and waits in a folder of its own,
+*Apple-export*. It was told in Google's words before, and with both exports ticked neither could be
+read.
+
+The privacy policy, the terms and the Alpha conditions say *a link* where they said *grant link*
+(0176 T10). The privacy policy also says that the same link is afterwards the person's own page,
+for how long, and that it asks for an account again when a connection stops by itself. All three
+keep version 1.0, on the owner's word, so nobody is asked to accept again.
+
+alpha.54 was tagged on 2026-12-29 and was not deployed before this release was folded, so whoever
+deploys this one over alpha.50 gets alpha.51's, alpha.52's, alpha.53's and alpha.54's changes with
+it.
+
+This release adds no migration of the ledger and no managed one, and no job schema version (49),
+pg-boss version or identity provider version moved. A deploy of it over alpha.54 is reversible. **A
+deploy over alpha.50, alpha.51, alpha.52 or alpha.53 is one-way**, by alpha.54's three migrations:
+the way back is the copy the deploy takes before it.
+
+### Changed
 - **The legal texts say *a link*** (workplan 0176 T10). The privacy policy, the terms and the
   Alpha conditions said *grant link* for the link you make for a person. The app calls it *a
   link* since alpha.54, and now they do too, in English and in Dutch. The privacy policy also

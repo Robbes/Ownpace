@@ -2,7 +2,35 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-12-29 (update this block at the end of every session)
+## Status — 2026-12-30 (update this block at the end of every session)
+
+**2026-12-30, early morning: alpha.55 folded (T2), its nights waived in the owner's standing words
+(T4).** alpha.54 was tagged on 2026-12-29 at 17:50 UTC on its third fold (`20365200e`, #2658) and
+published at 17:51 (Release run #109; all four images carry their signature). It is not deployed
+yet, so live stays on alpha.50. `[Unreleased]` is folded into `0.2.0-alpha.55`, dated 2026-12-30,
+and `package.json`, the API description's `info.version` and `scripts/release-line.json` name it.
+It carries what merged since: the first part of the third step of workplan 0189, being the bill of
+a month in which nothing runs (#2663, which builds what ADR-0014 decided, and #2668, which amends
+it for a plan somebody chose), no plan drawn as the chosen one (#2664), Billing for when paying
+starts (#2665), one unit for a size (#2667, which amends ADR-0014 too), the subjects of the mails
+with two links (#2666) and three new mails (#2670, #2671, #2672); the last parts of its second
+step, being a relative's password box and the line about English (#2660), the last two guides
+(#2661) and Apple's export in Apple's words (#2662); the legal texts that say a link, in place
+under 1.0 on the owner's word (#2659; 0139's Status has the words and the digests); and, beside the
+review's work, a shortened text that keeps whole characters (#2669; 0178's Status) and a provider
+that refuses this service's own application, said as a fault of ours, with the watch on end dates
+red in the last week (#2673; 0182's and 0142's Status); and minimatch 11.0.28, which only ESLint
+uses, past an advisory of that night (#2674; 0119's Status). This release adds no migration of the
+ledger and no managed one, and no job schema version (49), pg-boss version or identity provider
+version moved. A deploy of it over alpha.54 is reversible. **A deploy over alpha.50, alpha.51,
+alpha.52 or alpha.53 is one-way**, by alpha.54's three migrations: the way back is the copy the
+deploy takes before it. The nights are waived in the owner's words of 2026-12-21, *"For what it
+matters, ik waive all nights for alpha releases."*: `v0.2.0-alpha.55` joins `WAIVER_VERSIONS`; both
+list guards name it, `v0.2.0-alpha.56` is now the version a waiver is refused for, and
+`docs/release.md` lists it. A waiver waives the wait, not the proof, so C owes one green run of E2E
+(managed) and one of E2E (self-hosted). C is the fold itself. With this fold the licence's decision
+record (ADR-0001) says that the question was asked again on 2026-12-25 and that nothing changed.
+That answer was written down nowhere.
 
 **2026-12-29, evening: alpha.54 folded a third time (T2).** The second fold (`73f446872`, #2636,
 06:39 UTC) was not tagged either. Every run on it was green and the owner had the tag's inputs. The
