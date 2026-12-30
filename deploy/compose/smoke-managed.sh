@@ -8397,10 +8397,10 @@ gc_take_back() {
   done
   out="$(gc_source PROPFIND "$GC_SOURCE_CALENDAR" -H 'Depth: 1')"
   [ "${out##*$'\n'}" = "207" ] || { echo "listing the demo source's calendar answered ${out##*$'\n'}"; return 1; }
-  for id in $(grep -oE 'openmig-gate-journey-[A-Za-z0-9-]+[.]ics' <<<"$out" | sort -u); do
+  while IFS= read -r id; do
     code="$(gc_source DELETE "${GC_SOURCE_CALENDAR}${id}" -o /dev/null)"
     case "${code##*$'\n'}" in 200|204|404) ;; *) echo "removing ${id} from the demo source answered ${code##*$'\n'}"; return 1 ;; esac
-  done
+  done < <(grep -oE 'openmig-gate-journey-[A-Za-z0-9-]+[.]ics' <<<"$out" | sort -u)
   if [ -n "$GC_APP_PASSWORD" ]; then
     code="$(gc_take_app_password_back)"
     [ "$code" = "200" ] || { echo "taking the run's app password back answered $code"; return 1; }
