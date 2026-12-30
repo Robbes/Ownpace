@@ -35,11 +35,12 @@
  * each of them again: a connection can stop working while its token is still
  * held, and since the owner's answer of 2026-10-03 (*"yes, replace the
  * per-migration links"*) no migration's own link is made to ask instead. Such
- * a link remembers which migrations it asks for (`asksAgain`), each leaves the
- * list as its account is connected through the link
- * (`connectedThroughPersonLink`), and the link is spent once none is left. A
- * link made while something was not connected has none (`null`), and asks
- * only for that.
+ * a link remembers what it asks for (`asksAgain`), each leaves the list as it
+ * is connected through the link (`stillAsksAgainOnPersonLink`), and the link is
+ * spent once none is left. A link made while something was not connected has
+ * none (`null`), and asks only for that. The list names accounts, and on a link
+ * made before 2026-12-30 migrations; which is which, and what is left, is the
+ * API's one rule (`what-a-link-asks.ts`), and this store keeps what it is given.
  *
  * ## One link for the whole journey (managed migration 0082)
  *
@@ -260,21 +261,19 @@ export function personLinkStillAsks(now: Date) {
 }
 
 /**
- * Take migrations off what a link asks to connect again, once their account
- * has been connected through it, in the ending's tenant transaction. Answers
- * what is left: null for a link that asks only for what is not connected,
- * which has nothing to take off.
+ * Write what a link still asks to connect again, once an account has been
+ * connected through it, in the ending's tenant transaction, which holds the
+ * link. A link that asks only for what is not connected names nothing, and is
+ * given nothing to name.
  */
-export async function connectedThroughPersonLink(
+export async function stillAsksAgainOnPersonLink(
   db: PgDatabase,
-  input: { tenantId: string; linkId: string; mappingIds: readonly string[] },
-): Promise<readonly string[] | null> {
-  const where = and(eq(personLink.id, input.linkId), eq(personLink.tenantId, input.tenantId));
-  const [row] = await db.select({ asksAgain: personLink.asksAgain }).from(personLink).where(where);
-  if (!row || row.asksAgain === null) return null;
-  const left = row.asksAgain.filter((id) => !input.mappingIds.includes(id));
-  if (left.length < row.asksAgain.length) await db.update(personLink).set({ asksAgain: left }).where(where);
-  return left;
+  input: { tenantId: string; linkId: string; asksAgain: readonly string[] },
+): Promise<void> {
+  await db
+    .update(personLink)
+    .set({ asksAgain: [...input.asksAgain] })
+    .where(and(eq(personLink.id, input.linkId), eq(personLink.tenantId, input.tenantId), isNotNull(personLink.asksAgain)));
 }
 
 /**

@@ -872,10 +872,11 @@ export const personLink = pgTable(
     usedAt: timestamp('used_at', { withTimezone: true }),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
     /**
-     * The migrations a grant link made while every account of the person's
-     * was connected asks to connect again (managed migration 0036). Each
-     * leaves as its account is connected through the link. NULL: the link
-     * asks only for what is not connected.
+     * What a member asked for again on the link (managed migration 0036): a
+     * name for each account, or for each of an account's two ways in
+     * (`namesOf` in the API's `what-a-link-asks.ts`), and on a link made before
+     * 2026-12-30 the ids of its migrations. Each leaves as it is connected
+     * through the link. NULL: the link asks only for what is not connected.
      */
     asksAgain: uuid('asks_again').array(),
     /**

@@ -38,12 +38,12 @@ import { runManagedMigrations } from './migrate-managed.ts';
 import { createPerson, deletePerson } from './people.ts';
 import {
   countLivePersonGrantLinks,
-  connectedThroughPersonLink,
   isPersonLinkToken,
   issuePersonLink,
   listPersonLinks,
   revokePersonLink,
   spendPersonLink,
+  stillAsksAgainOnPersonLink,
   verifyPersonLink,
 } from './person-link-store.ts';
 
@@ -257,7 +257,7 @@ describe('a link that asks again (managed migration 0036)', () => {
   const CAL = `${P}31`;
   const MAIL = `${P}32`;
 
-  it('keeps what it asks for, says it when verified, and loses each as it is connected through it', async () => {
+  it('keeps what it asks for, says it when verified, and keeps what is left of it once one is connected', async () => {
     const issued = await withTenant(driver, OURS, (db) =>
       issuePersonLink(db, {
         tenantId: OURS,
@@ -271,26 +271,28 @@ describe('a link that asks again (managed migration 0036)', () => {
     const verdict = await verifyPersonLink(driver, issued.token, { purpose: 'grant' });
     expect(verdict.ok && verdict.link.asksAgain).toEqual([CAL, MAIL]);
 
-    const connected = (mappingIds: string[]) =>
-      withTenant(driver, OURS, (db) => connectedThroughPersonLink(db, { tenantId: OURS, linkId: issued.id, mappingIds }));
-    expect(await connected([CAL])).toEqual([MAIL]);
-    expect(await connected([CAL])).toEqual([MAIL]);
-    expect(await connected([MAIL])).toEqual([]);
+    const kept = async () => {
+      const [row] = await owner('SELECT asks_again FROM person_link WHERE id = $1', [issued.id]);
+      return row?.asks_again;
+    };
+    const left = (tenantId: string, asksAgain: string[]) =>
+      withTenant(driver, tenantId, (db) => stillAsksAgainOnPersonLink(db, { tenantId, linkId: issued.id, asksAgain }));
+    await left(OURS, [MAIL]);
+    expect(await kept()).toEqual([MAIL]);
     // Under another organisation the row is not there to change.
-    expect(
-      await withTenant(driver, THEIRS, (db) =>
-        connectedThroughPersonLink(db, { tenantId: THEIRS, linkId: issued.id, mappingIds: [MAIL] }),
-      ),
-    ).toBeNull();
+    await left(THEIRS, []);
+    expect(await kept()).toEqual([MAIL]);
+    await left(OURS, []);
+    expect(await kept()).toEqual([]);
   });
 
   it('asks for nothing again when made while something was not connected, and never for a progress link', async () => {
     const first = await issue(OURS, anna);
-    expect(
-      await withTenant(driver, OURS, (db) =>
-        connectedThroughPersonLink(db, { tenantId: OURS, linkId: first.id, mappingIds: [CAL] }),
-      ),
-    ).toBeNull();
+    await withTenant(driver, OURS, (db) =>
+      stillAsksAgainOnPersonLink(db, { tenantId: OURS, linkId: first.id, asksAgain: [CAL] }),
+    );
+    const [asks] = await owner('SELECT asks_again FROM person_link WHERE id = $1', [first.id]);
+    expect(asks).toEqual({ asks_again: null });
     const view = await withTenant(driver, OURS, (db) =>
       issuePersonLink(db, {
         tenantId: OURS,

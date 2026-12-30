@@ -43,13 +43,7 @@ import type { Pool } from 'pg';
 import { and, eq } from 'drizzle-orm';
 import { PgLedger, type LedgerDriver, type PgDatabase } from '@openmig/ledger';
 import { personMigration } from '@openmig/managed/schema-managed';
-import {
-  connectedThroughPersonLink,
-  onlyTheirMigrations,
-  readOrganisationClosure,
-  recordPersonGrantedConnection,
-  spendPersonLink,
-} from '@openmig/managed';
+import { onlyTheirMigrations, readOrganisationClosure, recordPersonGrantedConnection } from '@openmig/managed';
 import {
   CIRRUX_DRIVE_GRANT_KEY,
   CIRRUX_DRIVE_WORKSPACE_KEY,
@@ -69,7 +63,7 @@ import { readGrantRows, storedCredentials } from './grant-subject.ts';
 import { credentialKeys, readPersonGrantSubject } from './person-grant-subject.ts';
 import { targetPasswordKeysNeeded } from './grant-link-readiness.ts';
 import { liftTheHold } from './withdrawal-hold.ts';
-import { NOTHING_LEFT_TO_GRANT, holdTheLink, type PersonGrantTarget } from './person-grant-ending.ts';
+import { NOTHING_LEFT_TO_GRANT, holdTheLink, theLinkAfterConnecting, type PersonGrantTarget } from './person-grant-ending.ts';
 import { theAskDatePassed, whatALinkAsksOf } from './what-a-link-asks.ts';
 import { ANOTHER_CIRRUX_WORKSPACE } from './cirrux-consent.ts';
 
@@ -242,23 +236,15 @@ export async function storePersonDriveGrant(
       // app password and, where files are copied, this Drive grant (0174 §4.3).
       await liftTheHold(db, target.tenantId, granted);
 
-      // Spent once every account on it is connected, read after the writes,
-      // as a source's ending decides it (`storePersonGrant`).
-      const asksAgain = await connectedThroughPersonLink(db, {
-        tenantId: target.tenantId,
-        linkId: target.linkId,
-        mappingIds: granted,
-      });
-      const subject = await readPersonGrantSubject(db, target.tenantId, target.personId);
-      const everyAccount = subject === null || subject.accounts.every((a) => a.granted);
-      const stillAsked =
-        subject !== null &&
-        asksAgain !== null &&
-        subject.accounts.some((a) => a.ask.ok && a.migrations.some((m) => asksAgain.includes(m.mappingId)));
-      const linkSpent =
-        everyAccount && !stillAsked
-          ? await spendPersonLink(db, { tenantId: target.tenantId, linkId: target.linkId, now })
-          : false;
+      // Spent once every account on it is connected, read after the writes, by
+      // the one rule for all three endings.
+      const { linkSpent } = await theLinkAfterConnecting(
+        db,
+        target,
+        link,
+        { role: 'target', way: 'sign-in', mappingIds: granted },
+        now,
+      );
       return { ok: true, granted, linkSpent };
     });
   } catch (error) {
