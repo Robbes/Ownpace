@@ -2,7 +2,23 @@
 
 > **In one line:** Free runs each migration at one pass a day, the first right after the preflight, small kinds first and files last; paid tiers look hourly by default, at most every 15 minutes; and a person may pick a higher tier, which the month then bills at least.
 
-## Status — 2026-10-05 (update this block at the end of every session)
+## Status — 2026-12-30 (update this block at the end of every session)
+
+**2026-12-30: T7 never slowed anything, and does now (#2684).** The cadence counted its days from
+`migration_status.completed_at`, which this plan took for the moment the first copy finished (§7,
+*What it needs*). Every pass that gets through writes that column. So each hourly pass set the count
+back to nothing: a migration on *Automatic* looked every hour for as long as it ran, no step was
+ever said by mail, and no visit ever ended one. Every test of the cadence wrote the column by hand,
+20 or 35 days back, and none ran the pass that follows. Found while building the question of terms
+§8, keep or finish (workplan 0189 T21), which needs the same moment.
+- **The moment is kept** in a column of its own, `first_completed_at` (ledger 0081). The pass that
+  finishes a first copy writes it, no later one moves it, and *Copy everything* empties it with the
+  first copy it opens again. The tick and the morning mail read it by one expression
+  (`FIRST_COPY_FINISHED_AT`).
+- **For a migration that already ran** the days count from about the day it takes this build. When
+  its first copy really finished is on no record.
+- Held by `a-cadence-that-never-slowed.unit.test.ts` (the tick's own statement and the morning's own
+  claim, after a pass that got through) and `when-a-first-copy-was-finished.unit.test.ts`.
 
 **2026-10-05, the managed gate at a paid tier's pace.** E2E (managed) #238 was the first nightly
 run with T2 and T4. The gate's stack ran outside the alpha, and its demo organisations are billed
@@ -98,7 +114,7 @@ and it waits for the owner.
 | T4 The doors know the pace, and paid looks every hour | ✅ **Built: the hourly default 2026-10-04 (since T7, *Automatic*), the doors 2026-10-05** | §4. The API refuses a schedule faster than the tier allows (`free_pace_schedule`), the chooser offers what the tier allows and says why, *Start* on a paused migration waits for the pace, and a fallen tier's faster schedule is shown as running once a day. |
 | T5 The app says the pace | ✅ **Built 2026-10-05** | §5. *"Free: one pass a day, up to 50 minutes. Next pass: …"* on the migration's page, one line for all of a person's migrations on theirs, each with the way to a higher tier, and a sentence in the first-copy email. The time left already counts in days at Free's pace. |
 | T6 Picking a tier | ✅ **Built 2026-10-05** | §6. The Billing page offers every tier above the one this month bills, each with its price, room and pace, behind the order button. A pick is the person's yes, the month bills at least the picked tier, and the downgrade stops there; a lower pick counts from the next month. None is taken during the alpha. |
-| T7 The default slows once everything is in step | ✅ **Built 2026-10-05: the cadence, then the notices** | §7. Hourly for 14 days after the first copy, then every 6 hours, then daily after 30 days; a schedule the person chose is never changed. The owner: *"yes"*. *Automatic*, the tick's cadence for no schedule, with a visit bringing back the hour; each step said by a morning mail, once, and on the migration's page by the visit that ends it. |
+| T7 The default slows once everything is in step | ✅ **Built 2026-10-05: the cadence, then the notices; in force since 2026-12-30** | §7. Hourly for 14 days after the first copy, then every 6 hours, then daily after 30 days; a schedule the person chose is never changed. The owner: *"yes"*. *Automatic*, the tick's cadence for no schedule, with a visit bringing back the hour; each step said by a morning mail, once, and on the migration's page by the visit that ends it. **It never slowed until 2026-12-30:** it counted from the last completed pass (the Status of that day). |
 
 ## The facts this plan stands on
 
@@ -313,7 +329,9 @@ the sync for weeks without switching needs *"it is there today"*, not *"within t
 from then on instead of 720, about 96% fewer.
 
 **What it needs:** the time the first copy finished (`migration_status.completed_at`, already
-kept) and the person's last visit, which the app does not record yet.
+kept) and the person's last visit, which the app does not record yet. *Corrected on 2026-12-30:
+`completed_at` is the last completed pass's. The first one's is `first_completed_at`, since ledger
+0081.*
 
 **The owner, 2026-10-05:** *"sync slow down once a migration is in step: yes"*: the proposal
 above, as written.

@@ -4,6 +4,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **A migration on *Automatic* now does look less often once everything is copied** (0157 T7). The
+  schedule says: hourly for 14 days, then every 6 hours, and once a day from day 30. It stayed
+  hourly for good. The days were counted from the last pass that got through instead of from the
+  first copy, so every hour the count began again, and the mail that says it never went. The moment
+  a first copy finished is kept now, and the days count from it. For a migration that already ran
+  they count from the day of this update.
 - **A password renewed while Ownpace was copying is not called ended** (0176 T4, 0094 T5). Whoever renews
   a password stores the new one first, and then takes the old one back at the provider. A copy that was
   still running with the old one was refused on it, and that was said as a sign-in that had ended: by
