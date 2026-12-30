@@ -811,7 +811,7 @@ What they teach, for any test against a database or a clock:
     to the check of every job, which leaves out that one and wants it failed. The copies the passes made are removed from the demo target by their ledger
     ids before the rows go, and the event from the source.
     `scripts/a-door-and-a-grant-the-gate-walks.unit.test.ts` runs both sections against a fake
-    API, database and DAV server, this one with seventeen ways to go wrong;
+    API, database and DAV server, this one with eighteen ways to go wrong;
   - a person's own passwords on their grant link (workplan 0174 T8): five wrong ones and the lock
     after them, the right ones on a new link, and none of them in a log, an audit row or a try row.
     The owner then counts that mailbox, as *Review and start* does, and reads how much is in it with

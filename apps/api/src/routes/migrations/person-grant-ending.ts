@@ -68,14 +68,14 @@ import {
 import { personGrantedConnection, personLink, personMigration } from '@openmig/managed/schema-managed';
 import { SecretStore } from '@openmig/core/secret-store';
 import {
-  connectedThroughPersonLink,
   issuePersonLink,
   personLinkStillTakes,
   readOrganisationClosure,
   readPersonOfMigration,
   spendPersonLink,
+  stillAsksAgainOnPersonLink,
 } from '@openmig/managed';
-import { theAskDatePassed, whatALinkAsksOf, type AskingLink } from './what-a-link-asks.ts';
+import { theAskDatePassed, whatALinkAsksOf, whatALinkStillNames, type AskingLink } from './what-a-link-asks.ts';
 import { withTenantDb } from '../../middleware/auth.ts';
 import {
   GRANT_ACTION,
@@ -91,7 +91,7 @@ import {
 } from './grant-ending.ts';
 import { holdForAGrant, namedAccount, readGrantRows, storedCredentials, whereFromAndTo } from './grant-subject.ts';
 import { progressPageUrl, samePageOfOurs, type ProgressPageUrl } from './progress-page-url.ts';
-import { readPersonGrantSubject } from './person-grant-subject.ts';
+import { readPersonGrantSubject, type GrantRole, type GrantWay } from './person-grant-subject.ts';
 import { liftTheHold } from './withdrawal-hold.ts';
 import {
   sameNamedAccount,
@@ -207,6 +207,41 @@ export async function holdTheLink(
 }
 
 /**
+ * WHAT A LINK IS LEFT WITH, once an account was connected through it: in the
+ * ending's transaction and after its writes. One rule for the three endings, a
+ * sign-in (`storePersonGrant`), a typed password (`storePersonPassword`) and a
+ * Cirrux Drive (`storePersonDriveGrant`):
+ *
+ *  - what a member asked for again is asked no more for what was just given;
+ *  - a grant link is spent once every account on it is granted and nothing it
+ *    asks for again is left. The one link never is.
+ *
+ * They were three copies, and the password's was written without the first
+ * half (2026-11-25). While a link was spent on use nobody could see it. The one
+ * link is not, and it asked thirty days for a password it had been given
+ * (2026-12-30).
+ */
+export async function theLinkAfterConnecting(
+  db: PgDatabase,
+  target: { readonly tenantId: string; readonly personId: string; readonly linkId: string },
+  link: AskingLink,
+  given: { readonly role: GrantRole; readonly way: GrantWay; readonly mappingIds: readonly string[] },
+  now: Date,
+): Promise<{ readonly linkSpent: boolean; readonly left: number }> {
+  const accounts = (await readPersonGrantSubject(db, target.tenantId, target.personId))?.accounts ?? [];
+  const stillNamed = whatALinkStillNames(
+    link,
+    accounts,
+    (a) => a.role === given.role && a.way === given.way && a.migrations.some((m) => given.mappingIds.includes(m.mappingId)),
+  );
+  const of = { tenantId: target.tenantId, linkId: target.linkId };
+  if (stillNamed !== null) await stillAsksAgainOnPersonLink(db, { ...of, asksAgain: stillNamed });
+  const nothingLeft = accounts.every((a) => a.granted) && (stillNamed ?? []).length === 0;
+  const linkSpent = nothingLeft ? await spendPersonLink(db, { ...of, now }) : false;
+  return { linkSpent, left: linkSpent ? 0 : accounts.filter((a) => !a.granted).length };
+}
+
+/**
  * Store a person's granted token on every migration the page listed for the
  * account, or refuse having stored nothing. The refusal for a link that can no
  * longer be used is the one sentence every link uses.
@@ -297,26 +332,8 @@ export async function storePersonGrant(
       }
       await liftTheHold(db, target.tenantId, written);
 
-      // Spent once every account on it is granted, read after the writes
-      // above, and, for a link that asks again, once each migration it asks
-      // for that a sign-in can still serve has been connected through it.
-      const asksAgain = await connectedThroughPersonLink(db, {
-        tenantId: target.tenantId,
-        linkId: target.linkId,
-        mappingIds: written,
-      });
-      const subject = await readPersonGrantSubject(db, target.tenantId, target.personId);
-      const everyAccount = subject === null || subject.accounts.every((a) => a.granted);
-      const stillAsked =
-        subject !== null &&
-        asksAgain !== null &&
-        subject.accounts.some((a) => a.ask.ok && a.migrations.some((m) => asksAgain.includes(m.mappingId)));
-      const linkSpent =
-        everyAccount && !stillAsked
-          ? await spendPersonLink(db, { tenantId: target.tenantId, linkId: target.linkId, now })
-          : false;
-      const left = linkSpent || subject === null ? 0 : subject.accounts.filter((a) => !a.granted).length;
-      return { ok: true as const, granted: written, linkSpent, left };
+      const after = await theLinkAfterConnecting(db, target, link, { role: 'source', way: 'sign-in', mappingIds: written }, now);
+      return { ok: true as const, granted: written, ...after };
     });
   } catch (error) {
     if (error instanceof AnotherAccountSignedIn) {
@@ -471,8 +488,9 @@ class PasswordNotStored extends Error {
  * 5. the qualification the test measured is remembered on the connection;
  * 6. one `mapping.granted` row per migration, with the via, the role, the
  *    ref and the link: never a value, never the address that tried;
- * 7. the link is spent once every account on it is connected, read after the
- *    writes, as a sign-in's ending does. After, not before: a Cirrux
+ * 7. what a member asked for again on the link leaves its list, and the link is
+ *    spent once every account on it is connected, both read after the writes,
+ *    as a sign-in's ending does (`theLinkAfterConnecting`). After, not before: a Cirrux
  *    destination's Drive card (T5) exists only once its app password is
  *    stored, so a spend read before this write would close the link with the
  *    Drive never asked (`a-drive-a-person-connects-on-their-link`).
@@ -613,11 +631,13 @@ export async function storePersonPassword(
         throw new PasswordNotStored({ ok: false, code: 'not_this_account', reason: NOTHING_LEFT_TO_GRANT });
       }
 
-      const after = await readPersonGrantSubject(db, target.tenantId, target.personId);
-      const everyAccount = after === null || after.accounts.every((a) => a.granted);
-      const linkSpent = everyAccount
-        ? await spendPersonLink(db, { tenantId: target.tenantId, linkId: target.linkId, now })
-        : false;
+      const { linkSpent } = await theLinkAfterConnecting(
+        db,
+        target,
+        link,
+        { role: account.role, way: 'password', mappingIds: written },
+        now,
+      );
       return { ok: true as const, granted: written, linkSpent };
     });
   } catch (error) {

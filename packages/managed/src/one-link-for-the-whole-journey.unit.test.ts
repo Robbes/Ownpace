@@ -34,7 +34,6 @@ import { createPerson } from './people.ts';
 import { and, eq } from 'drizzle-orm';
 import { personLink } from './schema-managed.ts';
 import {
-  connectedThroughPersonLink,
   countLivePersonGrantLinks,
   isPersonLinkToken,
   issuePersonLink,
@@ -43,6 +42,7 @@ import {
   personLinkStillTakes,
   revokePersonLink,
   spendPersonLink,
+  stillAsksAgainOnPersonLink,
   verifyPersonLink,
 } from './person-link-store.ts';
 
@@ -214,16 +214,17 @@ describe('asking through the one link never ends the page', () => {
     expect((await verifyPersonLink(driver, issued.token, { purpose: 'view' })).ok).toBe(true);
   });
 
-  it('keeps what it asks to connect again, and loses each as it is connected through it', async () => {
+  it('keeps what it asks to connect again, and what is left once one is connected through it', async () => {
     const CAL = `${P}31`;
     const MAIL = `${P}32`;
     const issued = await oneLink({ asksAgain: [CAL, MAIL] });
     const verdict = await verifyPersonLink(driver, issued.token, { purpose: 'grant' });
     expect(verdict.ok && verdict.link.asksAgain).toEqual([CAL, MAIL]);
-    const left = await withTenant(driver, OURS, (db) =>
-      connectedThroughPersonLink(db, { tenantId: OURS, linkId: issued.id, mappingIds: [CAL] }),
+    await withTenant(driver, OURS, (db) =>
+      stillAsksAgainOnPersonLink(db, { tenantId: OURS, linkId: issued.id, asksAgain: [MAIL] }),
     );
-    expect(left).toEqual([MAIL]);
+    const after = await verifyPersonLink(driver, issued.token, { purpose: 'grant' });
+    expect(after.ok && after.link.asksAgain).toEqual([MAIL]);
   });
 });
 

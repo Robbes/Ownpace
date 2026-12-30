@@ -102,10 +102,26 @@ export async function setUpAnna(driver: LedgerDriver, r: AnnasRows): Promise<voi
   }
 }
 
-/** A fresh grant link for Anna: its token and its id. */
-export function mintFor(driver: LedgerDriver, r: AnnasRows): Promise<{ token: string; id: string }> {
+/**
+ * A fresh link for Anna: its token and its id. A grant link, or with `one` the
+ * one link, which asks for a while and is never spent (workplan 0176 T4).
+ * `asksAgain` names the migrations a member asked for again on it.
+ */
+export function mintFor(
+  driver: LedgerDriver,
+  r: AnnasRows,
+  over: { readonly one?: boolean; readonly asksAgain?: readonly string[] } = {},
+): Promise<{ token: string; id: string }> {
   return withTenant(driver, r.tenant, (db) =>
-    issuePersonLink(db, { tenantId: r.tenant, personId: r.anna, purpose: 'grant', createdBy: 'pat', expiresAt: expiryFromDays(7) }),
+    issuePersonLink(db, {
+      tenantId: r.tenant,
+      personId: r.anna,
+      purpose: over.one ? 'view' : 'grant',
+      createdBy: 'pat',
+      expiresAt: expiryFromDays(over.one ? 90 : 7),
+      ...(over.one ? { asksUntil: expiryFromDays(30) } : {}),
+      ...(over.asksAgain ? { asksAgain: over.asksAgain } : {}),
+    }),
   );
 }
 

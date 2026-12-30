@@ -519,8 +519,10 @@ describe('a link made while every account is connected asks each again (managed 
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     expect(res.body.asksAgain).toBe(true);
     expect(documented('/api/people/{personId}/links', 'post', '201', res.body)).toBe(true);
+    // One name for each of the two accounts, and no migration's: two of the three read one account.
     const [row] = await q('SELECT asks_again FROM person_link');
-    expect([...(row?.asks_again as string[])].sort()).toEqual([CAL, CONTACTS, WORK_MAIL].sort());
+    expect(row?.asks_again).toHaveLength(2);
+    for (const mapping of [CAL, CONTACTS, WORK_MAIL]) expect(row?.asks_again).not.toContain(mapping);
   });
 
   it('offers each account again, and is spent once each has been connected through it', async () => {

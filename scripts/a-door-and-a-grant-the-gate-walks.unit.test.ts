@@ -428,7 +428,7 @@ const CARDS: readonly Answer[] = [
   [200, asks({})],
   [200, asks({ granted: true, again: true, ended: true })],
 ];
-const PAGES: readonly Answer[] = [[200, page(1)], [200, page(0)], [200, page(0)], [200, page(1)], [200, page(0)], [200, page(0)]];
+const PAGES: readonly Answer[] = [1, 0, 0, 0, 1, 0, 0].map((accounts) => [200, page(accounts)]);
 /** The pass that meets the password the walk took back: the one job of the run that is to fail. */
 const BROKEN = '0179dddd-e29b-41d4-a716-446655440031';
 /** One of a list, changed. */
@@ -616,7 +616,7 @@ describe("the gate walks a person's one link from first to last (0179 T3, T4; 01
     ],
     [
       'the link does not ask again by itself',
-      { [`GET /api/view/${TOKEN}`]: but(PAGES, 3, [200, page(0)]) },
+      { [`GET /api/view/${TOKEN}`]: but(PAGES, 4, [200, page(0)]) },
       "a person's link did not ask again by itself for an account whose password stopped working",
     ],
     [
@@ -627,12 +627,18 @@ describe("the gate walks a person's one link from first to last (0179 T3, T4; 01
     [
       // As it was until 2026-12-30: it asked for as long as the first pass with the new one ran.
       'the link asks for the password it was just given',
-      { [`GET /api/view/${TOKEN}`]: but(PAGES, 4, [200, page(1)]) },
+      { [`GET /api/view/${TOKEN}`]: but(PAGES, 5, [200, page(1)]) },
+      "a person's link asked again for the password they had just given",
+    ],
+    [
+      // As it was until 2026-12-30: a typed password stayed on the list of what was asked for again.
+      'the link still asks after Ask again and the password',
+      { [`GET /api/view/${TOKEN}`]: but(PAGES, 3, [200, page(1)]) },
       "a person's link asked again for the password they had just given",
     ],
     [
       'the link asks for it once the item is copied',
-      { [`GET /api/view/${TOKEN}`]: but(PAGES, 5, [200, page(1)]) },
+      { [`GET /api/view/${TOKEN}`]: but(PAGES, 6, [200, page(1)]) },
       "a person's link asked again for the password they had just given",
     ],
   ])('fails when %s, and still takes everything back', (_what, over, said) => {

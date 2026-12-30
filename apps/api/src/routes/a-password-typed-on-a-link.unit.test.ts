@@ -17,7 +17,11 @@
  *  - a replay tests nothing; a revoke during the test stores nothing;
  *  - a server named by a number is never tried; a destination another
  *    person granted is refused;
- *  - the link is spent once every card is connected.
+ *  - the link is spent once every card is connected;
+ *  - what a member asked for again on a link leaves its list with the password
+ *    (2026-12-30), as it does with a sign-in: the one link then asks nothing
+ *    more for it, and a grant link that asks two accounts again is spent after
+ *    the second and not after the first.
  *
  * The servers are recorded: the probe and the qualification are replaced
  * with functions that answer as a server would and count the logins. PGlite
@@ -86,6 +90,7 @@ vi.mock('@openmig/core', async (importOriginal) => {
 
 const { default: grantRoutes } = await import('./grant.ts');
 const { accountRef } = await import('./migrations/person-grant-subject.ts');
+const { namesOf } = await import('./migrations/what-a-link-asks.ts');
 const { ALREADY_CONNECTED, NOTHING_LEFT_TO_GRANT } = await import('./migrations/person-grant-ending.ts');
 
 /**
@@ -366,6 +371,72 @@ describe('stored only when it works (§5.3 step 7, §4.3)', () => {
     expect((await put(token, { ref: SOVERIN_REF, values: { password: ANNAS_SOVERIN } })).status).toBe(200);
     const [c] = await q(`SELECT qualification->'domains'->'mail'->>'answer' AS mail FROM connection WHERE id = $1`, [R.soverin]);
     expect(c!.mail).toBe('yes');
+  });
+});
+
+/**
+ * A MEMBER ASKED AGAIN (managed migration 0036; workplan 0176 §8.4). The link
+ * names what it asks for again, connected or not, until it is connected through
+ * it. A typed password left it named (alpha.21 to alpha.55). A grant link hid
+ * that, being spent on use. The one link is not, and asked for the password it
+ * had just been given until its ask date, thirty days later: the nightly run met
+ * it (2026-12-30).
+ *
+ * Both accounts here are of one migration, and each leaves by itself: also on a
+ * link made before, which names that migration.
+ */
+describe.each([
+  [
+    'by the accounts’ names',
+    [
+      ...namesOf({ ref: ICLOUD_REF, role: 'source', way: 'password', provider: 'apple' }),
+      ...namesOf({ ref: SOVERIN_REF, role: 'target', way: 'password', provider: 'soverin' }),
+    ],
+  ],
+  ['by the migration, on a link made before', [R.icloudToSoverin]],
+])('what a member asked for again leaves the link with the password, named %s', (_how, AGAIN) => {
+  const askedBy = async (token: string) => {
+    const page = await request(app).get(`/api/grant/${token}`);
+    return (page.body.accounts as ReadonlyArray<{ ref: string; again: boolean }>).filter((a) => a.again).map((a) => a.ref);
+  };
+  /** Anna connected both accounts before, and a member asks for them again. */
+  const bothConnected = async () => {
+    const { token } = await mintFor(driver, R);
+    expect((await put(token, { ref: ICLOUD_REF, values: { password: ANNAS_ICLOUD } })).status).toBe(200);
+    expect((await put(token, { ref: SOVERIN_REF, values: { password: ANNAS_SOVERIN } })).status).toBe(200);
+  };
+
+  it('the one link asks no more for the account, and another password for it is not tried', async () => {
+    await bothConnected();
+    const { token, id } = await mintFor(driver, R, { one: true, asksAgain: AGAIN });
+    expect((await askedBy(token)).sort()).toEqual([ICLOUD_REF, SOVERIN_REF].sort());
+
+    // The destination first: the source of the same migration is asked for as before.
+    expect((await put(token, { ref: SOVERIN_REF, values: { password: ANNAS_SOVERIN } })).status).toBe(200);
+    expect(await askedBy(token)).toEqual([ICLOUD_REF]);
+    server.logins = [];
+    const replay = await put(token, { ref: SOVERIN_REF, values: { password: ANNAS_SOVERIN } });
+    expect(replay.status).toBe(409);
+    expect(replay.body.error).toBe('already_connected');
+    expect(server.logins).toEqual([]);
+
+    expect((await put(token, { ref: ICLOUD_REF, values: { password: ANNAS_ICLOUD } })).status).toBe(200);
+    expect(await askedBy(token)).toEqual([]);
+    // Nothing is left on its list, and its page lives on: it is never spent.
+    const [row] = await q('SELECT asks_again, used_at FROM person_link WHERE id = $1', [id]);
+    expect(row).toEqual({ asks_again: [], used_at: null });
+  });
+
+  it('a grant link sent before is spent once nothing it asks for again is left, and not sooner', async () => {
+    await bothConnected();
+    const { token, id } = await mintFor(driver, R, { asksAgain: AGAIN });
+    const first = await put(token, { ref: ICLOUD_REF, values: { password: ANNAS_ICLOUD } });
+    expect(first.body).toMatchObject({ connected: true, linkSpent: false });
+    const second = await put(token, { ref: SOVERIN_REF, values: { password: ANNAS_SOVERIN } });
+    expect(second.status, JSON.stringify(second.body)).toBe(200);
+    expect(second.body).toMatchObject({ connected: true, linkSpent: true });
+    const [l] = await q('SELECT used_at FROM person_link WHERE id = $1', [id]);
+    expect(l!.used_at).not.toBeNull();
   });
 });
 

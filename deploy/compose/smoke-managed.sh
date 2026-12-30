@@ -8597,6 +8597,9 @@ if [ -n "$GC_STOPPED" ]; then
     fail_at "the migration a person's stop held was not still held, with its passes over"
   else
     read -r code body <<<"$(gc_put "$GC_APP_PASSWORD")"
+    # What the owner asked for again leaves the link with the password. A typed
+    # one stayed on it until 2026-12-30, and was asked for thirty days.
+    asked="$(gc_asks)"
     i=0
     now="$before"
     while [ "$code" = "200" ] && [ "$i" -lt "$POLLS" ]; do
@@ -8608,6 +8611,10 @@ if [ -n "$GC_STOPPED" ]; then
     if [[ "$now" == "true "* ]] && [ "${now#true }" != "${before#false }" ]; then
       GC_WENT_ON=1
       echo "asked again on the same link, they connected: the migration is held no longer, and a pass was asked for at once and completed"
+      if [ "$asked" != "0" ]; then
+        echo "and their link, right after that password: it asks for ${asked:-<unread>} account(s) (expected 0)"
+        fail_at "a person's link asked again for the password they had just given"
+      fi
     else
       echo "after the password on the link that asked again (HTTP $code: ${body:0:200}), held no longer / passes completed: '${now:-<unread>}' after $((i * POLL_SLEEP))s (before: '${before}')"
       fail_at "a person who connected again did not get their migration going at once"
