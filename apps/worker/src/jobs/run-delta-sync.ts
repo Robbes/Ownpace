@@ -20,7 +20,7 @@ import {
   runFileSync,
   runTaskSync,
   type FileSyncDeps,
-  categoryOfWhatThrew,
+  categoryOfAnAccountsFailure,
   copyingThe,
   failureSideOf,
   itemsHandled,
@@ -1443,8 +1443,9 @@ export const runDeltaSyncRun = leavesAReference(
             side: failureSideOf(error),
             // The category the throw site stated, which wins over the message
             // (workplan 0160), or our own database's fault, told by what threw
-            // it (0182 T10): the same one `markFailed` stores below.
-            stated: categoryOfWhatThrew(error),
+            // it (0182 T10), or an account's server that was away (0030 T2):
+            // the same one `markFailed` stores below.
+            stated: categoryOfAnAccountsFailure(error),
           });
           // Not a failure where only the sign-in it was using is refused: it has
           // its turn again with the one stored now, and nobody is told of anything.
@@ -1486,7 +1487,7 @@ export const runDeltaSyncRun = leavesAReference(
                 kept,
                 failureSideOf(error),
                 failed.reference,
-                categoryOfWhatThrew(error),
+                categoryOfAnAccountsFailure(error),
               );
             });
           } catch (statusErr) {

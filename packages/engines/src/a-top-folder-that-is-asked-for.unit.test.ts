@@ -14,14 +14,16 @@
  *     a pass asks the server nothing more than it did;
  *  2. a password that is refused is said there, in words that read as a sign-in
  *     that ended, with a folder set for the migration or without one;
- *  3. a server that will not list its top folder, or fails at it, is no reason
+ *  3. so is a server that is away, as one in maintenance is: a file is counted no
+ *     try for it either (`a-new-account-whose-server-is-away.unit.test.ts`);
+ *  4. a server that will not list its top folder, or fails at it, is no reason
  *     to stop: its files are asked about one by one, as before.
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { WebDAVTargetWriter } from './webdav-target-writer.ts';
 import type { HttpClient, HttpRequestOptions } from './webdav-target-writer.ts';
-import { classifyFailure, resetLogLevel, setLogLevel } from '@openmig/shared';
+import { classifyFailure, resetLogLevel, serverWasAway, setLogLevel } from '@openmig/shared';
 import type { FileFolder, Ledger, MappingId, RawFileItem, TenantId } from '@openmig/shared';
 
 const TOP = { id: '', path: '', name: '' } as unknown as FileFolder;
@@ -86,9 +88,27 @@ describe('the top folder of a WebDAV account', () => {
     expect(classifyFailure(said, 'target')).toBe('auth_expired');
   });
 
+  it('says that the server is away, after the tries that every request there has', async () => {
+    vi.useFakeTimers();
+    try {
+      const s = server({ PROPFIND: { status: 503, body: 'System in maintenance mode.' } });
+      const made = s.writer().ensureDirectory(TOP).then(
+        () => undefined,
+        (err: Error) => err,
+      );
+      await vi.runAllTimersAsync();
+      const thrown = await made;
+      expect(thrown?.message).toBe('PROPFIND on the top folder failed with status 503: System in maintenance mode.');
+      expect(serverWasAway(thrown)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each([
     ['will not be listed', { 'PROPFIND 1': { status: 403 }, 'PROPFIND 0': { status: 207, body: EMPTY_LISTING } }],
     ['is not told about at all', { PROPFIND: { status: 403 } }],
+    ['fails at it', { PROPFIND: { status: 501 } }],
   ])('is ready when it %s: each file is asked about on its own', async (_what, answers) => {
     const s = server({ ...answers, PUT: { status: 201 } });
     expect(await endedBy(s.writer().ensureDirectory(TOP))).toBe('it was made ready');

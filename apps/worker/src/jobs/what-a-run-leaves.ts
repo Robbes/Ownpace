@@ -38,7 +38,7 @@
  * container's output under that reference alone.
  */
 
-import { PassAbortError, failureSideOf } from '@openmig/core';
+import { PassAbortError, failureSideOf, networkIfAway } from '@openmig/core';
 import {
   classifyFailure,
   faultOnOurSide,
@@ -176,7 +176,8 @@ export async function recordTaskFailure(error: unknown, where: RunWhere): Promis
   const verdict = isVerdict(error);
   // A fault of ours is filed as one (workplan 0182 T10), told by what threw
   // it: by its words, our database refusing our own role read `auth_expired`.
-  const stated = isAFaultOfOurs(error) ? 'fault_on_our_side' : statedFailureCategoryOf(error);
+  // And an account's server that was away as the network's (0030 T2).
+  const stated = isAFaultOfOurs(error) ? 'fault_on_our_side' : (statedFailureCategoryOf(error) ?? networkIfAway(error));
   const category = classifyFailure(messageOf(error), failureSideOf(error), stated);
   const said: AlreadyRecorded = { doing: where.task, reference: newReference(), category };
   // A task's own verdict is an answer; everything else went wrong.

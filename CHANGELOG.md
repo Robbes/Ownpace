@@ -12,6 +12,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   goes at the third one, once. And when there is room again, what had waited for a decision goes along by
   itself, where it waited for a press on *Try again*. Where small items still fit and a large one does
   not, the large one is its own failure, as before. The nightly gate fills an account up to prove it.
+- **A server that is away is called so, and costs nothing that waits a try** (0030). A Nextcloud in
+  maintenance, a mail server that is being moved and a line that is down seldom give a network's words:
+  `fetch failed`, or a 503. When it was the old account's server, the migration's page said that we did
+  not know what went wrong, the passes were slowed down, and a mail went out after three of them. When it
+  was the new account's, each message and file that came in was counted a try by every pass, and after
+  five it waited for somebody to decide, also once the server was back. A pass says now that the server
+  could not be reached, keeps its pace and counts nothing against an item, and the first pass after it
+  copies everything. A server that is still away after a day is told by mail, once, in the words there
+  are for a migration that keeps failing. Nobody was told until now of a mail server that took no
+  connection, however long it was gone.
 
 ## [0.2.0-alpha.57] - 2026-12-30
 
