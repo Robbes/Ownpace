@@ -51,7 +51,8 @@ function defined(name: string): string {
 
 /** From the invitation to the mail that the sign-in service sends itself. */
 const FROM = 'note "an invitation, answered three ways"';
-const TO = '# ---------- the mail the ISSUER could not send ----------';
+// The section after the two: the one that invites somebody by mail, held by a test of its own.
+const TO = '# ---------- an owner invites somebody by mail, and they join (workplan 0156 T3) ----------';
 const sections = script.slice(script.indexOf(FROM), script.indexOf(TO));
 
 const INVITEE = 'smoke-invitee-4242@smoke.local';

@@ -714,18 +714,29 @@ describe('the people a dead run leaves behind get taken back', () => {
     const guardSrc = /=~ (\^smoke-[^ ]+) \]\]/.exec(sweep)?.[1] ?? '';
     expect(guardSrc).not.toBe('');
     const guard = new RegExp(guardSrc);
-    const created = [...new Set([...smoke.matchAll(/smoke-[a-z]+-\$\$@smoke\.local/g)].map((m) => m[0]))];
+    // Read where they are signed in, by the address or by the variable that holds
+    // it: since 2026-12-30 the invitee's has the run's clock before the pid,
+    // because they are written to.
+    const created = [
+      ...new Set(
+        [...smoke.matchAll(/\$\(sign_in_as "([^"]+)"/g)].map(([, who]) =>
+          who!.startsWith('$') ? new RegExp(`^\\s*${who!.slice(1)}="(.*)"$`, 'm').exec(smoke)![1]! : who!,
+        ),
+      ),
+    ];
     // FOUR since 2026-08-31: the operator joined, and this count going 3 -> 4
     // is exactly the notice this guard exists to give. They are signed in
     // beside the other three rather than beside the assertion that uses them,
     // so the sweep and the capture below cover them by construction.
     expect(created.length).toBe(4);
     for (const email of created) {
-      expect(email.replace('$$', '12345'), `${email} is not matched by the sweep guard`).toMatch(guard);
+      const made = email.replace('$(date -u +%Y%m%d%H%M%S)', '20261230120000').replace('$$', '12345');
+      expect(made, `${email} is not matched by the sweep guard`).toMatch(guard);
     }
     // And the fences hold: a person, and a shape the gate never makes.
     expect('real-person@smoke.local').not.toMatch(guard);
     expect('smoke-verify-abc@smoke.local').not.toMatch(guard);
+    expect('smoke-invitee-2026-12345@smoke.local').not.toMatch(guard);
   });
 
   it('a leftover it can see but not delete fails the sweep, never a shrug', () => {

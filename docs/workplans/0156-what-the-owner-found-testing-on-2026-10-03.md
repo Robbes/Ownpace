@@ -2,7 +2,19 @@
 
 > **In one line:** Six defects from the owner's testing on 2026-10-03: a permission list that read other migrations' sources, a verification one missing folder ended, invitations mailed to nobody, files over 1 GiB refused by Nextcloud, a first copy run once a day, and two deletion switches that read as one.
 
-## Status — 2026-11-27 (update this block at the end of every session)
+## Status — 2026-12-30 (update this block at the end of every session)
+
+**2026-12-30: the nightly run presses *Invite* (T3).** For alpha.57. The three answers to an invitation were
+walked on rows the gate writes itself, and nothing had pressed the button that makes one on a running stack.
+What it starts is somebody else's first sight of this product: a mail they never asked for, in the name of
+somebody they know. The managed gate does it from first to last now. The demo owner invites the run's own
+person as an admin; the mail reaches them and no other, names who invited and the address to sign in with,
+and holds nothing that signs anybody in; inviting them twice is refused, and so is *Send again* right after
+the first mail; they are offered the organisation with who invited them (0189 T18), join it, and stand on the
+Team page as an admin. Then the owner takes them out, and that organisation is shut to them. The stand-ins
+hold fifteen ways in which it can go wrong (`a-door-and-a-grant-the-gate-walks.unit.test.ts`). Not walked
+there: making an account at the sign-in service with that address, which *the grant mail's link* walks, and
+the page in a browser.
 
 **2026-10-03: opened from the owner's report of six screenshots**, on the managed edition, with
 three migrations in one organisation: *MS-2-NC* (a Microsoft account into Nextcloud), *Goog2NC*

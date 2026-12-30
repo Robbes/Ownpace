@@ -813,14 +813,24 @@ What they teach, for any test against a database or a clock:
     the source.
     `scripts/a-door-and-a-grant-the-gate-walks.unit.test.ts` runs both sections and the next against
     a fake API, database and DAV server, this one with eighteen ways to go wrong;
+  - an owner invites somebody by mail, and they join (workplan 0156 T3): the demo owner invites the
+    run's own person as an admin, as the Team page does. The mail reaches that person and no other,
+    in the inviter's name, with the address to sign in with and nothing in it that signs anybody in.
+    A second invitation of that address is refused, and so is *Send again* right after it. They are
+    offered the organisation with who invited them, join it, and stand on the Team page as an admin.
+    Then the owner takes them out, and that organisation is shut to them;
   - an account its owner reconnects, and what was failing on it carries on (workplan 0094 T5): the
     owner saves an account at the demo Nextcloud, with an app password this run made there, and
     a migration of the demo calendar into it copies. Then the run takes that password back at the
     server. The next pass says that the sign-in ended at the destination, and *Accounts* says it of
-    that account and of no other. The owner replaces the password there, as *Reconnect* and *Replace
-    credentials* do: the answer names the migration as carrying on, *Accounts* says it no more, and
-    the event that was waiting is copied. Its refused pass is told to the check of every job too, and
-    what it added is taken back;
+    that account and of no other. The owner presses *Report a problem* under that failure (workplan
+    0130), through the web app's own server and with a picture as large as the form takes. The mail
+    that reaches support is read back: their words, every line of facts the form showed them first,
+    their own address to answer to, and the picture byte for byte. That one mail is deleted again.
+    Then the owner replaces the password there, as *Reconnect* and *Replace credentials* do: the
+    answer names the migration as carrying on, *Accounts* says it no more, and the event that was
+    waiting is copied. Its refused pass is told to the check of every job too, and what it added is
+    taken back;
   - a person's own passwords on their grant link (workplan 0174 T8): five wrong ones and the lock
     after them, the right ones on a new link, and none of them in a log, an audit row or a try row.
     The owner then counts that mailbox, as *Review and start* does, and reads how much is in it with
