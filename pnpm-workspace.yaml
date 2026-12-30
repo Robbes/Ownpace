@@ -62,9 +62,15 @@ overrides:
   # the fixed majors themselves. Workplan 0119, Status of 2026-11-02.
   # On 2026-12-01 two advisories reached minimatch 11.0.3 and 11.0.9, again only through those
   # developer tools (Dependabot's alerts #22, high, and #23, moderate), and the owner, that day:
-  # "Take it". So every minimatch below 11.0.10, the newest release, resolves to it: the same
+  # "Take it". So every minimatch below 11.0.10, the newest release, resolved to it: the same
   # major, which every consumer above already takes.
-  "minimatch@<11.0.10": ^11.0.10
+  # On 2026-12-30 a third one reached 11.0.10 (Dependabot's security update of that night:
+  # >=11.0.0 <11.0.25), now through eslint and typescript-eslint alone: testcontainers 12 brings no
+  # archiver any more. So every minimatch below that fix resolves past it, to 11.0.28, the newest
+  # release past the cooldown (published 2026-12-27 01:10 UTC). Dependabot's own update stopped,
+  # because pnpm took 11.0.31 for it, which is inside the cooldown. Workplan 0119, Status of
+  # 2026-12-30.
+  "minimatch@<11.0.25": ^11.0.25
   # The deploy CLI's own exception, `"trigger.dev>minimatch": ^10.2.6`, stood here from
   # 2026-11-02 to 2026-11-21: trigger.dev 4.8.3 to 4.8.5 imported `makeRe` from minimatch
   # (dist/esm/build/externals.js), which minimatch 11 does not export, so the CLI kept 10.2.6
