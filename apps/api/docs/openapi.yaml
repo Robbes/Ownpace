@@ -1400,7 +1400,10 @@ paths:
         erasure are theirs to take by hand, the sign-in accounts and, during
         the Alpha, Google's list of test users. The mail names the organisation
         by its id, the day, and the sign-in subjects, and no name or address.
-        It never changes this answer. `GET /closure` reads the answer back.
+        The organisation's active owners and admins are mailed too, in its
+        language (workplan 0189 T22): who closed it, until when it can be
+        reopened, both days, and every access that only they can end. Neither
+        mail ever changes this answer. `GET /closure` reads the answer back.
       requestBody:
         required: true
         content:
@@ -11105,6 +11108,11 @@ paths:
             Closed. The close's own answer: `purgeAfter`, `backupsExpireAt`,
             `canReopenUntil` (null for a window of 0), `passesStopped`, and
             `erasureCompletesText` and `outlivingAccess` in English and Dutch.
+            With it `notified`: what became of the mail to the organisation's
+            active owners and admins (workplan 0189 T22). `sent`; `off` when no
+            mail is set up; `failed` when the mail server refused it, or did not
+            take it within 15 seconds; `nobody` when it has none; `limited` when
+            three went today already.
           content:
             application/json:
               schema: { type: object, additionalProperties: true }

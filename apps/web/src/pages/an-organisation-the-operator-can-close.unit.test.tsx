@@ -295,6 +295,42 @@ describe('closing an organisation from its page', () => {
     expect(status).toHaveTextContent(S['support.close.idp']);
   });
 
+  // The mail its own people get since 0189 T22: the operator writes them only when it did not go.
+  it.each([
+    ['sent', 'support.close.told', 'support.close.mailed.sent'],
+    ['nobody', 'support.close.tell', 'support.close.mailed.nobody'],
+    ['off', 'support.close.tell', 'support.close.mailed.off'],
+    ['failed', 'support.close.tell', 'support.close.mailed.failed'],
+    ['limited', 'support.close.tell', 'support.close.mailed.limited'],
+  ] as const)('says whether its own people were mailed: %s', async (notified, heading, sentence) => {
+    vi.mocked(closeSupportTenant).mockResolvedValue({ ...ANSWER, notified });
+    mountDetail(NOBODY);
+    const section = await closeSection();
+    fireEvent.click(within(section).getByLabelText(fill(S['support.close.window.n'], { days: 30 })));
+    fireEvent.change(within(section).getByRole('textbox'), { target: { value: 'ticket 1' } });
+    fireEvent.click(within(section).getByRole('button', { name: S['support.close.arm'] }));
+    fireEvent.click(within(section).getByRole('button', { name: S['support.close.yes'] }));
+
+    const status = await within(section).findByRole('status');
+    const title = within(status).getByRole('heading', { name: S[heading] });
+    expect(title.nextElementSibling).toHaveTextContent(S[sentence]);
+    // The sentences are there either way: to send, or to know what was sent.
+    expect(within(status).getByText(ANSWER.erasureCompletesText.nl)).toBeInTheDocument();
+  });
+
+  it('and says nothing of a mail to a server that does not say', async () => {
+    vi.mocked(closeSupportTenant).mockResolvedValue(ANSWER);
+    mountDetail(NOBODY);
+    const section = await closeSection();
+    fireEvent.click(within(section).getByLabelText(fill(S['support.close.window.n'], { days: 30 })));
+    fireEvent.change(within(section).getByRole('textbox'), { target: { value: 'ticket 1' } });
+    fireEvent.click(within(section).getByRole('button', { name: S['support.close.arm'] }));
+    fireEvent.click(within(section).getByRole('button', { name: S['support.close.yes'] }));
+    const status = await within(section).findByRole('status');
+    expect(within(status).getByRole('heading', { name: S['support.close.tell'] })).toBeInTheDocument();
+    expect(status).not.toHaveTextContent('mailed');
+  });
+
   it('says why when the close is refused', async () => {
     vi.mocked(closeSupportTenant).mockRejectedValue(
       Object.assign(new Error('Request failed'), {

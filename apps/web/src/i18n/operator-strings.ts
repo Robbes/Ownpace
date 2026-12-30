@@ -433,6 +433,16 @@ export const OPERATOR_STRINGS = {
   'support.close.done.final': 'A window of 0 cannot be undone.',
   'support.close.done.passes': 'Passes in flight the orchestrator was asked to stop: {count}.',
   'support.close.tell': 'What to tell them',
+  // Since 0189 T22 its own people are mailed, and the operator writes them
+  // only when that did not happen.
+  'support.close.told': 'What they were told',
+  'support.close.mailed.sent':
+    'Its owners and admins were mailed this, in the language the organisation chose.',
+  'support.close.mailed.nobody': 'Nobody was mailed, because it has no active owner or admin.',
+  'support.close.mailed.off': 'Nobody was mailed, because no mail is set up here. Send them this yourself.',
+  'support.close.mailed.failed': 'The mail to its owners and admins did not go. Send them this yourself.',
+  'support.close.mailed.limited':
+    'Nobody was mailed, because it had three such mails today already. Send them this yourself.',
   'support.close.tell.en': 'In English',
   'support.close.tell.nl': 'In Dutch',
   'support.close.idp':

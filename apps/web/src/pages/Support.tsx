@@ -1640,7 +1640,7 @@ const CloseForm: React.FC<{
   );
 };
 
-/** What the close answered: the dates, and the sentences to send, in both languages. */
+/** What the close answered: the dates, whether its people were mailed, and the sentences, in both languages. */
 const ClosedAnswer: React.FC<{ answer: SupportClosedAccount }> = ({ answer }) => {
   const t = useOperatorT();
   const { dateTime } = useFormatters();
@@ -1655,7 +1655,9 @@ const ClosedAnswer: React.FC<{ answer: SupportClosedAccount }> = ({ answer }) =>
           : t('support.close.done.final')}
       </p>
       <p>{t('support.close.done.passes', { count: answer.passesStopped })}</p>
-      <h3 className="mt-3 font-medium">{t('support.close.tell')}</h3>
+      <h3 className="mt-3 font-medium">{t(answer.notified === 'sent' ? 'support.close.told' : 'support.close.tell')}</h3>
+      {/* Whether it is still the operator's to do (0189 T22). */}
+      {answer.notified !== undefined && <p>{t(`support.close.mailed.${answer.notified}`)}</p>}
       {(['en', 'nl'] as const).map((language) => (
         <div key={language} className="mt-2">
           <p className="text-gray-600">

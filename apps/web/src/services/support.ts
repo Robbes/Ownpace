@@ -357,6 +357,12 @@ export interface SupportClosedAccount {
   readonly canReopenUntil: string | null;
   /** How many passes in flight the orchestrator was asked to stop. */
   readonly passesStopped: number;
+  /**
+   * Whether its own owners and admins were mailed the same sentences (0189
+   * T22), or it is the operator's to write them. Absent from a server before
+   * that.
+   */
+  readonly notified?: 'sent' | 'off' | 'failed' | 'nobody' | 'limited';
   readonly outlivingAccess: {
     readonly en: ReadonlyArray<OutlivingAccess>;
     readonly nl: ReadonlyArray<OutlivingAccess>;

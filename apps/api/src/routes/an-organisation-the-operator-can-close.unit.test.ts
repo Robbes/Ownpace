@@ -17,6 +17,8 @@
  *  - does a reopen happen only while the window is open, and get recorded?
  *  - does the list say what the migration says it says: active members only,
  *    the connections, the latest pass, and the two dates of a close?
+ *  - are its own people mailed, and does the operator hear whether they were
+ *    (workplan 0189 T22)?
  *
  * PGlite as `app_user`, both migration chains, and only `authenticateSubject`
  * stubbed, as `support-routes.unit.test.ts` does. The orchestrator is a fake
@@ -104,7 +106,43 @@ vi.mock('../close-account.ts', async (importOriginal) => {
   };
 });
 
+/** Every mail the relay was handed. */
+const mails: Array<{ to: readonly string[]; subject: string; body: string }> = [];
+/** Set by a case: the relay then says it was reached, and never answers. */
+const relay = vi.hoisted(() => ({ hangs: undefined as (() => void) | undefined }));
+vi.mock('@openmig/connectors', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@openmig/connectors')>();
+  return {
+    ...actual,
+    smtpTransport: () => (mail: { to: readonly string[]; subject: string; body: string }) => {
+      if (relay.hangs) {
+        relay.hangs();
+        return new Promise<void>(() => {});
+      }
+      mails.push(mail);
+      return Promise.resolve();
+    },
+  };
+});
+
 const { default: supportRoutes } = await import('./support.ts');
+const { __setChannelForTests } = await import('../access-notify.ts');
+const { CLOSURE_MAIL_DEADLINE_MS } = await import('./tenants/closure-mail.ts');
+
+/** The mail channel, as `notifierFromEnv` answers it, on or off. */
+const channel = (enabled: boolean) =>
+  __setChannelForTests({
+    notifier: { notify: async () => {} },
+    locale: 'en',
+    announcement: '',
+    config: enabled
+      ? {
+          enabled,
+          smtp: { host: 'localhost', port: 587, secure: false, user: 'u', pass: 'p' },
+          settings: { from: 'ownpace@example.test', to: ['ops@example.test'], locale: 'en' },
+        }
+      : { enabled, reason: 'SMTP_HOST is not set' },
+  } as unknown as Parameters<typeof __setChannelForTests>[0]);
 
 const app = express();
 app.use(express.json());
@@ -223,10 +261,13 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await driver.end?.();
+  __setChannelForTests(null);
 });
 
 beforeEach(() => {
   caller = undefined;
+  mails.length = 0;
+  channel(false);
 });
 
 describe('the list says who is using it, and when a closed one goes', () => {
@@ -344,6 +385,7 @@ describe('a close is refused before anything is written', () => {
 describe('the operator closes an organisation, as operator.sh close does', () => {
   it('closes it, answers the dates and both languages, and records who and why', async () => {
     caller = OPERATOR;
+    channel(true);
     const before = Date.now();
     const res = await close(USED, { windowDays: 30, reference: `  ${REFERENCE}  ` });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
@@ -360,6 +402,13 @@ describe('the operator closes an organisation, as operator.sh close does', () =>
     expect(res.body.erasureCompletesText.nl).not.toBe(res.body.erasureCompletesText.en);
     expect(Array.isArray(res.body.outlivingAccess.en)).toBe(true);
     expect(Array.isArray(res.body.outlivingAccess.nl)).toBe(true);
+
+    // Its own people are mailed the same days, and the operator hears that they
+    // were (0189 T22). By whom it was closed is not in it: it was not one of them.
+    expect(res.body.notified).toBe('sent');
+    expect(mails.map((m) => m.to)).toEqual([['owner@used.test']]);
+    expect(mails[0]!.subject).toBe('Ownpace — Used BV is closed');
+    expect(mails[0]!.body).not.toMatch(/Closed by|undefined|operator|their mail of/);
 
     // The pass in flight was asked to stop, and only that one.
     expect(cancelled).toEqual([PASS_IN_FLIGHT]);
@@ -444,6 +493,8 @@ describe('a window of 0 erases at the next purge, and cannot be undone', () => {
     const res = await close(AT_ONCE, { windowDays: 0, reference: REFERENCE });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body.canReopenUntil).toBeNull();
+    // Nobody ever signed in to it, so nobody is told, and the operator hears it.
+    expect(res.body.notified).toBe('nobody');
     expect(await statusOf(AT_ONCE)).toBe('closed');
 
     const again = await reopen(AT_ONCE, { reference: REFERENCE });
@@ -454,5 +505,39 @@ describe('a window of 0 erases at the next purge, and cannot be undone', () => {
     });
     expect(await statusOf(AT_ONCE)).toBe('closed');
     expect((await auditOf(AT_ONCE)).map((r) => r.action)).toEqual(['tenant.closed']);
+  });
+});
+
+describe('what the operator hears of the mail to its own people (0189 T22)', () => {
+  it('that nobody was mailed, where no mail is set up: the close stands, and the sentences are to send', async () => {
+    caller = OPERATOR;
+    expect(await statusOf(USED)).toBe('active');
+    const res = await close(USED, { windowDays: 7, reference: REFERENCE });
+    expect(res.status).toBe(200);
+    expect(res.body.notified).toBe('off');
+    expect(mails).toEqual([]);
+    expect(await statusOf(USED)).toBe('closed');
+  });
+
+  it('that it did not go, from a mail server that never answers, before the app stops waiting: the close stands', async () => {
+    caller = OPERATOR;
+    channel(true);
+    expect((await reopen(USED, { reference: REFERENCE })).status).toBe(200);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const reached = new Promise<void>((resolve) => (relay.hangs = resolve));
+      const answered = close(USED, { windowDays: 7, reference: REFERENCE }).then((res) => res);
+      await reached;
+      await vi.advanceTimersByTimeAsync(CLOSURE_MAIL_DEADLINE_MS);
+      const res = await answered;
+      expect(res.status).toBe(200);
+      expect(res.body.notified).toBe('failed');
+    } finally {
+      vi.useRealTimers();
+      relay.hangs = undefined;
+    }
+    // `apiClient`, the app's: past thirty seconds it says that nothing answered, of a close that stands.
+    expect(CLOSURE_MAIL_DEADLINE_MS).toBeLessThan(30_000);
+    expect(await statusOf(USED)).toBe('closed');
   });
 });

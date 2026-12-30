@@ -1314,6 +1314,37 @@ export type NotificationEvent =
       readonly erasedFrom: string;
       /** The sign-in accounts of its members, and of the members removed from it. */
       readonly subjects: readonly string[];
+    }
+  | {
+      /**
+       * Your organisation is closed (workplan 0189 T22; the owner, 2026-12-29),
+       * as its own people are told: the mail above is the operator's.
+       *
+       * Sent by the request that closed it (`closure-mail.ts`, the API), its
+       * owner's or the operator's, to its active owners and admins, in its
+       * language. One of them pressed, and the others have to know, while it can
+       * still be undone. And from the erasure on none of them can open the app,
+       * so the list of accesses that only they can end goes with the mail.
+       *
+       * It says what the page says that closes and reopens, in that page's own
+       * sentences (`your-organisation-is-closed.unit.test.ts` holds them to it).
+       */
+      readonly kind: 'your_organisation_closed';
+      readonly organisation: string;
+      /** Who pressed Close, by the address they sign in with. Absent when the operator closed it. */
+      readonly closedBy?: string;
+      /** The window chosen, in days; 0 erases at the next purge, within the hour, for good. */
+      readonly windowDays: number;
+      /** The day the live service erases it, in words: `28 January 2027`. */
+      readonly erasedFrom: string;
+      /** The close's own sentence on both its days (`erasureTimelineText`), in the mail's language. */
+      readonly completes: string;
+      /** The privacy policy's address, in the mail's language: its section 9 says what stays longer. */
+      readonly privacyPolicy: string;
+      /** The access that only they can end (`accessThatOutlivesErasure`), in the mail's language. */
+      readonly access: readonly { readonly heading: string; readonly body: string; readonly where: string }[];
+      /** The page that reopens it. Absent where the sender knows no address. */
+      readonly url?: string;
     };
 
 /** What brings a stopped migration back, by the button or the page that does it. */
@@ -1441,6 +1472,7 @@ const EVENT: {
     credit_running_out: 'Ownpace — your credit is running out',
     money_to_give_back: 'Ownpace — money owed back to a customer',
     organisation_closed: 'Ownpace — an organisation was closed by its owner',
+    your_organisation_closed: 'Ownpace — your organisation is closed',
   },
   nl: {
     decision_raised: 'Ownpace — een wijziging vraagt uw beslissing',
@@ -1457,6 +1489,7 @@ const EVENT: {
     contract_withdrawn: 'Ownpace — uw herroeping is ontvangen',
     order_confirmed: 'Ownpace — uw bestelling',
     credit_running_out: 'Ownpace — uw tegoed raakt op',
+    your_organisation_closed: 'Ownpace — uw organisatie is gesloten',
   },
 };
 
@@ -1473,6 +1506,14 @@ interface EventLines {
   readonly finishedOldAccount: string;
   readonly finishedOthers: { readonly one: string; readonly many: string };
   readonly finishedPage: string;
+  /** Its organisation is closed (0189 T22): the page's own sentences, `{day}` the day it is erased. */
+  readonly closedBy: string;
+  readonly closedNow: string;
+  readonly closedReopen: string;
+  readonly closedAtOnce: string;
+  readonly closedLonger: string;
+  readonly closedUntouched: string;
+  readonly closedTheirs: string;
   readonly rolledBack: string;
   readonly rollbackReason: string;
   readonly act: string;
@@ -1599,6 +1640,15 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
       many: '{person} has {n} other migrations that are not finished.',
     },
     finishedPage: 'On the Finish page of this migration you find the report, and what is left for you to do.',
+    closedBy: 'Closed by',
+    closedNow: 'This organisation is closed. Nothing is copied any more.',
+    closedReopen:
+      'You can reopen it until {day}. Your migrations then carry on. Until then you can still sign in, ' +
+      'read, and download the reports of your migrations.',
+    closedAtOnce: 'Its data is erased within about an hour. You cannot undo this.',
+    closedLonger: 'A few things stay longer. The privacy policy lists them in section 9.',
+    closedUntouched: 'What is at your old and your new provider stays where it is.',
+    closedTheirs: 'Access that only you can end:',
     // Says what is true NOW, because that is the question somebody reading
     // this at 22:00 actually has: where is my mail arriving?
     rolledBack:
@@ -1816,6 +1866,15 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
       many: '{person} heeft nog {n} migraties die niet zijn afgerond.',
     },
     finishedPage: 'Op de pagina Afronden van deze migratie vindt u het rapport, en wat u zelf nog kunt doen.',
+    closedBy: 'Gesloten door',
+    closedNow: 'Deze organisatie is gesloten. Er wordt niets meer gekopieerd.',
+    closedReopen:
+      'Heropenen kan tot {day}. Uw migraties gaan dan weer verder. Tot dan kunt u nog inloggen, lezen en ' +
+      'de rapporten van uw migraties downloaden.',
+    closedAtOnce: 'De gegevens worden binnen ongeveer een uur gewist. Dit kunt u niet ongedaan maken.',
+    closedLonger: 'Een paar dingen blijven langer staan. De privacyverklaring noemt ze in paragraaf 9.',
+    closedUntouched: 'Wat bij uw oude en uw nieuwe aanbieder staat, blijft daar staan.',
+    closedTheirs: 'Toegang die alleen u kunt beëindigen:',
     rolledBack:
       'Deze migratie is teruggedraaid. Het oude account is weer leidend en de ' +
       'synchronisatie loopt weer. Is het MX-record gewijzigd, zet het dan handmatig ' +
@@ -2014,6 +2073,7 @@ const SUBJECT = {
     firstCopyOf: "Ownpace — {person}'s first copy is done",
     finishedOf: "Ownpace — {person}'s migration is finished",
     oneFinishedOf: "Ownpace — one of {person}'s migrations is finished",
+    closedOf: 'Ownpace — {organisation} is closed',
   },
   nl: {
     invitedByTo: 'Ownpace — {who} nodigt u uit bij {organisation}',
@@ -2029,6 +2089,7 @@ const SUBJECT = {
     firstCopyOf: 'Ownpace — de eerste kopie van {person} is klaar',
     finishedOf: 'Ownpace — de migratie van {person} is afgerond',
     oneFinishedOf: 'Ownpace — een migratie van {person} is afgerond',
+    closedOf: 'Ownpace — {organisation} is gesloten',
   },
 } as const satisfies Record<NotificationLocale, Record<string, string>>;
 
@@ -2089,6 +2150,11 @@ function namedSubjectOf(event: NotificationEvent, locale: NotificationLocale): s
       if (person === undefined) return undefined;
       // Mail is done and files are not: the first to finish is not the end of a person's move.
       return named((event.othersOpen ?? 0) > 0 ? s.oneFinishedOf : s.finishedOf, { person });
+    }
+    case 'your_organisation_closed': {
+      // An organisation nobody named is called after its owner's address, which no subject carries.
+      const organisation = forSubject(organisationNameForMail(event.organisation) ?? undefined);
+      return organisation === undefined ? undefined : named(s.closedOf, { organisation });
     }
     default:
       return undefined;
@@ -2440,6 +2506,21 @@ export function renderEvent(
     case 'money_to_give_back':
       lines.push(...moneyToGiveBackLines(event));
       break;
+    case 'your_organisation_closed':
+      lines.push(`${b.grantedOrganisation}: ${event.organisation}`);
+      if (event.closedBy) lines.push(`${b.closedBy}: ${event.closedBy}`);
+      lines.push('', b.closedNow, '');
+      if (event.windowDays === 0) lines.push(b.closedAtOnce);
+      else {
+        lines.push(named(b.closedReopen, { day: event.erasedFrom }));
+        if (event.url !== undefined) lines.push(event.url);
+      }
+      lines.push('', event.completes, '', b.closedLonger, event.privacyPolicy, '', b.closedUntouched);
+      if (event.access.length > 0) {
+        lines.push('', b.closedTheirs);
+        for (const a of event.access) lines.push(`  - ${a.heading}: ${a.body} (${a.where})`);
+      }
+      break;
     case 'organisation_closed':
       lines.push(...organisationClosedLines(event));
       break;
@@ -2464,7 +2545,8 @@ export function renderEvent(
   // nothing waits for them (0177 §8), or of an owner's own close, whose two
   // steps are taken outside the app (0144 T8). Nor after a migration that
   // stopped, whose mail ends with the page to open and the button to press, or
-  // one that is finished, whose mail ends with its page (0189 T22).
+  // one that is finished, whose mail ends with its page (0189 T22). Nor after
+  // their own organisation closed, whose mail names the page while it helps.
   const nothingWaits = event.kind === 'access_requested' && event.withCode === true;
   if (
     readerHasAnApp &&
@@ -2476,7 +2558,8 @@ export function renderEvent(
     event.kind !== 'contract_withdrawn' &&
     event.kind !== 'order_confirmed' &&
     event.kind !== 'credit_running_out' &&
-    event.kind !== 'organisation_closed'
+    event.kind !== 'organisation_closed' &&
+    event.kind !== 'your_organisation_closed'
   ) {
     lines.push('', b.act);
   }

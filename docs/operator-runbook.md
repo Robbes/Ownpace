@@ -426,6 +426,14 @@ which `managed.yml` hands the API and the worker:
   nothing sends nothing. At most three go out a day for one migration, which can be ended and
   kept in turn. A mail that did not go is not tried again, since the Finish page says the same:
   the API logs `[finish] <mapping> is finished, and …`, by the migration's id alone.
+- **the mail that an organisation is closed** (workplan 0189 T22) — from the API, at its owner's
+  close and at yours on its support page. To its **active owners and admins**, in its language:
+  who closed it when it was one of them, until when it can be reopened and where, both days of
+  the erasure in the close's own sentence, what stays longer, and every access that only they can
+  end. With a window of `0` it says that the data goes within the hour, for good. It is not tried
+  again: the API logs `[close] organisation <id> was closed, and its own people were not mailed`,
+  with why, and the support page says so. `operator.sh close` mails nobody. At most three a day
+  for one organisation, which can be closed and reopened in turn.
 - **the mail about a migration that stopped** (2026-12-23) — from the pass that failed, when a
   data type stopped for a cause that only a person can end. At once when a sign-in has ended, as
   Google's does after about seven days while its app is in Google's test phase; at the third
@@ -2542,8 +2550,9 @@ the answer below, and *Reopen* while there is a way back, and every member
 reads at the top of each page that the organisation was closed and on which day
 its data goes. Two steps after the erasure are yours (section 4), so each such
 close mails you, *Ownpace — an organisation was closed by its owner*
-(`organisation_closed`), with the day and what you need for both. The same
-close by HTTP:
+(`organisation_closed`), with the day and what you need for both. It mails the
+organisation's active owners and admins as well, in their language: the same
+answer, and who closed it (workplan 0189 T22). The same close by HTTP:
 
 ```bash
 curl -X POST "$API/api/tenants/$TENANT/close" \
@@ -2572,9 +2581,12 @@ nothing to export.
 Both are the same close as the owner's route above (`closeAccount` in
 `apps/api/src/close-account.ts`), and both give the same answer as the table
 below: both dates, the sentence in English and in Dutch, and what outlives the
-erasure. The page shows it and the command prints it; that is what you send
-them. Both refuse a window outside the list, and a subject that is not an
-appointed operator's (`operator.sh list`). All three refuse an organisation that
+erasure. **The page mails it** to the organisation's active owners and admins,
+in their language, and says whether that mail went. When it did not go, or the
+mail server did not take it within 15 seconds, the page says to send it
+yourself. **The command mails nobody**: it prints the answer, and that is what
+you send them. Both refuse a window outside the list, and a subject that is not
+an appointed operator's (`operator.sh list`). All three refuse an organisation that
 is closed already: its window stands until a reopen undoes it. For another
 window, reopen it while its window is open (below), then close it again; it is
 open between the two, so run them one after the other. The audit log records
@@ -2643,7 +2655,7 @@ door answers as before. The guards are
 `apps/api/src/an-organisation-closed-at-every-door.unit.test.ts` and
 `packages/orchestration/src/a-closed-organisation-is-read-by-nobody.integration.test.ts`.
 
-The response is what you tell the customer. It carries **two dates**:
+The response is what the customer is told, by the mail or by you. It carries **two dates**:
 
 | Field | Means |
 | --- | --- |
@@ -2749,8 +2761,9 @@ and the owner can reopen. To invalidate outstanding tokens as well, rotate `JWT_
 every tenant — prefer short token lifetimes) or set
 `tenant_member.status = 'suspended'`.
 
-Then send them `outlivingAccess` from the close response. Revoking a token is
-not withdrawing a consent: an Entra admin consent, a Google OAuth
+Then see that they have `outlivingAccess` from the close response. The mail to
+their owners and admins carries it; after `operator.sh close`, or when that mail
+did not go, you send it (section 1). Revoking a token is not withdrawing a consent: an Entra admin consent, a Google OAuth
 authorization, a Dropbox app link or a Box admin authorization lives in *their*
 platform under *their* account, and no API call of ours withdraws it.
 
