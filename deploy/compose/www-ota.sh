@@ -37,6 +37,7 @@
 # build wrote. It prints no address and no value of the .env but the version.
 #
 # Exit: 0 the site is at this commit and every page answers; 1 not, and why.
+# WWW_OTA_WAITS: how many seconds the site has to say this commit (30).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -84,7 +85,7 @@ APP_URL="$(env_value "$ENV_FILE" WEB_URL)"
 [ -n "$APP_URL" ] || stop "WEB_URL is empty in this stack's .env, so the site would not know which app it sends people to."
 PORT="$(env_value "$ENV_FILE" WWW_PORT 3125)"
 COMMIT="$(git -C "$REPO_ROOT" rev-parse HEAD)"
-VERSION="$(sed -n 's/^  "version": "\([^"]*\)".*/\1/p' "${REPO_ROOT}/package.json" | head -n 1)"
+VERSION="$(cd "$REPO_ROOT" && node -p 'require("./package.json").version')"
 STAMP="v${VERSION} · ${COMMIT:0:7}"
 
 # WOULD ITS PUBLIC NAME STILL LEAD ANYWHERE? Asked before anything is built.
