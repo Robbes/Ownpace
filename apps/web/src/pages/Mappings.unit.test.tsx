@@ -1429,3 +1429,20 @@ describe('Migrations: a press on a migration says what it did, and keeps the key
     }
   });
 });
+
+describe('Migrations, nothing left to do in one (terms §8; 0189 T21)', () => {
+  it('says so in one line, with a link to its own page, and counts nothing more', async () => {
+    listMock.mockResolvedValue([sampleMapping({ id: 'm1', name: 'Inbox' }), sampleMapping({ id: 'm2', name: 'Files' })]);
+    attentionMock.mockResolvedValue({
+      mappings: [quiet('m1', { keepOrFinish: { why: 'paused', since: '2026-11-28T12:00:00Z' } }), quiet('m2')],
+    });
+    renderMappings();
+    const link = await screen.findByRole('link', { name: 'Inbox: keep it, or finish it?' });
+    expect(link).toHaveAttribute('href', '/mappings/m1');
+    expect(link.closest('p')).toHaveTextContent(
+      'Paused since November 28, 2026. Nothing is copied, and the migration keeps its place. Keep it, or finish it?',
+    );
+    expect(screen.queryByRole('link', { name: 'Files: keep it, or finish it?' })).toBeNull();
+    expect(screen.queryByText(/Needs you:/)).toBeNull();
+  });
+});

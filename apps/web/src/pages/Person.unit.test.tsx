@@ -1380,3 +1380,19 @@ describe("a person's page: a test migration carries a Test badge (workplan 0162 
     expect(badgeOf('m-files')).toBeNull();
   });
 });
+
+describe('nothing left to do in one of theirs (terms §8; 0189 T21)', () => {
+  it('is asked under that migration, by its name, and under no other', async () => {
+    attentionMock.mockResolvedValue({
+      mappings: [
+        quiet('m-mail', { keepOrFinish: { why: 'copied', since: '2026-11-28T12:00:00Z' } }),
+        quiet('m-files'),
+      ],
+    });
+    renderAt();
+    await answered();
+    const asked = await screen.findByRole('group', { name: 'Anna mail: keep it, or finish it?' });
+    expect(asked.closest('[data-migration]')).toHaveAttribute('data-migration', 'm-mail');
+    expect(screen.queryByRole('group', { name: /^Anna files: keep it/ })).toBeNull();
+  });
+});

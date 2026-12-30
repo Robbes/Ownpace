@@ -127,6 +127,7 @@ export * from './stated-failure-category.ts';
 export * from './unread-collections.ts';
 export * from './target-folder-missing.ts';
 export * from './config-revision.ts';
+export * from './keep-or-finish.ts';
 export * from './kind-addition.ts';
 export * from './password-grant-kinds.ts';
 export * from './person-fields.ts';

@@ -38,6 +38,7 @@
 
 import type { DiscoveryDomain } from './discovery.ts';
 import type { FirstCopyCount } from './first-copy.ts';
+import type { KeepOrFinishQuestion, NothingLeft } from './keep-or-finish.ts';
 import { organisationNameForMail } from './organisation-name.ts';
 import { registrationLink } from './registration-link.ts';
 import { shortened } from './whole-characters.ts';
@@ -210,6 +211,14 @@ export interface MappingAttention {
    */
   readonly failing?: readonly DiscoveryDomain[];
   /**
+   * Nothing is left to do in it, and its owner is asked whether to keep it or
+   * finish it (terms §8; workplan 0189 T21). For the screens alone, and absent
+   * when no question stands: the summary leaves it out, because it has a mail
+   * of its own, once a month until it is answered, and a line a week on top of
+   * that would be a nag (`wantsAttention`).
+   */
+  readonly keepOrFinish?: KeepOrFinishQuestion;
+  /**
    * Anything this summary could NOT read, in the server's own words.
    *
    * Present means the digest is INCOMPLETE, and rule 2 above makes that
@@ -288,6 +297,8 @@ export interface QueueReads {
   readonly graceEnded?: readonly DiscoveryDomain[];
   /** The data types that failed until somebody acts (2026-12-23); absent = none. */
   readonly failing?: readonly DiscoveryDomain[];
+  /** The question whether to keep it, for the screens (0189 T21); absent = none, or nobody asked. */
+  readonly keepOrFinish?: KeepOrFinishQuestion | undefined;
   /** Whatever could not be read, in the server's own words. */
   readonly blindSpots: readonly string[];
 }
@@ -356,6 +367,7 @@ export function summariseQueues(mapping: MappingRef, reads: QueueReads): Mapping
     ...(reads.sharingListEmpty === true ? { sharingListEmpty: true as const } : {}),
     ...(reads.graceEnded !== undefined && reads.graceEnded.length > 0 ? { graceEnded: reads.graceEnded } : {}),
     ...(reads.failing !== undefined && reads.failing.length > 0 ? { failing: reads.failing } : {}),
+    ...(reads.keepOrFinish !== undefined ? { keepOrFinish: reads.keepOrFinish } : {}),
     ...(reads.blindSpots.length > 0 ? { blindSpots: reads.blindSpots } : {}),
   };
 }
@@ -1178,6 +1190,41 @@ export type NotificationEvent =
     }
   | {
       /**
+       * KEEP IT, OR FINISH IT? (terms §8, *We do not bill you for inattention*;
+       * ADR-0014; workplan 0189 T21; the owner, 2026-12-30: *"Ja, bouw de twee
+       * beloften uit paragraaf 8"*).
+       *
+       * Nothing is left to do in these migrations, and they still hold their
+       * place. Sent by the morning job, to an organisation at most once in 30
+       * days while the question stands on any of its migrations, and naming
+       * every one it stands on. To everybody, on Free and during the Alpha too:
+       * there it is about being done, and no plan is named.
+       *
+       * What each answer does is said before the person chooses, and what
+       * happens without one: nothing. An answer is given in the app, never by
+       * opening an address in a mail, since a mail scanner opens those too.
+       */
+      readonly kind: 'keep_or_finish';
+      readonly migrations: readonly {
+        readonly mapping: MappingRef;
+        /** Whose migration it is, by the name the owner gave them; absent when it is nobody's. */
+        readonly person?: string;
+        readonly why: NothingLeft;
+        /** The day nothing was left to do, in words: `28 November 2026`. */
+        readonly since: string;
+        /**
+         * It steps down to one look a day this morning (0157 T7). Said here,
+         * and then not in a second mail of the same morning.
+         */
+        readonly nowDaily?: boolean;
+      }[];
+      /** The plan they count for, by its name in the mail's language; absent where the month costs nothing. */
+      readonly plan?: string;
+      /** Where it is answered; absent when the sender knows no address. */
+      readonly url?: string;
+    }
+  | {
+      /**
        * A migration stopped, and only a person can start it again (2026-12-23):
        * the sign-in at one of its accounts ended, or its passes keep failing for
        * another cause that does not clear by itself (`onlyAPersonEnds`).
@@ -1492,6 +1539,7 @@ const EVENT: {
     member_invited: 'Ownpace — you are invited to join an organisation',
     first_copy_complete: 'Ownpace — the first copy is done',
     looking_less_often: 'Ownpace — everything is in step, so we look less often',
+    keep_or_finish: 'Ownpace — keep a migration, or finish it?',
     migration_needs_you: 'Ownpace — a migration needs you',
     contract_withdrawn: 'Ownpace — we received your withdrawal',
     order_confirmed: 'Ownpace — your order',
@@ -1512,6 +1560,7 @@ const EVENT: {
     member_invited: 'Ownpace — u bent uitgenodigd deel te nemen',
     first_copy_complete: 'Ownpace — de eerste kopie is klaar',
     looking_less_often: 'Ownpace — alles is bijgewerkt, dus we doen het wat rustiger aan',
+    keep_or_finish: 'Ownpace — een migratie houden of afronden?',
     migration_needs_you: 'Ownpace — een migratie wacht op u',
     contract_withdrawn: 'Ownpace — uw herroeping is ontvangen',
     order_confirmed: 'Ownpace — uw bestelling',
@@ -1594,6 +1643,18 @@ interface EventLines {
   readonly nowSixHourly: string;
   readonly nowDaily: string;
   readonly moreOften: string;
+  /** The question keep or finish (0189 T21); one migration, or several. */
+  readonly keepAsk: { readonly one: string; readonly many: string };
+  readonly keepWhy: Readonly<Record<NothingLeft, string>>;
+  /** What comes before *Finish*, where the Finish page still refuses it. */
+  readonly keepFinishFirst: Readonly<Partial<Record<NothingLeft, string>>>;
+  readonly keepNowDaily: string;
+  readonly keepWhere: { readonly one: string; readonly many: string };
+  readonly keepMeans: string;
+  readonly finishMeans: string;
+  readonly keepCounts: { readonly one: string; readonly many: string };
+  readonly keepFree: string;
+  readonly keepNoAnswer: string;
   /** A migration that stopped until somebody acts (`migration_needs_you`). */
   readonly needsExpired: string;
   readonly needsOneExpired: string;
@@ -1807,6 +1868,37 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     moreOften:
       'Choose more often any time, under \'How often to look for changes\' on each migration in the app. ' +
       'Open a migration and we look every hour again, for 14 days.',
+    // Keep it, or finish it? (0189 T21.) The card in the app says the same
+    // sentences (`keepOrFinish.*`), held to these by a test.
+    keepAsk: {
+      one: 'Do you want to keep this migration, or finish it?',
+      many: 'Do you want to keep these migrations, or finish them?',
+    },
+    keepWhy: {
+      copied: 'Everything has been copied since {since}.',
+      recent_copied:
+        'The last 90 days have been copied since {since}. What is older waits until you choose Copy everything.',
+      kept_copying: 'You chose Keep copying on {since}.',
+      paused: 'Paused since {since}. Nothing is copied, and the migration keeps its place.',
+    },
+    keepFinishFirst: {
+      recent_copied: 'To finish it, choose Copy everything first.',
+      paused: 'To finish it, choose Review and start first.',
+    },
+    keepNowDaily: 'We now look for changes here once a day.',
+    keepWhere: {
+      one: 'You answer with one click on the migration’s page in the app.',
+      many: 'You answer with one click for each, in the app under Needs you.',
+    },
+    keepMeans: 'With Keep nothing changes. We then ask again in three months.',
+    finishMeans:
+      'After Finish nothing is copied any more. What was copied stays. The app takes you through it step by step.',
+    keepCounts: {
+      one: 'Until you finish it, it counts for your plan, {plan} this month. With Keep you confirm that.',
+      many: 'Until you finish them, they count for your plan, {plan} this month. With Keep you confirm that.',
+    },
+    keepFree: 'This costs you nothing. We ask because the last step is yours.',
+    keepNoAnswer: 'If you do not answer, nothing changes, and we ask again in a month.',
     // A migration that stopped until somebody acts (2026-12-23), in the words
     // of the card on its page and of the Accounts page's rows: *has expired*,
     // *stopped*, the button by its own name, and *carries on from where it
@@ -1994,6 +2086,35 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     moreOften:
       'Kies hoe vaak moet worden gecontroleerd op wijzigingen via \'Frequentie om naar wijzigingen te kijken\' per migratie in de app. ' +
       'Opent u een migratie, dan kijken we weer 14 dagen elk uur.',
+    keepAsk: {
+      one: 'Wilt u deze migratie houden of afronden?',
+      many: 'Wilt u deze migraties houden of afronden?',
+    },
+    keepWhy: {
+      copied: 'Alles is gekopieerd sinds {since}.',
+      recent_copied:
+        'De laatste 90 dagen zijn gekopieerd sinds {since}. Wat ouder is, wacht tot u Alles kopiëren kiest.',
+      kept_copying: 'U hebt op {since} gekozen voor Blijven kopiëren.',
+      paused: 'Gepauzeerd sinds {since}. Er wordt niets gekopieerd, en de migratie houdt haar plek.',
+    },
+    keepFinishFirst: {
+      recent_copied: 'Voor afronden kiest u eerst Alles kopiëren.',
+      paused: 'Voor afronden kiest u eerst Controleer en start.',
+    },
+    keepNowDaily: 'We kijken hier nu één keer per dag naar wijzigingen.',
+    keepWhere: {
+      one: 'U antwoordt met één klik op de pagina van de migratie in de app.',
+      many: 'U antwoordt per migratie met één klik, in de app onder Wacht op u.',
+    },
+    keepMeans: 'Met Houden verandert er niets. We vragen het dan over drie maanden opnieuw.',
+    finishMeans:
+      'Na Afronden wordt er niets meer gekopieerd. Wat gekopieerd is, blijft staan. De app helpt u er stap voor stap bij.',
+    keepCounts: {
+      one: 'Tot u de migratie afrondt, telt ze mee voor uw pakket, deze maand {plan}. Met Houden bevestigt u dat.',
+      many: 'Tot u ze afrondt, tellen ze mee voor uw pakket, deze maand {plan}. Met Houden bevestigt u dat.',
+    },
+    keepFree: 'Dit kost u niets. We vragen het omdat de laatste stap van u is.',
+    keepNoAnswer: 'Antwoordt u niet, dan verandert er niets, en vragen we het over een maand opnieuw.',
     needsExpired: 'De verbinding met dit account is verlopen:',
     needsOneExpired: 'De verbinding met een van deze accounts is verlopen:',
     needsStopped: 'Daardoor staat nu stil:',
@@ -2126,6 +2247,8 @@ const SUBJECT = {
     today: 'today',
     tomorrow: 'tomorrow',
     closedOf: 'Ownpace — {organisation} is closed',
+    keepOf: "Ownpace — keep {person}'s migration, or finish it?",
+    keepThese: 'Ownpace — keep these migrations, or finish them?',
   },
   nl: {
     invitedByTo: 'Ownpace — {who} nodigt u uit bij {organisation}',
@@ -2148,6 +2271,8 @@ const SUBJECT = {
     today: 'vandaag',
     tomorrow: 'morgen',
     closedOf: 'Ownpace — {organisation} is gesloten',
+    keepOf: 'Ownpace — de migratie van {person} houden of afronden?',
+    keepThese: 'Ownpace — deze migraties houden of afronden?',
   },
 } as const satisfies Record<NotificationLocale, Record<string, string>>;
 
@@ -2214,6 +2339,11 @@ function namedSubjectOf(event: NotificationEvent, locale: NotificationLocale): s
       const when = s[event.when];
       if (person === undefined) return named(event.partly ? s.partStops : s.stops, { when });
       return named(event.partly ? s.partStopsOf : s.stopsOf, { when, person });
+    }
+    case 'keep_or_finish': {
+      if (event.migrations.length > 1) return s.keepThese;
+      const person = forSubject(event.migrations[0]?.person);
+      return person === undefined ? undefined : named(s.keepOf, { person });
     }
     case 'your_organisation_closed': {
       // An organisation nobody named is called after its owner's address, which no subject carries.
@@ -2505,6 +2635,27 @@ export function renderEvent(
       }
       lines.push(b.moreOften);
       break;
+    case 'keep_or_finish': {
+      const several = event.migrations.length === 1 ? 'one' : 'many';
+      lines.push(b.keepAsk[several], '');
+      for (const m of event.migrations) {
+        lines.push(`${b.migration}: ${mappingLabel(m.mapping)}`);
+        if (m.person) lines.push(`  - ${b.person}: ${m.person}`);
+        lines.push(`  - ${named(b.keepWhy[m.why], { since: m.since })}`);
+        const first = b.keepFinishFirst[m.why];
+        if (first !== undefined) lines.push(`  - ${first}`);
+        if (m.nowDaily) lines.push(`  - ${b.keepNowDaily}`);
+        lines.push('');
+      }
+      // Where it is answered, then what each answer does and what the migration
+      // costs, so that nobody has to choose to find out.
+      lines.push(b.keepWhere[several]);
+      if (event.url !== undefined) lines.push(event.url);
+      lines.push('', b.keepMeans, '', b.finishMeans, '');
+      lines.push(event.plan === undefined ? b.keepFree : named(b.keepCounts[several], { plan: event.plan }), '');
+      lines.push(b.keepNoAnswer);
+      break;
+    }
     case 'migration_needs_you': {
       lines.push(`${b.migration}: ${mappingLabel(event.mapping)}`);
       if (event.person) lines.push(`${b.person}: ${event.person}`);
@@ -2609,7 +2760,8 @@ export function renderEvent(
   // Nor after the first copy, which has just said that nothing is urgent and
   // what to do when the reader is ready: "act on this" under it would
   // contradict the one and repeat the other (0154 T7). Nor after a slower
-  // cadence, which has just said how to choose more often (0157 T7).
+  // cadence, which has just said how to choose more often (0157 T7), or after
+  // the question keep or finish, which says where it is answered (0189 T21).
   // Nor after a withdrawal's acknowledgement or an order's confirmation, which
   // ask nothing of their reader. Nor after a credit running out, which has
   // just said what to do (0111 T11).
@@ -2628,6 +2780,7 @@ export function renderEvent(
     event.kind !== 'grace_ends_soon' &&
     event.kind !== 'first_copy_complete' &&
     event.kind !== 'looking_less_often' &&
+    event.kind !== 'keep_or_finish' &&
     event.kind !== 'migration_needs_you' &&
     event.kind !== 'contract_withdrawn' &&
     event.kind !== 'order_confirmed' &&

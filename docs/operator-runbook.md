@@ -469,9 +469,20 @@ which `managed.yml` hands the API and the worker:
   write to them (*Holding one organisation*, below). It is said once for each period, kept
   as `grace_end_said` in the organisation's audit log, once the mail has gone. A mail that did
   not go is tried the next morning, while the period still runs, and then it says *today*.
-  The run logs `{ tenants, free_pace, none, sent, no_channel, no_recipients, failed, grace }`,
-  and `grace` counts `{ none, held, sent, no_channel, no_recipients, failed }`. One that was
-  not told is a warning naming the organisation.
+  **And it asks whether to keep a migration or finish it** (terms §8; workplan 0189 T21), where
+  nothing is left to do in one that still holds its place: everything is copied, its owner chose
+  *Keep copying*, or it is paused. The first time is 30 days after that, or after its last change.
+  One mail names every such migration, and goes to an organisation at most once in 30 days, on
+  Free and during the Alpha too. *Keep*, in the app, gives three months of quiet, and so does
+  *Keep copying*. Without an answer nothing changes and it is asked again. Not asked: a migration
+  that stopped until somebody acts, which has a mail of its own, and none while a hold is on. What
+  was asked and answered is on the organisation's audit log (`keep_or_finish_asked`,
+  `migration_kept`). A migration in that mail that also steps down to once a day the same morning
+  is not named in the other one.
+  The run logs `{ tenants, free_pace, none, in_the_question, sent, no_channel, no_recipients,
+  failed, grace, keep }`. `grace` counts `{ none, held, sent, no_channel, no_recipients, failed }`,
+  and `keep` the same with `asked_lately` beside them. One that was not told, or not asked, is a
+  warning naming the organisation.
 - **`managed-month-invoices`** — a scheduled task, hourly at **:23**.
   It keeps each active organisation's month invoiced in advance. On a month's first day it
   makes a draft for the tier the month starts on, and after a move up a draft for the
