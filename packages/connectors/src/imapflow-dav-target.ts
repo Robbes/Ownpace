@@ -299,11 +299,29 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
    * looked up in the wrong mailbox. Both `ensureMailbox` and `removeItem` ask
    * here. Under a folder prefix the path is not at the root, and it is left as
    * it is, as the JMAP role is.
+   *
+   * A FOLDER IN A FOLDER, AS THIS SERVER WRITES ONE (2026-12-31). Our paths have
+   * a `/` between the two, as Gmail's do and the wizard's prefix does. Another
+   * server may put a dot there, and every folder under a prefix (`INBOX.`), as
+   * Courier did and Dovecot can. imapflow puts the prefix before a path and sends
+   * the rest as it is, so `Reizen/2024` was asked for as one folder with a slash in
+   * its name. Such servers refuse that name, and the mail in it stayed behind on
+   * every pass. So the `/` becomes the server's own separator. A folder that is
+   * there under our path as it is, on a server that did take the slash, stays the
+   * one in use, or its copies would be looked for in another.
    */
   private async mailboxFor(collection: string, listed?: ReadonlyArray<MailFolder>): Promise<string> {
-    if (collection !== ARCHIVE_COLLECTION) return collection;
-    const folders = listed ?? (await this.listMailboxes());
-    return folders.find((f) => f.specialUse === 'archive')?.path ?? collection;
+    if (collection === ARCHIVE_COLLECTION) {
+      const marked = (listed ?? (await this.listMailboxes())).find((f) => f.specialUse === 'archive');
+      if (marked) return marked.path;
+    }
+    const { prefix = '', delimiter = '/' } = (await this.live()).namespace ?? {};
+    const under = (name: string): string =>
+      name.toUpperCase() === 'INBOX' ? 'INBOX' : name.startsWith(prefix) ? name : `${prefix}${name}`;
+    const asItIs = under(collection);
+    if (!delimiter || delimiter === '/' || !collection.includes('/')) return asItIs;
+    if ((listed ?? (await this.listMailboxes())).some((f) => f.path === asItIs)) return asItIs;
+    return under(collection.split('/').filter((name) => name !== '').join(delimiter));
   }
 
   async ensureMailbox(folder: MailFolder): Promise<string> {
