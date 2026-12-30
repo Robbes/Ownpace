@@ -5,10 +5,11 @@
 ## Status — 2026-12-30 (update this block at the end of every session)
 
 **2026-12-30: an account that fills up after the first copy is told, and what waited goes along once
-there is room.** The category of 2026-12-23 was right on each item, and nobody heard of it. A pass says
-its data type failed after 25 failures in a row, and the page, *Accounts*, the back-off and the mail all
-go by that. In step, a pass has a handful of new items. So each of them failed, the pass read as
-finished, and after five passes each waited for somebody to decide about it, also once there was room.
+there is room.** The category of 2026-12-23 was right on each item, and no mail said it: the weekly
+summary counted items that could not be copied, without the reason. A pass says its data type failed
+after 25 failures in a row, and the page, *Accounts*, the back-off and the mail all go by that. In step,
+a pass has a handful of new items. So each of them failed, the pass read as finished, and after five
+passes each waited for somebody to decide about it, also once there was room.
 It is what alpha.56 mended for a sign-in that ended (0150 T1). Found by reading what the managed gate
 does not walk yet.
 - **A pass that could write nothing for want of room ends as `target_full`**, on the destination's side,
@@ -26,6 +27,9 @@ does not walk yet.
 - **Tested** on a real PostgreSQL through the worker's own pass and an SMTP server, with two mailboxes
   that are stood in for: told once at the third pass, and all of it arrived by itself afterwards. The
   integration tests on a real Nextcloud and a real mail server hold the pass's ending too.
+- **The managed gate fills an account up each night:** two accounts of its own at the test Nextcloud, and
+  the new one's quota taken to nothing. Five passes say so, its owners get one mail, one of the letters
+  that wait is left behind on the page, and with room again the others go along.
 
 **2026-12-23: a full destination is a category of its own, the thirteenth: `target_full`.** Merged
 in #2495 (`d9cb0c05`). The rule for `quota_exceeded` had no side, so a mailbox with no room left

@@ -9,7 +9,7 @@
  *     items that waited for a decision their tries back, and drops the cursors,
  *     as a press on *Try again* does;
  *  2. of that data type, of that cause, of that migration and that organisation
- *     alone;
+ *     alone, and never one that somebody left behind;
  *  3. not when nothing was written, and not after a pass that ended on anything
  *     else, or on nothing: a film that never fits is not tried for ever;
  *  4. and with nothing that waits, the cursors stay, so no pass lists it all again.
@@ -19,6 +19,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { MAX_ITEM_ATTEMPTS, type DiscoveryDomain, type FailureCategory, type MappingId, type TenantId } from '@openmig/shared';
 import { withTenant } from './db.ts';
 import type { LedgerDriver } from './driver.ts';
+import { PgLedger } from './ledger.ts';
 import { runMigrations } from './migrate.ts';
 import { PgMigrationStatusStore } from './migration-status-store.ts';
 import { pgliteDriver } from './pglite-driver.ts';
@@ -120,8 +121,10 @@ describe('the first pass that writes after one that found no room', () => {
     expect(await cursors()).toBe(0);
   });
 
-  it('and nothing else: no other cause, data type, migration or organisation', async () => {
+  it('and nothing else: no other cause, data type, migration or organisation, and not what somebody left behind', async () => {
     await failed('letter', 'target_full', MAX_ITEM_ATTEMPTS);
+    await failed('left behind', 'target_full', MAX_ITEM_ATTEMPTS);
+    expect(await withTenant(driver, TENANT, (db) => new PgLedger(db).resolveFailure(TENANT, MAPPING, 'left behind', 'accept'))).toBe(true);
     await failed('refused', 'target_refused', MAX_ITEM_ATTEMPTS);
     await failed('a form', 'policy_refused', 1, { parked: true });
     await failed('a film', 'target_full', MAX_ITEM_ATTEMPTS, { domain: 'file' });

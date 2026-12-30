@@ -6,11 +6,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 - **A new account that fills up after the first copy is told to its owner** (0110). An account with no
   room left was said on the migration's page, on *Accounts* and by mail only when 25 items in a row did
-  not fit. After a first copy there are a few new items at a time, so each failed by itself, the pass
-  read as finished, and nobody was told. A pass that could write nothing for want of room says so now,
-  however little it had to write, and the mail goes at the third one, once. And when there is room again,
-  what had waited for a decision goes along by itself, where it waited for a press on *Try again*. Where
-  small items still fit and a large one does not, the large one is its own failure, as before.
+  not fit. After a first copy there are a few new items at a time, so each failed by itself and the pass
+  read as finished. The weekly summary counted items that could not be copied, without the reason. A pass
+  that could write nothing for want of room says so now, however little it had to write, and the mail
+  goes at the third one, once. And when there is room again, what had waited for a decision goes along by
+  itself, where it waited for a press on *Try again*. Where small items still fit and a large one does
+  not, the large one is its own failure, as before. The nightly gate fills an account up to prove it.
 
 ## [0.2.0-alpha.57] - 2026-12-30
 

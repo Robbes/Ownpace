@@ -10,9 +10,10 @@
  * under row security), with its mail over SMTP to a mail server in this
  * process. Only the two mailboxes are stood in for.
  *
- * Until that day each new message failed by itself, every pass read as
- * finished, nobody was told, and after five passes each message waited for
- * somebody to decide about it, also once there was room.
+ * Until that day each new message failed by itself and every pass read as
+ * finished. No mail said why: the weekly summary counted items that could not
+ * be copied. After five passes each message waited for somebody to decide
+ * about it, also once there was room.
  *
  *  - the organisation's owners and admins are told at the third pass that
  *    could write nothing, once, however many come after it;

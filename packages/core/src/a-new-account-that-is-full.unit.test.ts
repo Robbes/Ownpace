@@ -7,9 +7,9 @@
  * of 25 in a row ends the pass. So a first copy into an account that fills up
  * says it: on the migration's page, on *Accounts*, and by mail at the third
  * pass. The day after a first copy a pass has a handful of new items. When the
- * account filled up then, each of them failed, the pass read as finished, and
- * nobody was told. The old account went on getting mail that the new one did
- * not have.
+ * account filled up then, each of them failed and the pass read as finished: no
+ * mail said why, and the weekly summary counted items that could not be copied.
+ * The old account went on getting mail that the new one did not have.
  *
  * What these hold, through the real `runDomainSync` with memory stores:
  *

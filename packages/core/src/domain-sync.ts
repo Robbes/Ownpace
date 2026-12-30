@@ -4330,9 +4330,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   //
   // A run of 25 ends the pass where it stands, above. The day after a first
   // copy a pass has a handful of new items, and when the account filled up
-  // then, each of them failed, the pass read as finished, and nobody was told:
-  // not on the migration's page, not on Accounts, not by mail. The old account
-  // went on getting what the new one did not have.
+  // then, each of them failed and the pass read as finished. Neither Accounts
+  // nor a mail said that the account was full; the weekly summary counted items
+  // that could not be copied. The old account went on getting what the new one
+  // did not have.
   //
   // Only when nothing was written. Where a letter still fits and a film does
   // not, the account is not full for the pass, and the film is its own item's
