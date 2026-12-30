@@ -4,6 +4,28 @@
 
 ## Status — 2026-12-30 (update this block at the end of every session)
 
+**2026-12-30, evening: alpha.57 folded (T2), its nights waived in the owner's standing words
+(T4).** alpha.56 was tagged on 2026-12-30 at 14:41 UTC on its fold (`9636dc3d6`, #2685) and
+published at 14:42 (Release run #111; all four images carry their signature). It is not deployed,
+on the owner's word that day (*"I skip the deploy, ok? We do the next one"*), so live stays on
+alpha.55. `[Unreleased]` is folded into `0.2.0-alpha.57`, dated 2026-12-30, and `package.json`, the
+API description's `info.version` and `scripts/release-line.json` name it. It carries what merged
+since: the automatic cadence that slows down once everything is copied, as decided on 2026-10-05
+(#2684; 0157's Status); the question whether to keep a migration in which nothing is left to do, or
+to finish it (#2686), and no bill beyond twelve months without a confirmation (#2688), the two
+promises of terms §8, both merged on the owner's word (*"Put both in alpha 57 and continue, work
+autonomously"*; 0189's Status); a password renewed while a pass ran, not called a sign-in that
+ended (#2687; 0176's Status); and two more buttons the nightly run presses, *Report a problem* and
+*Invite* (#2689; 0130's and 0156's Status). This release adds one migration of the ledger (0081,
+one column that starts empty) and one managed one (0083, two comments), and no job schema version
+(49), pg-boss version or identity provider version moved. **A deploy of it is one-way over every
+release before it**, by these two: the way back is the copy the deploy takes before it. The nights
+are waived in the owner's words of 2026-12-21, *"For what it matters, ik waive all nights for alpha
+releases."*: `v0.2.0-alpha.57` joins `WAIVER_VERSIONS`; both list guards name it, `v0.2.0-alpha.58`
+is now the version a waiver is refused for, and `docs/release.md` lists it. A waiver waives the
+wait, not the proof, so C owes one green run of E2E (managed) and one of E2E (self-hosted). C is
+the fold itself.
+
 **2026-12-30, afternoon: alpha.56 folded (T2), its nights waived in the owner's standing words
 (T4).** alpha.55 was tagged on 2026-12-30 at 09:52 UTC on its fold (`c6b0f576d`, #2675) and
 published at 09:53 (Release run #110; all four images carry their signature). It is on live since
