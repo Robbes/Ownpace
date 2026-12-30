@@ -4,6 +4,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **Two of CI's scanners move: Semgrep 1.190.0 and Schemathesis 4.36.5** (0119). Each is pinned by its
+  tag and index digest, read from Docker Hub's registry and its tag API, and each is past its
+  three-day floor. Semgrep reads the same languages. Schemathesis writes the same report, with the same
+  failure codes, and asks one thing more of the running API: a media type that an operation does not
+  produce, where a server error is a finding. Nothing a release ships changes.
 - **The check does not count what Nextcloud keeps by itself** (0058 T10). Nextcloud makes a calendar of the
   birthdays among somebody's contacts, and an address book of the other accounts on the server. The old
   account leaves those out, and the check of the new one counted them. So for each birthday it named a
