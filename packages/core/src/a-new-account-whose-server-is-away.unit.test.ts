@@ -6,10 +6,10 @@
  * A Nextcloud is updated at night, a mail server is moved, a line is down. The
  * day after a first copy a pass has a handful of new items, and each of them
  * was counted a try where its folder was made ready. The pass read as finished,
- * and after five passes, five hours at the ordinary pace, everything that had
- * come in meanwhile waited for somebody to decide about it. It went on waiting
- * once the server was back. And whatever a pass did say of it was *We do not
- * know what went wrong here*, because `fetch failed` and a 503 name no network.
+ * and after five passes, or as many presses on *Sync now*, what had come in
+ * meanwhile waited for somebody to decide about it. It went on waiting once the
+ * server was back. And whatever a pass did say of it was *We do not know what
+ * went wrong here*, because `fetch failed` and a 503 name no network.
  *
  * What these hold, through the real `runDomainSync` with memory stores:
  *

@@ -1864,8 +1864,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
    * (2026-12-30; workplan 0030 T2), and whether it answered for any folder.
    *
    * Until this day each item that was to go into the folder was counted a try
-   * for it. After five passes, five hours at the ordinary pace, everything that
-   * had come in while a server was moved or updated waited for somebody to
+   * for it by every pass, and by each press on *Sync now*. After five of them
+   * what had come in while a server was moved or updated waited for somebody to
    * decide about it, and still did once the server was back.
    *
    * Nothing is wrong with the items or with the folder. So the folder is left
