@@ -9483,6 +9483,246 @@ else
   fail_at "the section of the full account could not take back what it added"
 fi
 
+# ---------- what is moved and what is deleted in the old account after it was copied (workplan 0179 T11; ADR-0024, ADR-0030) ----------
+#
+# People go on tidying an old account while Ownpace copies it. A file they move
+# there is copied to its new place, and its first copy stays where it was. A file
+# they delete there stays in the new account. Ownpace removes neither by itself:
+# *Moved in the old account* and *Deleted in the old account* ask the owner about
+# each. The appliance's run answers them. On the managed service a removal is a
+# job of the worker's, and the one for a moved file had never run on a stack. The
+# one for a deleted file ran on evidence this gate had written itself (above).
+#
+#  1. two accounts of this run's own at the demo Nextcloud, each with a mail
+#     address for its name, and a migration of one folder of the old one into a
+#     folder of the new one that is named after an account, as the app names one.
+#     Its first pass copies all five letters, which stand two folders deep;
+#  2. THE OLD ACCOUNT IS TIDIED: two letters go to another folder, and two into the
+#     bin. The next pass copies the two to their new place and removes nothing.
+#     One page asks about the two that moved, and says where to; the other about
+#     the two that were deleted, both found in the bin;
+#  3. THE OWNER ANSWERS EACH. Of one that moved the old copy goes, and the other
+#     stays where it is. One that was deleted goes here too, and of the other the
+#     copy is kept. The worker removes the two into the new account's own bin;
+#  4. THE NEXT PASS BRINGS NOTHING BACK, and asks nothing again. The check finds
+#     all that is there now: what the owner kept is no mistake.
+#
+# It borrows the helpers of the section above, under a name of its own, and
+# leaves nothing behind, as that one does.
+note "what is moved and what is deleted in the old account after it was copied (0179 T11)"
+GC_PREFIX="gate: tidied account"
+GC_OURS="tenant_id = '${APPLY_TENANT}' AND mapping_id IN (SELECT id FROM mailbox_mapping WHERE tenant_id = '${APPLY_TENANT}' AND name LIKE '${GC_PREFIX}%')"
+FU_TAG="openmig-gate-tidied-"
+FU_RUN="${FU_TAG}$(date -u +%Y%m%d-%H%M%S)-$$"
+FU_OLD="${FU_RUN}-old@example.test"
+FU_NEW="${FU_RUN}-new@example.test"
+FU_PASSWORD="$(head -c 24 /dev/urandom | base64 | tr -d '/+=\n')-Aa1"
+FU_MAPPING=""
+FU_ACCOUNT=""
+FU_STATE=""
+TD_INTO="Van anna@gmail.com"
+# Every place a letter of this section can stand in, under either folder.
+TD_PLACES="post/2026/letter-1.txt post/2026/letter-2.txt archief/letter-2.txt post/2026/letter-3.txt archief/letter-3.txt post/2026/letter-4.txt post/2026/letter-5.txt"
+
+# td_old <method> <path under letters/> [curl's own arguments] — the code that the
+# old account answered.
+td_old() {
+  local method="$1" path="$2" out
+  shift 2
+  out="$(fu_dav "$FU_OLD" "$method" "letters/${path}" "$@")"
+  echo "${out##*$'\n'}"
+}
+
+# td_holds — the places in the new account's folder that hold their letter as it
+# was put in the old one, and each that holds something else.
+td_holds() {
+  local place n out held=""
+  for place in $TD_PLACES; do
+    n="${place##*letter-}"
+    out="$(fu_dav "$FU_NEW" GET "${TD_INTO// /%20}/${place}")"
+    case "$out" in
+      "$(fu_letter "${n%.txt}")"$'\n'200) held="${held}${held:+ }${place}" ;;
+      *$'\n'404) ;;
+      *) held="${held}${held:+ }${place}(${out##*$'\n'})" ;;
+    esac
+  done
+  echo "$held"
+}
+
+# td_asked — what the two pages ask the owner about: each letter that moved, with
+# where to, then a bar, and each that was deleted, with how that is known.
+td_asked() {
+  local code moved deleted
+  read -r code moved <<<"$(http GET "$API/api/migrations/$FU_MAPPING/moves" "$APPLY_TOKEN")"
+  [ "$code" = "200" ] || { echo "?"; return 0; }
+  read -r code deleted <<<"$(http GET "$API/api/migrations/$FU_MAPPING/deletions" "$APPLY_TOKEN")"
+  [ "$code" = "200" ] || { echo "?"; return 0; }
+  moved="$(jq -r --arg m "$FU_MAPPING" '[.[$m].open[] | "\(.displayName) to \(.to)"] | sort | join(", ")' <<<"$moved" 2>/dev/null || echo "?")"
+  deleted="$(jq -r --arg m "$FU_MAPPING" '[.[$m].confirmed[] | "\(.displayName) \(.evidence)"] | sort | join(", ")' <<<"$deleted" 2>/dev/null || echo "?")"
+  echo "${moved}|${deleted}"
+}
+
+# td_answer <moves|deletions> <n> <apply|keep> — what the owner's answer about that
+# letter came to: for a removal what its receipt says in the end, and otherwise the code.
+td_answer() {
+  local page="$1" code body hash i=0 state=""
+  read -r code body <<<"$(http GET "$API/api/migrations/$FU_MAPPING/$page" "$APPLY_TOKEN")"
+  hash="$(jq -r --arg m "$FU_MAPPING" --arg name "letter-$2.txt" \
+    '.[$m] | (.open // .confirmed)[] | select(.displayName == $name) | .naturalKeyHash' <<<"$body" 2>/dev/null)"
+  [ -n "$hash" ] || { echo "nothing: the page, answered ${code}, asks about no such letter"; return 0; }
+  read -r code body <<<"$(http POST "$API/api/migrations/$FU_MAPPING/$page/$hash/$3" "$APPLY_TOKEN" '{}')"
+  if [ "$3" = "keep" ] || [ "$code" != "202" ]; then
+    echo "$code"
+    return 0
+  fi
+  while [ "$i" -lt "$POLLS" ]; do
+    sleep "$POLL_SLEEP"
+    i=$((i + 1))
+    read -r code body <<<"$(http GET "$API/api/migrations/$FU_MAPPING/$page/$hash/receipt" "$APPLY_TOKEN")"
+    state="$(jq -r '.state // empty' <<<"$body" 2>/dev/null)"
+    case "$state" in
+      applied | refused | failed)
+        jq -r '"\(.state) \(.kind // .code // "-")"' <<<"$body"
+        return 0
+        ;;
+    esac
+  done
+  echo "a removal that was not over after $((i * POLL_SLEEP))s (${state:-unread})"
+}
+
+if ! fu_take_back; then
+  fail_at "an earlier run's tidied account could not be taken back"
+fi
+
+# 1. TWO ACCOUNTS OF THIS RUN'S OWN, AND THE MIGRATION OF ONE FOLDER INTO ANOTHER.
+TD_COPIED=""
+if ! fu_occ user:add --password-from-env "$FU_OLD" >/dev/null 2>&1 || ! fu_occ user:add --password-from-env "$FU_NEW" >/dev/null 2>&1; then
+  fail_at "the demo Nextcloud made no accounts of this run's own, with a mail address for a name"
+else
+  put="$(td_old MKCOL "") $(td_old MKCOL post) $(td_old MKCOL post/2026) $(td_old MKCOL archief)"
+  for i in 1 2 3 4 5; do
+    put="${put} $(td_old PUT "post/2026/letter-$i.txt" -H 'Content-Type: text/plain' --data-binary "$(fu_letter "$i")")"
+  done
+  if [ "$put" != "201 201 201 201 201 201 201 201 201" ]; then
+    echo "making four folders in the old account, and putting five letters in one, answered '${put}' (expected 201, nine times)"
+    fail_at "this run's own old account did not take its letters"
+  else
+    read -r code body <<<"$(FU_TYPED="$FU_PASSWORD" jq -nc --arg u "$FU_NEW" --arg url "$GC_NC_URL" --arg name "$GC_PREFIX (destination)" \
+      '{role:"target", type:"nextcloud", displayName:$name, values:{url:$url, username:$u, password:$ENV.FU_TYPED}}' |
+      rc_send POST connections)"
+    FU_ACCOUNT="$(jq -r '.id // empty' <<<"$body" 2>/dev/null)"
+    if [ "$code" != "201" ] || [ -z "$FU_ACCOUNT" ]; then
+      echo "saving the new account answered $code: ${body:0:250}"
+      fail_at "this run's own new account, with a mail address for a name, could not be saved"
+      FU_ACCOUNT=""
+    fi
+  fi
+fi
+if [ -n "$FU_ACCOUNT" ]; then
+  # The old account's address as somebody types it: the folder in it, and its @ as it is.
+  read -r code body <<<"$(FU_TYPED="$FU_PASSWORD" jq -nc --arg from "${GC_NC_URL}/files/${FU_OLD}/letters/" --arg url "$GC_NC_URL" \
+    --arg o "$FU_OLD" --arg t "$FU_ACCOUNT" --arg u "$FU_NEW" --arg n "$GC_PREFIX $FU_RUN" --arg into "$TD_INTO" \
+    '{name:$n, sourceType:"webdav", sourceConfig:{url:$from, username:$o, password:$ENV.FU_TYPED},
+      targetType:"nextcloud", targetConnectionId:$t, targetConfig:{url:$url, username:$u, password:""},
+      targetFolderPrefix:$into, syncConfig:{domains:["file"]}}' | rc_send POST migrations)"
+  FU_MAPPING="$(jq -r 'select(.status == "paused") | .id // empty' <<<"$body" 2>/dev/null)"
+  if [ "$code" != "201" ] || [ -z "$FU_MAPPING" ]; then
+    echo "making the migration answered $code: ${body:0:300}"
+    fail_at "the migration into a folder of the new account could not be made"
+    FU_MAPPING=""
+  fi
+fi
+if [ -n "$FU_MAPPING" ]; then
+  read -r code body <<<"$(http POST "$API/api/migrations/$FU_MAPPING/start" "$APPLY_TOKEN" '{}')"
+  i=0
+  state=""
+  while [ "$code" = "200" ] && [ "$i" -lt "$POLLS" ]; do
+    state="$(q "SELECT m.status || ' ' || coalesce((SELECT s.state FROM migration_status s WHERE s.mapping_id = m.id AND s.domain = 'file'), 'none') FROM mailbox_mapping m WHERE m.id = '${FU_MAPPING}'")"
+    case "$state" in "active completed" | *" failed") break ;; esac
+    sleep "$POLL_SLEEP"
+    i=$((i + 1))
+  done
+  held="$(td_holds)"
+  if [ "$state" = "active completed" ] && [ "$held" = "post/2026/letter-1.txt post/2026/letter-2.txt post/2026/letter-3.txt post/2026/letter-4.txt post/2026/letter-5.txt" ]; then
+    TD_COPIED=1
+    echo "two accounts with a mail address for a name, and five letters from two folders deep in the one are in a folder of the other"
+  else
+    echo "starting the migration answered $code: ${body:0:200}; then '${state:-<unread>}', and the new account's folder holds '${held}' (expected 'active completed', and the five letters in post/2026)"
+    fail_at "the first pass did not copy a folder's letters from two folders deep"
+  fi
+fi
+
+# 2. THE OLD ACCOUNT IS TIDIED, AND THE OWNER IS ASKED ABOUT EACH.
+TD_ASKED=""
+if [ -n "$TD_COPIED" ] && gc_settled; then
+  tidied=""
+  for i in 2 3; do
+    tidied="${tidied}$(td_old MOVE "post/2026/letter-$i.txt" -H 'Overwrite: F' \
+      -H "Destination: ${NC}/remote.php/dav/files/${FU_OLD}/letters/archief/letter-$i.txt") "
+  done
+  tidied="${tidied}$(td_old DELETE post/2026/letter-4.txt) $(td_old DELETE post/2026/letter-5.txt)"
+  fu_pass
+  asked="$(td_asked)"
+  held="$(td_holds)"
+  if [ "$tidied" != "201 201 204 204" ] || [ "$FU_STATE" != "completed - -" ]; then
+    echo "moving two letters and deleting two in the old account answered '${tidied}'; the pass then says '${FU_STATE}' (expected '201 201 204 204', and 'completed - -')"
+    fail_at "a pass over an old account that was tidied did not complete"
+  elif [ "$held" != "$TD_PLACES" ]; then
+    echo "the new account's folder then holds '${held}' (expected '${TD_PLACES}')"
+    fail_at "a letter that moved in the old account was not copied to its new place, or a copy was removed with nobody asked"
+  elif [ "$asked" != "letter-2.txt to archief, letter-3.txt to archief|letter-4.txt trashed, letter-5.txt trashed" ]; then
+    echo "the owner is asked about '${asked}' (expected 'letter-2.txt to archief, letter-3.txt to archief|letter-4.txt trashed, letter-5.txt trashed')"
+    fail_at "the owner was not asked about what was moved and what was deleted in the old account"
+  else
+    TD_ASKED=1
+    echo "two letters moved in the old account and two were deleted there: the next pass copied the two to their new place and removed nothing, and the owner is asked about all four"
+  fi
+elif [ -n "$TD_COPIED" ]; then
+  fail_at "the first pass of this run's own migration did not end, so its old account was not tidied"
+fi
+
+# 3. THE OWNER ANSWERS EACH, AND THE WORKER REMOVES THE TWO.
+TD_NOW="post/2026/letter-1.txt archief/letter-2.txt post/2026/letter-3.txt archief/letter-3.txt post/2026/letter-5.txt"
+TD_ANSWERED=""
+if [ -n "$TD_ASKED" ]; then
+  answered="$(td_answer moves 2 apply), $(td_answer moves 3 keep), $(td_answer deletions 4 apply), $(td_answer deletions 5 keep)"
+  held="$(td_holds)"
+  if [ "$answered" != "applied binned, 200, applied binned, 200" ]; then
+    echo "removing an old copy, leaving one, deleting one here too and keeping one came to '${answered}' (expected 'applied binned, 200, applied binned, 200'). The worker's log says why, at '[apply]'"
+    fail_at "what the owner answered about a moved or a deleted letter was not carried out"
+  elif [ "$held" != "$TD_NOW" ]; then
+    echo "the new account's folder then holds '${held}' (expected '${TD_NOW}')"
+    fail_at "the owner's answers did not leave in the new account what they were asked to"
+  else
+    TD_ANSWERED=1
+    echo "of the four the owner had two removed and kept two: the worker put those two in the new account's bin, and left the others"
+  fi
+fi
+
+# 4. THE NEXT PASS BRINGS NOTHING BACK, AND THE CHECK FINDS WHAT IS THERE.
+if [ -n "$TD_ANSWERED" ]; then
+  fu_pass
+  asked="$(td_asked)"
+  held="$(td_holds)"
+  checked="$(fu_check)"
+  if [ "$FU_STATE" != "completed - -" ] || [ "$held" != "$TD_NOW" ] || [ "$asked" != "|" ]; then
+    echo "the pass after that says '${FU_STATE}', the new account's folder holds '${held}', and the owner is asked about '${asked}' (expected 'completed - -', '${TD_NOW}', and '|')"
+    fail_at "a pass undid the owner's answer about a moved or a deleted letter, or asked again"
+  elif [ "$checked" != "passed 5" ]; then
+    echo "the check of it: '${checked}' (expected 'passed 5')"
+    fail_at "the check did not find in the new account what the owner's answers left there"
+  else
+    echo "the pass after that brought nothing back and asked nothing again, and the check finds all five that are there"
+  fi
+fi
+
+# THE TAKE-BACK, whatever happened above.
+if fu_take_back; then
+  echo "both accounts with all that was in them, and the migration, are taken back"
+else
+  fail_at "the section of the tidied account could not take back what it added"
+fi
+
 # ---------- one data type ended, one kept, and everything read back (workplan 0179 T10) ----------
 #
 # NOBODY HAD PRESSED THESE THREE ON A REAL STACK. *End* and *Keep copying* for

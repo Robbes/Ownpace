@@ -31,6 +31,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   themselves it says why and how many, and not which. The page of a finished migration links the report,
   where it had only the file, in English. The nightly run of the managed service presses *Finish* to prove
   it, for the first time.
+- **The nightly gate tidies an old account, and its owner answers** (0179 T11). Two letters move there and
+  two are thrown away after they were copied. The owner is asked about all four, has one of each removed
+  and keeps the other, and the worker carries it out. The job that removes a moved file's old copy had never
+  run on the managed service's test stack.
 
 ## [0.2.0-alpha.57] - 2026-12-30
 

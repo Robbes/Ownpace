@@ -2,7 +2,22 @@
 
 > **In one line:** A read of the three E2E workflows and the managed UI smoke as they stand on `main` at `4283d37`: what a person does with Ownpace that no gate tries end to end, in what order to add it, and what each costs on the one self-hosted runner.
 
-## Status — 2026-12-26 (update this block at the end of every session)
+## Status — 2026-12-30 (update this block at the end of every session)
+
+**2026-12-30: the managed gate tidies an old account, and its owner answers what is asked (T11, G9).**
+People go on tidying an old account while Ownpace copies it. The appliance's gate has applied a move
+since T6 and a deletion before that. On the managed service a removal is a job of the worker's, and
+`run-apply-relocation` had never run on a stack; the gate asked for a deletion alone, on evidence it had
+written into the ledger itself. Now two accounts of the run's own hold five letters, two folders deep. Two
+move to another folder and two are thrown away. The next pass copies the two to their new place and
+removes nothing, and the owner is asked about all four: where each went, and that the bin holds the others.
+They have one of each removed and keep the other, the worker puts the two in the new account's bin, the pass
+after that brings nothing back and asks nothing again, and the check finds all five that are there.
+- **Its accounts have a mail address for a name**, the old one's address is typed by hand and leads to a
+  folder, and the copies go to a folder named after an account, as the app names one. Each of these three
+  hid files until that day (0058 T9 and T10), and writing this step is how they came to light.
+- **Held off the stack** by 32 cases and 22 breaks (`a-door-and-a-grant-the-gate-walks.unit.test.ts`).
+  Its first run on a real stack is the E2E (managed) of its pull request.
 
 **2026-12-26: the managed gate lets somebody in who asked with an address alone.** Every grant the
 gate pressed typed a name for the organisation, and so did the route's tests. On 2026-12-26 an
