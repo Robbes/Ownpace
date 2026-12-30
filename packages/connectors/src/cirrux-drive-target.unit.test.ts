@@ -18,7 +18,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { isAboutOneFolder, isDecisionError, loggableWords, statedFailureCategoryOf, type RawFileItem } from '@openmig/shared';
+import { classifyFailure, isAboutOneFolder, isDecisionError, loggableWords, statedFailureCategoryOf, type RawFileItem } from '@openmig/shared';
 import { CirruxDriveApi } from './cirrux-drive-api.ts';
 import { CirruxDriveTarget, cirruxNameKey, parseCirruxTargetVersion } from './cirrux-drive-target.ts';
 import { CirruxTokenProvider } from './cirrux-token-provider.ts';
@@ -105,6 +105,23 @@ describe('folders, by name, under Cirrux’s own rule', () => {
     await target.ensureDirectory({ path: 'Documents/Taxes/2026' });
     expect(posts(cirrux, '/drive/folders').map((r) => (r.body as { name: string }).name)).toEqual(['Documents', 'Taxes', '2026']);
     expect(cirrux.folders.get(id)?.name).toBe('2026');
+  });
+
+  it('asks for the top folder too, with the listing its first file reads: a sign-in that ended is met there', async () => {
+    const { cirrux, target } = setup();
+    expect(await target.ensureDirectory({ path: '' })).toBe('');
+    const listings = () => cirrux.requests.filter((r) => r.method === 'GET' && r.path === '/drive/files').length;
+    expect(listings()).toBe(1);
+    await target.upsertFile('', raw('plan.txt', bytes('plan')));
+    expect(listings(), 'asked twice').toBe(1);
+
+    const later = setup();
+    later.cirrux.liveRefresh = undefined;
+    const refused: unknown = await later.target.ensureDirectory({ path: '' }).then(
+      () => undefined,
+      (err: unknown) => err,
+    );
+    expect(classifyFailure((refused as Error).message, 'target', statedFailureCategoryOf(refused))).toBe('auth_expired');
   });
 
   it('finds the person’s own folder whatever its capitals and Unicode form, and makes no second one', async () => {

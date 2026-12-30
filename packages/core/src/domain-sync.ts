@@ -42,7 +42,7 @@ import { log, isLevelEnabled, type DiscardedListing, type PassMetrics } from '@o
 import { scannedNothing, type ScannedNothing } from '@openmig/shared';
 import { faultOnOurSide, newAppEvent, newReference, recordAppEvent } from '@openmig/shared';
 import { aboutThese, inTheLog, namesOf, loggableWords, withoutNames } from '@openmig/shared';
-import { classifyFailure, isAboutOneFolder, type FailureCategory, type FailureSide, type UnreadCollection } from '@openmig/shared';
+import { classifyFailure, isAboutOneFolder, isOurApplicationRefused, type FailureCategory, type FailureSide, type UnreadCollection } from '@openmig/shared';
 import type {
   BudgetPause,
   ByteBudgetState,
@@ -122,6 +122,14 @@ const ENDS_THE_PASS_AT_ONCE: ReadonlySet<FailureCategory> = new Set([
   'rate_limited',
   'quota_exceeded',
 ]);
+
+/**
+ * Whether what was thrown is the CONNECTION's failure, by its category. A
+ * provider that refuses this service's own application is one too: it refuses
+ * it for every folder alike, and only we can mend it (`our-application-refused.ts`).
+ */
+const isTheConnections = (thrown: unknown, category: FailureCategory): boolean =>
+  ENDS_THE_PASS_AT_ONCE.has(category) || isOurApplicationRefused(thrown);
 
 /**
  * THE ITEMS AHEAD, ASKED ABOUT A WINDOW AT A TIME (2026-09-29).
@@ -1830,6 +1838,26 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   let firstUnreadError: unknown;
   /** How many in a row failed for a reason that may be the account's, on either side. */
   const failedInARow: Record<FailureSide, number> = { source: 0, target: 0 };
+  /**
+   * WHAT REFUSED THE CONNECTION WHERE A FOLDER WAS MADE READY: the pass ends on it (2026-12-30).
+   *
+   * A folder an earlier pass made ready is asked for only when something is
+   * written into it (below), and until this day a refusal there was counted
+   * against each item that was to go in, whatever was refused. A handful of new
+   * items is no run of 25. So when the sign-in at the new account ended, the
+   * pass read as finished and nobody was told. After five passes each item
+   * waited for somebody to decide about it, and still did once the account was
+   * connected again.
+   *
+   * It ends the pass now, as it does for a folder a pass sees for the first
+   * time (`leaveOut`), and nothing is counted against an item. A refusal of the
+   * one folder is still its items', and an item's own write that is refused is
+   * still the item's: the folder it goes into was made ready a moment before,
+   * so the sign-in is good.
+   */
+  let connectionRefused: { readonly by: unknown } | undefined;
+  const refusedTheConnection = (thrown: unknown): boolean =>
+    connectionRefused !== undefined && thrown === connectionRefused.by;
   /** What each answer was logged under, so the same one is logged once a pass. */
   const loggedAs = new Map<string, string>();
   let listedOne = false;
@@ -2123,6 +2151,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         }),
       );
     } catch (err) {
+      if (refusedTheConnection(err)) throw err;
       keywordsLeft += 1;
       keywordRefusals += 1;
       firstKeywordRefusal ??= loggableWords(aboutThese(err, namesOf(known)));
@@ -2154,6 +2183,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     try {
       await keepKeywordsInStepUnguarded(known, item, version, key, collectionIdOf);
     } catch (err) {
+      if (refusedTheConnection(err)) throw err;
       keywordUpkeepFailed(err);
     }
   };
@@ -2301,7 +2331,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     aboutThese(err, [collectionPath, folder.name]);
     const message = (err as Error)?.message ?? String(err);
     const category = classifyFailure(message, side, statedFailureCategoryOf(err));
-    if (ENDS_THE_PASS_AT_ONCE.has(category)) throw err;
+    if (isTheConnections(err, category)) throw err;
     failedInARow[side] = side === 'target' && isAboutOneFolder(err) ? 0 : failedInARow[side] + 1;
     if (failedInARow[side] >= ABORT_AFTER_CONSECUTIVE_UNREAD_COLLECTIONS) throw err;
     firstUnreadError ??= err;
@@ -2405,8 +2435,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // time a pass sees it.
     //
     // One promise per collection, so items written at once share one call. A
-    // refusal fails those items, each recorded, where it used to fail the
-    // pass before the listing.
+    // refusal of that one folder fails those items, each recorded, where it
+    // used to fail the pass before the listing. A refusal of the CONNECTION
+    // ends the pass (2026-12-30; `connectionRefused`).
     //
     // UNDER A TEST MARKER, NOT ON FIRST SIGHT (workplan 0162 §4). A test
     // migration reads a real account and copies a few marked items out of it,
@@ -2417,7 +2448,12 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // holding none is never made at all. Without one, nothing changes.
     let targetCollection: Promise<string> | undefined;
     const collectionIdOf = (): Promise<string> =>
-      (targetCollection ??= timed(phases, 'collectionSetupMs', () => ensureCollection(folder)));
+      (targetCollection ??= timed(phases, 'collectionSetupMs', () => ensureCollection(folder)).catch((err: unknown) => {
+        const category = classifyFailure((err as Error)?.message ?? String(err), 'target', categoryOfWhatThrew(err));
+        // With what its words may name, for whoever logs the pass it ends.
+        if (isTheConnections(err, category)) connectionRefused = { by: aboutThese(err, [collectionPathOf(folder), folder.name]) };
+        throw err;
+      }));
     // ONE THE DESTINATION WILL NOT MAKE IS LEFT OUT, NOT THE PASS (2026-12-24;
     // the owner's "2a" for the source, 0055 T3 (e)). It ended the pass, and as
     // it never gets a cursor every later pass met it here again: no folder
@@ -3420,6 +3456,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         // for the pass to end, and swallowing it here would turn an explicit
         // policy into a counter nobody set.
         if (err instanceof PassAbortError) throw err;
+        // Nor is a destination that refuses the connection: said once, for the pass.
+        if (refusedTheConnection(err)) throw err;
 
         // A DECISION IS NOT A FAILURE OF THE WORLD (see `isDecisionError`).
         // A refused Google Form fails the same way on every pass; counting it
@@ -3652,6 +3690,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           const action = classifyKnownItem(known, version, collectionPath);
           if (keywordAction(action)) await keepKeywordsInStep(known, item, version, key, collectionIdOf);
         } catch (err) {
+          if (refusedTheConnection(err)) throw err;
           // A ledger that cannot be read leaves this message as it is, counted
           // and held for the next pass, and the pass goes on (2026-12-06).
           keywordUpkeepFailed(err);

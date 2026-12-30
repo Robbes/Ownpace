@@ -19,6 +19,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   privacy policy, the terms and the Alpha conditions listed each change since the launch under
   version 1.0. Those lists are gone. The date at the top still says when a text last changed, and
   a new version will say what is new in it.
+- **A new account that no longer lets Ownpace in is said at once, also long after the first copy**
+  (0150 T1). When the password of the new account was changed, or its access was taken back, a pass
+  with only a few new items marked each of them as failed and ended as if all was well. Nobody was
+  told that the sign-in had ended. After five tries each item waited for somebody to decide about it,
+  and still did once the account was connected again. Now the pass stops at once and says so: on
+  Accounts, by mail to the organisation's owners and admins, and on a relative's link, which asks for
+  the account again. Once it is connected, everything that waited is copied. It was so since alpha.1.
 
 ## [0.2.0-alpha.55] - 2026-12-30
 
