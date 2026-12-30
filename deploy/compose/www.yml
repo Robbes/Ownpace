@@ -6,6 +6,10 @@
 # without a migration. Bringing the app stack down does not take the site with
 # it, and the site cannot be the reason the app stack fails to start.
 #
+# THE OTA SITE IS `./deploy/compose/www-ota.sh`, and the nightly managed gate
+# runs it after its smoke (workplan 0132 T1g). It does this, with the site kept
+# outside the checkout:
+#
 #   . deploy/compose/env-read.sh
 #   OWNPACE_APP_URL=https://app.ota.ownpace.eu \
 #   GOOGLE_ACCOUNT_SCOPE_CLASS="$(env_value deploy/compose/.env GOOGLE_ACCOUNT_SCOPE_CLASS)" \
@@ -28,8 +32,8 @@
 # page, the access-granted mail and the invitation. Built without the same
 # value, every one of those links is a 404. Empty is no guide, which is right
 # for a stack that does not run the alpha. Read with `env_value`, the repo's
-# one reader, never the shell's value. Nothing rebuilds the OTA site but a
-# person; live's is built by `deploy-live.sh`, which hands live's own value.
+# one reader, never the shell's value. The OTA site is built by `www-ota.sh`,
+# live's by `deploy-live.sh`, and each hands its own stack's value.
 #
 # GOOGLE_ACCOUNT_SCOPE_CLASS IS THE STACK'S OWN TOO (the owner, 2026-10-18).
 # With `restricted` in this stack's `.env`, the app reads mail and files
@@ -199,10 +203,11 @@ services:
       # reads it from the `.env` beside this file, in the checkout this stack
       # is brought up from. Unset, the second entry renders the same as the
       # first and Compose keeps one. One IPv4 address, never a name and never
-      # 0.0.0.0. NOTHING RECREATES THE OTA SITE BUT A PERSON: no workflow runs
-      # this file, so a change here, or to WWW_BIND, reaches it at the next
-      # `docker compose -f deploy/compose/www.yml up -d` from an updated
-      # checkout. Live's copy, under live's project with -www after it, is
+      # 0.0.0.0. The nightly managed gate recreates the OTA site (`www-ota.sh`),
+      # so a change here, or to WWW_BIND, reaches it that night. Until
+      # 2026-12-30 nothing did but a person. The script refuses an empty
+      # WWW_BIND while the running site answers on more than loopback. Live's
+      # copy, under live's project with -www after it, is
       # recreated by deploy-live.sh with each deploy of live while WWW_LIVE is
       # true. By hand it is only restarted as it is (the incident runbook) or
       # taken down after switching it off, each with that -p (workplan 0139

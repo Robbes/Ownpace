@@ -752,7 +752,11 @@ What they teach, for any test against a database or a clock:
   again after it, by the file `copy-before-update.sh since` writes, is drilled on a PostgreSQL by
   `apps/api/src/routes/what-was-withdrawn-stays-so-after-the-way-back.integration.test.ts`.
   `scripts/a-copy-no-gate-had-restored.unit.test.ts` runs the script against a stub `docker`, once
-  as it should be and once per fault. Before the smoke the gate also runs
+  as it should be and once per fault. And when all of that passed, it brings **the stack's own
+  site** to the same commit (workplan 0132 T1g), `www-ota.sh`: built with this stack's settings,
+  kept in a directory of its own beside the persisted `.env`, brought up, and asked for its version
+  and for every page the build wrote. `scripts/a-test-site-that-stayed-behind.unit.test.ts` runs the
+  script with the site's real build. Before the smoke the gate also runs
   `remove-trigger-plane.sh --yes`, which removes by name whatever Trigger.dev's plane left on the
   OTA stack (its volumes and networks), and on every run after the first says there is nothing
   to remove. `smoke-managed.sh` checks:
