@@ -31,9 +31,10 @@
  *    is taken to nothing. Each pass says so, *Accounts* says it, its owners get
  *    one mail of it, *Finish* is refused, and one of the letters that wait is
  *    left behind. With room again the others go along with nobody pressing
- *    anything. Then *Finish* ends the migration: it holds no place any more, a
- *    mail says that one item was not copied, the report names that one with the
- *    reason, and what comes in afterwards is not copied.
+ *    anything. The check passes without the one left behind. Then *Finish* ends
+ *    the migration: it holds no place any more, a mail says that one item was not
+ *    copied, the report names that one with the reason, and what comes in
+ *    afterwards is not copied.
  *
  * No pull request runs the gate (the maintainer dispatches it), so a section
  * that cannot pass, or one that passes whatever the stack does, would merge
@@ -1316,6 +1317,12 @@ const reported = (over: Record<string, unknown> = {}): Answer => [
     markdown: '# Migration completion report',
   },
 ];
+/** The check of it, once it is over: whether it passed, and what it counted at the old account. */
+const checked = (passed: boolean, files: number): Answer => [
+  200,
+  { state: 'done', report: { [INTO_FULL]: { canProceedToCutover: passed, files: { status: passed ? 'WARN' : 'FAIL', sourceCount: files, targetCount: 9 } } } },
+];
+const CHECKING: Answer = [200, { state: 'running' }];
 const REFUSED: Answer = [409, { error: 'finish_refused', message: '2 item(s) could not be copied', code: 'unresolved_failures' }];
 const FINISHED: Answer = [200, { status: 'ok', action: 'finish', mappingId: INTO_FULL }];
 const ALREADY: Answer = [200, { status: 'ok', action: 'finish', alreadyDone: true }];
@@ -1359,6 +1366,8 @@ function full(over: Api = {}): Api {
     'GET /api/connections': [[200, saysFull(['target_full'])], [200, saysFull([])]],
     [`GET /api/migrations/${INTO_FULL}/failures`]: [THREE, THREE, [200, lists([2], [4])], [200, lists([], [])]],
     [`POST /api/migrations/${INTO_FULL}/failures/hash-3/accept`]: [200, { status: 'ok', action: 'accept' }],
+    [`POST /api/migrations/${INTO_FULL}/verify/start`]: [202, { state: 'running' }],
+    [`GET /api/migrations/${INTO_FULL}/verify/report`]: [CHECKING, checked(true, 3)],
     [`POST /api/migrations/${INTO_FULL}/finish`]: [REFUSED, FINISHED, ALREADY],
     [`GET /api/migrations/${INTO_FULL}/completion-report`]: reported(),
     'mail found': [200, toldBy(1)],
@@ -1382,7 +1391,7 @@ describe('the gate fills an account up, and makes room again (0110)', () => {
       'the new account filled up: each pass says so, Accounts says it of that account and of no other, its owners got one mail of it, and the page lists what waits',
       'Finish is refused while two letters wait; the owner left one of the two behind, and the page lists the other alone as waiting',
       'with room again the next pass copied what was still being tried, the one after it what had waited, with nobody pressing anything, and the one left behind stayed behind',
-      'finished by its button: it holds no place, its owners were told that one item was not copied, the report names it with the reason, and what came in afterwards was not copied',
+      'checked without the one left behind, and finished by its button: it holds no place, its owners were told that one item was not copied, the report names it with the reason, and what came in afterwards was not copied',
       'both accounts with all that was in them, and the migration, are taken back',
     ]) {
       expect(out).toContain(said);
@@ -1415,6 +1424,8 @@ describe('the gate fills an account up, and makes room again (0110)', () => {
       at('GET <full>-new/letter-4.txt'),
       passes[6]!,
       at('GET <full>-new/letter-2.txt'),
+      at(`POST /api/migrations/${INTO_FULL}/verify/start`),
+      calls.lastIndexOf(`GET /api/migrations/${INTO_FULL}/verify/report`),
       finishes[1]!,
       finishes[2]!,
       at('mail read'),
@@ -1486,6 +1497,12 @@ describe('the gate fills an account up, and makes room again (0110)', () => {
     ['Accounts goes on saying it', { 'GET /api/connections': [200, saysFull(['target_full'])] }, 'a new account with room again still reads as full'],
     ['it can be finished over what waits', { [`POST /api/migrations/${INTO_FULL}/finish`]: [FINISHED, ALREADY] }, 'a migration could be finished over what waits for a decision'],
     ['it is refused for another reason', { [`POST /api/migrations/${INTO_FULL}/finish`]: [409, { error: 'finish_refused', code: 'paused' }] }, 'a migration could be finished over what waits for a decision'],
+    ['the check counts the one left behind', { [`GET /api/migrations/${INTO_FULL}/verify/report`]: checked(false, 4) }, 'the check of a migration did not leave out what was left behind'],
+    ['the check does not pass', { [`GET /api/migrations/${INTO_FULL}/verify/report`]: checked(false, 3) }, 'the check of a migration did not leave out what was left behind'],
+    ['the check passes over fewer', { [`GET /api/migrations/${INTO_FULL}/verify/report`]: checked(true, 0) }, 'the check of a migration did not leave out what was left behind'],
+    ['no check can be started', { [`POST /api/migrations/${INTO_FULL}/verify/start`]: [409, { error: 'paused' }] }, "the check of it: 'no check: it answered 409'"],
+    ['the check fails', { [`GET /api/migrations/${INTO_FULL}/verify/report`]: [200, { state: 'failed' }] }, "the check of it: 'a check that ended as 'failed'"],
+    ['the check does not end', { [`GET /api/migrations/${INTO_FULL}/verify/report`]: CHECKING }, "the check of it: 'a check that ended as 'running'"],
     ['nothing waits, and it cannot be finished', { [`POST /api/migrations/${INTO_FULL}/finish`]: REFUSED }, 'a migration with nothing left to decide could not be finished'],
     ['a second press finishes it once more', { [`POST /api/migrations/${INTO_FULL}/finish`]: [REFUSED, FINISHED] }, 'a migration with nothing left to decide could not be finished'],
     ['it is finished, and holds its place', { 'q fu-held': [0, '1'] }, 'a migration with nothing left to decide could not be finished'],

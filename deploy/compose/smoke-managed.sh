@@ -9107,11 +9107,13 @@ fi
 #     letter that was still being tried, and the pass after it the one that waited,
 #     both as they were. The one left behind stays behind, nothing waits any more,
 #     and *Accounts* says nothing of it;
-#  5. THE OWNER FINISHES IT, by the button that ends a whole migration, which this
-#     gate had never pressed. It holds no place any more. Its owners get a mail,
-#     which says that the report names what was not copied and says why; the
-#     report names the letter that was left behind, with the reason. What comes in
-#     at the old account after that is not copied.
+#  5. THE CHECK LEAVES IT OUT, as the page said when it was left behind: it passes
+#     over the three that arrived. Then the owner finishes the migration, by the
+#     button that ends a whole one, which this gate had never pressed. It holds no
+#     place any more. Its owners get a mail, which says that the report names what
+#     was not copied and says why; the report names the letter that was left
+#     behind, with the reason. What comes in at the old account after that is not
+#     copied.
 #
 # It borrows the helpers of the two sections above, under a name of its own.
 # Accounts of its own, so that no other migration reads or writes them. All that
@@ -9228,6 +9230,22 @@ fu_leave_behind() {
   [ -n "$hash" ] || { echo "nothing: the page, answered ${code}, has no such letter to decide about"; return 0; }
   read -r code _ <<<"$(http POST "$API/api/migrations/$FU_MAPPING/failures/$hash/accept" "$APPLY_TOKEN" '{}')"
   echo "$code"
+}
+
+# fu_check — how the check of this migration ends: whether it passed, and how many
+# files it counted in the old account; or what it said instead.
+fu_check() {
+  local code body i=0 state=""
+  read -r code body <<<"$(http POST "$API/api/migrations/$FU_MAPPING/verify/start" "$APPLY_TOKEN" '{}')"
+  case "$code" in 200 | 202) ;; *) echo "no check: it answered ${code}"; return 0 ;; esac
+  while [ "$state" != "done" ] && [ "$state" != "failed" ] && [ "$i" -lt "$POLLS" ]; do
+    sleep "$POLL_SLEEP"
+    i=$((i + 1))
+    read -r code body <<<"$(http GET "$API/api/migrations/$FU_MAPPING/verify/report" "$APPLY_TOKEN")"
+    state="$(jq -r '.state // empty' <<<"$body" 2>/dev/null)"
+  done
+  [ "$state" = "done" ] || { echo "a check that ended as '${state:-unread}' after $((i * POLL_SLEEP))s"; return 0; }
+  jq -r --arg m "$FU_MAPPING" '.report[$m] | (if .canProceedToCutover then "passed" else "did not pass" end) + " \(.files.sourceCount)"' <<<"$body" 2>/dev/null || echo "?"
 }
 
 # fu_finish — what *Finish* answered: its code, and what it did or why it did not.
@@ -9428,17 +9446,21 @@ if [ -n "$FU_LEFT" ]; then
   fi
 fi
 
-# 5. FINISHED BY ITS BUTTON, MAILED, AND REPORTED.
+# 5. CHECKED WITHOUT THE ONE LEFT BEHIND, FINISHED BY ITS BUTTON, MAILED, AND REPORTED.
 if [ -n "$FU_ROOM" ]; then
-  finished="$(fu_finish), and again $(fu_finish)"
+  checked="$(fu_check)"
+  pressed="$(fu_finish), and again $(fu_finish)"
   held="$(q "SELECT count(*) FROM path_lifecycle WHERE mapping_id = '${FU_MAPPING}' AND ended_at IS NULL")"
   mailed="$(fu_finished_mail)"
   said="$(fu_report)"
   put="$(fu_put 5)"
   fu_pass
   after="${FU_STATE}, the fifth $(fu_has 5)"
-  if [ "$finished" != "200 finish, and again 200 already" ] || [ "$held" != "0" ]; then
-    echo "Finish answered '${finished}', and the places it still holds are '${held}' (expected '200 finish, and again 200 already', and 0)"
+  if [ "$checked" != "passed 3" ]; then
+    echo "the check of it: '${checked}' (expected 'passed 3', the three that arrived)"
+    fail_at "the check of a migration did not leave out what was left behind"
+  elif [ "$pressed" != "200 finish, and again 200 already" ] || [ "$held" != "0" ]; then
+    echo "Finish answered '${pressed}', and the places it still holds are '${held}' (expected '200 finish, and again 200 already', and 0)"
     fail_at "a migration with nothing left to decide could not be finished"
   elif [ "$mailed" != "1" ]; then
     echo "the mail that says it is finished says of what was not copied: '${mailed}' (expected 1). The api container's log says why no mail went, at '[finish] ${FU_MAPPING}'"
@@ -9450,7 +9472,7 @@ if [ -n "$FU_ROOM" ]; then
     echo "a letter put in the old account after the finish answered '${put}'; then '${after}' (expected 201, and 'completed - -, the fifth missing')"
     fail_at "a finished migration went on copying"
   else
-    echo "finished by its button: it holds no place, its owners were told that one item was not copied, the report names it with the reason, and what came in afterwards was not copied"
+    echo "checked without the one left behind, and finished by its button: it holds no place, its owners were told that one item was not copied, the report names it with the reason, and what came in afterwards was not copied"
   fi
 fi
 

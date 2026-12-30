@@ -24,8 +24,9 @@ that is all there is to name: nothing told the person which items to fetch from 
 - **Tested** from the press to the report on both editions, on PostgreSQL for the account of a person, on
   paper and at a phone's width in the browser suite, and the mail's sentence against the report itself.
 - **The managed gate presses *Finish* each night**, on the migration whose new account it fills up (0110):
-  refused while something waits, and then done, mailed, and reported with the one that was left behind.
-  It had never pressed that button; the appliance's own end-to-end test does.
+  refused while something waits, and then, once the check has passed without the one that was left behind,
+  done, mailed, and reported with that one. It had never pressed that button; the appliance's own
+  end-to-end test does.
 
 | Task | Status | Evidence |
 |---|---|---|
