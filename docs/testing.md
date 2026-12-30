@@ -793,17 +793,23 @@ What they teach, for any test against a database or a clock:
     granted, an organisation with an owner's invitation and the gift spent, together), and
     refuses the spent code; the code goes on stdin only, and the gift, the request and the
     organisation are taken back;
-  - a person's grant that starts their migration, and their stop (workplan 0179 T3, T4): the
-    owner starts a person's first migration, the person types their destination's password on
-    their grant link, their second migration starts by itself and its first pass completes;
-    on their progress link, made in *je*, the page speaks Dutch with *je*, they stop copying to
-    the destination, the migration is held and the owner's Start answers `grant_withdrawn`, and
-    a second stop is refused in the *je* twin of its sentence. On a new grant link the same
-    password sets the migration going again at once: the hold is gone and a pass completes, which the
-    tick would not have started for an hour (0153 T5 (b)). The copies the passes made are
-    removed from the demo target by their ledger ids before the rows go.
+  - a person's one link, from their first grant to a password that stopped working (workplan 0179
+    T3, T4; 0176 T4): the owner starts a person's first migration and makes their link, the one kind
+    the app makes since alpha.54. The person types their destination's password on it, an app
+    password that this run made at the demo Nextcloud. Their second migration starts by itself and
+    its first pass completes. **The same link is then their page**, asks nothing, and speaks Dutch
+    with *je*. On it they stop copying to the destination: the migration is held, the owner's Start
+    answers `grant_withdrawn`, a second stop is refused in the *je* twin of its sentence, and the
+    link does not ask for what they stopped. The owner presses *Ask again*, and the same password
+    sets the migration going at once: the hold is gone and a pass completes, which the tick would not
+    have started for an hour (0153 T5 (b)). **Then the password stops working by itself.** The run
+    takes the app password back at the Nextcloud and puts an event in the source, so that the next
+    pass has something to write. The pass says that the sign-in ended at the destination
+    (0150 T1), the same link asks again with nobody pressing anything, and with a password that works
+    the event is copied. The copies the passes made are removed from the demo target by their ledger
+    ids before the rows go, and the event from the source.
     `scripts/a-door-and-a-grant-the-gate-walks.unit.test.ts` runs both sections against a fake
-    API, database and DAV server;
+    API, database and DAV server, this one with sixteen ways to go wrong;
   - a person's own passwords on their grant link (workplan 0174 T8): five wrong ones and the lock
     after them, the right ones on a new link, and none of them in a log, an audit row or a try row.
     The owner then counts that mailbox, as *Review and start* does, and reads how much is in it with

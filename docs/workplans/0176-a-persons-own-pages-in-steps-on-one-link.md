@@ -2,7 +2,27 @@
 
 > **In one line:** The two pages a person opens from a link, with no account of their own: the permission asked in short steps, with Google's screens told before they come; one link for the whole journey; a stop that can be taken back; and *je* or *u* as the organisation chooses (the owner, 2026-11-26).
 
-## Status — 2026-12-29 (update this block at the end of every session)
+## Status — 2026-12-30 (update this block at the end of every session)
+
+**2026-12-30: the nightly run walks the one link, from the first grant to a password that stopped
+working (T4, §8).** In a pull request of its own, for alpha.56. The app makes one kind of link since
+alpha.54, and the managed gate still made the two before it: one that asks and is spent, and one
+that shows. So the biggest change for a relative had unit and browser tests, and had not been walked
+on a running stack.
+
+- **It walks now, on one address:** the link is made and asks; an app password is typed on it, and it
+  is not spent; the migration starts by itself; the link is the person's page and asks nothing; they
+  stop, and it does not ask for what they stopped; *Ask again* opens the asking, and the migration
+  goes on at once. Then the password is taken back at the server, the next pass says that the sign-in
+  ended there, the link asks again with nobody pressing anything, and once a password that works is
+  typed the item that was waiting is copied.
+- **What it found before it ran:** the last part could not have worked. After the first copy, a pass
+  did not say that the sign-in at the destination had ended (0150's Status of the same day), and §8.4
+  rests on that. It is mended in the pull request before this one.
+- **The two older kinds are still walked** by the sections beside it, because links people were sent
+  work until they expire.
+- **Not walked there:** a sign-in at Google or Microsoft, which no gate can press, and what a page
+  looks like, which the browser tests hold. A stop of the *old* account stays in the unit tests.
 
 **2026-12-29, in the evening, after the fold of alpha.54: step C's legal texts (T10, T15; §14,
 §22.4), #2659** (`claude/0176-step-c-the-legal-texts-say-a-link`). In place under 1.0, on
@@ -488,7 +508,7 @@ only what it names. T13 and T14 are answered. T16 holds the website's three deci
 | T1 The link page in steps: who asks, the accounts, what to have ready, what Google shows | builder | ✅ **Merged** with step A, #2180 (`fdff4256`, 2026-11-26), in alpha.21; *Everything on one page* (D15 (a)) with #2189 (`deae2a1f`, 2026-11-26) | §5, §21.4. No schema. L. Every rule today's page keeps stays (§5.7). |
 | T2 The words, EN and NL, and the glossary rows they change | builder | ✅ **Merged** with step A, #2180 (`fdff4256`, 2026-11-26), in alpha.21 | §6, §15, §21.3. D1 and D2 are answered: *kopiëren*, and *Stop copying*. L, where it was M: 23 sentences, ten shared ones, and the tests that pin them. |
 | T3 Who asks: a name, a relation, and a number to check | builder | ✅ **Merged** with step B, #2196 (`b0f1e140`, 2026-11-27), in alpha.21; no relation kept (D7 reversed, Status) | §7. A managed migration. M. D7 and D11 are answered. |
-| T4 One link: it asks, and afterwards it is the person's page | builder | ✅ **Merged** in two parts, both on 2026-12-29. #2655 (`aa78fd256`; managed 0082, after its managed E2E): one row and one address, the page, the member's one section, and the link holds back after a person's own stop. #2656 (`00fdc7d2f`), on top of it: asking again by itself, *Ask again* and extending the page | §8. ADR-0035 amended first (2026-12-29). A managed migration. L. D4 and D5 are answered. |
+| T4 One link: it asks, and afterwards it is the person's page | builder | ✅ **Merged** in two parts, both on 2026-12-29. #2655 (`aa78fd256`; managed 0082, after its managed E2E): one row and one address, the page, the member's one section, and the link holds back after a person's own stop. #2656 (`00fdc7d2f`), on top of it: asking again by itself, *Ask again* and extending the page. **Walked on a running stack every night** since 2026-12-30 | §8. ADR-0035 amended first (2026-12-29). A managed migration. L. D4 and D5 are answered. |
 | T5 Stopping: its own screen, two equal answers, and ten minutes to take it back | builder | 🔄 First half **merged** with step A, #2180 (`fdff4256`, 2026-11-26), in alpha.21; the second half is step C's, not built | §9. First half (the screen) in step A; second half (the window) needs a ledger migration. L. D2 and D6 are answered; the lawyer reads the window before anybody outside the Alpha gets it. |
 | T6 The progress page: nothing to do, how far, how long | builder | ✅ **Merged**: step A's half with #2180 (`fdff4256`, 2026-11-26), step B's with #2196 (`b0f1e140`, 2026-11-27); both in alpha.21 | §10, §21.4. The total is there since 0154. Step A: the first line, the words, no price, the refresh. Step B: who can open the copy and the sender, two additions to the server's answer. M. |
 | T7 *Je* or *u*, and the page's language, chosen per person | builder | ✅ **Merged** with step B, #2196 (`b0f1e140`, 2026-11-27), in alpha.21, the *je* twins of #2188 merged into it | §11. After T2, so each sentence is written once. A managed migration. L. D8 is answered: per person. |

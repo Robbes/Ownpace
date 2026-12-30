@@ -19,6 +19,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   privacy policy, the terms and the Alpha conditions listed each change since the launch under
   version 1.0. Those lists are gone. The date at the top still says when a text last changed, and
   a new version will say what is new in it.
+- **The nightly gate walks a relative's one link, from the first grant to a password that stopped
+  working** (0176 T4, 0179 T3 and T4). It still made the two kinds of link from before alpha.54. Now
+  one link asks, is the person's page, and does not ask for what they stopped. It asks when the owner
+  presses *Ask again*, and by itself when the password stops working, which the gate does for real at
+  its own Nextcloud.
 
 ## [0.2.0-alpha.55] - 2026-12-30
 
