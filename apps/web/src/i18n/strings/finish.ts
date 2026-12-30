@@ -195,6 +195,37 @@ export const en = {
   // The grace period's end, when nobody chose (0128 D7, slice 7c).
   'finish.ending.graceEnded':
     'The grace period of {kind} ended on {date}, and nobody chose, so it is no longer copied. End its copying, or keep copying.',
+  // KEEP IT, OR FINISH IT? (terms §8; workplan 0189 T21.) The question on a
+  // migration in which nothing is left to do, on its own page, on its person's
+  // and under *Needs you*. The mail asks it in the same words
+  // (`keep_or_finish` in @openmig/shared); a test holds the two to each other.
+  'keepOrFinish.title': 'Keep it, or finish it?',
+  // Which one, for a screen reader: several can stand on one page.
+  'keepOrFinish.of': '{name}: keep it, or finish it?',
+  'keepOrFinish.why.copied': 'Everything has been copied since {since}.',
+  'keepOrFinish.why.recent_copied':
+    'The last 90 days have been copied since {since}. What is older waits until you choose Copy everything.',
+  'keepOrFinish.why.kept_copying': 'You chose Keep copying on {since}.',
+  'keepOrFinish.why.paused': 'Paused since {since}. Nothing is copied, and the migration keeps its place.',
+  'keepOrFinish.counts': 'Until you finish it, it counts for your plan, {plan} this month.',
+  'keepOrFinish.free': 'This costs you nothing. We ask because the last step is yours.',
+  'keepOrFinish.keep': 'Keep',
+  'keepOrFinish.keep.does': 'Nothing changes. We ask again in three months.',
+  // Where the month costs something the answer is also the confirmation terms
+  // §8 speak of, so it says so before the press.
+  'keepOrFinish.keep.confirms':
+    'Nothing changes, and you confirm that the migration counts for your plan. We ask again in three months.',
+  'keepOrFinish.finish': 'Finish',
+  'keepOrFinish.finish.does':
+    'The copying stops. What was copied stays. The app takes you through it step by step.',
+  // Where the Finish page still refuses it: what comes first, by its button.
+  'keepOrFinish.finish.does.paused':
+    'Choose Review and start first. After that the app takes you through it step by step.',
+  'keepOrFinish.finish.does.recent_copied':
+    'Choose Copy everything first. After that the app takes you through it step by step.',
+  'keepOrFinish.kept': 'You keep this migration. We ask again on {date}.',
+  // Answered already, by somebody else or in another window, and no day known.
+  'keepOrFinish.kept.already': 'This question was answered already.',
 } as const;
 
 export const nl: Record<keyof typeof en, string> = {
@@ -347,4 +378,26 @@ export const nl: Record<keyof typeof en, string> = {
   'finish.ending.failed': 'Niet gelukt:',
   'finish.ending.graceEnded':
     'De overgangsperiode van {kind} liep af op {date} en er is niets gekozen, dus er wordt niet langer gekopieerd. Beëindig het kopiëren, of blijf kopiëren.',
+  'keepOrFinish.title': 'Houden of afronden?',
+  'keepOrFinish.of': '{name}: houden of afronden?',
+  'keepOrFinish.why.copied': 'Alles is gekopieerd sinds {since}.',
+  'keepOrFinish.why.recent_copied':
+    'De laatste 90 dagen zijn gekopieerd sinds {since}. Wat ouder is, wacht tot u Alles kopiëren kiest.',
+  'keepOrFinish.why.kept_copying': 'U hebt op {since} gekozen voor Blijven kopiëren.',
+  'keepOrFinish.why.paused': 'Gepauzeerd sinds {since}. Er wordt niets gekopieerd, en de migratie houdt haar plek.',
+  'keepOrFinish.counts': 'Tot u de migratie afrondt, telt ze mee voor uw pakket, deze maand {plan}.',
+  'keepOrFinish.free': 'Dit kost u niets. We vragen het omdat de laatste stap van u is.',
+  'keepOrFinish.keep': 'Houden',
+  'keepOrFinish.keep.does': 'Er verandert niets. We vragen het over drie maanden opnieuw.',
+  'keepOrFinish.keep.confirms':
+    'Er verandert niets, en u bevestigt dat de migratie meetelt voor uw pakket. We vragen het over drie maanden opnieuw.',
+  'keepOrFinish.finish': 'Afronden',
+  'keepOrFinish.finish.does':
+    'Het kopiëren stopt. Wat gekopieerd is, blijft staan. De app helpt u er stap voor stap bij.',
+  'keepOrFinish.finish.does.paused':
+    'Kies daarvoor eerst Controleer en start. Daarna helpt de app u er stap voor stap bij.',
+  'keepOrFinish.finish.does.recent_copied':
+    'Kies daarvoor eerst Alles kopiëren. Daarna helpt de app u er stap voor stap bij.',
+  'keepOrFinish.kept': 'U houdt deze migratie. Op {date} vragen we het opnieuw.',
+  'keepOrFinish.kept.already': 'Deze vraag is al beantwoord.',
 };

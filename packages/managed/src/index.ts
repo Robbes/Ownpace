@@ -102,3 +102,5 @@ export * from './gift-store.ts';
 export * from './mail-language.ts';
 // Whom a mail about an organisation's migrations is for, and its language (workplan 0189 T22).
 export * from './whom-to-tell.ts';
+// Keep it, or finish it? The question of terms §8 on a migration with nothing left to do (workplan 0189 T21).
+export * from './keep-or-finish.ts';

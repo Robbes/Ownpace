@@ -37,6 +37,7 @@ describe('what a card counts, kind by kind', () => {
     ['ready to finish', { readyForCutover: true }, 0, 0],
     ['the sharing checklist', { sharingOpen: 6 }, 0, 0],
     ['what was removed by itself', { autoApplied: 7 }, 0, 0],
+    ['the question keep or finish', { keepOrFinish: { why: 'copied', since: '2026-11-28T10:00:00Z' } }, 0, 0],
   ] satisfies [string, Partial<MappingAttention>, number, number][])('%s', (_kind, over, needs, wait) => {
     expect(waitingOn(quiet(over), true)).toBe(needs);
     expect(canWait(quiet(over), true)).toBe(wait);

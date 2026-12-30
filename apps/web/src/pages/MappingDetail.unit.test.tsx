@@ -2214,3 +2214,22 @@ describe('the last 90 days first (0170)', () => {
     expect(chip()).toBeNull();
   });
 });
+
+describe('nothing left to do (terms §8; 0189 T21)', () => {
+  it('asks whether to keep it or finish it, by its name, where the mail opens this page', async () => {
+    fetchAttentionMock.mockResolvedValue(attention({ keepOrFinish: { why: 'copied', since: '2026-11-28T12:00:00Z' } }));
+    renderHub();
+    const asked = await screen.findByRole('group', { name: 'Acme mail: keep it, or finish it?' });
+    expect(asked.textContent).toContain('Everything has been copied since November 28, 2026.');
+    expect(within(asked).getByRole('link', { name: 'Finish' }).getAttribute('href')).toBe('/mappings/acme-mail/finish');
+    // Above the steps, which it is about.
+    expect(asked.compareDocumentPosition(step('deletions')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('asks nothing where no question stands', async () => {
+    renderHub();
+    await screen.findByRole('heading', { name: 'Acme mail' });
+    await vi.waitFor(() => expect(step('deletions').textContent).toContain('None'));
+    expect(screen.queryByRole('group', { name: /keep it, or finish it/ })).toBeNull();
+  });
+});

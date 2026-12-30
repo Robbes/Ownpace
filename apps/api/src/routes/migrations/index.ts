@@ -10,7 +10,7 @@ import { Router } from 'express';
 import { idsThatAreNoUuid } from '../../an-id-that-is-no-uuid.ts';
 import type { Response } from 'express';
 import { z } from 'zod';
-import { authenticate, getDbPool, withTenantDb } from '../../middleware/auth.ts';
+import { authenticate, getDbPool, requireRole, withTenantDb } from '../../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../../types/api.ts';
 import { recordMappingStatusChange } from './mapping-status-audit.ts';
 import { readsAPersonsGrant } from './whose-data.ts';
@@ -115,6 +115,7 @@ import { countEverythingAgain, forgetWhatTheWindowSaid } from './copy-everything
 import { recordWhatChanged } from './what-a-change-changed.ts';
 import { freePaceRefusal, paceFor, paceOfOrganisation, scheduleRefusalAtPace } from './free-pace.ts';
 import { whichWaitTheirTurn } from './waits-its-turn.ts';
+import { keepRoute } from './keep.ts';
 import { recordVisit } from './visits.ts';
 import { pressSyncNow } from './sync-now.ts';
 import { refusedAsClosed } from '../../closed-organisation.ts';
@@ -4290,6 +4291,15 @@ router.post('/:mappingId/visit', authenticate, async (req: AuthenticatedRequest,
     serverFault(res, 'visit_failed', 'recording this visit', error);
   }
 });
+
+/**
+ * POST /api/migrations/:mappingId/kept (workplan 0189 T21; terms §8)
+ *
+ * *Keep*, the one-click answer to the question whether to keep a migration in
+ * which nothing is left to do, or finish it. 200 with the day it is asked
+ * again; `kept: false` where no question stood, and then nothing was written.
+ */
+router.post('/:mappingId/kept', authenticate, requireRole('owner', 'admin'), keepRoute(getSharedPool));
 
 /**
  * POST /api/migrations/:mappingId/address-changes/apply

@@ -26,6 +26,10 @@
  * Not *Ready to switch*, which a card says in its stage, and not the sharing
  * checklist, which is worked after finishing and blocks nothing.
  *
+ * NOR THE QUESTION WHETHER TO KEEP A MIGRATION in which nothing is left to do
+ * (workplan 0189 T21). Nothing stops for it either, and it is no count: it is
+ * said in words where the migration stands, and has a mail of its own.
+ *
  * A COUNT THAT COULD NOT BE TAKEN IS UNDEFINED, never zero (hard rule 9): a
  * failed read, or a queue the read could not look in (a blind spot). Not a
  * finished migration's, whose row holds its sharing checklist and nothing

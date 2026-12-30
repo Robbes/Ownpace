@@ -46,6 +46,16 @@
  * `tenant` instead of being invented onto a row with a mapping id nobody can
  * open.
  *
+ * ## The question keep or finish (workplan 0189 T21)
+ *
+ * On a migration in which nothing is left to do the managed edition asks
+ * whether to keep it or finish it (terms §8). It stands here, because every
+ * screen that draws it reads this answer: *Needs you*, the person's page and
+ * the migration's own. It is one read over all of an organisation's migrations,
+ * taken once. The summary does not carry it, which has a mail of its own, once
+ * a month. So this is the one line on which the screen says more than the
+ * summary, and a migration is listed for it alone.
+ *
  * ## A read that failed is not a zero
  *
  * Every queue is read under `guarded`, and a failure becomes a BLIND SPOT
@@ -79,9 +89,11 @@ import {
   type FailureRow,
   type SharingCount,
   type DiscoveryDomain,
+  type KeepOrFinishQuestion,
   log,
   newReference,
 } from '@openmig/shared';
+import { readKeepOrFinish } from '@openmig/managed';
 import { authenticate, getDbPool, withTenantDb } from '../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../types/api.ts';
 import { serverFault } from '../server-fault.ts';
@@ -141,6 +153,11 @@ export interface AttentionReaders {
    * (2026-12-23), as the digest names them. Optional, as the read above is.
    */
   failing?(mappingId: string): Promise<readonly DiscoveryDomain[]>;
+  /**
+   * The question whether to keep it or finish it, where it stands (workplan
+   * 0189 T21). Optional, as the two above are.
+   */
+  keepOrFinish?(mappingId: string): Promise<KeepOrFinishQuestion | undefined>;
   /** Tenant-wide, and asked ONCE per answer whether or not a mapping reports. */
   pendingDecisions(): Promise<number>;
 }
@@ -227,6 +244,9 @@ export async function collectTenantAttention(
     const failing = read.failing
       ? await guarded('what the last passes failed on', () => read.failing!(row.id), [] as readonly DiscoveryDomain[])
       : [];
+    const keepOrFinish = read.keepOrFinish
+      ? await guarded('whether anything is left to do', () => read.keepOrFinish!(row.id), undefined)
+      : undefined;
 
     // A drift decision about a new mailbox belongs to no mapping yet, so every
     // mapping claiming it would multiply one decision by however many
@@ -252,6 +272,7 @@ export async function collectTenantAttention(
           sharingListEmpty: sharing.listEmpty,
           graceEnded,
           failing,
+          keepOrFinish,
           blindSpots,
         },
       ),
@@ -309,6 +330,16 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
         .from(schema.mailboxMapping)
         .where(eq(schema.mailboxMapping.tenantId, tenantId));
 
+      // One read for every migration, on the first that asks.
+      let questions: Promise<ReadonlyMap<string, KeepOrFinishQuestion>> | undefined;
+      const readQuestions = async (): Promise<ReadonlyMap<string, KeepOrFinishQuestion>> =>
+        new Map(
+          (await readKeepOrFinish(db, tenantId, new Date())).map((one) => [
+            one.mappingId,
+            { why: one.why, since: one.since.toISOString(), ...(one.plan === null ? {} : { plan: one.plan.id }) },
+          ]),
+        );
+
       return collectTenantAttention(rows, {
         deletions: (id) => ledger.listDeletions(tenant, asMappingId(id)),
         moves: (id) => ledger.listMoves(tenant, asMappingId(id)),
@@ -316,6 +347,7 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
         sharing: async (id) => countSharing(await ledger.listShareGrants(tenant, asMappingId(id))),
         graceEnded: async (id) => (await readGraceEndedWithoutAChoice(db, tenantId, id)).map((g) => g.domain),
         failing: async (id) => (await readFailingUntilSomebodyActs(db, tenantId, id)).map((f) => f.domain),
+        keepOrFinish: async (id) => (await (questions ??= readQuestions())).get(id),
         pendingDecisions: async () =>
           (await decisions.list(tenant, { status: 'pending' })).length,
       });
@@ -323,7 +355,7 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
 
     const mappings = [...attention.mappings, ...attention.finished];
     res.json({
-      mappings: includeQuiet ? mappings : mappings.filter(wantsAttention),
+      mappings: includeQuiet ? mappings : mappings.filter((m) => wantsAttention(m) || m.keepOrFinish !== undefined),
       ...(attention.tenant ? { tenant: attention.tenant } : {}),
     });
   } catch (error) {

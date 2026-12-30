@@ -75,6 +75,7 @@ import { checksOf, readBacksOf } from '../services/cutover-steps.ts';
 import StateChip from '../components/StateChip.tsx';
 import { PaceLine } from '../components/PaceLine.tsx';
 import { MigrationLines, MigrationTiles, lineChips, lineStages } from '../components/MigrationLines.tsx';
+import { KeepOrFinish } from '../components/KeepOrFinish.tsx';
 import { TestBadge } from '../components/TestMigration.tsx';
 import { CutoverSteps } from '../components/CutoverSteps.tsx';
 import { fetchProgress } from '../services/progress-service.ts';
@@ -492,6 +493,13 @@ const Person: React.FC = () => {
                 </p>
               ))}
               <MigrationLines migration={m} progress={linesOf(m)} />
+              {/* Nothing is left to do in it: keep it, or finish it? (0189 T21.) */}
+              <KeepOrFinish
+                className="mt-2"
+                mappingId={m.id}
+                name={label(m)}
+                question={attention?.get(m.id)?.keepOrFinish}
+              />
             </div>
           ))
         )}

@@ -53,6 +53,7 @@ import { SendItToUs } from '../components/SendItToUs.tsx';
 import StateChip from '../components/StateChip.tsx';
 import { providerName } from '../components/ProviderTile.tsx';
 import { MigrationLines, MigrationTiles, lineChips } from '../components/MigrationLines.tsx';
+import { KeepOrFinishLink } from '../components/KeepOrFinish.tsx';
 import { JustStarted } from '../components/JustStarted.tsx';
 import { PersonGone } from '../components/DeleteThisPerson.tsx';
 import { TestBadge } from '../components/TestMigration.tsx';
@@ -350,6 +351,8 @@ const Mappings: React.FC = () => {
           </div>
           <MigrationLines migration={m} progress={linesOf(m)} />
         </div>
+        {/* Nothing is left to do in it: one line, to its page, where it is answered (0189 T21). */}
+        <KeepOrFinishLink className="mt-1" mappingId={m.id} name={m.name} question={attentionById.get(m.id)?.keepOrFinish} />
         {extra}
         {deleteArm?.id === m.id && (
           <div className="mt-2 px-3 py-3 rounded-lg bg-red-50 text-sm text-red-900">

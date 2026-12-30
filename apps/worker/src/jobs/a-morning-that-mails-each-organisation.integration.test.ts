@@ -1,14 +1,16 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 /**
- * A MORNING THAT MAILS EACH ORGANISATION (workplans 0157 T7 and 0189 T22).
+ * A MORNING THAT MAILS EACH ORGANISATION (workplans 0157 T7, 0189 T21 and T22).
  *
- * Every morning one job asks each active organisation two things: which of its
- * migrations look less often now, and which stop copying before tomorrow is
- * over because a grace period ends and nobody chose. It mails its owners and
- * admins about each. `a-slower-cadence-said-once.unit.test.ts` and
- * `a-grace-period-told-once.unit.test.ts` hold what is told and when, on the
- * in-process database, with the channel replaced by a list.
+ * Every morning one job asks each active organisation three things: which of
+ * its migrations look less often now, which stop copying before tomorrow is
+ * over because a grace period ends and nobody chose, and whether to keep a
+ * migration in which nothing is left to do, or finish it. It mails its owners
+ * and admins about each. `a-slower-cadence-said-once.unit.test.ts`,
+ * `a-grace-period-told-once.unit.test.ts` and
+ * `a-question-asked-every-month.unit.test.ts` hold what is told and when, on
+ * the in-process database, with the channel replaced by a list.
  *
  * This is the job's own run on a real PostgreSQL. It finds the organisations on
  * the system role, reads and writes each as `app_user` under row security, on
@@ -21,7 +23,9 @@
  *  - what was said is on that organisation's own audit log, which is why the
  *    next morning says it to nobody;
  *  - a mail the server would not take is owed, and the next morning sends it;
- *  - a slower cadence goes the same morning, in a mail of its own.
+ *  - a slower cadence goes the same morning, in a mail of its own;
+ *  - the question keep or finish goes once a month, *Keep* answers it on the
+ *    same audit log, and a step to once a day is said in it and not beside it.
  *
  * Handed its database (`an-integration-test-is-handed-its-database`): it reads
  * `TEST_DATABASE_URL`, derives both roles' URLs from it, sets them before the
@@ -34,6 +38,8 @@
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { Pool } from 'pg';
+import { withTenant } from '@openmig/ledger';
+import { keepMigration, readKeepOrFinish } from '@openmig/managed';
 import type { JobRunnerPort, RunContext } from './run-context.ts';
 import type { Morning } from './managed-cadence-email.ts';
 import { aMailServer, type Mail } from './__testing__/a-mail-server-in-this-process.ts';
@@ -59,6 +65,8 @@ const JUST_OVER = { id: `${P}32`, name: 'Drive naar Nextcloud' };
 /** BESIDE's: one that stops tomorrow too, and one that nobody looks at. */
 const OWED = { id: `${P}33`, name: 'Outlook to Soverin' };
 const QUIET = { id: `${P}34`, name: 'Gmail to Fastmail' };
+/** JANSEN's: copied whole 40 days ago, and nobody has looked since. */
+const DONE_LONG_AGO = { id: `${P}35`, name: 'Dropbox naar Nextcloud' };
 
 const mailServer = aMailServer();
 
@@ -222,5 +230,48 @@ describe('the morning job, on its own pools and over SMTP', () => {
     expect(told.map((mail) => wentTo(mail))).toEqual([ownersAndAdmins(BESIDE)]);
     expect(told[0]!.text).toContain('Migration: Gmail to Fastmail\n  - Now every 6 hours\n');
     expect((await aMorning()).told, 'the next morning').toEqual([]);
+  });
+
+  it('asks whether to keep a migration with nothing left to do, once, in one mail with its slower step', async () => {
+    await migration(JANSEN, DONE_LONG_AGO, ['file'], 40);
+    await owner.query(
+      `INSERT INTO path_lifecycle (tenant_id, mapping_id, domain, state, first_activated_at, updated_at)
+       VALUES ($1, $2, 'file', 'active', now() - interval '41 days', now() - interval '41 days')`,
+      [JANSEN.tenant, DONE_LONG_AGO.id],
+    );
+
+    const { came, told } = await aMorning();
+    expect(told.map((mail) => wentTo(mail))).toEqual([ownersAndAdmins(JANSEN)]);
+    expect(came.keep.sent).toBeGreaterThanOrEqual(1);
+    expect(came.in_the_question).toBeGreaterThanOrEqual(1);
+    expect(told[0]!.text).toContain('Wilt u deze migratie houden of afronden?');
+    // The two dashes are its own lines; an accent is written as the mail carries it.
+    expect(told[0]!.text).toMatch(
+      /Migratie: Dropbox naar Nextcloud\n {2}- Alles is gekopieerd sinds .+\.\n {2}- We kijken hier nu .+ keer per dag naar wijzigingen\.\n/,
+    );
+    expect(told[0]!.text).toContain(`https://app.example.test/mappings/${DONE_LONG_AGO.id}`);
+    expect((await aMorning()).told, 'the next morning').toEqual([]);
+
+    // *Keep*, as the API writes it, in the organisation's own scope and by its own role.
+    const app = new Pool({ connectionString: process.env.APP_DATABASE_URL });
+    try {
+      const standing = await withTenant(app, JANSEN.tenant, (db) => readKeepOrFinish(db, JANSEN.tenant, new Date()));
+      expect(standing.map((one) => one.mappingId)).toEqual([DONE_LONG_AGO.id]);
+      const kept = await withTenant(app, JANSEN.tenant, (db) =>
+        keepMigration(db, JANSEN.tenant, DONE_LONG_AGO.id, 'owner-0189f2c0', new Date()),
+      );
+      expect(kept.kind).toBe('kept');
+      expect(await withTenant(app, JANSEN.tenant, (db) => readKeepOrFinish(db, JANSEN.tenant, new Date()))).toEqual([]);
+    } finally {
+      await app.end();
+    }
+    const { rows } = await owner.query(
+      `SELECT action, actor FROM audit_log WHERE tenant_id = $1 AND detail ->> 'mappingId' = $2 ORDER BY at`,
+      [JANSEN.tenant, DONE_LONG_AGO.id],
+    );
+    expect(rows).toEqual([
+      { action: 'keep_or_finish_asked', actor: 'system:keep-or-finish' },
+      { action: 'migration_kept', actor: 'owner-0189f2c0' },
+    ]);
   });
 });
