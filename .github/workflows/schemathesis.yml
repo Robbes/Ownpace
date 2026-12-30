@@ -130,21 +130,23 @@ jobs:
     permissions:
       contents: read
     env:
-      # Schemathesis 4.35.3 by its index digest, `2ecd870f728d…`, with
-      # linux/amd64 (`c5583f18…`) and linux/arm64 (`15800ff4…`) in it beside
-      # two attestation manifests, read on 2026-12-13 as the
+      # Schemathesis 4.36.5 by its index digest, `99257264f686…`, with
+      # linux/amd64 (`88fb2381…`) and linux/arm64 (`b0465214…`) in it beside
+      # two attestation manifests, read on 2026-12-30 as the
       # Docker-Content-Digest of the tag's manifest from Docker Hub's
       # registry, whose body hashes to it, and the same digest from Docker
-      # Hub's tag API, which gives its push as 2026-12-09 14:35:42 UTC, past
-      # its three-day floor (CONTRIBUTING.md), so the owner's words of
-      # 2026-12-12 for alpha.32, "I still waive all nights and waiting.",
-      # were not needed. It is the release `stable` names. Its report writer
-      # and its failure codes are 4.35.0's byte for byte, so `CODES` in
-      # scripts/schemathesis-report.mjs stands; its notes for 4.35.1 to
-      # 4.35.3 name fixes only, none marked a security fix. It moved from 4.34.0 to
-      # 4.34.3, then to 4.34.4, on 2026-11-28, to 4.35.0 on 2026-12-06, and
-      # to 4.35.3 on 2026-12-13 (workplan 0119's Status).
-      SCHEMATHESIS_IMAGE: schemathesis/schemathesis:4.35.3@sha256:2ecd870f728df128546c8515c75f37060879ba998c19913a5fd1fdfe631ae3b5
+      # Hub's tag API, which gives its push as 2026-12-22 00:47:30 UTC, past
+      # its three-day floor (CONTRIBUTING.md). It is the release `stable`
+      # names. Its report writer is 4.35.3's byte for byte, and its sources
+      # name the same 31 failure codes, so `CODES` in
+      # scripts/schemathesis-report.mjs stands. Its notes for 4.36.0 to 4.36.5
+      # mark no security fix. One thing it adds reaches this scan: its coverage
+      # phase asks each operation for a media type it does not produce, and a
+      # server error on that is ST121, as one on a malformed `Accept` is. It
+      # moved from 4.34.0 to 4.34.3, then to 4.34.4, on 2026-11-28, to 4.35.0
+      # on 2026-12-06, to 4.35.3 on 2026-12-13, and to 4.36.5 on 2026-12-30
+      # (workplan 0119's Status).
+      SCHEMATHESIS_IMAGE: schemathesis/schemathesis:4.36.5@sha256:99257264f68626e01d55a07478fc8a58f4f6a4a09d1899c1ddc5a98fb3239ba4
       SCHEMATHESIS_SEED: ${{ inputs.seed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

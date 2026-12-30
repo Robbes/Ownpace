@@ -4,6 +4,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **Two of CI's scanners move: Semgrep 1.190.0 and Schemathesis 4.36.5** (0119). Each is pinned by its
+  tag and index digest, read from Docker Hub's registry and its tag API, and each is past its
+  three-day floor. Semgrep reads the same languages. Schemathesis writes the same report, with the same
+  failure codes, and asks one thing more of the running API: a media type that an operation does not
+  produce, where a server error is a finding. Nothing a release ships changes.
+
 ## [0.2.0-alpha.57] - 2026-12-30
 
 This release is about a migration in which everything is copied. It looks for what is new less
