@@ -9732,9 +9732,10 @@ fi
 # Nothing had pressed either on a running stack.
 #
 #  1. two accounts of this run's own at the demo Nextcloud, each with a mail
-#     address for its name. The old one holds an event, and a task in a list whose
-#     name holds a space, an & and an accent. A migration of the calendar alone
-#     copies the event and leaves the task;
+#     address for its name, without the example event that it puts in a new one. The
+#     old one holds an event, and a task in a list whose name holds a space, an & and
+#     an accent. A migration of the calendar alone copies the event and leaves the
+#     task;
 #  2. THE TASKS ARE ADDED, and the next pass copies the task;
 #  3. THE TASKS STOP. An event and a task come in at the old account, and the pass
 #     after that copies the event alone. What was copied stays, and the page says
@@ -9765,6 +9766,20 @@ sr_dav() {
   shift 3
   printf 'user = "%s:%s"\n' "$account" "$FU_PASSWORD" |
     curl -sS -m 30 -K - -X "$method" "$@" -w '\n%{http_code}' "${NC}/remote.php/dav${path}"
+}
+
+# sr_emptied <account> — what answered when that account's own calendar was listed,
+# and each object in it removed: Nextcloud puts an example event in a new one.
+sr_emptied() {
+  local out href codes
+  out="$(sr_dav "$1" PROPFIND "/calendars/$1/personal/" -H 'Depth: 1')"
+  codes="${out##*$'\n'}"
+  while IFS= read -r href; do
+    [ -n "$href" ] || continue
+    href="$(sr_dav "$1" DELETE "${href#*/remote.php/dav}")"
+    codes="${codes} ${href##*$'\n'}"
+  done < <(grep -oE '<([a-zA-Z]+:)?href>[^<]+[.]ics<' <<<"$out" | sed -E 's/^[^>]*>//; s/<$//')
+  echo "$codes"
 }
 
 # sr_put <event|task> <n> — that one, put in the old account: the code that answered.
@@ -9838,10 +9853,14 @@ else
     out="$(sr_dav "$i" PROPFIND "/principals/users/${i}/" -H 'Depth: 0')"
     put="${put}${out##*$'\n'} "
   done
+  emptied="$(sr_emptied "$FU_OLD"), $(sr_emptied "$FU_NEW")"
   out="$(sr_dav "$FU_OLD" MKCALENDAR "/calendars/${FU_OLD}/${SR_LIST}/" -H 'Content-Type: application/xml' \
     --data-binary '<?xml version="1.0"?><c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:set><d:prop><d:displayname>Klussen &amp; één</d:displayname><c:supported-calendar-component-set><c:comp name="VTODO"/></c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>')"
   put="${put}${out##*$'\n'} $(sr_put event 1) $(sr_put task 1)"
-  if [ "$put" != "207 207 201 201 201" ]; then
+  if ! [[ "$emptied" =~ ^207(\ 204)*,\ 207(\ 204)*$ ]]; then
+    echo "emptying the two calendars that Nextcloud made answered '${emptied}' (expected '207' for each listing, and '204' for each object in it)"
+    fail_at "the example event of Nextcloud's own could not be taken out of this run's accounts"
+  elif [ "$put" != "207 207 201 201 201" ]; then
     echo "the two accounts, a list for tasks, an event and a task answered '${put}' (expected '207 207 201 201 201')"
     fail_at "this run's own old account did not take its event and its task"
   else

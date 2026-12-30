@@ -1835,6 +1835,13 @@ function stops(over: Api = {}): Api {
     'occ user:list --output=json': [[0, { admin: 'admin' }], [0, { admin: 'admin', [STOP_LEFT]: 'old' }]],
     'occ user:delete <stopped>-old@example.test': [0, 'gone'],
     ...Object.fromEntries([THEIRS, OURS].map((account) => [`PROPFIND principals/users/${account}/`, [207, 'its calendar'] as Answer])),
+    // Nextcloud's own example event, in each new account.
+    ...Object.fromEntries(
+      [THEIRS, OURS].flatMap((account) => [
+        [`PROPFIND calendars/${account}/personal/`, [207, `<d:href>/remote.php/dav/calendars/${account}/personal/</d:href><d:href>/remote.php/dav/calendars/openmig-gate-stopped-1-2-3${account.slice(9)}/personal/example.ics</d:href>`] as Answer],
+        [`DELETE calendars/${account}/personal/example.ics`, [204, ''] as Answer],
+      ]),
+    ),
     [`MKCALENDAR calendars/${THEIRS}/${LIST}/`]: [201, ''],
     ...Object.fromEntries([1, 2].flatMap((n) => [[`PUT calendars/${THEIRS}/personal/event-${n}.ics`, [201, ''] as Answer], [`PUT calendars/${THEIRS}/${LIST}/task-${n}.ics`, [201, ''] as Answer]])),
     ...Object.fromEntries(['event-1', 'event-2', 'task-1', 'task-2'].map((item) => [`GET /remote.php/dav/calendars/there/${item}.ics`, [200, `holds ${item}`] as Answer])),
@@ -1881,6 +1888,8 @@ describe('the gate adds a data type, stops one, and lets it go on (0125 T6, 0128
     const passes = calls.flatMap((c, i) => (c === `POST ${door}/sync` ? [i] : []));
     expect(passes).toHaveLength(3);
     const inOrder = [
+      calls.indexOf(`DELETE calendars/${THEIRS}/personal/example.ics`),
+      calls.indexOf(`DELETE calendars/${OURS}/personal/example.ics`),
       calls.indexOf(`PUT calendars/${THEIRS}/${LIST}/task-1.ics`),
       calls.indexOf(`POST ${door}/start`),
       calls.indexOf(`POST ${door}/domains`),
@@ -1909,6 +1918,8 @@ describe('the gate adds a data type, stops one, and lets it go on (0125 T6, 0128
 
   const COPIES = 'q sr-copies';
   it.each<[string, Api, string]>([
+    ['the example event stays', { [`DELETE calendars/${THEIRS}/personal/example.ics`]: [403, ''] }, "the example event of Nextcloud's own could not be taken out"],
+    ['its calendar cannot be listed', { [`PROPFIND calendars/${OURS}/personal/`]: [404, ''] }, "answered '207 204, 404'"],
     ['the old account takes no list', { [`MKCALENDAR calendars/${THEIRS}/${LIST}/`]: [403, ''] }, "this run's own old account did not take its event and its task"],
     ['the migration cannot be made', { 'POST /api/migrations': [400, { error: 'refused' }] }, 'the migration of a calendar alone could not be made'],
     ['the first pass fails', { 'q sr-state': [0, 'failed'] }, 'the first pass of a calendar alone did not copy the event, or copied more'],
@@ -1931,7 +1942,7 @@ describe('the gate adds a data type, stops one, and lets it go on (0125 T6, 0128
     expect(fail, out).toBe(true);
     expect(out).toContain(said);
     expect(calls).toContain('occ user:delete <stopped>-old@example.test');
-    if (!out.includes('could not be made') && !out.includes('did not take its event')) expect(calls).toContain(`DELETE ${door}`);
+    if (!out.includes('could not be made') && !out.includes('did not take its event') && !out.includes('could not be taken out of')) expect(calls).toContain(`DELETE ${door}`);
   });
 
   it('says so when it cannot take back what it added', () => {
