@@ -3561,6 +3561,17 @@ export interface MigrationStatusStore {
   ): Promise<void>;
 
   /**
+   * The pass ended by itself and threw nothing, though it neither finished the
+   * data type nor paused it: what an earlier pass failed on is over
+   * (2026-12-30). Never for a pass that was told to stop, which may have asked
+   * nothing yet.
+   *
+   * Optional, so a store written before it still satisfies the port; with such
+   * a store the older failure stands until a pass finishes the data type.
+   */
+  forgetTheLastFailure?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<void>;
+
+  /**
    * Say which collections this pass could not list, or clear what an earlier
    * pass said (0055 T3 (e), the owner's "2a"). An empty list clears.
    *

@@ -577,7 +577,10 @@ export async function readPersonGrantSubject(
   if (groups.length === 0 || organisation === null) return null;
 
   // Where a sign-in ended by itself, and when the pass last said so: the
-  // newest `auth_expired` row of each migration, per side the pass named.
+  // newest `auth_expired` row of each migration, per side the pass named. A
+  // grant takes its row's failure away (`signedInAgain`, 2026-12-30): the time
+  // alone cannot tell, because a pass that begins renews it and keeps the
+  // failure before it.
   const ended = new Map<string, Date>();
   const mappingIds = theirs.map((m) => m.mappingId);
   if (mappingIds.length > 0) {

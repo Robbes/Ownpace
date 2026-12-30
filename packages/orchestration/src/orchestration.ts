@@ -994,6 +994,8 @@ export async function runAllDomains(
           `[Worker] ${domain}: the last 90 days are not all in yet, so the older items wait ` +
             'for the next pass; nothing failed.',
         );
+        // And what an earlier pass failed on is over: this one threw nothing.
+        await statusStore.forgetTheLastFailure?.(tenantId, mappingId, domain);
       } else if (unread.length === 0) {
         await statusStore.markCompleted(tenantId, mappingId, domain, outcome.metrics);
       }

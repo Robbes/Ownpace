@@ -9,7 +9,7 @@
  *
  * - **its last pass failed**: its status row says `failed`. A row a pass is
  *   working on keeps the failure before it (`markInProgress`), and so does one
- *   whose pass stopped at its deadline, so a category alone says nothing;
+ *   whose pass was told to stop, so a category alone says nothing;
  * - **for a cause only a person can end** (`onlyAPersonEnds`), as the pass that
  *   failed recorded it;
  * - **and its passes still run**, asked of the reader every gate asks: not

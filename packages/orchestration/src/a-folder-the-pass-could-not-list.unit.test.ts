@@ -11,6 +11,10 @@
  * that write cannot clear it. A pass that listed everything clears an earlier
  * note.
  *
+ * And a pass that has part of the last 90 days, and leaves the rest to the next
+ * one, is not a finished one either; what an earlier pass failed on is over all
+ * the same, because this one threw nothing (2026-12-30).
+ *
  * The appliance's loop is driven for real, with the calendar sync replaced by
  * one whose result is set per test; the managed worker's task is pinned by
  * reading its source, the way `a-failure-with-its-reference.unit.test.ts` pins
@@ -102,7 +106,7 @@ const CEILING: BudgetPause = {
 /** Every write the pass made to the status row, in order, with what it wrote. */
 const writes: Array<[string, unknown?]> = [];
 
-const recording = (withNote: boolean): MigrationStatusStore => ({
+const recording = (withNote: boolean, copiedOnce = true): MigrationStatusStore => ({
   initDomainStatus: async () => {},
   markInProgress: async () => void writes.push(['markInProgress']),
   markCompleted: async () => void writes.push(['markCompleted']),
@@ -112,9 +116,11 @@ const recording = (withNote: boolean): MigrationStatusStore => ({
   markSwitchedOn: async () => {},
   // The calendar copied once before, so the pass owes no last 90 days first
   // (workplan 0170): what is under test is the unread folder.
-  getStatus: async () => [{ domain: 'calendar', completedAt: '2026-09-01T00:00:00.000Z' } as MigrationStatus],
+  getStatus: async () =>
+    copiedOnce ? [{ domain: 'calendar', completedAt: '2026-09-01T00:00:00.000Z' } as MigrationStatus] : [],
   ...(withNote
     ? {
+        forgetTheLastFailure: async () => void writes.push(['forgetTheLastFailure']),
         noteUnreadCollections: async (_t, _m, _d, unread) =>
           void writes.push(['noteUnreadCollections', unread.map((u) => u.name)]),
       }
@@ -142,8 +148,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const pass = (withNote = true) =>
-  runAllDomains(mapping(), recording(withNote), phasesOfTheMigration('active'), ACTIVE_NOW, { ledgerDb });
+const pass = (withNote = true, copiedOnce = true) =>
+  runAllDomains(mapping(), recording(withNote, copiedOnce), phasesOfTheMigration('active'), ACTIVE_NOW, { ledgerDb });
 
 describe("the appliance's pass, for a data type with a folder it could not list", () => {
   it('does not mark it completed, and names the folder', async () => {
@@ -214,6 +220,43 @@ describe("the appliance's pass, for a data type that listed every folder", () =>
 });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+
+describe("the appliance's pass, for a data type whose last 90 days are not all in yet", () => {
+  // The window is kept beside the cursors, and a cursor belongs to a migration.
+  beforeAll(async () => {
+    const conn = await driver.acquire();
+    try {
+      await conn.query(`INSERT INTO tenant (id, name, status) VALUES ($1, 'fixture', 'active')`, [TENANT]);
+      await conn.query(
+        `INSERT INTO connection (id, tenant_id, role, kind, display_name, status, config)
+         VALUES ($1, $1, 'source', 'caldav', 'fixture', 'connected', '{}'::jsonb)`,
+        [TENANT],
+      );
+      await conn.query(
+        `INSERT INTO mailbox (id, tenant_id, connection_id, external_id, primary_address) VALUES ($1, $1, $1, 'src', '<mailbox>')`,
+        [TENANT],
+      );
+      await conn.query(`INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status) VALUES ($1, $2, $2, 'active')`, [
+        MAPPING,
+        TENANT,
+      ]);
+    } finally {
+      conn.release();
+    }
+  });
+
+  it('does not mark it completed, and takes off what an earlier pass failed on', async () => {
+    await pass(true, false);
+    expect(writes).toEqual([['markInProgress'], ['forgetTheLastFailure'], ['noteUnreadCollections', []]]);
+  });
+
+  it('names a folder it could not list after that, so nothing takes the name off', async () => {
+    next.unread = [TEAM];
+    vi.spyOn(log, 'warn').mockImplementation(() => {});
+    await pass(true, false);
+    expect(writes).toEqual([['markInProgress'], ['forgetTheLastFailure'], ['noteUnreadCollections', ['Team']]]);
+  });
+});
 
 describe("the managed worker's task", () => {
   const worker = readFileSync(join(HERE, '../../..', 'apps/worker/src/jobs/run-delta-sync.ts'), 'utf8');

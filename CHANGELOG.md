@@ -26,6 +26,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   and still did once the account was connected again. Now the pass stops at once and says so: on
   Accounts, by mail to the organisation's owners and admins, and on a relative's link, which asks for
   the account again. Once it is connected, everything that waited is copied. It was so since alpha.1.
+- **A password you just gave on your own link is not asked for again** (0176 T4). When a connection
+  had stopped and its person connected again, their link kept asking for as long as the first pass with
+  the new password ran. For a large mailbox that was days. The *Accounts* page said the same of an
+  account that was reconnected. Both stop at the moment the new sign-in is stored, and a pass that worked
+  until its hour was over also ends the failure before it.
 
 ## [0.2.0-alpha.55] - 2026-12-30
 

@@ -1223,9 +1223,18 @@ export const runDeltaSyncRun = leavesAReference(
           // After the pause's own write, which clears the last error, so the
           // note it would have cleared stands; and on every pass that returned,
           // so a note an earlier pass wrote goes once the collection is read.
-          // Only a note: a failure's line is `markCompleted`'s to clear.
+          //
+          // AND WHAT AN EARLIER PASS FAILED ON IS OVER (2026-12-30), unless
+          // this one was told to stop, which may have asked nothing yet. A
+          // finish and a pause cleared it already. A pass that stopped at its
+          // own deadline did not, and every pass of a large first copy does:
+          // a failure of its first day stood on the owner's pages until the
+          // last item was in, and a person's link asked again for a password
+          // that worked.
           await withTenant(pool, tenantId, async (db) => {
-            await new PgMigrationStatusStore(db).noteUnreadCollections(tenantId, mappingId, domain, unread);
+            const statuses = new PgMigrationStatusStore(db);
+            if (!result.haltPause) await statuses.forgetTheLastFailure(tenantId, mappingId, domain);
+            await statuses.noteUnreadCollections(tenantId, mappingId, domain, unread);
           });
           if (unread.length > 0) {
             // The operator's half: how many, what was answered without a name

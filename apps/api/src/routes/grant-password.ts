@@ -465,7 +465,7 @@ export function passwordThroughLink(pool: PoolSource, deps: PasswordRouteDeps = 
       }
       log.info(`[grant] a password on a person's link: connected (ref ${account.ref})`);
       // After the commit, as a sign-in's ending: neither can undo the grant.
-      await startWhenGranted(pool(), { tenantId: link.tenantId, mappingIds: stored.granted });
+      await startWhenGranted(pool(), { tenantId: link.tenantId, mappingIds: stored.granted, side: account.role });
       // The one link is their page already: its own address, and no second
       // link (workplan 0176 T4, §8). Every other link is handed its page.
       const base = process.env.WEB_URL === undefined ? undefined : withoutTrailing(process.env.WEB_URL, '/');

@@ -83,7 +83,9 @@ at its provider. When a pass fails for that reason, on an account the person con
 own link offers the same steps again for that account: their page says the connection has
 stopped and that it is mended there, with **Connect it again**. You make nothing and send
 nothing. Tell them to open their link. It does so for as long as the page works, also past the
-date until which they could connect, and then it shows that account and no other.
+date until which they could connect, and then it shows that account and no other. Once they have
+connected again it asks nothing more for it, also while the first pass with the new sign-in still
+runs. When that sign-in does not work either, the pass says so and the link asks again.
 
 **Ask again**, beside a link in the list, opens the asking on the link they already have, for
 thirty days. Use it:

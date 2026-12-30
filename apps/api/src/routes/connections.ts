@@ -37,7 +37,7 @@ import type { Response } from 'express';
 import { eq, and, inArray, or, sql, isNotNull, ne } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import * as schema from '@openmig/ledger';
-import { PgLedger, readPathPhases } from '@openmig/ledger';
+import { PgLedger, PgMigrationStatusStore, readPathPhases } from '@openmig/ledger';
 import type { PgDatabase } from '@openmig/ledger';
 import { SecretStore } from '@openmig/core/secret-store';
 import { HttpTokenRevoker } from '@openmig/connectors';
@@ -83,6 +83,7 @@ import type {
   DiscoveryDomain,
   FailureCategory,
   FailureSide,
+  MappingId,
   TenantId,
 } from '@openmig/shared';
 import { authenticate, withTenantDb } from '../middleware/auth.ts';
@@ -1342,6 +1343,22 @@ async function carryOnAfterRotation(
       for (const mappingId of migrationsToCarryOn(standing)) {
         const phases = await readPathPhases(db, tenantId, mappingId);
         if (phases && (phases.anyRuns || phases.status === 'paused')) running.push(mappingId);
+      }
+      // A FAILURE THAT SAID THE SIGN-IN ENDED IS ANSWERED (2026-12-30): it was
+      // about the credential this one replaced. After it was read, because it
+      // says which migrations carry on, and before a pass is asked for, so that
+      // what that pass finds is never taken away. Until then the card this was
+      // pressed on said for the length of that pass that the sign-in had ended.
+      // One the pass could not place on a side stays, as it may be the other
+      // account's; so does every other cause.
+      const statuses = new PgMigrationStatusStore(db);
+      for (const side of ['source', 'target'] as const) {
+        const answered = standing.filter((f) => f.category === 'auth_expired' && f.side === side);
+        await statuses.signedInAgain(
+          tenantId as TenantId,
+          answered.map((f) => f.mappingId as MappingId),
+          side,
+        );
       }
       return running;
     });
