@@ -31,7 +31,16 @@ import { categoryOfAnAccountsFailure } from './an-accounts-failure.ts';
 import { runDomainSync } from './domain-sync.ts';
 import { failureSideOf } from './failure-side.ts';
 import { MemoryLedger, MemoryCursorStore } from './__testing__/memory.ts';
-import { asTenantId, asMappingId, classifyFailure, setLogLevel, resetLogLevel, type PassStopReason, type UpsertResult } from '@openmig/shared';
+import {
+  asTenantId,
+  asMappingId,
+  classifyFailure,
+  setLogLevel,
+  resetLogLevel,
+  wouldNotMakeIt,
+  type PassStopReason,
+  type UpsertResult,
+} from '@openmig/shared';
 
 const TENANT = asTenantId('7e550000-e29b-41d4-a716-4466554406c1');
 const MAPPING = asMappingId('7e550000-e29b-41d4-a716-4466554406c2');
@@ -263,6 +272,18 @@ describe('a server that answers for one folder and not for another', () => {
 });
 
 describe('what is not a server that is away', () => {
+  it('a folder that it refuses, whatever stands in the folder’s name', async () => {
+    const w = await copiedOnce({ 'Our TLS': ['a.txt'] });
+    w.away(() => wouldNotMakeIt(new Error('MKCOL failed for Our TLS with status 403: Forbidden'), []));
+    const r = await w.pass({ 'Our TLS': ['b.txt'] });
+    expect({ failed: r.failed, unread: r.unreadCollections }).toEqual({ failed: 1, unread: undefined });
+    expect((await w.failed())[0]!.attempts).toBe(1);
+
+    // Nor one that it sees for the first time: left out, and the pass goes on.
+    w.away((path) => (path === 'New TLS' ? wouldNotMakeIt(new Error('MKCOL failed for New TLS with status 403: Forbidden'), []) : undefined));
+    expect((await w.pass({ 'Our TLS': [], 'New TLS': ['c.txt'] })).unreadCollections).toHaveLength(1);
+  });
+
   it.each<[string, () => unknown]>([
     ['a proxy cut it off', () => new Error('PUT failed for film.mov with status 504: Gateway Time-out')],
     ['the connection was cut off under it', () => NO_ANSWER('ECONNRESET')],

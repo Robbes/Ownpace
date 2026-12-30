@@ -1874,7 +1874,12 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
    * answered for no folder at all fails at its end, as the network's. Where it
    * answered for another, the rest goes on: a server can be too slow for one
    * very large folder on every pass, and the others are still kept in step.
+   *
+   * Never what the writer marked as the answer about one folder
+   * (`isAboutOneFolder`): the server was there to give it, whatever its words
+   * hold, and a folder's name may hold *TLS*.
    */
+  const isAway = (thrown: unknown, category: FailureCategory): boolean => category === 'network' && !isAboutOneFolder(thrown);
   let serverAwayHere: { readonly by: unknown } | undefined;
   const awayHere = (): { readonly by: unknown } | undefined => serverAwayHere;
   const metItAway = (thrown: unknown): boolean => serverAwayHere !== undefined && thrown === serverAwayHere.by;
@@ -2363,7 +2368,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     const message = (err as Error)?.message ?? String(err);
     const category = classifyFailure(message, side, statedFailureCategoryOf(err) ?? networkIfAway(err));
     if (isTheConnections(err, category)) throw err;
-    if (side === 'target' && category === 'network') firstTimeAway ??= { by: err };
+    if (side === 'target' && isAway(err, category)) firstTimeAway ??= { by: err };
     failedInARow[side] = side === 'target' && isAboutOneFolder(err) ? 0 : failedInARow[side] + 1;
     if (failedInARow[side] >= ABORT_AFTER_CONSECUTIVE_UNREAD_COLLECTIONS) throw err;
     firstUnreadError ??= err;
@@ -2497,7 +2502,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           const category = classifyFailure((err as Error)?.message ?? String(err), 'target', categoryOfAnAccountsFailure(err));
           // With what its words may name, for whoever logs the pass it ends.
           if (isTheConnections(err, category)) connectionRefused = { by: aboutThese(err, [collectionPathOf(folder), folder.name]) };
-          if (category === 'network') serverAwayHere = { by: err };
+          if (isAway(err, category)) serverAwayHere = { by: err };
           else targetAnswered = true;
           throw err;
         },
