@@ -11,6 +11,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   reads every search the gate makes for that. The gate also looks for the mail that an organisation
   is closed, to its own owner, and for the mail that a migration is finished. The mail that a grace
   period ends tomorrow has a test of the morning job as it runs, on a real database and over SMTP.
+- **The terms say what a year keeps of a plan you chose** (0189 T21; 0139). If you chose a higher
+  plan yourself for a year paid ahead, that plan applies in every month of that year, also in a
+  month in which no migration runs, until you lower it. *Billing* and the pricing page said so
+  already, and section 8 of the terms did not. The version stays 1.0.
+- **The legal texts say what changed when their number changes** (0189, small finding o; 0139). The
+  privacy policy, the terms and the Alpha conditions listed each change since the launch under
+  version 1.0. Those lists are gone. The date at the top still says when a text last changed, and
+  a new version will say what is new in it.
 
 ## [0.2.0-alpha.55] - 2026-12-30
 

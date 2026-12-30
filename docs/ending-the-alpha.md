@@ -140,7 +140,7 @@ the owner's job.
    migration that starts. A paused migration still holds its path. The Billing page says how
    paying stops, and *Start* says what a start brings back before the press. A plan a person
    picked themselves rests in such a month too, unless a year was paid ahead for it (the owner,
-   2026-12-29). **Two commitments of
+   2026-12-29), which terms §8 says since 2026-12-30. **Two commitments of
    terms §8 have nothing behind them yet.** *"We do not bill you for inattention"* promises a
    question now and then, keep or finish, where a migration runs with nothing to do. *"We do not
    bill beyond twelve months without your explicit confirmation"* promises a confirmation after

@@ -38,6 +38,13 @@
   member* / *een gezinslid* for the person a grant link goes to. The Last updated line moved to
   2026-12-19, in both languages; ACCEPTED_WORDS re-pins both files under 1.0.
 
+  STILL 1.0, EDITED IN PLACE ON 2026-12-30, on the owner's word that day (workplan 0189 T18,
+  small finding o): the list of what changed since the launch, which stood under the Last updated
+  line since 2026-12-29, is out of all three texts, in both languages. The owner: "Haal ook het
+  noemen van de oudere wijzigingen weg, zodat die er alleen bij komen bij versie wijzigingen."
+  No section changed. The Last updated line moved to 2026-12-30; ACCEPTED_WORDS re-pins both
+  files under 1.0. The first comment of privacy.md has what holds the rule since.
+
   STILL 1.0, EDITED IN PLACE ON 2026-12-29, on the owner's word that day (workplan 0189 T18,
   small finding o). §10 gained a sentence on 2026-12-24, two days after the launch of 2026-12-22:
   you can also close your account yourself, in the app on the Team page (the owner, that day:
@@ -267,14 +274,7 @@
 
 **Apply to:** the Alpha of the Ownpace **managed service** at `ownpace.eu`.
 **Version:** 1.0
-**Last updated:** 2026-12-29
-
-**What changed since the Alpha opened on 2026-12-22.** The version is still 1.0.
-
-- **2026-12-24.** §10 says that you can also close your account yourself, in the app on the
-  *Team* page.
-- **2026-12-29.** §9 and §10 say *a link* where they said *grant link*. §8 says which link to
-  send to somebody who wants to follow a migration. This list is new.
+**Last updated:** 2026-12-30
 
 ---
 

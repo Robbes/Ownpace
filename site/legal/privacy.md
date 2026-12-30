@@ -7,6 +7,17 @@
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
 
+  Still 1.0, edited in place on 2026-12-30, on the owner's word that day (workplan 0189 T18, small
+  finding o). The list of what changed since the launch, which stood under the Last updated line
+  of all three texts since 2026-12-29, is out, in both languages: "Haal ook het noemen van de
+  oudere wijzigingen weg, zodat die er alleen bij komen bij versie wijzigingen." No section
+  changed. What changed is said on the page again when the number does: a line for each number
+  after 1.0, with its day. a-version-the-tester-accepted holds both halves, for all three texts,
+  and the legal README's row keeps what changed under 1.0, by its day. §13 is still true as it
+  reads: the number and the date are at the top, and the history on GitHub has every version.
+  The Last updated line moved to 2026-12-30; ACCEPTED_WORDS re-pins both files under 1.0. Where
+  a note below speaks of the list, it speaks of that one.
+
   Still 1.0, edited in place on 2026-12-29 a fifth time, on the owner's word that day (workplan
   0176 T10, §14 and §22.4). The fourth edit, below, left the other places that say grant link
   for the texts of §22.4. Those are merged (#2657), and three proposals for the legal texts
@@ -973,27 +984,7 @@
 
 **Applies to:** the Ownpace **managed service** at `ownpace.eu`, and this website.
 **Version:** 1.0
-**Last updated:** 2026-12-29
-
-**What changed since the Alpha opened on 2026-12-22.** The version is still 1.0.
-
-- **2026-12-23.** §5 says that the app keeps your sign-in in one cookie of its own. It said
-  that the app keeps it in your browser's own storage.
-- **2026-12-24.** §4.4, §5 and §9 say that ten wrong codes in a row lock your sign-in account,
-  as ten wrong passwords do. §4.5 says that the sign-in service logs the address you register
-  with when you arrive from the mail that invites you. §4.3 and §4.6 say that for a calendar
-  that somebody else shares with the account, the count also stores whose it is.
-- **2026-12-26.** §4.7 is new, and is about the list of who writes to a mailbox. That list is
-  made only if you say yes for that mailbox. §2, §4.6, §5, §6, §9 and §10 each gained a line
-  about that list.
-- **2026-12-28.** §4.4 says *plan* where it used another word for the same thing. In §1, under
-  the contact address, the sentence about who reads your message is gone.
-- **2026-12-29.** §4.6 names both places where you give a name and a phone number of your own.
-  It also says that the page where somebody answers an invitation says who invited them, as the
-  mail does. §7 says what a link shows while it asks somebody to connect an account. The policy
-  says *a link* where it said *grant link*. §4.6 also says that the same link is afterwards the
-  person's own page, for how long, and that it asks again when a connection stops by itself.
-  This list is new.
+**Last updated:** 2026-12-30
 
 > **If you run Ownpace yourself**, this policy does not apply to you and there is nothing for
 > us to state: the software runs on your infrastructure, your data never reaches us, and we

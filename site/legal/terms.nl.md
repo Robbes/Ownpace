@@ -44,21 +44,20 @@
      Still 1.0, edited in place on 2026-12-29 once more (§5: "Een link die iemand om een
      wachtwoord vraagt", where it said "Een toegangslink"; workplan 0176 T10; the owner, that
      day, asked "Change the three legal texts as proposed at the foot of #2657?": "Yes"); the
-     end of terms.md's second comment has why. -->
+     end of terms.md's second comment has why.
+     Still 1.0, edited in place on 2026-12-30 (§8: a higher pakket somebody chose for a year
+     paid ahead geldt in elke maand van dat jaar, tot u het verlaagt; workplan 0189 T21; the
+     owner, that day: "Ja, laat de regels staan en voeg de zin toe"); and the list under the
+     Laatst bijgewerkt line of what changed since the launch is out (the owner, that day: "Haal
+     ook het noemen van de oudere wijzigingen weg, zodat die er alleen bij komen bij versie
+     wijzigingen."; workplan 0189 T18, small finding o); the end of terms.md's second comment has
+     why. -->
 
 # Servicevoorwaarden
 
 **Gelden voor:** de **beheerde Ownpace-dienst** op `ownpace.eu`.
 **Versie:** 1.0
-**Laatst bijgewerkt:** 2026-12-29
-
-**Wat er is gewijzigd sinds het begin van de Alpha op 2026-12-22.** De versie is nog steeds 1.0.
-
-- **2026-12-24.** §11 zegt dat u uw account ook zelf kunt sluiten, in de app op de pagina
-  *Team*.
-- **2026-12-28.** In de Engelse tekst zeggen §5, §6, §7 en §8 *plan* waar een ander woord voor
-  hetzelfde stond. Deze Nederlandse tekst zei al *pakket*, en is die dag niet gewijzigd.
-- **2026-12-29.** §5 zegt *een link* waar *toegangslink* stond. Deze lijst is nieuw.
+**Laatst bijgewerkt:** 2026-12-30
 
 > **Deze voorwaarden gelden niet voor de software.** Ownpace is open source onder de Apache
 > License 2.0, en het zelf draaien valt onder die licentie, niet onder deze voorwaarden. Deze
@@ -215,7 +214,9 @@ Mollie. Gaat de maand naar een hoger pakket, dan wordt het verschil voor die maa
 wanneer dat gebeurt. Op Gratis wordt niets gefactureerd, dus er valt niets vast te leggen. Kiest u
 ervoor **een jaar vooruit te betalen**, dan wordt dat bij aanvang gefactureerd, tegen de prijs
 van zes maanden, en geldt het als tegoed: elke maand van het jaar betaalt de helft van de
-maandprijs van het pakket dat ze gebruikte, en een maand op Gratis betaalt niets.
+maandprijs van het pakket dat ze gebruikte, en een maand op Gratis betaalt niets. Hebt u voor dat
+jaar zelf een hoger pakket gekozen, dan geldt dat pakket in elke maand van het jaar, ook in een
+maand waarin geen migratie loopt, tot u het verlaagt.
 
 **Een maandabonnement kunt u op elk moment opzeggen**, per het einde van de lopende maand. Geen
 minimumduur, geen opzegtermijn, geen opzegkosten.
