@@ -18,6 +18,13 @@
  * and an event that is deleted in the old account goes from the new one on its
  * owner's word.
  *
+ * Its first run found something else (2026-12-31). One contact has a birthday, and
+ * Nextcloud makes a calendar of those by itself. The old account does not offer that
+ * one, and the check of the new one counted it: for each birthday an event "in the new
+ * account and not in the old one" (`isKeptByNextcloud`). The example event and the
+ * example contact that Nextcloud puts in a new account are taken out first, because
+ * what they are differs between its versions.
+ *
  * UUID family: `00580001-e29b-41d4-a716-4466554400XX`, built from a prefix.
  */
 
@@ -105,6 +112,19 @@ if (!NEXTCLOUD_WEBDAV_URL) {
     return { status: answer.status, text: await answer.text() };
   }
 
+  /** What Nextcloud puts in a new account by itself, taken out of one of its collections. */
+  async function emptied(user: string, collection: string): Promise<void> {
+    const listing = await fetch(`${DAV}/${collection.split('/').map(encodeURIComponent).join('/')}`, {
+      method: 'PROPFIND',
+      headers: { Authorization: basic(user), Depth: '1' },
+    });
+    expect(listing.status, collection).toBe(207);
+    for (const [, href] of (await listing.text()).matchAll(/<(?:\w+:)?href>([^<]+\.(?:ics|vcf))<\//gi)) {
+      const gone = await fetch(new URL(href!, DAV), { method: 'DELETE', headers: { Authorization: basic(user) } });
+      expect(gone.status, href).toBe(204);
+    }
+  }
+
   const ics = (component: 'VEVENT' | 'VTODO', uid: string): string =>
     [
       'BEGIN:VCALENDAR',
@@ -119,7 +139,8 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       'END:VCALENDAR',
       '',
     ].join('\r\n');
-  const vcf = (uid: string): string => ['BEGIN:VCARD', 'VERSION:3.0', `UID:${uid}`, `FN:${uid}`, `N:${uid};;;;`, 'END:VCARD', ''].join('\r\n');
+  const vcf = (uid: string): string =>
+    ['BEGIN:VCARD', 'VERSION:3.0', `UID:${uid}`, `FN:${uid}`, `N:${uid};;;;`, ...(uid.startsWith('anna') ? ['BDAY:1980-05-01'] : []), 'END:VCARD', ''].join('\r\n');
 
   const madeCalendar = (component: 'VEVENT' | 'VTODO', name: string): string =>
     `<?xml version="1.0"?><c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:set><d:prop><d:displayname>${name.replace('&', '&amp;')}</d:displayname><c:supported-calendar-component-set><c:comp name="${component}"/></c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>`;
@@ -179,6 +200,8 @@ if (!NEXTCLOUD_WEBDAV_URL) {
         await asAdmin('POST', '', { userid: user, password: PASSWORD });
         // Its first request makes the account, its calendar and its address book.
         expect((await dav(user, 'PROPFIND', `principals/users/${user}/`)).status, user).toBe(207);
+        await emptied(user, `calendars/${user}/personal/`);
+        await emptied(user, `addressbooks/users/${user}/contacts/`);
       }
       expect((await dav(OLD, 'MKCALENDAR', `calendars/${OLD}/thuis & één/`, 'application/xml', madeCalendar('VEVENT', 'Thuis & één'))).status).toBe(201);
       expect((await dav(OLD, 'MKCALENDAR', `calendars/${OLD}/klussen & één/`, 'application/xml', madeCalendar('VTODO', 'Klussen & één'))).status).toBe(201);

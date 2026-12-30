@@ -4,6 +4,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **The check does not count what Nextcloud keeps by itself** (0058 T10). Nextcloud makes a calendar of the
+  birthdays among somebody's contacts, and an address book of the other accounts on the server. The old
+  account leaves those out, and the check of the new one counted them. So for each birthday it named a
+  calendar item, and for each other account a contact, that was "in the new account and not in the old one".
+  Found by a new test, with two accounts named after a mail address at a real Nextcloud. Calendars, tasks
+  and contacts go over whole between them.
+
 ## [0.2.0-alpha.57] - 2026-12-30
 
 This release is about a migration in which everything is copied. It looks for what is new less

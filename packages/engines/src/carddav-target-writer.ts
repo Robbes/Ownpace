@@ -50,7 +50,7 @@ import { collectionRefused, requestWithDavRetry } from './dav-retry.ts';
 import { NOT_THIS_PLACE, isNamed, discoverHomeSet, type CollectionAt } from './dav-home-set.ts';
 import { readVersion, goneOrEdited, rewritePrecondition, type RewritePrecondition } from './dav-target-version.ts';
 import { removeDavResource, assertRemovableTargetId } from './dav-remove.ts';
-import { aboutThese, log } from '@openmig/shared';
+import { aboutThese, isKeptByNextcloud, log } from '@openmig/shared';
 import { textBodyOf } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 
@@ -553,9 +553,13 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
     }
   }
 
-  /** Every address book of this account; see `accountBooks` for where they are looked for. */
+  /**
+   * Every address book of this account that somebody can put something in; see `accountBooks` for
+   * where they are looked for. Not the two Nextcloud keeps by itself, which the source leaves out by
+   * the same rule: every other account of the server was counted as a contact nobody had copied.
+   */
   private async listAddressBooks(): Promise<string[]> {
-    return (await this.accountBooks()).books.map((book) => book.path);
+    return (await this.accountBooks()).books.map((book) => book.path).filter((path) => !isKeptByNextcloud(path));
   }
 
   /** Nextcloud's and SabreDAV's place for this account's address books, assumed first. */
