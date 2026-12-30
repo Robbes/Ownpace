@@ -29,6 +29,7 @@ import express from 'express';
 import request from 'supertest';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
+import { runManagedMigrations } from '@openmig/managed';
 import { SecretStore } from '@openmig/core/secret-store';
 import { refusalsFor } from '@openmig/shared';
 
@@ -152,7 +153,10 @@ describe('the update route, against real rows', () => {
     // doors-that-know-the-pace), which is not this file's subject.
     vi.stubEnv('OWNPACE_STAGE', 'alpha');
     driver = pgliteDriver({ role: 'app_user' });
+    // Both chains, as the hosted database has them: the detail route says of a
+    // migration whether it stopped unconfirmed, by whose it is (0189 T21).
     await runMigrations({ driver, logger: () => {} });
+    await runManagedMigrations({ driver, logger: () => {} });
     const conn = await driver.acquire();
     try {
       const q = (sql: string, p: unknown[] = []) => conn.query(sql, p);

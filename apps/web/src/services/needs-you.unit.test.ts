@@ -38,6 +38,8 @@ describe('what a card counts, kind by kind', () => {
     ['the sharing checklist', { sharingOpen: 6 }, 0, 0],
     ['what was removed by itself', { autoApplied: 7 }, 0, 0],
     ['the question keep or finish', { keepOrFinish: { why: 'copied', since: '2026-11-28T10:00:00Z' } }, 0, 0],
+    // It stops on a day unless somebody answers, so it is one thing that waits.
+    ['the same with a day on it', { keepOrFinish: { why: 'copied', since: '2026-11-28T10:00:00Z', plan: 'small', stopsFrom: '2027-12-01' } }, 1, 0],
   ] satisfies [string, Partial<MappingAttention>, number, number][])('%s', (_kind, over, needs, wait) => {
     expect(waitingOn(quiet(over), true)).toBe(needs);
     expect(canWait(quiet(over), true)).toBe(wait);
@@ -83,5 +85,8 @@ describe("the menu's two totals", () => {
 
 it('leads to the migrations where one has stopped, and to the steps otherwise', () => {
   expect(whereItWaits([quiet({ failing: ['email'] })])).toBe('#migrations');
+  const question = { why: 'copied', since: '2026-11-28T10:00:00Z' } as const;
+  expect(whereItWaits([quiet({ keepOrFinish: { ...question, stopsFrom: '2027-12-01' } })])).toBe('#migrations');
+  expect(whereItWaits([quiet({ keepOrFinish: question })])).toBe('#before-you-switch');
   expect(whereItWaits([quiet({ failuresWaiting: 1 }), undefined])).toBe('#before-you-switch');
 });

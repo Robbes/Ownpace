@@ -35,7 +35,7 @@ let keep: MockInstance<typeof mappingApi.keep>;
 
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  keep = vi.spyOn(mappingApi, 'keep').mockResolvedValue({ askedAgainFrom: '2027-03-30T12:00:00.000Z' });
+  keep = vi.spyOn(mappingApi, 'keep').mockResolvedValue({ kept: true, askedAgainFrom: '2027-03-30T12:00:00.000Z' });
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -144,7 +144,7 @@ describe('Keep', () => {
   });
 
   it('sends one answer for two quick presses, and keeps its focus while it works', async () => {
-    let answer!: (a: { askedAgainFrom: string | null }) => void;
+    let answer!: (a: { kept: boolean; askedAgainFrom: string | null }) => void;
     keep.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
     show(card());
     const button = screen.getByRole('button', { name: 'Houden' });
@@ -154,7 +154,7 @@ describe('Keep', () => {
     expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(button).toHaveFocus();
     expect(keep).toHaveBeenCalledTimes(1);
-    await act(async () => answer({ askedAgainFrom: null }));
+    await act(async () => answer({ kept: false, askedAgainFrom: null }));
     expect(await screen.findByRole('status')).toHaveTextContent('Deze vraag is al beantwoord.');
   });
 
@@ -166,6 +166,51 @@ describe('Keep', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Houden' }));
     expect(await screen.findByRole('status')).toHaveTextContent('U houdt deze migratie.');
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('with a day on it, since nobody confirmed it for a year (terms §8, the second commitment)', () => {
+  const STOPS = { ...ASKED, plan: 'small', stopsFrom: '2028-03-01' };
+
+  it('says why, on which day it stops, and that it counts no more then', () => {
+    show(card(STOPS));
+    const group = screen.getByRole('group', { name: 'Gmail naar Soverin: houden of afronden?' });
+    expect(group).toHaveTextContent('Alles is gekopieerd sinds 28 november 2026.');
+    expect(group).toHaveTextContent(
+      'We rekenen niet langer dan twaalf maanden zonder dat u dat bevestigt. Zonder antwoord wordt er vanaf 1 maart 2028 niets meer gekopieerd, en telt de migratie niet meer mee.',
+    );
+    expect(screen.getByRole('button', { name: 'Houden' })).toHaveAccessibleDescription(
+      'Er verandert niets, en u bevestigt dat de migratie meetelt voor uw pakket. We vragen het over drie maanden opnieuw.',
+    );
+  });
+
+  it('where something is still left to do it says when it was last confirmed, and promises no day it asks again', async () => {
+    keep.mockResolvedValue({ kept: true, askedAgainFrom: null });
+    show(card({ ...STOPS, why: 'a_year', since: '2027-03-15T10:00:00.000Z' }));
+    expect(screen.getByRole('group')).toHaveTextContent('U hebt deze migratie voor het laatst bevestigd op 15 maart 2027.');
+    expect(screen.getByRole('button', { name: 'Houden' })).toHaveAccessibleDescription(
+      'Er verandert niets, en u bevestigt dat de migratie meetelt voor uw pakket.',
+    );
+    // It may be paused, or copy only the last 90 days: what is said of Finish holds in each.
+    expect(screen.getByRole('link', { name: 'Afronden' })).toHaveAccessibleDescription(
+      'Wat gekopieerd is, blijft staan. De app helpt u er stap voor stap bij.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Houden' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(/^U houdt deze migratie\.$/);
+  });
+
+  it('is there in English', () => {
+    show(card({ ...STOPS, why: 'a_year', since: '2027-03-15T10:00:00.000Z' }), 'en');
+    const group = screen.getByRole('group');
+    expect(group).toHaveTextContent('You last confirmed this migration on March 15, 2027.');
+    expect(group).toHaveTextContent(
+      'We do not bill longer than twelve months unless you confirm it. Without an answer nothing is copied from March 1, 2028, and the migration no longer counts.',
+    );
+  });
+
+  it('on a page that lists everybody the line has the day too', () => {
+    show(<KeepOrFinishLink mappingId={ID} name="Gmail naar Soverin" question={STOPS} />);
+    expect(screen.getByText(/Stopt op 1 maart 2028, tenzij u kiest\./)).toBeInTheDocument();
   });
 });
 

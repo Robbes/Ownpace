@@ -2232,4 +2232,12 @@ describe('nothing left to do (terms §8; 0189 T21)', () => {
     await vi.waitFor(() => expect(step('deletions').textContent).toContain('None'));
     expect(screen.queryByRole('group', { name: /keep it, or finish it/ })).toBeNull();
   });
+
+  // Nobody pressed Pause, so its chip alone would puzzle whoever comes back to it.
+  it('says why it stands still once it stopped because nobody confirmed it, and leads to the way on', async () => {
+    mappingApiGet.mockResolvedValue(aMapping({ status: 'paused', stoppedUnconfirmed: '2028-03-01' }));
+    renderHub();
+    const said = await screen.findByText(/^Stopped on March 1, 2028\./);
+    expect(within(said).getByRole('link', { name: 'Review and start' }).getAttribute('href')).toBe('/mappings/acme-mail/confirm');
+  });
 });

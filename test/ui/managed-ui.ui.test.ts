@@ -12736,6 +12736,108 @@ describe('a migration with nothing left to do, on a phone of 320 pixels, in Dutc
 });
 
 /**
+ * IT STOPS ON A DAY, SINCE NOBODY CONFIRMED IT FOR A YEAR (terms §8, *we do not
+ * bill beyond twelve months without your explicit confirmation*; workplan 0189
+ * T21, F30). On the narrow phone, in Dutch. The same question and the same two
+ * answers, with the day and why above them, also where something is still left
+ * to do. It is counted on its person's card, since something does stop. And once
+ * it stopped, one sentence says since when, why, and how one goes on, where a
+ * pause says what a pause means.
+ */
+describe('a migration that stops because nobody confirmed it, on a phone of 320 pixels, in Dutch (0189 T21)', () => {
+  const LIST = 'GET /api/migrations';
+  const ATTENTION = 'GET /api/attention';
+  const PROGRESS = 'GET /api/migrations/progress';
+  const DETAIL = `GET /api/migrations/${MAPPING}`;
+  const KEPT = `POST /api/migrations/${MAPPING}/kept`;
+  const NAME = 'Gmail anna.jansen-van-den-berg@gmail.example naar Soverin';
+
+  it('says the day before it stops, and afterwards why it stands still and how to go on', async () => {
+    const saved = [LIST, ATTENTION, PROGRESS, DETAIL].map((key) => [key, FIXTURES[key]] as const);
+    const mapping = (FIXTURES[LIST] as { mappings: Record<string, unknown>[] }).mappings[0]!;
+    const waiting = (FIXTURES[ATTENTION] as { mappings: Record<string, unknown>[] }).mappings[0]!;
+    const detail = FIXTURES[DETAIL] as { domainStatus: Record<string, unknown>[] } & Record<string, unknown>;
+    const progress = (FIXTURES[PROGRESS] as { mappings: ({ domains: Record<string, unknown>[] } & Record<string, unknown>)[] }).mappings[0]!;
+    const asks = (question: Record<string, unknown> | undefined) => {
+      FIXTURES[ATTENTION] = { mappings: [{ ...waiting, name: NAME, ...(question ? { keepOrFinish: question } : {}) }] };
+    };
+    const stands = (over: Record<string, unknown>, phase: string) => {
+      FIXTURES[LIST] = { mappings: [{ ...mapping, name: NAME, ...over }] };
+      FIXTURES[DETAIL] = { ...detail, name: NAME, ...over, domainStatus: [{ ...detail.domainStatus[0], phase }] };
+      FIXTURES[PROGRESS] = { mappings: [{ ...progress, domains: [{ ...progress.domains[0], phase }] }] };
+    };
+    stands({}, 'active');
+    asks({ why: 'a_year', since: '2027-02-12T12:00:00.000Z', plan: 'small', stopsFrom: '2028-02-01' });
+    FIXTURES[KEPT] = new FromBody(() => {
+      asks(undefined);
+      // Something is left to do in it, so nothing asks again before the next year is over.
+      return { id: MAPPING, kept: true, askedAgainFrom: null };
+    });
+    const [missesBefore, askedBefore] = [apiMisses.length, apiAsked.length];
+    try {
+      // MIGRATIONS: counted for its person, with the day in its line, and the way to the page where it is answered.
+      const l = await open('/mappings', { locale: 'nl', narrow: true });
+      const line = l.page.locator('[data-keep-or-finish-link]');
+      await line.waitFor({ timeout: 15_000 });
+      expect((await line.innerText()).replace(/\s+/g, ' ')).toBe(
+        'U hebt deze migratie voor het laatst bevestigd op 12 februari 2027. Stopt op 1 februari 2028, tenzij u kiest. Houden of afronden?',
+      );
+      const counted = l.page.getByRole('region', { name: 'Anna' }).getByRole('link', { name: 'Wacht op u: 1 →', exact: true });
+      expect(await counted.getAttribute('href')).toBe(`/people/${PERSON}#migrations`);
+      await expectItFitsAPhone(l.page, 'the day in its line on Migrations', NARROW.viewport!.width);
+      await line.getByRole('link', { name: `${NAME}: houden of afronden?`, exact: true }).tap(); // keepOrFinish.of
+      await l.page.waitForURL((u) => u.pathname === `/mappings/${MAPPING}`, { timeout: 10_000 });
+
+      // ITS OWN PAGE, where the mail about one migration leads too.
+      const card = l.page.getByRole('group', { name: `${NAME}: houden of afronden?`, exact: true });
+      await card.waitFor({ timeout: 15_000 });
+      expect((await card.innerText()).replace(/\s+/g, ' ')).toBe(
+        [
+          'Houden of afronden?',
+          'U hebt deze migratie voor het laatst bevestigd op 12 februari 2027. Tot u de migratie afrondt, telt ze mee voor uw pakket, deze maand Klein.',
+          'We rekenen niet langer dan twaalf maanden zonder dat u dat bevestigt. Zonder antwoord wordt er vanaf 1 februari 2028 niets meer gekopieerd, en telt de migratie niet meer mee.',
+          'Houden',
+          'Er verandert niets, en u bevestigt dat de migratie meetelt voor uw pakket.',
+          'Afronden',
+          'Wat gekopieerd is, blijft staan. De app helpt u er stap voor stap bij.',
+        ].join(' '),
+      );
+      await expectItFitsAPhone(l.page, "the day on the migration's page", NARROW.viewport!.width);
+      await card.getByRole('button', { name: 'Houden', exact: true }).press('Enter');
+      const said = l.page.getByText('U houdt deze migratie.', { exact: true }); // keepOrFinish.kept.noDay
+      await said.waitFor({ timeout: 10_000 });
+      await expect.poll(() => said.evaluate((el) => el === document.activeElement), { timeout: 5_000 }).toBe(true);
+      await l.settled();
+      expect(apiAsked.slice(askedBefore).filter((key) => key === KEPT)).toEqual([KEPT]);
+      expectClean(l, 'the question with a day on it');
+      await l.page.close();
+
+      // NOBODY ANSWERED, and the day has come. Its lines say why it stands still, and the link opens the way on.
+      stands({ status: 'paused', stoppedUnconfirmed: '2028-02-01' }, 'ready');
+      const s = await open('/mappings', { locale: 'nl', narrow: true });
+      const stopped = s.page.locator('[data-stopped-unconfirmed]');
+      await stopped.waitFor({ timeout: 15_000 });
+      expect((await stopped.innerText()).replace(/\s+/g, ' ')).toBe(
+        'Gestopt op 1 februari 2028. U hebt deze migratie twaalf maanden niet bevestigd, dus ze telt niet meer mee voor uw pakket. Wat gekopieerd is, blijft staan. Om verder te gaan waar ze gebleven was, kiest u Controleer en start.',
+      );
+      expect(await s.page.locator('[data-paused]').count(), 'a pause keeps its place, and this one gave it back').toBe(0);
+      await expectItFitsAPhone(s.page, 'one that stopped, on Migrations', NARROW.viewport!.width);
+      await s.page.getByRole('link', { name: `${NAME}`, exact: true }).tap();
+      await s.page.waitForURL((u) => u.pathname === `/mappings/${MAPPING}`, { timeout: 10_000 });
+      await stopped.waitFor({ timeout: 15_000 });
+      await expectItFitsAPhone(s.page, 'one that stopped, on its own page', NARROW.viewport!.width);
+      expect(await stopped.getByRole('link', { name: 'Controleer en start', exact: true }).getAttribute('href')).toBe(`/mappings/${MAPPING}/confirm`);
+      expect(apiMisses.slice(missesBefore), 'a page called endpoints with no fixture').toEqual([]);
+      expectClean(s, 'a migration that stopped unconfirmed');
+      await s.page.close();
+    } finally {
+      for (const [key, was] of saved) FIXTURES[key] = was;
+      delete FIXTURES[KEPT];
+    }
+  });
+});
+
+/**
  * A PASSWORD THE MEMBER TYPES (workplan 0189 T4, F8), on a phone, in Dutch. The
  * card for another mail provider asked for *Wachtwoord* and said nothing under
  * it. A normal password came back refused, and nothing said what becomes of

@@ -73,9 +73,11 @@ export type MappingStatus = 'active' | 'paused' | 'cutover' | 'done' | 'continuo
  * `rollback` (ADR-0047) and `cutover` (ADR-0048) are the worker's, through the
  * cutover CLI; the other four are the API's. `grant` is the one nobody pressed:
  * a migration that started by itself when its person's grant landed, their move
- * already running (ADR-0035's amendment; the owner, 2026-10-03).
+ * already running (ADR-0035's amendment; the owner, 2026-10-03). Nor did
+ * anybody press `unconfirmed`: a year went by without a deliberate choice, so
+ * the managed edition's month task stopped it (terms §8; workplan 0189 T21).
  */
-export type MappingStatusVia = 'start' | 'update' | 'finish' | 'rollback' | 'cutover' | 'grant';
+export type MappingStatusVia = 'start' | 'update' | 'finish' | 'rollback' | 'cutover' | 'grant' | 'unconfirmed';
 
 /** The database handle the ledger writes through — a pool's, or a transaction's. */
 type Db = ConstructorParameters<typeof PgLedger>[0];

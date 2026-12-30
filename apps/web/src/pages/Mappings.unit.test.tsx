@@ -739,6 +739,34 @@ describe('Migrations — every migration keeps its controls', () => {
     expect(await screen.findByText('the migration page')).toBeInTheDocument();
   });
 
+  /**
+   * A LINK IN ITS LINES GOES ITS OWN WAY. The whole card opens the migration, so
+   * a link inside it opened its page and then the migration's over it: *how to
+   * make one*, of an export, led to the migration, and so would the way on
+   * from one that stopped unconfirmed (0189 T21).
+   */
+  it.each([
+    ['how an export is made', { sourceType: 'archive', status: 'paused' }, 'how to make one →', 'the guide'],
+    ['the way on from one that stopped', { status: 'paused', stoppedUnconfirmed: '2028-03-01' }, 'Review and start', 'the review page'],
+  ] as const)('leads from a link in its lines to where that link goes: %s', async (_what, over, name, there) => {
+    listMock.mockResolvedValue([sampleMapping({ id: 'm1', name: 'Inbox', ...over })]);
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/mappings']}>
+          <Routes>
+            <Route path="/mappings" element={<Mappings />} />
+            <Route path="/mappings/:id" element={<p>the migration page</p>} />
+            <Route path="/mappings/:id/confirm" element={<p>the review page</p>} />
+            <Route path="/docs/:guide" element={<p>the guide</p>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const links = await screen.findAllByRole('link', { name });
+    fireEvent.click(links[links.length - 1]!);
+    expect(await screen.findByText(/^the (migration page|review page|guide)$/)).toHaveTextContent(there);
+  });
+
   it('opens a migration by a link that says Details, as the person page does, not a bare pencil', async () => {
     listMock.mockResolvedValue([sampleMapping({ id: 'm1', name: 'Inbox' })]);
     renderMappings();

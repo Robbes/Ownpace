@@ -46,6 +46,15 @@
  * *Keep* gives three months, and so does *Keep copying* on the Finish page,
  * which is the same answer to the same question. Months on the calendar.
  *
+ * ## With a day on it
+ *
+ * Terms §8 promise a second thing: no bill beyond twelve months without a
+ * confirmation. That rule is `twelve-months.ts`'s, and what it says stands on
+ * the same card: the question then carries the day the migration stops
+ * (`stopsFrom`), and it stands also where something is left to do (`a_year`).
+ * *Keep* is the answer to both. The month's mail leaves such a migration to the
+ * mails of that day.
+ *
  * NOT A VISIT. The automatic cadence takes a look at the migration's page for
  * somebody checking (`migration_visit`). Here a look is no answer: the page is
  * where the question stands, and opening it must not take it away.
@@ -73,19 +82,19 @@ import {
   SLOT_HOLDING_STATES,
   STATES_A_STOP_RELEASES,
 } from '@openmig/ledger';
-import { copiesOnlyRecent, PASS_RUNNING_STATES, type NothingLeft, type TenantId } from '@openmig/shared';
+import { copiesOnlyRecent, PASS_RUNNING_STATES, type NothingLeft, type TenantId, type WhyAsked } from '@openmig/shared';
 import { holdsAtCeiling } from './data-ceiling.ts';
 import { readBilledNow } from './pace.ts';
 import type { ManagedTier } from './tier-calculator.ts';
+import { MIGRATION_KEPT, oneAnswerAtATime, readStops } from './twelve-months.ts';
+
+export { MIGRATION_KEPT };
 
 /** The first question comes this many days after nothing was left to do. */
 export const ASKED_AFTER_DAYS = 30;
 
 /** An answer *Keep* gives this many months of quiet. */
 export const QUIET_MONTHS_AFTER_KEEP = 3;
-
-/** The audit action *Keep* is recorded under. */
-export const MIGRATION_KEPT = 'migration_kept';
 
 /** The audit action each migration is recorded under once its question went out by mail. */
 export const KEEP_OR_FINISH_ASKED = 'keep_or_finish_asked';
@@ -97,10 +106,12 @@ export interface KeepOrFinish {
   readonly name: string | null;
   /** Whose migration it is, by the name the organisation gave them. */
   readonly person: string | undefined;
-  readonly why: NothingLeft;
+  readonly why: WhyAsked;
   readonly since: Date;
   /** The plan the month bills while this counts for it; null where the month costs nothing. */
   readonly plan: ManagedTier | null;
+  /** The day it stops without an answer, once that was said (`twelve-months.ts`); absent where none was. */
+  readonly stopsFrom?: Date;
 }
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -255,9 +266,29 @@ export async function readKeepOrFinish(
     const { why, since } = nothingLeft(row)!;
     standing.push({ mappingId: row.id, name: row.name, person: row.person ?? undefined, why, since });
   }
-  if (standing.length === 0) return [];
-  const plan = await planThatCounts(db, tenantId, now, stage);
-  return standing.map((one) => ({ ...one, plan }));
+  // The ones that stop on a day that was said: the same card, with that day on it.
+  const stops = await readStops(db, tenantId, now);
+  if (standing.length === 0 && stops.length === 0) return [];
+  const plan = standing.length === 0 ? null : await planThatCounts(db, tenantId, now, stage);
+  const byId = new Map(stops.map((stop) => [stop.mappingId, stop]));
+  const alsoStanding = new Set(standing.map((one) => one.mappingId));
+  return [
+    ...standing.map((one) => {
+      const stop = byId.get(one.mappingId);
+      return stop === undefined ? { ...one, plan } : { ...one, plan: stop.plan, stopsFrom: stop.stopsFrom };
+    }),
+    ...stops
+      .filter((stop) => !alsoStanding.has(stop.mappingId))
+      .map(({ mappingId, name, person, lastChosen, plan: counts, stopsFrom }) => ({
+        mappingId,
+        name,
+        person,
+        why: 'a_year' as const,
+        since: lastChosen,
+        plan: counts,
+        stopsFrom,
+      })),
+  ];
 }
 
 /** What a press on *Keep* came to. */
@@ -265,7 +296,8 @@ export type KeptOutcome =
   | { readonly kind: 'not_found' }
   /** No question stands on it: answered already, or something is left to do. Nothing was written. */
   | { readonly kind: 'nothing_asked'; readonly askedAgainFrom: Date | null }
-  | { readonly kind: 'kept'; readonly askedAgainFrom: Date };
+  /** From when it is asked again; null where something is left to do, and only a year without a choice asks. */
+  | { readonly kind: 'kept'; readonly askedAgainFrom: Date | null };
 
 /**
  * *Keep*: the answer, on the organisation's own audit log under who gave it, and
@@ -278,22 +310,25 @@ export async function keepMigration(
   actor: string,
   now: Date,
 ): Promise<KeptOutcome> {
+  // The stop waits for an answer that is on its way, and an answer for the stop.
+  await db.execute(oneAnswerAtATime(tenantId));
   const [row] = rowsOf<Row>(await db.execute(placesHeldSql(tenantId))).filter((r) => r.id === mappingId);
-  if (row === undefined) {
+  const stops = (await readStops(db, tenantId, now)).some((stop) => stop.mappingId === mappingId);
+  if (row === undefined && !stops) {
     const [there] = rowsOf<{ id: string }>(
       await db.execute(sql`SELECT id FROM mailbox_mapping WHERE tenant_id = ${tenantId} AND id = ${mappingId}`),
     );
     return there === undefined ? { kind: 'not_found' } : { kind: 'nothing_asked', askedAgainFrom: null };
   }
-  const from = asksFrom(row);
-  if (from === null || from.getTime() > now.getTime()) return { kind: 'nothing_asked', askedAgainFrom: from };
+  const from = row === undefined ? null : asksFrom(row);
+  if (!stops && (from === null || from.getTime() > now.getTime())) return { kind: 'nothing_asked', askedAgainFrom: from };
   await new PgLedger(db).recordAuditEvent(tenantId as TenantId, {
     actor,
     action: MIGRATION_KEPT,
     entity: 'mapping',
     detail: { mappingId },
   });
-  return { kind: 'kept', askedAgainFrom: answerAgainFrom(now) };
+  return { kind: 'kept', askedAgainFrom: from === null ? null : answerAgainFrom(now) };
 }
 
 /** When the question last went out by mail to this organisation, for any of its migrations. */

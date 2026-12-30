@@ -21,7 +21,9 @@
  * before it arrived, whose passes stopped with the ending: any of them would
  * hold the news of the mail back for a copy nobody is making, and the ended
  * one did, for good (an outside, read-only check of 2026-12-01, RSK-01 F14).
- * One paused, or ended, after it arrived has still arrived.
+ * One paused, or ended, after it arrived has still arrived. So has one that
+ * gave its place back because nobody confirmed it for a year (`ready` again,
+ * 0189 T21).
  *
  * A MIGRATION IS IN when it has a data type that counts and every one that
  * counts has arrived. One with none, made and never started, is not: nothing
@@ -63,7 +65,7 @@ export interface FirstCopy {
 
 /** Whether a first copy of this data type is still to be waited for, or has arrived. */
 const counts = (d: FirstCopyDataType): boolean =>
-  !d.stopped && d.phase !== 'ready' && !(d.phase === 'done' && !d.completed);
+  !d.stopped && !((d.phase === 'ready' || d.phase === 'done') && !d.completed);
 
 /** Whether a person's migrations have all finished their first copy (0154 T7). */
 export function firstCopyOf(migrations: readonly FirstCopyFacts[]): FirstCopy {

@@ -11,6 +11,12 @@
  * pays. Every read here therefore answers for paths that have no row, and
  * `activate` is what creates one.
  *
+ * A row that says `ready` ran before. The managed edition stops a migration that
+ * nobody confirmed for twelve months (terms §8; workplan 0189 T21), and its
+ * paths give their places back: free and slot-less again, beside everything
+ * they copied, with `first_activated_at` kept and `ended_at` set. A start moves
+ * it as it moves one that never ran, and takes a place again.
+ *
  * ## What holds a slot, and why `paused` does
  *
  * A tier is a CAPACITY — how many paths run at the same time. `active`,

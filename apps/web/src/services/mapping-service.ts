@@ -152,6 +152,12 @@ export const MappingListItemSchema = z.object({
    * Absent for every other, and from a server older than it.
    */
   testMarker: z.string().optional().catch(undefined),
+  /**
+   * The day it stopped because nobody confirmed it for a year, `YYYY-MM-DD`
+   * (terms §8; workplan 0189 T21), until somebody takes it up again. Absent
+   * for every other, and from a server older than it.
+   */
+  stoppedUnconfirmed: z.string().optional().catch(undefined),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -424,6 +430,8 @@ export const MappingSchema = z.object({
    * than it: absent is "not a test", and never an empty marker.
    */
   testMarker: z.string().optional().catch(undefined),
+  /** The day it stopped because nobody confirmed it for a year, as the list says it (0189 T21). */
+  stoppedUnconfirmed: z.string().optional().catch(undefined),
   /**
    * THE LAST 90 DAYS FIRST (workplan 0170 §5.2): whether this migration copies
    * only the last 90 days, and which data types have their last 90 days in or
@@ -1385,12 +1393,13 @@ export const mappingApi = {
    * *Keep* (terms §8; workplan 0189 T21): the one-click answer to the question
    * whether to keep a migration in which nothing is left to do, or finish it.
    * `askedAgainFrom` is the day it is asked again, or null where the server
-   * knows none: something is left to do again, so nobody asks.
+   * knows none: something is left to do in it, so only a year without a choice
+   * asks. `kept` is false where it was answered before this press.
    */
-  keep: async (mappingId: string): Promise<{ askedAgainFrom: string | null }> => {
+  keep: async (mappingId: string): Promise<{ kept: boolean; askedAgainFrom: string | null }> => {
     const response = await apiClient.post(`/migrations/${mappingId}/kept`);
-    const from = (response.data as { askedAgainFrom?: unknown } | undefined)?.askedAgainFrom;
-    return { askedAgainFrom: typeof from === 'string' ? from : null };
+    const { kept, askedAgainFrom: from } = (response.data ?? {}) as { kept?: unknown; askedAgainFrom?: unknown };
+    return { kept: kept === true, askedAgainFrom: typeof from === 'string' ? from : null };
   },
 
   /**

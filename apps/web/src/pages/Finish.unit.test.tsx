@@ -778,6 +778,22 @@ describe('the per-mapping mode (workplan 0019 T5)', () => {
     expect(screen.queryByText(/^Never started|^Paused, so/)).not.toBeInTheDocument();
   });
 
+  // Terms §8, no bill beyond twelve months without a confirmation (0189 T21): its mail opens this page.
+  it('says that the copying stopped because nobody confirmed it for a year, and how to take it up again here', async () => {
+    fetchFailures.mockResolvedValue({ 'acme-mail': { ...emptyQueue['acme-mail'], migrationStatus: 'done' } });
+    fetchMappingDataTypes.mockResolvedValue({
+      domains: [],
+      endings: [{ domain: 'email', phase: 'done', stopped: false, offers: ['keep'] }],
+      stoppedUnconfirmed: '2028-03-01',
+    });
+    renderPerMapping();
+    const said = await screen.findByText(/^Stopped on March 1, 2028\./);
+    expect(said).toHaveTextContent(
+      'You did not confirm this migration for twelve months, so it no longer counts for your plan. What was copied stays. To go on copying, choose Keep copying below.',
+    );
+    expect(within(said).queryByRole('link')).toBeNull();
+  });
+
   it('offers each data type’s ending from this migration’s own payload', async () => {
     fetchMappingDataTypes.mockResolvedValue({
       domains: [],

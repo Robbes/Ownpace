@@ -26,6 +26,15 @@
  * these stops before the list is read, so nothing about any organisation is
  * read or written then. docs/ending-the-alpha.md is the switch.
  *
+ * WHAT NOBODY CONFIRMED FOR A YEAR STOPS HERE, BEFORE THE MONTH IS COUNTED
+ * (terms §8; workplan 0189 T21): *"We do not bill beyond twelve months without
+ * your explicit confirmation."* Asked an hour ahead, so the month's last run
+ * gives back the places before the next month's highest count is taken, and the
+ * first run of a month does it where that one was missed. The rule is
+ * `twelve-months.ts`'s, and the mails are the morning job's. Where the stop
+ * fails, that organisation's month waits for the next hour: an invoice for a
+ * month nobody confirmed is the one thing this must not make.
+ *
  * WHY IT CROSSES ORGANISATIONS, AND WHAT IT READS OF EACH (as workplan 0138 T2
  * split the digest). One question spans organisations: which ones are active.
  * `activeOrganisations` (task-pools.ts) answers it with ids, and nothing more.
@@ -33,7 +42,9 @@
  * the tenant pool, `app_user`, under row security (`openTaskPools`): its
  * language, the paths it holds (the true-up writes its month's peak), what its
  * month bills (its peak, the data counted, its yeses and picks), the prices it
- * agreed to, its month's invoices, and the draft this run makes. A closed or
+ * agreed to, its month's invoices, and the draft this run makes; before that,
+ * the migrations whose day was said, the choices behind them, and their stop. A
+ * closed or
  * suspended organisation is not on the list, so nothing is invoiced after a
  * close (decision 13); a move up in the hour before a close is the one step
  * that can go uninvoiced, in the customer's favour.
@@ -74,6 +85,7 @@ import {
   creditNoticeEvent,
   monthOf,
   openTheMonth,
+  stopWhatNobodyConfirmed,
   whomToTell,
   whyNobodyIsInvoiced,
   type CreditNotice,
@@ -97,6 +109,16 @@ export async function monthOfOrganisation(pool: Pool, organisation: string, now:
     const locale = readTenantNotificationPrefs(row?.settings).locale;
     return openTheMonth(db, organisation as TenantId, now, locale);
   });
+}
+
+/**
+ * One organisation's migrations that nobody confirmed for a year, stopped once
+ * their day has come, in its own scope. The ids of those it stopped. Exported
+ * so the tests run it on a database of their own.
+ */
+export async function stopOfOrganisation(pool: Pool, organisation: string, now: Date): Promise<readonly string[]> {
+  const stopped = await withTenant(pool, organisation, (db) => stopWhatNobodyConfirmed(db, organisation, now));
+  return stopped.map((one) => one.mappingId);
 }
 
 /** What one organisation's notice came to, for the run's summary. */
@@ -191,9 +213,16 @@ export const managedMonthInvoicesRun = leavesAReference(
       nothing_to_add: 0,
       failed: 0,
     };
+    let stopped = 0;
     for (const organisation of organisations) {
       try {
-        // Each organisation as itself, on the tenant pool.
+        // Each organisation as itself, on the tenant pool. What nobody
+        // confirmed stops first, so that the month does not count it.
+        const unconfirmed = await stopOfOrganisation(pools.tenant, organisation, now);
+        stopped += unconfirmed.length;
+        if (unconfirmed.length > 0) {
+          log.info(`[month-invoices] organisation ${organisation}: not confirmed for a year, so stopped: ${unconfirmed.join(', ')}.`);
+        }
         const outcome = await monthOfOrganisation(pools.tenant, organisation, now);
         counts[outcome.kind]++;
         if (outcome.kind === 'made') {
@@ -233,7 +262,7 @@ export const managedMonthInvoicesRun = leavesAReference(
       }
     }
 
-    const result = { invoicing: true, month: monthOf(now), tenants: organisations.length, ...counts, notices };
+    const result = { invoicing: true, month: monthOf(now), tenants: organisations.length, stopped, ...counts, notices };
     log.info('[month-invoices]', result);
     return result;
   },
