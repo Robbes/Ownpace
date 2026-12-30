@@ -25,6 +25,13 @@
  *  - a deploy that did not take is not checked, and an `after` that stops is
  *    asked once more;
  *  - outside tmux it does not begin.
+ *
+ * WHAT THE CHECK SAYS IS IN THE CHECK'S OWN FORM. This script reads its lines, to
+ * tell a hold that is not ready from anything else and a deploy with no way back
+ * from one that has it. So the lines here are printed by `deploy-check.sh`'s own
+ * functions, taken from it, and the words of its hold and of its dry run are
+ * held to its source: a check that said them another way would leave this one
+ * waiting for nothing, or beginning what it should ask about.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -38,17 +45,37 @@ const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'deploy', 'co
 const source = readFileSync(SCRIPT, 'utf8');
 const TAG = 'v0.2.0-alpha.99';
 
-const ALL_OK = 'ALL OK (22 checks)';
-const REVERSIBLE = 'ok   dry run: passes; a deploy now would be reversible';
-const ONE_WAY = 'ok   dry run: passes; a deploy now would be one-way';
-const NO_HOLD = ['STOP hold: none open: start it in the app', 'STOP dry run: refused: no hold is open', 'STOP: 2 of 22 checks failed'].join('\n');
-const YOUNG = (minutes: number) =>
-  [
-    'ok   runner: off',
-    `STOP hold: on for ${minutes} min; the deploy waits until 5`,
-    `STOP dry run: refused: the hold began ${minutes} minute(s) ago`,
-    'STOP: 2 of 22 checks failed',
+/** The check whose lines it reads, and the functions that print them, as they stand there. */
+const theCheck = readFileSync(join(dirname(SCRIPT), 'deploy-check.sh'), 'utf8');
+function printed(name: string): string {
+  const block = new RegExp(`^${name}\\(\\) \\{[\\s\\S]*?^\\}$`, 'm').exec(theCheck);
+  if (!block) throw new Error(`deploy-check.sh no longer defines ${name}()`);
+  return block[0];
+}
+const PRINTS = [/^MAX_LINE=.*$/m.exec(theCheck)![0], 'CHECKS=0; FAILS=0; VERBOSE=""; DETAIL=""; ERR_FILE=/dev/null', ...['emit', 'pass', 'fail', 'check', 'finish'].map(printed)].join('\n');
+
+type Line = readonly ['ok' | 'stop', name: string, what: string];
+/** What the check prints for these checks and what each found, and its exit. */
+function checked(...lines: readonly Line[]): Says {
+  const program = [
+    PRINTS,
+    ...lines.map(([verdict, , what], i) => `c${i}() { ${verdict === 'ok' ? 'pass' : 'fail'} ${JSON.stringify(what)}; }`),
+    ...lines.map(([, name], i) => `check ${JSON.stringify(name)} c${i}`),
+    'finish',
   ].join('\n');
+  const r = spawnSync('bash', ['-c', program], { encoding: 'utf8' });
+  if (r.stderr) throw new Error(r.stderr);
+  return { out: r.stdout.trimEnd(), exit: r.status ?? -1 };
+}
+const DRY_RUN = (what: string): Says => checked(['ok', 'runner', 'off'], ['ok', 'dry run', what]);
+const REVERSIBLE = DRY_RUN('passes; a deploy now would be reversible');
+const NO_HOLD = checked(['stop', 'hold', 'none open: start it in the app'], ['stop', 'dry run', 'refused: no hold is open']);
+const YOUNG = (minutes: number, ...before: readonly Line[]) =>
+  checked(
+    ...before,
+    ['stop', 'hold', `on for ${minutes} min; the deploy waits until 5`],
+    ['stop', 'dry run', `refused: the hold began ${minutes} minute(s) ago`],
+  );
 
 /** What a stand-in says, and its exit. A list is said in turn, its last one again and again. */
 interface Says {
@@ -67,10 +94,10 @@ interface World {
 }
 
 const FINE: Required<Pick<World, 'before' | 'visits' | 'deploy' | 'after'>> = {
-  before: [{ out: `${REVERSIBLE}\n${ALL_OK}` }],
+  before: [REVERSIBLE],
   visits: { out: '[site-visits] counted' },
   deploy: { out: `[deploy-live] ${TAG} took` },
-  after: [{ out: 'ALL OK (21 checks)' }],
+  after: [checked(['ok', 'visits', 'counted since the deploy'])],
 };
 
 let origin: string;
@@ -175,10 +202,10 @@ describe('a deploy in one command', () => {
   it('waits a minute at a time for a hold that is not on yet, too young, or not drained, and says each once', () => {
     const { exit, out, calls } = deployDay({
       before: [
-        { out: NO_HOLD, exit: 1 },
-        { out: NO_HOLD, exit: 1 },
-        { out: YOUNG(1), exit: 1 },
-        { out: 'STOP hold: on for 6 min, 1 pass(es) still in flight: wait\nSTOP dry run: refused: a pass runs\nSTOP: 2 of 22 checks failed', exit: 1 },
+        NO_HOLD,
+        NO_HOLD,
+        YOUNG(1),
+        checked(['stop', 'hold', 'on for 6 min, 1 pass(es) still in flight: wait'], ['stop', 'dry run', 'refused: a pass runs']),
         ...FINE.before,
       ],
     });
@@ -193,13 +220,17 @@ describe('a deploy in one command', () => {
   });
 
   it.each<[string, World, string]>([
-    ['the runner is on', { before: [{ out: 'STOP runner: a CI runner is on\nSTOP: 1 of 22 checks failed', exit: 1 }] }, 'STOP runner: a CI runner is on'],
+    ['the runner is on', { before: [checked(['stop', 'runner', 'a CI runner is on'])] }, 'STOP runner: a CI runner is on'],
     [
       'the runner is on and the hold is young',
-      { before: [{ out: `STOP runner: a CI runner is on\n${YOUNG(2)}`, exit: 1 }] },
+      { before: [YOUNG(2, ['stop', 'runner', 'a CI runner is on'])] },
       'STOP runner: a CI runner is on',
     ],
-    ['the hold is fine and the dry run is not', { before: [{ out: 'ok   hold: on for 9 min\nSTOP dry run: refused: the disk is full', exit: 1 }] }, 'the disk is full'],
+    [
+      'the hold is fine and the dry run is not',
+      { before: [checked(['ok', 'hold', 'on for 9 min, nothing in flight'], ['stop', 'dry run', 'refused: the disk is full'])] },
+      'the disk is full',
+    ],
     ['the check cannot run at all', { before: [{ out: 'deploy-check: no .env here', exit: 2 }] }, 'the check before said STOP'],
     ['the visits cannot be counted', { visits: { out: 'GoAccess is not here', exit: 1 } }, 'the visits could not be counted'],
   ])('moves nothing when %s, and says so', (_what, world, said) => {
@@ -211,15 +242,21 @@ describe('a deploy in one command', () => {
   });
 
   it('gives up on a hold that is not ready after thirty tries, with nothing moved', () => {
-    const { exit, out, calls } = deployDay({ before: [{ out: NO_HOLD, exit: 1 }] });
+    const { exit, out, calls } = deployDay({ before: [NO_HOLD] });
     expect(exit).toBe(1);
     expect(calls.filter((c) => c === 'sleep 60')).toHaveLength(30);
     expect(out).toContain('The hold was not ready in 30 tries, a minute apart.');
     expect(calls).not.toContain(`deploy ${TAG}`);
   });
 
-  it('does not begin a deploy with no way back unless the command says so', () => {
-    const oneWay = { before: [{ out: `${ONE_WAY}\n${ALL_OK}` }] };
+  // Each way the check has of saying it.
+  it.each([
+    'passes; a deploy now would be one-way',
+    'passes, one-way; it would build 2 image(s) first',
+    'passes, one-way; it would build 1 image(s) first; way back: the kept copy',
+    'passes; one-way, and its way back is the copy it keeps (11 h old)',
+  ])('does not begin a deploy with no way back unless the command says so: %s', (what) => {
+    const oneWay = { before: [DRY_RUN(what)] };
     const without = deployDay(oneWay);
     expect(without.exit).toBe(1);
     expect(without.out).toContain('this deploy is one-way');
@@ -242,13 +279,13 @@ describe('a deploy in one command', () => {
   });
 
   it('asks the check after once more, five minutes later, when it stopped', () => {
-    const { exit, out, calls } = deployDay({ after: [{ out: 'STOP visits: no count since the deploy', exit: 1 }, ...FINE.after] });
+    const { exit, out, calls } = deployDay({ after: [checked(['stop', 'visits', 'no count since the deploy']), ...FINE.after] });
     expect(calls, out).toEqual([...WHOLE, 'sleep 300', `after ${TAG}`]);
     expect(exit).toBe(0);
   });
 
   it('says that live runs the tag when the check after stops twice, and does not say that it is done', () => {
-    const { exit, out } = deployDay({ after: [{ out: 'STOP api and worker: not healthy', exit: 1 }] });
+    const { exit, out } = deployDay({ after: [checked(['stop', 'api and worker', 'not healthy'])] });
     expect(exit).toBe(4);
     expect(out).toContain(`STOPPED: live runs ${TAG}`);
     expect(out).not.toContain('DONE');
@@ -265,6 +302,19 @@ describe('a deploy in one command', () => {
     expect(gone.exit).toBe(1);
     expect(gone.out).toContain('there is no v0.2.0-alpha.100 here');
     expect(gone.calls).toEqual([]);
+  });
+
+  it('knows the words of the check it waits on, as that check has them', () => {
+    // Its hold, and why it is not ready.
+    expect(theCheck).toContain("  check hold check_hold\n");
+    expect(theCheck).toContain('fail "none open: start it in the app"');
+    expect(theCheck).toContain('fail "on for $((age / 60)) min; the deploy waits until ${QUIET_MINUTES}"');
+    // Its dry run: every pass of it names the verdict, and nothing else says whether there is a way back.
+    const dryRun = printed('check_dry_run');
+    expect(theCheck).toContain("  check 'dry run' check_dry_run\n");
+    const passes = dryRun.split('\n').filter((l) => /\bpass "/.test(l)).map((l) => l.slice(l.indexOf('pass "')));
+    expect(passes).toHaveLength(4);
+    for (const l of passes) expect(l).toMatch(/one-way|\$\{verdict\}/);
   });
 
   it('is never handed the runner, the hold or a password: those stay with whoever deploys', () => {
