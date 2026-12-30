@@ -56,6 +56,10 @@
  * a month. So this is the one line on which the screen says more than the
  * summary, and a migration is listed for it alone.
  *
+ * Once the morning said on which day a migration stops because nobody
+ * confirmed it for a year, the question carries that day (`stopsFrom`), and
+ * then it is one of the things *Needs you* counts.
+ *
  * ## A read that failed is not a zero
  *
  * Every queue is read under `guarded`, and a failure becomes a BLIND SPOT
@@ -336,7 +340,12 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
         new Map(
           (await readKeepOrFinish(db, tenantId, new Date())).map((one) => [
             one.mappingId,
-            { why: one.why, since: one.since.toISOString(), ...(one.plan === null ? {} : { plan: one.plan.id }) },
+            {
+              why: one.why,
+              since: one.since.toISOString(),
+              ...(one.plan === null ? {} : { plan: one.plan.id }),
+              ...(one.stopsFrom === undefined ? {} : { stopsFrom: one.stopsFrom.toISOString().slice(0, 10) }),
+            },
           ]),
         );
 

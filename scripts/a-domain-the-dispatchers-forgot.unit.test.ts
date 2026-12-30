@@ -82,7 +82,7 @@ const DISPATCHERS = [
   {
     what: 'the managed worker (run-delta-sync)',
     path: 'apps/worker/src/jobs/run-delta-sync.ts',
-    from: 'for (const domain of domains) {',
+    from: 'for (const domain of turnsOf(domains, startsOver)) {',
     // The status row keeps the pass's measurements since 2026-09-28
     // (`a-pass-that-kept-no-clock`): the same call, one argument longer. Since
     // 2026-12-23 a 90-day migration's window has a mark of its own beside it.

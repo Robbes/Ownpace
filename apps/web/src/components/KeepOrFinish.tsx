@@ -23,23 +23,28 @@
  * question, and it says the answer until the page is left, or shows another
  * migration: an answer belongs to the one it was given for.
  *
+ * WITH A DAY ON IT (terms §8, the second commitment): nobody confirmed it for a
+ * year, so without an answer it stops on that day. The card is amber then, says
+ * the day and why, and stands also where something is still left to do.
+ *
  * Hosted only, and no page has to ask: an appliance's list carries no question.
  */
 import React from 'react';
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
-import type { KeepOrFinishQuestion, NothingLeft } from '@openmig/shared';
+import type { KeepOrFinishQuestion, WhyAsked } from '@openmig/shared';
 import { mappingApi } from '../services/mapping-service.ts';
 import { serverMessage } from '../services/api.ts';
 import { tierName } from '../i18n/tier-name.ts';
 import { useFormatters, useT, type StringKey } from '../i18n/index.tsx';
 
-const WHY: Readonly<Record<NothingLeft, StringKey>> = {
+const WHY: Readonly<Record<WhyAsked, StringKey>> = {
   copied: 'keepOrFinish.why.copied',
   recent_copied: 'keepOrFinish.why.recent_copied',
   kept_copying: 'keepOrFinish.why.kept_copying',
   paused: 'keepOrFinish.why.paused',
+  a_year: 'keepOrFinish.why.a_year',
 };
 
 /**
@@ -47,12 +52,21 @@ const WHY: Readonly<Record<NothingLeft, StringKey>> = {
  * runs again, and one of the last 90 days until everything is copied (0170 D8).
  * So the card says what comes first, and nobody presses to be sent back.
  */
-const FINISH: Readonly<Record<NothingLeft, StringKey>> = {
+const FINISH: Readonly<Record<WhyAsked, StringKey>> = {
   copied: 'keepOrFinish.finish.does',
   kept_copying: 'keepOrFinish.finish.does',
   recent_copied: 'keepOrFinish.finish.does.recent_copied',
   paused: 'keepOrFinish.finish.does.paused',
+  a_year: 'keepOrFinish.finish.does.a_year',
 };
+
+/** What *Keep* does: where something is left to do, nothing asks again before the next year is over. */
+const keepDoes = (question: KeepOrFinishQuestion): StringKey =>
+  question.plan === undefined
+    ? 'keepOrFinish.keep.does'
+    : question.why === 'a_year'
+      ? 'keepOrFinish.keep.confirmsOnly'
+      : 'keepOrFinish.keep.confirms';
 
 /** Why nothing is left to do, since when, in the reader's language. */
 export function useWhyNothingIsLeft(): (question: KeepOrFinishQuestion) => string {
@@ -80,7 +94,7 @@ export const KeepOrFinish: React.FC<Asked> = (asked) => <Card key={asked.mapping
 
 const Card: React.FC<Asked> = ({ mappingId, name, question, onKept, className }) => {
   const t = useT();
-  const { dayOf } = useFormatters();
+  const { day, dayOf } = useFormatters();
   const why = useWhyNothingIsLeft();
   const queryClient = useQueryClient();
   const uid = React.useId();
@@ -88,7 +102,7 @@ const Card: React.FC<Asked> = ({ mappingId, name, question, onKept, className })
     | { readonly state: 'asked' }
     | { readonly state: 'pending' }
     | { readonly state: 'failed'; readonly message: string }
-    | { readonly state: 'kept'; readonly askedAgainFrom: string | null }
+    | { readonly state: 'kept'; readonly here: boolean; readonly askedAgainFrom: string | null }
   >({ state: 'asked' });
   /** One press at a time, also between two renders. */
   const working = React.useRef(false);
@@ -103,9 +117,9 @@ const Card: React.FC<Asked> = ({ mappingId, name, question, onKept, className })
     working.current = true;
     setSaid({ state: 'pending' });
     try {
-      const { askedAgainFrom } = await mappingApi.keep(mappingId);
+      const { kept: here, askedAgainFrom } = await mappingApi.keep(mappingId);
       onKept?.(mappingId);
-      setSaid({ state: 'kept', askedAgainFrom });
+      setSaid({ state: 'kept', here, askedAgainFrom });
       // Every page that draws the question reads this one list, the menu too.
       await queryClient.invalidateQueries({ queryKey: ['attention'] });
     } catch (err) {
@@ -130,7 +144,7 @@ const Card: React.FC<Asked> = ({ mappingId, name, question, onKept, className })
           .join(' ')}
       >
         {said.askedAgainFrom === null
-          ? t('keepOrFinish.kept.already')
+          ? t(said.here ? 'keepOrFinish.kept.noDay' : 'keepOrFinish.kept.already')
           : t('keepOrFinish.kept', { date: dayOf(said.askedAgainFrom) })}
       </p>
     );
@@ -140,12 +154,19 @@ const Card: React.FC<Asked> = ({ mappingId, name, question, onKept, className })
   const pending = said.state === 'pending';
   const ids = { keeps: `${uid}-keeps`, finishes: `${uid}-finishes` };
   const button = 'inline-flex items-center justify-center gap-1 px-3 py-1.5 text-sm font-medium rounded border sm:w-28';
+  const { stopsFrom } = question;
   return (
     <div
       role="group"
       aria-label={t('keepOrFinish.of', { name })}
       data-keep-or-finish={question.why}
-      className={['rounded-lg border border-blue-100 bg-blue-50 p-3 text-sm text-gray-800', className].filter(Boolean).join(' ')}
+      className={[
+        'rounded-lg border p-3 text-sm text-gray-800',
+        stopsFrom === undefined ? 'border-blue-100 bg-blue-50' : 'border-amber-200 bg-amber-50',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
     >
       <p className="font-medium text-gray-900">{t('keepOrFinish.title')}</p>
       <p className="mt-1">
@@ -154,6 +175,7 @@ const Card: React.FC<Asked> = ({ mappingId, name, question, onKept, className })
           ? t('keepOrFinish.free')
           : t('keepOrFinish.counts', { plan: tierName(t, { id: question.plan, name: question.plan }) })}
       </p>
+      {stopsFrom !== undefined && <p className="mt-1 font-medium">{t('keepOrFinish.stops', { date: day(stopsFrom) })}</p>}
       {/* Each answer with what it does beside it, and under it on a phone. */}
       <div className="mt-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
         <button
@@ -167,7 +189,7 @@ const Card: React.FC<Asked> = ({ mappingId, name, question, onKept, className })
           {pending && <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />}
           {t('keepOrFinish.keep')}
         </button>
-        <p id={ids.keeps}>{t(question.plan === undefined ? 'keepOrFinish.keep.does' : 'keepOrFinish.keep.confirms')}</p>
+        <p id={ids.keeps}>{t(keepDoes(question))}</p>
       </div>
       <div className="mt-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
         <Link
@@ -199,11 +221,15 @@ export const KeepOrFinishLink: React.FC<{
   className?: string;
 }> = ({ mappingId, name, question, className }) => {
   const t = useT();
+  const { day } = useFormatters();
   const why = useWhyNothingIsLeft();
   if (question === undefined) return null;
   return (
     <p data-keep-or-finish-link className={['text-sm text-gray-700', className].filter(Boolean).join(' ')}>
       {why(question)}{' '}
+      {question.stopsFrom !== undefined && (
+        <span className="font-medium text-amber-800">{t('keepOrFinish.stops.short', { date: day(question.stopsFrom) })} </span>
+      )}
       <Link
         to={`/mappings/${encodeURIComponent(mappingId)}`}
         aria-label={t('keepOrFinish.of', { name })}

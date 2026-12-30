@@ -104,3 +104,22 @@ export * from './mail-language.ts';
 export * from './whom-to-tell.ts';
 // Keep it, or finish it? The question of terms §8 on a migration with nothing left to do (workplan 0189 T21).
 export * from './keep-or-finish.ts';
+// No bill beyond twelve months without a confirmation: the rule, what was said of it, and the stop (terms §8; 0189 T21).
+export {
+  announceStops,
+  CONFIRMATION_DUE,
+  CONFIRMATION_MAILED,
+  isConfirmed,
+  LAST_MAIL_DAYS_BEFORE,
+  LEAST_DAYS_OF_NOTICE,
+  MIGRATION_UNCONFIRMED,
+  MONTHS_A_CHOICE_STANDS,
+  readStopped,
+  readStops,
+  recordStopsMailed,
+  stopWhatNobodyConfirmed,
+  type ChoicesMade,
+  type Stop,
+  type StopMail,
+  type Stopped,
+} from './twelve-months.ts';

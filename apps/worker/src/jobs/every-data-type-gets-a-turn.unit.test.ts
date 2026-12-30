@@ -45,7 +45,7 @@ const TASK = (() => {
 
 /** The loop over the data types, from its head to the end of the task. */
 const LOOP = (() => {
-  const head = TASK.indexOf('for (const domain of domains) {');
+  const head = TASK.indexOf('for (const domain of turnsOf(domains, startsOver)) {');
   expect(head, 'the loop over the data types is no longer recognisable').toBeGreaterThan(-1);
   return TASK.slice(head);
 })();

@@ -29,7 +29,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'run-delta-sync.ts'), 'utf8');
-const loop = src.slice(src.indexOf('for (const domain of domains) {'));
+const loop = src.slice(src.indexOf('for (const domain of turnsOf(domains, startsOver)) {'));
 
 describe('where a pass spent its time, on managed', () => {
   it('rides into run.stats beside domainSeconds', () => {

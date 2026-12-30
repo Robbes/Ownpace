@@ -74,6 +74,7 @@ import { VERDICT_KEY } from '../i18n/verdict-words.ts';
 import { Hint } from '../components/Hint.tsx';
 import MappingHubLink from '../components/MappingHubLink.tsx';
 import StateChip from '../components/StateChip.tsx';
+import { StoppedUnconfirmed } from '../components/StoppedUnconfirmed.tsx';
 import PermissionsHandover from '../components/finish/PermissionsHandover.tsx';
 import CompletionReportDownload from '../components/CompletionReportDownload.tsx';
 import EachDataTypeEnds, { type CheckSaid } from '../components/finish/EachDataTypeEnds.tsx';
@@ -180,6 +181,8 @@ interface FinishRow {
    * they could not be read, since *not known* is not *never*.
    */
   readonly neverStarted: boolean | undefined;
+  /** The day it stopped because nobody confirmed it for a year (terms §8; 0189 T21), or undefined. */
+  readonly stoppedUnconfirmed?: string | undefined;
 }
 
 const stoppedIn = (domains: readonly DomainStatusReport[] | undefined) =>
@@ -303,6 +306,7 @@ const Finish: React.FC = () => {
           endings: mappingDomains.data?.endings,
           window: mappingDomains.data?.window,
           neverStarted: mappingDomains.isPending ? undefined : nothingRan(mappingDomains.data?.domains),
+          stoppedUnconfirmed: mappingDomains.data?.stoppedUnconfirmed,
         },
       ];
     }
@@ -455,6 +459,13 @@ const Finish: React.FC = () => {
                 {t(m.lifecycle === 'paused' && m.neverStarted ? 'finish.note.neverStarted' : LIFECYCLE_NOTE_KEY[m.lifecycle])}
               </p>
             )}
+            <StoppedUnconfirmed
+              className="mt-2 text-sm text-gray-700"
+              mappingId={id}
+              stoppedFrom={m.stoppedUnconfirmed}
+              afterTheSwitch={m.lifecycle === 'done'}
+              onTheFinishPage
+            />
 
             {/* The take-away documents survive the finish (0038 T2): the
                 handover names the post-cutover Monday morning as its purpose,

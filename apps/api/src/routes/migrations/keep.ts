@@ -12,8 +12,9 @@
  * somebody else answered, writes nothing and gets the same day.
  *
  * AN OWNER'S OR AN ADMIN'S, as an order is: where the month costs something the
- * answer also confirms that the migration counts for the plan (terms §8, the
- * second commitment). They are the two roles there are (managed 0078).
+ * answer also confirms that the migration counts for the plan, for twelve
+ * months (terms §8, the second commitment). They are the two roles there are
+ * (managed 0078).
  */
 
 import type { Response } from 'express';

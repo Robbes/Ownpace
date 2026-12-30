@@ -47,6 +47,14 @@ describe('a person’s first copy', () => {
     expect(first).toEqual({ complete: true, domains: ['email'] });
   });
 
+  it('still counts one that arrived and gave its place back: what was copied is there', () => {
+    // It stopped because nobody confirmed it for a year (terms §8; workplan 0189 T21).
+    expect(firstCopyOf([{ dataTypes: [dt('email', { phase: 'ready' }), dt('file', { phase: 'ready', completed: false })] }])).toEqual({
+      complete: true,
+      domains: ['email'],
+    });
+  });
+
   it('leaves out a data type ended before it arrived, as it does a stopped one', () => {
     // An outside, read-only check of 2026-12-01 (RSK-01 F14). Ending a data
     // type (`done`) stops its passes, so one ended before a pass over it

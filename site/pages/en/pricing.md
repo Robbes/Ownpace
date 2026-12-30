@@ -70,7 +70,8 @@ top-up: past its 150 GB, it is Small.
 
 **We do not take money from inattention.** If a migration is running with nothing left to
 do, we ask you — in one click — whether to keep it or finish it. And we never bill past
-twelve months without you saying so again.
+twelve months without you saying so again. If you do not answer, the copying stops, and what
+was copied stays.
 
 **Cancel whenever.** No minimum term, no notice period, no cancellation fee.
 

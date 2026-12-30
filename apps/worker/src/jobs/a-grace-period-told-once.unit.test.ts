@@ -253,6 +253,9 @@ describe('a grace period that ends, told once and in time (0189 T22)', () => {
       grace: { none: 1, held: 0, sent: 1, no_channel: 0, no_recipients: 0, failed: 1 },
       // The morning's third question (`a-question-asked-every-month.unit.test.ts`): nothing is left to do in nobody's.
       keep: { none: 2, asked_lately: 0, held: 0, sent: 0, no_channel: 0, no_recipients: 0, failed: 1 },
+      // Nobody is invoiced during the Alpha, so nothing is said of a year nobody confirmed (`a-year-nobody-confirmed`).
+      stops: { none: 0, sent: 0, no_channel: 0, no_recipients: 0, failed: 0 },
+      stopped: { none: 0, sent: 0, no_channel: 0, no_recipients: 0, failed: 0 },
     });
     expect(sent).toHaveLength(1);
     // Said by the organisation's id, once for each question that went unanswered.

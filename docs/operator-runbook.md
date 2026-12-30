@@ -479,10 +479,19 @@ which `managed.yml` hands the API and the worker:
   was asked and answered is on the organisation's audit log (`keep_or_finish_asked`,
   `migration_kept`). A migration in that mail that also steps down to once a day the same morning
   is not named in the other one.
+  **While invoices are made it also says which migrations stop because nobody confirmed them for
+  twelve months** (terms §8; workplan 0189 T21). In the last month a deliberate choice stands for,
+  it puts the day on the organisation's audit log (`confirmation_due`): the first of the next
+  month. That morning it mails the active owners and admins, once more in the last week, and once
+  when the migration stopped (`confirmation_mailed`). A deliberate choice is starting the migration,
+  *Keep*, *Keep copying*, ordering a plan, or a year paid ahead, for that year's twelve months. It
+  takes the day away. The stop itself is `managed-month-invoices`, below. Never on Free, and
+  nothing of it while nobody is invoiced.
   The run logs `{ tenants, free_pace, none, in_the_question, sent, no_channel, no_recipients,
-  failed, grace, keep }`. `grace` counts `{ none, held, sent, no_channel, no_recipients, failed }`,
-  and `keep` the same with `asked_lately` beside them. One that was not told, or not asked, is a
-  warning naming the organisation.
+  failed, grace, keep, stops, stopped }`. `grace` counts `{ none, held, sent, no_channel,
+  no_recipients, failed }`, `keep` the same with `asked_lately` beside them, and `stops` (the mails
+  before it) and `stopped` (the one after it) the same without `held`. One that was not told, or
+  not asked, is a warning naming the organisation.
 - **`managed-month-invoices`** — a scheduled task, hourly at **:23**.
   It keeps each active organisation's month invoiced in advance. On a month's first day it
   makes a draft for the tier the month starts on, and after a move up a draft for the
@@ -491,8 +500,16 @@ which `managed.yml` hands the API and the worker:
   credit, and only what the credit does not cover is invoiced. While
   `OWNPACE_BILLING_FROM` is empty, during the alpha, and before that month, the run says
   `nobody is invoiced` and reads nothing about any organisation. Otherwise it logs
-  `{ invoicing, month, tenants, made, drawn, made_elsewhere, in_step, free, nothing_to_add,
-  failed, notices }`, and one line per draft it made or month it drew.
+  `{ invoicing, month, tenants, stopped, made, drawn, made_elsewhere, in_step, free,
+  nothing_to_add, failed, notices }`, and one line per draft it made or month it drew.
+  **Before it counts, it stops each migration whose day has come** (terms §8; `stopped`): the one
+  above said it, and nobody chose since. It asks an hour ahead, so a month's last run (23:23 UTC)
+  does it and the next month never counts it. The migration is paused and gives its places back;
+  one kept copying after its switch has ended instead. What was copied stays, and *Review and
+  start* goes on where it was. The log names the organisation and the migrations, and the audit
+  log has `migration_unconfirmed`. Where the stop fails, that organisation's month is not invoiced
+  that hour. To undo one a customer calls about, let them press *Review and start*: that is their
+  confirmation too.
   **Its one e-mail:** when a year's credit will not pay all of next month, it tells the
   organisation's **active owners and admins**, in its language, once per year bought: what is
   left, what next month costs, and that another year can be bought.

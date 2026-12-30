@@ -65,6 +65,10 @@ describe('a stage for every state', () => {
 describe("0154 T1 (a)'s table", () => {
   it.each([
     ['a path that has not started', facts({ phase: 'ready' }), 'not_started'],
+    // Stopped because nobody confirmed it for a year (terms §8; 0189 T21): its place
+    // is given back, and it stands still beside everything it copied.
+    ['a path that gave its place back after it ran', facts({ phase: 'ready', domainState: 'completed', completedOnce: true }), 'paused'],
+    ['the same, half way its first copy', facts({ phase: 'ready', domainState: 'in_progress' }), 'paused'],
     ['paused, never run', facts({ phase: 'paused' }), 'not_started'],
     ['paused, waiting its turn', facts({ phase: 'paused', domainState: 'pending' }), 'not_started'],
     ['paused after a pass began', facts({ phase: 'paused', domainState: 'in_progress' }), 'paused'],

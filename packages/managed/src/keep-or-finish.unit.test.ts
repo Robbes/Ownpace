@@ -334,3 +334,66 @@ describe('what the question says', () => {
     expect((await one('alpha')).plan).toBeNull();
   });
 });
+
+/**
+ * THE SAME QUESTION WITH A DAY ON IT (terms §8, the second commitment; the rule
+ * is `twelve-months.unit.test.ts`'s). Once the morning said on which day a
+ * migration stops, the card says it, and *Keep* is the answer to both.
+ */
+describe('once the day it stops was said', () => {
+  const FIRST_OF_NEXT_MONTH = new Date(Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth() + 1, 1));
+  const day = FIRST_OF_NEXT_MONTH.toISOString().slice(0, 10);
+  const questions = () => withTenant(driver, TENANT, (db) => readKeepOrFinish(db, TENANT, NOW, 'beta'));
+
+  /** Started, and its plan ordered, 400 days ago; the day was said this morning. */
+  async function aYearAgo(over: Parameters<typeof migration>[1] = {}): Promise<void> {
+    await migration(M, { life: [['mapping.status', { from: 'paused', to: 'active', via: 'start' }, daysAgo(400)]], ...over });
+    await q('UPDATE path_lifecycle SET first_activated_at = $1, updated_at = $1', [daysAgo(400)]);
+    await q(
+      `INSERT INTO data_allowance (tenant_id, kind, tier_id, band_gb, price_eur, consented_by, axis, consented_at)
+       VALUES ($1,'tier','small',500,5,'u-owner','pick',$2)`,
+      [TENANT, daysAgo(400)],
+    );
+    await q(`INSERT INTO tier_pick (tenant_id, tier_id, price_eur, picked_by, picked_at) VALUES ($1,'small',5,'u-owner',$2)`, [
+      TENANT,
+      daysAgo(400),
+    ]);
+    await happened(M, 'confirmation_due', { until: day }, new Date(NOW.getTime() - 60 * MINUTE));
+  }
+
+  it('the question says it, beside why nothing is left to do', async () => {
+    await aYearAgo();
+    const [one] = await questions();
+    expect(one).toMatchObject({ mappingId: M, why: 'copied', stopsFrom: FIRST_OF_NEXT_MONTH });
+    expect(one?.plan?.id).toBe('small');
+  });
+
+  it('it stands also where something is left to do, and says when it was last confirmed', async () => {
+    await aYearAgo({ types: [{ copied: null }] });
+    const [one, ...more] = await questions();
+    expect(more).toEqual([]);
+    expect(one).toMatchObject({ mappingId: M, why: 'a_year', stopsFrom: FIRST_OF_NEXT_MONTH });
+    expect(Math.round((NOW.getTime() - one!.since.getTime()) / DAY)).toBe(400);
+  });
+
+  it('Keep answers it, and says when it is asked again only where nothing is left to do', async () => {
+    await aYearAgo();
+    expect(await press()).toEqual({ kind: 'kept', askedAgainFrom: answerAgainFrom(NOW) });
+    expect(await questions()).toEqual([]);
+
+    await q('DELETE FROM audit_log');
+    await q('DELETE FROM mailbox_mapping');
+    await q('DELETE FROM data_allowance');
+    await q('DELETE FROM tier_pick');
+    await aYearAgo({ types: [{ copied: null }] });
+    expect(await press()).toEqual({ kind: 'kept', askedAgainFrom: null });
+    expect(await questions()).toEqual([]);
+    expect(await q('SELECT 1 FROM audit_log WHERE action = $1', [MIGRATION_KEPT])).toHaveLength(1);
+  });
+
+  it('no day is said on a question that has none', async () => {
+    await migration(M);
+    const [one] = await questions();
+    expect(one).not.toHaveProperty('stopsFrom');
+  });
+});

@@ -45,8 +45,18 @@ import {
   type KeepOrFinish,
 } from '@openmig/managed';
 import { migrationCadenceSaid } from '@openmig/managed/schema-managed';
-import { renderEvent, type NotificationEvent, type NotificationLocale, type NotificationMessage } from '@openmig/shared';
+import {
+  renderEvent,
+  type NothingLeft,
+  type NotificationEvent,
+  type NotificationLocale,
+  type NotificationMessage,
+} from '@openmig/shared';
 import { whereTheAppIs } from './where-the-app-is.ts';
+
+/** What this mail asks about: nothing is left to do, and no day is on it. One with a day has mails of its own (`the-twelve-months-email.ts`). */
+export type AskedEachMonth = KeepOrFinish & { readonly why: NothingLeft };
+const askedEachMonth = (one: KeepOrFinish): one is AskedEachMonth => one.why !== 'a_year' && one.stopsFrom === undefined;
 
 /** What one organisation is to be asked this morning. */
 export type QuestionThisMorning =
@@ -56,7 +66,7 @@ export type QuestionThisMorning =
   | { readonly kind: 'asked_lately' }
   /** It stands, and a hold is on. */
   | { readonly kind: 'held' }
-  | { readonly kind: 'ask'; readonly questions: readonly KeepOrFinish[] };
+  | { readonly kind: 'ask'; readonly questions: readonly AskedEachMonth[] };
 
 /** Whole days between two mornings, by their day in UTC: the job runs a few seconds earlier or later each time. */
 const daysBetween = (from: Date, to: Date): number =>
@@ -71,7 +81,7 @@ export async function questionThisMorning(
   now: Date,
   stage: string | undefined = process.env.OWNPACE_STAGE,
 ): Promise<QuestionThisMorning> {
-  const questions = await readKeepOrFinish(db, tenantId, now, stage);
+  const questions = (await readKeepOrFinish(db, tenantId, now, stage)).filter(askedEachMonth);
   if (questions.length === 0) return { kind: 'none' };
   const last = await lastAskedByMail(db, tenantId);
   if (last !== null && daysBetween(last, now) < ASKED_AFTER_DAYS) return { kind: 'asked_lately' };
@@ -102,7 +112,7 @@ export async function steppedToDaily(
 
 /** The mail, in the organisation's language. */
 export function keepOrFinishMail(
-  questions: readonly KeepOrFinish[],
+  questions: readonly AskedEachMonth[],
   nowDaily: ReadonlySet<string>,
   locale: NotificationLocale,
 ): NotificationMessage {
