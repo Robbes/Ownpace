@@ -256,7 +256,6 @@ export const LIMITATIONS = [
     matrixRow: 'Apple (iCloud) against a real Apple Account',
     experimental: { page: 'apple', types: ['email', 'calendar', 'contact', 'task'] },
   },
-  { kind: 'gap', matrixRow: 'Dropbox against a real account', experimental: { page: 'dropbox', types: ['file'] } },
   { kind: 'gap', matrixRow: 'Box against a real account', experimental: { page: 'box', types: ['file'] } },
 
   // ------------------------------------- gaps: no limit to a person taking part --

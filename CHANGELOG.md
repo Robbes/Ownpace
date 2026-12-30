@@ -46,6 +46,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   few files that was enough to keep somebody from switching over. It counts what belongs there now, and
   still misses what is really gone. The nightly gate found it, on the first night it had a copy removed and
   checked afterwards.
+- **Dropbox is no longer called *Experimental*** (0055 T3). It has copied from a real account since
+  November, many times. The tag is gone in the app and on the site. What is not covered is still said there:
+  a Paper document as a file, and team folders of a business Dropbox.
 
 ## [0.2.0-alpha.57] - 2026-12-30
 
