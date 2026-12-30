@@ -9430,15 +9430,15 @@ fi
 
 # 5. FINISHED BY ITS BUTTON, MAILED, AND REPORTED.
 if [ -n "$FU_ROOM" ]; then
-  finished="$(fu_finish), and again $(fu_finish)"
+  pressed="$(fu_finish), and again $(fu_finish)"
   held="$(q "SELECT count(*) FROM path_lifecycle WHERE mapping_id = '${FU_MAPPING}' AND ended_at IS NULL")"
   mailed="$(fu_finished_mail)"
   said="$(fu_report)"
   put="$(fu_put 5)"
   fu_pass
   after="${FU_STATE}, the fifth $(fu_has 5)"
-  if [ "$finished" != "200 finish, and again 200 already" ] || [ "$held" != "0" ]; then
-    echo "Finish answered '${finished}', and the places it still holds are '${held}' (expected '200 finish, and again 200 already', and 0)"
+  if [ "$pressed" != "200 finish, and again 200 already" ] || [ "$held" != "0" ]; then
+    echo "Finish answered '${pressed}', and the places it still holds are '${held}' (expected '200 finish, and again 200 already', and 0)"
     fail_at "a migration with nothing left to decide could not be finished"
   elif [ "$mailed" != "1" ]; then
     echo "the mail that says it is finished says of what was not copied: '${mailed}' (expected 1). The api container's log says why no mail went, at '[finish] ${FU_MAPPING}'"
