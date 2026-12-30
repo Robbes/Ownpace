@@ -2,7 +2,19 @@
 
 > **In one line:** Gatus status page inside the managed stack, fed by a `/ready` endpoint checking database and sign-in, plus standing sync failures and `migration_status.failed_side` shown per connection on the Connections card.
 
-## Status — 2026-09-05 (update this block at the end of every session)
+## Status — 2026-12-30 (update this block at the end of every session)
+
+**2026-12-30: the nightly run presses what this page offers (T5).** In a pull request of its own, for
+alpha.56. A connection that stops is what an owner meets most, and *Reconnect* is the remedy. It
+promises that the migration carries on from where it stopped (2026-11-15). That had tests with the
+server replaced. Nothing had pressed it on a running stack, and nothing had read this list there. The
+managed gate does both now. It saves an account at its own Nextcloud with an app password it made there,
+copies into it, takes the password back at the server, and lets a pass meet that. The list says that
+the sign-in ended, of that account and of no other. Then the password is replaced, as the button does:
+the migration carries on, the list says it no more, and what was waiting is copied. The day the gate
+walked a person's link this way it found two faults that every other test had passed (0176's
+Status), and one of them stood here as well: the line about an ended sign-in stayed on the card for as
+long as the first pass with the new password ran. It is mended in #2680.
 
 | Task | Status | Evidence |
 |---|---|---|

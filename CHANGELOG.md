@@ -45,6 +45,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   message with a screenshot costs it less work, an address with letters outside ASCII is read in
   linear time, and a long subject is encoded. Two security notes in these releases are about settings
   given as one web address, which Ownpace never does.
+- **The nightly gate presses an owner's *Reconnect*** (0094 T5). It takes a password back at its own
+  Nextcloud, sees *Accounts* say that the sign-in there ended, replaces the password as the button does,
+  and sees the migration carry on. Until now that promise had been tested with the server replaced.
 
 ## [0.2.0-alpha.55] - 2026-12-30
 

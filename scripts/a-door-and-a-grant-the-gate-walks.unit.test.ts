@@ -4,7 +4,7 @@
  * A DOOR AND A GRANT THE GATE WALKS (workplan 0179 T2, T3 and T4; the
  * maintainer's D1 (a) of 2026-11-27: new sections of the managed smoke).
  *
- * Two sections of `deploy/compose/smoke-managed.sh`:
+ * Three sections of `deploy/compose/smoke-managed.sh`:
  *
  *  - *a recommendation's code, at its own door* (T2): the demo owner makes a
  *    recommendation, the door checks its code and refuses one nobody made,
@@ -20,7 +20,12 @@
  *    they connect and the migration goes on at once (0153 T5 (b)). Then the
  *    password stops working by itself: the pass says so, the link asks again
  *    with nobody pressing anything, and with a new password what waited is
- *    copied.
+ *    copied;
+ *  - *an account its owner reconnects, and what was failing on it carries on*
+ *    (0094 T5; 2026-12-30): the same end of a password, on an account of the
+ *    owner's own. *Accounts* says it of that account and of no other, and once
+ *    the owner replaces the password there it says it no more, and the migration
+ *    carries on.
  *
  * No pull request runs the gate (the maintainer dispatches it), so a section
  * that cannot pass, or one that passes whatever the stack does, would merge
@@ -63,6 +68,10 @@ function sectionAt(banner: string): string {
 const DOOR = sectionAt("# ---------- a recommendation's code, at its own door (workplan 0177; 0179 T2)");
 const GRANT = sectionAt(
   "# ---------- a person's one link, from their first grant to a password that stopped working (workplans 0179 T3, T4; 0176 T4)",
+);
+
+const RECONNECT = sectionAt(
+  '# ---------- an account its owner reconnects, and what was failing on it carries on (workplan 0094 T5) ----------',
 );
 
 const API = 'http://api.test';
@@ -224,6 +233,7 @@ function run(
       defined('note'),
       defined('fail_at'),
       defined('not_proven'),
+      defined('to_fail_on_purpose'),
       section,
       'echo "fail=$fail"',
       'printf "%s" "$FAIL_REASONS"',
@@ -705,7 +715,9 @@ describe("the gate walks a person's one link from first to last (0179 T3, T4; 01
     expect(calls.indexOf(put, calls.indexOf(put) + 1)).toBeGreaterThan(calls.indexOf('q gc-goes-on'));
   });
 
-  it('tells the job check which job is to fail, and only once the password was taken back', () => {
+  it('tells the job check which job is to fail, beside one told before, and only once the password was taken back', () => {
+    const before = run(`BROKEN_ON_PURPOSE="one-before"\n${GRANT}\necho "to fail: \${BROKEN_ON_PURPOSE}"`, grant());
+    expect(before.out).toContain(`to fail: one-before ${BROKEN}`);
     const told = 'echo "to fail: ${BROKEN_ON_PURPOSE:-none}"';
     expect(run(`${GRANT}\n${told}`, grant()).out).toContain(`to fail: ${BROKEN}`);
     const kept = run(`${GRANT}\n${told}`, grant({ 'DELETE /ocs/v2.php/core/apppassword': [[403, ''], [200, '']] }));
@@ -772,5 +784,161 @@ describe("the gate walks a person's one link from first to last (0179 T3, T4; 01
     const deletes = left.calls.filter((c) => c === `DELETE /api/people/${PERSON}`);
     expect(deletes).toHaveLength(2);
     expect(left.calls.indexOf(`DELETE /api/people/${PERSON}`)).toBeLessThan(left.calls.indexOf('POST /api/people'));
+  });
+});
+
+// ------------------------------------------------------------- the reconnect --
+
+/** The owner's own account at the demo Nextcloud, and the migration into it. */
+const ACCOUNT = '00940000-e29b-41d4-a716-446655440012';
+const SOURCE = '00940000-e29b-41d4-a716-446655440011';
+const INTO_IT = '00940000-e29b-41d4-a716-446655440013';
+/** What it borrows from the section above, which defines them for both. */
+const BORROWED = [
+  'GC_NC_URL="http://nextcloud/remote.php/dav"',
+  `GC_SOURCE_CALENDAR="${SOURCE_CALENDAR}"`,
+  ...[
+    'gc_app_password',
+    'gc_take_app_password_back',
+    'gc_source',
+    'gc_put_event',
+    'gc_settled',
+    'gc_remove_copy',
+    'gc_take_back',
+    'gc_migration',
+  ].map(defined),
+].join('\n');
+const reconnected = (over: Api) => run(`${BORROWED}\n${RECONNECT}`, reconnect(over));
+
+/** *Accounts*, with what stands on the owner's account and on the source's. */
+const accounts = (onIt: readonly string[], onTheSource: readonly string[] = []) => {
+  const standing = (categories: readonly string[]) =>
+    categories.map((category) => ({ mappingId: INTO_IT, category, side: 'target', domains: ['calendar'] }));
+  return {
+    connections: [
+      { id: SOURCE, role: 'source', standingFailures: standing(onTheSource) },
+      { id: ACCOUNT, role: 'target', standingFailures: standing(onIt) },
+    ],
+  };
+};
+const LISTS: readonly Answer[] = [[200, accounts(['auth_expired'])], [200, accounts([])]];
+
+/** The whole of it, as alpha.56 answers. */
+function reconnect(over: Api = {}): Api {
+  return {
+    'q gc-running': [[0, ''], [0, INTO_IT]],
+    'q gc-inprogress': [0, '0'],
+    'q gc-queued': [0, '0'],
+    'q gc-copies': [[0, ''], [0, COPY]],
+    'q gc-mappings': [[0, ''], [0, INTO_IT]],
+    'q gc-connections': [[0, ''], [0, ACCOUNT]],
+    'q gc-people': [0, ''],
+    'q gc-state': [[0, 'active in_progress'], [0, 'active completed']],
+    'q gc-ended': [[0, 'completed - -'], [0, 'failed auth_expired target']],
+    'q gc-copied': [[0, '0'], [0, '1']],
+    'POST /api/connections': [201, { id: ACCOUNT, ok: true }],
+    'POST /api/migrations': [201, { id: INTO_IT, status: 'paused' }],
+    [`POST /api/migrations/${INTO_IT}/start`]: [200, { status: 'active' }],
+    [`POST /api/migrations/${INTO_IT}/sync`]: [202, { success: true, runId: BROKEN }],
+    'GET /api/connections': LISTS,
+    [`PUT /api/connections/${ACCOUNT}/credentials`]: [200, { ok: true, rotated: true, resumed: [{ mappingId: INTO_IT, runId: 'r' }], notResumed: [] }],
+    'GET /ocs/v2.php/core/getapppassword': [200, { ocs: { data: { apppassword: APP_PASSWORD } } }],
+    'DELETE /ocs/v2.php/core/apppassword': [200, ''],
+    'PUT the event': [201, ''],
+    'DELETE the event': [204, ''],
+    [`PROPFIND ${SOURCE_CALENDAR}`]: [[207, ''], [207, `<d:href>${SOURCE_CALENDAR}openmig-gate-journey-20261230-120000-7-owner.ics</d:href>`]],
+    [`PUT /api/migrations/${INTO_IT}`]: [200, {}],
+    [`DELETE ${COPY}`]: [204, ''],
+    [`DELETE /api/migrations/${INTO_IT}`]: [200, {}],
+    [`DELETE /api/connections/${ACCOUNT}`]: [200, {}],
+    ...over,
+  };
+}
+
+describe('the gate walks an account its owner reconnects (0094 T5)', () => {
+  it('passes against a stack that answers as alpha.56 is built', () => {
+    expect(RECONNECT.length).toBeGreaterThan(6000);
+    const { out, fail } = reconnected({});
+    expect(fail, out).toBe(false);
+    for (const said of [
+      "the owner's account is saved, and the first pass of a migration into it completed",
+      "the account's password stopped working: the pass says the sign-in ended there, and Accounts says it of that account and of no other",
+      'the owner replaced it: Accounts says no more that a sign-in ended, the migration carried on, and what was waiting is copied',
+      'the copies the passes made, the migration, the account and the event are taken back',
+    ]) {
+      expect(out).toContain(said);
+    }
+  });
+
+  it('gives both passwords on stdin alone, prints neither, and saves the account for nobody else', () => {
+    const { argv, stdin, out } = reconnected({});
+    const sent = stdin.split('\n').filter((l) => l.includes('"values":')).map((l) => JSON.parse(l) as { values: Record<string, string>; forPerson?: string });
+    expect(sent.map((b) => b.values.password)).toEqual([APP_PASSWORD, TARGET_PASSWORD]);
+    expect(sent[0]).not.toHaveProperty('forPerson');
+    expect(argv).not.toContain(APP_PASSWORD);
+    expect(argv).not.toContain(TARGET_PASSWORD);
+    expect(out).not.toContain(APP_PASSWORD);
+    expect(out).not.toContain(TARGET_PASSWORD);
+    const made = argv.split('\n').find((l) => l.includes('"targetConnectionId"'));
+    expect(JSON.parse(made!)).toMatchObject({ targetConnectionId: ACCOUNT, targetConfig: { password: '' } });
+  });
+
+  it('takes the password back before Sync now, with something to write, and tells the job check of that one job', () => {
+    const { calls, out } = run(`${BORROWED}\n${RECONNECT}\necho "to fail: \${BROKEN_ON_PURPOSE:-none}"`, reconnect());
+    const at = (c: string): number => calls.indexOf(c);
+    expect(at('PUT the event')).toBeLessThan(at('DELETE /ocs/v2.php/core/apppassword'));
+    expect(at('DELETE /ocs/v2.php/core/apppassword')).toBeLessThan(at(`POST /api/migrations/${INTO_IT}/sync`));
+    expect(at('GET /api/connections')).toBeGreaterThan(at('q gc-ended'));
+    expect(out).toContain(`to fail: ${BROKEN}`);
+  });
+
+  it.each<[string, Api, string]>([
+    ['the account is not saved', { 'POST /api/connections': [200, { ok: false, reason: 'no' }] }, "the owner's account at the demo Nextcloud could not be saved"],
+    ['its first pass fails', { 'q gc-state': [0, 'active failed'] }, "the first pass into the owner's account did not complete"],
+    [
+      'the pass that is refused reads as finished',
+      { 'q gc-ended': [0, 'completed - -'] },
+      "a pass that the owner's account no longer lets in did not say that the sign-in there had ended",
+    ],
+    [
+      'the app password cannot be taken back',
+      { 'DELETE /ocs/v2.php/core/apppassword': [[403, ''], [200, '']] },
+      "a pass that the owner's account no longer lets in did not say that the sign-in there had ended",
+    ],
+    ['Accounts says nothing of it', { 'GET /api/connections': [200, accounts([])] }, "Accounts did not say which account's sign-in had ended"],
+    [
+      'Accounts blames the old account as well',
+      { 'GET /api/connections': [200, accounts(['auth_expired'], ['auth_expired'])] },
+      "Accounts did not say which account's sign-in had ended",
+    ],
+    [
+      'the new password is not taken',
+      { [`PUT /api/connections/${ACCOUNT}/credentials`]: [200, { ok: false, rotated: false }] },
+      'an account that was reconnected did not carry its migration on',
+    ],
+    [
+      'it is taken and the migration does not carry on',
+      { [`PUT /api/connections/${ACCOUNT}/credentials`]: [200, { ok: true, rotated: true, resumed: [], notResumed: [{ mappingId: INTO_IT }] }] },
+      'an account that was reconnected did not carry its migration on',
+    ],
+    [
+      'Accounts goes on saying it',
+      { 'GET /api/connections': [200, accounts(['auth_expired'])] },
+      'Accounts went on saying that a sign-in had ended after the account was reconnected',
+    ],
+    ['what waited is not copied', { 'q gc-copied': [0, '0'] }, "what waited for the owner's new password was not copied once the account was reconnected"],
+  ])('fails when %s, and still takes everything back', (_what, over, said) => {
+    const { out, fail, calls } = reconnected(over);
+    expect(fail, out).toBe(true);
+    expect(out).toContain(said);
+    expect(calls).toContain(`DELETE /api/connections/${ACCOUNT}`);
+    expect(calls).toContain('DELETE /ocs/v2.php/core/apppassword');
+    expect(calls).toContain('DELETE the event');
+  });
+
+  it('reads another cause on that account as no sign-in that ended', () => {
+    const { fail, out } = reconnected({ 'GET /api/connections': [200, accounts(['target_refused'])] });
+    expect(fail).toBe(true);
+    expect(out).toContain("that the sign-in ended for this migration: '0 0' time(s)");
   });
 });
