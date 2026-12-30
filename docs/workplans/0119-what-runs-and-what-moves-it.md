@@ -4,6 +4,25 @@
 
 ## Status — 2026-12-30 (update this block at the end of every session)
 
+**2026-12-30, in the evening: Semgrep 1.190.0 and Schemathesis 4.36.5, past their three-day floors, for
+alpha.58.** The pin watch lists both as behind (summary issue #2219). Each was read as the
+Docker-Content-Digest of the tag's manifest from Docker Hub's registry, whose body hashes to it, and
+the same digest from Docker Hub's tag API. Nothing a release ships changes.
+- **Semgrep 1.190.0**, index `7addb2e70ff1…` (linux/amd64 `0c0fe9fe…`, linux/arm64 `82f057d0…`), pushed
+  2026-12-17 at 19:22 UTC: the index `canary` names, while `latest` still named 1.189.0's. Its language
+  list (`semgrep_interfaces/lang.json`) is 1.189.0's byte for byte, read in both releases' source
+  distributions on PyPI, each matching the SHA-256 PyPI gives for it. Of the wrapper around the engine
+  six files differ: the version, and code for Semgrep's own platform and for lockfiles, which this scan
+  does not use. Its notes were not read.
+- **Schemathesis 4.36.5**, index `99257264f686…` (amd64 `88fb2381…`, arm64 `b0465214…`), pushed 2026-12-22
+  at 00:47 UTC, the release `stable` names. Its report writer (`src/schemathesis/cli/json_report.py`) is
+  4.35.3's byte for byte, and its sources name the same 31 failure codes, so `CODES` stands. Its
+  `CHANGELOG.md` for 4.36.0 to 4.36.5 marks no security fix. One addition reaches this scan: the coverage
+  phase asks an operation for a media type it does not produce, and a server error on that is ST121,
+  which `CODES` has under `not_a_server_error` already.
+- **hadolint waits.** The watch named v2.18.0, and v2.19.0 followed on 2026-12-29 at 17:12 UTC. Its floor
+  ends on 2027-01-01 at that hour, and it is taken then, in a move of its own.
+
 **2026-12-30, at midday: nodemailer 11.4.1, by hand, a few days before Dependabot would offer it.**
 The entry of 2026-12-28 left five releases to be taken as Dependabot offers them, on a Monday. The
 last of them passed the three-day floor by itself this morning (published 2026-12-27 at 04:52 UTC),

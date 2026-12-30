@@ -752,7 +752,11 @@ What they teach, for any test against a database or a clock:
   again after it, by the file `copy-before-update.sh since` writes, is drilled on a PostgreSQL by
   `apps/api/src/routes/what-was-withdrawn-stays-so-after-the-way-back.integration.test.ts`.
   `scripts/a-copy-no-gate-had-restored.unit.test.ts` runs the script against a stub `docker`, once
-  as it should be and once per fault. Before the smoke the gate also runs
+  as it should be and once per fault. And when all of that passed, it brings **the stack's own
+  site** to the same commit (workplan 0132 T1g), `www-ota.sh`: built with this stack's settings,
+  kept in a directory of its own beside the persisted `.env`, brought up, and asked for its version
+  and for every page the build wrote. `scripts/a-test-site-that-stayed-behind.unit.test.ts` runs the
+  script with the site's real build. Before the smoke the gate also runs
   `remove-trigger-plane.sh --yes`, which removes by name whatever Trigger.dev's plane left on the
   OTA stack (its volumes and networks), and on every run after the first says there is nothing
   to remove. `smoke-managed.sh` checks:
@@ -1005,7 +1009,7 @@ What they teach, for any test against a database or a clock:
 - `semgrep.yml` — on every pull request, on a push to `main` and on dispatch, on a GitHub-hosted
   runner, a required check by its job's name, `Semgrep`, in the repository ruleset that holds
   `main`'s required checks (workplan 0163 T3 and T5, the owner's decision D3 of 2026-11-20):
-  Semgrep 1.189.0, by the tag and index digest `SEMGREP_IMAGE` names, over the checkout, mounted
+  Semgrep 1.190.0, by the tag and index digest `SEMGREP_IMAGE` names, over the checkout, mounted
   read-only, with eight rules fetched from Semgrep's registry by id (`RULES` in
   `scripts/semgrep-report.mjs`; no copy of a rule is kept here) for the classes an outside,
   read-only check of 2026-11-20 listed: a regular expression built at run time, a path joined from
@@ -1096,7 +1100,7 @@ What they teach, for any test against a database or a clock:
   composed. Its jobs database is the same Postgres: the jobs role from
   `deploy/compose/jobs-role.sql`, as the bring-up makes it, with a password of the run's own, and
   pg-boss's queues installed by the worker's own runner, so a sync or a cutover is enqueued for real
-  (the jobs wait; nothing works them). Schemathesis 4.35.3, by the tag and index digest `SCHEMATHESIS_IMAGE` names, scans
+  (the jobs wait; nothing works them). Schemathesis 4.36.5, by the tag and index digest `SCHEMATHESIS_IMAGE` names, scans
   every operation of `apps/api/docs/openapi.yaml`, with a token and without, for `ignored_auth`,
   `not_a_server_error`, `status_code_conformance` and `response_schema_conformance`, at most 100
   cases per operation. **The proof runs first**: the same scan against
