@@ -23,13 +23,13 @@
  * THE ONE THING THAT MAKES OR BREAKS IT is that the paths agree, exactly, with
  * `FileItem.path`. The sync loop matches by natural key, and the file natural key
  * is `file:<path>` — so a trashed path that differs by a leading slash, a
- * percent-escape or a `rootPath` prefix produces a hash that matches nothing at
+ * percent-escape or a folder in front of it produces a hash that matches nothing at
  * all. Not an error: SILENCE, which is the failure mode nobody notices. Hence
  * `trashbinPathToKeyPath`, and hence the deliberate choice to normalise there
  * rather than trusting two code paths to agree by coincidence.
  */
 
-import { withoutEither, davElement, firstTextOf, textsOf } from '@openmig/shared';
+import { withoutEither, davElement, firstTextOf, namesInPath, textsOf } from '@openmig/shared';
 
 /** The properties the trashbin PROPFIND asks for. */
 export const TRASHBIN_PROPFIND_BODY = `<?xml version="1.0" encoding="utf-8"?>
@@ -40,8 +40,8 @@ export const TRASHBIN_PROPFIND_BODY = `<?xml version="1.0" encoding="utf-8"?>
   </d:prop>
 </d:propfind>`;
 
-/** Decode the five XML entities plus numeric references. Property text, not a URI. */
-function decodeXml(text: string): string {
+/** Decode the five XML entities plus numeric references. An element's text, not a URI. */
+export function decodeXml(text: string): string {
   return text
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
@@ -100,6 +100,26 @@ export function parseTrashbinOriginalLocations(body: string): string[] {
  * belonging to the files we are actually reading.
  */
 export function nextcloudTrashbinUrl(filesUrl: string): string | undefined {
+  return accountOf(filesUrl)?.bin;
+}
+
+/**
+ * Which folder of its account a files URL leads to, as the trashbin writes one:
+ * real characters and no slash at either end. `''` for the account itself.
+ *
+ * A FOLDER CAN BE SAID IN THE ADDRESS (2026-12-30). The guide tells somebody
+ * that their files are read from the folder the address leads to, and nothing
+ * of ours sets `rootPath` for WebDAV. Yet `rootPath` alone was taken off a
+ * location, so in such a folder no location ever met a key: a file deleted
+ * there was only ever inferred from its absence, and the owner could not have
+ * it deleted in the new account.
+ */
+export function folderInTheAccount(filesUrl: string): string {
+  return namesInPath(accountOf(filesUrl)?.folder ?? '').join('/');
+}
+
+/** The bin of the account a files URL belongs to, and what that URL says after the account. */
+function accountOf(filesUrl: string): { readonly bin: string; readonly folder: string } | undefined {
   let parsed: URL;
   try {
     parsed = new URL(filesUrl);
@@ -113,8 +133,11 @@ export function nextcloudTrashbinUrl(filesUrl: string): string | undefined {
   const match = /^(.*)\/dav\/files\/([^/]+)(?:\/|$)/.exec(parsed.pathname);
   const prefix = match?.[1];
   const user = match?.[2];
-  if (prefix === undefined || !user) return undefined;
-  return `${parsed.origin}${prefix}/dav/trashbin/${user}/trash/`;
+  if (!match || prefix === undefined || !user) return undefined;
+  return {
+    bin: `${parsed.origin}${prefix}/dav/trashbin/${user}/trash/`,
+    folder: parsed.pathname.slice(match[0].length),
+  };
 }
 
 /**
@@ -133,11 +156,12 @@ export function nextcloudTrashbinUrl(filesUrl: string): string | undefined {
  *    `toRelativePath` decodes. Both sides therefore end up decoded; running
  *    `decodeURIComponent` here as well would corrupt any name containing a
  *    literal `%`.
- * 3. **`rootPath` stripped.** `FileItem.path` is relative to this connection's
+ * 3. **The folder stripped.** `FileItem.path` is relative to this connection's
  *    configured root (`config.url` + `rootPath`), while the trashbin property is
  *    relative to the account's files root. When a mapping syncs a subtree, the two
- *    differ by exactly that prefix — and a file deleted OUTSIDE the subtree is not
- *    in scope, so it is dropped rather than reported against a key we never wrote.
+ *    differ by exactly that prefix (`folderInTheAccount`) — and a file deleted
+ *    OUTSIDE the subtree is not in scope, so it is dropped rather than reported
+ *    against a key we never wrote.
  */
 export function trashbinPathToKeyPath(
   originalLocation: string,
