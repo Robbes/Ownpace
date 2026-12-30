@@ -16,8 +16,11 @@ after that brings nothing back and asks nothing again, and the check finds all f
 - **Its accounts have a mail address for a name**, the old one's address is typed by hand and leads to a
   folder, and the copies go to a folder named after an account, as the app names one. Each of these three
   hid files until that day (0058 T9 and T10), and writing this step is how they came to light.
+- **Its first run on the stack found a fourth mistake** (E2E (managed) 52856742371). Every step passed but
+  the last: the check still counted the two copies that had been removed, said that two files were missing,
+  and refused the switch. It counts what belongs in the new account now, and nothing else
+  (`a-copy-the-owner-had-removed.unit.test.ts`).
 - **Held off the stack** by 32 cases and 22 breaks (`a-door-and-a-grant-the-gate-walks.unit.test.ts`).
-  Its first run on a real stack is the E2E (managed) of its pull request.
 
 **2026-12-26: the managed gate lets somebody in who asked with an address alone.** Every grant the
 gate pressed typed a name for the organisation, and so did the route's tests. On 2026-12-26 an
