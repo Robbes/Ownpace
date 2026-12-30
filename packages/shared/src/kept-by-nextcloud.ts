@@ -18,6 +18,6 @@ const KEPT_BY_NEXTCLOUD: ReadonlySet<string> = new Set([
 
 /** Whether Nextcloud keeps this collection by itself, by its address or by the last part of it. */
 export function isKeptByNextcloud(path: string): boolean {
-  const last = path.split('/').filter((part) => part !== '').at(-1);
-  return last !== undefined && KEPT_BY_NEXTCLOUD.has(last);
+  const parts = path.split('/').filter((part) => part !== '');
+  return KEPT_BY_NEXTCLOUD.has(parts[parts.length - 1] ?? '');
 }
