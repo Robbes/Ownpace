@@ -808,6 +808,19 @@ jobs:
           set -euo pipefail
           ./deploy/compose/restore-drill.sh
 
+      # THE SITE BESIDE THE APP, AT THE SAME COMMIT (workplan 0132 T1g). This
+      # gate replaced the app every night and nothing replaced its site: on
+      # 2026-12-30 the owner went to look at a release there before it went to
+      # live, and the site was an older one. After the smoke and the drill, so
+      # the site is of the last run that was green. It is served from a
+      # directory of its own beside the persisted .env, because the next job on
+      # this runner cleans this checkout. www-ota.sh's header has the rest, and
+      # scripts/a-test-site-that-stayed-behind.unit.test.ts runs it.
+      - name: The stack's own site, at this commit too
+        run: |
+          set -euo pipefail
+          ./deploy/compose/www-ota.sh
+
       - name: Redact the evidence before it becomes an artifact
         if: always()
         # A script, not a shell block, because this is the one step whose bug is

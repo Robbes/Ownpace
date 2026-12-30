@@ -4,6 +4,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **The test stack's site goes with its app** (0132 T1g). The nightly gate brought the app on the test
+  stack to `main` every night, and its site moved only when a person rebuilt it, so whoever went to look
+  at a release there before it went to live could find an older site beside it. The gate moves it now,
+  after everything else passed, with `www-ota.sh`, and asks it for its version and for every page. Your
+  own look at the test stack is a step of a release now (`docs/release.md`).
+
 ## [0.2.0-alpha.57] - 2026-12-30
 
 This release is about a migration in which everything is copied. It looks for what is new less
