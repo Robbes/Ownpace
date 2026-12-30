@@ -214,7 +214,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
    * `WebdavFileSource.toRelativePath`) -- it is never this writer's own absolute URL, so it can
    * be resolved directly against this writer's own root via `buildUrl`/`directoryExists`
    * without any translation. The empty string denotes the sync root itself (the account's file
-   * storage root), which always exists already and needs no PROPFIND/MKCOL round trip.
+   * storage root), which always exists already and is never made, only asked for.
    */
   async ensureDirectory(folder: FileFolder): Promise<string> {
     const directoryPath = this.normalizeRelativePath(folder.path);
@@ -222,6 +222,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
       // The root is the destination folder when one is set, and that folder
       // may not exist yet (workplan 0179, the maintainer's "a" of 2026-11-27).
       await this.ensurePrefixRoot();
+      await this.askTheTopFolder();
       return '';
     }
     await this.ensureCollectionPath(directoryPath);
@@ -280,6 +281,33 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
       throw err;
     });
     return this.prefixRootReady;
+  }
+
+  /**
+   * THE TOP FOLDER IS ASKED FOR TOO (2026-12-30).
+   *
+   * It is always there, so nothing was asked about it, and a password that the
+   * server no longer takes was first met by a file's own write. A pass counts
+   * that against the file; one met where a folder is made ready ends the pass,
+   * with the account's own remedy (`domain-sync.ts`).
+   *
+   * It is the listing the first file written there asks for, so a pass asks
+   * nothing more than it did. A server that will not list it is asked for the
+   * folder itself, and only a refused sign-in is said: any other answer is left
+   * to the write, as before.
+   */
+  private async askTheTopFolder(): Promise<void> {
+    if (await this.listingOf('')) return;
+    const response = await this.requestWithRetry({
+      method: 'PROPFIND',
+      url: this.buildUrl(''),
+      headers: {
+        Depth: '0',
+        Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
+      },
+    });
+    if (response.status !== 401) return;
+    throw new Error(`PROPFIND on the top folder failed with status 401: ${davRefusalBody(response.body)}`);
   }
 
   private async makePrefixRoot(): Promise<void> {

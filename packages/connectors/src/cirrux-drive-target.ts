@@ -211,6 +211,12 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
 
   async ensureDirectory(folder: FileFolder): Promise<string> {
     const uuid = await this.folderAt(this.prefixed(normalizeRelativePath(folder.path)));
+    // The top folder is always there, and still asked for (2026-12-30): a
+    // sign-in that ended is met where a folder is made ready, where a pass ends
+    // on it, and not at a file's own write, which is counted against the file.
+    // It is the listing the first file written there reads, so nothing is asked
+    // twice.
+    if (uuid === null) await this.children(null);
     return uuid ?? '';
   }
 
