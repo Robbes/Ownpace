@@ -1004,7 +1004,7 @@ idp_sweep_leftovers() {
   local swept=0 uid uname
   while IFS=$'\t' read -r uid uname; do
     [ -n "$uid" ] || continue
-    [[ "$uname" =~ ^smoke-(verify|apply|invitee|operator)-[0-9]+@smoke\.local$ ]] ||
+    [[ "$uname" =~ ^smoke-(verify|apply|invitee|operator)(-[0-9]{14})?-[0-9]+@smoke\.local$ ]] ||
       { echo "leaving ${uname} alone — @smoke.local, but not a name this gate creates" >&2; continue; }
     idp_api DELETE "/v2/users/${uid}" >/dev/null ||
       { echo "could not delete leftover ${uname} (${uid})" >&2; return 1; }
@@ -1397,7 +1397,9 @@ note "signing in"
 
 VERIFY_SUBJECT="$VERIFY_SUB"
 APPLY_SUBJECT="$APPLY_SUB"
-INV_EMAIL="smoke-invitee-$$@smoke.local"
+# The clock is in it because this one is written to (*an owner invites somebody by
+# mail*): the mail catcher keeps what earlier runs sent, and a process id comes back.
+INV_EMAIL="smoke-invitee-$(date -u +%Y%m%d%H%M%S)-$$@smoke.local"
 INV_SUB="smoke-invitee-$$"
 
 if [ -z "$STACK_ISSUER" ]; then
@@ -4505,6 +4507,112 @@ else
     fail_at
   fi
 fi
+
+# ---------- an owner invites somebody by mail, and they join (workplan 0156 T3) ----------
+#
+# The three answers to an invitation are walked further up, on rows this script
+# writes itself. Nothing had pressed the button that makes one on a running
+# stack, and what it starts is somebody else's first sight of this product: a
+# mail they never asked for, in the name of somebody they know.
+#
+#  1. the demo owner invites this run's own person as an admin, as the Team page
+#     does, and is answered that the mail went;
+#  2. THE MAIL IS THEIRS: to that address and no other, in the inviter's name,
+#     with the address to sign in with and nothing in it that signs anybody in.
+#     Inviting them twice is refused, and so is *Send again* right after it;
+#  3. they sign in, are offered that organisation with who invited them, and
+#     join it: the Team page has them as an admin;
+#  4. the owner takes them out: the app offers them nothing any more, and that
+#     organisation's pages are shut to them.
+note "an owner invites somebody by mail, and they join (0156 T3)"
+IV_MEMBERS="$API/api/tenants/${APPLY_TENANT}/members"
+IV_ID=""
+IV_JOINED=""
+
+# iv_on_the_team — "<role> <status>" of their row on the Team page, as the owner
+# reads it; nothing where they are not on it.
+iv_on_the_team() {
+  local code body
+  read -r code body <<<"$(http GET "$IV_MEMBERS" "$APPLY_TOKEN")"
+  [ "$code" = "200" ] || { echo "? $code"; return 0; }
+  jq -r --arg e "$INV_EMAIL" '.members[]? | select(.email == $e) | "\(.role) \(.status)"' <<<"$body" 2>/dev/null
+}
+
+# iv_offered — "<name of who invited> <role>" of that organisation's open
+# invitation, as the person invited reads it; nothing where none is offered.
+iv_offered() {
+  local body
+  read -r _ body <<<"$(http GET "$API/api/me" "$INV_TOKEN")"
+  jq -r --arg t "$APPLY_TENANT" '.invitations[]? | select(.tenantId == $t) | "\(.invitedBy.email // "nobody") \(.role)"' <<<"$body" 2>/dev/null
+}
+
+q "DELETE FROM tenant_member WHERE tenant_id = '${APPLY_TENANT}' AND email = '${INV_EMAIL}'" >/dev/null
+read -r _ body <<<"$(http GET "$API/api/me" "$APPLY_TOKEN")"
+IV_FROM="$(jq -r '.email // empty' <<<"$body" 2>/dev/null)"
+
+# 1. THE BUTTON.
+IV_BODY="$(jq -nc --arg e "$INV_EMAIL" '{email:$e, role:"admin"}')"
+read -r code body <<<"$(http POST "$IV_MEMBERS" "$APPLY_TOKEN" "$IV_BODY")"
+IV_ID="$(jq -r '.id // empty' <<<"$body" 2>/dev/null)"
+if [ "$code" != "201" ] || [ -z "$IV_ID" ] || [ "$(jq -r '.notified // empty' <<<"$body")" != "sent" ]; then
+  echo "inviting answered $code: $(jq -c '{id, status, notified, error}' <<<"$body" 2>/dev/null || echo "${body:0:200}")"
+  fail_at "an owner could not invite somebody by mail"
+fi
+
+# 2. THE MAIL, AND WHAT IS REFUSED BESIDE IT.
+if [ -n "$IV_ID" ]; then
+  mail=""
+  if mail_came "\"${INV_EMAIL}\"" "invites you|nodigt u uit" "$INV_EMAIL"; then
+    id="$(curl -fsS --get "${MAILPIT}/api/v1/search" --data-urlencode "query=\"${INV_EMAIL}\"" |
+      jq -r '[.messages[]? | select(.Subject | test("invites you|nodigt u uit"))] | if length == 1 then .[0].ID else empty end')"
+    [ -z "$id" ] || mail="$(curl -fsS "${MAILPIT}/api/v1/message/${id}")"
+  fi
+  if [ -z "$mail" ]; then
+    fail_at "who was invited did not get one mail about it within 20s"
+  elif ! jq -e --arg from "$IV_FROM" --arg to "$INV_EMAIL" \
+    '($from != "") and (.Subject | contains($from)) and (.Text | contains($to))
+     and ([.Text | scan("https?://[^\\s<>]+")] | length > 0 and (map(select(test("[?#&=][^\\s]{20,}"))) | length) == 0)' >/dev/null 2>&1 <<<"$mail"; then
+    echo "its subject: $(jq -r '.Subject // empty' <<<"$mail" | tr -d '\r\n' | cut -c1-120)"
+    fail_at "the invitation's mail does not say who invited, or with which address to sign in, or it holds a link that signs in"
+  else
+    echo "the mail reached who was invited, in the inviter's name, and signs nobody in"
+  fi
+  read -r twice _ <<<"$(http POST "$IV_MEMBERS" "$APPLY_TOKEN" "$IV_BODY")"
+  read -r soon _ <<<"$(http POST "$IV_MEMBERS/$IV_ID/resend" "$APPLY_TOKEN" '{}')"
+  if [ "$twice $soon" = "409 429" ]; then
+    echo "inviting them twice is refused, and so is sending it again right away"
+  else
+    echo "a second invitation answered ${twice}, and Send again right after the first mail ${soon} (expected 409 and 429)"
+    fail_at "somebody could be invited twice, or mailed twice in a row"
+  fi
+
+  # 3. THEY JOIN.
+  offered="$(iv_offered)"
+  read -r code body <<<"$(http POST "$API/api/invitations/${APPLY_TENANT}/accept" "$INV_TOKEN")"
+  team="$(iv_on_the_team)"
+  if [ "$offered" = "$IV_FROM admin" ] && [ "$code" = "200" ] && [ "$team" = "admin active" ]; then
+    IV_JOINED=1
+    echo "they were offered it with who invited them, joined it, and the Team page has them as an admin"
+  else
+    echo "offered by the inviter as an admin: $([ "$offered" = "$IV_FROM admin" ] && echo yes || echo no); joining answered ${code}; on the Team page: '${team:-nobody}' (expected 'admin active')"
+    fail_at "who was invited by mail could not join"
+  fi
+fi
+
+# 4. AND THE OWNER TAKES THEM OUT.
+if [ -n "$IV_JOINED" ]; then
+  read -r code _ <<<"$(http DELETE "$IV_MEMBERS/$IV_ID" "$APPLY_TOKEN")"
+  read -r shut _ <<<"$(http GET "$IV_MEMBERS" "$INV_TOKEN")"
+  team="$(iv_on_the_team)"
+  offered="$(iv_offered)"
+  if [[ "$code" == 2* ]] && [ "$shut" = "403" ] && [ -z "$team$offered" ]; then
+    echo "the owner took them out: that organisation is shut to them, and offered no more"
+  else
+    echo "taking them out answered ${code}, their next question ${shut} (expected 403); on the Team page: '${team:-nobody}'; offered: '${offered:+yes}'"
+    fail_at "somebody who was taken out of an organisation could still get in"
+  fi
+fi
+q "DELETE FROM tenant_member WHERE tenant_id = '${APPLY_TENANT}' AND email = '${INV_EMAIL}'" >/dev/null
 
 # ---------- the mail the ISSUER could not send ----------
 #

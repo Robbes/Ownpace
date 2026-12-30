@@ -70,6 +70,8 @@ const GRANT = sectionAt(
   "# ---------- a person's one link, from their first grant to a password that stopped working (workplans 0179 T3, T4; 0176 T4)",
 );
 
+const INVITE = sectionAt('# ---------- an owner invites somebody by mail, and they join (workplan 0156 T3) ----------');
+
 const RECONNECT = sectionAt(
   '# ---------- an account its owner reconnects, and what was failing on it carries on (workplan 0094 T5) ----------',
 );
@@ -95,6 +97,8 @@ const APP_PASSWORD = 'fixture-not-an-app-password';
  */
 const REPORTER = 'smoke-apply-7@smoke.example.test';
 const DEMO_OWNER = 'owner-b@demo.example.test';
+/** The run's person who is a member of nothing: the clock in their address keeps an older mail from answering. */
+const INVITEE = 'smoke-invitee-20261230120000-7@smoke.example.test';
 /** What this run's own mails are found by. */
 const MAIL_RUN = '20261230120000-7';
 /** The report's picture here: small, because each case sends one. The gate's own size is held apart. */
@@ -146,6 +150,8 @@ function run(
       `SENT="${join(dir, 'sent')}"`,
       `APPLY_EMAIL="${DEMO_OWNER}"`,
       'APPLY_TOKEN="aaaa.bbbb.cccc"',
+      `INV_EMAIL="${INVITEE}"`,
+      'INV_TOKEN="dddd.eeee.ffff"',
       `APPLY_TENANT="${TENANT}"`,
       `APPLY_SUB="${SUB}"`,
       `APPLY_SUBJECT="${SUBJECT}"`,
@@ -1088,5 +1094,128 @@ describe('the gate walks an account its owner reconnects (0094 T5)', () => {
     const { fail, out } = reconnected({ 'GET /api/connections': [200, accounts(['target_refused'])] });
     expect(fail).toBe(true);
     expect(out).toContain("that the sign-in ended for this migration: '0 0' time(s)");
+  });
+});
+
+// ------------------------------------------------------------ the invitation --
+
+/** The invitation's row on the Team page, and the mail it became. */
+const INVITATION = '01560000-e29b-41d4-a716-446655440001';
+const MEMBERS = `/api/tenants/${TENANT}/members`;
+const invitationMail = (over: Record<string, unknown> = {}) => ({
+  ID: 'mail-2',
+  To: [{ Name: '', Address: INVITEE }],
+  Subject: `Ownpace — ${REPORTER} invites you to Demo Tenant B`,
+  Text: `${REPORTER} invites you to Demo Tenant B.\r\nSign in at https://app.example.test with ${INVITEE}.\r\nhttps://www.example.test/en/privacy/\r\n`,
+  ...over,
+});
+const team = (...rows: ReadonlyArray<Record<string, unknown>>): Answer => [
+  200,
+  { members: [{ id: 'the-owner', email: REPORTER, role: 'owner', status: 'active' }, ...rows] },
+];
+const offered = { tenantId: TENANT, name: 'Demo Tenant B', role: 'admin', invitedBy: { email: REPORTER } };
+
+/** The whole of it, as it is built. The owner asks who they are first, and the person invited after that. */
+function invite(over: Api = {}): Api {
+  return {
+    'GET /api/me': [
+      [200, { userId: SUBJECT, email: REPORTER, invitations: [] }],
+      [200, { userId: 'the-invitee', email: INVITEE, invitations: [offered] }],
+      [200, { userId: 'the-invitee', email: INVITEE, invitations: [] }],
+    ],
+    [`POST ${MEMBERS}`]: [[201, { id: INVITATION, status: 'invited', notified: 'sent' }], [409, { error: 'already_invited' }]],
+    [`POST ${MEMBERS}/${INVITATION}/resend`]: [429, { error: 'too_soon' }],
+    [`POST /api/invitations/${TENANT}/accept`]: [200, { tenantId: TENANT }],
+    [`GET ${MEMBERS}`]: [team({ id: INVITATION, email: INVITEE, role: 'admin', status: 'active' }), [403, { error: 'no_membership' }], team()],
+    [`DELETE ${MEMBERS}/${INVITATION}`]: [200, { removed: true }],
+    'mail found': [200, { messages: [invitationMail()] }],
+    'mail read': [200, invitationMail()],
+    ...over,
+  };
+}
+
+describe('the gate walks an invitation, from the button to the way out (0156 T3)', () => {
+  it('passes against a stack that answers as it is built', () => {
+    expect(INVITE.length).toBeGreaterThan(5000);
+    const { out, fail, sql } = run(INVITE, invite());
+    expect(fail, out).toBe(false);
+    for (const said of [
+      "the mail reached who was invited, in the inviter's name, and signs nobody in",
+      'inviting them twice is refused, and so is sending it again right away',
+      'they were offered it with who invited them, joined it, and the Team page has them as an admin',
+      'the owner took them out: that organisation is shut to them, and offered no more',
+    ]) {
+      expect(out).toContain(said);
+    }
+    // Their row goes first and last, whatever became of the rest.
+    const deletes = sql.filter((s) => s.startsWith('DELETE FROM tenant_member'));
+    expect(deletes).toHaveLength(2);
+    for (const s of deletes) expect(s).toContain(`tenant_id = '${TENANT}' AND email = '${INVITEE}'`);
+  });
+
+  it('invites them as an admin, and never as an owner', () => {
+    const { argv } = run(INVITE, invite());
+    const bodies = argv.split('\n').filter((l) => l.startsWith('{"email"')).map((l) => JSON.parse(l) as unknown);
+    expect(bodies).toEqual([{ email: INVITEE, role: 'admin' }, { email: INVITEE, role: 'admin' }]);
+  });
+
+  const MAIL_WRONG = "the invitation's mail does not say who invited, or with which address to sign in, or it holds a link that signs in";
+  it.each<[string, Api, string]>([
+    ['the invitation is refused', { [`POST ${MEMBERS}`]: [403, { error: 'not_permitted' }] }, 'an owner could not invite somebody by mail'],
+    [
+      'it stands and the mail did not go',
+      { [`POST ${MEMBERS}`]: [[201, { id: INVITATION, status: 'invited', notified: 'failed' }], [409, {}]] },
+      'an owner could not invite somebody by mail',
+    ],
+    ['nobody gets the mail', { 'mail found': [200, { messages: [] }] }, 'who was invited did not get one mail about it within 20s'],
+    [
+      'two mails come of one press',
+      { 'mail found': [200, { messages: [invitationMail(), invitationMail({ ID: 'mail-3' })] }] },
+      'who was invited did not get one mail about it within 20s',
+    ],
+    ['the mail names nobody', { 'mail read': [200, invitationMail({ Subject: 'Ownpace — you are invited to Demo Tenant B' })] }, MAIL_WRONG],
+    ['it does not say which address', { 'mail read': [200, invitationMail({ Text: 'Sign in at https://app.example.test.' })] }, MAIL_WRONG],
+    [
+      'it holds a link that signs in',
+      { 'mail read': [200, invitationMail({ Text: `With ${INVITEE}: https://app.example.test/join?token=c2VjcmV0c2VjcmV0c2VjcmV0` })] },
+      MAIL_WRONG,
+    ],
+    [
+      'they can be invited twice',
+      { [`POST ${MEMBERS}`]: [201, { id: INVITATION, status: 'invited', notified: 'sent' }] },
+      'somebody could be invited twice, or mailed twice in a row',
+    ],
+    [
+      'they can be mailed twice in a row',
+      { [`POST ${MEMBERS}/${INVITATION}/resend`]: [200, { id: INVITATION, notified: 'sent' }] },
+      'somebody could be invited twice, or mailed twice in a row',
+    ],
+    [
+      'the app offers them nothing',
+      { 'GET /api/me': [[200, { email: REPORTER }], [200, { email: INVITEE, invitations: [] }]] },
+      'who was invited by mail could not join',
+    ],
+    [
+      'the app does not say who invited them',
+      { 'GET /api/me': [[200, { email: REPORTER }], [200, { email: INVITEE, invitations: [{ ...offered, invitedBy: undefined }] }]] },
+      'who was invited by mail could not join',
+    ],
+    ['they cannot join', { [`POST /api/invitations/${TENANT}/accept`]: [404, { error: 'not_found' }] }, 'who was invited by mail could not join'],
+    [
+      'the Team page still has them as invited',
+      { [`GET ${MEMBERS}`]: team({ id: INVITATION, email: INVITEE, role: 'admin', status: 'invited' }) },
+      'who was invited by mail could not join',
+    ],
+    ['they cannot be taken out', { [`DELETE ${MEMBERS}/${INVITATION}`]: [500, { error: 'remove_failed' }] }, 'somebody who was taken out of an organisation could still get in'],
+    [
+      'they still get in after it',
+      { [`GET ${MEMBERS}`]: [team({ id: INVITATION, email: INVITEE, role: 'admin', status: 'active' }), team(), team()] },
+      'somebody who was taken out of an organisation could still get in',
+    ],
+  ])('fails when %s, and leaves no row behind', (_what, over, said) => {
+    const { out, fail, sql } = run(INVITE, invite(over));
+    expect(fail, out).toBe(true);
+    expect(out).toContain(said);
+    expect(sql.filter((s) => s.startsWith('DELETE FROM tenant_member'))).toHaveLength(2);
   });
 });
