@@ -88,8 +88,14 @@ const SUBJECT = '330194772417845251';
 const TARGET_PASSWORD = 'fixture-not-a-password-target';
 /** The app password that the demo Nextcloud makes for this run. */
 const APP_PASSWORD = 'fixture-not-an-app-password';
-/** Who the gate signs in as for the apply half, and what this run's own mails are found by. */
-const REPORTER = 'owner-b@demo.example.test';
+/**
+ * Who the gate signs the owner in as on the real stack: a person it makes for
+ * that run, as SUBJECT is, and so NOT the demo owner of `APPLY_EMAIL`. E2E
+ * (managed) #814 compared with that one, and called a report that was right wrong.
+ */
+const REPORTER = 'smoke-apply-7@smoke.example.test';
+const DEMO_OWNER = 'owner-b@demo.example.test';
+/** What this run's own mails are found by. */
 const MAIL_RUN = '20261230120000-7';
 /** The report's picture here: small, because each case sends one. The gate's own size is held apart. */
 const PICTURE_BYTES = 2000;
@@ -138,7 +144,7 @@ function run(
       `RC_PICTURE_BYTES=${PICTURE_BYTES}`,
       `export TMPDIR="${join(dir, 'tmp')}"`,
       `SENT="${join(dir, 'sent')}"`,
-      `APPLY_EMAIL="${REPORTER}"`,
+      `APPLY_EMAIL="${DEMO_OWNER}"`,
       'APPLY_TOKEN="aaaa.bbbb.cccc"',
       `APPLY_TENANT="${TENANT}"`,
       `APPLY_SUB="${SUB}"`,
@@ -892,6 +898,7 @@ const reportMail = (over: Record<string, unknown> = {}) => ({
 function reconnect(over: Api = {}): Api {
   return {
     'q gc-reference': [0, REFERENCE],
+    'GET /api/me': [200, { userId: SUBJECT, email: REPORTER }],
     'GET web /api/problem-reports/preview': [200, { to: { kind: 'mail' }, lines: FACTS }],
     'POST web /api/problem-reports': [201, { reference: '0a1b2c3d' }],
     'mail found': [200, { messages_count: 1, messages: [reportMail()] }],
@@ -1047,12 +1054,14 @@ describe('the gate walks an account its owner reconnects (0094 T5)', () => {
       { 'mail read': [200, reportMail({ Text: [WORDS, '---', ...FACTS.filter((l) => !l.startsWith('Reference match'))].join('\r\n') })] },
       `the mail leaves out a line the form showed: Reference match: the current failure of calendar on migration ${INTO_IT}`,
     ],
+    ['the app does not say who is signed in', { 'GET /api/me': [401, { error: 'not_signed_in' }] }, 'the app does not say who is signed in: it answered 401'],
     ['nobody can be answered', { 'mail read': [200, reportMail({ ReplyTo: [] })] }, 'an answer to that mail would not go to who reported it'],
     [
-      'it went to who reported it',
-      { 'mail read': [200, reportMail({ To: [{ Name: '', Address: REPORTER }] })] },
-      'an answer to that mail would not go to who reported it, or it went to them',
+      'somebody else would be answered',
+      { 'mail read': [200, reportMail({ ReplyTo: [{ Name: '', Address: DEMO_OWNER }] })] },
+      'an answer to that mail would not go to who reported it',
     ],
+    ['it went to who reported it', { 'mail read': [200, reportMail({ To: [{ Name: '', Address: REPORTER }] })] }, 'that mail went to who reported it, or to nobody'],
     ['the mail cannot be read', { 'mail read': [404, ''] }, 'that mail came, and could not be read'],
     ['the picture is not on it', { 'mail read': [200, reportMail({ Attachments: [] })] }, `the picture of ${PICTURE_BYTES} bytes did not arrive as it was`],
     ['the picture is another', { 'mail picture': [200, 'something else'] }, `the picture of ${PICTURE_BYTES} bytes did not arrive as it was`],

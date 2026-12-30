@@ -8787,7 +8787,12 @@ rc_accounts_say() {
 # which is what a browser talks to: that one refused a picture over 1 MB until
 # 2026-09-28 (scripts/a-screenshot-the-front-door-lets-through.unit.test.ts).
 rc_report() {
-  local dir="$1" page="/mappings/${RC_MAPPING}" ref code body out id part line wrong=0
+  local dir="$1" page="/mappings/${RC_MAPPING}" who ref code body out id part line wrong=0
+  # Who is signed in, as the app says it. On the real stack that is a person this
+  # run made, and never the demo owner whose address APPLY_EMAIL is.
+  read -r code body <<<"$(http GET "$API/api/me" "$APPLY_TOKEN")"
+  who="$(jq -r '.email // empty' <<<"$body" 2>/dev/null)"
+  [ -n "$who" ] || { echo "the app does not say who is signed in: it answered ${code}"; return 1; }
   ref="$(q "SELECT last_error_reference FROM migration_status WHERE mapping_id = '${RC_MAPPING}' AND domain = 'calendar'")"
 
   # The facts, as the form shows them before anything is sent.
@@ -8823,8 +8828,10 @@ rc_report() {
   while IFS= read -r line; do
     grep -qxF -- "$line" "$dir/text" || { echo "the mail leaves out a line the form showed: ${line}"; wrong=1; }
   done <"$dir/facts"
-  jq -e --arg who "$APPLY_EMAIL" '([.ReplyTo[]?.Address] == [$who]) and ([.To[]?.Address] | index($who) == null)' >/dev/null "$dir/mail" ||
-    { echo "an answer to that mail would not go to who reported it, or it went to them"; wrong=1; }
+  jq -e --arg who "$who" '[.ReplyTo[]?.Address] == [$who]' >/dev/null "$dir/mail" ||
+    { echo "an answer to that mail would not go to who reported it"; wrong=1; }
+  jq -e --arg who "$who" '[.To[]?.Address] | length > 0 and index($who) == null' >/dev/null "$dir/mail" ||
+    { echo "that mail went to who reported it, or to nobody"; wrong=1; }
   part="$(jq -r '[.Attachments[]? | select(.ContentType == "image/png")] | if length == 1 then .[0].PartID else empty end' "$dir/mail")"
   if [ -z "$part" ] || ! curl -fsS -o "$dir/arrived" "${MAILPIT}/api/v1/message/${id}/part/${part}" || ! cmp -s "$dir/picture" "$dir/arrived"; then
     echo "the picture of ${RC_PICTURE_BYTES} bytes did not arrive as it was"
