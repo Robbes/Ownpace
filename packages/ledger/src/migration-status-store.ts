@@ -127,6 +127,15 @@ export class PgMigrationStatusStore implements MigrationStatusStore {
       .set({
         state: 'completed',
         completedAt: sql`now()`,
+        // WHEN IT FIRST DID, which no later pass moves (migration 0081): the
+        // automatic cadence counts its days from it (0157 T7), and counted
+        // them from `completed_at` until 2026-12-30, which every pass that
+        // gets through writes. A row without an end is being finished for the
+        // first time, or again after *Copy everything*, whatever moment an
+        // older build left here. A row from before the column has an end and
+        // no first one, and gives the end it has.
+        firstCompletedAt: sql`CASE WHEN ${schemaPg.migrationStatus.completedAt} IS NULL THEN now()
+                                   ELSE COALESCE(${schemaPg.migrationStatus.firstCompletedAt}, ${schemaPg.migrationStatus.completedAt}) END`,
         updatedAt: sql`now()`,
         // The previous pass's error does not survive a clean one. Until
         // 2026-08-09 it did, and `/status` on the Windows appliance answered:
@@ -232,6 +241,8 @@ export class PgMigrationStatusStore implements MigrationStatusStore {
       .set({
         state: sql`CASE WHEN ${schemaPg.migrationStatus.state} = 'completed' THEN 'in_progress' ELSE ${schemaPg.migrationStatus.state} END`,
         completedAt: null,
+        // The pass that finishes it is the first again (migration 0081).
+        firstCompletedAt: null,
         updatedAt: sql`now()`,
       })
       .where(

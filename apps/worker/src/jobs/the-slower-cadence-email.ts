@@ -39,7 +39,7 @@
  * switched on next week must not tell anyone then about today.
  */
 import { and, eq, notInArray, sql } from 'drizzle-orm';
-import type { PgDatabase } from '@openmig/ledger';
+import { FIRST_COPY_FINISHED_AT, type PgDatabase } from '@openmig/ledger';
 import { migrationCadenceSaid } from '@openmig/managed/schema-managed';
 import { paceTierNow, FREE_PASS_EVERY_MINUTES, holdsAtCeiling, leastMinutesBetweenPasses } from '@openmig/managed';
 import { automaticSince, automaticStep } from '@openmig/orchestration/sync-due';
@@ -85,7 +85,7 @@ export const automaticMigrationsSql = (tenantId: string) =>
              bool_and(ms.completed_at IS NOT NULL
                       OR pl.stopped_at IS NOT NULL
                       OR NOT (COALESCE(pl.state, m.status) = ANY(${sql.param([...PASS_RUNNING_STATES])}::text[]))) AS in_step,
-             max(ms.completed_at) AS first_copy_done_at,
+             max(${sql.raw(FIRST_COPY_FINISHED_AT)}) AS first_copy_done_at,
              v.visited_at
         FROM mailbox_mapping m
         JOIN scope_selection s

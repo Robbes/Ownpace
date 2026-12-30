@@ -23,6 +23,23 @@ import * as schemaPg from './schema-pg.ts';
 import type { PgDatabase } from './db-types.ts';
 import { SYNCED_STATUSES } from './migration-status-store.ts';
 
+/**
+ * WHEN A DATA TYPE'S FIRST COPY FINISHED, as SQL on a `migration_status ms`
+ * (2026-12-30). NULL while it has not.
+ *
+ * For whoever counts days in step: the managed tick's automatic cadence and the
+ * morning mail that says a step of it (workplan 0157 T7). Both read
+ * `completed_at`, which every pass that gets through writes again, so no day
+ * was ever counted. That column stays the last sync, and is right for a yes or
+ * no: it is there once a first copy is done.
+ *
+ * One expression for every such reader, because the column behind it is young:
+ * a row from before migration 0081 has only the end of its last pass, and a
+ * first copy an older build opened again has no end and still an old moment.
+ */
+export const FIRST_COPY_FINISHED_AT =
+  'CASE WHEN ms.completed_at IS NULL THEN NULL ELSE COALESCE(ms.first_completed_at, ms.completed_at) END';
+
 export async function readFirstCopyFacts(
   db: PgDatabase,
   tenantId: string,

@@ -1514,7 +1514,14 @@ export const migrationStatus = pgTable(
       .default('pending'),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    /** When a pass over it last reached the end: the screens' last sync. */
     completedAt: timestamp('completed_at', { withTimezone: true }),
+    /**
+     * When one first did: its first copy finished, and no later pass moves it
+     * (migration 0081). NULL beside a `completedAt` is a row from before the
+     * column, so read it with that one behind it (`FIRST_COPY_FINISHED_AT`).
+     */
+    firstCompletedAt: timestamp('first_completed_at', { withTimezone: true }),
     lastError: text('last_error'),
     /**
      * What KIND of failure `last_error` was — one of nine (workplan 0110 T3,

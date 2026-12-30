@@ -938,9 +938,9 @@ divisor now hold that neither reader of the meter keeps one of its own; `operato
 where `15TB` is 15,360 GB and a part of a TB is the nearest whole GB; the invoice's line
 (`month-invoice-words.ts`), whose words the mail that confirms an order and the run's log use
 too; the app's one rule for writing a plan's size (`plan-size.ts`); a destination's sentence
-for a file over its limit (`cirrux-drive-target.ts`). Not changed: the
-comment on the table `ceiling_override` in the database still says *decimal GB*. It is a
-comment, and it goes with the next migration that touches billing.
+for a file over its limit (`cirrux-drive-target.ts`). The
+comment on the table `ceiling_override` in the database said *decimal GB* until managed 0083
+(2026-12-30).
 
 ## Amendment 2026-12-29, a chosen plan — it rests in a month in which nothing runs, unless it is for a year
 
@@ -987,9 +987,9 @@ month in which no migration held a path. Its text stays as the record.
 **What follows:** `tier-pick.ts` (`quiet`), `year-credit.ts` (`yearTierFor`, `keptByAYear`),
 `billed-tier.ts`, `pace.ts`, `credit-notice.ts` and `year-offer.ts`; the Billing page, *Start*,
 the plan picker and the year's question, in both languages; the pricing page, in both languages;
-terms §8, in both languages, since 2026-12-30; `docs/ending-the-alpha.md`. Not changed: the
-comment on the table `tier_pick` in the database, which says that a month bills at least the pick.
-It is a comment, and it goes with the next migration that touches billing.
+terms §8, in both languages, since 2026-12-30; `docs/ending-the-alpha.md`. The
+comment on the table `tier_pick` in the database said that a month bills at least the pick until
+managed 0083 (2026-12-30).
 
 ## Amendment log
 

@@ -68,6 +68,7 @@ import {
   AN_OPEN_ORGANISATION_WHERE,
   A_PATH_KEPT_AFTER_A_CUTOVER_WHERE,
   CUTOVER_STILL_COPIES_WHERE,
+  FIRST_COPY_FINISHED_AT,
   appEventSinkOn,
   auditExportOn,
   pgDriver,
@@ -433,9 +434,11 @@ export const ACTIVE_MAPPINGS_SQL = `SELECT m.id, m.tenant_id, m.schedule,
               -- WHAT THE AUTOMATIC CADENCE COUNTS FROM (workplan 0157 T7), for
               -- a migration with no schedule of its own: when its first copy
               -- finished, the newest first pass of the data types it copies.
+              -- Never the newest pass, which starts the count again every time
+              -- one gets through (FIRST_COPY_FINISHED_AT; 2026-12-30).
               -- The last visit is the other half (automaticSince), read apart
               -- (VISITS_SQL), so this statement keeps to the core tables.
-              (SELECT max(ms.completed_at) FROM scope_selection s
+              (SELECT max(${FIRST_COPY_FINISHED_AT}) FROM scope_selection s
                  JOIN migration_status ms
                    ON ms.tenant_id = s.tenant_id AND ms.mapping_id = s.mapping_id AND ms.domain = s.domain
                 WHERE s.tenant_id = m.tenant_id AND s.mapping_id = m.id AND s.included) AS first_copy_done_at
