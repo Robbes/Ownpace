@@ -2,7 +2,22 @@
 
 > **In one line:** What a tester is told: a Dutch tester guide, a known-limitations page guarded by the feature matrix, corrected read-only wording on site and grant page, `APPLY_FLAG_WARNING`, a support contact, Request access on sign-in, organisation closure.
 
-## Status — 2026-12-24 (update this block at the end of every session)
+## Status — 2026-12-30 (update this block at the end of every session)
+
+**2026-12-30: the nightly check of the operator's mail could be answered by an earlier night's
+(T8).** Found and mended in a pull request of its own, for alpha.56. The managed gate closes an
+organisation of its own every night, and then asks the mail catcher whether the operator was told.
+That organisation had the same id every night, and the catcher keeps its last 500 mails. So from the
+second night on an older mail could answer, with nobody told. The script said that the id was this
+run's own, and so did the guard beside it. **Nothing says that a mail was ever missing:** the mail
+has tests of its own, and they passed. **Now** each run makes organisations with an id and a name of
+their own, and first removes what a run that died left. It also asks for the mail that the
+organisation's own owner gets since alpha.55 (0189 T22). **Held by**
+`scripts/the-mail-the-issuer-could-not-send.unit.test.ts`, which reads every search the gate makes in
+the catcher for something that no earlier run can have had, and by
+`scripts/a-mail-an-earlier-night-answered-for.unit.test.ts`, which runs the close and its mails
+against stand-ins, with earlier nights' mails in the catcher. On the script as it was, that one hears
+that the operator was told when nobody was.
 
 **2026-12-24: the page of known limitations is built, and the app links it (T2, and 0131 T2 (b)).**
 For alpha.43, merged in #2506.

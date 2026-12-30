@@ -4,6 +4,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **The nightly gate finds this night's mails, and looks for the new ones** (0144 T8, 0189 T22). The
+  managed gate closes an organisation of its own every night and asks its mail catcher whether the
+  operator was told. That organisation had the same id every night, and the catcher keeps older
+  mails, so one of those could answer when nobody was told. Each run now makes its own, and a guard
+  reads every search the gate makes for that. The gate also looks for the mail that an organisation
+  is closed, to its own owner, and for the mail that a migration is finished. The mail that a grace
+  period ends tomorrow has a test of the morning job as it runs, on a real database and over SMTP.
+
 ## [0.2.0-alpha.55] - 2026-12-30
 
 The third step of workplan 0189 begins: what a bill counts and when it stops, and mails that say

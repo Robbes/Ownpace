@@ -41,9 +41,9 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
-import { createServer, type Server, type Socket } from 'node:net';
 import { Pool } from 'pg';
 import type { JobRunnerPort, RunContext } from './run-context.ts';
+import { aMailServer, type Mail } from './__testing__/a-mail-server-in-this-process.ts';
 
 /** The old account of whichever migration is copied: its sign-in works, or has ended, or our own application is refused. */
 type Account = 'works' | 'signed out' | 'our application refused';
@@ -88,70 +88,7 @@ const JANSEN = { tenant: `${P}01`, old: `${P}11`, fresh: `${P}12`, from: `${P}21
 const BESIDE = { tenant: `${P}02`, old: `${P}13`, fresh: `${P}14`, from: `${P}23`, to: `${P}24`, mapping: `${P}32`, name: 'Old mail 0030b2e0' };
 const ORGANISATIONS = [JANSEN, BESIDE] as const;
 
-interface Mail {
-  readonly to: readonly string[];
-  readonly text: string;
-}
-
-/**
- * A mail server that takes every mail, or none for now. Or that answers no more
- * from a moment on, `before` it has the mail or `after`: a pass then waits for
- * it for ever, and what it has written by then is what a worker leaves that was
- * stopped there.
- */
-const mailServer = {
-  taking: true,
-  silent: undefined as 'before' | 'after' | undefined,
-  /** Called when it goes silent. */
-  wentSilent: () => {},
-  taken: [] as Mail[],
-  sockets: new Set<Socket>(),
-  server: undefined as Server | undefined,
-};
-
-function listen(): Promise<number> {
-  const server = createServer((socket) => {
-    mailServer.sockets.add(socket);
-    socket.on('close', () => mailServer.sockets.delete(socket)).on('error', () => socket.destroy());
-    socket.setEncoding('utf8');
-    socket.write('220 mail.example.test ESMTP\r\n');
-    let pending = '';
-    let to: string[] = [];
-    let body: string[] | undefined;
-    socket.on('data', (chunk: string) => {
-      pending += chunk;
-      for (let end = pending.indexOf('\r\n'); end !== -1; end = pending.indexOf('\r\n')) {
-        const line = pending.slice(0, end);
-        pending = pending.slice(end + 2);
-        if (body) {
-          if (line !== '.') {
-            body.push(line);
-            continue;
-          }
-          // The lines a mail program folds are whole again: `=` at the end of one is only that.
-          mailServer.taken.push({ to, text: body.join('\n').replace(/=\n/g, '') });
-          [to, body] = [[], undefined];
-          if (mailServer.silent === 'after') mailServer.wentSilent();
-          else socket.write('250 2.0.0 Ok: queued\r\n');
-          continue;
-        }
-        const verb = line.slice(0, 4).toUpperCase();
-        if (verb === 'EHLO' || verb === 'HELO' || verb === 'RSET') socket.write('250 mail.example.test\r\n');
-        else if (verb === 'MAIL' && mailServer.silent === 'before') mailServer.wentSilent();
-        else if (verb === 'MAIL') socket.write(mailServer.taking ? '250 2.1.0 Ok\r\n' : '451 4.3.0 Try again later\r\n');
-        else if (verb === 'RCPT') {
-          to.push(line.slice(line.indexOf('<') + 1, line.indexOf('>')));
-          socket.write('250 2.1.5 Ok\r\n');
-        } else if (verb === 'DATA') {
-          body = [];
-          socket.write('354 End with a dot\r\n');
-        } else socket.end('221 2.0.0 Bye\r\n');
-      }
-    });
-  });
-  mailServer.server = server;
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve((server.address() as { port: number }).port)));
-}
+const mailServer = aMailServer();
 
 /** A pass asks nothing of the runner it runs on. */
 const NOTHING_ASKED: JobRunnerPort = {
@@ -255,7 +192,7 @@ beforeAll(async () => {
   vi.stubEnv('APP_DATABASE_URL', urlWith((url) => Object.assign(url, { username: 'app_user', password: 'app_password' })));
   vi.stubEnv('SYSTEM_DATABASE_URL', urlWith((url) => url.searchParams.set('options', '-c role=ownpace_system')));
   vi.stubEnv('SMTP_HOST', '127.0.0.1');
-  vi.stubEnv('SMTP_PORT', String(await listen()));
+  vi.stubEnv('SMTP_PORT', String(await mailServer.listen()));
   vi.stubEnv('NOTIFY_FROM', 'ownpace@example.test');
   vi.stubEnv('NOTIFY_TO', 'operator@example.test');
   vi.stubEnv('WEB_URL', 'https://app.example.test');
@@ -277,7 +214,7 @@ afterEach(async () => {
 
 afterAll(async () => {
   vi.unstubAllEnvs();
-  await new Promise<void>((resolve) => (mailServer.server ? mailServer.server.close(() => resolve()) : resolve()));
+  await mailServer.close();
   await forgetTheRows();
   await owner.end();
 });
