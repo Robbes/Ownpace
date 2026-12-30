@@ -16,8 +16,10 @@
 # 2026-12-23).
 # A change in what is inside the window updates the issue and says so in a
 # comment; the issue is closed when nothing is. A clock it could not read
-# fails the run and never closes the issue. The OTA names are read and
-# reported, never counted.
+# fails the run and never closes the issue. With fewer than 7 days left on a
+# date, and once it has passed, the run fails too, every day (since
+# 2026-12-30): an issue that is weeks old is easily read past. The OTA names
+# are read and reported, never counted.
 #
 # WHAT THE OWNER SETS (Settings, Secrets and variables, Actions, Variables):
 #   CLOCK_WATCH_SITE           `required` once www.ownpace.eu is routed to

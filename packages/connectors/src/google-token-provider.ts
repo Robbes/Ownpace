@@ -30,7 +30,7 @@
  */
 
 import type { OAuth2Token, TokenProvider, TokenStatus } from '@openmig/shared';
-import { tokenRefusalMessage } from './token-refusal.ts';
+import { tokenRefusal, tokenRefusalMessage } from './token-refusal.ts';
 import { flooredFetch } from '@openmig/shared/tls-floor';
 
 /** Google's token endpoint. Overridable so a test never reaches Google. */
@@ -189,7 +189,12 @@ export class GoogleTokenProvider implements TokenProvider {
       // up in logs and in the failures queue an owner reads. The hint first
       // and Google's words last (`token-refusal.ts`).
       const shown = text.slice(0, 500);
-      throw new Error(tokenRefusalMessage('Google', response.status, shown, hintFor(shown)));
+      throw tokenRefusal(
+        'google',
+        this.creds.clientId,
+        text,
+        tokenRefusalMessage('Google', response.status, shown, hintFor(shown)),
+      );
     }
 
     let parsed: GoogleTokenResponse;

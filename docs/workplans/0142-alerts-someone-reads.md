@@ -2,7 +2,16 @@
 
 > **In one line:** Telling the operator when `ownpace-live` fails: an alert channel, Gatus alerts on the Ownpace status rows, a `managed-sync-tick` heartbeat, disk, queue and PgBouncer watches, an off-machine probe and `docs/incident-runbook.md`.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-30 (update this block at the end of every session)
+
+**2026-12-30: the clock watch is red in a date's last week.** The watch opens its issue a month
+ahead and then says nothing new, since a day passing changes no date in it. And each day's run was
+green until the date itself. So a look at the nights' runs passed over one that said *2 days left*.
+With fewer than 7 whole days left on a certificate, `security.txt` or the client secret, and once
+the date has passed, the run fails every day until a later date is read. The issue's line says so
+once. The outside probe has no date, so a stale one stays the issue's to say. Held by
+`a-clock-that-knows-it-is-running-out.unit.test.ts`. What a pass does if the secret ends all the
+same is 0182's, of the same day.
 
 **2026-12-23, later: an erasure that is overdue is told, and the summary says three things more.**
 Merged in #2495 (`cc0d681f`), for alpha.42, as T4 is. Three facts the machine knew reached nobody.

@@ -43,6 +43,7 @@ import {
   classifyFailure,
   faultOnOurSide,
   isCredentialRefusal,
+  isOurApplicationRefused,
   isOurDatabaseFailing,
   log,
   newReference,
@@ -240,13 +241,19 @@ function isAnErrorInOurCode(error: unknown): boolean {
  * - **our code**: a `TypeError`, `ReferenceError` or `RangeError` of our own
  *   ({@link isAnErrorInOurCode}).
  *
- * Never a refusal, whatever its cause: an error that states its category or
- * its side, which only a refusal does, nor a refusal written for the person
+ * - **our own application, refused by a provider** (`token-refusal.ts` in
+ *   `@openmig/connectors`, 2026-12-30): the one refusal that states the fault
+ *   is ours.
+ *
+ * Never another refusal, whatever its cause: an error that states its category
+ * or its side, which only a refusal does, nor a refusal written for the person
  * (`CredentialRefusalError`: a closed organisation, a sign-in withdrawn).
  * Anything else is not known to be ours, and is said as before.
  */
 export function isAFaultOfOurs(error: unknown): boolean {
-  if (statedFailureCategoryOf(error) !== undefined || failureSideOf(error) !== undefined) return false;
+  const stated = statedFailureCategoryOf(error);
+  if (stated !== undefined) return stated === 'fault_on_our_side';
+  if (failureSideOf(error) !== undefined) return false;
   if (isCredentialRefusal(error)) return false;
   return isOurDatabaseFailing(error) || isAnErrorInOurCode(error);
 }
@@ -335,6 +342,11 @@ export function planeErrorForEach(failures: readonly [RecordedFailure, ...Record
  * the throw site stated none. What a wrong reading costs is bounded: no quick
  * second try, and the next pass at the next tick that is due.
  *
+ * And a provider that refused our own application (`isOurApplicationRefused`,
+ * 2026-12-30), told by its error: its category, a fault of ours, is asked again
+ * at once as a rule, since our database may answer five seconds later. A
+ * provider that does not accept our client secret will not.
+ *
  * Only a pass's data types. A check, a discovery or a removal somebody asked
  * for has no tick behind it to bring the next one.
  */
@@ -349,7 +361,9 @@ interface SaidOfAFailure {
 /** One data type of a pass: as {@link sentenceOf} says it, and once only on {@link NOT_ASKED_AGAIN_AT_ONCE} too. */
 function sentenceOfADataType(failure: RecordedFailure): SaidOfAFailure {
   const said = sentenceOf(failure);
-  return { ...said, failsOnce: said.failsOnce || NOT_ASKED_AGAIN_AT_ONCE.has(failure.recorded.category) };
+  const saysNoToTheAsking =
+    NOT_ASKED_AGAIN_AT_ONCE.has(failure.recorded.category) || isOurApplicationRefused(failure.error);
+  return { ...said, failsOnce: said.failsOnce || saysNoToTheAsking };
 }
 
 /** One failure, as the plane hears it. */

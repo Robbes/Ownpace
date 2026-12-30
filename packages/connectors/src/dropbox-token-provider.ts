@@ -24,7 +24,7 @@
 
 import type { OAuth2Token, TokenProvider, TokenStatus } from '@openmig/shared';
 import type { TokenFetch } from './google-token-provider.ts';
-import { tokenRefusalMessage } from './token-refusal.ts';
+import { tokenRefusal, tokenRefusalMessage } from './token-refusal.ts';
 import { flooredFetch } from '@openmig/shared/tls-floor';
 
 const DROPBOX_TOKEN_ENDPOINT = 'https://api.dropboxapi.com/oauth2/token';
@@ -125,7 +125,12 @@ export class DropboxTokenProvider implements TokenProvider {
     if (!response.ok) {
       // The hint first and Dropbox's words last (`token-refusal.ts`).
       const shown = text.slice(0, 500);
-      throw new Error(tokenRefusalMessage('Dropbox', response.status, shown, hintFor(shown)));
+      throw tokenRefusal(
+        'dropbox',
+        this.creds.appKey,
+        text,
+        tokenRefusalMessage('Dropbox', response.status, shown, hintFor(shown)),
+      );
     }
 
     let parsed: { access_token?: string; expires_in?: number; token_type?: string };

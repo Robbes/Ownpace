@@ -69,3 +69,26 @@ export function providerClientFacts(env: ProviderClientEnv = process.env): Provi
     ]),
   ) as ProviderClientFacts;
 }
+
+/** The client ID of that application; undefined where the deployment carries none. */
+const DEPLOYMENT_CLIENT_IDS: Readonly<
+  Record<GrantProvider, (env: ProviderClientEnv) => string | undefined>
+> = {
+  google: (env) => googleDeploymentClient(env)?.clientId,
+  dropbox: (env) => dropboxDeploymentClient(env)?.clientId,
+  microsoft: (env) => microsoftDeploymentClient(env)?.clientId,
+};
+
+/**
+ * Whether `clientId` is this deployment's own application at that provider, and
+ * not one that a connection brought (ADR-0041: a connection's own pair wins).
+ * Asked where a provider refuses the application itself, to say whose it is
+ * (`packages/connectors/src/token-refusal.ts`).
+ */
+export function isTheDeploymentsClient(
+  provider: GrantProvider,
+  clientId: string,
+  env: ProviderClientEnv = process.env,
+): boolean {
+  return DEPLOYMENT_CLIENT_IDS[provider](env) === clientId.trim();
+}

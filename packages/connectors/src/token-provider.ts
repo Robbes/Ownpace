@@ -11,6 +11,7 @@ import type {
 import { microsoftAuthority } from "@openmig/shared";
 import { flooredFetch } from "@openmig/shared/tls-floor";
 import { FLOORED_MSAL_NETWORK_CLIENT } from "./msal-network-client.ts";
+import { tokenRefusal } from "./token-refusal.ts";
 
 /**
  * MSAL-based TokenProvider implementation.
@@ -319,7 +320,10 @@ export class MsalTokenProvider implements TokenProvider {
 
     const text = await response.text().catch(() => "");
     if (!response.ok) {
-      throw new Error(
+      throw tokenRefusal(
+        "microsoft",
+        this.config.clientId,
+        text,
         `Microsoft refused the refresh-token exchange (${response.status}): ${entraRefusal(text)}`,
       );
     }

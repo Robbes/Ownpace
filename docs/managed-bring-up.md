@@ -2115,9 +2115,15 @@ the consent URL and never exchanges a token, stays green. So write the date
 down, never the value, and renew 30 days ahead. Set the repository variable
 `CLOCK_WATCH_ENTRA_EXPIRES` to it (`YYYY-MM-DD`; Settings, Secrets and
 variables, Actions, Variables), and the daily *Clock watch*
-(`.github/workflows/clock-watch.yml`) keeps an issue open from 30 days before.
-While it is not set, the watch fails every day and its issue says so.
+(`.github/workflows/clock-watch.yml`) keeps an issue open from 30 days before,
+and its daily run fails in the last 7. While it is not set, the watch fails
+every day and its issue says so. Type the date the portal shows, and no example
+from a text: the watch cannot tell a wrong date from a right one.
 It is a date, never the secret: a variable is printed in the log of every run.
+If the secret does end before it is renewed, a pass says so as a fault on our
+side: nobody is mailed that their sign-in ended, a migration keeps its pace,
+and carries on by itself once the new secret is in. The operator's log page has
+the failure, and the worker's log Microsoft's own words (`AADSTS7000222`).
 A connection on this registration stores neither half of the pair, so its
 refresh token survives a renewal and nobody has to connect again.
 

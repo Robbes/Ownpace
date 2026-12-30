@@ -27,7 +27,10 @@
  *    lost until 2026-12-24: the queue's next try of the pass sends it. One that
  *    stopped once the server had it sends a second copy, and then no more;
  *  - and the digest, by its own run over the same rows, names the migration and
- *    the data type every morning until that data type got through.
+ *    the data type every morning until that data type got through;
+ *  - and nobody at all, by mail or digest, when the provider refused this
+ *    service's own application: no account ended, and only we can mend it
+ *    (2026-12-30, `token-refusal.ts`).
  *
  * Handed its database (`an-integration-test-is-handed-its-database`): it reads
  * `TEST_DATABASE_URL`, derives both roles' URLs from it, sets them before the
@@ -42,16 +45,24 @@ import { createServer, type Server, type Socket } from 'node:net';
 import { Pool } from 'pg';
 import type { JobRunnerPort, RunContext } from './run-context.ts';
 
-/** The old account of whichever migration is copied: its sign-in works, or has ended. */
-const oldAccount = vi.hoisted(() => ({ signInEnded: false }));
+/** The old account of whichever migration is copied: its sign-in works, or has ended, or our own application is refused. */
+type Account = 'works' | 'signed out' | 'our application refused';
+const oldAccount = vi.hoisted(() => ({ is: 'works' as string }));
+/** What Entra answers once the client secret of an application has ended, in its own words. */
+const ENTRA_SAID = "invalid_client: AADSTS7000222: The provided client secret keys for app 'ours' are expired.";
 
 vi.mock('@openmig/core', async (importOriginal) => {
   const core = await importOriginal<typeof import('@openmig/core')>();
+  const { OurApplicationRefused, withFailureCategory } = await import('@openmig/shared');
   return {
     ...core,
     runShadowPass: async () => {
-      if (oldAccount.signInEnded) {
+      if (oldAccount.is === 'signed out') {
         throw core.withFailureSide('source', new Error('invalid_grant: Token has been expired or revoked.'));
+      }
+      if (oldAccount.is === 'our application refused') {
+        // As the connector throws it on managed (`ourApplicationRefused`, whose own test reads each provider's answer).
+        throw core.withFailureSide('source', withFailureCategory('fault_on_our_side', new OurApplicationRefused(ENTRA_SAID)));
       }
       return { collectionsListed: 1, scanned: 2, created: 0, updated: 0, adopted: 0, skipped: 2 };
     },
@@ -158,8 +169,8 @@ let runDigest: Job;
 let passes = 0;
 
 /** One pass of an organisation's migration, as the runner starts it, and the mails it sent. Its first try, or a later one. */
-async function aPass(of: (typeof ORGANISATIONS)[number], account: 'works' | 'signed out', attempt = 1): Promise<Mail[]> {
-  oldAccount.signInEnded = account === 'signed out';
+async function aPass(of: (typeof ORGANISATIONS)[number], account: Account, attempt = 1): Promise<Mail[]> {
+  oldAccount.is = account;
   const before = mailServer.taken.length;
   if (attempt === 1) passes += 1;
   const ran = runPass(
@@ -168,6 +179,7 @@ async function aPass(of: (typeof ORGANISATIONS)[number], account: 'works' | 'sig
   );
   // What a pass fails with is its data type's failure, whatever became of the mail.
   if (account === 'signed out') await expect(ran).rejects.toThrow(/^email sync failed \(auth_expired\)/);
+  else if (account === 'our application refused') await expect(ran).rejects.toThrow(/^email sync failed \(fault_on_our_side\)/);
   else await ran;
   return mailServer.taken.slice(before);
 }
@@ -181,7 +193,7 @@ const stopped: Array<Promise<unknown>> = [];
  * before the case has ended.
  */
 async function aPassCutOff(of: (typeof ORGANISATIONS)[number], when: 'before' | 'after'): Promise<void> {
-  oldAccount.signInEnded = true;
+  oldAccount.is = 'signed out';
   passes += 1;
   const silent = new Promise<void>((resolve) => Object.assign(mailServer, { silent: when, wentSilent: resolve }));
   stopped.push(
@@ -339,5 +351,22 @@ describe('a pass whose migration stopped until somebody acts', () => {
 
     await aPass(JANSEN, 'works');
     expect(await theDigest(), 'somebody signed in again').toEqual([]);
+  });
+
+  it('writes to nobody when it was our own application that the provider refused, and still does once a sign-in ends', async () => {
+    for (const pass of ['the first pass', 'the next one', 'and the third, which tells of any other cause']) {
+      expect(await aPass(JANSEN, 'our application refused'), pass).toEqual([]);
+    }
+    // What the person's pages read is our own sentence, with nothing the provider said.
+    const { rows } = await owner.query<{ last_error: string; last_error_category: string }>(
+      `SELECT last_error, last_error_category FROM migration_status WHERE mapping_id = $1 AND domain = 'email'`,
+      [JANSEN.mapping],
+    );
+    expect(rows[0]!.last_error_category).toBe('fault_on_our_side');
+    expect(rows[0]!.last_error).toMatch(/^Something went wrong copying the /);
+    expect(rows[0]!.last_error).not.toMatch(/invalid_client|AADSTS/);
+    expect(await theDigest(), 'nothing waits for anybody').toEqual([]);
+
+    expect(await aPass(JANSEN, 'signed out'), 'their sign-in did end, after it').toHaveLength(1);
   });
 });

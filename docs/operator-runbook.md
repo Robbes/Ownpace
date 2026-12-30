@@ -447,6 +447,11 @@ which `managed.yml` hands the API and the worker:
   `no_recipients`; a mail that did not go is tried again at the next failing pass. So you need
   not tell a tester that Google asks again: the mail does, and *Reconnect* or a new grant link
   starts the next pass at once.
+  **Nobody is mailed when a provider refuses our own application** (since 2026-12-30), for
+  instance once its client secret has ended. Every account connected with that provider's button
+  then fails as a fault on our side, and the worker logs `Ownpace's own application at … was
+  refused`, with the provider's words. Only you can mend that: `docs/managed-bring-up.md`, *The
+  secret expires, and both stacks stop at once*. The passes carry on by themselves after it.
 - **`managed-cadence-email`** — a scheduled task, daily at **07:30 UTC**.
   A migration with no schedule of its own (*Automatic*) looks every hour for 14 days after
   everything is in step, then every 6 hours, then once a day from day 30. Each morning this

@@ -82,6 +82,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   on copying for 72 hours, and then it stops by itself. Its owners and admins heard of that
   afterwards. They get a mail on the morning before now: for which data types, at what time,
   what happens when nobody chooses, and where to choose. It is said once for each period.
+- **A refusal of Ownpace's own application is said as ours** (0182 T10). An account connected with
+  a button uses Ownpace's application at that provider, and at Microsoft the secret of that one
+  ends on a date. From then on each such migration would have said that the connection had expired.
+  Its organisation would have been mailed to press *Reconnect*, which is refused in the same way,
+  and its passes would have slowed to one a day. Now it is a fault on our side: nobody is mailed,
+  the pages say that there is nothing to change, and copying carries on by itself once we have put
+  it right. An appliance shows the provider's own words, as before.
+- **The daily watch on end dates turns red in the last week** (0142). It keeps an issue open from a
+  month before a certificate, `security.txt` or the Microsoft client secret ends, and its runs
+  stayed green to the last day. With fewer than 7 days left the run now fails, every day until a
+  later date is read.
 
 ## [0.2.0-alpha.54] - 2026-12-29
 
