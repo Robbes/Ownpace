@@ -110,6 +110,9 @@ back is the copy the deploy takes before it.
   admin, the mail reaches them in the inviter's name and signs nobody in, they join, and the owner takes
   them out again. The gate walked the three answers to an invitation already, on rows it wrote itself.
   Nothing had pressed the button that makes one on a running stack.
+- ***Recommend someone* looks as the app's other pages** (0177 T6). Its text and its buttons were larger
+  than on any other page of the menu. The card you give keeps its large letters, and so does the page
+  where somebody types the code.
 
 ### Fixed
 - **A migration on *Automatic* now does look less often once everything is copied** (0157 T7). The
