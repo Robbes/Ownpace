@@ -43,7 +43,7 @@
     "eslint": "10.17.0",
     "imapflow": "^2.15.2",
     "jsdom": "^31.3.0",
-    "nodemailer": "^11.2.0",
+    "nodemailer": "^11.4.1",
     "pg": "catalog:",
     "playwright-core": "^1.66.1",
     "supertest": "^7.3.2",
