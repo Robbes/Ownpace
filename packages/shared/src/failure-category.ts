@@ -228,6 +228,10 @@ export const FAILURE_CATEGORIES = [
    * answer: it carries on once we have put it right, so it keeps the
    * migration's cadence, as a rate limit does (workplan 0182 T10).
    *
+   * And a provider that refuses this service's own application, which every
+   * account connected with a button uses (2026-12-30, `token-refusal.ts` in
+   * `@openmig/connectors`). The accounts are fine, and only we can mend it.
+   *
    * Never matched from prose: STATED by what threw it, told by what it is and
    * never by its words (`categoryOfWhatThrew` in `@openmig/core`), because our
    * database's words are a login's and read `auth_expired`.

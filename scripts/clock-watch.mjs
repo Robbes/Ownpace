@@ -37,6 +37,15 @@
  * when nothing is. The issue's body carries dates, never a count of days, so a
  * day passing writes nothing.
  *
+ * THE LAST WEEK IS RED (since 2026-12-30). The issue opens a month ahead and
+ * then says nothing new, because a day passing changes no date in it, so it is
+ * easily read past. And each day's run was green to the very last. So with
+ * fewer than 7 whole days left on any date that counts, and once it has
+ * passed, the run fails too, every day until a later date is read. A look for
+ * red runs finds that, and GitHub mails it to whoever asked for such mails.
+ * The issue says it as well, once: its line changes on the day the last week
+ * begins, and again if the date passes.
+ *
  * 14 DAYS, NOT MORE. Let's Encrypt's default certificate becomes 64 days on
  * 2027-02-10, and an ACME client renews with about a third of the lifetime
  * left, about 21 days. A window of 21 days or more would open the issue on
@@ -66,9 +75,9 @@
  * stubbed network and a fake `gh`.
  *
  * Usage:  node scripts/clock-watch.mjs [--issue]
- * Exit: 0 every clock that counts was read; 1 one could not be read, or the
- * secret's date is not recorded; 2 the configuration is wrong, or the watch
- * stopped.
+ * Exit: 0 every clock that counts was read; 1 one could not be read, the
+ * secret's date is not recorded, or a date is in its last week or has passed;
+ * 2 the configuration is wrong, or the watch stopped.
  */
 
 import { appendFileSync } from 'node:fs';
@@ -86,6 +95,8 @@ export const CERTIFICATE_DAYS = 14;
 export const SECURITY_TXT_DAYS = 30;
 /** The Entra client secret's recorded date, the same way. */
 export const ENTRA_DAYS = 30;
+/** With fewer whole days left than this, or past its date, a clock fails the run too. */
+export const LAST_DAYS = 7;
 export const SECURITY_TXT_URL = `https://${SITE_NAME}/.well-known/security.txt`;
 export const ENTRA_NAME = 'the Microsoft Entra client secret';
 /** How long the outside probe's last green run counts for. */
@@ -229,6 +240,9 @@ function words(clock) {
 
 /** A clock that counts and whose date nobody has: it could not be read, or was never recorded. */
 const notRead = (clock) => clock.counted && (clock.state === 'unread' || clock.state === 'unset');
+/** A clock that counts, in its last week or past its date. The outside probe has no date, so never that one. */
+const inItsLastWeek = (clock) =>
+  clock.counted && clock.state === 'due' && clock.daysLeft !== undefined && clock.daysLeft < LAST_DAYS;
 /** What the issue lists. A date never recorded is there too: somebody has to act on it. */
 const toAct = (clock) => clock.counted && (clock.state === 'due' || clock.state === 'unset');
 
@@ -240,7 +254,9 @@ function report(config, clocks) {
   for (const clock of clocks) {
     if (!clock.counted) lines.push(`note  ${words(clock)}; the OTA stack's, reported and not counted`);
     else if (clock.state === 'ok') lines.push(`ok    ${words(clock)}`);
-    else if (clock.state === 'due') lines.push(`DUE   ${words(clock)}`);
+    else if (inItsLastWeek(clock)) {
+      lines.push(`DUE   ${words(clock)}; ${clock.daysLeft < 0 ? 'past its date' : 'its last week'}, so this run is red`);
+    } else if (clock.state === 'due') lines.push(`DUE   ${words(clock)}`);
     else lines.push(`FAIL  ${words(clock)}`);
   }
   if (!config.site) {
@@ -250,7 +266,8 @@ function report(config, clocks) {
   }
   const due = clocks.filter((c) => c.counted && c.state === 'due').length;
   const unread = clocks.filter(notRead).length;
-  lines.push(`clock-watch: ${due} inside the window, ${unread} not read`);
+  const last = clocks.filter(inItsLastWeek).length;
+  lines.push(`clock-watch: ${due} inside the window, ${last ? `${last} of them in the last week, ` : ''}${unread} not read`);
   return lines;
 }
 
@@ -260,12 +277,23 @@ function report(config, clocks) {
  */
 export async function runWatch(config, io, now) {
   const clocks = await readClocks(config, io, now);
-  const code = clocks.some(notRead) ? 1 : 0;
+  const code = clocks.some((clock) => notRead(clock) || inItsLastWeek(clock)) ? 1 : 0;
   return { clocks, lines: report(config, clocks), code };
+}
+
+/** What the issue's line adds in a date's last week, and once it has passed. */
+function lastWeekSaid(clock) {
+  if (!inItsLastWeek(clock)) return '';
+  const when = clock.daysLeft < 0 ? 'That day has passed' : `Fewer than ${LAST_DAYS} days are left`;
+  return ` **${when}. The daily run is red until a later date is read.**`;
 }
 
 /** One line of the issue per clock: its name and its date, never a count of days. */
 function issueLine(clock) {
+  return `${datedLine(clock)}${lastWeekSaid(clock)}`;
+}
+
+function datedLine(clock) {
   if (clock.kind === 'certificate') {
     const unverified = clock.verified === false ? ` and does not verify (\`${clock.why}\`)` : '';
     return `- **${clock.name}**: its certificate runs until **${clock.expires}**${unverified}.`;

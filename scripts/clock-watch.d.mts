@@ -12,6 +12,8 @@ export declare const ISSUE_TITLE: string;
 export declare const CERTIFICATE_DAYS: number;
 export declare const SECURITY_TXT_DAYS: number;
 export declare const ENTRA_DAYS: number;
+/** With fewer whole days left than this, or past its date, a clock fails the run too. */
+export declare const LAST_DAYS: number;
 export declare const SECURITY_TXT_URL: string;
 export declare const ENTRA_NAME: string;
 /** How many days the outside probe's last green run counts for. */

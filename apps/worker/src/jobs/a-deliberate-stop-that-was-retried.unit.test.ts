@@ -50,7 +50,7 @@ import { PassAbortError } from '@openmig/core';
 import { settlementFor } from '@openmig/scheduler/pg-boss';
 import * as whatARunLeaves from './what-a-run-leaves.ts';
 import { planeErrorFor, planeErrorForEach, RunNotRetried, type RecordedFailure } from './what-a-run-leaves.ts';
-import { FAILURE_CATEGORIES, type FailureCategory } from '@openmig/shared';
+import { FAILURE_CATEGORIES, OurApplicationRefused, withFailureCategory, type FailureCategory } from '@openmig/shared';
 
 const where = { task: 'run-delta-sync' };
 
@@ -144,6 +144,16 @@ describe('a pass that was given an answer five seconds do not change (2026-12-23
     const mapped = planeErrorForEach([failedOn('email', category)]);
     expect(mapped).not.toBeInstanceOf(RunNotRetried);
     expect(settlementFor(mapped)).toBe('failed');
+  });
+
+  it('fails once when a provider refused our own application, a fault of ours that five seconds do not mend (2026-12-30)', () => {
+    const { recorded } = failedOn('email', 'fault_on_our_side');
+    const refused = withFailureCategory('fault_on_our_side', new OurApplicationRefused('invalid_client'));
+    for (const error of [refused, new Error('listing the folders failed', { cause: refused })]) {
+      const mapped = planeErrorForEach([{ error, recorded }]);
+      expect(mapped).toBeInstanceOf(RunNotRetried);
+      expect(mapped.message).toBe('email sync failed (fault_on_our_side). Reference 1a2b3c4d.');
+    }
   });
 
   it('fails once when any of the data types that failed was refused so, since a retry asks for all of them', () => {

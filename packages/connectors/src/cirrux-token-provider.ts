@@ -55,7 +55,9 @@
  */
 
 import { parseRetryAfterMs, withFailureCategory, CIRRUX_TOKEN_ENDPOINT } from '@openmig/shared';
+import { refusesInternalAddresses } from '@openmig/shared/reachable-host';
 import { RATE_LIMIT_LONGEST_WAIT_MS } from './rate-limit-once.ts';
+import { ourApplicationRefused, refusesTheApplication } from './token-refusal.ts';
 
 /** What one refresh produced, for the store to act on (ADR-0052, decision 5). */
 export type RotationOutcome<T> =
@@ -384,15 +386,19 @@ export class CirruxTokenProvider {
           };
         }
         // Another refusal (`invalid_client`, `invalid_request`) is about the
-        // request, not the token: nothing was spent.
+        // request, not the token: nothing was spent. The client is this
+        // deployment's for every Cirrux account (ADR-0052), so on managed a
+        // refused one is ours to mend (`token-refusal.ts`).
+        const message =
+          `Cirrux refused this deployment's Drive refresh (${response.status}${said.text}). The sign-in ` +
+          'was not used. If Cirrux names the client, the deployment’s CIRRUX_OAUTH_CLIENT_ID is ' +
+          'not the client Cirrux registered for this address.';
         return {
           kind: 'kept',
-          error: refusal(
-            'auth_expired',
-            `Cirrux refused this deployment's Drive refresh (${response.status}${said.text}). The sign-in ` +
-              'was not used. If Cirrux names the client, the deployment’s CIRRUX_OAUTH_CLIENT_ID is ' +
-              'not the client Cirrux registered for this address.',
-          ),
+          error:
+            refusesInternalAddresses() && refusesTheApplication(text)
+              ? ourApplicationRefused('cirrux', message)
+              : refusal('auth_expired', message),
         };
       }
 

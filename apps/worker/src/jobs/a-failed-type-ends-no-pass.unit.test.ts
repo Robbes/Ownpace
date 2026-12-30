@@ -47,7 +47,7 @@ import { RunNotRetried } from './what-a-run-leaves.ts';
 import { PassAbortError, withFailureSide } from '@openmig/core';
 import { createPgliteDb, runMigrations, type LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
-import { setAppEventSink, type AppEvent } from '@openmig/shared';
+import { OurApplicationRefused, setAppEventSink, withFailureCategory, type AppEvent } from '@openmig/shared';
 import type { JobRunnerPort, RunContext } from './run-context.ts';
 
 /** What the stand-ins below see and do, shared with the hoisted mocks. */
@@ -608,6 +608,29 @@ describe('a pass whose sign-in was refused (2026-12-23)', () => {
       `email sync failed (auth_expired). Reference ${rows.email!.last_error_reference}.`,
     );
     expect((await theRun()).status).toBe('failed');
+  });
+
+  it('files a refusal of our own application as ours, and does not ask with it again at once (2026-12-30)', async () => {
+    const said = "Microsoft refused the refresh-token exchange (401): invalid_client: AADSTS7000222: The secret keys are expired.";
+    const refused = () =>
+      withFailureSide('source', withFailureCategory('fault_on_our_side', new OurApplicationRefused(said)));
+    stand.s.failing = { contact: refused, calendar: refused, task: refused, email: refused, file: refused };
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const thrown = await aPass();
+
+    const rows = await statusRows();
+    const { last_error, last_error_category, last_error_reference } = rows.email!;
+    expect(last_error_category).toBe('fault_on_our_side');
+    // The person reads our sentence and its reference; the words are the log's, under that reference.
+    expect(last_error).toMatch(/^Something went wrong copying the /);
+    expect(last_error).toContain(last_error_reference!);
+    expect(last_error).not.toContain('AADSTS');
+    expect(logged.mock.calls.some((c) => c.join(' ').includes(last_error_reference!) && c.join(' ').includes('AADSTS7000222'))).toBe(true);
+    logged.mockRestore();
+    expect(thrown).toBeInstanceOf(RunNotRetried);
+    // Asked, as after every failed pass, and what it is asked with says that nobody has to act.
+    expect(stand.s.needsYouAsked.at(-1)).toMatchObject({ failed: { email: { category: 'fault_on_our_side', side: 'source' } } });
   });
 });
 

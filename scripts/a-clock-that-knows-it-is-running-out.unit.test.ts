@@ -39,6 +39,12 @@
  * of a deploy named it, so nothing would say that it had gone stale. Its last
  * green run on `main` is a clock too: past 14 days it is in the issue.
  *
+ * THE LAST WEEK, FOUND ON 2026-12-30. The issue opens a month ahead and then
+ * says nothing new, and each day's run is green until the date has passed, so a
+ * look at the nights' runs passed over one that said *2 days left*. With fewer
+ * than 7 whole days left on a date that counts, and once it has passed, the run
+ * is red as well, and the issue's line says so once.
+ *
  * 14 DAYS, NOT MORE. Let's Encrypt's default certificate becomes 64 days on
  * 2027-02-10, and an ACME client renews with about a third of the lifetime
  * left, about 21 days. A window of 21 days or more would open the issue on
@@ -57,6 +63,7 @@ import {
   CERTIFICATE_DAYS,
   ENTRA_DAYS,
   ISSUE_TITLE,
+  LAST_DAYS,
   PROBE_DAYS,
   PROBE_WORKFLOW,
   SECURITY_TXT_DAYS,
@@ -237,7 +244,38 @@ describe('the clocks it reads', () => {
     expect(clocks[1]).toMatchObject({ state: 'due', daysLeft: 60, verified: false, why: 'ERR_TLS_CERT_ALTNAME_INVALID' });
     expect(lines.join('\n')).toMatch(/DUE {3}app\.ownpace\.eu: certificate valid until \S+, expired 2 days ago, and it does not verify \(CERT_HAS_EXPIRED\)/);
     expect(lines.join('\n')).toMatch(/DUE {3}id\.ownpace\.eu: certificate valid until \S+, 60 days left, and it does not verify \(ERR_TLS_CERT_ALTNAME_INVALID\)/);
-    expect(code, 'a clock inside its window is the issue\'s to say, not a red run').toBe(0);
+    expect(code, 'an expired certificate is a red run, not only the issue\'s to say').toBe(1);
+  });
+
+  it('is red in a date’s last week and once it has passed, whichever clock it is, and green before', async () => {
+    expect(LAST_DAYS).toBe(7);
+    for (const [days, code, said] of [
+      [13, 0, `${isoDay(13)}, 13 days left, fewer than 14`],
+      [7, 0, `${isoDay(7)}, 7 days left, fewer than 14`],
+      [6, 1, `${isoDay(6)}, 6 days left, fewer than 14; its last week, so this run is red`],
+      [0, 1, `${isoDay(0)}, 0 days left, fewer than 14; its last week, so this run is red`],
+      [-1, 1, `${isoDay(-1)}, expired 1 day ago; past its date, so this run is red`],
+    ] as const) {
+      const { io } = fakeIo({ ...allIn(60), 'id.ownpace.eu': certIn(days) });
+      const watched = await runWatch(OFF, io, NOW);
+      expect(watched.code, `${days} days left`).toBe(code);
+      expect(watched.lines).toContain(`DUE   id.ownpace.eu: certificate valid until ${said}`);
+      expect(watched.lines.at(-1)).toBe(`clock-watch: 1 inside the window, ${code ? '1 of them in the last week, ' : ''}0 not read`);
+    }
+    // The secret's recorded date and security.txt's own, the same way.
+    for (const [days, code] of [
+      [8, 0],
+      [3, 1],
+    ] as const) {
+      const secret = await runWatch({ site: false, entra: isoDay(days) }, fakeIo(allIn(60)).io, NOW);
+      expect(secret.code, `the secret, ${days} days`).toBe(code);
+      const site = await runWatch({ ...OFF, site: true }, fakeIo(allIn(60), { text: securityTxtIn(days) }).io, NOW);
+      expect(site.code, `security.txt, ${days} days`).toBe(code);
+    }
+    // A probe gone stale has no date, so it stays the issue's to say; so does a certificate that does not verify yet runs on.
+    expect((await runWatch(OFF, fakeIo(allIn(60), undefined, { at: ago(90) }).io, NOW)).code).toBe(0);
+    const unverified = { ...allIn(60), 'id.ownpace.eu': { ...certIn(60), verified: false as const, why: 'ERR_TLS_CERT_ALTNAME_INVALID' } };
+    expect((await runWatch(OFF, fakeIo(unverified).io, NOW)).code).toBe(0);
   });
 
   it('never calls a production certificate it could not read fine: the run fails, and says why by its code', async () => {
@@ -564,6 +602,22 @@ describe('the one issue', () => {
       const { gh, calls } = fakeGh([OTHER, watch(body)]);
       expect(keepIssue(tomorrow, gh)).toBe('unchanged');
       expect(calls).toEqual([]);
+    }
+  });
+
+  it('says once that a date’s last week began, and once that the date passed: a day in between writes nothing', () => {
+    const on = (daysLeft: number) => [due({ daysLeft })];
+    for (const [yesterday, today, said] of [
+      [7, 6, '**Fewer than 7 days are left. The daily run is red until a later date is read.**'],
+      [0, -1, '**That day has passed. The daily run is red until a later date is read.**'],
+    ] as const) {
+      const { gh, calls } = fakeGh([OTHER, watch(issueBody(on(yesterday)))]);
+      expect(keepIssue(on(today), gh)).toBe('updated');
+      expect(calls.map((c) => c[1])).toEqual(['edit', 'comment']);
+      expect(calls[1]![4]).toContain(said);
+      const next = fakeGh([OTHER, watch(issueBody(on(today)))]);
+      expect(keepIssue(on(today - 1), next.gh)).toBe('unchanged');
+      expect(next.calls).toEqual([]);
     }
   });
 

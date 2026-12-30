@@ -45,6 +45,7 @@ import { createPgliteDb, runMigrations, withTenant, type LedgerConnection, type 
 import { withFailureSide } from '@openmig/core';
 import {
   CredentialRefusalError,
+  OurApplicationRefused,
   asMappingId,
   asTenantId,
   fromOurDatabase,
@@ -212,6 +213,10 @@ const refusedRole = () =>
 const unreachable = () =>
   Object.assign(new Error('connect ECONNREFUSED 192.0.2.10:6432'), { code: 'ECONNREFUSED', port: 6432 });
 
+/** Our own application, refused by a provider, as the connector throws it. */
+const ourApplication = () =>
+  withFailureCategory('fault_on_our_side', new OurApplicationRefused('Microsoft refused it (401): invalid_client: AADSTS7000222'));
+
 /** What counts as a fault of ours: each part of the rule, and the refusals it must leave alone. */
 const OURS: Array<readonly [string, () => unknown]> = [
   ['our database refusing our role', refusedRole],
@@ -233,6 +238,8 @@ const OURS: Array<readonly [string, () => unknown]> = [
   ['a RangeError of our own', () => refusedBy(() => new Array(-1))],
   ['Node refusing an argument our code passed (ERR_INVALID_ARG_TYPE)', () => refusedBy(() => Buffer.from(undefined as never))],
   ['undici refusing what our code handed fetch (no code)', () => refusedBy(() => new Request('https://user:secret@dav.example.test/'))],
+  ['a provider refusing our own application, which states so (2026-12-30)', ourApplication],
+  ['the same, with the side the pass tagged', () => withFailureSide('source', ourApplication())],
 ];
 
 const NOT_OURS: Array<readonly [string, () => unknown]> = [

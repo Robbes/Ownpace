@@ -50,13 +50,13 @@ export type GrantProvider = (typeof GRANT_PROVIDERS)[number];
 
 export type ProviderClientEnv = GoogleClientEnv & DropboxClientEnv & MicrosoftClientEnv;
 
-/** Does this deployment carry that provider's application? One probe per row. */
+/** That provider's application as this deployment carries it, by its client ID; undefined where it carries none. */
 const DEPLOYMENT_CLIENTS: Readonly<
-  Record<GrantProvider, (env: ProviderClientEnv) => boolean>
+  Record<GrantProvider, (env: ProviderClientEnv) => string | undefined>
 > = {
-  google: (env) => googleDeploymentClient(env) !== null,
-  dropbox: (env) => dropboxDeploymentClient(env) !== null,
-  microsoft: (env) => microsoftDeploymentClient(env) !== null,
+  google: (env) => googleDeploymentClient(env)?.clientId,
+  dropbox: (env) => dropboxDeploymentClient(env)?.clientId,
+  microsoft: (env) => microsoftDeploymentClient(env)?.clientId,
 };
 
 export type ProviderClientFacts = Readonly<Record<GrantProvider, ProviderClientSource>>;
@@ -65,7 +65,21 @@ export function providerClientFacts(env: ProviderClientEnv = process.env): Provi
   return Object.fromEntries(
     GRANT_PROVIDERS.map((provider) => [
       provider,
-      DEPLOYMENT_CLIENTS[provider](env) ? 'deployment' : 'connection',
+      DEPLOYMENT_CLIENTS[provider](env) === undefined ? 'connection' : 'deployment',
     ]),
   ) as ProviderClientFacts;
+}
+
+/**
+ * Whether `clientId` is this deployment's own application at that provider, and
+ * not one that a connection brought (ADR-0041: a connection's own pair wins).
+ * Asked where a provider refuses the application itself, to say whose it is
+ * (`packages/connectors/src/token-refusal.ts`).
+ */
+export function isTheDeploymentsClient(
+  provider: GrantProvider,
+  clientId: string,
+  env: ProviderClientEnv = process.env,
+): boolean {
+  return DEPLOYMENT_CLIENTS[provider](env) === clientId.trim();
 }

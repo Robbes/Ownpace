@@ -2,7 +2,29 @@
 
 > **In one line:** A refusal says why in `message` in 330 answers and in `reason` in 180, and `error` holds a code in some and a sentence in others: one sentence field and its Dutch, `error` always a code, one writer for every refusal, the appliance and the worker's own faults, and the owner's eight decisions.
 
-## Status — 2026-12-24 (update this block at the end of every session)
+## Status — 2026-12-30 (update this block at the end of every session)
+
+**2026-12-30: a provider that refuses our own application is a fault of ours too (T10, for
+alpha.55).** An account connected with a button brings no application of its own. It uses this
+service's (ADR-0041), and at Microsoft the secret of that one ends on a date. A provider answers
+`invalid_client` then, and those words read `auth_expired`. So on that day each organisation with
+such an account would have been mailed that its sign-in had ended, with a button that is refused in
+the same way. Its migrations would have been tried once a day from then on. Found by reading, before
+it happened to anybody.
+
+- **Built.** The token requests at Google, Dropbox, Microsoft and Cirrux ask whose application was
+  refused (`token-refusal.ts` in `@openmig/connectors`). If it is this service's own, the refusal
+  states `fault_on_our_side`. So nobody is mailed, the migration keeps its pace, the pages say that
+  there is nothing to change, and the log has the provider's words under the reference.
+- **One thing more than another fault of ours:** the pass is not tried again after five seconds. The
+  answer is the same then.
+- **Not touched.** An application a connection brought is its owner's to mend, and reads as before.
+  So does everything on an appliance, whose settings are its owner's own.
+- **Proved.** `our-own-application-refused.unit.test.ts` reads each provider's answer, on both
+  editions. The whole pass runs on the in-process database, and on a real PostgreSQL with a mail
+  server in `a-pass-that-tells-its-organisation-it-stopped.integration.test.ts`: three failed passes
+  and the digest write to nobody, and a sign-in that ends after it is told as ever.
+- **Not proven:** a real refusal by a provider. The codes are read from their documentation.
 
 **2026-12-24: two more have their Dutch (for alpha.44, merged in #2511).** Both are on the list that
 the entry below ends with.

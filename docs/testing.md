@@ -870,7 +870,8 @@ What they teach, for any test against a database or a clock:
   either of the others has fewer than 30, or while the outside probe's last green run on `main`
   (`exposure-probe.yml`, below) is older than 14 days, and closes it when none of that holds.
   While the secret has no date recorded, every run fails and the issue says so (both since
-  2026-12-23). The OTA names
+  2026-12-23). With fewer than 7 days left on a date, and once it has passed, the run fails too,
+  every day until a later date is read (since 2026-12-30). The OTA names
   are reported, never counted, and a clock it could not read fails the run and leaves an open
   issue as it is. Its log names names and dates, never an address.
 - `exposure-probe.yml` — dispatch only, never scheduled, on a GitHub-hosted runner: the probe
