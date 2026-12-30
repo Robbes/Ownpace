@@ -4,6 +4,11 @@
 
 ## Status — 2026-12-30 (update this block at the end of every session)
 
+**2026-12-30, records: the seventh deploy with it, of alpha.55 (T6).** Live took alpha.55 at
+10:52 UTC, one-way over alpha.50 (0132's Status). `before` said ok to all twenty-two checks, `after`
+to all twenty-one and `afternoon` to all nine. Its steps were pasted one by one, each after the owner
+had asked for it. The command that takes four of them together (T8, below) was built that afternoon.
+
 **2026-12-30: what stands between the hold and the runner is one command (T8).** In a pull request of
 its own, for alpha.56. The owner asked on 2026-12-21 whether *"most of the steps"* could be merged
 *"into one or a few scripts"*. T1 to T3 took the reading out of a deploy. The steps stayed: at
