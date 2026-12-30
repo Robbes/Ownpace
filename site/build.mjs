@@ -624,6 +624,10 @@ nav.menu .leaving-list a { display: flex; align-items: center; gap: 0.6rem; padd
   border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.08);
 }
 .app-screen figcaption { margin-top: 0.75rem; color: var(--muted); font-size: 0.9rem; }
+/* The maker, on About Ownpace: beside what they say of themselves, and above it
+   on a phone, where words beside a picture would stand three to a line. */
+.maker { float: right; width: 11rem; height: 11rem; margin: 0.25rem 0 1rem 2rem; border-radius: 50%; }
+@media (max-width: 40rem) { .maker { float: none; display: block; width: 9rem; height: 9rem; margin: 0.5rem 0 1rem; } }
 .lede { font-size: clamp(1.05rem, 2.2vw, 1.3rem); color: var(--muted); max-width: 58ch; }
 .cta { display: flex; gap: 0.75rem; flex-wrap: wrap; margin: 2rem 0 0; }
 .btn {
@@ -759,7 +763,7 @@ footer.site .build { font-size: 0.8rem; }
 // ------------------------------------------------------------------ layout --
 
 /** Every page, in every locale, so the switcher and hreflang can be built. */
-const PAGE_KEYS = ['home', 'how', 'pricing', 'privacy', 'terms', 'accessibility', 'limitations'];
+const PAGE_KEYS = ['home', 'how', 'pricing', 'about', 'privacy', 'terms', 'accessibility', 'limitations'];
 
 /**
  * The pages the header lists, before *Sign in* and the language switch
@@ -768,7 +772,9 @@ const PAGE_KEYS = ['home', 'how', 'pricing', 'privacy', 'terms', 'accessibility'
  * in `PAGE_KEYS`, so the language switch and hreflang still reach them. So does
  * the page of known limitations (0144 T2), which the home page's card *It cannot
  * move everything perfectly* links. The estimate went on 2026-12-06 (the owner);
- * nginx answers its old addresses with a 301 to the pricing page.
+ * nginx answers its old addresses with a 301 to the pricing page. *About
+ * Ownpace* is linked from every footer and from the home page (the owner,
+ * 2026-12-30).
  */
 const NAV_KEYS = ['home', 'how', 'pricing'];
 
@@ -993,6 +999,7 @@ ${body}
     buildStamp() ? `<br /><span class="build">${buildStamp()}</span>` : ''
   }</div>
   <div>
+    <a href="${urlFor(locale, 'about')}">${c.nav.about}</a> ·
     <a href="${urlFor(locale, 'privacy')}">${c.nav.privacy}</a> ·
     <a href="${urlFor(locale, 'terms')}">${c.nav.terms}</a> ·
     <a href="${urlFor(locale, 'accessibility')}">${c.nav.accessibility}</a> ·
@@ -1051,11 +1058,12 @@ const orderHref = (locale, tier, answers = {}) => {
 // ------------------------------------------------------------------- pages --
 
 /**
- * Words that carry a link: a claim's from proof.mjs (0152 T8), or the page of
- * known limitations in the reader's language (0144 T2); others are as written.
+ * Words that carry a link: a claim's from proof.mjs (0152 T8), or a page of the
+ * site in the reader's language (known limitations, 0144 T2; pricing; about);
+ * others are as written.
  */
 const linked = (locale, words, where = null) =>
-  typeof words === 'function' ? words({ ...PROOF_LINKS, limitations: urlFor(locale, 'limitations') }, where) : words;
+  typeof words === 'function' ? words({ ...PROOF_LINKS, limitations: urlFor(locale, 'limitations'), pricing: urlFor(locale, 'pricing'), about: urlFor(locale, 'about') }, where) : words;
 
 /** Cards; `where` is where the service runs, in the page's language, for the words that say it (0176 D16 (a)). */
 function cards(locale, list, where = null) {
@@ -1170,6 +1178,25 @@ function forFamily(locale) {
   return `<h2>${c.title}</h2>
 <p>${c.lede}</p>
 ${cards(locale, c.cards)}`;
+}
+
+/**
+ * What *About Ownpace* says that this build knows, put into its words (the
+ * owner, 2026-12-30): what is only so during the Alpha, in an Alpha build
+ * alone; the app's request page; and the providers whose every row in
+ * `sources.mjs` is tagged experimental, so a provider that has met a real
+ * account is no longer asked for, and the page never says otherwise than the
+ * page of known limitations.
+ */
+function aboutWords(locale, md, { alpha, leaving }) {
+  const c = COPY[locale];
+  const unproven = leaving.filter((p) => p.id !== 'mail' && p.rows.every((r) => r.experimental)).map((p) => c.leaving.names[p.id]);
+  if (unproven.length < 2) throw new Error(`About Ownpace asks for people with ${unproven.join() || 'nothing'}: reword its line on what is not proven yet`);
+  return md
+    .replace(/^- \[\[ALPHA\]\] (.*\n(?: {2,}\S.*\n)*)/gm, alpha ? '- $1' : '')
+    .replace(/\s*\[\[ALPHA: ([^\]]+)\]\]/g, alpha ? ' $1' : '')
+    .replace(/\[\[REQUEST_ACCESS\]\]/g, orderHref(locale, null))
+    .replace(/\[\[UNPROVEN\]\]/g, `${unproven.slice(0, -1).join(', ')} ${c.about.or} ${unproven.at(-1)}`);
 }
 
 /**
@@ -1516,6 +1543,7 @@ ${forFamily(locale)}
 ${whereTo(locale)}
 <h2>${c.diffTitle}</h2>
 ${cards(locale, c.diff, where)}
+<p>${linked(locale, c.about.fromHome)}</p>
 
 <h2>${c.wontTitle}</h2>
 ${cards(locale, c.wont)}
@@ -1576,8 +1604,8 @@ function asQuestions(body, { heading, questions }) {
  * documents (workplan 0139 T10).
  */
 export const SOURCE = {
-  en: { how: 'pages/en/how-it-works.md', pricing: 'pages/en/pricing.md', privacy: 'legal/privacy.md', terms: 'legal/terms.md', alpha: 'legal/alpha.md', guide: 'pages/en/alpha-guide.md', gift: 'pages/en/gift.md', accessibility: 'pages/en/accessibility.md' },
-  nl: { how: 'pages/nl/hoe-het-werkt.md', pricing: 'pages/nl/prijzen.md', privacy: 'legal/privacy.nl.md', terms: 'legal/terms.nl.md', alpha: 'legal/alpha.nl.md', guide: 'pages/nl/alpha-handleiding.md', gift: 'pages/nl/cadeau.md', accessibility: 'pages/nl/toegankelijkheid.md' },
+  en: { how: 'pages/en/how-it-works.md', pricing: 'pages/en/pricing.md', privacy: 'legal/privacy.md', terms: 'legal/terms.md', alpha: 'legal/alpha.md', guide: 'pages/en/alpha-guide.md', gift: 'pages/en/gift.md', about: 'pages/en/about.md', accessibility: 'pages/en/accessibility.md' },
+  nl: { how: 'pages/nl/hoe-het-werkt.md', pricing: 'pages/nl/prijzen.md', privacy: 'legal/privacy.nl.md', terms: 'legal/terms.nl.md', alpha: 'legal/alpha.nl.md', guide: 'pages/nl/alpha-handleiding.md', gift: 'pages/nl/cadeau.md', about: 'pages/nl/over-ownpace.md', accessibility: 'pages/nl/toegankelijkheid.md' },
 };
 
 const META = {
@@ -1590,6 +1618,7 @@ const META = {
     alpha: ['Alpha conditions — Ownpace', 'The conditions for taking part in the Alpha of the managed Ownpace service.'],
     guide: ['Guide to the Alpha — Ownpace', 'For the people invited to the Alpha: what it is, what to do before you start, how to start, where to get help and how to stop.'],
     gift: ['A recommendation for the Alpha — Ownpace', 'Someone recommended you for the Alpha of Ownpace: what that means, what it costs, how to use your code, and what we keep.'],
+    about: ['About Ownpace: why it exists, and who makes it', 'Why Ownpace exists, who makes it, how to run it yourself, who owns what, and how you can help.'],
     accessibility: ['Accessibility statement — Ownpace', 'The standard Ownpace aims for, the gaps we know of, and how to tell us about a barrier.'],
   },
   nl: {
@@ -1601,6 +1630,7 @@ const META = {
     alpha: ['Voorwaarden voor de Alpha — Ownpace', 'De voorwaarden voor deelname aan de Alpha van de beheerde Ownpace-dienst.'],
     guide: ['Handleiding voor de Alpha — Ownpace', 'Voor wie is uitgenodigd voor de Alpha: wat het is, wat u vooraf doet, hoe u begint, waar u hulp krijgt en hoe u stopt.'],
     gift: ['Een aanbeveling voor de Alpha — Ownpace', 'Iemand heeft u aanbevolen voor de Alpha van Ownpace: wat dat betekent, wat het kost, hoe u uw code gebruikt, en wat we bewaren.'],
+    about: ['Over Ownpace: waarom het er is, en wie het maakt', 'Waarom Ownpace er is, wie het maakt, hoe u het zelf draait, van wie wat is, en hoe u kunt helpen.'],
     accessibility: ['Toegankelijkheidsverklaring — Ownpace', 'De norm waar Ownpace naar streeft, de tekortkomingen die we kennen, en hoe u ons een drempel meldt.'],
   },
 };
@@ -1650,7 +1680,18 @@ export function build({ alpha = ALPHA, googleRestricted = GOOGLE_RESTRICTED, cou
         // in both languages (0177 D9), in the page's language: the site has
         // no form of its own.
         if (key === 'gift') md = md.replace(/\[\[REDEEM\]\]/g, `${APP_URL}/code?locale=${encodeURIComponent(locale)}`);
+        // About Ownpace links the repository's own files, which `proof.mjs`
+        // names once.
+        if (key === 'about') {
+          md = md.replace(/\[\[(REPOSITORY|LICENSE|TRADEMARK|ISSUES|CONTRIBUTING|SECURITY)\]\]/g, (_, name) => PROOF_LINKS[name.toLowerCase()]);
+          md = aboutWords(locale, md, { alpha, leaving });
+        }
         body = markdown(md);
+        if (key === 'about') {
+          body = body
+            .replace('<p>[[TWO_WAYS]]</p>', cards(locale, c.about.twoWays(alpha)))
+            .replace('<p>[[MAKER]]</p>', `<img class="maker" src="/people/maker.webp" width="480" height="480" alt="${esc(c.about.maker)}" decoding="async">`);
+        }
         if (key === 'pricing') {
           const beyond = c
             .beyond(BEYOND.people, BEYOND.paths, size(BEYOND.dataGb, locale))
@@ -2146,6 +2187,8 @@ if (runDirectly && process.argv.includes('--check')) {
     writeFileSync(dest, p.html);
   }
   if (existsSync(join(HERE, 'brand'))) cpSync(join(HERE, 'brand'), join(DIST, 'brand'), { recursive: true });
+  // Who makes it, on About Ownpace.
+  cpSync(join(HERE, 'people'), join(DIST, 'people'), { recursive: true });
   // The app screen's pictures (`appScreen`), without the words the smoke reads.
   cpSync(join(HERE, 'app-screen'), join(DIST, 'app-screen'), {
     recursive: true,
