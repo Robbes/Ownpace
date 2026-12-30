@@ -9220,7 +9220,7 @@ fu_page() {
     | map([.[] | select(.category == "target_full") | .displayName] | sort | join(" ")) | join("|")' <<<"$body" 2>/dev/null || echo "?"
 }
 
-# fu_leave_behind <n> — the code that answered *Leave behind* on that letter,
+# fu_leave_behind <n> — the code that answered *Migrate without it* on that letter,
 # pressed by the handle the page has for it.
 fu_leave_behind() {
   local code body hash

@@ -31,10 +31,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   off the page of failures. The report then only counted it, while the mail that says a migration is
   finished tells you that the report names each one. So nothing said which files to fetch from the old
   account by hand. It names them now, each with its folder, under the reason: too large, the new account
-  was full, the old provider did not hand it over. On the page, on paper, in the file, and in both
-  languages on the page. Of an account that a relative connected themselves it says why and how many, and
-  not which. The page of a finished migration links the report, where it had only the file, in English.
-  The nightly run of the managed service presses *Finish* to prove it, for the first time.
+  was full, the old provider did not hand it over. So do its print and the file. When you press *Migrate
+  without it*, the answer says that the item stays in the report. Of an account that a relative connected
+  themselves it says why and how many, and not which. The page of a finished migration links the report,
+  where it had only the file, in English. The nightly run of the managed service presses *Finish* to prove
+  it, for the first time.
 
 ## [0.2.0-alpha.57] - 2026-12-30
 

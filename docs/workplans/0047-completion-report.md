@@ -6,8 +6,8 @@
 
 **2026-12-30: the report names what was not copied, and says why.** The mail that says a migration is
 finished (0189 T22) says of what was not copied: *"The report says which ones, and why."* The report
-counted. *Leave behind* takes an item off the page of failures, and the report then had it as a number,
-with no name and no reason. *Finish* is refused while something waits for a decision, so at the finish
+counted. *Migrate without it* takes an item off the page of failures, and the report then had it as a
+number, with no name and no reason. *Finish* is refused while something waits for a decision, so at the finish
 that is all there is to name: nothing told the person which items to fetch from the old account by hand.
 - **Which, and why** (`Ledger.listNotCopied`): by data type and by the reason the last refusal was filed
   under, with the whole count of each and its first 200 items by name, each with its folder. *What is
@@ -19,6 +19,7 @@ that is all there is to name: nothing told the person which items to fetch from 
   own, with the presses. Once the migration is finished nothing tries those any more, so they are named too.
 - **Of an account the person connected themselves** it says why and how many, and no name (ADR-0035
   decision 5). The mail then promises only why.
+- **The press says where the item can be found from then on**: *"It stays in the report."*
 - **The finished page links the report**, in the reader's language. It had the file alone, in English.
 - **No migration.** The rows have kept the name, the folder and the reason all along.
 - **Tested** from the press to the report on both editions, on PostgreSQL for the account of a person, on
