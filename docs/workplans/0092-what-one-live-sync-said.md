@@ -2,7 +2,19 @@
 
 > **In one line:** Fixes from a live Soverin to Stalwart sync: `JmapTargetWriter.ensureMailbox` matching by role and returning the server's mailbox id, `targetFolderPrefix` nesting via `parentId` on JMAP, and a first sync pass on activation in both editions.
 
-## Status — 2026-12-18 (update this block at the end of every session)
+## Status — 2026-12-31 (update this block at the end of every session)
+
+**2026-12-31: a folder in a folder is made at a server that separates them with a dot (T6).** Our paths have a
+`/` between the two, and so does the wizard's prefix. imapflow puts a server's own prefix before a path and
+sends the rest as it is. So a server with `INBOX.` and dots was asked for one folder called `Reizen/2024`. It
+refuses that name, and the mail in it stayed behind on every pass. `mailboxFor` now writes the server's own
+separator, for the copy and for its removal. A folder that is there under our path as it is stays the one in
+use (`a-server-that-separates-with-a-dot.unit.test.ts`; no such server is in CI).
+- **Folders by every name people give them, at the real Stalwart**, three deep, over JMAP and over IMAP
+  (`mail-folders-by-every-name.integration.test.ts`). The tests had plain names, one deep.
+- **Open:** an old account at such a server gives `INBOX.Werk.2024`, which arrives as one folder by that name at
+  a server with slashes. Turning it needs a copy to remember the mailbox it was put in, because a removal knows
+  the collection alone.
 
 **2026-12-18, index pass (0147 T3):** T4's row said the front door had nothing behind it, and that
 the build was 0086 T1/T4. It was built in two other plans. Asking for access is 0093 T1 to T7

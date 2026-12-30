@@ -9,6 +9,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   three-day floor. Semgrep reads the same languages. Schemathesis writes the same report, with the same
   failure codes, and asks one thing more of the running API: a media type that an operation does not
   produce, where a server error is a finding. Nothing a release ships changes.
+- **A mail folder in a folder arrives at a server that separates them with a dot** (0092 T6). Ownpace writes a
+  folder in a folder with a slash between them. Some mail servers put a dot there, and every folder under
+  `INBOX.`. They were asked for one folder with a slash in its name, and refuse that: the folder was not made,
+  and the mail in it stayed behind on every pass. The slash becomes the server's own separator. A folder that
+  an earlier pass made with the slash in it stays the one in use.
+- **Mail folders by every name people give them, at a real mail server** (0092 T6). `Reizen & vakantie`,
+  `Île d’Oléron`, `v1.2 concept` and `日本語`, three deep, copied over JMAP and over IMAP. Each mail has to be in
+  the folder of the same name at the same place, and the next pass makes none again. The tests had folders with
+  plain names only, one deep.
 
 ## [0.2.0-alpha.57] - 2026-12-30
 
