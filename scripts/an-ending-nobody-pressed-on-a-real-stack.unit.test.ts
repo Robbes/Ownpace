@@ -25,6 +25,8 @@
  *    runs what ended or passes over what was kept, an answer that still
  *    counts for a copy that was written again after it, and a change on the
  *    old side that is written over what is kept (2026-12-24);
+ *  - it fails when a migration is finished and its organisation is not mailed
+ *    about it (0189 T22), whatever an earlier run's mail in the catcher says;
  *  - each wait has a limit, and says what it waited for when the limit comes;
  *  - what it added is gone afterwards, the copies before the migrations, and
  *    an earlier run's leftovers first; what was there before stays.
@@ -82,6 +84,8 @@ interface Fault {
   readonly kept?: 'the source refuses it' | 'it is written over' | 'it is not met' | 'its copy is gone' | 'it reads as not checked';
   /** The API does not answer the read of the kept tasks' last pass, before the tick. */
   readonly timeUnread?: boolean;
+  /** The mail that a migration is finished: none, for the first alone, or with another subject. */
+  readonly finished?: 'mails nobody' | 'is mailed of the first alone' | 'is mailed as something else';
   /** The question, by its own words, the database does not answer. */
   readonly noAnswer?: string;
   /** Jobs of the section that never leave the queue. */
@@ -135,6 +139,8 @@ function stack(fault: Fault) {
   // On the destination since before: the account's own, never this section's to remove.
   const target = new Map<string, string>([[`${COPIES}openmig-demo-task-1.ics`, 'there before']]);
   const asked: string[] = [];
+  // What the catcher holds. It keeps what earlier runs sent, about migrations that are gone.
+  const mails = [{ Subject: 'Ownpace — the migration is finished', about: 'https://app.example.test/mappings/01790000-0000-4000-8000-0000000000ff/finish' }];
   let made = 0;
   let clock = 0;
   const now = () => new Date(Date.UTC(2026, 11, 23, 3, 30, (clock += 1))).toISOString();
@@ -306,7 +312,13 @@ function stack(fault: Fault) {
       m.phase[domain] = to;
       if (which === 'end' && fault.end === 'ends the whole migration') for (const d of m.domains) m.phase[d] = 'done';
       const phases = m.domains.map((d) => m.phase[d]);
+      const was = m.status;
       m.status = phases.every((p) => p === 'done') ? 'done' : phases.includes('active') ? 'active' : 'continuous';
+      if (m.status === 'done' && was !== 'done' && fault.finished !== 'mails nobody' && !(fault.finished === 'is mailed of the first alone' && id.endsWith('2')))
+        mails.push({
+          Subject: fault.finished === 'is mailed as something else' ? 'Ownpace — a migration stops copying' : 'Ownpace — de migratie is afgerond',
+          about: `https://app.example.test/mappings/${id}/finish`,
+        });
     }
     return [200, { id, domain, ending: which, changed: true, from: 'active', to, slotsTaken: false }];
   };
@@ -334,6 +346,10 @@ function stack(fault: Fault) {
     const url = req.url ?? '';
     if (url === '/test/sleep') return [200, (sleep(), '')];
     if (url === '/test/sql') return [200, `${sql(text)}\n`];
+    if (url.startsWith('/mailpit/api/v1/search?')) {
+      const about = new URL(url, 'http://catcher').searchParams.get('query')!;
+      return [200, JSON.stringify({ messages: mails.filter((mail) => mail.about.includes(about)).map(({ Subject }) => ({ Subject, To: [] })) })];
+    }
     asked.push(`${req.method} ${url.replace('/remote.php/dav', '')}`);
     if (url.startsWith('/remote.php/dav')) {
       const user = Buffer.from((req.headers.authorization ?? '').replace('Basic ', ''), 'base64').toString().split(':')[0]!;
@@ -373,6 +389,7 @@ async function run(fault: Fault = {}) {
       'FAIL_REASONS=""',
       `API="${at}"`,
       `NC="${at}"`,
+      `MAILPIT="${at}/mailpit"`,
       'APPLY_TOKEN="aaaa.bbbb.cccc"',
       `APPLY_TENANT="${TENANT}"`,
       'TARGET_DAV_USER="tenant-b-target"',
@@ -392,6 +409,7 @@ async function run(fault: Fault = {}) {
       defined('http'),
       defined('note'),
       defined('fail_at'),
+      defined('mail_came'),
       section,
       'echo "fail=$fail"',
       'printf "%s" "$FAIL_REASONS"',
@@ -447,6 +465,8 @@ describe('the gate ends one data type, keeps another, and reads everything back 
       'and once everything is read back again it is verified, and verified are 2',
       "the tick's pass met it and overwrote nothing, and it reads 'verified 2' as before",
       "the copies, the two migrations, their accounts and the run's task are taken back",
+      'its organisation was told that migration 01790000-0000-4000-8000-000000000001 is finished',
+      'its organisation was told that migration 01790000-0000-4000-8000-000000000002 is finished',
     ]) {
       expect(out).toContain(said);
     }
@@ -515,6 +535,9 @@ describe('the gate ends one data type, keeps another, and reads everything back 
     ['the history of the passes cannot be read', { noAnswer: 'FROM run_event' }, 'the passes over (keeps) that say they met it: unread (expected 1)'],
     ['the copy of what is kept is gone after the tick', { kept: 'its copy is gone' }, "the destination answered 404 for the copy of the run's own task, after the tick"],
     ['what is confirmed changes though nothing wrote the copy', { kept: 'it reads as not checked' }, "was 'verified 2' and is 'unchecked 1', and nothing wrote its copy"],
+    ['a finished migration is mailed to nobody', { finished: 'mails nobody' }, 'nobody was told that migration 01790000-0000-4000-8000-000000000001 is finished: no such mail within 20s.'],
+    ['one of the two is mailed to nobody', { finished: 'is mailed of the first alone' }, 'nobody was told that migration 01790000-0000-4000-8000-000000000002 is finished: no such mail within 20s.'],
+    ['its mail is about something else', { finished: 'is mailed as something else' }, 'nobody was told that migration 01790000-0000-4000-8000-000000000001 is finished: no such mail within 20s.'],
   ])('fails when %s, says so, and takes back what is its own', async (_what, fault, said) => {
     const { out, left, fail } = await run(fault);
     expect(fail, out).toBe(true);

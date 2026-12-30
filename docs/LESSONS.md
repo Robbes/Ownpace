@@ -2238,6 +2238,7 @@ reading a file drops off its entry by itself.
 - [a-ledger-that-outlived-its-mail-server](../scripts/a-ledger-that-outlived-its-mail-server.unit.test.ts) — A LEDGER THAT OUTLIVED ITS MAIL SERVER (workplan 0119; the owner's choice of 2026-11-20, quoted in ADR-0022's update of that date).
 - [a-link-the-gate-asked-of-a-migration](../scripts/a-link-the-gate-asked-of-a-migration.unit.test.ts) — A LINK THE GATE STILL ASKED OF A MIGRATION (E2E (managed) #232, 2026-10-03).
 - [a-list-the-gate-found-switched-on](../scripts/a-list-the-gate-found-switched-on.unit.test.ts) — A LIST OF WHO WRITES THE GATE FOUND SWITCHED ON (workplan 0188 §8.7, T8).
+- [a-mail-an-earlier-night-answered-for](../scripts/a-mail-an-earlier-night-answered-for.unit.test.ts) — A MAIL AN EARLIER NIGHT ANSWERED FOR (workplans 0144 T8 and 0189 T22; 2026-12-30).
 - [a-pass-queued-before-the-take-back](../scripts/a-pass-queued-before-the-take-back.unit.test.ts) — A PASS QUEUED BEFORE THE TAKE-BACK (E2E (managed) #659 and #661, 2026-12-05 and 2026-12-06).
 - [a-password-link-the-gate-types](../scripts/a-password-link-the-gate-types.unit.test.ts) — A PASSWORD LINK THE GATE TYPES INTO (workplan 0174 T8, §11 E2E (managed)).
 - [a-person-opened-in-the-wrong-organisation](../scripts/a-person-opened-in-the-wrong-organisation.unit.test.ts) — A SEARCH THAT FINDS ONE PERSON IN TWO ORGANISATIONS, AND A GATE THAT OPENED WHICHEVER ROW POSTGRES HAPPENED TO RETURN FIRST.
@@ -6438,6 +6439,14 @@ Reads:
 - `docs/workplans/README.md`
 - `pnpm-lock.yaml`
 - `scripts/machine-product-name.mjs`
+
+### [a-mail-an-earlier-night-answered-for](../scripts/a-mail-an-earlier-night-answered-for.unit.test.ts)
+
+A MAIL AN EARLIER NIGHT ANSWERED FOR (workplans 0144 T8 and 0189 T22; 2026-12-30).
+
+Reads:
+
+- `deploy/compose/smoke-managed.sh`
 
 ### [a-malicious-package-nothing-read](../scripts/a-malicious-package-nothing-read.unit.test.ts)
 

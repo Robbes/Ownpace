@@ -247,12 +247,16 @@ describe('offboarding is exercised where it can be undone', () => {
     expect(closing).toContain('"$read_back" = "$promised"');
   });
 
-  it('looks for the mail that tells the operator, by an id that is this run’s own', () => {
+  it('looks for the two mails about the close: the operator’s, and its own owner’s', () => {
     // Two steps of the erasure are the operator's by hand, so a close nobody
-    // told them of leaves an account and an address behind (0144 T8).
+    // told them of leaves an account and an address behind (0144 T8). And its
+    // own people can undo it while it is not erased yet (0189 T22). That each
+    // search finds this run's mail and no earlier one's is
+    // `the-mail-the-issuer-could-not-send`'s, and what the sections then say
+    // `a-mail-an-earlier-night-answered-for`'s.
     const mail = smoke.slice(smoke.indexOf('# AND OF THE CLOSE ABOVE'));
-    expect(mail).toMatch(/query=\$\{T1\}/);
-    expect(mail).toContain('closed by its owner');
+    expect(mail).toContain('mail_came "${T1}" "closed by its owner"');
+    expect(mail).toContain('mail_came "\\"${T1_NAME}\\"" "is (closed|gesloten)$" "${INV_EMAIL}"');
   });
 
   it('checks that reopening STOPS the clock', () => {

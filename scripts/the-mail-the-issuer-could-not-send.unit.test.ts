@@ -50,6 +50,44 @@ function directives(path: string): string {
     .join('\n');
 }
 
+/** A string between double quotes, as the shell reads it: a quote inside it has a backslash. */
+const QUOTED = '"((?:[^"\\\\]|\\\\.)*)"';
+
+/** The functions of the gate that search the catcher for their first argument. */
+const SEARCHERS = ['mail_came', 'mail_to_count'];
+
+/** What a script searches the catcher for: in the search's own address (`direct`), and through those functions. */
+function searchTerms(script: string): { readonly direct: readonly string[]; readonly asked: readonly string[] } {
+  const all = (pattern: string) => [...script.matchAll(new RegExp(pattern, 'g'))].map((m) => m[1]!);
+  const direct = all(`--data-urlencode "query=((?:[^"\\\\]|\\\\.)*)"`);
+  const throughAFunction = all(`\\b(?:${SEARCHERS.join('|')}) ${QUOTED}`);
+  return { direct, asked: [...direct.filter((term) => term !== '$1'), ...throughAFunction] };
+}
+
+/** The clock to the second. */
+const THE_CLOCK = /\$\(date -u \+[^)]*%S/;
+/** Something this run made at the API, which answers its id. */
+const MADE_NOW = /\$\(ek_started /;
+
+/** Whether a term has something in it that no earlier run can have had. */
+function isThisRunsOwn(script: string, term: string, seen: readonly string[] = []): boolean {
+  if (THE_CLOCK.test(term) || MADE_NOW.test(term)) return true;
+  const functions = [...term.matchAll(/\$\((\w+)/g)].flatMap((m) => {
+    const body = new RegExp(`^\\s*${m[1]!}\\(\\) \\{(.*)\\}$`, 'm').exec(script);
+    return body ? [body[1]!] : [];
+  });
+  if (functions.some((body) => isThisRunsOwn(script, body, seen))) return true;
+  return [...term.matchAll(/\$\{?([A-Za-z_]\w*)/g)].some(([, name]) => {
+    if (seen.includes(name!)) return false;
+    // Each value it is ever given, but for the empty one it may start with. One that is a constant can be the one it has.
+    const values = [
+      ...[...script.matchAll(new RegExp(`^\\s*(?:local )?${name}=(.*)$`, 'gm'))].map((m) => m[1]!).filter((v) => v !== '""'),
+      ...[...script.matchAll(new RegExp(`^\\s*for ${name} in (.*); do$`, 'gm'))].map((m) => m[1]!),
+    ];
+    return values.length > 0 && values.every((value) => isThisRunsOwn(script, value, [...seen, name!]));
+  });
+}
+
 describe('the identity provider is given a way to send mail', () => {
   const setup = directives('setup-zitadel.sh');
 
@@ -147,68 +185,59 @@ describe('and a gate proves it actually sends', () => {
   });
 
   /**
-   * AND IT ASKS ABOUT THIS RUN'S MAIL, WHICH `$$` DOES NOT GUARANTEE.
+   * AND IT ASKS ABOUT THIS RUN'S MAIL, IN EVERY SEARCH IT MAKES.
    *
-   * Both mail assertions work by sending to a unique address and then asking
-   * Mailpit whether anything arrived for it. That is only a proof if the
-   * address belongs to this run. `$$` is a pid, and a pid comes back — while
-   * the managed gate deliberately runs against a long-lived stack that is
-   * never torn down between runs, so Mailpit is still holding what earlier
-   * runs sent.
+   * A search proves that a mail was sent only if no earlier run can have sent
+   * what it finds. The managed gate deliberately runs against a long-lived
+   * stack that is never torn down, and Mailpit keeps what it caught. So a term
+   * that comes back lets an earlier run's message answer for this one, and the
+   * gate goes GREEN exactly when the mail path has broken. For a silence it is
+   * the other way round: an old mail turns a quiet night red.
    *
-   * The failure that combination produces is the bad one. A repeated pid lets
-   * a previous run's message answer for this one, so the gate goes GREEN
-   * exactly when the mail path has broken — in the one assertion whose whole
-   * purpose is to catch "nobody was told".
+   * `$$` alone comes back, because a pid does. Until 2026-12-30 this read two
+   * terms by their names, and the script had ten. One of the others was the id
+   * of the organisation that the gate closes. A comment, and a case of
+   * `gate-coverage`, said that the id was this run's own. It was the same in
+   * every run, so from the second night on the check "the operator was told of
+   * the close" could pass on an older mail.
    *
-   * So the rule is about the token rather than about `date`: whatever builds
-   * it, it may not be the pid on its own, and both addresses must use the
-   * same one so they cannot drift apart.
+   * Now every search is read, by what it is made of: the clock to the second,
+   * or the id that the API gave to something this run made.
    */
-  it('searches for an address a previous run cannot have used', () => {
-    const addresses = [...smoke.matchAll(/^\s*(knock|idp_mail)="([^"]*)"/gm)];
+  it('searches only for what an earlier run cannot have sent', () => {
+    const terms = searchTerms(smoke);
+    // Every call of the catcher's search is one of these, or the `$1` of a function whose callers are.
+    expect(smoke.match(/\/api\/v1\/search/g)).toHaveLength(terms.direct.length);
     expect(
-      addresses.length,
-      'neither mail assertion assigns a search address any more — this rule\n' +
-        'has lost its subject and needs rewriting, not deleting.',
-    ).toBe(2);
-
-    const tokens = new Set<string>();
-    for (const match of addresses) {
-      // Both groups are mandatory in the pattern above, so a match has them.
-      const name = match[1]!;
-      const value = match[2]!;
+      terms.direct.filter((term) => term === '$1'),
+      'another function searches the catcher: name it in `searchTerms`, so that its callers are read too',
+    ).toHaveLength(SEARCHERS.length);
+    expect(terms.asked.length, 'the searches moved, and this rule has to find them again').toBeGreaterThanOrEqual(15);
+    for (const term of terms.asked) {
       expect(
-        value,
-        `${name} searches Mailpit for "${value}", which is built from the pid.\n` +
-          'The managed gate never tears its stack down, so Mailpit still holds\n' +
-          "earlier runs' mail — and a repeated pid means a previous message\n" +
-          'answers for this run. The gate then passes precisely when nobody was\n' +
-          'told, which is the failure it exists to catch.',
-      ).not.toMatch(/\$\$/);
-      const ref = /\$\{([A-Z_][A-Z0-9_]*)\}/.exec(value);
-      expect(
-        ref,
-        `${name} searches for "${value}", which interpolates no run token at\n` +
-          'all, so every run asks about the same address.',
-      ).toBeTruthy();
-      tokens.add(ref![1]!);
+        isThisRunsOwn(smoke, term),
+        `the gate searches Mailpit for "${term}", and nothing in it belongs to this run alone.\n` +
+          "Mailpit keeps what earlier runs sent, so an older mail answers for this one's.\n" +
+          'Build it from SMOKE_MAIL_RUN, BALANCE_TAG or ORG_RUN.',
+      ).toBe(true);
     }
-    expect(
-      tokens.size,
-      `the two mail assertions use different run tokens (${[...tokens].join(', ')}).\n` +
-        'One of them can then be made unique while the other quietly is not.',
-    ).toBe(1);
+  });
 
-    const token = [...tokens][0]!;
-    const definition = new RegExp(`^\\s*${token}=(.*)$`, 'm').exec(smoke);
-    expect(definition, `${token} is used but never assigned`).toBeTruthy();
-    expect(
-      definition![1],
-      `${token} is ${definition![1]}, which is the pid and nothing else — see\n` +
-        'above. Mix in something that differs between two runs that happen to\n' +
-        'share one.',
-    ).toMatch(/\$\(/);
+  it('and would have said so of the id that was the same every night, and of a pid', () => {
+    const before = [
+      'T1="$(printf \'0099%04d-e29b-41d4-a716-44665544%04d\' 1 1)"',
+      'knock="smoke-knock-$$@example.invalid"',
+      'SMOKE_MAIL_RUN="$(date -u +%Y%m%d%H%M%S)-$$"',
+      'DAY="$(date -u +%Y%m%d)"',
+      'later="for ${SMOKE_MAIL_RUN}"',
+      'sometimes="for ${SMOKE_MAIL_RUN}"',
+      'sometimes="for everybody"',
+    ].join('\n');
+    const own = (term: string) => isThisRunsOwn(before, term);
+    expect([own('${T1}'), own('${knock}'), own('a constant'), own('${DAY}'), own('${sometimes}'), own('${nowhere}')]).toEqual(
+      Array(6).fill(false),
+    );
+    expect([own('${SMOKE_MAIL_RUN}'), own('${later}'), own('\\"Moved for ${later}\\"')]).toEqual(Array(3).fill(true));
   });
 
   /**

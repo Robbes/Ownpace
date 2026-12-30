@@ -25,14 +25,16 @@
 #   Offboarding — close a tenant and reopen it, on the throwaway tenant the
 #     invitation phase created and deletes. The closure ROW is what is checked,
 #     not the response: it is what the purge job reads, and its window is
-#     somebody's erasure date.
+#     somebody's erasure date. And two mails about it: the operator's (0144 T8)
+#     and its own owner's (0189 T22).
 #   Reports — the four route families no gate had ever asked a running stack
 #     for: readiness, shared addresses, the permission report, billing and its
 #     invoices. Reads, so they change nothing; asserted on SHAPE, so a 200 that
 #     dropped a key fails.
 #   The endings — End for one data type, Keep copying for another and Read
 #     everything back, on two migrations of its own, and what the next tick
-#     then runs (0179 T10). One to two minutes, most of them the tick's.
+#     then runs (0179 T10), and the mail that each is finished once both are
+#     (0189 T22). One to two minutes, most of them the tick's.
 #   Balance — take back what this run added. A prepare that seeds six DAV
 #     resources into the demo source, and a sync that copies them into the demo
 #     target, used to leave both there for good; this gate runs nightly against
@@ -4171,13 +4173,31 @@ note "an invitation, answered three ways"
 # does not. The invitations below are addressed to that same email, which is
 # what `pendingInvitations` matches on.
 
+# THREE ORGANISATIONS OF THIS RUN'S OWN, by their ids and their names. The ids
+# were the same in every run until 2026-12-30. The mail catcher keeps what
+# earlier runs sent, so the mail about an earlier night's close answered for
+# this one's, in the check that looks for it (*an access request, and the mail it
+# produces*, below). The clock to the second is the last twelve digits of an id:
+# two runs never work on one stack at a time.
+#
+# A run that died here left its three. The next one took them over, by those
+# ids. Now it removes them first, by their name and the part of the id that stays.
+ORG_RUN="$(date -u +%y%m%d%H%M%S)"
+org_id() { printf '0099%04d-e29b-41d4-a716-%s' "$1" "$ORG_RUN"; }
+T1="$(org_id 1)"
+T2="$(org_id 2)"
+T3="$(org_id 3)"
+T1_NAME="Smoke Org 1 ${ORG_RUN}"
+LEFT_ORGS="SELECT id FROM tenant WHERE name LIKE 'Smoke Org %' AND id::text LIKE '0099000_-e29b-41d4-a716-%'"
+q "DELETE FROM tenant_member WHERE tenant_id IN (${LEFT_ORGS})" >/dev/null
+q "DELETE FROM tenant WHERE id IN (${LEFT_ORGS})" >/dev/null
+
 # Three open invitations, written the way granting an access request writes one:
 # addressed to an email, holding a `pending:` placeholder nobody owns yet.
 for n in 1 2 3; do
-  q "INSERT INTO tenant (id, name, status) VALUES ('$(printf '0099%04d-e29b-41d4-a716-44665544%04d' "$n" "$n")', 'Smoke Org ${n}', 'active') ON CONFLICT (id) DO NOTHING" >/dev/null
+  q "INSERT INTO tenant (id, name, status) VALUES ('$(org_id "$n")', 'Smoke Org ${n} ${ORG_RUN}', 'active')" >/dev/null
   q "INSERT INTO tenant_member (tenant_id, user_id, email, role, status, invited_at)
-     VALUES ('$(printf '0099%04d-e29b-41d4-a716-44665544%04d' "$n" "$n")', 'pending:smoke-$$-${n}', '${INV_EMAIL}', 'owner', 'invited', now())
-     ON CONFLICT DO NOTHING" >/dev/null
+     VALUES ('$(org_id "$n")', 'pending:smoke-$$-${n}', '${INV_EMAIL}', 'owner', 'invited', now())" >/dev/null
 done
 
 ME="$(http GET "$API/api/me" "$INV_TOKEN")"
@@ -4189,10 +4209,6 @@ if [ "${ME%% *}" != "200" ] || [ "$offered" -lt 3 ]; then
   echo "expected /api/me to OFFER three invitations, got: $ME"
   fail_at
 fi
-
-T1="$(printf '0099%04d-e29b-41d4-a716-44665544%04d' 1 1)"
-T2="$(printf '0099%04d-e29b-41d4-a716-44665544%04d' 2 2)"
-T3="$(printf '0099%04d-e29b-41d4-a716-44665544%04d' 3 3)"
 
 acc="$(http POST "$API/api/invitations/${T1}/accept" "$INV_TOKEN")"
 dec="$(http POST "$API/api/invitations/${T2}/decline" "$INV_TOKEN")"
@@ -4370,6 +4386,26 @@ MAILPIT="${SMOKE_MAILPIT:-http://${mailpit_host}:${mailpit_port:-3127}}"
 SMOKE_MAIL_RUN="$(date -u +%Y%m%d%H%M%S)-$$"
 knock="smoke-knock-${SMOKE_MAIL_RUN}@example.invalid"
 
+# mail_came <what to search for> <its subject, a pattern> [<who it went to>] — 0
+# once the catcher holds such a mail, looked for during 20 seconds: some go after
+# the answer to the press that made them, and a mail server is a network hop.
+# What is searched for has to be this run's own, for the reason above. A guard
+# reads every search this script makes for that
+# (scripts/the-mail-the-issuer-could-not-send.unit.test.ts).
+mail_came() {
+  local i=0 found=""
+  while [ "$i" -lt 20 ]; do
+    found="$(curl -fsS --get "${MAILPIT}/api/v1/search" --data-urlencode "query=$1" \
+      | jq -r --arg subject "$2" --arg to "${3:-}" '[.messages[]?
+          | select(.Subject | test($subject))
+          | select($to == "" or ([.To[]?.Address] | index($to) != null))] | length' 2>/dev/null)"
+    [ "${found:-0}" != "0" ] && return 0
+    sleep 1
+    i=$((i + 1))
+  done
+  return 1
+}
+
 if ! curl -fsS -o /dev/null "${MAILPIT}/api/v1/messages"; then
   # Not skipped quietly. The catcher is in managed.yml and in the bring-up's
   # service list; if it is not answering, the mail path is unproven and this
@@ -4424,19 +4460,23 @@ else
   # AND OF THE CLOSE ABOVE (workplan 0144 T8). Two steps of an erasure are the
   # operator's by hand, and an owner who closes their own organisation tells
   # nobody else. T1 is this run's own, so its id finds this run's mail.
-  told=0
-  for _ in $(seq 1 20); do
-    told="$(curl -fsS --get "${MAILPIT}/api/v1/search" --data-urlencode "query=${T1}" \
-      | jq -r '[.messages[]?.Subject | select(test("closed by its owner"))] | length')"
-    [ "${told:-0}" != "0" ] && break
-    sleep 1
-  done
-  if [ "${told:-0}" = "0" ]; then
+  if mail_came "${T1}" "closed by its owner"; then
+    echo "    the operator was told of the close"
+  else
     echo "the operator was not told that organisation ${T1} was closed: no such mail within 20s."
     echo "  The api container's log says why, at '[close] organisation ${T1}'."
     fail_at
+  fi
+
+  # AND ITS OWN PEOPLE WERE TOLD (workplan 0189 T22): its active owners and
+  # admins, in its language, with its name in the subject. Here that is one
+  # person, the one who pressed.
+  if mail_came "\"${T1_NAME}\"" "is (closed|gesloten)$" "${INV_EMAIL}"; then
+    echo "    and so was the organisation's own owner"
   else
-    echo "    the operator was told of the close"
+    echo "the owner of '${T1_NAME}' was not told that it was closed: no such mail to them within 20s."
+    echo "  The api container's log says why, at '[close] organisation ${T1}'."
+    fail_at
   fi
 fi
 
@@ -8513,7 +8553,10 @@ fi
 #     kept is past its switch, and from there on a change on the old side
 #     overwrites nothing (ADR-0048; the owner, 2026-10-05: "Stop overwriting"):
 #     that tick's pass met the change, and the copy is as it was, still
-#     verified.
+#     verified;
+#  7. Taking the two back ends what each still copies. The *End* of a last data
+#     type finishes a migration, so each is finished, and its organisation's
+#     owners are mailed about it (0189 T22).
 #
 # THE TICK IS NOT WAITED FOR AN HOUR. A migration with no schedule of its own
 # looks every hour, counted from its last run. So the runs of these two are
@@ -8940,6 +8983,17 @@ fi
 
 if ek_take_back; then
   echo "the copies, the two migrations, their accounts and the run's task are taken back"
+  # 7. EACH OF THE TWO IS FINISHED, AND MAILED. The mail ends with the address
+  # of the migration's own page, which has its id.
+  for finished in $EK_KEEPS $EK_ENDS; do
+    if mail_came "${finished}" "is (finished|afgerond)$"; then
+      echo "its organisation was told that migration ${finished} is finished"
+    else
+      echo "nobody was told that migration ${finished} is finished: no such mail within 20s."
+      echo "  The api container's log says why, at '[finish] ${finished}'."
+      fail_at "the end of a migration's last data type mailed nobody"
+    fi
+  done
 else
   fail_at "the end-and-keep section could not take back what it added"
 fi

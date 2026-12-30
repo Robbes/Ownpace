@@ -821,9 +821,19 @@ What they teach, for any test against a database or a clock:
     every minute, finds both due. The task has changed in the source a second time by then: what is
     kept is past its switch, so that pass meets the change and overwrites nothing (ADR-0048). Each
     wait has a limit and says what it waited for; it takes one to two minutes, most of them the
-    tick's. What it added is taken back, the copies before the migrations.
+    tick's. What it added is taken back, the copies before the migrations. That ends the last data
+    type of both, so each is finished, and the owners of their organisation are mailed about it
+    (workplan 0189 T22).
     `scripts/an-ending-nobody-pressed-on-a-real-stack.unit.test.ts` runs the section against a
-    stand-in that keeps state, once as it should be and once per fault.
+    stand-in that keeps state, once as it should be and once per fault;
+  - the mails that what it did has to cause, read from the stack's own mail catcher, which
+    delivers nothing: a request for access, the two finished migrations above, and the close of an
+    organisation of its own, which mails the operator (workplan 0144 T8) and its own owner
+    (workplan 0189 T22). The catcher keeps what earlier runs sent, so all that is searched for is
+    this run's own: made from the clock to the second, or the id of something the run made.
+    `scripts/the-mail-the-issuer-could-not-send.unit.test.ts` reads every search for that, and
+    `scripts/a-mail-an-earlier-night-answered-for.unit.test.ts` runs the close and its mails
+    against stand-ins, with earlier nights' mails in the catcher.
 
   The worker's log from the start is kept as `smoke-managed-<run>-worker.log` and redacted with
   the rest of the evidence. `scripts/smoke-managed-verdict.unit.test.ts` runs each of these
