@@ -99,8 +99,8 @@ importers:
         specifier: ^31.3.0
         version: 31.3.0(@noble/hashes@1.8.0)
       nodemailer:
-        specifier: ^11.2.0
-        version: 11.2.0
+        specifier: ^11.4.1
+        version: 11.4.1
       pg:
         specifier: 'catalog:'
         version: 8.23.1
@@ -388,8 +388,8 @@ importers:
         specifier: ^0.13.9
         version: 0.13.9
       nodemailer:
-        specifier: ^11.2.0
-        version: 11.2.0
+        specifier: ^11.4.1
+        version: 11.4.1
 
   packages/core:
     dependencies:
@@ -2902,8 +2902,8 @@ packages:
       encoding:
         optional: true
 
-  nodemailer@11.2.0:
-    resolution: {integrity: sha512-JZ4P/tTPelOob20ST41L/4VxkE8PST2lAgTSPsWds0mzy0tT/k3gT7tQiAYrhT72YHIY5wgx4qGGNM/pQgT6Tg==}
+  nodemailer@11.4.1:
+    resolution: {integrity: sha512-Vfj6SpGMgdMBoWm9YD3Z90aNNc8Aln5fUYFeaBebKzcAsgTJ1oBqqW/QqtQOHVbBlyMkl+6W/1ms2B7tz7K+zg==}
     engines: {node: '>=20.0.0'}
 
   non-error@0.1.0:
@@ -5815,7 +5815,7 @@ snapshots:
     optionalDependencies:
       encoding: 0.1.13
 
-  nodemailer@11.2.0: {}
+  nodemailer@11.4.1: {}
 
   non-error@0.1.0: {}
 
