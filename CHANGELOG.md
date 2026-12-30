@@ -26,11 +26,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   and still did once the account was connected again. Now the pass stops at once and says so: on
   Accounts, by mail to the organisation's owners and admins, and on a relative's link, which asks for
   the account again. Once it is connected, everything that waited is copied. It was so since alpha.1.
-- **A password you just gave on your own link is not asked for again** (0176 T4). When a connection
-  had stopped and its person connected again, their link kept asking for as long as the first pass with
-  the new password ran. For a large mailbox that was days. The *Accounts* page said the same of an
-  account that was reconnected. Both stop at the moment the new sign-in is stored, and a pass that worked
-  until its hour was over also ends the failure before it.
+- **A deploy of the hosted service is one command from the hold to the last check** (0187 T8).
+  `deploy-day.sh` asks the check before until the hold is ready, counts the site's visits, deploys,
+  waits ten minutes and asks the check after. It stops at the first thing that is not well, and says
+  whether anything was moved. A deploy with no way back but the copy has to be asked for with
+  `--one-way`. The runner, the hold and the check from outside stay by hand.
+- **A password just given on a relative's own link is not asked for again** (0176 T4). After *Ask again*, a
+  typed password stayed on the list of what the link asks for, for thirty days. And after a connection
+  that stopped by itself, the link asked on for as long as the first pass with the new password ran.
+  *Accounts* said the same of an account that was just reconnected. What a link asks for again is named by the
+  account now, no longer by the migration, which has two.
 - **The nightly gate walks a relative's one link, from the first grant to a password that stopped
   working** (0176 T4, 0179 T3 and T4). It still made the two kinds of link from before alpha.54. Now
   one link asks, is the person's page, and does not ask for what they stopped. It asks when the owner

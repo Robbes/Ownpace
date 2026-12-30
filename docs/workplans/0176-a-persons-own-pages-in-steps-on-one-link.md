@@ -19,9 +19,9 @@ on a running stack.
 - **What it found before it ran:** the last part could not have worked. After the first copy, a pass
   did not say that the sign-in at the destination had ended (0150's Status of the same day), and §8.4
   rests on that. It is mended in #2678.
-- **What it found when it ran:** the link asked them again for the password they had just typed,
-  while the first pass with it was copying. It is mended in the pull request before this one (the
-  entry below). The walk now asks the link at once, and again when the item is copied.
+- **What it found when it ran:** the link asked them again for the password they had just typed, for
+  two reasons. Both are mended in #2680 (the entry below). The walk asks the link right after each
+  of the two passwords, while a pass has yet to run, and once more when the item is copied.
 - **The two older kinds are still walked** by the sections beside it, because links people were sent
   work until they expire.
 - **Not walked there:** a sign-in at Google or Microsoft, which no gate can press, and what a page
@@ -29,27 +29,41 @@ on a running stack.
 
 **2026-12-30: the link asks no more for what was just given on it (T4).** In a pull request of its
 own, for alpha.56. The nightly run was made to walk the one link from first to last, and it stopped
-at the last step: the person had given a new password, the pass with it was copying, and the same
-link asked them for that password again.
+at the last step: the person had typed a password that works, and the same link asked them for it
+again. There were two causes.
 
-- **Why.** The link asks again when a pass said that the sign-in ended, after the person last gave
-  it. It reads that from the data type's status row and compares the row's time with theirs. A pass
-  that begins renews the row's time and leaves the failure before it standing. So the old failure
-  read as newer than the new password, for as long as that pass ran.
-- **And it could last for days.** A pass that stops at its own deadline finished nothing, so it left
-  the older failure on the row too. A first copy of a large mailbox is one such pass after another.
-- **Since** #2656, so in alpha.54 and alpha.55. *Accounts* and the migration's own page have shown
-  an older failure that way for longer.
+- **What a member had asked for again stayed on the link.** *Ask again* names on the link what it
+  asks for, and each leaves the list as it is connected through the link. A sign-in at Google did. A
+  typed password never has, since alpha.21 (0174 T3). A grant link was spent on use, so nobody could
+  see it. The one link is not, and it asked for thirty days.
+- **That list named migrations, and a migration has two accounts.** So the first of the two that was
+  connected took the other off the link, though it was asked for as well. And one the person had
+  stopped had the other asked for beside it, though that one was connected. The link names each thing
+  an account gives now: its password, or its sign-in. A Cirrux account gives both, one after the
+  other, and both are named: otherwise its Drive comes back as something the person stopped, with no
+  button on it. A link made before names migrations, and is read as it was until an account is
+  connected through it. The three endings share one rule for what a link is left with
+  (`theLinkAfterConnecting`), where there were three copies.
+- **A pass that begins made an old failure look new.** The link also asks again when a pass said that
+  the sign-in ended, after the person last gave it. It reads that from the data type's status row and
+  compares the row's time with theirs. A pass that begins renews the row's time and keeps the failure
+  before it, so the old failure read as newer than the password that answered it, for as long as that
+  pass ran. A pass that stops at its own deadline left it standing too, and a first copy of a large
+  mailbox is one such pass after another. *Accounts* and the migration's own page have shown an older
+  failure that way for longer.
 - **Now a new sign-in answers the failure that asked for it**, at the moment it is stored: on the
   person's link, on *Accounts*, and with *Connect Cirrux Drive*. Only *the sign-in ended*, and only on
   the side that was signed in to. A pass that the new one does not help says so again.
 - **And a pass that worked until its own deadline ends the failure before it**, as a pass that
   finished always did. One that was told to stop ends nothing: it may have asked neither side
   anything.
-- **Held by** `packages/ledger/src/a-failure-that-is-over.unit.test.ts`, and cases where each of
-  them is used: the link, the grant, the reconnect, the hosted pass and the appliance's. The link's
-  own case set the row's time back by hand before, which is what a beginning pass undoes. It goes
-  through a real beginning now.
+- **Since** #2656, so on the one link in alpha.54 and alpha.55. No migration of the database.
+- **Held by** the rule's own table (`what-a-link-asks.unit.test.ts`), the typed password with both
+  kinds of list, the Cirrux account through the real routes,
+  `packages/ledger/src/a-failure-that-is-over.unit.test.ts`, and a case at each place that uses it: the
+  link, the grant, the reconnect, the hosted pass and the appliance's. The link's own case set the
+  row's time back by hand before, which is what a beginning pass undoes. It goes through a real
+  beginning now.
 - **Left:** a pass that was already running with the old password when the new one was given can
   still fail on it afterwards. The link then asks until the next pass is done. That takes a pass
   that was past its listing at that very moment, and typing the password once more settles it.
