@@ -10,7 +10,7 @@
  * keeps what it names, which is everything the page draws.
  */
 import { z } from 'zod';
-import { DISCOVERY_DOMAINS, DOMAIN_STATES } from '@openmig/shared';
+import { DISCOVERY_DOMAINS, DOMAIN_STATES, FAILURE_CATEGORIES } from '@openmig/shared';
 import { fetchCompletionReport } from './operating-service.ts';
 
 /** A sentence of the report, in both of its languages. */
@@ -38,6 +38,19 @@ export const CompletionReportSchema = z.object({
   lifecycle: z.string(),
   generatedAt: z.string(),
   domains: z.array(LineSchema),
+  /** What is not in the new account, by name and with why (2026-12-30); absent where nothing was, and from an older server. */
+  notCopied: z
+    .array(
+      z.object({
+        domain: z.enum(DISCOVERY_DOMAINS),
+        category: z.enum(FAILURE_CATEGORIES),
+        why: SaidSchema,
+        count: z.number(),
+        items: z.array(z.object({ name: z.string().optional(), place: z.string().optional(), words: z.string().optional() })),
+        namesWithheld: z.literal(true).optional(),
+      }),
+    )
+    .optional(),
   queues: z.object({
     movesOpen: z.number(),
     movesAcknowledged: z.number(),

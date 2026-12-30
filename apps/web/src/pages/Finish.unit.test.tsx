@@ -896,6 +896,11 @@ describe('a done mapping keeps its aftermath (0038 T2)', () => {
     expect(
       screen.getByRole('link', { name: /Run history/ }).getAttribute('href'),
     ).toBe('/mappings/acme-mail');
+    // The mail that says it is finished sends the reader here for the report
+    // (2026-12-30): the page of it, first in the list, and then its file.
+    const remains = within(screen.getByText('What remains available').parentElement!).getAllByRole('listitem');
+    expect(within(remains[0]!).getByRole('link', { name: 'The report' })).toHaveAttribute('href', '/mappings/acme-mail/report');
+    expect(remains[remains.length - 1]).toHaveTextContent('Download the report');
   });
 
   it('step 3 failure keeps the server message and stops claiming nothing ran', async () => {

@@ -892,6 +892,11 @@ export type NotificationEvent =
       readonly othersOpen?: number;
       /** What was not copied, as its report counts it (`readFirstCopyCounts`, ledger); absent or 0 where everything was. */
       readonly notCopied?: number;
+      /**
+       * The person connected the account themselves, so the report says why and
+       * not which (ADR-0035 decision 5), and the mail promises no more than that.
+       */
+      readonly namesWithheld?: boolean;
       /** The migration's Finish page, where the report is and what is left to do. Absent when the sender knows no address. */
       readonly url?: string;
     }
@@ -1625,6 +1630,7 @@ interface EventLines {
   readonly verifyFailed: string;
   readonly finished: string;
   readonly finishedNotCopied: { readonly one: string; readonly many: string };
+  readonly finishedNotCopiedUnnamed: { readonly one: string; readonly many: string };
   readonly finishedOldAccount: string;
   readonly finishedOthers: { readonly one: string; readonly many: string };
   readonly finishedPage: string;
@@ -1780,6 +1786,10 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     finishedNotCopied: {
       one: '1 item was not copied. The report says which one, and why.',
       many: '{n} items were not copied. The report says which ones, and why.',
+    },
+    finishedNotCopiedUnnamed: {
+      one: '1 item was not copied. The report says why.',
+      many: '{n} items were not copied. The report says why.',
     },
     // The Finish page's own two sentences (`finish.done.oldAccount`), held to it by a test.
     finishedOldAccount: 'Do not close the old account yet. Wait until you are sure that nothing is missing.',
@@ -2068,6 +2078,10 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     finishedNotCopied: {
       one: '1 item is niet gekopieerd. In het rapport staat welk, en waarom.',
       many: '{n} items zijn niet gekopieerd. In het rapport staat welke, en waarom.',
+    },
+    finishedNotCopiedUnnamed: {
+      one: '1 item is niet gekopieerd. In het rapport staat waarom.',
+      many: '{n} items zijn niet gekopieerd. In het rapport staat waarom.',
     },
     finishedOldAccount: 'Zeg het oude account nog niet op. Wacht tot u zeker weet dat er niets ontbreekt.',
     finishedOthers: {
@@ -2644,7 +2658,9 @@ export function renderEvent(
       if (event.person) lines.push(`${b.person}: ${event.person}`);
       lines.push('', b.finished);
       // Before the old account: it is why not to close it yet.
-      if (event.notCopied) lines.push('', counted(event.notCopied, b.finishedNotCopied));
+      if (event.notCopied) {
+        lines.push('', counted(event.notCopied, event.namesWithheld ? b.finishedNotCopiedUnnamed : b.finishedNotCopied));
+      }
       lines.push('', b.finishedOldAccount);
       if (event.person && event.othersOpen) lines.push('', counted(event.othersOpen, b.finishedOthers, event.person));
       lines.push('', b.finishedPage);

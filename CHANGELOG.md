@@ -27,6 +27,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   at a release there before it went to live could find an older site beside it. The gate moves it now,
   after everything else passed, with `www-ota.sh`, and asks it for its version and for every page. Your
   own look at the test stack is a step of a release now (`docs/release.md`).
+- **The report names what was not copied, and says why** (0047). An item that somebody left behind goes
+  off the page of failures. The report then only counted it, while the mail that says a migration is
+  finished tells you that the report names each one. So nothing said which files to fetch from the old
+  account by hand. It names them now, each with its folder, under the reason: too large, the new account
+  was full, the old provider did not hand it over. On the page, on paper, in the file, and in both
+  languages on the page. Of an account that a relative connected themselves it says why and how many, and
+  not which. The page of a finished migration links the report, where it had only the file, in English.
+  The nightly run of the managed service presses *Finish* to prove it, for the first time.
 
 ## [0.2.0-alpha.57] - 2026-12-30
 

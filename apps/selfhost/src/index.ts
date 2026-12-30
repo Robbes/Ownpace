@@ -52,7 +52,7 @@ import {
   qualificationReportLines,
   qualifyAccount,
 } from '@openmig/orchestration/account-qualification';
-import { compareRevision, revisionSnapshotOf, type RevisionSnapshot, isCredentialRefusal, refusalText, SCOPE_MANIFEST, DELETION_CONFIRMATIONS, DISCOVERY_DOMAINS, FAILURE_CATEGORIES, isFailureCategory, carriesGoogleNativeFiles, googleMailboxDelegationNotRead, buildCompletionReport, buildDomainStatusReports, foundByDomain, renderCompletionReportMarkdown, phasesOfTheMigration, pathRunsNow, stepFrom, stopReasonOf, dataTypesPastCutover, HALT_IN_WORDS, countFirstCopy, firstCopyOf, readWindowView, WINDOWED_DOMAINS, ignoredDeleteSwitchWarning, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_SWITCHED_OVER, type CountedFirstCopy, type FirstCopyFacts } from '@openmig/shared';
+import { compareRevision, revisionSnapshotOf, type RevisionSnapshot, isCredentialRefusal, refusalText, SCOPE_MANIFEST, DELETION_CONFIRMATIONS, DISCOVERY_DOMAINS, FAILURE_CATEGORIES, isFailureCategory, carriesGoogleNativeFiles, googleMailboxDelegationNotRead, buildCompletionReport, buildDomainStatusReports, foundByDomain, renderCompletionReportMarkdown, phasesOfTheMigration, pathRunsNow, stepFrom, stopReasonOf, dataTypesPastCutover, HALT_IN_WORDS, countFirstCopy, firstCopyOf, NAMED_PER_REASON, notCopiedStatuses, readWindowView, WINDOWED_DOMAINS, ignoredDeleteSwitchWarning, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_SWITCHED_OVER, type CountedFirstCopy, type FirstCopyFacts } from '@openmig/shared';
 // The operating contract (ADR-0026): the queue shapes and the operator-facing
 // prose that goes with them, shared with the UI and the managed edition so the
 // three cannot drift apart in the explanations that stop somebody destroying
@@ -3540,11 +3540,12 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const adopted = await ledger.countAdoptedByDomain(tId, mId);
         // What discovery found (0154 T2, T5), as `/status` reads it.
         const found = foundByDomain(await discoveryStore.getDiscovery(tId, mId));
+        const lifecycle = await mappingStatus(m);
         const report = buildCompletionReport({
           mappingId: m.config.mappingId,
           sourceType: m.config.source.type,
           targetType: m.config.target.type,
-          lifecycle: await mappingStatus(m),
+          lifecycle,
           generatedAt: new Date().toISOString(),
           domains: buildDomainStatusReports(statuses, failures, adopted, found),
           // The addresses that changed (ADR-0055; workplan 0168 §6.3): counts only.
@@ -3555,6 +3556,11 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           deletions: await ledger.listDeletions(tId, mId),
           failures,
           leftBehind: await ledger.countLeftBehindByDomain(tId, mId),
+          // By name and with why (2026-12-30). Its only reader is its owner.
+          notCopied: await ledger.listNotCopied(tId, mId, {
+            statuses: notCopiedStatuses(lifecycle),
+            perReason: NAMED_PER_REASON,
+          }),
           recentOnly: m.config.recentOnly !== undefined,
           // The checklist's closing state (ADR-0032, 0052 T6b) — same rows
           // the Sharing screen shows, so document and page cannot disagree.

@@ -127,6 +127,16 @@ export const en = {
   'migrationReport.why': 'Why:',
   'migrationReport.seeWhich': 'See which, and why',
   'migrationReport.notPart': 'Not part of this migration: {types}.',
+  // What is not in the new account, by name and with why (2026-12-30). The
+  // reasons are the report's own, in both languages (`WHY_NOT_COPIED`), so the
+  // page and the file cannot say two things. Under the lead, an item's folder
+  // stands beside its name, as on Failures.
+  'migrationReport.notCopied.heading': 'What was not copied',
+  'migrationReport.notCopied.lead':
+    'These items are not in the new account. Take what is still needed from the old account by hand.',
+  'migrationReport.notCopied.more': 'And {n} more.',
+  'migrationReport.notCopied.withheld':
+    'Which ones is not shown here. The person connected this account themselves, and the names can show what is in it.',
   'migrationReport.decisions.heading': 'What waits on a decision',
   'migrationReport.decisions.none': 'Nothing waits on a decision.',
   'migrationReport.removed.heading': 'What was removed, and on whose decision',
@@ -262,6 +272,12 @@ export const nl: Record<keyof typeof en, string> = {
   'migrationReport.why': 'Waarom:',
   'migrationReport.seeWhich': 'Bekijk welke, en waarom',
   'migrationReport.notPart': 'Geen onderdeel van deze migratie: {types}.',
+  'migrationReport.notCopied.heading': 'Wat niet is meegekomen',
+  'migrationReport.notCopied.lead':
+    'Deze items staan niet in het nieuwe account. Haal met de hand uit het oude account wat nog nodig is.',
+  'migrationReport.notCopied.more': 'En nog {n}.',
+  'migrationReport.notCopied.withheld':
+    'Welke dat zijn, wordt hier niet getoond. De persoon heeft dit account zelf verbonden, en de namen kunnen laten zien wat erin staat.',
   'migrationReport.decisions.heading': 'Wat op uw beslissing wacht',
   'migrationReport.decisions.none': 'Niets wacht op uw beslissing.',
   'migrationReport.removed.heading': 'Wat er is verwijderd, en na wiens beslissing',
