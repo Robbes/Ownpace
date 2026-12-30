@@ -31,6 +31,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **The link to the export guide opens the guide** (0189 T21). On *Migrations* a press anywhere on
   a card opens that migration, and so did a press on *how to make one*, beside *Waiting for the
   export*. A link on a card goes where it says now.
+- **A password renewed while Ownpace was copying is not called ended** (0176 T4, 0094 T5). Whoever renews
+  a password stores the new one first, and then takes the old one back at the provider. A copy that was
+  still running with the old one was refused on it, and that was said as a sign-in that had ended: by
+  mail, on *Accounts*, and on a relative's own link, which asked for the password again. Now that data
+  type starts over with the new one, in the same run. A sign-in that really ended is said as it was.
 
 ## [0.2.0-alpha.56] - 2026-12-30
 

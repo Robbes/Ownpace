@@ -26,7 +26,7 @@ const appliance = readFileSync(join(import.meta.dirname, '..', '..', '..', 'self
 describe('the managed pass asks only when it finished a first copy', () => {
   it('notes what had no completed pass before its data types run', () => {
     expect(pass.indexOf('const unfinishedAtStart')).toBeGreaterThan(-1);
-    expect(pass.indexOf('const unfinishedAtStart')).toBeLessThan(pass.indexOf('for (const domain of domains) {'));
+    expect(pass.indexOf('const unfinishedAtStart')).toBeLessThan(pass.indexOf('for (const domain of turnsOf(domains, startsOver)) {'));
   });
 
   it('counts a first copy finished only after marking one of those completed', () => {
@@ -54,7 +54,7 @@ describe('the managed pass asks only when it finished a first copy', () => {
       /await closeRun\('failed', failures\.length\);\s*await sayTheFirstCopy\(\);\s*await sayWhatNeedsAPerson\(\);\s*throw planeErrorForEach\(/,
     );
     expect(pass.match(/await sayTheFirstCopy\(\);/g) ?? []).toHaveLength(2);
-    const asking = pass.slice(pass.indexOf('const sayTheFirstCopy'), pass.indexOf('for (const domain of domains) {'));
+    const asking = pass.slice(pass.indexOf('const sayTheFirstCopy'), pass.indexOf('for (const domain of turnsOf(domains, startsOver)) {'));
     expect(asking).toMatch(/if \(!finishedAFirstCopy\) return;/);
     expect(asking).toMatch(/try \{[\s\S]*announceFirstCopy\(pool, tenantId, mappingId\)[\s\S]*\} catch \(err\) \{/);
   });

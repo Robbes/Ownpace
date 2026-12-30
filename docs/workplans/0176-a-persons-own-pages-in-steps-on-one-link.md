@@ -4,6 +4,30 @@
 
 ## Status — 2026-12-30 (update this block at the end of every session)
 
+**2026-12-30, in the afternoon: a password renewed while a pass ran is not asked for again (T4).** In a
+pull request of its own, for alpha.57. It is what the entry two below had left. A data type's pass reads
+the two sign-ins once, when it is built, and a pass of a large first copy runs for most of an hour.
+Whoever renews a password stores the new one first, and then takes the old one back at the provider. So
+the pass that was running was refused on a password nobody uses any more, and said that the sign-in had
+ended: on the person's link, which asked for it again; on *Accounts*; and by mail to the organisation's
+owners and admins. That stood until a later pass got through. The other entry called it a matter of one
+moment, and it is any moment of that hour.
+
+- **A data type refused on its sign-in looks whether that one is still what is stored.** If it is not, it
+  has its turn again, once, in the same pass, with what is stored now, and the run's log says why. Refused
+  again, it is said, as it always was. Another reason to fail is said at once, whatever was stored.
+- **Nothing is opened for it.** The stored records are compared as they are, encrypted: the old account's,
+  with the account and with the migration, where a person's link stores it, and the new account's. A pass
+  that renewed a grant itself (Microsoft, Cirrux Drive) has changed the record as well, so a sign-in that
+  really ended can cost one more try there. It is said in the same pass all the same.
+- **A grant taken back while a pass ran** ends that pass with its own reason. It could read as a sign-in
+  that had ended.
+- **The hosted service only.** The self-hosted edition takes a password from its environment, which does
+  not change while it runs.
+- **Held by** thirteen cases over the whole pass (`a-failed-type-ends-no-pass.unit.test.ts`), of which the
+  ones with a second turn failed before, and by two on a real PostgreSQL, under row security, with a mail
+  server that says who was written to (`a-pass-that-tells-its-organisation-it-stopped.integration.test.ts`).
+
 **2026-12-30: the nightly run walks the one link, from the first grant to a password that stopped
 working (T4, §8).** In a pull request of its own, for alpha.56. The app makes one kind of link since
 alpha.54, and the managed gate still made the two before it: one that asks and is spent, and one
@@ -64,9 +88,9 @@ again. There were two causes.
   link, the grant, the reconnect, the hosted pass and the appliance's. The link's own case set the
   row's time back by hand before, which is what a beginning pass undoes. It goes through a real
   beginning now.
-- **Left:** a pass that was already running with the old password when the new one was given can
-  still fail on it afterwards. The link then asks until the next pass is done. That takes a pass
-  that was past its listing at that very moment, and typing the password once more settles it.
+- **Left then:** a pass that was already running with the old password when the new one was given can
+  still fail on it afterwards. The link then asks until the next pass is done. Typing the password once
+  more settles it. Mended the same afternoon, for alpha.57 (the entry two above).
 
 **2026-12-29, in the evening, after the fold of alpha.54: step C's legal texts (T10, T15; §14,
 §22.4), #2659** (`claude/0176-step-c-the-legal-texts-say-a-link`). In place under 1.0, on

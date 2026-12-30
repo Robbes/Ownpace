@@ -45,6 +45,13 @@
  * until the last item was in. A pass that was told to stop takes nothing off:
  * it may have asked neither side anything.
  *
+ * **And a data type refused on a sign-in that was replaced while it ran has its
+ * turn again (2026-12-30).** The pass that was copying as somebody replaced a
+ * password was refused on the old one afterwards, and that was said as a sign-in
+ * that ended: of an account reconnected a minute before
+ * (`a-sign-in-replaced-meanwhile.ts`). It failed before the change in each case
+ * that has a second turn.
+ *
  * The folder names are invented.
  */
 
@@ -67,6 +74,8 @@ const stand = vi.hoisted(() => {
     failing: {} as Record<string, () => unknown>,
     /** What a failing pass does first, besides throwing. */
     onFail: undefined as undefined | (() => Promise<void>),
+    /** What happens right after a data type's pass was built, with the sign-ins stored then. */
+    onBuilt: undefined as undefined | ((domain: string) => Promise<void>),
     /** The data type before which the pass's read of its migration fails. */
     stepFailsBefore: undefined as string | undefined,
     /** How often the pass asked about the first copy. */
@@ -75,6 +84,9 @@ const stand = vi.hoisted(() => {
     needsYouAsked: [] as Array<{ runId: string; status: unknown; failed: unknown; notTold: unknown }>,
     /** The mail fails. */
     needsYouFails: false,
+    /** How often the pass read what is stored of the sign-ins, and the read that fails, counted from 1. */
+    signInsRead: 0,
+    signInReadFails: undefined as number | undefined,
     /**
      * The data types whose pass lists one collection and scans no item, each
      * with what the pass found (`scannedNothing`), or null where it found
@@ -130,8 +142,14 @@ vi.mock('@openmig/core', async (importOriginal) => ({
 // Their builders, which would open a source and a target from stored access.
 vi.mock('@openmig/orchestration/build-deps-from-mapping', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@openmig/orchestration/build-deps-from-mapping')>()),
-  buildDepsFromMapping: () => Promise.resolve({ close: () => Promise.resolve() }),
-  buildDomainDepsFromMapping: () => Promise.resolve({ close: () => Promise.resolve() }),
+  buildDepsFromMapping: async () => {
+    await stand.s.onBuilt?.('email');
+    return { close: () => Promise.resolve() };
+  },
+  buildDomainDepsFromMapping: async (_pool: unknown, _tenantId: string, _mappingId: string, domain: string) => {
+    await stand.s.onBuilt?.(domain);
+    return { close: () => Promise.resolve() };
+  },
 }));
 
 // The first-copy email reads managed tables this ledger does not carry: counted.
@@ -171,6 +189,20 @@ vi.mock('./stopping-a-pass.ts', async (importOriginal) => {
       args[3] === stand.s.stepFailsBefore
         ? Promise.reject(new Error('the ledger could not be read'))
         : real.passStepBefore(...args),
+  };
+});
+
+// So is the read of what is stored of the two sign-ins.
+vi.mock('./a-sign-in-replaced-meanwhile.ts', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./a-sign-in-replaced-meanwhile.ts')>();
+  return {
+    ...real,
+    storedSignIns: (...args: Parameters<typeof real.storedSignIns>) => {
+      stand.s.signInsRead += 1;
+      return stand.s.signInsRead === stand.s.signInReadFails
+        ? Promise.reject(new Error('the ledger could not be read'))
+        : real.storedSignIns(...args);
+    },
   };
 });
 
@@ -311,10 +343,13 @@ beforeEach(async () => {
   stand.s.calls = [];
   stand.s.failing = {};
   stand.s.onFail = undefined;
+  stand.s.onBuilt = undefined;
   stand.s.stepFailsBefore = undefined;
   stand.s.firstCopyAsked = 0;
   stand.s.needsYouAsked = [];
   stand.s.needsYouFails = false;
+  stand.s.signInsRead = 0;
+  stand.s.signInReadFails = undefined;
   stand.s.quiet = {};
   stand.s.endsBy = undefined;
   events.length = 0;
@@ -677,6 +712,181 @@ describe('what an earlier pass failed on (2026-12-30)', () => {
     for (const domain of EVERY_TYPE) {
       expect(rows[domain], domain).toMatchObject({ state: 'in_progress', last_error_category: 'auth_expired', failed_side: 'target' });
     }
+  });
+});
+
+/**
+ * REFUSED ON A SIGN-IN THAT WAS REPLACED WHILE IT RAN (2026-12-30).
+ *
+ * Calendar is refused in the middle of its turn, and what happens to the stored
+ * sign-ins in between is each case's own.
+ */
+describe('a data type refused on its sign-in while somebody replaced it', () => {
+  const OLD_ACCOUNT = CONNECTION;
+  const NEW_ACCOUNT = `${P}06`;
+  const ALL = ['contact', 'calendar', 'task', 'email', 'file'];
+  const WITH_A_SECOND_TURN = ['contact', 'calendar', 'calendar', 'task', 'email', 'file'];
+  const refusedOn = (side?: 'source' | 'target') => () => {
+    const refusal = new Error('401 Unauthorized');
+    return side ? withFailureSide(side, refusal) : refusal;
+  };
+
+  let stores = 0;
+  /** A sign-in stored with an account, as *Reconnect* on Accounts does. */
+  const storedWith = async (account: string): Promise<void> => {
+    stores += 1;
+    await query('UPDATE connection SET secret_ref = $2 WHERE id = $1', [account, `encrypted ${stores}`]);
+  };
+  /** The old account's, given on the person's own link: with the migration, over the account's. */
+  const storedThroughALink = async (): Promise<void> => {
+    stores += 1;
+    await query('UPDATE mailbox_mapping SET source_secret_ref = $2 WHERE id = $1', [MAPPING, `encrypted ${stores}`]);
+  };
+  /** Calendar is refused once; while it still ran, `meanwhile` happened. */
+  const refusedOnce = (refusal: () => unknown, meanwhile: () => Promise<void>): void => {
+    stand.s.failing = { calendar: refusal };
+    stand.s.onFail = async () => {
+      stand.s.failing = {};
+      await meanwhile();
+    };
+  };
+  const secondTurns = (run: Awaited<ReturnType<typeof theRun>>): string[] =>
+    run.events.filter((e) => e.message.includes('starts over with the new one')).map((e) => `${e.level} ${e.message}`);
+
+  // Two accounts here, so that the two sides can be told apart.
+  beforeAll(async () => {
+    await query(
+      `INSERT INTO connection (id, tenant_id, role, kind, display_name, status, config)
+       VALUES ($1, $2, 'target', 'nextcloud', 'the new account', 'connected', '{}'::jsonb)`,
+      [NEW_ACCOUNT, TENANT],
+    );
+    await query('UPDATE mailbox SET connection_id = $2 WHERE id = $1', [TARGET_MAILBOX, NEW_ACCOUNT]);
+  });
+  beforeEach(async () => {
+    await storedWith(OLD_ACCOUNT);
+    await storedWith(NEW_ACCOUNT);
+    await query('UPDATE mailbox_mapping SET source_secret_ref = NULL, grant_withdrawn_at = NULL WHERE id = $1', [MAPPING]);
+  });
+  afterAll(async () => {
+    await query('UPDATE mailbox SET connection_id = $2 WHERE id = $1', [TARGET_MAILBOX, OLD_ACCOUNT]);
+    await query('UPDATE mailbox_mapping SET source_secret_ref = NULL, grant_withdrawn_at = NULL WHERE id = $1', [MAPPING]);
+  });
+
+  it.each([
+    ['the old account, reconnected on Accounts', refusedOn('source'), () => storedWith(OLD_ACCOUNT)],
+    ["the old account, on the person's own link", refusedOn('source'), storedThroughALink],
+    ['the new account', refusedOn('target'), () => storedWith(NEW_ACCOUNT)],
+    ['the old account, where the pass could not tell which side refused it', refusedOn(), () => storedWith(OLD_ACCOUNT)],
+    ['the new account, where the pass could not tell which side refused it', refusedOn(), () => storedWith(NEW_ACCOUNT)],
+  ])('starts over with the one stored now, in the same pass, and nobody is told: %s', async (_which, refusal, replaced) => {
+    refusedOnce(refusal, replaced);
+
+    expect(await aPass(), 'nothing failed').toBeNull();
+
+    expect(called()).toEqual(WITH_A_SECOND_TURN);
+    const rows = await statusRows();
+    for (const domain of ALL) {
+      expect(rows[domain], domain).toEqual({
+        state: 'completed',
+        last_error: null,
+        last_error_category: null,
+        failed_side: null,
+        last_error_reference: null,
+      });
+    }
+    // No mail, no line on the operator's log page, and a run that says what happened.
+    expect(stand.s.needsYouAsked).toEqual([]);
+    expect(events).toEqual([]);
+    const run = await theRun();
+    expect(run.status).toBe('succeeded');
+    expect(run.stats.errors).toBe(0);
+    expect(secondTurns(run)).toEqual([
+      'info calendar: the sign-in this pass was using was replaced while it ran, and is no longer let in, so ' +
+        'this data type starts over with the new one — nothing failed',
+    ]);
+    expect(run.events.filter((e) => e.level !== 'info')).toEqual([]);
+  });
+
+  it('misses no sign-in that was stored right after its pass was built with the one before it', async () => {
+    refusedOnce(refusedOn('target'), () => Promise.resolve());
+    stand.s.onBuilt = async (domain) => {
+      if (domain !== 'calendar') return;
+      stand.s.onBuilt = undefined;
+      await storedWith(NEW_ACCOUNT);
+    };
+
+    expect(await aPass(), 'nothing failed').toBeNull();
+    expect(called()).toEqual(WITH_A_SECOND_TURN);
+  });
+
+  it('says it when the new one is refused as well, and never takes a third turn', async () => {
+    stand.s.failing = { calendar: refusedOn('target') };
+    // Stored again at each refusal, so what is stored is never what it began with.
+    stand.s.onFail = () => storedWith(NEW_ACCOUNT);
+
+    const thrown = await aPass();
+
+    expect(called()).toEqual(WITH_A_SECOND_TURN);
+    const rows = await statusRows();
+    expect(rows.calendar).toMatchObject({ state: 'failed', last_error_category: 'auth_expired', failed_side: 'target' });
+    expect((thrown as Error).message).toBe(
+      `calendar sync failed (auth_expired). Reference ${rows.calendar!.last_error_reference}.`,
+    );
+    expect(stand.s.needsYouAsked).toHaveLength(1);
+    const run = await theRun();
+    expect(run.status).toBe('failed');
+    expect(run.stats.errors).toBe(1);
+    expect(secondTurns(run)).toHaveLength(1);
+  });
+
+  it.each([
+    ['nothing was stored while it ran', refusedOn('source'), () => Promise.resolve(), 'auth_expired'],
+    ['it was the other account that was reconnected', refusedOn('target'), () => storedWith(OLD_ACCOUNT), 'auth_expired'],
+    ["it was the other account, on the person's own link", refusedOn('target'), storedThroughALink, 'auth_expired'],
+    ['it was refused for another reason', calendarRefused, () => storedWith(NEW_ACCOUNT), 'target_refused'],
+  ])('is said at once, as it always was, where %s', async (_what, refusal, meanwhile, category) => {
+    refusedOnce(refusal, meanwhile);
+
+    const thrown = await aPass();
+
+    expect(called()).toEqual(ALL);
+    const rows = await statusRows();
+    expect(rows.calendar).toMatchObject({ state: 'failed', last_error_category: category });
+    expect((thrown as Error).message).toContain(`calendar sync failed (${category})`);
+    expect(stand.s.needsYouAsked).toHaveLength(1);
+    expect(secondTurns(await theRun())).toEqual([]);
+  });
+
+  it('stops, and says who did it, where the grant was taken back while it ran', async () => {
+    await storedThroughALink();
+    refusedOnce(refusedOn('source'), async () => {
+      await query('UPDATE mailbox_mapping SET source_secret_ref = NULL, grant_withdrawn_at = now() WHERE id = $1', [MAPPING]);
+    });
+
+    expect(await aPass(), 'nothing failed').toBeNull();
+
+    // Its second turn begins with the read every turn begins with, and builds nothing.
+    expect(called()).toEqual(['contact', 'calendar']);
+    expect(stand.s.needsYouAsked).toEqual([]);
+    const stops = (await theRun()).events.filter((e) => e.message.startsWith('pass stopped before'));
+    expect(stops.map((e) => e.message)).toEqual([
+      expect.stringMatching(/^pass stopped before calendar: the person being migrated withdrew their permission — nothing failed/),
+    ]);
+  });
+
+  it('loses no refusal to a question it could not ask', async () => {
+    refusedOnce(refusedOn('target'), () => storedWith(NEW_ACCOUNT));
+    // Contact's read is the first, calendar's the second, and what is stored now the third.
+    stand.s.signInReadFails = 3;
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const thrown = await aPass();
+
+    expect(called()).toEqual(ALL);
+    expect((thrown as Error).message).toContain('calendar sync failed (auth_expired)');
+    expect(stand.s.needsYouAsked).toHaveLength(1);
+    expect(logged.mock.calls.some((c) => c.join(' ').includes('whether its sign-in was replaced'))).toBe(true);
+    logged.mockRestore();
   });
 });
 

@@ -30,7 +30,10 @@
  *    the data type every morning until that data type got through;
  *  - and nobody at all, by mail or digest, when the provider refused this
  *    service's own application: no account ended, and only we can mend it
- *    (2026-12-30, `token-refusal.ts`).
+ *    (2026-12-30, `token-refusal.ts`);
+ *  - nor when the pass was refused on a sign-in that somebody replaced while it
+ *    ran: it has its turn again with the new one, read under row security as the
+ *    pass reads everything (2026-12-30, `a-sign-in-replaced-meanwhile.ts`).
  *
  * Handed its database (`an-integration-test-is-handed-its-database`): it reads
  * `TEST_DATABASE_URL`, derives both roles' URLs from it, sets them before the
@@ -46,8 +49,8 @@ import type { JobRunnerPort, RunContext } from './run-context.ts';
 import { aMailServer, type Mail } from './__testing__/a-mail-server-in-this-process.ts';
 
 /** The old account of whichever migration is copied: its sign-in works, or has ended, or our own application is refused. */
-type Account = 'works' | 'signed out' | 'our application refused';
-const oldAccount = vi.hoisted(() => ({ is: 'works' as string }));
+type Account = 'works' | 'signed out' | 'our application refused' | 'signed out, and replaced while the pass ran';
+const oldAccount = vi.hoisted(() => ({ is: 'works' as string, replaced: () => Promise.resolve(), asked: 0 }));
 /** What Entra answers once the client secret of an application has ended, in its own words. */
 const ENTRA_SAID = "invalid_client: AADSTS7000222: The provided client secret keys for app 'ours' are expired.";
 
@@ -57,6 +60,13 @@ vi.mock('@openmig/core', async (importOriginal) => {
   return {
     ...core,
     runShadowPass: async () => {
+      oldAccount.asked += 1;
+      if (oldAccount.is === 'signed out, and replaced while the pass ran') {
+        // The new sign-in is stored, and works; this pass was built with the old one.
+        oldAccount.is = 'works';
+        await oldAccount.replaced();
+        throw core.withFailureSide('source', new Error('invalid_grant: Token has been expired or revoked.'));
+      }
       if (oldAccount.is === 'signed out') {
         throw core.withFailureSide('source', new Error('invalid_grant: Token has been expired or revoked.'));
       }
@@ -305,5 +315,27 @@ describe('a pass whose migration stopped until somebody acts', () => {
     expect(await theDigest(), 'nothing waits for anybody').toEqual([]);
 
     expect(await aPass(JANSEN, 'signed out'), 'their sign-in did end, after it').toHaveLength(1);
+  });
+
+  it.each([
+    ['on Accounts', (n: number) => owner.query('UPDATE connection SET secret_ref = $2 WHERE id = $1', [JANSEN.old, `encrypted ${n}`])],
+    ["on the person's own link", (n: number) => owner.query('UPDATE mailbox_mapping SET source_secret_ref = $2 WHERE id = $1', [JANSEN.mapping, `encrypted ${n}`])],
+  ])('writes to nobody when the sign-in it was using was replaced while it ran, %s, and copies on with the new one', async (_where, store) => {
+    await store(1);
+    oldAccount.replaced = async () => void (await store(2));
+    oldAccount.asked = 0;
+
+    expect(await aPass(JANSEN, 'signed out, and replaced while the pass ran')).toEqual([]);
+
+    expect(oldAccount.asked, 'one more turn, in the same pass').toBe(2);
+    const { rows } = await owner.query<{ state: string; last_error_category: string | null }>(
+      `SELECT state, last_error_category FROM migration_status WHERE mapping_id = $1 AND domain = 'email'`,
+      [JANSEN.mapping],
+    );
+    expect(rows).toEqual([{ state: 'completed', last_error_category: null }]);
+    expect(await theDigest(), 'nothing waits for anybody').toEqual([]);
+
+    // And one that ends with nothing stored since is told, as it always was.
+    expect(await aPass(JANSEN, 'signed out')).toHaveLength(1);
   });
 });
