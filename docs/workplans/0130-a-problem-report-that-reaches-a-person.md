@@ -2,7 +2,25 @@
 
 > **In one line:** Report a problem on managed: `POST /api/problem-reports` files a Zammad ticket, or mails the support mailbox (the alpha), with facts from our records and the browser shown before sending; linked from the `unknown` failure remedy; the same for *Report this link*; plus privacy wording.
 
-## Status — 2026-11-30 (update this block at the end of every session)
+## Status — 2026-12-30 (update this block at the end of every session)
+
+**2026-12-30: the nightly run presses *Report a problem*, with a picture as large as the form takes.** In a
+pull request of its own, for alpha.57. Testers are asked to press this button when something is wrong, and
+nothing had pressed it on a running stack: the form, the web app's own server, the API, the mail library
+and the mail each had tests of their own. On 2026-09-28 one of the joins between them turned out to refuse
+every picture over 1 MB.
+
+- **The managed gate does it now, at the moment a tester would.** In its section of an account whose
+  password stopped working (0094 T5) the owner reports the failure from that migration's page, through the
+  web app's own server, with a picture of 5 MB, which is the limit. First it reads the facts the form shows
+  before anything is sent, and they have to name that very failure.
+- **Then it reads the mail that reached support:** their words, every line of facts the form showed, the
+  reporter's address to answer to and not the reporter as its receiver, and the picture byte for byte.
+  That one mail is deleted again, for its size.
+- **The mail library's own test carries a picture of 5 MB as well** (nodemailer went to 11.4.1 in alpha.56,
+  0119), and one to each side of a line of base64.
+- **Not walked there:** a report from a link (0108 T8 (d)), the form in a browser, which the browser tests
+  hold, and on live step 8f of the bring-up guide, which stays the owner's.
 
 **2026-11-30: EX-06, every body parser the API mounts states its limit.** On
 `claude/ownpace-public-readiness-y7orc6-a25-ex06`, from `main` at `c839c7a7`. An outside,

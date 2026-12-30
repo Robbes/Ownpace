@@ -22,6 +22,7 @@
  * rendered exactly as it would be sent, and no server is needed.
  */
 
+import { randomBytes } from 'node:crypto';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { SmtpSettings } from '@openmig/shared';
 
@@ -81,6 +82,27 @@ describe('a report mail on the wire', () => {
     expect(raw).toMatch(/^Content-Disposition: attachment; filename=screenshot\.png$/m);
     expect(raw).toContain(PNG.toString('base64'));
     expect(raw).toContain('Report: 9f8e7d6c');
+  });
+
+  // As large as the form takes, and one byte to each side of a line of base64:
+  // a library that encodes a large picture in pieces can lose or add a byte
+  // where two meet, and nobody reads that in a review of its changes.
+  it.each([56, 57, 58, 5 * 1024 * 1024 - 1, 5 * 1024 * 1024])('carries a picture of %i bytes as it was', async (size) => {
+    const picture = randomBytes(size);
+    await smtpTransport(RELAY)({
+      from: 'ownpace@example.invalid',
+      to: ['support@example.invalid'],
+      subject: 'Ownpace: It stopped',
+      body: 'It stopped',
+      attachments: [{ filename: 'screenshot.png', contentType: 'image/png', base64: picture.toString('base64') }],
+    });
+
+    const raw = seen.raw[0]!;
+    const boundary = /boundary="([^"]+)"/.exec(raw)![1]!;
+    const part = raw.split(`--${boundary}`).find((p) => p.includes('Content-Disposition: attachment'))!;
+    const arrived = Buffer.from(part.slice(part.indexOf('\n\n')).replace(/\s+/g, ''), 'base64');
+    expect(arrived.byteLength).toBe(size);
+    expect(arrived.equals(picture)).toBe(true);
   });
 
   it('adds neither when the message has neither, as every other mail does', async () => {

@@ -9,6 +9,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   still running with the old one was refused on it, and that was said as a sign-in that had ended: by
   mail, on *Accounts*, and on a relative's own link, which asked for the password again. Now that data
   type starts over with the new one, in the same run. A sign-in that really ended is said as it was.
+- **The nightly gate presses *Report a problem*** (0130). At a migration whose sign-in just ended, the
+  owner reports it from that page, through the web app's own server and with a picture as large as the
+  form takes. The gate then reads the mail that reached support: their words, every fact the form showed
+  them first, an address to answer to, and the picture byte for byte. Until now each part of that had
+  tests of its own, and nothing had sent a report on a running stack.
 
 ## [0.2.0-alpha.56] - 2026-12-30
 

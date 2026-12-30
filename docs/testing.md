@@ -817,10 +817,14 @@ What they teach, for any test against a database or a clock:
     owner saves an account at the demo Nextcloud, with an app password this run made there, and
     a migration of the demo calendar into it copies. Then the run takes that password back at the
     server. The next pass says that the sign-in ended at the destination, and *Accounts* says it of
-    that account and of no other. The owner replaces the password there, as *Reconnect* and *Replace
-    credentials* do: the answer names the migration as carrying on, *Accounts* says it no more, and
-    the event that was waiting is copied. Its refused pass is told to the check of every job too, and
-    what it added is taken back;
+    that account and of no other. The owner presses *Report a problem* under that failure (workplan
+    0130), through the web app's own server and with a picture as large as the form takes. The mail
+    that reaches support is read back: their words, every line of facts the form showed them first,
+    their own address to answer to, and the picture byte for byte. That one mail is deleted again.
+    Then the owner replaces the password there, as *Reconnect* and *Replace credentials* do: the
+    answer names the migration as carrying on, *Accounts* says it no more, and the event that was
+    waiting is copied. Its refused pass is told to the check of every job too, and what it added is
+    taken back;
   - a person's own passwords on their grant link (workplan 0174 T8): five wrong ones and the lock
     after them, the right ones on a new link, and none of them in a log, an audit row or a try row.
     The owner then counts that mailbox, as *Review and start* does, and reads how much is in it with
