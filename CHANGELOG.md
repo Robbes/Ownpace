@@ -25,6 +25,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   form takes. The gate then reads the mail that reached support: their words, every fact the form showed
   them first, an address to answer to, and the picture byte for byte. Until now each part of that had
   tests of its own, and nothing had sent a report on a running stack.
+- **The nightly gate invites somebody by mail** (0156 T3). An owner invites the run's own person as an
+  admin, the mail reaches them in the inviter's name and signs nobody in, they join, and the owner takes
+  them out again. The gate walked the three answers to an invitation already, on rows it wrote itself.
+  Nothing had pressed the button that makes one on a running stack.
 
 ## [0.2.0-alpha.56] - 2026-12-30
 

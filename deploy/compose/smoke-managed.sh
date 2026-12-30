@@ -4518,7 +4518,8 @@ fi
 #  1. the demo owner invites this run's own person as an admin, as the Team page
 #     does, and is answered that the mail went;
 #  2. THE MAIL IS THEIRS: to that address and no other, in the inviter's name,
-#     with the address to sign in with and nothing in it that signs anybody in.
+#     with the address to sign in with. Its link ends in that same address, for
+#     the page to fill in, and no link in it holds anything that signs in.
 #     Inviting them twice is refused, and so is *Send again* right after it;
 #  3. they sign in, are offered that organisation with who invited them, and
 #     join it: the Team page has them as an admin;
@@ -4570,10 +4571,12 @@ if [ -n "$IV_ID" ]; then
   if [ -z "$mail" ]; then
     fail_at "who was invited did not get one mail about it within 20s"
   elif ! jq -e --arg from "$IV_FROM" --arg to "$INV_EMAIL" \
-    '($from != "") and (.Subject | contains($from)) and (.Text | contains($to))
-     and ([.Text | scan("https?://[^\\s<>]+")] | length > 0 and (map(select(test("[?#&=][^\\s]{20,}"))) | length) == 0)' >/dev/null 2>&1 <<<"$mail"; then
+    '("#register=" + ($to | @uri)) as $own
+     | ($from != "") and (.Subject | contains($from)) and (.Text | contains($to))
+     and ([.Text | scan("https?://[^\\s<>]+")] | any(endswith($own))
+          and all(split($own) | join("") | test("[?#&=][^\\s]{20,}") | not))' >/dev/null 2>&1 <<<"$mail"; then
     echo "its subject: $(jq -r '.Subject // empty' <<<"$mail" | tr -d '\r\n' | cut -c1-120)"
-    fail_at "the invitation's mail does not say who invited, or with which address to sign in, or it holds a link that signs in"
+    fail_at "the invitation's mail does not say who invited, or with which address to sign in, or a link in it holds more than that address"
   else
     echo "the mail reached who was invited, in the inviter's name, and signs nobody in"
   fi

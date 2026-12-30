@@ -1102,11 +1102,18 @@ describe('the gate walks an account its owner reconnects (0094 T5)', () => {
 /** The invitation's row on the Team page, and the mail it became. */
 const INVITATION = '01560000-e29b-41d4-a716-446655440001';
 const MEMBERS = `/api/tenants/${TENANT}/members`;
+/** Where the mail sends them: the sign-in page, with their own address behind it to fill in (`memberInvitedEvent`). */
+const SIGN_IN = `https://app.example.test/login?locale=en#register=${encodeURIComponent(INVITEE)}`;
 const invitationMail = (over: Record<string, unknown> = {}) => ({
   ID: 'mail-2',
   To: [{ Name: '', Address: INVITEE }],
   Subject: `Ownpace — ${REPORTER} invites you to Demo Tenant B`,
-  Text: `${REPORTER} invites you to Demo Tenant B.\r\nSign in at https://app.example.test with ${INVITEE}.\r\nhttps://www.example.test/en/privacy/\r\n`,
+  Text: [
+    `You are invited to join this organisation on Ownpace. The invitation is from: ${REPORTER}`,
+    `Sign in here: ${SIGN_IN}`,
+    `Use this email address: ${INVITEE}`,
+    'its privacy policy says why, and for how long: https://www.example.test/privacy.html',
+  ].join('\r\n'),
   ...over,
 });
 const team = (...rows: ReadonlyArray<Record<string, unknown>>): Answer => [
@@ -1159,7 +1166,7 @@ describe('the gate walks an invitation, from the button to the way out (0156 T3)
     expect(bodies).toEqual([{ email: INVITEE, role: 'admin' }, { email: INVITEE, role: 'admin' }]);
   });
 
-  const MAIL_WRONG = "the invitation's mail does not say who invited, or with which address to sign in, or it holds a link that signs in";
+  const MAIL_WRONG = "the invitation's mail does not say who invited, or with which address to sign in, or a link in it holds more than that address";
   it.each<[string, Api, string]>([
     ['the invitation is refused', { [`POST ${MEMBERS}`]: [403, { error: 'not_permitted' }] }, 'an owner could not invite somebody by mail'],
     [
@@ -1174,10 +1181,16 @@ describe('the gate walks an invitation, from the button to the way out (0156 T3)
       'who was invited did not get one mail about it within 20s',
     ],
     ['the mail names nobody', { 'mail read': [200, invitationMail({ Subject: 'Ownpace — you are invited to Demo Tenant B' })] }, MAIL_WRONG],
-    ['it does not say which address', { 'mail read': [200, invitationMail({ Text: 'Sign in at https://app.example.test.' })] }, MAIL_WRONG],
+    ['it does not say which address', { 'mail read': [200, invitationMail({ Text: `Sign in here: ${SIGN_IN}` })] }, MAIL_WRONG],
+    ['its link does not fill the address in', { 'mail read': [200, invitationMail({ Text: `With ${INVITEE}: https://app.example.test/login` })] }, MAIL_WRONG],
     [
-      'it holds a link that signs in',
-      { 'mail read': [200, invitationMail({ Text: `With ${INVITEE}: https://app.example.test/join?token=c2VjcmV0c2VjcmV0c2VjcmV0` })] },
+      'its link fills in somebody else',
+      { 'mail read': [200, invitationMail({ Text: `With ${INVITEE}: https://app.example.test/login#register=${encodeURIComponent(DEMO_OWNER)}` })] },
+      MAIL_WRONG,
+    ],
+    [
+      'a link in it signs in',
+      { 'mail read': [200, invitationMail({ Text: `With ${INVITEE}: ${SIGN_IN} or https://app.example.test/join?token=c2VjcmV0c2VjcmV0c2VjcmV0` })] },
       MAIL_WRONG,
     ],
     [
