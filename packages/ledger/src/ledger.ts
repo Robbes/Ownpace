@@ -419,6 +419,24 @@ export class PgLedger implements Ledger {
     return true;
   }
 
+  async endFailure(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, naturalKeyHash: string, by?: string): Promise<boolean> {
+    const ended = await this.db
+      .update(schemaPg.item)
+      .set({ status: 'superseded', supersededByNaturalKeyHash: by ?? null, supersededAt: sql`now()`, absentPasses: 0, updatedAt: sql`now()` })
+      .where(
+        and(
+          eq(schemaPg.item.tenantId, tenantId),
+          eq(schemaPg.item.mappingId, mappingId),
+          eq(schemaPg.item.domain, domain),
+          eq(schemaPg.item.naturalKeyHash, naturalKeyHash),
+          eq(schemaPg.item.status, 'failed'),
+          sql`coalesce(${schemaPg.item.targetRef}->>'id', '') = ''`,
+        ),
+      )
+      .returning({ naturalKeyHash: schemaPg.item.naturalKeyHash });
+    return ended.length > 0;
+  }
+
   /**
    * Close the failures a document left under names it no longer has (0042 T8 (b)).
    *
@@ -2380,6 +2398,9 @@ export class PgLedger implements Ledger {
               ...(counts ? [counts] : []),
             ),
           ),
+          // What was never copied has no copy to keep or to remove. A failure whose file is gone is
+          // counted in the same way until it is over (0058 T21), and is asked for as a claim alone.
+          ...(options.everyClaim ? [] : [or(ne(schemaPg.item.status, 'failed'), sql`coalesce(${schemaPg.item.targetRef}->>'id', '') <> ''`)]),
           ...(domain ? [eq(schemaPg.item.domain, domain)] : []),
         ),
       )

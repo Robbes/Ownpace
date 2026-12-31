@@ -12,6 +12,7 @@ import { sided, failureSideOf } from './failure-side.ts';
 import { categoryOfAnAccountsFailure, networkIfAway } from './an-accounts-failure.ts';
 import { categoryOfWhatThrew } from './our-database-fault.ts';
 import { copyIsAnothersToo, furtherCopies, hasACopy, liesElsewhere, whichOneMoved } from './further-places.ts';
+import { endFailuresOfWhatIsGone } from './failures-that-are-over.ts';
 import { KeysSeenAlive } from './keys-seen-alive.ts';
 import { anotherHasItsPlace, CopiesByPlace } from './two-names-in-one.ts';
 import {
@@ -1473,6 +1474,9 @@ export interface DomainSyncResult {
    * The failure under the old name, most often a refused Slides deck, was
    * never listed again and sat on the Failures screen for good. Counted so the
    * pass says it closed them rather than letting them vanish.
+   *
+   * And those of files that are not in the old account any more, whether they
+   * were renamed there or thrown away (0058 T21).
    */
   readonly superseded: number;
   /**
@@ -4708,6 +4712,41 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     }
   }
 
+  // AND NOTHING BELOW A FOLDER THAT WOULD NOT SAY WHAT IS IN IT (2026-12-30). A
+  // source that walks its tree a folder at a time never comes to the folders in
+  // that one, so it cannot name them, and one it does not name reads as gone.
+  // Three passes with the same folder closed, and all that is below it would
+  // have stood on Deletions, with everything still there.
+  const listedNow = new Set(folders.map(collectionPathOf));
+  const closed = unreadCollections.filter((u) => u.side !== 'target').map((u) => `${u.collection}/`);
+  const notLookedFor = (collection: string): boolean =>
+    unfinishedCollections.has(collection) || (!listedNow.has(collection) && closed.some((folder) => collection.startsWith(folder)));
+
+  // WHAT FAILED, AND IS THERE NO MORE (0058 T21, 2026-12-31), with what a whole
+  // listing of the files says, and under the conditions of the detector below.
+  // Before it: a copy that is no failure any more is told by it as any other is.
+  if (domain === 'file' && fullyEnumerated && stillDecides && !markedOnly && stoodFailed.size > 0) {
+    const notRead = new Set([...unreadFileRefs].map((ref) => keylessItemHash(domain, ref)));
+    const over = await timed(phases, 'ledgerWriteMs', () =>
+      endFailuresOfWhatIsGone({
+        tenantId,
+        mappingId,
+        domain,
+        ledger,
+        failed: stoodFailed,
+        isNamed: (key) => isAlive(key) || notRead.has(key),
+        namedAs: (sourceRef) => listedFileRefs.get(sourceRef),
+        // A row from before a failure kept its folder names none, and any folder may be its own.
+        nobodyKnows: (row) =>
+          (row.collection ? notLookedFor(row.collection) : unfinishedCollections.size > 0) || (row.sourceRef !== undefined && unreadFileRefs.has(row.sourceRef)),
+        noLongerFailed: (row) => noLongerFailed(ledger, row),
+        readInFull: listInFullNext,
+      }),
+    );
+    superseded += over;
+    if (over > 0) log.info(`[sync] ${domain}: ${over} failure(s) are over: the old account has nothing under those names any more.`);
+  }
+
   // THE NAMES A DOCUMENT OUTGREW (0042 T8 (b)). Only after a pass that listed
   // everything, because a former name is superseded only when this pass did not
   // list it, and on a pass that could not list a folder that means nothing. Nor
@@ -4727,10 +4766,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       const closed = await timed(phases, 'ledgerWriteMs', () =>
         ledger.supersedeFormerNames(tenantId, mappingId, domain, unlisted),
       );
-      superseded = closed.length;
-      if (superseded > 0) {
+      superseded += closed.length;
+      if (closed.length > 0) {
         log.info(
-          `[sync] ${domain}: closed ${superseded} failure(s) left under a name the export policy ` +
+          `[sync] ${domain}: closed ${closed.length} failure(s) left under a name the export policy ` +
             'no longer gives. The same documents are listed under their current names.',
         );
       }
@@ -4771,15 +4810,6 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           'pass finishes them. Nothing was concluded from what was not looked at.',
       );
     }
-    // AND NOTHING BELOW A FOLDER THAT WOULD NOT SAY WHAT IS IN IT (2026-12-30). A
-    // source that walks its tree a folder at a time never comes to the folders in
-    // that one, so it cannot name them, and one it does not name reads as gone.
-    // Three passes with the same folder closed, and all that is below it would
-    // have stood on Deletions, with everything still there.
-    const listedNow = new Set(folders.map(collectionPathOf));
-    const closed = unreadCollections.filter((u) => u.side !== 'target').map((u) => `${u.collection}/`);
-    const belowAClosedFolder = (collection: string): boolean =>
-      !listedNow.has(collection) && closed.some((folder) => collection.startsWith(folder));
     const found = await detectPathKeyedMoves({
       tenantId,
       mappingId,
@@ -4789,7 +4819,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       movedByTheLoop,
       createdThisPass,
       listedByIdentity,
-      notLookedFor: (collection) => unfinishedCollections.has(collection) || belowAClosedFolder(collection),
+      notLookedFor,
       unreadFileRefs,
       markedOnly,
     });

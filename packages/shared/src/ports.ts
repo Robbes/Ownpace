@@ -1443,15 +1443,16 @@ export interface LedgerRecord {
     /**
      * A name this document had under another export policy, now recorded
      * under the one the current policy gives it (workplan 0042 T8 (b),
-     * migration 0056). Only a row that never reached the target ends this
-     * way, so it is not on the target, not an open problem, and not a
-     * decision: if the name itself comes back, the row is tried again.
+     * migration 0056), or a name that nothing has any more (0058 T21). Only a
+     * row that never reached the target ends this way, so it is not on the
+     * target, not an open problem, and not a decision: if the name itself
+     * comes back, the row is tried again.
      */
     | 'superseded';
   /**
    * The same document under the name the current export policy gives it.
    *
-   * On a `superseded` row, the row that took over from it (0042 T8 (b)). On a
+   * On a `superseded` row, the row that took over from it (0042 T8 (b)), where one did. On a
    * copy still on the target (`copied` or `updated`), the row it is an earlier
    * export of: the document was exported again under another name, and this
    * copy is what the earlier policy left (`Ledger.markEarlierExports`). Absent
@@ -2407,6 +2408,21 @@ export interface Ledger {
     domain: DiscoveryDomain,
     formerNames: ReadonlyArray<FormerName>,
   ): Promise<ReadonlyArray<{ readonly naturalKeyHash: string; readonly supersededBy: string }>>;
+  /**
+   * End a failure whose file is not in the old account any more (0058 T21, 2026-12-31). It was never
+   * copied, so there is nothing to tell: the row ends as `superseded`, by the name the same file is
+   * listed under now where the caller knows it. Only a row that is `failed` and has no copy, and true
+   * when it was one. If the name comes back, it is tried again like any other.
+   *
+   * Optional, as `findMany` is: a ledger without it keeps the failure.
+   */
+  endFailure?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    naturalKeyHash: string,
+    by?: string,
+  ): Promise<boolean>;
   /**
    * Mark the copies a document left ON THE TARGET under names it no longer has
    * (workplan 0042 T8 (b), second half; the owner's decision of 2026-09-23).
