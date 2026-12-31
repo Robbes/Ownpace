@@ -234,6 +234,12 @@ describe('mail', () => {
     expect(none.unmarked?.map((i) => i.sourceRef)).toEqual(['INBOX:2']);
   });
 
+  it('names no letters that share a Message-ID: one that is not marked would be copied by it (0092 T17)', async () => {
+    const twins = [message(1, '[Ownpace-test] a', '<scan@printer>'), message(2, 'private', '<scan@printer>')];
+    const listed = await new MarkedOnlyMail(inner([], { sameIdHere: twins }), MARKER).listSince(INBOX);
+    expect(listed).not.toHaveProperty('sameIdHere');
+  });
+
   it('says nothing about setting aside when nothing was set aside', async () => {
     const listed = await new MarkedOnlyMail(inner([message(1, '[Ownpace-test] a')]), MARKER).listSince(INBOX);
     expect(listed).not.toHaveProperty('unmarked');

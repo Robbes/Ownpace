@@ -23,6 +23,7 @@
  *     *Sent* stays. For the third the press is refused.
  *  3. Thrown away from *Sent* too, that copy is offered as well, and goes.
  *  4. A mail that was a draft when it was copied arrives as it was sent (0092 T16).
+ *  5. Three letters that share one Message-ID in one folder all arrive, once (0092 T17).
  *
  * UUID family: `01640000-e29b-41d4-a716-4466554400XX`, built from a prefix.
  */
@@ -254,6 +255,21 @@ if (!IMAP_HOST || !JMAP_URL) {
       expect(await held(NEW, sentThere)).toEqual(['all of it']);
       expect(await ledger.openMoves(TENANT, MAPPING, 'email')).toEqual([]);
       expect(await pass()).toMatchObject({ created: 0, moved: 0 });
+    }, 120_000);
+
+    it('letters that share one Message-ID in one folder all arrive, each once', async () => {
+      const scan = (page: string): SeedMessage => ({ ...mail('scan'), subject: `page ${page}`, body: `page ${page}` });
+      await withImapTestClient(OLD, (client) => seedMailbox(client, [scan('1'), scan('2')], sent));
+      expect(await pass()).toMatchObject({ created: 2, adopted: 0 });
+      expect(await held(NEW, sentThere)).toEqual(['all of it', 'page 1', 'page 2']);
+      await withImapTestClient(OLD, (client) => seedMailbox(client, [scan('3')], sent));
+      expect(await pass()).toMatchObject({ created: 1, adopted: 0 });
+      expect(await pass()).toMatchObject({ created: 0 });
+      // And a pass that knows nothing of the ones before it finds each of them.
+      await db.$pool.query('DELETE FROM item WHERE tenant_id = $1', [TENANT]);
+      await cursors.clear(TENANT, MAPPING);
+      expect(await pass()).toMatchObject({ created: 0 });
+      expect(await held(NEW, sentThere)).toEqual(['all of it', 'page 1', 'page 2', 'page 3']);
     }, 120_000);
   });
 }
