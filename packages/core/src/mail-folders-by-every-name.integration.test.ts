@@ -209,5 +209,20 @@ if (!IMAP_HOST || !JMAP_URL) {
       expect(await pass()).toMatchObject({ created: 0, adopted: 0 });
       expect(await tree(NEW)).toEqual(whole());
     }, 120_000);
+
+    it('are said to be subscribed over JMAP, for this server does not take a new folder as one by itself', async () => {
+      // RFC 8621 §2: it SHOULD. Were it to one day, saying so would do no harm.
+      const target = new JmapTargetWriter({ baseUrl: JMAP_URL, username: NEW.user, password: NEW.password }) as unknown as {
+        ensureConnected(): Promise<void>;
+        accountId: string;
+        apiRequest<T>(method: string, args: Record<string, unknown>): Promise<T>;
+      };
+      await target.ensureConnected();
+      await target.apiRequest('Mailbox/set', {
+        accountId: target.accountId,
+        create: { said: { name: `${ROOT} said`, parentId: null, isSubscribed: true }, silent: { name: `${ROOT} silent`, parentId: null } },
+      });
+      expect(await leftOutOfThunderbird(NEW)).toEqual([`${ROOT} silent`]);
+    }, 60_000);
   });
 }
