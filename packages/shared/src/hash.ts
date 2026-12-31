@@ -1,6 +1,7 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 import { createHash } from 'node:crypto';
 import { calendarFingerprint, contactFingerprint } from './dav-canonical.ts';
+import { MAIL_FINGERPRINT_VERSION } from './fingerprint-scheme.ts';
 import type { MailItem } from './mail.ts';
 import type { CalendarEvent } from './calendar.ts';
 import type { Contact } from './contact.ts';
@@ -349,9 +350,31 @@ export function nameOnRow(row: {
  * already-migrated message changed. Bytes are hashed verbatim (no header
  * normalization) so byte-level fidelity is detectable. See ADR-0019 (to be written)
  * if/when normalization rules are formalized.
+ *
+ * BUT FOR A LETTER THAT A SERVER MAY REWRITE BY ITSELF (workplan 0092 T11,
+ * 2026-12-31): one with a line feed or a carriage return on its own, or with a zero
+ * byte. IMAP has no sign for the last in a text, and every line there ends in both.
+ * A real Dovecot makes them CRLF and 0x80, whoever puts the letter there, and the
+ * check called the copy different; one such letter in a sample of ten held up a
+ * finish. Its hash is taken over the letter as a server may keep it, and carries a
+ * tag of its own. So a server that keeps the bytes agrees, and one that rewrote them
+ * all is not measured, which is not the same as different (`sameFingerprintVersion`).
  */
 export function contentHash(rfc822: Uint8Array): string {
-  return createHash('sha256').update(rfc822).digest('hex');
+  const bytes = Buffer.from(rfc822.buffer, rfc822.byteOffset, rfc822.byteLength);
+  const sha256 = (of: Uint8Array): string => createHash('sha256').update(of).digest('hex');
+  if (!aServerMayRewrite(bytes)) return sha256(bytes);
+  const kept = bytes.toString('latin1').replace(/\r\n|\r|\n/g, '\r\n').split('\0').join('\x80');
+  return `${MAIL_FINGERPRINT_VERSION}:${sha256(Buffer.from(kept, 'latin1'))}`;
+}
+
+const [LF, CR] = [10, 13];
+
+function aServerMayRewrite(letter: Buffer): boolean {
+  if (letter.includes(0)) return true;
+  for (let at = letter.indexOf(LF); at >= 0; at = letter.indexOf(LF, at + 1)) if (letter[at - 1] !== CR) return true;
+  for (let at = letter.indexOf(CR); at >= 0; at = letter.indexOf(CR, at + 1)) if (letter[at + 1] !== LF) return true;
+  return false;
 }
 
 /**

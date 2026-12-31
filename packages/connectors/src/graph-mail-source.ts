@@ -195,19 +195,17 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
       return (byName === 'trash' || byName === 'junk') && resolved.has(byName) ? 'normal' : byName;
     };
 
-    const folders: MailFolder[] = [];
-    const ids = new Map<string, string>();
+    const found: FoundFolder[] = [];
 
-    // Breadth-first walk from the root listing; queue entries carry the
-    // already-built parent path so children get "Parent/Child", and the Trash
-    // or Junk they lie in, at any depth, and the role of the one at the top:
-    // *Postvak IN/Project* lies in the inbox (`MailFolder.underRole`).
-    const queue: Array<{ url: string; parentPath: string; insideOf?: 'trash' | 'junk' | undefined; underRole?: MailFolder['underRole'] }> = [
-      { url: `${this.scope}/mailFolders?$top=100`, parentPath: '' },
+    // Breadth-first walk from the root listing; queue entries carry the folder
+    // they lie in, and the Trash or Junk, at any depth, and the role of the one
+    // at the top: *Postvak IN/Project* lies in the inbox (`MailFolder.underRole`).
+    const queue: Array<{ url: string; above?: FoundFolder; insideOf?: 'trash' | 'junk' | undefined; underRole?: MailFolder['underRole'] }> = [
+      { url: `${this.scope}/mailFolders?$top=100` },
     ];
 
     while (queue.length > 0) {
-      const { url, parentPath, insideOf, underRole } = queue.shift()!;
+      const { url, above, insideOf, underRole } = queue.shift()!;
       let next: string | undefined = url;
       while (next) {
         const res = await this.request({
@@ -221,22 +219,26 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
         }
         const page = JSON.parse(res.body) as GraphPage<GraphMailFolder>;
         for (const f of page.value) {
-          const path = parentPath ? `${parentPath}/${f.displayName}` : f.displayName;
+          if (isSearchFolder(f)) continue;
           const specialUse = roleOf(f);
-          folders.push({
-            path,
+          const one: FoundFolder = {
+            id: f.id,
             name: f.displayName,
-            specialUse,
-            ...(insideOf !== undefined ? { insideOf } : {}),
-            ...(underRole !== undefined ? { underRole } : {}),
-          });
-          ids.set(path, f.id);
+            ...(above !== undefined ? { above } : {}),
+            is: {
+              name: f.displayName,
+              specialUse,
+              ...(insideOf !== undefined ? { insideOf } : {}),
+              ...(underRole !== undefined ? { underRole } : {}),
+            },
+          };
+          found.push(one);
           if ((f.childFolderCount ?? 0) > 0) {
             queue.push({
               url: `${this.scope}/mailFolders/${f.id}/childFolders?$top=100`,
-              parentPath: path,
+              above: one,
               insideOf: specialUse === 'trash' || specialUse === 'junk' ? specialUse : insideOf,
-              underRole: parentPath !== '' ? underRole : specialUse === 'normal' ? undefined : specialUse,
+              underRole: above !== undefined ? underRole : specialUse === 'normal' ? undefined : specialUse,
             });
           }
         }
@@ -244,8 +246,13 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
       }
     }
 
-    this.folderIds = ids;
-    return folders;
+    const paths = pathsOf(found);
+    this.folderIds = new Map(found.map((one) => [paths.get(one)!, one.id]));
+    return found.map((one) => ({
+      path: paths.get(one)!,
+      ...one.is,
+      ...(slashIn(one) ? { place: namesOf(one).map(withADash) } : {}),
+    }));
   }
 
   /**
@@ -274,6 +281,7 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
         }
         const page = JSON.parse(res.body) as GraphPage<GraphMailFolder>;
         for (const f of page.value) {
+          if (isSearchFolder(f)) continue;
           messages += f.totalItemCount ?? 0;
           if ((f.childFolderCount ?? 0) > 0) {
             queue.push(`${this.scope}/mailFolders/${f.id}/childFolders?$top=100`);
@@ -591,6 +599,62 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
       (response) => response.headers['retry-after'] ?? response.headers['Retry-After'],
     );
   }
+}
+
+/**
+ * A SEARCH FOLDER IS NO FOLDER (2026-12-31). It shows mail that lies in other folders, picked by a
+ * question its owner once asked, and Graph lists it among the rest: *"The returned collection
+ * includes any mail search folders directly under the root"*, each marked by its type
+ * (https://learn.microsoft.com/en-us/graph/api/user-list-mailfolders?view=graph-rest-1.0, read
+ * 2026-12-31). Its mail comes along from the folder it lies in, and is counted there.
+ */
+function isSearchFolder(folder: GraphMailFolder): boolean {
+  return folder['@odata.type']?.endsWith('.mailSearchFolder') === true;
+}
+
+/** A folder as the walk met it: by its id and its name, and the one it lies in. */
+interface FoundFolder {
+  readonly id: string;
+  readonly name: string;
+  readonly above?: FoundFolder;
+  readonly is: Omit<MailFolder, 'path'>;
+}
+
+const namesOf = ({ name, above }: FoundFolder): string[] => [...(above ? namesOf(above) : []), name];
+const slashIn = (one: FoundFolder): boolean => namesOf(one).some((name) => name.includes('/'));
+const withADash = (name: string): string => name.replaceAll('/', '-');
+
+/**
+ * A path for each folder that is no other folder's (0092 T12, 2026-12-31).
+ *
+ * A path is names with a slash between, and Outlook takes a slash in a name. So *Invoices
+ * 2023/2024* had the path of a folder *2024* in *Invoices 2023*. With both there, the id of the
+ * one stood in for the other's: one was read twice, and nothing of the other was copied.
+ *
+ * The folder that is the path has it. One that only reads like it keeps it as well where no
+ * other does, since the ledger knows its mail by it. Else its name gets a dash for the slash,
+ * and a number where that is a folder too. In the new account it is called by its name with a
+ * dash, one folder and not a folder in a folder (`MailFolder.place`).
+ */
+function pathsOf(found: ReadonlyArray<FoundFolder>): ReadonlyMap<FoundFolder, string> {
+  const paths = new Map<FoundFolder, string>();
+  const taken = new Set<string>();
+  const give = (one: FoundFolder, path: string): void => {
+    paths.set(one, path);
+    taken.add(path);
+  };
+  // In the order of the walk, so a folder has its path before the ones that lie in it.
+  const under = ({ above }: FoundFolder, name: string): string => (above ? `${paths.get(above)!}/${name}` : name);
+  for (const one of found) if (!slashIn(one)) give(one, under(one, one.name));
+  for (const one of found) {
+    if (!slashIn(one)) continue;
+    const dashed = under(one, withADash(one.name));
+    let path = under(one, one.name);
+    if (taken.has(path)) path = dashed;
+    for (let n = 2; taken.has(path); n += 1) path = `${dashed} (${n})`;
+    give(one, path);
+  }
+  return paths;
 }
 
 /** What a reading of header lines selects: the id, the arrival time, and the lines (0188 T2). */

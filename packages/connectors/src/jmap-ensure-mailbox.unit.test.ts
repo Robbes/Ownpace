@@ -607,6 +607,17 @@ describe('JmapTargetWriter.ensureMailbox — a folder whose path does not say wh
     });
   });
 
+  // 0092 T12: Outlook takes a slash in a name, so its path reads as a folder in a folder.
+  it('is one folder where its name has a slash in it, and stays the two that an earlier version made', async () => {
+    const theirs = folder({ path: 'Auto/Motor', place: ['Auto-Motor'] });
+    let calls = growing([...STALWART_DEFAULTS]);
+    await new JmapTargetWriter(CONFIG).ensureMailbox(theirs);
+    expect(made(calls)).toEqual([expect.objectContaining({ name: 'Auto-Motor', parentId: null })]);
+    calls = growing([...STALWART_DEFAULTS, { id: 'mb-auto', name: 'Auto', parentId: null }, { id: 'mb-motor', name: 'Motor', parentId: 'mb-auto' }]);
+    expect(await new JmapTargetWriter(CONFIG).ensureMailbox(theirs)).toBe('mb-motor');
+    expect(made(calls)).toEqual([]);
+  });
+
   it('stays with the one folder that an earlier version made of it, prefix and all', async () => {
     const calls = growing([
       ...STALWART_DEFAULTS,
