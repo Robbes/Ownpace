@@ -25,7 +25,7 @@ import type {
 import { naturalKeyForCalendar, naturalKeyForTask, naturalKeyTextForCalendar, naturalKeyTextForTask, calendarContentHash, displayNameForCalendar, isOnTarget, neutraliseScheduling, namesGuests, withoutGuests, asciiLower, namesElement } from '@openmig/shared';
 import { createHash } from 'node:crypto';
 import { CALENDAR_COMPONENTS, collectionCarries, componentOfIcalendar } from '@openmig/shared';
-import { aboutThese, davRefusalBody, withFailureCategory, wouldNotMakeIt } from '@openmig/shared';
+import { aboutThese, davRefusalBody, isKeptByNextcloud, withFailureCategory, wouldNotMakeIt } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import { payloadDefectNote } from './dav-payload-defects.ts';
 import type { CalendarComponent } from '@openmig/shared';
@@ -894,9 +894,13 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
     }
   }
 
-  /** Every calendar collection of this account; see `accountCalendars` for where they are looked for. */
+  /**
+   * Every calendar of this account that somebody can put something in; see `accountCalendars` for
+   * where they are looked for. Not the birthdays Nextcloud makes from the contacts, which the
+   * source leaves out by the same rule: each was counted as an event nobody had copied.
+   */
   private async listCalendarCollections(): Promise<string[]> {
-    return (await this.accountCalendars()).calendars.map((calendar) => calendar.path);
+    return (await this.accountCalendars()).calendars.map((calendar) => calendar.path).filter((path) => !isKeptByNextcloud(path));
   }
 
   /** Nextcloud's and SabreDAV's place for this account's calendars, assumed first. */
