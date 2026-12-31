@@ -33,6 +33,7 @@ import type { PgDatabase } from './db.ts';
 import { eq, and, ne, gt, gte, lte, inArray, notInArray, isNull, isNotNull, or, asc, desc, sql, getTableColumns, type SQL, type SQLWrapper } from 'drizzle-orm';
 import * as schemaPg from './schema-pg.ts';
 import { afterCommit } from './after-commit.ts';
+import { whereCopiesStand } from './where-copies-stand.ts';
 
 /**
  * Former names read per query in `supersedeFormerNames`: far inside Postgres's
@@ -316,6 +317,84 @@ export class PgLedger implements Ledger {
     const homes = new Map<string, string[]>();
     for (const row of rows) homes.set(row.collection, [...(homes.get(row.collection) ?? []), row.home]);
     return homes;
+  }
+
+  /** Where the copies of a data type stand in the new account (`Ledger.whereCopiesStand`). */
+  whereCopiesStand(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): ReturnType<typeof whereCopiesStand> {
+    return whereCopiesStand(this.db, tenantId, mappingId, domain);
+  }
+
+  /** The item goes by another name, and its copy is still this one (`Ledger.renameItem`, 0058 T19). */
+  async renameItem(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    naturalKeyHash: string,
+    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'>,
+  ): Promise<boolean> {
+    const under = (key: string) =>
+      and(
+        eq(schemaPg.item.tenantId, tenantId),
+        eq(schemaPg.item.mappingId, mappingId),
+        eq(schemaPg.item.domain, domain),
+        eq(schemaPg.item.naturalKeyHash, key),
+      );
+    // A try that failed under the new name made no copy. Its row is closed, and gives up the key: no
+    // name hashes to the one it gets. First, and by itself, so a pass that ends here goes on the next time.
+    await this.db
+      .update(schemaPg.item)
+      .set({
+        naturalKeyHash: sql`md5(${schemaPg.item.id}::text) || md5(${schemaPg.item.naturalKeyHash})`,
+        status: 'superseded',
+        supersededByNaturalKeyHash: now.naturalKeyHash,
+        supersededAt: sql`now()`,
+        updatedAt: sql`now()`,
+      })
+      .where(and(under(now.naturalKeyHash), inArray(schemaPg.item.status, ['failed', 'superseded']), sql`coalesce(${schemaPg.item.targetRef}->>'id', '') = ''`));
+    const renamed = await this.db
+      .update(schemaPg.item)
+      .set({
+        naturalKeyHash: now.naturalKeyHash,
+        ...(now.naturalKey !== undefined && now.naturalKey !== '' ? { naturalKey: now.naturalKey } : {}),
+        ...(now.collection !== undefined ? { collection: now.collection } : {}),
+        ...(now.sourceRef !== undefined ? { sourceRefHref: now.sourceRef } : {}),
+        // Said of the old name, that it moved or was gone. The item is here, so none of it is so.
+        movedToCollection: null,
+        movedToNaturalKeyHash: null,
+        movedRef: null,
+        movedByIdentity: false,
+        movedRecordedAt: null,
+        moveAcknowledgedAt: null,
+        deletionReportedAt: null,
+        deletionTrashedAt: null,
+        deletionAcknowledgedAt: null,
+        absentPasses: 0,
+        updatedAt: sql`now()`,
+      })
+      .where(
+        and(
+          under(naturalKeyHash),
+          notInArray(schemaPg.item.status, ['left_behind', 'tombstoned', 'superseded']),
+          sql`NOT EXISTS (SELECT 1 FROM ${schemaPg.item} AS taken WHERE taken.tenant_id = ${tenantId} AND taken.mapping_id = ${mappingId} AND taken.natural_key_hash = ${now.naturalKeyHash})`,
+        ),
+      )
+      .returning({ id: schemaPg.item.id });
+    if (renamed.length === 0) return false;
+    // What moved here before, or gave way to this one, says so by its key.
+    for (const column of ['movedToNaturalKeyHash', 'supersededByNaturalKeyHash'] as const) {
+      await this.db
+        .update(schemaPg.item)
+        .set({ [column]: now.naturalKeyHash, updatedAt: sql`now()` })
+        .where(
+          and(
+            eq(schemaPg.item.tenantId, tenantId),
+            eq(schemaPg.item.mappingId, mappingId),
+            eq(schemaPg.item.domain, domain),
+            eq(schemaPg.item[column], naturalKeyHash),
+          ),
+        );
+    }
+    return true;
   }
 
   /**

@@ -13,6 +13,7 @@ import { categoryOfAnAccountsFailure, networkIfAway } from './an-accounts-failur
 import { categoryOfWhatThrew } from './our-database-fault.ts';
 import { copyIsAnothersToo, furtherCopies, hasACopy, liesElsewhere, whichOneMoved } from './further-places.ts';
 import { KeysSeenAlive } from './keys-seen-alive.ts';
+import { anotherHasItsPlace, CopiesByPlace } from './two-names-in-one.ts';
 import {
   mapWithConcurrency,
   MAX_ITEM_ATTEMPTS,
@@ -678,6 +679,12 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
    * (`SlowFiles.slowTogether`, 0143 T4). Absent, none is.
    */
   readonly oneAtATime?: (items: readonly Item[]) => Promise<boolean>;
+  /**
+   * What the new account has where this item goes, by its own rule for names (0058 T19): the id it has
+   * there. For a data type whose key is a name, and a target that counts some names as one. Asked of an
+   * item that has no copy. Absent, a name is only itself.
+   */
+  readonly standsAt?: (item: Item) => Promise<string | undefined>;
   /**
    * The source endpoint's daily download meter (workplan 0090 T4). Absent
    * means no ceiling and no gate. When present, the pass reads it before
@@ -1565,6 +1572,7 @@ function withSides<Source, Target, Item, Folder extends FolderLike>(
       : {}),
     upsert: sided('target', deps.upsert),
     ensureCollection: sided('target', deps.ensureCollection),
+    ...(deps.standsAt ? { standsAt: sided('target', deps.standsAt) } : {}),
   };
 }
 
@@ -1579,6 +1587,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     cursors,
     concurrency = DEFAULT_CONCURRENCY,
     oneAtATime,
+    standsAt,
     listFolders,
     listSince,
     fetchRaw,
@@ -2509,6 +2518,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   /** The rows of an item's further places, where a further place gets a copy at all (0092 T13). */
   const placesOf = furtherPlaces?.apart() ? ledger.placesOf?.bind(ledger) : undefined;
   const collectionsThereAre = new Set(folders.map(collectionPathOf));
+  /** Where this migration's copies stand, for a target that counts some names as one (0058 T19). */
+  const copiesByPlace =
+    standsAt && ledger.whereCopiesStand && ledger.renameItem
+      ? new CopiesByPlace({ whereCopiesStand: ledger.whereCopiesStand.bind(ledger) }, tenantId, mappingId, domain)
+      : undefined;
   /** Whether the source reports a removal by the item's handle: then a row keeps the one it has now. */
   const keepsHandles = furtherPlaces?.namesWhatLeft() === true;
   /** The collections listed from a cursor, by a source that then names what left them; and what did. */
@@ -2559,6 +2573,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   const askedAgainAtTheEnd: Array<{
     readonly folder: Folder;
     readonly again: ReadonlyArray<() => Promise<void>>;
+    /** As many at once as the collection's own loop took. */
+    readonly atOnce: number;
     /** Moves the cursor, where the collection's own loop found that it may. */
     readonly keepCursor?: () => Promise<void>;
   }> = [];
@@ -2905,6 +2921,37 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       // A move told by an earlier build may be none, so its word alone does not make this one sure.
       const proven = sure && (moved.movedToCollection === undefined || moved.movedRef !== undefined);
       return { row: moved, key: moved.naturalKeyHash, toldInVain, surelyMoved: proven || isTheRows(moved) };
+    };
+    /**
+     * Whether the item has a copy after all, made under a name that is the same to the new account
+     * (0058 T19; `two-names-in-one.ts`). True once the row of that copy is this item's. 'later' while a
+     * folder that can tell is still to be read. Throws where the old account has the other name too.
+     */
+    const hasACopyByAnotherName = async (item: Item, itemKey: string, last: boolean): Promise<boolean | 'later'> => {
+      if (copiesByPlace === undefined || standsAt === undefined) return false;
+      await collectionIdOf();
+      const there = await standsAt(item);
+      const key = there === undefined ? undefined : await copiesByPlace.keyAt(there);
+      if (there === undefined || key === undefined || key === itemKey) return false;
+      const row = await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, key));
+      if (!row || !hasACopy(row)) return false;
+      const still = holdsNow(row.collection ?? '', key);
+      // A source that cannot say what a folder holds, as an export, never tells more than it has by the
+      // end. Then the other file is taken to be there still, and this one says why it is not copied.
+      if (still === undefined && !(last && wasRead(row.collection ?? ''))) return 'later';
+      const name = naturalKeyText?.(item);
+      if (still !== false) throw anotherHasItsPlace(name ?? '', row.naturalKey ?? '');
+      const handle = sourceRef?.(item);
+      const renamed = await timed(phases, 'ledgerWriteMs', () =>
+        ledger.renameItem!(tenantId, mappingId, domain, key, {
+          naturalKeyHash: itemKey,
+          collection: collectionPath,
+          ...(name !== undefined ? { naturalKey: name } : {}),
+          ...(handle !== undefined ? { sourceRef: handle } : {}),
+        }),
+      );
+      if (renamed) await copiesByPlace.stands(there, itemKey);
+      return renamed;
     };
     /** What this collection's items left to be asked again at the end. */
     const again: Array<() => Promise<void>> = [];
@@ -3433,6 +3480,18 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           if (waits === 'here') leftToTheirWriter += 1;
           if (waits !== undefined) return;
         }
+        // ITS COPY MAY STAND THERE UNDER ANOTHER NAME (0058 T19). Before the ceiling: then it is no first
+        // copy. The row is this item's from here on, and is read as any other, with what changed since.
+        if (naturalKeyHash !== undefined && !rewriteOf) {
+          const has = await hasACopyByAnotherName(item, naturalKeyHash, last);
+          if (has !== false) {
+            scanned -= 1;
+            if (has === true) await copyOne(item, index, last);
+            else if (last) stillNotKnown.add(collectionPath);
+            else again.push(() => copyOne(item, index, true));
+            return;
+          }
+        }
         // THE DATA CEILING (0109 T6, ADR-0014's amendment of 2026-10-03): a
         // first copy waits for the customer's yes to a move up or a top-up,
         // once the managed edition says the ceiling is reached. Only a first
@@ -3825,6 +3884,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           hasExistingRow ? ledger.recordUpdate(row) : ledger.recordIfAbsent(row),
         );
         await takeBackTheMoves?.();
+        await copiesByPlace?.stands(row.targetId, naturalKeyHash);
 
         consecutiveFailures = 0;
         if ((rewriteOf || result.created) && fetched.addressDigest) addressChanged += 1;
@@ -4076,7 +4136,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         }
       }
     };
-    await mapWithConcurrency(items, (await oneAtATime?.(items)) ? 1 : concurrency, (item, index) => copyOne(item, index));
+    const atOnce = (await oneAtATime?.(items)) ? 1 : concurrency;
+    await mapWithConcurrency(items, atOnce, (item, index) => copyOne(item, index));
 
     // WHAT THIS LISTING FOUND AND COULD NOT READ, after what it could.
     await mapWithConcurrency(listing.unreadableItems ?? [], concurrency, async (item) => {
@@ -4285,7 +4346,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     };
     if (again.length > 0) {
       // Nor past a message nobody could place yet (0092 T13): it is asked again at the end.
-      askedAgainAtTheEnd.push({ folder, again, ...(cursorMayMove ? { keepCursor } : {}) });
+      askedAgainAtTheEnd.push({ folder, again, atOnce, ...(cursorMayMove ? { keepCursor } : {}) });
     } else if (cursorMayMove) {
       await keepCursor();
     } else if (firstReadSawNothing) {
@@ -4307,10 +4368,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   if (unreadCollections.length > 0 && !listedOne) throw firstUnreadError;
 
   // WHAT NOBODY COULD PLACE ON THE WAY (0092 T13), now that every collection was listed.
-  for (const { folder, again, keepCursor } of askedAgainAtTheEnd) {
+  for (const { folder, again, atOnce, keepCursor } of askedAgainAtTheEnd) {
     const waitedBefore = waiting();
     serverAwayHere = undefined;
-    await mapWithConcurrency(again, concurrency, (ask) => ask());
+    await mapWithConcurrency(again, atOnce, (ask) => ask());
     const away = awayHere();
     if (away !== undefined) {
       await leaveOut(folder, 'target', away.by);

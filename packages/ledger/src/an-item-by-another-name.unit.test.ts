@@ -1,0 +1,205 @@
+// Copyright 2026 The Ownpace authors (Apache-2.0)
+
+/**
+ * THE ITEM GOES BY ANOTHER NAME, AND ITS COPY IS STILL THIS ONE (0058 T19, 2026-12-31).
+ *
+ * To Cirrux Drive *photos* and *Photos* are one folder. When the old account changes the one into the
+ * other, the copy of each file in it stays the copy it was, and its row goes on under the new key. It is
+ * the one place where a row's key changes. The pass is in core (`two-names-in-one`), over a stand-in for
+ * the ledger. Here are the same two operations on the real schema, a whole pass over it, and the check,
+ * to which such a copy is listed under the name it was made by.
+ *
+ * UUID family 00580019-e29b-41d4-a716-4466554402XX.
+ */
+
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createRealVerificationDeps, runVerification } from '@openmig/core';
+import { fileNaturalKeyHash } from '@openmig/shared';
+import type { LedgerRecord, MappingId, TargetReindexer, TenantId } from '@openmig/shared';
+import { createLedgerVerificationReader, pgliteDriver, PgLedger, runMigrations, withTenant } from './index.ts';
+import type { LedgerDriver } from './index.ts';
+
+const P = '00580019-e29b-41d4-a716-4466554402';
+const TENANT = `${P}01` as TenantId;
+const OTHER_TENANT = `${P}02` as TenantId;
+const MAPPING = `${P}31` as MappingId;
+const OTHER_MAPPING = `${P}32` as MappingId;
+
+let driver: LedgerDriver;
+
+async function sql<T = unknown>(text: string, params: unknown[] = []): Promise<T[]> {
+  const conn = await driver.acquire();
+  try {
+    return (await conn.query(text, params)).rows as T[];
+  } finally {
+    await conn.release();
+  }
+}
+
+beforeAll(async () => {
+  driver = pgliteDriver({ role: 'app_user' });
+  await runMigrations({ driver, logger: () => {} });
+  for (const [tenant, n] of [[TENANT, 1], [OTHER_TENANT, 2]] as const) {
+    await sql('INSERT INTO tenant (id, name) VALUES ($1,$2)', [tenant, `names ${n}`]);
+    await sql(`INSERT INTO connection (id, tenant_id, role, kind, display_name, config, status) VALUES ($1,$2,'source','webdav','w','{}'::jsonb,'connected')`, [`${P}1${n}`, tenant]);
+    await sql(`INSERT INTO mailbox (id, tenant_id, connection_id, kind, primary_address) VALUES ($1,$2,$3,'user',$4)`, [`${P}2${n}`, tenant, `${P}1${n}`, `m${n}@example.invalid`]);
+    await sql(`INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status) VALUES ($1,$2,$3,'active')`, [`${P}3${n}`, tenant, `${P}2${n}`]);
+  }
+  // 120s: a PGlite cluster and the full migration chain, which a loaded runner has taken past 10s.
+}, 120_000);
+
+afterAll(async () => {
+  await driver.end?.();
+});
+
+beforeEach(async () => {
+  await sql('DELETE FROM item WHERE mapping_id IN ($1, $2)', [MAPPING, OTHER_MAPPING]);
+});
+
+const as = <T>(work: (ledger: PgLedger) => Promise<T>, tenant = TENANT) => withTenant(driver, tenant, async (db) => work(new PgLedger(db)));
+const key = fileNaturalKeyHash;
+
+const row = (path: string, more: Partial<LedgerRecord> = {}): LedgerRecord => ({
+  tenantId: TENANT,
+  mappingId: MAPPING,
+  itemType: 'file',
+  naturalKeyHash: key(path),
+  naturalKey: path,
+  contentHash: `bytes of ${path}`,
+  targetId: `id of ${path}`,
+  createdAt: '2026-12-01T00:00:00Z',
+  sizeBytes: 10,
+  status: 'copied',
+  sourceRef: `ref of ${path}`,
+  sourceVersion: 'v1',
+  targetVersion: 't1',
+  collection: path.split('/').slice(0, -1).join('/') || '/',
+  ...more,
+});
+const copied = (path: string, more: Partial<LedgerRecord> = {}) => as((ledger) => ledger.recordIfAbsent(row(path, more)), more.tenantId ?? TENANT);
+const find = (path: string) => as((ledger) => ledger.find(TENANT, MAPPING, 'file', key(path)));
+const rename = (from: string, to: string) =>
+  as((ledger) => ledger.renameItem(TENANT, MAPPING, 'file', key(from), { naturalKeyHash: key(to), naturalKey: to, collection: to.split('/').slice(0, -1).join('/') || '/', sourceRef: `ref of ${to}` }));
+const stand = () => as((ledger) => ledger.whereCopiesStand(TENANT, MAPPING, 'file'));
+
+describe('a row whose item goes by another name', () => {
+  it('goes on under the new key with everything it says of the copy, and without what it said of the old name', async () => {
+    await copied('photos/a.txt');
+    const before = await sql<{ id: string; first_seen_at: Date }>('SELECT id, first_seen_at FROM item WHERE mapping_id = $1', [MAPPING]);
+    await as(async (ledger) => {
+      await ledger.recordAbsent(TENANT, MAPPING, 'file', key('photos/a.txt'));
+      await ledger.recordMove(TENANT, MAPPING, 'file', key('photos/a.txt'), 'Elsewhere');
+    });
+    expect(await rename('photos/a.txt', 'Photos/a.txt')).toBe(true);
+    expect(await find('photos/a.txt')).toBeUndefined();
+    const now = await find('Photos/a.txt');
+    expect(now).toMatchObject({
+      naturalKey: 'Photos/a.txt',
+      collection: 'Photos',
+      sourceRef: 'ref of Photos/a.txt',
+      targetId: 'id of photos/a.txt',
+      contentHash: 'bytes of photos/a.txt',
+      sourceVersion: 'v1',
+      targetVersion: 't1',
+      status: 'copied',
+    });
+    expect(now?.absentPasses ?? 0).toBe(0);
+    expect(now?.movedToCollection).toBeUndefined();
+    // The same row: a copy that was made once counts once.
+    expect(await sql('SELECT id, first_seen_at FROM item WHERE mapping_id = $1', [MAPPING])).toEqual(before);
+    expect(await as((ledger) => ledger.listMoves(TENANT, MAPPING, 'file'))).toEqual([]);
+    expect(await as((ledger) => ledger.listDeletions(TENANT, MAPPING, 'file'))).toEqual([]);
+  });
+
+  it('takes the place of a try that failed under the new name, which is a failure no more', async () => {
+    await copied('photos/a.txt');
+    await as((ledger) => ledger.recordFailure(row('Photos/a.txt', { status: 'failed', targetId: '' }), 'refused', { park: true }));
+    expect(await as((ledger) => ledger.listFailures(TENANT, MAPPING, 'file'))).toHaveLength(1);
+    expect(await rename('photos/a.txt', 'Photos/a.txt')).toBe(true);
+    expect(await find('Photos/a.txt')).toMatchObject({ status: 'copied', targetId: 'id of photos/a.txt' });
+    expect(await as((ledger) => ledger.listFailures(TENANT, MAPPING, 'file'))).toEqual([]);
+  });
+
+  it('is left alone where the new name has a copy of its own, or its item was left behind or removed', async () => {
+    await copied('photos/a.txt');
+    await copied('Photos/a.txt');
+    expect(await rename('photos/a.txt', 'Photos/a.txt')).toBe(false);
+    expect(await find('photos/a.txt')).toMatchObject({ targetId: 'id of photos/a.txt' });
+    expect(await find('Photos/a.txt')).toMatchObject({ targetId: 'id of Photos/a.txt' });
+
+    // One that could not be written over the last time has its copy too.
+    await copied('photos/d.txt');
+    await copied('Photos/d.txt', { status: 'failed' });
+    expect(await rename('photos/d.txt', 'Photos/d.txt')).toBe(false);
+    expect(await find('Photos/d.txt')).toMatchObject({ status: 'failed', targetId: 'id of Photos/d.txt' });
+
+    await copied('photos/b.txt', { status: 'tombstoned' });
+    await copied('photos/c.txt', { status: 'left_behind' });
+    expect(await rename('photos/b.txt', 'Photos/b.txt')).toBe(false);
+    expect(await rename('photos/c.txt', 'Photos/c.txt')).toBe(false);
+    expect(await rename('photos/never.txt', 'Photos/never.txt')).toBe(false);
+    expect(await find('photos/b.txt')).toMatchObject({ status: 'tombstoned' });
+  });
+
+  it('is followed by what moved to it before', async () => {
+    await copied('old/a.txt');
+    await copied('photos/a.txt');
+    await sql('UPDATE item SET moved_to_collection = $1, moved_to_natural_key_hash = $2 WHERE natural_key_hash = $3', ['photos', key('photos/a.txt'), key('old/a.txt')]);
+    expect(await rename('photos/a.txt', 'Photos/a.txt')).toBe(true);
+    expect(await find('old/a.txt')).toMatchObject({ movedToNaturalKeyHash: key('Photos/a.txt') });
+  });
+
+  it('is of this migration alone', async () => {
+    await copied('photos/a.txt', { tenantId: OTHER_TENANT, mappingId: OTHER_MAPPING });
+    expect(await rename('photos/a.txt', 'Photos/a.txt')).toBe(false);
+    expect(await stand()).toEqual([]);
+  });
+});
+
+describe('where the copies stand', () => {
+  it('is said of each row that has one, also of one that could not be written over the last time', async () => {
+    await copied('a.txt');
+    await copied('b.txt', { status: 'adopted' });
+    await copied('c.txt', { status: 'failed' });
+    await copied('d.txt', { status: 'failed', targetId: '' });
+    await copied('e.txt', { status: 'left_behind' });
+    await copied('f.txt', { status: 'tombstoned' });
+    const at = (path: string) => ({ targetId: `id of ${path}`, naturalKeyHash: key(path) });
+    expect([...(await stand())].sort((a, b) => (a.targetId < b.targetId ? -1 : 1))).toEqual([at('a.txt'), at('b.txt'), at('c.txt')]);
+  });
+});
+
+describe('the check of a file that the new account has under another name', () => {
+  const checked = async (listed: ReadonlyArray<{ readonly naturalKey: string; readonly targetId: string }>) => {
+    const holding = {
+      async *listEntries() {
+        for (const one of listed) yield { ...one, mailboxId: '', sizeBytes: 10 };
+      },
+      contentHashFor: async ({ targetId }: { targetId: string }) => targetId.replace('id of', 'bytes of'),
+    } as unknown as TargetReindexer;
+    const config = { checksumSamplePercentage: 100, minSampleSize: 100, maxSampleSize: 100, requiredMatchPercentage: 1, maxDiscrepancyPercentage: 0, verifyMail: false, verifyCalendar: false, verifyContacts: false, verifyFiles: true, verifyTasks: false };
+    const { files } = await withTenant(driver, TENANT, async (db) =>
+      runVerification(
+        createRealVerificationDeps({ tenantId: TENANT, mappingId: MAPPING, config, verificationReader: createLedgerVerificationReader({ db }), targetReindexers: { files: holding } }),
+      ),
+    );
+    return files;
+  };
+
+  it('finds it by the id it has there: not missing, not one too many, and with the right bytes', async () => {
+    // The account had a folder Photos, and the old one's is photos.
+    await copied('photos/a.txt');
+    await copied('photos/b.txt');
+    const files = await checked([
+      { naturalKey: 'Photos/a.txt', targetId: 'id of photos/a.txt' },
+      { naturalKey: 'Photos/b.txt', targetId: 'id of photos/b.txt' },
+    ]);
+    expect(files).toMatchObject({ status: 'PASS', sourceCount: 2, targetCount: 2, missingOnTarget: 0, extraOnTarget: 0, checksumMatches: 2, totalBytesTarget: 20 });
+  });
+
+  it('and still says that one is missing', async () => {
+    await copied('photos/a.txt');
+    await copied('photos/b.txt');
+    expect(await checked([{ naturalKey: 'Photos/a.txt', targetId: 'id of photos/a.txt' }])).toMatchObject({ sourceCount: 2, targetCount: 1, missingOnTarget: 1 });
+  });
+});

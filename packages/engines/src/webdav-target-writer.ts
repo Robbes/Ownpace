@@ -371,7 +371,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
       // Made by this writer a moment ago, so it holds nothing: nothing in it
       // needs asking about. Not so when the server said it was already there
       // (405), which is a directory this writer knows nothing about.
-      if (created) this.listings.set(prefix, Promise.resolve({ files: new Map(), dirs: new Set() }));
+      if (created) this.listings.set(prefix, Promise.resolve({ files: new Map(), spelled: new Map(), dirs: new Set() }));
     }
   }
 
@@ -611,13 +611,13 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     if (!listing) {
       listing = (async () => {
         try {
-          const listed: DirectoryListing = { files: new Map(), dirs: new Set() };
+          const listed: DirectoryListing = { files: new Map(), spelled: new Map(), dirs: new Set() };
           for (const child of await this.propfindChildren(key)) {
             if (child.isDirectory) {
               listed.dirs.add(child.path);
               this.rootDirs.add(child.path);
             } else {
-              listed.files.set(child.path, child.path);
+              keepFile(listed, child.path, child.path);
             }
           }
           return listed;
@@ -640,7 +640,22 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
    * taken, the file is in it.
    */
   private async rememberFile(path: string, href: string): Promise<void> {
-    (await this.listings.get(this.parentOf(path)))?.files.set(path, href);
+    const listing = await this.listings.get(this.parentOf(path));
+    if (listing) keepFile(listing, path, href);
+  }
+
+  /**
+   * What stands where a file of this path goes, by the server's own rule (`FileTargetWriter.standsAt`;
+   * 0058 T19). A Nextcloud keeps an accent in one way, so a name in its other spelling is that same file.
+   * Another server may keep the two apart, so where the listing has the other one alone, it is asked.
+   */
+  async standsAt(naturalKey: string): Promise<string | undefined> {
+    const path = this.normalizeRelativePath(naturalKey);
+    const listing = await this.listingOf(this.parentOf(path));
+    const own = listing?.files.get(path);
+    const other = listing?.spelled.get(path.normalize('NFC'));
+    if (own !== undefined || other === undefined) return own;
+    return (await this.findFileByNaturalKey('', naturalKey)) === undefined ? undefined : other;
   }
 
   /** Is this file already on the target? Its directory's listing first, per-item PROPFIND as fallback. */
@@ -1812,8 +1827,16 @@ function serverWords(body: string): string {
 interface DirectoryListing {
   /** Root-relative file path -> href, for the files directly in the directory. */
   readonly files: Map<string, string>;
+  /** The same for a path with a sign outside ASCII, by its one spelling (`standsAt`). */
+  readonly spelled: Map<string, string>;
   /** Root-relative paths of the collections directly in it. */
   readonly dirs: Set<string>;
+}
+
+/** A file in its directory's listing, by its path and by the one spelling of it. */
+function keepFile(listing: DirectoryListing, path: string, href: string): void {
+  listing.files.set(path, href);
+  if (/[^ -~]/.test(path)) listing.spelled.set(path.normalize('NFC'), href);
 }
 
 export interface HttpClient {

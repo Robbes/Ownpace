@@ -23,6 +23,7 @@ import {
   taskNaturalKeyHash,
 } from '@openmig/shared';
 import type { VerificationDeps } from './verification.ts';
+import { onePlace } from './two-names-in-one.ts';
 import { refuseOnceAccessEnded, type AccessEndedNow } from './while-the-organisation-is-open.ts';
 import type { DiscoveryDomain } from '@openmig/shared';
 
@@ -532,6 +533,9 @@ function hashTargetNaturalKey(
  * who reads it, and the check called it missing, and one too many. So a name that is not
  * in the ledger as it is listed is looked for by its other spelling. Of two files whose
  * names differ in that alone the account can hold one, and the other is still missing.
+ *
+ * And then by the id the copy has there (0058 T19). To Cirrux Drive *Photos* is the folder
+ * *photos* that the account had, and the files we put in it are listed under that name.
  */
 async function recordedKeys(
   reader: LedgerVerificationReader,
@@ -544,6 +548,11 @@ async function recordedKeys(
   // A Message-ID and a UID are no names: the bytes are the key.
   const names = dataType === 'files' ? ((await reader.namesOutsideAscii?.(tenantId, mappingId, domain)) ?? []) : [];
   const bySpelling = new Map(names.map(({ naturalKey, naturalKeyHash }) => [naturalKey.normalize('NFC'), naturalKeyHash]));
+  let byPlace: Promise<ReadonlyMap<string, string>> | undefined;
+  const readPlaces = async (): Promise<ReadonlyMap<string, string>> => {
+    const copies = dataType === 'files' ? ((await reader.whereCopiesStand?.(tenantId, mappingId, domain)) ?? []) : [];
+    return new Map(copies.map(({ targetId, naturalKeyHash }) => [onePlace(targetId), naturalKeyHash]));
+  };
   const copiesOf = new Map<string, CopyOfSeveral[]>();
   for (const copy of (await reader.copiesInSeveralFolders?.(tenantId, mappingId, domain)) ?? []) {
     copiesOf.set(copy.itemKeyHash, [...(copiesOf.get(copy.itemKeyHash) ?? []), copy]);
@@ -551,9 +560,10 @@ async function recordedKeys(
   return {
     hashes,
     copiesOf,
-    hashOf: (listed) => {
+    hashOf: async ({ naturalKey: listed, targetId }) => {
       const asListed = hashTargetNaturalKey(dataType, listed);
-      return hashes.has(asListed) ? asListed : (bySpelling.get(listed.normalize('NFC')) ?? asListed);
+      if (hashes.has(asListed)) return asListed;
+      return bySpelling.get(listed.normalize('NFC')) ?? (await (byPlace ??= readPlaces())).get(onePlace(targetId)) ?? asListed;
     },
   };
 }
@@ -562,7 +572,7 @@ type CopyOfSeveral = Awaited<ReturnType<NonNullable<LedgerVerificationReader['co
 
 interface Recorded {
   readonly hashes: ReadonlySet<string>;
-  readonly hashOf: (listed: string) => string;
+  readonly hashOf: (listed: Pick<TargetEntry, 'naturalKey' | 'targetId'>) => Promise<string>;
   /** The copies of an item that has one in more than one folder, by the key the target lists it by. */
   readonly copiesOf: ReadonlyMap<string, ReadonlyArray<CopyOfSeveral>>;
 }
@@ -582,7 +592,7 @@ async function* entriesWithTheirRows(
 ): AsyncIterable<{ readonly entry: TargetEntry; readonly rows: ReadonlyArray<string> }> {
   const ofSeveral = new Map<string, TargetEntry[]>();
   for await (const entry of targetReindexer.listEntries()) {
-    const key = recorded.hashOf(entry.naturalKey);
+    const key = await recorded.hashOf(entry);
     if (!recorded.copiesOf.has(key)) yield { entry, rows: [key] };
     else ofSeveral.set(key, [...(ofSeveral.get(key) ?? []), entry]);
   }

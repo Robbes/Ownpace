@@ -42,6 +42,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   it for one, tried five times, and then showed Microsoft's own words. Now it is one line on *Could not be copied*, at
   once, with what you can do: export the notes from OneNote. A shortcut to a folder that somebody else shares with you is
   told in the same way.
+- **Change only the capitals of a name, and it stays the same file at Cirrux** (0058 T19). Cirrux Drive makes no
+  difference between *photos* and *Photos*. After such a change in the old account each file in that folder was listed as
+  deleted, and later changes to it no longer came over. Now nothing happens to it, and changes come over as before.
+- **Two files that are one at the new account are told** (0058 T19). Does your old account have both *Photos* and
+  *photos*, with a file of the same name in each? Cirrux Drive has room for one of them, and nothing said so. Now the
+  second is on *Could not be copied*, with both names, so that you can rename one.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 

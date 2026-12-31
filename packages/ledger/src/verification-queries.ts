@@ -17,6 +17,7 @@ import {
   type MappingId,
 } from '@openmig/shared';
 import { readAddressChangeWaitsFor, readPathPhases } from './path-phases.ts';
+import { whereCopiesStand } from './where-copies-stand.ts';
 import { createPgDb } from './db.ts';
 import type { PgDatabase } from './db-types.ts';
 import * as schema from './schema-pg.ts';
@@ -56,6 +57,9 @@ export interface LedgerVerificationReader {
     mappingId: MappingId,
     domain: DiscoveryDomain
   ): Promise<ReadonlyArray<{ readonly naturalKey: string; readonly naturalKeyHash: string }>>;
+
+  /** Where the copies stand, by their id there (0058 T19), as the shared port says. */
+  whereCopiesStand(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): ReturnType<typeof whereCopiesStand>;
 
   /** Every copy of an item that has one in more than one folder (0092 T13), as the shared port says. */
   copiesInSeveralFolders(
@@ -257,6 +261,8 @@ export function createLedgerVerificationReader(
           )
         );
     },
+
+    whereCopiesStand: (tenantId, mappingId, domain) => whereCopiesStand(db, tenantId, mappingId, domain),
 
     async copiesInSeveralFolders(tenantId, mappingId, domain) {
       // The further copies, and the first copy of each item that has one.
