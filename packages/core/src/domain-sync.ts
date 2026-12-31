@@ -42,7 +42,7 @@ import { log, isLevelEnabled, type DiscardedListing, type PassMetrics } from '@o
 import { scannedNothing, type ScannedNothing } from '@openmig/shared';
 import { faultOnOurSide, newAppEvent, newReference, recordAppEvent } from '@openmig/shared';
 import { aboutThese, inTheLog, namesOf, loggableWords, withoutNames } from '@openmig/shared';
-import { classifyFailure, isAboutOneFolder, isOurApplicationRefused, type FailureCategory, type FailureSide, type UnreadCollection } from '@openmig/shared';
+import { classifyFailure, isAboutOneFolder, isOurApplicationRefused, withFailureCategory, type FailureCategory, type FailureSide, type UnreadCollection } from '@openmig/shared';
 import type {
   BudgetPause,
   ByteBudgetState,
@@ -1864,6 +1864,13 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   let connectionRefused: { readonly by: unknown } | undefined;
   const refusedTheConnection = (thrown: unknown): boolean =>
     connectionRefused !== undefined && thrown === connectionRefused.by;
+  /**
+   * WHAT DID NOT FIT IN THE NEW ACCOUNT, in this pass (2026-12-30; workplan
+   * 0110): how many items and folders were refused for want of room, and the
+   * last refusal. Read where the pass ends.
+   */
+  const noRoomFor = { items: 0, folders: 0 };
+  let lastWantOfRoom: unknown;
   /** What each answer was logged under, so the same one is logged once a pass. */
   const loggedAs = new Map<string, string>();
   let listedOne = false;
@@ -2341,6 +2348,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     failedInARow[side] = isAboutOneFolder(err) ? 0 : failedInARow[side] + 1;
     if (failedInARow[side] >= ABORT_AFTER_CONSECUTIVE_UNREAD_COLLECTIONS) throw err;
     firstUnreadError ??= err;
+    if (side === 'target' && category === 'target_full') {
+      noRoomFor.folders += 1;
+      lastWantOfRoom = err;
+    }
     // Without the collection's name, in the refusal's words too: the operator's
     // log is metadata, and the name reaches the customer's own status line
     // through the result.
@@ -3600,6 +3611,12 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           ),
         );
 
+        // Filed as the ledger files it, from the same three facts.
+        if (classifyFailure(kept, itemSide, itemCategory) === 'target_full') {
+          noRoomFor.items += 1;
+          lastWantOfRoom = err;
+        }
+
         const attempts = row.attemptCount ?? 1;
         const parked = decision || attempts >= MAX_ITEM_ATTEMPTS;
         if (parked) needsDecision += 1;
@@ -4321,6 +4338,40 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       `[sync] ${domain}: ${keywordUpkeepFailures} cop${keywordUpkeepFailures === 1 ? 'y keeps' : 'ies keep'} the ` +
         `keywords last written, because reading or recording them failed; they are compared again on the ` +
         `next pass. First failure: ${firstKeywordUpkeepFailure}`,
+    );
+  }
+
+  // A NEW ACCOUNT THAT IS FULL IS THE PASS'S FAILURE, NOT EACH ITEM'S ALONE
+  // (2026-12-30; workplan 0110).
+  //
+  // A run of 25 ends the pass where it stands, above. The day after a first
+  // copy a pass has a handful of new items, and when the account filled up
+  // then, each of them failed and the pass read as finished. Neither Accounts
+  // nor a mail said that the account was full; the weekly summary counted items
+  // that could not be copied. The old account went on getting what the new one
+  // did not have.
+  //
+  // Only when nothing was written. Where a letter still fits and a film does
+  // not, the account is not full for the pass, and the film is its own item's
+  // failure, as it was. One that was there already is no writing. And the
+  // items keep their tries: after five of them each still waits for somebody
+  // to decide, which is how a person says to leave it behind.
+  //
+  // Last, so that everything else this pass learned is kept. Not for a pass
+  // that was told to stop: whoever told it to waits for that answer.
+  if (noRoomFor.items + noRoomFor.folders > 0 && created === 0 && updated === 0 && haltPause === undefined) {
+    const what = [
+      ...(noRoomFor.items > 0 ? [`${noRoomFor.items} item${noRoomFor.items === 1 ? '' : 's'}`] : []),
+      ...(noRoomFor.folders > 0 ? [`${noRoomFor.folders} folder${noRoomFor.folders === 1 ? '' : 's'}`] : []),
+    ].join(' and ');
+    const reason = (lastWantOfRoom as Error | undefined)?.message ?? String(lastWantOfRoom);
+    throw withFailureCategory(
+      'target_full',
+      new PassAbortError(
+        `${domain}: the new account has no room left. Nothing this pass had to write fits there ` +
+          `(${what} to go in). Last error: ${reason}`,
+        { cause: lastWantOfRoom },
+      ),
     );
   }
 

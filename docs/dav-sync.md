@@ -287,6 +287,11 @@ times. The screens say the destination is full and what to do about it. The item
 later passes, as any refused item is, so a destination with room again takes it. A provider's limit
 for a day keeps `quota_exceeded`, which resumes by itself.
 
+**Rule**: a pass that could write nothing for want of room ends as `target_full` (since 2026-12-30),
+however few items it had, so the migration's page, *Accounts* and the mail say it. Where anything was
+written, what did not fit is its own item's failure. The first pass that writes something again gives
+the items that had waited for a decision their tries back (`letInWhatWaitedForRoom`).
+
 Not done: resuming a partial upload across passes (each attempt starts from the first piece), and
 stopping mid-file at the pass deadline (it is checked between items).
 

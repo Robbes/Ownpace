@@ -14,6 +14,20 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   at a release there before it went to live could find an older site beside it. The gate moves it now,
   after everything else passed, with `www-ota.sh`, and asks it for its version and for every page. Your
   own look at the test stack is a step of a release now (`docs/release.md`).
+- **The check does not miss a copy that you had removed yourself** (0179 T11). Somebody deletes a file in the
+  old account and has it deleted in the new one too, or has the old copy of a moved file removed. The check
+  then went on counting that copy among what belongs in the new account, and said that it was missing. Of a
+  few files that was enough to keep somebody from switching over. It counts what belongs there now, and
+  still misses what is really gone. The nightly gate found it, on the first night it had a copy removed and
+  checked afterwards.
+- **A new account that fills up after the first copy is told to its owner** (0110). An account with no
+  room left was said on the migration's page, on *Accounts* and by mail only when 25 items in a row did
+  not fit. After a first copy there are a few new items at a time, so each failed by itself and the pass
+  read as finished. The weekly summary counted items that could not be copied, without the reason. A pass
+  that could write nothing for want of room says so now, however little it had to write, and the mail
+  goes at the third one, once. And when there is room again, what had waited for a decision goes along by
+  itself, where it waited for a press on *Try again*. Where small items still fit and a large one does
+  not, the large one is its own failure, as before. The nightly gate fills an account up to prove it.
 - **A mail folder keeps its place in the tree, whatever the server puts between folders** (0092 T7).
   Ownpace writes a folder in a folder with a slash between them. Some mail servers put a dot there, and every
   folder under `INBOX.`. From such an old account *2024* in *Werk* arrived as one folder called

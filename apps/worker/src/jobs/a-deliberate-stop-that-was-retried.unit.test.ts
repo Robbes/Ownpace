@@ -84,6 +84,17 @@ describe('a pass that stopped on purpose', () => {
     );
     expect(mapped.message).not.toContain('Belastingaangifte');
   });
+
+  it('nor asks a new account that is full again at once, and says that it is', async () => {
+    quiet();
+    const mapped = await planeErrorFor(
+      withFailureCategory('target_full', new PassAbortError("file: the new account has no room left. Last error: 507 on 'Belastingaangifte 2025.pdf'")),
+      where,
+    );
+    expect(mapped).toBeInstanceOf(RunNotRetried);
+    expect(mapped.message).toMatch(/^run-delta-sync found no room in the new account \(target_full\)\. Reference [0-9a-f]{8}\.$/);
+    expect(mapped.message).not.toContain('Belastingaangifte');
+  });
 });
 
 describe('everything else still gets another go', () => {
