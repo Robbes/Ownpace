@@ -69,7 +69,10 @@ export type LedgerOfCopies = Pick<
  * And before that by the id the copy has there (0058 T19). To Cirrux Drive *Photos* is the folder
  * *photos* that the account had, and the files we put in it are listed under that name. It goes before the
  * name also where that name is on record by itself: of *photos* and *Photos* beside each other one could not
- * be copied, and what is listed there is the other one's.
+ * be copied, and what is listed there is the other one's. After the switch a copy stays where it is when its
+ * file gets another name (0058 T22), so there the name may be of a file whose copy is somewhere else: *report*
+ * became *report-old*, and then *report-new* became *report*. Until 0092 T28 the one was called missing. Only
+ * where the copy of that very name stands here, it is that one: two names can have one copy.
  */
 export async function recordedCopies(
   reader: LedgerOfCopies,
@@ -83,7 +86,7 @@ export async function recordedCopies(
   const bySpelling = new Map(names.map(({ naturalKey, naturalKeyHash }) => [naturalKey.normalize('NFC'), naturalKeyHash]));
   const copies = domain === 'file' ? ((await reader.whereCopiesStand?.(tenantId, mappingId, domain)) ?? []) : [];
   const byPlace = new Map(copies.map(({ targetId, naturalKeyHash }) => [onePlace(targetId), naturalKeyHash]));
-  const haveACopy = new Set(copies.map(({ naturalKeyHash }) => naturalKeyHash));
+  const placeOf = new Map(copies.map(({ targetId, naturalKeyHash }) => [naturalKeyHash, onePlace(targetId)]));
   const copiesOf = new Map<string, CopyOfSeveral[]>();
   for (const copy of (await reader.copiesInSeveralFolders?.(tenantId, mappingId, domain)) ?? []) {
     copiesOf.set(copy.itemKeyHash, [...(copiesOf.get(copy.itemKeyHash) ?? []), copy]);
@@ -93,8 +96,9 @@ export async function recordedCopies(
     copiesOf,
     hashOf: ({ naturalKey: listed, targetId }) => {
       const asListed = KEY_OF[domain](listed);
-      if (haveACopy.has(asListed)) return asListed;
-      const itsCopy = byPlace.get(onePlace(targetId));
+      const here = onePlace(targetId);
+      if (placeOf.get(asListed) === here) return asListed;
+      const itsCopy = byPlace.get(here);
       if (itsCopy !== undefined || hashes.has(asListed)) return itsCopy ?? asListed;
       return bySpelling.get(listed.normalize('NFC')) ?? asListed;
     },

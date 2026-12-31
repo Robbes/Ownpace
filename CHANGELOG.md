@@ -114,6 +114,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   you threw it away in the old one. It stayed under *Could not be copied*, and the check before the switch called it
   missing. The same went for an event, a task and a contact. Now such a line goes by itself, as it already did for a
   file. After the switch the list stays as it is, so tidying your old account does not hide what was never copied.
+- **Files that take each other's names after the switch are both found** (0058 T22). *Report* became *Report old*, and then
+  *Report new* became *Report*. The page *What can the new provider confirm?* called one of the two *Missing*, though both
+  are there. It looks for a copy by the place it has now, and by its name after that.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 

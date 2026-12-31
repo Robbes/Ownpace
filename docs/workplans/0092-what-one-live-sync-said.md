@@ -17,7 +17,8 @@ over IMAP. It stood on *Moved in the old account* for good. **Built:** T27 below
 **And one that could not be copied, and is gone (T28).** Found by running the check before the switch after every random
 day, on the real tables. A copy that is there it always found, and one that was taken out it always missed. But an
 email that the new account had refused, and that its owner threw away since, was missing for good, and stood on *Could
-not be copied*. For a file that was mended the same day (0058 T21). **Built:** T28 below.
+not be copied*. For a file that was mended the same day (0058 T21). **Built:** T28 below. And after the switch one of two files
+that took each other's names was called missing, though both are there (0058 T22). That is mended with it.
 
 **And after midnight: a way back is one (T25).** Asked of random days with a switch and then a rollback. Nothing went
 missing and nothing was doubled. But what somebody changed in the old account in between never came over: the
