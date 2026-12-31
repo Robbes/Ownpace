@@ -209,7 +209,9 @@ describe('JmapTargetWriter.ensureMailbox', () => {
     // The second call sees the mailbox the first one made, from the cache.
     expect(await writer.ensureMailbox(folder({ path: 'Projects' }))).toBe('mb-projects');
     expect(gets).toBe(1);
-    expect(calls.filter((c) => c.method === 'Mailbox/set')).toHaveLength(1);
+    const asked = calls.filter((c) => c.method === 'Mailbox/set').map((c) => (c.args.create as { '0': Record<string, unknown> })['0']);
+    // Subscribed to, or Thunderbird would leave it out (0092 T9).
+    expect(asked).toEqual([expect.objectContaining({ name: 'Projects', parentId: null, isSubscribed: true })]);
   });
 
   it('re-reads and adopts when the role collision only shows up at create time', async () => {
