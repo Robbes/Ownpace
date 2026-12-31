@@ -47,6 +47,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   themselves it says why and how many, and not which. The page of a finished migration links the report,
   where it had only the file, in English. The nightly run of the managed service presses *Finish* to prove
   it, for the first time.
+- **The nightly gate tidies an old account, and its owner answers** (0179 T11). Two letters move there and
+  two are thrown away after they were copied. The owner is asked about all four, has one of each removed
+  and keeps the other, and the worker carries it out. The job that removes a moved file's old copy had never
+  run on the managed service's test stack.
+- **The nightly gate adds a data type to a migration, stops one, and lets it go on** (0179 T11). A migration of
+  somebody's calendar alone gets their tasks as well, and the next copy brings those. Then the tasks stop
+  while the calendar goes on, and the calendar, the last one that still copies, cannot be stopped too. When
+  the tasks go on, what came in meanwhile is copied. Nothing had pressed any of these on a running stack.
 - **The check does not count what Nextcloud keeps by itself** (0058 T10). Nextcloud makes a calendar of the
   birthdays among somebody's contacts, and an address book of the other accounts on the server. The old
   account leaves those out, and the check of the new one counted them. So for each birthday it named a
