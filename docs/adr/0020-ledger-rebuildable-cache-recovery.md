@@ -181,7 +181,9 @@ folder, and a copy for each would take the space again.
 
 **And an appointment in two calendars** (0092 T14; owner: *"Yes, merge both for alpha 58."*). Set in the team's calendar by
 somebody who invited themselves, it is in their own with the same UID. It has a copy in each by the
-same rule, and each follows its own calendar. A task in two lists goes by it too (0092 T18).
+same rule, and each follows its own calendar. A task in two lists goes by it too (0092 T18). Two
+calendars of one name are told apart by an address that comes from their own in the old account, so an
+empty ledger finds each again (0092 T21).
 
 **A draft that was sent is no move** (0092 T16; nothing was decided). It keeps its Message-ID, and says
 something else than the draft that was copied. So by the same rule it has a copy where it is found, from

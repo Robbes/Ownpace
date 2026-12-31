@@ -30,9 +30,10 @@ import {
   type FormerName,
 } from '@openmig/shared';
 import type { PgDatabase } from './db.ts';
-import { eq, and, ne, gt, gte, lte, inArray, isNull, isNotNull, or, asc, desc, sql, getTableColumns } from 'drizzle-orm';
+import { eq, and, ne, gt, gte, lte, inArray, notInArray, isNull, isNotNull, or, asc, desc, sql, getTableColumns, type SQL, type SQLWrapper } from 'drizzle-orm';
 import * as schemaPg from './schema-pg.ts';
 import { afterCommit } from './after-commit.ts';
+import { whereCopiesStand } from './where-copies-stand.ts';
 
 /**
  * Former names read per query in `supersedeFormerNames`: far inside Postgres's
@@ -50,6 +51,28 @@ function likeLiteral(needle: string): string {
   return needle.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
 }
 import type { DiscoveryDomain, FailureCategory } from '@openmig/shared';
+
+/**
+ * ANOTHER FILE UNDER THE NAME OF ONE THAT MOVED AWAY (`relocated-away`, ADR-0030; 0058 T17). The old
+ * copy was removed, and the row is of the new file from now on. What it said of the other one goes:
+ * left there, a move or a deletion of the new file read as one that has been answered, and nobody was
+ * told. What was removed, and when, stays with the removal (`apply_receipt`).
+ */
+const anew = <T>(column: SQLWrapper, instead: SQL<T> = sql<T>`NULL`): SQL<T> =>
+  sql<T>`CASE WHEN ${schemaPg.item.status} = 'tombstoned' THEN ${instead} ELSE ${column} END`;
+const OF_ANOTHER_FILE = {
+  movedToCollection: anew(schemaPg.item.movedToCollection),
+  movedToNaturalKeyHash: anew(schemaPg.item.movedToNaturalKeyHash),
+  movedRef: anew(schemaPg.item.movedRef),
+  movedByIdentity: anew(schemaPg.item.movedByIdentity, sql`false`),
+  movedRecordedAt: anew(schemaPg.item.movedRecordedAt),
+  moveAcknowledgedAt: anew(schemaPg.item.moveAcknowledgedAt),
+  deletionReportedAt: anew(schemaPg.item.deletionReportedAt),
+  deletionTrashedAt: anew(schemaPg.item.deletionTrashedAt),
+  absentPasses: anew(schemaPg.item.absentPasses, sql`0`),
+  deletionAcknowledgedAt: anew(schemaPg.item.deletionAcknowledgedAt),
+  deletionAppliedAt: anew(schemaPg.item.deletionAppliedAt),
+};
 
 /**
  * The target's handle for a copy: its id, and the collection it was put in where
@@ -285,9 +308,18 @@ export class PgLedger implements Ledger {
     return rows.map((row) => this.mapRowToRecord(row));
   }
 
-  /** Where most of the copies of each source collection were put (`Ledger.collectionHomes`). */
-  async collectionHomes(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<ReadonlyMap<string, string>> {
-    const home = sql<string>`${schemaPg.item.targetRef}->>'in'`;
+  /** Where the copies of each source collection were put, most of them first (`Ledger.collectionHomes`). */
+  async collectionHomes(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+  ): Promise<ReadonlyMap<string, ReadonlyArray<string>>> {
+    // Written down beside the id, or in the address that a DAV copy has for one: what is up to its
+    // last slash, as `calendars-at-target.ts` reads it.
+    const written = sql<string>`${schemaPg.item.targetRef}->>'in'`;
+    const inItsAddress = sql`CASE WHEN ${schemaPg.item.targetRef}->>'id' LIKE '%/%' THEN regexp_replace(${schemaPg.item.targetRef}->>'id', '[^/]*$', '') END`;
+    const hasAddress = domain === 'calendar' || domain === 'task' || domain === 'contact';
+    const home = hasAddress ? sql<string>`coalesce(${written}, ${inItsAddress})` : written;
     const rows = await this.db
       .select({ collection: schemaPg.item.collection, home, copies: sql<number>`count(*)::int` })
       .from(schemaPg.item)
@@ -295,14 +327,114 @@ export class PgLedger implements Ledger {
         and(
           eq(schemaPg.item.tenantId, tenantId),
           eq(schemaPg.item.mappingId, mappingId),
-          eq(schemaPg.item.domain, domain),
+          domain === 'calendar' || domain === 'task' ? inArray(schemaPg.item.domain, ['calendar', 'task']) : eq(schemaPg.item.domain, domain),
           isNotNull(home),
+          // The statuses without a copy in the new account (`isOnTarget`, `@openmig/shared`). A letter
+          // whose try failed is not one of them: its row keeps the mailbox of the copy that is there.
+          ...(hasAddress ? [notInArray(schemaPg.item.status, ['failed', 'left_behind', 'tombstoned', 'superseded'])] : []),
         ),
       )
-      .groupBy(schemaPg.item.collection, home)
-      .orderBy(sql`count(*)`, home);
-    // The last one of a collection stays: the home of most of its copies.
-    return new Map(rows.map((row) => [row.collection, row.home]));
+      .groupBy(schemaPg.item.collection, sql`2`)
+      .orderBy(sql`3 DESC`, sql`2 DESC`);
+    const homes = new Map<string, string[]>();
+    for (const row of rows) homes.set(row.collection, [...(homes.get(row.collection) ?? []), row.home]);
+    return homes;
+  }
+
+  /** Where the copies of a data type stand in the new account (`Ledger.whereCopiesStand`). */
+  whereCopiesStand(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): ReturnType<typeof whereCopiesStand> {
+    return whereCopiesStand(this.db, tenantId, mappingId, domain);
+  }
+
+  /** The item goes by another name, and its copy is still this one (`Ledger.renameItem`, 0058 T19). */
+  async renameItem(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    naturalKeyHash: string,
+    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'>,
+  ): Promise<boolean> {
+    const under = (key: string) =>
+      and(
+        eq(schemaPg.item.tenantId, tenantId),
+        eq(schemaPg.item.mappingId, mappingId),
+        eq(schemaPg.item.domain, domain),
+        eq(schemaPg.item.naturalKeyHash, key),
+      );
+    // A try that failed under the new name made no copy. Its row is closed, and gives up the key: no
+    // name hashes to the one it gets. First, and by itself, so a pass that ends here goes on the next time.
+    await this.db
+      .update(schemaPg.item)
+      .set({
+        naturalKeyHash: sql`md5(${schemaPg.item.id}::text) || md5(${schemaPg.item.naturalKeyHash})`,
+        status: 'superseded',
+        supersededByNaturalKeyHash: now.naturalKeyHash,
+        supersededAt: sql`now()`,
+        updatedAt: sql`now()`,
+      })
+      .where(and(under(now.naturalKeyHash), inArray(schemaPg.item.status, ['failed', 'superseded']), sql`coalesce(${schemaPg.item.targetRef}->>'id', '') = ''`));
+    const renamed = await this.db
+      .update(schemaPg.item)
+      .set({
+        naturalKeyHash: now.naturalKeyHash,
+        ...(now.naturalKey !== undefined && now.naturalKey !== '' ? { naturalKey: now.naturalKey } : {}),
+        ...(now.collection !== undefined ? { collection: now.collection } : {}),
+        ...(now.sourceRef !== undefined ? { sourceRefHref: now.sourceRef } : {}),
+        // Said of the old name, that it moved or was gone. The item is here, so none of it is so.
+        movedToCollection: null,
+        movedToNaturalKeyHash: null,
+        movedRef: null,
+        movedByIdentity: false,
+        movedRecordedAt: null,
+        moveAcknowledgedAt: null,
+        deletionReportedAt: null,
+        deletionTrashedAt: null,
+        deletionAcknowledgedAt: null,
+        absentPasses: 0,
+        updatedAt: sql`now()`,
+      })
+      .where(
+        and(
+          under(naturalKeyHash),
+          notInArray(schemaPg.item.status, ['left_behind', 'tombstoned', 'superseded']),
+          sql`NOT EXISTS (SELECT 1 FROM ${schemaPg.item} AS taken WHERE taken.tenant_id = ${tenantId} AND taken.mapping_id = ${mappingId} AND taken.natural_key_hash = ${now.naturalKeyHash})`,
+        ),
+      )
+      .returning({ id: schemaPg.item.id });
+    if (renamed.length === 0) return false;
+    // What moved here before, or gave way to this one, says so by its key.
+    for (const column of ['movedToNaturalKeyHash', 'supersededByNaturalKeyHash'] as const) {
+      await this.db
+        .update(schemaPg.item)
+        .set({ [column]: now.naturalKeyHash, updatedAt: sql`now()` })
+        .where(
+          and(
+            eq(schemaPg.item.tenantId, tenantId),
+            eq(schemaPg.item.mappingId, mappingId),
+            eq(schemaPg.item.domain, domain),
+            eq(schemaPg.item[column], naturalKeyHash),
+          ),
+        );
+    }
+    return true;
+  }
+
+  async endFailure(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, naturalKeyHash: string, by?: string): Promise<boolean> {
+    const ended = await this.db
+      .update(schemaPg.item)
+      .set({ status: 'superseded', supersededByNaturalKeyHash: by ?? null, supersededAt: sql`now()`, absentPasses: 0, updatedAt: sql`now()` })
+      .where(
+        and(
+          eq(schemaPg.item.tenantId, tenantId),
+          eq(schemaPg.item.mappingId, mappingId),
+          eq(schemaPg.item.domain, domain),
+          eq(schemaPg.item.naturalKeyHash, naturalKeyHash),
+          eq(schemaPg.item.status, 'failed'),
+          sql`coalesce(${schemaPg.item.targetRef}->>'id', '') = ''`,
+        ),
+      )
+      .returning({ naturalKeyHash: schemaPg.item.naturalKeyHash });
+    return ended.length > 0;
   }
 
   /**
@@ -660,6 +792,7 @@ export class PgLedger implements Ledger {
         // from it no longer says anything (0042 T8 (b)).
         supersededByNaturalKeyHash: null,
         supersededAt: null,
+        ...OF_ANOTHER_FILE,
         lastSyncedAt: sql`now()`,
         updatedAt: sql`now()`,
       })
@@ -744,6 +877,15 @@ export class PgLedger implements Ledger {
       this.db
         .update(schemaPg.item)
         .set({
+          // A new file under the name of one that moved away, whose first try this was (0058 T17): what
+          // the row says is of the copy that was removed, its place in the new account too. Kept, the
+          // next try wrote over that copy, found nothing there, and the file was never copied.
+          ...OF_ANOTHER_FILE,
+          targetRef: anew(schemaPg.item.targetRef, sql`'{"id": ""}'::jsonb`),
+          targetVersion: anew(schemaPg.item.targetVersion),
+          sourceVersion: anew(schemaPg.item.sourceVersion),
+          contentHash: anew(schemaPg.item.contentHash, sql`''`),
+          sizeBytes: anew(schemaPg.item.sizeBytes, sql`0`),
           status: 'failed',
           attemptCount: attempts,
           ...(options.park ? { parkedAt: parked } : {}),
@@ -2256,6 +2398,9 @@ export class PgLedger implements Ledger {
               ...(counts ? [counts] : []),
             ),
           ),
+          // What was never copied has no copy to keep or to remove. A failure whose file is gone is
+          // counted in the same way until it is over (0058 T21), and is asked for as a claim alone.
+          ...(options.everyClaim ? [] : [or(ne(schemaPg.item.status, 'failed'), sql`coalesce(${schemaPg.item.targetRef}->>'id', '') <> ''`)]),
           ...(domain ? [eq(schemaPg.item.domain, domain)] : []),
         ),
       )

@@ -144,7 +144,7 @@ describe('what a write lists', () => {
     const writer = writerOn(client);
 
     await writer.ensureDirectory({ path: 'Work' });
-    await expect(writer.upsertFile('Work', file('Work/Sub'))).rejects.toThrow(/already holds a DIRECTORY/);
+    await expect(writer.upsertFile('Work', file('Work/Sub'))).rejects.toThrow(/a folder has that name in the new account/);
     expect(puts(asked)).toEqual([]);
   });
 });

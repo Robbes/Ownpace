@@ -221,6 +221,6 @@ describe('a copy in a folder that stands elsewhere than its path says', () => {
     const where: Array<string | undefined> = [];
     for await (const entry of target.listEntries()) where.push(entry.mailboxId);
     expect(where).toEqual([target.called.Sent, target.called.Sent]);
-    expect((await ledger.collectionHomes(TENANT, MAPPING, 'email')).get('Verzonden items')).toBe(target.called.Sent);
+    expect((await ledger.collectionHomes(TENANT, MAPPING, 'email')).get('Verzonden items')).toEqual([target.called.Sent]);
   });
 });

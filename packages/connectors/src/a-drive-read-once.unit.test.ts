@@ -12,8 +12,9 @@
  * Microsoft's delta on the drive's root *"starts enumerating the drive's
  * hierarchy"*: every folder and every file, with the id of the parent each
  * lives in, a page at a time. So a pass now reads that once, and every folder
- * is answered from it. A later pass reads the drive's CHANGE FEED once, and
- * every folder is answered from that.
+ * is answered from it, on every pass (since 2026-12-31, 0058 T16: until then a
+ * later pass was answered from what had changed). The drive's CHANGE FEED is
+ * read once beside it, for what was deleted.
  *
  * The fake counts what it is asked, because the count is the claim. It keeps a
  * change log so a later pass sees what Graph would show it: the items changed
@@ -46,6 +47,7 @@ interface Entry {
 function aOneDrive(options: { root?: boolean; pageSize?: number } = {}) {
   const pageSize = options.pageSize ?? 4;
   let clock = 1;
+  let namesItsRoot = true;
   const entries = new Map<string, Entry>();
   const put = (e: Omit<Entry, 'at'>) => entries.set(e.id, { ...e, at: clock });
   if (options.root !== false) put({ id: ROOT, name: 'root', folder: true });
@@ -109,7 +111,7 @@ function aOneDrive(options: { root?: boolean; pageSize?: number } = {}) {
     // The drive's root delta: every live entry, in pages.
     if (u.pathname.endsWith('/me/drive/root/delta')) {
       const page = Number(u.searchParams.get('page') ?? '1');
-      const live = [...entries.values()].filter((e) => !e.deleted);
+      const live = [...entries.values()].filter((e) => !e.deleted && (namesItsRoot || e.id !== ROOT));
       return paged(
         live.map((e) => asItem(e)),
         page,
@@ -144,6 +146,10 @@ function aOneDrive(options: { root?: boolean; pageSize?: number } = {}) {
   return {
     fetchImpl,
     requests,
+    /** From here on, a read of the whole drive leaves its root out. */
+    leaveOutTheRoot(): void {
+      namesItsRoot = false;
+    },
     /** A change, stamped with the next tick. */
     change(id: string, to: Partial<Omit<Entry, 'id' | 'at'>>) {
       clock += 1;
@@ -207,7 +213,7 @@ describe('a first pass', () => {
 });
 
 describe('a later pass', () => {
-  it('reads the drive\'s change feed once, and answers every folder from it', async () => {
+  it('reads the drive once and its change feed once, and answers every folder', async () => {
     const drive = aOneDrive();
     const source = sourceOver(drive);
     const cursors = new Map<string, SyncCursor>();
@@ -224,7 +230,7 @@ describe('a later pass', () => {
     // many folders held a cursor.
     const feedReads = drive.requests.filter((url) => url.includes('?token='));
     expect(feedReads).toHaveLength(1);
-    expect(second.get('/Photos')!.paths).toEqual(['/Photos/n.jpg']);
+    expect(second.get('/Photos')!.paths).toEqual(['/Photos/a.jpg', '/Photos/n.jpg']);
     expect(second.get('/Photos/2019')!.paths).toEqual(['/Photos/2019/b.jpg']);
     expect(second.get('/Archive/2018')!.paths).toEqual([]);
     // Each removal reported once, by the root, not once per folder.
@@ -243,6 +249,20 @@ describe('a later pass', () => {
     const second = await aPass(source, cursors);
 
     expect(second.get('/New')!.paths).toEqual(['/New/x.txt']);
+  });
+
+  it('is told every name a folder holds, from the same read', async () => {
+    const drive = aOneDrive();
+    const source = sourceOver(drive);
+    await source.listFolders();
+    drive.change('f-n', { name: 'n.jpg', parent: 'd-photos', size: 7 });
+    await source.listFolders();
+    drive.requests.length = 0;
+
+    expect(await source.listKeys({ path: '' })).toEqual(['/top.txt']);
+    expect(await source.listKeys({ path: '/Photos' })).toEqual(['/Photos/a.jpg', '/Photos/n.jpg']);
+    expect(await source.listKeys({ path: '/Archive' })).toEqual([]);
+    expect(drive.requests).toEqual([]);
   });
 });
 
@@ -283,7 +303,7 @@ describe('an item the read returns twice', () => {
 });
 
 describe('what came before', () => {
-  it('still honours a cursor on one folder\'s own delta, once, then moves it to the feed', async () => {
+  it('asks nothing with a cursor on one folder\'s own delta: the read has that folder whole, and its next cursor is the feed\'s', async () => {
     const drive = aOneDrive();
     const source = sourceOver(drive);
     await source.listFolders();
@@ -294,7 +314,7 @@ describe('what came before', () => {
     };
     const listing = await source.listSince({ path: '/Photos', name: 'Photos' }, legacy);
 
-    expect(drive.requests).toEqual([`${GRAPH}/drive/root:/Photos:/delta`]);
+    expect(drive.requests).toEqual([]);
     expect(listing.items.map((i) => i.item.path)).toEqual(['/Photos/a.jpg']);
     expect(listing.nextCursor.value.startsWith('graph-drive-feed:')).toBe(true);
   });
@@ -307,5 +327,24 @@ describe('what came before', () => {
 
     expect(folders.map((f) => f.path)).toEqual(['', '/Photos', '/Photos/2019', '/Archive', '/Archive/2018']);
     expect(drive.requests.some((url) => url.endsWith('/children'))).toBe(true);
+  });
+
+  it('reads such a drive\'s change feed once for all its folders, and the walk says what each of them holds', async () => {
+    const drive = aOneDrive();
+    const source = sourceOver(drive);
+    const cursors = new Map<string, SyncCursor>();
+    await aPass(source, cursors);
+
+    drive.leaveOutTheRoot();
+    drive.change('f-n', { name: 'n.jpg', parent: 'd-photos', size: 7 });
+    drive.change('f-c', { deleted: true });
+    drive.requests.length = 0;
+    const second = await aPass(source, cursors);
+
+    expect(drive.requests.filter((url) => url.includes('?token='))).toHaveLength(1);
+    expect(second.get('/Photos')!.paths).toEqual(['/Photos/n.jpg']);
+    expect(second.get('')!.removed).toEqual(['f-c']);
+    expect(await source.listKeys({ path: '/Photos' })).toEqual(['/Photos/a.jpg', '/Photos/n.jpg']);
+    expect(await source.listKeys({ path: '/Archive/2018' })).toEqual([]);
   });
 });

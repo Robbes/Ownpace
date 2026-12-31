@@ -155,6 +155,8 @@ De kaart **Microsoft 365-account** is één verbinding met één gedelegeerde to
 
 **Een zoekmap in Outlook** toont e-mail die in andere mappen staat. Die e-mail komt mee in de map waar hij staat. De zoekmap zelf komt niet mee.
 
+**Een OneNote-notitieblok** in uw OneDrive gaat niet mee, want Microsoft geeft het niet als bestand. Wilt u de notities houden? Exporteer ze dan eerst uit OneNote, bijvoorbeeld als pdf, en zet die in uw OneDrive. **Een snelkoppeling** naar een map die iemand anders met u deelt, gaat ook niet mee. Na de eerste kopie staan ze allebei op de pagina **Niet gekopieerd**, elk met één regel.
+
 ### Nog niet: bestanden in SharePoint en Teams, en het onlinearchief {#not-yet}
 
 **Bestanden** is de OneDrive van het account dat zich aanmeldt, en verder niets. De bibliotheken van een SharePoint-site, de bestanden van een Teams-kanaal (die in zo'n bibliotheek staan) en bestanden die anderen met u deelden, worden nog niet gelezen. Tot dat wel gebeurt: kopieer de bestanden die u nodig hebt naar uw eigen OneDrive voordat u start, bijvoorbeeld met **Kopiëren naar** in SharePoint, dan komen ze mee met de rest.

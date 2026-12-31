@@ -24,12 +24,21 @@ interface Call {
   readonly url: string;
 }
 
+const FOLDER = 'application/vnd.google-apps.folder';
+/** The question for a folder's folders. Drive answers it with those alone, never with a file. */
+const asksForFolders = (url: string): boolean => url.includes(encodeURIComponent(`mimeType='${FOLDER}'`));
+
 /** A transport that answers from a table, and records what was asked. */
 function fakeDrive(routes: Record<string, unknown>, bytes?: Uint8Array) {
   const calls: Call[] = [];
   const transport: DriveTransport = async (url) => {
     calls.push({ url });
     const key = Object.keys(routes).find((k) => url.includes(k));
+    if (asksForFolders(url)) {
+      const said = (key === undefined ? { files: [] } : routes[key]) as { files?: ReadonlyArray<{ mimeType?: string }> };
+      const folders = { ...said, files: (said.files ?? []).filter((one) => one.mimeType === FOLDER) };
+      return { ok: true, status: 200, json: async () => folders, arrayBuffer: async () => new ArrayBuffer(0), text: async () => '' };
+    }
     if (key === undefined) {
       return {
         ok: false,
@@ -828,15 +837,16 @@ describe('a rate limit is waited out once, not failed (workplan 0143 T10)', () =
     readonly retryAfter?: string;
   }
 
-  /** Answers per URL fragment, in order; the last one repeats. Records every URL asked. */
+  /** Answers per URL fragment, in order; the last one repeats. Records every URL asked, but for the folders: it has none. */
   function answering(routes: Record<string, Answer | Answer[]>) {
     const calls: string[] = [];
     const queues = new Map(Object.entries(routes).map(([k, v]) => [k, Array.isArray(v) ? [...v] : [v]]));
     const transport: DriveTransport = async (url) => {
-      calls.push(url);
+      const none = asksForFolders(url);
+      if (!none) calls.push(url);
       const key = [...queues.keys()].find((k) => url.includes(k));
       const queue = key === undefined ? undefined : queues.get(key)!;
-      const a: Answer = queue === undefined ? { status: 404, body: `no fake route for ${url}` } : queue.length > 1 ? queue.shift()! : queue[0]!;
+      const a: Answer = none ? { status: 200, body: { files: [] } } : queue === undefined ? { status: 404, body: `no fake route for ${url}` } : queue.length > 1 ? queue.shift()! : queue[0]!;
       const text = typeof a.body === 'string' ? a.body : JSON.stringify(a.body ?? {});
       return {
         ok: a.status >= 200 && a.status < 300,

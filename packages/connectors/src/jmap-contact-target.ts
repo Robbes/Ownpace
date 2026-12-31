@@ -73,6 +73,7 @@ import { doorOf } from './http-rate-limit.ts';
 import { listAll, mostInOneGet } from './jmap-list-all.ts';
 import type {
   ContactTargetWriter,
+  CollectionPlace,
   ContactFolder,
   RawContact,
   UpsertResult,
@@ -248,6 +249,8 @@ interface JmapSession {
 }
 
 export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
+  /** A card's id says nothing of the book it is in (0092 T21). */
+  readonly writesDownItsBook = true as const;
   private readonly config: JmapContactTargetConfig;
   private accountId: string | null = null;
   private apiUrl: string | null = null;
@@ -429,11 +432,12 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
   /**
    * Find or create the address book, returning its JMAP id.
    *
-   * Matched by NAME against the books that exist, because the id is the
-   * server's to assign and the folder handed to us describes the SOURCE
-   * collection. Falls back to creating one.
+   * The book its cards are in already, and otherwise matched by NAME against
+   * the books that exist, because the id is the server's to assign and the
+   * folder handed to us describes the SOURCE collection. Not one that another
+   * book of the old account has (0092 T21). Falls back to creating one.
    */
-  async ensureContactFolder(folder: ContactFolder): Promise<string> {
+  async ensureContactFolder(folder: ContactFolder, place?: CollectionPlace): Promise<string> {
     await this.ensureConnected();
     const wanted = (folder.name ?? lastSegment(folder.path)).trim();
 
@@ -442,7 +446,9 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
       ids: null,
     });
     const books = existing.list ?? [];
-    const match = books.find((b) => (b.name ?? '').trim().toLowerCase() === wanted.toLowerCase());
+    const named = books.filter((b) => (b.name ?? '').trim().toLowerCase() === wanted.toLowerCase());
+    const home = place?.homes?.find((id) => books.some((b) => b.id === id));
+    const match = books.find((b) => b.id === home) ?? named.find((b) => !place?.taken?.has(b.id));
     if (match) return match.id;
 
     const created = await this.apiRequest<CardSetResponse>('AddressBook/set', {
@@ -466,6 +472,8 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
       );
       if (found) return found.id;
     }
+    // The account takes no other one: into the one with its name, as before 0092 T21.
+    if (named[0]) return named[0].id;
     const refused = new Error(`Could not create address book '${wanted}': ${setErrorText(failure)}`);
     throw failure ? wouldNotMakeIt(refused, [wanted]) : aboutThese(refused, [wanted]);
   }

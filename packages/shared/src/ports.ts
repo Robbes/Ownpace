@@ -989,11 +989,22 @@ export interface TargetWriter {
 }
 
 /**
+ * Where a calendar, a list of tasks or an address book goes in the new account (0092 T21): by what
+ * this migration did before, and otherwise by its name.
+ */
+export interface CollectionPlace {
+  /** Where its copies are, by the ids that were answered then (`Ledger.collectionHomes`): the first that is still there. */
+  readonly homes?: ReadonlyArray<string>;
+  /** What other collections of the old account have there: none of these, unless the account takes no other one. */
+  readonly taken?: ReadonlySet<string>;
+}
+
+/**
  * Calendar target writer for CalDAV sync.
  */
 export interface CalendarTargetWriter {
   /** Ensure a calendar collection exists; return its target id. */
-  ensureCalendar(folder: CalendarFolder): Promise<string>;
+  ensureCalendar(folder: CalendarFolder, place?: CollectionPlace): Promise<string>;
   /**
    * Idempotently write a calendar event.
    *
@@ -1017,7 +1028,12 @@ export interface CalendarTargetWriter {
  */
 export interface ContactTargetWriter {
   /** Ensure an address book collection exists; return its target id. */
-  ensureContactFolder(folder: ContactFolder): Promise<string>;
+  ensureContactFolder(folder: ContactFolder, place?: CollectionPlace): Promise<string>;
+  /**
+   * Set by a writer whose ids do not say which address book a card is in. The book is then
+   * written down with each copy (`LedgerRecord.targetCollection`), for `CollectionPlace.home`.
+   */
+  readonly writesDownItsBook?: true;
   /**
    * Idempotently write a contact.
    *
@@ -1058,6 +1074,14 @@ export interface FileTargetWriter {
    * Existence check for create-if-absent.
    */
   findFileByNaturalKey(parentId: string, naturalKey: string): Promise<string | undefined>;
+  /**
+   * What this target has where a file of that path goes, by its own rule for names (0058 T19). For
+   * some accounts two names are one: Cirrux Drive counts no capitals, and a Nextcloud keeps each
+   * accent in one way. The sync asks this of a file that has no copy on record, to tell its own copy
+   * of another name from what the account had already. Answered from what the writer has listed, with
+   * at most a request for a name with an accent. OPTIONAL: without it a name is only itself.
+   */
+  standsAt?(naturalKey: string): Promise<string | undefined>;
   /**
    * A file this target will refuse, refused BEFORE the source is asked for a
    * byte (workplan 0160 T5). OPTIONAL: a writer whose limit is a property of
@@ -1439,15 +1463,16 @@ export interface LedgerRecord {
     /**
      * A name this document had under another export policy, now recorded
      * under the one the current policy gives it (workplan 0042 T8 (b),
-     * migration 0056). Only a row that never reached the target ends this
-     * way, so it is not on the target, not an open problem, and not a
-     * decision: if the name itself comes back, the row is tried again.
+     * migration 0056), or a name that nothing has any more (0058 T21). Only a
+     * row that never reached the target ends this way, so it is not on the
+     * target, not an open problem, and not a decision: if the name itself
+     * comes back, the row is tried again.
      */
     | 'superseded';
   /**
    * The same document under the name the current export policy gives it.
    *
-   * On a `superseded` row, the row that took over from it (0042 T8 (b)). On a
+   * On a `superseded` row, the row that took over from it (0042 T8 (b)), where one did. On a
    * copy still on the target (`copied` or `updated`), the row it is an earlier
    * export of: the document was exported again under another name, and this
    * copy is what the earlier policy left (`Ledger.markEarlierExports`). Absent
@@ -2315,17 +2340,47 @@ export interface Ledger {
     naturalKeyHashes: ReadonlyArray<string>,
   ): Promise<ReadonlyArray<LedgerRecord>>;
   /**
-   * Where the copies of each source collection were put, by its path at the source: the
-   * target collection written down with most of them (`LedgerRecord.targetCollection`,
-   * 0092 T10). None for a collection whose rows say nothing of it, as those from before
-   * 2026-12-31 do not. So new mail joins the mail that is there, also when its folder
+   * Where the copies of each source collection were put, by its path at the source, the
+   * target collection with most of them first: as it is written down with each
+   * (`LedgerRecord.targetCollection`, 0092 T10), or as the address of a DAV copy names it
+   * (0092 T21). One calendar can hold appointments and tasks, so of either domain both say
+   * where it is. None for a collection whose rows say nothing of it, as those of mail from
+   * before 2026-12-31 do not. So new mail joins the mail that is there, also when its folder
    * would lead somewhere else by now: a mail program made one by the old account's name.
    */
   collectionHomes?(
     tenantId: TenantId,
     mappingId: MappingId,
     domain: DiscoveryDomain,
-  ): Promise<ReadonlyMap<string, string>>;
+  ): Promise<ReadonlyMap<string, ReadonlyArray<string>>>;
+  /**
+   * Where the copies of a data type stand in the new account: the id that each has there, with the
+   * key of its row (0058 T19). Read once in a pass at most, when a file without a copy finds
+   * something in its place. Only of rows that have a copy, one that could not be written over the
+   * last time included.
+   */
+  whereCopiesStand?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+  ): Promise<ReadonlyArray<{ readonly targetId: string; readonly naturalKeyHash: string }>>;
+  /**
+   * The item of this row goes by another name in the old account, and to the new account that name is
+   * the same (0058 T19): *photos* became *Photos*. The copy is the one there is, so the row stays the
+   * row it was, from here on under the new key. What it said of the old name, that the item moved or
+   * was gone, goes with that name.
+   *
+   * The one place where a row's key changes. Only for an item that has no copy under the new key: a
+   * row of it that failed is closed (`superseded`). False when there is a copy under it, or no row
+   * under the old key, and then nothing was changed.
+   */
+  renameItem?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    naturalKeyHash: string,
+    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'>,
+  ): Promise<boolean>;
   /**
    * The row a source href belongs to, or undefined.
    *
@@ -2373,6 +2428,21 @@ export interface Ledger {
     domain: DiscoveryDomain,
     formerNames: ReadonlyArray<FormerName>,
   ): Promise<ReadonlyArray<{ readonly naturalKeyHash: string; readonly supersededBy: string }>>;
+  /**
+   * End a failure whose file is not in the old account any more (0058 T21, 2026-12-31). It was never
+   * copied, so there is nothing to tell: the row ends as `superseded`, by the name the same file is
+   * listed under now where the caller knows it. Only a row that is `failed` and has no copy, and true
+   * when it was one. If the name comes back, it is tried again like any other.
+   *
+   * Optional, as `findMany` is: a ledger without it keeps the failure.
+   */
+  endFailure?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    naturalKeyHash: string,
+    by?: string,
+  ): Promise<boolean>;
   /**
    * Mark the copies a document left ON THE TARGET under names it no longer has
    * (workplan 0042 T8 (b), second half; the owner's decision of 2026-09-23).
@@ -3492,6 +3562,17 @@ export interface LedgerVerificationReader {
     mappingId: MappingId,
     domain: DiscoveryDomain,
   ): Promise<ReadonlyArray<{ readonly naturalKey: string; readonly naturalKeyHash: string }>>;
+
+  /**
+   * Where the copies stand, as `Ledger.whereCopiesStand` says it. A destination that counts two names
+   * as one lists a copy by the name it was made under, and by its id it is the same copy (0058 T19).
+   * Optional: a reader without it has every item found by its name alone.
+   */
+  whereCopiesStand?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+  ): Promise<ReadonlyArray<{ readonly targetId: string; readonly naturalKeyHash: string }>>;
 
   /**
    * Every copy of an item that has one in more than one folder (0092 T13): the item's own key,

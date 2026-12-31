@@ -148,5 +148,7 @@ Paper doc does, and one it offers no export for says there is no file to copy. P
 listed at all, so they stay behind without a line (0150 T7).
 
 Deletions: Dropbox's own tombstones are read (`include_deleted`) as positive deletion
-evidence, and absence-counting (two clean passes) covers what they do not say. A Dropbox
-"rewind" is not read.
+evidence, and absence-counting (two clean passes) covers what they do not say. A file that
+was renamed or moved leaves such a tombstone at its old path too. That one is no evidence:
+the file is listed under its new name by the same id, and is told on *Moved in the old
+account* (0055 T5). A Dropbox "rewind" is not read.

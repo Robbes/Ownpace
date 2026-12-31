@@ -530,6 +530,22 @@ describe('address books', () => {
     const set = calls.find((c) => c.method === 'AddressBook/set')!;
     expect((set.args.create as Record<string, { name: string }>)['0']!.name).toBe('colleagues');
   });
+
+  it('goes on where its cards are, whatever its name is now (0092 T21)', async () => {
+    responders['AddressBook/get'] = () => ({ list: [{ id: 'b1', name: 'Colleagues' }, { id: 'b2', name: 'Work' }] });
+    expect(await target().ensureContactFolder({ path: '/books/1', name: 'Work' }, { homes: ['gone', 'b1'] })).toBe('b1');
+    expect(target().writesDownItsBook).toBe(true);
+  });
+
+  it('makes a second one of a name that another book of the old account has, and shares it where none can be made', async () => {
+    responders['AddressBook/get'] = () => ({ list: [{ id: 'b1', name: 'Friends' }] });
+    responders['AddressBook/set'] = () => ({ created: { '0': { id: 'b2' } } });
+    const second = { path: '/books/2', name: 'Friends' };
+    const place = { taken: new Set(['b1']) };
+    expect(await target().ensureContactFolder(second, place)).toBe('b2');
+    responders['AddressBook/set'] = () => ({ notCreated: { '0': { type: 'forbidden' } } });
+    expect(await target().ensureContactFolder(second, place)).toBe('b1');
+  });
 });
 
 describe('setErrorText: a refusal says what it refused', () => {

@@ -21,6 +21,7 @@ import type {
   RemovalResult,
   DiscoveryDomain,
   CalendarEvent,
+  CollectionPlace,
 } from '@openmig/shared';
 import { naturalKeyForCalendar, naturalKeyForTask, naturalKeyTextForCalendar, naturalKeyTextForTask, calendarContentHash, displayNameForCalendar, isOnTarget, neutraliseScheduling, namesGuests, withoutGuests, asciiLower, namesElement } from '@openmig/shared';
 import { createHash } from 'node:crypto';
@@ -30,6 +31,7 @@ import { tenantFetch } from '@openmig/shared/reachable-host';
 import { payloadDefectNote } from './dav-payload-defects.ts';
 import type { CalendarComponent } from '@openmig/shared';
 import { collectionSlug } from './dav-collection-path.ts';
+import { goesByItsName, isTaken, placeFor, readAddress, slugOfItsOwn, unanswered, type AtAddress } from './dav-collection-place.ts';
 import { davObjectName } from './dav-object-name.ts';
 import { refusalSaysUidAlreadyPresent } from './dav-uid-conflict.ts';
 import {
@@ -228,8 +230,10 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
   /**
    * Ensure a calendar exists with the given folder metadata.
    * Returns the calendar ID (href) for use in subsequent operations.
+   *
+   * Which one that is, `dav-collection-place.ts` decides: where its copies are, else by its name.
    */
-  async ensureCalendar(folder: CalendarFolder): Promise<string> {
+  async ensureCalendar(folder: CalendarFolder, place?: CollectionPlace): Promise<string> {
     // The collection MUST live under THIS writer's own account, not wherever the
     // source folder came from. In a real cross-account/cross-server migration the
     // folder handed to us by the domain-sync loop is the SOURCE collection (e.g.
@@ -238,19 +242,17 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
     // stable slug from the folder and re-home it under calendars/<target-user>/,
     // where Nextcloud and SabreDAV keep a user's calendars. A server that keeps
     // them elsewhere is asked where (see `calendarAfterRefusal`).
-    const slug = collectionSlug(folder.name, folder.path, 'calendar');
-    const calendarPath = this.normalizeCalendarPath(`calendars/${this.config.username}/${slug}`);
-
-    // Check if calendar already exists via PROPFIND
-    const exists = await this.calendarExists(calendarPath);
-    if (exists) {
-      return calendarPath;
-    }
+    const { path, there } = await placeFor(folder, place, {
+      fallback: 'calendar',
+      pathOf: (slug) => this.normalizeCalendarPath(`calendars/${this.config.username}/${slug}`),
+      at: (address, mustKnow) => this.whatIsAt(address, mustKnow),
+    });
+    if (there) return path;
 
     // Create new calendar using MKCALENDAR
-    const made = await this.createCalendar(calendarPath, folder);
-    if (made.status === 201) return calendarPath;
-    return this.calendarAfterRefusal(folder, slug, calendarPath, made);
+    const made = await this.createCalendar(path, folder);
+    if (made.status === 201) return path;
+    return this.calendarAfterRefusal(folder, path, made, place);
   }
 
   /**
@@ -265,24 +267,26 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
    *
    *   1. into a calendar the account already has under the folder's name and
    *      that holds this writer's kind (VEVENT, or VTODO for a task list), as
-   *      it does when the assumed path exists;
+   *      it does when the assumed path exists; not into one that another
+   *      calendar of the old account has (0092 T21);
    *   2. into a new calendar in the home the server named, where that is not
    *      the home this writer assumed, at a UUID of its own
    *      (`newCalendarSegment`) and read back where the server says it made
    *      it (`whereItWasMade`). Apps add task lists to a Cirrux mailbox over
    *      CalDAV (https://cirrux.co/help/api/tasks, read 2026-11-19);
-   *   3. into the account's ONE calendar that holds this kind, where no new
-   *      one can be made.
+   *   3. where no new one can be made, into the one with its name after all,
+   *      or into the account's ONE calendar that holds this kind.
    *
    * Several, and none of them this folder's, is not guessed between: the
    * folder is left out of the pass, and the error names them.
    */
   private async calendarAfterRefusal(
     folder: CalendarFolder,
-    slug: string,
     assumedPath: string,
     refusal: HttpResponse,
+    place: CollectionPlace | undefined,
   ): Promise<string> {
+    const slug = collectionSlug(folder.name, folder.path, 'calendar');
     const refused = `MKCALENDAR failed for ${assumedPath} with status ${refusal.status}: ${davRefusalBody(refusal.body)}`;
     const names = [folder.name, slug, this.config.username];
     if (!NOT_THIS_PLACE.has(refusal.status)) throw collectionRefused(refusal.status, refused, names);
@@ -306,14 +310,17 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
 
     // By its name, or by the address an earlier pass made it at, which still
     // holds after its owner renames it.
-    const segment = newCalendarSegment(this.config.username, this.domain, slug);
-    const named = holding.find(
-      (calendar) => isNamed(calendar, slug) || collectionSlug(undefined, calendar.path, '') === segment,
-    );
-    if (named !== undefined) return named.path;
+    const at = (from: string) => this.normalizeCalendarPath(`${home}${newCalendarSegment(this.config.username, this.domain, from)}`);
+    const own = at(slugOfItsOwn(slug, folder.path));
+    const madeAs = (path: string) => (calendar: CalendarAt) => collectionSlug(undefined, calendar.path, '') === collectionSlug(undefined, path, '');
+    const itsOwn = holding.find(madeAs(own));
+    const named = (calendar: CalendarAt) => madeAs(at(slug))(calendar) || goesByItsName(calendar, folder);
+    const free = itsOwn ?? holding.find((calendar) => named(calendar) && !isTaken(calendar.path, place));
+    if (free !== undefined) return free.path;
 
-    if (home !== this.assumedHome()) {
-      const path = this.normalizeCalendarPath(`${home}${segment}`);
+    // Its own address last: one that its owner threw away can still stand at the first.
+    const addresses = home === this.assumedHome() ? [] : isTaken(at(slug), place) ? [own] : [at(slug), own];
+    for (const path of addresses) {
       const there = await this.createCalendar(path, folder);
       if (there.status === 201) return this.whereItWasMade(path, there, folder, slug, home, account.calendars, kind);
       if (!NOT_THIS_PLACE.has(there.status)) {
@@ -323,15 +330,20 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
           names,
         );
       }
+      // Unless this address is the trouble, another one would do no better.
+      if (there.status !== 405 && there.status !== 409) break;
     }
 
+    const shared = holding.find(named);
     const only = holding.length === 1 ? holding[0] : undefined;
-    if (only !== undefined) {
+    const rest = shared ?? only;
+    if (rest !== undefined) {
       log.info(
         `[caldav] no calendar can be made for ${folder.name || slug} (MKCALENDAR ${refusal.status}); ` +
-          `its ${kind} objects go into ${only.path}, the one calendar this account has that holds them`,
+          `its ${kind} objects go into ${rest.path}, ` +
+          (rest === only ? 'the one calendar this account has that holds them' : 'the calendar with its name'),
       );
-      return only.path;
+      return rest.path;
     }
     const theirNames = holding.map((calendar) => calendar.displayName ?? calendar.path).join(', ');
     throw collectionRefused(
@@ -1186,18 +1198,35 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
     return normalized;
   }
 
-  private async calendarExists(path: string): Promise<boolean> {
+  /**
+   * What is at an address, and whether it takes what this writer writes: a calendar for
+   * appointments alone takes no task, and one in Nextcloud's bin is no calendar any more.
+   */
+  private async whatIsAt(path: string, mustKnow: boolean): Promise<AtAddress> {
     try {
       const response = await this.httpClient.request({
         method: 'PROPFIND',
         url: this.buildUrl(path),
+        body:
+          '<?xml version="1.0" encoding="utf-8"?><D:propfind xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop>' +
+          '<D:resourcetype/><D:displayname/><C:supported-calendar-component-set/></D:prop></D:propfind>',
         headers: {
           Depth: '0',
-          Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
+          'Content-Type': 'application/xml',
+          Authorization: this.authHeader(),
         },
       });
-      return response.status === 207 || response.status === 200;
+      if (response.status !== 207 && response.status !== 200) {
+        return unanswered(
+          response.status,
+          mustKnow,
+          () => new Error(`PROPFIND on ${path} failed with status ${response.status}: ${davRefusalBody(response.body)}`),
+        );
+      }
+      const kind = this.domain === 'task' ? 'VTODO' : 'VEVENT';
+      return readAddress(response.body, 'calendar', (xml) => collectionCarries(componentsDeclaredIn(xml), kind));
     } catch (err) {
+      if (mustKnow) throw err;
       // "I could not check" returned as "it does not exist", which sends the
       // caller on to create it. Not destructive — MKCOL on an existing
       // collection is refused by the server, never a replacement — but the
@@ -1207,7 +1236,7 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
         `[caldav] could not check whether ${path} exists: ` +
           `${err instanceof Error ? err.message : String(err)}; treating it as absent`,
       );
-      return false;
+      return 'nothing';
     }
   }
 

@@ -21,6 +21,52 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **Fixed: an event in two calendars did not get its second copy** in a migration that ran before alpha.58 and
   copies Outlook mail as well (0092 T13). What earlier versions told as a move is looked at again once, and the
   mail took the calendars' turn. The missing copies come by themselves.
+- **Fixed: something you deleted stayed on the list of what failed** (0168). When a change could not be written to
+  the new account, and you then deleted that copy, or the item in the old account, there was nothing left to write.
+  It stayed among what failed all the same, and a deletion in the old account was not told. Now it leaves the
+  list, and what you deleted in the old account is offered for removal like anything else.
+- **A folder in Outlook that gets the name another one had is copied** (0092 T20). Rename *Projects* to *Projects 2025*
+  and make a new *Projects*: the mail in the new folder did not arrive, because Microsoft was asked what had changed in
+  the old one. Now each folder is followed as itself. What stayed away comes by itself.
+- **A file you move in OneDrive is told as moved** (0058 T16). It stands at its new place, and is listed under *Moved in
+  the old account*, where you can remove the old copy. Until now nothing was said about it. And when a folder takes the
+  name of one that you deleted, all its files arrive.
+- **Two calendars of one name stay two** (0092 T21). So do calendars whose names are in another script, or only an
+  emoji: until now all of those became one calendar in the new account. The same goes for lists of tasks and address
+  books. A calendar you rename halfway goes on where its appointments already are, instead of in a second one.
+- **A list of tasks with the name of a calendar arrives** (0092 T21). At a Nextcloud it went into that calendar, which
+  takes no tasks, and every task failed. Now it has a list of its own, and what failed comes by itself.
+- **A new file with the name of one that moved away is followed too** (0058 T17). It was copied, but when you moved or
+  deleted it later, you were not told. It happened where the old copy of the first file had been removed.
+- **A OneNote notebook in OneDrive is said to be one** (0058 T18). Microsoft does not hand it over as a file, but we took
+  it for one, tried five times, and then showed Microsoft's own words. Now it is one line on *Could not be copied*, at
+  once, with what you can do: export the notes from OneNote. A shortcut to a folder that somebody else shares with you is
+  told in the same way.
+- **Change only the capitals of a name, and it stays the same file at Cirrux** (0058 T19). Cirrux Drive makes no
+  difference between *photos* and *Photos*. After such a change in the old account each file in that folder was listed as
+  deleted, and later changes to it no longer came over. Now nothing happens to it, and changes come over as before.
+- **Two files that are one at the new account are told** (0058 T19). Does your old account have both *Photos* and
+  *photos*, with a file of the same name in each? Cirrux Drive has room for one of them, and nothing said so. Now the
+  second is on *Could not be copied*, with both names, so that you can rename one.
+- **A new file under an old name arrives after a failed try as well** (0058 T17). You moved a file, had the old copy
+  removed, and later put another file under the old name. When the first try to copy that one failed, for example because
+  the new account did not answer, it was never copied. Now the next try copies it.
+- **Files from Dropbox go into the folder they are in** (0055 T4). Rename *photos* to *Photos* in Dropbox, and it still
+  names the files in it by the old one. At a Nextcloud they then stood in a second folder, beside an empty one. Now they
+  go into the right folder. One that stands in the wrong folder gets a copy in the right one, and the old copy is listed
+  under *Moved in the old account*, where you can remove it.
+- **A folder with the name of a file no longer stops the rest** (0058 T20). You threw a file *Notes* away and made a
+  folder *Notes*. In a Nextcloud the copy of the file was in the way. Each file for that folder was tried five times,
+  and with more than 25 of them nothing after it was copied either. Now only that folder waits. You read which file is
+  in the way and what you can do, and once it is gone the folder comes by itself.
+- **From Google Drive, a file and a folder of one name both arrive** (0042 T13). The file gets a number, as in
+  `Notes (1)`.
+- **A file that you renamed or threw away leaves the list of what could not be copied** (0058 T21). Of a name that the
+  new account does not take, the app says to rename the file in the old account. Then it was copied, and its old name
+  went on waiting for your answer. Now that goes by itself.
+- **A file that you renamed or moved in Dropbox is told once, as moved** (0055 T5). It was on *Deleted in the old
+  account* as well, as if you had thrown it away. What stands there already goes with the next pass. The same for a file
+  from anywhere whose first try under its new name failed.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 

@@ -445,5 +445,73 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       expect(await copies(), 'one copy, where it stood').toEqual(['COMPLETED']);
       expect((await pass()).tasks).toMatchObject({ created: 0, updated: 0, failed: 0 });
     }, 240_000);
+
+    it('calendars of one name, or of a name in another script, stay apart, and a list of tasks with that name has its own (0092 T21)', async () => {
+      const make = async (at: string, name: string, kind: 'VEVENT' | 'VTODO') => {
+        const body = `<?xml version="1.0"?><c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:set><d:prop><d:displayname>${name}</d:displayname><c:supported-calendar-component-set><c:comp name="${kind}"/></c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>`;
+        expect((await dav(OLD, 'MKCALENDAR', `calendars/${OLD}/${at}/`, 'application/xml', body)).status, at).toBe(201);
+      };
+      let n = 0;
+      const put = async (at: string, title: string, kind: 'VEVENT' | 'VTODO' = 'VEVENT') => {
+        const { text } = event(title, (u) => (kind === 'VTODO' ? vtodo(u, `SUMMARY:${title}`) : vevent(u, `SUMMARY:${title}`, ...HOUR)), { uid: uidOf() });
+        expect((await dav(OLD, 'PUT', `calendars/${OLD}/${at}/of-one-name-${(n += 1)}.ics`, 'text/calendar', text)).status, title).toBe(201);
+      };
+      /** What stands together in the new account, by the name its calendar shows: of these titles alone. */
+      const ours = ['Weekstart', 'Planning', 'Rapport af', 'Зустріч', 'День народження', 'Jaarplan', 'Borrel'];
+      const together = async () => {
+        const listing = await fetch(`${DAV}/calendars/${NEW}/`, {
+          method: 'PROPFIND',
+          headers: { Authorization: basic(NEW), Depth: '1', 'Content-Type': 'application/xml' },
+          body: '<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:displayname/></d:prop></d:propfind>',
+        });
+        expect(listing.status).toBe(207);
+        const found: string[] = [];
+        for (const one of (await listing.text()).split(/<\/(?:\w+:)?response>/)) {
+          // One in the bin is no calendar any more, though it keeps its address.
+          if (!/<(?:\w+:)?calendar[\s/>]/.test(one)) continue;
+          const href = decodeURI(/<(?:\w+:)?href>([^<]*)</.exec(one)![1]!);
+          const titles: string[] = [];
+          for (const object of await objectsIn(NEW, `${href.slice(href.indexOf(`calendars/${NEW}`))}`)) {
+            const text = await (await fetch(new URL(object, DAV), { headers: { Authorization: basic(NEW) } })).text();
+            titles.push(said(text).find((line) => line.startsWith('SUMMARY:'))?.slice(8) ?? '');
+          }
+          const its = titles.filter((title) => ours.includes(title)).sort();
+          if (its.length > 0) found.push(`${/<(?:\w+:)?displayname>([^<]*)</.exec(one)?.[1]}: ${its.join(', ')}`);
+        }
+        return found.sort();
+      };
+
+      await make('werk-1', 'Werk', 'VEVENT');
+      await make('werk-2', 'Werk', 'VEVENT');
+      await make('werk-lijst', 'Werk', 'VTODO');
+      await make('robota', 'Робота', 'VEVENT');
+      await make('rodyna', 'Родина', 'VEVENT');
+      await put('werk-1', 'Weekstart');
+      await put('werk-2', 'Planning');
+      await put('werk-lijst', 'Rapport af', 'VTODO');
+      await put('robota', 'Зустріч');
+      await put('rodyna', 'День народження');
+      const first = await pass();
+      expect(first.calendar).toMatchObject({ created: 4, failed: 0 });
+      expect(first.tasks).toMatchObject({ created: 1, failed: 0 });
+      expect(await together()).toEqual(['Werk: Planning', 'Werk: Weekstart', 'Werk: Rapport af', 'Робота: Зустріч', 'Родина: День народження'].sort());
+
+      // Renamed in the old account: it goes on where its copies are.
+      const renamed = '<d:propertyupdate xmlns:d="DAV:"><d:set><d:prop><d:displayname>Werk 2026</d:displayname></d:prop></d:set></d:propertyupdate>';
+      expect((await dav(OLD, 'PROPPATCH', `calendars/${OLD}/werk-1/`, 'application/xml', renamed)).status).toBe(207);
+      await put('werk-1', 'Jaarplan');
+      expect((await pass()).calendar).toMatchObject({ created: 1, failed: 0 });
+      expect(await together()).toContain('Werk: Jaarplan, Weekstart');
+
+      // Thrown away in the new account: what comes after that is not written in the bin.
+      const thrown = (await fetch(`${DAV}/calendars/${NEW}/werk/`, { method: 'DELETE', headers: { Authorization: basic(NEW) } })).status;
+      expect(thrown).toBe(204);
+      await put('werk-1', 'Borrel');
+      await put('werk-2', 'Borrel');
+      expect((await pass()).calendar).toMatchObject({ created: 2, failed: 0 });
+      const after = await together();
+      expect(after.filter((one) => one.endsWith('Borrel')), after.join(' | ')).toHaveLength(2);
+      expect((await pass()).calendar).toMatchObject({ created: 0, updated: 0, failed: 0 });
+    }, 240_000);
   });
 }

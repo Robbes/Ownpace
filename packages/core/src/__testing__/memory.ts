@@ -32,6 +32,7 @@ import type {
   UpsertResult,
 } from '@openmig/shared';
 import {
+  isOnTarget,
   readMessageId,
   MAX_ITEM_ATTEMPTS,
   DELETION_CONFIRMATIONS,
@@ -359,6 +360,26 @@ export class MemoryTarget implements TargetWriter, TargetReindexer {
   }
 }
 
+/** Mirrors `OF_ANOTHER_FILE` of PgLedger: under the name of one that moved away, what the row said of that one goes. */
+function ofAnotherFile(row: LedgerRecord): LedgerRecord {
+  if (row.status !== 'tombstoned') return row;
+  const {
+    movedToCollection: _to,
+    movedToNaturalKeyHash: _toKey,
+    movedRef: _ref,
+    movedByIdentity: _how,
+    movedRecordedAt: _since,
+    moveAcknowledgedAt: _moveAnswered,
+    deletionReportedAt: _reported,
+    deletionTrashedAt: _trashed,
+    absentPasses: _absent,
+    deletionAcknowledgedAt: _answered,
+    deletionAppliedAt: _applied,
+    ...anew
+  } = row;
+  return anew;
+}
+
 /** In-memory idempotency ledger. */
 export class MemoryLedger implements Ledger {
   private readonly rows = new Map<string, LedgerRecord>();
@@ -457,21 +478,99 @@ export class MemoryLedger implements Ledger {
     return Promise.resolve(found.sort((a, b) => (a.naturalKeyHash < b.naturalKeyHash ? -1 : 1)).map((r) => ({ absentPasses: 0, ...r })));
   }
 
-  /** Mirrors `PgLedger.collectionHomes`: where most of a collection's copies were put. */
+  /** Mirrors `PgLedger.collectionHomes`: where a collection's copies were put, most of them first. */
   collectionHomes(
     tenantId: LedgerRecord['tenantId'],
     mappingId: LedgerRecord['mappingId'],
     domain: LedgerRecord['itemType'],
-  ): Promise<ReadonlyMap<string, string>> {
-    const copies = new Map<string, { collection: string; home: string; count: number }>();
+  ): Promise<ReadonlyMap<string, ReadonlyArray<string>>> {
+    const hasAddress = domain === 'calendar' || domain === 'task' || domain === 'contact';
+    const domains = domain === 'calendar' || domain === 'task' ? ['calendar', 'task'] : [domain];
+    const copies = new Map<string, Map<string, number>>();
     for (const r of this.rows.values()) {
-      if (r.tenantId !== tenantId || r.mappingId !== mappingId || r.itemType !== domain) continue;
-      if (r.collection === undefined || r.targetCollection === undefined) continue;
-      const at = `${r.collection}\u0000${r.targetCollection}`;
-      copies.set(at, { collection: r.collection, home: r.targetCollection, count: (copies.get(at)?.count ?? 0) + 1 });
+      if (r.tenantId !== tenantId || r.mappingId !== mappingId || !domains.includes(r.itemType)) continue;
+      if (hasAddress && !isOnTarget(r.status)) continue;
+      const inItsAddress = hasAddress && r.targetId.includes('/') ? r.targetId.slice(0, r.targetId.lastIndexOf('/') + 1) : undefined;
+      const home = r.targetCollection ?? inItsAddress;
+      if (r.collection === undefined || home === undefined) continue;
+      const there = copies.get(r.collection) ?? new Map<string, number>();
+      copies.set(r.collection, there.set(home, (there.get(home) ?? 0) + 1));
     }
-    const ordered = [...copies.values()].sort((a, b) => a.count - b.count || (a.home < b.home ? -1 : 1));
-    return Promise.resolve(new Map(ordered.map(({ collection, home }) => [collection, home])));
+    const most = (there: ReadonlyMap<string, number>) => [...there].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? 1 : -1)).map(([home]) => home);
+    return Promise.resolve(new Map([...copies].map(([collection, there]) => [collection, most(there)])));
+  }
+
+  /** Mirrors `PgLedger.whereCopiesStand`: the id of each copy, and never of what was removed. */
+  whereCopiesStand(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+    domain: LedgerRecord['itemType'],
+  ): Promise<ReadonlyArray<{ readonly targetId: string; readonly naturalKeyHash: string }>> {
+    const none: ReadonlyArray<LedgerRecord['status']> = ['left_behind', 'tombstoned', 'superseded'];
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter((r) => r.tenantId === tenantId && r.mappingId === mappingId && r.itemType === domain && !none.includes(r.status) && r.targetId !== '')
+        .map(({ targetId, naturalKeyHash }) => ({ targetId, naturalKeyHash })),
+    );
+  }
+
+  /** Mirrors `PgLedger.renameItem`: the row goes on under the new key, and a failed one there is closed. */
+  renameItem(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+    domain: LedgerRecord['itemType'],
+    naturalKeyHash: string,
+    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'>,
+  ): Promise<boolean> {
+    const keyOf = (key: string) => this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash: key });
+    const taken = this.rows.get(keyOf(now.naturalKeyHash));
+    if (taken && (taken.status === 'failed' || taken.status === 'superseded') && taken.targetId === '') {
+      const aside = `closed-${this.rows.size}-${now.naturalKeyHash}`;
+      this.rows.delete(keyOf(now.naturalKeyHash));
+      this.rows.set(keyOf(aside), { ...taken, naturalKeyHash: aside, status: 'superseded', supersededByNaturalKeyHash: now.naturalKeyHash });
+    }
+    const row = this.rows.get(keyOf(naturalKeyHash));
+    const none: ReadonlyArray<LedgerRecord['status']> = ['left_behind', 'tombstoned', 'superseded'];
+    if (!row || none.includes(row.status) || this.rows.has(keyOf(now.naturalKeyHash))) return Promise.resolve(false);
+    const {
+      movedToCollection: _to,
+      movedToNaturalKeyHash: _toKey,
+      movedRef: _ref,
+      movedByIdentity: _how,
+      movedRecordedAt: _since,
+      moveAcknowledgedAt: _moveAnswered,
+      deletionReportedAt: _reported,
+      deletionTrashedAt: _trashed,
+      deletionAcknowledgedAt: _answered,
+      absentPasses: _absent,
+      ...kept
+    } = row;
+    this.rows.delete(keyOf(naturalKeyHash));
+    this.rows.set(keyOf(now.naturalKeyHash), {
+      ...kept,
+      absentPasses: 0,
+      naturalKeyHash: now.naturalKeyHash,
+      ...(now.naturalKey !== undefined && now.naturalKey !== '' ? { naturalKey: now.naturalKey } : {}),
+      ...(now.collection !== undefined ? { collection: now.collection } : {}),
+      ...(now.sourceRef !== undefined ? { sourceRef: now.sourceRef } : {}),
+    });
+    for (const [key, other] of this.rows) {
+      if (other.tenantId !== tenantId || other.mappingId !== mappingId || other.itemType !== domain) continue;
+      const moved = other.movedToNaturalKeyHash === naturalKeyHash ? { movedToNaturalKeyHash: now.naturalKeyHash } : {};
+      const gaveWay = other.supersededByNaturalKeyHash === naturalKeyHash ? { supersededByNaturalKeyHash: now.naturalKeyHash } : {};
+      this.rows.set(key, { ...other, ...moved, ...gaveWay });
+    }
+    return Promise.resolve(true);
+  }
+
+  /** Mirrors `PgLedger.endFailure`: only a `failed` row that has no copy. */
+  endFailure(tenantId: LedgerRecord['tenantId'], mappingId: LedgerRecord['mappingId'], domain: LedgerRecord['itemType'], naturalKeyHash: string, by?: string): Promise<boolean> {
+    const k = this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash });
+    const row = this.rows.get(k);
+    if (row?.status !== 'failed' || row.targetId !== '') return Promise.resolve(false);
+    const { absentPasses: _run, supersededByNaturalKeyHash: _by, ...ended } = row;
+    this.rows.set(k, { ...ended, status: 'superseded', ...(by !== undefined ? { supersededByNaturalKeyHash: by } : {}) });
+    return Promise.resolve(true);
   }
 
   /**
@@ -591,7 +690,7 @@ export class MemoryLedger implements Ledger {
     // A copy written is no longer left after the switch (0075), as PgLedger's SET.
     const { addressLeft: _wasLeft, ...notLeft } = existing;
     const merged: LedgerRecord = {
-      ...(record.addressDigestDue === null ? notLeft : existing),
+      ...ofAnotherFile(record.addressDigestDue === null ? notLeft : existing),
       contentHash: record.contentHash,
       sizeBytes: record.sizeBytes,
       status: record.status ?? 'updated',
@@ -677,7 +776,9 @@ export class MemoryLedger implements Ledger {
     // prevent, one column over.
     const merged: LedgerRecord = existing
       ? {
-          ...existing,
+          ...ofAnotherFile(existing),
+          // The first try of another file under this name: the copy the row speaks of was removed.
+          ...(existing.status === 'tombstoned' ? { targetId: '', targetVersion: undefined, sourceVersion: undefined, contentHash: '', sizeBytes: 0 } : {}),
           status: 'failed',
           attemptCount: attempts,
           ...(parkedAt !== undefined ? { parkedAt } : {}),
@@ -1560,6 +1661,8 @@ export class MemoryLedger implements Ledger {
     for (const row of this.rows.values()) {
       if (row.tenantId !== tenantId || row.mappingId !== mappingId) continue;
       if (domain && row.itemType !== domain) continue;
+      // What was never copied has no copy to keep or to remove (0058 T21), as in Postgres.
+      if (!options.everyClaim && row.status === 'failed' && row.targetId === '') continue;
       // What counts for nothing is not said (`isAlsoElsewhere`), as in Postgres.
       const counts = options.everyClaim || row.deletionAcknowledgedAt !== undefined || !isAlsoElsewhere(row);
       const r = counts ? row : { ...row, deletionReportedAt: undefined, deletionTrashedAt: undefined };

@@ -27,6 +27,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { asTenantId, asMappingId, type Ledger } from '@openmig/shared';
+import { slugOfItsOwn } from './dav-collection-place.ts';
 import { CardDAVTargetWriter, type HttpClient } from './carddav-target-writer.ts';
 
 const TENANT = asTenantId('a1b2c3d4-0160-4000-8000-000000000001' as never);
@@ -356,14 +357,14 @@ describe('what is not a wrong place', () => {
 });
 
 describe("Nextcloud's layout", () => {
-  it('costs no request more than before: the assumed book exists, nothing is discovered', async () => {
+  it('is not discovered where the assumed book exists; it is asked once more, for one of its own (0092 T21)', async () => {
     const { writer, calls } = server({ [`PROPFIND ${ASSUMED_BOOK}`]: { status: 207, body: multistatus() } });
 
     expect(await writer.ensureContactFolder(SOURCE_BOOK)).toBe(`/addressbooks/users/${USER}/address-book/`);
-    expect(calls).toHaveLength(1);
+    expect(calls.map((c) => c.url)).toEqual([ASSUMED_BOOK, ASSUMED_BOOK.replace(/\/$/, `${slugOfItsOwn('', SOURCE_BOOK.path)}/`)]);
   });
 
-  it('nor when the book is made where it is assumed', async () => {
+  it('nor where the book is made at that address, and then it is asked no more than before', async () => {
     const { writer, calls } = server({ [`MKCOL ${ASSUMED_BOOK}`]: { status: 201 } });
 
     expect(await writer.ensureContactFolder(SOURCE_BOOK)).toBe(`/addressbooks/users/${USER}/address-book/`);

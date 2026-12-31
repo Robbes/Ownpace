@@ -40,10 +40,13 @@ const FILES = [
 ];
 
 /** A Drive that lists `files` in its root. */
+/** The question for a folder's folders, which there are none of here. */
+const asksForFolders = (url: string): boolean => decodeURIComponent(url).includes("mimeType='application/vnd.google-apps.folder'");
+
 const transport: DriveTransport = async (url) => ({
   ok: true,
   status: 200,
-  json: async () => (url.includes('/files?q=') ? { files: FILES } : {}),
+  json: async () => (url.includes('/files?q=') ? { files: asksForFolders(url) ? [] : FILES } : {}),
   arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer as ArrayBuffer,
   text: async () => '',
 });

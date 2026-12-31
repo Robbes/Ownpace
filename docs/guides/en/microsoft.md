@@ -155,6 +155,8 @@ The **Microsoft 365 account** card is one connection holding one delegated grant
 
 **A search folder in Outlook** shows email that is in other folders. That email comes along in the folder it is in. The search folder itself does not come along.
 
+**A OneNote notebook** in your OneDrive does not come along, because Microsoft hands it over as no file. Do you want to keep the notes? Export them from OneNote first, for example as a PDF, and put that in your OneDrive. **A shortcut** to a folder that somebody else shares with you does not come along either. After the first copy, both are on the page **Could not be copied**, one line each.
+
 ### Not yet: SharePoint and Teams files, and the online archive {#not-yet}
 
 **Files** means the OneDrive of the account that signs in, and nothing else. The libraries of a SharePoint site, the files of a Teams channel (which are kept in such a library) and files others shared with you are not read yet. Until they are, copy the files you need into your own OneDrive before you start, for example with **Copy to** in SharePoint, and they come across with the rest.

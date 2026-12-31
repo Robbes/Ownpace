@@ -6,8 +6,8 @@
  * Uses Microsoft Graph API v1.0 with delta query for incremental synchronization.
  * 
  * Features:
- * - File/folder enumeration via {scope}/drive/root/children endpoint
- * - Delta query for incremental sync, scoped per folder ({scope}/drive/root:{path}:/delta)
+ * - The drive read whole, once on every pass ({scope}/drive/root/delta), and its change feed for what
+ *   was deleted since (0058 T16)
  * - Each folder lists its OWN files, placed by parent id: a folder's delta is its
  *   whole subtree, and delta entries carry no `parentReference.path` (see `placementOf`)
  * - Path normalization as natural key (§10)
@@ -19,14 +19,14 @@
 
 import { graphFailure } from './graph-refusal.ts';
 import type { FileSource, FileFolder, ListOptions, RawFileItem, SyncCursor, ThrottleLimiter, FileItem, UnreadableItem } from '@openmig/shared';
-import type { GraphDriveSourceConfig, GraphDriveItem, GraphDriveDeltaResponse, GraphDriveDeltaCursor, ParsedPath, NormalizePathOptions } from './graph-drive-source.types.ts';
+import type { GraphDriveSourceConfig, GraphDriveItem, GraphDriveDeltaResponse, GraphDriveDeltaCursor, GraphDriveFileItem, NoFile, ParsedPath, NormalizePathOptions } from './graph-drive-source.types.ts';
 import { graphScopePrefix } from './graph-scope.ts';
 import { linkOnOrigin } from './graph-link.ts';
 import { deltaFailure, fromTheBeginning, sinceTheLink } from './graph-delta.ts';
 import { splitByWindow } from './file-window.ts';
 import { RATE_LIMIT_BASE_BACKOFF_MS, RATE_LIMIT_TOTAL_BUDGET_MS } from './http-rate-limit.ts';
 import type { HttpClient as _HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
-import { fileVersion, log, STREAM_FILES_LARGER_THAN_BYTES } from '@openmig/shared';
+import { fileVersion, log, markNeedsDecision, STREAM_FILES_LARGER_THAN_BYTES, withFailureCategory } from '@openmig/shared';
 import { textBodyOf } from '@openmig/shared';
 import { flooredFetch } from '@openmig/shared/tls-floor';
 
@@ -80,6 +80,47 @@ const unplacedFile = (item: GraphDriveItem): UnreadableItem => ({
   error: new Error('OneDrive listed this file without its name or without the folder it is in, so it was not copied.'),
 });
 
+/**
+ * WHAT STANDS IN A ONEDRIVE AND IS NO FILE (0058 T18, 2026-12-31).
+ *
+ * Microsoft: *"Only driveItem objects with the file property can be downloaded."* A OneNote notebook
+ * has none, and neither has a shortcut to a folder that somebody else shares. Both were taken for
+ * files: asked for on five passes, refused five times, and then shown to their owner with Graph's
+ * words. Where the drive's listing names the sections of a notebook, each was said to be a file
+ * without a folder.
+ *
+ * Now the listing says what it is, and this is thrown before anything is asked for. It is one line
+ * for a whole notebook, and it waits for its owner from the first pass on, as a shortcut at Google
+ * does (`NativeFileRefused`).
+ */
+export class OneDriveNoFile extends Error {
+  constructor(name: string, kind: NoFile) {
+    super(
+      kind === 'notebook'
+        ? `"${name}" is a OneNote notebook. Microsoft hands it over as no file, so nothing in it was copied. ` +
+            'To keep its notes, export them from OneNote, for example as a PDF. Accept leaving the notebook behind here.'
+        : kind === 'shortcut'
+          ? `"${name}" is a shortcut to something that somebody else shares. It is no file or folder of this ` +
+            'OneDrive, so there is nothing to copy. To bring it along, copy it into this OneDrive first. ' +
+            'Otherwise accept leaving the shortcut behind.'
+          : `"${name}" is something that OneDrive keeps in a form of its own and hands over as no file, so it was ` +
+            'not copied. Accept leaving it behind.',
+    );
+    this.name = 'OneDriveNoFile';
+    markNeedsDecision(this);
+    withFailureCategory('source_refused', this);
+  }
+}
+
+/** What an entry is that has nothing to download, or undefined for a file. */
+function noFileOf(item: GraphDriveItem): NoFile | undefined {
+  if (item.package !== undefined) return item.package.type === 'oneNote' ? 'notebook' : 'package';
+  return item.remoteItem !== undefined && item.file === undefined ? 'shortcut' : undefined;
+}
+
+/** A folder of this drive. A shortcut to somebody else's is none: nothing that is in it is listed here. */
+const isFolder = (item: GraphDriveItem): boolean => item.folder !== undefined && item.remoteItem === undefined;
+
 export class GraphDriveSource implements FileSource {
   private readonly config: GraphDriveSourceConfig;
   private readonly baseUrl: string;
@@ -103,6 +144,8 @@ export class GraphDriveSource implements FileSource {
    * keep its old path.
    */
   private folderPathById = new Map<string, string>();
+  /** The notebooks the last walk found: what is in one is part of it, and no file of a folder (0058 T18). */
+  private notebooks = new Set<string>();
   /**
    * THE WHOLE DRIVE, READ ONCE FOR THIS PASS (2026-09-22).
    *
@@ -116,16 +159,28 @@ export class GraphDriveSource implements FileSource {
    * keeps each folder's files here for `listSince` to answer from.
    *
    * Undefined when that read named no root, and `listFolders` walked instead.
+   *
+   * EVERY PASS IS ANSWERED FROM IT, not the first alone (0058 T16, 2026-12-31). A later pass went by
+   * what had changed since its cursor, and Microsoft names a renamed folder alone: *"renaming a folder
+   * does not result in any descendants of the folder being returned from delta"*. So of a folder that
+   * took the name an earlier one had, nothing was listed but what changed in it later: its files had
+   * no copy there, or the copy of the file that had been there. A file whose name went to another one
+   * was offered for deletion while that one stood there. And a file that moved was never told as one,
+   * since nothing said which paths a folder holds. Read whole, as Google Drive and Dropbox are, what a
+   * path holds now is what is compared, and `listKeys` can answer.
    */
   // Not `snapshot`: that name is the file port's own marker for an ARCHIVE
   // (`FileSource.snapshot`), which switches off absence-based detection. The
   // compiler refused the clash; this comment says why the name is not reused.
   private driveRead?: DriveSnapshot;
+  /** Every file path of each folder, as this pass's `listFolders` saw them, by the folder's own. */
+  private filePaths = new Map<string, string[]>();
   /**
-   * The drive's change feed, read once per link this pass. On a later pass
-   * every folder's cursor holds the same link, so the first folder to ask
-   * reads it and every other folder is answered from that one read. Undefined
-   * where Graph refused the link (`sinceTheLink`): asked once, and said once.
+   * The drive's change feed, read once per link this pass. The root asks what
+   * was deleted since its link. Where a pass has no read of the whole drive,
+   * every folder asks, and each cursor holds the same link: the first one reads
+   * it, and the others are answered from that one read. Undefined where Graph
+   * refused the link (`sinceTheLink`): asked once, and said once.
    */
   private changeReads = new Map<string, Promise<DeltaRead | undefined>>();
 
@@ -170,13 +225,20 @@ export class GraphDriveSource implements FileSource {
     const read = await this.readDelta(`${this.scope}/drive/root/delta`, 'Failed to list drive items');
     const built = this.snapshotOf(read);
     this.driveRead = built?.snapshot;
-    return built !== undefined ? built.folders : this.walkFolders();
+    this.filePaths = new Map();
+    if (built === undefined) return this.walkFolders();
+    for (const [path, id] of built.snapshot.folderIdByPath) {
+      const names = (built.snapshot.filesByParent.get(id) ?? []).map(({ name }) => this.normalizePath(`${path}/${name}`));
+      this.filePaths.set(path, names);
+    }
+    return built.folders;
   }
 
   /** The folder-by-folder walk, kept for a drive whose delta named no root. */
   private async walkFolders(): Promise<ReadonlyArray<FileFolder>> {
     const folders: FileFolder[] = [{ path: '' }];
     this.folderPathById = new Map();
+    this.notebooks = new Set();
 
     const walk = async (url: string, prefix: string, depth: number): Promise<void> => {
       // A drive cannot nest this deep; a walk that says otherwise is looping,
@@ -215,13 +277,17 @@ export class GraphDriveSource implements FileSource {
           // the root as an item of its own.
           const parentId = item.parentReference?.id;
           if (parentId !== undefined) this.folderPathById.set(parentId, prefix);
-          if (!item.folder) continue;
+          if (!isFolder(item)) {
+            if (item.package !== undefined) this.notebooks.add(item.id);
+            if (item.name) this.filePaths.set(prefix, [...(this.filePaths.get(prefix) ?? []), this.normalizePath(`${prefix}/${item.name}`)]);
+            continue;
+          }
           const path = `${prefix}/${item.name}`;
           this.folderPathById.set(item.id, path);
           folders.push({
             path,
             name: item.name,
-            quota: item.folder.childCount
+            quota: item.folder?.childCount
               ? {
                   used: 0, // Graph doesn't provide folder quota directly
                   available: undefined,
@@ -254,7 +320,7 @@ export class GraphDriveSource implements FileSource {
 
     const folderById = new Map<string, GraphDriveItem>();
     for (const item of live) {
-      if (item.folder && item.id !== root.id) folderById.set(item.id, item);
+      if (isFolder(item) && item.id !== root.id) folderById.set(item.id, item);
     }
     const pathById = new Map<string, string>([[root.id, '']]);
     // Each chain is climbed once and remembered, so a deep tree costs its
@@ -285,18 +351,30 @@ export class GraphDriveSource implements FileSource {
     }
     folders.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 
+    // The sections of a notebook are part of it, and so are the groups they are in, which are
+    // folders. The notebook has one line for all of them (`OneDriveNoFile`).
+    const notebooks = new Set(live.filter((item) => item.package !== undefined).map((item) => item.id));
+    const inANotebook = (parentId: string | undefined): boolean => {
+      let id = parentId;
+      for (let depth = 0; id !== undefined && depth <= MAX_FOLDER_DEPTH; depth += 1) {
+        if (notebooks.has(id)) return true;
+        id = folderById.get(id)?.parentReference?.id;
+      }
+      return false;
+    };
+
     const filesByParent = new Map<string, GraphDriveItem[]>();
     const unplaced: GraphDriveItem[] = [];
     let files = 0;
     for (const item of live) {
-      if (item.folder || item.root !== undefined) continue;
+      if (isFolder(item) || item.root !== undefined) continue;
       files += 1;
       const parentId = item.parentReference?.id;
       if (item.name && parentId !== undefined && pathById.has(parentId)) {
         const siblings = filesByParent.get(parentId) ?? [];
         siblings.push(item);
         filesByParent.set(parentId, siblings);
-      } else {
+      } else if (!inANotebook(parentId)) {
         unplaced.push(item);
       }
     }
@@ -367,7 +445,7 @@ export class GraphDriveSource implements FileSource {
       '@odata.nextLink'?: string;
     };
     const folders: FileFolder[] = data.value
-      .filter((item) => item.folder !== undefined)
+      .filter(isFolder)
       .map((item) => ({ path: `/${item.name}`, name: item.name }));
     return { folders, truncated: data['@odata.nextLink'] !== undefined };
   }
@@ -466,7 +544,7 @@ export class GraphDriveSource implements FileSource {
     if (parentId !== undefined) {
       const walked = this.folderPathById.get(parentId);
       if (walked !== undefined) return walked === here ? { dir: walked } : 'elsewhere';
-      if (foldersInThisRead.has(parentId)) return 'elsewhere';
+      if (foldersInThisRead.has(parentId) || this.notebooks.has(parentId)) return 'elsewhere';
     }
     const reported = this.reportedDir(item);
     if (reported === undefined) return 'unplaced';
@@ -474,24 +552,21 @@ export class GraphDriveSource implements FileSource {
   }
 
   /**
-   * A folder's OWN files: all of them on a first read, what changed since the
-   * cursor on a later one.
+   * A folder's OWN files.
    *
-   * Three ways to answer, tried in this order:
+   * ALL OF THEM, ON EVERY PASS, from the read of the drive that `listFolders` made (`driveRead`), and
+   * with no request of its own. The cursor says one thing more, what was deleted since (0058 T16),
+   * and the root alone asks for it: its link is of the whole drive, whichever kind it is.
    *
-   *  1. NO CURSOR, and this pass read the drive (`driveRead`): from that read,
-   *     with no request at all.
-   *  2. A cursor on the drive's CHANGE FEED, which is what 1 hands out: the
-   *     feed is read once per link (`changeReads`), and every folder keeps its
-   *     own from the same read.
-   *  3. Anything else is this folder's own delta, as it always was: a cursor
-   *     from before 2026-09-22, which scoped a delta to one folder, or a
-   *     listing made without `listFolders`. When this pass did read the drive,
-   *     its next cursor moves to the drive's feed, so an old cursor is used
-   *     once and then retired.
+   * A drive whose read named no root, and a listing made without `listFolders`, are answered as they
+   * were, with what changed since the cursor:
    *
-   * A link Graph refuses is dropped, and the folder answered as with no cursor:
-   * by 1, or by its own delta from the beginning (`graph-delta.ts`).
+   *  1. A cursor on the drive's CHANGE FEED, which is what the read above hands out: the feed is read
+   *     once per link (`changeReads`), and every folder keeps its own from the same read.
+   *  2. Anything else is this folder's own delta: a cursor from before 2026-09-22, which scoped a
+   *     delta to one folder, or none.
+   *
+   * A link Graph refuses is dropped, and the folder answered as with no cursor (`graph-delta.ts`).
    *
    * Whichever way, a folder keeps only its DIRECT children (`placementOf`):
    * a delta is a whole subtree, and `listFolders` returns every folder.
@@ -555,19 +630,21 @@ export class GraphDriveSource implements FileSource {
     // does one whose link Graph refused (`graph-delta.ts`).
     const whole = async () => fromTheBeginning(await this.listOwnFiles(folder, undefined));
     const resumed = cursor ? this.resumePointOf(cursor) : undefined;
-    if (cursor && !resumed) return whole();
 
-    if (resumed === undefined && this.driveRead !== undefined) {
-      return this.fromSnapshot(folder, here, isRoot, this.driveRead);
+    // THIS PASS HAS READ THE DRIVE, so it knows what every folder holds now. The cursor says one
+    // thing more: what was deleted since, which only the feed can name. Asked once, by the root,
+    // whose link is of the whole drive whichever kind it is.
+    if (this.driveRead !== undefined) {
+      const listed = this.fromSnapshot(folder, here, isRoot, this.driveRead);
+      const changes = isRoot && resumed !== undefined ? await this.changesSince(resumed.deltaLink) : undefined;
+      const removed = (changes?.items ?? []).filter((item) => item.deleted).map((item) => item.id);
+      return removed.length > 0 ? { ...listed, removed } : listed;
     }
 
+    if (cursor && !resumed) return whole();
+
     if (resumed?.scope === 'drive') {
-      let read = this.changeReads.get(resumed.deltaLink);
-      if (read === undefined) {
-        read = sinceTheLink('files', () => this.readDelta(resumed.deltaLink, 'Failed to list drive changes'));
-        this.changeReads.set(resumed.deltaLink, read);
-      }
-      const changes = await read;
+      const changes = await this.changesSince(resumed.deltaLink);
       if (changes === undefined) return whole();
       // Every folder is answered from this same read, so only the root reports
       // what it says was deleted: each removal once, not once per folder.
@@ -592,11 +669,23 @@ export class GraphDriveSource implements FileSource {
       ? await sinceTheLink('files', () => this.readDelta(resumed.deltaLink, 'Failed to list drive changes'))
       : await this.readDelta(baseUrl, 'Failed to list drive changes');
     if (changes === undefined) return whole();
-    const nextCursor =
-      this.driveRead !== undefined
-        ? this.feedCursor(folder, this.driveRead.deltaLink)
-        : { value: this.encodeCursor({ deltaLink: changes.deltaLink, folderPath: folder.path }) };
+    const nextCursor = { value: this.encodeCursor({ deltaLink: changes.deltaLink, folderPath: folder.path }) };
     return this.fromChanges(here, isRoot, changes, true, nextCursor);
+  }
+
+  /** What the drive's feed says since a link, read once for a pass; undefined where Graph refused the link. */
+  private changesSince(deltaLink: string): Promise<DeltaRead | undefined> {
+    const asked = this.changeReads.get(deltaLink) ?? sinceTheLink('files', () => this.readDelta(deltaLink, 'Failed to list drive changes'));
+    this.changeReads.set(deltaLink, asked);
+    return asked;
+  }
+
+  /**
+   * Every file path a folder holds, from the read `listFolders` made (`FileSource.listKeys`): what
+   * tells a file that moved from one that was deleted. No request of its own.
+   */
+  async listKeys(folder: FileFolder): Promise<ReadonlyArray<string>> {
+    return this.filePaths.get(folder.path === '/' ? '' : folder.path) ?? [];
   }
 
   /** A folder's own files, from this pass's read of the whole drive. */
@@ -677,10 +766,12 @@ export class GraphDriveSource implements FileSource {
         removed.push(item.id);
         continue;
       }
-      if (item.folder || item.root !== undefined) {
+      if (isFolder(item) || item.root !== undefined) {
         foldersInThisRead.add(item.id);
         continue;
       }
+      // A notebook has a line of its own, and what is in it has none (0058 T18).
+      if (item.package !== undefined) foldersInThisRead.add(item.id);
       files.push(item);
     }
 
@@ -749,6 +840,7 @@ export class GraphDriveSource implements FileSource {
 
         // Get change detection hash (quickXorHash or cTag)
         const changeHash = item.quickXorHash || item.cTag;
+        const noFile = noFileOf(item);
 
         items.push({
           item: {
@@ -774,6 +866,7 @@ export class GraphDriveSource implements FileSource {
               : {}),
             mimeType: item.file?.mimeType,
             sourceRef: item.id,
+            ...(noFile !== undefined ? { noFile } : {}),
           },
           // Content is NOT fetched here - use fetch() method instead
           content: undefined,
@@ -891,6 +984,8 @@ export class GraphDriveSource implements FileSource {
     if (!itemId) {
       throw new Error(`Item missing sourceRef: ${JSON.stringify(item)}`);
     }
+    const { noFile } = item as GraphDriveFileItem;
+    if (noFile !== undefined) throw new OneDriveNoFile(item.path.slice(item.path.lastIndexOf('/') + 1), noFile);
 
     /**
      * A LARGE FILE ARRIVES AS A BODY, NOT AS BYTES (workplan 0120 T5).

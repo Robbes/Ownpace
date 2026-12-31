@@ -24,7 +24,7 @@ import type {
   RemovalResult,
 } from '@openmig/shared';
 import { dateForTheCopy, fileNaturalKeyHash, containerContentHash, fileContentHash, streamingFileContentHash, isOnTarget, applyTargetFolderPrefix, TargetFolderMissingError, bodyOfBytes, markNeedsDecision, type FileBody, withoutEither } from '@openmig/shared';
-import { aboutOneFolder, davRefusalBody, isAwayStatus, STREAMED_REQUEST_INIT, withFailureCategory } from '@openmig/shared';
+import { aboutOneFolder, aFileHasTheNameOf, aFolderHasTheNameOf, davRefusalBody, isAwayStatus, STREAMED_REQUEST_INIT, withFailureCategory } from '@openmig/shared';
 import { capacityFromDavQuota, DAV_QUOTA_PROPFIND, type DestinationCapacity } from '@openmig/shared';
 import { parseMultiStatus, isCollection, hrefRelativeTo, sizeOf } from './dav-multistatus.ts';
 import { collectionRefused, requestWithDavRetry } from './dav-retry.ts';
@@ -360,18 +360,25 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
       // siblings too, so a folder's neighbours cost nothing more. A parent that
       // could not be listed is asked the old way, one PROPFIND.
       const parent = await this.listingOf(this.parentOf(prefix));
-      const exists = parent ? parent.dirs.has(prefix) : await this.directoryExists(prefix);
-      if (exists) {
+      const stands = parent ? (parent.dirs.has(prefix) ? 'folder' : parent.files.has(prefix) ? 'file' : undefined) : await this.whatStandsAt(prefix);
+      // A FILE HAS THE NAME OF THIS FOLDER (0058 T20). The server says "there is something here
+      // already" (405) for a file as it does for a folder, so this one was taken for made: each file
+      // for it was refused by itself, five passes long, and more than 25 of them ended the pass.
+      if (stands === 'file') throw aFileHasTheNameOf(prefix);
+      if (stands === 'folder') {
         this.rootDirs.add(prefix);
         continue;
       }
       const created = await this.createDirectory(prefix);
+      // "There is something here already": a folder made meanwhile, one of this name in another
+      // spelling, or a file. Only the first two can hold what is to come.
+      if (!created && (await this.whatStandsAt(prefix)) === 'file') throw aFileHasTheNameOf(prefix);
       this.rootDirs.add(prefix);
       parent?.dirs.add(prefix);
       // Made by this writer a moment ago, so it holds nothing: nothing in it
       // needs asking about. Not so when the server said it was already there
       // (405), which is a directory this writer knows nothing about.
-      if (created) this.listings.set(prefix, Promise.resolve({ files: new Map(), dirs: new Set() }));
+      if (created) this.listings.set(prefix, Promise.resolve({ files: new Map(), spelled: new Map(), dirs: new Set() }));
     }
   }
 
@@ -483,12 +490,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     // nothing more: `existingTargetId` awaits the very same promise.
     await this.listingOf(this.parentOf(this.normalizeRelativePath(naturalKey)));
     if (this.rootDirs.has(this.normalizeRelativePath(naturalKey))) {
-      throw new Error(
-        `Cannot write ${naturalKey}: the target already holds a DIRECTORY at that path. ` +
-          'Writing the file would destroy it, and adopting the directory would record an ' +
-          'item that was never copied. Rename the source file and retry, or accept leaving ' +
-          'it behind.',
-      );
+      throw aFolderHasTheNameOf(naturalKey);
     }
 
     // ONE RECORDING, TWO WAYS OF ARRIVING AT IT: the existence check below
@@ -611,13 +613,13 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     if (!listing) {
       listing = (async () => {
         try {
-          const listed: DirectoryListing = { files: new Map(), dirs: new Set() };
+          const listed: DirectoryListing = { files: new Map(), spelled: new Map(), dirs: new Set() };
           for (const child of await this.propfindChildren(key)) {
             if (child.isDirectory) {
               listed.dirs.add(child.path);
               this.rootDirs.add(child.path);
             } else {
-              listed.files.set(child.path, child.path);
+              keepFile(listed, child.path, child.path);
             }
           }
           return listed;
@@ -640,7 +642,22 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
    * taken, the file is in it.
    */
   private async rememberFile(path: string, href: string): Promise<void> {
-    (await this.listings.get(this.parentOf(path)))?.files.set(path, href);
+    const listing = await this.listings.get(this.parentOf(path));
+    if (listing) keepFile(listing, path, href);
+  }
+
+  /**
+   * What stands where a file of this path goes, by the server's own rule (`FileTargetWriter.standsAt`;
+   * 0058 T19). A Nextcloud keeps an accent in one way, so a name in its other spelling is that same file.
+   * Another server may keep the two apart, so where the listing has the other one alone, it is asked.
+   */
+  async standsAt(naturalKey: string): Promise<string | undefined> {
+    const path = this.normalizeRelativePath(naturalKey);
+    const listing = await this.listingOf(this.parentOf(path));
+    const own = listing?.files.get(path);
+    const other = listing?.spelled.get(path.normalize('NFC'));
+    if (own !== undefined || other === undefined) return own;
+    return (await this.findFileByNaturalKey('', naturalKey)) === undefined ? undefined : other;
   }
 
   /** Is this file already on the target? Its directory's listing first, per-item PROPFIND as fallback. */
@@ -688,9 +705,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
       // migrated whose bytes were never written.
       const [item] = parseMultiStatus(response.body as string);
       if (item && isCollection(item.xml)) {
-        throw new Error(
-          `Cannot write ${filePath}: the target already holds a DIRECTORY at that path.`,
-        );
+        throw aFolderHasTheNameOf(filePath);
       }
       return filePath;
     }
@@ -929,7 +944,11 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     return capacityFromDavQuota(response.body, url);
   }
 
-  private async directoryExists(path: string): Promise<boolean> {
+  /**
+   * What stands at a path: a folder, a file, or nothing. An answer that something is there and not
+   * what (a server need not say) reads as a folder: the write into it says so when it is none.
+   */
+  private async whatStandsAt(path: string): Promise<'folder' | 'file' | undefined> {
     try {
       const response = await this.httpClient.request({
         method: 'PROPFIND',
@@ -939,7 +958,9 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
           Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
         },
       });
-      return response.status === 207 || response.status === 200;
+      if (response.status !== 207 && response.status !== 200) return undefined;
+      const [item] = parseMultiStatus(typeof response.body === 'string' ? response.body : '');
+      return item && /resourcetype/i.test(item.xml) && !isCollection(item.xml) ? 'file' : 'folder';
     } catch (err) {
       // "I could not check" returned as "it does not exist", which sends the
       // caller on to create it. Not destructive — MKCOL on an existing
@@ -950,7 +971,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
         `[webdav] could not check whether ${path} exists: ` +
           `${err instanceof Error ? err.message : String(err)}; treating it as absent`,
       );
-      return false;
+      return undefined;
     }
   }
 
@@ -1812,8 +1833,16 @@ function serverWords(body: string): string {
 interface DirectoryListing {
   /** Root-relative file path -> href, for the files directly in the directory. */
   readonly files: Map<string, string>;
+  /** The same for a path with a sign outside ASCII, by its one spelling (`standsAt`). */
+  readonly spelled: Map<string, string>;
   /** Root-relative paths of the collections directly in it. */
   readonly dirs: Set<string>;
+}
+
+/** A file in its directory's listing, by its path and by the one spelling of it. */
+function keepFile(listing: DirectoryListing, path: string, href: string): void {
+  listing.files.set(path, href);
+  if (/[^ -~]/.test(path)) listing.spelled.set(path.normalize('NFC'), href);
 }
 
 export interface HttpClient {

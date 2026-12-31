@@ -290,17 +290,26 @@ function numbered(name: string, n: number | undefined): string {
  * been left, took it for changed by its owner, and nothing was written there again. Whose
  * bytes are in such a copy cannot be told. So it stays as it is and counts for neither, and
  * the oldest file gets a number too: 1, which no other one ever gets.
+ *
+ * `beside` ARE THE NAMES OF THE FOLDERS BESIDE THEM (0042 T13). In a Drive a file and a folder
+ * may have one name, and anywhere else one of the two cannot be. The file gives way, as in
+ * `left`: it is one path, and a folder's name is in the path of all that is in it. A file with a
+ * slash in its name makes a folder too, of what stands before it.
  */
 function numbersOf(
   files: ReadonlyArray<DriveFile>,
   nameOf: (file: DriveFile) => string,
   left: ReadonlySet<string>,
+  beside: Iterable<string>,
 ): Map<string, number | undefined> {
   const byAge = [...files].sort((a, b) => {
     const [x, y] = [a.createdTime ?? '', b.createdTime ?? ''];
     return x === y ? (a.id < b.id ? -1 : 1) : x < y ? -1 : 1;
   });
-  const taken = new Set(byAge.map(nameOf));
+  const names = byAge.map(nameOf);
+  const folders = new Set(beside);
+  for (const name of names) for (let at = name.indexOf('/'); at > 0; at = name.indexOf('/', at + 1)) folders.add(name.slice(0, at));
+  const taken = new Set([...names, ...folders]);
   const next = new Map<string, number>();
   const numbers = new Map<string, number | undefined>();
   for (const file of byAge) {
@@ -314,7 +323,7 @@ function numbersOf(
     };
     const first = !next.has(name);
     if (first) next.set(name, 2);
-    numbers.set(file.id, !first ? number() : left.has(name) ? ([1, 0].find(isFree) ?? number()) : undefined);
+    numbers.set(file.id, !first ? number() : left.has(name) || folders.has(name) ? ([1, 0].find(isFree) ?? number()) : undefined);
   }
   return numbers;
 }
@@ -391,6 +400,8 @@ export class GoogleDriveSource implements FileSource {
   private rootIdResolved?: string;
   /** Which paths hold a copy that is not ours, as the last `listSince` was given it (`numbersOf`). */
   private notOurs?: ListOptions['notOurs'];
+  /** The folders in each folder, by its path, as `listFolders` read them last (`numbersOf`). */
+  private foldersAt: ReadonlyMap<string, ReadonlySet<string>> = new Map();
 
   /**
    * Native files this policy will refuse, by Google editor kind, accumulated as
@@ -497,14 +508,18 @@ export class GoogleDriveSource implements FileSource {
    */
   async listFolders(): Promise<ReadonlyArray<FileFolder>> {
     const out: FileFolder[] = [{ path: '' }];
+    const at = new Map<string, ReadonlySet<string>>();
     const walk = async (folderIds: ReadonlyArray<string>, prefix: string): Promise<void> => {
-      for (const [name, ids] of await this.foldersIn(folderIds)) {
+      const folders = await this.foldersIn(folderIds);
+      at.set(prefix, new Set(folders.keys()));
+      for (const [name, ids] of folders) {
         const path = this.childPath(prefix, name);
         out.push({ path, name });
         await walk(ids, path);
       }
     };
     await walk([this.rootFolderId], '');
+    this.foldersAt = at;
     return out;
   }
 
@@ -1235,7 +1250,9 @@ export class GoogleDriveSource implements FileSource {
     for (const name of new Set(all.map(nameOf).filter((one) => once.size === once.add(one).size))) {
       if (await this.notOurs?.(this.childPath(folderPath, name))) left.add(name);
     }
-    const numbers = numbersOf(all, nameOf, left);
+    // As the walk over the folders read them a moment ago, so no folder costs a second question.
+    const folders = all.length === 0 ? [] : (this.foldersAt.get(folderPath) ?? (await this.foldersIn(folderIds)).keys());
+    const numbers = numbersOf(all, nameOf, left, folders);
     return {
       files: listed.map((file) => ({ file, n: numbers.get(file.id) })),
       left: [...left].map((name) => this.childPath(folderPath, name)),

@@ -44,7 +44,8 @@ function listing(files: ReadonlyArray<Record<string, unknown>>) {
     return {
       ok: true,
       status: 200,
-      json: async () => ({ files }),
+      // There are no folders here, and Drive answers that question with those alone.
+      json: async () => ({ files: decodeURIComponent(url).includes("mimeType='application/vnd.google-apps.folder'") ? [] : files }),
       arrayBuffer: async () => new ArrayBuffer(0),
       text: async () => '',
     };

@@ -290,7 +290,8 @@ written back under the row's lock, one refresh at a time (ADR-0052). Files up to
 simple upload, and up to 2 GiB through the chunked upload, each part encrypted here in Cirrux's
 `CXDRV2` format and streamed, never held whole; a changed file is replaced under `base_ctag`
 through the same parts, and a copy edited in Cirrux since is left alone; folders are found by
-name, case-insensitively; `content_modified_at` is kept; an approved deletion moves the copy to
+name, case-insensitively, and a name whose capitals alone change is still that file (0058 T19);
+`content_modified_at` is kept; an approved deletion moves the copy to
 Cirrux's trash, never a permanent delete; storage is checked before the first upload, and `429`
 is waited out. A file over 2 GiB is refused before it is read, with the reason; Cirrux itself
 stores no file over 2 GB (its Drive page). The owner's live run, 0160 T2b, from a Dropbox folder
@@ -394,7 +395,7 @@ nothing structural (every item has a parent, collaborated folders appear in "All
 kept outside the file tree on an account with legacy Paper (⛔, workplan 0150 T7);
 **Drive** shared-with-me items (root a separate mapping) and genuinely orphaned owned files
 (⏳ reported by the 0058 orphan check, not migrated); **OneDrive** `sharedWithMe` (⛔ not
-enumerated).
+enumerated; a shortcut to such a folder, and a OneNote notebook, are one refused line each, 0058 T18).
 
 Every bin read distinguishes **two kinds of skip** (workplan 0057): an entry whose original
 location is outside the migration's root is not counted — it was never copied, so no target copy
@@ -406,7 +407,8 @@ why an apply button is missing rather than leaving them to guess.
 
 **Names that Drive allows and a path does not** (workplan 0042 T11): of several files of one
 name in one folder the oldest keeps the name and the others get a number, folders of one name are
-copied as one, and a slash in a folder's name becomes a dash. Until 2026-12-31 this page called the
+copied as one, a file beside a folder of its name gets a number (T13), and a slash in a folder's name
+becomes a dash. Until 2026-12-31 this page called the
 first a hard stop. It was not: the files were written over each other, pass after pass.
 
 Not (yet) migrated:

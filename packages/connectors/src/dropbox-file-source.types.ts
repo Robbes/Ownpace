@@ -72,8 +72,13 @@ export interface DropboxEntry {
   readonly '.tag': 'file' | 'folder' | 'deleted';
   readonly id?: string;
   readonly name: string;
-  /** Display-cased path — the one the natural key is derived from. */
+  /**
+   * The path as Dropbox shows it. Of its parts only the last one is sure to have the capitals that the
+   * folder or file has now (0055 T4), so a path is made of names: `DropboxFileSource.namedPaths`.
+   */
   readonly path_display?: string;
+  /** The path as Dropbox compares it, in lower case: which folder an entry is in. */
+  readonly path_lower?: string;
   readonly size?: number;
   readonly server_modified?: string;
   readonly client_modified?: string;

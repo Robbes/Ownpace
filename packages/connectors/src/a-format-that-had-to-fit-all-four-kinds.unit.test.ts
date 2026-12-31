@@ -48,7 +48,9 @@ function drive(files: ReadonlyArray<Record<string, unknown>>) {
   const transport: DriveTransport = async (url) => {
     calls.push(url);
     const byId = files.find((f) => url.includes(`/files/${String(f['id'])}?fields=`));
-    const body = url.includes('/files?q=') ? { files } : (byId ?? {});
+    // There are no folders here, and Drive answers that question with those alone.
+    const forFolders = decodeURIComponent(url).includes("mimeType='application/vnd.google-apps.folder'");
+    const body = url.includes('/files?q=') ? { files: forFolders ? [] : files } : (byId ?? {});
     return {
       ok: true,
       status: 200,
