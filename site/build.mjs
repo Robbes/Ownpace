@@ -530,7 +530,9 @@ nav.menu .leaving-list a { display: flex; align-items: center; gap: 0.6rem; padd
 }
 .tile.t28 { width: 28px; height: 28px; border-radius: 6.16px; font-size: 12.6px; }
 .tile.t48 { width: 48px; height: 48px; border-radius: 10.56px; font-size: 21.6px; }
-@media (max-width: 48rem) {
+/* The row with *About Ownpace* in it needs 812 to 844 pixels, by how a browser draws
+   the letters, so it folds below 56rem. */
+@media (max-width: 56rem) {
   header.site .wrap { height: 3.5rem; gap: 0.75rem; }
   nav.site { display: none; }
   header.site a.lang { margin-left: auto; }
@@ -767,16 +769,18 @@ const PAGE_KEYS = ['home', 'how', 'pricing', 'about', 'privacy', 'terms', 'acces
 
 /**
  * The pages the header lists, before *Sign in* and the language switch
- * (workplan 0152 T2): *Home · How it works · Pricing · Sign in*. Privacy,
- * Terms and the accessibility statement are linked from the footer. They stay
- * in `PAGE_KEYS`, so the language switch and hreflang still reach them. So does
- * the page of known limitations (0144 T2), which the home page's card *It cannot
- * move everything perfectly* links. The estimate went on 2026-12-06 (the owner);
- * nginx answers its old addresses with a 301 to the pricing page. *About
- * Ownpace* is linked from every footer and from the home page (the owner,
- * 2026-12-30).
+ * (workplan 0152 T2): *Home · How it works · Pricing · Leaving… · About
+ * Ownpace · Sign in*. Privacy, Terms and the accessibility statement are linked
+ * from the footer. They stay in `PAGE_KEYS`, so the language switch and hreflang
+ * still reach them. So does the page of known limitations (0144 T2), which the
+ * home page's card *It cannot move everything perfectly* links. The estimate
+ * went on 2026-12-06 (the owner); nginx answers its old addresses with a 301 to
+ * the pricing page. *About Ownpace* stood in every footer and on the home page
+ * alone for a day, and the owner looked for it and did not see it (2026-12-31).
  */
 const NAV_KEYS = ['home', 'how', 'pricing'];
+/** And the one after the *Leaving…* pages, right before *Sign in* (the owner, 2026-12-31). */
+const NAV_LAST_KEYS = ['about'];
 
 /**
  * The *Leaving…* pages (workplan 0152 T5), one per provider a person leaves,
@@ -937,13 +941,18 @@ function searchLinks(locale, key) {
 function layout({ title, description, body, locale, key, draft, alpha, addressed = true, data = null }) {
   const c = COPY[locale];
   const leaving = LEAVING.map((p) => leavingLink(locale, p, 20, `leaving-${p.id}` === key)).join('');
+  const entries = (keys) =>
+    keys
+      .map((k) => {
+        const href = urlFor(locale, k);
+        const current = k === key ? ' aria-current="page"' : '';
+        return `<a href="${href}"${current}>${c.nav[k]}</a>`;
+      })
+      .join('');
   const nav =
-    NAV_KEYS.map((k) => {
-      const href = urlFor(locale, k);
-      const current = k === key ? ' aria-current="page"' : '';
-      return `<a href="${href}"${current}>${c.nav[k]}</a>`;
-    }).join('') +
+    entries(NAV_KEYS) +
     `<details class="leaving"><summary>${c.leaving.menu}</summary><div class="leaving-list">${leaving}</div></details>` +
+    entries(NAV_LAST_KEYS) +
     // In the page's language: the app's sign-in reads ?locale=, so a Dutch
     // reader whose browser is set to English still signs in in Dutch.
     `<a href="${esc(`${SIGN_IN_URL}?locale=${locale}`)}">${c.nav.signIn}</a>`;

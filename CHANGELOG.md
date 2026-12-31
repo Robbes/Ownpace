@@ -22,6 +22,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   503 when that could not be asked, which on a stack with no way out is always. A scan that had saved a VAT
   number by chance was then red, on a pull request that had nothing to do with it. That one status of that
   one operation is no finding any more. A 500 there still is. Nothing a release ships changes.
+- **About Ownpace stands in the menu of the site** (0152 T2), right before *Sign in*. It could only be found at the
+  very bottom of a page.
 
 ## [0.2.0-alpha.57] - 2026-12-31
 
