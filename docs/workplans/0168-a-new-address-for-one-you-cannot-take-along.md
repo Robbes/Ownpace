@@ -2,7 +2,13 @@
 
 > **In one line:** A declared table of address changes (old to new), shared by every migration of one family or team, applied to contacts' `EMAIL`, calendar `ORGANIZER`/`ATTENDEE` and share grantees, never to mail bytes or free text. The plan covers its step in *Start a migration* and the proposed ADR-0055.
 
-## Status — 2026-12-27 (update this block at the end of every session)
+## Status — 2026-12-31 (update this block at the end of every session)
+
+**2026-12-31: a change that can no longer be written is a failure no more.** A rewrite can fail once, for an
+address or for any other change, and then its copy is deleted in the new account, or the item in the old one.
+The row stayed `failed`, so its owner was asked about a failure that nobody can mend, and what they had deleted
+in the old account was not told. The failure goes off the row now, and the removal is told like any other
+(`a-failed-rewrite-is-retried-as-a-rewrite.unit.test.ts`).
 
 **2026-12-27: somebody going back to an address they left is told what stands and the way out.**
 The point left open on 2026-12-26 (the entry below, *Not moved*). The table holds *A becomes B*,

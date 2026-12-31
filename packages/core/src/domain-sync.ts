@@ -1365,7 +1365,8 @@ export interface DomainSyncResult {
    * (`UpsertResult.goneFromTarget`; workplan 0168 B2). Not re-created, by
    * arch §11.1 ("Target-side deletions are deliberately not repaired"), and
    * never a failure that a retry would create again: verification reports
-   * the copy missing on the target, and the row is left as it was.
+   * the copy missing on the target, and the row is left as it was. One whose
+   * rewrite had failed before says so no more: nobody can mend that.
    */
   readonly goneFromTarget?: number;
   /**
@@ -3707,8 +3708,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           // Not re-created, by arch §11.1 ("Target-side deletions are
           // deliberately not repaired"), and not a failure either, whose
           // retry would take the create path and make it again. The row is
-          // left exactly as it was; verification reports the copy missing.
+          // left as it was, but for a rewrite that failed before; verification
+          // reports the copy missing.
           goneFromTarget += 1;
+          await timed(phases, 'ledgerWriteMs', () => noLongerFailed(ledger, rewriteOf));
           log.warn(
             `[sync] ${domain}: item ${naturalKeyHash.slice(0, 12)} was to be rewritten, but its copy is ` +
               'no longer on the target: somebody deleted it there. Not re-created; it counts as missing ' +
@@ -4990,10 +4993,19 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
  * (`resolveDiscardedItems`).
  */
 export function aRemovalCanBeReported(row: LedgerRecord | undefined, removed?: string): row is LedgerRecord {
-  if (row === undefined) return false;
-  if (!isOnTarget(row.status)) return false;
+  // A copy that a change could not be written to the last time is a copy all the same.
+  if (row === undefined || !hasACopy(row)) return false;
   // One that moved is gone when it is gone from where it went, by its handle there (0092 T15).
   return !isAlsoElsewhere(row) || (removed !== undefined && row.movedRef === removed);
+}
+
+/**
+ * WHAT FAILED ON THIS ROW WAS A CHANGE TO ITS COPY, AND THERE IS NOTHING LEFT TO WRITE IT TO, OR FOR
+ * (0168 B2, 2026-12-31): the copy was deleted in the new account, or the item in the old one. So its
+ * owner is not asked any more what to do about a failure that nobody can mend.
+ */
+async function noLongerFailed(ledger: Ledger, row: LedgerRecord): Promise<void> {
+  if (row.status === 'failed') await ledger.recordUpdate({ ...row, status: 'updated' });
 }
 
 /** Whether any of a collection's reported removals passes `aRemovalCanBeReported`, asked until one does. */
@@ -5093,6 +5105,7 @@ async function resolveReportedRemovals(args: {
     done.add(row.naturalKeyHash);
     // It moved, and is gone from there: what is asked about it is no longer where it went.
     if (isAlsoElsewhere(row)) await ledger.clearMove(tenantId, mappingId, domain, row.naturalKeyHash);
+    await noLongerFailed(ledger, row);
 
     // Written down before anything is returned. The pass result is read by
     // whoever happens to be watching; the ledger is what an owner can still act
@@ -5207,6 +5220,7 @@ async function resolveDiscardedItems(args: {
       if (copy.collection !== undefined && leftOutCollection?.(copy.collection)) continue;
       if (await copyIsAnothersToo(ledger, copy)) continue;
 
+      await noLongerFailed(ledger, copy);
       const recorded = await ledger.recordTrashedDeletion(tenantId, mappingId, domain, copy.naturalKeyHash);
       if (!recorded) continue;
       if (copy.deletionAcknowledgedAt !== undefined) continue;

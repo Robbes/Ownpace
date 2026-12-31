@@ -38,19 +38,19 @@ function card(uid: string, fn: string): string {
   return `BEGIN:VCARD\r\nVERSION:3.0\r\nFN:${fn}\r\nEMAIL;TYPE=INTERNET:${uid}@example.org\r\nUID:${uid}\r\nEND:VCARD\r\n`;
 }
 
-/** One card, whose name and version the test moves. */
-function source(state: { fn: string; v: number }): ContactSource {
+/** One card, whose name and version the test moves. Thrown away, the book says so (`removed`). */
+function source(state: { fn: string; v: number; gone?: true }): ContactSource {
   return {
     listFolders: async () => [{ path: '/book/', name: 'Contacts' }],
     listSince: async () => ({
-      items: [
+      items: state.gone ? [] : [
         {
           item: { uid: 'c-ben', type: 'individual', name: state.fn, etag: `"ben-${state.v}"`, sourcePath: '/book/c-ben.vcf' } as unknown as Contact,
           vcard: card('c-ben', state.fn),
         },
       ],
       nextCursor: { value: String(state.v) },
-      removed: [],
+      removed: state.gone ? ['/book/c-ben.vcf'] : [],
     }),
   } as unknown as ContactSource;
 }
@@ -103,7 +103,7 @@ function harness() {
       ledger,
     });
   const ben = async () => (await ledger.find(TENANT, MAPPING, 'contact', contactNaturalKeyHash('c-ben')))!;
-  return { t, state, pass, ben };
+  return { t, state, pass, ben, ledger };
 }
 
 describe('a failed rewrite of a source change', () => {
@@ -127,18 +127,36 @@ describe('a failed rewrite of a source change', () => {
   });
 
   it('is retried as that rewrite when the copy was deleted meanwhile, so it is never made again', async () => {
-    const { t, state, pass } = harness();
+    const { t, state, pass, ledger } = harness();
     await pass();
     state.fn = 'Ben Changed';
     state.v = 2;
     t.failNextOverwrite = true;
     await pass();
+    expect(await ledger.listFailures(TENANT, MAPPING)).toHaveLength(1);
     t.bodies.delete('c-ben');
     const retried = await pass();
     expect(retried.goneFromTarget).toBe(1);
     expect(retried.created).toBe(0);
     expect(t.creates).toBe(1);
     expect(t.bodies.has('c-ben')).toBe(false);
+    // Its owner took it away, so there is nothing to decide about a change that could not be written.
+    expect(await ledger.listFailures(TENANT, MAPPING)).toEqual([]);
+  });
+
+  it('is a failure no more once the card is thrown away in the old account: its copy is offered, as any is', async () => {
+    const { t, state, pass, ben, ledger } = harness();
+    await pass();
+    state.fn = 'Ben Changed';
+    state.v = 2;
+    t.failNextOverwrite = true;
+    await pass();
+    Object.assign(state, { gone: true, v: 3 });
+    expect((await pass()).deletions).toMatchObject([{ evidence: 'reported', confirmed: true }]);
+    expect(await ledger.listDeletions(TENANT, MAPPING, 'contact')).toHaveLength(1);
+    expect(await ledger.listFailures(TENANT, MAPPING)).toEqual([]);
+    expect((await ben()).status).toBe('updated');
+    expect(t.bodies.get('c-ben'), 'and nothing is removed by itself').toContain('FN:Ben\r\n');
   });
 
   it('past the cutover, waits as a source change does and writes nothing', async () => {
