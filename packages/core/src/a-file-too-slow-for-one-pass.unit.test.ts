@@ -105,7 +105,7 @@ function world() {
           await new Promise((resolve) => setTimeout(resolve, MINUTE));
         }
         atOnce -= 1;
-        if (file.refused) throw new Error('507 Insufficient Storage');
+        if (file.refused) throw new Error('403 Forbidden');
         return { targetId: `${parentId}:${raw.item.path}`, created: true };
       },
       findFileByNaturalKey: async () => undefined,
@@ -215,7 +215,7 @@ describe('what does not count', () => {
     expect(await w.pass([{ ...WEDDING, minutes: 45, refused: true }])).toMatchObject({ failed: 1, needsDecision: 0 });
     for (let n = 1; n <= 3; n++) expect(await w.pass([WEDDING])).toBe('gone');
     expect(w.begun).toHaveLength(6);
-    expect((await w.failures())[0]).toMatchObject({ lastError: '507 Insufficient Storage', needsDecision: false });
+    expect((await w.failures())[0]).toMatchObject({ lastError: '403 Forbidden', needsDecision: false });
   });
 
   it("a pass it began in after the mail's half, however long it went on: it is copied once the mail is done", async () => {

@@ -41,7 +41,7 @@ import {
   copyingThe,
   textToKeep,
 } from '@openmig/core';
-import { createLedgerVerificationReader, readPathPhases } from '@openmig/ledger';
+import { createLedgerVerificationReader, letInWhatWaitedForRoom, readPathPhases } from '@openmig/ledger';
 import {
   naturalKeyHash,
   calendarNaturalKeyHash,
@@ -956,6 +956,22 @@ export async function runAllDomains(
 
       if (haltPause) outcome = { ...outcome, haltedBecause: haltPause.reason };
       results.push(outcome);
+      // ROOM AGAIN IN AN ACCOUNT THAT WAS FULL (2026-12-30; workplan 0110), as
+      // the managed pass asks it: before the row forgets that the pass before
+      // found no room.
+      const letIn = await letInWhatWaitedForRoom(
+        ledger.ledgerDb,
+        tenantId,
+        mappingId,
+        domain,
+        outcome.created + (outcome.updated ?? 0),
+      );
+      if (letIn > 0) {
+        log.info(
+          `[Worker] ${domain}: there is room in the new account again, so ${letIn} item(s) that did not fit ` +
+            'there before are tried again on the next pass.',
+        );
+      }
       if (haltPause) {
         // Stopped because it was told to, not finished, and not paused in the
         // status row's sense either: that reason is a ceiling or a hold the
