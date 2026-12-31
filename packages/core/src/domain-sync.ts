@@ -27,7 +27,7 @@ import {
   DELETION_CONFIRMATIONS,
   isAlsoElsewhere,
   isOnTarget,
-  OLD_MOVES_ASKED_KEY,
+  oldMovesAskedKey,
   placeKeyHash,
   type CursorStore,
   type UpsertResult,
@@ -4717,11 +4717,12 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // their beginning, sees which mails lie in both, and makes their copies. Here, after the removals
   // were resolved: a folder read from its beginning no longer names what left it.
   if (placesOf && keepsHandles && cursors?.forget && reachedEveryCollection) {
-    if ((await cursors.get(tenantId, mappingId, OLD_MOVES_ASKED_KEY)) === undefined) {
+    const asked = oldMovesAskedKey(domain);
+    if ((await cursors.get(tenantId, mappingId, asked)) === undefined) {
       const told = await timed(phases, 'ledgerReadMs', async () => (await ledger.openMoves?.(tenantId, mappingId, domain, true)) ?? []);
       const open = told.filter((move) => !move.decided || drafts?.(move.from));
       for (const collection of new Set(open.flatMap(({ from, to }) => [from, to]))) await listInFullNext(collection);
-      await cursors.set(tenantId, mappingId, OLD_MOVES_ASKED_KEY, { value: 'asked' });
+      await cursors.set(tenantId, mappingId, asked, { value: 'asked' });
     }
   }
 

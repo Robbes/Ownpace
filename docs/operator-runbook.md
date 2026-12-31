@@ -3495,7 +3495,7 @@ An **appointment** in two calendars has a copy in each, by the same rule. And on
 that moved to another calendar goes on being followed: its copy stays in the
 calendar it was copied to, and a change made after the move is written there. When
 it is then deleted in the old account, it goes from this page to *Deleted on the
-old system*.
+old system*. A **task** goes by the same rules, from one list to another.
 
 ## Finishing a migration — cutover and cleanup
 
