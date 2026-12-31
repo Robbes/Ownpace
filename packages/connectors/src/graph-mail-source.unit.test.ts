@@ -318,7 +318,7 @@ describe('listSince', () => {
     expect(items[1]!.keywords).toEqual(['$draft']);
     // `isRead: false` is read state known: unread, and lands unread (0171 §5.3).
     expect(items[1]!.readStateUnknown).toBeUndefined();
-    expect(nextCursor.value).toBe(`graph-mail-delta:${BASE}/delta-token-1`);
+    expect(nextCursor.value).toBe(`graph-mail-delta@folder:id-inbox|${BASE}/delta-token-1`);
     expect(unlisted).toBeUndefined();
   });
 
@@ -419,7 +419,7 @@ describe('listSince', () => {
 
       expect(firstListings(seen)).toEqual([`${whole}?${PLAIN}`]);
       expect(items.map((item) => 'subject' in item)).toEqual([false]);
-      expect(nextCursor.value).toBe(`graph-mail-delta:${BASE}/delta-plain`);
+      expect(nextCursor.value).toBe(`graph-mail-delta@folder:id-inbox|${BASE}/delta-plain`);
     });
 
     it('asked for titles, asks Graph for each subject and carries one on every item, empty where a message has none', async () => {
@@ -441,7 +441,7 @@ describe('listSince', () => {
       expect(firstListings(seen)).toEqual([`${whole}?${PLAIN},subject`]);
       expect(items.map((item) => item.subject)).toEqual(['Re: [Ownpace-test] test mail', '', '']);
       // The cursor says its link was made with subjects: Graph keeps a listing's fields in its link.
-      expect(nextCursor.value).toBe(`graph-mail-delta+subject:${BASE}/delta-titled`);
+      expect(nextCursor.value).toBe(`graph-mail-delta+subject@folder:id-inbox|${BASE}/delta-titled`);
     });
 
     it('goes on from a link that was made with subjects, and the cursor it ends on says so too', async () => {
@@ -480,13 +480,13 @@ describe('listSince', () => {
       expect(seen).not.toContain(`${BASE}/delta-plain`);
       expect(firstListings(seen)).toEqual([`${whole}?${PLAIN},subject`]);
       expect(first.items.map((item) => item.subject)).toEqual(['[Ownpace-test] there all along']);
-      expect(first.nextCursor.value).toBe(`graph-mail-delta+subject:${BASE}/delta-titled`);
+      expect(first.nextCursor.value).toBe(`graph-mail-delta+subject@folder:id-inbox|${BASE}/delta-titled`);
 
       // Once: the next listing goes on from the link that reading ended on.
       const second = await s.listSince(inboxFolder, first.nextCursor, { titles: true });
       expect(firstListings(seen)).toHaveLength(1);
       expect(second.items).toEqual([]);
-      expect(second.nextCursor.value).toBe(`graph-mail-delta+subject:${BASE}/delta-titled-2`);
+      expect(second.nextCursor.value).toBe(`graph-mail-delta+subject@folder:id-inbox|${BASE}/delta-titled-2`);
     });
 
     it('claims nothing for a folder that reading finds empty, as any reading from the beginning for a pass that held a cursor', async () => {
