@@ -185,7 +185,7 @@ const Row: React.FC<{
   // Where the focus goes after a press: into the form it opened, or back to
   // *Change* once the form closes or the pressed button has gone (N10).
   const [focusTo, setFocusTo] = React.useState<'input' | 'change' | null>(null);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (focusTo === null) return;
     (focusTo === 'input' ? inputRef : changeRef).current?.focus();
     setFocusTo(null);

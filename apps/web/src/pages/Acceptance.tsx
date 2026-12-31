@@ -29,7 +29,7 @@
  * is said in the reader's language (`acceptanceFailure`).
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { useTabTitle } from '../components/tab-title.tsx';
 import { FileText, Check } from 'lucide-react';
 import { useLocale } from '../i18n/index.tsx';
@@ -81,7 +81,7 @@ const Acceptance: React.FC<{
 
   // The page this person was going to is replaced by this one, so focus moves
   // to its heading and a screen reader announces where they are.
-  useEffect(() => {
+  useLayoutEffect(() => {
     heading.current?.focus();
   }, []);
 

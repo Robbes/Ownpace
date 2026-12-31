@@ -14,6 +14,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   line feed on its own in it, or a zero byte, and a Dovecot stores those as a whole line end and as 0x80, whoever
   puts the letter there. The check compares the bytes, and one such letter in a sample of ten held up a finish.
   It says now that it could not measure such a letter, and every other one is compared as before.
+- **The keyboard goes along in the same step as the page** (0189 T17). Where you press a button and its answer or
+  its question takes its place, the keyboard focus goes there. In 24 places it followed one step later. For a moment
+  it was nowhere, which a screen reader could say aloud. Nothing looks different.
 
 ## [0.2.0-alpha.57] - 2026-12-31
 
