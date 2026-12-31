@@ -18,24 +18,31 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A task you moved to another list is still followed** (0092 T18). Its copy stays in the list it was copied to,
   and what you change after the move is written there: ticked off in the old account, it is ticked off in the new
   one too. Until now it stood open there, under its old name. One that is in two lists arrives in both.
-- **Fixed: an event in two calendars did not get its second copy** in a migration that ran before alpha.58 and
-  copies Outlook mail as well (0092 T13). What earlier versions told as a move is looked at again once, and the
-  mail took the calendars' turn. The missing copies come by themselves.
-- **Fixed: something you deleted stayed on the list of what failed** (0168). When a change could not be written to
-  the new account, and you then deleted that copy, or the item in the old account, there was nothing left to write.
-  It stayed among what failed all the same, and a deletion in the old account was not told. Now it leaves the
-  list, and what you deleted in the old account is offered for removal like anything else.
+- **An event in two calendars gets its second copy in a migration that ran before, too** (0092 T13). What earlier
+  versions told as a move is looked at again, once. With Outlook mail in the same migration, alpha.58 passed over
+  its calendars. The copies that stayed away come by themselves.
+- **What you deleted no longer stays on the list of what failed** (0168). When a change could not be written to the
+  new account, and you then deleted that copy, or the item in the old account, there was nothing left to write. It
+  stayed among what failed all the same, and a deletion in the old account was not told. Now it leaves the list,
+  and what you deleted in the old account is offered for removal like anything else.
 - **A folder in Outlook that gets the name another one had is copied** (0092 T20). Rename *Projects* to *Projects 2025*
   and make a new *Projects*: the mail in the new folder did not arrive, because Microsoft was asked what had changed in
   the old one. Now each folder is followed as itself. What stayed away comes by itself.
 - **A file you move in OneDrive is told as moved** (0058 T16). It stands at its new place, and is listed under *Moved in
   the old account*, where you can remove the old copy. Until now nothing was said about it. And when a folder takes the
   name of one that you deleted, all its files arrive.
+- **A test that failed once now says why, should it do so again** (0132). After Ctrl-C the daily duties of the
+  server's own checks stop within a moment. On 31 December one test saw them still running after fifteen seconds,
+  and could not say what they waited for. It lists what still runs now.
+- **An invoice address with an invisible character in it is refused with a clear message** (0111). A copied address
+  can bring along a character that nobody sees. For one of them the app answered with a fault of ours, and the
+  others were stored, with no mailbox behind them. Now it says that it must be an e-mail address.
 - **Two calendars of one name stay two** (0092 T21). So do calendars whose names are in another script, or only an
   emoji: until now all of those became one calendar in the new account. The same goes for lists of tasks and address
   books. A calendar you rename halfway goes on where its appointments already are, instead of in a second one.
 - **A list of tasks with the name of a calendar arrives** (0092 T21). At a Nextcloud it went into that calendar, which
-  takes no tasks, and every task failed. Now it has a list of its own, and what failed comes by itself.
+  takes no tasks, and every task failed. Now it has a list of its own. A task that was tried five times by then waits
+  under what failed, for your *Try again*.
 - **A new file with the name of one that moved away is followed too** (0058 T17). It was copied, but when you moved or
   deleted it later, you were not told. It happened where the old copy of the first file had been removed.
 
