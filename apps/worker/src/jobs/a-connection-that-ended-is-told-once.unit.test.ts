@@ -13,7 +13,8 @@
  * (`sayItNeedsYou`), over rows of the shape `run-delta-sync.ts` writes:
  *
  *  - at once for a sign-in that ended, at the third pass for the other causes
- *    only a person can end, never for one that clears by itself;
+ *    only a person can end, never for one that clears by itself, and of a
+ *    server that is away once it has been so for a day (2026-12-30);
  *  - once for each time it starts failing: not again by the next pass, by the
  *    runner's quick second try, or by another data type of the same dead
  *    connection, and again when it ends a second time;
@@ -409,12 +410,57 @@ describe('the other causes only a person can end', () => {
   });
 
   it('is never one that clears by itself, however long it lasts', async () => {
-    for (const cause of ['rate_limited', 'quota_exceeded', 'network', 'fault_on_our_side'] as const) {
+    for (const cause of ['rate_limited', 'quota_exceeded', 'fault_on_our_side'] as const) {
       for (const n of [1, 2, 3, 4]) {
+        minutes += 24 * 60;
         expect(await failingPass(ANNA_GMAIL, `${cause}-${n}`, [], { email: [cause, 'source'] })).toBe('nothing_new');
       }
     }
     expect(sent).toEqual([]);
+  });
+});
+
+describe('an account’s server that is away', () => {
+  const AWAY: Failed = { calendar: ['network', 'target'] };
+
+  it('is told once it has been away for a day, in the words of a migration that keeps failing, and by no pass after it', async () => {
+    await pass(ANNA_GMAIL, 'job-0', ['email', 'calendar']);
+    // A pass every fifteen minutes: the ninety-seventh is a day after the first.
+    for (let n = 1; n <= 96; n += 1) expect(await failingPass(ANNA_GMAIL, `job-${n}`, ['email'], AWAY), `pass ${n}`).toBe('nothing_new');
+    expect(await failingPass(ANNA_GMAIL, 'job-97', ['email'], AWAY)).toBe('sent');
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.message.subject).toBe("Ownpace — Anna Jansen's migration keeps failing");
+    expect(sent[0]!.message.body).toContain('This migration keeps failing on: calendar.\nIt goes wrong at the new account: Nextcloud.');
+    expect(sent[0]!.message.body).toContain(`${WEB}/mappings/${ANNA_GMAIL}`);
+    for (const n of [98, 99, 300]) expect(await failingPass(ANNA_GMAIL, `job-${n}`, ['email'], AWAY)).toBe('nothing_new');
+    expect(sent).toHaveLength(1);
+  });
+
+  it('is not told of a migration that looks once a day before the third pass meets it, however often each was tried', async () => {
+    const daily = async (n: number) => {
+      minutes += 24 * 60;
+      const said = [];
+      for (let attempt = 1; attempt <= 3; attempt += 1) said.push(await failingPass(ANNA_GMAIL, `job-${n}`, ['email'], AWAY));
+      return said;
+    };
+    expect([await daily(1), await daily(2)].flat()).toEqual(Array(6).fill('nothing_new'));
+    expect(await daily(3)).toEqual(['sent', 'nothing_new', 'nothing_new']);
+  });
+
+  it('starts again at nothing once the data type got through: two nights of work on it are no day', async () => {
+    for (const night of ['one', 'two']) {
+      for (let n = 1; n <= 50; n += 1) expect(await failingPass(ANNA_GMAIL, `${night}-${n}`, ['email'], AWAY)).toBe('nothing_new');
+      await pass(ANNA_GMAIL, `morning-${night}`, ['email', 'calendar']);
+    }
+    expect(sent).toEqual([]);
+  });
+
+  it('and when it refuses something once it is back, the third pass that meets that says so', async () => {
+    for (const n of [1, 2, 3, 4]) await failingPass(ANNA_GMAIL, `away-${n}`, ['email'], AWAY);
+    const refused: Failed = { calendar: ['target_refused', 'target'] };
+    expect(await failingPass(ANNA_GMAIL, 'back-1', ['email'], refused)).toBe('nothing_new');
+    expect(await failingPass(ANNA_GMAIL, 'back-2', ['email'], refused)).toBe('nothing_new');
+    expect(await failingPass(ANNA_GMAIL, 'back-3', ['email'], refused)).toBe('sent');
   });
 });
 
@@ -537,7 +583,7 @@ describe('a migration nobody has to act on', () => {
 });
 
 describe('the streaks, read from the rows alone', () => {
-  const row = (over: Partial<PassRow>): PassRow => ({ pass: 'job', gotThrough: [], failed: {}, notTold: false, ...over });
+  const row = (over: Partial<PassRow>): PassRow => ({ pass: 'job', at: new Date('2026-12-30T00:00:00Z'), gotThrough: [], failed: {}, notTold: false, ...over });
 
   it('is nothing for a pass in which nothing failed, and for no pass at all', () => {
     expect(whatIsNewlyStopped([])).toEqual([]);

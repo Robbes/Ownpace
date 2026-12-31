@@ -89,10 +89,10 @@ describe("the managed worker's task", () => {
   it('marks the data type failed with the same reference', () => {
     const worker = readFileSync(join(HERE, '../../..', 'apps/worker/src/jobs/run-delta-sync.ts'), 'utf8');
     // The reference after the side, and then only the category of what threw
-    // it (workplan 0160, 0182 T10), which `failure-side-recorded.unit.test.ts`
-    // pins.
+    // it (workplan 0160, 0182 T10, 0030 T2), which
+    // `failure-side-recorded.unit.test.ts` pins.
     expect(worker).toMatch(
-      /markFailed\([\s\S]{0,200}?failureSideOf\(error\),\s*failed\.reference,\s*(?:categoryOfWhatThrew\(error\),\s*)?\)/,
+      /markFailed\([\s\S]{0,200}?failureSideOf\(error\),\s*failed\.reference,\s*(?:categoryOfAnAccountsFailure\(error\),\s*)?\)/,
     );
   });
 });

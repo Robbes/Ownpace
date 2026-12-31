@@ -12,8 +12,10 @@
  * (`run-delta-sync.ts`):
  *
  * 1. **For which causes.** The ones only a person can end (`onlyAPersonEnds`):
- *    the same the back-off slows a migration for. A rate limit, a spent day, a
- *    network that did not reach and a fault of ours send nothing.
+ *    the same the back-off slows a migration for. A rate limit, a spent day and
+ *    a fault of ours send nothing. Nor does an account's server that is away,
+ *    until it has been away for a day (2026-12-30): a night's work on it ends by
+ *    itself, and one that was closed or moved does not.
  * 2. **When.** At once for a sign-in that ended (`auth_expired`): nothing but a
  *    person brings it back. At the third pass that fails for the other causes,
  *    the appliance's threshold, since one bad pass is usually a blip.
@@ -100,6 +102,8 @@ export interface WhyItFailed {
 export interface PassRow {
   /** The pass it is of: the runner's id for the job, one for all its quick retries, or the row's own. */
   readonly pass: string;
+  /** When it began. */
+  readonly at: Date;
   /** The data types that got through. */
   readonly gotThrough: readonly string[];
   /** The data types that failed, and why. */
@@ -118,11 +122,16 @@ export interface NewlyStopped {
 /** How many passes in a streak make another cause worth a mail: the appliance's (`createFailureStreakGate`). */
 const THIRD_PASS = 3;
 
+/** How long an account's server may be away before that is told. */
+const A_DAY_MS = 24 * 60 * 60 * 1000;
+
 /**
  * How many of a migration's newest rows are read. A streak may have started
  * before them, and that changes nothing: read from any row of it on, a streak
  * that goes on reaches its moment again within the first rows read, so the
- * newest row is never taken for the first to say it.
+ * newest row is never taken for the first to say it. A day of a server that is
+ * away is at most 288 of them: a pass every fifteen minutes, the shortest pace
+ * there is, with its two quick retries.
  */
 const NEWEST_ROWS = 500;
 
@@ -142,8 +151,9 @@ const same = (a: Cause, b: Cause): boolean =>
  * sign-in ended.
  *
  * It says a cause once: a sign-in that ended by its first row, another cause by
- * the first row of the third pass that failed on one. The runner's quick
- * retries are rows of the same pass and count as one.
+ * the first row of the third pass that failed on one, and a server that is away
+ * by the first row of such a third pass that is a day after the first. The
+ * runner's quick retries are rows of the same pass and count as one.
  *
  * And one dead account is one mail. It takes the data types down one after the
  * other, over two passes when it dies halfway through the first. So a data type
@@ -151,20 +161,27 @@ const same = (a: Cause, b: Cause): boolean =>
  * same cause and has not got through since.
  */
 export function whatIsNewlyStopped(rows: readonly PassRow[]): NewlyStopped[] {
-  /** By data type, since it last got through: what was told, and the passes that failed on another cause. */
+  /** By data type, since it last got through: what was told, the passes that failed on another cause, and those that found a server away. */
   const told = new Map<string, Cause[]>();
   const failing = new Map<string, Set<string>>();
+  const away = new Map<string, { readonly since: Date; readonly passes: Set<string> }>();
   let said: Array<Cause & { readonly domain: string }> = [];
   for (const row of rows) {
     for (const domain of row.gotThrough) {
       told.delete(domain);
       failing.delete(domain);
+      away.delete(domain);
     }
     const reached: Array<Cause & { readonly domain: string }> = [];
     for (const [domain, { category, side }] of Object.entries(row.failed)) {
-      if (!onlyAPersonEnds(category)) continue;
+      const isAway = category === 'network';
+      if (!isAway && !onlyAPersonEnds(category)) continue;
       const cause: Cause = { why: category === 'auth_expired' ? 'expired' : 'failing', ...(side ? { side } : {}) };
-      if (cause.why === 'failing') {
+      if (isAway) {
+        const { since, passes } = away.get(domain) ?? { since: row.at, passes: new Set<string>() };
+        away.set(domain, { since, passes: passes.add(row.pass) });
+        if (passes.size < THIRD_PASS || row.at.getTime() - since.getTime() < A_DAY_MS) continue;
+      } else if (cause.why === 'failing') {
         const passes = failing.get(domain) ?? new Set<string>();
         failing.set(domain, passes.add(row.pass));
         if (passes.size < THIRD_PASS) continue;
@@ -214,6 +231,7 @@ async function rowsUpTo(db: PgDatabase, tenantId: string, mappingId: string, run
     .select({
       id: run.id,
       ref: run.orchestratorRef,
+      at: run.startedAt,
       gotThrough: sql<unknown>`${run.stats} -> 'domainSeconds'`,
       failed: sql<unknown>`${run.stats} -> 'failed'`,
       notTold: sql<unknown>`${run.stats} -> 'notTold'`,
@@ -231,6 +249,7 @@ async function rowsUpTo(db: PgDatabase, tenantId: string, mappingId: string, run
     .limit(NEWEST_ROWS);
   return rows.reverse().map((r) => ({
     pass: r.ref ?? r.id,
+    at: r.at ?? mine.startedAt!,
     gotThrough: isRecord(r.gotThrough) ? Object.keys(r.gotThrough) : [],
     failed: whyItFailed(r.failed),
     notTold: r.notTold === true,
