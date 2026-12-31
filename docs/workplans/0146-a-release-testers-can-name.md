@@ -2,7 +2,20 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-12-30 (update this block at the end of every session)
+## Status — 2026-12-31 (update this block at the end of every session)
+
+**2026-12-31: alpha.57 taken up again before its tag, and folded a second time (T2).** Its first fold
+(`fb6feb080`, #2690) was ready on the evening of 2026-12-30, and the owner had looked at it on the test
+stack. Then two mistakes came to light that live has as well: of an old account over WebDAV only the top
+folder and one level below it were read, and the check called every file of a new account missing where
+its address holds an `@`, a space or an accent (#2696; 0058's Status). So the tag waited, and the owner
+said what else goes along: *"Update the pages, finalize the alpha to get all we have then, and let me
+tag"*, and *"Tag we do in the morning, so add all new we have by then."* What was built for alpha.58
+came in with it, each in its own pull request: #2691, #2692, #2693, #2694, #2695, #2696, #2697, #2698, #2699, #2700, #2701, #2702, #2703, #2704, #2705 and #2706.
+No migration, no job schema version, pg-boss version or identity provider version moved with any of
+them, so a deploy of it is one-way by the two migrations it had, and by nothing else. The version, the
+waiver and both list guards already named it. C is this fold and no longer the first one. It owes runs
+of its own: one of E2E (managed), one of E2E (self-hosted), the Windows payload and the image scan.
 
 **2026-12-30, evening: alpha.57 folded (T2), its nights waived in the owner's standing words
 (T4).** alpha.56 was tagged on 2026-12-30 at 14:41 UTC on its fold (`9636dc3d6`, #2685) and
