@@ -1449,9 +1449,14 @@ export class CalDAVSource implements CalendarSource {
   /**
    * Unfold iCalendar lines (RFC 5545 Section 3.1).
    * Lines starting with whitespace are continuations of the previous line.
+   *
+   * ONE SPACE OR TAB, AND NO MORE (0058 T13, 2026-12-31). A program cuts a line at 75
+   * bytes, wherever that is, and puts one space before the rest. Where it cuts before a
+   * space of the text itself, the next line begins with two. This took off all of them,
+   * so of a long description *tot morgen* arrived as *totmorgen*, without a word about it.
    */
   private unfoldLines(text: string): string {
-    return text.replace(/[\r\n]+[ \t]+/g, '');
+    return text.replace(/\r?\n[ \t]/g, '');
   }
 
   /**

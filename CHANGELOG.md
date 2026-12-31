@@ -63,15 +63,27 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   says the standard, and need not. Stalwart does not, and Ownpace did not ask for it. So the mail was copied,
   and its folders were not to be seen there. A folder that was made before this has to be subscribed to by
   hand, in the mail program's own menu.
+- **A long description of an event keeps its spaces** (0058 T13). A calendar file holds no line of more than 75
+  bytes, so a program cuts a longer one and puts a space before the rest. Where it cut before a space of the text
+  itself, we took off both, and two words arrived as one: *tot morgen* became *totmorgen*. It held for every
+  calendar that is read over CalDAV, so Google's, iCloud's and Nextcloud's. An event that was copied before keeps
+  its text until it changes in the old account.
 - **An event, a task or a contact whose UID holds a slash is copied** (0058 T13). A copy is called by its UID in
   the new account, and some programs give an item a whole web address for one. As a name that is a path through
   folders that are not there, so a Nextcloud refused it on every pass, and its owner could do nothing about it.
   Such an item gets a name of its own now.
-- **Events, tasks and people as they are in real accounts** (0058 T13). The tests copied an event with a
-  title and an hour, and a contact with a name. Fourteen events, three tasks and eight people now go between
-  two accounts at a real Nextcloud, and every line of them is compared. Among them are a weekly meeting of
-  which one was moved and one was called off, an appointment in Outlook's own time zone, a birthday from 1952,
-  a person with a photo, and one without the year they were born in.
+- **The check finds a file whose name a Mac wrote** (0058 T14). An accent is one sign, or a letter with the accent
+  after it, and a Mac writes the second in a file's name. A Nextcloud keeps the first. So of a Google Drive or a
+  Dropbox that was filled from a Mac, the check called each file with an accent in its name missing, while it was
+  there.
+- **A contact arrives with the end of its last line** (0058 T13). Half of it was lost on the way. No program is
+  known to mind.
+- **Events, tasks, people and files as people have them, at a real Nextcloud** (0058 T13, T14). The tests copied an
+  event with a title and an hour, a contact with a name, and a file called `plan.txt`. Fifteen events, three tasks,
+  nine people and 24 files now go into a real account, and every line and every byte is compared. Among them are a
+  weekly meeting of which one was moved and one was called off, a meeting with guests, an appointment in Outlook's
+  own time zone, a birthday from 1952, a person without the year they were born in, two files that differ in a
+  capital alone, and names in Japanese and Arabic. That is what found the four mistakes above.
 
 ## [0.2.0-alpha.57] - 2026-12-30
 

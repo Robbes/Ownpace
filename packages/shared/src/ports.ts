@@ -3285,6 +3285,18 @@ export interface LedgerVerificationReader {
   ): Promise<string[]>;
 
   /**
+   * The names, as they were read, of the items of a data type whose key is a name and
+   * holds a sign outside ASCII, each with its hash (0058 T14). A destination may list
+   * such a name in its other spelling, and a hash says nothing of that. Optional: a
+   * reader without it has every item found by the one spelling alone.
+   */
+  namesOutsideAscii?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+  ): Promise<ReadonlyArray<{ readonly naturalKey: string; readonly naturalKeyHash: string }>>;
+
+  /**
    * The address table's part of one data type (ADR-0055; workplan 0168 T5):
    * the organisation's confirmed table's digest now, how many copies we wrote
    * carry a change under it, and the keys of those written under an OLDER
