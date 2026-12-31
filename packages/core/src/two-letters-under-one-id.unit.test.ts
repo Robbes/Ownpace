@@ -257,7 +257,8 @@ describe.each([
     expect(target.size()).toBe(2);
     // The new account has both, and the ledger lost what it knew (ADR-0020).
     const empty = { ledger: new MemoryLedger(), cursors: new MemoryCursorStore() };
-    expect(await runShadowPass({ tenantId: TENANT, mappingId: MAPPING, source, target, ...empty })).toMatchObject({ created: 0, adopted: 2 });
+    const said = { tenantId: TENANT, mappingId: MAPPING, sourceIsAuthorityOnExistence: true, stillTheAuthority: async () => true };
+    expect(await runShadowPass({ ...said, source, target, ...empty })).toMatchObject({ created: 0, adopted: 2 });
     expect(target.size()).toBe(2);
   });
 });

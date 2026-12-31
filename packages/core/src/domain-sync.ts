@@ -2887,25 +2887,29 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       // ANOTHER LETTER UNDER THE KEY (0092 T16): more than one is here, or the one row of this
       // collection is of a letter that had another handle.
       const { letter, handle } = now;
-      const itsRow = elsewhere ? own : first;
+      const all =
+        letters && letter !== undefined && handle !== undefined && own?.sourceRef !== handle ? await rowsUnder(first, itemKey) : [];
       let others: ReadonlyArray<LedgerRecord> = [];
+      const ofAnother = (row: LedgerRecord): boolean => {
+        const its = isIn(row, collectionPath) ? handleIn(row, collectionPath) : undefined;
+        return its !== undefined && its !== handle;
+      };
       if (
-        letters &&
         letter !== undefined &&
         handle !== undefined &&
-        (several.has(itemKey) || (itsRow?.sourceRef !== undefined && itsRow.sourceRef !== handle && !listing.startedOver))
+        all.length > 0 &&
+        (several.has(itemKey) || (!listing.startedOver && all.some(ofAnother)))
       ) {
-        const rows = await rowsUnder(first, itemKey);
-        const mine = (await rowsOfTheLetters(rows, itemKey, letter)).get(handle);
+        const mine = (await rowsOfTheLetters(all, itemKey, letter)).get(handle);
         // As it is now: the letter before this one may have written since.
-        const row = mine && rows.find((one) => one.naturalKeyHash === mine.naturalKeyHash);
+        const row = mine && all.find((one) => one.naturalKeyHash === mine.naturalKeyHash);
         if (row && row.collection === collectionPath) {
-          return { row, key: row.naturalKeyHash, amongOthers: rows.length > 1, ...(row.sourceRef !== handle ? { handle } : {}) };
+          return { row, key: row.naturalKeyHash, amongOthers: all.length > 1, ...(row.sourceRef !== handle ? { handle } : {}) };
         }
-        others = rows.filter((one) => one !== row && isIn(one, collectionPath));
+        others = all.filter((one) => one !== row && isIn(one, collectionPath));
         if (others.length > 0) {
           own = undefined;
-          const taken = new Set(rows.map((one) => one.naturalKeyHash));
+          const taken = new Set(all.map((one) => one.naturalKeyHash));
           for (let nth = 2; nth === 2 || taken.has(here); nth += 1) here = letterKeyHash(itemKey, collectionPath, nth);
         }
       }
