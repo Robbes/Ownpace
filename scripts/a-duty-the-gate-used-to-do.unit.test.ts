@@ -249,6 +249,7 @@ const NOT_MAINTENANCE: Record<string, string> = {
   'bootstrap-managed.sh': 'deploys main, with the demo: live moves by hand, from a tag (T1g, T6)',
   'smoke-managed.sh': 'the test itself',
   'redact-evidence.sh': "the job's evidence, before it is uploaded",
+  'www-ota.sh': "the OTA stack's site, at the commit just tested (T1g); live's copy moves with deploy-live.sh, from a tag",
   'remove-trigger-plane.sh':
     "removes by name what Trigger.dev's plane left on the OTA stack (0167 T9): once, idempotent after; live's is the owner's pasted step, not a duty",
 };

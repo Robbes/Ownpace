@@ -1,0 +1,184 @@
+// Copyright 2026 The Ownpace authors (Apache-2.0)
+
+/**
+ * A COPY THE OWNER HAD REMOVED IS NOT MISSING, against a real database
+ * (ADR-0024, ADR-0030; 0179 T11, 2026-12-30).
+ *
+ * Somebody deletes a file in their old account and says on *Deleted in the old
+ * account* that it goes from the new one too. Or they move one, and have its old
+ * copy removed on *Moved in the old account*. The row stays as the record of
+ * that, `tombstoned`. The check then counted it among what belongs in the new
+ * account, found no copy, and said that a file was missing: of a few files
+ * enough to keep somebody from switching over, and of thousands a wrong warning
+ * for good. `isOnTarget` says in its own words what that does (*"turning a
+ * completed decision into a verification failure"*), and nothing held the check's
+ * four queries to it. The nightly gate found it on the first night it had a copy
+ * removed and then checked.
+ *
+ * So, on PGlite as `app_user`, through the real migrations:
+ *
+ *  1. for EVERY status a row can have, the four readers count the row exactly when
+ *     `isOnTarget` says it is there, or when it failed and is still owed. A status
+ *     that is added later is asked for here too;
+ *  2. the whole check passes once a deletion and a move were carried out through
+ *     the ledger's own methods, and still finds a copy that is really gone.
+ *
+ * UUID family ad24ce03-…, unused elsewhere in the repo.
+ */
+
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { createRealVerificationDeps, runVerification } from '@openmig/core';
+import { fileNaturalKeyHash, isOnTarget } from '@openmig/shared';
+import type { LedgerRecord, MappingId, TargetReindexer, TenantId } from '@openmig/shared';
+import { createLedgerVerificationReader, pgliteDriver, PgLedger, runMigrations, withTenant } from './index.ts';
+import type { LedgerDriver } from './index.ts';
+import * as schema from './schema-pg.ts';
+
+const TENANT = 'ad24ce03-e29b-41d4-a716-446655440001' as TenantId;
+const CONN = 'ad24ce03-e29b-41d4-a716-446655440011';
+const BOX = 'ad24ce03-e29b-41d4-a716-446655440021';
+const MAPPING = 'ad24ce03-e29b-41d4-a716-446655440031' as MappingId;
+
+let driver: LedgerDriver;
+
+const ledger = <T>(run: (l: PgLedger) => Promise<T>) =>
+  withTenant(driver, TENANT, async (db) => run(new PgLedger(db)));
+
+const put = (path: string) =>
+  ledger((l) =>
+    l.recordIfAbsent({
+      tenantId: TENANT,
+      mappingId: MAPPING,
+      itemType: 'file',
+      naturalKeyHash: fileNaturalKeyHash(path),
+      contentHash: `bytes of ${path.split('/').at(-1)}`,
+      targetId: `t/${path}`,
+      createdAt: '2026-12-30T00:00:00Z',
+      sizeBytes: 10,
+      status: 'copied',
+      collection: path.split('/').slice(0, -1).join('/') || '/',
+    } satisfies LedgerRecord),
+  );
+
+async function sql(text: string, params: unknown[] = []): Promise<void> {
+  const conn = await driver.acquire();
+  try {
+    await conn.query(text, params);
+  } finally {
+    await conn.release();
+  }
+}
+
+beforeAll(async () => {
+  driver = pgliteDriver({ role: 'app_user' });
+  await runMigrations({ driver, logger: () => {} });
+  await sql('INSERT INTO tenant (id, name) VALUES ($1,$2)', [TENANT, 'removed']);
+  await sql(
+    `INSERT INTO connection (id, tenant_id, role, kind, display_name, config, status)
+     VALUES ($1,$2,'source','webdav','w','{}'::jsonb,'connected')`,
+    [CONN, TENANT],
+  );
+  await sql(
+    `INSERT INTO mailbox (id, tenant_id, connection_id, kind, primary_address)
+     VALUES ($1,$2,$3,'user','m@example.invalid')`,
+    [BOX, TENANT, CONN],
+  );
+  await sql(
+    `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status)
+     VALUES ($1,$2,$3,'active')`,
+    [MAPPING, TENANT, BOX],
+  );
+  // 120s: a PGlite cluster and the full migration chain, which a loaded runner has taken past 10s.
+}, 120_000);
+
+afterAll(async () => {
+  await driver.end?.();
+});
+
+beforeEach(async () => {
+  await sql('DELETE FROM item WHERE mapping_id = $1', [MAPPING]);
+});
+
+describe('what the check measures by', () => {
+  const STATUSES = schema.item.status.enumValues;
+
+  it('is each row that is there or still owed, whatever its status, and by all four readers', async () => {
+    expect(STATUSES).toEqual(expect.arrayContaining(['copied', 'failed', 'left_behind', 'superseded', 'tombstoned']));
+    for (const status of STATUSES) {
+      await put(status);
+      await sql('UPDATE item SET status = $1 WHERE mapping_id = $2 AND natural_key_hash = $3', [status, MAPPING, fileNaturalKeyHash(status)]);
+    }
+    const belongs = STATUSES.filter((status) => status === 'failed' || isOnTarget(status));
+    expect(belongs.length).toBe(STATUSES.length - 3);
+    const read = await withTenant(driver, TENANT, async (db) => {
+      const reader = createLedgerVerificationReader({ db });
+      return {
+        count: await reader.countItems(TENANT, MAPPING, 'file'),
+        bytes: await reader.totalSizeBytes(TENANT, MAPPING, 'file'),
+        samples: (await reader.getSamples(TENANT, MAPPING, 'file', 100)).map((s) => s.naturalKeyHash).sort(),
+        keys: [...(await reader.getAllNaturalKeyHashes(TENANT, MAPPING, 'file'))].sort(),
+      };
+    });
+    const keys = belongs.map((status) => fileNaturalKeyHash(status)).sort();
+    expect(read).toEqual({ count: belongs.length, bytes: belongs.length * 10, samples: keys, keys });
+  });
+});
+
+describe('the check, after its owner had two copies removed', () => {
+  const FILES = ['post/letter-1.txt', 'post/letter-2.txt', 'post/letter-3.txt', 'archief/letter-2.txt'];
+
+  /** The new account, holding these files as they were copied. */
+  const holding = (paths: readonly string[]): TargetReindexer =>
+    ({
+      async *listEntries() {
+        for (const path of paths) yield { naturalKey: path, targetId: `t/${path}`, mailboxId: path };
+      },
+      contentHashFor: async (entry: { naturalKey: string }) => `bytes of ${entry.naturalKey.split('/').at(-1)}`,
+    }) as unknown as TargetReindexer;
+
+  const check = (there: readonly string[]) =>
+    withTenant(driver, TENANT, async (db) =>
+      runVerification(
+        createRealVerificationDeps({
+          tenantId: TENANT,
+          mappingId: MAPPING,
+          config: {
+            checksumSamplePercentage: 100,
+            minSampleSize: 10,
+            maxSampleSize: 100,
+            requiredMatchPercentage: 0.99,
+            maxDiscrepancyPercentage: 0.01,
+            verifyMail: false,
+            verifyCalendar: false,
+            verifyContacts: false,
+            verifyFiles: true,
+            verifyTasks: false,
+          },
+          verificationReader: createLedgerVerificationReader({ db }),
+          targetReindexers: { files: holding(there) },
+        }),
+      ),
+    );
+
+  beforeEach(async () => {
+    for (const path of FILES) await put(path);
+    // letter-2 moved to `archief`, and its owner had the old copy removed. letter-3 was deleted, here too.
+    const [, moved, deleted, arrived] = FILES.map((path) => fileNaturalKeyHash(path));
+    await ledger((l) => l.recordMove(TENANT, MAPPING, 'file', moved!, 'archief', arrived!));
+    expect(await ledger((l) => l.applyRelocation(TENANT, MAPPING, 'file', moved!))).toBeTruthy();
+    await ledger((l) => l.recordReportedDeletion(TENANT, MAPPING, 'file', deleted!));
+    expect(await ledger((l) => l.applyDeletion(TENANT, MAPPING, 'file', deleted!))).toBeTruthy();
+  });
+
+  it('passes, and counts what is there', async () => {
+    const report = await check(['post/letter-1.txt', 'archief/letter-2.txt']);
+    expect(report.files).toMatchObject({ status: 'PASS', sourceCount: 2, targetCount: 2, matchedCount: 2, missingOnTarget: 0, extraOnTarget: 0 });
+    expect(report.canProceedToCutover).toBe(true);
+  });
+
+  it('still misses a copy that nobody had removed', async () => {
+    const report = await check(['archief/letter-2.txt']);
+    expect(report.files).toMatchObject({ status: 'FAIL', sourceCount: 2, matchedCount: 1, missingOnTarget: 1 });
+    expect(report.canProceedToCutover).toBe(false);
+  });
+});

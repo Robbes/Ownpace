@@ -12,8 +12,8 @@
 #
 # beside a WWW_PORT and a WWW_BIND of its own. Anything but `true`, `false` or
 # nothing is refused, naming the key: a typo must not switch the site off in
-# silence. The OTA site (www.ota.ownpace.eu, `ownpace-www`, from the OTA
-# stack's checkout) is not this, and nothing here touches it.
+# silence. The OTA site (www.ota.ownpace.eu, `ownpace-www`, by www-ota.sh) is
+# not this, and nothing here touches it.
 #
 # ONE PROJECT OF ITS OWN, ON EVERY COMPOSE COMMAND. Live's copy is the
 # Compose project named after live's with `-www` after it, which the scripts

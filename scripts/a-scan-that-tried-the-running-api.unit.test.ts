@@ -206,14 +206,15 @@ async function startFixture(nextPort: () => Promise<number> = freePort): Promise
   throw new Error(`the fixture listened on none of three ports: ${said.split('\n').find((l) => l.startsWith('Error:')) ?? said.slice(0, 200)}`);
 }
 
-/** What the image was read as on 2026-12-13 (the workflow's comment). */
-const SCHEMATHESIS = 'schemathesis/schemathesis:4.35.3@sha256:2ecd870f728df128546c8515c75f37060879ba998c19913a5fd1fdfe631ae3b5';
+/** What the image was read as on 2026-12-30 (the workflow's comment). */
+const SCHEMATHESIS = 'schemathesis/schemathesis:4.36.5@sha256:99257264f68626e01d55a07478fc8a58f4f6a4a09d1899c1ddc5a98fb3239ba4';
 
 /**
  * A report in the shape Schemathesis 4.34.0 writes (`--report json`), as measured on 2026-11-26.
  * 4.34.4's writer, `src/schemathesis/cli/json_report.py`, is 4.34.0's byte for byte (both source
  * distributions on PyPI, each matching the SHA-256 PyPI gives for it, read on 2026-11-28),
- * 4.35.0's is 4.34.4's (read the same way on 2026-12-06), and 4.35.3's is 4.35.0's (2026-12-13).
+ * 4.35.0's is 4.34.4's (read the same way on 2026-12-06), 4.35.3's is 4.35.0's (2026-12-13), and
+ * 4.36.5's is 4.35.3's (2026-12-30).
  */
 function reportJson(over: Record<string, unknown> = {}, failures: Array<{ code: string; operations: string[] }> = []) {
   return {
@@ -320,15 +321,15 @@ describe('the workflow: where it runs, and when (1, 2)', () => {
     expect(wf.jobs['schemathesis']!.permissions).toEqual({ contents: 'read' });
   });
 
-  it('pins every action by a commit, and Schemathesis by the tag and digest read on 2026-12-13, once', () => {
+  it('pins every action by a commit, and Schemathesis by the tag and digest read on 2026-12-30, once', () => {
     for (const [, ref] of YML.matchAll(/^\s*(?:-\s+)?uses:\s*(\S+)/gm)) expect(ref).toMatch(/^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/);
     const pins = [...YML.matchAll(/^\s*SCHEMATHESIS_IMAGE:\s*(\S+)\s*$/gm)].map((m) => m[1]);
     expect(pins).toEqual([SCHEMATHESIS]);
     expect(SCHEMATHESIS).toMatch(IMAGE);
     const comment = /((?:^\s*#.*\n)+)\s*SCHEMATHESIS_IMAGE:/m.exec(YML)![1];
-    expect(comment).toContain('`2ecd870f728d…`');
-    expect(comment).toContain('2026-12-13');
-    expect(comment).toContain('4.35.3');
+    expect(comment).toContain('`99257264f686…`');
+    expect(comment).toContain('read on 2026-12-30');
+    expect(comment).toContain('Schemathesis 4.36.5');
   });
 
   it('runs the report as its one scan step, with no continue-on-error and no if: to read a broken run as green, and tells it no event of its own', () => {

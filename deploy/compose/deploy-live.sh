@@ -91,7 +91,7 @@
 # is the checkout's copy from before it moved. A deploy started from a
 # checkout without the step does not serve the site; running this again with
 # the same tag, the hold still on, does. The OTA site (www.ota.ownpace.eu,
-# ownpace-www, from the OTA stack's checkout) is never touched.
+# ownpace-www, by www-ota.sh) is never touched.
 #
 # THE IMAGES BUILT ON THIS MACHINE (workplan 0132 T6, with 0119). Three images
 # are built here and pulled from nowhere, each under a name that ends in the
