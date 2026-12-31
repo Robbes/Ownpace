@@ -219,6 +219,7 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
         }
         const page = JSON.parse(res.body) as GraphPage<GraphMailFolder>;
         for (const f of page.value) {
+          if (isSearchFolder(f)) continue;
           const specialUse = roleOf(f);
           const one: FoundFolder = {
             id: f.id,
@@ -280,6 +281,7 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
         }
         const page = JSON.parse(res.body) as GraphPage<GraphMailFolder>;
         for (const f of page.value) {
+          if (isSearchFolder(f)) continue;
           messages += f.totalItemCount ?? 0;
           if ((f.childFolderCount ?? 0) > 0) {
             queue.push(`${this.scope}/mailFolders/${f.id}/childFolders?$top=100`);
@@ -597,6 +599,17 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
       (response) => response.headers['retry-after'] ?? response.headers['Retry-After'],
     );
   }
+}
+
+/**
+ * A SEARCH FOLDER IS NO FOLDER (2026-12-31). It shows mail that lies in other folders, picked by a
+ * question its owner once asked, and Graph lists it among the rest: *"The returned collection
+ * includes any mail search folders directly under the root"*, each marked by its type
+ * (https://learn.microsoft.com/en-us/graph/api/user-list-mailfolders?view=graph-rest-1.0, read
+ * 2026-12-31). Its mail comes along from the folder it lies in, and is counted there.
+ */
+function isSearchFolder(folder: GraphMailFolder): boolean {
+  return folder['@odata.type']?.endsWith('.mailSearchFolder') === true;
 }
 
 /** A folder as the walk met it: by its id and its name, and the one it lies in. */

@@ -149,6 +149,8 @@ The **Microsoft 365 account** card is one connection holding one delegated grant
 
 **Tasks** are Microsoft To Do. Tick them and the consent asks for `Tasks.Read` as well; every To Do list becomes a task list in the new account, and each task keeps its title, notes, status, importance, due date, checklist and repeat rule.
 
+**A search folder in Outlook** shows email that is in other folders. That email comes along in the folder it is in. The search folder itself does not come along.
+
 ### Not yet: SharePoint and Teams files, and the online archive {#not-yet}
 
 **Files** means the OneDrive of the account that signs in, and nothing else. The libraries of a SharePoint site, the files of a Teams channel (which are kept in such a library) and files others shared with you are not read yet. Until they are, copy the files you need into your own OneDrive before you start, for example with **Copy to** in SharePoint, and they come across with the rest.

@@ -141,6 +141,31 @@ describe('listFolders', () => {
     });
   });
 
+  // 0092 T12, 2026-12-31. Graph lists a search folder among the folders, and says so in its type
+  // alone. What it shows lies in other folders, and comes along from there.
+  it('leaves a search folder out, wherever it stands, and what is under it', async () => {
+    const asked = { '@odata.type': '#microsoft.graph.mailSearchFolder', filterQuery: "contains(subject, 'weekly digest')" };
+    const { client, seen } = fakeClient({
+      ...wellKnownRoutes(),
+      [`${BASE}/me/mailFolders`]: json(200, {
+        value: [
+          { id: 'id-inbox', displayName: 'Inbox', childFolderCount: 2 },
+          { ...asked, id: 'id-digests', displayName: 'Weekly digests', childFolderCount: 1 },
+          // A type that says it is an ordinary one is no reason to leave it out.
+          { '@odata.type': '#microsoft.graph.mailFolder', id: 'id-work', displayName: 'Work' },
+        ],
+      }),
+      [`${BASE}/me/mailFolders/id-inbox/childFolders`]: json(200, {
+        value: [
+          { ...asked, id: 'id-unread', displayName: 'Unread' },
+          { id: 'id-receipts', displayName: 'Receipts' },
+        ],
+      }),
+    });
+    expect((await source(client).listFolders()).map((f) => f.path)).toEqual(['Inbox', 'Work', 'Inbox/Receipts']);
+    expect(seen.some((url) => url.includes('id-digests')), 'nor is it asked what is in it').toBe(false);
+  });
+
   // 2026-12-23: a folder deleted in Outlook lies in Deleted Items, with its
   // mail, and was copied like any other.
   it('says which of Deleted Items and Junk Email a folder lies in, at any depth', async () => {
@@ -617,6 +642,18 @@ describe('countMessages', () => {
     expect(messages).toBe(120 + 30 + 1000 + 7);
     // Folders only: nothing under /messages was ever asked for.
     expect(seen.some((u) => u.includes('/messages'))).toBe(false);
+  });
+
+  it('does not count the mail a search folder shows, which is counted where it lies', async () => {
+    const { client } = fakeClient({
+      [`${BASE}/me/mailFolders`]: json(200, {
+        value: [
+          { id: 'id-inbox', displayName: 'Inbox', childFolderCount: 0, totalItemCount: 120 },
+          { '@odata.type': '#microsoft.graph.mailSearchFolder', id: 'id-digests', displayName: 'Weekly digests', totalItemCount: 40 },
+        ],
+      }),
+    });
+    expect((await source(client).countMessages()).messages).toBe(120);
   });
 
   it('a folder without the field counts as nothing rather than failing the sum', async () => {
