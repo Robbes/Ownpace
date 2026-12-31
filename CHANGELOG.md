@@ -92,6 +92,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   sent to both your addresses is in both, and there is one copy of it in the new account. You threw it away in one old
   account and chose *Delete it here too*. The copy was gone, though your other old account still had the email. Now it stays,
   and you read why. Once both have thrown it away, it goes.
+- **A file in OneDrive that you moved and then deleted is offered where it went to** (0058 T22). It was on *Deleted in the old
+  account* under the name it had left, and of the copy at its new place we only *assumed* it. Such a copy Ownpace does not
+  delete. Now that is the one on the list, and the copy it left behind is on *Moved in the old account*, as it was.
 - **After a way back, what changed in the old account meanwhile comes along** (ADR-0047, 0092 T25). Somebody switches, goes
   on in the old account all the same, and has us set the switch back. What they had read, moved or changed there in
   between stayed as it was in the new account, and nothing said so. Nor were they asked about what they had thrown away.

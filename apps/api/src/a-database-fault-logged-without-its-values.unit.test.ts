@@ -156,7 +156,8 @@ beforeAll(async () => {
   const postgres = (connection.db as unknown as { $client: WireProtocol }).$client;
   client = new pg.Client({ stream: () => socketTo(postgres), user: 'postgres', database: 'postgres' });
   await client.connect();
-});
+  // A database of its own takes a while to start on a busy machine.
+}, 120_000);
 
 afterAll(async () => {
   await client.end();
