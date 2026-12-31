@@ -296,6 +296,7 @@ describe('a filter of the wrong shape', () => {
     ['reference', { reference: 'xyz' }],
     ['since', { since: 'yesterday' }],
     ['before', { before: '2026-02-30T00:00:00Z' }],
+    ['since', { since: '0000-01-01T00:00:00Z' }],
     ['beforeId', { beforeId: MAPPING_A }],
   ] as const)('%s is refused by name, and nothing is recorded', async (field, query) => {
     const res = await request(app).get('/api/support/log').query(query);

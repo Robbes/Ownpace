@@ -27,10 +27,10 @@
  * error they hand on: a 4xx from a parser is the caller's, whatever its
  * shape. Found by the review of this fix.
  *
- * A TEXT WITH A NUL BYTE (U+0000) in a body a parser read, or in the query,
- * is the caller's 400 too, answered by `readingTheBody` before any handler:
- * Postgres stores no NUL in a `text` column and refused the statement, which
- * the API answered 500 (workplan 0178, A1). So is a body nested deeper than
+ * A TEXT WITH A NUL BYTE (U+0000) in a body a parser read, in the query, or in
+ * the path is the caller's 400 too, answered by `readingTheBody` before any
+ * handler: Postgres stores no NUL in a `text` column and refused the statement,
+ * which the API answered 500 (workplan 0178, A1). So is a body nested deeper than
  * `MAX_NESTING`, which the walk for a NUL does not go into (0006 §AD), and a
  * text with half a character in it, half an emoji left alone (0178,
  * 2026-12-29): JSON carries one as `\ud83d`, and Postgres refuses it in a
@@ -109,8 +109,9 @@ export function readingTheBody(parser: RequestHandler): RequestHandler {
       // answered 500. So a body this parser read, or the query, that holds
       // one in a string or a key is the caller's 400, before any handler,
       // and nothing of the text is echoed. A raw body (a Buffer) is not
-      // walked: there a zero byte is ordinary.
-      const found = unstorableText(req.body) ?? unstorableText(req.query);
+      // walked: there a zero byte is ordinary. The path is read as it came
+      // (`%00`): no route has decoded its parameters yet (2026-12-31).
+      const found = req.path.includes('%00') ? 'nul' : (unstorableText(req.body) ?? unstorableText(req.query));
       if (found === 'nul') {
         // A code where `error` said `Bad request`, the status's name (0182 T3).
         writeRefusal(res, 400, { error: 'nul_in_text', message: A_TEXT_WITH_A_NUL });
