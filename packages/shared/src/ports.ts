@@ -71,10 +71,15 @@ export function discardedScanCursorKey(collectionPath: string): string {
 
 /**
  * Under which a migration keeps that the moves it had told before 0092 T13 were asked about
- * again, once (2026-12-31). No collection has this name, for the reason given above. Lost with the
- * cursors, it is asked once more, which costs a listing and nothing else.
+ * again, once for each data type (2026-12-31). No collection has this name, for the reason given
+ * above. Lost with the cursors, it is asked once more, which costs a listing and nothing else.
+ *
+ * Of alpha.58 it was one for all of them, and the first data type that asked took the turn of the
+ * others: of an account's mail and calendars, the calendars were never asked (0092 T18).
  */
-export const OLD_MOVES_ASKED_KEY = '\u0001old-moves-asked\u0001';
+export function oldMovesAskedKey(domain: string): string {
+  return `\u0001old-moves-asked\u0001${domain}`;
+}
 
 /**
  * What a listing may be asked to leave out (workplan 0170 §3.5), and the one

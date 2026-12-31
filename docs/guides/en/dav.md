@@ -112,7 +112,7 @@ If the account belongs to a colleague, a family member or a client, you do not n
 
 ## What moves {#what-moves}
 
-- **CalDAV**: calendars with their events, and task lists when you tick **Tasks** on **What moves?**. An event that is in two calendars is in both in the new account too. The test counts the task lists the account already has, after **Found:**.
+- **CalDAV**: calendars with their events, and task lists when you tick **Tasks** on **What moves?**. An event that is in two calendars is in both in the new account too. The same goes for a task in two lists. The test counts the task lists the account already has, after **Found:**.
 - **CardDAV**: address books and the contacts in them.
 - **WebDAV**: files and the folders they are in.
 - Each event is written with a marker, `SCHEDULE-AGENT=CLIENT`, that tells the server not to send invitations for it. Attendees and the organiser stay in your copy of each event. A server that ignores the marker could still send invitations.

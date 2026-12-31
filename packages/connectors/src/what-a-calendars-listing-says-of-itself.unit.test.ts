@@ -6,20 +6,26 @@
  * Either it names what changed since, and in `removed` all that left. Or it is of the whole
  * calendar, and says so with `startedOver`. An appointment in two calendars is told from one that
  * moved by it: a listing that is neither, and is silent about it, would make the pass believe that
- * an appointment is still where it no longer is.
+ * an appointment is still where it no longer is. Lists of tasks are held to the same (T18).
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CalendarFolder, CalendarSource, SyncCursor, TokenProvider } from '@openmig/shared';
 import { CalDAVSource } from './caldav-source.ts';
+import type { HttpClient } from './dav-http.types.ts';
+import { GoogleTasksSource } from './google-tasks-source.ts';
 import { GraphCalendarSource } from './graph-calendar-source.ts';
 import type { GraphEvent } from './graph-calendar-source.types.ts';
+import { GraphTodoSource } from './graph-todo-source.ts';
 import { fakeGraphCalendars, type FakeCalendar } from './__testing__/graph-calendar-fake.ts';
 import { FAKE_CALDAV_URL, FAKE_HOME, GoogleLikeCalDav } from './__testing__/google-like-caldav.ts';
 
 beforeEach(() => {
   for (const said of ['log', 'info', 'warn'] as const) vi.spyOn(console, said).mockImplementation(() => undefined);
 });
+
+const token = { accessToken: 't', tokenType: 'Bearer', expiresAt: Date.now() + 3_600_000 };
+const tokens = { getToken: async () => token, refresh: async () => token } as unknown as TokenProvider;
 
 /** A calendar with three appointments, its source, and how often `sync-collection` is refused. */
 function caldav() {
@@ -104,12 +110,31 @@ it('a calendar at Microsoft is listed whole every time, says so, and names what 
       type: 'singleInstance',
     }) as unknown as GraphEvent;
   const calendar: FakeCalendar = { id: 'c1', name: 'Mine', events: ['a', 'b', 'c'].map(event) };
-  const token = { accessToken: 't', tokenType: 'Bearer', expiresAt: Date.now() + 3_600_000 };
-  const tokens = { getToken: async () => token, refresh: async () => token } as unknown as TokenProvider;
   const source = new GraphCalendarSource(tokens, 'example.onmicrosoft.com', {}, { httpClient: fakeGraphCalendars([calendar]).client });
   const [folder] = await source.listFolders();
   const first = await listed(source, folder!);
   expect(first).toMatchObject({ uids: ['a', 'b', 'c'], startedOver: undefined });
   calendar.events = calendar.events.filter(({ id }) => id !== 'id-b');
   expect(await listed(source, folder!, first.nextCursor)).toMatchObject({ uids: ['a', 'c'], removed: 1, startedOver: true });
+});
+
+describe.each([
+  ['Google', (request: HttpClient['request']) => new GoogleTasksSource(tokens, 'tenant', undefined, { httpClient: { request } })],
+  ['Microsoft', (request: HttpClient['request']) => new GraphTodoSource(tokens, 'tenant', undefined, { httpClient: { request } })],
+] as const)('a list of tasks at %s', (_name, make) => {
+  it('is listed whole every time, and says so', async () => {
+    const source = make(({ url }) => {
+      const held = /\/lists\/[^/]+\/tasks/.test(url)
+        ? ['a', 'b', 'c'].map((id) => ({ id, title: id, updated: '2026-12-01T10:00:00Z', status: 'notStarted' }))
+        : [{ id: 'l1', title: 'Mine', displayName: 'Mine' }];
+      return Promise.resolve({ status: 200, headers: {}, body: JSON.stringify({ items: held, value: held }) });
+    });
+    const [folder] = await source.listFolders();
+    const first = await source.listSince(folder!);
+    expect(first.items).toHaveLength(3);
+    expect(first.startedOver).toBeUndefined();
+    const second = await source.listSince(folder!, first.nextCursor);
+    expect(second.items).toHaveLength(3);
+    expect(second.startedOver).toBe(true);
+  });
 });

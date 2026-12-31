@@ -16,7 +16,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { calendarNaturalKeyHash, OLD_MOVES_ASKED_KEY, placeKeyHash, type LedgerRecord } from '@openmig/shared';
+import { calendarNaturalKeyHash, oldMovesAskedKey, placeKeyHash, type LedgerRecord } from '@openmig/shared';
 import { caldav, KINDS, MAPPING, migration, TENANT } from './__testing__/calendars.ts';
 import { MemoryLedger } from './__testing__/memory.ts';
 
@@ -137,7 +137,9 @@ describe.each(KINDS)('an appointment in two calendars of %s', (_kind, account) =
     old.put('Team', 'moved');
     await m.pass();
     expect((await m.moves()).sort()).toEqual(['Mine to Team', 'Mine to Team']);
-    await m.cursors.forget(TENANT, MAPPING, OLD_MOVES_ASKED_KEY);
+    await m.cursors.forget(TENANT, MAPPING, oldMovesAskedKey('calendar'));
+    // Its mail was asked about, which says nothing of its calendars.
+    await m.cursors.set(TENANT, MAPPING, oldMovesAskedKey('email'), { value: 'asked' });
 
     Object.assign(ledger, { placesOf, openMoves });
     await m.pass();
