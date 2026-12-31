@@ -297,9 +297,10 @@ export class ImapFlowSource implements SourceConnector, HeaderLineReader {
     // Every box's role, a container's too: what a folder lies in may hold no
     // mail of its own.
     const roles = new Map(listed.map((box) => [box.path, mapImapSpecialUse([...(box.flags ?? [])])]));
+    const containers = new Set(listed.filter((box) => !isSelectableFolder(box.flags)).map((box) => box.path));
     return selectable.map((box) => {
       const insideOf = trashOrSpamAround(box, roles);
-      const place = placeInTheAccount(box, client.namespace?.prefix ?? '');
+      const place = placeInTheAccount(box, client.namespace?.prefix ?? '', roles.get(box.path) !== 'normal' ? containers : undefined);
       return {
         path: box.path,
         name: box.name,
@@ -1061,16 +1062,25 @@ export function isSelectableFolder(flags: Iterable<string> | undefined): boolean
  * at the separator the server gave with it, without the prefix that the server puts
  * before every folder (`INBOX.`). Such a folder stands beside the inbox, as the
  * server's own webmail shows it. Undefined where the path says the same already.
+ *
+ * GMAIL'S OWN SENT AND DRAFTS STAND AT THE TOP (0092 T10). They lie in `[Gmail]`, a
+ * name that only leads to them and holds no mail. To their owner they are the sent
+ * mail and the drafts of the account, and were made in the new one as two folders in
+ * a folder called *[Gmail]*. So a folder with a role leaves such a `containers` name
+ * behind. One in a real folder is where its owner put it.
  */
 function placeInTheAccount(
   box: { readonly path: string; readonly delimiter?: string },
   prefix: string,
+  /** The names that are no folder, for a box with a role; undefined for one without. */
+  containers?: ReadonlySet<string>,
 ): ReadonlyArray<string> | undefined {
   const { path, delimiter } = box;
   if (!delimiter) return undefined;
   const inside = prefix !== '' && path.startsWith(prefix) && path !== prefix ? path.slice(prefix.length) : path;
-  if (delimiter === '/' && inside === path) return undefined;
   const names = inside.split(delimiter).filter((name) => name !== '');
+  if (names.length > 1 && containers?.has(path.slice(0, path.lastIndexOf(delimiter)))) return [names[names.length - 1]!];
+  if (delimiter === '/' && inside === path) return undefined;
   return names.length === 0 || (names.length === 1 && names[0] === path) ? undefined : names;
 }
 

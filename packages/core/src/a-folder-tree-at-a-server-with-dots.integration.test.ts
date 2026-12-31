@@ -16,7 +16,9 @@
  *     back by the test's own client;
  *  2. the next pass has nothing to do, and makes no second folder;
  *  3. a mail deleted in the old account goes from the folder it was put in, on its
- *     owner's word, and no other one does.
+ *     owner's word, and no other one does;
+ *  4. sent mail is in the new account's own folder for it, whatever each server calls
+ *     that (T10): *Verzonden* at the one, *Sent Items* at the other.
  *
  * UUID family: `00920002-e29b-41d4-a716-4466554400XX`, built from a prefix.
  */
@@ -101,6 +103,14 @@ if (!IMAP_HOST || !JMAP_URL) {
   /** The tree as it should be, in one server's words. A folder without a mail of its own is left out. */
   const whole = (inItsWords: (names: readonly string[]) => string): Record<string, string[]> =>
     Object.fromEntries(FOLDERS.map((names) => [inItsWords(names), [mailIn(names).subject]]));
+
+  /** The folder that the server marks as the one for sent mail, by its own name. */
+  const sentAt = (at: ImapTestClientConfig): Promise<string> =>
+    withImapTestClient(at, async (client) => {
+      const marked = (await client.list()).filter((box) => box.flags.has('\\Sent'));
+      expect(marked.map((box) => box.path), 'one folder for sent mail').toHaveLength(1);
+      return marked[0]!.path;
+    });
 
   const withoutOurs = (at: ImapTestClientConfig): Promise<void> =>
     withImapTestClient(at, async (client) => {
@@ -244,6 +254,46 @@ if (!IMAP_HOST || !JMAP_URL) {
       const left = whole(after);
       delete left[after(gone)];
       expect(await tree(at)).toEqual(left);
+    }, 240_000);
+
+    it.each<[string, () => ImapTestClientConfig, () => ImapTestClientConfig, typeof overImap | typeof overJmap]>([
+      ['from the one with dots, over JMAP', () => dovecot.account(`sent-jmap-${RUN}@dots.test`), () => SLASHES_NEW, overJmap],
+      ['from the one with dots, over IMAP', () => dovecot.account(`sent-imap-${RUN}@dots.test`), () => SLASHES_NEW, overImap],
+      ['to the one with dots', () => SLASHES, () => dovecot.account(`sent-new-${RUN}@dots.test`), overImap],
+    ])("puts sent mail in the new account's own folder for it, %s", async (_way, from, to, end) => {
+      const [old, at] = [from(), to()];
+      const theirs = await sentAt(old);
+      const ours = await sentAt(at);
+      expect(ours).not.toBe(theirs);
+      const letter = { messageId: `<${ROOT}-sent-${ours.length}@dots.test>`, subject: 'sent', body: 'Hello.' };
+      await withImapTestClient(old, (client) => seedMailbox(client, [letter], theirs));
+      const { target, close } = end(at);
+      try {
+        await runShadowPass({
+          tenantId: TENANT,
+          mappingId: MAPPING,
+          ledger,
+          cursors,
+          source: source(old),
+          target,
+          sourceIsAuthorityOnExistence: true,
+          stillTheAuthority: async () => true,
+        });
+      } finally {
+        await close();
+      }
+      const subjects = await withImapTestClient(at, async (client) => {
+        const lock = await client.getMailboxLock(ours);
+        try {
+          return (await client.fetchAll('1:*', { uid: true, envelope: true }, { uid: true })).map((m) => m.envelope?.subject);
+        } finally {
+          lock.release();
+        }
+      });
+      expect(subjects).toContain('sent');
+      // And no second folder beside it, by the old account's name for it.
+      const name = theirs.split(/[./]/).at(-1)!;
+      expect((await withImapTestClient(at, listMailboxPaths)).filter((path) => path.includes(name))).toEqual([]);
     }, 240_000);
   });
 }

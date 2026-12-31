@@ -292,20 +292,23 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
   /**
    * The mailbox a collection is written to and removed from, on THIS server.
    *
-   * The same path, except for one: a collection called `Archive` at the root
-   * (Gmail's All Mail lands there; the owner's decision of 2026-11-24) goes to
-   * the folder the server marks with the RFC 6154 `\Archive` attribute, when
-   * it has one, whatever its name ("Archives", "Archief"). A folder called
-   * `Archive` is created only on a server that marks none. A JMAP target does
-   * the same by role (`JmapTarget.ensureMailbox`).
+   * The same path, except for a folder with a role at the root: it goes to the one
+   * that THIS server marks with the same RFC 6154 attribute, whatever its name. An
+   * old account's *Verzonden items*, or Gmail's *Verzonden berichten*, is the new
+   * one's own *Sent*, and not a second folder beside it (0092 T10, 2026-12-31). So
+   * are drafts, junk, trash and the archive, and *Postvak IN*, as Microsoft calls a
+   * Dutch inbox, is the inbox. A server that marks none gets the folder by its path.
+   * A JMAP target does the same by role (`JmapTarget.ensureMailbox`). A collection
+   * called `Archive` counts as the archive by its name alone (Gmail's All Mail lands
+   * there; the owner's decision of 2026-11-24).
    *
-   * BY PATH ALONE, never by the folder's own special use, because a removal of a
-   * copy from before 2026-12-31 knows only the ledger's collection path
-   * (`apply-deletion.ts`): the mailbox a copy was written to must be the one its
-   * removal opens, or a UID is looked up in the wrong mailbox. Both `ensureMailbox`
-   * and `removeItem` ask here. A copy made since then has its mailbox written down
-   * with it (`idsWithinMailbox`). Under a folder prefix the path is not at the root,
-   * and it is left as it is, as the JMAP role is.
+   * THE ROLE COMES FROM THE FOLDER, and a removal of a copy from before 2026-12-31
+   * knows only the ledger's collection path (`apply-deletion.ts`), and asks here
+   * without one: that copy went by its path. The mailbox a copy was written to must
+   * be the one its removal opens, or a UID is looked up in the wrong mailbox. So a
+   * copy made since then has its mailbox written down with it (`idsWithinMailbox`).
+   * Under a folder prefix the path is not at the root, and it is left as it is, as
+   * the JMAP role is.
    *
    * A FOLDER IN A FOLDER, AS THIS SERVER WRITES ONE (0092 T7, 2026-12-31).
    * Our paths have a `/` between the two, as Gmail's do and the wizard's prefix does.
@@ -325,21 +328,27 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
   private async mailboxFor(
     collection: string,
     listed?: ReadonlyArray<ListedMailbox>,
-    place?: ReadonlyArray<string>,
+    folder?: Pick<MailFolder, 'place' | 'specialUse'>,
   ): Promise<string> {
+    const place = folder?.place;
+    const role = folder !== undefined && folder.specialUse !== 'normal' ? folder.specialUse : undefined;
     // Not its `delimiter` where it can be asked otherwise: imapflow answers a dot
     // for a server that names no namespace of the account's own.
     const { prefix = '', delimiter } = (await this.live()).namespace ?? {};
     const under = (name: string): string =>
       name.toUpperCase() === 'INBOX' ? 'INBOX' : name.startsWith(prefix) ? name : `${prefix}${name}`;
     const asItIs = under(collection);
-    if (place === undefined && collection !== ARCHIVE_COLLECTION && (delimiter || '/') === '/') return asItIs;
+    if (place === undefined && role === undefined && collection !== ARCHIVE_COLLECTION && (delimiter || '/') === '/') return asItIs;
 
     const mailboxes = listed ?? (await this.listMailboxes());
     const names = (place ?? collection.split('/')).filter((name) => name !== '');
     const inUse = mailboxes.some((f) => f.path === asItIs);
-    if (names.length === 1 && names[0] === ARCHIVE_COLLECTION && !(inUse && place !== undefined)) {
-      const marked = mailboxes.find((f) => f.specialUse === 'archive');
+    if (names.length === 1) {
+      // *Archive* by its name goes before one that is there; a role, and a place, do not.
+      const byItsName = place === undefined && names[0] === ARCHIVE_COLLECTION;
+      const wanted = byItsName || names[0] === ARCHIVE_COLLECTION ? 'archive' : role;
+      if (wanted === 'inbox' && !inUse) return 'INBOX';
+      const marked = wanted !== undefined && (byItsName || !inUse) ? mailboxes.find((f) => f.specialUse === wanted) : undefined;
       if (marked) return marked.path;
     }
     if (inUse || names.length === 0) return asItIs;
@@ -355,9 +364,9 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     }
 
     const existing = await this.listMailboxes();
-    // The server's own archive folder, for `Archive`, and a folder in a folder as this
+    // The server's own folder with the same role, and a folder in a folder as this
     // server writes one (`mailboxFor`).
-    const mailboxName = await this.mailboxFor(asked, existing, folder.place);
+    const mailboxName = await this.mailboxFor(asked, existing, folder);
     if (existing.some((f) => f.path === mailboxName)) {
       return mailboxName;
     }

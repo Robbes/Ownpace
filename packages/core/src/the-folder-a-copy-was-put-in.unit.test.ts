@@ -139,4 +139,31 @@ describe('a copy in a folder that stands elsewhere than its path says', () => {
     );
     expect(target.removals[0]).not.toHaveProperty('writtenIn');
   });
+
+  it('gets its marks there too, when its folder goes elsewhere since', async () => {
+    // Somebody makes a folder in the new account by the name the old one has for it, and the
+    // next pass puts new mail there. What was copied before is where it was put.
+    const source = new MemorySource();
+    source.add({ folderPath: 'Verzonden items', messageId: '<sent@example.test>', rfc822: 'Message-ID: <sent@example.test>\r\nSubject: sent\r\n\r\nhello' });
+    const target = new NewAccount(true);
+    const mailboxes = ['Sent', 'Verzonden items'];
+    const asked = target.ensureMailbox.bind(target);
+    target.ensureMailbox = (folder) => asked({ ...folder, place: [mailboxes.length > 1 ? mailboxes.shift()! : mailboxes[0]!] });
+    const ledger = new MemoryLedger();
+    const pass = () =>
+      runShadowPass({
+        tenantId: TENANT,
+        mappingId: MAPPING,
+        source,
+        target,
+        ledger,
+        cursors: undefined,
+        sourceIsAuthorityOnExistence: true,
+        stillTheAuthority: async () => true,
+      } as Parameters<typeof runShadowPass>[0]);
+    await pass();
+    expect(source.setKeywords('<sent@example.test>', 'Verzonden items', ['$flagged'])).toBe(true);
+    await pass();
+    expect(target.keywordsOf('<sent@example.test>')).toEqual(['$flagged']);
+  });
 });
