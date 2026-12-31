@@ -186,7 +186,7 @@ describe('WebDAV file/directory collision', () => {
         '',
         { item: { path: dirName, name: dirName, isDirectory: false, size: 1, modifiedAt: '', sourceRef: '' }, content: new Uint8Array([1]) } as never,
       ),
-    ).rejects.toThrow(/already holds a DIRECTORY/);
+    ).rejects.toThrow(/a folder has that name in the new account/);
 
     // The two wrong outcomes, ruled out explicitly.
     expect(

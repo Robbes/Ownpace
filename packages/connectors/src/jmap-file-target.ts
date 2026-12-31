@@ -79,7 +79,7 @@ import type {
   RemovalResult,
   FileNodeRef,
 } from '@openmig/shared';
-import { parseRetryAfterMs, log, fileContentHash, reconstructFileNodePath, fileNodeIndex, markNeedsDecision, STREAMED_REQUEST_INIT, withFailureCategory, withoutEither, loggableWords, aboutThese, wouldNotMakeIt } from '@openmig/shared';
+import { parseRetryAfterMs, log, fileContentHash, reconstructFileNodePath, fileNodeIndex, markNeedsDecision, STREAMED_REQUEST_INIT, withFailureCategory, withoutEither, loggableWords, aboutThese, aFileHasTheNameOf, aFolderHasTheNameOf, wouldNotMakeIt } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import { createHash } from 'node:crypto';
 
@@ -655,13 +655,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
         // WebDAV writer's directory-over-file conflict, and refused for the
         // same reason: replacing it would destroy the customer's data and
         // adopting it would record a directory that is not one.
-        throw wouldNotMakeIt(
-          new Error(
-            `Cannot create directory ${walked}: the target already holds a FILE at that path. ` +
-              `Rename the source folder and retry, or accept leaving it behind.`,
-          ),
-          [walked],
-        );
+        throw aFileHasTheNameOf(walked);
       }
 
       const existing = snapshot?.directories.get(walked);
@@ -757,11 +751,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
       // There is no third answer this writer can give on its own, so it fails
       // the item and the operator decides — exactly the shape per-item failure
       // isolation exists for.
-      throw new Error(
-        `Cannot write ${naturalKey}: the target already holds a DIRECTORY at that path. ` +
-          `Writing the file would destroy it, and adopting the directory would record an item ` +
-          `that was never copied. Rename the source file and retry, or accept leaving it behind.`,
-      );
+      throw aFolderHasTheNameOf(naturalKey);
     }
 
     const existing = snapshot

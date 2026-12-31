@@ -53,8 +53,9 @@ export function webdavFiles(
     const parent = at.slice(0, at.lastIndexOf('/'));
     asked.push(`${method} ${at.slice(ROOT.length)}`);
     const there = files.get(at);
-    if (method === 'MKCOL') return folders.has(at) ? say(405) : folders.has(parent) ? (folders.add(at), say(201)) : say(409);
+    if (method === 'MKCOL') return folders.has(at) || there ? say(405) : folders.has(parent) ? (folders.add(at), say(201)) : say(409);
     if (method === 'PUT') {
+      if (!folders.has(parent)) return say(409, {}, '<d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns"><s:message>Parent node does not exist</s:message></d:error>');
       const header = (name: string) => Object.entries(headers as Record<string, string>).find(([key]) => key.toLowerCase() === name)?.[1];
       if (header('if-none-match') === '*' && there) return say(412);
       if (header('if-match') !== undefined && header('if-match') !== there?.etag) return say(412);
@@ -71,6 +72,8 @@ export function webdavFiles(
   return {
     asked,
     has: (path: string, text: string) => files.set(`${ROOT}/${path}`, { text, etag: `"${(n += 1)}"` }),
+    /** Its owner takes a file away there, or gives it another name. */
+    loses: (path: string) => files.delete(`${ROOT}/${path}`),
     target: () =>
       new WebDAVTargetWriter({ url: `https://cloud.example${ROOT}`, username: 'ana', password: 'p' }, { ...migration, httpClient: { request } }) as unknown as FileTargetWriter,
     holds: () => Object.fromEntries([...files].map(([path, { text }]) => [path.slice(ROOT.length + 1), text] as const).sort(([a], [b]) => (a < b ? -1 : 1))),

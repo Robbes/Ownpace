@@ -11,7 +11,9 @@
  *    wrote them over each other again. Nothing was said, and one of the two was never there;
  *  - two folders of one name: the first was read twice, the other never. Nothing was said;
  *  - a slash in a folder's name: the folder was looked for as two and not found, so nothing
- *    in it was copied, and no pass could say that a deletion or a move was one.
+ *    in it was copied, and no pass could say that a deletion or a move was one;
+ *  - a file and a folder of one name (T13): in the new account one of the two could not be, and
+ *    where that was the folder, nothing in it was copied.
  *
  * Now every file has a path of its own, the same on every pass. What a pass does with them is
  * in core (`two-files-of-one-name.unit.test.ts`).
@@ -175,7 +177,8 @@ describe('a name, or a part of one, that means here or one folder up in a path (
     );
     const found = await paths(drive);
     expect(found).toEqual({
-      a: 'Shared/__', b: 'Shared/__/__/Documents/will.pdf', c: 'Shared/_/x.txt', d: 'Shared/a\\__\\__\\y.txt',
+      // Beside a folder of that name, so with a number (T13).
+      a: 'Shared/__ (1)', b: 'Shared/__/__/Documents/will.pdf', c: 'Shared/_/x.txt', d: 'Shared/a\\__\\__\\y.txt',
       e: 'Shared/__/letter.pdf', f: 'Shared/_/letter.pdf', g: 'Shared/__\\__/letter.pdf',
     });
     for (const path of Object.values(found)) expect(path.split(/[\\/]/).filter((part) => part === '.' || part === '..'), path).toEqual([]);
@@ -193,5 +196,65 @@ describe('a name, or a part of one, that means here or one folder up in a path (
     const names = ['...', '..txt', 'a..b', '.profile', 'v1.', '%2e%2e'];
     const drive = new ADrive(...names.map((name, n) => file(`f${n}`, name, n + 1)));
     expect(Object.values(await paths(drive)).sort()).toEqual([...names].sort());
+  });
+});
+
+describe('a file beside a folder of its name (T13)', () => {
+  it.each([['older', 1, 9], ['younger', 9, 1]])('gives way with a number, though it is the %s one', async (_which, theFile, theFolder) => {
+    const drive = new ADrive(file('n', 'Notes', theFile), { ...folder('f', 'Notes'), createdTime: day(theFolder) }, file('a', 'a.txt', 2, { parents: ['f'] }));
+    expect(await paths(drive)).toEqual({ n: 'Notes (1)', a: 'Notes/a.txt' });
+  });
+
+  it('with the number before the ending, and the next of that name with 2 and 3 as ever', async () => {
+    const files = [file('b', 'scan.pdf', 5), file('a', 'scan.pdf', 3), file('c', 'scan.pdf', 7)];
+    expect(await paths(new ADrive(...files))).toEqual({ a: 'scan.pdf', b: 'scan (2).pdf', c: 'scan (3).pdf' });
+    expect(await paths(new ADrive(...files, folder('f', 'scan.pdf')))).toEqual({ a: 'scan (1).pdf', b: 'scan (2).pdf', c: 'scan (3).pdf' });
+  });
+
+  it('never with a number that makes the name of another folder or file there', async () => {
+    expect(await paths(new ADrive(file('n', 'Notes', 1), folder('f', 'Notes'), folder('g', 'Notes (1)')))).toEqual({ n: 'Notes (0)' });
+    expect(await paths(new ADrive(file('n', 'Notes', 1), folder('f', 'Notes'), folder('g', 'Notes (1)'), file('o', 'Notes (0)', 2)))).toEqual({ n: 'Notes (2)', o: 'Notes (0)' });
+    expect(await paths(new ADrive(file('m', 'Notes', 1), file('n', 'Notes', 2), folder('g', 'Notes (2)')))).toEqual({ m: 'Notes', n: 'Notes (3)' });
+  });
+
+  it('counts for a document by what it is exported as', async () => {
+    const drive = new ADrive(file('d', 'Notes', 1, { mimeType: DOCUMENT }), folder('f', 'Notes'));
+    expect(await paths(drive, { nativeFilePolicy: 'export-office' })).toEqual({ d: 'Notes.docx' });
+    drive.put(folder('g', 'Notes.docx'));
+    expect(await paths(drive, { nativeFilePolicy: 'export-office' })).toEqual({ d: 'Notes (1).docx' });
+  });
+
+  it('counts a folder by the name it has in a path, and one that a slash in a file’s name makes', async () => {
+    expect(await paths(new ADrive(file('n', '2024-2025', 1), folder('f', '2024/2025')))).toEqual({ n: '2024-2025 (1)' });
+    expect(await paths(new ADrive(file('n', 'Offer', 1), file('o', 'Offer/12', 2), file('p', 'Offer/12/2026.pdf', 3)))).toEqual({ n: 'Offer (1)', o: 'Offer/12 (1)', p: 'Offer/12/2026.pdf' });
+  });
+
+  it('is the same in every folder, to `listKeys`, and in a pass over a window', async () => {
+    const drive = new ADrive(folder('w', 'Work'), file('n', 'Notes', 1, { parents: ['w'] }), folder('f', 'Notes', 'w'), folder('elsewhere', 'Lists'), file('l', 'Lists', 20, { parents: ['w'] }));
+    const all = { n: 'Work/Notes (1)', l: 'Work/Lists' };
+    expect(await paths(drive)).toEqual(all);
+    expect(await sourceOf(drive).listKeys({ path: 'Work' })).toEqual(Object.values(all));
+    expect(await paths(drive, {}, new Date(day(1)))).toEqual(all);
+  });
+
+  it('asks Drive for nothing more: the walk over the folders has just read them', async () => {
+    const drive = new ADrive(file('n', 'Notes', 1), folder('f', 'Notes'), file('a', 'a.txt', 2, { parents: ['f'] }));
+    const source = sourceOf(drive);
+    const folders = await source.listFolders();
+    const read = drive.asked.length;
+    for (const one of folders) await source.listSince(one);
+    const askedForFolders = drive.asked.slice(read).filter((one) => one.includes(`mimeType='${FOLDER}'`));
+    // The one that finds the folder *Notes* by its name.
+    expect(askedForFolders).toHaveLength(1);
+    // And a folder made since is known to the next walk.
+    drive.put(folder('g', 'a.txt', 'f'));
+    expect((await source.listSince({ path: 'Notes' })).items.map(({ item }) => item.path)).toEqual(['Notes/a.txt']);
+    await source.listFolders();
+    expect((await source.listSince({ path: 'Notes' })).items.map(({ item }) => item.path)).toEqual(['Notes/a (1).txt']);
+  });
+
+  it('is known without that walk too', async () => {
+    const drive = new ADrive(file('n', 'Notes', 1), folder('f', 'Notes'));
+    expect((await sourceOf(drive).listSince({ path: '' })).items.map(({ item }) => item.path)).toEqual(['Notes (1)']);
   });
 });

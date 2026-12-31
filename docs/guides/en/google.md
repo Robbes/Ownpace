@@ -185,7 +185,7 @@ An address ending in `@gmail.com` or `@googlemail.com` belongs to Google, so it 
 
 **Events that are already over keep the old address**, as a record of what happened, and so do tasks that were already completed or cancelled; the rest get the new one. An event is over when it, or for a repeating event its last occurrence, ended before the migration started, and a task when it was done by then. A task you finish later keeps the new address.
 
-**Names that Drive allows and a folder elsewhere does not.** Two files in one Drive folder may have the same name. Both come along. The oldest keeps the name, and the next gets a number (`scan.pdf`, `scan (2).pdf`). Two folders of one name in one place become one folder, with the files of both. And a slash in a folder's name becomes a dash. *Tax 2024/2025* arrives as *Tax 2024-2025*.
+**Names that Drive allows and a folder elsewhere does not.** Two files in one Drive folder may have the same name. Both come along. The oldest keeps the name, and the next gets a number (`scan.pdf`, `scan (2).pdf`). Two folders of one name in one place become one folder, with the files of both. A file with the name of a folder beside it gets a number too, as in `Notes (1)`. And a slash in a folder's name becomes a dash. *Tax 2024/2025* arrives as *Tax 2024-2025*.
 
 ### What a Drive migration does not do yet {#drive-not-yet}
 

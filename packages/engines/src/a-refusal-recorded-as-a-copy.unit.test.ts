@@ -306,7 +306,7 @@ describe('a WebDAV create refused with 412', () => {
     const { client } = webdavRoot('directory');
 
     await expect(fileWriter(records, client).upsertFile('', buffered())).rejects.toThrow(
-      /already holds a DIRECTORY/,
+      /a folder has that name in the new account/,
     );
     expect(records).toHaveLength(0);
   });
