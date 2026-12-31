@@ -38,11 +38,17 @@
  * job withholds the cursor STORE for the chosen domains, so the pass reads no
  * saved position and writes none: the saved position survives, and the next
  * ordinary pass resumes from it.
+ *
+ * ## `draftsToo` is a person's press
+ *
+ * A pass that nobody asked for leaves a draft alone until it has rested a day
+ * (0092 T19). *Sync now* takes every draft, and so does the last pass before
+ * the switch, which is the same press.
  */
 export function resolveSyncJob(
   tenantId: string,
   mappingId: string,
-  opts: { type?: 'full' | 'delta'; forceFullScan?: boolean | readonly string[] },
+  opts: { type?: 'full' | 'delta'; forceFullScan?: boolean | readonly string[]; draftsToo?: boolean },
 ): { taskId: 'run-delta-sync'; payload: Record<string, unknown> } {
   const domains = Array.isArray(opts.forceFullScan) ? [...opts.forceFullScan] : undefined;
   const everything = opts.type === 'full' || opts.forceFullScan === true;
@@ -54,6 +60,7 @@ export function resolveSyncJob(
       // Absent means absent — an explicit `false` would read as a choice
       // somebody made, and the job's schema marks the field optional.
       ...(domains ? { forceFullScan: domains } : everything ? { forceFullScan: true } : {}),
+      ...(opts.draftsToo ? { draftsToo: true } : {}),
     },
   };
 }

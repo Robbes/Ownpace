@@ -109,10 +109,11 @@ export interface LiveProgressRow {
    */
   readonly stoppedByOwner?: true;
   /**
-   * The last completed pass's metrics, of which the strip reads two: how many
-   * collections it opened and how many items it read (`listedButEmpty`).
+   * The last completed pass's metrics, of which the strip reads three: how many
+   * collections it opened and how many items it read (`listedButEmpty`), and
+   * how many drafts it left to rest (0092 T19).
    */
-  readonly lastPass?: { readonly items?: number; readonly collectionsOpened?: number };
+  readonly lastPass?: { readonly items?: number; readonly collectionsOpened?: number; readonly draftsWaiting?: number };
 }
 
 const LiveProgress: React.FC<{
@@ -196,6 +197,18 @@ const LiveProgress: React.FC<{
               key: 'retrying',
               className: 'text-amber-700',
               text: `${formatNumber(d.itemsRetrying, locale)} ${t('confirm.progress.retrying')}`,
+            });
+          }
+          const drafts = d.lastPass?.draftsWaiting ?? 0;
+          if (drafts > 0) {
+            // Somebody is writing them (0092 T19). Grey: nothing is wrong, and they come by themselves.
+            rest.push({
+              key: 'drafts',
+              className: 'text-gray-600',
+              text:
+                drafts === 1
+                  ? t('confirm.progress.draftsWait.one')
+                  : t('confirm.progress.draftsWait.many', { count: formatNumber(drafts, locale) }),
             });
           }
           if (d.itemsAdopted !== undefined && d.itemsAdopted > 0) {
@@ -311,6 +324,7 @@ const LiveProgress: React.FC<{
                   ))}
                 </span>
               )}
+              {drafts > 0 && <Hint className="basis-full" why={t('confirm.progress.draftsWait.why')} />}
               {d.itemsAdopted !== undefined && d.itemsAdopted > 0 && (
                 // Why they were left, in a fold a finger opens (0145 T7 (b)).
                 <Hint className="basis-full" why={t('confirm.progress.leftAsIs.why')} />

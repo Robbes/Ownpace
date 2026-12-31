@@ -4232,9 +4232,10 @@ router.post(
       }
 
       // Sync now's gates and its one enqueue (`sync-now.ts`), shared with the
-      // machine's press for live's pass check (workplan 0132 T9).
+      // machine's press for live's pass check (workplan 0132 T9). This one is a
+      // person's, so the drafts go along too (0092 T19).
       const pool = getSharedPool();
-      const pressed = await pressSyncNow(res, tenantId, mappingId, body, pool);
+      const pressed = await pressSyncNow(res, tenantId, mappingId, { ...body, draftsToo: true }, pool);
       if (!pressed) return;
       const { run, taskId } = pressed;
 
