@@ -108,6 +108,7 @@ const Card: React.FC<Asked> = ({ mappingId, name, question, onKept, className })
   const working = React.useRef(false);
   const answer = React.useRef<HTMLParagraphElement>(null);
   const kept = said.state === 'kept';
+  // In the same step as the sentence, so that focus is never nowhere in between.
   React.useLayoutEffect(() => {
     if (kept) answer.current?.focus();
   }, [kept]);
