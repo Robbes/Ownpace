@@ -162,6 +162,9 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Trein', 'TRIGGER:-PT15M', 'END:VALARM',
       'BEGIN:VALARM', 'ACTION:AUDIO', 'TRIGGER;RELATED=END:PT5M', 'END:VALARM',
       'BEGIN:VALARM', 'ACTION:EMAIL', 'SUMMARY:Trein', 'DESCRIPTION:Morgen', 'ATTENDEE:mailto:anna@example.test', 'TRIGGER;VALUE=DATE-TIME:20270104T180000Z', 'END:VALARM')),
+    event('a meeting with guests, who answered', (uid) => vevent(uid, 'SUMMARY:Kwartaaloverleg', ...HOUR,
+      'ORGANIZER;CN=Anna de Vries:mailto:anna@example.test', 'ATTENDEE;CN=Anna de Vries;PARTSTAT=ACCEPTED;ROLE=CHAIR:mailto:anna@example.test',
+      'ATTENDEE;CN="Bram, van de administratie";PARTSTAT=TENTATIVE;ROLE=REQ-PARTICIPANT;RSVP=TRUE:mailto:bram@example.test', 'ATTENDEE;CUTYPE=ROOM;PARTSTAT=ACCEPTED:mailto:zaal2@example.test')),
     event('a description of ten thousand characters', (uid) => vevent(uid, 'SUMMARY:Notulen', ...HOUR, `DESCRIPTION:${'één \\, twee \\; drie\\n🙂 '.repeat(500)}`)),
     event('what else an event can say of itself', (uid) => vevent(uid, 'SUMMARY:Feest\\, met taart\\; en meer', ...HOUR, 'LOCATION:Café ’t Hoekje\\, Utrecht', 'GEO:52.0907;5.1214', 'URL:https://example.test/feest?a=1&b=2', 'CATEGORIES:Familie,Vrienden \\, enzo', 'CLASS:PRIVATE', 'PRIORITY:1', 'STATUS:TENTATIVE', 'COLOR:tomato', 'SEQUENCE:7', 'CREATED:20200101T120000Z', 'LAST-MODIFIED:20261229T120000Z', 'X-APPLE-TRAVEL-DURATION;VALUE=DURATION:PT45M')),
     event('a file inside it, and a link to one', (uid) => vevent(uid, 'SUMMARY:Contract', ...HOUR, `ATTACH;FMTTYPE=application/pdf;ENCODING=BASE64;VALUE=BINARY;X-FILENAME=contract.pdf:${Buffer.alloc(90_000, 'Ownpace').toString('base64')}`, 'ATTACH:https://example.test/bijlage.pdf')),
@@ -192,6 +195,12 @@ if (!NEXTCLOUD_WEBDAV_URL) {
 
   /** The lines of an object, unfolded and sorted: what it says, in any order. */
   const said = (text: string): string[] => text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/).filter((line) => line !== '').sort();
+  /**
+   * What Ownpace changes on purpose: every guest and organiser is marked as not the server's
+   * to mail (0103 T1), or each of them would get an invitation for a meeting of years ago.
+   * An alarm that mails somebody has an address of the same kind.
+   */
+  const withOurMark = (text: string): string => text.replace(/^(ATTENDEE|ORGANIZER)(?=[;:])/gm, '$1;SCHEDULE-AGENT=CLIENT');
   /** What differs between two of them, in the lines that only one has. */
   function difference(was: string, is: string): string {
     const before = said(was);
@@ -234,7 +243,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
         const before = was.get(one.uid);
         const after = is.get(one.uid) ?? [];
         if (before?.length !== 1) return [one.what, `${before?.length ?? 0} in the old account`];
-        return [one.what, after.length === 1 ? difference(before[0]!, after[0]!) : `${after.length} copies`];
+        return [one.what, after.length === 1 ? difference(withOurMark(before[0]!), after[0]!) : `${after.length} copies`];
       }),
     );
   }
