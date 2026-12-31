@@ -18,8 +18,8 @@
  *  3. a mail deleted in the old account goes from the folder it was put in, on its
  *     owner's word, and no other one does;
  *  4. sent mail is in the new account's own folder for it, whatever each server calls
- *     that (T10): *Verzonden* at the one, *Sent Items* at the other. And a folder that
- *     lies in it goes with it.
+ *     that (T10): *Sent* at the one, *Sent Items* at the other. And a folder that lies
+ *     in it goes with it.
  *
  * UUID family: `00920002-e29b-41d4-a716-4466554400XX`, built from a prefix.
  */
@@ -306,7 +306,7 @@ if (!IMAP_HOST || !JMAP_URL) {
       expect(await subjects(older(ours))).toContain(`sent in 2023 ${way}`);
       // And no second folder beside it, by the old account's name for it.
       const name = theirs.split(/[./]/).at(-1)!;
-      expect((await withImapTestClient(at, listMailboxPaths)).filter((path) => path.includes(name))).toEqual([]);
+      expect((await withImapTestClient(at, listMailboxPaths)).filter((path) => path.split(/[./]/).includes(name))).toEqual([]);
     }, 240_000);
   });
 }

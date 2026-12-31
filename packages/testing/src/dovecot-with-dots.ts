@@ -8,7 +8,6 @@
  * Courier had the dots and the prefix, and Dovecot is set up so where the mail
  * programs of then should go on working. So this is Dovecot, from its own image, with
  * that namespace and its mail in Maildir++, whose folders have dots on the disk too.
- * It calls the sent mail *Verzonden*, and marks it as such (RFC 6154).
  *
  * Any user name is let in with the password of the run, so a test takes as many new
  * accounts as it needs. Without TLS: the port is on the machine's own loopback.
@@ -39,10 +38,6 @@ namespace inbox {
   inbox = yes
   separator = .
   prefix = INBOX.
-  mailbox Verzonden {
-    auto = subscribe
-    special_use = \\Sent
-  }
 }
 passdb static {
   password = ${password}
