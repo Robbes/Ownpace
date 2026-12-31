@@ -37,7 +37,7 @@ import {
   autoApplyRelocations,
   type ApplyDeletionOutcome,
   failureSideOf,
-  categoryOfWhatThrew,
+  categoryOfAnAccountsFailure,
   copyingThe,
   textToKeep,
 } from '@openmig/core';
@@ -1163,8 +1163,9 @@ export async function runAllDomains(
         side: failureSideOf(err),
         // The category the throw site stated, which wins over the message
         // (workplan 0160), or our own database's fault, told by what threw it
-        // (0182 T10): the same one `markFailed` stores below.
-        stated: categoryOfWhatThrew(err),
+        // (0182 T10), or an account's server that was away (0030 T2): the same
+        // one `markFailed` stores below.
+        stated: categoryOfAnAccountsFailure(err),
       });
       log.error(`[Worker] ${domain} sync failed [ref ${failed.reference}]: ${loggableWords(err)}`);
       // What the row keeps (0182 T10; the owner's "3 and 4: yes", 2026-12-02):
@@ -1185,7 +1186,7 @@ export async function runAllDomains(
         kept,
         failureSideOf(err),
         failed.reference,
-        categoryOfWhatThrew(err),
+        categoryOfAnAccountsFailure(err),
       );
       await recordAppEvent(failed);
       results.push({ domain, scanned: 0, created: 0, updated: 0, skipped: 0, adopted: 0, failed: 1, error: kept });

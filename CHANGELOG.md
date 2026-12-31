@@ -28,6 +28,32 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   goes at the third one, once. And when there is room again, what had waited for a decision goes along by
   itself, where it waited for a press on *Try again*. Where small items still fit and a large one does
   not, the large one is its own failure, as before. The nightly gate fills an account up to prove it.
+- **A server that is away is called so, and costs nothing that waits a try** (0030). A Nextcloud in
+  maintenance, a mail server that is being moved and a line that is down seldom give a network's words:
+  `fetch failed`, or a 503. When it was the old account's server, the migration's page said that we did
+  not know what went wrong, the passes were slowed down, and a mail went out after three of them. When it
+  was the new account's, each message and file that came in was counted a try by every pass, and after
+  five it waited for somebody to decide, also once the server was back. A pass says now that the server
+  could not be reached, keeps its pace and counts nothing against an item, and the first pass after it
+  copies everything. A server that is still away after a day is told by mail, once, in the words there
+  are for a migration that keeps failing. Nobody was told until now of a mail server that took no
+  connection, however long it was gone.
+- **The check does not count what Nextcloud keeps by itself** (0058 T10). Nextcloud makes a calendar of the
+  birthdays among somebody's contacts, and an address book of the other accounts on the server. The old
+  account leaves those out, and the check of the new one counted them. So for each birthday it named a
+  calendar item, and for each other account a contact, that was "in the new account and not in the old one".
+  Found by a new test, with two accounts named after a mail address at a real Nextcloud. Calendars, tasks
+  and contacts go over whole between them.
+- **A copied file keeps the date it had** (0058 T12). Nextcloud dates a file the moment it is written, unless
+  the write says otherwise, and Ownpace said nothing. So after a migration every file was from the day of the
+  copy, and nobody could find *that letter of last spring* by its date any more. Each file now goes with its
+  own date, small or large, new or changed. From Dropbox, OneDrive and Box that is the date the file itself
+  carries, and not the day it was uploaded. A file that was copied before this keeps the date of its copy.
+- **The mail folders that Ownpace makes over JMAP are there in Thunderbird and Outlook** (0092 T9). Such
+  programs show only the folders somebody is *subscribed* to. A mail server should take a new folder as one,
+  says the standard, and need not. Stalwart does not, and Ownpace did not ask for it. So the mail was copied,
+  and its folders were not to be seen there. A folder that was made before this has to be subscribed to by
+  hand, in the mail program's own menu.
 - **Events, tasks and people as they are in real accounts** (0058 T13). The tests copied an event with a
   title and an hour, and a contact with a name. Thirteen events, three tasks and eight people now go between
   two accounts at a real Nextcloud, and every line of them is compared. Among them are a weekly meeting of

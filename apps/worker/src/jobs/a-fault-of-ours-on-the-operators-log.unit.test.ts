@@ -14,7 +14,9 @@
  * What the worker's catch-alls keep as a sentence of ours (`isAFaultOfOurs`,
  * #2292: our database, a query of ours, an error in our code) is now filed
  * `fault_on_our_side`; a refusal is filed as before, a target's expired grant
- * still `auth_expired`. The addresses are invented or documentation addresses.
+ * still `auth_expired`. An account's server that was away is the network's
+ * since 2026-12-30 (0030 T2); by its words it was something nobody knew. The
+ * addresses are invented or documentation addresses.
  */
 
 import { describe, it, expect, afterEach, vi } from 'vitest';
@@ -91,10 +93,6 @@ describe('what the catch-alls keep as a sentence of ours is filed as ours, and n
 
   it.each([
     ['a target’s refusal', () => new Error('DELETE https://dav.example.test/a.txt failed with status 403: Forbidden')],
-    ['a network that did not reach', () =>
-      Object.assign(new TypeError('fetch failed'), {
-        cause: Object.assign(new Error('connect ECONNREFUSED 203.0.113.9:443'), { code: 'ECONNREFUSED' }),
-      })],
     ['a refusal of ours written for the person, our database’s error under it', () =>
       Object.assign(new CredentialRefusalError(organisationClosedRefusal({ closedAt: null, purgeAfter: null })), {
         cause: ourRoleRefused(),
@@ -105,5 +103,17 @@ describe('what the catch-alls keep as a sentence of ours is filed as ours, and n
     const category = (await recordTaskFailure(error, WHERE)).category;
     expect(category).toBe(asBefore(error));
     expect(category).not.toBe('fault_on_our_side');
+  });
+
+  it.each([
+    ['a server that gives no answer', () =>
+      Object.assign(new TypeError('fetch failed'), {
+        cause: Object.assign(new Error('connect ECONNREFUSED 203.0.113.9:443'), { code: 'ECONNREFUSED' }),
+      })],
+    ['a server in maintenance', () => withFailureSide('source', new Error('PROPFIND failed with status 503: System in maintenance mode.'))],
+  ])('%s: the network’s, and no fault of ours', async (_what, make) => {
+    const events = watch();
+    expect((await recordTaskFailure(make(), WHERE)).category).toBe('network');
+    expect(events).toEqual([expect.objectContaining({ category: 'network' })]);
   });
 });

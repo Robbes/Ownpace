@@ -24,7 +24,7 @@ import type {
   RemovalResult,
 } from '@openmig/shared';
 import { dateForTheCopy, fileNaturalKeyHash, containerContentHash, fileContentHash, streamingFileContentHash, isOnTarget, applyTargetFolderPrefix, TargetFolderMissingError, bodyOfBytes, markNeedsDecision, type FileBody, withoutEither } from '@openmig/shared';
-import { davRefusalBody, STREAMED_REQUEST_INIT, withFailureCategory } from '@openmig/shared';
+import { davRefusalBody, isAwayStatus, STREAMED_REQUEST_INIT, withFailureCategory } from '@openmig/shared';
 import { capacityFromDavQuota, DAV_QUOTA_PROPFIND, type DestinationCapacity } from '@openmig/shared';
 import { parseMultiStatus, isCollection, hrefRelativeTo, sizeOf } from './dav-multistatus.ts';
 import { collectionRefused, requestWithDavRetry } from './dav-retry.ts';
@@ -306,8 +306,9 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
    *
    * It is the listing the first file written there asks for, so a pass asks
    * nothing more than it did. A server that will not list it is asked for the
-   * folder itself, and only a refused sign-in is said: any other answer is left
-   * to the write, as before.
+   * folder itself, and only a refused sign-in is said, and a server that is
+   * away (`isAwayStatus`; workplan 0030 T2), which a file would be counted a try
+   * for as well. Any other answer is left to the write, as before.
    */
   private async askTheTopFolder(): Promise<void> {
     if (await this.listingOf('')) return;
@@ -319,8 +320,8 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
         Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
       },
     });
-    if (response.status !== 401) return;
-    throw new Error(`PROPFIND on the top folder failed with status 401: ${davRefusalBody(response.body)}`);
+    if (response.status !== 401 && !isAwayStatus(response.status)) return;
+    throw new Error(`PROPFIND on the top folder failed with status ${response.status}: ${davRefusalBody(response.body)}`);
   }
 
   private async makePrefixRoot(): Promise<void> {
