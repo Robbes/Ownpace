@@ -1,0 +1,41 @@
+// Copyright 2026 The Ownpace authors (Apache-2.0)
+
+/**
+ * TWO OLD ACCOUNTS IN ONE NEW ONE (0092 T24, 2026-12-31). Some mails lie in both: they were sent to both
+ * addresses, or the one account forwards to the other by itself. So does an appointment that both were
+ * invited to. The first migration copies it, and the second finds it there and makes none (`adopted`):
+ * there is one copy for both.
+ *
+ * Thrown away in the first old account it was offered for removal, and the press took the copy that the
+ * second one counts on. That account still had the mail, and the new one had it no more.
+ */
+
+import type { Ledger, LedgerRecord } from '@openmig/shared';
+import { hasACopy } from './further-places.ts';
+import { onePlace } from './two-names-in-one.ts';
+
+/** Whether an old account has said that the item is gone there, and nobody chose to keep its copy. */
+const goneThereToo = (row: LedgerRecord): boolean =>
+  (row.deletionReportedAt !== undefined || row.deletionTrashedAt !== undefined) && row.deletionAcknowledgedAt === undefined;
+
+/**
+ * Whether this row's copy is another old account's as well, which still has the item. A migration that is past
+ * its switch counts too: what it brought is in use there.
+ *
+ * An IMAP UID counts inside its folder only, and a row from before that folder was written down has none.
+ * Mail is therefore looked for by the item itself, and a folder that nobody wrote down is taken to be the same.
+ */
+export async function copyIsAnotherMigrationsToo(ledger: Pick<Ledger, 'copiesOfOtherMigrations'>, row: LedgerRecord): Promise<boolean> {
+  if (!ledger.copiesOfOtherMigrations || !hasACopy(row)) return false;
+  const others = await ledger.copiesOfOtherMigrations(row.tenantId, row.mappingId, row.itemType, {
+    itemKey: row.placeOf ?? row.naturalKeyHash,
+    ...(row.itemType !== 'email' ? { targetId: row.targetId } : {}),
+  });
+  return others.some(
+    (other) =>
+      hasACopy(other) &&
+      onePlace(other.targetId) === onePlace(row.targetId) &&
+      (other.targetCollection ?? row.targetCollection) === (row.targetCollection ?? other.targetCollection) &&
+      !goneThereToo(other),
+  );
+}

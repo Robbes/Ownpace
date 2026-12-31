@@ -1,6 +1,6 @@
 # ADR-0024: `apply` — an explicit, gated exception to non-destructiveness
 
-- **Status:** Accepted 2026-07-30; amended six times (2026-09-27, 2026-10-05, 2026-11-21, 2026-11-22, 2026-11-25, 2026-12-24)
+- **Status:** Accepted 2026-07-30; amended seven times (2026-09-27, 2026-10-05, 2026-11-21, 2026-11-22, 2026-11-25, 2026-12-24, 2026-12-31)
 - **Date:** 2026-07-30
 - **Relates to:** ADR-0005 (idempotency via ledger, non-destructive by default), ADR-0020 (ledger as rebuildable cache). Arch doc §11.1, §11.2, §20.
 
@@ -13,10 +13,10 @@
 - `apply` is the **only destructive code path**: each item decided by itself, owner-called,
   never automatic. Relocations go through `applyRelocation`, behind the same gates
   (ADR-0030/0031). `packages/core/src/apply-deletion.ts` holds the only calls to `removeItem`.
-- **Six gates** in `applyDeletion`; gate (1), a per-mapping switch, is gone since 2026-11-25, with
-  no off (`packages/shared/src/deleting-by-hand-needs-no-switch.unit.test.ts`). (2)
+- **Six gates** in `applyDeletion`; (1), a per-mapping switch, is gone since 2026-11-25
+  (`packages/shared/src/deleting-by-hand-needs-no-switch.unit.test.ts`). (2)
   `TargetRemover`; (3) **positive evidence only**, never `inferred`; (4) `copied`/`updated` only,
-  never `adopted`; (5) no edit since (DAV `If-Match`; JMAP contacts, files: a read; IMAP
+  never `adopted`, nor shared (`another_migrations_too`); (5) no edit since (DAV `If-Match`; JMAP contacts, files: a read; IMAP
   UIDVALIDITY); (6) mass breaker, 20% of ≥20; (7) the ledger's conditional UPDATE re-checks.
 - **With no recorded version, nothing is removed** (`version_unknown`); a weak ETag counts as
   none. JMAP mail is exempt: `packages/engines/src/a-removal-the-server-checks.unit.test.ts`.
@@ -208,8 +208,8 @@ single presses, one after another. As built after the pull request's three revie
   new run, is decided afresh.
 - **Every other refusal is that item's answer**, said with its reason, and the next item is
   ordered: one that speaks for that item alone (`not_found`, `not_ours`, `edited_on_target`,
-  `version_unknown`, `target_cannot_remove`, `kept_for_guests`, `after_cutover`,
-  `already_applied`). That includes `already_kept`: a row somebody kept during the run, in
+  `version_unknown`, `target_cannot_remove`, `kept_for_guests`, `another_migrations_too`,
+  `after_cutover`, `already_applied`). That includes `already_kept`: a row somebody kept during the run, in
   another tab or by another person, is refused if the keep was recorded before its removal began
   (*Amendment, 2026-11-22*).
 - **Afterwards** the page says what was deleted, whose copy had already been removed, what was
@@ -379,7 +379,31 @@ What is left: a gate that says no between the two tries, a keep pressed in those
 said as that gate says it, though the copy is gone. Verification reports the item as missing on the
 target, as before.
 
+## Amendment, 2026-12-31: a copy that two old accounts share
+
+Gate 4 asks whether the copy is one that this migration wrote. That is one half of whose it is. Somebody can
+bring two old accounts to one new one, and some mails lie in both: they were sent to both addresses, or the
+one account forwards to the other by itself. So does an appointment that both were invited to. The first
+migration copies it. The second finds it there and makes none (`adopted`), so there is one copy for both.
+Thrown away in the first old account, it was offered there, every gate said yes, and the press removed it.
+The second old account still had the mail. The new one had it no more, and no later pass would bring it.
+
+- **Such a copy stays while the other old account has the item** (`another_migrations_too`), for a deletion
+  and for the old copy of a file that moved, by hand and unattended. It goes when that one has said that the
+  item is gone there too, unless its owner chose to keep the copy there.
+- **The same old account in two migrations is one account.** What is gone there is gone for both.
+- **A migration that is past its switch counts.** What it brought is in use there.
+- **It is that item's answer**, and a run over many goes on with the next one.
+
+What is left: when the other migration was taken away with its records, nothing here knows of it any more.
+And a copy that the second migration found there stays on its own list with an answer it cannot give: for
+that one it *was there before*, as it said until now.
+
 ## Amendment log
+
+- **2026-12-31** — A copy that another migration, of another old account, counts on as well is not removed
+  while that account has the item: `another_migrations_too`, gate 4's other half (workplan 0092 T24).
+  Record: *Amendment, 2026-12-31: a copy that two old accounts share*.
 
 - **2026-12-24** — A removal our own database did not write down is tried again, said as what it is
   (`removed_record_pending`) and ended by the next try or press; a copy that is gone counts as

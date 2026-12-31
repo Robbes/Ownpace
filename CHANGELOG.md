@@ -88,6 +88,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   something new is in it.
 - **The confirmed list is asked at real servers before anything new goes in** (0117 T2). At a Nextcloud and at mail
   servers, right after the check. Until now it was asked there for tasks alone, once a night.
+- **Two old accounts in one new one: a copy that they share is not deleted for one of them** (0092 T24). An email that was
+  sent to both your addresses is in both, and there is one copy of it in the new account. You threw it away in one old
+  account and chose *Delete it here too*. The copy was gone, though your other old account still had the email. Now it stays,
+  and you read why. Once both have thrown it away, it goes.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 
