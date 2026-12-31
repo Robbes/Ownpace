@@ -17,7 +17,7 @@
 
 import type { ContactSource, ContactFolder, RawContact, SyncCursor, UnreadableItem } from '@openmig/shared';
 import type { CardDAVSourceConfig, CardDAVSyncToken, CardDAVContactObject, CardDAVHomeSet as _CardDAVHomeSet, CardDAVCollection as _CardDAVCollection } from './carddav-source.types.ts';
-import { carddavMatchAllFilter, davRefusalBody, elementsIn, inTheLog, isKeptByNextcloud, log, namesPrefixedElement, davElement, firstMatchOf, textsOf, withoutTrailing } from '@openmig/shared';
+import { carddavMatchAllFilter, davRefusalBody, elementsIn, inTheLog, isKeptByNextcloud, log, namesPrefixedElement, davElement, firstMatchOf, textsOf, withoutLeading, withoutTrailing } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import type { HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
 import {
@@ -709,7 +709,7 @@ export class CarddavSource implements ContactSource {
         // Decoded first, and then without the white space of the XML around it. The other
         // way about, a card's last line end lost its half: a server writes one as `&#13;`
         // and a line feed, and the line feed was taken for white space (0058 T13).
-        const vcardData = this.decodeXmlEntities(vcardMatch[1]).replace(/^\s+/, '').replace(/[ \t]+$/, '');
+        const vcardData = withoutTrailing(withoutLeading(this.decodeXmlEntities(vcardMatch[1]), ' \t\r\n'), ' \t');
         // This card's OWN etag, scoped to its <response> — not the
         // collection-level scrape above, which takes whichever getetag comes
         // first in the body and would give every card the same value.
