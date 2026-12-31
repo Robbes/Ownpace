@@ -2,7 +2,15 @@
 
 > **In one line:** Live's deploy ran from a sheet of some 37 pasted blocks whose expected output was written out by hand; `deploy-check.sh before`, `after` and `afternoon` work out every expectation from the tag, deploys.log, the copy's note and the stack, and print one short line per check, `ok` or `STOP`.
 
-## Status — 2026-12-30 (update this block at the end of every session)
+## Status — 2026-12-31 (update this block at the end of every session)
+
+**2026-12-31, records: the eighth deploy with it, of alpha.57, and the first in one command (T6,
+T8).** Live took alpha.57 before 11:45 UTC, one-way over alpha.55 (0132's Status). `deploy-day.sh`
+was run out of git's objects, because live's checkout had no copy of it yet, and ended with *DONE*:
+`before` without a refusal, the visits counted, the deploy, and `after` with ok on all twenty-one
+checks. The owner pasted it once. By hand stayed the runner, the hold on and off, the look in the
+app and the check from outside, as §4 says. alpha.56, whose deploy was to be the first with it, was
+not deployed.
 
 **2026-12-30, records: the seventh deploy with it, of alpha.55 (T6).** Live took alpha.55 at
 10:52 UTC, one-way over alpha.50 (0132's Status). `before` said ok to all twenty-two checks, `after`
@@ -199,7 +207,7 @@ from a pipe (§6), and T7, what that first real run shows.
 | T4 The guard | ✅ Written 2026-12-22 | S. `scripts/a-deploy-that-checks-itself.unit.test.ts`, 54 cases since 2026-12-23. |
 | T5 The docs | ✅ Written 2026-12-22 | S. docs/managed-bring-up.md, *A deploy, step by step*; the runbook's Upgrade; docs/release.md §5; the changelog. |
 | T6 The first deploy with it | ✅ **done** 2026-12-25: `before` and `after` on 2026-12-24, twice, with two stops of its own at alpha.44's deploy, and all 21 ok at alpha.45's; a third deploy, of alpha.46, on 2026-12-25, whose `afternoon` said ok to all nine checks | S. From alpha.37, whose checkout has no copy of the script: `before` from the tag's copy, through a pipe (§6). |
-| T8 One command from the hold to the last check: `deploy-day.sh` | ✅ Built 2026-12-30, for alpha.56 | S. `before` until the hold is ready, the visits, the deploy, `after`; `--one-way` for a deploy with no way back. The runner, the hold and the check from outside stay by hand. Its first run is alpha.56's deploy. |
+| T8 One command from the hold to the last check: `deploy-day.sh` | ✅ Built 2026-12-30, for alpha.56 | S. `before` until the hold is ready, the visits, the deploy, `after`; `--one-way` for a deploy with no way back. The runner, the hold and the check from outside stay by hand. Its first run was alpha.57's deploy, on 2026-12-31. |
 | T7 What the first real run shows | ⏳ The owner's run | S. A check a stub answered and live answers otherwise is fixed in the script, with a case. |
 
 ## 1. Why

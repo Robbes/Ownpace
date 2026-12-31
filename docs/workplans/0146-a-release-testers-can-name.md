@@ -4,6 +4,29 @@
 
 ## Status — 2026-12-31 (update this block at the end of every session)
 
+**2026-12-31: alpha.58 folded (T2), its nights waived in the owner's standing words (T4).**
+alpha.57 was tagged on 2026-12-31 at 10:16 UTC on its second fold (`c0dc59f71`, #2707) and
+published at 10:17 (Release run #112; all four images carry their signature). Live runs it since
+the same day (0132's Status). `[Unreleased]` is folded into `0.2.0-alpha.58`, dated 2026-12-31, and
+`package.json`, the API description's `info.version` and `scripts/release-line.json` name it. It
+carries what merged since: what is in two places, or goes from one to another (0092 T13 to T16,
+#2713): a mail that lies in two folders and an appointment in two calendars arrive in both, one
+that moved is still followed (all three on the owner's word: *"Yes, merge both for alpha 58."*),
+and a mail that was a draft when it was copied arrives as it was sent; an Outlook folder with a
+slash in its name is a folder of its own, and a search folder is none (0092 T12, #2708); a letter
+that the new mail server rewrites is not called different (0092 T11, #2709); the keyboard focus
+goes along in the same step as the page (0189 T17, #2710); the scan of the running API knows the
+one 503 that is right on its own stack (0178 T7 and T8, #2711); and *About Ownpace* is in the menu
+of the site (0152 T2, #2712). This release adds two migrations of the ledger (0082 and 0083, each a
+column that starts empty and its index), no managed one, and no job schema version (49), pg-boss
+version or identity provider version moved. **A deploy of it is one-way over every release before
+it**, by these two: the way back is the copy the deploy takes before it. The nights are waived in
+the owner's words of 2026-12-21, *"For what it matters, ik waive all nights for alpha releases."*:
+`v0.2.0-alpha.58` joins `WAIVER_VERSIONS`; both list guards name it, `v0.2.0-alpha.59` is now the
+version a waiver is refused for, and `docs/release.md` lists it. A waiver waives the wait, not the
+proof: C, this fold's merge commit, owes one green run of E2E (managed) and one of E2E
+(self-hosted), the Windows payload and the image scan.
+
 **2026-12-31: alpha.57 taken up again before its tag, and folded a second time (T2).** Its first fold
 (`fb6feb080`, #2690) was ready on the evening of 2026-12-30, and the owner had looked at it on the test
 stack. Then two mistakes came to light that live has as well: of an old account over WebDAV only the top
