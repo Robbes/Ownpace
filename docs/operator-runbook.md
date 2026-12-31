@@ -3499,6 +3499,10 @@ old system*. A **task** goes by the same rules, from one list to another, and so
 a **contact**, from one address book to another. Where the new account has one address
 book, as Cirrux has, a contact that changes books is no entry here: it did not move there.
 
+**After the switch nothing new comes on this page.** What somebody moves in the old
+account from then on is on record, so that it is not copied twice, and asks nobody
+anything. What was here before the switch stays, until you answer it with *keep*.
+
 ## Finishing a migration — cutover and cleanup
 
 A shadow sync runs indefinitely by design: it keeps the new system current while

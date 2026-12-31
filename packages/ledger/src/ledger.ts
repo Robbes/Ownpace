@@ -1838,6 +1838,7 @@ export class PgLedger implements Ledger {
     toCollection: string,
     toNaturalKeyHash?: string,
     pairedBy: 'content' | 'identity' = 'content',
+    ask = true,
   ): Promise<void> {
     const toKey = toNaturalKeyHash ?? null;
     await this.db
@@ -1871,9 +1872,16 @@ export class PgLedger implements Ledger {
         // what lets the queue say how long a report has sat — updated_at
         // cannot, every pass touches it — and what ADR-0031's survived-a-pass
         // gate reads before an unattended apply.
-        movedRecordedAt: sql`CASE WHEN ${schemaPg.item.movedToCollection} IS DISTINCT FROM ${toCollection}
+        //
+        // None where nobody is asked (0092 T23), which is how `listMoves` knows one. 0013 gave every
+        // move of before a date, so no other row is without. One that was asked about stays so.
+        movedRecordedAt: ask
+          ? sql`CASE WHEN ${schemaPg.item.movedToCollection} IS DISTINCT FROM ${toCollection}
              OR ${schemaPg.item.movedToNaturalKeyHash} IS DISTINCT FROM ${toKey}
-          THEN now() ELSE COALESCE(${schemaPg.item.movedRecordedAt}, now()) END`,
+          THEN now() ELSE COALESCE(${schemaPg.item.movedRecordedAt}, now()) END`
+          : sql`CASE WHEN ${schemaPg.item.movedToCollection} IS DISTINCT FROM ${toCollection}
+             OR ${schemaPg.item.movedToNaturalKeyHash} IS DISTINCT FROM ${toKey}
+          THEN NULL ELSE ${schemaPg.item.movedRecordedAt} END`,
         updatedAt: sql`now()`,
       })
       .where(
@@ -2005,6 +2013,8 @@ export class PgLedger implements Ledger {
           eq(schemaPg.item.tenantId, tenantId),
           eq(schemaPg.item.mappingId, mappingId),
           isNotNull(schemaPg.item.movedToCollection),
+          // Without a date nobody is asked about it (`recordMove`, 0092 T23).
+          isNotNull(schemaPg.item.movedRecordedAt),
           ...(domain ? [eq(schemaPg.item.domain, domain)] : []),
         ),
       )

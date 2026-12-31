@@ -72,6 +72,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A contact you put in another address book is still followed** (0092 T22). Give them a new number there, and until now
   the new account kept the old one for good, with nothing said. Where the new account has one address book, as Cirrux
   has, such a contact did not move there, and you are no longer asked about it.
+- **After the switch nobody asks about what you move in the old account** (0092 T23). Tidy it up as you like: each email,
+  event, task or contact that you put in another folder there stood on *Moved in the old account*, as a question that no
+  longer had a use. What was there before the switch stays, until you answer it.
+- **What you throw away after the switch and put back in another folder is not copied twice** (0092 T23). It happened with
+  email from Outlook, and with events and contacts.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 
