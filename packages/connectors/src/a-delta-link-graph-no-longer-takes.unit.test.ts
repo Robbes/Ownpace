@@ -50,6 +50,11 @@ interface Face {
   readonly path: string;
   readonly prepare: (graph: FakeGraphDelta) => void;
   readonly entry: (id: string) => Readonly<Record<string, unknown>> & { readonly id: string };
+  /**
+   * Its pass reads the collection whole each time, and the link says one thing more: what was deleted
+   * since (0058 T16). So no listing claims more than it saw, and a refused link loses that alone.
+   */
+  readonly wholeEachTime?: true;
   /** One pass's listing of that collection, by a source built for the pass. */
   readonly list: (graph: FakeGraphDelta, cursor?: SyncCursor) => Promise<Listed>;
 }
@@ -90,6 +95,7 @@ const FACES: ReadonlyArray<Face> = [
   {
     source: 'graph-drive-source.ts',
     path: '/drive/root',
+    wholeEachTime: true,
     prepare: (graph) => {
       graph.collection('/drive/root', 'drive');
       graph.put('/drive/root', { id: 'root', name: 'root', root: {}, folder: {} });
@@ -170,8 +176,11 @@ describe.each(FACES)('a delta link Graph no longer takes, in $source', (face) =>
     graph.put(face.path, face.entry('four'));
     const third = await face.list(graph, second.nextCursor);
 
-    expect(third.ids, 'not read on from the new link').toEqual(['four']);
+    expect(third.ids, 'not read on from the new link').toEqual(face.wholeEachTime ? ['two', 'three', 'four'] : ['four']);
     expect(tokensAsked(graph, face), 'the dead link was asked with again').not.toContain(dead);
+
+    graph.remove(face.path, 'two');
+    expect((await face.list(graph, third.nextCursor)).removed, 'and the next deletion is named by it').toEqual([expect.stringMatching(/two$/)]);
   });
 
   it('asks with the dead link once, and says so in one line that names no folder, address or token', async () => {
@@ -198,7 +207,7 @@ describe.each(FACES)('a delta link Graph no longer takes, in $source', (face) =>
     expect(warnings).toEqual([]);
   });
 
-  it('a whole reading that saw nothing claims nothing: the pass after reads from the beginning too', async () => {
+  it.skipIf(face.wholeEachTime)('a whole reading that saw nothing claims nothing: the pass after reads from the beginning too', async () => {
     const { graph, first, dead } = await copiedOnce(face);
     graph.remove(face.path, 'one');
     graph.remove(face.path, 'two');

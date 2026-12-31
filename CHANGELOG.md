@@ -25,6 +25,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   the new account, and you then deleted that copy, or the item in the old account, there was nothing left to write.
   It stayed among what failed all the same, and a deletion in the old account was not told. Now it leaves the
   list, and what you deleted in the old account is offered for removal like anything else.
+- **A folder in Outlook that gets the name another one had is copied** (0092 T20). Rename *Projects* to *Projects 2025*
+  and make a new *Projects*: the mail in the new folder did not arrive, because Microsoft was asked what had changed in
+  the old one. Now each folder is followed as itself. What stayed away comes by itself.
+- **A file you move in OneDrive is told as moved** (0058 T16). It stands at its new place, and is listed under *Moved in
+  the old account*, where you can remove the old copy. Until now nothing was said about it. And when a folder takes the
+  name of one that you deleted, all its files arrive.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 
