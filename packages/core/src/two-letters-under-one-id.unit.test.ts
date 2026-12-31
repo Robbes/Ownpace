@@ -299,6 +299,26 @@ describe('two letters under one Message-ID, and a new account that keeps one of 
   });
 });
 
+describe('two letters under one Message-ID, one of which failed', () => {
+  it('writes that one beside the other’s copy, also when the other has left the folder since', async () => {
+    const source = new ImapMailbox();
+    source.put('INBOX', 'one');
+    const second = source.put('INBOX', 'two');
+    source.put('Elsewhere', 'three');
+    const { target, rows, pass } = journey(source);
+    const upsert = target.upsertEmail.bind(target);
+    let refuse = true;
+    target.upsertEmail = (...asked) =>
+      refuse && new TextDecoder().decode(asked[1].rfc822).endsWith('one') ? Promise.reject(new Error('no')) : upsert(...asked);
+    await pass();
+    source.drop('INBOX', second);
+    refuse = false;
+    await pass();
+    expect(target.written.sort()).toEqual(['Elsewhere three', 'INBOX one', 'INBOX two']);
+    expect(new Set((await rows()).map(([, , copy]) => copy)).size).toBe(3);
+  });
+});
+
 describe('two letters under one Message-ID, in an IMAP mailbox that was copied by an earlier build', () => {
   /** The cursor is past all three, and there is one row and one copy: what an earlier build left behind. */
   const copiedBefore = async () => {

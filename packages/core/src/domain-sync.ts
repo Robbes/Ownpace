@@ -3009,7 +3009,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       if (serverAwayHere !== undefined) return;
       scanned += 1;
       let naturalKeyHash = naturalKey(item);
-      /** The key this letter shares with others in the collection (0092 T16). */
+      /** The key this letter shares with others in the collection, or may share (0092 T16). */
       let sharedKey = naturalKeyHash !== undefined && several.has(naturalKeyHash) ? naturalKeyHash : undefined;
       // Beside the hash, never derived from it: a sha256 cannot be turned back
       // into the UID it was made of, which is why an existing migration's blank
@@ -3098,7 +3098,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           scanned -= 1;
           return false;
         }
-        if (at.amongOthers) sharedKey = itemKey;
+        // From here on its copy may stand beside another letter's, also where that one has left since.
+        if (letters && (at.amongOthers || at.row?.collection === collectionPath || at.row === undefined)) sharedKey = itemKey;
         const toldInVain = at.toldInVain ?? [];
         if (toldInVain.length > 0) {
           takeBackTheMoves = async () => {
