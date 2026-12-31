@@ -41,7 +41,7 @@ import {
 } from '@openmig/shared';
 import { log, isLevelEnabled, type DiscardedListing, type PassMetrics } from '@openmig/shared';
 import { scannedNothing, type ScannedNothing } from '@openmig/shared';
-import { faultOnOurSide, newAppEvent, newReference, recordAppEvent } from '@openmig/shared';
+import { faultOnOurSide, isOnlyReadBetter, newAppEvent, newReference, recordAppEvent } from '@openmig/shared';
 import { aboutThese, inTheLog, namesOf, loggableWords, withoutNames } from '@openmig/shared';
 import { classifyFailure, isAboutOneFolder, isOurApplicationRefused, withFailureCategory, type FailureCategory, type FailureSide, type UnreadCollection } from '@openmig/shared';
 import type {
@@ -599,7 +599,10 @@ export function classifyKnownItem(
   if (sourceVersion === undefined) return 'skip';
   if (known.sourceVersion === undefined) return 'record-version';
   if (known.sourceVersion === sourceVersion) return 'skip';
-  if (known.status === 'adopted') return 'leave-adopted';
+  // An item that its source read wrongly then and right now did not change there
+  // (`isOnlyReadBetter`, 0058 T15). The copy the account had already was never ours, so
+  // there is nothing to mend and nothing to tell.
+  if (known.status === 'adopted') return isOnlyReadBetter(known.sourceVersion, sourceVersion) ? 'skip' : 'leave-adopted';
   return 'rewrite';
 }
 
@@ -3017,7 +3020,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             // source's change too (the owner, 2026-11-23: "2) b."; ADR-0055
             // decision 6). Option (c), rewriting only the address lines in
             // the new account's copy, was not chosen.
-            changedAfterCutover += 1;
+            //
+            // One that was only read wrongly before did not change there (0058 T15). It
+            // keeps its copy for the same reason, and is not said to have changed.
+            if (isOnlyReadBetter(known.sourceVersion, version)) skipped += 1;
+            else changedAfterCutover += 1;
             if (addressMoved) addressChangesLeft += 1;
             await settleAddressDue(true);
             return;

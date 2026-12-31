@@ -158,7 +158,7 @@ describe('a 207 carrying nothing is not proof a calendar is empty', () => {
     // the whole point of a cursor. Re-listing the account every pass to
     // confirm it would be a bill for nothing.
     const { client, asked } = davServer(EMPTY_SYNC_207, queryAnswerWith(['a']));
-    const cursor: SyncCursor = { value: 'sync-token:https://example/tok/41' };
+    const cursor: SyncCursor = { value: 'sync-token/2:https://example/tok/41' };
 
     const result = await withHomeSet(sourceOn(client)).listSince(FOLDER, cursor);
 

@@ -65,7 +65,7 @@ function calendarOf(count: number, pageSize = 250): { google: GoogleLikeCalDav; 
 }
 
 const uids = (items: ReadonlyArray<{ item: { uid: string } }>): string[] => items.map((e) => e.item.uid).sort();
-const tokenOf = (cursor: SyncCursor): string => cursor.value.replace(/^sync-token:/, '');
+const tokenOf = (cursor: SyncCursor): string => cursor.value.replace(/^sync-token\/2:/, '');
 /** The sync token a request sent, `undefined` for a reading with none. */
 const tokenSent = (options: HttpRequestOptions): string | undefined =>
   /<D:sync-token>([^<]*)<\/D:sync-token>/.exec(String(options.body))?.[1];
@@ -82,7 +82,7 @@ describe('a first reading whose members carry no data', () => {
     expect(batches).toEqual([50, 50, 20]);
     expect(Math.max(...batches.map(Number))).toBeLessThanOrEqual(MULTIGET_HREFS_PER_REQUEST);
     expect(result.removed).toBeUndefined();
-    expect(result.nextCursor.value).toBe('sync-token:tok:family:120');
+    expect(result.nextCursor.value).toBe('sync-token/2:tok:family:120');
   });
 
   it("hands each event on under the href sync-collection named it by, with the multiget's ETag", async () => {
@@ -166,7 +166,7 @@ describe('a first reading whose members carry no data', () => {
       'page:1:4',
       'page:2:8',
     ]);
-    expect(result.nextCursor.value, 'a page token handed on as the reading\'s own').toBe('sync-token:tok:family:10');
+    expect(result.nextCursor.value, 'a page token handed on as the reading\'s own').toBe('sync-token/2:tok:family:10');
     expect(result.items).toHaveLength(10);
     expect(result.removed).toEqual([gone]);
   });
@@ -189,7 +189,7 @@ describe('the next pass, with the token', () => {
     expect(google.askedOf('sync-collection').map((a) => a.token)).toEqual([tokenOf(first.nextCursor)]);
     expect(google.askedOf('calendar-multiget').map((a) => a.hrefs)).toEqual([1]);
     expect(google.askedOf('calendar-query'), 'the calendar was listed whole again').toHaveLength(0);
-    expect(second.nextCursor.value).toBe('sync-token:tok:family:302');
+    expect(second.nextCursor.value).toBe('sync-token/2:tok:family:302');
   });
 
   it('reads nothing when nothing changed, and keeps going from the new token', async () => {
@@ -241,7 +241,7 @@ describe('pages that do not end', () => {
     expect(google.askedOf('calendar-query')).toHaveLength(1);
     expect(result.items).toHaveLength(MOST_SYNC_PAGES + 5);
     // The last page's token, from which the rest follows.
-    expect(result.nextCursor.value).toBe(`sync-token:page:${MOST_SYNC_PAGES}:${MOST_SYNC_PAGES}`);
+    expect(result.nextCursor.value).toBe(`sync-token/2:page:${MOST_SYNC_PAGES}:${MOST_SYNC_PAGES}`);
   });
 
   it('list the calendar whole when a later page is refused, keeping the removals the pages before it reported', async () => {
@@ -268,7 +268,7 @@ describe('pages that do not end', () => {
     expect(google.askedOf('calendar-query')).toHaveLength(1);
     expect(uids(result.items)).toHaveLength(11);
     // The token of the page that answered, from which the rest follows.
-    expect(result.nextCursor.value).toMatch(/^sync-token:page:\d+:4$/);
+    expect(result.nextCursor.value).toMatch(/^sync-token\/2:page:\d+:4$/);
   });
 });
 
@@ -286,7 +286,7 @@ describe('a refused token (RFC 6578 §3.2)', () => {
     expect(google.askedOf('sync-collection').map((a) => a.token)).toEqual([tokenOf(first.nextCursor), '']);
     expect(again.items, 'the calendar was not read again').toHaveLength(8);
     expect(google.askedOf('calendar-query')).toHaveLength(0);
-    expect(again.nextCursor.value).toBe('sync-token:tok:family:8');
+    expect(again.nextCursor.value).toBe('sync-token/2:tok:family:8');
     expect(warned.mock.calls.flat().join(' ')).toContain('refused this read');
   });
 
@@ -296,7 +296,7 @@ describe('a refused token (RFC 6578 §3.2)', () => {
     google.refusedTokens.add('');
     vi.spyOn(log, 'warn').mockImplementation(() => {});
 
-    const result = await sourceOn(google.client).listSince(folder, { value: 'sync-token:tok:family:3' });
+    const result = await sourceOn(google.client).listSince(folder, { value: 'sync-token/2:tok:family:3' });
 
     expect(google.askedOf('sync-collection')).toHaveLength(2);
     expect(google.askedOf('calendar-query'), 'the calendar-query fallback, as before').toHaveLength(1);
@@ -316,7 +316,7 @@ describe('a refused token (RFC 6578 §3.2)', () => {
     };
     vi.spyOn(log, 'warn').mockImplementation(() => {});
 
-    const result = await sourceOn(forbidden).listSince(folder, { value: 'sync-token:tok:family:2' });
+    const result = await sourceOn(forbidden).listSince(folder, { value: 'sync-token/2:tok:family:2' });
 
     expect(syncCollections, 'a 403 for another reason was read as a refused token').toBe(1);
     expect(result.items).toHaveLength(2);
@@ -358,7 +358,7 @@ describe('a refused token (RFC 6578 §3.2)', () => {
     google.refusedTokens.add('tok:family:4');
     vi.spyOn(log, 'warn').mockImplementation(() => {});
 
-    const result = await sourceOn(google.client).listSince(folder, { value: 'sync-token:tok:family:4' });
+    const result = await sourceOn(google.client).listSince(folder, { value: 'sync-token/2:tok:family:4' });
 
     expect(google.askedOf('sync-collection').map((a) => a.token)).toEqual(['tok:family:4', '']);
     expect(google.askedOf('calendar-query'), 'a 409 refusal was not read as a refused token').toHaveLength(0);
@@ -411,7 +411,7 @@ describe('a refusal of the first page, and the token it was sent', () => {
     expect(refused.nextCursor.value, 'a stale token was kept, to be refused on every pass').toBe('');
     expect(warned.mock.calls.flat().join(' ')).toContain('dropping the sync token');
     expect(google.askedOf('sync-collection').map((a) => a.token)).toEqual(['']);
-    expect(next.nextCursor.value).toBe('sync-token:tok:family:5');
+    expect(next.nextCursor.value).toBe('sync-token/2:tok:family:5');
   });
 
   it.each<[string, HttpResponse]>([
@@ -434,11 +434,11 @@ describe('a refusal of the first page, and the token it was sent', () => {
     };
     vi.spyOn(log, 'warn').mockImplementation(() => {});
 
-    const result = await sourceOn(limited).listSince(folder, { value: 'sync-token:tok:family:3' });
+    const result = await sourceOn(limited).listSince(folder, { value: 'sync-token/2:tok:family:3' });
 
     expect(google.askedOf('calendar-query')).toHaveLength(1);
     expect(result.items).toHaveLength(3);
-    expect(result.nextCursor.value, 'a rate limit dropped the token').toBe('sync-token:tok:family:3');
+    expect(result.nextCursor.value, 'a rate limit dropped the token').toBe('sync-token/2:tok:family:3');
   });
 });
 
@@ -477,7 +477,7 @@ describe('a page that gives no token', () => {
     );
     expect(google.askedOf('sync-collection')[0]?.token).toBe(tokenOf(first.nextCursor));
     expect(uids(next.items)).toEqual(['e10', 'e11', 'e12', 'e7', 'e8', 'e9']);
-    expect(next.nextCursor.value).toBe('sync-token:tok:family:12');
+    expect(next.nextCursor.value).toBe('sync-token/2:tok:family:12');
   });
 
   it('keeps the token it was sent when it is the last page, so the next reading names what this one did, and more', async () => {
@@ -514,7 +514,7 @@ describe('a calendar-multiget that falls short', () => {
     expect(google.askedOf('calendar-query')).toHaveLength(1);
     expect(result.removed).toEqual([gone]);
     expect(result.nextCursor.value, 'the token was dropped although the listing covered it').toBe(
-      'sync-token:tok:family:120',
+      'sync-token/2:tok:family:120',
     );
     expect(warned.mock.calls.flat().join(' ')).toContain('answered 500');
   });
@@ -584,7 +584,7 @@ describe('a calendar-multiget that falls short', () => {
 
     expect(uids(result.items), 'members that are there were taken as gone').toEqual(['e1', 'e2', 'e3', 'e4', 'e5', 'e6']);
     expect(google.askedOf('calendar-query')).toHaveLength(1);
-    expect(result.nextCursor.value).toBe('sync-token:tok:family:6');
+    expect(result.nextCursor.value).toBe('sync-token/2:tok:family:6');
   });
 
   it('takes a member gone between the listing and the multiget as not read, and the next reading reports it', async () => {
@@ -744,7 +744,7 @@ describe('the REPORT T1 measured (review of #2019)', () => {
     ]);
     expect(google.askedOf('calendar-query'), 'the refused token was not heard, and the calendar listed whole').toHaveLength(0);
     expect(again.items).toHaveLength(5);
-    expect(again.nextCursor.value).toBe('sync-token:tok:family:5');
+    expect(again.nextCursor.value).toBe('sync-token/2:tok:family:5');
   });
 });
 
@@ -765,11 +765,11 @@ describe('what goes back to the server as it came (review of #2019)', () => {
     const source = sourceOn(client);
 
     const first = await source.listSince({ name: 'Family', path: '/caldav/v2/family%40example.com/events/' }, {
-      value: 'sync-token:https://calendar.example.com/sync/family?since=6',
+      value: 'sync-token/2:https://calendar.example.com/sync/family?since=6',
     });
     await source.listSince({ name: 'Family', path: '/caldav/v2/family%40example.com/events/' }, first.nextCursor);
 
-    expect(first.nextCursor.value).toBe('sync-token:https://calendar.example.com/sync/family?since=7&page=1');
+    expect(first.nextCursor.value).toBe('sync-token/2:https://calendar.example.com/sync/family?since=7&page=1');
     expect(asked[1], 'the token went back changed').toContain(`<D:sync-token>${token}</D:sync-token>`);
   });
 
@@ -857,7 +857,7 @@ describe('what the log says (review of #2019)', () => {
     const source = sourceOn(refusing);
 
     await source.listSince({ name: 'Empty', path: empty }, undefined);
-    await source.listSince({ name: 'Full', path: full }, { value: 'sync-token:tok:full:1' });
+    await source.listSince({ name: 'Full', path: full }, { value: 'sync-token/2:tok:full:1' });
 
     expect(lines.length).toBeGreaterThanOrEqual(3);
     expect(lines.filter((l) => String(l).includes('example.com')), 'a calendar path in the log').toEqual([]);
@@ -911,13 +911,13 @@ END:VCALENDAR</cal:calendar-data>
     (source as unknown as { calendarHomeSet: string }).calendarHomeSet = '/dav/calendars/alice/';
 
     const result = await source.listSince({ name: 'Personal', path: '/dav/calendars/alice/personal/' }, {
-      value: 'sync-token:http://example.com/ns/sync/8',
+      value: 'sync-token/2:http://example.com/ns/sync/8',
     });
 
     expect(asked).toHaveLength(1);
     expect(asked[0]).toContain('sync-collection');
     expect(result.items.map((e) => e.item.sourcePath)).toEqual(['/dav/calendars/alice/personal/one.ics']);
     expect(result.removed).toEqual(['/dav/calendars/alice/personal/gone.ics']);
-    expect(result.nextCursor.value).toBe('sync-token:http://example.com/ns/sync/9');
+    expect(result.nextCursor.value).toBe('sync-token/2:http://example.com/ns/sync/9');
   });
 });

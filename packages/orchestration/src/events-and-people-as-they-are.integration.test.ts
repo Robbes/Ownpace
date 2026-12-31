@@ -21,8 +21,9 @@
  */
 
 import { randomBytes, randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { asMappingId, asTenantId } from '@openmig/shared';
+import { CalDAVSource } from '../../connectors/src/caldav-source.ts';
 import { runCalendarSync, runContactSync, runTaskSync } from '../../core/src/dav-sync.ts';
 import { runVerification } from '../../core/src/verification.ts';
 import { createRealVerificationDeps } from '../../core/src/verification-implementations.ts';
@@ -361,5 +362,41 @@ if (!NEXTCLOUD_WEBDAV_URL) {
         expect(part).toMatchObject({ status: 'PASS', sourceCount: items.length, targetCount: items.length, missingOnTarget: 0, extraOnTarget: 0 });
       }
     }, 180_000);
+
+    it('are mended once where the version before glued their words together, but for one its owner edited (0058 T15)', async () => {
+      const calendar = (user: string) => `calendars/${user}/personal`;
+      const letters = ['one letter', 'another letter'].map((what) => event(what, (uid) => vevent(uid, `SUMMARY:${what}`, ...HOUR, cut(`DESCRIPTION:${LETTER}`))));
+      for (const [at, one] of letters.entries()) {
+        expect((await dav(OLD, 'PUT', `${calendar(OLD)}/letter-${at}.ics`, 'text/calendar', one.text)).status).toBe(201);
+      }
+      const copyOf = async ({ uid }: Item): Promise<string> => (await held(NEW, `calendars/${NEW}`)).get(uid)![0]!;
+
+      // As the version before 2026-12-31 left them: its text, its versions and its tokens.
+      const before = vi.spyOn(CalDAVSource.prototype as unknown as { unfoldLines: (text: string) => string }, 'unfoldLines');
+      before.mockImplementation((text) => text.replace(/[\r\n]+[ \t]+/g, ''));
+      expect((await pass()).calendar).toMatchObject({ created: 2, failed: 0 });
+      before.mockRestore();
+      await db.$pool.query(`UPDATE item SET source_version = replace(source_version, ';read/2', '') WHERE mapping_id = $1`, [MAPPING]);
+      await db.$pool.query(`UPDATE cursor SET cursor_value = replace(cursor_value, 'sync-token/2:', 'sync-token:') WHERE mapping_id = $1`, [MAPPING]);
+      const [glued, edited] = letters as [Item, Item];
+      expect(difference(withOurMark(glued.text), await copyOf(glued))).toMatch(/^gone: DESCRIPTION/);
+
+      // Its owner changes the second one in the new account.
+      const theirs = (await copyOf(edited)).replace('SUMMARY:another letter', 'SUMMARY:my own words');
+      for (const href of await objectsIn(NEW, `${calendar(NEW)}/`)) {
+        const url = new URL(href, DAV);
+        const headers = { Authorization: basic(NEW) };
+        if ((await (await fetch(url, { headers })).text()).includes(`UID:${edited.uid}`)) {
+          expect((await fetch(url, { method: 'PUT', headers: { ...headers, 'Content-Type': 'text/calendar' }, body: theirs })).status).toBe(204);
+        }
+      }
+
+      // The other one that was cut by its program in `EVENTS` is written again too: its copy is right already.
+      expect((await pass()).calendar).toMatchObject({ created: 0, updated: 2, conflicted: 1, failed: 0, moves: [], deletions: [] });
+      expect(difference(withOurMark(glued.text), await copyOf(glued))).toBe('the same');
+      expect(difference(theirs, await copyOf(edited))).toBe('the same');
+      expect(compared(EVENTS, await held(OLD, `calendars/${OLD}`), await held(NEW, `calendars/${NEW}`))).toEqual(allTheSame(EVENTS));
+      expect((await pass()).calendar).toMatchObject({ created: 0, updated: 0, conflicted: 0, failed: 0 });
+    }, 240_000);
   });
 }
