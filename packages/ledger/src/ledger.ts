@@ -260,6 +260,26 @@ export class PgLedger implements Ledger {
     return result.length === 0 ? undefined : this.mapRowToRecord(result[0]!);
   }
 
+  /** Where most of the copies of each source collection were put (`Ledger.collectionHomes`). */
+  async collectionHomes(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<ReadonlyMap<string, string>> {
+    const home = sql<string>`${schemaPg.item.targetRef}->>'in'`;
+    const rows = await this.db
+      .select({ collection: schemaPg.item.collection, home, copies: sql<number>`count(*)::int` })
+      .from(schemaPg.item)
+      .where(
+        and(
+          eq(schemaPg.item.tenantId, tenantId),
+          eq(schemaPg.item.mappingId, mappingId),
+          eq(schemaPg.item.domain, domain),
+          isNotNull(home),
+        ),
+      )
+      .groupBy(schemaPg.item.collection, home)
+      .orderBy(sql`count(*)`, home);
+    // The last one of a collection stays: the home of most of its copies.
+    return new Map(rows.map((row) => [row.collection, row.home]));
+  }
+
   /**
    * Close the failures a document left under names it no longer has (0042 T8 (b)).
    *

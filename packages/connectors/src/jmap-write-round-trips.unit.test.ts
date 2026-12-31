@@ -367,6 +367,26 @@ describe('JMAP write cost', () => {
     expect(await writer.findByNaturalKey('m1', '<first@host>')).toBeUndefined();
   });
 
+  it('does not know a letter by an empty Message-ID that stands in it beside ours (2026-12-31)', async () => {
+    // As `ensureMessageId` leaves one: our id before the empty line that was there.
+    jmapServer([]);
+    vi.stubGlobal('fetch', async (_url: string | URL, init?: RequestInit) => {
+      const answer = (body: unknown) => ({ ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body), headers: new Map() }) as unknown as Response;
+      const call = init?.body === undefined ? '' : String(init.body);
+      if (call.includes('"Email/query"')) return answer({ methodResponses: [['Email/query', { ids: ['E8'] }, 'c1']] });
+      if (call.includes('"Email/get"')) {
+        const headers = [{ name: 'Message-ID', value: ' <ours@ownpace>' }, { name: 'Message-ID', value: ' ' }, { name: 'Message-Id', value: ' <>' }];
+        return answer({ methodResponses: [['Email/get', { list: [{ id: 'E8', mailboxIds: { m1: true }, headers, size: 9 }] }, 'c1']] });
+      }
+      return answer(SESSION);
+    });
+    const writer = new JmapTargetWriter(CONFIG as never);
+    const keys: string[] = [];
+    for await (const entry of writer.listEntries()) keys.push(entry.naturalKey);
+    expect(keys).toEqual(['<ours@ownpace>']);
+    expect(await writer.findByNaturalKey('m1', '<ours@ownpace>')).toBe('E8');
+  });
+
   it('pages the enumeration instead of stopping at the first 100', async () => {
     const many = Array.from({ length: 250 }, (_, i) => `old${i}`);
     const { methods } = jmapServer(many);

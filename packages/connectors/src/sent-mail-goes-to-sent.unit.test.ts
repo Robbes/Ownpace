@@ -26,8 +26,12 @@ let namespace: { prefix: string; delimiter: string };
 /** Every folder of the server, with the attributes it lists it with. */
 let boxes: Map<string, string[]>;
 let made: string[];
+/** How many letters a folder holds, where a test says so. Any other holds some. */
+let letters: Record<string, number | undefined>;
 /** What the server takes no folder in, and says so when it is asked. */
 let takesNoneIn: string | undefined;
+/** What the server says of a folder it will not make, or undefined. */
+let refuses: ((path: string) => string | undefined) | undefined;
 
 vi.mock('imapflow', () => ({
   ImapFlow: class {
@@ -45,10 +49,14 @@ vi.mock('imapflow', () => ({
         flags: new Set(flags),
       }));
     }
+    async status(path: string) {
+      if (path in letters && letters[path] === undefined) throw new Error('Command failed');
+      return { path, messages: letters[path] ?? 3 };
+    }
     async mailboxCreate(path: string) {
-      if (takesNoneIn !== undefined && path.startsWith(`${takesNoneIn}${namespace.delimiter}`)) {
-        throw Object.assign(new Error('Command failed'), { responseStatus: 'NO', responseText: 'Mailbox does not allow inferior mailboxes' });
-      }
+      const inferior = takesNoneIn !== undefined && path.startsWith(`${takesNoneIn}${namespace.delimiter}`);
+      const no = inferior ? 'Mailbox does not allow inferior mailboxes' : refuses?.(path);
+      if (no !== undefined) throw Object.assign(new Error('Command failed'), { responseStatus: 'NO', responseText: no });
       made.push(path);
       boxes.set(path, []);
       return { path, created: true };
@@ -86,7 +94,9 @@ beforeEach(() => {
   namespace = { prefix: '', delimiter: '/' };
   boxes = marked();
   made = [];
+  letters = {};
   takesNoneIn = undefined;
+  refuses = undefined;
 });
 
 describe('a folder with a role, at a new account over IMAP', () => {
@@ -96,12 +106,40 @@ describe('a folder with a role, at a new account over IMAP', () => {
     ["Gmail's sent mail", GMAILS, 'Verstuurd'],
     ["Gmail's drafts", folder('[Gmail]/Concepten', 'drafts', ['Concepten']), 'Kladjes'],
     ["Outlook's sent mail", folder('Verzonden items', 'sent'), 'Verstuurd'],
-    ["Outlook's junk", folder('Ongewenste e-mail', 'junk'), 'Ongewenst'],
-    ["Outlook's bin", folder('Verwijderde items', 'trash'), 'Weggegooid'],
     ["somebody's archive", folder('Archives', 'archive'), 'Archief'],
     ["a Dutch Outlook's inbox, over Microsoft's own API", folder('Postvak IN', 'inbox'), 'INBOX'],
   ])('goes to the folder that the server marks as such: %s', async (_whose, theirs, ours) => {
     expect(await target().ensureMailbox(theirs)).toBe(ours);
+    expect(made).toEqual([]);
+  });
+
+  it('is not the bin or the junk, which a server empties by itself: who took those along wants them kept', async () => {
+    expect(await target().ensureMailbox(folder('Verwijderde items', 'trash'))).toBe('Verwijderde items');
+    expect(await target().ensureMailbox(folder('Ongewenste e-mail', 'junk'))).toBe('Ongewenste e-mail');
+    expect(await target().ensureMailbox(within('trash', 'Verwijderde items/Oud project'))).toBe('Verwijderde items/Oud project');
+  });
+
+  it('is where its earlier copies are, whatever else its name leads to by now', async () => {
+    // Somebody opened the new account with Outlook, which made one of its own there.
+    boxes.set('Verzonden items', []);
+    expect(await target().ensureMailbox(folder('Verzonden items', 'sent'), 'Verstuurd')).toBe('Verstuurd');
+    expect(await target().ensureMailbox(within('archive', 'Archief van Anna/2019'), 'Verstuurd')).toBe('Verstuurd');
+    expect(made).toEqual([]);
+    // Unless that one is gone: then as for a folder that has none.
+    expect(await target().ensureMailbox(folder('Concepten', 'drafts'), 'Weg')).toBe('Kladjes');
+  });
+
+  it('is not the empty one that a mail program made for itself before the migration began', async () => {
+    // Outlook, opened on the new account first, makes a *Verzonden items* and a *Concepten*.
+    for (const path of ['Verzonden items', 'Concepten', 'Postvak IN']) [boxes, letters] = [boxes.set(path, []), { ...letters, [path]: 0 }];
+    expect(await target().ensureMailbox(folder('Verzonden items', 'sent'))).toBe('Verstuurd');
+    expect(await target().ensureMailbox(folder('Concepten', 'drafts'))).toBe('Kladjes');
+    expect(await target().ensureMailbox(folder('Postvak IN', 'inbox'))).toBe('INBOX');
+    // But it is where the server has none of its own, and where it does not say.
+    letters = { 'Verzonden items': undefined, Concepten: 0 };
+    expect(await target().ensureMailbox(folder('Verzonden items', 'sent'))).toBe('Verzonden items');
+    boxes.delete('Kladjes');
+    expect(await target().ensureMailbox(folder('Concepten', 'drafts'))).toBe('Concepten');
     expect(made).toEqual([]);
   });
 
@@ -165,6 +203,25 @@ describe('a folder inside one with a role, at a new account over IMAP', () => {
     expect(await target().ensureMailbox(within('inbox', 'Postvak IN/Project'))).toBe('Postvak IN/Project');
   });
 
+  it('is the one that is there: by its own names, or else inside the one with the role', async () => {
+    boxes.set('Archief/2019', []);
+    // One by the old name came later, with nothing of ours in it.
+    boxes.set('Archief van Anna', []);
+    expect(await target().ensureMailbox(within('archive', 'Archief van Anna/2019'))).toBe('Archief/2019');
+    boxes.set('Archief van Anna/2019', []);
+    expect(await target().ensureMailbox(within('archive', 'Archief van Anna/2019'))).toBe('Archief van Anna/2019');
+    // By its names, also where its path at the old account's server is written otherwise.
+    expect(await target().ensureMailbox(within('archive', 'INBOX.Archief van Anna.2019', ['Archief van Anna', '2019']))).toBe('Archief van Anna/2019');
+    expect(made).toEqual([]);
+  });
+
+  it('is in the inbox however its name is written', async () => {
+    expect(await target().ensureMailbox(within('inbox', 'Inbox/Project'))).toBe('INBOX/Project');
+    namespace = { prefix: 'INBOX.', delimiter: '.' };
+    boxes = new Map([['INBOX', []]]);
+    expect(await target().ensureMailbox(within('inbox', 'Inbox/Project'))).toBe('INBOX.Project');
+  });
+
   it('stands by its own names where the server has no such folder, or takes none in it', async () => {
     expect(await target().ensureMailbox(within('inbox', 'Postvak IN/Project'))).toBe('INBOX/Project');
     boxes = marked();
@@ -182,6 +239,23 @@ describe('a folder inside one with a role, at a new account over IMAP', () => {
     expect(made).toEqual(['Postvak IN/Project']);
     // One that has no other name to go by is said to be refused.
     await expect(target().ensureMailbox(within('inbox', 'INBOX/Project'))).rejects.toThrow(/inferior/);
+  });
+
+  it('is one folder by the path it had where the server takes none in any folder', async () => {
+    refuses = (path) => (path.includes('/') ? 'Mailbox does not allow inferior mailboxes' : undefined);
+    const deep = within('sent', 'INBOX.Sent.2023', ['Sent', '2023']);
+    expect(await target().ensureMailbox(deep)).toBe('INBOX.Sent.2023');
+    expect(await target().ensureMailbox(deep)).toBe('INBOX.Sent.2023');
+    expect(made).toEqual(['INBOX.Sent.2023']);
+  });
+
+  it('is not tried elsewhere when the account is full, or has all the folders it may have', async () => {
+    for (const code of ['OVERQUOTA', 'LIMIT']) {
+      const asked: string[] = [];
+      refuses = (path) => (asked.push(path), `[${code}] No more folders`);
+      await expect(target().ensureMailbox(within('sent', 'Verzonden items/2023'))).rejects.toThrow(/No more folders/);
+      expect(asked).toEqual(['Verstuurd/2023']);
+    }
   });
 });
 

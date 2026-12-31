@@ -67,9 +67,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   `[Gmail]`, a name that only leads to them. In the new account they became two folders in a folder by that
   name, and its own *Sent* stayed empty. Over IMAP, Outlook's *Verzonden items* became a second folder beside
   *Sent*, and a Dutch Outlook's *Postvak IN* one beside the inbox. A folder with such a role now goes to the
-  one that the new account has for it, whatever each calls it, and so do drafts, junk, the bin and the archive.
-  A folder that lies in one goes with it, as *2019* in *Archief* does, or *Project* in the inbox. What an
-  earlier pass made stays in use, so a migration that runs goes on as it is.
+  one that the new account has for it, whatever each calls it, and so do drafts and the archive. A folder that
+  lies in one goes with it, as *2019* in *Archief* does, or *Project* in the inbox.
+- **New mail joins the mail that is there** (0092 T10). A folder of the old account goes on where its earlier
+  copies are, also when a mail program has made one by its old name in the new account since. A migration that
+  runs goes on as it is. And a server that takes no folder where one would go gets it by its own name, where it
+  was refused on every pass.
 - **A removal opens the mail folder that the copy was put in** (0092 T7), and so does a change of its marks. At
   an IMAP account a message is a number within its folder. The folder is now written down with each copy, and
   no longer worked out from the old account's name for it.

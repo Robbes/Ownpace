@@ -196,4 +196,31 @@ describe('a copy in a folder that stands elsewhere than its path says', () => {
     expect(await asked()).toEqual([{ path: 'Archief/2019', underRole: 'archive' }]);
     expect(await asked('Oud')).toEqual([{ path: 'Oud/Archief/2019', underRole: undefined }]);
   });
+
+  it('is where the new mail of that folder goes too, on every later pass', async () => {
+    // Somebody opens the new account with a mail program, which makes a *Verzonden items* of
+    // its own there. Asked for by name alone the folder would lead to that one from then on.
+    const source = new MemorySource();
+    source.add({ folderPath: 'Verzonden items', messageId: '<one@example.test>', rfc822: 'Message-ID: <one@example.test>\r\n\r\none' });
+    const target = new NewAccount(true);
+    const homes: Array<string | undefined> = [];
+    const make = target.ensureMailbox.bind(target);
+    let byName = 'Sent';
+    target.ensureMailbox = (folder, home?: string) => {
+      homes.push(home);
+      return home === undefined ? make({ ...folder, place: [byName] }) : Promise.resolve(home);
+    };
+    const ledger = new MemoryLedger();
+    const pass = () => runShadowPass({ tenantId: TENANT, mappingId: MAPPING, source, target, ledger, sourceIsAuthorityOnExistence: true, stillTheAuthority: async () => true });
+    await pass();
+    byName = 'Verzonden items';
+    source.add({ folderPath: 'Verzonden items', messageId: '<two@example.test>', rfc822: 'Message-ID: <two@example.test>\r\n\r\ntwo' });
+    await pass();
+    expect(homes).toEqual([undefined, target.called.Sent]);
+    expect(Object.keys(target.called)).toEqual(['Sent']);
+    const where: Array<string | undefined> = [];
+    for await (const entry of target.listEntries()) where.push(entry.mailboxId);
+    expect(where).toEqual([target.called.Sent, target.called.Sent]);
+    expect((await ledger.collectionHomes(TENANT, MAPPING, 'email')).get('Verzonden items')).toBe(target.called.Sent);
+  });
 });

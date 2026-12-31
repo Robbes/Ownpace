@@ -500,9 +500,89 @@ describe('JmapTargetWriter.ensureMailbox — a folder whose path does not say wh
     });
 
     it('stays beside the others that an earlier version put in a folder by the old name', async () => {
-      const calls = growing([...STALWART_DEFAULTS, { id: 'mb-beside', name: 'Verzonden items', parentId: null }]);
+      const calls = growing([
+        ...STALWART_DEFAULTS,
+        { id: 'mb-beside', name: 'Verzonden items', parentId: null },
+        { id: 'mb-2022', name: '2022', parentId: 'mb-beside' },
+      ]);
       await new JmapTargetWriter(CONFIG).ensureMailbox(deep);
       expect(made(calls)).toEqual([{ name: '2023', parentId: 'mb-beside' }, { name: 'mei', parentId: 'mb-new-1' }]);
+    });
+
+    it('is the one that is there: by its own names, or else inside the one with the role', async () => {
+      const list: Array<Record<string, unknown>> = [
+        ...STALWART_DEFAULTS,
+        { id: 'mb-2023', name: '2023', parentId: 'mb-sent' },
+        // One by the old name came later, with another in it, and nothing of ours.
+        { id: 'mb-later', name: 'Verzonden items', parentId: null },
+        { id: 'mb-other', name: '2021', parentId: 'mb-later' },
+      ];
+      const calls = growing(list);
+      const one = folder({ path: 'Verzonden items/2023', underRole: 'sent' });
+      expect(await new JmapTargetWriter(CONFIG).ensureMailbox(one)).toBe('mb-2023');
+      // Nor is one by those names that holds no letter: an attempt that was refused left it.
+      const earlier = { id: 'mb-earlier', name: '2023', parentId: 'mb-later', totalEmails: 0 };
+      list.push(earlier);
+      expect(await new JmapTargetWriter(CONFIG).ensureMailbox(one)).toBe('mb-2023');
+      earlier.totalEmails = 1;
+      expect(await new JmapTargetWriter(CONFIG).ensureMailbox(one)).toBe('mb-earlier');
+      expect(made(calls)).toEqual([]);
+    });
+
+    it('stands by its own names in the bin and the junk, which a server empties by itself', async () => {
+      const calls = growing([...STALWART_DEFAULTS]);
+      await new JmapTargetWriter(CONFIG).ensureMailbox(folder({ path: 'Verwijderde items/Oud project', underRole: 'trash' }));
+      expect(made(calls)).toEqual([{ name: 'Verwijderde items', parentId: null }, { name: 'Oud project', parentId: 'mb-new-1' }]);
+    });
+
+    /** A server that makes a mailbox unless this says why not. */
+    const makingUnless = (why: (asked: { name: string; parentId: string | null; role?: string }) => string | undefined) => {
+      const list: Array<Record<string, unknown>> = [{ id: 'mb-inbox', name: 'Inbox', role: 'inbox', parentId: null }];
+      let next = 1;
+      return mockJmap({
+        'Mailbox/get': () => ({ accountId: 'a1', list }),
+        'Mailbox/set': (args) => {
+          const asked = (args.create as Record<string, { name: string; parentId: string | null; role?: string }>)['0']!;
+          const type = why(asked);
+          if (type !== undefined) return { accountId: 'a1', notCreated: { '0': { type } } };
+          const one = { ...asked, id: `mb-new-${next++}` };
+          list.push(one);
+          return { accountId: 'a1', created: { '0': { id: one.id } } };
+        },
+      });
+    };
+
+    it("is an ordinary one where the account has none and lets no client give a role, as with Gmail's sent mail", async () => {
+      const calls = makingUnless((asked) => (asked.role !== undefined ? 'forbidden' : undefined));
+      const theirs = folder({ path: '[Gmail]/Verzonden berichten', place: ['Verzonden berichten'], specialUse: 'sent' });
+      expect(await new JmapTargetWriter(CONFIG).ensureMailbox(theirs)).toBe('mb-new-1');
+      expect(made(calls)).toEqual([{ name: 'Verzonden berichten', parentId: null, role: 'sent' }, { name: 'Verzonden berichten', parentId: null }]);
+    });
+
+    it('is one folder by the path it had where the server takes none in any folder', async () => {
+      const calls = makingUnless((asked) => (asked.parentId !== null ? 'forbidden' : undefined));
+      expect(await new JmapTargetWriter(CONFIG).ensureMailbox(folder({ path: 'INBOX.Werk.2024', place: ['Werk', '2024'] }))).toBe('mb-new-2');
+      expect(made(calls).at(-1)).toEqual({ name: 'INBOX.Werk.2024', parentId: null });
+    });
+
+    it('is not driven beside its own by an empty one of the old name, as a refusal leaves one behind', async () => {
+      const calls = growing([...STALWART_DEFAULTS, { id: 'mb-empty', name: 'Verzonden items', parentId: null }]);
+      await new JmapTargetWriter(CONFIG).ensureMailbox(folder({ path: 'Verzonden items/2023', underRole: 'sent' }));
+      expect(made(calls)).toEqual([{ name: '2023', parentId: 'mb-sent' }]);
+    });
+
+    it('is not tried elsewhere when the account is full or the server is busy', async () => {
+      for (const type of ['overQuota', 'rateLimit']) {
+        const calls = makingUnless(() => type);
+        await expect(new JmapTargetWriter(CONFIG).ensureMailbox(folder({ path: 'INBOX.Werk.2024', place: ['Werk', '2024'] }))).rejects.toThrow(type);
+        expect(made(calls)).toEqual([{ name: 'Werk', parentId: null }]);
+      }
+    });
+
+    it('is asked for once where there is no other way to make it', async () => {
+      const calls = makingUnless(() => 'forbidden');
+      await expect(new JmapTargetWriter(CONFIG).ensureMailbox(folder({ path: 'Werk' }))).rejects.toThrow(/Failed to create mailbox/);
+      expect(made(calls)).toHaveLength(1);
     });
 
     it('stands by its own names where the server takes no folder in its own', async () => {
