@@ -269,7 +269,7 @@ describe.each<[string, Kind]>([
     const { old, byItself } = journey(kind);
     old.writes('to-jan', 'Dear Jan, I');
     const since = new Date(START - 90 * 24 * HOUR);
-    expect(await byItself({ window: { since } })).toMatchObject({ windowComplete: true, draftsWaiting: 1 });
+    expect(await byItself({ window: { since, only: false } })).toMatchObject({ windowComplete: true, draftsWaiting: 1 });
   });
 
   it('is left behind with its folder, and waits for nothing, when that is what its owner chose', async () => {

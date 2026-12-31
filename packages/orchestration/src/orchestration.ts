@@ -710,7 +710,7 @@ export async function runAllDomains(
           // the same `runDomainSync`, so it reports one; this was the only
           // branch that dropped it, and the appliance's run log printed what
           // this object held.
-          outcome = { domain, collectionsListed: result.collectionsListed, ...(result.scannedNothing ? { scannedNothing: result.scannedNothing } : {}), scanned: result.scanned, created: result.created, updated: result.updated, skipped: result.skipped, adopted: result.adopted ?? 0, moved: result.moved ?? 0, failed: 0 };
+          outcome = { domain, collectionsListed: result.collectionsListed, ...(result.scannedNothing ? { scannedNothing: result.scannedNothing } : {}), scanned: result.scanned, created: result.created, updated: result.updated, skipped: result.skipped, adopted: result.adopted ?? 0, moved: result.moved ?? 0, failed: 0, ...(result.metrics ? { metrics: result.metrics } : {}) };
           // Said out loud, every pass. Quietly not copying someone's Deleted
           // Items is the same class of failure as quietly copying it, and this
           // is the only place the choice becomes visible during a run.

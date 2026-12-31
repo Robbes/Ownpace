@@ -3201,6 +3201,8 @@ export interface ReconcileResult {
   readonly heldAtCeiling?: number;
   /** Drafts somebody wrote to within the last day, left for a later pass (`draftsRest`); absent when none were. */
   readonly draftsWaiting?: number;
+  /** Where the pass spent its time, and the drafts it left, for the data type's `lastPass`. */
+  readonly metrics?: PassMetrics;
   /** Not created because OUR LEDGER already had the message. */
   readonly skipped: number;
   /**
@@ -3749,6 +3751,8 @@ export interface PassMetrics {
   readonly addressChangesLeft?: number;
   /** Copies that carry an address change and wait for none (`DomainSyncResult.addressChangesCarried`). */
   readonly addressChangesCarried?: number;
+  /** Mail: the drafts this pass left to rest (`ReconcileResult.draftsWaiting`; 0092 T19). Absent when none were. */
+  readonly draftsWaiting?: number;
 }
 
 export interface MigrationStatusStore {

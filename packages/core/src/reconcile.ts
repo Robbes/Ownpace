@@ -385,6 +385,11 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     firstCopyBytes: result.firstCopyBytes,
     ...(result.heldAtCeiling > 0 ? { heldAtCeiling: result.heldAtCeiling } : {}),
     ...(result.leftToTheirWriter > 0 ? { draftsWaiting: result.leftToTheirWriter } : {}),
+    // Mail was the one data type whose pass measured itself and told nobody, so its `lastPass`
+    // stayed empty. The drafts are in it because the migration's page says how many wait.
+    ...(result.metrics
+      ? { metrics: { ...result.metrics, ...(result.leftToTheirWriter > 0 ? { draftsWaiting: result.leftToTheirWriter } : {}) } }
+      : {}),
     skipped: result.skipped,
     adopted: result.adopted,
     // The one count this result dropped, beside the comment below saying every

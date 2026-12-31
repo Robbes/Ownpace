@@ -897,6 +897,7 @@ export const runDeltaSyncRun = leavesAReference(
                   : {}),
                 ...(pass.heldAtCeiling ? { heldAtCeiling: pass.heldAtCeiling } : {}),
                 ...(pass.draftsWaiting ? { draftsWaiting: pass.draftsWaiting } : {}),
+                ...(pass.metrics ? { metrics: pass.metrics } : {}),
                 // The folders it could not list (0055 T3 (e)): read below, before
                 // mail is called done. Left out here until 2026-12-23, so a
                 // mailbox with a folder nobody could read was marked completed.

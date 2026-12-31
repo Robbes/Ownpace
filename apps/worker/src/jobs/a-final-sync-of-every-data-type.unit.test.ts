@@ -459,7 +459,8 @@ describe('the doors, read as text', () => {
     // Through the run's own runner (workplan 0167 T6, run-context.ts): on
     // Trigger.dev, until alpha.18, the pass's triggerAndWait.
     expect(cutover).toMatch(
-      /context\.runner\.enqueueAndWait\(\s*'run-delta-sync',\s*\{ tenantId, mappingId, \.\.\.\(domain !== undefined \? \{ domains: \[domain\] \} : \{\}\) \}/,
+      // The drafts too: no pass comes after it for the ones left to rest (0092 T19).
+      /context\.runner\.enqueueAndWait\(\s*'run-delta-sync',\s*\{ tenantId, mappingId, draftsToo: true, \.\.\.\(domain !== undefined \? \{ domains: \[domain\] \} : \{\}\) \}/,
     );
     expect(cutover).toMatch(/serializeBy: mappingId/);
     expect(cutover).toContain('return finalSyncReport(pass.output);');

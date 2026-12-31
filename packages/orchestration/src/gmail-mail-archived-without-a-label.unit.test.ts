@@ -58,6 +58,7 @@ const LIST: ReadonlyArray<{ path: string; attributes: string[] }> = [
 const ALL_MAIL = '[Gmail]/Alle berichten';
 const TRASH = '[Gmail]/Prullenbak';
 const SPAM = '[Gmail]/Spam';
+const DRAFTS = '[Gmail]/Concepten';
 
 interface Message {
   readonly id: string;
@@ -172,7 +173,8 @@ class FakeGmail implements SourceConnector {
       items.push({
         messageId: m.id,
         folder,
-        keywords: [],
+        // A draft keeps its flag in All Mail, as Gmail shows it there.
+        keywords: m.labels.has(DRAFTS) ? ['$draft'] : [],
         receivedAt: m.at,
         size: m.bytes.byteLength,
         sourceRef: `${folder.path}:${uid}`,
@@ -203,7 +205,10 @@ function world(): World {
 }
 
 /** One pass, through the real view, with cursors unless told to list whole. */
-function pass(w: World, options: { readonly whole?: boolean } = {}): ReturnType<typeof runShadowPass> {
+function pass(
+  w: World,
+  options: { readonly whole?: boolean; readonly byItselfAt?: string } = {},
+): ReturnType<typeof runShadowPass> {
   const deps: ReconcileDeps = {
     sourceIsAuthorityOnExistence: true,
     stillTheAuthority: async () => true,
@@ -213,6 +218,8 @@ function pass(w: World, options: { readonly whole?: boolean } = {}): ReturnType<
     target: w.target,
     ledger: w.ledger,
     ...(options.whole ? {} : { cursors: w.cursors }),
+    // Nobody asked for it, so a draft may rest (0092 T19).
+    ...(options.byItselfAt ? { draftsRest: true, now: () => Date.parse(options.byItselfAt!) } : {}),
   };
   return runShadowPass(deps);
 }
@@ -520,6 +527,24 @@ describe("Gmail on the Check: measured against Gmail's own count", () => {
     const r = await check(w, true);
     expect(r.mail.status).toBe('PASS');
     expect(r.mail).toMatchObject({ sourceCount: 2, matchedCount: 2, missingOnTarget: 0 });
+  });
+
+  it('does not fail over a draft that a pass left to rest, which stands in no other folder either (0092 T19)', async () => {
+    const w = world();
+    w.gmail.deliver('<inbox@example.org>', ['INBOX']);
+    w.gmail.deliver('<old-draft@example.org>', [DRAFTS]);
+    // Two hours before the pass, and somebody may still be writing it.
+    w.gmail.deliver('<new-draft@example.org>', [DRAFTS], '2026-11-09T22:00:00.000Z');
+    expect(await pass(w, { byItselfAt: PASS_STARTED })).toMatchObject({ created: 2, draftsWaiting: 1 });
+    expect(Object.values(await placed(w)).flat().sort()).toEqual(['<inbox@example.org>', '<old-draft@example.org>']);
+    expect((await check(w, true)).mail).toMatchObject({ status: 'PASS', sourceCount: 2, missingOnTarget: 0 });
+
+    // A day later it has rested, and is copied and counted as any other, though nothing else happened there.
+    await pass(w, { byItselfAt: '2026-11-10T22:30:00.000Z' });
+    const paths = await placed(w);
+    expect(Object.entries(paths).filter(([, ids]) => ids.includes('<new-draft@example.org>')).map(([path]) => path)).toEqual([DRAFTS]);
+    const later = { lastCompletedPassStartedAt: '2026-11-11T00:00:00.000Z', pastTheSwitch: false };
+    expect((await check(w, true, { window: later })).mail).toMatchObject({ status: 'PASS', sourceCount: 3, missingOnTarget: 0 });
   });
 
   it('does not fail over mail that arrived after the last completed pass started', async () => {
