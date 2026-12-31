@@ -18,7 +18,7 @@ import type {
   RemovalResult,
 } from "@openmig/shared";
 import { contentHash } from "@openmig/shared";
-import { arrivalTimeOf, inTheLog, log, withoutNames, wouldNotMakeIt } from '@openmig/shared';
+import { arrivalTimeOf, inTheLog, isAboutOneFolder, log, normalizeMessageId, withoutNames, wouldNotMakeIt } from '@openmig/shared';
 import type { DestinationCapacity } from '@openmig/shared';
 import { listAll, mostInOneGet } from './jmap-list-all.ts';
 import { jmapPool, jmapQuotaAnnounced, readJmapCapacity } from './jmap-quota.ts';
@@ -474,26 +474,63 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    * account's one Sent; a folder nested under a prefix is a folder that happens
    * to be called Sent, and asking for the role there is asking for the
    * collision above. See `targetSegments`.
+   *
+   * **At its place in the old account, where the source said it** (`MailFolder.place`,
+   * 0092 T7). Until 2026-12-31 a folder of a server that separates with a dot was
+   * made as one, called `INBOX.Werk.2024`. One that an earlier pass made so stays the
+   * one in use, or the next pass would start a second folder beside it.
+   *
+   * **What lies in a folder with a role goes with it** (`MailFolder.underRole`, 0092
+   * T10): *2019* in *Archief* into this account's own archive, whatever that is called.
+   * The mail of *Archief* went there by the role, and *2019* into a second *Archief*
+   * beside it. By its own names it still goes where one of that name is there already,
+   * or where the server takes no folder in its own (`mayCreateChild`).
    */
   async ensureMailbox(folder: MailFolder): Promise<string> {
     await this.ensureConnected();
 
-    const segments = targetSegments(folder);
-    const role = SPECIAL_USE_ROLE_MAP[folder.specialUse];
+    const byItsPath = targetSegments(folder);
+    const place = (folder.place ?? []).map((name) => name.trim()).filter((name) => name !== '');
+    const segments = place.length > 0 && !(await this.holds(byItsPath)) ? place : byItsPath;
+    if (segments.length === 1) return await this.ensureTree(segments, SPECIAL_USE_ROLE_MAP[folder.specialUse]);
 
-    // Walk the tree top-down, adopting what is there and creating what is not.
+    const around = folder.underRole === undefined ? undefined : SPECIAL_USE_ROLE_MAP[folder.underRole];
+    if (around !== undefined && !(await this.holds(segments.slice(0, 1)))) {
+      try {
+        return await this.ensureTree(segments, around);
+      } catch (err) {
+        if (!isAboutOneFolder(err)) throw err;
+      }
+    }
+    return await this.ensureTree(segments, undefined);
+  }
+
+  /**
+   * Walk the tree top-down, adopting what is there and creating what is not. A role
+   * belongs to a mailbox at the root, and to nothing else.
+   */
+  private async ensureTree(segments: ReadonlyArray<string>, roleAtTheTop: string | undefined): Promise<string> {
     // `parentId` stays null until the first level is settled, which is how a
     // root mailbox is expressed in JMAP.
     let parentId: string | null = null;
     let id = '';
     for (const [index, name] of segments.entries()) {
-      const isLeaf = index === segments.length - 1;
-      // The role belongs to a leaf sitting at the root, and to nothing else.
-      const wanted = isLeaf && index === 0 ? role : undefined;
-      id = await this.ensureOneLevel(name, parentId, wanted);
+      id = await this.ensureOneLevel(name, parentId, index === 0 ? roleAtTheTop : undefined);
       parentId = id;
     }
     return id;
+  }
+
+  /** Whether the account has this folder, name by name from the top. Makes nothing. */
+  private async holds(segments: ReadonlyArray<string>): Promise<boolean> {
+    const mailboxes = await this.allMailboxes();
+    let parentId: string | null = null;
+    for (const name of segments) {
+      const there = matchChild(mailboxes, name, parentId);
+      if (!there) return false;
+      parentId = there.id;
+    }
+    return true;
   }
 
   /**
@@ -735,17 +772,34 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       // unknown argument with `invalidArguments`. This is the same defect that
       // was fixed in `listEntries` and left here — Stalwart tolerates it, a
       // stricter server would reject every existence check in the migration.
-      const response = await this.apiRequest<EmailQueryResponse>('Email/query', {
-        accountId: this.accountId,
-        filter: {
-          header: ["Message-ID", naturalKey],
-        },
-      });
-
-
-      const ids = (response as { ids?: string[] }).ids || [];
-      const found = ids.length > 0 ? ids[0] : undefined;
-      return found;
+      //
+      // THE WHOLE ID, NOT A PART OF IT (2026-12-31). The filter's second element is
+      // *"the text to look for in the header field value"* (§4.4.1), and the first
+      // answer was taken for the letter itself. An id without brackets (`12@host`)
+      // is a part of another (`112@host`), so the letter it belongs to was left out
+      // as already there. What was found is read, and its id compared whole.
+      const wanted = normalizeMessageId(naturalKey);
+      const LIMIT = 100;
+      for (let position = 0; ; position += LIMIT) {
+        const response = await this.apiRequest<EmailQueryResponse>('Email/query', {
+          accountId: this.accountId,
+          filter: {
+            header: ["Message-ID", naturalKey],
+          },
+          limit: LIMIT,
+          position,
+        });
+        const ids = (response as { ids?: string[] }).ids || [];
+        if (ids.length === 0) return undefined;
+        const found = await this.apiRequest<EmailGetResponse>('Email/get', {
+          accountId: this.accountId!,
+          ids,
+          properties: ['id', 'headers'],
+        });
+        const same = (found.list ?? []).find((email) => normalizeMessageId(messageIdOf(email.headers)) === wanted);
+        if (same) return same.id;
+        if (ids.length < LIMIT) return undefined;
+      }
     } catch (err) {
       // A failed lookup is NOT "not found". upsertEmail reads `undefined` as
       // "this message isn't on the target yet" and APPENDs — so swallowing a
@@ -828,19 +882,8 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       const emails = (getResponse as { list?: EmailGetResponse['list'] }).list || [];
 
       for (const email of emails) {
-        // Extract Message-ID from headers
-        // JMAP returns headers as an array of {name, value} objects
-        let messageId = '';
-        if (Array.isArray(email.headers)) {
-          const messageIdHeader = email.headers.find(h => h.name.toLowerCase() === 'message-id');
-          if (messageIdHeader) {
-            messageId = messageIdHeader.value.trim();
-          }
-        } else if (email.headers) {
-          // Fallback: try record format (name: value)
-          messageId = (email.headers as Record<string, string>)['Message-ID'] || (email.headers as Record<string, string>)['message-id'] || '';
-        }
-        
+        const messageId = messageIdOf(email.headers);
+
         // If no Message-ID, skip this email (it won't have a natural key)
         if (!messageId) {
           continue;
@@ -1401,12 +1444,10 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
  * expresses hierarchy as `parentId`), so the mapping from our path strings to a
  * tree is ours to define, and `/` is the only separator we actually control:
  * `parseTargetFolderPrefix` enforces it for the prefix and rejects a backslash.
- * A SOURCE path uses the source server's own delimiter, which no part of this
- * codebase records — `MailFolder` has no delimiter field and `ImapFlowSource`
- * passes `box.path` through verbatim. So a Gmail or Dovecot-with-`/` source
- * nests properly, and a Dovecot-with-`.` source yields one level whose name
- * contains dots: what the source called it, which is truthful and no worse than
- * the flattening this replaces.
+ * A SOURCE path uses the source server's own delimiter, and the ledger knows the
+ * folder by it, so it is passed through verbatim. A Gmail or Dovecot-with-`/`
+ * source nests by its path. One with another delimiter says where the folder
+ * stands beside it (`MailFolder.place`), and `ensureMailbox` goes by that.
  *
  * That flattening was its own bug, incidentally: `name || path` made a source
  * `Archive/2024` into a ROOT mailbox called `2024`, so two folders of the same
@@ -1426,6 +1467,23 @@ function targetSegments(folder: MailFolder): ReadonlyArray<string> {
     );
   }
   return segments;
+}
+
+/**
+ * A letter's Message-ID as `Email/get` answers its headers, or `''`. An array of
+ * `{name, value}` by the standard; a record of names is taken too.
+ *
+ * THE LAST, OF A LETTER WITH TWO (0092 T8, 2026-12-31). A mail server goes by the last
+ * (its ENVELOPE, and RFC 8621 §4.1.3 of any header), so the ledger knows the letter by
+ * that one. Read by its first here, the check found it missing, and one too many.
+ */
+function messageIdOf(headers: unknown): string {
+  if (Array.isArray(headers)) {
+    const ids = (headers as Array<{ name: string; value: string }>).filter((h) => h.name.toLowerCase() === 'message-id');
+    return ids[ids.length - 1]?.value.trim() ?? '';
+  }
+  const record = (headers ?? {}) as Record<string, string>;
+  return record['Message-ID'] || record['message-id'] || '';
 }
 
 /**

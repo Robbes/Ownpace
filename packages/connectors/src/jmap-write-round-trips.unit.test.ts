@@ -36,9 +36,9 @@ const SESSION = {
   apiUrl: 'https://mail.example.com/jmap',
 };
 
-function message(id: string): { rfc822: Uint8Array } {
+function message(id: string, header = `<${id}@dev.local>`): { rfc822: Uint8Array } {
   const text =
-    `Message-ID: <${id}@dev.local>\r\nFrom: a@dev.local\r\nTo: b@dev.local\r\n` +
+    `Message-ID: ${header}\r\nFrom: a@dev.local\r\nTo: b@dev.local\r\n` +
     `Subject: ${id}\r\nDate: Mon, 1 Jun 2026 10:00:00 +0000\r\n\r\nbody ${id}\r\n`;
   return { rfc822: new TextEncoder().encode(text) };
 }
@@ -74,6 +74,8 @@ function jmapServer(
      * from it and present on the server. A per-message lookup still finds it.
      */
     hiddenFromSnapshot?: string[];
+    /** Letters whose whole Message-ID is this, brackets or none, after the others. */
+    asWritten?: string[];
   } = {},
 ) {
   const enumerable = opts.enumerable ?? true;
@@ -81,7 +83,9 @@ function jmapServer(
   const hidden = new Set((opts.hiddenFromSnapshot ?? []).map((id) => `<${id}@dev.local>`));
   const methods: string[] = [];
   // Message-ID -> email id
-  const present = new Map(existing.map((id, i) => [`<${id}@dev.local>`, `E${i}`]));
+  const present = new Map(
+    [...existing.map((id) => `<${id}@dev.local>`), ...(opts.asWritten ?? [])].map((mid, i) => [mid, `E${i}`]),
+  );
   let nextId = 1000;
   /** Message-ID of the blob most recently uploaded. See the upload handler. */
   let lastImported: string | undefined;
@@ -144,8 +148,12 @@ function jmapServer(
         // is the account enumeration.
         const filter = args.filter as { header?: [string, string] } | undefined;
         if (filter?.header) {
-          const found = present.get(filter.header[1]);
-          return ok({ methodResponses: [['Email/query', { ids: found ? [found] : [] }, 'c1']] });
+          // *"The text to look for in the header field value"* (RFC 8621 §4.4.1):
+          // a part of it is enough.
+          const text = filter.header[1];
+          const found = [...present.entries()].filter(([mid]) => mid.includes(text)).map(([, id]) => id);
+          const position = Number(args.position ?? 0);
+          return ok({ methodResponses: [['Email/query', { ids: found.slice(position, position + 100) }, 'c1']] });
         }
         if (!enumerable) {
           return ok({
@@ -315,6 +323,48 @@ describe('JMAP write cost', () => {
     expect(existing.adopted).toBe(true);
     expect(fresh.created).toBe(true);
     expect(methods.filter((m) => m === 'Email/import')).toHaveLength(1);
+  });
+
+  it('does not take a letter for the one whose id holds its own as a part (2026-12-31)', async () => {
+    // Ids without brackets, as old scripts write them. Asked for `12@host`, a server
+    // answers `112@host` too, and the letter was left out as already there.
+    const { methods } = jmapServer([], { enumerable: false, asWritten: ['112@host', '512@host'] });
+    const writer = new JmapTargetWriter(CONFIG as never);
+
+    const fresh = await writer.upsertEmail('m1', message('', '12@host') as never, []);
+    expect(fresh).toMatchObject({ created: true });
+    expect(methods.filter((m) => m === 'Email/import')).toHaveLength(1);
+  });
+
+  it('finds the letter itself behind a page of those, with its brackets or without', async () => {
+    const others = Array.from({ length: 130 }, (_, i) => `${i}-12@host`);
+    const { methods } = jmapServer([], { enumerable: false, asWritten: [...others, '<12@host>'] });
+    const writer = new JmapTargetWriter(CONFIG as never);
+
+    const known = await writer.upsertEmail('m1', message('', '12@host') as never, []);
+    expect(known).toMatchObject({ created: false, adopted: true, targetId: 'E130' });
+    expect(methods.filter((m) => m === 'Email/import')).toHaveLength(0);
+  });
+
+  it('knows a letter with two Message-IDs by the last, as a mail server does (2026-12-31)', async () => {
+    jmapServer([]);
+    const inner = globalThis.fetch;
+    vi.stubGlobal('fetch', async (url: string | URL, init?: RequestInit) => {
+      const call = init?.body === undefined ? undefined : String(init.body);
+      const answer = (body: unknown) => ({ ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body), headers: new Map() }) as unknown as Response;
+      if (call?.includes('"Email/query"')) return answer({ methodResponses: [['Email/query', { ids: ['E7'] }, 'c1']] });
+      if (call?.includes('"Email/get"')) {
+        const headers = [{ name: 'Message-ID', value: ' <first@host>' }, { name: 'Subject', value: ' twice' }, { name: 'Message-Id', value: ' <second@host>' }];
+        return answer({ methodResponses: [['Email/get', { list: [{ id: 'E7', mailboxIds: { m1: true }, headers, size: 9 }] }, 'c1']] });
+      }
+      return inner(url as string, init);
+    });
+    const writer = new JmapTargetWriter(CONFIG as never);
+    const keys: string[] = [];
+    for await (const entry of writer.listEntries()) keys.push(entry.naturalKey);
+    expect(keys).toEqual(['<second@host>']);
+    expect(await writer.findByNaturalKey('m1', '<second@host>')).toBe('E7');
+    expect(await writer.findByNaturalKey('m1', '<first@host>')).toBeUndefined();
   });
 
   it('pages the enumeration instead of stopping at the first 100', async () => {

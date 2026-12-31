@@ -71,6 +71,13 @@ export async function withImapTestClient<T>(
   await client.connect();
   try {
     return await fn(client);
+  } catch (err) {
+    // The library says "Command failed", and keeps what the server answered beside it.
+    const { responseStatus, responseText } = err as { responseStatus?: string; responseText?: string };
+    if (err instanceof Error && responseText && !err.message.includes(responseText)) {
+      err.message += `: ${[responseStatus, responseText].filter(Boolean).join(' ')}`;
+    }
+    throw err;
   } finally {
     await client.logout().catch(() => client.close());
   }

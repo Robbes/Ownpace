@@ -200,13 +200,14 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
 
     // Breadth-first walk from the root listing; queue entries carry the
     // already-built parent path so children get "Parent/Child", and the Trash
-    // or Junk they lie in, at any depth.
-    const queue: Array<{ url: string; parentPath: string; insideOf?: 'trash' | 'junk' | undefined }> = [
+    // or Junk they lie in, at any depth, and the role of the one at the top:
+    // *Postvak IN/Project* lies in the inbox (`MailFolder.underRole`).
+    const queue: Array<{ url: string; parentPath: string; insideOf?: 'trash' | 'junk' | undefined; underRole?: MailFolder['underRole'] }> = [
       { url: `${this.scope}/mailFolders?$top=100`, parentPath: '' },
     ];
 
     while (queue.length > 0) {
-      const { url, parentPath, insideOf } = queue.shift()!;
+      const { url, parentPath, insideOf, underRole } = queue.shift()!;
       let next: string | undefined = url;
       while (next) {
         const res = await this.request({
@@ -222,13 +223,20 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
         for (const f of page.value) {
           const path = parentPath ? `${parentPath}/${f.displayName}` : f.displayName;
           const specialUse = roleOf(f);
-          folders.push({ path, name: f.displayName, specialUse, ...(insideOf !== undefined ? { insideOf } : {}) });
+          folders.push({
+            path,
+            name: f.displayName,
+            specialUse,
+            ...(insideOf !== undefined ? { insideOf } : {}),
+            ...(underRole !== undefined ? { underRole } : {}),
+          });
           ids.set(path, f.id);
           if ((f.childFolderCount ?? 0) > 0) {
             queue.push({
               url: `${this.scope}/mailFolders/${f.id}/childFolders?$top=100`,
               parentPath: path,
               insideOf: specialUse === 'trash' || specialUse === 'junk' ? specialUse : insideOf,
+              underRole: parentPath !== '' ? underRole : specialUse === 'normal' ? undefined : specialUse,
             });
           }
         }

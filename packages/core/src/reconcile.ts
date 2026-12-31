@@ -314,16 +314,22 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     displayName: (_item, raw) =>
       raw === undefined ? undefined : displayNameForMessage((raw as RawMessage).rfc822),
     contentHash: (raw) => contentHash((raw as RawMessage).rfc822),
-    ensureCollection: (folder) =>
+    ensureCollection: ({ underRole, ...folder }) =>
       target.ensureMailbox(
         // The one composition (`applyTargetFolderPrefix`), shared with the
         // destructive path: the mailbox created here is the mailbox a removal
         // must later open, and two spellings of it is how an IMAP UID gets
         // looked up in the wrong one.
         deps.targetFolderPrefix
-          ? { ...folder, path: applyTargetFolderPrefix(deps.targetFolderPrefix, folder.path) }
-          : folder,
+          ? {
+              ...folder,
+              path: applyTargetFolderPrefix(deps.targetFolderPrefix, folder.path),
+              ...(folder.place ? { place: [...deps.targetFolderPrefix.split('/'), ...folder.place] } : {}),
+              // And no `underRole`: in a folder of its own, *Archief* is one like any other.
+            }
+          : { ...folder, ...(underRole !== undefined ? { underRole } : {}) },
       ),
+    ...(target.idsWithinMailbox ? { idsWithinCollection: true } : {}),
     ...(onCollision ? { onCollision } : {}),
     // The endpoint's daily download meter (0090 T4) — absent means no
     // ceiling; present means the loop stops at zero remaining, as a

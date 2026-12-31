@@ -559,6 +559,7 @@ export async function applyDeletion(
       ...(row.collection !== undefined
         ? { collection: applyTargetFolderPrefix(deps.targetFolderPrefix, row.collection) }
         : {}),
+      ...(row.targetCollection !== undefined ? { writtenIn: row.targetCollection } : {}),
       ...(deps.removalWasSent === true ? { goneCounts: true } : {}),
     }),
   );
@@ -816,6 +817,7 @@ export async function applyRelocation(
       ...(row.collection !== undefined
         ? { collection: applyTargetFolderPrefix(deps.targetFolderPrefix, row.collection) }
         : {}),
+      ...(row.targetCollection !== undefined ? { writtenIn: row.targetCollection } : {}),
       goneCounts: true,
     }),
   );

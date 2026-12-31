@@ -1,0 +1,110 @@
+// Copyright 2026 The Ownpace authors (Apache-2.0)
+
+/**
+ * THE FOLDER A COPY WAS PUT IN IS KEPT WITH ITS ID, against a real database (0092
+ * T7, 2026-12-31).
+ *
+ * An id that holds inside one folder of the new account names another message in the
+ * next one. So the folder is kept in the same field as the id (`item.target_ref`),
+ * through every way a row is written: the first copy, a rewrite, a failure in
+ * between, and a rewrite of the row alone. A row from before this says none.
+ *
+ * On PGlite as `app_user`, through the real migrations. UUID family 00920007-…,
+ * unused elsewhere in the repo.
+ */
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { LedgerRecord, MappingId, TenantId } from '@openmig/shared';
+import { pgliteDriver, PgLedger, runMigrations, withTenant } from './index.ts';
+import type { LedgerDriver } from './index.ts';
+
+const TENANT = '00920007-e29b-41d4-a716-446655440001' as TenantId;
+const CONN = '00920007-e29b-41d4-a716-446655440011';
+const BOX = '00920007-e29b-41d4-a716-446655440021';
+const MAPPING = '00920007-e29b-41d4-a716-446655440031' as MappingId;
+
+let driver: LedgerDriver;
+
+const ledger = <T>(run: (l: PgLedger) => Promise<T>) => withTenant(driver, TENANT, async (db) => run(new PgLedger(db)));
+const found = (key: string) => ledger((l) => l.find(TENANT, MAPPING, 'email', key));
+
+const row = (key: string, more: Partial<LedgerRecord> = {}): LedgerRecord => ({
+  tenantId: TENANT,
+  mappingId: MAPPING,
+  itemType: 'email',
+  naturalKeyHash: key,
+  contentHash: 'hash',
+  targetId: '12',
+  createdAt: '2026-12-31T00:00:00Z',
+  status: 'copied',
+  collection: 'INBOX.Werk.2024',
+  ...more,
+});
+
+async function sql(text: string, params: unknown[] = []): Promise<Array<Record<string, unknown>>> {
+  const conn = await driver.acquire();
+  try {
+    return (await conn.query(text, params)).rows as Array<Record<string, unknown>>;
+  } finally {
+    await conn.release();
+  }
+}
+
+beforeAll(async () => {
+  driver = pgliteDriver({ role: 'app_user' });
+  await runMigrations({ driver, logger: () => {} });
+  await sql('INSERT INTO tenant (id, name) VALUES ($1,$2)', [TENANT, 'folders']);
+  await sql(
+    `INSERT INTO connection (id, tenant_id, role, kind, display_name, config, status)
+     VALUES ($1,$2,'source','imap','i','{}'::jsonb,'connected')`,
+    [CONN, TENANT],
+  );
+  await sql(
+    `INSERT INTO mailbox (id, tenant_id, connection_id, kind, primary_address)
+     VALUES ($1,$2,$3,'user','m@example.invalid')`,
+    [BOX, TENANT, CONN],
+  );
+  await sql(
+    `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status)
+     VALUES ($1,$2,$3,'active')`,
+    [MAPPING, TENANT, BOX],
+  );
+  // 120s: a PGlite cluster and the full migration chain, which a loaded runner has taken past 10s.
+}, 120_000);
+
+afterAll(async () => {
+  await driver.end?.();
+});
+
+describe('the folder a copy was put in', () => {
+  it('comes back with the row, beside its id and the old account’s own name for the folder', async () => {
+    const written = await ledger((l) => l.recordIfAbsent(row('first', { targetCollection: 'Werk/2024' })));
+    expect(written).toMatchObject({ targetId: '12', targetCollection: 'Werk/2024', collection: 'INBOX.Werk.2024' });
+    expect(await found('first')).toMatchObject({ targetId: '12', targetCollection: 'Werk/2024', collection: 'INBOX.Werk.2024' });
+    expect(await sql(`SELECT target_ref FROM item WHERE natural_key_hash = 'first'`)).toEqual([
+      { target_ref: { id: '12', in: 'Werk/2024' } },
+    ]);
+  });
+
+  it('is that of the newest copy after a rewrite, and stays when the row alone is written again', async () => {
+    await ledger((l) => l.recordIfAbsent(row('again', { targetCollection: 'Werk/2024' })));
+    await ledger((l) => l.recordUpdate(row('again', { targetId: '40', targetCollection: 'Werk/2025', status: 'updated' })));
+    expect(await found('again')).toMatchObject({ targetId: '40', targetCollection: 'Werk/2025' });
+    // As the pass does for a version that changed and nothing else (`record-version`).
+    const known = await found('again');
+    await ledger((l) => l.recordUpdate({ ...known!, sourceVersion: 'kw:$seen' }));
+    expect(await found('again')).toMatchObject({ targetId: '40', targetCollection: 'Werk/2025', sourceVersion: 'kw:$seen' });
+  });
+
+  it('stays through a try that failed, for the copy it speaks of is still there', async () => {
+    await ledger((l) => l.recordIfAbsent(row('failing', { targetCollection: 'Werk/2024' })));
+    await ledger((l) => l.recordFailure(row('failing', { targetId: '' }), 'the server was away'));
+    expect(await found('failing')).toMatchObject({ status: 'failed', targetId: '12', targetCollection: 'Werk/2024' });
+  });
+
+  it('is absent on a row that said none', async () => {
+    await ledger((l) => l.recordIfAbsent(row('older')));
+    expect(await found('older')).not.toHaveProperty('targetCollection');
+    expect(await sql(`SELECT target_ref FROM item WHERE natural_key_hash = 'older'`)).toEqual([{ target_ref: { id: '12' } }]);
+  });
+});
