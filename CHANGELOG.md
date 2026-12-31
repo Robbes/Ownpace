@@ -10,6 +10,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   And such a folder arrives as one folder, *Invoices 2023-2024*, where it was a folder in a folder. One that was
   made so already stays as it is. A search folder in Outlook is left out: what it shows is in other folders, and comes
   along from there.
+- **A letter that the new mail server rewrites by itself is not called different** (0092 T11). Some old mail has a
+  line feed on its own in it, or a zero byte, and a Dovecot stores those as a whole line end and as 0x80, whoever
+  puts the letter there. The check compares the bytes, and one such letter in a sample of ten held up a finish.
+  It says now that it could not measure such a letter, and every other one is compared as before.
 
 ## [0.2.0-alpha.57] - 2026-12-31
 
