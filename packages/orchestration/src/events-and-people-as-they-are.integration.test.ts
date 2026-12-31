@@ -8,8 +8,8 @@
  * People have a weekly meeting of which one was moved and one was called off, an
  * appointment in Outlook's own time zone, a birthday from 1952, two alarms, a
  * description of ten thousand characters with emoji in it. And people with a photo,
- * with Apple's own labels, from a phone that wrote version 2.1, or without the year
- * they were born in.
+ * with Apple's own labels, or without the year they were born in. (A card of version
+ * 2.1, from an old phone, cannot stand in such an account: the standard forbids it.)
  *
  * So each stands in an old account, one pass copies it, and what the new account
  * gives back is compared with what the old one gave: every line of it, in any order,
@@ -184,7 +184,6 @@ if (!NEXTCLOUD_WEBDAV_URL) {
     card("one with Apple's own labels", ['FN:Bram Bakker', 'N:Bakker;Bram;;;', 'item1.EMAIL;type=INTERNET;type=pref:bram@example.test', 'item1.X-ABLabel:_$!<Other>!$_', 'item2.TEL:+31 6 12345678', 'item2.X-ABLabel:Boot', 'X-SOCIALPROFILE;type=mastodon:https://example.test/@bram']),
     card('one born in no year', ['FN:Céline', 'N:;Céline;;;', 'BDAY;X-APPLE-OMIT-YEAR=1604:1604-05-01']),
     card('one with three addresses, and a note of five thousand characters', ['FN:Daan', 'N:;Daan;;;', 'ADR;TYPE=HOME:;;Straat 1\\nachter;Utrecht;;1234 AB;Nederland', 'ADR;TYPE=WORK:;;Plein 2;Den Haag;;;', 'ADR:;;;;;;', `NOTE:${'Regel één\\, en nog een\\n'.repeat(200)}`]),
-    card('one from a phone that wrote 2.1', ['FN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:Zo=C3=AB', 'N;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:;Zo=C3=AB;;;', 'TEL;CELL:0612345678'], '2.1'),
     card('one of version 4, with what that can say', ['FN:Eva', 'N:;Eva;;;', 'GENDER:F', 'LANG:nl', 'RELATED;TYPE=friend:urn:uuid:f81d4fae-7dec-11d0-a765-00a0c91e6bf6', 'ANNIVERSARY:20100618', `PHOTO:data:image/png;base64,${DOT}`, 'BDAY:--0501'], '4.0'),
     card('a group with two in it', ['FN:Familie', 'N:Familie;;;;', 'X-ADDRESSBOOKSERVER-KIND:group', 'X-ADDRESSBOOKSERVER-MEMBER:urn:uuid:1', 'X-ADDRESSBOOKSERVER-MEMBER:urn:uuid:2']),
     card('a company without a person', ['FN:Bakkerij ’t Hoekje', 'N:;;;;', 'ORG:Bakkerij ’t Hoekje;Winkel', 'TITLE:', 'URL:https://example.test', 'CATEGORIES:Winkels,Buurt', 'IMPP;X-SERVICE-TYPE=Signal:signal:0612345678']),
