@@ -124,7 +124,7 @@ describe('a copy whose event was read wrongly before', () => {
     expect(await pass(source('now'))).toMatchObject({ updated: 1, conflicted: 0, skipped: 2, failed: 0 });
     expect(held.get('meeting')!.text).toBe('their own words');
     expect(writes).toEqual(['party']);
-    expect(await row('meeting')).toMatchObject({ status: was!.status, targetVersion: was!.targetVersion, sourceVersion: readBetter('"meeting-1"') });
+    expect(await row('meeting')).toMatchObject({ status: 'copied', targetId: was!.targetId, targetVersion: was!.targetVersion, sourceVersion: readBetter('"meeting-1"') });
     asked.length = 0;
     expect(await pass(source('now'))).toMatchObject({ updated: 0, conflicted: 0, skipped: 3 });
     expect(asked).toEqual([]);
@@ -153,11 +153,11 @@ describe('a copy whose event was read wrongly before', () => {
     expect(await pass(source('now'))).toMatchObject({ updated: 0, failed: 2 });
     kind.away = false;
     held.set('meeting', { text: 'their own words', version: 7 });
-    expect(await pass(source('now'))).toMatchObject({ created: 0, updated: 1, failed: 0 });
+    expect(await pass(source('now'))).toMatchObject({ created: 0, updated: 1, conflicted: 0, failed: 0 });
     expect(held.get('party')!.text).toBe(ical('party', RIGHT));
     expect(held.get('meeting')!.text).toBe('their own words');
     // Not one that failed any more, so nobody is asked what to do with it.
-    expect(await row('meeting')).toMatchObject({ status: 'adopted' });
+    expect(await row('meeting')).toMatchObject({ status: 'updated', sourceVersion: readBetter('"meeting-1"') });
   });
 
   it('is left where no version tells whether its owner edited it', async () => {

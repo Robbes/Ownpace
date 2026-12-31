@@ -3366,17 +3366,15 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           }),
         );
 
-        if (mendsOnly && rewriteOf && rewriteOf.status !== 'failed' && (result.goneFromTarget || result.keptForGuests || result.conflicted)) {
+        if (mendsOnly && rewriteOf && (result.goneFromTarget || result.keptForGuests || result.conflicted)) {
           // NOTHING TO MEND HERE (0058 T15). Its owner made the copy theirs or deleted it, or
           // a rewrite would mail its guests. The item did not change, so its row stays what it
-          // was, and only the version is written down: no later pass asks this again.
-          await timed(phases, 'ledgerWriteMs', async () => {
-            if (ledger.recordSourceVersion) {
-              await ledger.recordSourceVersion(tenantId, mappingId, domain, rewriteOf!.naturalKeyHash, version!);
-            } else {
-              await ledger.recordUpdate({ ...rewriteOf!, sourceVersion: version! });
-            }
-          });
+          // was, a mending that failed before is none, and with the version written down no
+          // later pass asks this again.
+          const was = rewriteOf;
+          await timed(phases, 'ledgerWriteMs', () =>
+            ledger.recordUpdate({ ...was, status: was.status === 'failed' ? 'updated' : was.status, sourceVersion: version! }),
+          );
           await settleAfterNoWrite?.();
           skipped += 1;
           return;
