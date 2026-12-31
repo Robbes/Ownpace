@@ -285,7 +285,7 @@ describe('Which account are you leaving or moving? (screen 2)', () => {
 });
 
 describe('What moves? (screen 3)', () => {
-  it('ticks everything a provider can give, and tags the faces that have not met a real account', async () => {
+  it('ticks everything a provider can give, and tags no data type that has met a real account', async () => {
     const user = userEvent.setup();
     renderAt();
     await toWhatMoves(user, ['Google']);
@@ -294,10 +294,12 @@ describe('What moves? (screen 3)', () => {
     // The five data types, and its photos from a Takeout export, unticked
     // (0153 open question 5, item 2): that one costs the person a request.
     expect(ticks.map((c) => (c as HTMLInputElement).checked)).toEqual([true, true, true, true, true, false]);
-    // Mail goes through the gmail card here, which has run against a real
-    // account; Tasks through the account, whose tasks face has not.
-    expect(within(google).getByRole('checkbox', { name: 'Email' })).toBeInTheDocument();
-    expect(within(google).getByRole('checkbox', { name: 'Tasks Experimental' })).toBeInTheDocument();
+    // The owner moved all five from an account of their own (2026-12-31, 0126 T8). The export of its
+    // photos is the archive card's, and keeps its tag.
+    for (const name of ['Email', 'Calendar', 'Contacts', 'Files', 'Tasks']) {
+      expect(within(google).getByRole('checkbox', { name })).toBeInTheDocument();
+    }
+    expect(within(google).getAllByRole('checkbox', { name: /Experimental/ })).toHaveLength(1);
   });
 
   it('tags every face of the Microsoft 365 account that has not met a real account, as the wizard did', async () => {
@@ -650,7 +652,7 @@ describe('one way in first, the others folded under it (the owner, 2026-09-29)',
     renderAt();
     await toWhatMoves(user, ['Google']);
     const google = screen.getByRole('group', { name: 'From Google' });
-    for (const face of ['Calendar', 'Contacts', 'Files', 'Tasks Experimental']) {
+    for (const face of ['Calendar', 'Contacts', 'Files', 'Tasks']) {
       await user.click(within(google).getByRole('checkbox', { name: face }));
     }
     await onTo(user, 'Connect your accounts');
@@ -1495,7 +1497,7 @@ describe('someone else connects their own accounts, by a link where one reaches 
     renderAt();
     await someoneElse(user, ['Apple']);
     const apple = screen.getByRole('group', { name: 'From Apple iCloud' });
-    for (const face of ['Calendars', 'Contacts', 'Tasks Experimental']) {
+    for (const face of ['Calendars', 'Contacts', 'Tasks']) {
       const box = within(apple).queryByRole('checkbox', { name: face });
       if (box) await user.click(box);
     }
@@ -1560,7 +1562,7 @@ describe('someone else connects their own accounts, by a link where one reaches 
     renderAt();
     await someoneElse(user, ['Apple']);
     const apple = screen.getByRole('group', { name: 'From Apple iCloud' });
-    for (const face of ['Calendars', 'Contacts', 'Tasks Experimental']) {
+    for (const face of ['Calendars', 'Contacts', 'Tasks']) {
       const box = within(apple).queryByRole('checkbox', { name: face });
       if (box) await user.click(box);
     }
@@ -1604,7 +1606,7 @@ describe('someone else connects their own accounts, by a link where one reaches 
     addMock.mockResolvedValue({ ok: false, id: 'c-google', reason: 'No credential yet' });
     await someoneElse(user, ['Google']);
     const google = screen.getByRole('group', { name: 'From Google' });
-    for (const face of ['Email', 'Files', 'Tasks Experimental']) {
+    for (const face of ['Email', 'Files', 'Tasks']) {
       await user.click(within(google).getByRole('checkbox', { name: face }));
     }
     await onTo(user, 'Connect your accounts');
@@ -1770,7 +1772,7 @@ describe('someone else connects their own accounts, by a link where one reaches 
     renderAt();
     await someoneElse(user, ['Google']);
     const google = screen.getByRole('group', { name: 'From Google' });
-    for (const face of ['Email', 'Files', 'Tasks Experimental']) {
+    for (const face of ['Email', 'Files', 'Tasks']) {
       await user.click(within(google).getByRole('checkbox', { name: face }));
     }
     await onTo(user, 'Connect your accounts');
@@ -2205,7 +2207,7 @@ describe('Google’s photos from a Takeout export (0153 open question 5, item 2)
   /** Google's photos and nothing else of Google's. */
   async function onlyPhotosFromGoogle(user: ReturnType<typeof userEvent.setup>) {
     const google = screen.getByRole('group', { name: 'From Google' });
-    for (const type of ['Email', 'Calendar', 'Contacts', 'Files', 'Tasks Experimental']) {
+    for (const type of ['Email', 'Calendar', 'Contacts', 'Files', 'Tasks']) {
       await user.click(within(google).getByRole('checkbox', { name: type }));
     }
     await user.click(within(google).getByRole('checkbox', { name: 'Photos: from a Takeout export Experimental' }));
@@ -2408,7 +2410,7 @@ describe('Google’s photos from a Takeout export (0153 open question 5, item 2)
     renderAt();
     await toWhatMoves(user, ['Google']);
     const google = screen.getByRole('group', { name: 'From Google' });
-    for (const type of ['Email', 'Calendar', 'Contacts', 'Files', 'Tasks Experimental']) {
+    for (const type of ['Email', 'Calendar', 'Contacts', 'Files', 'Tasks']) {
       await user.click(within(google).getByRole('checkbox', { name: type }));
     }
     expect(next()).toBeDisabled();
@@ -2449,7 +2451,7 @@ describe('a saved Google Calendar or Contacts account, on the Google tile (0153 
   async function googleWith(user: ReturnType<typeof userEvent.setup>, keep: string[]) {
     await toWhatMoves(user, ['Google']);
     const google = screen.getByRole('group', { name: 'From Google' });
-    for (const type of ['Email', 'Calendar', 'Contacts', 'Files', 'Tasks Experimental']) {
+    for (const type of ['Email', 'Calendar', 'Contacts', 'Files', 'Tasks']) {
       if (!keep.includes(type)) await user.click(within(google).getByRole('checkbox', { name: type }));
     }
   }
@@ -2511,7 +2513,7 @@ describe('where the copies land (0153 open question 5, item 4)', () => {
   async function twoMailboxesIntoOne(user: ReturnType<typeof userEvent.setup>) {
     await toWhatMoves(user, ['Google', 'Another mail provider']);
     const google = screen.getByRole('group', { name: 'From Google' });
-    for (const type of ['Calendar', 'Contacts', 'Files', 'Tasks Experimental']) {
+    for (const type of ['Calendar', 'Contacts', 'Files', 'Tasks']) {
       await user.click(within(google).getByRole('checkbox', { name: type }));
     }
     await onTo(user, 'Connect your accounts');
@@ -2592,7 +2594,7 @@ describe('Only one folder (0153 open question 5, item 4)', () => {
   /** Google's files, and nothing else of Google's. */
   async function onlyFilesFromGoogle(user: ReturnType<typeof userEvent.setup>) {
     const google = screen.getByRole('group', { name: 'From Google' });
-    for (const type of ['Email', 'Calendar', 'Contacts', 'Tasks Experimental']) {
+    for (const type of ['Email', 'Calendar', 'Contacts', 'Tasks']) {
       await user.click(within(google).getByRole('checkbox', { name: type }));
     }
     return google;
@@ -2721,7 +2723,7 @@ describe('Google Docs, Sheets and Slides start on a format that can be edited (0
   /** Google's files, and nothing else of Google's. */
   async function onlyFilesFromGoogle(user: ReturnType<typeof userEvent.setup>) {
     const google = screen.getByRole('group', { name: 'From Google' });
-    for (const type of ['Email', 'Calendar', 'Contacts', 'Tasks Experimental']) {
+    for (const type of ['Email', 'Calendar', 'Contacts', 'Tasks']) {
       await user.click(within(google).getByRole('checkbox', { name: type }));
     }
     return google;
@@ -2938,7 +2940,7 @@ describe('Your new address (workplan 0168 §6.2)', () => {
   async function toWhere(user: ReturnType<typeof userEvent.setup>) {
     await toWhatMoves(user, ['Google']);
     const google = screen.getByRole('group', { name: 'From Google' });
-    for (const type of ['Email', 'Contacts', 'Files', 'Tasks Experimental']) {
+    for (const type of ['Email', 'Contacts', 'Files', 'Tasks']) {
       await user.click(within(google).getByRole('checkbox', { name: type }));
     }
     await onTo(user, 'Connect your accounts');
@@ -3028,7 +3030,7 @@ describe('Your new address (workplan 0168 §6.2)', () => {
     await user.click(next());
     await screen.findByRole('heading', { level: 2, name: 'What moves?' });
     const google = screen.getByRole('group', { name: 'From Google' });
-    for (const type of ['Email', 'Contacts', 'Files', 'Tasks Experimental']) {
+    for (const type of ['Email', 'Contacts', 'Files', 'Tasks']) {
       await user.click(within(google).getByRole('checkbox', { name: type }));
     }
     await onTo(user, 'Connect your accounts');
@@ -3543,7 +3545,7 @@ describe('Your new address (workplan 0168 §6.2)', () => {
       await user.click(next());
       await screen.findByRole('heading', { level: 2, name: 'What moves?' });
       const google = screen.getByRole('group', { name: 'From Google' });
-      for (const type of ['Email', 'Contacts', 'Files', 'Tasks Experimental']) {
+      for (const type of ['Email', 'Contacts', 'Files', 'Tasks']) {
         await user.click(within(google).getByRole('checkbox', { name: type }));
       }
       await onTo(user, 'Connect your accounts');
@@ -3714,7 +3716,7 @@ describe('Your new address (workplan 0168 §6.2)', () => {
       await user.click(next());
       await screen.findByRole('heading', { level: 2, name: 'What moves?' });
       const google = screen.getByRole('group', { name: 'From Google' });
-      for (const type of ['Email', 'Contacts', 'Files', 'Tasks Experimental']) {
+      for (const type of ['Email', 'Contacts', 'Files', 'Tasks']) {
         await user.click(within(google).getByRole('checkbox', { name: type }));
       }
       await onTo(user, 'Connect your accounts');

@@ -40,7 +40,7 @@ seconde verder, en dat is precies het nut ervan. Afronden is wat de plek vrijmaa
 nieuwe blijft aanvullen nadat ze zijn overgestapt: nieuwe afspraken in een agenda waar
 iemand anders nog in schrijft, nieuwe bestanden in een map waar een collega nog dingen in zet.
 Alleen nieuwe items komen nog aan: wat daar wordt gewijzigd of verwijderd, bereikt uw nieuwe
-bestemming niet meer. Dat is een migratie die nooit klaar is,
+account niet meer. Dat is een migratie die nooit klaar is,
 dus ze blijft meetellen: het pakket blijft staan waar het staat tot u haar beëindigt. We zetten
 het niet voor u aan, en we rekenen niet langer dan twaalf maanden zonder het u opnieuw te vragen.
 

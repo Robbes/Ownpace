@@ -4,6 +4,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **Google and Cirrux are no longer called *Experimental*** (0141 T5, 0160 T2). Both have been tested in full
+  with real accounts. The tag is gone from Google's mail and tasks, in the app and on the site, and the page
+  of known limitations no longer names Cirrux. Photos through an export from Google keep it for now.
+- **The site calls things what the app calls them** (0189 T8). It said *your new home*, *your destination* and
+  *the source*, where the app says *your new account*, *your new provider* and *your old account*. In Dutch
+  *uw nieuwe thuis* is *uw nieuwe account* or *uw nieuwe aanbieder*, an account is *verbonden*, and mail and
+  files are *gekopieerd*. The legal texts are as they were.
+- **A test that failed once now says why, should it do so again** (0132). After Ctrl-C the daily duties of the
+  server's own checks stop within a moment. On 31 December one test saw them still running after fifteen seconds,
+  and could not say what they waited for. It lists what still runs now.
+
 ## [0.2.0-alpha.58] - 2026-12-31
 
 This release is about what you send, what you move, and what you have in two places.

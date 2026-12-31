@@ -4619,6 +4619,7 @@ reading a file drops off its entry by itself.
 - [the-end-of-the-alpha-names-every-switch](../scripts/the-end-of-the-alpha-names-every-switch.unit.test.ts) — THE END OF THE ALPHA NAMES EVERY SWITCH (docs/ending-the-alpha.md).
 - [the-hero-is-the-drawing](../scripts/the-hero-is-the-drawing.unit.test.ts) — THE HERO IS THE DRAWING (workplan 0152 T3).
 - [the-home-page-shows-the-app](../scripts/the-home-page-shows-the-app.unit.test.ts) — THE HOME PAGE SHOWS THE APP (workplan 0152 T3: "drawing now, app screen later").
+- [the-site-says-one-word-for-one-thing](../scripts/the-site-says-one-word-for-one-thing.unit.test.ts) — THE SITE SAYS ONE WORD FOR ONE THING, AS THE APP DOES (workplan 0189 T8 and T24, finding F38).
 - [the-test-site-sent-people-to-production](../scripts/the-test-site-sent-people-to-production.unit.test.ts) — THE TEST SITE HANDED VISITORS TO PRODUCTION.
 - [what-build-is-this](../scripts/what-build-is-this.unit.test.ts) — ONE VERSION NUMBER, IN ONE FILE.
 - [where-to-is-the-apps-own-list](../scripts/where-to-is-the-apps-own-list.unit.test.ts) — WHERE TO IS THE APP'S OWN LIST (workplan 0152 T4).
@@ -9790,6 +9791,14 @@ Reads:
 - `deploy/compose/env-read.sh`
 - `deploy/compose/managed.yml`
 - `deploy/compose/zitadel-db-password.sh`
+
+### [the-site-says-one-word-for-one-thing](../scripts/the-site-says-one-word-for-one-thing.unit.test.ts)
+
+THE SITE SAYS ONE WORD FOR ONE THING, AS THE APP DOES (workplan 0189 T8 and T24, finding F38).
+
+Reads:
+
+- `site/build.mjs`
 
 ### [the-stack-knew-and-did-not-say](../scripts/the-stack-knew-and-did-not-say.unit.test.ts)
 

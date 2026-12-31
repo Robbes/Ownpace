@@ -534,29 +534,16 @@ describe('leaving Google, where the stack asks once (point 10; the owner, 2026-1
         L.steps['google-drive'],
         L.steps.archive,
       ]);
-      // Mail through the account is not yet proven (`SOURCE_PROOFS`), so its row
-      // wears the tag there and not where the Gmail card carries it.
-      const mailRow = (html: string) => /<li class="move" data-type="email"[^>]*>/.exec(html)?.[0] ?? '';
-      expect(mailRow(googlePage(once, locale)), `${locale}: mail through the account is not tagged`).toContain(
-        'data-experimental',
-      );
-      expect(mailRow(googlePage(today, locale)), `${locale}: mail through Gmail is tagged`).not.toContain('data-experimental');
-      // Only the Google page differs between the two builds, and the page of
-      // known limitations by its Google line, which says what wears the tag
-      // (0144 T2; `a-limitation-the-tester-can-read`).
-      const googleLine = /<li class="move" data-source="google">[\s\S]*?<\/li>/;
+      // Mail and tasks have met a real account, through the account and through the Gmail card
+      // (`SOURCE_PROOFS`), so on either build nothing but the photos' export wears the tag.
+      for (const page of [once, today]) {
+        const tagged = [...googlePage(page, locale).matchAll(/<li class="move" data-type="([a-z]+)"[^>]* data-experimental/g)];
+        expect(tagged.map(([, type]) => type), `${locale}: what wears the tag`).toEqual(['photos']);
+      }
+      // Only the Google page differs between the two builds. The page of known limitations did too,
+      // while mail wore the tag through the account and not through the Gmail card.
       for (const page of today.filter((p) => p.locale === locale && p.key !== 'leaving-google')) {
-        const other = once.find((p) => p.file === page.file)?.html;
-        if (page.key !== 'limitations') {
-          expect(other, `${page.file} differs between the two builds`).toBe(page.html);
-          continue;
-        }
-        expect(other?.replace(googleLine, ''), `${page.file} differs by more than its Google line`).toBe(
-          page.html.replace(googleLine, ''),
-        );
-        expect(googleLine.exec(other ?? '')?.[0], `${page.file}: mail through the account is not among the tagged`).not.toBe(
-          googleLine.exec(page.html)?.[0],
-        );
+        expect(once.find((p) => p.file === page.file)?.html, `${page.file} differs between the two builds`).toBe(page.html);
       }
     }
   });

@@ -76,10 +76,14 @@ describe('which card carries a type, and whose verdict its tag reads (step 3)', 
     expect(carrierOf('imap', 'email')).toBe('imap');
   });
 
-  it('tags Google’s mail as experimental only where the account carries it', () => {
-    // The gmail card has run against a real account; the account's mail face has not (0131 D6).
-    expect(sourceFaceIsExperimental(carrierOf('google', 'email', NARROW), 'email')).toBe(false);
-    expect(sourceFaceIsExperimental(carrierOf('google', 'email', RESTRICTED), 'email')).toBe(true);
+  it('tags no data type of Google’s, whichever card carries it', () => {
+    // Both have met a real account: the products' own cards before the record, and the account's
+    // mail and tasks on the owner's word of 2026-12-31 (0141 T5).
+    for (const consent of [NARROW, RESTRICTED]) {
+      for (const type of DISCOVERY_DOMAINS) {
+        expect(sourceFaceIsExperimental(carrierOf('google', type, consent), type), type).toBe(false);
+      }
+    }
   });
 
   it('is a company’s own app for Microsoft’s mail where it chose one, and only for the mail (0153 open question 5)', () => {

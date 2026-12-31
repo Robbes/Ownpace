@@ -231,8 +231,8 @@ export const nl: Record<keyof typeof en, string> = {
   'alpha.note.welcome':
     'Probeer Ownpace rustig uit, in uw eigen tempo en stap geleidelijk aan over op Europese alternatieven.',
   'alpha.note.guide': 'Handleiding voor de Alpha',
-  'alpha.google.lead': 'Koppelt u Google tijdens de Alpha? Lees eerst:',
-  'alpha.google.guide': 'Als u Google koppelt',
+  'alpha.google.lead': 'Verbindt u Google tijdens de Alpha? Lees eerst:',
+  'alpha.google.guide': 'Als u Google verbindt',
   // Engelse blok.
   'alpha.visitor.line': 'Ownpace is in de Alpha. Meedoen kan alleen op uitnodiging.',
   'alpha.nothingCharged': 'Tijdens de Alpha wordt niets in rekening gebracht.',

@@ -87,15 +87,6 @@ export const LIMITATIONS = [
       text: 'Email, calendar, contacts and tasks have not been tried with it yet. Ownpace asks the server to send the guests of your events nothing. Whether Infomaniak keeps to that has not been seen yet.',
     },
   },
-  {
-    id: 'cirrux-mail-tasks',
-    kind: 'gap',
-    matrixRow: 'Cirrux as a destination for mail and for tasks',
-    newHome: true,
-    guide: 'cirrux#what-moves',
-    nl: { title: 'Cirrux', text: 'E-mail en taken zijn er nog niet mee geprobeerd. Agenda, contacten en bestanden wel.' },
-    en: { title: 'Cirrux', text: 'Email and tasks have not been tried with it yet. Calendar, contacts and files have.' },
-  },
 
   // -------------------------------------------- gaps: what stays behind --
   {
@@ -146,11 +137,11 @@ export const LIMITATIONS = [
     matrixRow: 'Sharing checklist: live Nextcloud OCS proof',
     nl: {
       title: 'Wat u met anderen deelt',
-      text: 'Ownpace deelt niets vanzelf opnieuw. De <em>Deel-checklist</em> in de app noemt wat Ownpace daarvan kon lezen, zoals de bestanden die u in Google Drive deelt en met wie u een agenda deelt. Is uw nieuwe thuis een Nextcloud? Dan kan de app een bestand, een map of een agenda daar na de overstap voor u delen, als u op <em>Delen in het nieuwe account</em> drukt. Een agenda kan alleen gedeeld worden met iemand die daar een account heeft. In onze eigen proef met een Nextcloud werkt dat; bij een aanbieder is het nog niet geprobeerd. Al het andere deelt u zelf opnieuw, ook een link.',
+      text: 'Ownpace deelt niets vanzelf opnieuw. De <em>Deel-checklist</em> in de app noemt wat Ownpace daarvan kon lezen, zoals de bestanden die u in Google Drive deelt en met wie u een agenda deelt. Stapt u over naar een Nextcloud? Dan kan de app een bestand, een map of een agenda daar na de overstap voor u delen, als u op <em>Delen in het nieuwe account</em> drukt. Een agenda kan alleen gedeeld worden met iemand die daar een account heeft. In onze eigen proef met een Nextcloud werkt dat; bij een aanbieder is het nog niet geprobeerd. Al het andere deelt u zelf opnieuw, ook een link.',
     },
     en: {
       title: 'What you share with others',
-      text: 'Ownpace shares nothing again by itself. The <em>Sharing checklist</em> in the app lists what Ownpace could read of it, such as the files you share in Google Drive and who you share a calendar with. Is your new home a Nextcloud? Then the app can share a file, a folder or a calendar there for you after you switch, when you press <em>Share in the new account</em>. A calendar can only be shared with somebody who has an account there. In our own trial with a Nextcloud that works; it has not been tried at a provider yet. Everything else you share again yourself, a link too.',
+      text: 'Ownpace shares nothing again by itself. The <em>Sharing checklist</em> in the app lists what Ownpace could read of it, such as the files you share in Google Drive and who you share a calendar with. Are you moving to a Nextcloud? Then the app can share a file, a folder or a calendar there for you after you switch, when you press <em>Share in the new account</em>. A calendar can only be shared with somebody who has an account there. In our own trial with a Nextcloud that works; it has not been tried at a provider yet. Everything else you share again yourself, a link too.',
     },
   },
   {
@@ -204,11 +195,11 @@ export const LIMITATIONS = [
     matrixRow: "Cirrux's calendar server and `SCHEDULE-AGENT=CLIENT` at a removal",
     nl: {
       title: 'Een afspraak met gasten verwijderen bij Cirrux',
-      text: 'In onze proef mailde Cirrux de gasten niet toen afspraken werden gekopieerd of gewijzigd. Of Cirrux hun een afzegging stuurt als u de kopie laat verwijderen, op <em>Verwijderingen</em>, is nog niet geprobeerd.',
+      text: 'In onze proef mailde Cirrux de gasten niet toen afspraken werden gekopieerd of gewijzigd, en ook niet toen een kopie werd verwijderd, op <em>Verwijderingen</em>. Dat laatste testen wij nog verder.',
     },
     en: {
       title: 'Removing an event with guests at Cirrux',
-      text: 'In our trial, Cirrux did not mail the guests when events were copied or changed. Whether Cirrux sends them a cancellation when you have the copy removed, on <em>Deletions</em>, has not been tried yet.',
+      text: 'In our trial, Cirrux did not mail the guests when events were copied or changed, nor when a copy was removed, on <em>Deletions</em>. We are testing the last of these further.',
     },
   },
 
@@ -250,7 +241,6 @@ export const LIMITATIONS = [
     experimental: { page: 'microsoft', types: ['calendar', 'contact', 'file', 'task'] },
   },
   { kind: 'gap', matrixRow: 'Microsoft To Do as a task source', experimental: { page: 'microsoft', types: ['task'] } },
-  { kind: 'gap', matrixRow: 'Google Tasks as a task source', experimental: { page: 'google', types: ['task'] } },
   {
     kind: 'gap',
     matrixRow: 'Apple (iCloud) against a real Apple Account',
@@ -351,11 +341,11 @@ export const LIMITATIONS = [
     id: 'target-not-empty',
     kind: 'always',
     nl: {
-      title: 'Een nieuw thuis dat niet leeg is',
+      title: 'Een nieuw account dat niet leeg is',
       text: 'Staat daar al iets dat ook in uw oude account staat? Dan laat Ownpace dat met rust, en neemt het latere wijzigingen daarin niet mee. Een e-mail die daar al in een andere map staat, kan dubbel binnenkomen. Een leeg account is het makkelijkst.',
     },
     en: {
-      title: 'A new home that is not empty',
+      title: 'A new account that is not empty',
       text: 'Is something already there that is also in your old account? Then Ownpace leaves it alone, and does not carry over later changes to it. An email that is already there in another folder may arrive twice. An empty account is the easiest.',
     },
   },
@@ -404,19 +394,19 @@ export const LIMITATIONS = [
     kind: 'alpha',
     nl: {
       title: 'Geen back-ups',
-      text: 'Gaan de gegevens van de dienst verloren? Dan koppelt u uw accounts opnieuw en zet u uw migraties opnieuw op. Wat al in uw nieuwe thuis staat, blijft daar.',
+      text: 'Gaan de gegevens van de dienst verloren? Dan verbindt u uw accounts opnieuw en zet u uw migraties opnieuw op. Wat al in uw nieuwe account staat, blijft daar.',
     },
     en: {
       title: 'No backups',
-      text: 'If the service’s records are lost, you connect your accounts again and set up your migrations again. What is already in your new home stays there.',
+      text: 'If the service’s records are lost, you connect your accounts again and set up your migrations again. What is already in your new account stays there.',
     },
   },
   {
     id: 'google-asks-first',
     kind: 'alpha',
     nl: {
-      title: 'Een Google-account koppelen',
-      text: 'Google laat alleen adressen toe die wij vooraf op een lijst zetten. Mail ons dus eerst elk Google-adres dat u wilt koppelen, en wacht op ons antwoord.',
+      title: 'Een Google-account verbinden',
+      text: 'Google laat alleen adressen toe die wij vooraf op een lijst zetten. Mail ons dus eerst het adres van elk Google-account dat u wilt verbinden, en wacht op ons antwoord.',
     },
     en: {
       title: 'Connecting a Google account',
@@ -428,7 +418,7 @@ export const LIMITATIONS = [
     kind: 'alpha',
     nl: {
       title: 'Google vraagt het opnieuw',
-      text: 'Een koppeling met Google stopt na ongeveer zeven dagen. U krijgt dan een e-mail. Kies in de app <em>Opnieuw verbinden</em>, en de migratie gaat verder waar ze stopte. Er gaat niets verloren.',
+      text: 'Een verbinding met Google stopt na ongeveer zeven dagen. U krijgt dan een e-mail. Kies in de app <em>Opnieuw verbinden</em>, en de migratie gaat verder waar ze stopte. Er gaat niets verloren.',
     },
     en: {
       title: 'Google asks again',

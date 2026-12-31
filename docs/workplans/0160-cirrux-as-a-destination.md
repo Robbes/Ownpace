@@ -2,7 +2,15 @@
 
 > **In one line:** Cirrux, a Dutch workspace hosted in Frankfurt, as a place to migrate into: mail, calendars, contacts and tasks over the IMAP and DAV servers it publishes, and files into its Drive through its own OAuth API, a sign-in a person adds to the account.
 
-## Status — 2026-12-25 (update this block at the end of every session)
+## Status — 2026-12-31 (update this block at the end of every session)
+
+**2026-12-31: mail and tasks too, on the owner's word (T2, T4).** *"Cirrux is al wel helemaal getest."* So
+every data type has now gone to a real Cirrux account. The site's page of known limitations no longer
+names Cirrux among the providers where something is untried, and the feature matrix says ✅ for its mail
+and its task lists. The counts were not taken. **A removal is seen too, and is tested further** (§4, step
+11, its third part). Asked whether the guests of an event got mail when its copy was removed: *"Guests did
+not get mail, but need additional testing."* It is about other people's inboxes, so the page keeps the line
+and says both halves.
 
 **2026-12-25, records: live has its own Cirrux client, and a Drive was connected on it.** One client
 for each deployment (ADR-0052, decision 6): the test stack has had its own since 2026-11-24, and
@@ -334,9 +342,9 @@ discovery from the host's root finds the calendars is the first thing T2 measure
 |---|---|---|---|
 | T0 What Cirrux publishes | builder | ✅ **Read 2026-11-19** | §1. From the pages themselves; three search-index snippets were stale and are corrected there. |
 | T1 The `cirrux` destination | builder | 🔨 **Built 2026-11-19** | §3. Every host and port from `https://cirrux.co/help/setup` and `https://cirrux.co/help/calendar`; the DAV base URL left empty because no path is published. |
-| T2 The first live Test and migration | owner | 🔨 **Started 2026-11-19**: contacts failed with a 501, calendars with a 404, then each event with a 404, each corrected in T3; then Cirrux emailed the guests of the events written, and that migration was paused; the guests test of 2026-11-20 sent no mail, and a new migration copied the calendars with their guests (Status, 2026-11-20, late); tasks and mail have had no turn yet | §4: a Cirrux mailbox, an app password, the Test, then one small migration with each data type, and four things to look at. Step 8 is still to run. Steps 10 and 11, the guests test on the test environment, came first and ran on 2026-11-20: §5's sixth correction merged on their answer. |
+| T2 The first live Test and migration | owner | ✅ **Done on the owner's word, 2026-12-31** (Status); the removal of step 11 seen once, and tested further — *was:* 🔨 **Started 2026-11-19**: contacts failed with a 501, calendars with a 404, then each event with a 404, each corrected in T3; then Cirrux emailed the guests of the events written, and that migration was paused; the guests test of 2026-11-20 sent no mail, and a new migration copied the calendars with their guests (Status, 2026-11-20, late); tasks and mail have had no turn yet | §4: a Cirrux mailbox, an app password, the Test, then one small migration with each data type, and four things to look at. Step 8 is still to run. Steps 10 and 11, the guests test on the test environment, came first and ran on 2026-11-20: §5's sixth correction merged on their answer. |
 | T3 What T2 corrects | builder | 🔨 **Five corrections 2026-11-19**: contacts go into the mailbox's own address book; calendars and task lists are made where the server keeps them; a new one is read back where the server put it; nothing written to Cirrux names a guest or an organiser; an event there that already lists a guest is neither rewritten nor deleted. **A sixth 2026-11-20**: the guests are written again, marked, as at Nextcloud, since §4's step 11 sent no mail that day | §5. A DAV base URL, if discovery from the root finds nothing; a label behaviour the guide states. |
-| T4 The proof written down | builder | 🔨 **Files recorded 2026-11-24** (T2b), **contacts and calendars 2026-12-23**; mail and tasks wait on T2 | The feature matrix's ⏳ for `cirrux` becomes ✅ per face that T2 ran, with its counts, as the matrix's *Live proofs* rule asks. |
+| T4 The proof written down | builder | ✅ **Files recorded 2026-11-24** (T2b), **contacts and calendars 2026-12-23**, **mail and tasks 2026-12-31** on the owner's word, without counts | The feature matrix's ⏳ for `cirrux` becomes ✅ per face that T2 ran, with its counts, as the matrix's *Live proofs* rule asks. |
 | T2b The first live Drive test | owner | ✅ **Run 2026-11-24** on the test environment | §6b, and Status of 2026-11-24: connect, two refreshes, a files migration (a simple and a chunked upload, a capitals clash and a file over 2 GiB refused), a replace, an approved removal to the trash, a refresh after nineteen minutes, a disconnect and a reconnect. Not observed: `409 version_conflict`, and the account's deletion receipt. |
 | T5 Files into Cirrux Drive | builder, owner | 🔨 **Built 2026-11-19, to 2 GiB** | §6; ADR-0052. The consent door, the rotating write-back one refresh at a time, the face and its Test, the writer (simple upload to 100 MB; the chunked upload to 2 GiB and every replace in Cirrux's `CXDRV2` format, streamed; `base_ctag`; the trash for approved removals), the Accounts page's button. |
 | T7 Disconnect Cirrux Drive | builder | 🔨 **Built 2026-11-19** | §6, *Disconnect Cirrux Drive*; ADR-0052 amended. The grant alone removed under the row's lock, the record's file face and the audit line in the same transaction, the access tokens dropped (at once in the API, within a minute in a pass), a pass's files refused under `auth_expired`. Nothing asked of Cirrux, which publishes no revocation. |
@@ -367,7 +375,7 @@ paraphrased, and not yet observed unless the row says so.
 | On 2026-11-19 the CalDAV server emailed an invitation, in the mailbox's name, to every attendee of an event written over CalDAV, past events included. It did not honour `SCHEDULE-AGENT=CLIENT`, and dropped it from what it sent | the invitation of 2026-11-19 (§5) | **observed**; not published |
 | The server did not honour `SCHEDULE-AGENT=CLIENT`: it took a CalDAV PUT that lists attendees for a new event the organiser makes, and sent the invitations | Cirrux's answer of 2026-11-20 | **said**; what was observed on 2026-11-19 (§5) |
 | It skipped events in the past, but took a recurring event with no end date for one still going on, which is why invitations went out for old events | Cirrux's answer of 2026-11-20 | **said** |
-| The server honours `SCHEDULE-AGENT=CLIENT` now | Cirrux's answer of 2026-11-20 | **said**, and **observed** on 2026-11-20 (§4, step 11): no mail at a first copy, a change, or a guest taken off; a removal not yet observed |
+| The server honours `SCHEDULE-AGENT=CLIENT` now | Cirrux's answer of 2026-11-20 | **said**, and **observed** on 2026-11-20 (§4, step 11): no mail at a first copy, a change, or a guest taken off; and once at a removal (the owner, 2026-12-31), which is tested further |
 | Deleting a single event sent its attendees a notification; deleting a whole calendar sends none | Cirrux's answer of 2026-11-20 | **said**; the first is what the owner's test of 2026-11-19 saw (§5) |
 | An alarm that sends an email (`VALARM` with `ACTION:EMAIL`) is not supported | Cirrux's answer of 2026-11-20 | **said** |
 | Cirrux's app should show an event's `COMMENT` when the event is opened | Cirrux's answer of 2026-11-20 | **said**; not yet observed |
