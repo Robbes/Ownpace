@@ -176,8 +176,8 @@ and the code did not implement it once. Both are corrected here.
 - **2026-12-31** — What this decided was not wholly so. While the new account decided, a change at
   the source was seen and not written (ADR-0048), and the pass was past it. A source that names only
   what changed since did not name it again, so after a rollback its copy stayed as old as the switch,
-  and nothing said so. The passes read everything again once now (workplan 0092 T25). The rollback
-  itself does what it did.
+  and nothing said so. Nor was anybody asked about what had been thrown away. The passes read
+  everything again once now, and ask (workplan 0092 T25). The rollback itself does what it did.
 - **2026-10-03** — Operative rules cut to the [ADR-0051](./0051-an-adr-reads-as-it-stands.md) budget; nothing was
   decided. Their earlier wording, with the reasons and examples the budget left out, is in the
   record: [history/0047-a-rollback-is-a-setback.md](./history/0047-a-rollback-is-a-setback.md).

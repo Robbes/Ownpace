@@ -2553,6 +2553,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   /** The collections listed from a cursor, by a source that then names what left them; and what did. */
   const saidWhatLeft = new Set<string>();
   const refsThatLeft = new Set<string>();
+  /** And all that a source said left, one that lists everything every time included. */
+  const saidToHaveLeft = new Set<string>();
+  /** Collections that this pass read from their beginning. Some sources never do anything else. */
+  const readFromItsBeginning = new Set<string>();
   /** Of those, the ones that nothing left. */
   const keptEverything = new Set<string>();
   const wasRead = (at: string): boolean => seenByCollection.has(at) && !unfinishedCollections.has(at);
@@ -2606,10 +2610,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   /** Collections with a sighting that could not be judged at the end either. */
   const stillNotKnown = new Set<string>();
 
-  // PAST ITS SWITCH, put down for the pass that comes after a way back (below).
+  // PAST ITS SWITCH, put down for the passes that come after a way back (below).
   const switchedKey = sinceTheSwitchKey(domain);
-  const wasSwitched = cursors !== undefined && (await cursors.get(tenantId, mappingId, switchedKey)) !== undefined;
-  if (cursors && !sourceIsAuthorityOnExistence && !wasSwitched) await cursors.set(tenantId, mappingId, switchedKey, { value: 'switched' });
+  const sinceTheSwitch = (await cursors?.get(tenantId, mappingId, switchedKey))?.value;
+  if (cursors && !sourceIsAuthorityOnExistence && sinceTheSwitch !== 'switched') await cursors.set(tenantId, mappingId, switchedKey, { value: 'switched' });
 
   for (const folder of folders) {
     // Set mid-pass by the pre-fetch gate below: stop LISTING new folders too.
@@ -2807,6 +2811,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     if (sourceIsAuthorityOnExistence) {
       for (const href of removed ?? []) reportedRemovals.push(href);
     }
+    for (const href of removed ?? []) saidToHaveLeft.add(href);
+    if (prev === undefined || listing.startedOver) readFromItsBeginning.add(collectionPath);
     // And whatever the source decides by now, what left says where a mail still lies.
     if (keepsHandles && prev !== undefined && !listing.startedOver) {
       saidWhatLeft.add(collectionPath);
@@ -2911,15 +2917,17 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         if (standTogether(first.collection!, collectionPath)) {
           // Whether it left the other one is said by that one's listing: later in this pass, or in the next
           // where it could not be read.
-          if (first.movedToCollection === undefined && (firstStillToCome(first) || unfinishedCollections.has(first.collection!))) return 'later';
+          const seenNowhereElse = first.movedToCollection === undefined || first.movedToCollection === LEFT_ITS_PLACE;
+          if (seenNowhereElse && (firstStillToCome(first) || unfinishedCollections.has(first.collection!))) return 'later';
           // Out of the one, and into the other: in the new account it is where it was, so nothing moved.
           // Its row goes along, and with it goes on being followed. Only on the word of a listing, and
           // not of one that was seen in a second book before: that it lies there too is on this row
           // alone, and keeps it from being offered for removal while the old account still has it.
           const left =
-            first.movedToCollection === undefined &&
+            seenNowhereElse &&
             (holdsNow(first.collection!, itemKey) === false ||
               first.deletionReportedAt !== undefined ||
+              first.movedToCollection !== undefined ||
               (first.sourceRef !== undefined && refsThatLeft.has(first.sourceRef)));
           const goesAlong =
             left &&
@@ -4661,6 +4669,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // or stopped inside what it listed), and each conclusion below that needs
   // the answer (removals, the bin, former names) reads this one.
   const reachedEveryCollection = !listedNothing && unfinishedCollections.size === 0;
+  /** The pass after the first one of a way back, which read all there is, from its beginning (0092 T25). */
+  const readAllAgain = sinceTheSwitch === 'back' && stillDecides && reachedEveryCollection;
   /**
    * A FILE LISTED UNDER ANOTHER NAME NOW IS RENAMED, NOT DELETED (2026-12-23). Dropbox
    * answers a rename with a tombstone at the old path, which its bin read lists.
@@ -4714,6 +4724,15 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       );
     }
   } else {
+    // AND WHAT LEFT WHILE THE NEW ACCOUNT DECIDED (0092 T25). It was put down then, and nobody was asked about
+    // it. The old account decides again, and this pass read all of it from the beginning, so what it did not see is gone.
+    if (readAllAgain) {
+      const left = ((await timed(phases, 'ledgerReadMs', async () => ledger.openMoves?.(tenantId, mappingId, domain, true))) ?? []).filter(({ to }) => to === LEFT_ITS_PLACE);
+      for (const { naturalKeyHash } of left) {
+        const row = await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, naturalKeyHash));
+        if (row?.sourceRef !== undefined) reportedRemovals.push(row.sourceRef);
+      }
+    }
     if (stillDecides && reportedRemovals.length > 0) {
       const reported = await resolveReportedRemovals({
         tenantId,
@@ -4739,8 +4758,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // AFTER THE SWITCH, WHAT LEFT A COLLECTION IS WRITTEN DOWN FOR THE PASSES THAT FOLLOW (0092 T23). Nobody is
   // asked about it, and a source that names what left says so once. A mail that was thrown away there, and
   // put in another folder a day later, was then taken for one in two folders, and copied a second time.
-  if (!stillDecides && placesOf && keepsHandles) {
-    for (const ref of refsThatLeft) {
+  if (!stillDecides && keepsHandles) {
+    for (const ref of saidToHaveLeft) {
       const row = await timed(phases, 'ledgerReadMs', () => ledger.findBySourceRef(tenantId, mappingId, domain, ref));
       // From where its copy was made, or from where it went since. Seen elsewhere by this pass, it says so already.
       if (!row || !hasACopy(row) || (row.movedToCollection !== undefined && row.movedRef !== ref)) continue;
@@ -4990,15 +5009,16 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // account in its place again, nobody names what changed meanwhile, and its copy stayed old for good. The next
   // pass reads it all, and not this one: here each collection has just said what left it, and read from its
   // beginning it no longer does. One that could not be read is no reason to wait, or it might be for ever.
-  if (wasSwitched && stillDecides && cursors?.forget && !listedNothing && collectionsNotReached === 0 && !paused()) {
+  if (sinceTheSwitch === 'switched' && stillDecides && cursors?.forget && !listedNothing && collectionsNotReached === 0 && !paused()) {
     for (const at of folders.map(collectionPathOf)) {
+      if (readFromItsBeginning.has(at)) continue;
       await listInFullNext(at);
       const cursorKey = cursorKeyFor(at, window);
       if (cursorKey !== undefined) await cursors.forget(tenantId, mappingId, keywordCursorKey(cursorKey));
     }
-    await cursors.forget(tenantId, mappingId, switchedKey);
+    await cursors.set(tenantId, mappingId, switchedKey, { value: 'back' });
     log.info(`[sync] ${domain}: the old account decides again. The next pass reads everything in it from the beginning, for what changed meanwhile.`);
-  }
+  } else if (readAllAgain) await cursors?.forget?.(tenantId, mappingId, switchedKey);
 
   // CLAIMS OF DELETION THAT TURNED OUT WRONG GO (`takeBackClaims`), whatever
   // made them and whichever version did. Not a conclusion about what exists, so
@@ -5266,8 +5286,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
 export function aRemovalCanBeReported(row: LedgerRecord | undefined, removed?: string): row is LedgerRecord {
   // A copy that a change could not be written to the last time is a copy all the same.
   if (row === undefined || !hasACopy(row)) return false;
-  // One that moved is gone when it is gone from where it went, by its handle there (0092 T15).
-  return !isAlsoElsewhere(row) || (removed !== undefined && row.movedRef === removed);
+  // One that left its place after the switch, and was seen nowhere since, is not elsewhere (0092 T25). And one
+  // that moved is gone when it is gone from where it went, by its handle there (0092 T15).
+  return row.movedToCollection === LEFT_ITS_PLACE || !isAlsoElsewhere(row) || (removed !== undefined && row.movedRef === removed);
 }
 
 /**
@@ -5491,6 +5512,7 @@ async function resolveDiscardedItems(args: {
       if (copy.collection !== undefined && leftOutCollection?.(copy.collection)) continue;
       if (await copyIsAnothersToo(ledger, copy)) continue;
 
+      if (isAlsoElsewhere(copy)) await ledger.clearMove(tenantId, mappingId, domain, copy.naturalKeyHash);
       await noLongerFailed(ledger, copy);
       const recorded = await ledger.recordTrashedDeletion(tenantId, mappingId, domain, copy.naturalKeyHash);
       if (!recorded) continue;

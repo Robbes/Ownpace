@@ -94,7 +94,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   and you read why. Once both have thrown it away, it goes.
 - **After a way back, what changed in the old account meanwhile comes along** (ADR-0047, 0092 T25). Somebody switches, goes
   on in the old account all the same, and has us set the switch back. What they had read, moved or changed there in
-  between stayed as it was in the new account, and nothing said so. Now everything is read once more after a way back.
+  between stayed as it was in the new account, and nothing said so. Nor were they asked about what they had thrown away.
+  Now everything is read once more after a way back, and it is all as if there had been no switch.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 
