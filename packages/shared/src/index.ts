@@ -129,6 +129,7 @@ export * from './needs-a-person.ts';
 export * from './needs-decision.ts';
 export * from './stated-failure-category.ts';
 export * from './unread-collections.ts';
+export * from './one-name-for-a-file-and-a-folder.ts';
 export * from './target-folder-missing.ts';
 export * from './config-revision.ts';
 export * from './keep-or-finish.ts';

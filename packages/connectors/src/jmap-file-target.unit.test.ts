@@ -507,7 +507,7 @@ describe('upsertFile', () => {
     // an item whose content was never written. Neither is acceptable and
     // there is no third answer this writer can give on its own.
     await expect(target().upsertFile('', rawFile('report.pdf'))).rejects.toThrow(
-      /already holds a DIRECTORY/,
+      /a folder has that name in the new account/,
     );
   });
 

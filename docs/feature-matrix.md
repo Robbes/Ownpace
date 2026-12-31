@@ -407,7 +407,8 @@ why an apply button is missing rather than leaving them to guess.
 
 **Names that Drive allows and a path does not** (workplan 0042 T11): of several files of one
 name in one folder the oldest keeps the name and the others get a number, folders of one name are
-copied as one, and a slash in a folder's name becomes a dash. Until 2026-12-31 this page called the
+copied as one, a file beside a folder of its name gets a number (T13), and a slash in a folder's name
+becomes a dash. Until 2026-12-31 this page called the
 first a hard stop. It was not: the files were written over each other, pass after pass.
 
 Not (yet) migrated:

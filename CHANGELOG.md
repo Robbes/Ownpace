@@ -62,6 +62,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   names the files in it by the old one. At a Nextcloud they then stood in a second folder, beside an empty one. Now they
   go into the right folder. One that stands in the wrong folder gets a copy in the right one, and the old copy is listed
   under *Moved in the old account*, where you can remove it.
+- **A folder with the name of a file no longer stops the rest** (0058 T20). You threw a file *Notes* away and made a
+  folder *Notes*. In a Nextcloud the copy of the file was in the way. Each file for that folder was tried five times,
+  and with more than 25 of them nothing after it was copied either. Now only that folder waits. You read which file is
+  in the way and what you can do, and once it is gone the folder comes by itself.
+- **From Google Drive, a file and a folder of one name both arrive** (0042 T13). The file gets a number, as in
+  `Notes (1)`.
+- **A file that you renamed or threw away leaves the list of what could not be copied** (0058 T21). Of a name that the
+  new account does not take, the app says to rename the file in the old account. Then it was copied, and its old name
+  went on waiting for your answer. Now that goes by itself.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 

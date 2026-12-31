@@ -24,7 +24,7 @@ import type {
   RemovalResult,
 } from '@openmig/shared';
 import { dateForTheCopy, fileNaturalKeyHash, containerContentHash, fileContentHash, streamingFileContentHash, isOnTarget, applyTargetFolderPrefix, TargetFolderMissingError, bodyOfBytes, markNeedsDecision, type FileBody, withoutEither } from '@openmig/shared';
-import { aboutOneFolder, davRefusalBody, isAwayStatus, STREAMED_REQUEST_INIT, withFailureCategory } from '@openmig/shared';
+import { aboutOneFolder, aFileHasTheNameOf, aFolderHasTheNameOf, davRefusalBody, isAwayStatus, STREAMED_REQUEST_INIT, withFailureCategory } from '@openmig/shared';
 import { capacityFromDavQuota, DAV_QUOTA_PROPFIND, type DestinationCapacity } from '@openmig/shared';
 import { parseMultiStatus, isCollection, hrefRelativeTo, sizeOf } from './dav-multistatus.ts';
 import { collectionRefused, requestWithDavRetry } from './dav-retry.ts';
@@ -360,12 +360,19 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
       // siblings too, so a folder's neighbours cost nothing more. A parent that
       // could not be listed is asked the old way, one PROPFIND.
       const parent = await this.listingOf(this.parentOf(prefix));
-      const exists = parent ? parent.dirs.has(prefix) : await this.directoryExists(prefix);
-      if (exists) {
+      const stands = parent ? (parent.dirs.has(prefix) ? 'folder' : parent.files.has(prefix) ? 'file' : undefined) : await this.whatStandsAt(prefix);
+      // A FILE HAS THE NAME OF THIS FOLDER (0058 T20). The server says "there is something here
+      // already" (405) for a file as it does for a folder, so this one was taken for made: each file
+      // for it was refused by itself, five passes long, and more than 25 of them ended the pass.
+      if (stands === 'file') throw aFileHasTheNameOf(prefix);
+      if (stands === 'folder') {
         this.rootDirs.add(prefix);
         continue;
       }
       const created = await this.createDirectory(prefix);
+      // "There is something here already": a folder made meanwhile, one of this name in another
+      // spelling, or a file. Only the first two can hold what is to come.
+      if (!created && (await this.whatStandsAt(prefix)) === 'file') throw aFileHasTheNameOf(prefix);
       this.rootDirs.add(prefix);
       parent?.dirs.add(prefix);
       // Made by this writer a moment ago, so it holds nothing: nothing in it
@@ -483,12 +490,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     // nothing more: `existingTargetId` awaits the very same promise.
     await this.listingOf(this.parentOf(this.normalizeRelativePath(naturalKey)));
     if (this.rootDirs.has(this.normalizeRelativePath(naturalKey))) {
-      throw new Error(
-        `Cannot write ${naturalKey}: the target already holds a DIRECTORY at that path. ` +
-          'Writing the file would destroy it, and adopting the directory would record an ' +
-          'item that was never copied. Rename the source file and retry, or accept leaving ' +
-          'it behind.',
-      );
+      throw aFolderHasTheNameOf(naturalKey);
     }
 
     // ONE RECORDING, TWO WAYS OF ARRIVING AT IT: the existence check below
@@ -703,9 +705,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
       // migrated whose bytes were never written.
       const [item] = parseMultiStatus(response.body as string);
       if (item && isCollection(item.xml)) {
-        throw new Error(
-          `Cannot write ${filePath}: the target already holds a DIRECTORY at that path.`,
-        );
+        throw aFolderHasTheNameOf(filePath);
       }
       return filePath;
     }
@@ -944,7 +944,11 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     return capacityFromDavQuota(response.body, url);
   }
 
-  private async directoryExists(path: string): Promise<boolean> {
+  /**
+   * What stands at a path: a folder, a file, or nothing. An answer that something is there and not
+   * what (a server need not say) reads as a folder: the write into it says so when it is none.
+   */
+  private async whatStandsAt(path: string): Promise<'folder' | 'file' | undefined> {
     try {
       const response = await this.httpClient.request({
         method: 'PROPFIND',
@@ -954,7 +958,9 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
           Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
         },
       });
-      return response.status === 207 || response.status === 200;
+      if (response.status !== 207 && response.status !== 200) return undefined;
+      const [item] = parseMultiStatus(typeof response.body === 'string' ? response.body : '');
+      return item && /resourcetype/i.test(item.xml) && !isCollection(item.xml) ? 'file' : 'folder';
     } catch (err) {
       // "I could not check" returned as "it does not exist", which sends the
       // caller on to create it. Not destructive — MKCOL on an existing
@@ -965,7 +971,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
         `[webdav] could not check whether ${path} exists: ` +
           `${err instanceof Error ? err.message : String(err)}; treating it as absent`,
       );
-      return false;
+      return undefined;
     }
   }
 

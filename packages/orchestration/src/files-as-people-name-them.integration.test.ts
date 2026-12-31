@@ -13,6 +13,9 @@
  * from a Mac: an accent as two signs, the letter and the mark. Nextcloud keeps the name as
  * one sign. To a person that is the same name, and it has to be to the check.
  *
+ * And a file that its owner throws away for a folder of the same name, whose copy is in the way
+ * there (0058 T20): what the server says of that is what this test is for.
+ *
  * UUID family: `00580014-e29b-41d4-a716-44665544XXXX`, built from two prefixes.
  */
 
@@ -56,6 +59,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
   type Migration = ReturnType<typeof migration>;
   const FROM_NEXTCLOUD = migration('00580014-e29b-41d4-a716-4466554400');
   const FROM_A_MAC = migration('00580014-e29b-41d4-a716-4466554401');
+  const OF_ONE_NAME = migration('00580014-e29b-41d4-a716-4466554402');
   const DAV = NEXTCLOUD_WEBDAV_URL.replace(/\/$/, '');
 
   const RUN = randomUUID().slice(0, 8);
@@ -153,21 +157,23 @@ if (!NEXTCLOUD_WEBDAV_URL) {
         { ledger, tenantId, mappingId },
       );
     };
-    const pass = async (one: Migration, source: FileSource, targetFolderPrefix: string) => {
-      const { tenantId, mappingId } = one;
-      const done = await runFileSync({
+    const run = (one: Migration, source: FileSource, targetFolderPrefix: string) =>
+      runFileSync({
         sourceIsAuthorityOnExistence: true,
         stillTheAuthority: async () => true,
-        tenantId,
-        mappingId,
+        tenantId: one.tenantId,
+        mappingId: one.mappingId,
         source,
         target: writer(one, targetFolderPrefix),
         ledger,
         cursors,
         targetFolderPrefix,
       });
-      const failed = await ledger.listFailures(tenantId, mappingId);
-      expect(failed.map((f) => `${f.displayName ?? f.naturalKeyHash}: ${f.lastError}`)).toEqual([]);
+    const refusals = async ({ tenantId, mappingId }: Migration) => (await ledger.listFailures(tenantId, mappingId)).map((f) => `${f.displayName ?? f.naturalKeyHash}: ${f.lastError}`);
+    /** A pass in which nothing may fail. */
+    const pass = async (one: Migration, source: FileSource, targetFolderPrefix: string) => {
+      const done = await run(one, source, targetFolderPrefix);
+      expect(await refusals(one)).toEqual([]);
       return done;
     };
     const check = async (one: Migration, targetFolderPrefix: string) =>
@@ -209,7 +215,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
     };
 
     beforeAll(async () => {
-      for (const { prefix } of [FROM_NEXTCLOUD, FROM_A_MAC]) {
+      for (const { prefix } of [FROM_NEXTCLOUD, FROM_A_MAC, OF_ONE_NAME]) {
         await seedMigration(db.$pool, prefix, { source: { kind: 'webdav' }, target: { kind: 'nextcloud' } });
       }
       for (const user of [OLD, NEW]) {
@@ -236,7 +242,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
     }, 180_000);
 
     afterAll(async () => {
-      for (const { tenantId } of [FROM_NEXTCLOUD, FROM_A_MAC]) await db.$pool.query('DELETE FROM tenant WHERE id = $1', [tenantId]);
+      for (const { tenantId } of [FROM_NEXTCLOUD, FROM_A_MAC, OF_ONE_NAME]) await db.$pool.query('DELETE FROM tenant WHERE id = $1', [tenantId]);
       await db.close();
       for (const user of [OLD, NEW]) await asAdmin('DELETE', `/${encodeURIComponent(user)}`);
     }, 120_000);
@@ -298,6 +304,41 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       expect(await ledger.listDeletions(FROM_A_MAC.tenantId, FROM_A_MAC.mappingId, 'file')).toEqual([]);
       const count = Object.keys(now).length;
       expect(await check(FROM_A_MAC, 'Mac')).toMatchObject({ status: 'PASS', sourceCount: count, targetCount: count, missingOnTarget: 0, extraOnTarget: 0, checksumMismatches: 0 });
+    }, 240_000);
+
+    it('and a folder with the name of a file that was copied waits for that file alone, and comes once it is gone (0058 T20)', async () => {
+      let now: Readonly<Record<string, Buffer>> = { Notes: Buffer.from('a file'), 'Zoo/ape.txt': Buffer.from('ape') };
+      const folderOf = (path: string) => path.split('/').slice(0, -1).join('/');
+      const own = (folder: FileFolder) => Object.keys(now).filter((path) => folderOf(path) === folder.path);
+      const source: FileSource = {
+        listFolders: async () => [...new Set(['', ...Object.keys(now).map(folderOf)])].sort().map((path) => ({ path })),
+        listSince: async (folder) => ({
+          items: own(folder).map((path): RawFileItem => ({
+            item: { path, name: path.split('/').at(-1)!, isDirectory: false, size: now[path]!.length, etag: `v-${path}`, modifiedAt: WRITTEN, sourceRef: path },
+          })),
+          nextCursor: { value: 'end' } as never,
+        }),
+        listKeys: async (folder) => own(folder),
+        fetch: async (item: FileItem): Promise<RawFileItem> => ({ item, content: new Uint8Array(now[item.path]!) }),
+      };
+      const IN = 'One name';
+      expect(await pass(OF_ONE_NAME, source, IN)).toMatchObject({ created: 2, failed: 0 });
+      now = { 'Notes/a.txt': Buffer.from('in a'), 'Notes/2026/b.txt': Buffer.from('in b'), 'Zoo/ape.txt': Buffer.from('ape'), 'Zoo/bee.txt': Buffer.from('bee') };
+      for (const created of [1, 0]) {
+        const said = await pass(OF_ONE_NAME, source, IN);
+        expect(said).toMatchObject({ created, failed: 0 });
+        expect(said.unreadCollections?.map(({ collection }) => collection)).toEqual(['Notes', 'Notes/2026']);
+        expect(said.unreadCollections?.[0]?.error).toContain('The folder Notes cannot be made: a file has that name in the new account.');
+      }
+      expect((await dav(NEW, 'DELETE', `${IN}/Notes`)).status).toBe(204);
+      expect(await pass(OF_ONE_NAME, source, IN)).toMatchObject({ created: 2, failed: 0 });
+      expect(await compared(now, `${IN}/`)).toEqual(allTheSame(now));
+      // And the other way round: a file with the name of a folder that stands there.
+      const zoo = { 'Zoo/ape.txt': Buffer.from('ape'), 'Zoo/bee.txt': Buffer.from('bee') };
+      now = { 'Notes/a.txt': Buffer.from('in a'), 'Notes/2026/b.txt': Buffer.from('in b'), Zoo: Buffer.from('a file') };
+      expect(await run(OF_ONE_NAME, source, IN)).toMatchObject({ created: 0, failed: 1 });
+      expect(await refusals(OF_ONE_NAME)).toEqual([expect.stringContaining('Zoo cannot be copied: a folder has that name in the new account.')]);
+      expect(await compared(zoo, `${IN}/`)).toEqual(allTheSame(zoo));
     }, 240_000);
   });
 }

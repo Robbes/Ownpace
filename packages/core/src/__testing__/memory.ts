@@ -553,6 +553,16 @@ export class MemoryLedger implements Ledger {
     return Promise.resolve(true);
   }
 
+  /** Mirrors `PgLedger.endFailure`: only a `failed` row that has no copy. */
+  endFailure(tenantId: LedgerRecord['tenantId'], mappingId: LedgerRecord['mappingId'], domain: LedgerRecord['itemType'], naturalKeyHash: string, by?: string): Promise<boolean> {
+    const k = this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash });
+    const row = this.rows.get(k);
+    if (row?.status !== 'failed' || row.targetId !== '') return Promise.resolve(false);
+    const { absentPasses: _run, supersededByNaturalKeyHash: _by, ...ended } = row;
+    this.rows.set(k, { ...ended, status: 'superseded', ...(by !== undefined ? { supersededByNaturalKeyHash: by } : {}) });
+    return Promise.resolve(true);
+  }
+
   /**
    * Mirrors `PgLedger.supersedeFormerNames`: only a `failed` row under a former
    * name, and a row that records a source handle only for the document with the
@@ -1641,6 +1651,8 @@ export class MemoryLedger implements Ledger {
     for (const row of this.rows.values()) {
       if (row.tenantId !== tenantId || row.mappingId !== mappingId) continue;
       if (domain && row.itemType !== domain) continue;
+      // What was never copied has no copy to keep or to remove (0058 T21), as in Postgres.
+      if (!options.everyClaim && row.status === 'failed' && row.targetId === '') continue;
       // What counts for nothing is not said (`isAlsoElsewhere`), as in Postgres.
       const counts = options.everyClaim || row.deletionAcknowledgedAt !== undefined || !isAlsoElsewhere(row);
       const r = counts ? row : { ...row, deletionReportedAt: undefined, deletionTrashedAt: undefined };

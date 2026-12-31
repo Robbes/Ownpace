@@ -501,7 +501,7 @@ describe('the same answers as the single PUT', () => {
     const nc = fakeNextcloud({ existing: { 'clip.mp4': 'dir' } });
     await expect(
       writerFor(nc.client).upsertFile('', itemOf('clip.mp4', streamedBody(bytesOf(PIECE * 2)))),
-    ).rejects.toThrow(/DIRECTORY at that path/);
+    ).rejects.toThrow(/a folder has that name in the new account/);
     expect(nc.of('DELETE')).toHaveLength(1);
   });
 

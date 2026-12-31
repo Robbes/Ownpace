@@ -112,7 +112,7 @@ describe('a file folder, where the account holds a file of that name', () => {
 
     const failure = await refusalOf(WRITERS[2]![1]);
 
-    expect(failure.message).toContain('already holds a FILE at that path');
+    expect(failure.message).toContain('a file has that name in the new account');
     expect(isAboutOneFolder(failure)).toBe(true);
     expect(loggableWords(failure)).not.toMatch(/tax returns/i);
   });
