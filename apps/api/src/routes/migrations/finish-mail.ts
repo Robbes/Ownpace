@@ -12,7 +12,9 @@
  * WHAT WAS NOT COPIED is counted as the migration's report counts it: what
  * still failed when it ended, and what a decision left behind
  * (`readFirstCopyCounts`). That is why the old account is not closed yet, so
- * it is said before that.
+ * it is said before that. The report names each of them and says why, so the
+ * mail says that too; of an account a person connected themselves it says why
+ * alone, as the report then does (2026-12-30).
  *
  * A PERSON MAY HAVE ANOTHER. Mail is moved to one provider and files to a
  * second, and the first to finish is not the end of their move. So the mail
@@ -37,6 +39,7 @@ import { log } from '@openmig/shared';
 import { appUrl, tell } from '../../access-notify.ts';
 import { createKnockLimiter, type KnockLimiter } from '../../knock-limit.ts';
 import { withTenantDb, type getDbPool } from '../../middleware/auth.ts';
+import { readsAPersonsGrant } from './whose-data.ts';
 
 /** At most three of these mails a day for one migration. */
 export const FINISH_MAILS_PER_DAY = { windowMs: 24 * 60 * 60 * 1000, max: 3 } as const;
@@ -61,7 +64,11 @@ export async function mailThatItIsFinished(
     }
     const said = await withTenantDb(tenantId, pool, async (db) => {
       const [migration] = await db
-        .select({ name: mailboxMapping.name })
+        .select({
+          name: mailboxMapping.name,
+          sourceSecretRef: mailboxMapping.sourceSecretRef,
+          grantWithdrawnAt: mailboxMapping.grantWithdrawnAt,
+        })
         .from(mailboxMapping)
         .where(and(eq(mailboxMapping.id, mappingId), eq(mailboxMapping.tenantId, tenantId)));
       const whose = await readPersonOfMigration(db, tenantId, mappingId);
@@ -84,6 +91,7 @@ export async function mailThatItIsFinished(
       return {
         ...(await whomToTell(db, tenantId)),
         name: migration?.name ?? null,
+        namesWithheld: migration !== undefined && readsAPersonsGrant(migration),
         person: whose?.displayName,
         othersOpen: others?.open ?? 0,
         notCopied: counts.reduce((sum, c) => sum + c.notCopied, 0),
@@ -102,6 +110,7 @@ export async function mailThatItIsFinished(
         mapping: { id: mappingId, name: said.name },
         ...(said.person === undefined ? {} : { person: said.person, othersOpen: said.othersOpen }),
         notCopied: said.notCopied,
+        ...(said.namesWithheld ? { namesWithheld: true } : {}),
         ...(app === null ? {} : { url: `${app}/mappings/${encodeURIComponent(mappingId)}/finish` }),
       },
       `finished migration ${mappingId}`,

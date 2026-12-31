@@ -9101,11 +9101,19 @@ fi
 #     owners got one mail of it, not three. By then both letters have had their
 #     five tries and wait for somebody to decide, and a fourth, which came in with
 #     the last pass, is still being tried: the migration's page lists the three so;
-#  3. THE OWNER LEAVES ONE OF THE TWO BEHIND, on that page;
+#  3. THE OWNER WANTS TO FINISH, and has to decide first: *Finish* is refused while
+#     something waits. They leave one of the two behind, on that page;
 #  4. SOMEBODY MAKES ROOM THERE, and decides nothing here. The next pass copies the
 #     letter that was still being tried, and the pass after it the one that waited,
 #     both as they were. The one left behind stays behind, nothing waits any more,
-#     and *Accounts* says nothing of it.
+#     and *Accounts* says nothing of it;
+#  5. THE CHECK LEAVES IT OUT, as the page said when it was left behind: it passes
+#     over the three that arrived. Then the owner finishes the migration, by the
+#     button that ends a whole one, which this gate had never pressed. It holds no
+#     place any more. Its owners get a mail, which says that the report names what
+#     was not copied and says why; the report names the letter that was left
+#     behind, with the reason. What comes in at the old account after that is not
+#     copied.
 #
 # It borrows the helpers of the two sections above, under a name of its own.
 # Accounts of its own, so that no other migration reads or writes them. All that
@@ -9212,7 +9220,7 @@ fu_page() {
     | map([.[] | select(.category == "target_full") | .displayName] | sort | join(" ")) | join("|")' <<<"$body" 2>/dev/null || echo "?"
 }
 
-# fu_leave_behind <n> — the code that answered *Leave behind* on that letter,
+# fu_leave_behind <n> — the code that answered *Migrate without it* on that letter,
 # pressed by the handle the page has for it.
 fu_leave_behind() {
   local code body hash
@@ -9224,11 +9232,56 @@ fu_leave_behind() {
   echo "$code"
 }
 
+# fu_check — how the check of this migration ends: whether it passed, and how many
+# files it counted in the old account; or what it said instead.
+fu_check() {
+  local code body i=0 state=""
+  read -r code body <<<"$(http POST "$API/api/migrations/$FU_MAPPING/verify/start" "$APPLY_TOKEN" '{}')"
+  case "$code" in 200 | 202) ;; *) echo "no check: it answered ${code}"; return 0 ;; esac
+  while [ "$state" != "done" ] && [ "$state" != "failed" ] && [ "$i" -lt "$POLLS" ]; do
+    sleep "$POLL_SLEEP"
+    i=$((i + 1))
+    read -r code body <<<"$(http GET "$API/api/migrations/$FU_MAPPING/verify/report" "$APPLY_TOKEN")"
+    state="$(jq -r '.state // empty' <<<"$body" 2>/dev/null)"
+  done
+  [ "$state" = "done" ] || { echo "a check that ended as '${state:-unread}' after $((i * POLL_SLEEP))s"; return 0; }
+  jq -r --arg m "$FU_MAPPING" '.report[$m] | (if .canProceedToCutover then "passed" else "did not pass" end) + " \(.files.sourceCount)"' <<<"$body" 2>/dev/null || echo "?"
+}
+
+# fu_finish — what *Finish* answered: its code, and what it did or why it did not.
+fu_finish() {
+  local code body
+  read -r code body <<<"$(http POST "$API/api/migrations/$FU_MAPPING/finish" "$APPLY_TOKEN" '{}')"
+  echo "${code} $(jq -r 'if .alreadyDone then "already" else (.action // .code // "?") end' <<<"$body" 2>/dev/null || echo "?")"
+}
+
+# fu_report — what the migration's report says of it: its state, its verdict, and
+# each reason something was not copied for, with how many, and the items it names.
+fu_report() {
+  local code body
+  read -r code body <<<"$(http GET "$API/api/migrations/$FU_MAPPING/completion-report" "$APPLY_TOKEN")"
+  [ "$code" = "200" ] || { echo "?"; return 0; }
+  jq -r '.report | "\(.lifecycle) \(.verdict)" +
+    ([.notCopied[]? | " \(.category) \(.count) \([.items[].name] | join(" "))"] | join(""))' <<<"$body" 2>/dev/null || echo "?"
+}
+
+# fu_finished_mail — what the mail that says it is finished says of what was not
+# copied: how many items, or "no mail" when none came within 20s.
+fu_finished_mail() {
+  local id
+  mail_came "\"${FU_RUN}\"" "is (finished|afgerond)$" || { echo "no mail"; return 0; }
+  id="$(curl -fsS --get "${MAILPIT}/api/v1/search" --data-urlencode "query=\"${FU_RUN}\"" |
+    jq -r '[.messages[]? | select(.Subject | test("is (finished|afgerond)$"))][0].ID // empty' 2>/dev/null)"
+  curl -fsS "${MAILPIT}/api/v1/message/${id}" |
+    jq -r '(.Text // "") | capture("(?<n>[0-9]+) items? (was|were|is|zijn) (not copied|niet gekopieerd)[.]").n // "none"' 2>/dev/null || echo "none"
+}
+
 # fu_take_back — this section's rows by their names, and then its accounts at the
-# demo Nextcloud, with all that is in them.
+# demo Nextcloud, with all that is in them. A migration that was finished is not
+# paused first: nothing brings it back from there, and it copies nothing.
 fu_take_back() {
   local id code out
-  for id in $(q "SELECT id FROM mailbox_mapping WHERE tenant_id = '${APPLY_TENANT}' AND name LIKE '${GC_PREFIX}%' AND status <> 'paused'"); do
+  for id in $(q "SELECT id FROM mailbox_mapping WHERE tenant_id = '${APPLY_TENANT}' AND name LIKE '${GC_PREFIX}%' AND status <> 'paused' AND status <> 'done'"); do
     read -r code _ <<<"$(http PUT "$API/api/migrations/$id" "$APPLY_TOKEN" '{"status":"paused"}')"
     case "$code" in 200) ;; *) echo "pausing migration $id answered $code"; return 1 ;; esac
   done
@@ -9350,14 +9403,18 @@ elif [ -n "$FU_COPIED" ]; then
   fail_at "the passes into this run's own new account did not end, so it was not filled up"
 fi
 
-# 3. THE OWNER LEAVES ONE BEHIND, ON THAT PAGE.
+# 3. FINISH IS REFUSED WHILE THEY WAIT, AND THE OWNER LEAVES ONE BEHIND, ON THAT PAGE.
 FU_LEFT=""
 if [ -n "$FU_TOLD" ]; then
+  refused="$(fu_finish)"
   code="$(fu_leave_behind 3)"
   listed="$(fu_page)"
-  if [ "$code" = "200" ] && [ "$listed" = "letter-2.txt|letter-4.txt" ]; then
+  if [ "$refused" != "409 unresolved_failures" ]; then
+    echo "Finish, while two letters wait for somebody to decide, answered '${refused}' (expected '409 unresolved_failures')"
+    fail_at "a migration could be finished over what waits for a decision"
+  elif [ "$code" = "200" ] && [ "$listed" = "letter-2.txt|letter-4.txt" ]; then
     FU_LEFT=1
-    echo "the owner left one of the two behind, and the page lists the other alone as waiting"
+    echo "Finish is refused while two letters wait; the owner left one of the two behind, and the page lists the other alone as waiting"
   else
     echo "leaving a letter behind answered ${code}; the page then lists '${listed}' (expected 200, 'letter-2.txt|letter-4.txt')"
     fail_at "an item could not be left behind on the migration's page"
@@ -9365,6 +9422,7 @@ if [ -n "$FU_TOLD" ]; then
 fi
 
 # 4. ROOM AGAIN, AND ALL BUT THAT ONE GOES ALONG.
+FU_ROOM=""
 if [ -n "$FU_LEFT" ]; then
   if ! fu_occ user:setting "$FU_NEW" files quota none >/dev/null 2>&1; then
     fail_at "the demo Nextcloud did not take the quota of this run's own new account away"
@@ -9382,8 +9440,39 @@ if [ -n "$FU_LEFT" ]; then
       echo "with everything copied, Accounts says '${said}' and the page lists '${listed}' (expected '0 0' and '|')"
       fail_at "a new account with room again still reads as full"
     else
+      FU_ROOM=1
       echo "with room again the next pass copied what was still being tried, the one after it what had waited, with nobody pressing anything, and the one left behind stayed behind"
     fi
+  fi
+fi
+
+# 5. CHECKED WITHOUT THE ONE LEFT BEHIND, FINISHED BY ITS BUTTON, MAILED, AND REPORTED.
+if [ -n "$FU_ROOM" ]; then
+  checked="$(fu_check)"
+  pressed="$(fu_finish), and again $(fu_finish)"
+  held="$(q "SELECT count(*) FROM path_lifecycle WHERE mapping_id = '${FU_MAPPING}' AND ended_at IS NULL")"
+  mailed="$(fu_finished_mail)"
+  said="$(fu_report)"
+  put="$(fu_put 5)"
+  fu_pass
+  after="${FU_STATE}, the fifth $(fu_has 5)"
+  if [ "$checked" != "passed 3" ]; then
+    echo "the check of it: '${checked}' (expected 'passed 3', the three that arrived)"
+    fail_at "the check of a migration did not leave out what was left behind"
+  elif [ "$pressed" != "200 finish, and again 200 already" ] || [ "$held" != "0" ]; then
+    echo "Finish answered '${pressed}', and the places it still holds are '${held}' (expected '200 finish, and again 200 already', and 0)"
+    fail_at "a migration with nothing left to decide could not be finished"
+  elif [ "$mailed" != "1" ]; then
+    echo "the mail that says it is finished says of what was not copied: '${mailed}' (expected 1). The api container's log says why no mail went, at '[finish] ${FU_MAPPING}'"
+    fail_at "its owners were not told that the migration is finished, or not that one item was not copied"
+  elif [ "$said" != "done complete_with_items_not_copied target_full 1 letter-3.txt" ]; then
+    echo "its report says '${said}' (expected 'done complete_with_items_not_copied target_full 1 letter-3.txt')"
+    fail_at "the report of a finished migration did not name what was not copied, and why"
+  elif [ "$put" != "201" ] || [ "$after" != "completed - -, the fifth missing" ]; then
+    echo "a letter put in the old account after the finish answered '${put}'; then '${after}' (expected 201, and 'completed - -, the fifth missing')"
+    fail_at "a finished migration went on copying"
+  else
+    echo "checked without the one left behind, and finished by its button: it holds no place, its owners were told that one item was not copied, the report names it with the reason, and what came in afterwards was not copied"
   fi
 fi
 

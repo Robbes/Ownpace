@@ -93,6 +93,8 @@ const MIGRATIONS = {
 /** What stands in every place a pass, a count or a check can leave a name: a folder, and an item in it. */
 const FOLDER = 'Divorce-lawyer-0035c700';
 const ITEM = 'Letter to the court 0035c700';
+/** One somebody decided to leave behind: on no queue any more, and named in the report (2026-12-30). */
+const LEFT = 'Notice of appeal 0035c700';
 
 /** The pages of one migration that show an account's names, where the account is the organisation's own. */
 const PAGES = [
@@ -151,6 +153,12 @@ describe("the organisation's pages of an account a person connected", () => {
         refused,
         { park: true, side: 'source' },
       );
+      await ledger.recordFailure(
+        { ...kept, itemType: 'email', naturalKeyHash: naturalKeyHash('notice'), displayName: LEFT, status: 'failed' },
+        refused,
+        { park: true, side: 'source', category: 'source_refused' },
+      );
+      expect(await ledger.resolveFailure(TENANT, mapping, naturalKeyHash('notice'), 'accept')).toBe(true);
       const states = new PgMigrationStatusStore(db);
       for (const domain of ['email', 'calendar'] as const) await states.initDomainStatus(TENANT, mapping, domain);
       await states.markFailed(TENANT, mapping, 'email', refused, 'source', '0035c7aa');
@@ -284,13 +292,18 @@ describe("the organisation's pages of an account a person connected", () => {
     // The control: the same rows, so each page had the name to show.
     for (const page of PAGES) expect((await read(MIGRATIONS.ours, page)).text, page).toContain(FOLDER);
     expect((await read(MIGRATIONS.ours, '/failures')).text).toContain(ITEM);
+    // What was left behind is on the report by its name, and on the queue no more.
+    expect((await read(MIGRATIONS.ours, '/failures')).text).not.toContain(LEFT);
+    expect((await read(MIGRATIONS.ours, '/completion-report')).body.report.notCopied).toMatchObject([
+      { domain: 'email', category: 'source_refused', count: 1, items: [{ name: LEFT, place: FOLDER }] },
+    ]);
   });
 
   it.each(['theirs', 'takenBack'] as const)('name no folder and no item of the person’s (%s)', async (whose) => {
     const named: string[] = [];
     for (const page of PAGES) {
       const { text } = await read(MIGRATIONS[whose], page);
-      if ([FOLDER, ITEM].some((name) => text.includes(name))) named.push(page);
+      if ([FOLDER, ITEM, LEFT].some((name) => text.includes(name))) named.push(page);
     }
     expect(named, 'these pages name what is in the person’s own account').toEqual([]);
   });
@@ -305,6 +318,11 @@ describe("the organisation's pages of an account a person connected", () => {
       perCollection: [{ name: '', items: 14, excluded: 'trash' }],
     });
     expect(domains.find((d) => d.domain === 'calendar')).toMatchObject({ lastErrorWithheld: true });
+
+    // The report says how many were left behind and why, and which ones not.
+    expect((await read(MIGRATIONS[whose], '/completion-report')).body.report.notCopied).toMatchObject([
+      { domain: 'email', category: 'source_refused', count: 1, items: [], namesWithheld: true },
+    ]);
 
     const { runs } = (await read(MIGRATIONS[whose], '/runs')).body as {
       runs: Array<{ status: string; itemsProcessed: number; errors: number; events: Array<{ message: string }> }>;
@@ -324,9 +342,9 @@ describe("the organisation's pages of an account a person connected", () => {
 
   it.each(['theirs', 'takenBack'] as const)('and count what is confirmed, in the list and in its file (%s)', async (whose) => {
     const list = ((await read(MIGRATIONS[whose], '/confirmed-list')).body as Record<string, ConfirmedListQueue>)[MIGRATIONS[whose]]!;
-    expect(list).toMatchObject({ verified: 0, total: 2 });
+    expect(list).toMatchObject({ verified: 0, total: 3 });
     expect(list.namesWithheld?.map(({ domain, byState }) => [domain, byState['never-placed'], byState.unchecked])).toEqual([
-      ['email', 1, 0],
+      ['email', 2, 0],
       ['calendar', 0, 1],
     ]);
     // A row for each, without a name: an empty list reads on a page left open
@@ -336,7 +354,7 @@ describe("the organisation's pages of an account a person connected", () => {
       ['calendar', '', '', undefined, 'unchecked'],
     ]);
     expect((await read(MIGRATIONS[whose], '/confirmed-list/export')).text).toBe(
-      '\uFEFFdomain,state,items\r\nemail,never-placed,1\r\ncalendar,unchecked,1\r\n',
+      '\uFEFFdomain,state,items\r\nemail,never-placed,2\r\ncalendar,unchecked,1\r\n',
     );
   });
 });

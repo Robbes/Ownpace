@@ -38,6 +38,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   copies everything. A server that is still away after a day is told by mail, once, in the words there
   are for a migration that keeps failing. Nobody was told until now of a mail server that took no
   connection, however long it was gone.
+- **The report names what was not copied, and says why** (0047). An item that somebody left behind goes
+  off the page of failures. The report then only counted it, while the mail that says a migration is
+  finished tells you that the report names each one. So nothing said which files to fetch from the old
+  account by hand. It names them now, each with its folder, under the reason: too large, the new account
+  was full, the old provider did not hand it over. So do its print and the file. When you press *Migrate
+  without it*, the answer says that the item stays in the report. Of an account that a relative connected
+  themselves it says why and how many, and not which. The page of a finished migration links the report,
+  where it had only the file, in English. The nightly run of the managed service presses *Finish* to prove
+  it, for the first time.
 - **The check does not count what Nextcloud keeps by itself** (0058 T10). Nextcloud makes a calendar of the
   birthdays among somebody's contacts, and an address book of the other accounts on the server. The old
   account leaves those out, and the check of the new one counted them. So for each birthday it named a
