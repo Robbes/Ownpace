@@ -105,6 +105,13 @@
  *     queues before the API starts, so a sync or a cutover is enqueued for
  *     real rather than answered 500 for want of a queue. Either not made is a
  *     scan that did not finish.
+ * 11. AN ANSWER THAT IS RIGHT ON A STACK WITH NO WAY OUT (2026-12-31). The VAT
+ *     check says 503 when VIES could not be asked, which on this stack it
+ *     never can be, and a scan that had saved a VAT number took that for a
+ *     fault of ours: red, on a pull request that touched no route. The config
+ *     file names that one status for that one operation (`OUT_OF_REACH`).
+ *     Every row must be in the description with its status, none is a 500, and
+ *     none is one of a queue or a database, which this stack has.
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -129,9 +136,11 @@ import {
   MAX_EXAMPLES,
   MIN_ASKS,
   MIN_OPERATIONS,
+  NO_FAULT,
   OTHERS,
   OTHERS_BLOCKS,
   OTHERS_WITHHELD,
+  OUT_OF_REACH,
   WITHHELD,
   flagged,
   fromOf,
@@ -649,6 +658,47 @@ describe('the report: what fails, and what it names (4, 5)', () => {
       { code: 'ST102', operations: ['GET /a'] },
     ]));
     expect(flagged(r, 'not_a_server_error')).toEqual(['GET /a', 'GET /b']);
+  });
+});
+
+describe('an answer that is right on a stack with no way out (11)', () => {
+  interface Operation {
+    readonly responses?: Record<string, { readonly description?: string }>;
+  }
+  const paths = (parseYaml(readFileSync(resolve(ROOT, API_DESCRIPTION), 'utf8')) as { paths: Record<string, Record<string, Operation>> }).paths;
+
+  it('is one status of one operation: the VAT check’s 503, for VIES', () => {
+    expect(OUT_OF_REACH).toEqual([{ operation: 'POST /api/billing/party/check-vat', status: '503' }]);
+  });
+
+  it.each(OUT_OF_REACH)('$operation promises its $status in the description, with somebody else’s service as the reason, and no $status that is a 500', ({ operation, status }) => {
+    const [method, path] = operation.split(' ') as [string, string];
+    const answer = paths[path]?.[method.toLowerCase()]?.responses?.[status];
+    expect(answer?.description).toMatch(/VIES/);
+    // A 500 is a crash wherever it comes from, and a class of statuses would let one through.
+    expect(status).toMatch(/^50[234]$/);
+  });
+
+  it('is told to Schemathesis for that operation alone, after the headers, with what it takes for no fault by itself', () => {
+    const [headers, ...sections] = CONFIG.split('\n\n');
+    expect(headers).toBe('headers = { Authorization = "Bearer ${DAST_TOKEN}" }');
+    expect(sections).toHaveLength(OUT_OF_REACH.length);
+    for (const [i, { operation, status }] of OUT_OF_REACH.entries()) {
+      const [head, name, expected] = sections[i]!.trimEnd().split('\n');
+      expect(head).toBe('[[operations]]');
+      expect(name).toBe(`include-name = "${operation}"`);
+      expect(expected?.startsWith('checks.not_a_server_error.expected-statuses = ')).toBe(true);
+      expect(JSON.parse(expected!.split(' = ')[1]!)).toEqual([...NO_FAULT, status]);
+    }
+    expect(NO_FAULT).toEqual(['2xx', '3xx', '4xx']);
+  });
+
+  it('leaves out the 502 of a job that could not be queued: this stack has a queue, so that one would be ours', () => {
+    const queued = Object.entries(paths).flatMap(([path, item]) =>
+      Object.entries(item).filter(([, one]) => one.responses?.['502'] !== undefined).map(([method]) => `${method.toUpperCase()} ${path}`),
+    );
+    expect(queued).toContain('POST /api/migrations/{mappingId}/confirm');
+    expect(OUT_OF_REACH.filter((row) => queued.includes(row.operation))).toEqual([]);
   });
 });
 

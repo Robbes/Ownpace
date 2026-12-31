@@ -1103,7 +1103,9 @@ What they teach, for any test against a database or a clock:
   (the jobs wait; nothing works them). Schemathesis 4.36.5, by the tag and index digest `SCHEMATHESIS_IMAGE` names, scans
   every operation of `apps/api/docs/openapi.yaml`, with a token and without, for `ignored_auth`,
   `not_a_server_error`, `status_code_conformance` and `response_schema_conformance`, at most 100
-  cases per operation. **The proof runs first**: the same scan against
+  cases per operation. One answer from 500 up is right there and is no finding (`OUT_OF_REACH` in the
+  script): the VAT check's 503, since it asks a service of the European Commission and this stack has
+  no way out. A 500 there still is one. **The proof runs first**: the same scan against
   `scripts/fixtures/schemathesis-known-bad/`, a server with one secured operation that answers
   without a token and one that answers 500, must flag both, or the API's scan is not believed. A
   scan that did not finish fails the job on every event (an image unpulled, the stack not up, a
