@@ -143,6 +143,20 @@ describe('Keep', () => {
     expect(invalidated).toHaveBeenCalledWith({ queryKey: ['attention'] });
   });
 
+  it('has the keyboard on the answer in the instant that the answer is there, not one later', async () => {
+    const onIt: boolean[] = [];
+    const watch = new MutationObserver(() => {
+      const said = document.querySelector('[data-kept]');
+      if (said) onIt.push(document.activeElement === said);
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    show(card());
+    fireEvent.click(screen.getByRole('button', { name: 'Houden' }));
+    await screen.findByRole('status');
+    watch.disconnect();
+    expect(onIt[0]).toBe(true);
+  });
+
   it('sends one answer for two quick presses, and keeps its focus while it works', async () => {
     let answer!: (a: { kept: boolean; askedAgainFrom: string | null }) => void;
     keep.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
