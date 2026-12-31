@@ -127,6 +127,16 @@ describe('listFolders', () => {
       'Verwijderde items/Oud project/2019': 'trash',
       'Ongewenste e-mail/Nieuws': 'junk',
     });
+    // And the role of the one at the top, which a new account goes by (0092 T10).
+    expect(Object.fromEntries(folders.map((f) => [f.path, f.underRole]))).toEqual({
+      Inbox: undefined,
+      'Verwijderde items': undefined,
+      'Ongewenste e-mail': undefined,
+      'Inbox/Rekeningen': 'inbox',
+      'Verwijderde items/Oud project': 'trash',
+      'Verwijderde items/Oud project/2019': 'trash',
+      'Ongewenste e-mail/Nieuws': 'junk',
+    });
   });
 
   // 2026-12-23: a person's own *Junk* beside the real Junk Email was left out

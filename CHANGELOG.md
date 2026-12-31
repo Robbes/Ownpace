@@ -81,6 +81,62 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   says the standard, and need not. Stalwart does not, and Ownpace did not ask for it. So the mail was copied,
   and its folders were not to be seen there. A folder that was made before this has to be subscribed to by
   hand, in the mail program's own menu.
+- **A zero byte in an address is the caller's mistake, not ours** (0178 A1). A text with a zero byte cannot be
+  stored, so a request that holds one is refused with that reason. The path of a request was passed over, and
+  two doors asked the database about it: they answered that something was wrong on our side. So did the
+  operator's log for a time in the year 0. Every operation of the API was then asked with made-up input,
+  171,000 requests in all, and none answers so any more.
+- **A mail folder keeps its place in the tree, whatever the server puts between folders** (0092 T7).
+  Ownpace writes a folder in a folder with a slash between them. Some mail servers put a dot there, and every
+  folder under `INBOX.`. From such an old account *2024* in *Werk* arrived as one folder called
+  `INBOX.Werk.2024`, and its *Sent* as `INBOX.Sent`. As the new account such a server refused `Werk/2024`, and
+  the mail in it stayed behind on every pass. Each folder is now made at its own place, in the words of the
+  server it is made at. A folder that an earlier pass made otherwise stays the one in use.
+- **Sent mail goes to the new account's own folder for it** (0092 T10). Gmail keeps sent mail and drafts in
+  `[Gmail]`, a name that only leads to them. In the new account they became two folders in a folder by that
+  name, and its own *Sent* stayed empty. Over IMAP, Outlook's *Verzonden items* became a second folder beside
+  *Sent*, and a Dutch Outlook's *Postvak IN* one beside the inbox. A folder with such a role now goes to the
+  one that the new account has for it, whatever each calls it, and so do drafts and the archive. A folder that
+  lies in one goes with it, as *2019* in *Archief* does, or *Project* in the inbox.
+- **New mail joins the mail that is there** (0092 T10). A folder of the old account goes on where its earlier
+  copies are, also when a mail program has made one by its old name in the new account since. A migration that
+  runs goes on as it is. And a server that takes no folder where one would go gets it by its own name, where it
+  was refused on every pass.
+- **A removal opens the mail folder that the copy was put in** (0092 T7), and so does a change of its marks. At
+  an IMAP account a message is a number within its folder. The folder is now written down with each copy, and
+  no longer worked out from the old account's name for it.
+- **Over JMAP a letter is known by its whole Message-ID, and by the last of two** (0092 T8). The check named a
+  letter that has two of them as missing, and as one too many. And in a new account of more than 50,000 letters
+  one was looked for by a text in the id: asked for `12@host`, a server answers `112@host` too, and the letter
+  was left out as already there.
+- **Mail as people have it, at two real mail servers** (0092 T7, T8). Folders called `Reizen & vakantie`,
+  `Île d’Oléron`, `v1.2 concept` and `日本語`, three deep, and a tree between Stalwart, which has slashes, and
+  Dovecot, which has dots. And 25 letters of the odd kind, compared byte for byte: accents from before UTF-8,
+  lines of five thousand characters, a date that is none, a letter whole inside another. The tests had tidy
+  letters in folders with plain names, one deep, at one server.
+- **A long description of an event keeps its spaces** (0058 T13). A calendar file holds no line of more than 75
+  bytes, so a program cuts a longer one and puts a space before the rest. Where it cut before a space of the text
+  itself, we took off both, and two words arrived as one: *tot morgen* became *totmorgen*. It held for every
+  calendar that is read over CalDAV, so Google's, iCloud's and Nextcloud's.
+- **The copies that miss a space are mended by themselves** (0058 T15). The first pass after this lists each
+  calendar whole once, and writes the copies again of which the text was cut so, and no others. One that its owner
+  edited in the new account stays as they made it, and so do those of a migration that has switched over.
+- **An event, a task or a contact whose UID holds a slash is copied** (0058 T13). A copy is called by its UID in
+  the new account, and some programs give an item a whole web address for one. As a name that is a path through
+  folders that are not there, so a Nextcloud refused it on every pass, and its owner could do nothing about it.
+  Such an item gets a name of its own now.
+- **The check finds a file whose name a Mac wrote** (0058 T14). An accent is one sign, or a letter with the accent
+  after it, and a Mac writes the second in a file's name. A Nextcloud keeps the first. So of a Google Drive or a
+  Dropbox that was filled from a Mac, the check called each file with an accent in its name missing, while it was
+  there.
+- **A contact arrives with the end of its last line** (0058 T13). Half of it was lost on the way. No program is
+  known to mind.
+- **Events, tasks, people and files as people have them, at a real Nextcloud** (0058 T13, T14). The tests copied an
+  event with a title and an hour, a contact with a name, and a file called `plan.txt`. Fifteen events, three tasks,
+  nine people and 24 files now go into a real account, and every line and every byte is compared. Among them are a
+  weekly meeting of which one was moved and one was called off, a meeting with guests, an appointment in Outlook's
+  own time zone, a birthday from 1952, a person without the year they were born in, two files that differ in a
+  capital alone, and names in Japanese and Arabic. That is what found the four mistakes above.
 - **Files of one name in a Google Drive folder all arrive** (0042 T11). Drive lets two files in one folder have
   the same name. They had one path here, so the second was written over the first, and every pass after that wrote
   them over each other again, with nothing said. The oldest keeps the name now, and the next get a number:

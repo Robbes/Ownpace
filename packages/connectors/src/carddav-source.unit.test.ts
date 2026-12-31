@@ -539,6 +539,8 @@ END:VCARD`;
       const unfolded = (source as any).unfoldAndDecode(folded);
 
       expect(unfolded).toContain('NOTE:This is a long note that wasfolded to multiple lines');
+      // One white space is the cut's. A second is the text's own (2026-12-31).
+      expect((source as any).unfoldAndDecode('NOTE:tot\r\n  morgen')).toBe('NOTE:tot morgen');
     });
 
     it('should decode vCard special characters', () => {
