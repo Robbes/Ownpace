@@ -29,7 +29,7 @@
  * deletion evidence — exactly as it does for every other IMAP source.
  */
 
-import { CREDENTIAL_STORE_NL, CredentialRefusalError, missingAccountAddress, shownFields } from '@openmig/shared';
+import { CREDENTIAL_STORE_NL, CredentialRefusalError, missingAccountAddress, shownFields, wasJustWrittenTo } from '@openmig/shared';
 import type { ListOptions, MailFolder, MailItem, RawMessage, SourceConnector, SyncCursor, TokenProvider } from '@openmig/shared';
 import { readsHeaderLines } from '@openmig/shared';
 import type { HeaderLineReadOptions, HeaderLineReader, HeaderLineReading, MessageRead } from '@openmig/shared';
@@ -183,6 +183,9 @@ export function gmailFoldersInPassOrder(
  * With `since`, a 90-day migration's window (workplan 0170), only what arrived
  * on or after it counts too, as a windowed pass copies only that
  * (`mailInWindow`); a message with no arrival time is in, as it is there.
+ *
+ * And no draft that somebody wrote to in the day before `before`: a pass that
+ * came by itself left it where it is (0092 T19), so it is not missing.
  */
 export function countArrivedBefore(items: ReadonlyArray<MailItem>, before: Date, since?: Date): number {
   const cutOff = before.getTime();
@@ -192,6 +195,7 @@ export function countArrivedBefore(items: ReadonlyArray<MailItem>, before: Date,
     const at = Date.parse(item.receivedAt);
     if (Number.isFinite(at) && at >= cutOff) continue;
     if (from !== undefined && Number.isFinite(at) && at < from) continue;
+    if (item.keywords.includes('$draft') && wasJustWrittenTo(item, cutOff)) continue;
     seen.add(item.messageId ? `id:${item.messageId}` : `ref:${item.sourceRef}`);
   }
   return seen.size;

@@ -12,7 +12,9 @@
  *  - what came since the last pass is copied, and nothing is copied twice;
  *  - what is gone from the listing is NOT taken as deleted, on that pass or on
  *    any after it, however often it stays away. It was deleted while the link
- *    was dead, no answer names it any more, and the copy stays;
+ *    was dead, no answer names it any more, and the copy stays. Files alone are
+ *    read whole on every pass (0058 T16), and there a file that stays away is
+ *    told in the end, as what it is: not seen any more, which nothing acts on;
  *  - the next deletion Microsoft does report is reported, from the new link.
  *
  * Until that day the pass asked with the refused link on every pass, and the
@@ -62,6 +64,8 @@ interface Kind {
   readonly refusal: () => ReturnType<typeof tokenGone>;
   readonly prepare: (graph: FakeGraphDelta) => void;
   readonly put: (graph: FakeGraphDelta, id: string) => void;
+  /** Every pass reads all of it, so what stays away can be counted. */
+  readonly wholeEachTime?: true;
   readonly pass: (graph: FakeGraphDelta, ledger: MemoryLedger, cursors: MemoryCursorStore) => Promise<PassResult>;
 }
 
@@ -131,6 +135,7 @@ const KINDS: ReadonlyArray<Kind> = [
     domain: 'file',
     path: '/drive/root',
     cursorKey: '/',
+    wholeEachTime: true,
     refusal: () => tokenGone('/drive/root', 'resyncRequired'),
     prepare: (graph) => {
       graph.collection('/drive/root', 'drive');
@@ -195,16 +200,18 @@ describe.each(KINDS)('a refused delta link, in a pass over $domain', (kind) => {
     for (let i = 0; i <= DELETION_CONFIRMATIONS + 1; i += 1) {
       const quiet = await pass();
       expect(quiet.created).toBe(0);
-      expect(quiet.deletions ?? []).toEqual([]);
+      if (!kind.wholeEachTime) expect(quiet.deletions ?? []).toEqual([]);
     }
-    expect(await queue(), 'an absence reached the deletions queue').toEqual([]);
+    // Where every pass reads all of it, a file not seen any more is told as that, and no more than that.
+    const told = kind.wholeEachTime ? ['inferred'] : [];
+    expect((await queue()).map((d) => d.evidence), 'an absence was taken for a deletion').toEqual(told);
     expect(graph.asked.filter((url) => url.endsWith(`=${dead}`)), 'the refused link was asked with again').toEqual([]);
 
     graph.remove(kind.path, 'two');
     const after = await pass();
 
-    expect((after.deletions ?? []).map((d) => d.evidence)).toEqual(['reported']);
-    expect(await queue()).toHaveLength(1);
+    expect((after.deletions ?? []).map((d) => d.evidence).sort()).toEqual([...told, 'reported']);
+    expect(await queue()).toHaveLength(told.length + 1);
   });
 
   it('refused with the collection itself, keeps the link, and the pass after it answers again goes on', async () => {

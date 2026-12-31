@@ -205,6 +205,12 @@ export const DeltaSyncJobSchema = z.object({
    * scan is a thing this pass does, not a thing it leaves behind.
    */
   forceFullScan: z.union([z.boolean(), z.array(z.enum(SYNC_DOMAINS))]).optional(),
+  /**
+   * A person asked for this pass, by *Sync now* or on the way to the switch: it
+   * takes every draft. Absent, the pass came by itself, and leaves a draft
+   * alone until it has rested a day (0092 T19).
+   */
+  draftsToo: z.boolean().optional(),
 });
 
 export type DeltaSyncJobPayload = z.infer<typeof DeltaSyncJobSchema>;
@@ -820,6 +826,8 @@ export const runDeltaSyncRun = leavesAReference(
             firstCopyBytes?: number;
             /** New first copies that waited at the data ceiling (0109 T6). */
             heldAtCeiling?: number;
+            /** Drafts left to rest, for a later pass (0092 T19). Mail only. */
+            draftsWaiting?: number;
             /**
              * Changes at the old system after cutover, left as the new system
              * has them (the owner, 2026-10-05: "Stop overwriting"). Absent on
@@ -862,6 +870,7 @@ export const runDeltaSyncRun = leavesAReference(
                 runShadowPass({
                   ...deps,
                   ...passStops,
+                  ...(typedPayload.draftsToo ? {} : { draftsRest: true }),
                   ...(fullScan ? { cursors: undefined } : {}),
                   ...(window ? { window } : {}),
                 }),
@@ -887,6 +896,8 @@ export const runDeltaSyncRun = leavesAReference(
                   ? { firstCopyBytes: pass.firstCopyBytes }
                   : {}),
                 ...(pass.heldAtCeiling ? { heldAtCeiling: pass.heldAtCeiling } : {}),
+                ...(pass.draftsWaiting ? { draftsWaiting: pass.draftsWaiting } : {}),
+                ...(pass.metrics ? { metrics: pass.metrics } : {}),
                 // The folders it could not list (0055 T3 (e)): read below, before
                 // mail is called done. Left out here until 2026-12-23, so a
                 // mailbox with a folder nobody could read was marked completed.
@@ -1173,6 +1184,19 @@ export const runDeltaSyncRun = leavesAReference(
                   'Billing page. Changes to what was already copied carried on, nothing failed, ' +
                   'and the cursors stayed where they are, so the pass after the yes copies them.',
                 { domain, heldAtCeiling: held, ceilingGb: ceiling.allowance.ceilingGb },
+              );
+            });
+          }
+          if (result.draftsWaiting) {
+            const drafts = result.draftsWaiting;
+            await withTenant(pool, tenantId, async (db) => {
+              await new RunStore(db).logEvent(
+                tenantId,
+                runId,
+                'info',
+                `${domain}: ${drafts} draft(s) somebody wrote to within the last day were left for a later pass, ` +
+                  'which copies each once it has rested a day. Sync now takes them along as they are. Nothing failed.',
+                { domain, draftsWaiting: drafts },
               );
             });
           }

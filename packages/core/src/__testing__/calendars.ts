@@ -28,7 +28,8 @@ import type { GraphEvent } from '../../../connectors/src/graph-calendar-source.t
 import { fakeGraphCalendars, type FakeCalendar } from '../../../connectors/src/__testing__/graph-calendar-fake.ts';
 import { FAKE_CALDAV_URL, FAKE_HOME, GoogleLikeCalDav } from '../../../connectors/src/__testing__/google-like-caldav.ts';
 import { applyDeletion } from '../apply-deletion.ts';
-import { runCalendarSync } from '../dav-sync.ts';
+import { GoogleTasksSource } from '../../../connectors/src/google-tasks-source.ts';
+import { runCalendarSync, runTaskSync } from '../dav-sync.ts';
 import { MemoryCursorStore, MemoryLedger } from './memory.ts';
 
 export const TENANT = asTenantId('0092e140-e29b-41d4-a716-446655440001');
@@ -36,6 +37,8 @@ export const MAPPING = asMappingId('0092e140-e29b-41d4-a716-446655440002');
 
 /** An old account's calendars, by the names Mine, Team and Club, in that order. */
 export interface OldAccount {
+  /** Lists of tasks, and not calendars. */
+  readonly tasks?: true;
   /** A server without `sync-collection` names no removal, so nothing is ever offered from one. */
   readonly namesRemovals: boolean;
   readonly source: CalendarSource;
@@ -46,11 +49,12 @@ export interface OldAccount {
   readonly remove: (calendar: string, uid: string) => void;
 }
 
-export function caldav(tokens: boolean): OldAccount {
+export function caldav(tokens: boolean, holds: 'VEVENT' | 'VTODO' = 'VEVENT'): OldAccount {
   const server = new GoogleLikeCalDav();
+  server.holds = holds;
   const paths = new Map(['Mine', 'Team', 'Club'].map((name) => [name, server.addCalendar(name.toLowerCase(), name)]));
   const source = new CalDAVSource(
-    { url: FAKE_CALDAV_URL, username: 'owner@example.com', password: 'app-password' },
+    { url: FAKE_CALDAV_URL, username: 'owner@example.com', password: 'app-password', component: holds },
     {
       httpClient: {
         request: (options) =>
@@ -63,12 +67,51 @@ export function caldav(tokens: boolean): OldAccount {
   (source as unknown as { calendarHomeSet: string }).calendarHomeSet = FAKE_HOME;
   const at = (calendar: string) => paths.get(calendar)!;
   return {
+    ...(holds === 'VTODO' ? { tasks: true as const } : {}),
     namesRemovals: tokens,
     source,
     pathOf: at,
     put: (calendar, uid, title = uid) => void server.add(at(calendar), uid, title),
     change: (calendar, uid, title) => server.change(at(calendar), uid, title),
     remove: (calendar, uid) => void server.remove(at(calendar), uid),
+  };
+}
+
+/** Google's lists of tasks: each listed whole on every pass, with the ones that were deleted there. */
+export function googleTasks(): OldAccount {
+  const lists = new Map(['Mine', 'Team', 'Club'].map((name) => [name, new Map<string, { title: string; updated: number; deleted?: true }>()]));
+  let clock = 0;
+  const at = (list: string) => lists.get(list)!;
+  const answer = (body: unknown) => Promise.resolve({ status: 200, headers: {}, body: JSON.stringify(body) });
+  const token = { accessToken: 't', tokenType: 'Bearer', expiresAt: Date.now() + 3_600_000 };
+  const tokens = { getToken: async () => token, refresh: async () => token } as unknown as TokenProvider;
+  const source = new GoogleTasksSource(tokens, 'tenant', undefined, {
+    httpClient: {
+      request: ({ url }) => {
+        const list = /\/lists\/([^/]+)\/tasks/.exec(url)?.[1];
+        if (list === undefined) return answer({ items: [...lists.keys()].map((title) => ({ id: `list-${title}`, title })) });
+        return answer({
+          items: [...at(list.replace('list-', ''))].map(([id, { title, updated, deleted }]) => ({
+            id,
+            title,
+            etag: `"${updated}"`,
+            updated: new Date(updated * 1000).toISOString(),
+            status: 'needsAction',
+            ...(deleted ? { deleted } : {}),
+          })),
+        });
+      },
+    },
+  });
+  const write = (list: string, uid: string, title: string) => void at(list).set(uid, { title, updated: (clock += 1) });
+  return {
+    tasks: true,
+    namesRemovals: true,
+    source,
+    pathOf: (list) => `/tasks/lists/list-${list}`,
+    put: (list, uid, title = uid) => write(list, uid, title),
+    change: write,
+    remove: (list, uid) => void at(list).delete(uid),
   };
 }
 
@@ -153,6 +196,7 @@ export class NewAccount implements CalendarTargetWriter {
 export function migration(old: OldAccount, ledger = new MemoryLedger()) {
   const target = new NewAccount();
   const cursors = new MemoryCursorStore();
+  const domain = old.tasks ? 'task' : 'calendar';
   const names = new Map(['Mine', 'Team', 'Club'].map((name) => [old.pathOf(name), name]));
   return {
     ledger,
@@ -160,7 +204,7 @@ export function migration(old: OldAccount, ledger = new MemoryLedger()) {
     target,
     /** One pass. `switched` is one after the switch, when the old account decides nothing any more. */
     pass: (calendars?: CalendarsSetting, switched = false) =>
-      runCalendarSync({
+      (old.tasks ? runTaskSync : runCalendarSync)({
         tenantId: TENANT,
         mappingId: MAPPING,
         source: old.source,
@@ -179,7 +223,7 @@ export function migration(old: OldAccount, ledger = new MemoryLedger()) {
         {
           tenantId: TENANT,
           mappingId: MAPPING,
-          domain: 'calendar',
+          domain,
           ledger,
           target,
           policy: 'apply_deletions',
@@ -190,13 +234,13 @@ export function migration(old: OldAccount, ledger = new MemoryLedger()) {
       ),
     /** What *Moved in the old account* asks about. */
     moves: async () =>
-      (await ledger.listMoves(TENANT, MAPPING, 'calendar'))
+      (await ledger.listMoves(TENANT, MAPPING, domain))
         .filter((move) => move.acknowledgedAt === undefined)
         .map((move) => `${names.get(move.from ?? '')} to ${names.get(move.to)}`),
     /** What *Deleted in the old account* asks about, by the calendar it was in. */
     offered: async () => {
-      const rows = await ledger.listDeletions(TENANT, MAPPING, 'calendar');
-      const found = await Promise.all(rows.map((row) => ledger.find(TENANT, MAPPING, 'calendar', row.naturalKeyHash)));
+      const rows = await ledger.listDeletions(TENANT, MAPPING, domain);
+      const found = await Promise.all(rows.map((row) => ledger.find(TENANT, MAPPING, domain, row.naturalKeyHash)));
       return found.map((row) => names.get(row?.collection ?? '')).sort();
     },
   };
@@ -207,4 +251,11 @@ export const KINDS: ReadonlyArray<readonly [string, () => OldAccount]> = [
   ['Google, which names what changed and what left', () => caldav(true)],
   ['a calendar server that lists the whole calendar every time', () => caldav(false)],
   ['Microsoft', () => microsoft()],
+];
+
+/** And of lists of tasks (0092 T18). */
+export const TASK_KINDS: ReadonlyArray<readonly [string, () => OldAccount]> = [
+  ['a Nextcloud, which names what changed and what left', () => caldav(true, 'VTODO')],
+  ['a server that lists the whole list every time', () => caldav(false, 'VTODO')],
+  ['Google Tasks', () => googleTasks()],
 ];

@@ -11,6 +11,26 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   *the source*, where the app says *your new account*, *your new provider* and *your old account*. In Dutch
   *uw nieuwe thuis* is *uw nieuwe account* or *uw nieuwe aanbieder*, an account is *verbonden*, and mail and
   files are *gekopieerd*. The legal texts are as they were.
+- **A draft is copied once nobody is writing in it any more** (0092 T19). Ownpace looks by itself, in the middle
+  of a sentence as easily as after the last one, and what it copied then stayed in the new account until the
+  email was sent. Now a draft waits until nothing in it has changed for a day. The migration's page says how many
+  wait. *Sync now* takes them along at once, as they are, and so does the last pass before you switch.
+- **A task you moved to another list is still followed** (0092 T18). Its copy stays in the list it was copied to,
+  and what you change after the move is written there: ticked off in the old account, it is ticked off in the new
+  one too. Until now it stood open there, under its old name. One that is in two lists arrives in both.
+- **An event in two calendars gets its second copy in a migration that ran before, too** (0092 T13). What earlier
+  versions told as a move is looked at again, once. With Outlook mail in the same migration, alpha.58 passed over
+  its calendars. The copies that stayed away come by themselves.
+- **What you deleted no longer stays on the list of what failed** (0168). When a change could not be written to the
+  new account, and you then deleted that copy, or the item in the old account, there was nothing left to write. It
+  stayed among what failed all the same, and a deletion in the old account was not told. Now it leaves the list,
+  and what you deleted in the old account is offered for removal like anything else.
+- **A folder in Outlook that gets the name another one had is copied** (0092 T20). Rename *Projects* to *Projects 2025*
+  and make a new *Projects*: the mail in the new folder did not arrive, because Microsoft was asked what had changed in
+  the old one. Now each folder is followed as itself. What stayed away comes by itself.
+- **A file you move in OneDrive is told as moved** (0058 T16). It stands at its new place, and is listed under *Moved in
+  the old account*, where you can remove the old copy. Until now nothing was said about it. And when a folder takes the
+  name of one that you deleted, all its files arrive.
 - **A test that failed once now says why, should it do so again** (0132). After Ctrl-C the daily duties of the
   server's own checks stop within a moment. On 31 December one test saw them still running after fifteen seconds,
   and could not say what they waited for. It lists what still runs now.

@@ -111,15 +111,16 @@ export class GraphTodoSource implements CalendarSource {
   /** Every task in the list, as a VTODO. The cursor is ignored — see the header. */
   async listSince(
     folder: CalendarFolder,
-    _cursor?: SyncCursor,
-  ): Promise<{ items: ReadonlyArray<RawCalendarEvent>; nextCursor: SyncCursor }> {
+    cursor?: SyncCursor,
+  ): Promise<{ items: ReadonlyArray<RawCalendarEvent>; nextCursor: SyncCursor; startedOver?: true }> {
     const listId = listIdOf(folder);
     const tasks = await this.collect<GraphTodoTask>(
       `${this.scope}/todo/lists/${listId}/tasks?$top=${PAGE_SIZE}&$expand=checklistItems`,
       `tasks in To Do list ${listId}`,
     );
     const items = tasks.map((task) => todoAsCalendarItem(task, listId, folder.name));
-    return { items, nextCursor: { value: `full-listing:${folder.path}` } };
+    // All there is, every time, which a listing from a cursor says of itself (0092 T18).
+    return { items, nextCursor: { value: `full-listing:${folder.path}` }, ...(cursor ? { startedOver: true as const } : {}) };
   }
 
   /** Follow `@odata.nextLink` to the end, refusing to loop forever. */

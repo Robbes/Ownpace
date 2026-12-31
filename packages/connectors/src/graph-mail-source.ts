@@ -68,7 +68,7 @@ const WELL_KNOWN_TO_SPECIAL_USE: ReadonlyArray<readonly [string, SpecialUse]> = 
   ['deleteditems', 'trash'],
 ];
 
-const DELTA_SELECT = 'id,internetMessageId,receivedDateTime,isRead,isDraft,flag';
+const DELTA_SELECT = 'id,internetMessageId,receivedDateTime,lastModifiedDateTime,isRead,isDraft,flag';
 
 /**
  * The same, and each message's subject: for a caller that picks what it copies
@@ -100,17 +100,60 @@ const CURSOR_PREFIX = 'graph-mail-delta:';
  */
 const TITLED_CURSOR_PREFIX = 'graph-mail-delta+subject:';
 
-/** The link a stored cursor holds, and whether its listing asked for subjects; undefined when it holds none. */
-function linkIn(cursor: SyncCursor): { readonly link: string; readonly titled: boolean } | undefined {
+/**
+ * The prefixes of a cursor that says whose link it is as well, as `{folder id}|{link}` (0092 T20,
+ * 2026-12-31).
+ *
+ * A LINK IS OF ONE FOLDER, AND A CURSOR IS KEPT UNDER A PATH. Somebody calls *Projects* by another
+ * name and makes a new *Projects*, and the new one was then read by the link of the old one, which
+ * Microsoft goes on answering. Its own mail was never listed, and nothing said so. The folder's id
+ * stays through every name, so a link is followed only for the folder it was made for, and any other
+ * folder at that path is read from its beginning.
+ *
+ * Prefixes of their own, as above: an earlier release takes such a cursor for one that holds no link.
+ */
+const FOLDER_CURSOR_PREFIX = 'graph-mail-delta@folder:';
+const TITLED_FOLDER_CURSOR_PREFIX = 'graph-mail-delta+subject@folder:';
+
+interface StoredLink {
+  readonly link: string;
+  readonly titled: boolean;
+  /** The id of the folder it is of. Undefined where nothing says it. */
+  readonly folderId: string | undefined;
+}
+
+/** The link a stored cursor holds, of which folder, and whether its listing asked for subjects; undefined when it holds none. */
+function linkIn(cursor: SyncCursor): StoredLink | undefined {
+  for (const [prefix, titled] of [
+    [TITLED_FOLDER_CURSOR_PREFIX, true],
+    [FOLDER_CURSOR_PREFIX, false],
+  ] as const) {
+    if (!cursor.value.startsWith(prefix)) continue;
+    const bar = cursor.value.indexOf('|', prefix.length);
+    if (bar === -1 || bar === cursor.value.length - 1) return undefined;
+    return { link: cursor.value.slice(bar + 1), titled, folderId: cursor.value.slice(prefix.length, bar) };
+  }
   for (const [prefix, titled] of [
     [TITLED_CURSOR_PREFIX, true],
     [CURSOR_PREFIX, false],
   ] as const) {
     if (cursor.value.startsWith(prefix) && cursor.value.length > prefix.length) {
-      return { link: cursor.value.slice(prefix.length), titled };
+      const link = cursor.value.slice(prefix.length);
+      return { link, titled, folderId: folderIn(link) };
     }
   }
   return undefined;
+}
+
+/** The folder a link of before 0092 T20 names in its address, `…/mailFolders/{id}/…` or `…/mailFolders('{id}')/…`. */
+function folderIn(link: string): string | undefined {
+  const id = /\/mailFolders(?:\/|\(')([^/'()?#]+)/i.exec(link)?.[1];
+  if (id === undefined) return undefined;
+  try {
+    return decodeURIComponent(id);
+  } catch {
+    return undefined;
+  }
 }
 
 export class GraphMailSource implements SourceConnector, HeaderLineReader {
@@ -329,10 +372,19 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
     const whole = async () => {
       const folderId = await this.resolveFolderId(folder.path);
       const select = titled ? TITLED_SELECT : DELTA_SELECT;
-      return this.listFrom(`${this.scope}/mailFolders/${folderId}/messages/delta?$select=${select}`, folder, titled);
+      return this.listFrom(`${this.scope}/mailFolders/${folderId}/messages/delta?$select=${select}`, folder, folderId, titled);
     };
     if (!cursor) return whole();
     const stored = linkIn(cursor);
+    // The folder that has this name now, where this pass has looked: every pass does, first.
+    const here = this.folderIds.get(folder.path);
+    if (stored?.folderId !== undefined && here !== undefined && stored.folderId !== here) {
+      log.info(
+        '[graph] mail: a folder has the name another one had when it was last read, so it is read from its ' +
+          'beginning, once. What was copied already is found in the ledger, and is not copied again.',
+      );
+      return { ...fromTheBeginning(await whole()), startedOver: true as const };
+    }
     if (stored && titled && !stored.titled) {
       log.info(
         '[graph] mail: a folder last read without subjects is read from its beginning, once, for a listing that ' +
@@ -340,7 +392,7 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
       );
       return { ...fromTheBeginning(await whole()), startedOver: true as const };
     }
-    const since = stored ? await sinceTheLink('mail', () => this.listFrom(stored.link, folder, stored.titled)) : undefined;
+    const since = stored ? await sinceTheLink('mail', () => this.listFrom(stored.link, folder, here ?? stored.folderId, stored.titled)) : undefined;
     // Undefined when Graph refused the cursor's link, or the cursor holds none.
     return since ?? { ...fromTheBeginning(await whole()), startedOver: true as const };
   }
@@ -353,6 +405,7 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
   private async listFrom(
     firstUrl: string,
     folder: MailFolder,
+    folderId: string | undefined,
     titled: boolean,
   ): Promise<{
     items: ReadonlyArray<MailItem>;
@@ -406,6 +459,9 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
           keywords: keywordsFrom(m),
           ...(typeof m.isRead === 'boolean' ? {} : { readStateUnknown: true as const }),
           receivedAt: m.receivedDateTime ?? new Date(0).toISOString(),
+          // A draft is one message here through every save, and was received when it was begun. A
+          // link stored before this was asked for does not say it, and then that moment counts.
+          ...(m.isDraft === true && m.lastModifiedDateTime ? { changedAt: m.lastModifiedDateTime } : {}),
           sourceRef: m.id,
           // On every item of a listing that asked for it, so that "no subject"
           // and "not asked" are never the same thing to the caller.
@@ -427,7 +483,12 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
       );
     }
 
-    const nextCursor: SyncCursor = { value: `${titled ? TITLED_CURSOR_PREFIX : CURSOR_PREFIX}${deltaLink}` };
+    const nextCursor: SyncCursor = {
+      value:
+        folderId === undefined
+          ? `${titled ? TITLED_CURSOR_PREFIX : CURSOR_PREFIX}${deltaLink}`
+          : `${titled ? TITLED_FOLDER_CURSOR_PREFIX : FOLDER_CURSOR_PREFIX}${folderId}|${deltaLink}`,
+    };
     // Both fields omitted rather than sent empty, so "the server reported
     // none" and "this listing cannot report" read differently downstream.
     return {

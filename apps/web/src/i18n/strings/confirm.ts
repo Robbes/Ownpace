@@ -222,6 +222,11 @@ export const en = {
   'confirm.progress.listedButEmpty.many': '{count} calendars found, but not one event read from them',
   'confirm.progress.failed': 'failed',
   'confirm.progress.retrying': 'retrying',
+  // A draft somebody is writing waits until it has rested a day (0092 T19).
+  'confirm.progress.draftsWait.one': '1 draft waits',
+  'confirm.progress.draftsWait.many': '{count} drafts wait',
+  'confirm.progress.draftsWait.why':
+    'Somebody wrote in it within the last day. Ownpace copies a draft once nothing in it has changed for a day. Sync now copies it at once, as it is.',
   // LEFT ALONE IS NOT COPIED (0124 T2). Two different rows wear the ledger's
   // `adopted` status — an item the target already held, and one we wrote that
   // the customer has since edited — and the ledger cannot tell them apart after
@@ -506,6 +511,10 @@ export const nl: Record<keyof typeof en, string> = {
   'confirm.progress.listedButEmpty.many': "{count} agenda's gevonden, maar er is geen enkele afspraak uit gelezen",
   'confirm.progress.failed': 'mislukt',
   'confirm.progress.retrying': 'in nieuwe poging',
+  'confirm.progress.draftsWait.one': '1 concept wacht',
+  'confirm.progress.draftsWait.many': '{count} concepten wachten',
+  'confirm.progress.draftsWait.why':
+    'Daar is de afgelopen dag nog aan geschreven. Ownpace kopieert een concept als er een dag niets aan is veranderd. Met Synchroniseer nu wordt het meteen gekopieerd, zoals het is.',
   'confirm.progress.leftAsIs':
     '{count} ongemoeid gelaten: deze stonden al in het nieuwe account, of waren sindsdien gewijzigd',
   'confirm.progress.leftAsIs.why':

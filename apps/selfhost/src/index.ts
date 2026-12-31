@@ -1135,6 +1135,13 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
     log.info(`[selfhost] unscheduled ${m.config.mappingId}`);
   };
 
+  /**
+   * The migrations somebody pressed *Sync now* on, until a pass has begun for it. The press can join
+   * a pass already under way, which came by itself and leaves the drafts to rest (0092 T19): then
+   * the next one takes them.
+   */
+  const askedFor = new Set<string>();
+
   const runMapping = (m: LoadedMapping) => async () => {
     try {
       // Re-read the status EVERY pass, not just at startup.
@@ -1229,6 +1236,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         ledgerOptions,
         (domain) => pathRunsNow(phaseOf(domain)),
         (domain) => phasesNow().then((current) => stopReasonOf(stepFrom(current, domain))),
+        !askedFor.delete(m.config.mappingId),
       );
       const created = results.reduce((n, r) => n + r.created, 0);
       // Disabled domains report placeholder zeros so status pollers see every
@@ -4455,6 +4463,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         }
 
         const startedAt = Date.now();
+        askedFor.add(m.config.mappingId);
         await scheduler.runOnce(m.config.mappingId, runMapping(m));
         return sendJson(res, 200, {
           status: 'ok',

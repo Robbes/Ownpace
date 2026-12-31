@@ -709,7 +709,8 @@ describe('Migrations Routes - Tenant Isolation', () => {
       expect(triggerMock).toHaveBeenCalledTimes(1);
       expect(triggerMock).toHaveBeenCalledWith(
         'run-delta-sync',
-        { tenantId: MIG_TENANT_A, mappingId: MIG_MAPPING_A },
+        // And that a person asked, so a mail that is still being written goes along (0092 T19).
+        { tenantId: MIG_TENANT_A, mappingId: MIG_MAPPING_A, draftsToo: true },
         expect.anything(),
       );
     });

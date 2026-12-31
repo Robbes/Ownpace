@@ -439,6 +439,9 @@ export async function runTaskSync(deps: TaskSyncDeps): Promise<DomainSyncResult>
     // Each cursor read under the table it was stored under (`cursorsUnderTheTable`).
     cursors: cursorsUnderTheTable(cursors, deps.addressChanges, 'icalendar'),
     concurrency,
+    // As for appointments (0092 T14, T15): one in two lists is a task in each, and one that moved to
+    // another list is still followed. Ticked off there, it stood open in the new account (T18).
+    furtherPlaces: { apart: () => true, namesWhatLeft: () => true },
     listFolders: () => source.listFolders(),
     listSince: (folder, cursor) => source.listSince(folder, cursor),
     fetchRaw: async (item) => {
