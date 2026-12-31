@@ -49,6 +49,13 @@ export interface LedgerVerificationReader {
     domain: DiscoveryDomain
   ): Promise<string[]>;
 
+  /** The names that hold a sign outside ASCII, each with its hash, as the shared port says. */
+  namesOutsideAscii(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain
+  ): Promise<ReadonlyArray<{ readonly naturalKey: string; readonly naturalKeyHash: string }>>;
+
   /** The address table's part of one data type (ADR-0055), as the shared port says. */
   addressChangesOf(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<AddressChangesInLedger>;
 
@@ -219,6 +226,21 @@ export function createLedgerVerificationReader(
         );
       
       return result.map((row) => row.naturalKeyHash);
+    },
+
+    async namesOutsideAscii(tenantId, mappingId, domain) {
+      return await db
+        .select({ naturalKey: schema.item.naturalKey, naturalKeyHash: schema.item.naturalKeyHash })
+        .from(schema.item)
+        .where(
+          and(
+            eq(schema.item.tenantId, tenantId),
+            eq(schema.item.mappingId, mappingId),
+            eq(schema.item.domain, domain),
+            BELONGS_IN_THE_NEW_ACCOUNT,
+            sql`${schema.item.naturalKey} ~ '[^ -~]'`,
+          )
+        );
     },
 
     async addressChangesOf(tenantId, mappingId, domain) {
