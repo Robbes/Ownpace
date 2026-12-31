@@ -203,7 +203,8 @@ describe('the press', () => {
       action: 'accept',
       matched: 2,
       match: { errorContains: 'Google-native' },
-      effect: '2 items are left behind for good. They are not tried again, and the check leaves them out.',
+      effect:
+        '2 items are left behind for good. They are not tried again, and the check leaves them out. They stay in the report.',
     });
     renderPanel();
     await userEvent.type(screen.getByLabelText('Error contains'), 'MKCOL');

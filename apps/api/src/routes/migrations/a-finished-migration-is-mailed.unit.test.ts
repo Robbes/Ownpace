@@ -25,7 +25,7 @@ import request from 'supertest';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
-import { log } from '@openmig/shared';
+import { log, type CompletionReport } from '@openmig/shared';
 
 const P = '0189f230-e29b-41d4-a716-4466554400';
 const TENANT = `${P}01`;
@@ -114,8 +114,8 @@ const noMail = async () => {
 /** One item of `domain` in `status`; a failure waits on a decision from five attempts. */
 async function anItem(domain: string, key: string, status: string): Promise<void> {
   await sql(
-    `INSERT INTO item (tenant_id, mapping_id, domain, collection, natural_key, natural_key_hash, status, attempt_count, last_error)
-     VALUES ($1, $2, $3, 'c', $4, $4, $5, $6, $7)`,
+    `INSERT INTO item (tenant_id, mapping_id, domain, collection, natural_key, natural_key_hash, display_name, status, attempt_count, last_error)
+     VALUES ($1, $2, $3, 'c', $4, $4, $4, $5, $6, $7)`,
     [TENANT, MAIL, domain, key, status, status === 'copied' ? 1 : 5, status === 'copied' ? null : 'refused'],
   );
 }
@@ -175,7 +175,7 @@ beforeEach(async () => {
   );
   await sql(`DELETE FROM person_migration WHERE tenant_id = $1`, [TENANT]);
   await sql(`INSERT INTO person_migration (mapping_id, tenant_id, person_id) VALUES ($1, $2, $3)`, [MAIL, TENANT, ANNA]);
-  await sql(`UPDATE mailbox_mapping SET status = 'cutover' WHERE id = $1`, [MAIL]);
+  await sql(`UPDATE mailbox_mapping SET status = 'cutover', source_secret_ref = NULL WHERE id = $1`, [MAIL]);
   await sql(`UPDATE mailbox_mapping SET status = 'active' WHERE id = $1`, [FILES]);
   await sql(`DELETE FROM path_lifecycle WHERE mapping_id = $1`, [MAIL]);
   await sql(`DELETE FROM item WHERE mapping_id = $1`, [MAIL]);
@@ -221,6 +221,20 @@ describe('a finished migration is mailed (0189 T22)', () => {
     expect((await end('email', true)).status).toBe(200);
     expect((await end('calendar', true)).status).toBe(200);
     expect((await oneMail()).body).toContain('3 items zijn niet gekopieerd. In het rapport staat welke, en waarom.');
+    // And so it does (2026-12-30): each of the three by its name, and no other.
+    const { report } = (await request(app).get(`/api/migrations/${MAIL}/completion-report`)).body as { report: CompletionReport };
+    expect(report.notCopied!.reduce((sum, group) => sum + group.count, 0)).toBe(3);
+    expect(report.notCopied!.flatMap((group) => group.items.map((item) => item.name)).sort()).toEqual(['failed-1', 'failed-2', 'left']);
+    expect(report.notCopied!.every((group) => group.why.nl !== '')).toBe(true);
+  });
+
+  it('promises only why, of an account the person connected themselves: the report names nothing of theirs', async () => {
+    await sql(`UPDATE mailbox_mapping SET source_secret_ref = 'of-the-person' WHERE id = $1`, [MAIL]);
+    await anItem('email', 'left', 'left_behind');
+    await finish();
+    expect((await oneMail()).body).toContain('1 item is niet gekopieerd. In het rapport staat waarom.');
+    const { report } = (await request(app).get(`/api/migrations/${MAIL}/completion-report`)).body as { report: CompletionReport };
+    expect(report.notCopied).toMatchObject([{ count: 1, items: [], namesWithheld: true }]);
   });
 
   it("says that another of the person's is not finished, and counts no test migration", async () => {

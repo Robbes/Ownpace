@@ -89,6 +89,16 @@ describe('a migration is finished (0189 T22)', () => {
     expect(renderEvent(some(1), 'nl').body).toContain('1 item is niet gekopieerd. In het rapport staat welk, en waarom.');
   });
 
+  // The report names nothing of an account the person connected themselves
+  // (ADR-0035 decision 5), so the mail promises why and not which (2026-12-30).
+  it('promises only why, where the report withholds the names', () => {
+    const theirs = (notCopied: number) => ({ ...anna, notCopied, namesWithheld: true }) as const;
+    expect(renderEvent(theirs(1204), 'en').body).toContain('\n\n1,204 items were not copied. The report says why.\n\n');
+    expect(renderEvent(theirs(1), 'en').body).toContain('1 item was not copied. The report says why.');
+    expect(renderEvent(theirs(1204), 'nl').body).toContain('\n\n1.204 items zijn niet gekopieerd. In het rapport staat waarom.\n\n');
+    expect(renderEvent(theirs(1), 'nl').body).toContain('1 item is niet gekopieerd. In het rapport staat waarom.');
+  });
+
   it('says nothing about what was not copied where everything was', () => {
     for (const event of [anna, { ...anna, notCopied: 0 }] as const) {
       expect(renderEvent(event, 'en').body).not.toContain('not copied');

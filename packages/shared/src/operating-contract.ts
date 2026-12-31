@@ -810,11 +810,15 @@ export const QUEUE_EFFECTS = {
       'De telling van de pogingen is teruggezet. De volgende geplande ronde doorloopt alles ' +
       'opnieuw en probeert het nog eens.',
   },
+  // Where it can be found afterwards: it goes off this queue, and the report
+  // names it, or counts it where the names are the person's own (2026-12-30).
   failureAccepted: {
-    en: 'This item is left behind for good. It is not tried again, and the check leaves it out.',
+    en:
+      'This item is left behind for good. It is not tried again, and the check leaves it out. ' +
+      'It stays in the report.',
     nl:
       'Dit item gaat definitief niet mee. Het wordt niet meer opnieuw geprobeerd en telt niet ' +
-      'mee bij de verificatie.',
+      'mee bij de verificatie. Het blijft wel in het rapport staan.',
   },
   failuresMatchedNothing: {
     en:
@@ -843,16 +847,18 @@ export const QUEUE_EFFECTS = {
   failuresAccepted: {
     en:
       '{count} items are left behind for good. They are not tried again, and the check leaves ' +
-      'them out.',
+      'them out. They stay in the report.',
     nl:
       '{count} items gaan definitief niet mee. Ze worden niet meer opnieuw geprobeerd en ' +
-      'tellen niet mee bij de verificatie.',
+      'tellen niet mee bij de verificatie. Ze blijven wel in het rapport staan.',
   },
   failuresAcceptedOne: {
-    en: '1 item is left behind for good. It is not tried again, and the check leaves it out.',
+    en:
+      '1 item is left behind for good. It is not tried again, and the check leaves it out. ' +
+      'It stays in the report.',
     nl:
       '1 item gaat definitief niet mee. Het wordt niet meer opnieuw geprobeerd en telt niet ' +
-      'mee bij de verificatie.',
+      'mee bij de verificatie. Het blijft wel in het rapport staan.',
   },
 } as const;
 

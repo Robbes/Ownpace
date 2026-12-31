@@ -16,7 +16,8 @@ like it.
 ## You do not need permission to
 
 - **Run Ownpace**, self-hosted or modified, for yourself, your family, your
-  company, or your clients — and say truthfully that you are running Ownpace.
+  company, or your clients — and say truthfully that you are running Ownpace,
+  for example *powered by Ownpace*.
 - **Refer to the project by name**: articles, talks, courses, comparisons,
   package names in distributions that convey the software itself
   (`ownpace`, unmodified).

@@ -15,6 +15,7 @@ export * from './hash.ts';
 export * from './runs-at-the-ends.ts';
 // Where a DAV server's path stands under an address of ours, by its names.
 export * from './under-an-address.ts';
+export * from './kept-by-nextcloud.ts';
 // The JMAP parent-chain -> WebDAV path reconstruction (0031 T3). Beside hash.ts
 // deliberately: it exists only to produce something fileNaturalKeyHash can key.
 export * from './jmap-file-path.ts';
