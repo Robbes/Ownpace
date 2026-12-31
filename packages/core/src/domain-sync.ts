@@ -2156,7 +2156,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       return;
     }
     try {
-      const collectionId = await collectionIdOf();
+      // Where the copy went, as written down with it (0092 T7), or where its folder goes now.
+      const collectionId = known.targetCollection ?? (await collectionIdOf());
       await timed(phases, 'upsertMs', () =>
         updateKeywords(known.targetId, item, change, {
           collectionId,
