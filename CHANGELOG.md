@@ -55,6 +55,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   somebody's calendar alone gets their tasks as well, and the next copy brings those. Then the tasks stop
   while the calendar goes on, and the calendar, the last one that still copies, cannot be stopped too. When
   the tasks go on, what came in meanwhile is copied. Nothing had pressed any of these on a running stack.
+- **Dropbox is no longer called *Experimental*** (0055 T3). It has copied from a real account since
+  November, many times. The tag is gone in the app and on the site. What is not covered is still said there:
+  a Paper document as a file, and team folders of a business Dropbox.
+- **About Ownpace: why it was made, who makes it, who owns what, and how you can help.** A page of the
+  site tells it in the maker's own words, and says that you can run Ownpace yourself. It says whose the
+  data, the software, the name and the service are, and what you may do with each. And it names the ways
+  to help: taking part in the Alpha, trying what still needs a good test, saying what is not right, helping
+  somebody move, and working on it. Every page of the site links it at the foot, in both languages. The
+  contribution guide says that what you contribute stays yours, and the trademark policy names *powered by
+  Ownpace* as something you may say.
 - **The check does not count what Nextcloud keeps by itself** (0058 T10). Nextcloud makes a calendar of the
   birthdays among somebody's contacts, and an address book of the other accounts on the server. The old
   account leaves those out, and the check of the new one counted them. So for each birthday it named a

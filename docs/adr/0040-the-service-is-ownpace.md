@@ -259,3 +259,13 @@ and would now hide a right the company holds.
 - **2026-12-23** — The mark is registered. `NOTICE`, `TRADEMARK.md`, the README and the site's
   footer say so, with ®, under the same guard and the footer's. Record: *Amendment 2026-12-23 — the
   mark is registered*.
+- **2026-12-30** — The site has *About Ownpace*, which every page's footer links: why it was made, who
+  makes it, that anybody can run it, who owns what, and how people can help (owner: *"Now add a page that
+  explains, like 'About' on the www. It can be about ownpace and myself and why it was created, aswel how
+  people can help out and that one can run it themself."*). Who owns what was proposed as a page of its own;
+  the owner: *"Add the part on 'Yesterday's page about who owns what' on the page about Ownpace, not with a
+  separate page."* The words are the owner's: they rewrote the Dutch text, the English follows it, and their
+  word on it was *"Update the pages, finalize the alpha to get all we have then, and let me tag."* It says
+  that the code stays open source. No rule of this decision changed. The page sums up `LICENSE`,
+  `TRADEMARK.md`, the terms and the Alpha conditions, and `site/an-about-page.unit.test.ts` holds it to
+  them. `TRADEMARK.md` names *powered by Ownpace* now, as a way to say truthfully that one runs it.
