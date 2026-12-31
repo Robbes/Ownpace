@@ -34,6 +34,7 @@ type Kind = 'imap' | 'microsoft' | 'gmail';
 const FOLDERS: ReadonlyArray<MailFolder> = [
   { path: 'INBOX', specialUse: 'inbox' },
   { path: 'Concepten', specialUse: 'drafts' },
+  { path: 'Klad', specialUse: 'drafts' },
   { path: 'Verzonden', specialUse: 'sent' },
   { path: 'Archief', specialUse: 'normal' },
 ];
@@ -152,6 +153,20 @@ describe.each<[string, Kind]>([
     await pass();
     await pass();
     expect(target.written).toEqual(['Concepten: Dear', 'Archief: Dear Jan, thank you.']);
+    expect(await moves()).toEqual([]);
+  });
+
+  it('is no move of a second copy of its draft either', async () => {
+    const { source, target, pass, moves } = journey(kind);
+    source.put('Concepten', 'Dear');
+    source.put('Klad', 'Dear');
+    await pass();
+    source.empty('Concepten');
+    source.empty('Klad');
+    source.put('Verzonden', 'Dear Jan, thank you.');
+    await pass();
+    await pass();
+    expect(target.written.filter((copy) => copy.startsWith('Verzonden'))).toEqual(['Verzonden: Dear Jan, thank you.']);
     expect(await moves()).toEqual([]);
   });
 
