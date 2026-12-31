@@ -129,6 +129,28 @@ describe('a mail in two folders, over JMAP', () => {
     expect(await target.upsertEmail('sent', toMyself, [], OWN)).toEqual({ targetId: 'E1', created: false, adopted: true });
   });
 
+  /** TWO LETTERS WITH ONE MESSAGE-ID, in one folder (0092 T16). */
+  it('has a second letter beside the first, and finds each of them again', async () => {
+    const server = account();
+    const target = writer();
+    await target.upsertEmail('inbox', toMyself, []);
+    const besides = { besides: ['E1'] };
+    expect(await target.upsertEmail('inbox', toMyself, [], besides)).toEqual({ targetId: 'E2', created: true });
+    for (const again of [target, writer()]) {
+      expect(await again.upsertEmail('inbox', toMyself, [], besides)).toEqual({ targetId: 'E2', created: false, adopted: true });
+      expect(await again.upsertEmail('inbox', toMyself, [])).toEqual({ targetId: 'E1', created: false, adopted: true });
+    }
+    expect(server.imports()).toBe(2);
+  });
+
+  it('answers with the first one’s on a server that keeps one of each, and makes nothing of it', async () => {
+    const server = account({ keepsEachOnce: true });
+    const target = writer();
+    await target.upsertEmail('inbox', toMyself, []);
+    expect(await target.upsertEmail('inbox', toMyself, [], { besides: ['E1'] })).toEqual({ targetId: 'E1', created: false, adopted: true });
+    expect(server.kept).toHaveLength(1);
+  });
+
   it('is a failure, and says why, when that server will not show it in the second', async () => {
     account({ keepsEachOnce: true, refusesASecondMailbox: true });
     const target = writer();

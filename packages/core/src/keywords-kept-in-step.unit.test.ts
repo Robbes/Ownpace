@@ -259,7 +259,8 @@ describe('what it cannot tell, it leaves (the review of 2026-12-05)', () => {
     expect((await rowOf(ledger, 'a'))?.sourceVersion).toBeUndefined();
   });
 
-  it('compares neither of two messages one folder lists under one Message-ID', async () => {
+  // Until 0092 T16 there was one copy for both, and neither was compared: whose flags were they?
+  it('keeps each of two messages that one folder lists under one Message-ID as its own is', async () => {
     const source = seeded({ id: 'a' });
     source.add({
       folderPath: 'INBOX',
@@ -269,17 +270,23 @@ describe('what it cannot tell, it leaves (the review of 2026-12-05)', () => {
     });
     const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
     await pass(source, target, ledger, cursors);
-    expect(target.size()).toBe(1);
+    expect(target.size()).toBe(2);
     expect(target.keywordPatches).toEqual([]);
-    const written = (await rowOf(ledger, 'a'))?.sourceVersion;
+    const written = async () => {
+      const first = (await rowOf(ledger, 'a'))!;
+      const further = await ledger.placesOf(first.tenantId, first.mappingId, 'email', [first.naturalKeyHash]);
+      return [first, ...further].map((row) => row.sourceVersion);
+    };
+    expect(await written()).toEqual(['kw:', 'kw:$seen']);
 
-    // Pass after pass: the copy keeps what it was written with, among the
+    // Pass after pass: each copy keeps what it was written with, among the
     // known messages and listed again whole alike.
     for (const store of [cursors, cursors, new MemoryCursorStore()]) {
       await pass(source, target, ledger, store);
       expect(target.keywordPatches).toEqual([]);
-      expect((await rowOf(ledger, 'a'))?.sourceVersion).toBe(written);
+      expect(await written()).toEqual(['kw:', 'kw:$seen']);
     }
+    expect(target.size()).toBe(2);
   });
 });
 

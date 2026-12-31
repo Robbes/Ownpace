@@ -575,6 +575,37 @@ describe('the known messages’ keywords (workplan 0171 §5.3)', () => {
     expect(calls.filter((c) => c.startsWith('fetchAll')), 'from the one listing fetch').toHaveLength(1);
   });
 
+  /**
+   * TWO LETTERS WITH ONE MESSAGE-ID (0092 T16, 2026-12-31): both named on every listing, whichever
+   * pass listed them first, so that the second is not taken for the first.
+   */
+  it('names the messages that share a Message-ID, listed before or new, but one flagged as deleted', async () => {
+    const twin = (uid: number, more: object = {}) => ({
+      uid,
+      flags: new Set<string>(),
+      envelope: { messageId: '<scan@printer>' },
+      size: uid,
+      internalDate: new Date(0),
+      modseq: 60n,
+      ...more,
+    });
+    expect((await source().listSince(INBOX, { value: '42:9' })).sameIdHere, 'every Message-ID is one message’s').toBeUndefined();
+    messages.push(twin(7), twin(8, { flags: new Set(['\\Deleted']) }), twin(11));
+    const listed = await source().listSince(INBOX, { value: '42:9' });
+    expect(listed.sameIdHere?.map((one) => [one.messageId, one.sourceRef, one.size])).toEqual([
+      ['<scan@printer>', 'INBOX:7', 7],
+      ['<scan@printer>', 'INBOX:11', 11],
+    ]);
+    const windowed = await source().listSince(INBOX, { value: '42:9' }, { since: new Date('1969-12-01T00:00:00Z') });
+    expect(windowed.sameIdHere, 'a window does not see the whole folder').toBeUndefined();
+  });
+
+  it('says that it began again when the server has numbered the folder again', async () => {
+    expect((await source().listSince(INBOX, { value: '42:9' })).startedOver).toBeUndefined();
+    expect((await source().listSince(INBOX)).startedOver).toBeUndefined();
+    expect((await source().listSince(INBOX, { value: '41:9' })).startedOver).toBe(true);
+  });
+
   it('says so of an empty folder and of a first listing, and says nothing from a window', async () => {
     expect((await source().listSince(INBOX)).alsoHere).toEqual([]);
     const windowed = await source().listSince(INBOX, { value: '42:9' }, { since: new Date('1969-12-01T00:00:00Z') });

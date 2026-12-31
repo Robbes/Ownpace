@@ -21,6 +21,7 @@ import {
   type SourceConnector,
   type SyncCursor,
 } from '@openmig/shared';
+import { LETTERS_READ_TO_TELL } from './letters-under-one-id.ts';
 import { runShadowPass } from './reconcile.ts';
 import { MemoryCursorStore, MemoryLedger, MemorySource, MemoryTarget } from './__testing__/memory.ts';
 
@@ -160,12 +161,12 @@ function journey(source: OldMailbox) {
   const cursors = new MemoryCursorStore();
   const pass = () =>
     runShadowPass({ tenantId: TENANT, mappingId: MAPPING, source, target, ledger, cursors, sourceIsAuthorityOnExistence: true, stillTheAuthority: () => Promise.resolve(true) });
-  /** The ledger's rows of these letters, as [folder, handle, copy]. */
+  /** The ledger's rows of these letters, as [handle, status, copy, what went wrong]. */
   const rows = async () => {
     const key = naturalKeyHash(ID);
     const first = await ledger.find(TENANT, MAPPING, 'email', key);
     const all = [...(first ? [first] : []), ...(await ledger.placesOf(TENANT, MAPPING, 'email', [key]))];
-    return all.map((row) => [row.sourceRef, row.status, row.targetId]);
+    return all.map((row) => [row.sourceRef, row.status, row.targetId, row.lastError]);
   };
   return { target, ledger, cursors, pass, rows };
 }
@@ -221,8 +222,6 @@ describe.each([
 
   it('brings today’s scan in another folder, and does not tell it as yesterday’s that moved', async () => {
     const source = mailbox();
-    // Microsoft's listing says no size, and who moves a thousand letters is not to have each read again.
-    if (source instanceof GraphMailbox) return;
     source.put('Scans', 'nothing');
     const first = source.put('INBOX', 'one');
     const { target, pass } = journey(source);
@@ -253,15 +252,49 @@ describe.each([
     const source = mailbox();
     source.put('INBOX', 'one');
     source.put('INBOX', 'two');
-    const { target, ledger, cursors, pass } = journey(source);
+    const { target, pass } = journey(source);
     await pass();
     expect(target.size()).toBe(2);
     // The new account has both, and the ledger lost what it knew (ADR-0020).
-    void cursors;
-    const again = new MemoryLedger();
-    void ledger;
-    await runShadowPass({ tenantId: TENANT, mappingId: MAPPING, source, target, ledger: again, cursors: new MemoryCursorStore() });
+    const empty = { ledger: new MemoryLedger(), cursors: new MemoryCursorStore() };
+    expect(await runShadowPass({ tenantId: TENANT, mappingId: MAPPING, source, target, ...empty })).toMatchObject({ created: 0, adopted: 2 });
     expect(target.size()).toBe(2);
+  });
+});
+
+describe('two letters under one Message-ID, and a new account that keeps one of each', () => {
+  /** RFC 8621 §4.8 lets a server refuse a second message with the same Message-ID, and name the one it has. */
+  const keepsOne = (source: OldMailbox) => {
+    const m = journey(source);
+    const upsert = m.target.upsertEmail.bind(m.target);
+    m.target.upsertEmail = async (...asked) => {
+      const besides = asked[3]?.besides ?? [];
+      return besides.length > 0 ? { targetId: besides[0]!, created: false, adopted: true } : upsert(...asked);
+    };
+    return m;
+  };
+
+  it('tells the second letter as one that could not be copied, and why', async () => {
+    const source = new ImapMailbox();
+    source.put('INBOX', 'one');
+    source.put('INBOX', 'two');
+    const { rows, pass } = keepsOne(source);
+    await pass();
+    expect((await rows()).map(([, status, , why]) => [status, why])).toEqual([
+      ['copied', undefined],
+      ['failed', expect.stringContaining('one message for each Message-ID')],
+    ]);
+  });
+
+  it('counts the very same letter twice as there: its copy is both', async () => {
+    const source = new ImapMailbox();
+    source.put('INBOX', 'one');
+    source.put('INBOX', 'one');
+    const { rows, pass } = keepsOne(source);
+    await pass();
+    const both = await rows();
+    expect(new Set(both.map(([, , copy]) => copy)).size).toBe(1);
+    expect(both.map(([, status]) => status)).toEqual(['copied', 'adopted']);
   });
 });
 
@@ -306,13 +339,14 @@ describe('two letters under one Message-ID, in an IMAP mailbox that was copied b
     expect(await pass()).toMatchObject({ created: 1 });
   });
 
-  it('reads no letter again to know it by its size, and learns when a server only guesses that', async () => {
+  it.each([false, true])('reads no more than a number of letters again to know them (sizes that are guesses: %s)', async (guesses) => {
     const source = new ImapMailbox();
-    source.sizesAreGuesses = true;
+    source.sizesAreGuesses = guesses;
     const { target, pass } = journey(source);
-    const put = Array.from({ length: 5 }, (_, n) => source.put(`Folder ${n}`, 'one'));
+    const many = LETTERS_READ_TO_TELL + 15;
+    const put = Array.from({ length: many }, (_, n) => source.put(`Folder ${n}`, 'one'));
     await pass();
-    expect(target.written).toHaveLength(5);
+    expect(target.written).toHaveLength(many);
     const before = source.fetched;
     // Each is taken out of its folder and put back, so each has another number.
     put.forEach((handle, n) => {
@@ -320,7 +354,8 @@ describe('two letters under one Message-ID, in an IMAP mailbox that was copied b
       source.put(`Folder ${n}`, 'one');
     });
     expect(await pass()).toMatchObject({ created: 0 });
-    expect(source.fetched - before, 'the first says that the sizes are guesses').toBeLessThanOrEqual(1);
+    // One more when the size is a guess: that one says so.
+    expect(source.fetched - before).toBeLessThanOrEqual(LETTERS_READ_TO_TELL + (guesses ? 4 : 0));
   });
 
   it('gives the first its own copy, when the second was there before it', async () => {

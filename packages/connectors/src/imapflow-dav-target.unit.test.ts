@@ -560,6 +560,25 @@ describe('upsertEmail', () => {
     expect(boxes.get('INBOX')).toHaveLength(1);
   });
 
+  /** TWO LETTERS WITH ONE MESSAGE-ID (0092 T16): the first one's copy says nothing of the second. */
+  it('writes a second letter beside the first, and finds each of them again', async () => {
+    const t = await target();
+    const first = await t.upsertEmail('INBOX', rawMessage('<scan@printer>'), []);
+    const besides = { besides: [first.targetId] };
+    const second = await t.upsertEmail('INBOX', rawMessage('<scan@printer>'), [], besides);
+    expect(second).toMatchObject({ created: true });
+    expect(second.targetId).not.toBe(first.targetId);
+    // Asked again, by this connection and by one that read nothing yet.
+    for (const again of [t, await target()]) {
+      expect(await again.upsertEmail('INBOX', rawMessage('<scan@printer>'), [], besides)).toMatchObject({
+        targetId: second.targetId,
+        created: false,
+        adopted: true,
+      });
+      expect(await again.upsertEmail('INBOX', rawMessage('<scan@printer>'), [])).toMatchObject({ targetId: first.targetId, adopted: true });
+    }
+  });
+
   it('falls back to a COMPLETE rescan when the server gives no APPENDUID', async () => {
     appendReturnsUid = false;
     const result = await target().upsertEmail('INBOX', rawMessage(), []);

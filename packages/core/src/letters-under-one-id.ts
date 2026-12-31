@@ -14,6 +14,14 @@
  */
 import type { LedgerRecord } from '@openmig/shared';
 
+/**
+ * How many letters a pass reads once more to see whether each is the one its row was made of. One
+ * that left and came back, or was moved, has another handle, and so has a new one under an old id.
+ * Past this many the size settles it, where the listing says it: who moves a thousand letters is not
+ * to have each of them read again.
+ */
+export const LETTERS_READ_TO_TELL = 50;
+
 /** The handle a row's letter has in this folder, by the ledger: undefined for one that is not here, or never said. */
 export function handleIn(row: LedgerRecord, collection: string): string | undefined {
   if (row.movedToCollection === collection && row.collection !== collection) return row.movedRef;

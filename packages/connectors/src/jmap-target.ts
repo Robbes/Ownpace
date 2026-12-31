@@ -1191,6 +1191,9 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
         const existingId =
           error.existingId ??
           (messageId ? await this.findByNaturalKey(mailboxId, messageId) : undefined);
+        // The other letter's, by a server that keeps one of each: the caller, who knows both, says
+        // whether they are the same (0092 T16).
+        if (existingId && besides.has(existingId)) return { targetId: existingId, created: false, adopted: true };
         if (existingId && ownCopyHere) {
           // This server keeps a message once (RFC 8621 §4.8 lets it), and shows it in
           // every mailbox it is put in: then that is what two folders are here.
