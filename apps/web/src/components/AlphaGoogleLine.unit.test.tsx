@@ -82,7 +82,7 @@ const LOCALES: ReadonlyArray<Locale> = ['en', 'nl'];
 /** The line as a reader meets it, the link's new tab included. Literals, so a word slipped in is seen. */
 const SAID: Readonly<Record<Locale, string>> = {
   en: 'Connecting Google during the Alpha? Read this first: When you connect Google (opens in a new tab)',
-  nl: 'Koppelt u Google tijdens de Alpha? Lees eerst: Als u Google koppelt (opent in een nieuw tabblad)',
+  nl: 'Verbindt u Google tijdens de Alpha? Lees eerst: Als u Google verbindt (opent in een nieuw tabblad)',
 };
 
 /** The guide's section, in the reader's language, on the production site (no `VITE_LEGAL_SITE_URL` here). */

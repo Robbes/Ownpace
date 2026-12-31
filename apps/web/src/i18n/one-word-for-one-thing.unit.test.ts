@@ -87,9 +87,6 @@ describe('the Dutch says one word for one thing', () => {
       'autoApply.why',
       // The appliance's mounted folder.
       'confirm.noMappings.more',
-      // The tester guide's part, by its own title on the site: *Als u Google koppelt*.
-      'alpha.google.lead',
-      'alpha.google.guide',
     ]);
     // *Loskoppelen* is another act: taking Cirrux Drive off an account.
     const koppelen = /(?<!los)(?<!losge)(?<!los te )\b(ge)?koppel(d|t|en|ing|ingen)?\b/i;

@@ -4,7 +4,7 @@
  * CLAIMS YOU CAN CHECK (workplan 0152 T8 (a), (b)).
  *
  * The site asks a stranger to believe three things: the software is open
- * source, it has no code that changes or deletes anything at a source, and
+ * source, it has no code that changes or deletes anything in an old account, and
  * whatever cannot be moved is reported. The repository is public, and each
  * claim is held by something in it, so each claim links what holds it
  * (`site/proof.mjs`). This keeps the links honest:
@@ -13,10 +13,10 @@
  *    renamed or deleted is a claim that outlived its proof, and this fails on it.
  * 2. **Each claim links its own proof, in both languages:** the footer's *Open
  *    source* the repository and *Run it yourself* the self-host quickstart;
- *    the hero's fact *Nothing is deleted at the source*, by a link in its body
+ *    the hero's fact *Nothing is deleted in your old account*, by a link in its body
  *    that says it is code (*The test that checks this (code, on GitHub)*, the
  *    owner, 2026-10-18; its title opened a test file without saying so), and
- *    *the software has no code that changes or deletes anything at a source*
+ *    *The software has no code that changes or deletes anything there*
  *    (the card's words since 2026-10-05, workplan 0144 T3 (b)) the guard that
  *    counts every source connector's methods; the open-source sentence the
  *    repository. *Whatever cannot be moved* links the page of known limitations
@@ -83,13 +83,13 @@ describe('the site links each claim to what holds it (0152 T8)', () => {
     const expectations: Record<'en' | 'nl', Array<[string, string]>> = {
       en: [
         ['The test that checks this', PROOF_LINKS.readsOnly!],
-        ['the software has no code that changes or deletes anything at a source', PROOF_LINKS.readsOnly!],
+        ['The software has no code that changes or deletes anything there', PROOF_LINKS.readsOnly!],
         ['Whatever cannot be moved', '/known-limitations.html'],
         ['open source', PROOF_LINKS.repository!],
       ],
       nl: [
         ['De test die dit controleert', PROOF_LINKS.readsOnly!],
-        ['de software heeft geen code die bij een bron iets wijzigt of verwijdert', PROOF_LINKS.readsOnly!],
+        ['De software heeft geen code die daar iets wijzigt of verwijdert', PROOF_LINKS.readsOnly!],
         ['Wat niet mee kan', '/nl/bekende-beperkingen.html'],
         ['open source', PROOF_LINKS.repository!],
       ],
