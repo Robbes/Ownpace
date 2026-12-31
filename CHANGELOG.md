@@ -18,13 +18,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A task you moved to another list is still followed** (0092 T18). Its copy stays in the list it was copied to,
   and what you change after the move is written there: ticked off in the old account, it is ticked off in the new
   one too. Until now it stood open there, under its old name. One that is in two lists arrives in both.
-- **Fixed: an event in two calendars did not get its second copy** in a migration that ran before alpha.58 and
-  copies Outlook mail as well (0092 T13). What earlier versions told as a move is looked at again once, and the
-  mail took the calendars' turn. The missing copies come by themselves.
-- **Fixed: something you deleted stayed on the list of what failed** (0168). When a change could not be written to
-  the new account, and you then deleted that copy, or the item in the old account, there was nothing left to write.
-  It stayed among what failed all the same, and a deletion in the old account was not told. Now it leaves the
-  list, and what you deleted in the old account is offered for removal like anything else.
+- **An event in two calendars gets its second copy in a migration that ran before, too** (0092 T13). What earlier
+  versions told as a move is looked at again, once. With Outlook mail in the same migration, alpha.58 passed over
+  its calendars. The copies that stayed away come by themselves.
+- **What you deleted no longer stays on the list of what failed** (0168). When a change could not be written to the
+  new account, and you then deleted that copy, or the item in the old account, there was nothing left to write. It
+  stayed among what failed all the same, and a deletion in the old account was not told. Now it leaves the list,
+  and what you deleted in the old account is offered for removal like anything else.
 - **A folder in Outlook that gets the name another one had is copied** (0092 T20). Rename *Projects* to *Projects 2025*
   and make a new *Projects*: the mail in the new folder did not arrive, because Microsoft was asked what had changed in
   the old one. Now each folder is followed as itself. What stayed away comes by itself.
