@@ -103,6 +103,12 @@ export interface MailItem {
   readonly readStateUnknown?: true;
   /** Original delivery/receipt time (IMAP INTERNALDATE), ISO 8601. */
   readonly receivedAt: string;
+  /**
+   * When it was last written to, ISO 8601, from a server that keeps a draft one message through
+   * every save (Microsoft, whose `receivedAt` is then the moment it was begun). Elsewhere each save
+   * is a new message, and `receivedAt` says it. Read of a draft only (`wasJustWrittenTo`).
+   */
+  readonly changedAt?: string;
   /** Size in bytes, if known. */
   readonly size?: number;
   /** Opaque source handle the connector uses to fetch raw bytes (e.g. "INBOX:42"). */

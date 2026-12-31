@@ -98,6 +98,7 @@ Is het account van een collega, een familielid of een klant, dan hebt u diens wa
 - **Voor het nieuwe account** ontvangt deze kaart alleen mail: bij **Waar gaat het naartoe?** biedt alleen de rij voor e-mail haar aan. Agenda's, contacten, bestanden en taken gaan naar een CalDAV-, CardDAV- of WebDAV-account ([de DAV-handleiding](dav.md)) of naar een Nextcloud ([de Nextcloud-handleiding](nextcloud.md)), gekozen in hun eigen rijen, en **Migratie starten** maakt voor elk een migratie.
 - Mappen die in het nieuwe account nog niet bestaan, worden aangemaakt. Verzonden en Concepten worden de Verzonden en Concepten van het nieuwe account zelf. In een eigen map komen ze als gewone mappen daarbinnen terecht, want een mailprogramma kan er maar één van elk hebben.
 - Staat een bericht in twee mappen, zoals een e-mail aan uzelf in Postvak IN en in Verzonden? Dan staat het in het nieuwe account ook in allebei.
+- Schrijft iemand nog aan een e-mail? Een concept wordt gekopieerd als er een dag niets aan is veranderd. Met **Synchroniseer nu** gaat het meteen mee, zoals het dan is.
 - Een migratie mag vaker lopen: een bericht dat al in het nieuwe account staat, wordt herkend en niet nog eens gekopieerd.
 
 ## Als de test iets meldt {#when-test-says}

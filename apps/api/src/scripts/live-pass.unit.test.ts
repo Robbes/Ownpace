@@ -151,7 +151,7 @@ beforeEach(() => {
 });
 
 describe('the script presses Sync now the same way the button does', () => {
-  it('enqueues the same task, payload and options, and only the button records a visit', async () => {
+  it('enqueues the same task, payload and options, but for what only a person says by it', async () => {
     await sql('DELETE FROM migration_visit');
     const res = await request(app).post(`/api/migrations/${MAPPING}/sync`).send({});
     expect(res.status, JSON.stringify(res.body)).toBe(202);
@@ -164,7 +164,11 @@ describe('the script presses Sync now the same way the button does', () => {
     expect(code).toBe(0);
     expect(out).toEqual(['started\trun_test2']);
     expect(enqueued).toHaveLength(2);
-    expect(enqueued[1]).toEqual(enqueued[0]);
+    // A person who presses it takes along a mail that is still being written (0092 T19). A machine does not.
+    const { payload, ...rest } = enqueued[0] as unknown as { readonly payload: Record<string, unknown> };
+    const { draftsToo, ...asked } = payload;
+    expect(draftsToo).toBe(true);
+    expect(enqueued[1]).toEqual({ ...rest, payload: asked });
     expect(enqueued[1]).toEqual({
       taskId: 'run-delta-sync',
       payload: { tenantId: TENANT, mappingId: MAPPING },

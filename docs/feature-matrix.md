@@ -62,7 +62,8 @@ on Message-ID: a re-run copies nothing twice, even after a wiped ledger. Each fo
 at its own place in the tree, whatever either server puts between folders, and sent mail,
 drafts and the archive go to the new account's own folder for them (by role on JMAP, by its
 RFC 6154 mark on IMAP), whatever each side calls it, with the folders that lie in them
-(2026-12-31). Trash and Junk are
+(2026-12-31). A draft is copied once nothing in it has changed for a day, or at once by *Sync now*
+(0092 T19). Trash and Junk are
 **left behind by default** (`excludeSpecialUse`; set `[]` to take them), while the trash is still
 read as deletion evidence. *Review and start* says how much stays behind, and in which folders
 (2026-12-23). Gmail: labels arrive as folders; Starred and Important are dropped by attribute, and All

@@ -11,6 +11,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   *the source*, where the app says *your new account*, *your new provider* and *your old account*. In Dutch
   *uw nieuwe thuis* is *uw nieuwe account* or *uw nieuwe aanbieder*, an account is *verbonden*, and mail and
   files are *gekopieerd*. The legal texts are as they were.
+- **A draft is copied once nobody is writing in it any more** (0092 T19). Ownpace looks by itself, in the middle
+  of a sentence as easily as after the last one, and what it copied then stayed in the new account until the
+  email was sent. Now a draft waits until nothing in it has changed for a day. The migration's page says how many
+  wait. *Sync now* takes them along at once, as they are, and so does the last pass before you switch.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 
