@@ -4554,23 +4554,32 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // the answer (removals, the bin, former names) reads this one.
   const reachedEveryCollection = !listedNothing && unfinishedCollections.size === 0;
   /**
-   * A FILE LISTED UNDER ANOTHER NAME NOW, WITH NO COPY UNDER THAT NAME HERE
-   * (2026-12-23): renamed, not deleted, and the copy under its old name is the
-   * only one there is. Dropbox answers a rename with a tombstone at the old
-   * path, which its bin read lists, and a new name that failed its first copy
-   * has none yet; deleting the old copy left nothing here until the new one
-   * went through. Once it has its own copy, the old one is a copy too many, and
-   * is offered as it always was. A test migration reads a renamed file as
-   * renamed either way (0162): its new name may be outside the marker. And so is
-   * one that is listed and could not be read, under whatever name it has.
+   * A FILE LISTED UNDER ANOTHER NAME NOW IS RENAMED, NOT DELETED (2026-12-23). Dropbox
+   * answers a rename with a tombstone at the old path, which its bin read lists.
+   *
+   * WITH NO COPY UNDER THAT NAME HERE, the copy under its old name is the only one there
+   * is: a new name that failed its first copy has none yet, and deleting the old copy left
+   * nothing here until the new one went through. A test migration reads a renamed file as
+   * renamed either way (0162): its new name may be outside the marker. And so is one that
+   * is listed and could not be read, under whatever name it has.
+   *
+   * WITH ITS COPY THERE, it is told as moved, and there the old copy is offered for removal
+   * (0055 T5, 2026-12-31). Until then each file that somebody renamed or moved in a Dropbox
+   * stood on *Deleted in the old account* as well, as one found in the bin. Only a move
+   * that can be carried out counts, by the rules of `relocationCheck`: told by an earlier
+   * pass or made in this one, to a copy of ours, with the same bytes or paired by the
+   * file's own id. For any other, *Deleted* is where the old copy can go, as it was.
    */
-  const renamedWithoutACopy = async (row: LedgerRecord): Promise<boolean> => {
+  const onlyRenamed = async (row: LedgerRecord): Promise<boolean> => {
     if (row.sourceRef !== undefined && unreadFileRefs.has(row.sourceRef)) return true;
     const nameNow = row.sourceRef !== undefined ? listedFileRefs.get(row.sourceRef) : undefined;
     if (nameNow === undefined || nameNow === row.naturalKeyHash) return false;
     if (markedOnly) return true;
     const copy = await ledger.find(tenantId, mappingId, domain, nameNow);
-    return copy === undefined || !isOnTarget(copy.status);
+    if (copy === undefined || !isOnTarget(copy.status)) return true;
+    const madeNow = createdThisPass.find((made) => made.naturalKeyHash === nameNow);
+    if (copy.status === 'adopted' || (madeNow === undefined && row.movedToNaturalKeyHash === undefined)) return false;
+    return row.movedByIdentity === true || madeNow?.identity !== undefined || (row.contentHash !== '' && row.contentHash === copy.contentHash);
   };
   const whatItDidNotReach = listedNothing
     ? 'this pass stopped before listing a single collection'
@@ -4703,7 +4712,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           ledger,
           discarded: discarded.keys,
           isAlive,
-          renamedWithoutACopy,
+          onlyRenamed,
           ...(leftOutCollection ? { leftOutCollection } : {}),
           furtherCopiesOf,
           isAtHome,
@@ -4855,7 +4864,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         domain,
         ledger,
         isAlive,
-        renamedWithoutACopy,
+        onlyRenamed,
         isAliveFor,
         furtherCopiesOf,
       }),
@@ -5279,7 +5288,7 @@ async function resolveReportedRemovals(args: {
  * other was alive, the only copy of it, which no later pass makes again.
  *
  * And a sixth, for files: one renamed at the source, whose new name has no copy
- * here yet (`renamedWithoutACopy`), read off the handle its copy was made from.
+ * here yet or is told as moved (`onlyRenamed`), read off the handle its copy was made from.
  * A Dropbox rename answers the old path with a tombstone, which is how a file
  * renamed out of a test migration's marker reached the queue as `trashed` while
  * it was still there (workplan 0162).
@@ -5304,13 +5313,13 @@ async function resolveDiscardedItems(args: {
   discarded: ReadonlyArray<string>;
   /** Whether the pass saw the item anywhere, set aside or behind a cursor included. */
   isAlive: (naturalKeyHash: string) => boolean;
-  renamedWithoutACopy: (row: LedgerRecord) => Promise<boolean>;
+  onlyRenamed: (row: LedgerRecord) => Promise<boolean>;
   leftOutCollection?: (collection: string) => boolean;
   /** The copies in an item's further collections, and whether a row's item is still in its own (0092 T13). */
   furtherCopiesOf: (naturalKeyHashes: ReadonlyArray<string>) => Promise<ReadonlyMap<string, ReadonlyArray<LedgerRecord>>>;
   isAtHome: (row: LedgerRecord) => boolean | undefined;
 }): Promise<ItemDeletion[]> {
-  const { tenantId, mappingId, domain, ledger, discarded, isAlive, renamedWithoutACopy, leftOutCollection } = args;
+  const { tenantId, mappingId, domain, ledger, discarded, isAlive, onlyRenamed, leftOutCollection } = args;
   const { furtherCopiesOf, isAtHome } = args;
 
   const out: ItemDeletion[] = [];
@@ -5331,7 +5340,7 @@ async function resolveDiscardedItems(args: {
       if (further.length > 0 ? isAtHome(copy) !== false : isAtHome(copy) === true) continue;
       // Refusals 1, 2 and 5, in the one rule the other channel reads too.
       if (!aRemovalCanBeReported(copy)) continue;
-      if (await renamedWithoutACopy(copy)) continue;
+      if (await onlyRenamed(copy)) continue;
       if (copy.collection !== undefined && leftOutCollection?.(copy.collection)) continue;
       if (await copyIsAnothersToo(ledger, copy)) continue;
 
@@ -5369,8 +5378,8 @@ async function resolveDiscardedItems(args: {
  *  - the pass saw the item alive, whether it was handed over, set aside, or
  *    seen behind the cursor;
  *  - or it is on record in a second place (refusal 5 above), or is a file
- *    renamed whose new name has no copy here (refusal 6), and so was never
- *    evidence that the item is gone.
+ *    that was only renamed (refusal 6), and so was never evidence that the
+ *    item is gone.
  *
  * A decision made on it goes with the first, as it does in the loop: the
  * question it answered is no longer there. A decision on the second stays, and
@@ -5383,12 +5392,12 @@ async function takeBackClaims(args: {
   domain: DiscoveryDomain;
   ledger: Ledger;
   isAlive: (naturalKeyHash: string) => boolean;
-  renamedWithoutACopy: (row: LedgerRecord) => Promise<boolean>;
+  onlyRenamed: (row: LedgerRecord) => Promise<boolean>;
   /** For an item with a copy in each of its collections: alive in the row's own (0092 T13). */
   isAliveFor: (row: LedgerRecord) => Promise<boolean>;
   furtherCopiesOf: (naturalKeyHashes: ReadonlyArray<string>) => Promise<ReadonlyMap<string, unknown>>;
 }): Promise<number> {
-  const { tenantId, mappingId, domain, ledger, isAlive, renamedWithoutACopy, isAliveFor, furtherCopiesOf } = args;
+  const { tenantId, mappingId, domain, ledger, isAlive, onlyRenamed, isAliveFor, furtherCopiesOf } = args;
   const claims = (await ledger.listDeletions(tenantId, mappingId, domain, { everyClaim: true })).filter(
     (claim) => claim.decided !== 'applied' && claim.decided !== 'relocated',
   );
@@ -5411,7 +5420,7 @@ async function takeBackClaims(args: {
     if (row === undefined) continue;
     if ((row.placeOf !== undefined || inSeveral.has(naturalKeyHash)) && (await isAliveFor(row))) wrong.push(naturalKeyHash);
     else if (acknowledgedAt !== undefined) continue;
-    else if (isAlsoElsewhere(row) || (evidence === 'trashed' && (await renamedWithoutACopy(row)))) wrong.push(naturalKeyHash);
+    else if (isAlsoElsewhere(row) || (evidence === 'trashed' && (await onlyRenamed(row)))) wrong.push(naturalKeyHash);
   }
 
   for (const naturalKeyHash of wrong) await ledger.clearAbsent(tenantId, mappingId, domain, naturalKeyHash);
@@ -5517,6 +5526,17 @@ async function detectPathKeyedMoves(args: {
   let drift = 0;
 
   const placed = await ledger.placedItems(tenantId, mappingId, domain);
+  /**
+   * A MOVE THAT WAS SEEN LATE EXPLAINS THE ABSENCE BEFORE IT (0055 T5, 2026-12-31). A file that was
+   * renamed, and whose first try under its new name failed, is missed under the old one until the next
+   * works. The run of absences stayed on its row, so it was on *Deleted in the old account* as well as on
+   * *Moved*. What the source or its bin said of it stays, and so does an answer of its owner.
+   */
+  const absenceIsExplained = async (row: (typeof placed)[number]): Promise<void> => {
+    if (!row.absentPasses || row.deletionAcknowledgedAt !== undefined) return;
+    const now = await ledger.find(tenantId, mappingId, domain, row.naturalKeyHash);
+    if (now?.deletionReportedAt === undefined && now?.deletionTrashedAt === undefined) await ledger.clearAbsent(tenantId, mappingId, domain, row.naturalKeyHash);
+  };
   /** Our copies by key, for the names a Google document is listed under now. */
   const placedByKey = new Map(placed.map((p) => [p.naturalKeyHash, p]));
   for (const row of placed) {
@@ -5618,6 +5638,7 @@ async function detectPathKeyedMoves(args: {
     // again under this key, and if it comes BACK the branch above clears the
     // move and correlation applies again from scratch.
     if (row.movedToCollection !== undefined) {
+      await absenceIsExplained(row);
       if (row.moveAcknowledgedAt === undefined) {
         moves.push({
           domain,
@@ -5742,6 +5763,7 @@ async function detectPathKeyedMoves(args: {
         // that the bytes really are on the target under this key (ADR-0030).
         toNaturalKeyHash,
       );
+      await absenceIsExplained(row);
       moves.push({
         domain,
         naturalKeyHash: row.naturalKeyHash,

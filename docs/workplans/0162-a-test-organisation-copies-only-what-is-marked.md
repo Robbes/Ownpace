@@ -69,6 +69,7 @@ same day, in #2495 (`2f161233`).
   read as the bin. The handles of the listed files are now gathered for every file pass, and the
   bin passes over a row whose file is listed under another name that has no copy here yet: its old
   copy is the only one. Once the new name has its copy, the old one is offered as before.
+  Since 2026-12-31 it is told as moved then, and as deleted no more (0055 T5).
 - **What a source lists and cannot read** (`unreadableItems`, `ports.ts`) is recorded on *Failures*.
   Under a marker only an item whose name carries it is handed on (`markedUnreadable`,
   `marked-only.ts`), so nothing about another item of the account is written.
