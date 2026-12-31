@@ -178,6 +178,8 @@ export const NO_STRESS: ReadonlySet<string> = new Set([
   // Protocols, formats and registers a person meets by that name.
   'IMAP', 'JMAP', 'SMTP', 'DAV', 'DNS', 'DKIM', 'DMARC', 'SPF', 'TLS', 'SSL', 'URL', 'URI', 'API', 'REST', 'JSON', 'XML',
   'PDF', 'CSV', 'ZIP', 'PNG', 'JPEG', 'SVG', 'ODG', 'ICS', 'HTML', 'VAT', 'VIES', 'WCAG', 'IAM', 'CCG', 'INBOX', 'SMS',
+  // The box at home that whoever runs it themselves already calls by this name.
+  'NAS',
   // The server's verdict tokens, shown as they are (the glossary's prose boundary).
   'PASS', 'WARN', 'FAIL', 'SKIPPED', 'ERROR', 'WARNING',
 ]);
