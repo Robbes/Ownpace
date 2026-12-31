@@ -318,8 +318,9 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
     const free = itsOwn ?? holding.find((calendar) => named(calendar) && !isTaken(calendar.path, place));
     if (free !== undefined) return free.path;
 
-    if (home !== this.assumedHome()) {
-      const path = isTaken(at(slug), place) ? own : at(slug);
+    // Its own address last: one that its owner threw away can still stand at the first.
+    const addresses = home === this.assumedHome() ? [] : isTaken(at(slug), place) ? [own] : [at(slug), own];
+    for (const path of addresses) {
       const there = await this.createCalendar(path, folder);
       if (there.status === 201) return this.whereItWasMade(path, there, folder, slug, home, account.calendars, kind);
       if (!NOT_THIS_PLACE.has(there.status)) {
@@ -329,6 +330,8 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
           names,
         );
       }
+      // Unless this address is the trouble, another one would do no better.
+      if (there.status !== 405 && there.status !== 409) break;
     }
 
     const shared = holding.find(named);

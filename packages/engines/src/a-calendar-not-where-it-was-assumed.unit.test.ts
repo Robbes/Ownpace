@@ -256,6 +256,14 @@ describe('a server that keeps its calendars elsewhere (Cirrux)', () => {
     expect(await server(cirrux({}, both)).writer.ensureCalendar(second, first)).toBe(own);
   });
 
+  it('takes that address as well, where one that its owner threw away still stands at the first', async () => {
+    const own = newAt(slugOfItsOwn('family', FAMILY.path));
+    const made = { [`MKCALENDAR ${BASE}${own}`]: { status: 201 }, [`PROPFIND ${BASE}${own}`]: there(own) };
+    const { writer, calls } = server(cirrux({ [`MKCALENDAR ${BASE}${FAMILY_NEW}`]: { status: 405 }, ...made }));
+    expect(await writer.ensureCalendar(FAMILY)).toBe(own);
+    expect(asked('MKCALENDAR', calls)).toEqual([`${ASSUMED_HOME}family/`, `${BASE}${FAMILY_NEW}`, `${BASE}${own}`]);
+  });
+
   it('puts both in the one of that name, where the server makes no other', async () => {
     const info = vi.spyOn(log, 'info').mockImplementation(() => undefined);
     const second = { ...FAMILY, path: '/calendars/owner/family-2/' };
