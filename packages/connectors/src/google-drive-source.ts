@@ -36,9 +36,14 @@
  * sync loop already has rather than inventing a channel.
  *
  * WHAT THIS SLICE DOES NOT DO, deliberately, each recorded in the workplan:
- * incremental delta, deletion reporting, shared-drive scoping, rename-in-place
- * detection, and same-name siblings (which the ledger's unique index on the
- * natural key cannot represent at all).
+ * incremental delta, deletion reporting, shared-drive scoping and rename-in-place
+ * detection.
+ *
+ * NAMES THAT ARE NO PATH (0042 T11, 2026-12-31). Drive lets two files in one folder
+ * have the same name, two folders too, and a slash stand in a name. A path has room
+ * for none of these, and the path is the natural key. So files get a name of their
+ * own (`namesOfTheirOwn`), folders of one name are read as one (`folderIds`), and a
+ * slash in a folder's name is a dash (`inAPath`).
  */
 
 import {
@@ -238,6 +243,68 @@ function exportedNameUnder(file: DriveFile, policy: NativeFilePolicy): string {
   return file.name.toLowerCase().endsWith(ext) ? file.name : `${file.name}${ext}`;
 }
 
+/**
+ * A folder's name as a part of a path (0042 T11). A path is read back at its slashes, so
+ * the folder *Belasting 2024/2025* was looked for as two, never found, and nothing in it
+ * was copied. A dash is how such a year is written where a slash cannot stand.
+ */
+function inAPath(folderName: string): string {
+  return folderName.replaceAll('/', '-');
+}
+
+/** `scan.pdf`, `scan (2).pdf`: a number before the ending, as a computer gives a second file. */
+function numbered(name: string, n: number | undefined): string {
+  if (n === undefined) return name;
+  // An ending is of the last part of a name with a slash in it, and `.profile` is all name.
+  const dot = name.lastIndexOf('.');
+  const at = dot > name.lastIndexOf('/') + 1 ? dot : name.length;
+  return `${name.slice(0, at)} (${n})${name.slice(at)}`;
+}
+
+/**
+ * Which number each file of a folder gets behind its name, if any (0042 T11), by its Drive id.
+ *
+ * Two files of one name had one path, so the second was written over the first, and every
+ * pass after that wrote them over each other again, with nothing said. The oldest keeps the
+ * name now, and the next get 2, 3 and so on, but for a name that a file there has. By age,
+ * and by id where that is the same: Drive changes neither, and gives a folder's files in an
+ * order it does not promise. So a file has the same name on every pass while the others are
+ * there, and a younger one that comes changes none.
+ *
+ * `left` ARE NAMES WHOSE COPY IN THE NEW ACCOUNT IS NOT OURS. Versions before this often wrote
+ * two files of one name at the same moment. The later one found a copy that was not as it had
+ * been left, took it for changed by its owner, and nothing was written there again. Whose
+ * bytes are in such a copy cannot be told. So it stays as it is and counts for neither, and
+ * the oldest file gets a number too: 1, which no other one ever gets.
+ */
+function numbersOf(
+  files: ReadonlyArray<DriveFile>,
+  nameOf: (file: DriveFile) => string,
+  left: ReadonlySet<string>,
+): Map<string, number | undefined> {
+  const byAge = [...files].sort((a, b) => {
+    const [x, y] = [a.createdTime ?? '', b.createdTime ?? ''];
+    return x === y ? (a.id < b.id ? -1 : 1) : x < y ? -1 : 1;
+  });
+  const taken = new Set(byAge.map(nameOf));
+  const next = new Map<string, number>();
+  const numbers = new Map<string, number | undefined>();
+  for (const file of byAge) {
+    const name = nameOf(file);
+    const isFree = (n: number): boolean => !taken.has(numbered(name, n));
+    const number = (): number => {
+      let n = next.get(name) ?? 2;
+      while (!isFree(n)) n += 1;
+      next.set(name, n + 1);
+      return n;
+    };
+    const first = !next.has(name);
+    if (first) next.set(name, 2);
+    numbers.set(file.id, !first ? number() : left.has(name) ? ([1, 0].find(isFree) ?? number()) : undefined);
+  }
+  return numbers;
+}
+
 export function isNativeEditorFile(mimeType: string): boolean {
   return mimeType.startsWith(GOOGLE_NATIVE_PREFIX) && mimeType !== DRIVE_FOLDER_MIME;
 }
@@ -308,6 +375,8 @@ export class GoogleDriveSource implements FileSource {
   private lastListing?: { readonly path: string; readonly keys: ReadonlyArray<string> };
   /** The ACTUAL id behind a `rootFolderId` of `'root'` — see `actualRootId`. */
   private rootIdResolved?: string;
+  /** Which paths hold a copy that is not ours, as the last `listSince` was given it (`numbersOf`). */
+  private notOurs?: ListOptions['notOurs'];
 
   /**
    * Native files this policy will refuse, by Google editor kind, accumulated as
@@ -414,14 +483,14 @@ export class GoogleDriveSource implements FileSource {
    */
   async listFolders(): Promise<ReadonlyArray<FileFolder>> {
     const out: FileFolder[] = [{ path: '' }];
-    const walk = async (folderId: string, prefix: string): Promise<void> => {
-      for (const child of await this.listChildren(folderId, true)) {
-        const path = prefix ? `${prefix}/${child.name}` : child.name;
-        out.push({ path, name: child.name });
-        await walk(child.id, path);
+    const walk = async (folderIds: ReadonlyArray<string>, prefix: string): Promise<void> => {
+      for (const [name, ids] of await this.foldersIn(folderIds)) {
+        const path = this.childPath(prefix, name);
+        out.push({ path, name });
+        await walk(ids, path);
       }
     };
-    await walk(this.rootFolderId, '');
+    await walk([this.rootFolderId], '');
     return out;
   }
 
@@ -448,10 +517,11 @@ export class GoogleDriveSource implements FileSource {
     options?: ListOptions,
   ): Promise<{ items: ReadonlyArray<RawFileItem>; nextCursor: SyncCursor }> {
     const since = options?.since;
-    const folderId = await this.resolveFolderId(folder.path);
+    this.notOurs = options?.notOurs;
     const items: RawFileItem[] = [];
+    const { files, left } = await this.filesIn(folder.path, since);
 
-    for (const file of await this.listChildren(folderId, false, since)) {
+    for (const { file, n } of files) {
       // TALLIED HERE BECAUSE THE WALK IS ALREADY HAPPENING (0042 T7). The
       // preflight lists every folder to count items; asking `refusalFor` about
       // each file as it goes costs a map lookup and no request at all, where a
@@ -503,9 +573,10 @@ export class GoogleDriveSource implements FileSource {
       }
       // The SAME name for the path and the item, so the natural key and what
       // the owner sees on the target cannot disagree about the suffix.
-      const path = this.childPath(folder.path, this.exportedName(file));
+      const name = numbered(this.exportedName(file), n);
+      const path = this.childPath(folder.path, name);
       items.push({
-        item: this.toFileItem(file, path, this.formerPathsOf(file, folder.path, path)),
+        item: this.toFileItem(file, path, name, this.formerPathsOf(file, n, folder.path, path)),
       });
     }
 
@@ -515,7 +586,7 @@ export class GoogleDriveSource implements FileSource {
     // would make every older file read as gone. Cleared rather than left, so
     // an earlier listing's memo cannot answer in its place either.
     this.lastListing =
-      since === undefined ? { path: folder.path, keys: items.map((i) => i.item.path) } : undefined;
+      since === undefined ? { path: folder.path, keys: [...items.map((i) => i.item.path), ...left] } : undefined;
 
     return {
       items,
@@ -552,10 +623,8 @@ export class GoogleDriveSource implements FileSource {
     this.lastListing = undefined;
     if (memo && memo.path === folder.path) return memo.keys;
 
-    const folderId = await this.resolveFolderId(folder.path);
-    return (await this.listChildren(folderId, false)).map((f) =>
-      this.childPath(folder.path, f.name),
-    );
+    const { files, left } = await this.filesIn(folder.path);
+    return [...files.map(({ file, n }) => this.childPath(folder.path, numbered(this.exportedName(file), n))), ...left];
   }
 
   /**
@@ -926,7 +995,7 @@ export class GoogleDriveSource implements FileSource {
           return { why: 'unnameable' };
         }
       }
-      segments.push(meta.name);
+      segments.push(inAPath(meta.name));
       current = meta.parent;
     }
     return { why: 'unnameable' };
@@ -1108,17 +1177,67 @@ export class GoogleDriveSource implements FileSource {
     return found;
   }
 
-  /** Walk the derived path back to the id it names. */
-  private async resolveFolderId(path: string): Promise<string> {
-    if (!path) return this.rootFolderId;
-    let current = this.rootFolderId;
+  /**
+   * The folders in a folder, by the name each has in a path. More than one id where Drive
+   * holds several of that name: they are one folder in a path, so they are read as one
+   * (0042 T11). Until 2026-12-31 the first of them was read twice, and the others never.
+   */
+  private async foldersIn(folderIds: ReadonlyArray<string>): Promise<Map<string, string[]>> {
+    const byName = new Map<string, string[]>();
+    for (const id of folderIds) {
+      for (const child of await this.listChildren(id, true)) {
+        const name = inAPath(child.name);
+        byName.set(name, [...(byName.get(name) ?? []), child.id]);
+      }
+    }
+    return byName;
+  }
+
+  /**
+   * The files in a folder, each with the number its name gets (`numbersOf`), and in `left`
+   * the paths of the copies that count for none of them. Those are keys all the same: the
+   * files they were made from are there, so nothing says that one was deleted.
+   *
+   * WITH A WINDOW only the files of late are listed, and the numbers still go by all of
+   * them, or one file would have two names: its own in a pass over the window, and a
+   * number behind it in the next. So a folder that has any is listed whole beside it.
+   */
+  private async filesIn(
+    folderPath: string,
+    since?: Date,
+  ): Promise<{ readonly files: ReadonlyArray<{ readonly file: DriveFile; readonly n: number | undefined }>; readonly left: ReadonlyArray<string> }> {
+    const folderIds = await this.resolveFolderIds(folderPath);
+    const read = async (from?: Date): Promise<DriveFile[]> => {
+      // By id, since a file can lie in two folders that are read as one.
+      const files = new Map<string, DriveFile>();
+      for (const id of folderIds) for (const file of await this.listChildren(id, false, from)) files.set(file.id, file);
+      return [...files.values()];
+    };
+    const nameOf = (file: DriveFile): string => this.exportedName(file);
+    const listed = await read(since);
+    const all = since === undefined || listed.length === 0 ? listed : await read();
+    const once = new Set<string>();
+    const left = new Set<string>();
+    for (const name of new Set(all.map(nameOf).filter((one) => once.size === once.add(one).size))) {
+      if (await this.notOurs?.(this.childPath(folderPath, name))) left.add(name);
+    }
+    const numbers = numbersOf(all, nameOf, left);
+    return {
+      files: listed.map((file) => ({ file, n: numbers.get(file.id) })),
+      left: [...left].map((name) => this.childPath(folderPath, name)),
+    };
+  }
+
+  /** Walk the derived path back to the folder it names, or to each of that name. */
+  private async resolveFolderIds(path: string): Promise<ReadonlyArray<string>> {
+    let current: ReadonlyArray<string> = [this.rootFolderId];
+    if (!path) return current;
     for (const segment of path.split('/')) {
-      const children = await this.listChildren(current, true);
-      const match = children.find((c) => c.name === segment);
-      if (!match) {
+      const found = (await this.foldersIn(current)).get(segment);
+      if (!found) {
         throw new Error(`No folder "${segment}" under "${path}" in this Drive.`);
       }
-      current = match.id;
+      current = found;
     }
     return current;
   }
@@ -1167,22 +1286,22 @@ export class GoogleDriveSource implements FileSource {
    * name, so the two cannot disagree about a suffix. Empty for a file whose name
    * is its own.
    */
-  private formerPathsOf(file: DriveFile, folderPath: string, current: string): string[] {
+  private formerPathsOf(file: DriveFile, n: number | undefined, folderPath: string, current: string): string[] {
     if (typeof file.mimeType !== 'string' || !isNativeEditorFile(file.mimeType)) return [];
     const inForce = this.policyFor(file.mimeType);
     const paths = new Set<string>();
     for (const policy of EVERY_POLICY) {
       if (policy === inForce) continue;
-      const path = this.childPath(folderPath, exportedNameUnder(file, policy));
+      const path = this.childPath(folderPath, numbered(exportedNameUnder(file, policy), n));
       if (path !== current) paths.add(path);
     }
     return [...paths];
   }
 
-  private toFileItem(file: DriveFile, path: string, formerPaths: ReadonlyArray<string> = []): FileItem {
+  private toFileItem(file: DriveFile, path: string, name: string, formerPaths: ReadonlyArray<string>): FileItem {
     return {
       path,
-      name: this.exportedName(file),
+      name,
       ...(formerPaths.length > 0 ? { formerPaths } : {}),
       isDirectory: false,
       size: Number.parseInt(file.size ?? '0', 10) || 0,

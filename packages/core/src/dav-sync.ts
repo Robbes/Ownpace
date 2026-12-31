@@ -612,7 +612,11 @@ export async function runFileSync(deps: FileSyncDeps): Promise<DomainSyncResult>
     oneAtATime: (items) => slow.slowTogether(items, (item) => fileNaturalKeyHash(item.item.path)),
     listFolders: () => source.listFolders(),
     listSince: (folder, cursor, options) =>
-      options ? source.listSince(folder, cursor, options) : source.listSince(folder, cursor),
+      source.listSince(folder, cursor, {
+        ...options,
+        notOurs: async (path) =>
+          (await ledger.find(tenantId, mappingId, 'file', fileNaturalKeyHash(path)))?.status === 'adopted',
+      }),
     ...(deps.window
       ? { window: { ...deps.window, holds: (raw: RawFileItem) => fileInWindow(raw.item, deps.window!.since) } }
       : {}),

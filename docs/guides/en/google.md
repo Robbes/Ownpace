@@ -181,6 +181,8 @@ An address ending in `@gmail.com` or `@googlemail.com` belongs to Google, so it 
 
 **Events that are already over keep the old address**, as a record of what happened, and so do tasks that were already completed or cancelled; the rest get the new one. An event is over when it, or for a repeating event its last occurrence, ended before the migration started, and a task when it was done by then. A task you finish later keeps the new address.
 
+**Names that Drive allows and a folder elsewhere does not.** Two files in one Drive folder may have the same name. Both come along: the oldest keeps the name, and the next gets a number (`scan.pdf`, `scan (2).pdf`). Two folders of one name in one place become one folder, with the files of both. And a slash in a folder's name becomes a dash. *Tax 2024/2025* arrives as *Tax 2024-2025*.
+
 ### What a Drive migration does not do yet {#drive-not-yet}
 
 Stated here rather than discovered:
@@ -188,7 +190,6 @@ Stated here rather than discovered:
 - **No incremental delta.** Every pass lists every folder. The second pass still copies nothing that is already there — it costs a listing, not a re-copy.
 - **Deletions are never taken from Drive's removed signal.** Google sets it for losing access and for sharing changes, which are not deletions. What a pass DOES read is the owner's **bin**: a file found trashed is a deletion the owner performed, reported at once with positive evidence, and the Deletions queue may offer removing the copy in the new account on it. An emptied bin falls back to absence-counting.
 - **A moved or renamed file leaves the old copy in the new account.** It is detected and reported; making the new account follow it is an action you approve per file, from the Moves queue. A Google Doc, Sheet, Slides deck or Drawing is recognised by its Drive id, so renaming one is reported as a move, never as a deletion, whatever format it is exported in.
-- **Two files with the same name in the same folder cannot both be copied.** A file is known by its path, so two with the same path are a hard stop, not a setting.
 
 ### Google Photos, and the device backups {#photos}
 

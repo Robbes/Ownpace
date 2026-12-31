@@ -216,8 +216,6 @@ export const COPY = {
         'Google Sites, Forms': 'Google Sites and Forms',
         'Single files shared with you in Drive':
           'single files somebody shares with you in Google Drive (put a copy in your own Drive first)',
-        'Two files with the same name in one folder':
-          'one of two files with the same name in one folder (rename one of them first)',
         'Team folders in a business Dropbox':
           'team folders in a business Dropbox (put a copy of what you need in your own folder first)',
         'SharePoint and Teams files': 'files in SharePoint sites and Teams, by a detour (copy them into OneDrive first)',
@@ -591,8 +589,6 @@ export const COPY = {
         'Google Sites, Forms': 'Google Sites en Formulieren',
         'Single files shared with you in Drive':
           'losse bestanden die iemand in Google Drive met u deelt (zet eerst een kopie in uw eigen Drive)',
-        'Two files with the same name in one folder':
-          'één van twee bestanden met dezelfde naam in één map (geef er eerst een een andere naam)',
         'Team folders in a business Dropbox':
           'teammappen in een zakelijke Dropbox (zet eerst een kopie van wat u nodig hebt in uw eigen map)',
         'SharePoint and Teams files': 'bestanden in SharePoint-sites en Teams, via omleiding (kopieer ze eerst naar OneDrive)',
