@@ -34,6 +34,7 @@ import { createPgDb } from '../../ledger/src/db.ts';
 import { PgLedger } from '../../ledger/src/ledger.ts';
 import { createLedgerVerificationReader } from '../../ledger/src/verification-queries.ts';
 import { seedMigration } from '../../testing/src/seeded-migration.ts';
+import { confirmedList } from '../../testing/src/the-confirmed-list.ts';
 import { davEndpointFromCreds } from './dav-endpoint.ts';
 import { buildCalendarSource, buildContactSource, buildTaskSource } from './dav-factories.ts';
 
@@ -337,8 +338,9 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       for (const done of Object.values(next)) expect(done).toMatchObject({ created: 0, updated: 0, failed: 0, moves: [], deletions: [] });
     }, 240_000);
 
-    it('are all found again by the check', async () => {
-      const result = await runVerification(
+    /** What the check says of every calendar, list of tasks and address book. */
+    const check = () =>
+      runVerification(
         createRealVerificationDeps({
           tenantId: TENANT,
           mappingId: MAPPING,
@@ -358,8 +360,22 @@ if (!NEXTCLOUD_WEBDAV_URL) {
           targetReindexers: ends(),
         }),
       );
+    /** And the confirmed list, which was asked of no real server until 2026-12-31 (0117 T2). */
+    const list = () => {
+      const { calendar, tasks: task, contacts: contact } = ends();
+      return confirmedList({ pool: db.$pool, tenantId: TENANT, mappingId: MAPPING, targets: { calendar, task, contact } });
+    };
+    const all = (said: Record<string, number> | undefined) => Object.values(said ?? {}).reduce((one, other) => one + other, 0);
+
+    it('are all found again, by the check and by the confirmed list', async () => {
+      const result = await check();
       for (const [part, items] of [[result.calendar, EVENTS], [result.tasks, TASKS], [result.contacts, PEOPLE]] as const) {
         expect(part).toMatchObject({ status: 'PASS', sourceCount: items.length, targetCount: items.length, missingOnTarget: 0, extraOnTarget: 0 });
+      }
+      const said = await list();
+      for (const [part, items] of [[said.calendar, EVENTS], [said.task, TASKS], [said.contact, PEOPLE]] as const) {
+        expect(all(part)).toBe(items.length);
+        expect([part?.missing, part?.differs, part?.unchecked]).toEqual([undefined, undefined, undefined]);
       }
     }, 180_000);
 
@@ -542,5 +558,17 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       expect(after.filter((one) => one.endsWith('Borrel')), after.join(' | ')).toHaveLength(2);
       expect((await pass()).calendar).toMatchObject({ created: 0, updated: 0, failed: 0 });
     }, 240_000);
+
+    it('and after all of that the confirmed list misses what the check misses, and nothing else (0117 T2)', async () => {
+      // Two calendars, two lists and two address books with the same item, and what the tests threw away there.
+      const { calendar, tasks, contacts } = await check();
+      const said = await list();
+      expect({ calendar: said.calendar?.missing ?? 0, tasks: said.task?.missing ?? 0, contacts: said.contact?.missing ?? 0 }).toEqual({
+        calendar: calendar?.missingOnTarget,
+        tasks: tasks?.missingOnTarget,
+        contacts: contacts?.missingOnTarget,
+      });
+      expect([said.calendar?.unchecked, said.task?.unchecked, said.contact?.unchecked]).toEqual([undefined, undefined, undefined]);
+    }, 180_000);
   });
 }

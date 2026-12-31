@@ -32,6 +32,7 @@ import { createLedgerVerificationReader } from '../../ledger/src/verification-qu
 import { startDovecotWithDots, type DovecotWithDots } from '../../testing/src/dovecot-with-dots.ts';
 import { purgeAllMailboxes, withImapTestClient, type ImapTestClientConfig } from '../../testing/src/imap-test-client.ts';
 import { seedMigration } from '../../testing/src/seeded-migration.ts';
+import { confirmedList } from '../../testing/src/the-confirmed-list.ts';
 import { runShadowPass } from './reconcile.ts';
 import { createRealVerificationDeps } from './verification-implementations.ts';
 import { runVerification } from './verification.ts';
@@ -338,6 +339,10 @@ if (!IMAP_HOST || !JMAP_URL) {
       });
       const rewritten = LETTERS.filter(({ bytes }) => !kept(bytes).equals(bytes)).length;
       expect(mail!.checksumMatches).toBeGreaterThanOrEqual(LETTERS.length - rewritten);
+      // And so says the confirmed list: each is there, and none is called different (0117 T2).
+      const { verified = 0, present = 0, ...rest } = (await using((email) => confirmedList({ pool: db.$pool, tenantId: TENANT, mappingId: MAPPING, targets: { email } }))).email ?? {};
+      expect([verified + present, rest]).toEqual([LETTERS.length, {}]);
+      expect(verified).toBeGreaterThanOrEqual(LETTERS.length - rewritten);
     }, 240_000);
   });
 }

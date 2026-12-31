@@ -45,6 +45,7 @@ import {
   type SeedMessage,
 } from '../../testing/src/imap-test-client.ts';
 import { seedMigration } from '../../testing/src/seeded-migration.ts';
+import { confirmedList } from '../../testing/src/the-confirmed-list.ts';
 import { applyDeletion } from './apply-deletion.ts';
 import { runShadowPass } from './reconcile.ts';
 
@@ -197,6 +198,8 @@ if (!IMAP_HOST || !JMAP_URL) {
       expect(await held(NEW, 'INBOX')).toEqual(['copy-binned', 'thrown-away', 'to-myself']);
       expect(await held(NEW, sentThere)).toEqual(['to-myself']);
       expect(await ledger.find(TENANT, MAPPING, 'email', inSent())).toMatchObject({ collection: sent, placeOf: key(TO_MYSELF) });
+      // Both copies of the one in two folders are there, says the confirmed list too (0117 T2).
+      expect(await withTarget((email) => confirmedList({ pool: db.$pool, tenantId: TENANT, mappingId: MAPPING, targets: { email } }))).toEqual({ email: { verified: 4 } });
 
       expect(await pass()).toMatchObject({ created: 0, moved: 0 });
       // Nor one that knows nothing of the passes before it: the account says what it holds.
