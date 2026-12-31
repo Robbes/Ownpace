@@ -11,6 +11,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   *the source*, where the app says *your new account*, *your new provider* and *your old account*. In Dutch
   *uw nieuwe thuis* is *uw nieuwe account* or *uw nieuwe aanbieder*, an account is *verbonden*, and mail and
   files are *gekopieerd*. The legal texts are as they were.
+- **An invoice address with an invisible character in it is refused with a clear message** (0111). A copied address
+  can bring along a character that nobody sees. For one of them the app answered with a fault of ours, and the
+  others were stored, with no mailbox behind them. Now it says that it must be an e-mail address.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 
