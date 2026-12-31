@@ -2,7 +2,19 @@
 
 > **In one line:** Whether this repository needs more static analysis (SAST) and a test of the running app (DAST): each class of fault against what catches it today, the tools weighed, and four guards, CodeQL and Schemathesis advised, each with its first step, its proof and what blocks.
 
-## Status — 2026-12-29 (update this block at the end of every session)
+## Status — 2026-12-31 (update this block at the end of every session)
+
+**2026-12-31: a zero byte in the path, and a year that is none (A1).** The scan of #2701, which
+touches no route, was red: one operation of 225 answered 500. Its report names none, on purpose. So
+every operation was asked with input made up from the description, on a private stack set up as the
+scan's is. Three answered 500, for two reasons. A1 made a text with a NUL the caller's `400` in a body
+and in a query, and passed the path over. Two doors ask the database about a text from their path: the
+setup checklist (its provider) and the operator's *opened* mark (whose account it was). And the
+operator's log took a time in the year 0, which Postgres does not have. **Built:** `readingTheBody`
+reads the path too, as it came and before any route decodes it, so it holds for every door, and
+`parseLogFilters` refuses that year. **Held by** `a-text-with-a-nul-byte.unit.test.ts` and
+`a-log-the-operator-can-read.unit.test.ts`. The same search afterwards, 171,000 requests on three
+databases, had no 500 left.
 
 **2026-12-29, at night: a text that is cut keeps whole characters (beside A1).** A1 made a text with
 a NUL the caller's `400`. Half a character is the same kind of text: JSON carries half an emoji as

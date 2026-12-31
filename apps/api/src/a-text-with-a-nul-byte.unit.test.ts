@@ -14,14 +14,16 @@
  * every body parser of the API is mounted through, the problem report's
  * included. After a parser has read a body, a string in it, or a key, that
  * holds a NUL is the caller's 400, in the API's `Error` shape, before any
- * handler; a query string with one is answered the same. So this holds,
+ * handler; a query string with one is answered the same, and so is a path
+ * (2026-12-31: a scan of a pull request found that a path was passed over, and
+ * two doors asked the database about its text). So this holds,
  * through the real app with no database (a handler that ran would answer
  * 500 here, which is what these answered before):
  *
  *  1. A JSON body with a NUL in a string, at any depth, in an array, or in a
  *     key, is 400 `{ error, message }`, on a signed-in door and a public one.
- *  2. A form body and a query string with one are 400 the same way.
- *  3. A body and a query without one reach their handler as before.
+ *  2. A form body, a query string and a path with one are 400 the same way.
+ *  3. A body, a query and a path without one reach their handler as before.
  *  4. Nothing of the text is echoed in the answer.
  *  5. A JSON body nested past `MAX_NESTING` is the caller's 400 as a body this
  *     service cannot read, with a NUL at the bottom or without one (0006 §AD:
@@ -91,6 +93,11 @@ describe('a text with a NUL byte is the caller’s 400 (1, 2, 4)', () => {
   it('in a query string', async () => {
     refused(await request(app).get(`/api/migrations?filter=${SECRET}%00`));
   });
+
+  it('in a path, where a route asks the database about its text', async () => {
+    refused(await request(app).get(`/api/setup/source/${SECRET}%00`));
+    refused(await request(app).post(`/api/support/people/0e260000-e29b-41d4-a716-446655440001/%00${SECRET}/opened`).send({}));
+  });
 });
 
 describe('a text without one goes on as before (3)', () => {
@@ -99,6 +106,9 @@ describe('a text without one goes on as before (3)', () => {
     expect(body.body?.message).not.toBe(A_TEXT_WITH_A_NUL);
     const query = await request(app).get('/api/migrations?filter=ordinary');
     expect(query.body?.message).not.toBe(A_TEXT_WITH_A_NUL);
+    // `%2500` is the text `%00`, three ordinary characters.
+    const path = await request(app).get('/api/setup/source/ordinary%2500');
+    expect(path.body?.message).not.toBe(A_TEXT_WITH_A_NUL);
   });
 });
 

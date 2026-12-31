@@ -71,13 +71,29 @@ describe('JmapTargetWriter.findByNaturalKey — lookup failure', () => {
     await expect(writer.findByNaturalKey('mbox-1', '<msg-1@test>')).resolves.toBeUndefined();
   });
 
-  it('returns the id for a successful query that matches', async () => {
-    vi.spyOn(
-      writer as unknown as { apiRequest: () => Promise<unknown> },
-      'apiRequest',
-    ).mockResolvedValue({ ids: ['email-42'] });
+  /** A server that finds one letter, and says of it what is given here. */
+  const finds = (said: unknown) =>
+    vi
+      .spyOn(writer as unknown as { apiRequest: (method: string) => Promise<unknown> }, 'apiRequest')
+      .mockImplementation(async (method) => (method === 'Email/query' ? { ids: ['email-42'] } : said));
 
+  it('returns the id for a successful query that matches', async () => {
+    finds({ list: [{ id: 'email-42', headers: [{ name: 'Message-ID', value: ' <msg-1@test>' }] }] });
     await expect(writer.findByNaturalKey('mbox-1', '<msg-1@test>')).resolves.toBe('email-42');
+  });
+
+  it.each([
+    ['gives no headers for it', { list: [{ id: 'email-42' }] }],
+    ['gives its other headers', { list: [{ id: 'email-42', headers: [{ name: 'Subject', value: ' a' }] }] }],
+    ['gives no list', {}],
+  ])('does not take a letter for absent that the server finds, when it %s (2026-12-31)', async (_what, said) => {
+    finds(said);
+    await expect(writer.findByNaturalKey('mbox-1', '<msg-1@test>')).rejects.toThrow(/refusing to treat this as "not present"/);
+  });
+
+  it('takes one for absent that was found and is gone when it is read', async () => {
+    finds({ list: [], notFound: ['email-42'] });
+    await expect(writer.findByNaturalKey('mbox-1', '<msg-1@test>')).resolves.toBeUndefined();
   });
 
   it('does NOT append when the pre-write lookup fails (the actual duplicate bug)', async () => {

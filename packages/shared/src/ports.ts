@@ -853,8 +853,20 @@ export type DestinationCapacity =
 
 /** A target mailbox store the engine writes to. NEVER deletes or overwrites (non-destructive). */
 export interface TargetWriter {
-  /** Ensure a mailbox exists for the given folder/role; return its target id. */
-  ensureMailbox(folder: MailFolder): Promise<string>;
+  /**
+   * Ensure a mailbox exists for the given folder/role; return its target id.
+   *
+   * `home` is the mailbox that this migration's earlier copies of the folder are in, by
+   * the id this method answered then (`Ledger.collectionHomes`). Where it is still there
+   * it is the one, whatever else the folder would lead to by now.
+   */
+  ensureMailbox(folder: MailFolder, home?: string): Promise<string>;
+  /**
+   * Set by a writer whose ids hold inside one mailbox only (an IMAP UID). The
+   * mailbox is then written down with each copy (`LedgerRecord.targetCollection`),
+   * and a removal opens that one.
+   */
+  readonly idsWithinMailbox?: true;
   /**
    * Idempotently write a message into the target mailbox: **create-if-absent keyed on the
    * natural key**. The implementation SHOULD verify existence on the target itself (JMAP
@@ -1063,6 +1075,10 @@ export interface TargetRemover {
    * empty — guessing on the one destructive operation in the product means
    * removing a message nobody asked about.
    *
+   * `writtenIn` is the collection the copy was put in, as the TARGET named it
+   * (`LedgerRecord.targetCollection`), and goes before `collection`: that one is
+   * the old account's name for it, which a writer has to turn into its own.
+   *
    * `goneCounts` says that a copy which is no longer there counts as removed,
    * and is to be answered as this writer would have removed it (2026-12-24).
    * The caller's to know: an earlier try of the same removal was sent and never
@@ -1077,6 +1093,7 @@ export interface TargetRemover {
     options?: {
       readonly expectedTargetVersion?: string;
       readonly collection?: string;
+      readonly writtenIn?: string;
       readonly goneCounts?: boolean;
     },
   ): Promise<RemovalResult>;
@@ -1292,6 +1309,13 @@ export interface LedgerRecord {
   readonly addressLeft?: boolean;
   readonly contentHash: string;
   readonly targetId: string;
+  /**
+   * The collection the copy was put in, as the TARGET names it, for a writer whose
+   * ids hold inside one alone (`TargetWriter.idsWithinMailbox`): the path of an IMAP
+   * mailbox (0092 T7). Kept beside the id, in `item.target_ref`. Absent on a row that
+   * was written before 2026-12-31, whose copy is where `collection` says.
+   */
+  readonly targetCollection?: string;
   /** ISO 8601 timestamp the row was first recorded. */
   readonly createdAt: string;
   /** Size in bytes of the item (optional for backward compatibility). */
@@ -2142,6 +2166,18 @@ export interface Ledger {
     naturalKeyHash: string,
     action: MoveAction,
   ): Promise<boolean>;
+  /**
+   * Where the copies of each source collection were put, by its path at the source: the
+   * target collection written down with most of them (`LedgerRecord.targetCollection`,
+   * 0092 T10). None for a collection whose rows say nothing of it, as those from before
+   * 2026-12-31 do not. So new mail joins the mail that is there, also when its folder
+   * would lead somewhere else by now: a mail program made one by the old account's name.
+   */
+  collectionHomes?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+  ): Promise<ReadonlyMap<string, string>>;
   /**
    * The row a source href belongs to, or undefined.
    *
