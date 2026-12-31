@@ -4,8 +4,12 @@
  * A MAIL ALIVE IN ANOTHER FOLDER IS NEVER OFFERED AS DELETED (2026-12-23).
  *
  * One mail can be in two folders at once: sent to yourself, it is in *Sent* and
- * in *Inbox*. It is copied once, and the second folder is written on its row as
- * a move. Put the *Inbox* one in the bin, and the bin alone was believed: the
+ * in *Inbox*. Until 2026-12-31 it was copied once, and the second folder was
+ * written on its row as a move. Since then each folder gets a copy, with a row
+ * of its own (`a-mail-in-two-folders`), and what is held here is for the rows
+ * from before (`asAnEarlierVersion`), and for a mail that did move.
+ *
+ * Put the *Inbox* one in the bin, and the bin alone was believed: the
  * mail was offered on *Deleted on the old system*, and *Delete all of these
  * here too* removed the only copy, which no later pass makes again. A removal
  * the source reports has refused such a row since workplan 0164 T2; the bin did
@@ -99,6 +103,13 @@ function migration(source: SourceConnector) {
   };
 }
 
+/** The next passes as a version before 2026-12-31 ran them: one row for an item, wherever it lies. Undone by what it gives back. */
+function asAnEarlierVersion(ledger: MemoryLedger): () => void {
+  const placesOf = ledger.placesOf.bind(ledger);
+  Object.assign(ledger, { placesOf: undefined });
+  return () => void Object.assign(ledger, { placesOf });
+}
+
 const text = (id: string) => `Message-ID: ${id}\r\nSubject: x\r\n\r\nbody`;
 
 /** An IMAP mailbox: *Inbox*, *Sent* and the bin, with M in the folders named. */
@@ -161,14 +172,16 @@ class DeltaMailbox implements SourceConnector {
   }
 }
 
-describe('a mail in Inbox and in Sent, whose Inbox one is put in the bin', () => {
+describe('a mail in Inbox and in Sent, copied once, whose Inbox one is put in the bin', () => {
   it('is not offered as deleted, and a full rescan has nothing to put back', async () => {
     const source = new DeltaMailbox('INBOX', 'Sent', 'Trash');
     source.put('INBOX', M);
     source.put('Sent', M);
     const m = migration(source);
+    const since = asAnEarlierVersion(m.ledger);
     expect((await m.pass()).created, 'copied once').toBe(1);
     expect((await m.row())?.movedToCollection, 'and its second folder is on the row').toBe('Sent');
+    since();
 
     source.move(M, 'INBOX', 'Trash');
     const second = await m.pass();
@@ -187,7 +200,9 @@ describe('a mail in Inbox and in Sent, whose Inbox one is put in the bin', () =>
     source.put('INBOX', M);
     source.put('Sent', M);
     const m = migration(source);
+    const since = asAnEarlierVersion(m.ledger);
     await m.pass();
+    since();
 
     // Read in *Inbox*: that folder lists it again, *Sent* lists nothing.
     source.touch(M, 'INBOX');
@@ -235,7 +250,9 @@ describe('the safe directions, where nothing is claimed', () => {
     source.put('INBOX', M);
     source.put('Sent', M);
     const m = migration(source);
+    const since = asAnEarlierVersion(m.ledger);
     await m.pass();
+    since();
     source.move(M, 'INBOX', 'Trash');
     source.move(M, 'Sent', 'Trash');
     expect((await m.pass()).deletions).toBeUndefined();
@@ -261,9 +278,11 @@ async function withAnOldClaim(how: 'trashed' | 'reported' = 'trashed') {
   source.put('INBOX', M);
   source.put('Sent', M);
   const m = migration(source);
+  const since = asAnEarlierVersion(m.ledger);
   await m.pass();
   source.move(M, 'INBOX', 'Trash');
   await m.pass();
+  since();
   if (how === 'trashed') await m.ledger.recordTrashedDeletion(TENANT, MAPPING, 'email', KEY);
   else await m.ledger.recordReportedDeletion(TENANT, MAPPING, 'email', KEY);
   return m;

@@ -112,6 +112,7 @@ import {
   namesOf,
 } from '@openmig/shared';
 import type { DiscoveryDomain } from '@openmig/shared';
+import { copyIsAnothersToo } from './further-places.ts';
 
 /**
  * Share of a domain's migrated items that may be pending deletion before every
@@ -403,7 +404,7 @@ export async function evaluateApplyDeletion(
           : 'Nothing says this item was deleted on the source.',
     };
   }
-  const elsewhere = elsewhereCheck(row);
+  const elsewhere = await elsewhereCheck(ledger, row);
   if (elsewhere) return elsewhere;
 
   // GATE 4: it is ours to remove.
@@ -533,7 +534,7 @@ export async function applyDeletion(
           : 'Nothing says this item was deleted on the source.',
     };
   }
-  const elsewhere = elsewhereCheck(row);
+  const elsewhere = await elsewhereCheck(ledger, row);
   if (elsewhere) return elsewhere;
 
   // GATE 4: it is ours to remove.
@@ -951,10 +952,14 @@ function keptCheck(row: {
  * `not_confirmed`, the code for evidence that is not there: that is what it
  * is, and a run over many stops at it, because its list is no longer true.
  */
-function elsewhereCheck(
-  row: Pick<LedgerRecord, 'movedToCollection' | 'movedToNaturalKeyHash'>,
-): Extract<ApplyDeletionOutcome, { ok: false }> | undefined {
-  if (!isAlsoElsewhere(row)) return undefined;
+async function elsewhereCheck(
+  ledger: ApplyDeletionDeps['ledger'],
+  row: LedgerRecord,
+): Promise<Extract<ApplyDeletionOutcome, { ok: false }> | undefined> {
+  // Nor one whose copy is the copy of another folder's mail as well (0092 T13): with a copy
+  // in each of its folders a mail is no longer one row, but on a server that keeps a message
+  // once the two can be one message still.
+  if (!isAlsoElsewhere(row) && !(await copyIsAnothersToo(ledger, row))) return undefined;
   return {
     ok: false,
     code: 'not_confirmed',

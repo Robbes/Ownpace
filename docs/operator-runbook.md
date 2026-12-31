@@ -3484,10 +3484,13 @@ Two limits worth knowing. For **files** the item is keyed by its path, so the
 pass that first sees the move has already copied the file to its new path — the
 target then holds both, and the old one is what `from` points at (and what
 **apply** removes, once you decide that). For **mail**, a
-message that genuinely lives in two folders looks exactly like one that moved;
-the pass cannot tell them apart, which is why it reports rather than acts. While
-the entry stands, open or kept, the message is not offered on *Deleted on the old
-system*, whatever happens to one of the two: the copy here is the only one of both.
+message that lies in two folders, as one you sent to yourself does, has a copy in
+each, and is no entry here. Up to and including alpha.57 it was copied once, and
+the second folder was listed here as a move nobody had made. Over IMAP the next
+passes make that second copy and take the entry back. At Microsoft it stands until
+you answer it, or have everything copied again. While it stands, open or kept, the
+message is not offered on *Deleted on the old system*, whatever happens to one of
+the two: the copy here is the only one of both.
 
 ## Finishing a migration — cutover and cleanup
 

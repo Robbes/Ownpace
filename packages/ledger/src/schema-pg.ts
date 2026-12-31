@@ -614,6 +614,12 @@ export const item = pgTable(
     // The row that took over from a `superseded` one, and when (migration
     // 0056). NULL on every other row.
     supersededByNaturalKeyHash: text('superseded_by_natural_key_hash'),
+    /**
+     * For a mail that lies in more than one folder of the old account: the key
+     * of the row of its first folder. This row is its copy in a further one
+     * (migration 0082, workplan 0092 T13). NULL for every other row.
+     */
+    placeOf: text('place_of'),
     supersededAt: timestamp('superseded_at', { withTimezone: true }),
     // What the TARGET said when a confirmation pass last re-read this item
     // (workplan 0117 T2, migration 0045). NULL = never asked.
@@ -743,6 +749,8 @@ export const item = pgTable(
     index('ix_item_absent').on(t.tenantId, t.mappingId, t.domain),
     // Partial in the migration (WHERE source_ref_href IS NOT NULL). See 0025.
     index('ix_item_source_ref').on(t.tenantId, t.mappingId, t.domain, t.sourceRefHref),
+    // Partial in the migration (WHERE place_of IS NOT NULL). See 0082.
+    index('ix_item_place_of').on(t.tenantId, t.mappingId, t.domain, t.placeOf),
   ],
 );
 

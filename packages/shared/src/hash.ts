@@ -31,6 +31,16 @@ export function naturalKeyForItem(item: MailItem): string {
 }
 
 /**
+ * The key of an item's copy in a FURTHER folder (0092 T13, 2026-12-31): made of the item's
+ * own key and the folder's path, as the source writes it. A message in *Inbox* and in
+ * *Sent* has one Message-ID, and the first folder's row has that key. The second folder's
+ * row is found by this one.
+ */
+export function placeKeyHash(itemKeyHash: string, collection: string): string {
+  return sha256Hex(`place:${itemKeyHash}:${collection}`);
+}
+
+/**
  * Calendar natural key hash from UID.
  * Calendar UIDs are case-insensitive per RFC 5545, so we normalize to lowercase.
  */

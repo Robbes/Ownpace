@@ -260,6 +260,29 @@ export class PgLedger implements Ledger {
     return result.length === 0 ? undefined : this.mapRowToRecord(result[0]!);
   }
 
+  /** The rows of an item's further folders (`Ledger.placesOf`), in the order of their keys. */
+  async placesOf(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    naturalKeyHashes: ReadonlyArray<string>,
+  ): Promise<ReadonlyArray<LedgerRecord>> {
+    if (naturalKeyHashes.length === 0) return [];
+    const rows = await this.db
+      .select()
+      .from(schemaPg.item)
+      .where(
+        and(
+          eq(schemaPg.item.tenantId, tenantId),
+          eq(schemaPg.item.mappingId, mappingId),
+          eq(schemaPg.item.domain, domain),
+          inArray(schemaPg.item.placeOf, [...new Set(naturalKeyHashes)]),
+        ),
+      )
+      .orderBy(asc(schemaPg.item.naturalKeyHash));
+    return rows.map((row) => this.mapRowToRecord(row));
+  }
+
   /** Where most of the copies of each source collection were put (`Ledger.collectionHomes`). */
   async collectionHomes(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<ReadonlyMap<string, string>> {
     const home = sql<string>`${schemaPg.item.targetRef}->>'in'`;
@@ -539,6 +562,8 @@ export class PgLedger implements Ledger {
         // The source's own handle, so a later removal report can be matched back
         // to this item. NULL when the source has none.
         sourceRefHref: record.sourceRef ?? null,
+        // Which item this is a further place of (0092 T13), NULL for every other.
+        placeOf: record.placeOf ?? null,
         firstSeenAt: sql`now()`,
         updatedAt: sql`now()`,
       })
@@ -806,6 +831,8 @@ export class PgLedger implements Ledger {
         status: 'failed',
         targetRef: targetRefOf(record),
         sourceRefHref: record.sourceRef !== undefined && record.sourceRef !== '' ? record.sourceRef : null,
+        // A further place of an item that could not be copied is one all the same.
+        placeOf: record.placeOf ?? null,
         sourceVersion: record.sourceVersion ?? null,
         // No `target_version`, deliberately, and for the same reason this path
         // leaves content_hash alone on an existing row: a failed attempt wrote
@@ -1471,6 +1498,27 @@ export class PgLedger implements Ledger {
       );
   }
 
+  /** The source's handle of a copy's item as it is now, and nothing else (`Ledger.recordSourceRef`). */
+  async recordSourceRef(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    naturalKeyHash: string,
+    sourceRef: string,
+  ): Promise<void> {
+    await this.db
+      .update(schemaPg.item)
+      .set({ sourceRefHref: sourceRef, updatedAt: sql`now()` })
+      .where(
+        and(
+          eq(schemaPg.item.tenantId, tenantId),
+          eq(schemaPg.item.mappingId, mappingId),
+          eq(schemaPg.item.domain, domain),
+          eq(schemaPg.item.naturalKeyHash, naturalKeyHash),
+        ),
+      );
+  }
+
   /**
    * The change one copy waits for, or null to clear it (workplan 0168 S3).
    * This column, `address_left_at` with it (0075), and `updated_at`, nothing
@@ -1725,6 +1773,36 @@ export class PgLedger implements Ledger {
           eq(schemaPg.item.naturalKeyHash, naturalKeyHash),
         ),
       );
+  }
+
+  /** The moves a pass asks about again (`Ledger.openMoves`), in the order of their keys. */
+  async openMoves(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain) {
+    const rows = await this.db
+      .select({
+        naturalKeyHash: schemaPg.item.naturalKeyHash,
+        placeOf: schemaPg.item.placeOf,
+        from: schemaPg.item.collection,
+        to: schemaPg.item.movedToCollection,
+      })
+      .from(schemaPg.item)
+      .where(
+        and(
+          eq(schemaPg.item.tenantId, tenantId),
+          eq(schemaPg.item.mappingId, mappingId),
+          eq(schemaPg.item.domain, domain),
+          isNotNull(schemaPg.item.movedToCollection),
+          isNull(schemaPg.item.movedToNaturalKeyHash),
+          isNull(schemaPg.item.moveAcknowledgedAt),
+          ne(schemaPg.item.status, 'tombstoned'),
+        ),
+      )
+      .orderBy(asc(schemaPg.item.naturalKeyHash));
+    return rows.map(({ naturalKeyHash, placeOf, from, to }) => ({
+      naturalKeyHash,
+      itemKeyHash: placeOf ?? naturalKeyHash,
+      from,
+      to: to ?? '',
+    }));
   }
 
   async listMoves(
@@ -2550,6 +2628,7 @@ export class PgLedger implements Ledger {
       ...(row.supersededByNaturalKeyHash
         ? { supersededByNaturalKeyHash: row.supersededByNaturalKeyHash }
         : {}),
+      ...(row.placeOf ? { placeOf: row.placeOf } : {}),
       ...(row.movedToCollection ? { movedToCollection: row.movedToCollection } : {}),
       ...(row.movedToNaturalKeyHash
         ? { movedToNaturalKeyHash: row.movedToNaturalKeyHash }
