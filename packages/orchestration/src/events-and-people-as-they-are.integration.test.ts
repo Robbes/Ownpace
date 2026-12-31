@@ -272,10 +272,14 @@ if (!NEXTCLOUD_WEBDAV_URL) {
         await emptied(user, `calendars/${user}/personal/`);
         await emptied(user, `addressbooks/users/${user}/contacts/`);
       }
+      // Nextcloud's first calendar takes no tasks: a list of tasks is a calendar of its own.
+      const list = `<?xml version="1.0"?><c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:set><d:prop><d:displayname>Taken</d:displayname><c:supported-calendar-component-set><c:comp name="VTODO"/></c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>`;
+      expect((await dav(OLD, 'MKCALENDAR', `calendars/${OLD}/taken/`, 'application/xml', list)).status).toBe(201);
       // Under names of the test's own: the item's UID is what some of these are about.
       const refused: string[] = [];
       for (const [items, collection, type, ending] of [
-        [[...EVENTS, ...TASKS], `calendars/${OLD}/personal`, 'text/calendar', 'ics'],
+        [EVENTS, `calendars/${OLD}/personal`, 'text/calendar', 'ics'],
+        [TASKS, `calendars/${OLD}/taken`, 'text/calendar', 'ics'],
         [PEOPLE, `addressbooks/users/${OLD}/contacts`, 'text/vcard', 'vcf'],
       ] as const) {
         for (const [at, one] of items.entries()) {
