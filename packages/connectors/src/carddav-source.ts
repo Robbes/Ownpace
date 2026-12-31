@@ -91,6 +91,7 @@ export class CarddavSource implements ContactSource {
     unreadable?: number;
     unreadableItems?: ReadonlyArray<UnreadableItem>;
     removed?: ReadonlyArray<string>;
+    startedOver?: true;
   }> {
     if (!this.addressBookHomeSet) {
       await this.discoverAddressBookHomeSet();
@@ -134,6 +135,7 @@ export class CarddavSource implements ContactSource {
       nextCursor,
       ...(unreadableItems.length > 0 ? { unreadable: unreadableItems.length, unreadableItems } : {}),
       ...(result.removed.length > 0 ? { removed: result.removed } : {}),
+      ...(cursor && result.whole ? { startedOver: true as const } : {}),
     };
   }
 
@@ -324,6 +326,8 @@ export class CarddavSource implements ContactSource {
     removed: string[];
     /** Cards named without their data, by the last listing that could have given it. */
     unread: string[];
+    /** This names every card in the address book: no token was sent, or it was listed whole after all. */
+    whole?: boolean;
   }> {
     // A CTAG CURSOR IS NOT DECODED INTO ANYTHING, and that is the whole point.
     //
@@ -392,7 +396,8 @@ export class CarddavSource implements ContactSource {
       const answeredNothing = parsed.objects.length === 0 && parsed.removed.length === 0;
       if (!(answeredNothing && syncToken === undefined)) {
         const unread = this.cardsAmong(parsed.unread, collectionPath);
-        if (unread.length === 0 && !mayHaveMissedCards) return { ...parsed, unread };
+        const whole = syncToken === undefined && !parsed.cutShort;
+        if (unread.length === 0 && !mayHaveMissedCards) return { ...parsed, unread, whole };
         /**
          * CARDS NAMED WITHOUT THEIR DATA (2026-12-23). RFC 6578 lets an answer
          * name a changed member by its href alone, as Google's calendars do
@@ -414,7 +419,7 @@ export class CarddavSource implements ContactSource {
             `this pass lists the address book whole with addressbook-query (RFC 6352 §8.6), and keeps the ` +
             `${parsed.removed.length} removal(s) the server reported and its sync token.`,
         );
-        return { ...parsed, ...(await this.addressbookQueryAll(collectionPath)) };
+        return { ...parsed, ...(await this.addressbookQueryAll(collectionPath)), whole: true };
       }
       log.warn(
         `[carddav] address book ${inTheLog(collectionPath)}: a sync-collection read that sent no sync token came back with ` +
@@ -440,7 +445,7 @@ export class CarddavSource implements ContactSource {
     // simply not in the response — the absence-counting path, not this one. A
     // collection on this fallback therefore never produces a REPORTED deletion,
     // which is the honest answer: the server never told us anything was gone.
-    return { objects, unread, syncToken: undefined, ctag: undefined, removed: [] };
+    return { objects, unread, syncToken: undefined, ctag: undefined, removed: [], whole: true };
   }
 
   /**
@@ -673,9 +678,12 @@ export class CarddavSource implements ContactSource {
     removed: string[];
     /** Hrefs of members named WITHOUT their data: there, and not read. */
     unread: string[];
+    /** The server gave a part of it, and the token carries on (a 507 for the collection; RFC 6578 §3.6). */
+    cutShort: boolean;
   } {
     const objects: CardDAVContactObject[] = [];
     const unread: string[] = [];
+    let cutShort = false;
     let syncToken: string | undefined;
     let ctag: string | undefined;
 
@@ -728,6 +736,7 @@ export class CarddavSource implements ContactSource {
       // none, or a 2xx, is a member that is there. A 404 is a removal, reported
       // below, and anything else is about the whole answer.
       const own = responseLevelStatus(responseContent);
+      if (own === 507) cutShort = true;
       if ((own === undefined || (own >= 200 && own < 300)) && !isCollectionResource(responseContent)) unread.push(href);
     }
 
@@ -735,7 +744,7 @@ export class CarddavSource implements ContactSource {
     // `sync-collection` REPORT and dropping these on the floor, which meant the
     // strongest deletion signal available anywhere in the product arrived on
     // every incremental pass and was discarded.
-    return { objects, syncToken, ctag, removed: parseRemovedHrefs(body), unread };
+    return { objects, syncToken, ctag, removed: parseRemovedHrefs(body), unread, cutShort };
   }
 
   /**

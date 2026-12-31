@@ -521,7 +521,7 @@ export class MemoryLedger implements Ledger {
     }
     const row = this.rows.get(keyOf(naturalKeyHash));
     const none: ReadonlyArray<LedgerRecord['status']> = ['left_behind', 'tombstoned', 'superseded'];
-    if (!row || none.includes(row.status) || this.rows.has(keyOf(now.naturalKeyHash))) return Promise.resolve(false);
+    if (!row || none.includes(row.status) || (now.naturalKeyHash !== naturalKeyHash && this.rows.has(keyOf(now.naturalKeyHash)))) return Promise.resolve(false);
     const {
       movedToCollection: _to,
       movedToNaturalKeyHash: _toKey,

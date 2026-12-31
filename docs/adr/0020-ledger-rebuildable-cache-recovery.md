@@ -181,7 +181,8 @@ folder, and a copy for each would take the space again.
 
 **And an appointment in two calendars** (0092 T14; owner: *"Yes, merge both for alpha 58."*). Set in the team's calendar by
 somebody who invited themselves, it is in their own with the same UID. It has a copy in each by the
-same rule, and each follows its own calendar. A task in two lists goes by it too (0092 T18). Two
+same rule, and each follows its own calendar. A task in two lists goes by it too (0092 T18), and so does
+a contact in two address books, where the new account has more than one (T22). Two
 calendars of one name are told apart by an address that comes from their own in the old account, so an
 empty ledger finds each again (0092 T21).
 

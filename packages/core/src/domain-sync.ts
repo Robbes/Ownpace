@@ -749,17 +749,24 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
   /**
    * An item that lies in two collections gets a copy in each (0092 T13 and T14, 2026-12-31):
    * mail, on a server that keeps a message once for every folder it lies in, and an
-   * appointment in two calendars. The first copy has the row an item always had, and each
-   * further one has a row of its own (`LedgerRecord.placeOf`), so a row still speaks of one
-   * copy in one place.
+   * appointment in two calendars. So does a task in two lists (T18) and a contact in two address
+   * books (T22). The first copy has the row an item always had, and each further one has a row of
+   * its own (`LedgerRecord.placeOf`), so a row still speaks of one copy in one place.
    *
-   * Absent for every other data type, whose second collection reads as a move.
+   * Absent for files, whose second folder is another file.
    */
   readonly furtherPlaces?: {
     /** Whether the collections of this account each hold items of their own; asked once they are listed. */
     readonly apart: () => boolean;
     /** Whether a listing from a cursor names all that left the collection (Graph's `@removed`). */
     readonly namesWhatLeft: () => boolean;
+    /**
+     * NO SECOND COPY WHERE THERE IS NO SECOND PLACE (0092 T22): contacts. Cirrux makes no other address
+     * book than the one it has, so the contacts of all go in there, and one that is in two is one card.
+     * With a row for each, nobody was asked about it once it was gone from both, and the two wrote over
+     * each other. So it keeps its one row there, and is told as it was before there were further places.
+     */
+    readonly oneCopyInOnePlace?: true;
     /**
      * A collection that is there, and that this pass was asked to leave alone: a calendar left to
      * its owner. Nothing is concluded about it, so not that an item left it either.
@@ -2519,6 +2526,14 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         .flatMap(([, places]) => places),
     );
 
+  /** Whether two collections of the source have one place in the new account, and an item in both one copy (0092 T22). */
+  const standTogether = (one: string, other: string): boolean => {
+    if (furtherPlaces?.oneCopyInOnePlace !== true) return false;
+    const placesFor = (at: string) => [...(homes?.get(at) ?? []), ...(placesOfThisPass.has(at) ? [placesOfThisPass.get(at)!] : [])];
+    const others = placesFor(other);
+    return placesFor(one).some((place) => others.includes(place));
+  };
+
   const findMany = ledger.findMany?.bind(ledger);
   /** The rows of an item's further places, where a further place gets a copy at all (0092 T13). */
   const placesOf = furtherPlaces?.apart() ? ledger.placesOf?.bind(ledger) : undefined;
@@ -2876,6 +2891,30 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       const firstStillToCome = ({ collection: at = '' }: LedgerRecord): boolean =>
         !now.last && collectionsThereAre.has(at) && !seenByCollection.has(at);
       if (!askForPlaces || catchAllHere || !liesElsewhere(first, collectionPath)) return theItems;
+      if (furtherPlaces?.oneCopyInOnePlace) {
+        // Where this one goes is known once it was asked for.
+        await collectionIdOf();
+        if (standTogether(first.collection!, collectionPath)) {
+          // Whether it left the other one is said by that one's listing: later in this pass, or in the next
+          // where it could not be read.
+          if (first.movedToCollection === undefined && (firstStillToCome(first) || unfinishedCollections.has(first.collection!))) return 'later';
+          // Out of the one, and into the other: in the new account it is where it was, so nothing moved.
+          // Its row goes along, and with it goes on being followed. Only on the word of a listing, and
+          // not of one that was seen in a second book before: that it lies there too is on this row
+          // alone, and keeps it from being offered for removal while the old account still has it.
+          const left =
+            first.movedToCollection === undefined &&
+            (holdsNow(first.collection!, itemKey) === false ||
+              first.deletionReportedAt !== undefined ||
+              (first.sourceRef !== undefined && refsThatLeft.has(first.sourceRef)));
+          const goesAlong =
+            left &&
+            hasACopy(first) &&
+            (await timed(phases, 'ledgerWriteMs', async () => ledger.renameItem?.(tenantId, mappingId, domain, itemKey, { naturalKeyHash: itemKey, collection: collectionPath })));
+          const row = goesAlong ? await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, itemKey)) : undefined;
+          return row ? { row, key: itemKey } : theItems;
+        }
+      }
       const here = placeKeyHash(itemKey, collectionPath);
       const own = await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, here));
       // With a copy here of its own, a move of the first one to here was none, when that has the item too.
@@ -4860,7 +4899,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     const asked = oldMovesAskedKey(domain);
     if ((await cursors.get(tenantId, mappingId, asked)) === undefined) {
       const told = await timed(phases, 'ledgerReadMs', async () => (await ledger.openMoves?.(tenantId, mappingId, domain, true)) ?? []);
-      const open = told.filter((move) => !move.decided || drafts?.(move.from));
+      const open = told.filter((move) => (!move.decided || drafts?.(move.from)) && !standTogether(move.from, move.to));
       for (const collection of new Set(open.flatMap(({ from, to }) => [from, to]))) await listInFullNext(collection);
       await cursors.set(tenantId, mappingId, asked, { value: 'asked' });
     }

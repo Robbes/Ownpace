@@ -178,6 +178,7 @@ export class GraphContactsSource implements ContactSource {
     unreadable?: number;
     unreadableItems?: ReadonlyArray<UnreadableItem>;
     removed?: ReadonlyArray<string>;
+    startedOver?: true;
   }> {
     // Parse cursor to get delta link
     let deltaLink: string | undefined;
@@ -199,7 +200,7 @@ export class GraphContactsSource implements ContactSource {
     const link = deltaLink;
     const since = link ? await sinceTheLink('contacts', () => this.listFrom(link, folder)) : undefined;
     // Undefined when Graph refused the cursor's link, or the cursor holds none.
-    return since ?? fromTheBeginning(await whole());
+    return since ?? { ...fromTheBeginning(await whole()), startedOver: true as const };
   }
 
   /** One reading of a folder, every page: from its beginning, or from the link the last one ended on. */

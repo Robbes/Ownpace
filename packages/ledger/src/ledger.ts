@@ -397,7 +397,7 @@ export class PgLedger implements Ledger {
         and(
           under(naturalKeyHash),
           notInArray(schemaPg.item.status, ['left_behind', 'tombstoned', 'superseded']),
-          sql`NOT EXISTS (SELECT 1 FROM ${schemaPg.item} AS taken WHERE taken.tenant_id = ${tenantId} AND taken.mapping_id = ${mappingId} AND taken.natural_key_hash = ${now.naturalKeyHash})`,
+          sql`NOT EXISTS (SELECT 1 FROM ${schemaPg.item} AS taken WHERE taken.tenant_id = ${tenantId} AND taken.mapping_id = ${mappingId} AND taken.natural_key_hash = ${now.naturalKeyHash} AND taken.id <> ${schemaPg.item.id})`,
         ),
       )
       .returning({ id: schemaPg.item.id });
