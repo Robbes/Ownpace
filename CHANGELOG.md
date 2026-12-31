@@ -71,7 +71,6 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   calendar item, and for each other account a contact, that was "in the new account and not in the old one".
   Found by a new test, with two accounts named after a mail address at a real Nextcloud. Calendars, tasks
   and contacts go over whole between them.
-<<<<<<< HEAD
 - **A copied file keeps the date it had** (0058 T12). Nextcloud dates a file the moment it is written, unless
   the write says otherwise, and Ownpace said nothing. So after a migration every file was from the day of the
   copy, and nobody could find *that letter of last spring* by its date any more. Each file now goes with its
@@ -105,8 +104,6 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   weekly meeting of which one was moved and one was called off, a meeting with guests, an appointment in Outlook's
   own time zone, a birthday from 1952, a person without the year they were born in, two files that differ in a
   capital alone, and names in Japanese and Arabic. That is what found the four mistakes above.
-=======
->>>>>>> origin/main
 
 ## [0.2.0-alpha.57] - 2026-12-30
 
