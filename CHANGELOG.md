@@ -36,6 +36,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   books. A calendar you rename halfway goes on where its appointments already are, instead of in a second one.
 - **A list of tasks with the name of a calendar arrives** (0092 T21). At a Nextcloud it went into that calendar, which
   takes no tasks, and every task failed. Now it has a list of its own, and what failed comes by itself.
+- **A new file with the name of one that moved away is followed too** (0058 T17). It was copied, but when you moved or
+  deleted it later, you were not told. It happened where the old copy of the first file had been removed.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 

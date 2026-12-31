@@ -586,8 +586,24 @@ export class MemoryLedger implements Ledger {
     // state it needed had quietly gone.
     // A copy written is no longer left after the switch (0075), as PgLedger's SET.
     const { addressLeft: _wasLeft, ...notLeft } = existing;
+    // Another file under the name of one that moved away: what the row said of that one goes, as in
+    // PgLedger's SET.
+    const {
+      movedToCollection: _to,
+      movedToNaturalKeyHash: _toKey,
+      movedRef: _ref,
+      movedByIdentity: _how,
+      movedRecordedAt: _since,
+      moveAcknowledgedAt: _moveAnswered,
+      deletionReportedAt: _reported,
+      deletionTrashedAt: _trashed,
+      absentPasses: _absent,
+      deletionAcknowledgedAt: _answered,
+      deletionAppliedAt: _applied,
+      ...anew
+    } = record.addressDigestDue === null ? notLeft : existing;
     const merged: LedgerRecord = {
-      ...(record.addressDigestDue === null ? notLeft : existing),
+      ...(existing.status === 'tombstoned' ? anew : record.addressDigestDue === null ? notLeft : existing),
       contentHash: record.contentHash,
       sizeBytes: record.sizeBytes,
       status: record.status ?? 'updated',

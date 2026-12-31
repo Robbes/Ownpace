@@ -182,3 +182,31 @@ describe('the check, after its owner had two copies removed', () => {
     expect(report.canProceedToCutover).toBe(false);
   });
 });
+
+describe('a new file under the name of one that moved away (0058 T17)', () => {
+  it('has a row that says nothing of the one before it, and any other row keeps what it says', async () => {
+    const [name, went, elsewhere] = ['post/a.txt', 'archief/a.txt', 'post/c.txt'].map((path) => fileNaturalKeyHash(path));
+    for (const path of ['post/a.txt', 'archief/a.txt', 'post/c.txt']) await put(path);
+    const row = async (key: string) => (await ledger((l) => l.find(TENANT, MAPPING, 'file', key)))!;
+    await ledger((l) => l.recordMove(TENANT, MAPPING, 'file', name!, 'archief', went!));
+    expect(await ledger((l) => l.applyRelocation(TENANT, MAPPING, 'file', name!))).toBe(true);
+
+    const before = await row(name!);
+    expect(before).toMatchObject({ status: 'tombstoned', movedToNaturalKeyHash: went, deletionAppliedAt: expect.anything() });
+    await ledger((l) => l.recordUpdate({ ...before, contentHash: 'other bytes', status: 'copied' }));
+    const now = await row(name!);
+    expect(now).toMatchObject({ status: 'copied', contentHash: 'other bytes' });
+    for (const said of ['movedToCollection', 'movedToNaturalKeyHash', 'deletionReportedAt', 'deletionTrashedAt', 'deletionAppliedAt', 'deletionAcknowledgedAt'] as const) {
+      expect(now[said], said).toBeUndefined();
+    }
+    expect(await ledger((l) => l.listMoves(TENANT, MAPPING, 'file'))).toEqual([]);
+    // So it can be told of itself.
+    await ledger((l) => l.recordMove(TENANT, MAPPING, 'file', name!, 'post', elsewhere!));
+    expect(await ledger((l) => l.listMoves(TENANT, MAPPING, 'file'))).toMatchObject([{ naturalKeyHash: name, toNaturalKeyHash: elsewhere }]);
+    expect((await ledger((l) => l.listMoves(TENANT, MAPPING, 'file')))[0]!.acknowledgedAt).toBeUndefined();
+
+    // A copy that is written over keeps the move that its owner has still to answer.
+    await ledger((l) => l.recordUpdate({ ...now, contentHash: 'newer bytes', status: 'updated' }));
+    expect(await row(name!)).toMatchObject({ status: 'updated', movedToNaturalKeyHash: elsewhere });
+  });
+});
