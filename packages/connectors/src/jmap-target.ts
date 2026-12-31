@@ -1102,16 +1102,20 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     // could build one, otherwise by asking about this message specifically.
     //
     // A COPY OF ITS OWN IN THIS MAILBOX (0092 T13): the old account holds the message in
-    // two folders, and the account has the other one's copy. The snapshot knows a
-    // message by its Message-ID and not by where it is, so this mailbox is asked, and
-    // the snapshot keeps the first copy's id.
+    // two folders, and the account has the other one's copy. That one does not count. The
+    // snapshot says one mailbox of each message, and a message can be in more, so of those
+    // with this Message-ID the mailboxes are read. Not a search for its header, which can
+    // miss what a server took in a moment ago (a real Stalwart, 2026-12-31).
     const ownCopyHere = options?.ownCopyHere === true;
-    const snapshot = messageId && !ownCopyHere ? await this.targetKeys() : undefined;
+    const snapshot = messageId ? await this.targetKeys() : undefined;
+    const kept = messageId ? (snapshot?.get(messageId) ?? []) : [];
     if (messageId) {
-      const kept = snapshot?.get(messageId);
-      const existingId = snapshot
-        ? (kept?.find((one) => one.mailboxId === mailboxId) ?? kept?.[0])?.id
-        : await this.findByNaturalKey(mailboxId, messageId, ownCopyHere ? { inThisMailbox: true } : undefined);
+      const here = kept.find((one) => one.mailboxId === mailboxId)?.id;
+      const existingId = !snapshot
+        ? await this.findByNaturalKey(mailboxId, messageId, ownCopyHere ? { inThisMailbox: true } : undefined)
+        : ownCopyHere
+          ? (here ?? (await this.whichIsIn(mailboxId, kept)))
+          : (here ?? kept[0]?.id);
       if (existingId) {
         // Already on the target under our natural key: not written, ADOPTED.
         // Distinct from a ledger fast-path skip — see UpsertResult.adopted.
@@ -1188,6 +1192,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
           // This server keeps a message once (RFC 8621 §4.8 lets it), and shows it in
           // every mailbox it is put in: then that is what two folders are here.
           await this.alsoShowIn(mailboxId, existingId);
+          if (messageId) snapshot?.set(messageId, [...kept, { id: existingId, mailboxId }]);
           return { targetId: existingId, created: true };
         }
         if (existingId) {
@@ -1219,9 +1224,22 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       throw new Error('Failed to create email: created response is missing the server-assigned id');
     }
     // Keep the snapshot true, so a repeat within the same pass costs nothing
-    // and cannot be written twice.
-    if (messageId) snapshot?.set(messageId, [{ id: createdId, mailboxId }]);
+    // and cannot be written twice. The first copy stays the first.
+    if (messageId) snapshot?.set(messageId, [...kept, { id: createdId, mailboxId }]);
     return { targetId: createdId, created: true };
+  }
+
+  /** Which of these messages is in this mailbox, whatever others it is in, by the server's own word. */
+  private async whichIsIn(mailboxId: string, kept: ReadonlyArray<KeptAs>): Promise<string | undefined> {
+    if (kept.length === 0) return undefined;
+    const found = await this.apiRequest<EmailGetResponse>('Email/get', {
+      accountId: this.accountId!,
+      ids: [...new Set(kept.map((one) => one.id))],
+      properties: ['id', 'mailboxIds'],
+    });
+    // No answer is not "not there" (hard rule 9).
+    if (found.list === undefined) throw new Error('the server did not say which mailboxes a message is in');
+    return found.list.find((email) => email.mailboxIds?.[mailboxId])?.id;
   }
 
   /** Put a message in this mailbox too, and leave it in every other it is in (0092 T13). */

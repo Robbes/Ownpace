@@ -7,6 +7,9 @@
  * and in *Sent*, so the second copy was taken for the first. Told that the folder is to have a copy
  * of its own, the writer asks that folder alone.
  *
+ * Not by a search for the header: at a real Stalwart that missed a message it had just taken in,
+ * and a pass with an empty ledger made a second copy.
+ *
  * RFC 8621 §4.8 lets a server keep each message once. That one refuses the second import and names
  * the message it has, which is then shown in both folders.
  */
@@ -21,7 +24,9 @@ interface Kept {
 }
 
 /** A mail account over JMAP: its messages, and what was asked of it. */
-function account(how: { readonly keepsEachOnce?: boolean; readonly refusesASecondMailbox?: boolean } = {}) {
+function account(
+  how: { readonly keepsEachOnce?: boolean; readonly refusesASecondMailbox?: boolean; readonly findsNoHeader?: boolean } = {},
+) {
   const kept: Kept[] = [];
   const asked: string[] = [];
   let uploaded = '';
@@ -30,7 +35,8 @@ function account(how: { readonly keepsEachOnce?: boolean; readonly refusesASecon
       case 'Email/query': {
         const { header, inMailbox } = (args.filter ?? {}) as { header?: [string, string]; inMailbox?: string };
         const ids = kept
-          .filter((one) => (header ? one.messageId.includes(header[1]) : true) && (inMailbox ? one.mailboxIds[inMailbox] : true))
+          .filter((one) => (header ? !how.findsNoHeader && one.messageId.includes(header[1]) : true))
+          .filter((one) => (inMailbox ? one.mailboxIds[inMailbox] : true))
           .map((one) => one.id);
         const from = Number(args.position ?? 0);
         return { ids: ids.slice(from, from + 100) };
@@ -93,8 +99,8 @@ const OWN = { ownCopyHere: true } as const;
 afterEach(() => vi.unstubAllGlobals());
 
 describe('a mail in two folders, over JMAP', () => {
-  it('has a message of its own in each, and none is made twice', async () => {
-    const server = account();
+  it.each([{}, { findsNoHeader: true }])('has a message of its own in each, and none is made twice (%o)', async (how) => {
+    const server = account(how);
     const target = writer();
     const inbox = await target.upsertEmail('inbox', toMyself, []);
     const sent = await target.upsertEmail('sent', toMyself, ['$seen'], OWN);
@@ -126,7 +132,10 @@ describe('a mail in two folders, over JMAP', () => {
     await target.upsertEmail('inbox', toMyself, []);
     expect(await target.upsertEmail('sent', toMyself, [], OWN)).toEqual({ targetId: 'E1', created: true });
     expect(server.kept).toEqual([expect.objectContaining({ id: 'E1', mailboxIds: { inbox: true, sent: true } })]);
-    expect(await target.upsertEmail('sent', toMyself, [], OWN)).toEqual({ targetId: 'E1', created: false, adopted: true });
+    // The account's list says one mailbox of it, and it is in both.
+    for (const again of [target, writer()]) {
+      expect(await again.upsertEmail('sent', toMyself, [], OWN)).toEqual({ targetId: 'E1', created: false, adopted: true });
+    }
   });
 
   it('is a failure, and says why, when that server will not show it in the second', async () => {

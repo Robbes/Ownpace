@@ -12,6 +12,11 @@ somebody was writing copied the draft. The mail they sent was then told as one t
 every release so far has it. **Built:** T16 below. **Open:** a draft that is saved again after it was copied
 keeps its first words in the new account, until it is sent.
 
+**The same hour: T13 at a real Stalwart over JMAP.** Its first run there made a second copy of the mail to
+oneself, in a pass whose ledger had been emptied. The writer searched the folder for the Message-ID's header, and
+that search missed what the server had taken in a moment before. It goes by the account's own list now, and
+reads of each message with that Message-ID which mailboxes it is in.
+
 **2026-12-31, in the morning: an Outlook folder with a slash in its name (T12).** Outlook takes a slash in the
 name of a folder, and a path here is names with a slash between. So *Invoices 2023/2024* had the path of a
 folder *2024* in *Invoices 2023*. With both in one account, the id of the one stood in for the other's: one was
