@@ -65,6 +65,8 @@ export const runShadowPass: RunShadowPass = async (deps) => {
   let bins: ReadonlyArray<MailFolder> = [];
   /** Whether this account has a folder that shows the mail of the others, as `listFolders` found it. */
   let anyFolderShowsOthersMail = false;
+  /** The folders of what is still being written, by the role the server gives them. */
+  let draftFolders: ReadonlySet<string> = new Set();
 
   // Delegate to generalized runDomainSync with mail-specific injections
   const result = await runDomainSync<SourceConnector, TargetWriter, MailItem, MailFolder>({
@@ -97,6 +99,9 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     furtherPlaces: {
       apart: () => !source.severalPlacesAtOnce && !anyFolderShowsOthersMail,
       namesWhatLeft: () => source.namesWhatLeft === true,
+      // A mail keeps its Message-ID when it is sent, and a pass that came while it was being
+      // written has its draft (0092 T16).
+      drafts: (folder) => draftFolders.has(folder),
     },
     // FOLDERS THE OWNER ASKED US TO LEAVE BEHIND never reach the loop.
     //
@@ -110,6 +115,7 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     listFolders: async () => {
       const all = await source.listFolders();
       anyFolderShowsOthersMail = all.some(showsOtherFoldersMail);
+      draftFolders = new Set(all.filter((f) => f.specialUse === 'drafts').map((f) => f.path));
       const keep: MailFolder[] = [];
       const binned: MailFolder[] = [];
       for (const f of all) {

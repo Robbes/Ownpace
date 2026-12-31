@@ -2247,8 +2247,16 @@ export interface Ledger {
     tenantId: TenantId,
     mappingId: MappingId,
     domain: DiscoveryDomain,
+    /** Also those that their owner answered, each said to be one (`decided`). */
+    withDecided?: boolean,
   ): Promise<
-    ReadonlyArray<{ readonly naturalKeyHash: string; readonly itemKeyHash: string; readonly from: string; readonly to: string }>
+    ReadonlyArray<{
+      readonly naturalKeyHash: string;
+      readonly itemKeyHash: string;
+      readonly from: string;
+      readonly to: string;
+      readonly decided?: true;
+    }>
   >;
   /** Recorded moves for a mapping — open ones first, then acknowledged. */
   listMoves(

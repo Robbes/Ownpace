@@ -136,6 +136,38 @@ describe('a mail in two folders, in the real ledger', () => {
     expect(await pass(source, target)).toMatchObject({ created: 0, moved: 0 });
   });
 
+  it('a draft told as moved when it was sent is found again, though its owner had left that move, and the mail comes', async () => {
+    const { source } = mailbox();
+    const target = new MemoryTarget();
+    const writing = '<being-written@example.org>';
+    const draft = { folderPath: 'Drafts', messageId: writing, specialUse: 'drafts' as const };
+    source.add({ ...draft, rfc822: `Message-ID: ${writing}\r\nSubject: half of it\r\n\r\nDear` });
+    await pass(source, target);
+    source.expunge(writing, 'Drafts');
+    source.add({ folderPath: 'Sent', messageId: writing, rfc822: `Message-ID: ${writing}\r\nSubject: all of it\r\n\r\nDear Jan` });
+    const [key, sent] = [naturalKeyHash(writing), placeKeyHash(naturalKeyHash(writing), 'Sent')];
+    // As an earlier build left it: told as moved, answered, and the folder's cursor past the mail.
+    await db(async (handle) => {
+      const ledger = new PgLedger(handle);
+      await ledger.recordMove(TENANT, MAPPING, 'email', key, 'Sent');
+      expect(await ledger.resolveMove(TENANT, MAPPING, key, 'keep')).toBe(true);
+      expect(await ledger.openMoves(TENANT, MAPPING, 'email')).toEqual([]);
+      expect(await ledger.openMoves(TENANT, MAPPING, 'email', true)).toEqual([
+        { naturalKeyHash: key, itemKeyHash: key, from: 'Drafts', to: 'Sent', decided: true },
+      ]);
+      const { nextCursor } = await source.listSince({ path: 'Sent', specialUse: 'sent' });
+      await new PgCursorStore(handle).set(TENANT, MAPPING, 'Sent', nextCursor);
+    });
+    expect(await pass(source, target)).toMatchObject({ created: 0 });
+    expect(await pass(source, target)).toMatchObject({ created: 1, moved: 0 });
+    await db(async (handle) => {
+      const ledger = new PgLedger(handle);
+      expect(await ledger.find(TENANT, MAPPING, 'email', sent)).toMatchObject({ collection: 'Sent', status: 'copied', displayName: 'all of it' });
+      expect(await ledger.openMoves(TENANT, MAPPING, 'email', true)).toEqual([]);
+    });
+    expect(await pass(source, target)).toMatchObject({ created: 0, moved: 0 });
+  });
+
   it('a move told by an earlier build is asked about again, and taken back once the copy is there', async () => {
     const { source, add } = mailbox();
     const target = new MemoryTarget();
@@ -145,6 +177,9 @@ describe('a mail in two folders, in the real ledger', () => {
       const ledger = new PgLedger(handle);
       await ledger.recordMove(TENANT, MAPPING, 'email', KEY, 'Sent');
       expect(await ledger.openMoves(TENANT, MAPPING, 'email')).toEqual([
+        { naturalKeyHash: KEY, itemKeyHash: KEY, from: 'INBOX', to: 'Sent' },
+      ]);
+      expect(await ledger.openMoves(TENANT, MAPPING, 'email', true)).toEqual([
         { naturalKeyHash: KEY, itemKeyHash: KEY, from: 'INBOX', to: 'Sent' },
       ]);
     });

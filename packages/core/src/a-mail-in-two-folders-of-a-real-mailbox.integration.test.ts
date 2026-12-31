@@ -22,6 +22,7 @@
  *     are offered: the presses remove those copies from *Inbox*, and the one in
  *     *Sent* stays. For the third the press is refused.
  *  3. Thrown away from *Sent* too, that copy is offered as well, and goes.
+ *  4. A mail that was a draft when it was copied arrives as it was sent (0092 T16).
  *
  * UUID family: `01640000-e29b-41d4-a716-4466554400XX`, built from a prefix.
  */
@@ -230,6 +231,29 @@ if (!IMAP_HOST || !JMAP_URL) {
       expect(await press(inSent())).toEqual({ ok: true, kind: 'binned' });
       expect(await held(NEW, sentThere)).toEqual([]);
       expect(await held(NEW, 'INBOX')).toEqual(['copy-binned']);
+    }, 120_000);
+
+    it('one that was a draft when it was copied arrives as it was sent, and is not told as moved', async () => {
+      const [drafts, draftsThere] = [await folderOf(OLD, '\\Drafts'), await folderOf(NEW, '\\Drafts')];
+      const draft: SeedMessage = { ...mail('being-written'), subject: 'half of it' };
+      await withImapTestClient(OLD, (client) => seedMailbox(client, [draft], drafts));
+      expect(await pass()).toMatchObject({ created: 1 });
+      expect(await held(NEW, draftsThere)).toEqual(['half of it']);
+
+      // Sent, as a mail client does it: out of *Drafts*, and in *Sent* under the Message-ID it had.
+      await withImapTestClient(OLD, async (client) => {
+        const lock = await client.getMailboxLock(drafts);
+        try {
+          expect(await client.messageDelete('1:*', { uid: true })).toBe(true);
+        } finally {
+          lock.release();
+        }
+        await seedMailbox(client, [{ ...draft, subject: 'all of it' }], sent);
+      });
+      expect(await pass()).toMatchObject({ created: 1, moved: 0 });
+      expect(await held(NEW, sentThere)).toEqual(['all of it']);
+      expect(await ledger.openMoves(TENANT, MAPPING, 'email')).toEqual([]);
+      expect(await pass()).toMatchObject({ created: 0, moved: 0 });
     }, 120_000);
   });
 }

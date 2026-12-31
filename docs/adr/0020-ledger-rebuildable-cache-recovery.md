@@ -183,6 +183,10 @@ folder, and a copy for each would take the space again.
 somebody who invited themselves, it is in their own with the same UID. It has a copy in each by the
 same rule, and each follows its own calendar.
 
+**A draft that was sent is no move** (0092 T16; nothing was decided). It keeps its Message-ID, and says
+something else than the draft that was copied. So by the same rule it has a copy where it is found, from
+Gmail too, where it is one message under its labels.
+
 ## Amendment log
 
 - **2026-09-27** — The operative rules say what is built: the reindex is the worker's command in

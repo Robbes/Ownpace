@@ -756,6 +756,12 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
      * its owner. Nothing is concluded about it, so not that an item left it either.
      */
     readonly leftAlone?: (collection: string) => boolean;
+    /**
+     * A collection of what is still being written (0092 T16). An item copied from it that is elsewhere
+     * now was sent since, and says something else than its copy: it did not move, and gets a copy of
+     * its own there. Asked of every account, also of one whose items are in several places at once.
+     */
+    readonly drafts?: (collection: string) => boolean;
   };
   /**
    * This pass reads a window, not the whole source (workplan 0170 §3.2).
@@ -2800,31 +2806,43 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       | 'later'
     > => {
       const theItems = { row: first, key: itemKey };
+      // WHAT WAS A DRAFT WHEN IT WAS COPIED, and was sent since (0092 T16).
+      const isADraft = (row: LedgerRecord): boolean => furtherPlaces?.drafts?.(row.collection ?? '') === true;
+      const wasSent = isADraft(first) && furtherPlaces?.drafts?.(collectionPath) !== true;
+      const askForPlaces = placesOf ?? (wasSent ? ledger.placesOf?.bind(ledger) : undefined);
       /** Whether this very item is the row's: its handle here is on the row, or its first collection holds it no more. */
       const isTheRows = (row: LedgerRecord): boolean =>
         (now.handle !== undefined && row.movedRef === now.handle) || holdsNow(row.collection ?? '', itemKey) === false;
       /** Whether its first collection is still to be listed by this pass, and may have the item again. */
       const firstStillToCome = ({ collection: at = '' }: LedgerRecord): boolean =>
         !now.last && collectionsThereAre.has(at) && !seenByCollection.has(at);
-      if (!placesOf || catchAllHere || !liesElsewhere(first, collectionPath)) return theItems;
+      if (!askForPlaces || catchAllHere || !liesElsewhere(first, collectionPath)) return theItems;
       const here = placeKeyHash(itemKey, collectionPath);
       const own = await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, here));
       // With a copy here of its own, a move of the first one to here was none, when that has the item too.
-      const inVain = own && first.movedToCollection === collectionPath && isAtHome(first) === true;
+      const inVain = first.movedToCollection === collectionPath && (wasSent || (own && isAtHome(first) === true));
       if (own) return { row: own, key: here, ...(inVain ? { toldInVain: [first.naturalKeyHash] } : {}) };
       // Only of an item that has its copy: one that never got one, or that its owner left behind,
       // is that here too. And a move its owner looked at and left is not asked about again.
       const removed = first.status === 'tombstoned';
-      if (!hasACopy(first) && !removed) return theItems;
-      // Unless it is back in its first collection: then it is in both, and this one gets its copy.
-      if (decided(first, collectionPath) && isAtHome(first) !== true) {
-        return firstStillToCome(first) ? 'later' : { ...theItems, surelyMoved: isTheRows(first) };
+      if (!wasSent) {
+        if (!hasACopy(first) && !removed) return theItems;
+        // Unless it is back in its first collection: then it is in both, and this one gets its copy.
+        if (decided(first, collectionPath) && isAtHome(first) !== true) {
+          return firstStillToCome(first) ? 'later' : { ...theItems, surelyMoved: isTheRows(first) };
+        }
       }
-      const further = (await timed(phases, 'ledgerReadMs', () => placesOf(tenantId, mappingId, domain, [itemKey]))).filter(hasACopy);
+      const further = (await timed(phases, 'ledgerReadMs', () => askForPlaces(tenantId, mappingId, domain, [itemKey]))).filter(
+        (row) => hasACopy(row) && !(wasSent && isADraft(row)),
+      );
+      // Sent, and this is where it is found first.
+      if (wasSent && further.length === 0) return { key: here, toldInVain: inVain ? [first.naturalKeyHash] : [] };
+      // In an account whose items are in several places at once, one copy of what was sent is enough.
+      if (wasSent && !placesOf) return { row: further[0]!, key: further[0]!.naturalKeyHash };
       // The first copy removed on its owner's word, and one in another folder still there: it is
       // that one the item is here beside. With none left, the item stays removed, as it always did.
       if (removed && further.length === 0) return theItems;
-      const rows = removed ? further : [first, ...further];
+      const rows = removed || wasSent ? further : [first, ...further];
       // One of them moved to this very handle, and is where it went: this is that one, whatever
       // became of the others since (0092 T15). Unless its first collection has it again, which
       // one that is still to be listed may say.
@@ -4325,10 +4343,23 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // its first folder, so it did not move, or it came back. And where the second one holds it too, that
   // one is listed in full by the next pass, which makes its copy and takes the move back: until
   // 2026-12-31 every second folder was put on record as where the item had moved to.
-  if (placesOf && alsoHere.size > 0) {
+  const drafts = furtherPlaces?.drafts;
+  if ((placesOf || (drafts && ledger.placesOf)) && alsoHere.size > 0) {
     const listedInFullNext = new Set<string>();
-    const open = await timed(phases, 'ledgerReadMs', async () => (await ledger.openMoves?.(tenantId, mappingId, domain)) ?? []);
-    for (const { naturalKeyHash: key, itemKeyHash: itemKey, from, to } of open) {
+    const told = await timed(phases, 'ledgerReadMs', async () => (await ledger.openMoves?.(tenantId, mappingId, domain, true)) ?? []);
+    const open = told.filter((move) => !move.decided);
+    const places = folders.filter((folder) => catchAll?.(folder) !== true).map(collectionPathOf);
+    for (const { naturalKeyHash: key, itemKeyHash: itemKey, from, to, decided: answered } of told) {
+      // A draft that was sent did not move (0092 T16). Wherever it is, it gets a copy on the next pass,
+      // also when its owner had looked at the move and left it.
+      if (drafts?.(from) && !drafts(to)) {
+        const at = places.find((place) => !drafts(place) && holdsNow(place, itemKey) === true);
+        const sent = at && (await furtherCopiesOf([itemKey])).get(itemKey)?.some((row) => !drafts(row.collection ?? ''));
+        if (sent) await timed(phases, 'ledgerWriteMs', () => ledger.clearMove(tenantId, mappingId, domain, key));
+        else if (at) listedInFullNext.add(at);
+        continue;
+      }
+      if (!placesOf || answered) continue;
       const inTheSecond = holdsNow(to, itemKey);
       if (holdsNow(from, itemKey) !== true || inTheSecond === undefined) continue;
       if (!inTheSecond) {
@@ -4667,7 +4698,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // were resolved: a folder read from its beginning no longer names what left it.
   if (placesOf && keepsHandles && cursors?.forget && reachedEveryCollection) {
     if ((await cursors.get(tenantId, mappingId, OLD_MOVES_ASKED_KEY)) === undefined) {
-      const open = await timed(phases, 'ledgerReadMs', async () => (await ledger.openMoves?.(tenantId, mappingId, domain)) ?? []);
+      const told = await timed(phases, 'ledgerReadMs', async () => (await ledger.openMoves?.(tenantId, mappingId, domain, true)) ?? []);
+      const open = told.filter((move) => !move.decided || drafts?.(move.from));
       for (const collection of new Set(open.flatMap(({ from, to }) => [from, to]))) await listInFullNext(collection);
       await cursors.set(tenantId, mappingId, OLD_MOVES_ASKED_KEY, { value: 'asked' });
     }

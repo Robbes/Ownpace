@@ -1238,7 +1238,12 @@ export class MemoryLedger implements Ledger {
   }
 
   /** Mirrors `PgLedger.openMoves`. */
-  openMoves(tenantId: LedgerRecord['tenantId'], mappingId: LedgerRecord['mappingId'], domain: LedgerRecord['itemType']) {
+  openMoves(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+    domain: LedgerRecord['itemType'],
+    withDecided = false,
+  ) {
     const open = [...this.rows.values()].filter(
       (r) =>
         r.tenantId === tenantId &&
@@ -1246,7 +1251,7 @@ export class MemoryLedger implements Ledger {
         r.itemType === domain &&
         r.movedToCollection !== undefined &&
         r.movedToNaturalKeyHash === undefined &&
-        r.moveAcknowledgedAt === undefined &&
+        (withDecided || r.moveAcknowledgedAt === undefined) &&
         r.status !== 'tombstoned',
     );
     return Promise.resolve(
@@ -1255,6 +1260,7 @@ export class MemoryLedger implements Ledger {
         .map((r) => ({
           naturalKeyHash: r.naturalKeyHash,
           itemKeyHash: r.placeOf ?? r.naturalKeyHash,
+          ...(r.moveAcknowledgedAt !== undefined ? { decided: true as const } : {}),
           from: r.collection ?? '',
           to: r.movedToCollection ?? '',
         })),
