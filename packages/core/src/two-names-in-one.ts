@@ -31,16 +31,25 @@ export function someMayBeOne(paths: ReadonlyArray<string>): boolean {
   return new Set(paths.map((path) => path.normalize('NFC').toLowerCase())).size < paths.length;
 }
 
-/** The refusal of a file whose place another one's copy has, in the old account's own names. */
-export function anotherHasItsPlace(path: string, other: string): Error {
+/**
+ * The refusal of a file whose place another one's copy has, in the old account's own names. After the switch
+ * that can be under a name that is not the same at all: a copy stays where it is when its file moves
+ * (0058 T22), and a new file that takes the name it had finds it there (`since`).
+ */
+export function anotherHasItsPlace(path: string, other: string, since?: 'the switch'): Error {
+  const oneName = onePlace(path).toLowerCase() === onePlace(other).toLowerCase();
   return withFailureCategory(
     'format_refused',
     markNeedsDecision(
       aboutThese(
         new Error(
-          `“${path}” was not copied. To the new account its name is the same as “${other}”, and that file has its ` +
-            'copy there: capitals, or accents written in another way, make no difference. Give one of the two another ' +
-            'name in the old account and try again, or leave this one behind.',
+          since === undefined || oneName
+            ? `“${path}” was not copied. To the new account its name is the same as “${other}”, and that file has its ` +
+              'copy there: capitals, or accents written in another way, make no difference. Give one of the two another ' +
+              'name in the old account and try again, or leave this one behind.'
+            : `“${path}” was not copied. In the new account that name belongs to the copy of “${other}”, which was made ` +
+              'before that file was moved. Give this file another name in the old account, or that copy another name in ' +
+              'the new one, and try again. Or leave this one behind.',
         ),
         [path, other],
       ),

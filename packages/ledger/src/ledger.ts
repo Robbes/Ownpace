@@ -279,8 +279,15 @@ export class PgLedger implements Ledger {
           or(eq(schemaPg.item.sourceRefHref, sourceRef), eq(schemaPg.item.movedRef, sourceRef)),
         ),
       )
-      // Under the handle its copy was made from, before one that moved to that handle since.
-      .orderBy(sql`(${schemaPg.item.sourceRefHref} = ${sourceRef}) DESC NULLS LAST`)
+      // Under the handle its copy was made from, before one that moved to that handle since. A file keeps its
+      // number at each name it has had (0058 T22). Of those, the row that is not over, nor told as moved
+      // from there, and that has a copy.
+      .orderBy(
+        sql`(${schemaPg.item.sourceRefHref} = ${sourceRef}) DESC NULLS LAST`,
+        sql`(${schemaPg.item.status} = 'superseded')`,
+        sql`(${schemaPg.item.movedToCollection} IS NOT NULL)`,
+        sql`(coalesce(${schemaPg.item.targetRef}->>'id', '') = '')`,
+      )
       .limit(1);
     return result.length === 0 ? undefined : this.mapRowToRecord(result[0]!);
   }

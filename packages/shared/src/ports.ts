@@ -593,6 +593,13 @@ export interface FileSource {
    */
   readonly snapshot?: true;
   /**
+   * `FileItem.sourceRef` is a number that the provider gave the file itself: it keeps it under another
+   * name and in another folder, and no other file ever gets it. After the switch that says that a file
+   * which moved is not a new one (0058 T22). Not said where it is a path, as over WebDAV, nor where it
+   * names the bytes, as in an export: there one photo in two albums is two files.
+   */
+  readonly refStaysWithFile?: true;
+  /**
    * Every file path currently in this collection, ignoring any cursor.
    *
    * Optional, and it exists for exactly one purpose: telling a file that MOVED

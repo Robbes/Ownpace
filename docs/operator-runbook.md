@@ -3503,6 +3503,13 @@ book, as Cirrux has, a contact that changes books is no entry here: it did not m
 account from then on is on record, so that it is not copied twice, and asks nobody
 anything. What was here before the switch stays, until you answer it with *keep*.
 
+A **file** that somebody moves or renames after the switch keeps its one copy, where it is.
+That goes for Google Drive, OneDrive, Dropbox and Box, which number their files. One on a
+server that is read over WebDAV is copied once more, at its new place. Where a new file takes
+the name that the other one had, it is on *Could not be copied*, which says whose copy has that
+name. Give one of the two another name, and press *Try again*. And a folder that is made in the
+old account by then comes along once something new is in it, not before.
+
 ## Finishing a migration — cutover and cleanup
 
 A shadow sync runs indefinitely by design: it keeps the new system current while

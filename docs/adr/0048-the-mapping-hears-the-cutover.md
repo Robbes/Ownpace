@@ -120,7 +120,8 @@ propagates. So until it ends, a migration `active` at `execute` keeps being sche
 pass keeps going, under the after-cutover rules: no deletion detectors, nothing deleted on the
 target because it went at the source, nothing overwritten on the target because it changed at the
 source (2026-10-05, the owner's *"Stop overwriting"*: a change to an item already copied is
-counted as `changedAfterCutover`, before any fetch, and only new items are copied), no slot held;
+counted as `changedAfterCutover`, before any fetch, and only new items are copied; a file that moved
+is no new one where the source numbers its files, since 2026-12-31, 0058 T22), no slot held;
 its copies join the data meter. Then passes
 stop; finishing, or the lane, stays the owner's. A pass that was already running when `execute`
 landed started under the rules from before it, so it asks its data type's phase again right before

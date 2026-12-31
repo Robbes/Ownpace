@@ -174,6 +174,48 @@ describe('a row whose item goes by another name', () => {
   });
 });
 
+describe('a file that keeps its number under every name it has had (0058 T22)', () => {
+  const N = { sourceRef: 'number 7' };
+  const found = async () => (await as((ledger) => ledger.findBySourceRef(TENANT, MAPPING, 'file', 'number 7')))?.naturalKey;
+  const failed = (path: string) => as((ledger) => ledger.recordFailure(row(path, { ...N, status: 'failed', targetId: '' }), 'refused', { park: true }));
+
+  // Each pair both ways round, for the order they were written in decides nothing.
+  it.each([[['a.txt', 'Old/a.txt']], [['Old/a.txt', 'a.txt']]])('is found where it is now, and not where it was told to have moved from: %s', async (paths) => {
+    for (const path of paths) await copied(path, N);
+    await as((ledger) => ledger.recordMove(TENANT, MAPPING, 'file', key('a.txt'), 'Old', key('Old/a.txt')));
+    expect(await found()).toBe('Old/a.txt');
+    // That move is still asked about, once the file is somewhere else again.
+    expect(await as((ledger) => ledger.renameItem(TENANT, MAPPING, 'file', key('Old/a.txt'), { naturalKeyHash: key('b.txt'), naturalKey: 'b.txt', collection: '/' }))).toBe(true);
+    expect(await found()).toBe('b.txt');
+    expect(await as((ledger) => ledger.listMoves(TENANT, MAPPING))).toMatchObject([{ naturalKeyHash: key('a.txt') }]);
+  });
+
+  it.each([['before'], ['after']])('is found by the name its copy has, and not by one that failed %s it', async (when) => {
+    if (when === 'before') await failed('a?.txt');
+    await copied('a.txt', N);
+    if (when === 'after') await failed('a?.txt');
+    expect(await found()).toBe('a.txt');
+    expect(await as((ledger) => ledger.endFailure(TENANT, MAPPING, 'file', key('a?.txt'), key('a.txt')))).toBe(true);
+    expect(await found()).toBe('a.txt');
+  });
+
+  it('is found by the try that is under way, before one that is over', async () => {
+    await failed('a?.txt');
+    await as((ledger) => ledger.endFailure(TENANT, MAPPING, 'file', key('a?.txt')));
+    await failed('b?.txt');
+    expect(await found()).toBe('b?.txt');
+  });
+
+  it('is found by its own number, before one that only moved to that number since', async () => {
+    await copied('b.txt', { sourceRef: 'number 6' });
+    await as((ledger) => ledger.recordMove(TENANT, MAPPING, 'file', key('b.txt'), 'Old', key('Old/a.txt')));
+    await as((ledger) => ledger.recordMovedRef(TENANT, MAPPING, 'file', key('b.txt'), 'number 7'));
+    expect(await found()).toBe('b.txt');
+    await copied('Old/a.txt', N);
+    expect(await found()).toBe('Old/a.txt');
+  });
+});
+
 describe('where the copies stand', () => {
   it('is said of each row that has one, also of one that could not be written over the last time', async () => {
     await copied('a.txt');
