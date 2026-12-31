@@ -326,17 +326,18 @@ if (!IMAP_HOST || !JMAP_URL) {
         ),
       );
       // It asks for the bytes that were read. A letter that the new server keeps in its own
-      // way is found, and called different: not mended yet (0092 T11).
-      const rewritten = LETTERS.filter(({ bytes }) => !kept(bytes).equals(bytes)).length;
+      // way is found, and is never called different (0092 T11): not measured where nothing
+      // odd is left in it, and the same where its line ends alone were mended.
       expect(mail).toMatchObject({
-        status: rewritten === 0 ? 'PASS' : 'FAIL',
+        status: 'PASS',
         sourceCount: LETTERS.length,
         targetCount: LETTERS.length,
         missingOnTarget: 0,
         extraOnTarget: 0,
-        checksumMatches: LETTERS.length - rewritten,
-        checksumMismatches: rewritten,
+        checksumMismatches: 0,
       });
+      const rewritten = LETTERS.filter(({ bytes }) => !kept(bytes).equals(bytes)).length;
+      expect(mail!.checksumMatches).toBeGreaterThanOrEqual(LETTERS.length - rewritten);
     }, 240_000);
   });
 }
