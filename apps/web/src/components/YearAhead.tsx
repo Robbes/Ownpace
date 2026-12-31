@@ -253,7 +253,7 @@ const Question: React.FC<{
 }> = ({ sentence, note, onYes, onNo, pending }) => {
   const t = useT();
   const box = React.useRef<HTMLDivElement>(null);
-  React.useEffect(() => box.current?.focus(), []);
+  React.useLayoutEffect(() => box.current?.focus(), []);
   return (
     <div
       ref={box}

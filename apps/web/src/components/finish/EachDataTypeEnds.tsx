@@ -167,7 +167,7 @@ const EachDataTypeEnds: React.FC<{
   const wasAsked = React.useRef<typeof asked>(null);
   /** One press at a time, also between two renders. */
   const working = React.useRef(false);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     const was = wasAsked.current;
     wasAsked.current = asked;
     if (asked) question.current?.focus();
@@ -175,7 +175,7 @@ const EachDataTypeEnds: React.FC<{
   }, [asked]);
   // The sentence that says what happened, where there is one: it names the
   // data type itself. Else the data type's name with what it is now.
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (focusDomain !== undefined) (endeds.current.get(focusDomain) ?? lines.current.get(focusDomain))?.focus();
   }, [focusDomain, focusCount]);
 

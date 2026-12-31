@@ -164,7 +164,7 @@ const InTheirPlace: React.FC<{ readonly other: string | null }> = ({ other }) =>
 
   // The page they were on is gone from under them, so focus moves to this
   // one's heading and a screen reader announces where they are.
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     heading.current?.focus();
   }, []);
 

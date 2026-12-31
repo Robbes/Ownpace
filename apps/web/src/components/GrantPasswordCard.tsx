@@ -278,7 +278,7 @@ export const GrantPasswordCard: React.FC<GrantPasswordCardProps> = ({
   const [answers, setAnswers] = React.useState(0);
   const box = React.useRef<HTMLInputElement>(null);
   const said = React.useRef<HTMLParagraphElement>(null);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (answers === 0) return;
     // Nothing to do where the form went with the answer: connected, or locked.
     box.current?.focus({ preventScroll: true });
