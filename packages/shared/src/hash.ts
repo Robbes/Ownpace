@@ -364,7 +364,7 @@ export function contentHash(rfc822: Uint8Array): string {
   const bytes = Buffer.from(rfc822.buffer, rfc822.byteOffset, rfc822.byteLength);
   const sha256 = (of: Uint8Array): string => createHash('sha256').update(of).digest('hex');
   if (!aServerMayRewrite(bytes)) return sha256(bytes);
-  const kept = bytes.toString('latin1').replace(/\r\n|\r|\n/g, '\r\n').replaceAll('\0', '\x80');
+  const kept = bytes.toString('latin1').replace(/\r\n|\r|\n/g, '\r\n').split('\0').join('\x80');
   return `${MAIL_FINGERPRINT_VERSION}:${sha256(Buffer.from(kept, 'latin1'))}`;
 }
 
