@@ -34,6 +34,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A test that failed once now says why, should it do so again** (0132). After Ctrl-C the daily duties of the
   server's own checks stop within a moment. On 31 December one test saw them still running after fifteen seconds,
   and could not say what they waited for. It lists what still runs now.
+- **An invoice address with an invisible character in it is refused with a clear message** (0111). A copied address
+  can bring along a character that nobody sees. For one of them the app answered with a fault of ours, and the
+  others were stored, with no mailbox behind them. Now it says that it must be an e-mail address.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 
