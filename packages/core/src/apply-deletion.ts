@@ -112,6 +112,7 @@ import {
   namesOf,
 } from '@openmig/shared';
 import type { DiscoveryDomain } from '@openmig/shared';
+import { copyIsAnotherMigrationsToo } from './a-copy-for-two-accounts.ts';
 import { copyIsAnothersToo } from './further-places.ts';
 
 /**
@@ -222,6 +223,12 @@ export type ApplyRefusal =
    * that they may be mailed, by deleting it there themselves.
    */
   | 'kept_for_guests'
+  /**
+   * Another migration brings another old account to the same new one, and this copy is that one's as well
+   * (0092 T24). Its own code because the copy is ours to remove, and the evidence is good: it is the other
+   * old account that still has the item.
+   */
+  | 'another_migrations_too'
   | 'mass_deletion_suspected'
   /**
    * So much of this domain has relocated at once that the correlation itself
@@ -408,7 +415,7 @@ export async function evaluateApplyDeletion(
   if (elsewhere) return elsewhere;
 
   // GATE 4: it is ours to remove.
-  const ownership = ownershipCheck(row);
+  const ownership = ownershipCheck(row) ?? (await anotherMigrationsCheck(ledger, row));
   if (ownership) return ownership;
 
   // GATE 6: does this look like a mass-deletion event?
@@ -538,7 +545,7 @@ export async function applyDeletion(
   if (elsewhere) return elsewhere;
 
   // GATE 4: it is ours to remove.
-  const ownership = ownershipCheck(row);
+  const ownership = ownershipCheck(row) ?? (await anotherMigrationsCheck(ledger, row));
   if (ownership) return ownership;
 
   // GATE 6: does this look like a mass-deletion event? Read before touching the
@@ -671,7 +678,7 @@ export async function evaluateApplyRelocation(
   const relocation = await relocationCheck(deps, row);
   if (relocation) return relocation;
 
-  const ownership = ownershipCheck(row);
+  const ownership = ownershipCheck(row) ?? (await anotherMigrationsCheck(ledger, row));
   if (ownership) return ownership;
 
   // Both halves of gate 6, in the same order as `applyRelocation`.
@@ -751,7 +758,7 @@ export async function applyRelocation(
   if (relocation) return relocation;
 
   // GATE 4: it is ours to remove.
-  const ownership = ownershipCheck(row);
+  const ownership = ownershipCheck(row) ?? (await anotherMigrationsCheck(ledger, row));
   if (ownership) return ownership;
 
   // GATE 6, BOTH HALVES: does the queue look like an incident?
@@ -1021,6 +1028,24 @@ function ownershipCheck(row: {
       `The ledger does not record this copy as one this migration wrote (status ` +
       `${row.status ?? 'unknown'}). Only items recorded as \`copied\` or \`updated\` can be ` +
       'removed. Delete it in the new account yourself if you want it gone, then choose `keep`.',
+  };
+}
+
+/**
+ * Gate 4's other half (0092 T24): the copy is ours, and another migration's as well, which brought another old
+ * account to the same new one and found it there. What one old account no longer has can be the other's still.
+ */
+async function anotherMigrationsCheck(
+  ledger: ApplyDeletionDeps['ledger'],
+  row: LedgerRecord,
+): Promise<Extract<ApplyDeletionOutcome, { ok: false }> | undefined> {
+  if (!(await copyIsAnotherMigrationsToo(ledger, row))) return undefined;
+  return {
+    ok: false,
+    code: 'another_migrations_too',
+    reason:
+      'This item is in another of your old accounts too, which goes to the same new account. The new account ' +
+      'holds one copy for both, so nothing was removed. If it may go for both, delete it there yourself.',
   };
 }
 

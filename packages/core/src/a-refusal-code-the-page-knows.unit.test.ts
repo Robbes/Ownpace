@@ -40,6 +40,7 @@ const EVERY_REFUSAL: Record<ApplyRefusal, true> = {
   edited_on_target: true,
   version_unknown: true,
   kept_for_guests: true,
+  another_migrations_too: true,
   mass_deletion_suspected: true,
   mass_relocation_suspected: true,
   already_kept: true,

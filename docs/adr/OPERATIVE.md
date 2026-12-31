@@ -190,10 +190,10 @@ live in [README.md](./README.md), the register.
 - `apply` is the **only destructive code path**: each item decided by itself, owner-called,
   never automatic. Relocations go through `applyRelocation`, behind the same gates
   (ADR-0030/0031). `packages/core/src/apply-deletion.ts` holds the only calls to `removeItem`.
-- **Six gates** in `applyDeletion`; gate (1), a per-mapping switch, is gone since 2026-11-25, with
-  no off (`packages/shared/src/deleting-by-hand-needs-no-switch.unit.test.ts`). (2)
+- **Six gates** in `applyDeletion`; (1), a per-mapping switch, is gone since 2026-11-25
+  (`packages/shared/src/deleting-by-hand-needs-no-switch.unit.test.ts`). (2)
   `TargetRemover`; (3) **positive evidence only**, never `inferred`; (4) `copied`/`updated` only,
-  never `adopted`; (5) no edit since (DAV `If-Match`; JMAP contacts, files: a read; IMAP
+  never `adopted`, nor shared (`another_migrations_too`); (5) no edit since (DAV `If-Match`; JMAP contacts, files: a read; IMAP
   UIDVALIDITY); (6) mass breaker, 20% of ≥20; (7) the ledger's conditional UPDATE re-checks.
 - **With no recorded version, nothing is removed** (`version_unknown`); a weak ETag counts as
   none. JMAP mail is exempt: `packages/engines/src/a-removal-the-server-checks.unit.test.ts`.

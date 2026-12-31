@@ -3277,9 +3277,11 @@ A call that is refused always says why, in a `message` you can read as-is,
 beside its code in `error` (since alpha.28; it was `reason` before) —
 `target_cannot_remove`, `not_found`, `not_confirmed`,
 `weak_evidence`, `not_ours`, `edited_on_target`, `version_unknown`,
-`kept_for_guests`, `mass_deletion_suspected`, `after_cutover`,
+`kept_for_guests`, `another_migrations_too`, `mass_deletion_suspected`, `after_cutover`,
 `already_kept`, `already_applied`, `removed_not_recorded` and
 `removed_record_pending` are the distinct codes.
+`another_migrations_too` says that a second old account, which goes to the same
+new one, still has the item, and that there is one copy for both.
 
 **When the record of a removal is missing.** The copy goes first and is written
 down second. When our own database fails between the two, the record is tried
