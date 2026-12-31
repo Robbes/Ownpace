@@ -74,8 +74,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A zero byte in an address is the caller's mistake, not ours** (0178 A1). A text with a zero byte cannot be
   stored, so a request that holds one is refused with that reason. The path of a request was passed over, and
   two doors asked the database about it: they answered that something was wrong on our side. So did the
-  operator's log for a time in the year 0. Every operation of the API was then asked 50,000 times in all with
-  made-up input, and none answers so any more.
+  operator's log for a time in the year 0. Every operation of the API was then asked with made-up input,
+  171,000 requests in all, and none answers so any more.
 
 ## [0.2.0-alpha.57] - 2026-12-30
 

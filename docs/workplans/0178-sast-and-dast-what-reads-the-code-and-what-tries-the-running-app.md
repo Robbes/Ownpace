@@ -13,8 +13,8 @@ setup checklist (its provider) and the operator's *opened* mark (whose account i
 operator's log took a time in the year 0, which Postgres does not have. **Built:** `readingTheBody`
 reads the path too, as it came and before any route decodes it, so it holds for every door, and
 `parseLogFilters` refuses that year. **Held by** `a-text-with-a-nul-byte.unit.test.ts` and
-`a-log-the-operator-can-read.unit.test.ts`. The same search afterwards, 50,000 requests and more, had
-no 500 left.
+`a-log-the-operator-can-read.unit.test.ts`. The same search afterwards, 171,000 requests on three
+databases, had no 500 left.
 
 **2026-12-29, at night: a text that is cut keeps whole characters (beside A1).** A1 made a text with
 a NUL the caller's `400`. Half a character is the same kind of text: JSON carries half an emoji as
