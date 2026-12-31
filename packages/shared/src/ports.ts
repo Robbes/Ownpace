@@ -89,6 +89,12 @@ export interface ListOptions {
    */
   readonly keywordCursor?: SyncCursor;
   /**
+   * Files only (workplan 0042 T11): whether the copy at a path is not ours: it was there
+   * before the migration, or somebody changed it since. Asked by Google Drive for a name
+   * that several files in one folder have. Any other source ignores it.
+   */
+  readonly notOurs?: (path: string) => Promise<boolean>;
+  /**
    * Mail only: the caller picks what it copies by each message's own title, its
    * Subject (a test migration's marker, workplan 0162 §2 (a)), so the listing
    * has to carry one on every item (`MailItem.subject`), the empty text for a

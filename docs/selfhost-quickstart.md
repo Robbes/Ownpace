@@ -283,9 +283,10 @@ Three optional settings on the source:
   and the Deletions queue may offer removing the target's copy on it. A bin
   the owner has emptied falls back to absence-counting, which still works and
   claims less.
-- **Two files with the same name in the same folder cannot both be migrated.**
-  The natural key is the path, and the ledger's unique index makes that a hard
-  stop rather than a setting.
+- **Two files with the same name in the same folder come along under two
+  names.** The natural key is the path, so the oldest keeps the name and the
+  next get a number before the ending: `scan.pdf`, `scan (2).pdf`. Two folders
+  of one name are copied as one, and a slash in a folder's name becomes a dash.
 
 ## 4. Start it
 

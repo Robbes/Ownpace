@@ -81,6 +81,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   says the standard, and need not. Stalwart does not, and Ownpace did not ask for it. So the mail was copied,
   and its folders were not to be seen there. A folder that was made before this has to be subscribed to by
   hand, in the mail program's own menu.
+- **Files of one name in a Google Drive folder all arrive** (0042 T11). Drive lets two files in one folder have
+  the same name. They had one path here, so the second was written over the first, and every pass after that wrote
+  them over each other again, with nothing said. The oldest keeps the name now, and the next get a number:
+  `scan.pdf`, `scan (2).pdf`. Of two folders with one name only one was read. They become one folder, with the
+  files of both. And nothing came along from a folder with a slash in its name, which arrives with a dash:
+  *Tax 2024/2025* as *Tax 2024-2025*. A migration that runs gets what was missing on its next pass.
 
 ## [0.2.0-alpha.57] - 2026-12-30
 

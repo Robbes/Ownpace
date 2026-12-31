@@ -360,20 +360,6 @@ export const LIMITATIONS = [
     },
   },
   {
-    id: 'same-name',
-    manifestRow: 'Two files with the same name in one folder',
-    kind: 'always',
-    guide: 'google#drive-not-yet',
-    nl: {
-      title: 'Twee bestanden met dezelfde naam in één map',
-      text: 'Google Drive laat dat toe, maar ze kunnen niet allebei mee. Geef er in uw oude account een van een andere naam.',
-    },
-    en: {
-      title: 'Two files with the same name in one folder',
-      text: 'Google Drive allows that, but they cannot both come along. Rename one of them in your old account.',
-    },
-  },
-  {
     id: 'dropbox-team-folders',
     manifestRow: 'Team folders in a business Dropbox',
     kind: 'always',

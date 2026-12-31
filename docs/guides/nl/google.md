@@ -183,6 +183,8 @@ Een adres dat eindigt op `@gmail.com` of `@googlemail.com` hoort bij Google en k
 
 **Afspraken die al voorbij zijn, houden het oude adres**, als vastlegging van wat er is gebeurd, en taken die al waren afgerond of geannuleerd ook; de rest krijgt het nieuwe. Een afspraak is voorbij als hij, en bij een terugkerende afspraak de laatste keer, was afgelopen voordat de migratie begon, en een taak als die toen al klaar was. Een taak die u later afrondt, houdt het nieuwe adres.
 
+**Namen die in Drive mogen en in een map elders niet.** Twee bestanden in één map van Drive mogen dezelfde naam hebben. Ze gaan allebei mee: het oudste houdt de naam, en het volgende krijgt een nummer (`scan.pdf`, `scan (2).pdf`). Twee mappen met dezelfde naam op één plek worden één map, met de bestanden van allebei. En een schuine streep in de naam van een map wordt een streepje. *Belasting 2024/2025* komt dan aan als *Belasting 2024-2025*.
+
 ### Wat een Drive-migratie nog niet doet {#drive-not-yet}
 
 Hier gezegd, zodat u het niet zelf hoeft te ontdekken:
@@ -190,7 +192,6 @@ Hier gezegd, zodat u het niet zelf hoeft te ontdekken:
 - **Geen lijst van alleen de wijzigingen.** Elke ronde loopt elke map langs. De tweede ronde kopieert niets wat er al staat: het kost een lijst, geen nieuwe kopie.
 - **Verwijderingen worden nooit uit het verwijdersignaal van Drive gehaald.** Google zet dat ook bij verloren toegang en bij gewijzigd delen, en dat zijn geen verwijderingen. Wat een ronde WEL leest, is de **prullenbak** van de eigenaar: een bestand in de prullenbak is een verwijdering door de eigenaar, meteen gemeld met echt bewijs, en de wachtrij **Verwijderingen** kan dan aanbieden om de kopie in het nieuwe account weg te halen. Is de prullenbak geleegd, dan valt het terug op tellen wat ontbreekt.
 - **Een verplaatst of hernoemd bestand laat de oude kopie in het nieuwe account staan.** Het wordt herkend en gemeld; het nieuwe account laten volgen is iets wat u per bestand goedkeurt, in de wachtrij **Verplaatsingen**. Een Google Document, Spreadsheet, Presentatie of Tekening wordt herkend aan de Drive-ID, dus hernoemen wordt als verplaatsing gemeld en nooit als verwijdering, in welk formaat het ook wordt geëxporteerd.
-- **Twee bestanden met dezelfde naam in dezelfde map kunnen niet allebei mee.** Een bestand wordt herkend aan zijn pad, dus twee met hetzelfde pad zijn een harde stop, geen instelling.
 
 ### Google Foto's, en de back-ups van apparaten {#photos}
 

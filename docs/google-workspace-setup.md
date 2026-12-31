@@ -584,8 +584,10 @@ Stated here rather than discovered:
   making the target follow it is an action you approve per file, from the Moves queue. A Google
   Doc, Sheet, Slides deck or Drawing is recognised by its Drive id, so renaming one is reported
   as a move, never as a deletion, whatever format it is exported in.
-- **Two files with the same name in the same folder cannot both be migrated.** The natural key
-  is the path, and the ledger's unique index on it makes that a hard stop, not a setting.
+- **Two files with the same name in the same folder both come along, under two names.** The
+  natural key is the path, so the oldest keeps the name and the next get a number before the
+  ending: `scan.pdf`, `scan (2).pdf`. Two folders of one name are copied as one, and a slash in a
+  folder's name becomes a dash (workplan 0042 T11).
 
 ## Google Photos, and the device backups
 
