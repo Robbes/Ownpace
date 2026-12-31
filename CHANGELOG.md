@@ -4,6 +4,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **An Outlook folder with a slash in its name is a folder of its own** (0092 T12). Outlook takes a slash in the
+  name of a mail folder, such as *Invoices 2023/2024*. Here that read as a folder *2024* in *Invoices 2023*. Who had
+  both got the mail of only one of them, and nothing said so. A migration that runs gets the rest on its next pass.
+  And such a folder arrives as one folder, *Invoices 2023-2024*, where it was a folder in a folder. One that was
+  made so already stays as it is. A search folder in Outlook is left out: what it shows is in other folders, and comes
+  along from there.
+
 ## [0.2.0-alpha.57] - 2026-12-31
 
 This release is about a migration in which everything is copied. It looks for what is new less

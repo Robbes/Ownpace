@@ -382,6 +382,10 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     }
     if (inUse || names.length === 0) return asItIs;
     const byItsNames = under(written(names));
+    // As an earlier version made it, from a path with a slash that was in one name (0092 T12):
+    // *Auto/Motor* of Outlook became *Motor* in *Auto*, and goes on there.
+    const asBefore = under(written(collection.split('/').filter((name) => name !== '')));
+    if (place !== undefined && mailboxes.some((f) => f.path === asBefore)) return asBefore;
     if (names.length > 1 && around !== undefined) {
       const home = mailboxes.find((f) => (around === 'inbox' ? f.path.toUpperCase() === 'INBOX' : f.specialUse === around));
       const inIt = home === undefined ? undefined : `${home.path}${separator}${written(names.slice(1))}`;
