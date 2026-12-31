@@ -223,10 +223,8 @@ async function getTargetCountFromReindexer(
 
   // Count only entries that exist in the ledger for this domain
   let count = 0;
-  for await (const entry of targetReindexer.listEntries()) {
-    if (recorded.hashes.has(recorded.hashOf(entry.naturalKey))) {
-      count++;
-    }
+  for await (const { rows } of entriesWithTheirRows(targetReindexer, recorded)) {
+    count += rows.filter((row) => recorded.hashes.has(row)).length;
   }
   
   return count;
@@ -280,14 +278,11 @@ async function getTargetSamplesFromReindexer(
     entry: TargetEntry;
   }> = [];
 
-  const { hashOf } = await recordedKeys(reader, tenantId, mappingId, dataType);
-  for await (const entry of targetReindexer.listEntries()) {
-    allEntries.push({
-      id: entry.targetId,
-      naturalKeyHash: hashOf(entry.naturalKey),
-      content: entry.contentHash ?? '',
-      entry,
-    });
+  const recorded = await recordedKeys(reader, tenantId, mappingId, dataType);
+  for await (const { entry, rows } of entriesWithTheirRows(targetReindexer, recorded)) {
+    for (const naturalKeyHash of rows) {
+      allEntries.push({ id: entry.targetId, naturalKeyHash, content: entry.contentHash ?? '', entry });
+    }
   }
 
   // Sort by naturalKeyHash for deterministic sampling (to match ledger ordering)
@@ -375,8 +370,8 @@ async function findMissingOnTarget(
 
   // Get all natural keys from the target
   const targetKeys = new Set<string>();
-  for await (const entry of targetReindexer.listEntries()) {
-    targetKeys.add(recorded.hashOf(entry.naturalKey));
+  for await (const { rows } of entriesWithTheirRows(targetReindexer, recorded)) {
+    for (const row of rows) targetKeys.add(row);
   }
   
   // Find ledger items that are missing on target
@@ -414,8 +409,8 @@ async function findExtraOnTarget(
   
   // Get all natural keys from the target and find extras
   const extra: Array<{ id: string; targetRef: string }> = [];
-  for await (const entry of targetReindexer.listEntries()) {
-    if (!recorded.hashes.has(recorded.hashOf(entry.naturalKey))) {
+  for await (const { entry, rows } of entriesWithTheirRows(targetReindexer, recorded)) {
+    if (!rows.some((row) => recorded.hashes.has(row))) {
       extra.push({ id: entry.targetId, targetRef: entry.naturalKey });
     }
   }
@@ -458,12 +453,14 @@ async function getTotalBytesFromReindexer(
   let total = 0;
   let measured = 0;
   let matched = 0;
-  for await (const entry of targetReindexer.listEntries()) {
-    if (!recorded.hashes.has(recorded.hashOf(entry.naturalKey))) continue;
-    matched++;
-    if (typeof entry.sizeBytes === 'number') {
-      total += entry.sizeBytes;
-      measured++;
+  for await (const { entry, rows } of entriesWithTheirRows(targetReindexer, recorded)) {
+    for (const row of rows) {
+      if (!recorded.hashes.has(row)) continue;
+      matched++;
+      if (typeof entry.sizeBytes === 'number') {
+        total += entry.sizeBytes;
+        measured++;
+      }
     }
   }
 
@@ -541,19 +538,75 @@ async function recordedKeys(
   tenantId: TenantId,
   mappingId: MappingId,
   dataType: 'mail' | 'calendar' | 'contacts' | 'files' | 'tasks',
-): Promise<{ readonly hashes: ReadonlySet<string>; readonly hashOf: (listed: string) => string }> {
+): Promise<Recorded> {
   const domain = mapDataTypeToDomain(dataType) as DiscoveryDomain;
   const hashes = new Set(await reader.getAllNaturalKeyHashes(tenantId, mappingId, domain));
   // A Message-ID and a UID are no names: the bytes are the key.
   const names = dataType === 'files' ? ((await reader.namesOutsideAscii?.(tenantId, mappingId, domain)) ?? []) : [];
   const bySpelling = new Map(names.map(({ naturalKey, naturalKeyHash }) => [naturalKey.normalize('NFC'), naturalKeyHash]));
+  const copiesOf = new Map<string, CopyOfSeveral[]>();
+  for (const copy of (await reader.copiesInSeveralFolders?.(tenantId, mappingId, domain)) ?? []) {
+    copiesOf.set(copy.itemKeyHash, [...(copiesOf.get(copy.itemKeyHash) ?? []), copy]);
+  }
   return {
     hashes,
+    copiesOf,
     hashOf: (listed) => {
       const asListed = hashTargetNaturalKey(dataType, listed);
       return hashes.has(asListed) ? asListed : (bySpelling.get(listed.normalize('NFC')) ?? asListed);
     },
   };
+}
+
+type CopyOfSeveral = Awaited<ReturnType<NonNullable<LedgerVerificationReader['copiesInSeveralFolders']>>>[number];
+
+interface Recorded {
+  readonly hashes: ReadonlySet<string>;
+  readonly hashOf: (listed: string) => string;
+  /** The copies of an item that has one in more than one folder, by the key the target lists it by. */
+  readonly copiesOf: ReadonlyMap<string, ReadonlyArray<CopyOfSeveral>>;
+}
+
+/**
+ * What the target holds, each entry with the recorded rows it is the copy of.
+ *
+ * ONE KEY, AND A COPY IN TWO FOLDERS (0092 T13, 2026-12-31). A mail to oneself is in *Inbox* and in
+ * *Sent*. The target lists it twice under one Message-ID, and the ledger has a row for each copy.
+ * Matched by the key alone the second was missing for good. So each entry is the copy it was recorded
+ * as, by its id, and what no id tells apart goes to the copies that are left, one each. A server that
+ * keeps each message once lists it once, and there one entry is both.
+ */
+async function* entriesWithTheirRows(
+  targetReindexer: TargetReindexer,
+  recorded: Recorded,
+): AsyncIterable<{ readonly entry: TargetEntry; readonly rows: ReadonlyArray<string> }> {
+  const ofSeveral = new Map<string, TargetEntry[]>();
+  for await (const entry of targetReindexer.listEntries()) {
+    const key = recorded.hashOf(entry.naturalKey);
+    if (!recorded.copiesOf.has(key)) yield { entry, rows: [key] };
+    else ofSeveral.set(key, [...(ofSeveral.get(key) ?? []), entry]);
+  }
+  for (const [key, entries] of ofSeveral) {
+    const left = new Set(recorded.copiesOf.get(key));
+    const notById: TargetEntry[] = [];
+    for (const entry of entries) {
+      const itsOwn = [...left].filter(
+        ({ targetId, targetCollection }) =>
+          targetId !== '' && targetId === entry.targetId && (targetCollection ?? entry.mailboxId) === entry.mailboxId,
+      );
+      if (itsOwn.length === 0) {
+        notById.push(entry);
+        continue;
+      }
+      for (const copy of itsOwn) left.delete(copy);
+      yield { entry, rows: itsOwn.map((copy) => copy.naturalKeyHash) };
+    }
+    for (const entry of notById) {
+      const [copy] = left;
+      if (copy) left.delete(copy);
+      yield { entry, rows: [copy?.naturalKeyHash ?? key] };
+    }
+  }
 }
 
 /**

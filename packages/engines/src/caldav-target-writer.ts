@@ -567,6 +567,7 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
         uid,
         true,
         options.expectedTargetVersion,
+        options.copyAt,
       );
       // The copy is gone from the target (`goneOrEdited`): counted as such,
       // never re-created and never marked as the owner's edit.
@@ -582,7 +583,7 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
       // target would have mailed (above). Reported, not thrown, for the same
       // reasons; and not a conflict, since nobody edited the copy.
       if (written.keptForGuests) return { targetId: written.path, created: false, keptForGuests: true };
-      (await this.keysIn(calendarId))?.set(naturalKey, written.path);
+      if (options.copyAt === undefined) (await this.keysIn(calendarId))?.set(naturalKey, written.path);
       return {
         targetId: written.path,
         created: false,
@@ -592,7 +593,14 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
     }
 
     // LEDGER FAST-PATH: Check if already migrated
-    const known = await this.ledger.find(this.tenantId, this.mappingId, this.domain, naturalKeyHash);
+    //
+    // Not of an event that is in another calendar of the old account too, and has its copy there
+    // (0092 T14): that row is of the other copy. Only this calendar says whether it is here, and the
+    // loop records this copy, under a key of its own.
+    const ownCopyHere = options?.ownCopyHere === true;
+    const known = ownCopyHere
+      ? undefined
+      : await this.ledger.find(this.tenantId, this.mappingId, this.domain, naturalKeyHash);
     // `isOnTarget`, not merely "a row exists". A `failed` row means we tried and
     // did not copy it; short-circuiting on one told the sync loop the retry had
     // succeeded, and the loop then recorded the row as 'updated' — clearing the
@@ -626,6 +634,7 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
     // the question, and it has to be recorded the same way or the two paths
     // disagree about what the row means.
     const adopt = async (targetId: string): Promise<UpsertResult> => {
+      if (ownCopyHere) return { targetId, created: false, adopted: true };
       // Record in ledger if not present (adopt existing)
       await this.ledger.recordIfAbsent({
         tenantId: this.tenantId,
@@ -692,6 +701,13 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
     // answered from memory instead of being written twice.
     (await this.keysIn(calendarId))?.set(naturalKey, eventId);
 
+    const answer: UpsertResult = {
+      targetId: eventId,
+      created: true,
+      ...(written.etag !== undefined ? { targetVersion: written.etag } : {}),
+    };
+    if (ownCopyHere) return answer;
+
     // RECORD IN LEDGER
     await this.ledger.recordIfAbsent({
       tenantId: this.tenantId,
@@ -728,11 +744,7 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
       ...(options?.addressDigest !== undefined ? { addressDigest: options.addressDigest } : {}),
     });
 
-    return {
-      targetId: eventId,
-      created: true,
-      ...(written.etag !== undefined ? { targetVersion: written.etag } : {}),
-    };
+    return answer;
   }
 
   /**
@@ -1303,6 +1315,8 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
     uid: string,
     overwrite = false,
     expectedTargetVersion?: string,
+    /** A copy that stands in another calendar than this one (`UpsertOptions.copyAt`). */
+    copyAt?: string,
   ): Promise<{
     path: string;
     etag?: string;
@@ -1311,7 +1325,7 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
     alreadyHeld?: boolean;
     keptForGuests?: boolean;
   }> {
-    const eventPath = `${calendarId}${davObjectName(uid, 'ics')}`;
+    const eventPath = copyAt ?? `${calendarId}${davObjectName(uid, 'ics')}`;
 
     // A COPY THAT STILL LISTS GUESTS IS NOT REWRITTEN, at a target that mails
     // its guests itself (workplan 0160, 2026-11-19).

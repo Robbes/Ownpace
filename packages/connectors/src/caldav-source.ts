@@ -235,6 +235,7 @@ export class CalDAVSource implements CalendarSource {
     unreadable?: number;
     unreadableItems?: ReadonlyArray<UnreadableItem>;
     removed?: ReadonlyArray<string>;
+    startedOver?: true;
   }> {
     if (!this.calendarHomeSet) {
       await this.discoverCalendarHomeSet();
@@ -317,6 +318,7 @@ export class CalDAVSource implements CalendarSource {
       ...this.readObjects(result.objects, result.unread),
       nextCursor,
       ...(result.removed.length > 0 ? { removed: result.removed } : {}),
+      ...(cursor && result.whole ? { startedOver: true as const } : {}),
     };
   }
 
@@ -525,6 +527,8 @@ export class CalDAVSource implements CalendarSource {
     syncToken?: string;
     ctag?: string;
     removed: string[];
+    /** This names everything the calendar holds: no token was sent, or the calendar was listed whole after all. */
+    whole?: boolean;
     /** Members even a listing of the whole calendar gave without their data. */
     unread?: string[];
     /** Some copies may still miss a space, so the next pass asks for the whole calendar too (0058 T15). */
@@ -712,7 +716,9 @@ export class CalDAVSource implements CalendarSource {
             removed: reading.removed,
           };
         }
-        return this.withEveryMemberRead(collectionPath, reading, toRead);
+        const read = await this.withEveryMemberRead(collectionPath, reading, toRead);
+        // An answer to no token names every member there is (RFC 6578 §3.4).
+        return syncToken === undefined ? { ...read, whole: true } : read;
       }
       log.warn(
         `[caldav] a calendar's sync-collection read that sent no sync token came back with ` +
@@ -722,7 +728,7 @@ export class CalDAVSource implements CalendarSource {
       );
     }
 
-    const { objects, unread } = await this.calendarQueryAll(collectionPath);
+    const { objects, unread, whole } = await this.calendarQueryAll(collectionPath);
     if (objects.length === 0 && unread.length === 0) {
       log.warn(
         `[caldav] the calendar-query listing found nothing either, so this ` +
@@ -750,7 +756,7 @@ export class CalDAVSource implements CalendarSource {
     // still remembers; a recorded move is not reported from one
     // (`resolveReportedRemovals`, refusal 5). A token the server refused as a
     // token was dropped above, and a read that sent none has none to keep.
-    return { objects, unread, ...(kept !== undefined ? { syncToken: kept } : {}), removed: [] };
+    return { objects, unread, whole, ...(kept !== undefined ? { syncToken: kept } : {}), removed: [] };
   }
 
   /**
@@ -893,6 +899,7 @@ export class CalDAVSource implements CalendarSource {
     toRead: readonly string[],
   ): Promise<{
     objects: CalDAVCalendarObject[];
+    whole?: boolean;
     unread?: string[];
     syncToken?: string;
     ctag?: string;
@@ -1079,7 +1086,7 @@ export class CalDAVSource implements CalendarSource {
    */
   private async calendarQueryAll(
     collectionPath: string,
-  ): Promise<{ objects: CalDAVCalendarObject[]; unread: string[] }> {
+  ): Promise<{ objects: CalDAVCalendarObject[]; unread: string[]; whole: true }> {
     const response = await this.calendarQuery(collectionPath, caldavComponentFilter(this.component, 'C'));
 
     if (response.status !== 207) {
@@ -1090,7 +1097,7 @@ export class CalDAVSource implements CalendarSource {
     }
 
     const answer = this.parseSyncCollectionResponse(response.body);
-    return { objects: answer.objects, unread: this.membersToRead(collectionPath, answer) };
+    return { objects: answer.objects, unread: this.membersToRead(collectionPath, answer), whole: true };
   }
 
   /** One `calendar-query` REPORT with a filter, its answer as it came. */

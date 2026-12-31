@@ -63,6 +63,10 @@ export const runShadowPass: RunShadowPass = async (deps) => {
    * item being migrated as content cannot also be read as a deletion.
    */
   let bins: ReadonlyArray<MailFolder> = [];
+  /** Whether this account has a folder that shows the mail of the others, as `listFolders` found it. */
+  let anyFolderShowsOthersMail = false;
+  /** The folders of what is still being written, by the role the server gives them. */
+  let draftFolders: ReadonlySet<string> = new Set();
 
   // Delegate to generalized runDomainSync with mail-specific injections
   const result = await runDomainSync<SourceConnector, TargetWriter, MailItem, MailFolder>({
@@ -89,6 +93,16 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     // places rather than moved. Both are the source's word about itself.
     catchAll: (folder) => folder.catchAll === true,
     ...(source.severalPlacesAtOnce ? { severalPlacesAtOnce: true } : {}),
+    // Every other mail server keeps a message once for each folder it lies in, so each folder
+    // gets its copy (0092 T13). Not on one with a folder that only shows what the others hold
+    // (`showsOtherFoldersMail`): there a second folder says nothing of a second message.
+    furtherPlaces: {
+      apart: () => !source.severalPlacesAtOnce && !anyFolderShowsOthersMail,
+      namesWhatLeft: () => source.namesWhatLeft === true,
+      // A mail keeps its Message-ID when it is sent, and a pass that came while it was being
+      // written has its draft (0092 T16).
+      drafts: (folder) => draftFolders.has(folder),
+    },
     // FOLDERS THE OWNER ASKED US TO LEAVE BEHIND never reach the loop.
     //
     // Filtered here rather than inside the loop because a skipped folder is not
@@ -100,6 +114,8 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     // copying someone's Deleted Items is the same failure as quietly copying it.
     listFolders: async () => {
       const all = await source.listFolders();
+      anyFolderShowsOthersMail = all.some(showsOtherFoldersMail);
+      draftFolders = new Set(all.filter((f) => f.specialUse === 'drafts').map((f) => f.path));
       const keep: MailFolder[] = [];
       const binned: MailFolder[] = [];
       for (const f of all) {
@@ -252,8 +268,10 @@ export const runShadowPass: RunShadowPass = async (deps) => {
         sizeBytes: ensured.rfc822.byteLength,
       };
     },
-    upsert: async (mailboxId, raw, item) => 
-      target.upsertEmail(mailboxId, raw as RawMessage, (item as MailItem).keywords),
+    upsert: async (mailboxId, raw, item, options) =>
+      options?.ownCopyHere
+        ? target.upsertEmail(mailboxId, raw as RawMessage, (item as MailItem).keywords, { ownCopyHere: true })
+        : target.upsertEmail(mailboxId, raw as RawMessage, (item as MailItem).keywords),
     // Undefined for a message the source could not key: its natural key is a
     // hash of its own bytes, which are not available until the fetch.
     //
@@ -383,6 +401,14 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     ...(result.keywordsLeft ? { keywordsLeft: result.keywordsLeft } : {}),
   };
 };
+
+/**
+ * A folder that shows messages of the other folders once more, by the server's own word: all
+ * mail, the starred, the important ones (RFC 6154 `\\All` and `\\Flagged`, and `\\Important`).
+ */
+function showsOtherFoldersMail(folder: MailFolder): boolean {
+  return (folder.listAttributes ?? []).some((said) => /^\\(all|flagged|important)$/i.test(said));
+}
 
 /**
  * Dependency bundle for a shadow pass — shared's `ReconcileDeps`, re-exported.

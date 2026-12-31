@@ -40,6 +40,12 @@ import { jmapPool, jmapQuotaAnnounced, readJmapCapacity } from './jmap-quota.ts'
  */
 const SNAPSHOT_MAX_ENTRIES = 50_000;
 
+/** One message of the account under a Message-ID, and a mailbox it is in. */
+interface KeptAs {
+  readonly id: string;
+  readonly mailboxId: string;
+}
+
 /**
  * JMAP Mailbox object.
  *
@@ -209,7 +215,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    * of racing to build it N times. `undefined` inside the promise means "could
    * not be built" — never "the account is empty".
    */
-  private keySnapshot: Promise<Map<string, string> | undefined> | null = null;
+  private keySnapshot: Promise<Map<string, KeptAs[]> | undefined> | null = null;
   /**
    * The account's mailboxes, read once and kept current as we create. See
    * `allMailboxes()`; `null` means "not read yet", never "the account has none".
@@ -744,23 +750,27 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    * per-item probe did: the natural key is unique per MAPPING, not per folder,
    * so a message already filed anywhere on the target must be adopted rather
    * than written a second time (ADR-0020 — even a wiped ledger cannot produce
-   * duplicates).
+   * duplicates). Where the account has it more than once, a mail to oneself in
+   * *Inbox* and in *Sent*, each folder's is that folder's (0092 T13).
    *
    * Returns `undefined`, not an empty map, when the account cannot be
    * enumerated. The difference is the whole ballgame: an empty map reads as
    * "the target holds nothing", which would make us rewrite everything. The
    * caller falls back to the per-item probe instead — slower, still correct.
    */
-  private async targetKeys(): Promise<Map<string, string> | undefined> {
+  private async targetKeys(): Promise<Map<string, KeptAs[]> | undefined> {
     this.keySnapshot ??= this.buildKeySnapshot();
     return this.keySnapshot;
   }
 
-  private async buildKeySnapshot(): Promise<Map<string, string> | undefined> {
-    const keys = new Map<string, string>();
+  private async buildKeySnapshot(): Promise<Map<string, KeptAs[]> | undefined> {
+    const keys = new Map<string, KeptAs[]>();
     try {
       for await (const entry of this.listEntries()) {
-        keys.set(entry.naturalKey, entry.targetId);
+        const kept: KeptAs = { id: entry.targetId, mailboxId: entry.mailboxId };
+        const others = keys.get(entry.naturalKey);
+        if (others) others.push(kept);
+        else keys.set(entry.naturalKey, [kept]);
         if (keys.size > SNAPSHOT_MAX_ENTRIES) {
           log.warn(
             `[jmap] target holds more than ${SNAPSHOT_MAX_ENTRIES} messages; ` +
@@ -783,11 +793,13 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
   }
 
   /**
-   * Check if an email with the given Message-ID already exists in the mailbox.
+   * Check if an email with the given Message-ID already exists in the account, or in this
+   * mailbox alone (`inThisMailbox`; 0092 T13).
    */
   async findByNaturalKey(
     mailboxId: string,
     naturalKey: string,
+    options?: { readonly inThisMailbox?: boolean },
   ): Promise<string | undefined> {
     await this.ensureConnected();
 
@@ -814,6 +826,8 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
           accountId: this.accountId,
           filter: {
             header: ["Message-ID", naturalKey],
+            // Conditions in one filter all hold (RFC 8621 §4.4.1).
+            ...(options?.inThisMailbox ? { inMailbox: mailboxId } : {}),
           },
           limit: LIMIT,
           position,
@@ -1077,6 +1091,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     mailboxId: string,
     raw: RawMessage,
     keywords: ReadonlyArray<MailKeyword>,
+    options?: { readonly ownCopyHere?: boolean },
   ): Promise<UpsertResult> {
     await this.ensureConnected();
 
@@ -1085,11 +1100,22 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
 
     // Check if email already exists — against the account snapshot when we
     // could build one, otherwise by asking about this message specifically.
+    //
+    // A COPY OF ITS OWN IN THIS MAILBOX (0092 T13): the old account holds the message in
+    // two folders, and the account has the other one's copy. That one does not count. The
+    // snapshot says one mailbox of each message, and a message can be in more, so of those
+    // with this Message-ID the mailboxes are read. Not a search for its header, which can
+    // miss what a server took in a moment ago (a real Stalwart, 2026-12-31).
+    const ownCopyHere = options?.ownCopyHere === true;
     const snapshot = messageId ? await this.targetKeys() : undefined;
+    const kept = messageId ? (snapshot?.get(messageId) ?? []) : [];
     if (messageId) {
-      const existingId = snapshot
-        ? snapshot.get(messageId)
-        : await this.findByNaturalKey(mailboxId, messageId);
+      const here = kept.find((one) => one.mailboxId === mailboxId)?.id;
+      const existingId = !snapshot
+        ? await this.findByNaturalKey(mailboxId, messageId, ownCopyHere ? { inThisMailbox: true } : undefined)
+        : ownCopyHere
+          ? (here ?? (await this.whichIsIn(mailboxId, kept)))
+          : (here ?? kept[0]?.id);
       if (existingId) {
         // Already on the target under our natural key: not written, ADOPTED.
         // Distinct from a ledger fast-path skip — see UpsertResult.adopted.
@@ -1162,8 +1188,15 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
         const existingId =
           error.existingId ??
           (messageId ? await this.findByNaturalKey(mailboxId, messageId) : undefined);
+        if (existingId && ownCopyHere) {
+          // This server keeps a message once (RFC 8621 §4.8 lets it), and shows it in
+          // every mailbox it is put in: then that is what two folders are here.
+          await this.alsoShowIn(mailboxId, existingId);
+          if (messageId) snapshot?.set(messageId, [...kept, { id: existingId, mailboxId }]);
+          return { targetId: existingId, created: true };
+        }
         if (existingId) {
-          if (messageId) snapshot?.set(messageId, existingId);
+          if (messageId) snapshot?.set(messageId, [{ id: existingId, mailboxId }]);
           return { targetId: existingId, created: false, adopted: true };
         }
       }
@@ -1191,9 +1224,41 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       throw new Error('Failed to create email: created response is missing the server-assigned id');
     }
     // Keep the snapshot true, so a repeat within the same pass costs nothing
-    // and cannot be written twice.
-    if (messageId) snapshot?.set(messageId, createdId);
+    // and cannot be written twice. The first copy stays the first.
+    if (messageId) snapshot?.set(messageId, [...kept, { id: createdId, mailboxId }]);
     return { targetId: createdId, created: true };
+  }
+
+  /** Which of these messages is in this mailbox, whatever others it is in, by the server's own word. */
+  private async whichIsIn(mailboxId: string, kept: ReadonlyArray<KeptAs>): Promise<string | undefined> {
+    if (kept.length === 0) return undefined;
+    const found = await this.apiRequest<EmailGetResponse>('Email/get', {
+      accountId: this.accountId!,
+      ids: [...new Set(kept.map((one) => one.id))],
+      properties: ['id', 'mailboxIds'],
+    });
+    // No answer is not "not there" (hard rule 9).
+    if (found.list === undefined) throw new Error('the server did not say which mailboxes a message is in');
+    return found.list.find((email) => email.mailboxIds?.[mailboxId])?.id;
+  }
+
+  /** Put a message in this mailbox too, and leave it in every other it is in (0092 T13). */
+  private async alsoShowIn(mailboxId: string, targetId: string): Promise<void> {
+    interface EmailSetUpdateResponse {
+      updated?: Record<string, unknown> | null;
+      notUpdated?: Record<string, { type: string; description?: string }> | null;
+    }
+    const response = await this.apiRequest<EmailSetUpdateResponse>('Email/set', {
+      accountId: this.accountId,
+      update: { [targetId]: { [`mailboxIds/${mailboxId}`]: true } },
+    });
+    const failure = response.notUpdated?.[targetId];
+    if (failure || !response.updated || !(targetId in response.updated)) {
+      throw new Error(
+        `JMAP Email/set did not put ${targetId} in a second mailbox: ${failure?.type ?? 'not confirmed'}` +
+          (failure?.description ? ` - ${failure.description}` : ''),
+      );
+    }
   }
 
   /**

@@ -154,6 +154,15 @@ export class MemorySource implements SourceConnector {
     return true;
   }
 
+  /** Takes a message out of a folder for good, with nothing said of it: IMAP's EXPUNGE. */
+  expunge(messageId: string, folderPath: string): boolean {
+    const list = this.byFolder.get(folderPath) ?? [];
+    const at = list.findIndex((i) => i.messageId === messageId);
+    if (at < 0) return false;
+    list.splice(at, 1);
+    return true;
+  }
+
   /** Messages a client flagged `\Deleted` and did not expunge, by sourceRef. */
   private readonly flaggedDeleted = new Set<string>();
 
@@ -280,6 +289,8 @@ export class MemoryTarget implements TargetWriter, TargetReindexer {
     mailboxId: string,
     raw: RawMessage,
     keywords: ReadonlyArray<MailKeyword>,
+    // Each mailbox is asked on its own here, as an IMAP writer does, so there is nothing to do for it.
+    _options?: { readonly ownCopyHere?: boolean },
   ): Promise<UpsertResult> {
     // Keyed off the RFC822 BYTES, exactly as the real writers do
     // (`JmapTargetWriter.extractMessageIdFromRfc822`). Reading
@@ -406,13 +417,34 @@ export class MemoryLedger implements Ledger {
     sourceRef: string,
   ): Promise<LedgerRecord | undefined> {
     if (sourceRef === '') return Promise.resolve(undefined);
+    let moved: LedgerRecord | undefined;
     for (const r of this.rows.values()) {
       if (r.tenantId !== tenantId || r.mappingId !== mappingId) continue;
       if (r.itemType !== domain) continue;
+      if (r.movedRef === sourceRef) moved ??= r;
       if (r.sourceRef !== sourceRef) continue;
       return Promise.resolve(r);
     }
-    return Promise.resolve(undefined);
+    return Promise.resolve(moved);
+  }
+
+  /** Mirrors `PgLedger.placesOf`: the rows of these items' further folders, in the order of their keys. */
+  placesOf(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+    domain: LedgerRecord['itemType'],
+    naturalKeyHashes: ReadonlyArray<string>,
+  ): Promise<ReadonlyArray<LedgerRecord>> {
+    const asked = new Set(naturalKeyHashes);
+    const found = [...this.rows.values()].filter(
+      (r) =>
+        r.tenantId === tenantId &&
+        r.mappingId === mappingId &&
+        r.itemType === domain &&
+        r.placeOf !== undefined &&
+        asked.has(r.placeOf),
+    );
+    return Promise.resolve(found.sort((a, b) => (a.naturalKeyHash < b.naturalKeyHash ? -1 : 1)).map((r) => ({ absentPasses: 0, ...r })));
   }
 
   /** Mirrors `PgLedger.collectionHomes`: where most of a collection's copies were put. */
@@ -899,6 +931,20 @@ export class MemoryLedger implements Ledger {
     return Promise.resolve();
   }
 
+  /** Mirrors `PgLedger.recordSourceRef`: that field alone. */
+  recordSourceRef(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+    domain: LedgerRecord['itemType'],
+    naturalKeyHash: string,
+    sourceRef: string,
+  ): Promise<void> {
+    const k = this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash });
+    const existing = this.rows.get(k);
+    if (existing) this.rows.set(k, { ...existing, sourceRef });
+    return Promise.resolve();
+  }
+
   /**
    * Mirrors `PgLedger.markAddressChangeDue`: that field, and whether the copy
    * is left after the switch (0168 S3; 0075). Counted, so a test can say a
@@ -1135,6 +1181,7 @@ export class MemoryLedger implements Ledger {
     this.rows.set(k, {
       ...existing,
       movedToCollection: toCollection,
+      movedRef: existing.movedToCollection === toCollection ? existing.movedRef : undefined,
       movedToNaturalKeyHash: toNaturalKeyHash,
       movedByIdentity: pairedBy === 'identity' ? true : undefined,
       // Same condition as the acknowledgement clear, in the other direction:
@@ -1164,6 +1211,7 @@ export class MemoryLedger implements Ledger {
     this.rows.set(k, {
       ...existing,
       movedToCollection: undefined,
+      movedRef: undefined,
       // Goes with it: it is the precondition for applyRelocation, so leaving it
       // would let an owner remove a copy on the strength of a relocation the
       // source has since undone.
@@ -1173,6 +1221,50 @@ export class MemoryLedger implements Ledger {
       moveAcknowledgedAt: undefined,
     });
     return Promise.resolve();
+  }
+
+  /** Mirrors `PgLedger.recordMovedRef`, on a row whose item moved alone. */
+  recordMovedRef(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+    domain: LedgerRecord['itemType'],
+    naturalKeyHash: string,
+    movedRef: string,
+  ): Promise<void> {
+    const k = this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash });
+    const existing = this.rows.get(k);
+    if (existing?.movedToCollection !== undefined) this.rows.set(k, { ...existing, movedRef });
+    return Promise.resolve();
+  }
+
+  /** Mirrors `PgLedger.openMoves`. */
+  openMoves(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+    domain: LedgerRecord['itemType'],
+    withDecided = false,
+  ) {
+    const open = [...this.rows.values()].filter(
+      (r) =>
+        r.tenantId === tenantId &&
+        r.mappingId === mappingId &&
+        r.itemType === domain &&
+        r.movedToCollection !== undefined &&
+        r.movedToNaturalKeyHash === undefined &&
+        (withDecided || r.moveAcknowledgedAt === undefined) &&
+        r.status !== 'tombstoned',
+    );
+    return Promise.resolve(
+      open
+        .sort((a, b) => (a.naturalKeyHash < b.naturalKeyHash ? -1 : 1))
+        .map((r) => ({
+          naturalKeyHash: r.naturalKeyHash,
+          itemKeyHash: r.placeOf ?? r.naturalKeyHash,
+          ...(r.moveAcknowledgedAt !== undefined ? { decided: true as const } : {}),
+          from: r.collection ?? '',
+          to: r.movedToCollection ?? '',
+        })),
+    );
   }
 
   listMoves(
@@ -1756,6 +1848,12 @@ export class MemoryCursorStore implements CursorStore {
     for (const k of [...this.m.keys()]) {
       if (k.startsWith(prefix)) this.m.delete(k);
     }
+    return Promise.resolve();
+  }
+
+  /** One folder's cursor, as `PgCursorStore.forget`. */
+  forget(tenantId: string, mappingId: string, folderPath: string): Promise<void> {
+    this.m.delete(this.key(tenantId, mappingId, folderPath));
     return Promise.resolve();
   }
 }

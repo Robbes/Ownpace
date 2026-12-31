@@ -20,7 +20,8 @@ import { readAddressChangeWaitsFor, readPathPhases } from './path-phases.ts';
 import { createPgDb } from './db.ts';
 import type { PgDatabase } from './db-types.ts';
 import * as schema from './schema-pg.ts';
-import { eq, and, sql, inArray, isNotNull, notInArray, or } from 'drizzle-orm';
+import { eq, and, sql, exists, inArray, isNotNull, notInArray, or } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { DiscoveryDomain } from '@openmig/shared';
 
 /**
@@ -55,6 +56,20 @@ export interface LedgerVerificationReader {
     mappingId: MappingId,
     domain: DiscoveryDomain
   ): Promise<ReadonlyArray<{ readonly naturalKey: string; readonly naturalKeyHash: string }>>;
+
+  /** Every copy of an item that has one in more than one folder (0092 T13), as the shared port says. */
+  copiesInSeveralFolders(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain
+  ): Promise<
+    ReadonlyArray<{
+      readonly itemKeyHash: string;
+      readonly naturalKeyHash: string;
+      readonly targetId: string;
+      readonly targetCollection?: string;
+    }>
+  >;
 
   /** The address table's part of one data type (ADR-0055), as the shared port says. */
   addressChangesOf(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<AddressChangesInLedger>;
@@ -241,6 +256,51 @@ export function createLedgerVerificationReader(
             sql`${schema.item.naturalKey} ~ '[^ -~]'`,
           )
         );
+    },
+
+    async copiesInSeveralFolders(tenantId, mappingId, domain) {
+      // The further copies, and the first copy of each item that has one.
+      const further = alias(schema.item, 'further');
+      const rows = await db
+        .select({
+          naturalKeyHash: schema.item.naturalKeyHash,
+          placeOf: schema.item.placeOf,
+          targetId: sql<string | null>`${schema.item.targetRef}->>'id'`,
+          targetCollection: sql<string | null>`${schema.item.targetRef}->>'in'`,
+        })
+        .from(schema.item)
+        .where(
+          and(
+            eq(schema.item.tenantId, tenantId),
+            eq(schema.item.mappingId, mappingId),
+            eq(schema.item.domain, domain),
+            BELONGS_IN_THE_NEW_ACCOUNT,
+            or(
+              isNotNull(schema.item.placeOf),
+              exists(
+                db
+                  .select({ one: sql`1` })
+                  .from(further)
+                  .where(
+                    and(
+                      eq(further.tenantId, tenantId),
+                      eq(further.mappingId, mappingId),
+                      eq(further.domain, domain),
+                      eq(further.placeOf, schema.item.naturalKeyHash),
+                    ),
+                  ),
+              ),
+            ),
+          ),
+        )
+        // The first copy before its further ones.
+        .orderBy(sql`${schema.item.placeOf} ASC NULLS FIRST`, schema.item.naturalKeyHash);
+      return rows.map(({ naturalKeyHash, placeOf, targetId, targetCollection }) => ({
+        itemKeyHash: placeOf ?? naturalKeyHash,
+        naturalKeyHash,
+        targetId: targetId ?? '',
+        ...(targetCollection ? { targetCollection } : {}),
+      }));
     },
 
     async addressChangesOf(tenantId, mappingId, domain) {
