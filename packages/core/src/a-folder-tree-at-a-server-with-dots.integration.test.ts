@@ -84,7 +84,10 @@ if (!IMAP_HOST || !JMAP_URL) {
   const tree = (at: ImapTestClientConfig): Promise<Record<string, string[]>> =>
     withImapTestClient(at, async (client) => {
       const held: Record<string, string[]> = {};
-      for (const path of (await listMailboxPaths(client)).filter((p) => p.includes(ROOT))) {
+      // A name that only leads to others is no folder, and cannot be opened: Dovecot lists one
+      // for *Reizen & vakantie*, which nobody made. Stalwart makes it with the folder in it.
+      const folders = (await client.list()).filter((box) => box.path.includes(ROOT) && !box.flags.has('\\Noselect'));
+      for (const { path } of folders) {
         const lock = await client.getMailboxLock(path);
         try {
           const all = await client.fetchAll('1:*', { uid: true, envelope: true }, { uid: true });
