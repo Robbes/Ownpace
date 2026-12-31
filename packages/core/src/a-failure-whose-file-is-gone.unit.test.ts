@@ -127,6 +127,15 @@ describe('a file that was not copied, and has another name since', () => {
   });
 });
 
+it('it is its own folder that says so: another one that was not looked through changes nothing', async () => {
+  const m = await withARefusedName('by an id');
+  m.put('Closed/a.txt');
+  m.closed.add('Closed');
+  m.rename('Work/con.txt', 'Work/connection.txt');
+  await m.pass();
+  expect(await m.notCopied()).toEqual([]);
+});
+
 describe('a file that was not copied, and was thrown away since', () => {
   it('is no failure any more, and nobody is asked about a copy that never was', async () => {
     const m = await withARefusedName();
