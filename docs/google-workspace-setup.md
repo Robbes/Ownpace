@@ -477,7 +477,9 @@ The mapping needs only the address, because everything else is fixed by Google:
 ```
 
 **What happens to labels.** Gmail's IMAP surface presents each label as a folder, and those
-migrate as folders. It also presents three *views* that contain other folders' messages
+migrate as folders. Its sent mail and drafts lie in `[Gmail]`, a name that holds no mail, and
+go to the new account's own folders for them (2026-12-31; before, they became folders in a
+folder by that name). It also presents three *views* that contain other folders' messages
 again — All Mail, Starred and Important. Starred and Important are dropped (recognised by
 Google's own `\Flagged`/`\Important` attributes, which survive localisation). **All Mail is
 read last** (by its `\All` attribute), after INBOX, the labels, Sent and Drafts: the ledger

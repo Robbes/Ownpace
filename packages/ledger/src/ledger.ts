@@ -52,6 +52,14 @@ function likeLiteral(needle: string): string {
 import type { DiscoveryDomain, FailureCategory } from '@openmig/shared';
 
 /**
+ * The target's handle for a copy: its id, and the collection it was put in where
+ * the id holds inside that one alone (`LedgerRecord.targetCollection`, 0092 T7).
+ */
+function targetRefOf(record: Pick<LedgerRecord, 'targetId' | 'targetCollection'>): { id: string; in?: string } {
+  return { id: record.targetId, ...(record.targetCollection !== undefined ? { in: record.targetCollection } : {}) };
+}
+
+/**
  * SQL-backed idempotency ledger for PostgreSQL — workplan 0001, T0.
  * Backed by PostgreSQL via Drizzle; see
  * `packages/ledger/migrations/0001_baseline.sql` and schema-pg.ts.
@@ -250,6 +258,26 @@ export class PgLedger implements Ledger {
       )
       .limit(1);
     return result.length === 0 ? undefined : this.mapRowToRecord(result[0]!);
+  }
+
+  /** Where most of the copies of each source collection were put (`Ledger.collectionHomes`). */
+  async collectionHomes(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<ReadonlyMap<string, string>> {
+    const home = sql<string>`${schemaPg.item.targetRef}->>'in'`;
+    const rows = await this.db
+      .select({ collection: schemaPg.item.collection, home, copies: sql<number>`count(*)::int` })
+      .from(schemaPg.item)
+      .where(
+        and(
+          eq(schemaPg.item.tenantId, tenantId),
+          eq(schemaPg.item.mappingId, mappingId),
+          eq(schemaPg.item.domain, domain),
+          isNotNull(home),
+        ),
+      )
+      .groupBy(schemaPg.item.collection, home)
+      .orderBy(sql`count(*)`, home);
+    // The last one of a collection stays: the home of most of its copies.
+    return new Map(rows.map((row) => [row.collection, row.home]));
   }
 
   /**
@@ -505,7 +533,7 @@ export class PgLedger implements Ledger {
         // string and got `undefined`, so EVERY targetId came back as ''. Found
         // by the managed gate (0084) when its apply half finally ran: the ledger
         // held `copied` items that claimed no target handle.
-        targetRef: { id: record.targetId },
+        targetRef: targetRefOf(record),
         sourceVersion: record.sourceVersion ?? null,
         targetVersion: record.targetVersion ?? null,
         // The source's own handle, so a later removal report can be matched back
@@ -552,7 +580,7 @@ export class PgLedger implements Ledger {
         contentHash: record.contentHash,
         sizeBytes: record.sizeBytes !== undefined ? BigInt(record.sizeBytes) : null,
         status: record.status ?? 'updated',
-        targetRef: { id: record.targetId },
+        targetRef: targetRefOf(record),
         sourceVersion: record.sourceVersion ?? null,
         // Conditional for the same reason `collection` is below: a caller may
         // legitimately have nothing to say (a server that returns no ETag on
@@ -776,7 +804,7 @@ export class PgLedger implements Ledger {
         contentHash: record.contentHash,
         sizeBytes: record.sizeBytes !== undefined ? BigInt(record.sizeBytes) : null,
         status: 'failed',
-        targetRef: { id: record.targetId },
+        targetRef: targetRefOf(record),
         sourceRefHref: record.sourceRef !== undefined && record.sourceRef !== '' ? record.sourceRef : null,
         sourceVersion: record.sourceVersion ?? null,
         // No `target_version`, deliberately, and for the same reason this path
@@ -2470,6 +2498,9 @@ export class PgLedger implements Ledger {
       naturalKeyHash: row.naturalKeyHash,
       contentHash: row.contentHash ?? '',
       targetId: (row.targetRef as { id?: string })?.id ?? '',
+      ...((row.targetRef as { in?: string })?.in !== undefined
+        ? { targetCollection: (row.targetRef as { in: string }).in }
+        : {}),
       createdAt: row.firstSeenAt instanceof Date 
         ? row.firstSeenAt.toISOString() 
         : (row.firstSeenAt ?? ''),

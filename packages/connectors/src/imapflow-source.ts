@@ -297,8 +297,12 @@ export class ImapFlowSource implements SourceConnector, HeaderLineReader {
     // Every box's role, a container's too: what a folder lies in may hold no
     // mail of its own.
     const roles = new Map(listed.map((box) => [box.path, mapImapSpecialUse([...(box.flags ?? [])])]));
+    const containers = new Set(listed.filter((box) => !isSelectableFolder(box.flags)).map((box) => box.path));
     return selectable.map((box) => {
       const insideOf = trashOrSpamAround(box, roles);
+      const prefix = client.namespace?.prefix ?? '';
+      const place = placeInTheAccount(box, prefix, roles.get(box.path) !== 'normal' ? containers : undefined);
+      const underRole = roleAtTheTop(box, prefix, roles);
       return {
         path: box.path,
         name: box.name,
@@ -307,6 +311,8 @@ export class ImapFlowSource implements SourceConnector, HeaderLineReader {
         // contents are the same attributes.
         specialUse: roles.get(box.path) ?? 'normal',
         ...(insideOf !== undefined ? { insideOf } : {}),
+        ...(place !== undefined ? { place } : {}),
+        ...(underRole !== undefined ? { underRole } : {}),
         // And the attributes themselves, for consumers whose question is not one
         // of the six roles — see MailFolder.listAttributes.
         listAttributes: [...(box.flags ?? [])],
@@ -1052,6 +1058,54 @@ export function isSelectableFolder(flags: Iterable<string> | undefined): boolean
     if (UNSELECTABLE_ATTRIBUTES.has(flag.toLowerCase())) return false;
   }
   return true;
+}
+
+/**
+ * Where a folder stands in the account (`MailFolder.place`, 0092 T7): its path cut
+ * at the separator the server gave with it, without the prefix that the server puts
+ * before every folder (`INBOX.`). Such a folder stands beside the inbox, as the
+ * server's own webmail shows it. Undefined where the path says the same already.
+ *
+ * GMAIL'S OWN SENT AND DRAFTS STAND AT THE TOP (0092 T10). They lie in `[Gmail]`, a
+ * name that only leads to them and holds no mail. To their owner they are the sent
+ * mail and the drafts of the account, and were made in the new one as two folders in
+ * a folder called *[Gmail]*. So a folder with a role leaves such a `containers` name
+ * behind. One in a real folder is where its owner put it.
+ */
+function placeInTheAccount(
+  box: { readonly path: string; readonly delimiter?: string },
+  prefix: string,
+  /** The names that are no folder, for a box with a role; undefined for one without. */
+  containers?: ReadonlySet<string>,
+): ReadonlyArray<string> | undefined {
+  const { path, delimiter } = box;
+  if (!delimiter) return undefined;
+  const inside = prefix !== '' && path.startsWith(prefix) && path !== prefix ? path.slice(prefix.length) : path;
+  const names = inside.split(delimiter).filter((name) => name !== '');
+  if (names.length > 1 && containers?.has(path.slice(0, path.lastIndexOf(delimiter)))) return [names[names.length - 1]!];
+  if (delimiter === '/' && inside === path) return undefined;
+  return names.length === 0 || (names.length === 1 && names[0] === path) ? undefined : names;
+}
+
+/**
+ * The role of the folder at the top that a mailbox lies in, or undefined
+ * (`MailFolder.underRole`): of `Archief/2019/mei` that of `Archief`. The inbox is
+ * one by its name, which RFC 3501 keeps for it. After the server's prefix, so of
+ * `INBOX.Werk.2024` it is *Werk* that stands at the top.
+ */
+function roleAtTheTop(
+  box: { readonly path: string; readonly delimiter?: string },
+  prefix: string,
+  roles: ReadonlyMap<string, SpecialUse>,
+): MailFolder['underRole'] {
+  const { path, delimiter } = box;
+  if (!delimiter) return undefined;
+  const at = path.indexOf(delimiter, prefix !== '' && path.startsWith(prefix) ? prefix.length : 0);
+  if (at < 0) return undefined;
+  const top = path.slice(0, at);
+  if (top.toUpperCase() === 'INBOX') return 'inbox';
+  const role = roles.get(top);
+  return role === 'normal' ? undefined : role;
 }
 
 /**
