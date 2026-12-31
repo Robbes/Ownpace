@@ -149,6 +149,24 @@ describe('a row whose item goes by another name', () => {
     expect(await find('old/a.txt')).toMatchObject({ movedToNaturalKeyHash: key('Photos/a.txt') });
   });
 
+  it('goes to another collection under the key it has, and what was said of it in the first goes', async () => {
+    // A contact that was put in another address book, where the new account has one for both (0092 T22).
+    await copied('noor.txt', { collection: 'Contacts' });
+    await as((ledger) => ledger.recordMove(TENANT, MAPPING, 'file', key('noor.txt'), 'Work'));
+    const go = (collection: string) =>
+      as((ledger) => ledger.renameItem(TENANT, MAPPING, 'file', key('noor.txt'), { naturalKeyHash: key('noor.txt'), collection, sourceRef: `noor in ${collection}` }));
+    expect(await go('Work')).toBe(true);
+    const now = await find('noor.txt');
+    expect(now).toMatchObject({ collection: 'Work', sourceRef: 'noor in Work', naturalKey: 'noor.txt', targetId: 'id of noor.txt', sourceVersion: 'v1', status: 'copied' });
+    expect(now?.movedToCollection).toBeUndefined();
+    expect(await sql('SELECT 1 FROM item WHERE mapping_id = $1', [MAPPING])).toHaveLength(1);
+
+    // Not one whose copy its owner had removed.
+    await sql(`UPDATE item SET status = 'tombstoned' WHERE mapping_id = $1`, [MAPPING]);
+    expect(await go('Club')).toBe(false);
+    expect(await find('noor.txt')).toMatchObject({ collection: 'Work' });
+  });
+
   it('is of this migration alone', async () => {
     await copied('photos/a.txt', { tenantId: OTHER_TENANT, mappingId: OTHER_MAPPING });
     expect(await rename('photos/a.txt', 'Photos/a.txt')).toBe(false);

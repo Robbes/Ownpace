@@ -446,6 +446,35 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       expect((await pass()).tasks).toMatchObject({ created: 0, updated: 0, failed: 0 });
     }, 240_000);
 
+    it('somebody in two address books is in both, and one who was put in another still gets their new number (0092 T22)', async () => {
+      const book = '<?xml version="1.0"?><d:mkcol xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav"><d:set><d:prop><d:resourcetype><d:collection/><card:addressbook/></d:resourcetype><d:displayname>Werk</d:displayname></d:prop></d:set></d:mkcol>';
+      expect((await dav(OLD, 'MKCOL', `addressbooks/users/${OLD}/werk/`, 'application/xml', book)).status).toBe(201);
+      const [both, other] = [uidOf(), uidOf()];
+      const put = async (at: string, uid: string, tel: string, status = 201) => {
+        const { text } = card('somebody', ['FN:Noor Voorbeeld', 'N:Voorbeeld;Noor;;;', `TEL:${tel}`], '3.0', uid);
+        expect((await dav(OLD, 'PUT', `addressbooks/users/${OLD}/${at}/${uid}.vcf`, 'text/vcard', text)).status, at).toBe(status);
+      };
+      const numbers = async (uid: string) =>
+        ((await held(NEW, `addressbooks/users/${NEW}`)).get(uid) ?? []).map((text) => said(text).find((line) => line.startsWith('TEL'))?.split(':')[1]).sort();
+      await put('contacts', both, '06 1');
+      await put('werk', both, '06 1');
+      await put('contacts', other, '06 7');
+      expect((await pass()).contacts).toMatchObject({ created: 3, failed: 0, moves: [] });
+      expect(await numbers(both)).toEqual(['06 1', '06 1']);
+
+      // The one gets another number at work, and the other goes to that address book.
+      await put('werk', both, '020 5', 204);
+      const from = `${DAV}/addressbooks/users/${OLD}`;
+      const moved = await fetch(`${from}/contacts/${other}.vcf`, { method: 'MOVE', headers: { Authorization: basic(OLD), Destination: `${from}/werk/${other}.vcf` } });
+      expect(moved.status).toBe(201);
+      expect((await pass()).contacts).toMatchObject({ created: 0, updated: 1, moved: 1, failed: 0, deletions: [] });
+      expect(await numbers(both)).toEqual(['020 5', '06 1']);
+      await put('werk', other, '06 8', 204);
+      expect((await pass()).contacts).toMatchObject({ created: 0, updated: 1, failed: 0 });
+      expect(await numbers(other), 'one copy, where it stood').toEqual(['06 8']);
+      expect((await pass()).contacts).toMatchObject({ created: 0, updated: 0, failed: 0 });
+    }, 240_000);
+
     it('calendars of one name, or of a name in another script, stay apart, and a list of tasks with that name has its own (0092 T21)', async () => {
       const make = async (at: string, name: string, kind: 'VEVENT' | 'VTODO') => {
         const body = `<?xml version="1.0"?><c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:set><d:prop><d:displayname>${name}</d:displayname><c:supported-calendar-component-set><c:comp name="${kind}"/></c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>`;

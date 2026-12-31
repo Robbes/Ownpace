@@ -67,6 +67,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A file that you renamed or moved in Dropbox is told once, as moved** (0055 T5). It was on *Deleted in the old
   account* as well, as if you had thrown it away. What stands there already goes with the next pass. The same for a file
   from anywhere whose first try under its new name failed.
+- **A contact in two address books is in both** (0092 T22). It arrived in one of them, and was listed as moved. In a
+  migration that runs, the other copy comes by itself.
+- **A contact you put in another address book is still followed** (0092 T22). Give them a new number there, and until now
+  the new account kept the old one for good, with nothing said. Where the new account has one address book, as Cirrux
+  has, such a contact did not move there, and you are no longer asked about it.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 

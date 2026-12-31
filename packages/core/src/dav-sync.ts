@@ -531,6 +531,9 @@ export async function runContactSync(deps: ContactSyncDeps): Promise<DomainSyncR
     // Each cursor read under the table it was stored under (`cursorsUnderTheTable`).
     cursors: cursorsUnderTheTable(cursors, deps.addressChanges, 'vcard'),
     concurrency,
+    // As for appointments (0092 T14, T15): one in two address books is in both in the new account, and one
+    // that was put in another book is still followed. Its new number never came over (T22).
+    furtherPlaces: { apart: () => target.oneCardInAllBooks !== true, namesWhatLeft: () => true, oneCopyInOnePlace: true },
     listFolders: () => source.listFolders(),
     listSince: (folder, cursor) => source.listSince(folder, cursor),
     fetchRaw: async (item) => {

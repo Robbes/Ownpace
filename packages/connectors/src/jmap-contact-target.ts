@@ -251,6 +251,8 @@ interface JmapSession {
 export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
   /** A card's id says nothing of the book it is in (0092 T21). */
   readonly writesDownItsBook = true as const;
+  /** A card names its books, and its UID is there once (0092 T22). */
+  readonly oneCardInAllBooks = true as const;
   private readonly config: JmapContactTargetConfig;
   private accountId: string | null = null;
   private apiUrl: string | null = null;

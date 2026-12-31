@@ -279,12 +279,13 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
         uid,
         true,
         options.expectedTargetVersion,
+        options.copyAt,
       );
       if (written.gone) return { targetId: written.path, created: false, goneFromTarget: true };
       if (written.conflicted) {
         return { targetId: written.path, created: false, conflicted: true };
       }
-      (await this.keysIn(folderId))?.set(naturalKey, written.path);
+      if (options.copyAt === undefined) (await this.keysIn(folderId))?.set(naturalKey, written.path);
       return {
         targetId: written.path,
         created: false,
@@ -294,7 +295,13 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
     }
 
     // LEDGER FAST-PATH: Check if already migrated
-    const known = await this.ledger.find(this.tenantId, this.mappingId, 'contact', naturalKeyHash);
+    //
+    // Not of a contact that is in another address book of the old account too, and has its copy there
+    // (0092 T22): that row is of the other copy, as for an event in two calendars (caldav-target-writer.ts).
+    const ownCopyHere = options?.ownCopyHere === true;
+    const known = ownCopyHere
+      ? undefined
+      : await this.ledger.find(this.tenantId, this.mappingId, 'contact', naturalKeyHash);
     // `isOnTarget`, not merely "a row exists". A `failed` row means we tried and
     // did not copy it; short-circuiting on one told the sync loop the retry had
     // succeeded, and the loop then recorded the row as 'updated' — clearing the
@@ -318,6 +325,7 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
     // the other is `uploadContact` being refused BECAUSE the UID is already
     // held, which is the same fact learned from the refusal.
     const adopt = async (targetId: string): Promise<UpsertResult> => {
+      if (ownCopyHere) return { targetId, created: false, adopted: true };
       // Record in ledger if not present (adopt existing)
       await this.ledger.recordIfAbsent({
         tenantId: this.tenantId,
@@ -384,6 +392,13 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
     const contactId = written.path;
     (await this.keysIn(folderId))?.set(naturalKey, contactId);
 
+    const answer: UpsertResult = {
+      targetId: contactId,
+      created: true,
+      ...(written.etag !== undefined ? { targetVersion: written.etag } : {}),
+    };
+    if (ownCopyHere) return answer;
+
     // RECORD IN LEDGER
     await this.ledger.recordIfAbsent({
       tenantId: this.tenantId,
@@ -425,11 +440,7 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
       ...(options?.addressDigest !== undefined ? { addressDigest: options.addressDigest } : {}),
     });
 
-    return {
-      targetId: contactId,
-      created: true,
-      ...(written.etag !== undefined ? { targetVersion: written.etag } : {}),
-    };
+    return answer;
   }
 
   /** Natural key -> href for this address book; undefined when it cannot be listed. */
@@ -895,8 +906,10 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
     uid: string,
     overwrite = false,
     expectedTargetVersion?: string,
+    /** A copy that stands in another address book than this one (`UpsertOptions.copyAt`). */
+    copyAt?: string,
   ): Promise<{ path: string; etag?: string; conflicted?: boolean; gone?: boolean; alreadyHeld?: boolean }> {
-    const contactPath = `${folderId}${davObjectName(uid, 'vcf')}`;
+    const contactPath = copyAt ?? `${folderId}${davObjectName(uid, 'vcf')}`;
 
     // Ownership, checked by the server in the PUT itself when our version is
     // strong, and by a read and a comparison when it is weak (workplan 0149
