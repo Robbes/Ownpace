@@ -31,7 +31,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { asMappingId, asTenantId, naturalKeyHash, placeKeyHash, type ReconcileDeps } from '@openmig/shared';
+import { asMappingId, asTenantId, naturalKeyHash, placeKeyHash, type ReconcileDeps, type TargetWriter } from '@openmig/shared';
 import { createPgDb } from '../../ledger/src/db.ts';
 import { PgLedger } from '../../ledger/src/ledger.ts';
 import { PgCursorStore } from '../../ledger/src/cursor-store.ts';
@@ -110,15 +110,16 @@ if (!IMAP_HOST || !JMAP_URL) {
       }
     });
 
-  /** What the person does in an old mailbox: one mail to another folder, moved or copied. */
-  const put = (m: SeedMessage, from: string, how: 'messageMove' | 'messageCopy', to: string, at = OLD): Promise<void> =>
+  /** What the person does in an old mailbox: one mail to another folder, moved or copied, or gone for good. */
+  const put = (m: SeedMessage, from: string, how: 'messageMove' | 'messageCopy' | 'messageDelete', to: string, at = OLD): Promise<void> =>
     withImapTestClient(at, async (client) => {
       const lock = await client.getMailboxLock(from);
       try {
         const messages = await client.fetchAll('1:*', { uid: true, envelope: true }, { uid: true });
         const uid = messages.find((one) => one.envelope?.subject === m.subject)?.uid;
         if (uid === undefined) throw new Error(`${m.subject} is not in ${from}`);
-        if (!(await client[how](String(uid), to, { uid: true }))) throw new Error(`the server refused ${how} of ${m.subject}`);
+        const done = how === 'messageDelete' ? client.messageDelete(String(uid), { uid: true }) : client[how](String(uid), to, { uid: true });
+        if (!(await done)) throw new Error(`the server refused ${how} of ${m.subject}`);
       } finally {
         lock.release();
       }
@@ -321,6 +322,37 @@ if (!IMAP_HOST || !JMAP_URL) {
       } finally {
         await withImapTestClient(OLD_TOO, purgeAllMailboxes);
       }
+    }, 120_000);
+
+    it('one that could not be copied is on the list no more, once it was thrown away (0092 T28)', async () => {
+      const [binned, gone] = [mail('refused-and-binned'), mail('refused-and-gone')];
+      const refused = [key(binned), key(gone)].sort();
+      await withImapTestClient(OLD, (client) => seedMailbox(client, [binned, gone]));
+      /** The new account, as if it takes every mail but these two. */
+      const refusing = (target: TargetWriter): TargetWriter =>
+        new Proxy(target, {
+          get(writer, name) {
+            if (name === 'upsertEmail') {
+              return async (...sent: Parameters<TargetWriter['upsertEmail']>) => {
+                if (refused.includes(naturalKeyHash(sent[1].item.messageId))) throw new Error('this message is not allowed here');
+                return writer.upsertEmail(...sent);
+              };
+            }
+            const value: unknown = Reflect.get(writer, name);
+            return typeof value === 'function' ? (value.bind(writer) as unknown) : value;
+          },
+        });
+      const notCopied = async () => (await ledger.listFailures(TENANT, MAPPING, 'email')).map((failure) => failure.naturalKeyHash).sort();
+      await withTarget((target) => runShadowPass({ ...said, sourceIsAuthorityOnExistence: true, source, target: refusing(target), cursors }));
+      expect(await notCopied(), 'or this says nothing').toEqual(refused);
+
+      await put(binned, 'INBOX', 'messageMove', bin);
+      await put(gone, 'INBOX', 'messageDelete', '');
+      expect(await pass()).toMatchObject({ created: 0 });
+      expect(await notCopied(), 'the bin has the one, and of the other nobody said a word').toEqual([key(gone)]);
+      expect(await pass()).toMatchObject({ created: 0 });
+      expect(await notCopied()).toEqual([]);
+      expect((await offered()).filter((copy) => refused.includes(copy)), 'nor is anybody asked about a copy that never was').toEqual([]);
     }, 120_000);
   });
 }

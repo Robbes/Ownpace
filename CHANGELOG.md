@@ -110,6 +110,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   there on the next pass, and took it for yours: *Yours already*. When you changed it in your old account, the new one
   kept the old version. Now we look: as large as ours, and with the date that we gave it, so ours. The same goes for an
   event or a contact when the connection breaks right after we sent it.
+- **What could not be copied leaves the list when you throw it away** (0092 T28). Your new account refused an email, and
+  you threw it away in the old one. It stayed under *Could not be copied*, and the check before the switch called it
+  missing. The same went for an event, a task and a contact. Now such a line goes by itself, as it already did for a
+  file. After the switch the list stays as it is, so tidying your old account does not hide what was never copied.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 

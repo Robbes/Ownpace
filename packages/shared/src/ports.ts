@@ -2454,7 +2454,7 @@ export interface Ledger {
     formerNames: ReadonlyArray<FormerName>,
   ): Promise<ReadonlyArray<{ readonly naturalKeyHash: string; readonly supersededBy: string }>>;
   /**
-   * End a failure whose file is not in the old account any more (0058 T21, 2026-12-31). It was never
+   * End a failure whose item is not in the old account any more (0058 T21, 0092 T28; 2026-12-31). It was never
    * copied, so there is nothing to tell: the row ends as `superseded`, by the name the same file is
    * listed under now where the caller knows it. Only a row that is `failed` and has no copy, and true
    * when it was one. If the name comes back, it is tried again like any other.

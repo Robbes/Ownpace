@@ -282,9 +282,21 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       contacts: new CardDAVTargetWriter(to, written),
     });
 
-    async function pass() {
+    /** One pass of each. With a UID, the new account is one that does not take what has it. */
+    async function pass(refused?: string) {
       const shared = { ...written, cursors, sourceIsAuthorityOnExistence: true, stillTheAuthority: async () => true };
       const end = ends();
+      if (refused !== undefined) {
+        const refuse = (uid: string) => {
+          if (uid === refused) throw new Error('this is not allowed here');
+        };
+        for (const writer of [end.calendar, end.tasks]) {
+          const upsert = writer.upsertCalendarEvent.bind(writer);
+          writer.upsertCalendarEvent = async (...sent) => (refuse(sent[1].item.uid), upsert(...sent));
+        }
+        const upsert = end.contacts.upsertContact.bind(end.contacts);
+        end.contacts.upsertContact = async (...sent) => (refuse(sent[1].item.uid), upsert(...sent));
+      }
       return {
         calendar: await runCalendarSync({ ...shared, source: buildCalendarSource(from), target: end.calendar }),
         tasks: await runTaskSync({ ...shared, source: buildTaskSource(from), target: end.tasks }),
@@ -489,6 +501,25 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       expect((await pass()).contacts).toMatchObject({ created: 0, updated: 1, failed: 0 });
       expect(await numbers(other), 'one copy, where it stood').toEqual(['06 8']);
       expect((await pass()).contacts).toMatchObject({ created: 0, updated: 0, failed: 0 });
+    }, 240_000);
+
+    it('what could not be copied is on the list no more, once it was thrown away (0092 T28)', async () => {
+      const uid = uidOf();
+      const things = [
+        [`calendars/${OLD}/personal/${uid}.ics`, 'text/calendar', event('an event', (u) => vevent(u, 'SUMMARY:Gaat niet door', ...HOUR), { uid }).text],
+        [`calendars/${OLD}/taken/${uid}.ics`, 'text/calendar', event('a task', (u) => vtodo(u, 'SUMMARY:Hoeft niet meer'), { uid }).text],
+        [`addressbooks/users/${OLD}/contacts/${uid}.vcf`, 'text/vcard', card('somebody', ['FN:Noor Voorbeeld', 'N:Voorbeeld;Noor;;;'], '3.0', uid).text],
+      ] as const;
+      for (const [path, type, text] of things) expect((await dav(OLD, 'PUT', path, type, text)).status, path).toBe(201);
+      const notCopied = async () => (await ledger.listFailures(TENANT, MAPPING)).map((failure) => failure.domain).sort();
+      const before = await pass(uid);
+      expect([before.calendar.failed, before.tasks.failed, before.contacts.failed]).toEqual([1, 1, 1]);
+      expect(await notCopied()).toEqual(['calendar', 'contact', 'task']);
+
+      for (const [path] of things) expect((await dav(OLD, 'DELETE', path)).status, path).toBe(204);
+      const after = await pass();
+      expect(await notCopied(), 'a Nextcloud names what left a calendar').toEqual([]);
+      for (const { created, deletions } of [after.calendar, after.tasks, after.contacts]) expect({ created, deletions }).toEqual({ created: 0, deletions: [] });
     }, 240_000);
 
     it('calendars of one name, or of a name in another script, stay apart, and a list of tasks with that name has its own (0092 T21)', async () => {

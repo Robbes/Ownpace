@@ -12,7 +12,7 @@ import { sided, failureSideOf } from './failure-side.ts';
 import { categoryOfAnAccountsFailure, networkIfAway } from './an-accounts-failure.ts';
 import { categoryOfWhatThrew } from './our-database-fault.ts';
 import { copyIsAnothersToo, furtherCopies, hasACopy, LEFT_ITS_PLACE, liesElsewhere, whichOneMoved } from './further-places.ts';
-import { endFailuresOfWhatIsGone } from './failures-that-are-over.ts';
+import { endFailuresOfWhatIsGone, endFailuresOfWhatLeft } from './failures-that-are-over.ts';
 import { refusalOfTheArrival } from './apply-deletion.ts';
 import { KeysSeenAlive } from './keys-seen-alive.ts';
 import { anotherHasItsPlace, CopiesByPlace } from './two-names-in-one.ts';
@@ -4801,6 +4801,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // collection, and the caller's next read hears the stop itself. Not caught,
   // for the reason `stopIfToldTo` gives. `a-pass-told-to-stop.unit.test.ts`
   // (gate 5) holds it.
+  const inTheBin = new Set<string>();
   const toldToStopBeforeTheBin =
     bin && reachedEveryCollection && whyItStops !== undefined ? await whyItStops() : null;
   if (bin && !reachedEveryCollection) {
@@ -4854,6 +4855,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           (discarded.reason ? `: ${discarded.reason}` : '.'),
       );
     }
+    for (const key of discarded?.keys ?? []) inTheBin.add(key);
     if (discarded && discarded.keys.length > 0) {
       deletions.push(
         ...(await resolveDiscardedItems({
@@ -4906,6 +4908,43 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     );
     superseded += over;
     if (over > 0) log.info(`[sync] ${domain}: ${over} failure(s) are over: the old account has nothing under those names any more.`);
+  }
+
+  // AND OF THE OTHER DATA TYPES (0092 T28, 2026-12-31), by what the old account says of its own: this is in the
+  // bin, that left this calendar. Heard until then for what has a copy, and what has none stayed on the list.
+  if (domain !== 'file' && reachedEveryCollection && stillDecides && !markedOnly && stoodFailed.size > 0) {
+    const metAgain = new Set(failures.map((failure) => failure.naturalKeyHash));
+    const over = await timed(phases, 'ledgerWriteMs', () =>
+      endFailuresOfWhatLeft({
+        tenantId,
+        mappingId,
+        domain,
+        ledger,
+        failed: [...stoodFailed].filter((key) => !metAgain.has(key)),
+        isAlive: isAliveFor,
+        isSaidToBeGone: (row) => {
+          // One that could not be read is on record under its reference, and has no other (`recordUnreadable`).
+          const ref = row.sourceRef ?? row.naturalKey;
+          return (ref !== undefined && saidToHaveLeft.has(ref)) || (isAtHome(row) !== true && inTheBin.has(row.placeOf ?? row.naturalKeyHash));
+        },
+        itsPlace: (row) => {
+          const at = row.collection ?? '';
+          if (at === '' || furtherPlaces?.leftAlone?.(at)) return undefined;
+          if (!collectionsThereAre.has(at)) return 'without it';
+          // A folder says what it holds by Message-ID. A mail that has none is on record without a handle, as nobody
+          // can tell it from another, and of that only a listing from the beginning says that it is gone.
+          if (row.sourceRef !== undefined ? seenWhole.has(at) : readFromItsBeginning.has(at) && window === undefined) return 'without it';
+          // One that is still tried keeps the cursor from before it, so this listing began there.
+          return window === undefined && (row.attemptCount ?? 0) < MAX_ITEM_ATTEMPTS ? 'not named' : undefined;
+        },
+        noLongerFailed: (row) => noLongerFailed(ledger, row),
+        lookInAllOfIt: async (row) => {
+          if (row.collection && !(row.sourceRef !== undefined && alsoHere.has(row.collection))) await listInFullNext(row.collection);
+        },
+      }),
+    );
+    superseded += over;
+    if (over > 0) log.info(`[sync] ${domain}: ${over} failure(s) are over: what could not be copied is not in the old account any more.`);
   }
 
   // THE NAMES A DOCUMENT OUTGREW (0042 T8 (b)). Only after a pass that listed
