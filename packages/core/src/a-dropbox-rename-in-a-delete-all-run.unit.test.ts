@@ -6,18 +6,20 @@
  *
  * Dropbox keys a file by its path (`dropbox-file-source.ts`: the path is the
  * natural key, the stable `id` is only `sourceRef`), and a rename answers the
- * old path with a tombstone. Outside a test migration the bin read takes that
- * tombstone as the owner's bin (`trashed`, `resolveDiscardedItems`), so the old
- * path's row lands on *Deleted on the old system* AND, paired by its bytes with
- * the new path, on Moves. *Delete all of these here too* takes `trashed` rows,
- * so a run can reach that row before anyone applies the move.
+ * old path with a tombstone. Until 2026-12-31 the bin read took that tombstone
+ * as the owner's bin (`trashed`, `resolveDiscardedItems`), so the old path's row
+ * was on *Deleted in the old account* AND, paired by its bytes with the new
+ * path, on Moves. It is on Moves alone now (0055 T5,
+ * `a-dropbox-file-that-only-moved.unit.test.ts`), but a row marked before then
+ * has its mark until the next pass, and *Delete all of these here too* takes
+ * `trashed` rows, so a run can reach that row before anyone applies the move.
  *
  * The question was whether that run removes the only copy of a file still alive
  * at the source, and leaves it never copied again. Held here through the real
  * `DropboxFileSource` on a fake transport, the real `runFileSync`, and the run's
  * own loop over the real `applyDeletion` and `MemoryLedger`:
  *
- *  - the old path's row is on both queues after the rename, `trashed`;
+ *  - a row with that mark is on both queues;
  *  - the run removes the OLD path's copy only, the one applying the move would
  *    remove; the new path's copy, made by the pass that saw the rename, stays;
  *  - the move is closed on Moves as decided, its old copy removed (workplan 0164),
@@ -144,6 +146,9 @@ async function aRenameOnDropbox() {
   state.files = [{ id: 'id:file-1', name: 'summary.pdf', hash: 'h-same' }];
   state.tombstones = ['report.pdf'];
   await runFileSync(d);
+  // As the pass of a version before left it.
+  expect(await ledger.listDeletions(TENANT, MAPPING), 'told as moved alone').toEqual([]);
+  await ledger.recordTrashedDeletion(TENANT, MAPPING, 'file', OLD);
 
   return { state, target, ledger, d };
 }
@@ -155,8 +160,8 @@ async function offered(ledger: MemoryLedger) {
   );
 }
 
-describe('a Dropbox rename, reached by a delete-all run before its move is applied', () => {
-  it('puts the old path on both queues: on Deletions as found in the bin, and on Moves', async () => {
+describe('a Dropbox rename marked by a version before, reached by a delete-all run before its move is applied', () => {
+  it('has the old path on both queues: on Deletions as found in the bin, and on Moves', async () => {
     const { ledger } = await aRenameOnDropbox();
 
     expect(await offered(ledger)).toEqual([expect.objectContaining({ naturalKeyHash: OLD, evidence: 'trashed' })]);

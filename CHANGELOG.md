@@ -71,6 +71,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A file that you renamed or threw away leaves the list of what could not be copied** (0058 T21). Of a name that the
   new account does not take, the app says to rename the file in the old account. Then it was copied, and its old name
   went on waiting for your answer. Now that goes by itself.
+- **A file that you renamed or moved in Dropbox is told once, as moved** (0055 T5). It was on *Deleted in the old
+  account* as well, as if you had thrown it away. What stands there already goes with the next pass. The same for a file
+  from anywhere whose first try under its new name failed.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 

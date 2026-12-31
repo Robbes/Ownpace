@@ -27,11 +27,10 @@
  * Dropbox as this connector reads it (`DropboxEntry`, `listTrashedPaths`).
  * It is not a recording of Dropbox's servers.
  *
- * Without a marker none of this changes: a renamed file is copied under its
- * new name and paired with the old one, and the old path's tombstone is read
- * as the bin beside that, as it was. That last is the same misreading, found
- * here and recorded in 0162's Status; this plan does not change what a
- * migration that is not a test reports.
+ * Without a marker a renamed file is copied under its new name and paired with
+ * the old one. The old path's tombstone was read as the bin beside that, the
+ * same misreading, found here and left to a plan of its own: since 2026-12-31
+ * it is no evidence there either (0055 T5).
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
@@ -278,11 +277,7 @@ describe('the same rename in a migration that is not a test', () => {
     });
   });
 
-  it('reads the tombstone as it did before: nothing here changes a migration that is not a test', async () => {
-    // Found on the way, and left as it is (0162 Status, 2026-11-21): without a
-    // marker the old path's tombstone is read as the owner's bin too, beside
-    // the relocation. Changing that changes what every Dropbox migration
-    // reports, which is not this plan's to decide.
+  it('and does not take the tombstone for a file in the bin beside that (0055 T5)', async () => {
     const box = fakeDropbox([MARKED]);
     const m = migration(box.transport, null);
     await m.pass();
@@ -290,8 +285,6 @@ describe('the same rename in a migration that is not a test', () => {
     box.rename(MARKED.id, 'report.pdf');
     const r = await m.pass();
 
-    expect(r.deletions).toEqual([
-      expect.objectContaining({ naturalKeyHash: fileNaturalKeyHash('[Ownpace-test] report.pdf'), evidence: 'trashed' }),
-    ]);
+    expect(r.deletions).toEqual([]);
   });
 });

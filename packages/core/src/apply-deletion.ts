@@ -1108,6 +1108,24 @@ async function relocationCheck(
   }
 
   const arrival = await ledger.find(tenantId, mappingId, domain, arrivalKey);
+  return refusalOfTheArrival(row, arrival, async () =>
+    (await ledger.placedItems(tenantId, mappingId, domain)).filter((item) => item.contentHash === row.contentHash).length,
+  );
+}
+
+/**
+ * WHETHER WHAT ARRIVED VOUCHES FOR THE OLD COPY OF AN ITEM THAT MOVED, and why not where it does not.
+ *
+ * One rule for two readers, so that they cannot drift: the press that removes the old copy
+ * (`relocationCheck`), and the pass, which tells a file as moved and not as deleted only where that
+ * press can be of use (`onlyRenamed` in `domain-sync.ts`; 0055 T5). `howManyShare` is asked only when the
+ * pair was made by its bytes: how many items of this migration hold them.
+ */
+export async function refusalOfTheArrival(
+  row: { readonly targetId?: string; readonly contentHash?: string; readonly movedByIdentity?: boolean; readonly sourceRef?: string },
+  arrival: LedgerRecord | undefined,
+  howManyShare: () => Promise<number>,
+): Promise<Extract<ApplyDeletionOutcome, { ok: false }> | undefined> {
   if (!arrival) {
     return {
       ok: false,
@@ -1226,15 +1244,13 @@ async function relocationCheck(
   //
   // Detection is allowed to be optimistic; it only reports. This is the gate in
   // front of a removal, so here the answer is no.
-  const sharing = (await ledger.placedItems(tenantId, mappingId, domain)).filter(
-    (item) => item.contentHash === row.contentHash,
-  );
-  if (sharing.length > 2) {
+  const sharing = await howManyShare();
+  if (sharing > 2) {
     return {
       ok: false,
       code: 'relocation_unconfirmed',
       reason:
-        `${sharing.length} items in this migration hold exactly these bytes, so which one moved ` +
+        `${sharing} items in this migration hold exactly these bytes, so which one moved ` +
         'is a guess — and removing the wrong copy takes a file nobody touched. This is what an ' +
         'empty file looks like, and what a duplicate looks like. Remove the old copy in the ' +
         'new account yourself if you are sure, then choose `keep`.',
