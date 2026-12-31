@@ -13,13 +13,9 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asMappingId, asTenantId, DELETION_CONFIRMATIONS, type FileSource, type FileTargetWriter, type RawFileItem } from '@openmig/shared';
-import { CirruxDriveApi } from '../../connectors/src/cirrux-drive-api.ts';
-import { CirruxDriveTarget } from '../../connectors/src/cirrux-drive-target.ts';
-import { CirruxTokenProvider } from '../../connectors/src/cirrux-token-provider.ts';
-import { FakeCirrux, MemoryRotatingGrantStore } from '../../connectors/src/__testing__/cirrux-fake.ts';
-import { WebDAVTargetWriter, type HttpRequestOptions, type HttpResponse } from '../../engines/src/webdav-target-writer.ts';
 import { runFileSync } from './dav-sync.ts';
 import { someMayBeOne } from './two-names-in-one.ts';
+import { cirruxDrive, webdavFiles } from './__testing__/file-accounts.ts';
 import { MemoryCursorStore, MemoryLedger } from './__testing__/memory.ts';
 
 const TENANT = asTenantId('0058d019-e29b-41d4-a716-446655440001');
@@ -101,66 +97,6 @@ function migration(old: ReturnType<typeof oldAccount>, target: () => FileTargetW
   };
 }
 
-function cirrux() {
-  const fake = new FakeCirrux({ refreshToken: 'rt-0', chunkSize: 64 });
-  const sleep = async () => undefined;
-  const tokens = new CirruxTokenProvider({ clientId: 'test-client', store: new MemoryRotatingGrantStore('rt-0'), fetchImpl: fake.fetch, sleep });
-  const api = new CirruxDriveApi({ tokens, fetchImpl: fake.fetch, partFetch: fake.partFetch, sleep });
-  const target = () => new CirruxDriveTarget({ api, simpleUploadMaxBytes: 1000 }) as unknown as FileTargetWriter;
-  const pathOf = (uuid: string | null | undefined): string => {
-    const folder = uuid ? fake.folders.get(uuid) : undefined;
-    return folder ? `${pathOf(folder.parent_uuid)}${folder.name}/` : '';
-  };
-  return {
-    target,
-    /** Each live file as Cirrux names it, with its text. */
-    holds: () =>
-      Object.fromEntries(
-        [...fake.files.values()].filter((file) => !file.trashed).map((file) => [`${pathOf(file.folder_uuid)}${file.name}`, new TextDecoder().decode(file.bytes)] as const).sort(([a], [b]) => (a < b ? -1 : 1)),
-      ),
-  };
-}
-
-/** A WebDAV server. A Nextcloud keeps an accent in one way, whatever it is given; another one keeps what it is given. */
-function webdav(ledger: MemoryLedger, options: { readonly keepsAccents: 'in one way' | 'as they come' }) {
-  const ROOT = '/remote.php/dav/files/ana';
-  const folders = new Set<string>([ROOT]);
-  const files = new Map<string, { readonly text: string; readonly etag: string }>();
-  const asked: string[] = [];
-  let n = 0;
-  const say = (status: number, headers: Record<string, string> = {}, body = '') => ({ status, headers, body, bodyBytes: new Uint8Array() }) as HttpResponse;
-  const entry = (at: string, collection: boolean) =>
-    `<d:response><d:href>${encodeURI(at)}${collection ? '/' : ''}</d:href><d:propstat><d:prop><d:resourcetype>${collection ? '<d:collection/>' : ''}</d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`;
-  const request = async ({ method, url, body, headers = {} }: HttpRequestOptions): Promise<HttpResponse> => {
-    const given = decodeURIComponent(new URL(url).pathname).replace(/\/$/, '');
-    const at = options.keepsAccents === 'in one way' ? given.normalize('NFC') : given;
-    const parent = at.slice(0, at.lastIndexOf('/'));
-    asked.push(`${method} ${at.slice(ROOT.length)}`);
-    const there = files.get(at);
-    if (method === 'MKCOL') return folders.has(at) ? say(405) : folders.has(parent) ? (folders.add(at), say(201)) : say(409);
-    if (method === 'PUT') {
-      const header = (name: string) => Object.entries(headers as Record<string, string>).find(([key]) => key.toLowerCase() === name)?.[1];
-      if (header('if-none-match') === '*' && there) return say(412);
-      if (header('if-match') !== undefined && header('if-match') !== there?.etag) return say(412);
-      files.set(at, { text: new TextDecoder().decode(body as Uint8Array), etag: `"${(n += 1)}"` });
-      return say(there ? 204 : 201, { etag: files.get(at)!.etag });
-    }
-    if (method === 'HEAD') return there ? say(200, { etag: there.etag }) : say(404);
-    if (method !== 'PROPFIND') return say(405);
-    if (there) return say(207, {}, `<d:multistatus xmlns:d="DAV:">${entry(at, false)}</d:multistatus>`);
-    if (!folders.has(at)) return say(404);
-    const inIt = (path: string) => path.slice(0, path.lastIndexOf('/')) === at;
-    return say(207, {}, `<d:multistatus xmlns:d="DAV:">${entry(at, true)}${[...folders].filter(inIt).map((one) => entry(one, true)).join('')}${[...files.keys()].filter(inIt).map((one) => entry(one, false)).join('')}</d:multistatus>`);
-  };
-  return {
-    asked,
-    has: (path: string, text: string) => files.set(`${ROOT}/${path}`, { text, etag: `"${(n += 1)}"` }),
-    target: () =>
-      new WebDAVTargetWriter({ url: `https://cloud.example${ROOT}`, username: 'ana', password: 'p' }, { ledger, tenantId: TENANT, mappingId: MAPPING, httpClient: { request } }) as unknown as FileTargetWriter,
-    holds: () => Object.fromEntries([...files].map(([path, { text }]) => [path.slice(ROOT.length + 1), text] as const).sort(([a], [b]) => (a < b ? -1 : 1))),
-  };
-}
-
 const passes = async (m: ReturnType<typeof migration>, times = DELETION_CONFIRMATIONS + 2) => {
   for (let i = 0; i < times; i += 1) await m.pass();
 };
@@ -169,7 +105,7 @@ const NOTHING_TO_DO = { created: 0, updated: 0, adopted: 0, failed: 0 };
 describe('at Cirrux Drive, a folder whose name changes in its capitals alone', () => {
   it('is the folder it was: nothing is copied again or told, and what changes in it still comes over', async () => {
     const old = oldAccount();
-    const there = cirrux();
+    const there = cirruxDrive();
     old.put('photos/a.txt', 'the first');
     old.put('photos/2025/b.txt', 'the second');
     const m = migration(old, there.target);
@@ -188,7 +124,7 @@ describe('at Cirrux Drive, a folder whose name changes in its capitals alone', (
 
   it('and back again is that same folder as well', async () => {
     const old = oldAccount();
-    const there = cirrux();
+    const there = cirruxDrive();
     old.put('photos/a.txt', 'the first');
     const m = migration(old, there.target);
     await m.pass();
@@ -205,7 +141,7 @@ describe('at Cirrux Drive, a folder whose name changes in its capitals alone', (
 describe('at Cirrux Drive, a file whose name changes in its capitals alone', () => {
   it('has its copy, and one that changed at the same time is written once more', async () => {
     const old = oldAccount();
-    const there = cirrux();
+    const there = cirruxDrive();
     old.put('report.txt', 'the report');
     old.put('plan.txt', 'the plan');
     const m = migration(old, there.target);
@@ -221,7 +157,7 @@ describe('at Cirrux Drive, a file whose name changes in its capitals alone', () 
 
   it('that moved from one folder to another of that same name is found at the end of the pass, once both were read', async () => {
     const old = oldAccount();
-    const there = cirrux();
+    const there = cirruxDrive();
     old.put('photos/a.txt', 'the first');
     old.put('photos/b.txt', 'the second');
     old.put('Photos/c.txt', 'the third');
@@ -237,7 +173,7 @@ describe('at Cirrux Drive, a file whose name changes in its capitals alone', () 
   it('is left for the next pass while the folder that can tell cannot be read, and nothing is said of it', async () => {
     // One that names a file once: were its place in the listing kept, no pass would hear of this one again.
     const old = oldAccount({ sinceTheLastTime: true });
-    const there = cirrux();
+    const there = cirruxDrive();
     old.put('photos/a.txt', 'the first');
     old.put('photos/b.txt', 'the second');
     old.put('Photos/c.txt', 'the third');
@@ -264,7 +200,7 @@ describe('at Cirrux Drive, two files of the old account that are one there', () 
 
   it('in two folders beside each other: the second is not copied, and says so, and the others in it are', async () => {
     const old = oldAccount();
-    const there = cirrux();
+    const there = cirruxDrive();
     old.put('Photos/a.txt', 'one');
     old.put('photos/a.txt', 'another');
     old.put('photos/b.txt', 'a third');
@@ -278,7 +214,7 @@ describe('at Cirrux Drive, two files of the old account that are one there', () 
 
   it('each time it happens in one pass, also of what this pass copied itself', async () => {
     const old = oldAccount();
-    const there = cirrux();
+    const there = cirruxDrive();
     // The second pair is copied after the first one had us read where our copies stand.
     for (const year of ['2024', '2025']) {
       old.put(`${year}/Photos/a.txt`, `one of ${year}`);
@@ -291,7 +227,7 @@ describe('at Cirrux Drive, two files of the old account that are one there', () 
 
   it('beside one that took over the copy in this same pass', async () => {
     const old = oldAccount();
-    const there = cirrux();
+    const there = cirruxDrive();
     old.put('photos/a.txt', 'one');
     const m = migration(old, there.target);
     await m.pass();
@@ -304,7 +240,7 @@ describe('at Cirrux Drive, two files of the old account that are one there', () 
 
   it('that both want the place of one that went away, which a folder still to be read has to say', async () => {
     const old = oldAccount();
-    const there = cirrux();
+    const there = cirruxDrive();
     old.put('photos/a.txt', 'the first');
     old.put('photos/b.txt', 'the second');
     const m = migration(old, there.target);
@@ -319,7 +255,7 @@ describe('at Cirrux Drive, two files of the old account that are one there', () 
 
   it('in one folder, where the listing has both at once', async () => {
     const old = oldAccount();
-    const there = cirrux();
+    const there = cirruxDrive();
     old.put('Report.txt', 'one');
     old.put('report.txt', 'another');
     const m = migration(old, there.target);
@@ -330,7 +266,7 @@ describe('at Cirrux Drive, two files of the old account that are one there', () 
 
   it('are both copied once their owner gave one another name, and tried again', async () => {
     const old = oldAccount();
-    const there = cirrux();
+    const there = cirruxDrive();
     old.put('Report.txt', 'one');
     old.put('report.txt', 'another');
     const m = migration(old, there.target);
@@ -346,7 +282,7 @@ describe('at Cirrux Drive, two files of the old account that are one there', () 
 
   it('and one that is there from an export, which cannot say what a folder holds, is refused as well', async () => {
     const old = oldAccount({ saysWhatAFolderHolds: false });
-    const there = cirrux();
+    const there = cirruxDrive();
     old.put('Photos/a.txt', 'one');
     old.put('photos/a.txt', 'another');
     const m = migration(old, there.target);
@@ -357,7 +293,7 @@ describe('at Cirrux Drive, two files of the old account that are one there', () 
 
   it('nor does an export say that the other one is gone: then too it is said, and not waited for', async () => {
     const old = oldAccount({ saysWhatAFolderHolds: false });
-    const there = cirrux();
+    const there = cirruxDrive();
     old.put('photos/a.txt', 'one');
     old.put('photos/b.txt', 'two');
     old.put('Photos/c.txt', 'three');
@@ -370,7 +306,7 @@ describe('at Cirrux Drive, two files of the old account that are one there', () 
 
   it('is said of a copy that is there, and not of one that its owner had removed while the pass ran', async () => {
     const old = oldAccount();
-    const there = cirrux();
+    const there = cirruxDrive();
     old.put('photos/a.txt', 'one');
     const m = migration(old, there.target);
     await m.pass();
@@ -389,7 +325,7 @@ describe('at Cirrux Drive, two files of the old account that are one there', () 
 describe('what the new account had before', () => {
   it('is taken as it is, also under other capitals, and is not written to', async () => {
     const old = oldAccount();
-    const there = cirrux();
+    const there = cirruxDrive();
     const first = migration(old, there.target);
     old.put('Photos/a.txt', 'what the account had');
     await first.pass();
@@ -409,7 +345,7 @@ describe('a name whose accent is written in another way', () => {
   it('is the same file at a Nextcloud, where a folder and a file were given the other one', async () => {
     const old = oldAccount();
     const ledger = new MemoryLedger();
-    const there = webdav(ledger, { keepsAccents: 'in one way' });
+    const there = webdavFiles({ ledger, tenantId: TENANT, mappingId: MAPPING }, { keepsAccents: 'in one way' });
     old.put(`${DECOMPOSED}/menu.txt`, 'the menu');
     old.put(`${DECOMPOSED}.txt`, 'the address');
     const m = migration(old, there.target, ledger);
@@ -427,7 +363,7 @@ describe('a name whose accent is written in another way', () => {
   it('is one of two at a Nextcloud, where the old account has both: the second says so', async () => {
     const old = oldAccount();
     const ledger = new MemoryLedger();
-    const there = webdav(ledger, { keepsAccents: 'in one way' });
+    const there = webdavFiles({ ledger, tenantId: TENANT, mappingId: MAPPING }, { keepsAccents: 'in one way' });
     old.put(`${DECOMPOSED}.txt`, 'one');
     old.put(`${COMPOSED}.txt`, 'another');
     const m = migration(old, there.target, ledger);
@@ -439,7 +375,7 @@ describe('a name whose accent is written in another way', () => {
   it('is a file of its own at a server that keeps the two apart, and costs a question only there', async () => {
     const old = oldAccount();
     const ledger = new MemoryLedger();
-    const there = webdav(ledger, { keepsAccents: 'as they come' });
+    const there = webdavFiles({ ledger, tenantId: TENANT, mappingId: MAPPING }, { keepsAccents: 'as they come' });
     old.put(`${DECOMPOSED}.txt`, 'one');
     old.put(`${COMPOSED}.txt`, 'another');
     old.put('plain.txt', 'a third');
@@ -452,7 +388,7 @@ describe('a name whose accent is written in another way', () => {
   it('capitals are another file at a Nextcloud, as they always were', async () => {
     const old = oldAccount();
     const ledger = new MemoryLedger();
-    const there = webdav(ledger, { keepsAccents: 'in one way' });
+    const there = webdavFiles({ ledger, tenantId: TENANT, mappingId: MAPPING }, { keepsAccents: 'in one way' });
     old.put('Report.txt', 'one');
     old.put('report.txt', 'another');
     const m = migration(old, there.target, ledger);

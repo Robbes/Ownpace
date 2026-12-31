@@ -110,8 +110,9 @@ const paper = (name: string, over: Partial<DropboxEntry> = {}): DropboxEntry =>
     ...over,
   });
 
-async function listed(source: DropboxFileSource): Promise<FileItem[]> {
-  return (await source.listSince({ path: '' })).items.map((raw) => raw.item);
+/** The files of the folder they are in, as a pass asks for them. */
+async function listed(source: DropboxFileSource, folder = 'Werk'): Promise<FileItem[]> {
+  return (await source.listSince({ path: folder })).items.map((raw) => raw.item);
 }
 
 async function refusal(source: DropboxFileSource, item: FileItem): Promise<unknown> {
@@ -125,7 +126,7 @@ async function refusal(source: DropboxFileSource, item: FileItem): Promise<unkno
 
 describe('the name is chosen at listing, with the suffix appended (D4)', () => {
   it('lists a Paper doc under Markdown as Notes.paper.md, naming its other keys and its id', async () => {
-    const [doc] = await listed(fakeDropbox([{ ...paper('Notes.paper'), path_display: '/Notes.paper' }], 'markdown').source);
+    const [doc] = await listed(fakeDropbox([{ ...paper('Notes.paper'), path_display: '/Notes.paper' }], 'markdown').source, '');
     expect(doc).toMatchObject({
       path: 'Notes.paper.md',
       name: 'Notes.paper.md',
@@ -137,7 +138,7 @@ describe('the name is chosen at listing, with the suffix appended (D4)', () => {
   });
 
   it('lists it under HTML as Notes.paper.html', async () => {
-    const [doc] = await listed(fakeDropbox([{ ...paper('Notes.paper'), path_display: '/Notes.paper' }], 'html').source);
+    const [doc] = await listed(fakeDropbox([{ ...paper('Notes.paper'), path_display: '/Notes.paper' }], 'html').source, '');
     expect(doc).toMatchObject({ path: 'Notes.paper.html', formerPaths: ['Notes.paper', 'Notes.paper.md'] });
   });
 
@@ -163,7 +164,7 @@ describe('the name is chosen at listing, with the suffix appended (D4)', () => {
 
   it('answers listKeys with the same names', async () => {
     const { source } = fakeDropbox([paper('Notes.paper'), file('letter.pdf')], 'markdown');
-    expect(await source.listKeys({ path: '' })).toEqual(['Werk/Notes.paper.md', 'Werk/letter.pdf']);
+    expect(await source.listKeys({ path: 'Werk' })).toEqual(['Werk/Notes.paper.md', 'Werk/letter.pdf']);
   });
 });
 

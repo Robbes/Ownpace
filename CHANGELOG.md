@@ -48,6 +48,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **Two files that are one at the new account are told** (0058 T19). Does your old account have both *Photos* and
   *photos*, with a file of the same name in each? Cirrux Drive has room for one of them, and nothing said so. Now the
   second is on *Could not be copied*, with both names, so that you can rename one.
+- **Files from Dropbox go into the folder they are in** (0055 T4). Rename *photos* to *Photos* in Dropbox, and it still
+  names the files in it by the old one. At a Nextcloud they then stood in a second folder, beside an empty one. Now they
+  go into the right folder. One that stands in the wrong folder gets a copy in the right one, and the old copy is listed
+  under *Moved in the old account*, where you can remove it.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 
