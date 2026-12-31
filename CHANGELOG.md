@@ -20,6 +20,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   few files that was enough to keep somebody from switching over. It counts what belongs there now, and
   still misses what is really gone. The nightly gate found it, on the first night it had a copy removed and
   checked afterwards.
+- **A copied file keeps the date it had** (0058 T12). Nextcloud dates a file the moment it is written, unless
+  the write says otherwise, and Ownpace said nothing. So after a migration every file was from the day of the
+  copy, and nobody could find *that letter of last spring* by its date any more. Each file now goes with its
+  own date, small or large, new or changed. From Dropbox, OneDrive and Box that is the date the file itself
+  carries, and not the day it was uploaded. A file that was copied before this keeps the date of its copy.
 
 ## [0.2.0-alpha.57] - 2026-12-30
 

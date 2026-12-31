@@ -364,8 +364,9 @@ EXIF, and reading a zip without extracting it.
 
 What migrates: file **bytes, verbatim**, hashed (`contentHash`) so unchanged files are never
 re-sent and changed ones are updated (with the same edited-on-target conflict protection);
-the folder tree; optional `targetFolderPrefix` to merge several sources into one account
-(merge is the default) or keep a subfolder per source.
+each file's own date (Nextcloud and Cirrux Drive; not over JMAP yet); the folder tree; optional
+`targetFolderPrefix` to merge several sources into one account (merge is the default) or keep a
+subfolder per source.
 
 The file domain is where **relocations** live, because its natural key is the path: a moved
 or renamed file is 🔁 detected by content-hash correlation and may be **applied** — the old

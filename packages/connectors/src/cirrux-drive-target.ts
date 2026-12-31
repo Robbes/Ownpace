@@ -55,7 +55,7 @@
  * reaches the file and not whatever now sits at the old path.
  */
 
-import { CIRRUX_LARGEST_FILE_BYTES, CIRRUX_SIMPLE_UPLOAD_MAX_BYTES, applyTargetFolderPrefix, bodyOfBytes, fileContentHash, log, markNeedsDecision, streamingFileContentHash, withFailureCategory, type FileBody, type FileFolder, type FileItem, type FileTargetWriter, type RawFileItem, type RemovalResult, type TargetEntry, type TargetHashScheme, type TargetPresenceCheck, type TargetReindexer, type TargetRemover, type UpsertOptions, type UpsertResult, withoutEither, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
+import { CIRRUX_LARGEST_FILE_BYTES, CIRRUX_SIMPLE_UPLOAD_MAX_BYTES, applyTargetFolderPrefix, bodyOfBytes, dateForTheCopy, fileContentHash, log, markNeedsDecision, streamingFileContentHash, withFailureCategory, type FileBody, type FileFolder, type FileItem, type FileTargetWriter, type RawFileItem, type RemovalResult, type TargetEntry, type TargetHashScheme, type TargetPresenceCheck, type TargetReindexer, type TargetRemover, type UpsertOptions, type UpsertResult, withoutEither, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
 import {
   CirruxApiError,
   CirruxPartRefused,
@@ -851,10 +851,10 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
   }
 }
 
-/** The source's modification time as Cirrux takes it: ISO 8601 with a zone, or nothing. */
+/** The file's own date as Cirrux takes it: ISO 8601 with a zone, or nothing. */
 function modifiedAt(item: FileItem): { contentModifiedAt?: string } {
-  const at = new Date(item.modifiedAt);
-  return Number.isNaN(at.getTime()) ? {} : { contentModifiedAt: at.toISOString() };
+  const at = dateForTheCopy(item);
+  return at === undefined ? {} : { contentModifiedAt: at.toISOString() };
 }
 
 /** A body that hashes what it hands over, with a fresh hasher for each read. */

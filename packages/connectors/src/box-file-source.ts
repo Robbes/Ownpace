@@ -60,7 +60,7 @@ type BoxResponse = Awaited<ReturnType<BoxTransport>>;
 const DEFAULT_BASE = 'https://api.box.com/2.0';
 /** Box's spelling of the account root ("All Files"). */
 const BOX_ROOT = '0';
-const ITEM_FIELDS = 'id,type,name,size,sha1,modified_at,created_at';
+const ITEM_FIELDS = 'id,type,name,size,sha1,modified_at,created_at,content_modified_at';
 /** The bin read needs the ancestor chain; the ordinary listing never asks for it. */
 const TRASH_FIELDS = 'id,type,name,path_collection';
 
@@ -400,6 +400,7 @@ export class BoxFileSource implements FileSource {
       // copied again.
       ...fileVersion(file.sha1, file.modified_at),
       modifiedAt: file.modified_at ?? new Date(0).toISOString(),
+      ...(file.content_modified_at ? { contentModifiedAt: file.content_modified_at } : {}),
       ...(file.created_at ? { createdAt: file.created_at } : {}),
       // The source's own handle — stable across renames, unlike the path.
       sourceRef: file.id,
