@@ -505,6 +505,15 @@ interface Stage {
   log: string;
 }
 
+/** A process and all it started, with what each is waiting for: a duty is in a process group of its own. */
+function whatRunsFrom(pid: number): string {
+  const listed = spawnSync('ps', ['-eo', 'pid,ppid,pgid,stat,wchan:24,etimes,args'], { encoding: 'utf8' }).stdout ?? '';
+  const [head = '', ...lines] = listed.split('\n');
+  const parentOf = new Map(lines.map((line) => line.trim().split(/ +/, 2).map(Number) as [number, number]));
+  const isOfIt = (one: number | undefined): boolean => one !== undefined && one > 1 && (one === pid || isOfIt(parentOf.get(one)));
+  return [head, ...lines.filter((line) => isOfIt(Number(line.trim().split(/ +/, 1)[0])))].join('\n');
+}
+
 /** A checkout of live: box-duties.sh, what it sources, managed.yml, a `.env`, and stubs beside it. */
 function stage(dotEnv: string = LIVE_ENV): Stage {
   if (!existsSync(DUTIES)) throw new Error(`${DUTIES_REL} does not exist`);
@@ -671,7 +680,10 @@ describe('box-duties.sh runs every duty, and names every one that failed', () =>
         process.kill(target === 'group' ? -pid : pid, signal);
         // The stub would sleep 30 seconds: well before that, it is stopped.
         const status = await Promise.race([exited, sleep(15_000).then(() => 'still running' as const)]);
-        expect(status, `box-duties.sh did not stop within 15 seconds:\n${out}`).toBe(code);
+        // It did not once, on 2026-12-31, and nobody could say what it was waiting for: the same tree
+        // was green before and after, and 7,500 tries of the same shape all stopped. So it says so.
+        const left = status === 'still running' ? `\n\nWhat still runs of it:\n${whatRunsFrom(pid)}` : '';
+        expect(status, `box-duties.sh did not stop within 15 seconds:\n${out}${left}`).toBe(code);
         const asked = readFileSync(s.log, 'utf8')
           .split('\n')
           .filter(Boolean)
