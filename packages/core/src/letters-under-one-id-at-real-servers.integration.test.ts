@@ -201,6 +201,7 @@ if (!IMAP_HOST || !JMAP_URL) {
             sourceIsAuthorityOnExistence: true,
           }),
         );
+      const nothingFailed = async () => expect((await ledger.listFailures(TENANT, MAPPING)).map((f) => f.lastError)).toEqual([]);
       const offered = async () => (await ledger.listDeletions(TENANT, MAPPING, 'email')).filter((d) => !d.acknowledgedAt);
       const theyAreTheSame = async (after: string) => expect(await held(to()), after).toEqual(await held(from()));
 
@@ -209,24 +210,25 @@ if (!IMAP_HOST || !JMAP_URL) {
         await put(old, 'INBOX', scan(1), scan(2), scan(3), letter('lunch', 'lunch on Friday'));
         await put(old, FILED, scan(4), scan(1));
 
-        expect(await pass()).toMatchObject({ created: 6, adopted: 0, failed: 0 });
+        expect(await pass()).toMatchObject({ created: 6, adopted: 0 });
+        await nothingFailed();
         await theyAreTheSame('the first pass');
-        expect(await pass(), 'and the next one has nothing to do').toMatchObject({ created: 0, adopted: 0, moved: 0, failed: 0 });
+        expect(await pass(), 'and the next one has nothing to do').toMatchObject({ created: 0, adopted: 0, moved: 0 });
 
         await inFolder(old, 'INBOX', 'scan 2', (uid, client) => client.messageFlagsAdd(uid, ['\\Seen'], { uid: true }));
         await pass();
         await theyAreTheSame('one was read');
 
         await put(old, 'INBOX', scan(5));
-        expect(await pass(), 'one that comes later').toMatchObject({ created: 1, adopted: 0, failed: 0 });
+        expect(await pass(), 'one that comes later').toMatchObject({ created: 1, adopted: 0 });
         await theyAreTheSame('one came later');
 
         // A pass that knows nothing of the ones before it: the new account says what it holds.
         await db.$pool.query('DELETE FROM item WHERE tenant_id = $1', [TENANT]);
         await cursors.clear(TENANT, MAPPING);
-        expect(await pass()).toMatchObject({ created: 0, adopted: 7, failed: 0 });
+        expect(await pass()).toMatchObject({ created: 0, adopted: 7 });
         await theyAreTheSame('the ledger was lost');
-        expect(await pass()).toMatchObject({ created: 0, adopted: 0, failed: 0 });
+        expect(await pass()).toMatchObject({ created: 0, adopted: 0 });
         // As copies of ours again, which is what a press may remove.
         await db.$pool.query(`UPDATE item SET status = 'copied' WHERE tenant_id = $1`, [TENANT]);
 
@@ -238,6 +240,7 @@ if (!IMAP_HOST || !JMAP_URL) {
         expect(await using((target) => applyDeletion({ ...said, domain: 'email', target }, gone[0]!.naturalKeyHash))).toMatchObject({ ok: true });
         await theyAreTheSame('one was thrown away, and its copy too');
 
+        await nothingFailed();
         const count = (await held(to())).length;
         const { mail } = await using((target) =>
           runVerification(
@@ -266,12 +269,12 @@ if (!IMAP_HOST || !JMAP_URL) {
 
       it('the very same letter twice in one folder costs no pass more than one copy each', async () => {
         await put(from(), 'INBOX', scan(6), scan(6));
-        const first = await pass();
-        expect(first).toMatchObject({ failed: 0 });
+        await pass();
+        await nothingFailed();
         const after = await held(to());
         expect(after.length, 'both, or one at a server that keeps one of each').toBeGreaterThanOrEqual(1);
         expect(after.length).toBeLessThanOrEqual(2);
-        for (let i = 0; i < 3; i += 1) expect(await pass()).toMatchObject({ created: 0, failed: 0 });
+        for (let i = 0; i < 3; i += 1) expect(await pass()).toMatchObject({ created: 0 });
         expect(await held(to())).toEqual(after);
       }, 180_000);
     });
