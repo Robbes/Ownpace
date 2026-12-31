@@ -25,7 +25,6 @@ const row = (domain: LiveProgressRow['domain'], draftsWaiting?: number): LivePro
   itemsFailed: 0,
   bytesTransferred: 0,
   itemsRetrying: 0,
-  itemsNeedingDecision: 0,
   itemsFound: 18235,
   lastSyncedAt: new Date(Date.now() - 120_000).toISOString(),
   lastPass: { ...PASS, ...(draftsWaiting !== undefined ? { draftsWaiting } : {}) },
