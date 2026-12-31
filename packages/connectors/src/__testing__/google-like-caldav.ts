@@ -114,22 +114,24 @@ const refusedToken = (status: 403 | 409): HttpResponse => ({
   body: '<?xml version="1.0" encoding="UTF-8"?>\n<D:error xmlns:D="DAV:"><D:valid-sync-token/></D:error>',
 });
 
-export function icalendarOf(uid: string, summary: string): string {
+export function icalendarOf(uid: string, summary: string, component: 'VEVENT' | 'VTODO' = 'VEVENT'): string {
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//Fixture//EN',
-    'BEGIN:VEVENT',
+    `BEGIN:${component}`,
     `UID:${uid}`,
     'DTSTART:20261201T100000Z',
-    'DTEND:20261201T110000Z',
+    ...(component === 'VEVENT' ? ['DTEND:20261201T110000Z'] : []),
     `SUMMARY:${summary}`,
-    'END:VEVENT',
+    `END:${component}`,
     'END:VCALENDAR',
   ].join('\r\n');
 }
 
 export class GoogleLikeCalDav {
+  /** What its collections hold: appointments, or tasks as a Nextcloud keeps them. */
+  holds: 'VEVENT' | 'VTODO' = 'VEVENT';
   /** Entries per page; Google's held about 250. */
   pageSize = 250;
   shape: MemberShape = 'calendar-data-404';
@@ -266,7 +268,7 @@ export class GoogleLikeCalDav {
         `<D:response><D:href>${c.path}</D:href><D:propstat><D:prop>` +
         `<D:displayname>${escapeXml(c.name)}</D:displayname>` +
         '<D:resourcetype><D:collection/><caldav:calendar/></D:resourcetype>' +
-        '<caldav:supported-calendar-component-set><caldav:comp name="VEVENT"/></caldav:supported-calendar-component-set>' +
+        `<caldav:supported-calendar-component-set><caldav:comp name="${this.holds}"/></caldav:supported-calendar-component-set>` +
         '</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>',
     );
     return multistatus([home, ...calendars]);
@@ -361,7 +363,7 @@ export class GoogleLikeCalDav {
     return (
       `<D:response><D:href>${escapeXml(href)}</D:href><D:propstat><D:prop>` +
       `<D:getetag>${event.etag}</D:getetag>` +
-      `<caldav:calendar-data>${escapeXml(icalendarOf(event.uid, event.summary))}</caldav:calendar-data>` +
+      `<caldav:calendar-data>${escapeXml(icalendarOf(event.uid, event.summary, this.holds))}</caldav:calendar-data>` +
       '</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>'
     );
   }
