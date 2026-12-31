@@ -16,6 +16,8 @@ export interface GraphMailSourceConfig {
 
 /** Microsoft Graph mailFolder object (the fields we read). */
 export interface GraphMailFolder {
+  /** Said of a folder that is more than one: `#microsoft.graph.mailSearchFolder` (`isSearchFolder`). */
+  readonly '@odata.type'?: string;
   readonly id: string;
   readonly displayName: string;
   readonly parentFolderId?: string;

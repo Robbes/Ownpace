@@ -226,6 +226,26 @@ describe('a folder of an old account that separates with a dot', () => {
   });
 });
 
+// 0092 T12: Outlook takes a slash in a name, so its path reads as a folder in a folder.
+describe('a folder of Outlook with a slash in its name', () => {
+  const theirs = folder('Auto/Motor', ['Auto-Motor']);
+
+  it.each([
+    ['with slashes', { prefix: '', delimiter: '/' }, 'Auto-Motor', 'Auto/Motor'],
+    ['with dots, under INBOX.', { prefix: 'INBOX.', delimiter: '.' }, 'INBOX.Auto-Motor', 'INBOX.Auto.Motor'],
+  ])('is one folder at a server %s, and stays two where an earlier version made those', async (_which, itsOwn, one, two) => {
+    namespace = itsOwn;
+    expect(await target().ensureMailbox(theirs)).toBe(one);
+    expect(await target().ensureMailbox(theirs)).toBe(one);
+    expect(made).toEqual([one]);
+
+    boxes = new Map([['INBOX', []], [two, []]]);
+    made = [];
+    expect(await target().ensureMailbox(theirs)).toBe(two);
+    expect(made).toEqual([]);
+  });
+});
+
 describe('an old account that separates with a dot', () => {
   /** Each folder's path, and the place the source says beside it. */
   const read = async (): Promise<Record<string, ReadonlyArray<string> | undefined>> => {
