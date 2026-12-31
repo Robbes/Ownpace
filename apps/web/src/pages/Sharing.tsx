@@ -632,7 +632,7 @@ const GroupCard: React.FC<{
   const after = useFocusAfterPress<HTMLDivElement>(busy);
   // The press that opens the addresses goes, and what it opened takes focus.
   const panel = React.useRef<HTMLDivElement>(null);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (asking) panel.current?.focus();
   }, [asking]);
   const openRows = rows.filter((r) => r.state === 'open');

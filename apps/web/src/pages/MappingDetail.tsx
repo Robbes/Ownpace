@@ -224,7 +224,7 @@ const MappingDetail: React.FC = () => {
   // the button went, unless the person has gone on to something else.
   const [pausedHere, setPausedHere] = React.useState(false);
   const pausedLine = React.useRef<HTMLParagraphElement>(null);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (!pausedHere) return;
     const active = document.activeElement;
     if (active === null || active === document.body) pausedLine.current?.focus();

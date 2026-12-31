@@ -97,6 +97,75 @@ describe('listFolders', () => {
     expect(byPath.get('Inbox/Receipts')?.specialUse).toBe('normal');
   });
 
+  // 0092 T12, 2026-12-31. A path is names with a slash between, and Outlook takes a slash
+  // in a name. So *Facturen 2023/2024* had the path of a folder *2024* in *Facturen 2023*:
+  // with both there, one was read twice, and the mail of the other never.
+  it('gives a folder with a slash in its name a path that is no other folder’s, and reads each of them', async () => {
+    const { client, seen } = fakeClient({
+      ...wellKnownRoutes(),
+      [`${BASE}/me/mailFolders`]: json(200, {
+        value: [
+          { id: 'id-both', displayName: 'Facturen 2023/2024', childFolderCount: 1 },
+          { id: 'id-2023', displayName: 'Facturen 2023', childFolderCount: 1 },
+          { id: 'id-dash', displayName: 'Facturen 2023-2024' },
+          { id: 'id-alone', displayName: 'Auto/Motor' },
+        ],
+      }),
+      [`${BASE}/me/mailFolders/id-both/childFolders`]: json(200, { value: [{ id: 'id-q1', displayName: 'Q1' }] }),
+      [`${BASE}/me/mailFolders/id-2023/childFolders`]: json(200, { value: [{ id: 'id-2024', displayName: '2024' }] }),
+      ...Object.fromEntries(
+        ['both', '2023', 'dash', 'alone', 'q1', '2024'].map((id) => [`${BASE}/me/mailFolders/id-${id}/messages/delta`, json(200, { value: [], '@odata.deltaLink': `${BASE}/delta-${id}` })]),
+      ),
+    });
+    const graph = source(client);
+    const folders = await graph.listFolders();
+    expect(Object.fromEntries(folders.map((f) => [f.path, f.place]))).toEqual({
+      // The folder that is this path keeps it, and so does one that no other stands in the way of.
+      'Facturen 2023': undefined,
+      'Facturen 2023/2024': undefined,
+      'Facturen 2023-2024': undefined,
+      'Auto/Motor': ['Auto-Motor'],
+      // The other one is called by its name with a dash, and by a number where that is a folder too.
+      'Facturen 2023-2024 (2)': ['Facturen 2023-2024'],
+      'Facturen 2023-2024 (2)/Q1': ['Facturen 2023-2024', 'Q1'],
+    });
+    const read: Record<string, string> = {};
+    for (const folder of folders) {
+      seen.length = 0;
+      await graph.listSince(folder);
+      read[folder.path] = /mailFolders\/([^/]+)\/messages/.exec(seen.find((url) => url.includes('/messages/delta')) ?? '')?.[1] ?? 'none';
+    }
+    expect(read).toEqual({
+      'Facturen 2023': 'id-2023', 'Facturen 2023/2024': 'id-2024', 'Facturen 2023-2024': 'id-dash', 'Auto/Motor': 'id-alone',
+      'Facturen 2023-2024 (2)': 'id-both', 'Facturen 2023-2024 (2)/Q1': 'id-q1',
+    });
+  });
+
+  // 0092 T12, 2026-12-31. Graph lists a search folder among the folders, and says so in its type
+  // alone. What it shows lies in other folders, and comes along from there.
+  it('leaves a search folder out, wherever it stands, and what is under it', async () => {
+    const asked = { '@odata.type': '#microsoft.graph.mailSearchFolder', filterQuery: "contains(subject, 'weekly digest')" };
+    const { client, seen } = fakeClient({
+      ...wellKnownRoutes(),
+      [`${BASE}/me/mailFolders`]: json(200, {
+        value: [
+          { id: 'id-inbox', displayName: 'Inbox', childFolderCount: 2 },
+          { ...asked, id: 'id-digests', displayName: 'Weekly digests', childFolderCount: 1 },
+          // A type that says it is an ordinary one is no reason to leave it out.
+          { '@odata.type': '#microsoft.graph.mailFolder', id: 'id-work', displayName: 'Work' },
+        ],
+      }),
+      [`${BASE}/me/mailFolders/id-inbox/childFolders`]: json(200, {
+        value: [
+          { ...asked, id: 'id-unread', displayName: 'Unread' },
+          { id: 'id-receipts', displayName: 'Receipts' },
+        ],
+      }),
+    });
+    expect((await source(client).listFolders()).map((f) => f.path)).toEqual(['Inbox', 'Work', 'Inbox/Receipts']);
+    expect(seen.some((url) => url.includes('id-digests')), 'nor is it asked what is in it').toBe(false);
+  });
+
   // 2026-12-23: a folder deleted in Outlook lies in Deleted Items, with its
   // mail, and was copied like any other.
   it('says which of Deleted Items and Junk Email a folder lies in, at any depth', async () => {
@@ -573,6 +642,18 @@ describe('countMessages', () => {
     expect(messages).toBe(120 + 30 + 1000 + 7);
     // Folders only: nothing under /messages was ever asked for.
     expect(seen.some((u) => u.includes('/messages'))).toBe(false);
+  });
+
+  it('does not count the mail a search folder shows, which is counted where it lies', async () => {
+    const { client } = fakeClient({
+      [`${BASE}/me/mailFolders`]: json(200, {
+        value: [
+          { id: 'id-inbox', displayName: 'Inbox', childFolderCount: 0, totalItemCount: 120 },
+          { '@odata.type': '#microsoft.graph.mailSearchFolder', id: 'id-digests', displayName: 'Weekly digests', totalItemCount: 40 },
+        ],
+      }),
+    });
+    expect((await source(client).countMessages()).messages).toBe(120);
   });
 
   it('a folder without the field counts as nothing rather than failing the sum', async () => {

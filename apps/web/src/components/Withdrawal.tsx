@@ -150,7 +150,7 @@ const Statement: React.FC<{
   const box = React.useRef<HTMLFormElement>(null);
   const [name, setName] = React.useState(state.name ?? '');
   const [confirmTo, setConfirmTo] = React.useState(state.confirmTo ?? '');
-  React.useEffect(() => box.current?.focus(), []);
+  React.useLayoutEffect(() => box.current?.focus(), []);
   return (
     <form
       ref={box}

@@ -56,6 +56,13 @@ export const CONTACT_FINGERPRINT_VERSION = 'card1';
 export const CONTAINER_FINGERPRINT_VERSION = 'zip1';
 
 /**
+ * Version tag for the hash of a letter that a mail server may rewrite by itself
+ * (`contentHash` in `hash.ts`, workplan 0092 T11). Every other letter has a plain
+ * sha256 of its bytes, as all of them had before 2026-12-31.
+ */
+export const MAIL_FINGERPRINT_VERSION = 'mail1';
+
+/**
  * Do these two fingerprints use the same algorithm version?
  *
  * A ledger row written before an algorithm change holds an older tag. Comparing

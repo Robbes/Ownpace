@@ -429,7 +429,7 @@ export const DeleteAllPanel: React.FC<{
   // Focus follows the run: Cancel when the confirmation opens, the button
   // again when it closes without a run, Stop while the list is read and the
   // run runs, the summary when it ends.
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (armed) {
       cancelRef.current?.focus();
       return;
@@ -440,7 +440,7 @@ export const DeleteAllPanel: React.FC<{
     }
   }, [armed]);
   const phase = run?.phase;
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (phase === 'reading' || phase === 'running') stopRef.current?.focus();
     if (phase === 'done') statusRef.current?.focus();
   }, [phase]);

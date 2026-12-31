@@ -12,6 +12,8 @@ that stood there was not written over, since a new file is sent with `If-None-Ma
 account was reached. **Built:** T12, two locks, at the source that gives
 such names and at the writer that makes the addresses. The other places that write files were looked at: files
 over JMAP go by the id of a folder, and Cirrux's own check of a name has refused these since it was built.
+An event, a task or a contact goes by its UID, which can hold any text too and comes with an invitation from
+anybody. Since the same night one with a slash or a backslash in it gets a name of its own (0058 T13).
 
 **2026-12-31: names that are no path (T11).** §Identity says that two files of one name in one folder
 *"cannot both be represented, whatever the connector does"*, and the feature matrix called the second
