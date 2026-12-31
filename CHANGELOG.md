@@ -14,15 +14,19 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   at a release there before it went to live could find an older site beside it. The gate moves it now,
   after everything else passed, with `www-ota.sh`, and asks it for its version and for every page. Your
   own look at the test stack is a step of a release now (`docs/release.md`).
-- **A mail folder in a folder arrives at a server that separates them with a dot** (0092 T6). Ownpace writes a
-  folder in a folder with a slash between them. Some mail servers put a dot there, and every folder under
-  `INBOX.`. They were asked for one folder with a slash in its name, and refuse that: the folder was not made,
-  and the mail in it stayed behind on every pass. The slash becomes the server's own separator. A folder that
-  an earlier pass made with the slash in it stays the one in use.
-- **Mail folders by every name people give them, at a real mail server** (0092 T6). `Reizen & vakantie`,
-  `Île d’Oléron`, `v1.2 concept` and `日本語`, three deep, copied over JMAP and over IMAP. Each mail has to be in
-  the folder of the same name at the same place, and the next pass makes none again. The tests had folders with
-  plain names only, one deep.
+- **A mail folder keeps its place in the tree, whatever the server puts between folders** (0092 T7).
+  Ownpace writes a folder in a folder with a slash between them. Some mail servers put a dot there, and every
+  folder under `INBOX.`. From such an old account *2024* in *Werk* arrived as one folder called
+  `INBOX.Werk.2024`, and its *Sent* as `INBOX.Sent`. As the new account such a server refused `Werk/2024`, and
+  the mail in it stayed behind on every pass. Each folder is now made at its own place, in the words of the
+  server it is made at. A folder that an earlier pass made otherwise stays the one in use.
+- **A removal opens the mail folder that the copy was put in** (0092 T7). At an IMAP account a message is a
+  number within its folder. The folder is now written down with each copy, and no longer worked out from the
+  old account's name for it.
+- **Mail folders by every name people give them, at two real mail servers** (0092 T7). `Reizen & vakantie`,
+  `Île d’Oléron`, `v1.2 concept` and `日本語`, three deep, over JMAP and over IMAP. And a tree between Stalwart,
+  which has slashes, and Dovecot, which has dots, in both directions. The tests had plain names, one deep, at
+  one server.
 
 ## [0.2.0-alpha.57] - 2026-12-30
 

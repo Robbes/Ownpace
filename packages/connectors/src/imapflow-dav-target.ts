@@ -307,7 +307,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
    * with it (`idsWithinMailbox`). Under a folder prefix the path is not at the root,
    * and it is left as it is, as the JMAP role is.
    *
-   * A FOLDER IN A FOLDER, AS THIS SERVER WRITES ONE (0092 T6 and T7, 2026-12-31).
+   * A FOLDER IN A FOLDER, AS THIS SERVER WRITES ONE (0092 T7, 2026-12-31).
    * Our paths have a `/` between the two, as Gmail's do and the wizard's prefix does.
    * Another server may put a dot there, and every folder under a prefix (`INBOX.`),
    * as Courier did and Dovecot can. imapflow puts the prefix before a path and sends

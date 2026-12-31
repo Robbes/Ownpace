@@ -2,7 +2,7 @@
 
 /**
  * A FOLDER TREE BETWEEN A SERVER WITH DOTS AND ONE WITH SLASHES, at two real mail
- * servers (0092 T6 and T7, 2026-12-31).
+ * servers (0092 T7, 2026-12-31).
  *
  * At a server that separates with a dot and keeps every folder under `INBOX.`, a
  * folder *2024* in a folder *Werk* is `INBOX.Werk.2024`. As the old account it gave
@@ -120,16 +120,18 @@ if (!IMAP_HOST || !JMAP_URL) {
       dovecot = await startDovecotWithDots();
       dots = dovecot.account(`old-${RUN}@dots.test`);
       for (const at of [SLASHES, SLASHES_NEW]) await withImapTestClient(at, purgeAllMailboxes);
-      for (const [at, inItsWords] of [[dots, withDots], [SLASHES, withSlashes]] as const) {
-        await withImapTestClient(at, async (client) => {
-          for (const names of FOLDERS) {
-            await client.mailboxCreate([...names]);
-            await seedMailbox(client, [mailIn(names)], inItsWords(names));
-          }
-        });
-        // Each server calls its folders what this test says it does.
-        expect(await tree(at)).toEqual(whole(inItsWords));
-      }
+      await dovecot.prepare(async () => {
+        for (const [at, inItsWords] of [[dots, withDots], [SLASHES, withSlashes]] as const) {
+          await withImapTestClient(at, async (client) => {
+            for (const names of FOLDERS) {
+              await client.mailboxCreate([...names]);
+              await seedMailbox(client, [mailIn(names)], inItsWords(names));
+            }
+          });
+          // Each server calls its folders what this test says it does.
+          expect(await tree(at)).toEqual(whole(inItsWords));
+        }
+      });
     }, 300_000);
 
     beforeEach(async () => {

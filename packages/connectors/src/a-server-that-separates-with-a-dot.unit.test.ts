@@ -2,7 +2,7 @@
 
 /**
  * A MAIL SERVER THAT PUTS A DOT BETWEEN A FOLDER AND THE ONE IT IS IN, and every
- * folder under `INBOX.`: as the new account (0092 T6), and as the old one (T7,
+ * folder under `INBOX.`: as the new account, and as the old one (0092 T7,
  * 2026-12-31).
  *
  * Our paths have a `/` there. imapflow puts the server's prefix before a path and

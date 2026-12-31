@@ -52,6 +52,8 @@ service imap-login {
 export interface DovecotWithDots {
   /** A new account's sign-in: any name will do. */
   readonly account: (user: string) => ImapTestClientConfig;
+  /** Runs what a test prepares there, and adds the server's settings and the end of its log to an error. */
+  readonly prepare: <T>(run: () => Promise<T>) => Promise<T>;
   readonly stop: () => Promise<void>;
 }
 
@@ -77,7 +79,14 @@ export async function startDovecotWithDots(): Promise<DovecotWithDots> {
   for (let tries = 0; tries < 30; tries += 1) {
     try {
       await withImapTestClient(account('ready@dots.test'), async (client) => client.noop());
-      return { account, stop: async () => void (await container.stop()) };
+      return {
+        account,
+        prepare: (run) =>
+          run().catch(async (err: unknown) => {
+            throw new Error(`${err instanceof Error ? err.message : String(err)}\n${await whatItSays(container, password)}`, { cause: err });
+          }),
+        stop: async () => void (await container.stop()),
+      };
     } catch (err) {
       refusal = err;
       await sleep(2000);

@@ -4,17 +4,20 @@
 
 ## Status — 2026-12-31 (update this block at the end of every session)
 
-**2026-12-31: a folder in a folder is made at a server that separates them with a dot (T6).** Our paths have a
-`/` between the two, and so does the wizard's prefix. imapflow puts a server's own prefix before a path and
-sends the rest as it is. So a server with `INBOX.` and dots was asked for one folder called `Reizen/2024`. It
-refuses that name, and the mail in it stayed behind on every pass. `mailboxFor` now writes the server's own
-separator, for the copy and for its removal. A folder that is there under our path as it is stays the one in
-use (`a-server-that-separates-with-a-dot.unit.test.ts`; no such server is in CI).
-- **Folders by every name people give them, at the real Stalwart**, three deep, over JMAP and over IMAP
-  (`mail-folders-by-every-name.integration.test.ts`). The tests had plain names, one deep.
-- **Open:** an old account at such a server gives `INBOX.Werk.2024`, which arrives as one folder by that name at
-  a server with slashes. Turning it needs a copy to remember the mailbox it was put in, because a removal knows
-  the collection alone.
+**2026-12-31: a mail folder keeps its place in the tree, whatever the server puts between folders (T7).**
+Our paths have a `/` between a folder and the one it is in, and so does the wizard's prefix. Some servers put a
+dot there, and every folder under `INBOX.`. The tree of such an old account arrived flat, as `INBOX.Werk.2024`
+and `INBOX.Sent`. Such a new account refused `Werk/2024`, and the mail in it stayed behind on every pass.
+- **The source says where a folder stands** (`MailFolder.place`), beside the path, which stays the key. The JMAP
+  end makes that tree, and the IMAP end joins it with the separator its server lists folders with (not
+  imapflow's namespace alone, which answers a dot where a server names none). A folder that is there by its path
+  stays the one in use, so a migration that runs goes on as it is.
+- **The folder of a copy is written down with it** (`LedgerRecord.targetCollection`, in `item.target_ref`), at a
+  new account whose ids hold inside one folder. A removal opens that one. It worked the folder out before, and
+  the old account's name no longer says it.
+- **Met at two real servers** (`a-folder-tree-at-a-server-with-dots.integration.test.ts`): Dovecot from its own
+  image, with dots, and Stalwart, both ways. With it, folders by every name people give them, three deep
+  (`mail-folders-by-every-name.integration.test.ts`). The tests had plain names, one deep, at one server.
 
 **2026-12-18, index pass (0147 T3):** T4's row said the front door had nothing behind it, and that
 the build was 0086 T1/T4. It was built in two other plans. Asking for access is 0093 T1 to T7
@@ -34,6 +37,7 @@ answered is read from CI and not claimed here. T5 stays ✅.
 | T3 A cadence is not a delay | ✅ **Done 2026-08-22** | Activation now runs the first pass in **both** editions. Appliance: `apps/selfhost/src/first-pass-on-activation.unit.test.ts` proves it on a schedule (`0 5 31 2 *`, the 31st of February) that can never fire, so the run row it asserts could only have come from the activation. Managed: `POST /:mappingId/start` enqueues `run-delta-sync` on the transition into `active`, `concurrencyKey: mappingId` (the tick's own key), reported as `firstRun` on the response. Wizard copy says so, EN and NL. |
 | T5 The create path nothing had ever run | ✅ **Written 2026-08-22, not yet run** | `packages/connectors/src/jmap-mailbox-creation.integration.test.ts` — 4 cases against a real Stalwart. Every existing integration test that touched `ensureMailbox` passed it `INBOX`, so all of them exercised ADOPTION and none exercised CREATION; that is the gap T2 lived in. Mailbox assertions go over **IMAP**, deliberately — asking JMAP whether JMAP did the right thing lets one wrong id agree with itself. Needs docker: not run in this sandbox. |
 | T6 The choice the JMAP target ignored | ✅ **Done 2026-08-22, proven on a real Stalwart** | `targetFolderPrefix` (owner decision 2026-08-16) is offered by the wizard, validated, stored and honoured by the IMAP and WebDAV targets — and silently dropped by JMAP, which read `folder.name` before `folder.path` where they read `path` first, and never sent a `parentId`. Probed against the real code path before touching it: prefixed `Sent` returned the account's ROOT Sent with no `Mailbox/set` at all; prefixed `Projects` was created at the root with no `Gmail` above it. JMAP now walks the tree, and a source hierarchy nests instead of flattening (`Archive/2024` was becoming a root mailbox called `2024`). 6 more unit cases, 2 more integration cases. |
+| T7 A folder tree at a server that separates with a dot | ✅ **Done 2026-12-31, met at a real Dovecot and a real Stalwart** | From such an old account the tree arrived flat, as folders called `INBOX.Werk.2024`; such a new account refused `Werk/2024`, and its mail stayed behind. The source says where a folder stands (`MailFolder.place`), both new ends make it there, and the folder of a copy is written down with it (`LedgerRecord.targetCollection`) for a removal to open. `a-folder-tree-at-a-server-with-dots.integration.test.ts` and `mail-folders-by-every-name.integration.test.ts` at the servers; `a-server-that-separates-with-a-dot`, `jmap-ensure-mailbox` and the two `the-folder-a-copy-was-put-in` off them |
 | T4 A front door with nothing behind it | ✅ **Corrected 2026-12-18 (0147 T3): built as 0093 T1 to T7 (asking for access) and 0093 T5 to T5c with 0102 T1 (the sign-in)** — *was:* 📋 **Answered in 0086 (2026-08-18)** — request access, the owner provisions; self-serve later. The build is 0086 T1/T4, owner-gated | `site/build.mjs:412` — the site's only CTA is `mailto:`. `apps/web/src/pages/Login.tsx:44` — the app's sign-in is a textarea you paste a JWT into. `apps/api/src/routes/tenants/index.ts:110` — `POST /api/tenants` answers **501** by design. The only path from visitor to account is the owner running `deploy/compose/seed-managed.sh` and emailing a token that expires in 7 days. |
 
 ## Why this exists

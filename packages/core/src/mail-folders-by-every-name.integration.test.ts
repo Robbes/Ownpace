@@ -2,7 +2,7 @@
 
 /**
  * MAIL FOLDERS BY EVERY NAME PEOPLE GIVE THEM, at a real mail server
- * (0092 T6, 2026-12-31).
+ * (0092 T7, 2026-12-31).
  *
  * People put folders in folders and call them what they like: *Reizen & vakantie*,
  * *Île d’Oléron*, *v1.2 concept*, *R&D*, *日本語*. On the wire an IMAP name with
