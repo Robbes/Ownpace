@@ -188,6 +188,14 @@ one line per check, `pass` or `refuse`, every reason at once):
       C without a green run of each gate, and waits for one that still runs. It
       cannot tell which database a run drove, so that both ran is yours to
       see. Once `main` has moved past C, a branch made at C is as good.
+- [ ] **Your own look at C on the OTA stack**, when the release is to go to
+      live. C's E2E (managed) run left the app there at C, and the site beside
+      it (`www-ota.sh`, its last step). Both name the version and the commit,
+      the app under its menu and the site at its foot. Look at what the
+      changelog says is new, best on a phone. What the gate cannot judge is
+      how it reads and looks. A mistake found now is mended in this release,
+      and after the tag in the next one. What only shows after days (a
+      question that comes after thirty of them) is looked at in a picture.
 - [ ] `scripts/upgrade-drill.sh` on a Docker host (the box): previous
       release image, real volumes, swap to HEAD in place, healthy after a
       further restart. The drill upgrades the appliance, so it applies and
@@ -645,7 +653,7 @@ Release run, what proved the tag and the waiver, from the tag's message, once.
       `./deploy/compose/copy-before-update.sh delete`).
 
 The OTA stack is not deployed this way: the nightly gate brings `main` up on it
-every night. Nothing in the Release workflow touches live: it runs on
+every night, its site included. Nothing in the Release workflow touches live: it runs on
 GitHub-hosted runners only.
 
 ## Settings the owner makes once

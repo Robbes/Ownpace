@@ -87,7 +87,7 @@ describe('the giver’s page', () => {
   const MINE = { gifts: [], limit: 1, held: 0, room: true, redeemAt: 'https://app.example.test/code' };
   const MADE = { id: 'g-1', code: 'K7QM-3XR2-PA9D-W4HN', expiresAt: '2028-12-24T18:00:00.000Z', redeemAt: MINE.redeemAt };
 
-  it('11. says first, at reading size, what a recommendation does; then how many; that whoever has the code is let in; and what the giver will see', async () => {
+  it('11. says first what a recommendation does; then how many; that whoever has the code is let in; and what the giver will see', async () => {
     getMock.mockResolvedValue({ data: MINE });
     wrap(<Give />);
     const does = await screen.findByText('You tell us that you know this person. That is enough: they are let in at once.');
@@ -100,8 +100,10 @@ describe('the giver’s page', () => {
     }
     expect(screen.getByRole('heading', { level: 1, name: 'Recommend someone' })).toBeInTheDocument();
     expect(screen.getByText('Recommend someone dear to you for the Alpha, on a card.')).toBeInTheDocument();
-    // At reading size: 18 pixels (§10).
-    for (const line of order) expect(line.className).toMatch(/\btext-lg\b/);
+    // At the size of every other page of the app (the owner, 2026-12-30).
+    for (const line of order) expect(line.className).toMatch(/\btext-sm\b/);
+    // And no box round a list of nothing.
+    expect(document.querySelector('ul')).toBeNull();
     expect(screen.getByText('They get an account of their own. You do not see what is in it.')).toBeInTheDocument();
     expect(screen.getByText('Tell them first: by phone, or when you hand it over.')).toBeInTheDocument();
     expect(screen.getByText(/^We never receive the name or the message on the card\. We keep that you recommended someone/)).toBeInTheDocument();

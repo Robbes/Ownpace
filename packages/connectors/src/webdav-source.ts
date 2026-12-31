@@ -6,7 +6,7 @@
  * Follows RFC 4918 (WebDAV) for PROPFIND and property handling.
  * 
  * Features:
- * - PROPFIND depth-1 walk for file enumeration
+ * - PROPFIND depth-1 walk of the whole tree for file enumeration
  * - ETag-based change detection
  * - Size and mtime as additional change indicators
  * - Normalized path as natural key (case-sensitive)
@@ -30,20 +30,47 @@ import type {
   PropfindResponse,
 } from './webdav-source.types.ts';
 import type { HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
-import { davRefusalBody, STREAM_FILES_LARGER_THAN_BYTES, STREAMED_REQUEST_INIT, withoutTrailing, davElement, firstPlainTextOf, textsOf } from '@openmig/shared';
+import { davRefusalBody, STREAM_FILES_LARGER_THAN_BYTES, STREAMED_REQUEST_INIT, withoutTrailing, davElement, firstPlainTextOf, firstTextOf, pathAsItReads, textsOf, underAddress } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import {
   TRASHBIN_PROPFIND_BODY,
+  decodeXml,
+  folderInTheAccount,
   nextcloudTrashbinUrl,
   parseTrashbinOriginalLocations,
   classifyTrashbinLocation,
 } from './webdav-trashbin.ts';
-import { RemoteRefusal, davRefusalParts } from '@openmig/shared';
+import { DEFAULT_CONCURRENCY, RemoteRefusal, aboutOneFolder, davRefusalParts, mapWithConcurrency } from '@openmig/shared';
 import { splitByWindow } from './file-window.ts';
 
-/** The prefixes a PROPFIND reply is read by, as the patterns before them named them: `D:` and `Q:`, in any case. */
-const DAV_PREFIX = /^D:/i;
+/**
+ * An element of the reply by its name, WHATEVER PREFIX THE SERVER GIVES IT, or none (2026-12-30).
+ *
+ * This read `D:` alone, which Nextcloud writes. Apache answers `D:` for the envelope and `lp1:` for
+ * a file's own size, date and version, so a file of 700 MB read as empty, and as changed on every
+ * pass. A server that declares the namespace once and writes no prefix read as an account with
+ * nothing in it. The bin beside this (`webdav-trashbin.ts`) and the writers never read by one prefix.
+ */
+const ANY_PREFIX = /^[A-Za-z_][\w.-]*:/;
+const davNamed = (name: string) => davElement(name, ANY_PREFIX, { optionalPrefix: true, after: (rest) => !/^[\w.-]/.test(rest) });
+const COLLECTION = /<(?:[A-Za-z_][\w.-]*:)?collection[\s/>]/i;
+/** The two quota figures, read as they were asked for. */
 const QUOTA_PREFIX = /^Q:/i;
+
+/**
+ * How deep the walk goes. Nobody nests this far, and a server that shows a folder inside itself
+ * would be walked without end (`graph-drive-source.ts` stops at the same depth).
+ */
+const MAX_FOLDER_DEPTH = 64;
+
+/** Answers about the folder that was asked for: not for this login, not there any more, locked. */
+const ABOUT_THAT_FOLDER: ReadonlySet<number> = new Set([403, 404, 410, 423]);
+
+/** Answers about the whole account: a sign-in that ended, and a server that asks to slow down. */
+const ABOUT_THE_ACCOUNT: ReadonlySet<number> = new Set([401, 407, 429]);
+
+/** Any other refusal this many times in a row is the server failing, as the sync loop counts it. */
+const ENDS_THE_WALK_AFTER = 3;
 
 /**
  * WebDAV source connector implementation.
@@ -78,6 +105,12 @@ export class WebdavFileSource implements FileSource {
 
   private readonly config: WebDAVSourceConfig;
   private readonly httpClient: HttpClient;
+  /** Each folder's own address, as the server wrote it to the walk, by its path under the root. */
+  private readonly folderHrefs = new Map<string, string>();
+  /** The folders that would not tell the walk what is in them, with what each answered. */
+  private readonly unlistedFolders = new Map<string, Error>();
+  /** Consume-once memo for `listKeys`, exactly like the Drive and Box sources'. */
+  private lastListing?: { readonly path: string; readonly keys: ReadonlyArray<string> };
 
   constructor(
     config: WebDAVSourceConfig,
@@ -88,28 +121,85 @@ export class WebdavFileSource implements FileSource {
   }
 
   /**
-   * Enumerate all file folders/directories.
-   * Uses PROPFIND with Depth: 1 to discover collections.
+   * Every folder under this connection's root: the root first, and each one before what is in it.
+   *
+   * THE WHOLE TREE, AND NOT ITS TOP (2026-12-30). This asked for the root alone, with `Depth: 1`,
+   * so it named the folders at the top and none that is inside one of them. The sync loop copies
+   * what this names. So the files in a folder in a folder stayed behind, with nothing failed and
+   * nothing said, and the check, which knows what was copied, could not miss them. OneDrive's walk
+   * had the same hole until August (workplan 0058 T3).
+   *
+   * A folder at a time, and not `Depth: infinity`, which a server may refuse (RFC 4918 §9.1) and
+   * Nextcloud does. Folders at one depth are asked for side by side, as a pass copies its items.
+   *
+   * ONE THAT WILL NOT SAY WHAT IS IN IT is named all the same, and `listSince` gives its answer when
+   * the loop comes to it: the loop leaves such a folder out of the pass, says so, and concludes
+   * nothing about it or about what is under it. An answer about the account ends the walk, and so
+   * does a server that fails for one folder after another.
    */
   async listFolders(): Promise<ReadonlyArray<FileFolder>> {
-    // Start from root path
-    const rootPath = this.config.rootPath || '/';
-    
-    // Perform PROPFIND to discover folders (config-derived path, use buildUrl)
-    const response = await this.performPropfind(rootPath, '1', false);
-    
-    // Parse and filter for collections (directories)
-    const folders: FileFolder[] = [];
-    
-    for (const entry of response.responses) {
-      if (this.isCollection(entry)) {
-        const folder = this.parseFolderFromEntry(entry);
-        if (folder) {
-          folders.push(folder);
+    this.folderHrefs.clear();
+    this.unlistedFolders.clear();
+    const folders: WebDAVFolder[] = [];
+    const named = new Set<string>();
+    let refusedInARow = 0;
+    let level = [''];
+    for (let depth = 0; level.length > 0; depth += 1) {
+      if (depth > MAX_FOLDER_DEPTH) {
+        throw new Error(`The folders of this account go deeper than ${MAX_FOLDER_DEPTH} levels: one of them may show itself inside itself.`);
+      }
+      const inside: WebDAVFolder[][] = level.map(() => []);
+      await mapWithConcurrency(level, DEFAULT_CONCURRENCY, async (path, at) => {
+        try {
+          inside[at] = this.foldersNamedIn(await this.contentsOf(path));
+          refusedInARow = 0;
+        } catch (err) {
+          const status = err instanceof RemoteRefusal ? err.status : undefined;
+          if (path === '' || status === undefined || ABOUT_THE_ACCOUNT.has(status)) throw err;
+          if (!ABOUT_THAT_FOLDER.has(status) && ++refusedInARow >= ENDS_THE_WALK_AFTER) throw err;
+          this.unlistedFolders.set(path, ABOUT_THAT_FOLDER.has(status) ? aboutOneFolder(err as Error) : (err as Error));
         }
+      });
+      level = [];
+      for (const folder of inside.flat()) {
+        // A `Depth: 1` answer names the folder that was asked for too, and that one is known.
+        if (named.has(folder.path)) continue;
+        named.add(folder.path);
+        folders.push(folder);
+        if (folder.path !== '') level.push(folder.path);
       }
     }
-    
+    return folders;
+  }
+
+  /**
+   * The folders at the top, for a connection's Test: one request, where `listFolders` walks the whole
+   * tree and a person is waiting for the answer (as `DropboxFileSource.listTopLevelFolders`).
+   */
+  async listTopLevelFolders(): Promise<{ folders: ReadonlyArray<FileFolder>; truncated: boolean }> {
+    return { folders: this.foldersNamedIn(await this.contentsOf('')), truncated: false };
+  }
+
+  /**
+   * What stands directly in a folder (`Depth: 1`), with the folder itself.
+   *
+   * Asked for at the address the server gave it, where the walk came by it.
+   */
+  private contentsOf(path: string): Promise<PropfindResponse> {
+    const href = this.folderHrefs.get(path);
+    if (href !== undefined) return this.performPropfind(href, '1', true);
+    return this.performPropfind(path === '' ? this.config.rootPath || '/' : this.combineWithRootPath(path), '1', false);
+  }
+
+  /** The folders an answer names, each with its address kept for the question about it. */
+  private foldersNamedIn(response: PropfindResponse): WebDAVFolder[] {
+    const folders: WebDAVFolder[] = [];
+    for (const entry of response.responses) {
+      const folder = this.parseFolderFromEntry(entry);
+      if (!folder) continue;
+      folders.push(folder);
+      if (folder.path !== '') this.folderHrefs.set(folder.path, entry.href);
+    }
     return folders;
   }
 
@@ -138,12 +228,12 @@ export class WebdavFileSource implements FileSource {
   ): Promise<{ items: ReadonlyArray<RawFileItem>; nextCursor: SyncCursor; unmarked?: ReadonlyArray<RawFileItem> }> {
     const folderPath = this.normalizePath(folder.path);
 
-    // folder.path is root-relative to THIS connection's own root (config.url + rootPath, see
-    // toRelativePath), not to config.url alone -- combine with rootPath before treating it as a
-    // config-derived path (Rule B). buildUrl() by itself only appends to config.url, matching how
-    // listFolders() already passes the full rootPath directly as its own "path" argument.
-    const rootedPath = this.combineWithRootPath(folderPath);
-    const response = await this.performPropfind(rootedPath, '1', false);
+    // The walk's own answer, and not a second try: were it to answer now, its own files would be
+    // read and the folders in it, which the walk could not name, would count as gone.
+    const unlisted = this.unlistedFolders.get(folder.path);
+    if (unlisted !== undefined) throw unlisted;
+    const response = await this.contentsOf(folder.path);
+    const keys: string[] = [];
     
     // Parse entries and filter for files (not directories)
     const listed: RawFileItem[] = [];
@@ -156,6 +246,7 @@ export class WebdavFileSource implements FileSource {
       
       const file = this.parseFileFromEntry(entry);
       if (file) {
+        keys.push(file.path);
         // Check if file has changed since cursor (using basename as key)
         if (this.hasChanged(file, cursor)) {
           // METADATA ONLY — the bytes come from fetch(), per item, inside the
@@ -177,6 +268,10 @@ export class WebdavFileSource implements FileSource {
       }
     }
 
+    // For `listKeys`, asked immediately after for the same folder: the same listing, so the two
+    // cannot disagree about what is there, and the walk above costs no request more than it saves.
+    this.lastListing = { path: folder.path, keys };
+
     // The window's files, and the rest set aside. Without a window, all of them.
     const { items, unmarked } = splitByWindow(listed, options?.since);
 
@@ -194,8 +289,8 @@ export class WebdavFileSource implements FileSource {
    * Every file path in this folder, ignoring the cursor (implements
    * `FileSource.listKeys`).
    *
-   * The SAME PROPFIND `listSince` issues, without the change filter — so it
-   * costs one extra request per folder and nothing per file. That is the whole
+   * The SAME PROPFIND `listSince` issues, without the change filter, and its
+   * own answer where that was just asked for this folder. That is the whole
    * point: `listSince` under a cursor returns only what changed, which cannot
    * distinguish "this file is gone" from "this file did not change", and the
    * sync loop needs the difference to tell a MOVE from a deletion.
@@ -206,8 +301,10 @@ export class WebdavFileSource implements FileSource {
    * and every file in the collection would read as vanished.
    */
   async listKeys(folder: FileFolder): Promise<ReadonlyArray<string>> {
-    const rootedPath = this.combineWithRootPath(this.normalizePath(folder.path));
-    const response = await this.performPropfind(rootedPath, '1', false);
+    const memo = this.lastListing;
+    this.lastListing = undefined;
+    if (memo && memo.path === folder.path) return memo.keys;
+    const response = await this.contentsOf(folder.path);
     const paths: string[] = [];
     for (const entry of response.responses) {
       if (this.isCollection(entry)) continue;
@@ -231,8 +328,11 @@ export class WebdavFileSource implements FileSource {
    * this collection, while any other error is thrown for the sync loop to log.
    */
   async listTrashedPaths(): Promise<TrashListing> {
-    const url = nextcloudTrashbinUrl(this.config.url);
+    // The whole of this connection's root, so that a folder in it is known wherever it was said.
+    const root = this.buildUrl(this.config.rootPath ?? '');
+    const url = nextcloudTrashbinUrl(root);
     if (!url) return { paths: [], unnameable: 0 };
+    const folder = folderInTheAccount(root);
 
     const response = await this.send({
       method: 'PROPFIND',
@@ -266,11 +366,11 @@ export class WebdavFileSource implements FileSource {
       // as `FileItem.path`, and a mismatch would report nothing at all rather than
       // failing — silence being the failure nobody notices.
       //
-      // Outside `rootPath` is arithmetic and stays silent; a location the server
+      // Outside that folder is arithmetic and stays silent; a location the server
       // gave us nothing usable for is counted instead, because that item may
       // well have been in scope and nothing else will account for it
       // (`TrashListing`).
-      const resolved = classifyTrashbinLocation(location, this.config.rootPath);
+      const resolved = classifyTrashbinLocation(location, folder);
       if (resolved.path) paths.push(resolved.path);
       else if (resolved.why === 'unnameable') unnameable += 1;
     }
@@ -474,7 +574,7 @@ export class WebdavFileSource implements FileSource {
     // Parse each response element, a tag at a time (`davElement`): a pattern
     // `<D:response[^>]*>…` read a body that opens an element and never closes
     // it in time quadratic in it.
-    for (const responseContent of textsOf(body, davElement('response', DAV_PREFIX))) {
+    for (const responseContent of textsOf(body, davNamed('response'))) {
       if (responseContent) {
         const entry = this.parsePropfindEntry(responseContent);
         if (entry) {
@@ -491,47 +591,48 @@ export class WebdavFileSource implements FileSource {
    */
   private parsePropfindEntry(content: string): PropfindResponseEntry | null {
     // Extract href
-    const hrefMatch = firstPlainTextOf(content, davElement('href', DAV_PREFIX), true);
+    const hrefMatch = firstPlainTextOf(content, davNamed('href'), true);
     if (!hrefMatch) {
       return null;
     }
     
-    const href = this.normalizePath(hrefMatch.trim());
+    // The text of an element first, and then an address: `&` stands in it as `&amp;`.
+    const href = this.normalizePath(this.pathOfHref(decodeXml(hrefMatch.trim())));
     
     // Extract status
-    const statusMatch = firstPlainTextOf(content, davElement('status', DAV_PREFIX), true);
+    const statusMatch = firstPlainTextOf(content, davNamed('status'), true);
     const status = statusMatch?.trim() ?? 'HTTP/1.1 200 OK';
     
     // Extract display name
-    const displayNameMatch = firstPlainTextOf(content, davElement('displayname', DAV_PREFIX), false);
-    const displayName = displayNameMatch?.trim();
+    const displayNameMatch = firstPlainTextOf(content, davNamed('displayname'), false);
+    const displayName = displayNameMatch === undefined ? undefined : decodeXml(displayNameMatch.trim());
     
     // Extract resource type
     const resourceType: ('collection' | 'resource')[] = [];
-    if (/<D:collection/i.test(content)) {
+    if (COLLECTION.test(firstTextOf(content, davNamed('resourcetype')) ?? '')) {
       resourceType.push('collection');
     } else {
       resourceType.push('resource');
     }
     
     // Extract content type
-    const contentTypeMatch = firstPlainTextOf(content, davElement('getcontenttype', DAV_PREFIX), true);
+    const contentTypeMatch = firstPlainTextOf(content, davNamed('getcontenttype'), true);
     const getContentType = contentTypeMatch?.trim();
     
     // Extract content length
-    const contentLengthMatch = firstPlainTextOf(content, davElement('getcontentlength', DAV_PREFIX), true);
+    const contentLengthMatch = firstPlainTextOf(content, davNamed('getcontentlength'), true);
     const getContentLength = contentLengthMatch ? parseInt(contentLengthMatch, 10) : undefined;
     
     // Extract last modified
-    const lastModifiedMatch = firstPlainTextOf(content, davElement('getlastmodified', DAV_PREFIX), true);
+    const lastModifiedMatch = firstPlainTextOf(content, davNamed('getlastmodified'), true);
     const getLastModified = lastModifiedMatch?.trim();
     
     // Extract created date
-    const createdMatch = firstPlainTextOf(content, davElement('creationdate', DAV_PREFIX), true);
+    const createdMatch = firstPlainTextOf(content, davNamed('creationdate'), true);
     const getCreated = createdMatch?.trim();
     
     // Extract ETag
-    const etagMatch = firstPlainTextOf(content, davElement('getetag', DAV_PREFIX), true);
+    const etagMatch = firstPlainTextOf(content, davNamed('getetag'), true);
     const getEtag = etagMatch?.trim();
     
     // Extract quota used
@@ -611,7 +712,7 @@ export class WebdavFileSource implements FileSource {
     // Extract basename from href, percent-decoded
     // The href may be root-relative (e.g., /remote.php/dav/files/user/file.txt)
     const pathFromHref = new URL(entry.href, 'http://localhost').pathname;
-    const name = decodeURIComponent(pathFromHref.split('/').filter(Boolean).pop() ?? '');
+    const name = pathAsItReads(pathFromHref.split('/').filter(Boolean).pop() ?? '');
 
     const file: WebDAVFile = {
       // Root-relative, not the server's absolute href (see toRelativePath): a target writer
@@ -821,6 +922,14 @@ export class WebdavFileSource implements FileSource {
   }
 
   /**
+   * The path an href names: a server may answer with a whole address (RFC 4918 §8.3). Its host is
+   * not followed, because behind a proxy it can be one that only that server knows.
+   */
+  private pathOfHref(href: string): string {
+    return /^https?:\/\//i.test(href) ? new URL(href).pathname : href;
+  }
+
+  /**
    * Resolve a server-returned href against the base URL's origin.
    * Used for hrefs returned by the server in PROPFIND multistatus responses.
    * Rule A: REPLACE the base path with the server's origin + the href path.
@@ -862,31 +971,22 @@ export class WebdavFileSource implements FileSource {
    */
   private toRelativePath(href: string): string {
     const pathname = new URL(this.resolveHref(href)).pathname;
-    const base = this.basePathname(); // always trailing-slash-terminated
-    // The root's own self-entry in a depth:1 PROPFIND response can come back WITHOUT a
-    // trailing slash (confirmed live against Nextcloud) even though every other collection
-    // href has one -- comparing pathname directly against `base` then fails the prefix check
-    // (pathname is one character "shorter"), falling through to the generic branch and
-    // returning almost the entire absolute path instead of ''. Check both slash variants of
-    // the root explicitly before falling back to a prefix match for non-root paths.
-    let relative: string;
-    if (pathname === base || pathname === base.slice(0, -1)) {
-      relative = '';
-    } else if (pathname.startsWith(base)) {
-      relative = pathname.slice(base.length);
-    } else {
-      relative = pathname.replace(/^\/+/, '');
-    }
-    return withoutTrailing(decodeURIComponent(relative), '/');
+    // By its names, with or without a slash at the end: the root's own entry in a depth:1
+    // PROPFIND response can come back WITHOUT one (confirmed live against Nextcloud) even
+    // though every other collection href has one, and a name can be spelled in more than one
+    // way (`underAddress`). What stands elsewhere keeps the whole of its path.
+    const relative = underAddress(this.basePathname(), pathname) ?? pathname.replace(/^\/+/, '');
+    return withoutTrailing(pathAsItReads(relative), '/');
   }
 
   /**
    * Prefix a root-relative path with this connection's own configured rootPath, producing a
-   * config-derived path suitable for buildUrl (Rule B). Inverse of toRelativePath.
+   * config-derived path suitable for buildUrl (Rule B). Inverse of toRelativePath, so each name is
+   * escaped again: a `#` or a `?` in one would end the address there.
    */
   private combineWithRootPath(relativePath: string): string {
     const root = withoutTrailing(this.config.rootPath ?? '', '/');
-    const rel = relativePath.replace(/^\/+/, '');
+    const rel = this.normalizePath(relativePath).replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
     if (rel === '') {
       return root === '' ? '/' : root;
     }
