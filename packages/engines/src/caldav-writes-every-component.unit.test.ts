@@ -81,9 +81,8 @@ function recordingServer(
       if (o.method === 'MKCALENDAR') {
         return { status: 201, body: '', headers: {} };
       }
-      // `calendarExists` PROPFINDs with NO body; `collectionComponents` sends
-      // one. That is how this stub tells the two apart.
-      if (o.method === 'PROPFIND' && o.body === undefined) {
+      // A calendar a test says nothing of is not there yet.
+      if (o.method === 'PROPFIND' && options.componentSet === undefined) {
         return { status: 404, body: '', headers: {} };
       }
       if (o.method === 'PROPFIND' && options.componentSet !== undefined) {

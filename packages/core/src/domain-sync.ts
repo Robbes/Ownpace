@@ -1100,14 +1100,23 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
    * same behaviour from one implementation instead of five.
    */
   readonly onCollision?: 'skip' | 'fail';
-  /** Ensure target collection exists. `home` is where its earlier copies are (`Ledger.collectionHomes`). */
-  readonly ensureCollection: (folder: Folder, home?: string) => Promise<string>;
+  /**
+   * Ensure target collection exists. `homes` is where its earlier copies are (`Ledger.collectionHomes`),
+   * and `taken` what other collections of the source have there (`collectionsStayApart`).
+   */
+  readonly ensureCollection: (folder: Folder, homes?: ReadonlyArray<string>, taken?: ReadonlySet<string>) => Promise<string>;
   /**
    * The target's ids hold inside one collection only (`TargetWriter.idsWithinMailbox`),
    * so what `ensureCollection` answered is written down with each copy, and is asked for
    * again on every later pass.
    */
   readonly idsWithinCollection?: boolean;
+  /**
+   * A collection goes where its earlier copies are, and not into the one of another collection of
+   * the source, whatever its name (0092 T21): calendars, lists of tasks and address books, whose
+   * place in the new account is made from their name.
+   */
+  readonly collectionsStayApart?: boolean;
   /**
    * Whether the SOURCE is still the authority on what exists (0117 D4).
    *
@@ -1586,6 +1595,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     addressRewritePastCutover,
     ensureCollection,
     idsWithinCollection = false,
+    collectionsStayApart = false,
     sourceVersion,
     versionIsKeywords = false,
     updateKeywords,
@@ -2480,7 +2490,20 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   };
 
   // Where the earlier passes put the copies of each collection, once for the whole pass.
-  const homes = idsWithinCollection ? await ledger.collectionHomes?.(tenantId, mappingId, domain) : undefined;
+  const homes =
+    idsWithinCollection || collectionsStayApart ? await ledger.collectionHomes?.(tenantId, mappingId, domain) : undefined;
+  /** And what this pass was answered for each, beside it: one with no copy yet is in no row. */
+  const placesOfThisPass = new Map<string, string>();
+  /**
+   * What the other collections of the source have in the new account (`collectionsStayApart`). Those
+   * it lists alone: one that is gone, or has another address since, keeps no name from another.
+   */
+  const placesOfOthers = (collectionPath: string): ReadonlySet<string> =>
+    new Set(
+      [...(homes ?? []), ...[...placesOfThisPass].map(([other, at]) => [other, [at]] as const)]
+        .filter(([other]) => other !== collectionPath && (collectionsThereAre.has(other) || furtherPlaces?.leftAlone?.(other) === true))
+        .flatMap(([, places]) => places),
+    );
 
   const findMany = ledger.findMany?.bind(ledger);
   /** The rows of an item's further places, where a further place gets a copy at all (0092 T13). */
@@ -2620,8 +2643,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     let targetCollection: Promise<string> | undefined;
     serverAwayHere = undefined;
     const collectionIdOf = (): Promise<string> =>
-      (targetCollection ??= timed(phases, 'collectionSetupMs', () => ensureCollection(folder, homes?.get(collectionPath))).then(
+      (targetCollection ??= timed(phases, 'collectionSetupMs', () => ensureCollection(folder, homes?.get(collectionPath), collectionsStayApart ? placesOfOthers(collectionPath) : undefined)).then(
         (id) => {
+          placesOfThisPass.set(collectionPath, id);
           targetAnswered = true;
           failedInARow.target = 0;
           return id;

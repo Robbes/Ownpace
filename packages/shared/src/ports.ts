@@ -969,11 +969,22 @@ export interface TargetWriter {
 }
 
 /**
+ * Where a calendar, a list of tasks or an address book goes in the new account (0092 T21): by what
+ * this migration did before, and otherwise by its name.
+ */
+export interface CollectionPlace {
+  /** Where its copies are, by the ids that were answered then (`Ledger.collectionHomes`): the first that is still there. */
+  readonly homes?: ReadonlyArray<string>;
+  /** What other collections of the old account have there: none of these, unless the account takes no other one. */
+  readonly taken?: ReadonlySet<string>;
+}
+
+/**
  * Calendar target writer for CalDAV sync.
  */
 export interface CalendarTargetWriter {
   /** Ensure a calendar collection exists; return its target id. */
-  ensureCalendar(folder: CalendarFolder): Promise<string>;
+  ensureCalendar(folder: CalendarFolder, place?: CollectionPlace): Promise<string>;
   /**
    * Idempotently write a calendar event.
    *
@@ -997,7 +1008,12 @@ export interface CalendarTargetWriter {
  */
 export interface ContactTargetWriter {
   /** Ensure an address book collection exists; return its target id. */
-  ensureContactFolder(folder: ContactFolder): Promise<string>;
+  ensureContactFolder(folder: ContactFolder, place?: CollectionPlace): Promise<string>;
+  /**
+   * Set by a writer whose ids do not say which address book a card is in. The book is then
+   * written down with each copy (`LedgerRecord.targetCollection`), for `CollectionPlace.home`.
+   */
+  readonly writesDownItsBook?: true;
   /**
    * Idempotently write a contact.
    *
@@ -2295,17 +2311,19 @@ export interface Ledger {
     naturalKeyHashes: ReadonlyArray<string>,
   ): Promise<ReadonlyArray<LedgerRecord>>;
   /**
-   * Where the copies of each source collection were put, by its path at the source: the
-   * target collection written down with most of them (`LedgerRecord.targetCollection`,
-   * 0092 T10). None for a collection whose rows say nothing of it, as those from before
-   * 2026-12-31 do not. So new mail joins the mail that is there, also when its folder
+   * Where the copies of each source collection were put, by its path at the source, the
+   * target collection with most of them first: as it is written down with each
+   * (`LedgerRecord.targetCollection`, 0092 T10), or as the address of a DAV copy names it
+   * (0092 T21). One calendar can hold appointments and tasks, so of either domain both say
+   * where it is. None for a collection whose rows say nothing of it, as those of mail from
+   * before 2026-12-31 do not. So new mail joins the mail that is there, also when its folder
    * would lead somewhere else by now: a mail program made one by the old account's name.
    */
   collectionHomes?(
     tenantId: TenantId,
     mappingId: MappingId,
     domain: DiscoveryDomain,
-  ): Promise<ReadonlyMap<string, string>>;
+  ): Promise<ReadonlyMap<string, ReadonlyArray<string>>>;
   /**
    * The row a source href belongs to, or undefined.
    *

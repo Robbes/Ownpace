@@ -19,6 +19,7 @@ import type {
   TargetReindexer,
   TargetEntry,
   RemovalResult,
+  CollectionPlace,
 } from '@openmig/shared';
 import {
   contactNaturalKeyHash,
@@ -34,6 +35,7 @@ import {
 } from '@openmig/shared';
 import { payloadDefectNote, repairPayload } from './dav-payload-defects.ts';
 import { collectionSlug } from './dav-collection-path.ts';
+import { goesByItsName, isTaken, placeFor, readAddress, slugOfItsOwn, unanswered, type AtAddress } from './dav-collection-place.ts';
 import { davObjectName } from './dav-object-name.ts';
 import { refusalSaysUidAlreadyPresent } from './dav-uid-conflict.ts';
 import {
@@ -48,7 +50,7 @@ import {
   sizeOf,
 } from './dav-multistatus.ts';
 import { collectionRefused, requestWithDavRetry } from './dav-retry.ts';
-import { NOT_THIS_PLACE, isNamed, discoverHomeSet, type CollectionAt } from './dav-home-set.ts';
+import { NOT_THIS_PLACE, discoverHomeSet, type CollectionAt } from './dav-home-set.ts';
 import { readVersion, goneOrEdited, rewritePrecondition, type RewritePrecondition } from './dav-target-version.ts';
 import { removeDavResource, assertRemovableTargetId } from './dav-remove.ts';
 import { aboutThese, isKeptByNextcloud, log } from '@openmig/shared';
@@ -108,27 +110,25 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
   /**
    * Ensure an address book exists with the given folder metadata.
    * Returns the address book ID (href) for use in subsequent operations.
+   *
+   * Which one that is, `dav-collection-place.ts` decides: where its copies are, else by its name.
    */
-  async ensureContactFolder(folder: ContactFolder): Promise<string> {
+  async ensureContactFolder(folder: ContactFolder, place?: CollectionPlace): Promise<string> {
     // Re-home the address book under THIS writer's own account (see collectionSlug):
     // the folder handed to us by the domain-sync loop is the SOURCE collection, which
     // in a cross-account migration belongs to a different user/server. Nextcloud/SabreDAV
     // serve a user's address books under addressbooks/users/<user>/.
-    const slug = collectionSlug(folder.name, folder.path, 'contacts');
-    const addressBookPath = this.normalizeAddressBookPath(
-      `addressbooks/users/${this.config.username}/${slug}`,
-    );
-
-    // Check if address book already exists via PROPFIND
-    const exists = await this.addressBookExists(addressBookPath);
-    if (exists) {
-      return addressBookPath;
-    }
+    const { path, there } = await placeFor(folder, place, {
+      fallback: 'contacts',
+      pathOf: (slug) => this.normalizeAddressBookPath(`addressbooks/users/${this.config.username}/${slug}`),
+      at: (address, mustKnow) => this.whatIsAt(address, mustKnow),
+    });
+    if (there) return path;
 
     // Create new address book using MKCOL
-    const refusal = await this.createAddressBook(addressBookPath, folder);
-    if (refusal === undefined) return addressBookPath;
-    return this.addressBookAfterRefusal(folder, slug, addressBookPath, refusal);
+    const refusal = await this.createAddressBook(path, folder);
+    if (refusal === undefined) return path;
+    return this.addressBookAfterRefusal(folder, path, refusal, place);
   }
 
   /**
@@ -141,22 +141,25 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
    * account's address books are, and the folder goes, in this order:
    *
    *   1. into a book the account already has under the folder's name, as it
-   *      does when the assumed path exists;
+   *      does when the assumed path exists; not into one that another book of
+   *      the old account has (0092 T21);
    *   2. into a new book in the home the server named, where that is not the
    *      home this writer assumed;
-   *   3. into the account's ONE address book, where no new book can be made.
-   *      Every Cirrux mailbox has exactly one, Contacts, so the contacts of a
-   *      source with several address books all land in that one.
+   *   3. where no new book can be made, into the one with its name after all,
+   *      or into the account's ONE address book. Every Cirrux mailbox has
+   *      exactly one, Contacts, so the contacts of a source with several
+   *      address books all land in that one.
    *
    * Several books and none of them this folder's is not guessed between: the
    * folder is left out of the pass, and the error names them.
    */
   private async addressBookAfterRefusal(
     folder: ContactFolder,
-    slug: string,
     assumedPath: string,
     refusal: HttpResponse,
+    place: CollectionPlace | undefined,
   ): Promise<string> {
+    const slug = collectionSlug(folder.name, folder.path, 'contacts');
     const refused = `MKCOL failed for ${assumedPath} with status ${refusal.status}: ${davRefusalBody(refusal.body)}`;
     const names = [folder.name, slug, this.config.username];
     if (!NOT_THIS_PLACE.has(refusal.status)) throw collectionRefused(refusal.status, refused, names);
@@ -176,11 +179,15 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
     }
     const { home, books } = account;
 
-    const named = books.find((book) => isNamed(book, slug));
-    if (named !== undefined) return named.path;
+    const at = (last: string) => this.normalizeAddressBookPath(`${home}${last}`);
+    const own = at(slugOfItsOwn(slug, folder.path));
+    const free =
+      books.find((book) => book.path === own) ??
+      books.find((book) => goesByItsName(book, folder) && !isTaken(book.path, place));
+    if (free !== undefined) return free.path;
 
     if (home !== this.assumedHome()) {
-      const path = this.normalizeAddressBookPath(`${home}${slug}`);
+      const path = isTaken(at(slug), place) || books.some((book) => book.path === at(slug)) ? own : at(slug);
       const there = await this.createAddressBook(path, folder);
       if (there === undefined) return path;
       if (!NOT_THIS_PLACE.has(there.status)) {
@@ -193,12 +200,13 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
     }
 
     const only = books.length === 1 ? books[0] : undefined;
-    if (only !== undefined) {
+    const rest = books.find((book) => goesByItsName(book, folder)) ?? only;
+    if (rest !== undefined) {
       log.info(
         `[carddav] no address book can be made for ${folder.name || slug} (MKCOL ${refusal.status}); ` +
-          `its contacts go into ${only.path}, the one this account has`,
+          `its contacts go into ${rest.path}, ${rest === only ? 'the one this account has' : 'the one with its name'}`,
       );
-      return only.path;
+      return rest.path;
     }
     const theirNames = books.map((book) => book.displayName ?? book.path).join(', ');
     throw collectionRefused(
@@ -756,18 +764,29 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
     return normalized;
   }
 
-  private async addressBookExists(path: string): Promise<boolean> {
+  /** What is at an address, and whether it is an address book. */
+  private async whatIsAt(path: string, mustKnow: boolean): Promise<AtAddress> {
     try {
       const response = await this.httpClient.request({
         method: 'PROPFIND',
         url: this.buildUrl(path),
+        body:
+          '<?xml version="1.0" encoding="utf-8"?>' +
+          '<D:propfind xmlns:D="DAV:"><D:prop><D:resourcetype/><D:displayname/></D:prop></D:propfind>',
         headers: {
           Depth: '0',
-          Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
+          'Content-Type': 'application/xml',
+          Authorization: this.authHeader(),
         },
       });
-      return response.status === 207 || response.status === 200;
+      if (response.status === 207 || response.status === 200) return readAddress(response.body, 'addressbook');
+      return unanswered(
+        response.status,
+        mustKnow,
+        () => new Error(`PROPFIND on ${path} failed with status ${response.status}: ${davRefusalBody(response.body)}`),
+      );
     } catch (err) {
+      if (mustKnow) throw err;
       // A failed PROPFIND is "I could not check", and this returns it as
       // "it does not exist" — which sends the caller on to create it. That
       // is not destructive (MKCOL on an existing collection is refused by the
@@ -778,7 +797,7 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
         `[carddav] could not check whether ${path} exists: ` +
           `${err instanceof Error ? err.message : String(err)}; treating it as absent`,
       );
-      return false;
+      return 'nothing';
     }
   }
 

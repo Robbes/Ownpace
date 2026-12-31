@@ -5,7 +5,7 @@
  * press that shares it again there.
  *
  * The writer makes a calendar's address from its name, cuts it down to plain
- * letters, and on some servers is given another one (`caldav-target-writer.ts`).
+ * letters, and on some servers is given another one (`dav-collection-place.ts`).
  * No table keeps the outcome for a calendar, but every item copied into it
  * does, in `item.target_ref`. So the address is read off the items that came
  * from that calendar, and never made again from the name: a name that changed
@@ -14,8 +14,9 @@
  * ## Only one calendar's own copy may be shared
  *
  * A share shows everything in a calendar. Two calendars whose names come to
- * the same letters are copied into one, by one migration or by two of the same
- * organisation into one account, and sharing that one would show each
+ * the same letters are copied into one, by two migrations of the same
+ * organisation into one account, and until 2026-12-31 by one migration too
+ * (0092 T21). Sharing that one would show each
  * calendar's people the other's events. So the answer says so instead of
  * giving the address. It compares addresses alone: two accounts of one name on
  * two servers read as one, which costs a share made by hand and shows nobody

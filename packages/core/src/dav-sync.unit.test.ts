@@ -111,7 +111,7 @@ describe('runTaskSync files to-dos as tasks, not as calendar events', () => {
       ensureCalendar: async (folder: { path: string }) => folder.path,
       upsertCalendarEvent: async (calendarId: string, raw: { item: CalendarEvent }) => {
         written.push(`${calendarId}:${raw.item.uid}`);
-        return { id: raw.item.uid, created: true };
+        return { targetId: raw.item.uid, created: true };
       },
     } as unknown as CalendarTargetWriter;
     return { target, written };

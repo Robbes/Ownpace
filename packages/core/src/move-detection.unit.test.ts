@@ -35,7 +35,7 @@ import { describe, it, expect } from 'vitest';
 import { classifyKnownItem, runDomainSync } from './domain-sync.ts';
 import { applyRelocation } from './apply-deletion.ts';
 import { MemoryLedger, MemoryCursorStore } from './__testing__/memory.ts';
-import { asTenantId, asMappingId, type UpsertResult } from '@openmig/shared';
+import { asTenantId, asMappingId, DELETION_CONFIRMATIONS, type UpsertResult } from '@openmig/shared';
 
 const TENANT = asTenantId('7c220000-e29b-41d4-a716-4466554401aa');
 const MAPPING = asMappingId('7c220000-e29b-41d4-a716-4466554401bb');
@@ -1189,6 +1189,33 @@ describe('the old path after an applied relocation', () => {
 
     expect(third.reappearedAfterRemoval ?? 0, 'this is not a reappearance').toBe(0);
     expect(w.target.get('t/a:a/report.pdf')).toBe('SOMETHING ENTIRELY ELSE');
+
+    // And it is told of like any other file, first when it moves (0058 T17). Its row said until then
+    // that the move had been answered: the one of the file before it.
+    w.folders.set('a', [
+      { key: 'a/summary.pdf', body: 'ORIGINAL', version: 'e1' },
+      { key: 'a/plan.pdf', body: 'SOMETHING ENTIRELY ELSE', version: 'e2' },
+    ]);
+    await w.run(ledger);
+    const open = (await ledger.listMoves(TENANT, MAPPING, 'file')).filter((move) => move.acknowledgedAt === undefined);
+    expect(open.map((move) => [move.naturalKeyHash, move.toNaturalKeyHash])).toEqual([['a/report.pdf', 'a/plan.pdf']]);
+  });
+
+  it('and tells that this new file is gone, once it is', async () => {
+    const ledger = new MemoryLedger();
+    const w = world('file');
+    const stays = { key: 'a/stays.pdf', body: 'STAYS', version: 'e1' };
+    w.folders.set('a', [stays, { key: 'a/report.pdf', body: 'ORIGINAL', version: 'e1' }]);
+    await w.run(ledger);
+    w.folders.set('a', [stays, { key: 'a/summary.pdf', body: 'ORIGINAL', version: 'e1' }]);
+    await w.run(ledger);
+    expect(await ledger.applyRelocation(TENANT, MAPPING, 'file', 'a/report.pdf')).toBe(true);
+    w.folders.set('a', [stays, { key: 'a/report.pdf', body: 'ANOTHER ONE', version: 'e2' }]);
+    await w.run(ledger);
+    w.folders.set('a', [stays]);
+    for (let i = 0; i < DELETION_CONFIRMATIONS; i += 1) await w.run(ledger);
+    const told = await ledger.listDeletions(TENANT, MAPPING, 'file');
+    expect(told.filter((one) => one.acknowledgedAt === undefined).map((one) => one.naturalKeyHash)).toContain('a/report.pdf');
   });
 
   it('still refuses to re-create a DELETION tombstone', async () => {

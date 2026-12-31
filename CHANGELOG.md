@@ -37,6 +37,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **An invoice address with an invisible character in it is refused with a clear message** (0111). A copied address
   can bring along a character that nobody sees. For one of them the app answered with a fault of ours, and the
   others were stored, with no mailbox behind them. Now it says that it must be an e-mail address.
+- **Two calendars of one name stay two** (0092 T21). So do calendars whose names are in another script, or only an
+  emoji: until now all of those became one calendar in the new account. The same goes for lists of tasks and address
+  books. A calendar you rename halfway goes on where its appointments already are, instead of in a second one.
+- **A list of tasks with the name of a calendar arrives** (0092 T21). At a Nextcloud it went into that calendar, which
+  takes no tasks, and every task failed. Now it has a list of its own. A task that was tried five times by then waits
+  under what failed, for your *Try again*.
+- **A new file with the name of one that moved away is followed too** (0058 T17). It was copied, but when you moved or
+  deleted it later, you were not told. It happened where the old copy of the first file had been removed.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 

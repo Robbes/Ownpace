@@ -112,7 +112,7 @@ describe('the folder a copy was put in', () => {
 describe('where the copies of a folder are', () => {
   const homes = (mapping = MAPPING, domain: LedgerRecord['itemType'] = 'email') => ledger((l) => l.collectionHomes(TENANT, mapping, domain));
 
-  it('is where most of them were put, folder by folder, and unknown where no row says it', async () => {
+  it('is said folder by folder, with most of them first, and unknown where no row says it', async () => {
     await sql('DELETE FROM item WHERE mapping_id = $1', [MAPPING]);
     for (const [key, collection, targetCollection] of [
       ['s1', 'Verzonden items', 'Sent'],
@@ -126,7 +126,7 @@ describe('where the copies of a folder are', () => {
       await ledger((l) => l.recordIfAbsent(row(key, { collection, ...(targetCollection ? { targetCollection } : {}) })));
     }
     await ledger((l) => l.recordFailure(row('f1', { collection: 'Mislukt', targetId: '' }), 'the server was away'));
-    expect(Object.fromEntries(await homes())).toEqual({ 'Verzonden items': 'Sent', INBOX: 'INBOX', Reizen: 'Reizen' });
+    expect(Object.fromEntries(await homes())).toEqual({ 'Verzonden items': ['Sent', 'Verzonden items'], INBOX: ['INBOX'], Reizen: ['Reizen'] });
     // Of this migration and this data type alone.
     expect([...(await homes(MAPPING, 'calendar'))]).toEqual([]);
     expect([...(await homes('00920007-e29b-41d4-a716-446655440032' as MappingId))]).toEqual([]);
@@ -136,6 +136,29 @@ describe('where the copies of a folder are', () => {
     await sql('DELETE FROM item WHERE mapping_id = $1', [MAPPING]);
     await ledger((l) => l.recordIfAbsent(row('moved', { collection: 'INBOX', targetCollection: 'INBOX' })));
     await ledger((l) => l.recordMove(TENANT, MAPPING, 'email', 'moved', 'Archief'));
-    expect(Object.fromEntries(await homes())).toEqual({ INBOX: 'INBOX' });
+    expect(Object.fromEntries(await homes())).toEqual({ INBOX: ['INBOX'] });
+  });
+
+  it('is in the address of a copy where it has one, and a calendar holds appointments and tasks', async () => {
+    await sql('DELETE FROM item WHERE mapping_id = $1', [MAPPING]);
+    const rows: ReadonlyArray<[LedgerRecord['itemType'], string, string, Partial<LedgerRecord>?]> = [
+      ['calendar', '/old/work/', '/calendars/anna/work/1.ics'],
+      ['calendar', '/old/work/', '/calendars/anna/work/2%2F3.ics'],
+      ['calendar', '/old/work/', '/calendars/anna/work-2025/4.ics', { status: 'adopted' }],
+      ['task', '/old/work/', '/calendars/anna/work/t.ics'],
+      ['task', '/old/list/', '/calendars/anna/list/u.ics'],
+      ['calendar', '/old/gone/', '/calendars/anna/gone/5.ics', { status: 'tombstoned' }],
+      ['contact', '/old/people/', '/addressbooks/users/anna/people/6.vcf'],
+      ['contact', '/old/friends/', 'c7', { targetCollection: 'book-2' }],
+      ['contact', '/old/friends/', 'c8'],
+    ];
+    for (const [n, [itemType, collection, targetId, more]] of rows.entries()) {
+      await ledger((l) => l.recordIfAbsent(row(`d${n}`, { itemType, collection, targetId, ...more })));
+    }
+    await ledger((l) => l.recordFailure(row('d9', { itemType: 'task', collection: '/old/failed/', targetId: '/calendars/anna/work/9.ics' }), 'refused'));
+    const calendars = { '/old/work/': ['/calendars/anna/work/', '/calendars/anna/work-2025/'], '/old/list/': ['/calendars/anna/list/'] };
+    expect(Object.fromEntries(await homes(MAPPING, 'calendar'))).toEqual(calendars);
+    expect(Object.fromEntries(await homes(MAPPING, 'task'))).toEqual(calendars);
+    expect(Object.fromEntries(await homes(MAPPING, 'contact'))).toEqual({ '/old/people/': ['/addressbooks/users/anna/people/'], '/old/friends/': ['book-2'] });
   });
 });
