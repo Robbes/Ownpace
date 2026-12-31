@@ -18,9 +18,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A task you moved to another list is still followed** (0092 T18). Its copy stays in the list it was copied to,
   and what you change after the move is written there: ticked off in the old account, it is ticked off in the new
   one too. Until now it stood open there, under its old name. One that is in two lists arrives in both.
-- **Fixed: an event in two calendars did not get its second copy** in a migration that ran before alpha.58 and
-  copies Outlook mail as well (0092 T13). What earlier versions told as a move is looked at again once, and the
-  mail took the calendars' turn. The missing copies come by themselves.
+- **An event in two calendars gets its second copy in a migration that ran before, too** (0092 T13). What earlier
+  versions told as a move is looked at again, once. With Outlook mail in the same migration, alpha.58 passed over
+  its calendars. The copies that stayed away come by themselves.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 
