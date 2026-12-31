@@ -99,6 +99,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   on in the old account all the same, and has us set the switch back. What they had read, moved or changed there in
   between stayed as it was in the new account, and nothing said so. Nor were they asked about what they had thrown away.
   Now everything is read once more after a way back, and it is all as if there had been no switch.
+- **What you threw away and put back somewhere else gets no second copy** (0092 T26). An event was deleted, and a day later
+  it was back in another calendar. If its first calendar could not be read at that moment, it came into the new account
+  twice. The same went for an email in Outlook. Now it is the one that moved.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 

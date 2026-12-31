@@ -5034,6 +5034,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         onlyRenamed,
         isAliveFor,
         furtherCopiesOf,
+        namesWhatLeft: keepsHandles,
       }),
     );
     if (takenBack > 0) {
@@ -5565,8 +5566,10 @@ async function takeBackClaims(args: {
   /** For an item with a copy in each of its collections: alive in the row's own (0092 T13). */
   isAliveFor: (row: LedgerRecord) => Promise<boolean>;
   furtherCopiesOf: (naturalKeyHashes: ReadonlyArray<string>) => Promise<ReadonlyMap<string, unknown>>;
+  /** Whether a claim here stands on the source's own word that the item left its collection, which it gives once. */
+  namesWhatLeft: boolean;
 }): Promise<number> {
-  const { tenantId, mappingId, domain, ledger, isAlive, onlyRenamed, isAliveFor, furtherCopiesOf } = args;
+  const { tenantId, mappingId, domain, ledger, isAlive, onlyRenamed, isAliveFor, furtherCopiesOf, namesWhatLeft } = args;
   const claims = (await ledger.listDeletions(tenantId, mappingId, domain, { everyClaim: true })).filter(
     (claim) => claim.decided !== 'applied' && claim.decided !== 'relocated',
   );
@@ -5592,7 +5595,14 @@ async function takeBackClaims(args: {
     else if (isAlsoElsewhere(row) || (evidence === 'trashed' && (await onlyRenamed(row)))) wrong.push(naturalKeyHash);
   }
 
-  for (const naturalKeyHash of wrong) await ledger.clearAbsent(tenantId, mappingId, domain, naturalKeyHash);
+  for (const naturalKeyHash of wrong) {
+    // SEEN ALIVE, AND NOT JUDGED YET (0092 T26). A pass that could not read its first collection cannot say whether it
+    // moved or lies in both, and the next one asks again. The claim was the only word that it had left, and without
+    // it the next pass took it for one in both, and copied it once more.
+    const row = namesWhatLeft ? await ledger.find(tenantId, mappingId, domain, naturalKeyHash) : undefined;
+    await ledger.clearAbsent(tenantId, mappingId, domain, naturalKeyHash);
+    if (row && row.movedToCollection === undefined) await ledger.recordMove(tenantId, mappingId, domain, naturalKeyHash, LEFT_ITS_PLACE, undefined, undefined, false);
+  }
   return wrong.length;
 }
 
