@@ -9,8 +9,8 @@
  * own affair: it may take it, refuse it, or answer a search for the ID with either of the two.
  *
  * So a person's weeks go from Dovecot to Stalwart, over JMAP and over IMAP, and from Stalwart to
- * Dovecot: scans in the inbox and filed, one of them in both, one read, one that comes later, one
- * thrown away, and one that is there twice. After each step the new account holds what the old one
+ * Dovecot: scans in the inbox and filed, one of them in both, one read, one that comes later, the
+ * inbox's thrown away, and one that is there twice. After each step the new account holds what the old one
  * does, folder by folder, a pass that knows nothing of the ones before it copies nothing again,
  * and the check that ends a migration finds each letter and nothing extra.
  *
@@ -232,13 +232,21 @@ if (!IMAP_HOST || !JMAP_URL) {
         // As copies of ours again, which is what a press may remove.
         await db.$pool.query(`UPDATE item SET status = 'copied' WHERE tenant_id = $1`, [TENANT]);
 
+        // The bin says a Message-ID and not which letter of it, so while another one lies in the folder
+        // nobody is asked to remove a copy. Once the folder has none of them, each copy is offered.
         const bin = await binOf(old);
-        await inFolder(old, 'INBOX', 'scan 3', (uid, client) => client.messageMove(uid, bin, { uid: true }));
+        const throwAway = (subject: string) => inFolder(old, 'INBOX', subject, (uid, client) => client.messageMove(uid, bin, { uid: true }));
+        await throwAway('scan 3');
+        await pass();
+        expect(await offered(), 'a copy was offered on a guess').toEqual([]);
+        for (const n of [1, 2, 5]) await throwAway(`scan ${n}`);
         await pass();
         const gone = await offered();
-        expect(gone, 'one copy is offered, and it is the one that was thrown away').toHaveLength(1);
-        expect(await using((target) => applyDeletion({ ...said, domain: 'email', target }, gone[0]!.naturalKeyHash))).toMatchObject({ ok: true });
-        await theyAreTheSame('one was thrown away, and its copy too');
+        expect(gone).toHaveLength(4);
+        for (const { naturalKeyHash } of gone) {
+          expect(await using((target) => applyDeletion({ ...said, domain: 'email', target }, naturalKeyHash))).toMatchObject({ ok: true });
+        }
+        await theyAreTheSame('they were thrown away, and their copies too');
 
         await nothingFailed();
         const count = (await held(to())).length;
