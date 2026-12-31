@@ -566,6 +566,11 @@ async function startStalwart(): Promise<{
   // Stalwart account format since v0.16 (v1.1.1, v1.2.0 and v1.2.2 read the same) - name is local part, account ID is the key
   // With config.json present, server starts in recovery mode (not bootstrap)
   // Can directly create Domain and Account objects
+  //
+  // An account has 2,000 IMAP requests a minute, by this server's own default, and past that it ends
+  // every connection of that account ("Unexpected close"). The mail tests run one after another on
+  // the same two accounts, and passed it on 2026-12-31. So a test's account is not counted.
+  const asOftenAsTheyLike = { '@type': 'Merge', enabledPermissions: { unlimitedRequests: true } };
   const plan = [
     // Step 1: Create Domain
     { '@type': 'upsert', object: 'Domain', matchOn: ['name'], value: { 'dom-a': { name: 'dev.local' } } },
@@ -573,25 +578,25 @@ async function startStalwart(): Promise<{
     { '@type': 'upsert', object: 'Account', matchOn: ['name'], value: { 'source': {
         '@type': 'User', name: 'source', domainId: '#dom-a',
         credentials: { '0': { '@type': 'Password', secret: 'source_password' } },
-        roles: { '@type': 'User' }, permissions: { '@type': 'Inherit' }, encryptionAtRest: { '@type': 'Disabled' },
+        roles: { '@type': 'User' }, permissions: asOftenAsTheyLike, encryptionAtRest: { '@type': 'Disabled' },
     } } },
     // Step 3: Create target account (name is local part only)
     { '@type': 'upsert', object: 'Account', matchOn: ['name'], value: { 'target': {
         '@type': 'User', name: 'target', domainId: '#dom-a',
         credentials: { '0': { '@type': 'Password', secret: 'target_password' } },
-        roles: { '@type': 'User' }, permissions: { '@type': 'Inherit' }, encryptionAtRest: { '@type': 'Disabled' },
+        roles: { '@type': 'User' }, permissions: asOftenAsTheyLike, encryptionAtRest: { '@type': 'Disabled' },
     } } },
     // Step 4: Create shared mailbox account (name is local part only)
     { '@type': 'upsert', object: 'Account', matchOn: ['name'], value: { 'shared': {
         '@type': 'User', name: 'shared', domainId: '#dom-a',
         credentials: { '0': { '@type': 'Password', secret: 'shared_password' } },
-        roles: { '@type': 'User' }, permissions: { '@type': 'Inherit' }, encryptionAtRest: { '@type': 'Disabled' },
+        roles: { '@type': 'User' }, permissions: asOftenAsTheyLike, encryptionAtRest: { '@type': 'Disabled' },
     } } },
     // Step 5: Create target-shared account (name is local part only)
     { '@type': 'upsert', object: 'Account', matchOn: ['name'], value: { 'target-shared': {
         '@type': 'User', name: 'target-shared', domainId: '#dom-a',
         credentials: { '0': { '@type': 'Password', secret: 'target-shared_password' } },
-        roles: { '@type': 'User' }, permissions: { '@type': 'Inherit' }, encryptionAtRest: { '@type': 'Disabled' },
+        roles: { '@type': 'User' }, permissions: asOftenAsTheyLike, encryptionAtRest: { '@type': 'Disabled' },
     } } },
   ].map((op) => JSON.stringify(op)).join('\n');
 

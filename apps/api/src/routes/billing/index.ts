@@ -191,11 +191,13 @@ const BillingPartySchema = z
     // Where Moneybird e-mails the invoice (0111 decision 11, managed 0048).
     // Optional; empty is none. One `@` with something either side, as the
     // column's check: whether the mailbox exists is the delivery's to find out.
+    // Nothing in it that is not written, by `who-invited.ts`'s rule: narrower than the column's on
+    // purpose, whose spaces are its locale's (U+0085 is one on Alpine, and answered with a fault).
     invoiceEmail: z
       .string()
       .trim()
       .max(254)
-      .regex(/^([^@\s]+@[^@\s]+)?$/, 'invoiceEmail must be an e-mail address, or empty')
+      .regex(/^([^@\s\p{Z}\p{C}]+@[^@\s\p{Z}\p{C}]+)?$/u, 'invoiceEmail must be an e-mail address, or empty')
       .optional(),
   })
   .superRefine((body, ctx) => {
