@@ -140,7 +140,7 @@ const Mappings: React.FC = () => {
   const [pressed, setPressed] = React.useState<ReadonlySet<string>>(new Set());
   const saidLines = React.useRef(new Map<string, HTMLParagraphElement>());
   const [focusSaid, setFocusSaid] = React.useState<{ readonly id: string; readonly count: number } | null>(null);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (!focusSaid) return;
     // Focus is nowhere: it was on a button that went. On anything else, it is
     // a person who has gone on, and nothing is taken from them.

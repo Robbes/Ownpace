@@ -207,7 +207,7 @@ const RequestAccess: React.FC = () => {
   // The heading of what happened takes the focus, so a screen reader starts
   // there, and the sentences under it are announced as they arrive.
   const sentHeading = React.useRef<HTMLHeadingElement>(null);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (sent) sentHeading.current?.focus();
   }, [sent]);
 

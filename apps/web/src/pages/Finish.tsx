@@ -328,7 +328,7 @@ const Finish: React.FC = () => {
 
   // Once for each press that landed, on the page as it is drawn then (F35).
   const landedOn = landed ? rows.find((row) => row.id === landed.id)?.lifecycle : undefined;
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (landed && landedOn !== undefined && finishedByThePress(landed.id, landedOn)) notes.current.get(landed.id)?.focus();
     // `landedOn` is read as it was drawn for this press; a later change of it is nobody's press.
   }, [landed]);

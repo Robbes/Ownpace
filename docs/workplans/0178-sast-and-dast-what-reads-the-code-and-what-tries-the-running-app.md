@@ -4,6 +4,17 @@
 
 ## Status — 2026-12-31 (update this block at the end of every session)
 
+**2026-12-31, in the night: an answer that is right on a stack with no way out (T7, T8).** The scan was
+red once more, on #2699, which touches no route either. With the zero byte gone, one operation of 225 had
+answered from 500 up. Its report names none, on purpose, so whether it was the one below is not known. It
+is the only one that a search found which a scan can reach: the VAT check. It asks VIES, the European
+Commission's service, and says 503 when that could not be asked. On the scan's stack it never can be. A
+scan gets there once it has saved a business with a VAT number. Schemathesis does so now and then, since
+it reads in the API's own refusals what a right body looks like (its source, 4.36.5). **Built:** the scan's
+own configuration says that this one status of this one operation is no fault (`OUT_OF_REACH`). A 500 there
+still is, and so is the 502 of a job that could not be queued, which the description promises too: this
+stack has a queue. **Held by** `scripts/a-scan-that-tried-the-running-api.unit.test.ts`, point 11.
+
 **2026-12-31: a zero byte in the path, and a year that is none (A1).** The scan of #2701, which
 touches no route, was red: one operation of 225 answered 500. Its report names none, on purpose. So
 every operation was asked with input made up from the description, on a private stack set up as the

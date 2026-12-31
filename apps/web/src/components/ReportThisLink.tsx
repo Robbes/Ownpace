@@ -23,7 +23,7 @@
  * button that was pressed, so the answer takes the focus, and is read out.
  */
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useT, type StringKey } from '../i18n/index.tsx';
 import { serverMessage } from '../services/api.ts';
@@ -72,7 +72,7 @@ const ReportThisLink: React.FC<Props> = ({ kind, link, organisation, next, look 
       }),
   });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (send.isSuccess) sentRef.current?.focus();
   }, [send.isSuccess]);
 

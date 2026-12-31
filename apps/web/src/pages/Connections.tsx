@@ -384,7 +384,7 @@ const Row: React.FC<{
   const questionId = React.useId();
   const deleteButton = React.useRef<HTMLButtonElement>(null);
   const noButton = React.useRef<HTMLButtonElement>(null);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (asking) noButton.current?.focus();
   }, [asking]);
 
@@ -1106,7 +1106,7 @@ const Connections: React.FC = () => {
   const addButton = React.useRef<HTMLButtonElement>(null);
   const addHeading = React.useRef<HTMLHeadingElement>(null);
   const wasAdding = React.useRef(false);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (adding && !wasAdding.current) addHeading.current?.focus();
     if (!adding && wasAdding.current) addButton.current?.focus();
     wasAdding.current = adding;

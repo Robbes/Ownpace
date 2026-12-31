@@ -69,7 +69,7 @@ export const DeleteThisPerson: React.FC<{
   const questionId = React.useId();
   const opener = React.useRef<HTMLButtonElement>(null);
   const no = React.useRef<HTMLButtonElement>(null);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (asking) no.current?.focus();
   }, [asking]);
 

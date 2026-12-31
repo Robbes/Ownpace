@@ -4,6 +4,27 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **An Outlook folder with a slash in its name is a folder of its own** (0092 T12). Outlook takes a slash in the
+  name of a mail folder, such as *Invoices 2023/2024*. Here that read as a folder *2024* in *Invoices 2023*. Who had
+  both got the mail of only one of them, and nothing said so. A migration that runs gets the rest on its next pass.
+  And such a folder arrives as one folder, *Invoices 2023-2024*, where it was a folder in a folder. One that was
+  made so already stays as it is. A search folder in Outlook is left out: what it shows is in other folders, and comes
+  along from there.
+- **A letter that the new mail server rewrites by itself is not called different** (0092 T11). Some old mail has a
+  line feed on its own in it, or a zero byte, and a Dovecot stores those as a whole line end and as 0x80, whoever
+  puts the letter there. The check compares the bytes, and one such letter in a sample of ten held up a finish.
+  It says now that it could not measure such a letter, and every other one is compared as before.
+- **The keyboard goes along in the same step as the page** (0189 T17). Where you press a button and its answer or
+  its question takes its place, the keyboard focus goes there. In 24 places it followed one step later. For a moment
+  it was nowhere, which a screen reader could say aloud. Nothing looks different.
+- **The scan of the running API knows one answer that is right on its own stack** (0178). It takes every
+  answer from 500 up for a fault of ours. The VAT check asks a service of the European Commission, and says
+  503 when that could not be asked, which on a stack with no way out is always. A scan that had saved a VAT
+  number by chance was then red, on a pull request that had nothing to do with it. That one status of that
+  one operation is no finding any more. A 500 there still is. Nothing a release ships changes.
+- **About Ownpace stands in the menu of the site** (0152 T2), right before *Sign in*. It could only be found at the
+  very bottom of a page.
+
 ## [0.2.0-alpha.57] - 2026-12-31
 
 This release is about a migration in which everything is copied. It looks for what is new less

@@ -149,6 +149,8 @@ De kaart **Microsoft 365-account** is één verbinding met één gedelegeerde to
 
 **Taken** zijn Microsoft To Do. Vinkt u ze aan, dan vraagt de toestemming ook `Tasks.Read`. Elke To Do-lijst wordt een takenlijst in het nieuwe account, en elke taak houdt haar titel, notities, status, belang, vervaldatum, checklist en herhaling.
 
+**Een zoekmap in Outlook** toont e-mail die in andere mappen staat. Die e-mail komt mee in de map waar hij staat. De zoekmap zelf komt niet mee.
+
 ### Nog niet: bestanden in SharePoint en Teams, en het onlinearchief {#not-yet}
 
 **Bestanden** is de OneDrive van het account dat zich aanmeldt, en verder niets. De bibliotheken van een SharePoint-site, de bestanden van een Teams-kanaal (die in zo'n bibliotheek staan) en bestanden die anderen met u deelden, worden nog niet gelezen. Tot dat wel gebeurt: kopieer de bestanden die u nodig hebt naar uw eigen OneDrive voordat u start, bijvoorbeeld met **Kopiëren naar** in SharePoint, dan komen ze mee met de rest.

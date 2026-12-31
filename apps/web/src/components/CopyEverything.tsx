@@ -32,7 +32,7 @@ export const CopyEverything: React.FC<{ mappingId: string }> = ({ mappingId }) =
   const [failed, setFailed] = React.useState<string | null>(null);
   const confirmRef = React.useRef<HTMLButtonElement>(null);
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (asking) confirmRef.current?.focus();
   }, [asking]);
 

@@ -77,7 +77,7 @@ const CloseOrganisation: React.FC<{ tenantId: string; tenantName: string }> = ({
   // says what the organisation now is.
   const pressed = React.useRef(false);
   const closed = state?.closed;
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (!pressed.current) return;
     pressed.current = false;
     heading.current?.focus();
@@ -179,7 +179,7 @@ const CloseForm: React.FC<{
 
   // Into the question once it is asked, and back to the button on *Cancel*.
   const wasArmed = React.useRef(false);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (armed) confirm.current?.focus();
     else if (wasArmed.current) arm.current?.focus();
     wasArmed.current = armed;
