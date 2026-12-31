@@ -27,10 +27,10 @@
   raw-bytes key is found by it, in the ledger or on the target, and handled as it was then,
   never copied again (`a-key-that-changed-how-it-is-made.unit.test.ts`). Graph leaves such mail
   unmigrated.
-- **A mail in two folders of the old account has a copy in each** (owner, 2026-12-31): the first
-  folder's row keeps the Message-ID's key, a further one's is made of that key and the folder
-  (`placeKeyHash`, `item.place_of`), and the writer asks that folder alone whether it is there. Not
-  from Gmail, whose labels are one message (`a-mail-in-two-folders.unit.test.ts`).
+- **A mail in two folders of the old account has a copy in each, and so has an appointment in two
+  calendars** (owner, 2026-12-31): the first row keeps the item's key, a further one's is made of
+  that key and the place (`placeKeyHash`, `item.place_of`), and the writer asks there alone. Not from
+  Gmail, whose labels are one message (`a-mail-in-two-folders.unit.test.ts`).
 - **Cursors are non-authoritative**; **backups are the fast path, not the safety net** (decisions
   5–6 below).
 
@@ -177,7 +177,11 @@ show it in both, and no removal is offered of a copy that is another folder's as
 it is and records it.
 
 **Not decided here.** From Gmail a message with several labels still arrives once: a label is no
-folder, and a copy for each would take the space again. An event in two calendars is copied once.
+folder, and a copy for each would take the space again.
+
+**And an appointment in two calendars** (0092 T14; owner: *"Yes, merge both for alpha 58."*). Set in the team's calendar by
+somebody who invited themselves, it is in their own with the same UID. It has a copy in each by the
+same rule, and each follows its own calendar.
 
 ## Amendment log
 
