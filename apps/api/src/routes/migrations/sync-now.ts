@@ -39,6 +39,8 @@ export interface SyncNowBody {
   /** The final pass before the switch, which Free's pace does not hold back. */
   readonly final?: boolean;
   readonly forceFullScan?: boolean | readonly string[];
+  /** A person pressed it, so drafts go along that a pass by itself would leave to rest (0092 T19). */
+  readonly draftsToo?: boolean;
 }
 
 /**

@@ -31,6 +31,7 @@ export interface GraphMessage {
   /** RFC 5322 Message-ID incl. angle brackets — the natural key. May be null. */
   readonly internetMessageId?: string | null;
   readonly receivedDateTime?: string;
+  readonly lastModifiedDateTime?: string;
   readonly isRead?: boolean;
   readonly isDraft?: boolean;
   readonly flag?: { readonly flagStatus?: 'notFlagged' | 'flagged' | 'complete' };

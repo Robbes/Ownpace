@@ -3155,6 +3155,12 @@ export interface ReconcileDeps extends PassClock, SourceAuthority {
    */
   readonly excludeSpecialUse?: ReadonlyArray<SpecialUse>;
   /**
+   * This pass came by itself, so a draft somebody wrote to within the last day waits for a later
+   * one (0092 T19, `a-draft-at-rest.ts`). Absent: a person asked for the pass (*Sync now*, the last
+   * one before the switch), and it takes every draft as it is.
+   */
+  readonly draftsRest?: boolean;
+  /**
    * The mail source endpoint's daily download meter (workplan 0090 T4).
    * Absent means the endpoint has no ceiling — no gate, no pause. When
    * present, the pass reads it before fetching and STOPS at zero remaining:
@@ -3193,6 +3199,8 @@ export interface ReconcileResult {
   readonly firstCopyBytes?: number;
   /** First copies that waited at the data ceiling (0109 T6); absent when none did. */
   readonly heldAtCeiling?: number;
+  /** Drafts somebody wrote to within the last day, left for a later pass (`draftsRest`); absent when none were. */
+  readonly draftsWaiting?: number;
   /** Not created because OUR LEDGER already had the message. */
   readonly skipped: number;
   /**
