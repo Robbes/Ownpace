@@ -9,9 +9,8 @@ page of known limitations and said: *"Cirrux is al wel helemaal getest. Net als 
 meer experimenteel."* So the Google account's mail and its tasks lose the tag, in the app and on the site.
 The counts T1 asks for were not taken, so *Live proofs* has a third table that says so: the day, the
 words, and that they are about accounts of the owner's own. A new row there needs new words of theirs, and
-its name in the guard's list. **What stays tagged at Google** is photos through a Takeout export: the
-export's card is one for Google's and Apple's, and the owner is asked whether they brought over photos
-that way.
+its name in the guard's list. **What stays tagged at Google** is photos through a Takeout export, on the
+owner's word of the same day: *"Photos from Google is still somewhat experimental."*
 
 **2026-12-30: Dropbox is proven, and the first row stands under *Recorded proofs* (T3, its Dropbox
 half).** The owner's Drive test of 2026-11-24 began at a real Dropbox (0160 T2b): four files found, two

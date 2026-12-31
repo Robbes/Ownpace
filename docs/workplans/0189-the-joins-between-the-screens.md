@@ -9,7 +9,7 @@ own.** The owner read *Bij uw nieuwe thuis* on the site: *"i thought we had diff
 nieuwe aanbieder'?"* They were right. The app has had one word for each of these things since
 2026-12-28, and the site was left for a round of its own that nobody had made. **Now** the site says *uw
 oude account* and *uw nieuwe account*, *uw nieuwe aanbieder* for who runs it, *verbinden* and *kopiëren*,
-and in English *your new account* and *copies*: 64 sentences of the home page, *How it works*, the
+and in English *your new account* and *copies*: 52 texts in Dutch and 38 in English, on the home page, *How it works*, the
 *Leaving…* pages, the known limitations, the prices, the tester's guide and the page of a recommendation.
 The app's one line that names the guide's part for Google follows it. **Two sentences were the owner's own
 choice** of 2026-10-18, *Bij de bron wordt niets verwijderd* above a fact and above a card. They read *In uw

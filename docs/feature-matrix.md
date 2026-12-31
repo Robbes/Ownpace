@@ -117,13 +117,13 @@ host Cirrux publishes for its Calendar, Contacts and Reminders, `api.cirrux.co`,
 URL left empty because Cirrux publishes no path: the calendar home is found from the host's root.
 ✅ calendars run against a live Cirrux mailbox on the test environment on 2026-11-19 and 2026-11-20
 (0160 T2): calendars made there, 6,211 events written, and a later pass writing none of them
-again; ✅ its task lists too, on the owner's word of 2026-12-31. Since 2026-11-20 (ADR-0043) its events and
-tasks keep their guests and organiser again, each marked `SCHEDULE-AGENT=CLIENT`, as at Nextcloud,
+again; ✅ its task lists too, on the owner's word of 2026-12-31. Since 2026-11-20 (ADR-0043) its events
+and tasks keep their guests and organiser again, each marked `SCHEDULE-AGENT=CLIENT`, as at Nextcloud,
 on Cirrux's word that its server, which mailed the guests of what was written on 2026-11-19, keeps
 to the marker now. The owner's test on the test environment, on 2026-11-20, saw no mail at a first
 write, a change or a guest taken off; a removal was not reached, because Google's calendars
-reported no deletions then (0160 §4, steps 10 and 11). They do since workplan 0164 T2, which has
-not yet run on the test environment.
+reported no deletions then (0160 §4, steps 10 and 11). They do since workplan 0164 T2, and the owner has
+removed one since: the guests got no mail (2026-12-31). It is tested further.
 
 Also a target: **Infomaniak** (`infomaniak`, workplan 0161) — Soverin's account shape again:
 calendars and task lists over `sync.infomaniak.com`, the one server Infomaniak names for them,
@@ -539,7 +539,7 @@ an answer whose row has gone, fails `scripts/a-limitation-the-tester-can-read.un
 | Dropbox native formats: a Paper doc, or any file Dropbox hands over only as an export | ⏳ a Paper doc is exported as Markdown or HTML once the migration names a format: the appliance's mapping file takes it, and *Start a migration* asks for it on *What moves?* with Markdown suggested, the migration's page changes it, and the confirm screen counts the Paper docs left behind before Start; unset, a Paper doc is refused by name and parked on first sight, and every other such file always is | workplan 0150 T3, T4 |
 | Box against a real account | ⏳ built, unproven | workplan 0056 T3(a) |
 | Cirrux Drive refusing a replace because its copy changed there (`409 version_conflict` under `base_ctag`) | ⏳ built against a fake; everything else of the Drive ran against a live client on 2026-11-24 (Files, above), and Cirrux's web app cannot provoke this one | workplan 0160 T2b; ADR-0052 |
-| Cirrux's calendar server and `SCHEDULE-AGENT=CLIENT` at a removal: whether removing a copy whose guests are marked mails any of them | ⏳ guests are written, marked, as at Nextcloud (ADR-0043, 2026-11-20); the owner's test on 2026-11-20 saw no mail at a first write, a change or a guest taken off, and could not reach a removal, because Google's calendars reported no deletions then; they do since workplan 0164 T2, not yet run on the test environment | workplan 0160 §4, steps 10 and 11 |
+| Cirrux's calendar server and `SCHEDULE-AGENT=CLIENT` at a removal: whether removing a copy whose guests are marked mails any of them | ⏳ guests are written, marked, as at Nextcloud (ADR-0043, 2026-11-20); the owner's test on 2026-11-20 saw no mail at a first write, a change or a guest taken off, and could not reach a removal, because Google's calendars reported no deletions then; they do since workplan 0164 T2. The owner has removed one since, and the guests got no mail (2026-12-31): *"Guests did not get mail, but need additional testing."* | workplan 0160 §4, steps 10 and 11 |
 | Infomaniak against a real account: the sync login and the mailbox's login each reaching its faces, one small pass, and whether its SabreDAV mails the guests of an event written into it | ⏳ built, unproven; guests are written, marked `SCHEDULE-AGENT=CLIENT`, as at Nextcloud (ADR-0043, 2026-11-20), and that pass watches whether any is emailed | workplan 0161 T2 |
 | Whole-tenant Google migration (domain-wide delegation, opt-in) | ⏳ built, awaiting first contact with a real Workspace | ADR-0033; workplan 0053 |
 | Drive incremental delta (`changes.list`) | ⛔ deliberate cost/correctness trade | workplan 0042 T1 |

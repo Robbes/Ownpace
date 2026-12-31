@@ -195,11 +195,11 @@ export const LIMITATIONS = [
     matrixRow: "Cirrux's calendar server and `SCHEDULE-AGENT=CLIENT` at a removal",
     nl: {
       title: 'Een afspraak met gasten verwijderen bij Cirrux',
-      text: 'In onze proef mailde Cirrux de gasten niet toen afspraken werden gekopieerd of gewijzigd. Of Cirrux hun een afzegging stuurt als u de kopie laat verwijderen, op <em>Verwijderingen</em>, is nog niet geprobeerd.',
+      text: 'In onze proef mailde Cirrux de gasten niet toen afspraken werden gekopieerd of gewijzigd, en ook niet toen een kopie werd verwijderd, op <em>Verwijderingen</em>. Dat laatste testen wij nog verder.',
     },
     en: {
       title: 'Removing an event with guests at Cirrux',
-      text: 'In our trial, Cirrux did not mail the guests when events were copied or changed. Whether Cirrux sends them a cancellation when you have the copy removed, on <em>Deletions</em>, has not been tried yet.',
+      text: 'In our trial, Cirrux did not mail the guests when events were copied or changed, nor when a copy was removed, on <em>Deletions</em>. We are testing the last of these further.',
     },
   },
 
