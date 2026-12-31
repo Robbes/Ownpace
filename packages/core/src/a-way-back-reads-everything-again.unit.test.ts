@@ -217,8 +217,7 @@ describe('after a way back', () => {
     const before = asked();
     await m.pass();
     m.theSwitch();
-    await m.pass();
-    await m.pass();
+    for (let i = 0; i < 4; i += 1) await m.pass();
     expect(asked()).toBe(before);
   });
 });
