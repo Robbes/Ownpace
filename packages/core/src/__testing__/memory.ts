@@ -31,6 +31,7 @@ import type {
   UpsertResult,
 } from '@openmig/shared';
 import {
+  isOnTarget,
   readMessageId,
   MAX_ITEM_ATTEMPTS,
   DELETION_CONFIRMATIONS,
@@ -447,21 +448,26 @@ export class MemoryLedger implements Ledger {
     return Promise.resolve(found.sort((a, b) => (a.naturalKeyHash < b.naturalKeyHash ? -1 : 1)).map((r) => ({ absentPasses: 0, ...r })));
   }
 
-  /** Mirrors `PgLedger.collectionHomes`: where most of a collection's copies were put. */
+  /** Mirrors `PgLedger.collectionHomes`: where a collection's copies were put, most of them first. */
   collectionHomes(
     tenantId: LedgerRecord['tenantId'],
     mappingId: LedgerRecord['mappingId'],
     domain: LedgerRecord['itemType'],
-  ): Promise<ReadonlyMap<string, string>> {
-    const copies = new Map<string, { collection: string; home: string; count: number }>();
+  ): Promise<ReadonlyMap<string, ReadonlyArray<string>>> {
+    const hasAddress = domain === 'calendar' || domain === 'task' || domain === 'contact';
+    const domains = domain === 'calendar' || domain === 'task' ? ['calendar', 'task'] : [domain];
+    const copies = new Map<string, Map<string, number>>();
     for (const r of this.rows.values()) {
-      if (r.tenantId !== tenantId || r.mappingId !== mappingId || r.itemType !== domain) continue;
-      if (r.collection === undefined || r.targetCollection === undefined) continue;
-      const at = `${r.collection}\u0000${r.targetCollection}`;
-      copies.set(at, { collection: r.collection, home: r.targetCollection, count: (copies.get(at)?.count ?? 0) + 1 });
+      if (r.tenantId !== tenantId || r.mappingId !== mappingId || !domains.includes(r.itemType)) continue;
+      if (hasAddress && !isOnTarget(r.status)) continue;
+      const inItsAddress = hasAddress && r.targetId.includes('/') ? r.targetId.slice(0, r.targetId.lastIndexOf('/') + 1) : undefined;
+      const home = r.targetCollection ?? inItsAddress;
+      if (r.collection === undefined || home === undefined) continue;
+      const there = copies.get(r.collection) ?? new Map<string, number>();
+      copies.set(r.collection, there.set(home, (there.get(home) ?? 0) + 1));
     }
-    const ordered = [...copies.values()].sort((a, b) => a.count - b.count || (a.home < b.home ? -1 : 1));
-    return Promise.resolve(new Map(ordered.map(({ collection, home }) => [collection, home])));
+    const most = (there: ReadonlyMap<string, number>) => [...there].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? 1 : -1)).map(([home]) => home);
+    return Promise.resolve(new Map([...copies].map(([collection, there]) => [collection, most(there)])));
   }
 
   /**

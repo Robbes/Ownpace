@@ -30,7 +30,7 @@ import {
   type FormerName,
 } from '@openmig/shared';
 import type { PgDatabase } from './db.ts';
-import { eq, and, ne, gt, gte, lte, inArray, isNull, isNotNull, or, asc, desc, sql, getTableColumns } from 'drizzle-orm';
+import { eq, and, ne, gt, gte, lte, inArray, notInArray, isNull, isNotNull, or, asc, desc, sql, getTableColumns } from 'drizzle-orm';
 import * as schemaPg from './schema-pg.ts';
 import { afterCommit } from './after-commit.ts';
 
@@ -285,9 +285,18 @@ export class PgLedger implements Ledger {
     return rows.map((row) => this.mapRowToRecord(row));
   }
 
-  /** Where most of the copies of each source collection were put (`Ledger.collectionHomes`). */
-  async collectionHomes(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<ReadonlyMap<string, string>> {
-    const home = sql<string>`${schemaPg.item.targetRef}->>'in'`;
+  /** Where the copies of each source collection were put, most of them first (`Ledger.collectionHomes`). */
+  async collectionHomes(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+  ): Promise<ReadonlyMap<string, ReadonlyArray<string>>> {
+    // Written down beside the id, or in the address that a DAV copy has for one: what is up to its
+    // last slash, as `calendars-at-target.ts` reads it.
+    const written = sql<string>`${schemaPg.item.targetRef}->>'in'`;
+    const inItsAddress = sql`CASE WHEN ${schemaPg.item.targetRef}->>'id' LIKE '%/%' THEN regexp_replace(${schemaPg.item.targetRef}->>'id', '[^/]*$', '') END`;
+    const hasAddress = domain === 'calendar' || domain === 'task' || domain === 'contact';
+    const home = hasAddress ? sql<string>`coalesce(${written}, ${inItsAddress})` : written;
     const rows = await this.db
       .select({ collection: schemaPg.item.collection, home, copies: sql<number>`count(*)::int` })
       .from(schemaPg.item)
@@ -295,14 +304,18 @@ export class PgLedger implements Ledger {
         and(
           eq(schemaPg.item.tenantId, tenantId),
           eq(schemaPg.item.mappingId, mappingId),
-          eq(schemaPg.item.domain, domain),
+          domain === 'calendar' || domain === 'task' ? inArray(schemaPg.item.domain, ['calendar', 'task']) : eq(schemaPg.item.domain, domain),
           isNotNull(home),
+          // The statuses without a copy in the new account (`isOnTarget`, `@openmig/shared`). A letter
+          // whose try failed is not one of them: its row keeps the mailbox of the copy that is there.
+          ...(hasAddress ? [notInArray(schemaPg.item.status, ['failed', 'left_behind', 'tombstoned', 'superseded'])] : []),
         ),
       )
-      .groupBy(schemaPg.item.collection, home)
-      .orderBy(sql`count(*)`, home);
-    // The last one of a collection stays: the home of most of its copies.
-    return new Map(rows.map((row) => [row.collection, row.home]));
+      .groupBy(schemaPg.item.collection, sql`2`)
+      .orderBy(sql`3 DESC`, sql`2 DESC`);
+    const homes = new Map<string, string[]>();
+    for (const row of rows) homes.set(row.collection, [...(homes.get(row.collection) ?? []), row.home]);
+    return homes;
   }
 
   /**

@@ -25,6 +25,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { asTenantId, asMappingId, log, type Ledger } from '@openmig/shared';
+import { slugOfItsOwn } from './dav-collection-place.ts';
 import {
   CalDAVTargetWriter,
   newCalendarSegment,
@@ -227,6 +228,27 @@ describe('a server that keeps its calendars elsewhere (Cirrux)', () => {
 
     expect(await writer.ensureCalendar(FAMILY)).toBe(FAMILY_NEW);
     expect(asked('MKCALENDAR', calls)).toEqual([`${ASSUMED_HOME}family/`]);
+  });
+
+  it('gives a second calendar of one name an address of its own (0092 T21)', async () => {
+    const second = { ...FAMILY, path: '/calendars/owner/family-2/' };
+    const own = newAt(slugOfItsOwn('family', second.path));
+    const listed = [...CIRRUX_CALENDARS, { path: FAMILY_NEW, name: 'Family', holds: ['VEVENT'] }];
+    const first = { taken: new Set([FAMILY_NEW]), besides: [FAMILY] };
+    const makes = { [`MKCALENDAR ${BASE}${own}`]: { status: 201 }, [`PROPFIND ${BASE}${own}`]: there(own) };
+    expect(await server(cirrux(makes, listed)).writer.ensureCalendar(second, first)).toBe(own);
+    // And finds it there, on a pass that knows nothing of the one before.
+    const both = [...listed, { path: own, name: 'Family', holds: ['VEVENT'] }];
+    expect(await server(cirrux({}, both)).writer.ensureCalendar(second, first)).toBe(own);
+  });
+
+  it('puts both in the one of that name, where the server makes no other', async () => {
+    const info = vi.spyOn(log, 'info').mockImplementation(() => undefined);
+    const second = { ...FAMILY, path: '/calendars/owner/family-2/' };
+    const listed = [...CIRRUX_CALENDARS, { path: FAMILY_NEW, name: 'Family', holds: ['VEVENT'] }];
+    expect(await server(cirrux({}, listed)).writer.ensureCalendar(second, { taken: new Set([FAMILY_NEW]), besides: [FAMILY] })).toBe(FAMILY_NEW);
+    expect(info.mock.calls.flat().join(' ')).toContain(`go into ${FAMILY_NEW}, the calendar with its name`);
+    info.mockRestore();
   });
 
   it('finds a calendar by its display name where its path names nothing', async () => {
@@ -616,12 +638,16 @@ describe('verification reads the calendars where the server keeps them', () => {
   });
 });
 
-describe("a server with Nextcloud's layout sends the same requests as before", () => {
+describe("a server with Nextcloud's layout is asked no more than before", () => {
+  // But for one thing: whether an earlier pass gave it an address of its own (0092 T21).
   it('an assumed calendar that exists is used, and nothing is discovered', async () => {
     const { writer, calls } = server({ [`PROPFIND ${ASSUMED_HOME}family/`]: { status: 207, body: multistatus() } });
 
     expect(await writer.ensureCalendar(FAMILY)).toBe(`/calendars/${USER}/family/`);
-    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([`PROPFIND ${ASSUMED_HOME}family/`]);
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      `PROPFIND ${ASSUMED_HOME}family/`,
+      `PROPFIND ${ASSUMED_HOME}${slugOfItsOwn('family', FAMILY.path)}/`,
+    ]);
   });
 
   it('a calendar made where assumed is used, and nothing is discovered', async () => {

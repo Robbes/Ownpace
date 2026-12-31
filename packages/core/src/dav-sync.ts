@@ -44,6 +44,7 @@ import { applyTargetFolderPrefix,
   applyAddressChanges,
   type AddressTable,
   type CalendarsSetting,
+  type CollectionPlace,
   leftToItsOwner,
 } from '@openmig/shared';
 import { runDomainSync, type DomainSyncResult } from './domain-sync.ts';
@@ -62,6 +63,11 @@ import { SlowFiles } from './slow-files.ts';
  */
 function ownsPrefix(target: unknown): boolean {
   return (target as { ownsTargetFolderPrefix?: boolean } | undefined)?.ownsTargetFolderPrefix === true;
+}
+
+/** What the loop knows of a collection's place in the new account, for its writer (0092 T21). */
+function placeOf(homes: ReadonlyArray<string> | undefined, others: Pick<CollectionPlace, 'taken' | 'besides'> | undefined): CollectionPlace {
+  return { ...(homes !== undefined ? { homes } : {}), ...others };
 }
 
 /**
@@ -357,7 +363,8 @@ export async function runCalendarSync(deps: CalendarSyncDeps): Promise<CalendarS
     // is gone.
     sourceRef: (item) => item.item.sourcePath,
     contentHash: (raw) => calendarContentHash((raw as RawCalendarEvent).icalendar),
-    ensureCollection: (folder) => target.ensureCalendar(folder),
+    ensureCollection: (folder, homes, others) => target.ensureCalendar(folder, placeOf(homes, others)),
+    collectionsStayApart: true,
     ...(deps.onCollision ? { onCollision: deps.onCollision } : {}),
     // The pass's phase: its data type's own (`readPathPhases`; 0117 D4),
     // carried down verbatim. `runDomainSync` reads it to decide whether the
@@ -469,7 +476,8 @@ export async function runTaskSync(deps: TaskSyncDeps): Promise<DomainSyncResult>
     sourceVersion: (item) => item.item.etag,
     sourceRef: (item) => item.item.sourcePath,
     contentHash: (raw) => calendarContentHash((raw as RawCalendarEvent).icalendar),
-    ensureCollection: (folder) => target.ensureCalendar(folder),
+    ensureCollection: (folder, homes, others) => target.ensureCalendar(folder, placeOf(homes, others)),
+    collectionsStayApart: true,
     ...(deps.onCollision ? { onCollision: deps.onCollision } : {}),
     // The pass's phase: its data type's own (`readPathPhases`; 0117 D4),
     // carried down verbatim. `runDomainSync` reads it to decide whether the
@@ -565,7 +573,9 @@ export async function runContactSync(deps: ContactSyncDeps): Promise<DomainSyncR
     // The DAV href, for the same reason as calendar above.
     sourceRef: (item) => item.item.sourcePath,
     contentHash: (raw) => contactContentHash((raw as RawContact).vcard),
-    ensureCollection: (folder) => target.ensureContactFolder(folder),
+    ensureCollection: (folder, homes, others) => target.ensureContactFolder(folder, placeOf(homes, others)),
+    collectionsStayApart: true,
+    ...(target.writesDownItsBook ? { idsWithinCollection: true } : {}),
     ...(deps.onCollision ? { onCollision: deps.onCollision } : {}),
     // The pass's phase: its data type's own (`readPathPhases`; 0117 D4),
     // carried down verbatim. `runDomainSync` reads it to decide whether the
