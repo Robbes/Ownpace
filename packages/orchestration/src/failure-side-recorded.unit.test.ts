@@ -51,14 +51,15 @@ describe('the side a pass tagged reaches markFailed', () => {
  * status row and to the operator's event alike.
  *
  * AND OUR OWN DATABASE'S FAULT, TOLD BY WHAT THREW IT (workplan 0182 T10; the
- * owner's words of 2026-12-02). Our database refusing our own role reads
- * `auth_expired` by its words, so each catch asks `categoryOfWhatThrew`, which
- * hands on what the throw site stated, or `fault_on_our_side` for our own
- * database failing (`a-pass-our-own-database-failed.unit.test.ts` drives the
- * first catch).
+ * owner's words of 2026-12-02), AND AN ACCOUNT'S SERVER THAT WAS AWAY (0030 T2).
+ * Our database refusing our own role reads `auth_expired` by its words, and a
+ * server that is away reads `unknown`. So each catch asks
+ * `categoryOfAnAccountsFailure`, which hands on what the throw site stated,
+ * `fault_on_our_side` for our own database failing, or `network`
+ * (`a-pass-our-own-database-failed.unit.test.ts` drives the first catch).
  */
-const MARK_FAILED_WITH_STATED = /markFailed\([\s\S]{0,300}?categoryOfWhatThrew\((err|error)\)/;
-const EVENT_WITH_STATED = /domainFailedEvent\(\{[\s\S]{0,500}?stated: categoryOfWhatThrew\((err|error)\)/;
+const MARK_FAILED_WITH_STATED = /markFailed\([\s\S]{0,300}?categoryOfAnAccountsFailure\((err|error)\)/;
+const EVENT_WITH_STATED = /domainFailedEvent\(\{[\s\S]{0,600}?stated: categoryOfAnAccountsFailure\((err|error)\)/;
 
 describe('the category a throw site stated, or our own database’s fault, reaches markFailed and the event', () => {
   it.each([
