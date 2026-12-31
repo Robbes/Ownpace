@@ -23,7 +23,7 @@ import {
 } from '@openmig/shared';
 import { LETTERS_READ_TO_TELL } from './letters-under-one-id.ts';
 import { runShadowPass } from './reconcile.ts';
-import { MemoryCursorStore, MemoryLedger, MemorySource, MemoryTarget } from './__testing__/memory.ts';
+import { MemoryCursorStore, MemoryLedger, MemoryTarget } from './__testing__/memory.ts';
 
 const TENANT = asTenantId('00920016-e29b-41d4-a716-446655440001');
 const MAPPING = asMappingId('00920016-e29b-41d4-a716-446655440002');
