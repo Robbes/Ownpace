@@ -222,6 +222,58 @@ export const MigrationReport: React.FC<{
         )}
       </section>
 
+      {/* WHICH ONES, AND WHY (2026-12-30). An item a decision left behind is on
+          no queue any more, and the report only counted it, while the mail of a
+          finished migration says that it names each one. Open on the page and
+          on paper: this is what somebody still has to fetch by hand. */}
+      {report.notCopied !== undefined && report.notCopied.length > 0 && (
+        <section data-not-copied>
+          <H className={heading}>{t('migrationReport.notCopied.heading')}</H>
+          <p className="mt-1 text-sm text-gray-700">{t('migrationReport.notCopied.lead')}</p>
+          {report.notCopied.map((group) => {
+            const more = group.count - group.items.length;
+            return (
+              <div key={`${group.domain} ${group.category}`} className="mt-3 text-sm" data-why={group.category}>
+                <p className="flex flex-wrap items-center gap-x-2 text-gray-900">
+                  <DataTypeLabel domain={group.domain} size={16} />
+                  <span>
+                    {group.why[locale]} ({number(group.count)})
+                  </span>
+                </p>
+                {group.items.length > 0 && (
+                  <ul className="mt-1 list-disc space-y-0.5 pl-5 text-gray-700">
+                    {group.items.map((item, i) => (
+                      <li key={i} className="break-words">
+                        {item.name ?? item.place}
+                        {item.name !== undefined && item.place !== undefined && (
+                          <span className="ml-2 text-xs text-gray-500">{item.place}</span>
+                        )}
+                        {item.words !== undefined && (
+                          // The provider's own words, verbatim (the prose boundary).
+                          <code className="block whitespace-pre-wrap break-words text-xs text-gray-600">{item.words}</code>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {group.namesWithheld ? (
+                  <p className="mt-1 text-gray-600">{t('migrationReport.notCopied.withheld')}</p>
+                ) : (
+                  more > 0 && (
+                    <p className="mt-1 text-gray-600">
+                      {t('migrationReport.notCopied.more', { n: number(more) })}{' '}
+                      <Link to={`/mappings/${id}/confirmed`} className="text-blue-700 underline underline-offset-2 hover:text-blue-900">
+                        {t('migrationReport.toConfirmed')}
+                      </Link>
+                    </p>
+                  )
+                )}
+              </div>
+            );
+          })}
+        </section>
+      )}
+
       <section>
         <H className={heading}>{t('migrationReport.decisions.heading')}</H>
         {report.queues.deletionsOpen + report.queues.movesOpen + report.queues.failuresNeedingDecision === 0 ? (

@@ -2,7 +2,33 @@
 
 > **In one line:** Email-only notifications: the `Notifier` port and nodemailer SMTP transport, EN/NL templates, ad hoc events (decision raised, runs failing, verification, finish, rollback), daily/weekly attention digests via `summariseQueues`, cadence on the Tenants screen.
 
-## Status — 2026-12-24 (update this block at the end of every session)
+## Status — 2026-12-30 (update this block at the end of every session)
+
+**2026-12-30: a server that is away is the network's failure, and is told once it has lasted a day
+(T2).** The mail about a stopped migration goes out for a cause only a person can end, and the owner
+decided on 2026-09-08 that a network that does not reach ends by itself and keeps its pace. The category
+is read off the words, and a server that is away seldom gives a network's: undici says `fetch failed`, a
+Nextcloud in maintenance answers 503, a proxy 502 or 504, imapflow says *Connection not available*. All
+of them read `unknown`. So when the old account's server was worked on for a night, the third pass sent
+a mail, the passes slowed down, and the page said that we did not know what went wrong. A mail server
+that took no connection did give a network's words, and nobody was told of it, however long it was gone.
+- **Told by what threw** (`serverWasAway` in `@openmig/shared`): the codes of a connection that was not
+  made, was cut off or ran out of time, a request that got no answer, IMAP's `UNAVAILABLE`, and the
+  statuses that say it of the server behind the one that answered. It is asked of a pass and of a folder
+  (`categoryOfAnAccountsFailure` in `@openmig/core`), by both runners.
+- **Never of one item's own write.** A film that a proxy cuts off after a minute is cut off on every pass
+  while its server is there, so it keeps its own words and its five tries.
+- **It costs no item a try.** A folder is made ready when something is to be written into it, and that is
+  where a new account's server that is away is met. It was counted against each item that was to go in,
+  and the pass read as finished. So after five passes everything that had come in waited for somebody to
+  decide, also once the server was back. The folder is left out of the pass now, as a folder seen for the
+  first time already was. Three in a row end the pass, and a pass in which the server answered for none
+  fails as the network's.
+- **Told once it has lasted a day,** at the third pass or later, with the mail that exists for a
+  migration that keeps failing. No new words and no migration.
+- **Tested** on a real PostgreSQL through the worker's own pass and an SMTP server: seven passes of a
+  night without a mail or a try, one mail a day later, and nine messages there with the first pass after
+  it.
 
 **2026-12-24: the mail about a stopped migration is owed until it went (T2).** The pass wrote on its
 run row why it failed, and only then sent the mail. A row that said nothing more counted as told, so

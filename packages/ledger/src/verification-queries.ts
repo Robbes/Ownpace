@@ -20,7 +20,7 @@ import { readAddressChangeWaitsFor, readPathPhases } from './path-phases.ts';
 import { createPgDb } from './db.ts';
 import type { PgDatabase } from './db-types.ts';
 import * as schema from './schema-pg.ts';
-import { eq, and, sql, ne, inArray, isNotNull, or } from 'drizzle-orm';
+import { eq, and, sql, inArray, isNotNull, notInArray, or } from 'drizzle-orm';
 import type { DiscoveryDomain } from '@openmig/shared';
 
 /**
@@ -58,6 +58,24 @@ export interface LedgerVerificationReader {
   /** How many items the person chose to leave behind (`left_behind`), as the shared port says. */
   countLeftBehind(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<number>;
 }
+
+/**
+ * THE ROWS THE CHECK MEASURES BY: what belongs in the new account. One condition for the count, the
+ * bytes, the samples and the keys. It was written out four times, and had come to differ from
+ * `isOnTarget` in what it leaves out. Three statuses are settled, and none of them is missing:
+ *
+ *  - `left_behind`: the owner explicitly accepted migrating without it (§11.2). Counted, it would be
+ *    missing forever, and block a cutover they already approved.
+ *  - `superseded`: a name the document no longer has (0042 T8 (b)). The same document has its own row
+ *    under its current name, so this one would be reported missing twice, and forever.
+ *  - `tombstoned`: the owner had our copy removed (ADR-0024, ADR-0030). It counted until 2026-12-30:
+ *    of seven files two copies were removed on the owner's word, and the check then said that two were
+ *    missing, and that nobody could switch over. The nightly gate found it (0179 T11).
+ *
+ * Everything else, `failed` included, still counts, because a failed item IS missing and the operator
+ * must see that.
+ */
+const BELONGS_IN_THE_NEW_ACCOUNT = notInArray(schema.item.status, ['left_behind', 'superseded', 'tombstoned']);
 
 /**
  * Configuration for creating a LedgerVerificationReader.
@@ -118,16 +136,7 @@ export function createLedgerVerificationReader(
             eq(schema.item.tenantId, tenantId),
             eq(schema.item.mappingId, mappingId),
             eq(schema.item.domain, domain),
-            // Excluded: the owner explicitly accepted migrating without these
-            // (§11.2). Counting them as source items would report them missing
-            // on the target forever and block a cutover they already approved.
-            // Everything else — 'failed' included — still counts, because a
-            // failed item IS missing and the operator must see that.
-            ne(schema.item.status, 'left_behind'),
-            // And a name the document no longer has (0042 T8 (b)): the same
-            // document has its own row under its current name, so counting
-            // this one would report it missing twice, and forever.
-            ne(schema.item.status, 'superseded'),
+            BELONGS_IN_THE_NEW_ACCOUNT,
           )
         );
       return result[0]?.count ?? 0;
@@ -162,16 +171,7 @@ export function createLedgerVerificationReader(
             eq(schema.item.tenantId, tenantId),
             eq(schema.item.mappingId, mappingId),
             eq(schema.item.domain, domain),
-            // Excluded: the owner explicitly accepted migrating without these
-            // (§11.2). Counting them as source items would report them missing
-            // on the target forever and block a cutover they already approved.
-            // Everything else — 'failed' included — still counts, because a
-            // failed item IS missing and the operator must see that.
-            ne(schema.item.status, 'left_behind'),
-            // And a name the document no longer has (0042 T8 (b)): the same
-            // document has its own row under its current name, so counting
-            // this one would report it missing twice, and forever.
-            ne(schema.item.status, 'superseded'),
+            BELONGS_IN_THE_NEW_ACCOUNT,
           )
         );
       return result[0]?.total ?? 0;
@@ -190,16 +190,7 @@ export function createLedgerVerificationReader(
             eq(schema.item.tenantId, tenantId),
             eq(schema.item.mappingId, mappingId),
             eq(schema.item.domain, domain),
-            // Excluded: the owner explicitly accepted migrating without these
-            // (§11.2). Counting them as source items would report them missing
-            // on the target forever and block a cutover they already approved.
-            // Everything else — 'failed' included — still counts, because a
-            // failed item IS missing and the operator must see that.
-            ne(schema.item.status, 'left_behind'),
-            // And a name the document no longer has (0042 T8 (b)): the same
-            // document has its own row under its current name, so counting
-            // this one would report it missing twice, and forever.
-            ne(schema.item.status, 'superseded'),
+            BELONGS_IN_THE_NEW_ACCOUNT,
           )
         )
         .orderBy(schema.item.naturalKeyHash)
@@ -223,16 +214,7 @@ export function createLedgerVerificationReader(
             eq(schema.item.tenantId, tenantId),
             eq(schema.item.mappingId, mappingId),
             eq(schema.item.domain, domain),
-            // Excluded: the owner explicitly accepted migrating without these
-            // (§11.2). Counting them as source items would report them missing
-            // on the target forever and block a cutover they already approved.
-            // Everything else — 'failed' included — still counts, because a
-            // failed item IS missing and the operator must see that.
-            ne(schema.item.status, 'left_behind'),
-            // And a name the document no longer has (0042 T8 (b)): the same
-            // document has its own row under its current name, so counting
-            // this one would report it missing twice, and forever.
-            ne(schema.item.status, 'superseded'),
+            BELONGS_IN_THE_NEW_ACCOUNT,
           )
         );
       

@@ -10,8 +10,9 @@
  * says beside it. Read off the words, our own database refusing our own role
  * (`28P01`, *password authentication failed*) was `auth_expired`, whose
  * remedy is to reconnect an account that is fine. The catch now hands on the
- * category of what threw (`categoryOfWhatThrew`): `fault_on_our_side` for our
- * own database, nothing for a refusal, whose words decide as before.
+ * category of what threw (`categoryOfAnAccountsFailure`): `fault_on_our_side`
+ * for our own database, `network` for an account's server that was away (0030
+ * T2), nothing for a refusal, whose words decide as before.
  *
  * AND WHAT THE ROW KEEPS (the owner's "3 and 4: yes", 2026-12-02). A fault of
  * ours kept its error's own words on the status row, under the right advice:
@@ -141,6 +142,20 @@ describe('28P01 from our own database is not auth_expired; a target’s expired 
     expect(marked[0]!.side).toBe('target');
     expect(storedAs(marked[0]!)).toBe('auth_expired');
     expect(events).toEqual([expect.objectContaining({ category: 'auth_expired' })]);
+  });
+});
+
+describe('an account’s server that was away is the network’s, and not something nobody knows (0030 T2)', () => {
+  it.each<[string, FailureSide, () => Error]>([
+    ['an old account that gives no answer', 'source', () => new TypeError('fetch failed', { cause: Object.assign(new Error('no address'), { code: 'ENOTFOUND' }) })],
+    ['a new one in maintenance', 'target', () => new Error('MKCALENDAR failed for calendars/anna/work/ with status 503: System in maintenance mode.')],
+  ])('%s, on the status row and the event', async (_what, side, away) => {
+    const thrown = away();
+    const { marked, events } = await aPassThatThrows(withFailureSide(side, thrown));
+
+    expect(marked[0]).toMatchObject({ side, stated: 'network', error: thrown.message });
+    expect(storedAs(marked[0]!)).toBe('network');
+    expect(events).toEqual([expect.objectContaining({ event: 'sync.calendar.failed', category: 'network' })]);
   });
 });
 

@@ -25,6 +25,7 @@ import {
   APP_EVENT_REFERENCE,
   DELETION_CONFIRMATIONS,
   NAME_LEFT_OUT,
+  aboutOneFolder,
   asTenantId,
   asMappingId,
   loggableWords,
@@ -57,13 +58,15 @@ interface Item {
 /**
  * Folders of files, each a list of keys, and the folders that refuse to be
  * listed, with what they answer. A file's key is its natural key, as the loop
- * records it.
+ * records it. `walked`: a source that has to walk its tree to name its folders.
  */
-function files(initial: Record<string, ReadonlyArray<string>>) {
+function files(initial: Record<string, ReadonlyArray<string>>, { walked = false }: { readonly walked?: boolean } = {}) {
   const listing = new Map(Object.entries(initial));
   const refusing = new Map<string, string>();
   /** A category the source's own code states on a refusal, as a throw site can. */
   const stating = new Map<string, FailureCategory>();
+  /** Folders whose answer is about that folder and no other, as a source marks one. */
+  const aboutItself = new Set<string>();
   const ledger = new MemoryLedger();
   const cursors = new MemoryCursorStore();
   /** The folders this pass asked the source to list, in order. */
@@ -84,13 +87,20 @@ function files(initial: Record<string, ReadonlyArray<string>>) {
       ledger,
       cursors,
       concurrency: 1,
-      listFolders: async () => [...listing.keys()].map((path) => ({ path })),
+      // A source that walks its tree a folder at a time never comes to what is
+      // below a folder that will not say what is in it, and so cannot name it.
+      listFolders: async () =>
+        [...listing.keys()]
+          .filter((path) => !walked || ![...refusing.keys()].some((closed) => path.startsWith(`${closed}/`)))
+          .map((path) => ({ path })),
       listSince: async (folder) => {
         asked.push(folder.path);
         const refusal = refusing.get(folder.path);
         if (refusal !== undefined) {
           const stated = stating.get(folder.path);
-          throw stated ? withFailureCategory(stated, new Error(refusal)) : new Error(refusal);
+          const thrown = new Error(refusal);
+          if (aboutItself.has(folder.path)) aboutOneFolder(thrown);
+          throw stated ? withFailureCategory(stated, thrown) : thrown;
         }
         return {
           items: (listing.get(folder.path) ?? []).map((key) => ({ key })),
@@ -113,6 +123,7 @@ function files(initial: Record<string, ReadonlyArray<string>>) {
     listing,
     refusing,
     stating,
+    aboutItself,
     ledger,
     asked,
     run,
@@ -467,5 +478,81 @@ describe('an event moved into a calendar the pass could not list', () => {
     expect(next.moves).toEqual([
       { domain: 'calendar', naturalKeyHash: 'uid-1', from: 'Work', to: 'Personal' },
     ]);
+  });
+});
+
+/**
+ * A TREE THAT IS WALKED A FOLDER AT A TIME (2026-12-30): WebDAV has no list of
+ * all folders, so what is below a folder that will not open is never named. A
+ * folder the source does not name reads as gone, and here it is not.
+ */
+describe('a folder that will not open, in a tree the source has to walk', () => {
+  const TREE = { Work: ['Work/plan'], 'Work/2024': ['Work/2024/tax'], 'Work/2024/May': ['Work/2024/May/bill'], Workshop: ['Workshop/saw'], Home: ['Home/key'] };
+
+  it('has nothing below it counted as gone, however many passes it stays closed', async () => {
+    const w = files(TREE, { walked: true });
+    expect((await w.run()).created).toBe(5);
+
+    w.refusing.set('Work', 'PROPFIND failed with status 503: the storage is not available');
+    for (let n = 1; n <= DELETION_CONFIRMATIONS + 2; n += 1) {
+      const result = await w.run();
+      expect(result.unreadCollections?.map((u) => u.collection), `pass ${n}`).toEqual(['Work']);
+      expect(result.deletions, `pass ${n}`).toEqual([]);
+      expect(result.drift, `pass ${n}`).toBe(0);
+    }
+    for (const key of ['Work/plan', 'Work/2024/tax', 'Work/2024/May/bill']) expect(await w.absences(key), key).toBe(0);
+  });
+
+  it('hides only what is below it: a folder that is gone elsewhere is still said to be', async () => {
+    const w = files(TREE, { walked: true });
+    await w.run();
+    w.refusing.set('Work', 'PROPFIND failed with status 403: Forbidden');
+    // Its name begins the same, and it does not stand in it.
+    w.listing.delete('Workshop');
+    await w.run();
+    const result = await w.run();
+    expect(result.deletions.map((d) => d.collection)).toEqual(['Workshop']);
+  });
+
+  it('hides nothing a source names all the same, as Google Drive does: what is gone from there is said to be', async () => {
+    const w = files(TREE);
+    await w.run();
+    w.refusing.set('Work', 'files.list failed with status 403: Forbidden');
+    w.listing.set('Work/2024', []);
+    await w.run();
+    const result = await w.run();
+    expect(result.deletions.map((d) => d.collection)).toEqual(['Work/2024']);
+  });
+
+  it('is said to have lost what it lost, once it opens again', async () => {
+    const w = files(TREE, { walked: true });
+    await w.run();
+    w.refusing.set('Work', 'PROPFIND failed with status 503: the storage is not available');
+    await w.run();
+    w.refusing.clear();
+    w.listing.delete('Work/2024/May');
+    expect((await w.run()).deletions).toEqual([]);
+    expect((await w.run()).deletions.map((d) => d.collection)).toEqual(['Work/2024/May']);
+  });
+
+  const SHUT = ['A', 'B', 'C', 'D', 'E'];
+  const beside = () => files({ ...Object.fromEntries(SHUT.map((path) => [path, [`${path}/1`]])), Open: ['Open/1'] });
+
+  it('does not end the pass with others like it, when each answer is about that folder alone', async () => {
+    const w = beside();
+    for (const path of SHUT) {
+      w.refusing.set(path, 'PROPFIND failed with status 403: Forbidden');
+      w.aboutItself.add(path);
+    }
+    const result = await w.run();
+    expect(result.created).toBe(1);
+    expect(result.unreadCollections?.map((u) => u.collection)).toEqual(SHUT);
+  });
+
+  it('ends it as the third in a row when the answers may be the server’s own', async () => {
+    const w = beside();
+    for (const path of SHUT) w.refusing.set(path, 'PROPFIND failed with status 500: Internal Server Error');
+    await expect(w.run()).rejects.toThrow('status 500');
+    expect(w.asked).toEqual(['A', 'B', 'C']);
   });
 });

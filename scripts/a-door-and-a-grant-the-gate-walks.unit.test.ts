@@ -25,7 +25,26 @@
  *    (0094 T5; 2026-12-30): the same end of a password, on an account of the
  *    owner's own. *Accounts* says it of that account and of no other, and once
  *    the owner replaces the password there it says it no more, and the migration
- *    carries on.
+ *    carries on;
+ *  - *a new account that fills up after the first copy, and has room again*
+ *    (0110; 2026-12-30): two accounts of the run's own, and the new one's quota
+ *    is taken to nothing. Each pass says so, *Accounts* says it, its owners get
+ *    one mail of it, *Finish* is refused, and one of the letters that wait is
+ *    left behind. With room again the others go along with nobody pressing
+ *    anything. The check passes without the one left behind. Then *Finish* ends
+ *    the migration: it holds no place any more, a mail says that one item was not
+ *    copied, the report names that one with the reason, and what comes in
+ *    afterwards is not copied;
+ *  - *what is moved and what is deleted in the old account after it was copied*
+ *    (T11; 2026-12-30): two accounts of the run's own with a mail address
+ *    for a name, and a migration of one folder into another. Two letters move in
+ *    the old account and two are thrown away. The owner is asked about all four,
+ *    has two removed and keeps two, the worker carries it out, and the next pass
+ *    undoes nothing and asks nothing again;
+ *  - *a data type that is added later, and one that stops for a while* (0125 T6,
+ *    0128 T4; 2026-12-31): a migration of a calendar alone, to which the tasks are
+ *    added. Then the tasks stop, the calendar goes on and cannot be stopped too, and
+ *    the tasks go on where they were.
  *
  * No pull request runs the gate (the maintainer dispatches it), so a section
  * that cannot pass, or one that passes whatever the stack does, would merge
@@ -74,6 +93,18 @@ const INVITE = sectionAt('# ---------- an owner invites somebody by mail, and th
 
 const RECONNECT = sectionAt(
   '# ---------- an account its owner reconnects, and what was failing on it carries on (workplan 0094 T5) ----------',
+);
+
+const FULL = sectionAt(
+  '# ---------- a new account that fills up after the first copy, and has room again (workplan 0110) ----------',
+);
+
+const TIDIED = sectionAt(
+  '# ---------- what is moved and what is deleted in the old account after it was copied (workplan 0179 T11; ADR-0024, ADR-0030) ----------',
+);
+
+const STOPPED = sectionAt(
+  '# ---------- a data type that is added later, and one that stops for a while (workplans 0125 T6, 0128 T4; 0179 T11) ----------',
 );
 
 const API = 'http://api.test';
@@ -157,6 +188,7 @@ function run(
       `APPLY_SUBJECT="${SUBJECT}"`,
       'TARGET_DAV_USER="tenant-b-target"',
       `TARGET_DAV_PASSWORD="${TARGET_PASSWORD}"`,
+      'COMPOSE_PROJECT="stack"',
       'POLLS=3',
       'POLL_SLEEP=0',
       'sleep() { :; }',
@@ -188,6 +220,19 @@ function run(
       '  esac',
       '  printf "%s\\n" "$key" >> "$CALLS"',
       '  answer "$key"',
+      '}',
+      // `docker`, for the demo Nextcloud's own administration alone. What it is asked is logged without
+      // the run's clock, and a new account's password as it was given.
+      'docker() {',
+      '  argv "docker $*"',
+      '  [ "$1 $2 $3 $4 $5 $6 $7 $8" = "exec -e OC_PASS -u www-data stack-nextcloud php /var/www/html/occ" ] || return 125',
+      '  shift 8',
+      '  local key got; key="occ $(sed -E "s/openmig-gate-(full|tidied|stopped)-[0-9]+-[0-9]+-[0-9]+/<\\1>/g" <<<"$*")"',
+      '  printf "%s\\n" "$key" >> "$CALLS"',
+      '  [ "$1" != user:add ] || printf "OC_PASS %s\\n" "$OC_PASS" >> "$STDIN"',
+      '  got="$(answer "$key")"',
+      '  printf "%s\\n" "${got#* }"',
+      '  [ "${got%% *}" = 0 ]',
       '}',
       // `curl` for what has no session: the door, the person's pages, and DAV.
       // Answers "<body>\\n<code>", or the code alone under `-o /dev/null`.
@@ -231,11 +276,26 @@ function run(
       '      return 0 ;;',
       // This run's own event has the clock in its name.
       '    "$NC"*/openmig-gate-journey-*) key="$method the event" ;;',
+      // So have the accounts that the gate fills up; what the new one holds is what was put in the old one.
+      '    "$NC"/remote.php/dav/files/openmig-gate-full-* | "$NC"/remote.php/dav/files/openmig-gate-tidied-*)',
+      '      key="$method $(sed -E "s/openmig-gate-(full|tidied|stopped)-[0-9]+-[0-9]+-[0-9]+/<\\1>/; s#/remote.php/dav/files/##" <<<"${url#"$NC"}")"',
+      '      if [ "$method" = GET ]; then',
+      '        printf "%s\\n" "$key" >> "$CALLS"',
+      '        got="$(answer "$key")"; a="${url##*/letter-}"',
+      '        [ "${got#* }" != "as it was" ] || got="200 $(fu_letter "${a%.txt}")"',
+      '        printf "%s\\n%s" "${got#* }" "${got%% *}"',
+      '        return 0',
+      '      fi ;;',
+      // And those of the data type that stops.
+      '    "$NC"/remote.php/dav/*openmig-gate-stopped-*)',
+      '      key="$method $(sed -E "s/openmig-gate-stopped-[0-9]+-[0-9]+-[0-9]+/<stopped>/g; s#/remote.php/dav/##" <<<"${url#"$NC"}")" ;;',
       '    "$NC"*) key="$method ${url#"$NC"}" ;;',
       '    *) key="$method $url" ;;',
       '  esac',
       '  printf "%s\\n" "$key" >> "$CALLS"',
       '  got="$(answer "$key")"',
+      // A calendar's object, which has the run's clock in its UID.
+      '  case "$got" in "200 holds "*) got="$(printf "200 BEGIN:VCALENDAR\\r\\nUID:%s-%s\\r\\nEND:VCALENDAR\\r" "$FU_RUN" "${got##* }")" ;; esac',
       '  if [ -n "$quiet" ]; then printf "%s" "${got%% *}"; else printf "%s\\n%s" "${got#* }" "${got%% *}"; fi',
       '}',
       // `q` by what it asks, its answer the body after the code.
@@ -258,8 +318,12 @@ function run(
       '    *"FROM pgboss.job j WHERE j.state IN"*) key=gc-queued ;;',
       '    *"SELECT coalesce(target_ref"*) key=gc-copies ;;',
       '    *"SELECT m.status"*) key=gc-state ;;',
+      '    *"SELECT target_ref->>"*"FROM item WHERE mapping_id"*) key=sr-copies ;;',
+      '    *"SELECT coalesce((SELECT s.state FROM migration_status s"*) key=sr-state ;;',
       '    *"SELECT s.state"*"last_error_category"*) key=gc-ended ;;',
+      '    "SELECT status FROM run WHERE"*"finished_at IS NOT NULL"*) key=fu-over ;;',
       '    "SELECT last_error_reference"*) key=gc-reference ;;',
+      '    *"FROM path_lifecycle WHERE"*"ended_at IS NULL"*) key=fu-held ;;',
       '    *"SELECT count(*) FROM item WHERE"*"openmig-gate-journey-"*) key=gc-copied ;;',
       '    *"string_agg"*) key=gc-met ;;',
       '    *"grant_withdrawn_at IS NOT NULL"*) key=gc-held ;;',
@@ -1230,5 +1294,660 @@ describe('the gate walks an invitation, from the button to the way out (0156 T3)
     expect(fail, out).toBe(true);
     expect(out).toContain(said);
     expect(sql.filter((s) => s.startsWith('DELETE FROM tenant_member'))).toHaveLength(2);
+  });
+});
+
+// ------------------------------------------------------- an account that is full --
+
+/** This run's own new account at the demo Nextcloud, as it is saved, and the migration into it. */
+const FULL_ACCOUNT = '01100000-e29b-41d4-a716-446655440012';
+const FULL_SOURCE = '01100000-e29b-41d4-a716-446655440011';
+const INTO_FULL = '01100000-e29b-41d4-a716-446655440013';
+/** The two accounts that an earlier run left there. */
+const EARLIER = ['openmig-gate-full-20261230-120000-7-old', 'openmig-gate-full-20261230-120000-7-new'] as const;
+const PASSES = Array.from({ length: 8 }, (_, n) => `0110aaaa-e29b-41d4-a716-44665544000${n + 1}`);
+const filledUp = (over: Api = {}, after = '') =>
+  run(['GC_NC_URL="http://nextcloud/remote.php/dav"', ...['gc_settled', 'rc_send'].map(defined), FULL, after].join('\n'), full(over));
+const saysFull = (onIt: readonly string[], onTheSource: readonly string[] = []) => {
+  const standing = (categories: readonly string[]) => categories.map((category) => ({ mappingId: INTO_FULL, category, side: 'target', domains: ['file'] }));
+  return {
+    connections: [
+      { id: FULL_SOURCE, role: 'source', standingFailures: standing(onTheSource) },
+      { id: FULL_ACCOUNT, role: 'target', standingFailures: standing(onIt) },
+    ],
+  };
+};
+const toldBy = (n: number) => ({
+  messages: [
+    { ID: 'first', Subject: 'Ownpace — de eerste kopie is klaar', To: [{ Address: DEMO_OWNER }] },
+    ...Array.from({ length: n }, (_, i) => ({ ID: `m${i}`, Subject: 'Ownpace — een migratie blijft mislukken', To: [{ Address: DEMO_OWNER }] })),
+    { ID: 'finished', Subject: 'Ownpace — de migratie is afgerond', To: [{ Address: DEMO_OWNER }] },
+  ],
+});
+/** What that last mail says, in the language of the organisation. */
+const finishedMail = (said = '1 item is niet gekopieerd. In het rapport staat welk, en waarom.'): Answer => [
+  200,
+  { ID: 'finished', Text: `Migratie: gate: full account\n\nDeze migratie is afgerond.\n\n${said}\n\nZeg het oude account nog niet op.` },
+];
+/** The report of the migration, once it is finished. */
+const reported = (over: Record<string, unknown> = {}): Answer => [
+  200,
+  {
+    report: {
+      lifecycle: 'done',
+      verdict: 'complete_with_items_not_copied',
+      notCopied: [{ domain: 'file', category: 'target_full', count: 1, items: [{ name: 'letter-3.txt', place: 'letters' }] }],
+      ...over,
+    },
+    markdown: '# Migration completion report',
+  },
+];
+/** The check of it, once it is over: whether it passed, and what it counted at the old account. */
+const checked = (passed: boolean, files: number): Answer => [
+  200,
+  { state: 'done', report: { [INTO_FULL]: { canProceedToCutover: passed, files: { status: passed ? 'WARN' : 'FAIL', sourceCount: files, targetCount: 9 } } } },
+];
+const CHECKING: Answer = [200, { state: 'running' }];
+const REFUSED: Answer = [409, { error: 'finish_refused', message: '2 item(s) could not be copied', code: 'unresolved_failures' }];
+const FINISHED: Answer = [200, { status: 'ok', action: 'finish', mappingId: INTO_FULL }];
+const ALREADY: Answer = [200, { status: 'ok', action: 'finish', alreadyDone: true }];
+/** The migration's page: the letters that wait for somebody to decide, and those still being tried. */
+const lists = (waiting: readonly number[], tried: readonly number[], category = 'target_full') => {
+  const rows = (letters: readonly number[]) => letters.map((n) => ({ naturalKeyHash: `hash-${n}`, displayName: `letter-${n}.txt`, category }));
+  return { [INTO_FULL]: { needsDecision: rows(waiting), retrying: rows(tried) } };
+};
+const THREE: Answer = [200, lists([2, 3], [4])];
+const NO_ROOM: Answer = [0, 'failed target_full target'];
+const DONE: Answer = [0, 'completed - -'];
+
+/** The whole of it, as it is built. */
+function full(over: Api = {}): Api {
+  return {
+    'q gc-running': [[0, ''], [0, INTO_FULL]],
+    'q gc-inprogress': [0, '0'],
+    'q gc-queued': [0, '0'],
+    'q gc-mappings': [[0, ''], [0, INTO_FULL]],
+    'q gc-connections': [[0, ''], [0, FULL_ACCOUNT]],
+    'q gc-state': [[0, 'active in_progress'], [0, 'active completed']],
+    'q gc-ended': [NO_ROOM, NO_ROOM, NO_ROOM, NO_ROOM, NO_ROOM, DONE, DONE, DONE],
+    'q fu-over': [0, 'over'],
+    'q fu-held': [0, '0'],
+    'occ user:add --password-from-env <full>-old': [0, 'made'],
+    'occ user:add --password-from-env <full>-new': [0, 'made'],
+    'occ user:setting <full>-new files quota 0 B': [0, ''],
+    'occ user:setting <full>-new files quota none': [0, ''],
+    'occ user:list --output=json': [[0, { admin: 'admin', 'tenant-b-source': 's' }], [0, { admin: 'admin', [EARLIER[0]]: 'old', [EARLIER[1]]: 'new' }]],
+    'occ user:delete <full>-old': [0, 'gone'],
+    'occ user:delete <full>-new': [0, 'gone'],
+    'MKCOL <full>-old/letters': [201, ''],
+    ...Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`PUT <full>-old/letters/letter-${n}.txt`, [201, ''] as Answer])),
+    ...Object.fromEntries([1, 2, 4].map((n) => [`GET <full>-new/letter-${n}.txt`, [200, 'as it was'] as Answer])),
+    'GET <full>-new/letter-3.txt': [404, 'none'],
+    'GET <full>-new/letter-5.txt': [404, 'none'],
+    'POST /api/connections': [201, { id: FULL_ACCOUNT, ok: true }],
+    'POST /api/migrations': [201, { id: INTO_FULL, status: 'paused' }],
+    [`POST /api/migrations/${INTO_FULL}/start`]: [200, { status: 'active' }],
+    [`POST /api/migrations/${INTO_FULL}/sync`]: PASSES.map((runId): Answer => [202, { success: true, runId }]),
+    'GET /api/connections': [[200, saysFull(['target_full'])], [200, saysFull([])]],
+    [`GET /api/migrations/${INTO_FULL}/failures`]: [THREE, THREE, [200, lists([2], [4])], [200, lists([], [])]],
+    [`POST /api/migrations/${INTO_FULL}/failures/hash-3/accept`]: [200, { status: 'ok', action: 'accept' }],
+    [`POST /api/migrations/${INTO_FULL}/verify/start`]: [202, { state: 'running' }],
+    [`GET /api/migrations/${INTO_FULL}/verify/report`]: [CHECKING, checked(true, 3)],
+    [`POST /api/migrations/${INTO_FULL}/finish`]: [REFUSED, FINISHED, ALREADY],
+    [`GET /api/migrations/${INTO_FULL}/completion-report`]: reported(),
+    'mail found': [200, toldBy(1)],
+    'mail read': finishedMail(),
+    [`PUT /api/migrations/${INTO_FULL}`]: [200, {}],
+    [`DELETE /api/migrations/${INTO_FULL}`]: [200, {}],
+    [`DELETE /api/connections/${FULL_ACCOUNT}`]: [200, {}],
+    ...over,
+  };
+}
+
+describe('the gate fills an account up, and makes room again (0110)', () => {
+  const GONE = [`DELETE /api/migrations/${INTO_FULL}`, `DELETE /api/connections/${FULL_ACCOUNT}`, 'occ user:delete <full>-old', 'occ user:delete <full>-new'];
+
+  it('passes against a stack that answers as it is built', () => {
+    expect(FULL.length).toBeGreaterThan(9000);
+    const { out, fail } = filledUp();
+    expect(fail, out).toBe(false);
+    for (const said of [
+      "two accounts of this run's own, and the new one has the old one's first letter",
+      'the new account filled up: each pass says so, Accounts says it of that account and of no other, its owners got one mail of it, and the page lists what waits',
+      'Finish is refused while two letters wait; the owner left one of the two behind, and the page lists the other alone as waiting',
+      'with room again the next pass copied what was still being tried, the one after it what had waited, with nobody pressing anything, and the one left behind stayed behind',
+      'checked without the one left behind, and finished by its button: it holds no place, its owners were told that one item was not copied, the report names it with the reason, and what came in afterwards was not copied',
+      'both accounts with all that was in them, and the migration, are taken back',
+    ]) {
+      expect(out).toContain(said);
+    }
+  });
+
+  it('takes the room away after the first copy, lets the fourth letter in with the fifth pass, gives room once one was left behind, and finishes last', () => {
+    const { calls } = filledUp();
+    const at = (c: string): number => {
+      expect(calls).toContain(c);
+      return calls.indexOf(c);
+    };
+    const passes = calls.flatMap((c, i) => (c === `POST /api/migrations/${INTO_FULL}/sync` ? [i] : []));
+    expect(passes).toHaveLength(8);
+    const finishes = calls.flatMap((c, i) => (c === `POST /api/migrations/${INTO_FULL}/finish` ? [i] : []));
+    expect(finishes).toHaveLength(3);
+    const inOrder = [
+      at('GET <full>-new/letter-1.txt'),
+      at('occ user:setting <full>-new files quota 0 B'),
+      at('PUT <full>-old/letters/letter-2.txt'),
+      at('PUT <full>-old/letters/letter-3.txt'),
+      passes[0]!,
+      passes[3]!,
+      at('PUT <full>-old/letters/letter-4.txt'),
+      passes[4]!,
+      finishes[0]!,
+      at(`POST /api/migrations/${INTO_FULL}/failures/hash-3/accept`),
+      at('occ user:setting <full>-new files quota none'),
+      passes[5]!,
+      at('GET <full>-new/letter-4.txt'),
+      passes[6]!,
+      at('GET <full>-new/letter-2.txt'),
+      at(`POST /api/migrations/${INTO_FULL}/verify/start`),
+      calls.lastIndexOf(`GET /api/migrations/${INTO_FULL}/verify/report`),
+      finishes[1]!,
+      finishes[2]!,
+      at('mail read'),
+      at(`GET /api/migrations/${INTO_FULL}/completion-report`),
+      at('PUT <full>-old/letters/letter-5.txt'),
+      passes[7]!,
+      at('GET <full>-new/letter-5.txt'),
+    ];
+    expect(inOrder).toEqual([...inOrder].sort((a, b) => a - b));
+  });
+
+  it('tells the job check of the five passes that are to fail, and of no other', () => {
+    const { out } = filledUp({}, 'echo "to fail: ${BROKEN_ON_PURPOSE:-none}"');
+    expect(out).toContain(`to fail: ${PASSES.slice(0, 5).join(' ')}\n`);
+  });
+
+  it('makes one password for both accounts, hands it over in the environment and on stdin alone, and prints it nowhere', () => {
+    const { argv, stdin, out } = filledUp();
+    const made = [...stdin.matchAll(/^OC_PASS (.*)$/gm)].map((m) => m[1]!);
+    expect(made).toHaveLength(2);
+    expect(made[0]).toBe(made[1]);
+    expect(made[0]).toMatch(/^[A-Za-z0-9]{20,}-Aa1$/);
+    expect(argv).not.toContain(made[0]);
+    expect(out).not.toContain(made[0]);
+    const [saved, migration] = stdin.split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l) as Record<string, never>);
+    expect(saved).toMatchObject({ role: 'target', type: 'nextcloud', values: { url: 'http://nextcloud/remote.php/dav', password: made[0] } });
+    const its = (saved as unknown as { values: { username: string } }).values.username;
+    expect(its).toMatch(/^openmig-gate-full-\d{8}-\d{6}-\d+-new$/);
+    const old = its.replace(/new$/, 'old');
+    // Its mails are found by the migration's name, which no other night's has.
+    expect(argv).toContain(`query="${old.replace(/-old$/, '')}"`);
+    expect(migration).toMatchObject({
+      name: `gate: full account ${old.replace(/-old$/, '')}`,
+      sourceType: 'webdav',
+      sourceConfig: { url: `http://nextcloud/remote.php/dav/files/${old}/letters/`, username: old, password: made[0] },
+      targetConnectionId: FULL_ACCOUNT,
+      targetConfig: { username: its, password: '' },
+      syncConfig: { domains: ['file'] },
+    });
+  });
+
+  it.each<[string, Api, string]>([
+    ['no account is made', { 'occ user:add --password-from-env <full>-new': [1, 'no'] }, "the demo Nextcloud made no accounts of this run's own"],
+    ['the old one takes no letter', { 'PUT <full>-old/letters/letter-1.txt': [507, ''] }, "this run's own old account did not take a letter"],
+    ['the new one is not saved', { 'POST /api/connections': [200, { ok: false }] }, "this run's own new account could not be saved"],
+    ['the migration is not made', { 'POST /api/migrations': [400, { error: 'invalid_body' }] }, 'the migration into the new account could not be made'],
+    ['its first pass fails', { 'q gc-state': [0, 'active failed'] }, "the first pass into this run's own new account did not complete"],
+    ['the first letter is not there', { 'GET <full>-new/letter-1.txt': [404, 'none'] }, "the first pass into this run's own new account did not complete"],
+    ['its quota cannot be set', { 'occ user:setting <full>-new files quota 0 B': [1, 'no'] }, "the demo Nextcloud did not set the quota of this run's own new account"],
+    ['a pass into it reads as finished, as until 2026-12-30', { 'q gc-ended': [0, 'completed - -'] }, 'a pass into an account with no room left did not say so'],
+    ['the third pass gets through', { 'q gc-ended': [NO_ROOM, NO_ROOM, DONE] }, 'a pass into an account with no room left did not say so'],
+    ['the fifth alone gets through', { 'q gc-ended': [NO_ROOM, NO_ROOM, NO_ROOM, NO_ROOM, DONE] }, 'a pass into an account with no room left did not say so'],
+    ['a pass gives another cause', { 'q gc-ended': [0, 'failed target_refused target'] }, 'a pass into an account with no room left did not say so'],
+    ['a pass does not end', { 'q fu-over': [0, ''] }, 'a pass into an account with no room left did not say so'],
+    ['Accounts says nothing of it', { 'GET /api/connections': [200, saysFull([])] }, 'Accounts did not say which account was full'],
+    ['Accounts blames the old account as well', { 'GET /api/connections': [200, saysFull(['target_full'], ['target_full'])] }, 'Accounts did not say which account was full'],
+    ['nobody is told', { 'mail found': [200, toldBy(0)] }, 'nobody was told that the new account was full'],
+    ['its owners get a mail of every pass', { 'mail found': [200, toldBy(3)] }, 'a full account was told more than once'],
+    ['the page lists no letter that waits', { [`GET /api/migrations/${INTO_FULL}/failures`]: [200, lists([], [2, 3, 4])] }, "the migration's page did not list what found no room"],
+    ['the page gives another reason', { [`GET /api/migrations/${INTO_FULL}/failures`]: [200, lists([2, 3], [4], 'target_refused')] }, "the migration's page did not list what found no room"],
+    ['leaving a letter behind is refused', { [`POST /api/migrations/${INTO_FULL}/failures/hash-3/accept`]: [404, { error: 'failure_not_found' }] }, "an item could not be left behind on the migration's page"],
+    ['it is taken, and the letter goes on waiting', { [`GET /api/migrations/${INTO_FULL}/failures`]: THREE }, "an item could not be left behind on the migration's page"],
+    ['the fourth letter does not arrive', { 'GET <full>-new/letter-4.txt': [404, 'none'] }, 'did not go along once there was some'],
+    ['the one that waited does not', { 'GET <full>-new/letter-2.txt': [404, 'none'] }, 'did not go along once there was some'],
+    ['it arrives as something else', { 'GET <full>-new/letter-2.txt': [200, 'half a letter'] }, 'did not go along once there was some'],
+    ['the one left behind arrives as well', { 'GET <full>-new/letter-3.txt': [200, 'as it was'] }, 'did not go along once there was some'],
+    ['whether that one arrived cannot be told', { 'GET <full>-new/letter-3.txt': [401, 'who are you'] }, 'did not go along once there was some'],
+    ['the first pass with room fails', { 'q gc-ended': [NO_ROOM, NO_ROOM, NO_ROOM, NO_ROOM, NO_ROOM, NO_ROOM, DONE] }, 'did not go along once there was some'],
+    ['Accounts goes on saying it', { 'GET /api/connections': [200, saysFull(['target_full'])] }, 'a new account with room again still reads as full'],
+    ['it can be finished over what waits', { [`POST /api/migrations/${INTO_FULL}/finish`]: [FINISHED, ALREADY] }, 'a migration could be finished over what waits for a decision'],
+    ['it is refused for another reason', { [`POST /api/migrations/${INTO_FULL}/finish`]: [409, { error: 'finish_refused', code: 'paused' }] }, 'a migration could be finished over what waits for a decision'],
+    ['the check counts the one left behind', { [`GET /api/migrations/${INTO_FULL}/verify/report`]: checked(false, 4) }, 'the check of a migration did not leave out what was left behind'],
+    ['the check does not pass', { [`GET /api/migrations/${INTO_FULL}/verify/report`]: checked(false, 3) }, 'the check of a migration did not leave out what was left behind'],
+    ['the check passes over fewer', { [`GET /api/migrations/${INTO_FULL}/verify/report`]: checked(true, 0) }, 'the check of a migration did not leave out what was left behind'],
+    ['no check can be started', { [`POST /api/migrations/${INTO_FULL}/verify/start`]: [409, { error: 'paused' }] }, "the check of it: 'no check: it answered 409'"],
+    ['the check fails', { [`GET /api/migrations/${INTO_FULL}/verify/report`]: [200, { state: 'failed' }] }, "the check of it: 'a check that ended as 'failed'"],
+    ['the check does not end', { [`GET /api/migrations/${INTO_FULL}/verify/report`]: CHECKING }, "the check of it: 'a check that ended as 'running'"],
+    ['nothing waits, and it cannot be finished', { [`POST /api/migrations/${INTO_FULL}/finish`]: REFUSED }, 'a migration with nothing left to decide could not be finished'],
+    ['a second press finishes it once more', { [`POST /api/migrations/${INTO_FULL}/finish`]: [REFUSED, FINISHED] }, 'a migration with nothing left to decide could not be finished'],
+    ['it is finished, and holds its place', { 'q fu-held': [0, '1'] }, 'a migration with nothing left to decide could not be finished'],
+    ['no mail says that it is finished', { 'mail found': [200, { messages: toldBy(1).messages.slice(0, -1) }] }, 'its owners were not told that the migration is finished'],
+    ['that mail says nothing of the one', { 'mail read': finishedMail('Alles is goed.') }, 'its owners were not told that the migration is finished'],
+    ['that mail counts another number', { 'mail read': finishedMail('3 items zijn niet gekopieerd. In het rapport staat welke, en waarom.') }, 'its owners were not told that the migration is finished'],
+    ['the report only counts it, as until 2026-12-30', { [`GET /api/migrations/${INTO_FULL}/completion-report`]: reported({ notCopied: undefined }) }, 'the report of a finished migration did not name what was not copied'],
+    ['the report gives another reason', { [`GET /api/migrations/${INTO_FULL}/completion-report`]: reported({ notCopied: [{ category: 'unknown', count: 1, items: [{ name: 'letter-3.txt' }] }] }) }, 'the report of a finished migration did not name what was not copied'],
+    ['the report names another item', { [`GET /api/migrations/${INTO_FULL}/completion-report`]: reported({ notCopied: [{ category: 'target_full', count: 1, items: [{ name: 'letter-2.txt' }] }] }) }, 'the report of a finished migration did not name what was not copied'],
+    ['the report has it as still running', { [`GET /api/migrations/${INTO_FULL}/completion-report`]: reported({ lifecycle: 'active' }) }, 'the report of a finished migration did not name what was not copied'],
+    ['the report cannot be read', { [`GET /api/migrations/${INTO_FULL}/completion-report`]: [500, { error: 'completion_report_failed' }] }, 'the report of a finished migration did not name what was not copied'],
+    ['a letter goes along after it', { 'GET <full>-new/letter-5.txt': [200, 'as it was'] }, 'a finished migration went on copying'],
+    ['the pass after it does not end', { 'q fu-over': [...Array.from({ length: 7 }, (): Answer => [0, 'over']), [0, '']] }, 'a finished migration went on copying'],
+    ['the page goes on listing one', { [`GET /api/migrations/${INTO_FULL}/failures`]: [THREE, THREE, [200, lists([2], [4])]] }, 'a new account with room again still reads as full'],
+  ])('fails when %s, and still takes everything back', (_what, over, said) => {
+    const { out, fail, calls } = filledUp(over);
+    expect(fail, out).toBe(true);
+    expect(out).toContain(said);
+    for (const gone of GONE) expect(calls, gone).toContain(gone);
+    // The accounts go once nothing writes into them any more, and nothing of ours signs in to them.
+    expect(calls.lastIndexOf('occ user:delete <full>-new')).toBeGreaterThan(calls.lastIndexOf(`DELETE /api/connections/${FULL_ACCOUNT}`));
+  });
+
+  it('reads the mail in English too', () => {
+    const english = { messages: [...toldBy(1).messages.slice(0, -1), { ID: 'finished', Subject: 'Ownpace — the migration is finished', To: [{ Address: DEMO_OWNER }] }] };
+    const { out, fail } = filledUp({ 'mail found': [200, english], 'mail read': finishedMail('1 item was not copied. The report says which one, and why.') });
+    expect(fail, out).toBe(false);
+  });
+
+  it('pauses nothing that is finished, which no status update brings back: its take-back goes on to delete it', () => {
+    const asked = filledUp().sql.filter((s) => s.includes("AND status <> 'paused'"));
+    expect(asked.length).toBeGreaterThan(1);
+    for (const query of asked) expect(query).toContain("AND status <> 'done'");
+  });
+
+  it("takes an earlier run's accounts and rows back first, and of the accounts its own alone", () => {
+    const { calls, argv, fail, out } = filledUp({
+      'q gc-mappings': [0, INTO_FULL],
+      'q gc-connections': [0, FULL_ACCOUNT],
+      'occ user:list --output=json': [0, { admin: 'admin', 'tenant-b-target': 't', [EARLIER[0]]: 'old', [EARLIER[1]]: 'new' }],
+    });
+    expect(fail, out).toBe(false);
+    for (const gone of GONE) expect(calls.indexOf(gone), gone).toBeLessThan(calls.indexOf('occ user:add --password-from-env <full>-old'));
+    const deleted = argv.split('\n').filter((l) => l.startsWith('docker ') && l.includes(' user:delete '));
+    expect(new Set(deleted.map((l) => l.split(' user:delete ')[1]))).toEqual(new Set(EARLIER));
+  });
+
+  it.each<[string, Api, string]>([
+    ['a pass is still running', { 'q gc-inprogress': [[0, '0'], [0, '0'], [0, '1']] }, "a pass of this section's migration is still running or queued"],
+    ['that Nextcloud does not list its accounts', { 'occ user:list --output=json': [1, 'An unhandled exception'] }, 'the demo Nextcloud did not list its accounts'],
+    ['an account cannot be removed', { 'occ user:delete <full>-new': [1, 'no'] }, `removing the account ${EARLIER[1]} at the demo Nextcloud failed`],
+  ])('fails its take-back when %s', (_what, over, said) => {
+    const { out, fail } = filledUp(over);
+    expect(fail, out).toBe(true);
+    expect(out).toContain(said);
+    expect(out).toContain('the section of the full account could not take back what it added');
+  });
+});
+
+// ------------------------------------------------- an old account that is tidied --
+
+const TIDY_ACCOUNT = '00190000-e29b-41d4-a716-446655440012';
+const TIDY = '00190000-e29b-41d4-a716-446655440013';
+const TIDY_LEFT = 'openmig-gate-tidied-20261230-120000-7-old@example.test';
+const OLD_ONE = '<tidied>-old@example.test/letters';
+const NEW_ONE = '<tidied>-new@example.test/Van%20anna@gmail.com';
+const HELPERS = ['gc_settled', 'rc_send', 'fu_occ', 'fu_letter', 'fu_dav', 'fu_pass', 'fu_check', 'fu_take_back'];
+const tidied = (over: Api = {}) =>
+  run(
+    ['GC_NC_URL="http://nextcloud/remote.php/dav"', 'FU_NEXTCLOUD="stack-nextcloud"', ...HELPERS.map(defined), TIDIED].join('\n'),
+    tidy(over),
+  );
+
+/** What the page of moves asks about, and what the page of deletions does. */
+const movedTo = (letters: readonly number[], to = 'archief'): Answer => [
+  200,
+  { [TIDY]: { open: letters.map((n) => ({ naturalKeyHash: `moved-${n}`, displayName: `letter-${n}.txt`, to })), acknowledged: [] } },
+];
+const thrownAway = (letters: readonly number[], evidence = 'trashed'): Answer => [
+  200,
+  { [TIDY]: { confirmed: letters.map((n) => ({ naturalKeyHash: `gone-${n}`, displayName: `letter-${n}.txt`, evidence })), watching: [], acknowledged: [] } },
+];
+const THERE: Answer = [200, 'as it was'];
+const NOT_THERE: Answer = [404, 'none'];
+const QUEUED: Answer = [202, { queued: true, receipt: { state: 'queued' } }];
+const receipt = (state: string, more: Record<string, unknown> = {}): Answer => [200, { state, ...more }];
+const BINNED = [receipt('queued'), receipt('applied', { kind: 'binned' })];
+/** The four times the section looks into the new account: copied, tidied, answered, and a pass later. */
+const looks = (...there: readonly boolean[]): readonly Answer[] => there.map((is) => (is ? THERE : NOT_THERE));
+const found = (passed: boolean, files: number): Answer => [
+  200,
+  { state: 'done', report: { [TIDY]: { canProceedToCutover: passed, files: { sourceCount: files } } } },
+];
+
+function tidy(over: Api = {}): Api {
+  const door = `/api/migrations/${TIDY}`;
+  return {
+    'q gc-running': [[0, ''], [0, TIDY]],
+    'q gc-inprogress': [0, '0'],
+    'q gc-queued': [0, '0'],
+    'q gc-mappings': [[0, ''], [0, TIDY]],
+    'q gc-connections': [[0, ''], [0, TIDY_ACCOUNT]],
+    'q gc-state': [[0, 'active in_progress'], [0, 'active completed']],
+    'q gc-ended': [0, 'completed - -'],
+    'q fu-over': [0, 'over'],
+    'occ user:add --password-from-env <tidied>-old@example.test': [0, 'made'],
+    'occ user:add --password-from-env <tidied>-new@example.test': [0, 'made'],
+    'occ user:list --output=json': [[0, { admin: 'admin', 'openmig-gate-full-20261230-120000-7-old': 'not this section’s' }], [0, { admin: 'admin', [TIDY_LEFT]: 'old' }]],
+    'occ user:delete <tidied>-old@example.test': [0, 'gone'],
+    ...Object.fromEntries(['/', '/post', '/post/2026', '/archief'].map((folder) => [`MKCOL ${OLD_ONE}${folder}`, [201, ''] as Answer])),
+    ...Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`PUT ${OLD_ONE}/post/2026/letter-${n}.txt`, [201, ''] as Answer])),
+    ...Object.fromEntries([2, 3].map((n) => [`MOVE ${OLD_ONE}/post/2026/letter-${n}.txt`, [201, ''] as Answer])),
+    ...Object.fromEntries([4, 5].map((n) => [`DELETE ${OLD_ONE}/post/2026/letter-${n}.txt`, [204, ''] as Answer])),
+    [`GET ${NEW_ONE}/post/2026/letter-1.txt`]: THERE,
+    [`GET ${NEW_ONE}/post/2026/letter-2.txt`]: looks(true, true, false),
+    [`GET ${NEW_ONE}/archief/letter-2.txt`]: looks(false, true),
+    [`GET ${NEW_ONE}/post/2026/letter-3.txt`]: THERE,
+    [`GET ${NEW_ONE}/archief/letter-3.txt`]: looks(false, true),
+    [`GET ${NEW_ONE}/post/2026/letter-4.txt`]: looks(true, true, false),
+    [`GET ${NEW_ONE}/post/2026/letter-5.txt`]: THERE,
+    'POST /api/connections': [201, { id: TIDY_ACCOUNT, ok: true }],
+    'POST /api/migrations': [201, { id: TIDY, status: 'paused' }],
+    [`POST ${door}/start`]: [200, { status: 'active' }],
+    [`POST ${door}/sync`]: [[202, { runId: PASSES[0] }], [202, { runId: PASSES[1] }]],
+    [`GET ${door}/moves`]: [movedTo([2, 3]), movedTo([2, 3]), movedTo([3]), movedTo([])],
+    [`GET ${door}/deletions`]: [thrownAway([4, 5]), thrownAway([4, 5]), thrownAway([5]), thrownAway([])],
+    [`POST ${door}/moves/moved-2/apply`]: QUEUED,
+    [`GET ${door}/moves/moved-2/receipt`]: BINNED,
+    [`POST ${door}/moves/moved-3/keep`]: [200, { status: 'ok', action: 'keep' }],
+    [`POST ${door}/deletions/gone-4/apply`]: QUEUED,
+    [`GET ${door}/deletions/gone-4/receipt`]: BINNED,
+    [`POST ${door}/deletions/gone-5/keep`]: [200, { status: 'ok', action: 'keep' }],
+    [`POST ${door}/verify/start`]: [202, { state: 'running' }],
+    [`GET ${door}/verify/report`]: [[200, { state: 'running' }], found(true, 5)],
+    [`PUT ${door}`]: [200, {}],
+    [`DELETE ${door}`]: [200, {}],
+    [`DELETE /api/connections/${TIDY_ACCOUNT}`]: [200, {}],
+    ...over,
+  };
+}
+
+describe('the gate tidies an old account, and its owner answers what is asked (0179 T11)', () => {
+  const door = `/api/migrations/${TIDY}`;
+  const TAKEN = [`DELETE ${door}`, `DELETE /api/connections/${TIDY_ACCOUNT}`, 'occ user:delete <tidied>-old@example.test'];
+
+  it('passes against a stack that answers as it is built', () => {
+    expect(TIDIED.length).toBeGreaterThan(9000);
+    const { out, fail } = tidied();
+    expect(fail, out).toBe(false);
+    for (const said of [
+      'two accounts with a mail address for a name, and five letters from two folders deep in the one are in a folder of the other',
+      'two letters moved in the old account and two were deleted there: the next pass copied the two to their new place and removed nothing, and the owner is asked about all four',
+      "of the four the owner had two removed and kept two: the worker put those two in the new account's bin, and left the others",
+      'the pass after that brought nothing back and asked nothing again, and the check finds all five that are there',
+      'both accounts with all that was in them, and the migration, are taken back',
+    ]) {
+      expect(out).toContain(said);
+    }
+  });
+
+  it('tidies after the first copy, asks before it answers, answers each once, and looks again after another pass', () => {
+    const { calls } = tidied();
+    const at = (c: string): number => {
+      expect(calls.filter((x) => x === c), c).toHaveLength(1);
+      return calls.indexOf(c);
+    };
+    const passes = calls.flatMap((c, i) => (c === `POST ${door}/sync` ? [i] : []));
+    expect(passes).toHaveLength(2);
+    const inOrder = [
+      at(`POST ${door}/start`),
+      calls.indexOf(`GET ${NEW_ONE}/post/2026/letter-5.txt`),
+      at(`MOVE ${OLD_ONE}/post/2026/letter-2.txt`),
+      at(`MOVE ${OLD_ONE}/post/2026/letter-3.txt`),
+      at(`DELETE ${OLD_ONE}/post/2026/letter-4.txt`),
+      at(`DELETE ${OLD_ONE}/post/2026/letter-5.txt`),
+      passes[0]!,
+      calls.indexOf(`GET ${door}/deletions`),
+      at(`POST ${door}/moves/moved-2/apply`),
+      calls.lastIndexOf(`GET ${door}/moves/moved-2/receipt`),
+      at(`POST ${door}/moves/moved-3/keep`),
+      at(`POST ${door}/deletions/gone-4/apply`),
+      calls.lastIndexOf(`GET ${door}/deletions/gone-4/receipt`),
+      at(`POST ${door}/deletions/gone-5/keep`),
+      passes[1]!,
+      calls.lastIndexOf(`GET ${door}/moves`),
+      at(`POST ${door}/verify/start`),
+      at(`DELETE ${door}`),
+    ];
+    expect(inOrder).toEqual([...inOrder].sort((a, b) => a - b));
+  });
+
+  it('types the old address with its @ and its folder as they are, names the folder for the copies after an account, and hands the password over on stdin alone', () => {
+    const { argv, stdin, out } = tidied();
+    const [made] = [...stdin.matchAll(/^OC_PASS (.*)$/gm)].map((m) => m[1]!);
+    expect(made).toMatch(/^[A-Za-z0-9]{20,}-Aa1$/);
+    expect(argv).not.toContain(made);
+    expect(out).not.toContain(made);
+    const [saved, migration] = stdin.split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l) as Record<string, never>);
+    const its = (saved as unknown as { values: { username: string } }).values.username;
+    expect(its).toMatch(/^openmig-gate-tidied-\d{8}-\d{6}-\d+-new@example\.test$/);
+    const old = its.replace('-new@', '-old@');
+    expect(migration).toMatchObject({
+      sourceType: 'webdav',
+      sourceConfig: { url: `http://nextcloud/remote.php/dav/files/${old}/letters/`, username: old, password: made },
+      targetConfig: { username: its, password: '' },
+      targetFolderPrefix: 'Van anna@gmail.com',
+    });
+    expect(argv).toContain(`Destination: ${NC}/remote.php/dav/files/${old}/letters/archief/letter-2.txt`);
+    expect(argv).toContain('Overwrite: F');
+  });
+
+  const MOVES = `GET ${door}/moves`;
+  const GONE = `GET ${door}/deletions`;
+  it.each<[string, Api, string]>([
+    ['the old account takes no folder', { [`MKCOL ${OLD_ONE}/post/2026`]: [409, ''] }, "this run's own old account did not take its letters"],
+    ['the new account cannot be saved', { 'POST /api/connections': [400, { error: 'refused' }] }, 'with a mail address for a name, could not be saved'],
+    ['the migration cannot be made', { 'POST /api/migrations': [400, { error: 'refused' }] }, 'the migration into a folder of the new account could not be made'],
+    ['the first pass fails', { 'q gc-state': [0, 'active failed'] }, "the first pass did not copy a folder's letters from two folders deep"],
+    ['the first pass leaves the deep letters behind', { [`GET ${NEW_ONE}/post/2026/letter-1.txt`]: NOT_THERE }, "the first pass did not copy a folder's letters from two folders deep"],
+    ['a letter arrives as another', { [`GET ${NEW_ONE}/post/2026/letter-5.txt`]: [200, 'something else'] }, 'post/2026/letter-5.txt(200)'],
+    ['a letter cannot be moved', { [`MOVE ${OLD_ONE}/post/2026/letter-3.txt`]: [403, ''] }, 'a pass over an old account that was tidied did not complete'],
+    ['the pass over it fails', { 'q gc-ended': [0, 'failed unknown source'] }, 'a pass over an old account that was tidied did not complete'],
+    ['a moved letter is not copied', { [`GET ${NEW_ONE}/archief/letter-3.txt`]: NOT_THERE }, 'a letter that moved in the old account was not copied to its new place'],
+    ['a copy is removed with nobody asked', { [`GET ${NEW_ONE}/post/2026/letter-4.txt`]: looks(true, false) }, 'or a copy was removed with nobody asked'],
+    ['nobody is asked about a move', { [MOVES]: movedTo([2]) }, 'the owner was not asked about what was moved'],
+    ['a move is said to go elsewhere', { [MOVES]: movedTo([2, 3], 'post') }, 'the owner was not asked about what was moved'],
+    ['a deletion is only guessed', { [GONE]: thrownAway([4, 5], 'inferred') }, 'the owner was not asked about what was moved'],
+    ['the page of moves does not open', { [MOVES]: [500, { error: 'moves_failed' }] }, "the owner is asked about '?'"],
+    ['the page of deletions does not open', { [GONE]: [500, { error: 'deletions_failed' }] }, "the owner is asked about '?'"],
+    ['removing an old copy is refused', { [`POST ${door}/moves/moved-2/apply`]: [403, { error: 'weak_evidence' }] }, "came to '403, 200, applied binned, 200'"],
+    ['the worker refuses it', { [`GET ${door}/moves/moved-2/receipt`]: receipt('refused', { code: 'relocation_unconfirmed' }) }, "came to 'refused relocation_unconfirmed, 200, applied binned, 200'"],
+    ['the worker never comes to it', { [`GET ${door}/deletions/gone-4/receipt`]: receipt('queued') }, 'a removal that was not over after 0s (queued)'],
+    ['it is deleted for good', { [`GET ${door}/deletions/gone-4/receipt`]: receipt('applied', { kind: 'deleted' }) }, 'was not carried out'],
+    ['keeping is refused', { [`POST ${door}/deletions/gone-5/keep`]: [404, { error: 'deletion_not_found' }] }, "came to 'applied binned, 200, applied binned, 404'"],
+    ['the receipt says so and the copy stands', { [`GET ${NEW_ONE}/post/2026/letter-2.txt`]: THERE }, "the owner's answers did not leave in the new account what they were asked to"],
+    ['a copy that was kept is gone', { [`GET ${NEW_ONE}/post/2026/letter-5.txt`]: looks(true, true, false) }, "the owner's answers did not leave in the new account what they were asked to"],
+    ['the next pass brings one back', { [`GET ${NEW_ONE}/post/2026/letter-4.txt`]: looks(true, true, false, true) }, "a pass undid the owner's answer"],
+    ['the next pass asks again', { [MOVES]: [movedTo([2, 3]), movedTo([2, 3]), movedTo([3])] }, "a pass undid the owner's answer"],
+    ['the next pass fails', { 'q gc-ended': [[0, 'completed - -'], [0, 'failed unknown source']] }, "a pass undid the owner's answer"],
+    ['the check misses what was removed', { [`GET ${door}/verify/report`]: found(false, 5) }, "the check did not find in the new account what the owner's answers left there"],
+    ['the check counts what was removed', { [`GET ${door}/verify/report`]: found(true, 7) }, "the check did not find in the new account what the owner's answers left there"],
+  ])('fails when %s, and still takes everything back', (_what, over, said) => {
+    const { out, fail, calls } = tidied(over);
+    expect(fail, out).toBe(true);
+    expect(out).toContain(said);
+    const made = !out.includes('could not be made') && !out.includes('did not take its letters') && !out.includes('could not be saved');
+    for (const gone of made ? TAKEN : TAKEN.slice(2)) expect(calls, gone).toContain(gone);
+  });
+
+  it("takes an earlier run's accounts back first, and of the accounts its own alone", () => {
+    const left = { admin: 'admin', [TIDY_LEFT]: 'old', 'openmig-gate-full-20261230-120000-7-old': 'the other section’s' };
+    const { calls, fail, out } = tidied({ 'occ user:list --output=json': [0, left], 'q gc-mappings': [0, TIDY], 'q gc-connections': [0, TIDY_ACCOUNT] });
+    expect(fail, out).toBe(false);
+    expect(calls.indexOf('occ user:delete <tidied>-old@example.test')).toBeLessThan(calls.indexOf('occ user:add --password-from-env <tidied>-old@example.test'));
+    expect(calls.filter((c) => c.startsWith('occ user:delete') && !c.includes('<tidied>'))).toEqual([]);
+  });
+
+  it('says so when it cannot take back what it added', () => {
+    const { out, fail } = tidied({ 'occ user:delete <tidied>-old@example.test': [1, 'no'] });
+    expect(fail).toBe(true);
+    expect(out).toContain('the section of the tidied account could not take back what it added');
+  });
+});
+
+// -------------------------------------- a data type that is added, and one that stops --
+
+const STOP = '01280000-e29b-41d4-a716-446655440013';
+const STOP_LEFT = 'openmig-gate-stopped-20261231-010000-7-old@example.test';
+const THEIRS = '<stopped>-old@example.test';
+const OURS = '<stopped>-new@example.test';
+const LIST = 'klussen%20%26%20%C3%A9%C3%A9n';
+const stopped = (over: Api = {}) =>
+  run(['GC_NC_URL="http://nextcloud/remote.php/dav"', 'FU_NEXTCLOUD="stack-nextcloud"', ...HELPERS.map(defined), STOPPED].join('\n'), stops(over));
+
+/** What the ledger says is copied, and the page of the migration, each time it is looked at. */
+const itsCopies = (...items: readonly string[]): Answer => [0, items.map((item) => `/calendars/there/${item}.ics`).join(' ')];
+const itsPage = (task?: string): Answer => [
+  200,
+  {
+    status: 'active',
+    domainStatus: [
+      { domain: 'calendar', state: 'completed' },
+      ...(task === undefined ? [] : [{ domain: 'task', state: task, ...(task === 'stopped' ? { stoppedByOwner: true } : {}) }]),
+    ],
+  },
+];
+const counted = (passed: boolean, calendar: number, tasks: number): Answer => [
+  200,
+  { state: 'done', report: { [STOP]: { canProceedToCutover: passed, calendar: { sourceCount: calendar }, tasks: { sourceCount: tasks } } } },
+];
+
+function stops(over: Api = {}): Api {
+  const door = `/api/migrations/${STOP}`;
+  return {
+    'q gc-running': [[0, ''], [0, STOP]],
+    'q gc-inprogress': [0, '0'],
+    'q gc-queued': [0, '0'],
+    'q gc-mappings': [[0, ''], [0, STOP]],
+    'q gc-connections': [[0, ''], [0, TIDY_ACCOUNT]],
+    'q sr-state': [[0, 'in_progress'], [0, 'completed']],
+    'q sr-copies': [itsCopies('event-1'), itsCopies('task-1', 'event-1'), itsCopies('event-2', 'task-1', 'event-1'), itsCopies('event-2', 'task-2', 'task-1', 'event-1')],
+    'q fu-over': [0, 'over'],
+    'occ user:add --password-from-env <stopped>-old@example.test': [0, 'made'],
+    'occ user:add --password-from-env <stopped>-new@example.test': [0, 'made'],
+    'occ user:list --output=json': [[0, { admin: 'admin' }], [0, { admin: 'admin', [STOP_LEFT]: 'old' }]],
+    'occ user:delete <stopped>-old@example.test': [0, 'gone'],
+    ...Object.fromEntries([THEIRS, OURS].map((account) => [`PROPFIND principals/users/${account}/`, [207, 'its calendar'] as Answer])),
+    // Nextcloud's own example event, in each new account.
+    ...Object.fromEntries(
+      [THEIRS, OURS].flatMap((account) => [
+        [`PROPFIND calendars/${account}/personal/`, [207, `<d:href>/remote.php/dav/calendars/${account}/personal/</d:href><d:href>/remote.php/dav/calendars/openmig-gate-stopped-1-2-3${account.slice(9)}/personal/example.ics</d:href>`] as Answer],
+        [`DELETE calendars/${account}/personal/example.ics`, [204, ''] as Answer],
+      ]),
+    ),
+    [`MKCALENDAR calendars/${THEIRS}/${LIST}/`]: [201, ''],
+    ...Object.fromEntries([1, 2].flatMap((n) => [[`PUT calendars/${THEIRS}/personal/event-${n}.ics`, [201, ''] as Answer], [`PUT calendars/${THEIRS}/${LIST}/task-${n}.ics`, [201, ''] as Answer]])),
+    ...Object.fromEntries(['event-1', 'event-2', 'task-1', 'task-2'].map((item) => [`GET /remote.php/dav/calendars/there/${item}.ics`, [200, `holds ${item}`] as Answer])),
+    'POST /api/migrations': [201, { id: STOP, status: 'paused' }],
+    [`POST ${door}/start`]: [200, { status: 'active' }],
+    [`POST ${door}/sync`]: PASSES.slice(0, 3).map((runId) => [202, { runId }] as Answer),
+    [`GET ${door}`]: [itsPage('completed'), itsPage('stopped'), itsPage('completed')],
+    [`POST ${door}/domains`]: [200, { id: STOP, added: 'task', domains: ['calendar', 'task'] }],
+    [`POST ${door}/domains/task/stop`]: [200, { id: STOP, domain: 'task', stopped: true, changed: true }],
+    [`POST ${door}/domains/calendar/stop`]: [409, { error: 'stop_refused', message: 'the last one', refused: 'last_one_copying' }],
+    [`POST ${door}/domains/task/resume`]: [200, { id: STOP, domain: 'task', stopped: false, changed: true }],
+    [`POST ${door}/verify/start`]: [202, { state: 'running' }],
+    [`GET ${door}/verify/report`]: [[200, { state: 'running' }], counted(true, 2, 2)],
+    [`PUT ${door}`]: [200, {}],
+    [`DELETE ${door}`]: [200, {}],
+    [`DELETE /api/connections/${TIDY_ACCOUNT}`]: [200, {}],
+    ...over,
+  };
+}
+
+describe('the gate adds a data type, stops one, and lets it go on (0125 T6, 0128 T4)', () => {
+  const door = `/api/migrations/${STOP}`;
+
+  it('passes against a stack that answers as it is built', () => {
+    expect(STOPPED.length).toBeGreaterThan(9000);
+    const { out, fail } = stopped();
+    expect(fail, out).toBe(false);
+    for (const said of [
+      'a migration of the calendar alone copied the event, and left the task where it is',
+      'the tasks were added, and the next pass copied the task beside the event',
+      'the tasks stopped: the next pass copied the new event and not the new task, and the calendar, the last one that copies, could not be stopped',
+      'the tasks went on, and the next pass copied what came in meanwhile',
+      'the check finds both events and both tasks',
+      'both accounts with all that was in them, and the migration, are taken back',
+    ]) {
+      expect(out).toContain(said);
+    }
+  });
+
+  it('starts with the calendar alone, and puts the second two in while the tasks stand still', () => {
+    const { calls, stdin } = stopped();
+    const migration = stdin.split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l) as Record<string, never>)[0];
+    expect(migration).toMatchObject({ sourceType: 'caldav', targetType: 'nextcloud', syncConfig: { domains: ['calendar'] } });
+    const passes = calls.flatMap((c, i) => (c === `POST ${door}/sync` ? [i] : []));
+    expect(passes).toHaveLength(3);
+    const inOrder = [
+      calls.indexOf(`DELETE calendars/${THEIRS}/personal/example.ics`),
+      calls.indexOf(`DELETE calendars/${OURS}/personal/example.ics`),
+      calls.indexOf(`PUT calendars/${THEIRS}/${LIST}/task-1.ics`),
+      calls.indexOf(`POST ${door}/start`),
+      calls.indexOf(`POST ${door}/domains`),
+      passes[0]!,
+      calls.indexOf(`POST ${door}/domains/task/stop`),
+      calls.indexOf(`POST ${door}/domains/calendar/stop`),
+      calls.indexOf(`PUT calendars/${THEIRS}/personal/event-2.ics`),
+      calls.indexOf(`PUT calendars/${THEIRS}/${LIST}/task-2.ics`),
+      passes[1]!,
+      calls.indexOf(`POST ${door}/domains/task/resume`),
+      passes[2]!,
+      calls.indexOf(`POST ${door}/verify/start`),
+      calls.indexOf(`DELETE ${door}`),
+    ];
+    expect(inOrder).not.toContain(-1);
+    expect(inOrder).toEqual([...inOrder].sort((a, b) => a - b));
+  });
+
+  it('hands the accounts’ password over on stdin alone', () => {
+    const { argv, stdin, out } = stopped();
+    const [made] = [...stdin.matchAll(/^OC_PASS (.*)$/gm)].map((m) => m[1]!);
+    expect(made).toMatch(/^[A-Za-z0-9]{20,}-Aa1$/);
+    expect(argv).not.toContain(made);
+    expect(out).not.toContain(made);
+  });
+
+  const COPIES = 'q sr-copies';
+  it.each<[string, Api, string]>([
+    ['the example event stays', { [`DELETE calendars/${THEIRS}/personal/example.ics`]: [403, ''] }, "the example event of Nextcloud's own could not be taken out"],
+    ['its calendar cannot be listed', { [`PROPFIND calendars/${OURS}/personal/`]: [404, ''] }, "answered '207 204, 404'"],
+    ['the old account takes no list', { [`MKCALENDAR calendars/${THEIRS}/${LIST}/`]: [403, ''] }, "this run's own old account did not take its event and its task"],
+    ['the migration cannot be made', { 'POST /api/migrations': [400, { error: 'refused' }] }, 'the migration of a calendar alone could not be made'],
+    ['the first pass fails', { 'q sr-state': [0, 'failed'] }, 'the first pass of a calendar alone did not copy the event, or copied more'],
+    ['the calendar alone takes the task along', { [COPIES]: itsCopies('event-1', 'task-1') }, 'the first pass of a calendar alone did not copy the event, or copied more'],
+    ['the ledger says copied and the account has nothing', { 'GET /remote.php/dav/calendars/there/event-1.ics': [404, ''] }, "holds 'event-1.ics(404)'"],
+    ['adding is refused', { [`POST ${door}/domains`]: [409, { error: 'kind_refused' }] }, "answered '409 kind_refused'"],
+    ['what was added is not copied', { [COPIES]: itsCopies('event-1') }, 'a data type added to a running migration was not copied by its next pass'],
+    ['the pass that takes it along fails', { [`GET ${door}`]: itsPage('failed') }, 'a data type added to a running migration was not copied by its next pass'],
+    ['stopping is refused', { [`POST ${door}/domains/task/stop`]: [409, { error: 'stop_refused', refused: 'not_stoppable' }] }, 'stopping one data type did not go'],
+    ['the last one that copies can be stopped', { [`POST ${door}/domains/calendar/stop`]: [200, { id: STOP, domain: 'calendar', stopped: true, changed: true }] }, 'or the last one that copies could be stopped'],
+    ['what stopped is copied', { [COPIES]: [itsCopies('event-1'), itsCopies('event-1', 'task-1'), itsCopies('event-1', 'event-2', 'task-1', 'task-2')] }, 'a data type that its owner stopped was copied'],
+    ['the other one stops along', { [COPIES]: [itsCopies('event-1'), itsCopies('event-1', 'task-1')] }, 'or took the other one along'],
+    ['the page does not say whose stop it was', { [`GET ${door}`]: itsPage('completed') }, "says 'calendar completed, task completed'"],
+    ['going on is refused', { [`POST ${door}/domains/task/resume`]: [409, { error: 'resume_refused', refused: 'not_running' }] }, 'a data type that went on did not copy'],
+    ['what came in meanwhile stays behind', { [COPIES]: [itsCopies('event-1'), itsCopies('event-1', 'task-1'), itsCopies('event-1', 'event-2', 'task-1')] }, 'a data type that went on did not copy'],
+    ['the check misses one', { [`GET ${door}/verify/report`]: counted(false, 2, 2) }, 'the check did not find the events and the tasks'],
+    ['the check counts fewer', { [`GET ${door}/verify/report`]: counted(true, 2, 1) }, 'the check did not find the events and the tasks'],
+  ])('fails when %s, and still takes everything back', (_what, over, said) => {
+    const { out, fail, calls } = stopped(over);
+    expect(fail, out).toBe(true);
+    expect(out).toContain(said);
+    expect(calls).toContain('occ user:delete <stopped>-old@example.test');
+    if (!out.includes('could not be made') && !out.includes('did not take its event') && !out.includes('could not be taken out of')) expect(calls).toContain(`DELETE ${door}`);
+  });
+
+  it('says so when it cannot take back what it added', () => {
+    const { out, fail } = stopped({ 'occ user:delete <stopped>-old@example.test': [1, 'no'] });
+    expect(fail).toBe(true);
+    expect(out).toContain('the section of the data type that stopped could not take back what it added');
   });
 });

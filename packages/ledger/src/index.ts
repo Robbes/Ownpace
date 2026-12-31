@@ -33,6 +33,7 @@ export * from './cutover-store.ts';
 export * from './mapping-status-audit.ts';
 export * from './verification-queries.ts';
 export * from './migration-status-store.ts';
+export { letInWhatWaitedForRoom } from './room-again.ts';
 export * from './path-lifecycle-store.ts';
 export * from './paths-follow-the-mapping.ts';
 export * from './discovery-store.ts';

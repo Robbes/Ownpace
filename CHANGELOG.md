@@ -4,6 +4,60 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **Two of CI's scanners move: Semgrep 1.190.0 and Schemathesis 4.36.5** (0119). Each is pinned by its
+  tag and index digest, read from Docker Hub's registry and its tag API, and each is past its
+  three-day floor. Semgrep reads the same languages. Schemathesis writes the same report, with the same
+  failure codes, and asks one thing more of the running API: a media type that an operation does not
+  produce, where a server error is a finding. Nothing a release ships changes.
+- **The test stack's site goes with its app** (0132 T1g). The nightly gate brought the app on the test
+  stack to `main` every night, and its site moved only when a person rebuilt it, so whoever went to look
+  at a release there before it went to live could find an older site beside it. The gate moves it now,
+  after everything else passed, with `www-ota.sh`, and asks it for its version and for every page. Your
+  own look at the test stack is a step of a release now (`docs/release.md`).
+- **The check does not miss a copy that you had removed yourself** (0179 T11). Somebody deletes a file in the
+  old account and has it deleted in the new one too, or has the old copy of a moved file removed. The check
+  then went on counting that copy among what belongs in the new account, and said that it was missing. Of a
+  few files that was enough to keep somebody from switching over. It counts what belongs there now, and
+  still misses what is really gone. The nightly gate found it, on the first night it had a copy removed and
+  checked afterwards.
+- **A new account that fills up after the first copy is told to its owner** (0110). An account with no
+  room left was said on the migration's page, on *Accounts* and by mail only when 25 items in a row did
+  not fit. After a first copy there are a few new items at a time, so each failed by itself and the pass
+  read as finished. The weekly summary counted items that could not be copied, without the reason. A pass
+  that could write nothing for want of room says so now, however little it had to write, and the mail
+  goes at the third one, once. And when there is room again, what had waited for a decision goes along by
+  itself, where it waited for a press on *Try again*. Where small items still fit and a large one does
+  not, the large one is its own failure, as before. The nightly gate fills an account up to prove it.
+- **A server that is away is called so, and costs nothing that waits a try** (0030). A Nextcloud in
+  maintenance, a mail server that is being moved and a line that is down seldom give a network's words:
+  `fetch failed`, or a 503. When it was the old account's server, the migration's page said that we did
+  not know what went wrong, the passes were slowed down, and a mail went out after three of them. When it
+  was the new account's, each message and file that came in was counted a try by every pass, and after
+  five it waited for somebody to decide, also once the server was back. A pass says now that the server
+  could not be reached, keeps its pace and counts nothing against an item, and the first pass after it
+  copies everything. A server that is still away after a day is told by mail, once, in the words there
+  are for a migration that keeps failing. Nobody was told until now of a mail server that took no
+  connection, however long it was gone.
+- **The report names what was not copied, and says why** (0047). An item that somebody left behind goes
+  off the page of failures. The report then only counted it, while the mail that says a migration is
+  finished tells you that the report names each one. So nothing said which files to fetch from the old
+  account by hand. It names them now, each with its folder, under the reason: too large, the new account
+  was full, the old provider did not hand it over. So do its print and the file. When you press *Migrate
+  without it*, the answer says that the item stays in the report. Of an account that a relative connected
+  themselves it says why and how many, and not which. The page of a finished migration links the report,
+  where it had only the file, in English. The nightly run of the managed service presses *Finish* to prove
+  it, for the first time.
+- **The nightly gate tidies an old account, and its owner answers** (0179 T11). Two letters move there and
+  two are thrown away after they were copied. The owner is asked about all four, has one of each removed
+  and keeps the other, and the worker carries it out. The job that removes a moved file's old copy had never
+  run on the managed service's test stack.
+- **The nightly gate adds a data type to a migration, stops one, and lets it go on** (0179 T11). A migration of
+  somebody's calendar alone gets their tasks as well, and the next copy brings those. Then the tasks stop
+  while the calendar goes on, and the calendar, the last one that still copies, cannot be stopped too. When
+  the tasks go on, what came in meanwhile is copied. Nothing had pressed any of these on a running stack.
+- **Dropbox is no longer called *Experimental*** (0055 T3). It has copied from a real account since
+  November, many times. The tag is gone in the app and on the site. What is not covered is still said there:
+  a Paper document as a file, and team folders of a business Dropbox.
 - **About Ownpace: why it was made, who makes it, who owns what, and how you can help.** A page of the
   site tells it in the maker's own words, and says that you can run Ownpace yourself. It says whose the
   data, the software, the name and the service are, and what you may do with each. And it names the ways
@@ -36,6 +90,11 @@ Alpha. With these two, both promises of terms section 8 are kept.
 A password that is renewed while Ownpace is copying is not called ended any more (0176 T4). The
 copy that still ran with the old one was refused, and that was said as a sign-in that had ended: by
 mail, on *Accounts*, and on a relative's own link. It carries on with the new password now.
+
+Files over WebDAV, and so at a Nextcloud, are read and checked whole now (0058). From an old
+account only the top folder and one level below it were copied, and nothing said so. A migration
+that still runs copies the rest on its next pass. And the check said of a new account that every
+file was missing, where the user name or the folder has an `@`, a space or an accent in it.
 
 The nightly run on the test stack presses two more buttons that a tester meets. It reports a
 problem with a picture as large as the form takes, and reads the mail that arrives (0130). And it
@@ -76,6 +135,9 @@ back is the copy the deploy takes before it.
   admin, the mail reaches them in the inviter's name and signs nobody in, they join, and the owner takes
   them out again. The gate walked the three answers to an invitation already, on rows it wrote itself.
   Nothing had pressed the button that makes one on a running stack.
+- ***Recommend someone* looks as the app's other pages** (0177 T6). Its text and its buttons were larger
+  than on any other page of the menu. The card you give keeps its large letters, and so does the page
+  where somebody types the code.
 
 ### Fixed
 - **A migration on *Automatic* now does look less often once everything is copied** (0157 T7). The
@@ -92,6 +154,22 @@ back is the copy the deploy takes before it.
   still running with the old one was refused on it, and that was said as a sign-in that had ended: by
   mail, on *Accounts*, and on a relative's own link, which asked for the password again. Now that data
   type starts over with the new one, in the same run. A sign-in that really ended is said as it was.
+- **An old account over WebDAV is copied whole** (0058 T9). Where files come from a Nextcloud or
+  another WebDAV server, only those in the top folder and in the folders right below it were copied.
+  What stood deeper was passed over, nothing failed, and the check could not tell. Every folder is
+  read now, however deep, and one that will not open is named with the reason. A migration that still
+  runs copies the rest on its next pass. For one that is finished, a new migration does.
+- **The check finds every file that was copied, whatever a name holds** (0058 T10). At a Nextcloud or
+  another WebDAV server, with an `@`, a space or an accent in the user name or in the folder the copies
+  go to, all files were copied and the check said that not one had arrived, so nobody could switch over.
+  The app names such a folder itself where two accounts go to one place: `anna@gmail.com`.
+- **A file deleted in one folder of a Nextcloud is seen as deleted** (0058 T10). Where the address of
+  the old account leads to a folder, a file thrown away there was never found in the bin. *Deleted in
+  the old account* then only guessed that it was gone, and offered no way to delete it in the new
+  account too.
+- **Other WebDAV servers than Nextcloud** (0058 T11). A server such as Apache writes its answer in
+  another form. Its files read as having no size and as changed on every pass, and from a server that
+  uses no prefix at all, an account read as empty. Both forms are read now.
 
 ## [0.2.0-alpha.56] - 2026-12-30
 

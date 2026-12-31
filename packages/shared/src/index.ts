@@ -13,6 +13,8 @@ export * from './fingerprint-scheme.ts';
 export * from './hash.ts';
 // A run of characters at either end of a text, read in one pass.
 export * from './runs-at-the-ends.ts';
+// Where a DAV server's path stands under an address of ours, by its names.
+export * from './under-an-address.ts';
 // The JMAP parent-chain -> WebDAV path reconstruction (0031 T3). Beside hash.ts
 // deliberately: it exists only to produce something fileNaturalKeyHash can key.
 export * from './jmap-file-path.ts';
@@ -172,6 +174,7 @@ export * from './dav-refusal.ts';
 export * from './xml-elements.ts';
 // A remote's refusal in parts, so the managed Test button answers without its bytes (0136 T3).
 export * from './remote-refusal.ts';
+export * from './a-server-that-was-away.ts';
 // What the operator's log calls a folder, and an error's words without its name (0055 T3 (e)).
 export * from './names-in-the-log.ts';
 export * from './provider-answer.ts';

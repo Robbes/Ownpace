@@ -104,6 +104,7 @@ import {
   googleGrantCarries,
   readGoogleGrant,
   type GoogleGrantDomain,
+  topOf,
 } from './account-qualification.ts';
 
 /**
@@ -398,6 +399,8 @@ async function probeBounded(
   build: () => BoundedListable,
   unit: ProbeUnit,
   kind?: string,
+  /** As `probeListable`'s: the host is one the tester typed. */
+  typedHost = false,
 ): Promise<ProbeResult> {
   try {
     const { folders, truncated } = await build().listTopLevelFolders();
@@ -412,7 +415,7 @@ async function probeBounded(
       },
     };
   } catch (err) {
-    return providerRefused(err, kind);
+    return providerRefused(err, kind, typedHost);
   }
 }
 
@@ -769,7 +772,15 @@ async function probeSourceNow(
     case 'carddav':
       return probeListable(() => buildContactSourceFromConnection({ config, creds, kind }, undefined), 'addressBook', kind, true);
     case 'webdav':
-      return probeListable(() => buildFileSourceFromConnection({ config, creds, kind }, undefined), 'folder', kind, true);
+      // The top of the account, as Dropbox's: since 2026-12-30 `listFolders`
+      // walks the whole tree a request per folder, and a person is waiting here.
+      return probeBounded(() => {
+        const source = buildFileSourceFromConnection({ config, creds, kind }, undefined);
+        if (!(source instanceof WebdavFileSource)) {
+          throw new Error('the file-source builder did not answer a WebDAV source for the webdav kind');
+        }
+        return source;
+      }, 'folder', kind, true);
     case 'imap':
     case 'o365':
       // The managed mail builder handles both: a password, a static token, or
@@ -885,7 +896,7 @@ async function probeTargetNow(
         ? new CalDAVSource({ url: endpoint.url, username: endpoint.username, password: endpoint.password })
         : targetType === 'carddav'
           ? new CarddavSource({ url: endpoint.url, username: endpoint.username, password: endpoint.password })
-          : new WebdavFileSource({ url: endpoint.url, username: endpoint.username, password: endpoint.password });
+          : topOf(new WebdavFileSource({ url: endpoint.url, username: endpoint.username, password: endpoint.password }));
     const folders = await listable.listFolders();
     // What this target will DO with calendar writes (0105 T0, the 0103 T3
     // remainder): measured here, at the moment a person is looking at the

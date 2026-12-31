@@ -4,6 +4,23 @@
 
 ## Status — 2026-12-30 (update this block at the end of every session)
 
+**2026-12-30, T1g: the test stack's site goes with its app.** The gate brought the app there to `main`
+every night, and nothing did so for the site beside it. A person rebuilt it, out of the operator's
+checkout. The owner went to look at alpha.57 there before it goes to live, and found the site on an
+older release: *"Also, www.ota.ownpace.eu still has an old alpha"*.
+- **The gate moves it now**, as its last step, so only after a green smoke and restore drill:
+  `deploy/compose/www-ota.sh`. The owner can run it by hand too.
+- **It stands outside every checkout**, in the stack's own persisted directory. The gate's checkout is
+  cleaned by the next job on that runner, and the operator's is a person's.
+- **It cannot take the site off its public name unnoticed.** With `WWW_BIND` empty while the running
+  site answers on more than loopback, it refuses and leaves the site as it is. It refuses live's
+  `.env` too.
+- **It asks the site itself afterwards**: the version and the commit on the home page, and every page
+  that the build wrote.
+- **The owner's own look at the test stack is a step of a release now** (`docs/release.md` §1). The
+  owner asked: *"Didn't I first have to test on OTA?"* `docs/ending-the-alpha.md` said so, and the
+  release's own list did not.
+
 **2026-12-30, records: live runs alpha.55 (T6), one-way from alpha.50.** Read from what the owner
 pasted and said; times are UTC.
 - **alpha.55 took on 2026-12-30 at 10:52**, an hour after its release was published (Release run
@@ -5890,7 +5907,8 @@ the other stack's containers.
 ### T1g — live is deployed by hand from a tag; CI never touches it
 
 - **The OTA stack keeps following `main`.** The nightly gate runs on it every night, with the
-  demo, as §1 describes. That is what proves a commit before live gets it.
+  demo, as §1 describes. That is what proves a commit before live gets it. Since 2026-12-30 its site
+  goes with it (`www-ota.sh`).
 - **Live moves only by hand, from a tag.** T6 is the procedure, and 0146 decides how tags are
   cut. Nothing scheduled deploys live.
 - **The marker is defined once (2026-09-27).** `deploy/compose/stack-kind.sh` holds

@@ -13,7 +13,8 @@
  * mail with.
  *
  *  1. The mail is not copied and not lost: its row is `failed` with
- *     `target_full`, and the mailbox holds what it held.
+ *     `target_full`, the mailbox holds what it held, and the pass, which could
+ *     write nothing, ends as that (2026-12-30).
  *  2. Its owner makes room, and the next pass copies it by itself.
  *
  * The account is the harness's `small@dev.local`, which no other suite uses
@@ -166,7 +167,7 @@ if (!IMAP_HOST || !JMAP_URL) {
       );
       expect(asked, 'the mailbox has room, so there is nothing to read here').toBe('OVERQUOTA');
 
-      expect(await pass()).toMatchObject({ scanned: 1, created: 0, adopted: 0 });
+      await expect(pass()).rejects.toThrow(/^email: the new account has no room left\. .*\(1 item to go in\)/);
       expect(await ledger.listFailures(tenantId, mappingId, 'email')).toMatchObject([
         { category: 'target_full', lastError: expect.stringMatching(/quota/i) },
       ]);
