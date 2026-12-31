@@ -207,7 +207,9 @@ describe('a pass that stopped before it finished', () => {
   it('closes a name a document outgrew only on a pass that finished every folder', async () => {
     // A failure under the name the old export policy gave (0042 T8 (b)). The
     // stopped pass never reached the second folder, so it cannot say that
-    // name is no longer given anywhere.
+    // name is no longer given anywhere. The row is one from before a failure
+    // kept its file's own handle: by that, a listing of the file's own folder
+    // is enough (`a-failure-whose-file-is-gone.unit.test.ts`).
     const w = world({ f1: [{ key: 'f1/Plan.odp', body: 'P', ref: 'deck-1' }], f2: TWO_FOLDERS().f2! });
     await w.ledger.recordIfAbsent({
       tenantId: TENANT,
@@ -219,7 +221,6 @@ describe('a pass that stopped before it finished', () => {
       createdAt: '2026-09-23T00:00:00Z',
       status: 'failed',
       collection: 'f1',
-      sourceRef: 'deck-1',
     });
     const formerNames = (item: Item) => (item.key === 'f1/Plan.odp' ? ['f1/Plan.pptx'] : []);
 
