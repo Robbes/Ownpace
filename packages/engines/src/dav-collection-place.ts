@@ -86,6 +86,18 @@ export function readAddress(body: string, kind: 'calendar' | 'addressbook', take
 
 const isUsable = (there: AtAddress): there is Exclude<AtAddress, string> => typeof there !== 'string';
 
+/**
+ * What a refusal of that question says of the address. Of one that this migration has filled
+ * (`mustKnow`) alone 404 and 410 say that it is gone. A server that will not be asked this way of its
+ * own calendar still has it, and one in trouble, or that refuses the sign-in, says nothing: that is
+ * its answer, and nothing is made elsewhere meanwhile.
+ */
+export function unanswered(status: number, mustKnow: boolean, refused: () => Error): AtAddress {
+  if (!mustKnow || status === 404 || status === 410) return 'nothing';
+  if (status === 401 || (status >= 500 && status !== 501)) throw refused();
+  return {};
+}
+
 export async function placeFor(
   folder: NamedFolder,
   place: CollectionPlace | undefined,

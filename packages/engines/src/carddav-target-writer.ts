@@ -35,7 +35,7 @@ import {
 } from '@openmig/shared';
 import { payloadDefectNote, repairPayload } from './dav-payload-defects.ts';
 import { collectionSlug } from './dav-collection-path.ts';
-import { goesByItsName, isTaken, placeFor, readAddress, slugOfItsOwn, type AtAddress } from './dav-collection-place.ts';
+import { goesByItsName, isTaken, placeFor, readAddress, slugOfItsOwn, unanswered, type AtAddress } from './dav-collection-place.ts';
 import { davObjectName } from './dav-object-name.ts';
 import { refusalSaysUidAlreadyPresent } from './dav-uid-conflict.ts';
 import {
@@ -780,8 +780,11 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
         },
       });
       if (response.status === 207 || response.status === 200) return readAddress(response.body, 'addressbook');
-      if (!mustKnow || response.status === 404 || response.status === 410) return 'nothing';
-      throw new Error(`PROPFIND on ${path} failed with status ${response.status}: ${davRefusalBody(response.body)}`);
+      return unanswered(
+        response.status,
+        mustKnow,
+        () => new Error(`PROPFIND on ${path} failed with status ${response.status}: ${davRefusalBody(response.body)}`),
+      );
     } catch (err) {
       if (mustKnow) throw err;
       // A failed PROPFIND is "I could not check", and this returns it as

@@ -31,7 +31,7 @@ import { tenantFetch } from '@openmig/shared/reachable-host';
 import { payloadDefectNote } from './dav-payload-defects.ts';
 import type { CalendarComponent } from '@openmig/shared';
 import { collectionSlug } from './dav-collection-path.ts';
-import { goesByItsName, isTaken, placeFor, readAddress, slugOfItsOwn, type AtAddress } from './dav-collection-place.ts';
+import { goesByItsName, isTaken, placeFor, readAddress, slugOfItsOwn, unanswered, type AtAddress } from './dav-collection-place.ts';
 import { davObjectName } from './dav-object-name.ts';
 import { refusalSaysUidAlreadyPresent } from './dav-uid-conflict.ts';
 import {
@@ -1214,8 +1214,11 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
         },
       });
       if (response.status !== 207 && response.status !== 200) {
-        if (!mustKnow || response.status === 404 || response.status === 410) return 'nothing';
-        throw new Error(`PROPFIND on ${path} failed with status ${response.status}: ${davRefusalBody(response.body)}`);
+        return unanswered(
+          response.status,
+          mustKnow,
+          () => new Error(`PROPFIND on ${path} failed with status ${response.status}: ${davRefusalBody(response.body)}`),
+        );
       }
       const kind = this.domain === 'task' ? 'VTODO' : 'VEVENT';
       return readAddress(response.body, 'calendar', (xml) => collectionCarries(componentsDeclaredIn(xml), kind));

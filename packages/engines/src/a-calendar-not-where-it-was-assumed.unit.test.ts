@@ -230,6 +230,20 @@ describe('a server that keeps its calendars elsewhere (Cirrux)', () => {
     expect(asked('MKCALENDAR', calls)).toEqual([`${ASSUMED_HOME}family/`]);
   });
 
+  it('goes on in the calendar that has its copies, also where it will not be asked about it (0092 T21)', async () => {
+    const homes = [FAMILY_NEW];
+    for (const status of [400, 403, 405, 501]) {
+      const { writer, calls } = server(cirrux({ [`PROPFIND ${BASE}${FAMILY_NEW}`]: { status } }));
+      expect(await writer.ensureCalendar({ ...FAMILY, name: 'Renamed since' }, { homes }), String(status)).toBe(FAMILY_NEW);
+      expect(asked('MKCALENDAR', calls)).toEqual([]);
+    }
+    for (const status of [401, 500, 503]) {
+      const { writer, calls } = server(cirrux({ [`PROPFIND ${BASE}${FAMILY_NEW}`]: { status } }));
+      await expect(writer.ensureCalendar(FAMILY, { homes }), String(status)).rejects.toThrow(`failed with status ${status}`);
+      expect(asked('MKCALENDAR', calls)).toEqual([]);
+    }
+  });
+
   it('gives a second calendar of one name an address of its own (0092 T21)', async () => {
     const second = { ...FAMILY, path: '/calendars/owner/family-2/' };
     const own = newAt(slugOfItsOwn('family', second.path));
