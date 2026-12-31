@@ -20,7 +20,8 @@
  *   - `ignored_auth`, an operation the description secures that answers
  *     without a valid sign-in (0178 §3, class 9, the running half);
  *   - `not_a_server_error`, a 500 on input the description allows or refuses,
- *     an unmasked crash (AGENTS.md rule 9).
+ *     an unmasked crash (AGENTS.md rule 9). It takes any status from 500 up.
+ *     One operation has one that is right on this stack (`OUT_OF_REACH`).
  * And two conformance checks, which never block (0178 §7): an answer whose
  * status (`status_code_conformance`) or body (`response_schema_conformance`)
  * the description does not allow. A mismatch there is a fault of the
@@ -414,8 +415,39 @@ export const INSTALL_THE_QUEUES =
   "const worker = new PgBossJobRunner({ connectionString: process.env.JOBS_DATABASE_URL, schema: 'pgboss' }); " +
   'await worker.start(JOB_CATALOG); await worker.stop({ graceful: false }); })';
 
-/** What Schemathesis's config file says: the token from the environment, never on a command line. */
-export const CONFIG = 'headers = { Authorization = "Bearer ${DAST_TOKEN}" }\n';
+/**
+ * AN ANSWER THAT IS RIGHT ON A STACK WITH NO WAY OUT (0178, 2026-12-31).
+ *
+ * The VAT check asks VIES, the European Commission's service, and says 503
+ * when that could not be asked. On this stack it never can be (WHERE IT RUNS,
+ * above). A scan comes there once it has saved a business with a VAT number,
+ * which Schemathesis does now and then, since it learns from the API's own
+ * refusals what a right body looks like. The job is then red for a pull
+ * request that touched no route. So that one status of that one operation is
+ * no fault, and a 500 there still is.
+ *
+ * ONE ROW, AND NOT EVERY 5xx THE DESCRIPTION PROMISES. It promises a 502 where
+ * a job could not be queued too, and this stack has a queue: there it would be
+ * ours. A row needs somebody else's server behind it, and its status in the
+ * description, which the guard asks.
+ */
+export const OUT_OF_REACH = [{ operation: 'POST /api/billing/party/check-vat', status: '503' }];
+
+/** What `not_a_server_error` takes for no fault by itself (4.36.5, `config/_checks.py`, read on 2026-12-31). */
+export const NO_FAULT = ['2xx', '3xx', '4xx'];
+
+/**
+ * What Schemathesis's config file says: the token from the environment, never
+ * on a command line, and the answers of `OUT_OF_REACH`, each for its operation
+ * alone.
+ */
+export const CONFIG = [
+  'headers = { Authorization = "Bearer ${DAST_TOKEN}" }\n',
+  ...OUT_OF_REACH.map(
+    ({ operation, status }) =>
+      `[[operations]]\ninclude-name = "${operation}"\nchecks.not_a_server_error.expected-statuses = ${JSON.stringify([...NO_FAULT, status])}\n`,
+  ),
+].join('\n');
 
 /**
  * The `docker run` of Schemathesis against one description, inside the

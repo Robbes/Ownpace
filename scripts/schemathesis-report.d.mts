@@ -36,6 +36,8 @@ export declare const CONTAINERS: { readonly db: string; readonly api: string; re
 export declare const MEMBERS: ReadonlyArray<{ readonly sub: string; readonly email: string }>;
 export declare const PULL_DELAYS: ReadonlyArray<number>;
 export declare const READY_POLLS: number;
+export declare const OUT_OF_REACH: ReadonlyArray<{ readonly operation: string; readonly status: string }>;
+export declare const NO_FAULT: ReadonlyArray<string>;
 export declare const CONFIG: string;
 export declare const JOBS_ROLE_SQL: string;
 export declare const INSTALL_THE_QUEUES: string;
