@@ -7,8 +7,8 @@
 **2026-12-31: *About Ownpace* stands in the menu (T2), right before *Sign in*.** The page of the day before
 could be reached from the foot of every page and from one line on the home page. The owner looked for it on the
 test site and did not see it. Asked whether it belonged in the menu: *"Yes, but before 'aanmelden'"*. The row
-needs 812 pixels with it, so it folds into the phone's menu below 832 instead of 768. Held by
-`site/site.unit.test.ts`.
+needs 812 to 844 pixels with it, by how a browser draws the letters, so it folds into the phone's menu
+below 896 instead of 768. Held by `site/site.unit.test.ts` and `test/ui/site.ui.test.ts`.
 
 **2026-12-06: the site has a `sitemap.xml` and JSON-LD** (the owner: *"Add `sitemap.xml` and
 structured data in alpha.31, right after the pricing change? Yes."*; ADR-0029, amended). On the

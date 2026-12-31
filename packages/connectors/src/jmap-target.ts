@@ -1109,7 +1109,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     // message by its Message-ID and not by where it is, so this mailbox is asked, and
     // the snapshot keeps the first copy's id.
     //
-    // AND A SECOND LETTER UNDER ONE ID (0092 T16) is asked for in the same way: the copies
+    // AND A SECOND LETTER UNDER ONE ID (0092 T17) is asked for in the same way: the copies
     // that are of the others there are not it (`besides`).
     const besides = new Set(options?.besides);
     const ownCopyHere = options?.ownCopyHere === true || besides.size > 0;
@@ -1192,7 +1192,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
           error.existingId ??
           (messageId ? await this.findByNaturalKey(mailboxId, messageId) : undefined);
         // The other letter's, by a server that keeps one of each: the caller, who knows both, says
-        // whether they are the same (0092 T16).
+        // whether they are the same (0092 T17).
         if (existingId && besides.has(existingId)) return { targetId: existingId, created: false, adopted: true };
         if (existingId && ownCopyHere) {
           // This server keeps a message once (RFC 8621 §4.8 lets it), and shows it in

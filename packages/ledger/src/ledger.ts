@@ -1804,13 +1804,14 @@ export class PgLedger implements Ledger {
   }
 
   /** The moves a pass asks about again (`Ledger.openMoves`), in the order of their keys. */
-  async openMoves(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain) {
+  async openMoves(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, withDecided = false) {
     const rows = await this.db
       .select({
         naturalKeyHash: schemaPg.item.naturalKeyHash,
         placeOf: schemaPg.item.placeOf,
         from: schemaPg.item.collection,
         to: schemaPg.item.movedToCollection,
+        decidedAt: schemaPg.item.moveAcknowledgedAt,
       })
       .from(schemaPg.item)
       .where(
@@ -1820,16 +1821,17 @@ export class PgLedger implements Ledger {
           eq(schemaPg.item.domain, domain),
           isNotNull(schemaPg.item.movedToCollection),
           isNull(schemaPg.item.movedToNaturalKeyHash),
-          isNull(schemaPg.item.moveAcknowledgedAt),
+          ...(withDecided ? [] : [isNull(schemaPg.item.moveAcknowledgedAt)]),
           ne(schemaPg.item.status, 'tombstoned'),
         ),
       )
       .orderBy(asc(schemaPg.item.naturalKeyHash));
-    return rows.map(({ naturalKeyHash, placeOf, from, to }) => ({
+    return rows.map(({ naturalKeyHash, placeOf, from, to, decidedAt }) => ({
       naturalKeyHash,
       itemKeyHash: placeOf ?? naturalKeyHash,
       from,
       to: to ?? '',
+      ...(decidedAt !== null ? { decided: true as const } : {}),
     }));
   }
 

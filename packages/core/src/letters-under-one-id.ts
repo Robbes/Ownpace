@@ -1,6 +1,6 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 /**
- * TWO LETTERS UNDER ONE MESSAGE-ID (0092 T16, 2026-12-31).
+ * TWO LETTERS UNDER ONE MESSAGE-ID (0092 T17, 2026-12-31).
  *
  * A Message-ID is meant to be one letter's own, and mostly it is. But a scanner can give every scan
  * the same one, and a letter that came directly and through a list is there twice. The ledger has one

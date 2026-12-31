@@ -249,7 +249,7 @@ export interface SourceConnector {
     alsoHere?: ReadonlyArray<string>;
     /**
      * The messages of this folder whose Message-ID another one in it has too, all of them, whichever
-     * pass listed them first (0092 T16). Two letters can share one, and each of them has a copy.
+     * pass listed them first (0092 T17). Two letters can share one, and each of them has a copy.
      * From a listing that saw the whole folder.
      */
     sameIdHere?: ReadonlyArray<MailItem>;
@@ -882,7 +882,7 @@ export interface UpsertOptions {
   readonly ownCopyHere?: boolean;
   /**
    * Copies in this collection, by their own ids, that are of other items under the same key
-   * (0092 T16): none of them says that this item is there already.
+   * (0092 T17): none of them says that this item is there already.
    */
   readonly besides?: ReadonlyArray<string>;
   /**
@@ -944,7 +944,7 @@ export interface TargetWriter {
    * writer that otherwise asks the whole account.
    *
    * `besides`: the copies in this mailbox that are of other letters with the same
-   * Message-ID (0092 T16), by their target ids. None of them is this one's.
+   * Message-ID (0092 T17), by their target ids. None of them is this one's.
    */
   upsertEmail(
     mailboxId: string,
@@ -2267,8 +2267,16 @@ export interface Ledger {
     tenantId: TenantId,
     mappingId: MappingId,
     domain: DiscoveryDomain,
+    /** Also those that their owner answered, each said to be one (`decided`). */
+    withDecided?: boolean,
   ): Promise<
-    ReadonlyArray<{ readonly naturalKeyHash: string; readonly itemKeyHash: string; readonly from: string; readonly to: string }>
+    ReadonlyArray<{
+      readonly naturalKeyHash: string;
+      readonly itemKeyHash: string;
+      readonly from: string;
+      readonly to: string;
+      readonly decided?: true;
+    }>
   >;
   /** Recorded moves for a mapping — open ones first, then acknowledged. */
   listMoves(

@@ -560,7 +560,7 @@ describe('upsertEmail', () => {
     expect(boxes.get('INBOX')).toHaveLength(1);
   });
 
-  /** TWO LETTERS WITH ONE MESSAGE-ID (0092 T16): the first one's copy says nothing of the second. */
+  /** TWO LETTERS WITH ONE MESSAGE-ID (0092 T17): the first one's copy says nothing of the second. */
   it('writes a second letter beside the first, and finds each of them again', async () => {
     const t = await target();
     const first = await t.upsertEmail('INBOX', rawMessage('<scan@printer>'), []);

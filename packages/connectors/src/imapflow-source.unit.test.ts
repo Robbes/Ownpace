@@ -576,7 +576,7 @@ describe('the known messages’ keywords (workplan 0171 §5.3)', () => {
   });
 
   /**
-   * TWO LETTERS WITH ONE MESSAGE-ID (0092 T16, 2026-12-31): both named on every listing, whichever
+   * TWO LETTERS WITH ONE MESSAGE-ID (0092 T17, 2026-12-31): both named on every listing, whichever
    * pass listed them first, so that the second is not taken for the first.
    */
   it('names the messages that share a Message-ID, listed before or new, but one flagged as deleted', async () => {

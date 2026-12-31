@@ -1,6 +1,6 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 /**
- * TWO LETTERS UNDER ONE MESSAGE-ID, IN ONE FOLDER (0092 T16, 2026-12-31).
+ * TWO LETTERS UNDER ONE MESSAGE-ID, IN ONE FOLDER (0092 T17, 2026-12-31).
  *
  * A scanner that gives every scan the same Message-ID, or a letter that came directly and through
  * a list. Of three such scans the first arrived. The others were counted as something the new

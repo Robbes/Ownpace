@@ -129,7 +129,7 @@ describe('a mail in two folders, over JMAP', () => {
     expect(await target.upsertEmail('sent', toMyself, [], OWN)).toEqual({ targetId: 'E1', created: false, adopted: true });
   });
 
-  /** TWO LETTERS WITH ONE MESSAGE-ID, in one folder (0092 T16). */
+  /** TWO LETTERS WITH ONE MESSAGE-ID, in one folder (0092 T17). */
   it('has a second letter beside the first, and finds each of them again', async () => {
     const server = account();
     const target = writer();

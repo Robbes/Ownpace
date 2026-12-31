@@ -259,7 +259,7 @@ describe('what it cannot tell, it leaves (the review of 2026-12-05)', () => {
     expect((await rowOf(ledger, 'a'))?.sourceVersion).toBeUndefined();
   });
 
-  // Until 0092 T16 there was one copy for both, and neither was compared: whose flags were they?
+  // Until 0092 T17 there was one copy for both, and neither was compared: whose flags were they?
   it('keeps each of two messages that one folder lists under one Message-ID as its own is', async () => {
     const source = seeded({ id: 'a' });
     source.add({

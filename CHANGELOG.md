@@ -24,6 +24,22 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   one operation is no finding any more. A 500 there still is. Nothing a release ships changes.
 - **About Ownpace stands in the menu of the site** (0152 T2), right before *Sign in*. It could only be found at the
   very bottom of a page.
+- **An email in two folders arrives in both** (0092 T13). One you send to yourself is in the Inbox and in Sent. It
+  arrived in the first of the two, was listed under *Moved in the old account* although nobody had moved it, and the
+  number copied never reached the number found. It arrives in both now, from Outlook and from every mail server. From
+  Gmail an email with more than one label still arrives once, in one of those folders. A migration that already runs
+  gets its second copies by itself. They take room in the new account, as they do in the old one.
+- **An event in two calendars arrives in both** (0092 T14). One you set in the team's calendar and invite yourself
+  to is in your own calendar too. It arrived in the first of the two only. A migration that already runs gets its
+  second copies by itself.
+- **An event that moved to another calendar is still followed** (0092 T15). Its copy stays where it was copied to,
+  and *Moved in the old account* asks you about it, as before. But when you changed the time after the move, the
+  new account kept the old time. It gets the new one now. And when you called it off, nothing said so. It is listed
+  under *Deleted in the old account* now.
+- **An email arrives as you sent it, not as you were writing it** (0092 T16). An email keeps its Message-ID from the
+  first word on. When Ownpace came by while you were writing, it copied the draft. What you sent was then told as
+  moved from *Drafts* to *Sent*, and was not copied. So the new account had half an email in *Drafts*, and nothing in
+  *Sent*. What you send is copied now. In a migration that already runs, the ones that were missed come by themselves.
 
 ## [0.2.0-alpha.57] - 2026-12-31
 

@@ -464,7 +464,7 @@ export class ImapFlowSource implements SourceConnector, HeaderLineReader {
       const keywordChanges: MailItem[] = [];
       const alsoHere: string[] = [];
       const idsHere = new Set<string>();
-      /** The Message-IDs that more than one message of this folder has (0092 T16). */
+      /** The Message-IDs that more than one message of this folder has (0092 T17). */
       const idsOfSeveral = new Set<string>();
       let maxUidNext = uidNext;
       let unkeyable = 0;
