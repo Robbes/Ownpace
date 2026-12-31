@@ -30,6 +30,7 @@ import { tenantFetch } from '@openmig/shared/reachable-host';
 import { payloadDefectNote } from './dav-payload-defects.ts';
 import type { CalendarComponent } from '@openmig/shared';
 import { collectionSlug } from './dav-collection-path.ts';
+import { davObjectName } from './dav-object-name.ts';
 import { refusalSaysUidAlreadyPresent } from './dav-uid-conflict.ts';
 import {
   findHrefByUid,
@@ -1310,9 +1311,7 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
     alreadyHeld?: boolean;
     keptForGuests?: boolean;
   }> {
-    // Generate event filename from UID
-    const filename = `${uid}.ics`;
-    const eventPath = `${calendarId}${filename}`;
+    const eventPath = `${calendarId}${davObjectName(uid, 'ics')}`;
 
     // A COPY THAT STILL LISTS GUESTS IS NOT REWRITTEN, at a target that mails
     // its guests itself (workplan 0160, 2026-11-19).

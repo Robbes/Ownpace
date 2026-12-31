@@ -54,6 +54,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   says the standard, and need not. Stalwart does not, and Ownpace did not ask for it. So the mail was copied,
   and its folders were not to be seen there. A folder that was made before this has to be subscribed to by
   hand, in the mail program's own menu.
+- **An event, a task or a contact whose UID holds a slash is copied** (0058 T13). A copy is called by its UID in
+  the new account, and some programs give an item a whole web address for one. As a name that is a path through
+  folders that are not there, so a Nextcloud refused it on every pass, and its owner could do nothing about it.
+  Such an item gets a name of its own now.
 - **Events, tasks and people as they are in real accounts** (0058 T13). The tests copied an event with a
   title and an hour, and a contact with a name. Thirteen events, three tasks and eight people now go between
   two accounts at a real Nextcloud, and every line of them is compared. Among them are a weekly meeting of
