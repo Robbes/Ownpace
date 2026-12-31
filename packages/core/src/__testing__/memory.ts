@@ -438,15 +438,23 @@ export class MemoryLedger implements Ledger {
     sourceRef: string,
   ): Promise<LedgerRecord | undefined> {
     if (sourceRef === '') return Promise.resolve(undefined);
-    let moved: LedgerRecord | undefined;
+    // In the order of the real one: by its own handle, not over, not moved from there, with a copy.
+    const last = (r: LedgerRecord): ReadonlyArray<boolean> => [
+      r.sourceRef !== sourceRef,
+      r.status === 'superseded',
+      r.movedToCollection !== undefined,
+      (r.targetId ?? '') === '',
+    ];
+    let first: LedgerRecord | undefined;
     for (const r of this.rows.values()) {
       if (r.tenantId !== tenantId || r.mappingId !== mappingId) continue;
       if (r.itemType !== domain) continue;
-      if (r.movedRef === sourceRef) moved ??= r;
-      if (r.sourceRef !== sourceRef) continue;
-      return Promise.resolve(r);
+      if (r.sourceRef !== sourceRef && r.movedRef !== sourceRef) continue;
+      const [one, other] = [last(r), first && last(first)];
+      const differs = other ? one.findIndex((later, i) => later !== other[i]) : 0;
+      if (!other || (differs >= 0 && other[differs])) first = r;
     }
-    return Promise.resolve(moved);
+    return Promise.resolve(first);
   }
 
   /** Mirrors `PgLedger.placesOf`: the rows of these items' further folders, in the order of their keys. */

@@ -914,6 +914,9 @@ source is copied to its new place and the old copy stays** — the target holds 
 duplicate is the safe side of this trade; the alternative is `applyRelocation` removing a
 copy from somebody's new home because they reorganised the old one, which is the operation D4
 forbids wearing a different name. This belongs in T5's words beside the deletion sentence.
+*(Since 2026-12-31 only where the old account is read over WebDAV. Google Drive, OneDrive,
+Dropbox and Box give a file a number that it keeps, so there the copy stays where it is and
+nothing is copied once more: 0058 T22. The old copy is still never removed.)*
 
 **A bug this found in its own first run, worth keeping.** `withSides` originally dropped the
 bin closure with a conditional spread — `...deps` followed by

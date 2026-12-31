@@ -973,6 +973,8 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
    * it the pass fails.
    */
   readonly sourceRef?: (item: Item) => string | undefined;
+  /** `sourceRef` is a number of the item's own, which it keeps under another name (`FileSource.refStaysWithFile`). */
+  readonly refStaysWithItem?: boolean;
   /**
    * WHAT PAIRS THIS ITEM ACROSS A RENAME WHEN ITS BYTES MAY NOT (workplan 0042
    * T10): the source's own id, for an item whose content hash is no reliable
@@ -1623,6 +1625,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     sourceRef,
     identity,
     formerNaturalKeys,
+    refStaysWithItem,
     listCollectionKeys,
     listDiscardedKeys,
     leftOutCollection,
@@ -1975,9 +1978,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
    * hold, and a folder's name may hold *TLS*.
    */
   const isAway = (thrown: unknown, category: FailureCategory): boolean => category === 'network' && !isAboutOneFolder(thrown);
-  let serverAwayHere: { readonly by: unknown } | undefined;
-  const awayHere = (): { readonly by: unknown } | undefined => serverAwayHere;
-  const metItAway = (thrown: unknown): boolean => serverAwayHere !== undefined && thrown === serverAwayHere.by;
+  /** What this folder is left out for: that its server was away, or a refusal after the switch (`collectionIdOf`). */
+  let leftOutFor: { readonly by: unknown } | undefined;
+  const whyLeftOut = (): { readonly by: unknown } | undefined => leftOutFor;
+  const leftTheFolderOut = (thrown: unknown): boolean => leftOutFor !== undefined && thrown === leftOutFor.by;
   let firstTimeAway: { readonly by: unknown } | undefined;
   let targetAnswered = false;
   /**
@@ -2283,7 +2287,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     } catch (err) {
       if (refusedTheConnection(err)) throw err;
       // Away: its folder is left out of this pass, and the next one compares again.
-      if (metItAway(err)) return;
+      if (leftTheFolderOut(err)) return;
       keywordsLeft += 1;
       keywordRefusals += 1;
       firstKeywordRefusal ??= loggableWords(aboutThese(err, namesOf(known)));
@@ -2675,9 +2679,13 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // the same `collectionIdOf` every write already awaits, and a collection
     // holding none is never made at all. Without one, nothing changes.
     //
-    // A SERVER THAT IS AWAY LEAVES THE FOLDER OUT (2026-12-30; `serverAwayHere`).
+    // AND SO IT IS AFTER THE SWITCH (0058 T22). Only what is new is copied by then, and somebody who
+    // tidies the old account up makes folders there to put things away in: all of them came to the new
+    // one, empty. One that is refused is left out, as it is before the switch, and none of its items pays.
+    //
+    // A SERVER THAT IS AWAY LEAVES THE FOLDER OUT (2026-12-30; `leftOutFor`).
     let targetCollection: Promise<string> | undefined;
-    serverAwayHere = undefined;
+    leftOutFor = undefined;
     const collectionIdOf = (): Promise<string> =>
       (targetCollection ??= timed(phases, 'collectionSetupMs', () => ensureCollection(folder, homes?.get(collectionPath), collectionsStayApart ? placesOfOthers(collectionPath) : undefined)).then(
         (id) => {
@@ -2690,8 +2698,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           const category = classifyFailure((err as Error)?.message ?? String(err), 'target', categoryOfAnAccountsFailure(err));
           // With what its words may name, for whoever logs the pass it ends.
           if (isTheConnections(err, category)) connectionRefused = { by: aboutThese(err, [collectionPathOf(folder), folder.name]) };
-          if (isAway(err, category)) serverAwayHere = { by: err };
-          else targetAnswered = true;
+          if (isAway(err, category) || !sourceIsAuthorityOnExistence) leftOutFor = { by: err };
+          if (!isAway(err, category)) targetAnswered = true;
           throw err;
         },
       ));
@@ -2705,7 +2713,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // inside the one that was refused. Mail's folders are each asked for, since
     // nothing here knows a source's separator, and a mail server can make a
     // folder whose parent it holds none of.
-    if (prev === undefined && !markedOnly) {
+    if (prev === undefined && !markedOnly && sourceIsAuthorityOnExistence) {
       const around =
         domain === 'file'
           ? unreadCollections.find((u) => u.side === 'target' && collectionPath.startsWith(`${u.collection}/`))
@@ -2968,6 +2976,41 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         sure && (moved.movedToCollection === undefined || moved.movedToCollection === LEFT_ITS_PLACE || moved.movedRef !== undefined);
       return { row: moved, key: moved.naturalKeyHash, toldInVain, surelyMoved: proven || isTheRows(moved) };
     };
+    /** Whether a file's number says something of its own: after the switch, where the source numbers files (0058 T22). */
+    const goesByNumber = refStaysWithItem === true && !sourceIsAuthorityOnExistence;
+    const isAnotherFile = (row: LedgerRecord, item: Item): boolean => goesByNumber && row.sourceRef !== undefined && row.sourceRef !== sourceRef?.(item);
+    /**
+     * AFTER THE SWITCH A FILE THAT WENT TO ANOTHER PLACE IS NOT NEW (0058 T22, 2026-12-31): the row it had
+     * under its old name. Only what is new is copied by then, and it is when somebody tidies the old account
+     * up: with one folder put into another, each file in it was copied once more. A source that gives a file
+     * a number of its own says that it is the same one, so its row goes along, and is read as this file's.
+     * What was removed on its owner's word, or left behind, stays so under another name; its row keeps the
+     * name it was known by.
+     */
+    const rowFromBeforeTheSwitch = async (item: Item, itemKey: string): Promise<LedgerRecord | undefined> => {
+      const handle = goesByNumber ? sourceRef?.(item) : undefined;
+      if (handle === undefined) return undefined;
+      const row = await timed(phases, 'ledgerReadMs', () => ledger.findBySourceRef(tenantId, mappingId, domain, handle));
+      // The same document in another format was asked for, by whoever chose that format (0042 T10).
+      if (!row || formerNaturalKeys?.(item).includes(row.naturalKeyHash)) return undefined;
+      if (row.status === 'left_behind' || (row.status === 'tombstoned' && row.movedToNaturalKeyHash === undefined)) return row;
+      if (!hasACopy(row)) {
+        // A try under the old name made no copy, and is over (0058 T21): the file is tried under this one.
+        await timed(phases, 'ledgerWriteMs', async () => ledger.endFailure?.(tenantId, mappingId, domain, row.naturalKeyHash, itemKey));
+        return undefined;
+      }
+      const name = naturalKeyText?.(item);
+      const renamed = await timed(phases, 'ledgerWriteMs', async () =>
+        ledger.renameItem?.(tenantId, mappingId, domain, row.naturalKeyHash, {
+          naturalKeyHash: itemKey,
+          collection: collectionPath,
+          ...(name !== undefined ? { naturalKey: name } : {}),
+        }),
+      );
+      if (!renamed) return undefined;
+      await copiesByPlace?.stands(row.targetId!, itemKey);
+      return timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, itemKey));
+    };
     /**
      * Whether the item has a copy after all, made under a name that is the same to the new account
      * (0058 T19; `two-names-in-one.ts`). True once the row of that copy is this item's. 'later' while a
@@ -2986,8 +3029,12 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       // end. Then the other file is taken to be there still, and this one says why it is not copied.
       if (still === undefined && !(last && wasRead(row.collection ?? ''))) return 'later';
       const name = naturalKeyText?.(item);
-      if (still !== false) throw anotherHasItsPlace(name ?? '', row.naturalKey ?? '');
       const handle = sourceRef?.(item);
+      // Since the switch a copy can stand under a name that its file has no more. Said at the end, when the
+      // row has the name that its file has now, or had last.
+      const another = isAnotherFile(row, item);
+      if (another && !last) return 'later';
+      if (still !== false || another) throw anotherHasItsPlace(name ?? '', row.naturalKey ?? '', another ? 'the switch' : undefined);
       const renamed = await timed(phases, 'ledgerWriteMs', () =>
         ledger.renameItem!(tenantId, mappingId, domain, key, {
           naturalKeyHash: itemKey,
@@ -3020,8 +3067,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         unfinishedCollections.add(collectionPath);
         return;
       }
-      // The new account's server is away: this folder is the next pass's work.
-      if (serverAwayHere !== undefined) return;
+      // Left out of this pass: this folder is the next one's work.
+      if (leftOutFor !== undefined) return;
       scanned += 1;
       let naturalKeyHash = naturalKey(item);
       // Beside the hash, never derived from it: a sha256 cannot be turned back
@@ -3152,9 +3199,15 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           skipped += 1;
           return;
         }
-        const first = await timed(phases, 'ledgerReadMs', () =>
-          ledger.find(tenantId, mappingId, domain, itemKey),
-        );
+        const found = await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, itemKey));
+        // Another file has the name of one that was copied. Whether that one went elsewhere is known at the
+        // end, when its row has gone along. If it did not, this is what became of it, by the name.
+        if (found && !last && isAnotherFile(found, item)) {
+          again.push(() => copyOne(item, index, true));
+          scanned -= 1;
+          return;
+        }
+        const first = found && found.status !== 'superseded' ? found : ((await rowFromBeforeTheSwitch(item, itemKey)) ?? found);
         const at = first && (await settleThePlace(first, itemKey, { version, digest: digestNow }));
         if (at === false) return;
         const known = at?.row;
@@ -3997,7 +4050,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         if (refusedTheConnection(err)) throw err;
         // Nor is one that is away: said once, for the folder (below), and the item
         // was not looked at.
-        if (metItAway(err)) {
+        if (leftTheFolderOut(err)) {
           scanned -= 1;
           return;
         }
@@ -4251,11 +4304,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         }
       });
     }
-    // Away as something was to be written here: the folder is left out, and
+    // Not made, as something was to be written here: the folder is left out, and
     // nothing in it is concluded. No cursor of it moves.
-    const away = awayHere();
-    if (away !== undefined) {
-      await leaveOut(folder, 'target', away.by);
+    const notMade = whyLeftOut();
+    if (notMade !== undefined) {
+      await leaveOut(folder, 'target', notMade.by);
       continue;
     }
     // The keyword cursor moves once the changes it covers were all looked at
@@ -4423,11 +4476,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // WHAT NOBODY COULD PLACE ON THE WAY (0092 T13), now that every collection was listed.
   for (const { folder, again, atOnce, keepCursor } of askedAgainAtTheEnd) {
     const waitedBefore = waiting();
-    serverAwayHere = undefined;
+    leftOutFor = undefined;
     await mapWithConcurrency(again, atOnce, (ask) => ask());
-    const away = awayHere();
-    if (away !== undefined) {
-      await leaveOut(folder, 'target', away.by);
+    const notMade = whyLeftOut();
+    if (notMade !== undefined) {
+      await leaveOut(folder, 'target', notMade.by);
       continue;
     }
     // By the rules every collection's cursor moves by, above.

@@ -371,6 +371,7 @@ export interface DriveStorageUsage {
 }
 
 export class GoogleDriveSource implements FileSource {
+  readonly refStaysWithFile = true as const;
   private readonly baseUrl: string;
   private readonly rootFolderId: string;
   /**

@@ -162,6 +162,13 @@ describe('what the confirmed list says of a copy', () => {
     expect(await readBack('file', [{ naturalKey: 'Photos/a.jpg', targetId: 'n1', mailboxId: 'Photos' }])).toEqual(['photos/a.jpg in photos: verified']);
   });
 
+  it('a file that moved in the old account after the switch: there, under the name it was copied by (0058 T22)', async () => {
+    await copied('file', fileNaturalKeyHash('Old/letter.txt'), { naturalKey: 'Old/letter.txt', collection: 'Old', targetId: '/letter.txt' });
+    // And a new one that took the name it had, and could not be copied.
+    await copied('file', fileNaturalKeyHash('letter.txt'), { naturalKey: 'letter.txt', collection: '/', targetId: '', status: 'failed', contentHash: bytesOf('another') });
+    expect(await readBack('file', [{ naturalKey: 'letter.txt', targetId: '/letter.txt', mailboxId: '/' }])).toEqual(['Old/letter.txt in Old: verified', expect.stringMatching(/^letter\.txt in \/: (?!verified|missing)/)]);
+  });
+
   it('two files that are one there: what is listed is the one that was copied, whatever name it has', async () => {
     await copied('file', fileNaturalKeyHash('photos/a.jpg'), { naturalKey: 'photos/a.jpg', collection: 'photos', targetId: 'n1' });
     await copied('file', fileNaturalKeyHash('Photos/a.jpg'), { naturalKey: 'Photos/a.jpg', collection: 'Photos', targetId: '', status: 'failed', contentHash: bytesOf('another') });

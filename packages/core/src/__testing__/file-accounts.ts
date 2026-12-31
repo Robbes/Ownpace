@@ -53,6 +53,7 @@ export function webdavFiles(
     const parent = at.slice(0, at.lastIndexOf('/'));
     asked.push(`${method} ${at.slice(ROOT.length)}`);
     const there = files.get(at);
+    if (method === 'DELETE') return say(files.delete(at) ? 204 : 404);
     if (method === 'MKCOL') return folders.has(at) || there ? say(405) : folders.has(parent) ? (folders.add(at), say(201)) : say(409);
     if (method === 'PUT') {
       if (!folders.has(parent)) return say(409, {}, '<d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns"><s:message>Parent node does not exist</s:message></d:error>');
@@ -77,5 +78,7 @@ export function webdavFiles(
     target: () =>
       new WebDAVTargetWriter({ url: `https://cloud.example${ROOT}`, username: 'ana', password: 'p' }, { ...migration, httpClient: { request } }) as unknown as FileTargetWriter,
     holds: () => Object.fromEntries([...files].map(([path, { text }]) => [path.slice(ROOT.length + 1), text] as const).sort(([a], [b]) => (a < b ? -1 : 1))),
+    /** The folders that stand there, with something in them or not. */
+    folders: () => [...folders].map((path) => path.slice(ROOT.length + 1)).filter((path) => path !== '').sort(),
   };
 }

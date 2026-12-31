@@ -80,6 +80,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **The confirmed list finds both copies of a mail in two folders** (0117 T2). Since alpha.58 there is a copy in each, and
   the list called one of the two missing, though it was there. The same for an event in two calendars, and for a file
   whose name a Mac had written with an accent. Press *Read everything back* once more, and it says so.
+- **A file that you move in the old account after the switch is not copied once more** (0058 T22). Its copy stays where it
+  is, for files from Google Drive, OneDrive, Dropbox and Box. Whoever put one folder into another there got everything in
+  it a second time. From a file server over WebDAV it is still copied at its new place. A new file that takes the old name
+  is not copied, and says why.
+- **Folders that you make in the old account after the switch no longer come along empty** (0058 T22). One comes along once
+  something new is in it.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 

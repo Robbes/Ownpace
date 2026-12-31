@@ -778,6 +778,7 @@ export async function runFileSync(deps: FileSyncDeps): Promise<DomainSyncResult>
     // has removals. Falls back to the path for any source with no handle of its
     // own, so a blank is never recorded as if it meant something.
     sourceRef: (item) => item.item.sourceRef || item.item.path,
+    ...(source.refStaysWithFile ? { refStaysWithItem: true } : {}),
     // WHAT PAIRS A RENAMED GOOGLE DOCUMENT (0042 T10): the id the source says
     // survives a rename, for the items whose bytes may not pair them. The Drive
     // source sets it to the same id it records as `sourceRef`, which is what a
