@@ -15,6 +15,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   of a sentence as easily as after the last one, and what it copied then stayed in the new account until the
   email was sent. Now a draft waits until nothing in it has changed for a day. The migration's page says how many
   wait. *Sync now* takes them along at once, as they are, and so does the last pass before you switch.
+- **A task you moved to another list is still followed** (0092 T18). Its copy stays in the list it was copied to,
+  and what you change after the move is written there: ticked off in the old account, it is ticked off in the new
+  one too. Until now it stood open there, under its old name. One that is in two lists arrives in both.
+- **Fixed: an event in two calendars did not get its second copy** in a migration that ran before alpha.58 and
+  copies Outlook mail as well (0092 T13). What earlier versions told as a move is looked at again once, and the
+  mail took the calendars' turn. The missing copies come by themselves.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 
