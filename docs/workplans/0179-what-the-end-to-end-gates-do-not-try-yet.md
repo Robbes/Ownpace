@@ -2,7 +2,36 @@
 
 > **In one line:** A read of the three E2E workflows and the managed UI smoke as they stand on `main` at `4283d37`: what a person does with Ownpace that no gate tries end to end, in what order to add it, and what each costs on the one self-hosted runner.
 
-## Status — 2026-12-26 (update this block at the end of every session)
+## Status — 2026-12-31 (update this block at the end of every session)
+
+**2026-12-31: the managed gate adds a data type to a migration, stops one, and lets it go on (T11).** Each is
+one press on the migration's page (0125 T6, 0128 T4) and decides what the next pass copies, and nothing had
+pressed one on a running stack. Two accounts of the run's own, named after a mail address: the old one holds
+an event, and a task in a list whose name holds a space, an `&` and an accent. A migration of the calendar
+alone leaves the task; the tasks are added, and the next pass brings it. The tasks stop, and the pass after
+that copies a new event and not a new task; the calendar, the last one that copies, cannot be stopped too.
+The tasks go on, what came in meanwhile is copied, and the check finds all four.
+- **Its first run met Nextcloud's own example event** (E2E (managed) 52860658900), which a new account holds
+  and which was copied as anybody's would be. The step takes it out of both accounts first.
+- **Held off the stack** by 23 cases and 20 breaks (`a-door-and-a-grant-the-gate-walks.unit.test.ts`).
+
+**2026-12-30: the managed gate tidies an old account, and its owner answers what is asked (T11, G9).**
+People go on tidying an old account while Ownpace copies it. The appliance's gate has applied a move
+since T6 and a deletion before that. On the managed service a removal is a job of the worker's, and
+`run-apply-relocation` had never run on a stack; the gate asked for a deletion alone, on evidence it had
+written into the ledger itself. Now two accounts of the run's own hold five letters, two folders deep. Two
+move to another folder and two are thrown away. The next pass copies the two to their new place and
+removes nothing, and the owner is asked about all four: where each went, and that the bin holds the others.
+They have one of each removed and keep the other, the worker puts the two in the new account's bin, the pass
+after that brings nothing back and asks nothing again, and the check finds all five that are there.
+- **Its accounts have a mail address for a name**, the old one's address is typed by hand and leads to a
+  folder, and the copies go to a folder named after an account, as the app names one. Each of these three
+  hid files until that day (0058 T9 and T10), and writing this step is how they came to light.
+- **Its first run on the stack found a fourth mistake** (E2E (managed) 52856742371). Every step passed but
+  the last: the check still counted the two copies that had been removed, said that two files were missing,
+  and refused the switch. It counts what belongs in the new account now, and nothing else
+  (`a-copy-the-owner-had-removed.unit.test.ts`).
+- **Held off the stack** by 32 cases and 22 breaks (`a-door-and-a-grant-the-gate-walks.unit.test.ts`).
 
 **2026-12-26: the managed gate lets somebody in who asked with an address alone.** Every grant the
 gate pressed typed a name for the organisation, and so did the route's tests. On 2026-12-26 an
