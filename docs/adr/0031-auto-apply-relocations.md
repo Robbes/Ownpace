@@ -120,8 +120,8 @@ four gates above are the measured difference between those two sentences.
 ## Amendment, 2026-10-05: after cutover nothing is auto-applied
 
 A pass after cutover correlates no path-keyed moves (workplan 0117 D4: the detector does not run;
-a folder move of mail, calendar, contacts or tasks is still listed, and records no arrival, so it
-cannot be applied: `not_relocated`), but a move recorded before the cutover stayed open: nothing
+a folder move of mail, calendar, contacts or tasks is still recorded, and records no arrival, so it
+cannot be applied: `not_relocated`; since 2026-12-31 nobody is asked about it, 0092 T23), but a move recorded before the cutover stayed open: nothing
 closed open moves at cutover, and the last pass before it always leaves its own moves for one
 more pass (gate 2). The first file pass after cutover then removed the old copy on the new
 system, signed `system:auto-apply`, on a mapping with both switches on, in both editions: neither

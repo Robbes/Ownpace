@@ -531,6 +531,9 @@ export async function runContactSync(deps: ContactSyncDeps): Promise<DomainSyncR
     // Each cursor read under the table it was stored under (`cursorsUnderTheTable`).
     cursors: cursorsUnderTheTable(cursors, deps.addressChanges, 'vcard'),
     concurrency,
+    // As for appointments (0092 T14, T15): one in two address books is in both in the new account, and one
+    // that was put in another book is still followed. Its new number never came over (T22).
+    furtherPlaces: { apart: () => target.oneCardInAllBooks !== true, namesWhatLeft: () => true, oneCopyInOnePlace: true },
     listFolders: () => source.listFolders(),
     listSince: (folder, cursor) => source.listSince(folder, cursor),
     fetchRaw: async (item) => {
@@ -775,6 +778,7 @@ export async function runFileSync(deps: FileSyncDeps): Promise<DomainSyncResult>
     // has removals. Falls back to the path for any source with no handle of its
     // own, so a blank is never recorded as if it meant something.
     sourceRef: (item) => item.item.sourceRef || item.item.path,
+    ...(source.refStaysWithFile ? { refStaysWithItem: true } : {}),
     // WHAT PAIRS A RENAMED GOOGLE DOCUMENT (0042 T10): the id the source says
     // survives a rename, for the items whose bytes may not pair them. The Drive
     // source sets it to the same id it records as `sourceRef`, which is what a

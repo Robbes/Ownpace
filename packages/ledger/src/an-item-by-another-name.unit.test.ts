@@ -149,10 +149,70 @@ describe('a row whose item goes by another name', () => {
     expect(await find('old/a.txt')).toMatchObject({ movedToNaturalKeyHash: key('Photos/a.txt') });
   });
 
+  it('goes to another collection under the key it has, and what was said of it in the first goes', async () => {
+    // A contact that was put in another address book, where the new account has one for both (0092 T22).
+    await copied('noor.txt', { collection: 'Contacts' });
+    await as((ledger) => ledger.recordMove(TENANT, MAPPING, 'file', key('noor.txt'), 'Work'));
+    const go = (collection: string) =>
+      as((ledger) => ledger.renameItem(TENANT, MAPPING, 'file', key('noor.txt'), { naturalKeyHash: key('noor.txt'), collection, sourceRef: `noor in ${collection}` }));
+    expect(await go('Work')).toBe(true);
+    const now = await find('noor.txt');
+    expect(now).toMatchObject({ collection: 'Work', sourceRef: 'noor in Work', naturalKey: 'noor.txt', targetId: 'id of noor.txt', sourceVersion: 'v1', status: 'copied' });
+    expect(now?.movedToCollection).toBeUndefined();
+    expect(await sql('SELECT 1 FROM item WHERE mapping_id = $1', [MAPPING])).toHaveLength(1);
+
+    // Not one whose copy its owner had removed.
+    await sql(`UPDATE item SET status = 'tombstoned' WHERE mapping_id = $1`, [MAPPING]);
+    expect(await go('Club')).toBe(false);
+    expect(await find('noor.txt')).toMatchObject({ collection: 'Work' });
+  });
+
   it('is of this migration alone', async () => {
     await copied('photos/a.txt', { tenantId: OTHER_TENANT, mappingId: OTHER_MAPPING });
     expect(await rename('photos/a.txt', 'Photos/a.txt')).toBe(false);
     expect(await stand()).toEqual([]);
+  });
+});
+
+describe('a file that keeps its number under every name it has had (0058 T22)', () => {
+  const N = { sourceRef: 'number 7' };
+  const found = async () => (await as((ledger) => ledger.findBySourceRef(TENANT, MAPPING, 'file', 'number 7')))?.naturalKey;
+  const failed = (path: string) => as((ledger) => ledger.recordFailure(row(path, { ...N, status: 'failed', targetId: '' }), 'refused', { park: true }));
+
+  // Each pair both ways round, for the order they were written in decides nothing.
+  it.each([[['a.txt', 'Old/a.txt']], [['Old/a.txt', 'a.txt']]])('is found where it is now, and not where it was told to have moved from: %s', async (paths) => {
+    for (const path of paths) await copied(path, N);
+    await as((ledger) => ledger.recordMove(TENANT, MAPPING, 'file', key('a.txt'), 'Old', key('Old/a.txt')));
+    expect(await found()).toBe('Old/a.txt');
+    // That move is still asked about, once the file is somewhere else again.
+    expect(await as((ledger) => ledger.renameItem(TENANT, MAPPING, 'file', key('Old/a.txt'), { naturalKeyHash: key('b.txt'), naturalKey: 'b.txt', collection: '/' }))).toBe(true);
+    expect(await found()).toBe('b.txt');
+    expect(await as((ledger) => ledger.listMoves(TENANT, MAPPING))).toMatchObject([{ naturalKeyHash: key('a.txt') }]);
+  });
+
+  it.each([['before'], ['after']])('is found by the name its copy has, and not by one that failed %s it', async (when) => {
+    if (when === 'before') await failed('a?.txt');
+    await copied('a.txt', N);
+    if (when === 'after') await failed('a?.txt');
+    expect(await found()).toBe('a.txt');
+    expect(await as((ledger) => ledger.endFailure(TENANT, MAPPING, 'file', key('a?.txt'), key('a.txt')))).toBe(true);
+    expect(await found()).toBe('a.txt');
+  });
+
+  it('is found by the try that is under way, before one that is over', async () => {
+    await failed('a?.txt');
+    await as((ledger) => ledger.endFailure(TENANT, MAPPING, 'file', key('a?.txt')));
+    await failed('b?.txt');
+    expect(await found()).toBe('b?.txt');
+  });
+
+  it('is found by its own number, before one that only moved to that number since', async () => {
+    await copied('b.txt', { sourceRef: 'number 6' });
+    await as((ledger) => ledger.recordMove(TENANT, MAPPING, 'file', key('b.txt'), 'Old', key('Old/a.txt')));
+    await as((ledger) => ledger.recordMovedRef(TENANT, MAPPING, 'file', key('b.txt'), 'number 7'));
+    expect(await found()).toBe('b.txt');
+    await copied('Old/a.txt', N);
+    expect(await found()).toBe('Old/a.txt');
   });
 });
 
@@ -195,6 +255,20 @@ describe('the check of a file that the new account has under another name', () =
       { naturalKey: 'Photos/b.txt', targetId: 'id of photos/b.txt' },
     ]);
     expect(files).toMatchObject({ status: 'PASS', sourceCount: 2, targetCount: 2, missingOnTarget: 0, extraOnTarget: 0, checksumMatches: 2, totalBytesTarget: 20 });
+  });
+
+  it('and of two that are one there it misses the one that was not copied, and not the other', async () => {
+    await copied('photos/a.txt');
+    await as((ledger) => ledger.recordFailure(row('Photos/a.txt', { status: 'failed', targetId: '' }), 'one name', { park: true }));
+    // Listed by the name of the folder that the account had, which is the name of the one that failed.
+    expect(await checked([{ naturalKey: 'Photos/a.txt', targetId: 'id of photos/a.txt' }])).toMatchObject({ sourceCount: 2, targetCount: 1, missingOnTarget: 1, extraOnTarget: 0, checksumMatches: 1 });
+  });
+
+  it.each([['before'], ['after']])('and one that stands under the first name of another is itself, written %s it', async (when) => {
+    if (when === 'before') await copied('a.txt');
+    await copied('b.txt', { targetId: 'id of a.txt' });
+    if (when === 'after') await copied('a.txt');
+    expect(await checked([{ naturalKey: 'a.txt', targetId: 'id of a.txt' }])).toMatchObject({ sourceCount: 2, targetCount: 1, missingOnTarget: 1, checksumMatches: 1 });
   });
 
   it('and still says that one is missing', async () => {

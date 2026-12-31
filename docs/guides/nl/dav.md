@@ -113,7 +113,7 @@ Is het account van een collega, een familielid of een klant, dan hebt u diens wa
 ## Wat er meegaat {#what-moves}
 
 - **CalDAV**: agenda's met hun afspraken, en takenlijsten wanneer u bij **Wat wilt u migreren?** **Taken** aanvinkt. Een afspraak die in twee agenda's staat, staat in het nieuwe account ook in allebei. Voor een taak in twee lijsten geldt hetzelfde. De test telt de takenlijsten die het account al heeft, achter **Gevonden:**.
-- **CardDAV**: adresboeken en de contacten daarin.
+- **CardDAV**: adresboeken en de contacten daarin. Een contact dat in twee adresboeken staat, staat in het nieuwe account ook in allebei.
 - **WebDAV**: bestanden en de mappen waarin ze staan.
 - Elke afspraak wordt geschreven met een markering, `SCHEDULE-AGENT=CLIENT`, die de server vraagt er geen uitnodigingen voor te versturen. Deelnemers en organisator blijven in uw kopie van elke afspraak staan. Een server die de markering negeert, kan toch uitnodigingen versturen.
 - Elke rij bij **Waar gaat het naartoe?** biedt alleen de kaarten aan die haar gegevens aannemen, en waar een kaart die in de ene rij gekozen is de gegevens van een andere rij niet aanneemt, zegt die rij dat: *CalDAV neemt geen contacten aan.* E-mail gaat nooit naar een DAV-account: daarvoor is er een IMAP- of JMAP-account ([de IMAP-handleiding](imap.md), [de JMAP-handleiding](jmap.md)).

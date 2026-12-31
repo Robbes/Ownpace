@@ -67,6 +67,25 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A file that you renamed or moved in Dropbox is told once, as moved** (0055 T5). It was on *Deleted in the old
   account* as well, as if you had thrown it away. What stands there already goes with the next pass. The same for a file
   from anywhere whose first try under its new name failed.
+- **A contact in two address books is in both** (0092 T22). It arrived in one of them, and was listed as moved. In a
+  migration that runs, the other copy comes by itself.
+- **A contact you put in another address book is still followed** (0092 T22). Give them a new number there, and until now
+  the new account kept the old one for good, with nothing said. Where the new account has one address book, as Cirrux
+  has, such a contact did not move there, and you are no longer asked about it.
+- **After the switch nobody asks about what you move in the old account** (0092 T23). Tidy it up as you like: each email,
+  event, task or contact that you put in another folder there stood on *Moved in the old account*, as a question that no
+  longer had a use. What was there before the switch stays, until you answer it.
+- **What you throw away after the switch and put back in another folder is not copied twice** (0092 T23). It happened with
+  email from Outlook, and with events and contacts.
+- **The confirmed list finds both copies of a mail in two folders** (0117 T2). Since alpha.58 there is a copy in each, and
+  the list called one of the two missing, though it was there. The same for an event in two calendars, and for a file
+  whose name a Mac had written with an accent. Press *Read everything back* once more, and it says so.
+- **A file that you move in the old account after the switch is not copied once more** (0058 T22). Its copy stays where it
+  is, for files from Google Drive, OneDrive, Dropbox and Box. Whoever put one folder into another there got everything in
+  it a second time. From a file server over WebDAV it is still copied at its new place. A new file that takes the old name
+  is not copied, and says why.
+- **Folders that you make in the old account after the switch no longer come along empty** (0058 T22). One comes along once
+  something new is in it.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 

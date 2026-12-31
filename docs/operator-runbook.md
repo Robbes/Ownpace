@@ -3495,7 +3495,20 @@ An **appointment** in two calendars has a copy in each, by the same rule. And on
 that moved to another calendar goes on being followed: its copy stays in the
 calendar it was copied to, and a change made after the move is written there. When
 it is then deleted in the old account, it goes from this page to *Deleted on the
-old system*. A **task** goes by the same rules, from one list to another.
+old system*. A **task** goes by the same rules, from one list to another, and so does
+a **contact**, from one address book to another. Where the new account has one address
+book, as Cirrux has, a contact that changes books is no entry here: it did not move there.
+
+**After the switch nothing new comes on this page.** What somebody moves in the old
+account from then on is on record, so that it is not copied twice, and asks nobody
+anything. What was here before the switch stays, until you answer it with *keep*.
+
+A **file** that somebody moves or renames after the switch keeps its one copy, where it is.
+That goes for Google Drive, OneDrive, Dropbox and Box, which number their files. One on a
+server that is read over WebDAV is copied once more, at its new place. Where a new file takes
+the name that the other one had, it is on *Could not be copied*, which says whose copy has that
+name. Give one of the two another name, and press *Try again*. And a folder that is made in the
+old account by then comes along once something new is in it, not before.
 
 ## Finishing a migration — cutover and cleanup
 

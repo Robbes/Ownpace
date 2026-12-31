@@ -447,8 +447,10 @@ export interface ContactSource {
     unreadable?: number;
     /** The same items, each by its reference. See `CalendarSource.listSince`. */
     unreadableItems?: ReadonlyArray<UnreadableItem>;
-    /** Hrefs the server reported as removed. See `CalendarSource.listSince`. */
+    /** Hrefs the server reported as removed, or with `startedOver` not. See `CalendarSource.listSince`. */
     removed?: ReadonlyArray<string>;
+    /** This listing names everything the address book holds, although a cursor was given (0092 T22). */
+    startedOver?: true;
     /** Items the marker set aside. See `SourceConnector.listSince`. */
     unmarked?: ReadonlyArray<RawContact>;
   }>;
@@ -596,6 +598,13 @@ export interface FileSource {
    * are positive evidence and stay usable — a snapshot has neither.
    */
   readonly snapshot?: true;
+  /**
+   * `FileItem.sourceRef` is a number that the provider gave the file itself: it keeps it under another
+   * name and in another folder, and no other file ever gets it. After the switch that says that a file
+   * which moved is not a new one (0058 T22). Not said where it is a path, as over WebDAV, nor where it
+   * names the bytes, as in an export: there one photo in two albums is two files.
+   */
+  readonly refStaysWithFile?: true;
   /**
    * Every file path currently in this collection, ignoring any cursor.
    *
@@ -894,7 +903,8 @@ export interface UpsertOptions {
    * With `overwrite`: where the copy stands, by its own id, when that is not in the collection
    * given (0092 T15). The item moved to another collection of the source after it was copied. Its
    * copy stays where it is, and what the item says now is written there. Given for the data
-   * types whose items get a copy in each of their collections alone (calendars).
+   * types whose items get a copy in each of their collections alone: appointments, tasks and
+   * contacts.
    */
   readonly copyAt?: string;
 }
@@ -1034,6 +1044,11 @@ export interface ContactTargetWriter {
    * written down with each copy (`LedgerRecord.targetCollection`), for `CollectionPlace.home`.
    */
   readonly writesDownItsBook?: true;
+  /**
+   * Set by a writer whose account keeps one card for a contact, whatever number of books it is in, as over
+   * JMAP. Then a contact in two books has no copy of its own in the second (0092 T22).
+   */
+  readonly oneCardInAllBooks?: true;
   /**
    * Idempotently write a contact.
    *
@@ -2048,6 +2063,11 @@ export interface Ledger {
    * `pairedBy: 'identity'` records that the relocation was paired by the
    * source's own id rather than by equal bytes — a renamed Google document
    * (workplan 0042 T10) — which changes what Apply asks of the new copy.
+   *
+   * `ask: false` puts it on record and in nobody's queue (0092 T23): what somebody moved in the old
+   * account after the switch, when it decides nothing here any more. The passes that follow have to know
+   * where the item is, or they would take it for one in two places and copy it once more. Such a move has
+   * no `movedRecordedAt`, and `listMoves` leaves it out.
    */
   recordMove(
     tenantId: TenantId,
@@ -2057,6 +2077,7 @@ export interface Ledger {
     toCollection: string,
     toNaturalKeyHash?: string,
     pairedBy?: 'content' | 'identity',
+    ask?: boolean,
   ): Promise<void>;
   /**
    * Write one attribution row to the audit log (workplan 0048).
@@ -2373,6 +2394,9 @@ export interface Ledger {
    * The one place where a row's key changes. Only for an item that has no copy under the new key: a
    * row of it that failed is closed (`superseded`). False when there is a copy under it, or no row
    * under the old key, and then nothing was changed.
+   *
+   * Under its own key it goes to another collection of the old account, for which the new account has the
+   * same place: a contact that was put in another address book, where there is one book for all (0092 T22).
    */
   renameItem?(
     tenantId: TenantId,

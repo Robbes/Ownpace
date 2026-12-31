@@ -448,15 +448,23 @@ export class MemoryLedger implements Ledger {
     sourceRef: string,
   ): Promise<LedgerRecord | undefined> {
     if (sourceRef === '') return Promise.resolve(undefined);
-    let moved: LedgerRecord | undefined;
+    // In the order of the real one: by its own handle, not over, not moved from there, with a copy.
+    const last = (r: LedgerRecord): ReadonlyArray<boolean> => [
+      r.sourceRef !== sourceRef,
+      r.status === 'superseded',
+      r.movedToCollection !== undefined,
+      (r.targetId ?? '') === '',
+    ];
+    let first: LedgerRecord | undefined;
     for (const r of this.rows.values()) {
       if (r.tenantId !== tenantId || r.mappingId !== mappingId) continue;
       if (r.itemType !== domain) continue;
-      if (r.movedRef === sourceRef) moved ??= r;
-      if (r.sourceRef !== sourceRef) continue;
-      return Promise.resolve(r);
+      if (r.sourceRef !== sourceRef && r.movedRef !== sourceRef) continue;
+      const [one, other] = [last(r), first && last(first)];
+      const differs = other ? one.findIndex((later, i) => later !== other[i]) : 0;
+      if (!other || (differs >= 0 && other[differs])) first = r;
     }
-    return Promise.resolve(moved);
+    return Promise.resolve(first);
   }
 
   /** Mirrors `PgLedger.placesOf`: the rows of these items' further folders, in the order of their keys. */
@@ -531,7 +539,7 @@ export class MemoryLedger implements Ledger {
     }
     const row = this.rows.get(keyOf(naturalKeyHash));
     const none: ReadonlyArray<LedgerRecord['status']> = ['left_behind', 'tombstoned', 'superseded'];
-    if (!row || none.includes(row.status) || this.rows.has(keyOf(now.naturalKeyHash))) return Promise.resolve(false);
+    if (!row || none.includes(row.status) || (now.naturalKeyHash !== naturalKeyHash && this.rows.has(keyOf(now.naturalKeyHash)))) return Promise.resolve(false);
     const {
       movedToCollection: _to,
       movedToNaturalKeyHash: _toKey,
@@ -1278,6 +1286,7 @@ export class MemoryLedger implements Ledger {
     toCollection: string,
     toNaturalKeyHash?: string,
     pairedBy: 'content' | 'identity' = 'content',
+    ask = true,
   ): Promise<void> {
     const k = this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash });
     const existing = this.rows.get(k);
@@ -1298,9 +1307,12 @@ export class MemoryLedger implements Ledger {
       // Same condition as the acknowledgement clear, in the other direction:
       // a new destination is a new report and re-stamps; a pass re-observing
       // keeps the original recording date (migration 0013).
+      // None where nobody is asked (0092 T23).
       movedRecordedAt: destinationChanged
-        ? new Date().toISOString()
-        : (existing.movedRecordedAt ?? new Date().toISOString()),
+        ? ask
+          ? new Date().toISOString()
+          : undefined
+        : (existing.movedRecordedAt ?? (ask ? new Date().toISOString() : undefined)),
       ...(destinationChanged
         ? { moveAcknowledgedAt: undefined }
         : existing.moveAcknowledgedAt !== undefined
@@ -1387,7 +1399,7 @@ export class MemoryLedger implements Ledger {
     for (const r of this.rows.values()) {
       if (r.tenantId !== tenantId || r.mappingId !== mappingId) continue;
       if (domain && r.itemType !== domain) continue;
-      if (!r.movedToCollection) continue;
+      if (!r.movedToCollection || r.movedRecordedAt === undefined) continue;
       // The new name, from the row its new key names in THIS tenant and
       // migration, by the rule PgLedger's `namesOfKeys` reads it by.
       const arrival = r.movedToNaturalKeyHash

@@ -77,6 +77,7 @@ export function boxTransport(tokens: TokenProvider): BoxTransport {
 }
 
 export class BoxFileSource implements FileSource {
+  readonly refStaysWithFile = true as const;
   private readonly baseUrl: string;
   private readonly rootFolderId: string;
   /** Consume-once memo for `listKeys`, exactly like the Drive source's. */

@@ -1,0 +1,157 @@
+// Copyright 2026 The Ownpace authors (Apache-2.0)
+
+/**
+ * WHOSE COPY IS IT (0117 T2, 2026-12-31).
+ *
+ * The new account lists what it holds, each thing by a name or a number of its own. Which of our rows is it
+ * the copy of? Two ask: the check before the switch (`verification-implementations.ts`), and the confirmed
+ * list, which somebody reads before they delete the originals (`confirmation-reader.ts`). Until this day each
+ * had an answer of its own. The check learned of a second folder, of another spelling and of a name that is
+ * the same one there. The confirmed list learned of none of them, and said of each such copy that it was
+ * missing. So there is one answer now, and both use it.
+ */
+
+import {
+  calendarNaturalKeyHash,
+  contactNaturalKeyHash,
+  fileNaturalKeyHash,
+  naturalKeyHash,
+  taskNaturalKeyHash,
+  type DiscoveryDomain,
+  type LedgerVerificationReader,
+  type MappingId,
+  type TargetEntry,
+  type TargetReindexer,
+  type TenantId,
+} from '@openmig/shared';
+import { onePlace } from './two-names-in-one.ts';
+
+/**
+ * How each data type turns a target's natural key into the ledger's key.
+ *
+ * The ledger's `item.natural_key_hash` is a sha256 of a domain-prefixed key (`mid:` / `cal:` / `card:` /
+ * `file:` / `task:`; `hash.ts` in `@openmig/shared`), which is what the sync path writes. The target
+ * reindexers yield the RAW key in `TargetEntry.naturalKey` (a Message-ID, a UID, a path). Comparing those two
+ * directly, as the check once did, means comparing a digest against a Message-ID: every row came back missing,
+ * and every entry one too many. Anything that compares a target key against a ledger hash goes through here.
+ *
+ * A TOTAL `Record`, so a sixth data type is a compile error here rather than one whose every item silently
+ * fails to match and reads as missing. There is no single hashing function: mail normalises a Message-ID,
+ * files take a path, the DAV data types take a UID. And a task is not hashed as an event is, though both have
+ * a UID: they can share one, and would collide on one ledger row (workplan 0113).
+ */
+const KEY_OF: Readonly<Record<DiscoveryDomain, (naturalKey: string) => string>> = {
+  email: naturalKeyHash,
+  file: fileNaturalKeyHash,
+  calendar: calendarNaturalKeyHash,
+  contact: contactNaturalKeyHash,
+  task: taskNaturalKeyHash,
+};
+
+/** What is asked of the ledger to know whose copy a listed thing is. */
+export type LedgerOfCopies = Pick<
+  LedgerVerificationReader,
+  'getAllNaturalKeyHashes' | 'namesOutsideAscii' | 'whereCopiesStand' | 'copiesInSeveralFolders'
+>;
+
+/**
+ * What the ledger holds of a data type, and under which of its hashes something that the
+ * target lists is there.
+ *
+ * ONE NAME, TWO SPELLINGS (0058 T14, 2026-12-31). An `é` is one sign, or an `e` with an
+ * accent after it, and a Mac writes the second in the name of a file. Google Drive and
+ * Dropbox hand it over as it is. A Nextcloud keeps every name in the first way, and lists
+ * it so. The file was there with the right bytes, under what is the same name to anybody
+ * who reads it, and the check called it missing, and one too many. So a name that is not
+ * in the ledger as it is listed is looked for by its other spelling. Of two files whose
+ * names differ in that alone the account can hold one, and the other is still missing.
+ *
+ * And before that by the id the copy has there (0058 T19). To Cirrux Drive *Photos* is the folder
+ * *photos* that the account had, and the files we put in it are listed under that name. It goes before the
+ * name also where that name is on record by itself: of *photos* and *Photos* beside each other one could not
+ * be copied, and what is listed there is the other one's.
+ */
+export async function recordedCopies(
+  reader: LedgerOfCopies,
+  tenantId: TenantId,
+  mappingId: MappingId,
+  domain: DiscoveryDomain,
+): Promise<RecordedCopies> {
+  const hashes = new Set(await reader.getAllNaturalKeyHashes(tenantId, mappingId, domain));
+  // A Message-ID and a UID are no names: the bytes are the key.
+  const names = domain === 'file' ? ((await reader.namesOutsideAscii?.(tenantId, mappingId, domain)) ?? []) : [];
+  const bySpelling = new Map(names.map(({ naturalKey, naturalKeyHash }) => [naturalKey.normalize('NFC'), naturalKeyHash]));
+  const copies = domain === 'file' ? ((await reader.whereCopiesStand?.(tenantId, mappingId, domain)) ?? []) : [];
+  const byPlace = new Map(copies.map(({ targetId, naturalKeyHash }) => [onePlace(targetId), naturalKeyHash]));
+  const haveACopy = new Set(copies.map(({ naturalKeyHash }) => naturalKeyHash));
+  const copiesOf = new Map<string, CopyOfSeveral[]>();
+  for (const copy of (await reader.copiesInSeveralFolders?.(tenantId, mappingId, domain)) ?? []) {
+    copiesOf.set(copy.itemKeyHash, [...(copiesOf.get(copy.itemKeyHash) ?? []), copy]);
+  }
+  return {
+    hashes,
+    copiesOf,
+    hashOf: ({ naturalKey: listed, targetId }) => {
+      const asListed = KEY_OF[domain](listed);
+      if (haveACopy.has(asListed)) return asListed;
+      const itsCopy = byPlace.get(onePlace(targetId));
+      if (itsCopy !== undefined || hashes.has(asListed)) return itsCopy ?? asListed;
+      return bySpelling.get(listed.normalize('NFC')) ?? asListed;
+    },
+  };
+}
+
+type CopyOfSeveral = Awaited<ReturnType<NonNullable<LedgerOfCopies['copiesInSeveralFolders']>>>[number];
+
+/** What the ledger has of a data type, as far as it says whose copy a listed thing is. */
+export interface RecordedCopies {
+  /** Every row that belongs in the new account, one that could not be copied included. */
+  readonly hashes: ReadonlySet<string>;
+  /** The row a listed thing is the copy of, or the key it would have had. */
+  readonly hashOf: (listed: Pick<TargetEntry, 'naturalKey' | 'targetId'>) => string;
+  /** The copies of an item that has one in more than one folder, by the key the target lists it by. */
+  readonly copiesOf: ReadonlyMap<string, ReadonlyArray<CopyOfSeveral>>;
+}
+
+/**
+ * What the target holds, each entry with the recorded rows it is the copy of.
+ *
+ * ONE KEY, AND A COPY IN TWO FOLDERS (0092 T13, 2026-12-31). A mail to oneself is in *Inbox* and in
+ * *Sent*. The target lists it twice under one Message-ID, and the ledger has a row for each copy.
+ * Matched by the key alone the second was missing for good. So each entry is the copy it was recorded
+ * as, by its id, and what no id tells apart goes to the copies that are left, one each. A server that
+ * keeps each message once lists it once, and there one entry is both.
+ */
+export async function* entriesWithTheirRows(
+  targetReindexer: TargetReindexer,
+  recorded: RecordedCopies,
+  mailboxId?: string,
+): AsyncIterable<{ readonly entry: TargetEntry; readonly rows: ReadonlyArray<string> }> {
+  const ofSeveral = new Map<string, TargetEntry[]>();
+  for await (const entry of targetReindexer.listEntries(mailboxId)) {
+    const key = recorded.hashOf(entry);
+    if (!recorded.copiesOf.has(key)) yield { entry, rows: [key] };
+    else ofSeveral.set(key, [...(ofSeveral.get(key) ?? []), entry]);
+  }
+  for (const [key, entries] of ofSeveral) {
+    const left = new Set(recorded.copiesOf.get(key));
+    const notById: TargetEntry[] = [];
+    for (const entry of entries) {
+      const itsOwn = [...left].filter(
+        ({ targetId, targetCollection }) =>
+          targetId !== '' && targetId === entry.targetId && (targetCollection ?? entry.mailboxId) === entry.mailboxId,
+      );
+      if (itsOwn.length === 0) {
+        notById.push(entry);
+        continue;
+      }
+      for (const copy of itsOwn) left.delete(copy);
+      yield { entry, rows: itsOwn.map((copy) => copy.naturalKeyHash) };
+    }
+    for (const entry of notById) {
+      const [copy] = left;
+      if (copy) left.delete(copy);
+      yield { entry, rows: [copy?.naturalKeyHash ?? key] };
+    }
+  }
+}

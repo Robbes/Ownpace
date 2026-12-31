@@ -279,8 +279,15 @@ export class PgLedger implements Ledger {
           or(eq(schemaPg.item.sourceRefHref, sourceRef), eq(schemaPg.item.movedRef, sourceRef)),
         ),
       )
-      // Under the handle its copy was made from, before one that moved to that handle since.
-      .orderBy(sql`(${schemaPg.item.sourceRefHref} = ${sourceRef}) DESC NULLS LAST`)
+      // Under the handle its copy was made from, before one that moved to that handle since. A file keeps its
+      // number at each name it has had (0058 T22). Of those, the row that is not over, nor told as moved
+      // from there, and that has a copy.
+      .orderBy(
+        sql`(${schemaPg.item.sourceRefHref} = ${sourceRef}) DESC NULLS LAST`,
+        sql`(${schemaPg.item.status} = 'superseded')`,
+        sql`(${schemaPg.item.movedToCollection} IS NOT NULL)`,
+        sql`(coalesce(${schemaPg.item.targetRef}->>'id', '') = '')`,
+      )
       .limit(1);
     return result.length === 0 ? undefined : this.mapRowToRecord(result[0]!);
   }
@@ -397,7 +404,7 @@ export class PgLedger implements Ledger {
         and(
           under(naturalKeyHash),
           notInArray(schemaPg.item.status, ['left_behind', 'tombstoned', 'superseded']),
-          sql`NOT EXISTS (SELECT 1 FROM ${schemaPg.item} AS taken WHERE taken.tenant_id = ${tenantId} AND taken.mapping_id = ${mappingId} AND taken.natural_key_hash = ${now.naturalKeyHash})`,
+          sql`NOT EXISTS (SELECT 1 FROM ${schemaPg.item} AS taken WHERE taken.tenant_id = ${tenantId} AND taken.mapping_id = ${mappingId} AND taken.natural_key_hash = ${now.naturalKeyHash} AND taken.id <> ${schemaPg.item.id})`,
         ),
       )
       .returning({ id: schemaPg.item.id });
@@ -1838,6 +1845,7 @@ export class PgLedger implements Ledger {
     toCollection: string,
     toNaturalKeyHash?: string,
     pairedBy: 'content' | 'identity' = 'content',
+    ask = true,
   ): Promise<void> {
     const toKey = toNaturalKeyHash ?? null;
     await this.db
@@ -1871,9 +1879,16 @@ export class PgLedger implements Ledger {
         // what lets the queue say how long a report has sat — updated_at
         // cannot, every pass touches it — and what ADR-0031's survived-a-pass
         // gate reads before an unattended apply.
-        movedRecordedAt: sql`CASE WHEN ${schemaPg.item.movedToCollection} IS DISTINCT FROM ${toCollection}
+        //
+        // None where nobody is asked (0092 T23), which is how `listMoves` knows one. 0013 gave every
+        // move of before a date, so no other row is without. One that was asked about stays so.
+        movedRecordedAt: ask
+          ? sql`CASE WHEN ${schemaPg.item.movedToCollection} IS DISTINCT FROM ${toCollection}
              OR ${schemaPg.item.movedToNaturalKeyHash} IS DISTINCT FROM ${toKey}
-          THEN now() ELSE COALESCE(${schemaPg.item.movedRecordedAt}, now()) END`,
+          THEN now() ELSE COALESCE(${schemaPg.item.movedRecordedAt}, now()) END`
+          : sql`CASE WHEN ${schemaPg.item.movedToCollection} IS DISTINCT FROM ${toCollection}
+             OR ${schemaPg.item.movedToNaturalKeyHash} IS DISTINCT FROM ${toKey}
+          THEN NULL ELSE ${schemaPg.item.movedRecordedAt} END`,
         updatedAt: sql`now()`,
       })
       .where(
@@ -2005,6 +2020,8 @@ export class PgLedger implements Ledger {
           eq(schemaPg.item.tenantId, tenantId),
           eq(schemaPg.item.mappingId, mappingId),
           isNotNull(schemaPg.item.movedToCollection),
+          // Without a date nobody is asked about it (`recordMove`, 0092 T23).
+          isNotNull(schemaPg.item.movedRecordedAt),
           ...(domain ? [eq(schemaPg.item.domain, domain)] : []),
         ),
       )

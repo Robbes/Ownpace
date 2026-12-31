@@ -278,6 +278,7 @@ export function dropboxTransport(
 }
 
 export class DropboxFileSource implements FileSource {
+  readonly refStaysWithFile = true as const;
   private readonly apiBase: string;
   private readonly contentBase: string;
   /** '' (whole Dropbox) or a normalised '/Folder' path. */
