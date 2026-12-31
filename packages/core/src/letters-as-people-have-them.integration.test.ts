@@ -165,8 +165,15 @@ if (!IMAP_HOST || !JMAP_URL) {
     const around = (b: Buffer) => JSON.stringify(b.subarray(Math.max(0, at - 20), at + 40).toString('latin1'));
     return `${was.length} bytes became ${is.length}; at ${at} ${around(was)} became ${around(is)}`;
   }
+  const asItIs = (letter: Buffer): Buffer => letter;
+  /**
+   * What Dovecot makes of any letter by itself, whoever puts it there: each line end is
+   * CRLF, and a zero byte, for which IMAP has no sign in a text, is 0x80.
+   */
+  const asDovecotKeepsIt = (letter: Buffer): Buffer =>
+    latin1(letter.toString('latin1').replace(/\r?\n/g, '\r\n').replaceAll('\0', '\x80'));
   /** What became of each letter, by what it is: `the same`, or what differs. */
-  function compared(was: Map<number, Held[]>, is: Map<number, Held[]>): Record<string, string> {
+  function compared(was: Map<number, Held[]>, is: Map<number, Held[]>, kept: (letter: Buffer) => Buffer): Record<string, string> {
     return Object.fromEntries(
       LETTERS.map((one, i) => {
         const before = was.get(i + 1)?.[0];
@@ -174,7 +181,7 @@ if (!IMAP_HOST || !JMAP_URL) {
         if (!before) return [one.what, 'not in the old account'];
         if (after.length !== 1) return [one.what, `${after.length} copies`];
         const differs = [
-          difference(before.bytes, after[0]!.bytes),
+          difference(kept(before.bytes), after[0]!.bytes),
           before.flags === after[0]!.flags ? '' : `marks ${before.flags || 'none'} became ${after[0]!.flags || 'none'}`,
           before.arrived === after[0]!.arrived ? '' : `arrived ${before.arrived} became ${after[0]!.arrived}`,
         ].filter(Boolean);
@@ -246,13 +253,17 @@ if (!IMAP_HOST || !JMAP_URL) {
           readonly from: () => ImapTestClientConfig;
           readonly to: () => ImapTestClientConfig;
           readonly end: (at: ImapTestClientConfig) => { readonly target: TargetWriter & TargetReindexer; readonly close: () => Promise<void> };
+          readonly kept: (letter: Buffer) => Buffer;
         },
       ]
     >([
-      ['from Dovecot to Stalwart, over JMAP', { from: () => dots, to: () => STALWART_NEW, end: overJmap }],
-      ['from Dovecot to Stalwart, over IMAP', { from: () => dots, to: () => STALWART_NEW, end: overImap }],
-      ['from Stalwart to Dovecot', { from: () => STALWART, to: () => dovecot.account(`letters-new-${RUN}@dots.test`), end: overImap }],
-    ])('arrive as they were %s', async (_way, { from, to, end }) => {
+      ['from Dovecot to Stalwart, over JMAP', { from: () => dots, to: () => STALWART_NEW, end: overJmap, kept: asItIs }],
+      ['from Dovecot to Stalwart, over IMAP', { from: () => dots, to: () => STALWART_NEW, end: overImap, kept: asItIs }],
+      [
+        'from Stalwart to Dovecot',
+        { from: () => STALWART, to: () => dovecot.account(`letters-new-${RUN}@dots.test`), end: overImap, kept: asDovecotKeepsIt },
+      ],
+    ])('arrive as they were %s', async (_way, { from, to, end, kept }) => {
       const at = to();
       const using = async <T>(run: (target: TargetWriter & TargetReindexer) => Promise<T>): Promise<T> => {
         const { target, close } = end(at);
@@ -287,7 +298,7 @@ if (!IMAP_HOST || !JMAP_URL) {
       const first = await pass();
       const failed = await ledger.listFailures(TENANT, MAPPING);
       expect(failed.map((f) => f.lastError)).toEqual([]);
-      expect(compared(was, await read(at))).toEqual(ALL_THE_SAME);
+      expect(compared(was, await read(at), kept)).toEqual(ALL_THE_SAME);
       expect(first).toMatchObject({ created: LETTERS.length, adopted: 0 });
 
       expect(await pass()).toMatchObject({ created: 0, adopted: 0 });
