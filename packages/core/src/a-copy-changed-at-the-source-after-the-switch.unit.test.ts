@@ -31,6 +31,7 @@ import {
   asTenantId,
   contactNaturalKeyHash,
   prepareAddressTable,
+  readBetter,
   rowFor,
   type ConfirmedAddressChange,
   type Contact,
@@ -56,8 +57,11 @@ function card(uid: string, email: string, note = ''): string {
   return `BEGIN:VCARD\r\nVERSION:3.0\r\nFN:${uid}\r\nEMAIL:${email}\r\n${note ? `NOTE:${note}\r\n` : ''}UID:${uid}\r\nEND:VCARD\r\n`;
 }
 
-/** A source with one card for Ben, edited at the source when `edited` is set; everything is listed every pass. */
-function source(state: { edited: boolean }): ContactSource {
+/**
+ * A source with one card for Ben, edited at the source when `edited` is set, or only read
+ * better than it was (0058 T15) when `better` is; everything is listed every pass.
+ */
+function source(state: { edited: boolean; better: boolean }): ContactSource {
   return {
     listFolders: async () => [{ path: '/book/', name: 'Contacts' }],
     listSince: async (_folder: unknown, _cursor?: SyncCursor) => ({
@@ -67,7 +71,7 @@ function source(state: { edited: boolean }): ContactSource {
             uid: 'c-ben',
             type: 'individual',
             name: 'c-ben',
-            etag: state.edited ? '"ben-2"' : '"ben-1"',
+            etag: state.edited ? '"ben-2"' : state.better ? readBetter('"ben-1"') : '"ben-1"',
             sourcePath: '/book/c-ben.vcf',
           } as unknown as Contact,
           vcard: card('c-ben', 'ben@old.example.org', state.edited ? 'edited after the switch' : ''),
@@ -84,8 +88,10 @@ class Target {
   readonly bodies = new Map<string, string>();
   readonly etags = new Map<string, number>();
   rewrites = 0;
+  away = false;
   put(uid: string, body: string, options?: UpsertOptions) {
     if (options?.overwrite) {
+      if (this.away) throw new Error('try again later');
       this.rewrites += 1;
       this.bodies.set(uid, body);
       this.etags.set(uid, (this.etags.get(uid) ?? 0) + 1);
@@ -102,7 +108,7 @@ function harness() {
   const ledger = new MemoryLedger();
   const cursors = new MemoryCursorStore();
   const t = new Target();
-  const state = { edited: false };
+  const state = { edited: false, better: false };
   const target = {
     ensureContactFolder: async (folder: { path: string }) => folder.path,
     upsertContact: async (_f: string, raw: { item: Contact; vcard: string }, options?: UpsertOptions) =>
@@ -191,6 +197,27 @@ describe('a copy changed at the source after the switch, whose address rows move
     const copy = await ben();
     expect(copy.addressDigestDue ?? null).toBeNull();
     expect(copy.addressLeft).toBeUndefined();
+  });
+
+  it('is reached by the press where its source is only read better, also after a write that failed (0058 T15)', async () => {
+    const { pass, state, t } = harness();
+    await pass(changes([]));
+    state.better = true;
+    t.away = true;
+    expect(await pass(changes([BEN]))).toMatchObject({ failed: 1 });
+    t.away = false;
+    // Nobody changed the card in the old account, so it is not left for good: it waits.
+    expect(await pass(changes([BEN]), true)).toMatchObject({ updated: 0, addressChangesLeft: 0, changedAfterCutover: 0 });
+    expect(await pass(changes([BEN], true), true)).toMatchObject({ updated: 1 });
+    expect(t.bodies.get('c-ben')).toContain('ben@example.org');
+  });
+
+  it('waits for the press, and is said to, where its source is only read better (0058 T15)', async () => {
+    const { pass, state } = harness();
+    await pass(changes([]));
+    state.better = true;
+    expect(await pass(changes([BEN]), true)).toMatchObject({ updated: 0, addressChangesWaiting: 1, addressChangesLeft: 0, changedAfterCutover: 0 });
+    expect(await pass(changes([BEN], true), true)).toMatchObject({ updated: 1, addressChangesWaiting: 0 });
   });
 
   it('before the switch, is rewritten as ever: a source change and its address together', async () => {

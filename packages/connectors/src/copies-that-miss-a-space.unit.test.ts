@@ -31,6 +31,7 @@ const EVENTS: Readonly<Record<string, string>> = {
 let asked: string[];
 let changed: string[];
 let gone: string[];
+let refusesTheWhole: boolean;
 
 const inXml = (text: string): string => text.replace(/\r/g, '&#13;');
 const member = (uid: string): string =>
@@ -43,6 +44,7 @@ const httpClient: HttpClient = {
     const token = /<[A-Za-z]:sync-token>([^<]*)</.exec(String(body))?.[1];
     const whole = String(body).includes('calendar-query');
     asked.push(whole ? 'the whole calendar' : `what changed since ${token || 'nothing'}`);
+    if (whole && refusesTheWhole) return { status: 504, headers: {}, body: 'too slow' };
     const names = whole || !token ? Object.keys(EVENTS) : changed;
     const removed = whole || !token ? [] : gone;
     return {
@@ -66,6 +68,7 @@ beforeEach(() => {
   asked = [];
   changed = [];
   gone = [];
+  refusesTheWhole = false;
 });
 
 describe('a calendar that was read by the version before', () => {
@@ -85,6 +88,21 @@ describe('a calendar that was read by the version before', () => {
   it('is listed whole also when something in it changed, which that listing names as well', async () => {
     changed = ['short'];
     expect((await listed('sync-token:t1')).versions).toEqual(AS_READ_NOW);
+  });
+});
+
+describe('a server that does not give the whole calendar', () => {
+  it('is copied from as before, and asked for it again the next time', async () => {
+    refusesTheWhole = true;
+    changed = ['short'];
+    gone = ['tidied-away'];
+    const first = await listed('sync-token:t1');
+    expect(first).toEqual({ versions: { short: '"short-1"' }, next: 'sync-token:t2', removed: [`${HOME.path}tidied-away.ics`] });
+
+    refusesTheWhole = false;
+    changed = [];
+    gone = [];
+    expect(await listed(first.next)).toEqual({ versions: AS_READ_NOW, next: 'sync-token/2:t2', removed: [] });
   });
 });
 

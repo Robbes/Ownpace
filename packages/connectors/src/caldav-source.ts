@@ -263,7 +263,7 @@ export class CalDAVSource implements CalendarSource {
 
     // Create next cursor from sync token
     const nextCursor: SyncCursor = {
-      value: result.syncToken ? this.encodeSyncToken(result.syncToken) : (result.ctag ? this.encodeCTag(result.ctag, collectionPath) : ''),
+      value: result.syncToken ? this.encodeSyncToken(result.syncToken, result.mayMissSpaces) : (result.ctag ? this.encodeCTag(result.ctag, collectionPath) : ''),
     };
 
     // The objects the server said are GONE, carried up instead of dropped.
@@ -527,6 +527,8 @@ export class CalDAVSource implements CalendarSource {
     removed: string[];
     /** Members even a listing of the whole calendar gave without their data. */
     unread?: string[];
+    /** Some copies may still miss a space, so the next pass asks for the whole calendar too (0058 T15). */
+    mayMissSpaces?: boolean;
   }> {
     // Build sync-collection REPORT
     let syncToken: string | undefined;
@@ -686,14 +688,26 @@ export class CalDAVSource implements CalendarSource {
            * the contacts' source does for a token of its own from before. An event that was
            * read wrongly has another version then (`readBetter`), and the pass writes its
            * copy again. Any other is where it was.
+           *
+           * NEVER IN THE WAY OF THE COPYING. Where that listing fails, the pass goes on with
+           * what the token says, as it did before, and the next one asks again.
            */
+          const [whole, why] = await this.calendarQueryAll(collectionPath).then(
+            (listed) => [listed, ''] as const,
+            (error: unknown) => [undefined, error instanceof Error ? error.message : String(error)] as const,
+          );
           log.warn(
             '[caldav] a calendar\'s sync token was stored by a version that took a space of the text off where a long line was cut, ' +
-              'so this pass lists the calendar whole with calendar-query (RFC 4791 §7.8), once, and keeps the ' +
-              `${reading.removed.length} removal(s) the server reported and its sync token.`,
+              'so this pass asked for the calendar whole with calendar-query (RFC 4791 §7.8), ' +
+              (whole
+                ? `once, and keeps the ${reading.removed.length} removal(s) the server reported and its sync token.`
+                : `and goes on without: ${withoutNames(why, [collectionPath])}`),
           );
+          if (whole === undefined) {
+            return { ...(await this.withEveryMemberRead(collectionPath, reading, toRead)), mayMissSpaces };
+          }
           return {
-            ...(await this.calendarQueryAll(collectionPath)),
+            ...whole,
             ...(reading.syncToken !== undefined ? { syncToken: reading.syncToken } : {}),
             removed: reading.removed,
           };
@@ -1677,8 +1691,8 @@ export class CalDAVSource implements CalendarSource {
   /**
    * Encode sync token for cursor storage.
    */
-  private encodeSyncToken(token: string): string {
-    return `${TOKEN}${token}`;
+  private encodeSyncToken(token: string, mayMissSpaces = false): string {
+    return `${mayMissSpaces ? TOKEN_FROM_BEFORE : TOKEN}${token}`;
   }
 
   /**

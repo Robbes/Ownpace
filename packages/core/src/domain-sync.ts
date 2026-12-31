@@ -590,7 +590,12 @@ export function classifyKnownItem(
     known.status !== 'adopted' &&
     (known.addressDigest ?? null) !== addressDigestNow
   ) {
-    if (sourceVersion !== undefined && known.sourceVersion !== undefined && known.sourceVersion !== sourceVersion) {
+    if (
+      sourceVersion !== undefined &&
+      known.sourceVersion !== undefined &&
+      known.sourceVersion !== sourceVersion &&
+      !isOnlyReadBetter(known.sourceVersion, sourceVersion)
+    ) {
       return 'rewrite';
     }
     return 'rewrite-addresses';
@@ -2750,6 +2755,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       let hasExistingRow = false;
       /** What this copy waits for, settled when a write sends nothing (0168 S3). */
       let settleAfterNoWrite: (() => Promise<void>) | undefined;
+      /** The rewrite only mends what an earlier reader read wrongly (0058 T15). */
+      let mendsOnly = false;
 
       // Ledger fast-path: already migrated -> usually skip without fetching.
       //
@@ -2854,8 +2861,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             known.status === 'failed' &&
             known.targetId !== '' &&
             known.movedToNaturalKeyHash === undefined;
+          const readBetterOnly = isOnlyReadBetter(known.sourceVersion, version);
           const sourceMoved =
-            version !== undefined && known.sourceVersion !== undefined && known.sourceVersion !== version;
+            version !== undefined && known.sourceVersion !== undefined && known.sourceVersion !== version && !readBetterOnly;
           const retriesAnAddressRewrite = retriesARewrite && !sourceMoved && addressMoved;
           const retriesASourceRewrite = retriesARewrite && !retriesAnAddressRewrite;
           const addressRewrite = action === 'rewrite-addresses' || retriesAnAddressRewrite;
@@ -2999,6 +3007,18 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             await settleAddressDue();
             return;
           }
+          if (sourceRewrite && readBetterOnly) {
+            // READ BETTER, AND NOT CHANGED (0058 T15). Nobody touched this item, so its copy
+            // is written again only where that harms nobody: not after the switch (ADR-0048),
+            // and only under a version that can tell its owner's own edit, as for an address
+            // above. Left otherwise, and never told as a change, for there was none.
+            if (!sourceIsAuthorityOnExistence || !guardsAnAddressRewrite(known.targetVersion)) {
+              await settleAddressDue();
+              skipped += 1;
+              return;
+            }
+            mendsOnly = true;
+          }
           if (sourceRewrite && !sourceIsAuthorityOnExistence) {
             // AFTER CUTOVER A CHANGE AT THE OLD SYSTEM OVERWRITES NOTHING (the
             // owner, 2026-10-05: "Stop overwriting"). Counted, before any
@@ -3009,11 +3029,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             // source's change too (the owner, 2026-11-23: "2) b."; ADR-0055
             // decision 6). Option (c), rewriting only the address lines in
             // the new account's copy, was not chosen.
-            //
-            // One that was only read wrongly before did not change there (0058 T15). It
-            // keeps its copy for the same reason, and is not said to have changed.
-            if (isOnlyReadBetter(known.sourceVersion, version)) skipped += 1;
-            else changedAfterCutover += 1;
+            changedAfterCutover += 1;
             if (addressMoved) addressChangesLeft += 1;
             await settleAddressDue(true);
             return;
@@ -3349,6 +3365,22 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             ...(fetched.addressDigest !== undefined ? { addressDigest: fetched.addressDigest } : {}),
           }),
         );
+
+        if (mendsOnly && rewriteOf && rewriteOf.status !== 'failed' && (result.goneFromTarget || result.keptForGuests || result.conflicted)) {
+          // NOTHING TO MEND HERE (0058 T15). Its owner made the copy theirs or deleted it, or
+          // a rewrite would mail its guests. The item did not change, so its row stays what it
+          // was, and only the version is written down: no later pass asks this again.
+          await timed(phases, 'ledgerWriteMs', async () => {
+            if (ledger.recordSourceVersion) {
+              await ledger.recordSourceVersion(tenantId, mappingId, domain, rewriteOf!.naturalKeyHash, version!);
+            } else {
+              await ledger.recordUpdate({ ...rewriteOf!, sourceVersion: version! });
+            }
+          });
+          await settleAfterNoWrite?.();
+          skipped += 1;
+          return;
+        }
 
         // THE TARGET COPY IS NOT OURS ANY MORE.
         //
