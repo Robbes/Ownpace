@@ -188,8 +188,8 @@ describe('a Google calendar deletion reaches the deletions queue as reported (Pg
          AND natural_key_hash = ${calendarNaturalKeyHash('e3')}
     `);
     expect(rows[0]?.source_ref_href).toBe(w.google.hrefOf(w.family, 'e3'));
-    expect(await w.cursorRow(w.family)).toBe('sync-token:tok:family:40');
-    expect(await w.cursorRow(w.work)).toBe('sync-token:tok:work:5');
+    expect(await w.cursorRow(w.family)).toBe('sync-token/2:tok:family:40');
+    expect(await w.cursorRow(w.work)).toBe('sync-token/2:tok:work:5');
   });
 
   it('reports a deletion at Google, removes nothing itself, and the gated apply, by hand, is what removes it', async () => {
@@ -207,7 +207,7 @@ describe('a Google calendar deletion reaches the deletions queue as reported (Pg
     // The pass removed nothing: the copy is there, the row still says copied.
     expect(w.target.events.has('target:Family:e3')).toBe(true);
     expect((await ledger.find(TENANT, MAPPING, 'calendar', key))?.status).toBe('copied');
-    expect(await w.cursorRow(w.family)).toBe('sync-token:tok:family:41');
+    expect(await w.cursorRow(w.family)).toBe('sync-token/2:tok:family:41');
 
     // By hand, behind every gate: the reported removal is what gate 3 takes.
     const applied = await applyDeletion(
@@ -240,7 +240,7 @@ describe('a Google calendar deletion reaches the deletions queue as reported (Pg
       [calendarNaturalKeyHash('e5'), 'reported'],
     ]);
     expect(await ledger.findBySourceRef(TENANT, MAPPING, 'calendar', never)).toBeUndefined();
-    expect(await w.cursorRow(w.family)).toBe('sync-token:tok:family:41');
+    expect(await w.cursorRow(w.family)).toBe('sync-token/2:tok:family:41');
   });
 
   it('keeps a recorded move a move when the calendar it left is later read with no token (review of #2019)', async () => {
