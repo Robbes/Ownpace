@@ -340,11 +340,12 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       expect((await dav(NEW, 'DELETE', `${IN}/Notes`)).status).toBe(204);
       expect(await pass(OF_ONE_NAME, source, IN)).toMatchObject({ created: 2, failed: 0 });
       expect(await compared(now, `${IN}/`)).toEqual(allTheSame(now));
-      // And the other way round: a file of that name where the folder stands.
-      now = { Notes: Buffer.from('a file again'), 'Zoo/ape.txt': Buffer.from('ape'), 'Zoo/bee.txt': Buffer.from('bee') };
+      // And the other way round: a file with the name of a folder that stands there.
+      const zoo = { 'Zoo/ape.txt': Buffer.from('ape'), 'Zoo/bee.txt': Buffer.from('bee') };
+      now = { 'Notes/a.txt': Buffer.from('in a'), 'Notes/2026/b.txt': Buffer.from('in b'), Zoo: Buffer.from('a file') };
       expect(await run(OF_ONE_NAME, source, IN)).toMatchObject({ created: 0, failed: 1 });
-      expect(await refusals(OF_ONE_NAME)).toEqual([expect.stringContaining('Notes cannot be copied: a folder has that name in the new account.')]);
-      expect(await compared({ 'Notes/a.txt': Buffer.from('in a') }, `${IN}/`)).toEqual(allTheSame({ 'Notes/a.txt': Buffer.from('in a') }));
+      expect(await refusals(OF_ONE_NAME)).toEqual([expect.stringContaining('Zoo cannot be copied: a folder has that name in the new account.')]);
+      expect(await compared(zoo, `${IN}/`)).toEqual(allTheSame(zoo));
     }, 240_000);
   });
 }
