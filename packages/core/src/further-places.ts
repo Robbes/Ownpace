@@ -59,6 +59,12 @@ export function whichOneMoved(
   return open ? { row: open, sure: false } : { sure: true };
 }
 
+/**
+ * Where an item is that left its collection after the switch, until somebody sees it again (0092 T23). No
+ * collection has such a name.
+ */
+export const LEFT_ITS_PLACE = '\u0001left\u0001';
+
 /** The data types whose items get a copy in each place. Of any other nobody is asked. */
 const IN_SEVERAL: ReadonlySet<string> = new Set(['email', 'calendar', 'task', 'contact']);
 

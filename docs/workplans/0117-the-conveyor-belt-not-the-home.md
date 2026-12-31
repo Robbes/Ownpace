@@ -191,6 +191,7 @@ last migration that defines the CHECK.
 consequence stands). A folder move of mail, calendar, contacts or tasks is still recorded by the
 loop and listed in the Moves queue after cutover, and nothing can act on it: it records no
 arrival, so `relocationCheck` refuses it (`not_relocated`) and auto-apply never selects it.
+(Since 2026-12-31 it is recorded and not listed: 0092 T23.)
 ADR-0031's 2026-10-05 amendment now says the same. The Graph mail source's header said
 `@removed` entries are skipped; they are returned by id, and the pass collects them only while
 the old system decides what exists. The Google Tasks header, the bin comment in `reconcile.ts`

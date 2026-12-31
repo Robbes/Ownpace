@@ -1268,6 +1268,7 @@ export class MemoryLedger implements Ledger {
     toCollection: string,
     toNaturalKeyHash?: string,
     pairedBy: 'content' | 'identity' = 'content',
+    ask = true,
   ): Promise<void> {
     const k = this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash });
     const existing = this.rows.get(k);
@@ -1288,9 +1289,12 @@ export class MemoryLedger implements Ledger {
       // Same condition as the acknowledgement clear, in the other direction:
       // a new destination is a new report and re-stamps; a pass re-observing
       // keeps the original recording date (migration 0013).
+      // None where nobody is asked (0092 T23).
       movedRecordedAt: destinationChanged
-        ? new Date().toISOString()
-        : (existing.movedRecordedAt ?? new Date().toISOString()),
+        ? ask
+          ? new Date().toISOString()
+          : undefined
+        : (existing.movedRecordedAt ?? (ask ? new Date().toISOString() : undefined)),
       ...(destinationChanged
         ? { moveAcknowledgedAt: undefined }
         : existing.moveAcknowledgedAt !== undefined
@@ -1377,7 +1381,7 @@ export class MemoryLedger implements Ledger {
     for (const r of this.rows.values()) {
       if (r.tenantId !== tenantId || r.mappingId !== mappingId) continue;
       if (domain && r.itemType !== domain) continue;
-      if (!r.movedToCollection) continue;
+      if (!r.movedToCollection || r.movedRecordedAt === undefined) continue;
       // The new name, from the row its new key names in THIS tenant and
       // migration, by the rule PgLedger's `namesOfKeys` reads it by.
       const arrival = r.movedToNaturalKeyHash

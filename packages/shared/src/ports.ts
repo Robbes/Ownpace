@@ -2036,6 +2036,11 @@ export interface Ledger {
    * `pairedBy: 'identity'` records that the relocation was paired by the
    * source's own id rather than by equal bytes — a renamed Google document
    * (workplan 0042 T10) — which changes what Apply asks of the new copy.
+   *
+   * `ask: false` puts it on record and in nobody's queue (0092 T23): what somebody moved in the old
+   * account after the switch, when it decides nothing here any more. The passes that follow have to know
+   * where the item is, or they would take it for one in two places and copy it once more. Such a move has
+   * no `movedRecordedAt`, and `listMoves` leaves it out.
    */
   recordMove(
     tenantId: TenantId,
@@ -2045,6 +2050,7 @@ export interface Ledger {
     toCollection: string,
     toNaturalKeyHash?: string,
     pairedBy?: 'content' | 'identity',
+    ask?: boolean,
   ): Promise<void>;
   /**
    * Write one attribution row to the audit log (workplan 0048).

@@ -11,7 +11,7 @@
 import { sided, failureSideOf } from './failure-side.ts';
 import { categoryOfAnAccountsFailure, networkIfAway } from './an-accounts-failure.ts';
 import { categoryOfWhatThrew } from './our-database-fault.ts';
-import { copyIsAnothersToo, furtherCopies, hasACopy, liesElsewhere, whichOneMoved } from './further-places.ts';
+import { copyIsAnothersToo, furtherCopies, hasACopy, LEFT_ITS_PLACE, liesElsewhere, whichOneMoved } from './further-places.ts';
 import { endFailuresOfWhatIsGone } from './failures-that-are-over.ts';
 import { refusalOfTheArrival } from './apply-deletion.ts';
 import { KeysSeenAlive } from './keys-seen-alive.ts';
@@ -1180,10 +1180,10 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
    * NOT the folder moves the loop itself writes down (`classifyKnownItem`'s
    * `'moved'`). Mail, calendar, contacts and tasks keep their key when an
    * item changes folder, so the loop sees the same item somewhere else and
-   * records it, after cutover as before it, and it still reaches the Moves
-   * queue. That concludes nothing about what exists, and nothing can act on
-   * it: it records no arrival, so `relocationCheck` refuses it
-   * (`not_relocated`) and `autoApplyRelocations` never selects it.
+   * records it, after cutover as before it. That concludes nothing about what
+   * exists. After cutover it is on record alone, for the passes that follow,
+   * and in nobody's queue (0092 T23): nothing could be done about it there,
+   * since it records no arrival (`not_relocated`).
    *
    * AND NO OVERWRITE (the owner, 2026-10-05: "Stop overwriting"). When this
    * is `false`, a change at the source to an item we copied is not written
@@ -2962,8 +2962,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         // of its folders too. Then it gets its copy: one too many is better than one nobody misses.
         if (rows.some((row) => isAtHome(row) === true)) return { key: here, toldInVain };
       }
-      // A move told by an earlier build may be none, so its word alone does not make this one sure.
-      const proven = sure && (moved.movedToCollection === undefined || moved.movedRef !== undefined);
+      // A move told by an earlier build may be none, so its word alone does not make this one sure. That it
+      // left its place after the switch is the source's own.
+      const proven =
+        sure && (moved.movedToCollection === undefined || moved.movedToCollection === LEFT_ITS_PLACE || moved.movedRef !== undefined);
       return { row: moved, key: moved.naturalKeyHash, toldInVain, surelyMoved: proven || isTheRows(moved) };
     };
     /**
@@ -3278,16 +3280,23 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             // and a copy left after the switch stays said as left.
             await settleAddressDue(known.addressLeft === true);
             if (!decided(known, collectionPath)) {
+              // AFTER THE SWITCH NOBODY IS ASKED (0092 T23, 2026-12-31). The old account decides nothing here any
+              // more, and this is when its owner tidies it up. Each mail they put in another folder there
+              // was a question here, whose one answer that does something is refused by then. Where it went
+              // stays on record all the same: a pass that did not know would take it for a mail in two
+              // folders, and copy it once more. What was asked before the switch stays asked.
               await timed(phases, 'ledgerWriteMs', () =>
-                ledger.recordMove(tenantId, mappingId, domain, key, collectionPath),
+                ledger.recordMove(tenantId, mappingId, domain, key, collectionPath, undefined, undefined, sourceIsAuthorityOnExistence),
               );
-              moved += 1;
-              moves.push({
-                domain,
-                naturalKeyHash: key,
-                from: known.collection ?? '',
-                to: collectionPath,
-              });
+              if (sourceIsAuthorityOnExistence) {
+                moved += 1;
+                moves.push({
+                  domain,
+                  naturalKeyHash: key,
+                  from: known.collection ?? '',
+                  to: collectionPath,
+                });
+              }
             }
             const handle = sourceRef?.(item);
             if (at?.surelyMoved && handle !== undefined && known.movedRef !== handle) {
@@ -4665,6 +4674,18 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         if (startsOverNext.has(held.collectionPath)) continue;
         await cursors.set(tenantId, mappingId, held.collectionPath, held.cursor);
       }
+    }
+  }
+
+  // AFTER THE SWITCH, WHAT LEFT A COLLECTION IS WRITTEN DOWN FOR THE PASSES THAT FOLLOW (0092 T23). Nobody is
+  // asked about it, and a source that names what left says so once. A mail that was thrown away there, and
+  // put in another folder a day later, was then taken for one in two folders, and copied a second time.
+  if (!stillDecides && placesOf && keepsHandles) {
+    for (const ref of refsThatLeft) {
+      const row = await timed(phases, 'ledgerReadMs', () => ledger.findBySourceRef(tenantId, mappingId, domain, ref));
+      // From where its copy was made, or from where it went since. Seen elsewhere by this pass, it says so already.
+      if (!row || !hasACopy(row) || (row.movedToCollection !== undefined && row.movedRef !== ref)) continue;
+      await timed(phases, 'ledgerWriteMs', () => ledger.recordMove(tenantId, mappingId, domain, row.naturalKeyHash, LEFT_ITS_PLACE, undefined, undefined, false));
     }
   }
 
