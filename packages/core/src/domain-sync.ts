@@ -13,6 +13,7 @@ import { categoryOfAnAccountsFailure, networkIfAway } from './an-accounts-failur
 import { categoryOfWhatThrew } from './our-database-fault.ts';
 import { copyIsAnothersToo, furtherCopies, hasACopy, liesElsewhere, whichOneMoved } from './further-places.ts';
 import { endFailuresOfWhatIsGone } from './failures-that-are-over.ts';
+import { refusalOfTheArrival } from './apply-deletion.ts';
 import { KeysSeenAlive } from './keys-seen-alive.ts';
 import { anotherHasItsPlace, CopiesByPlace } from './two-names-in-one.ts';
 import {
@@ -4566,9 +4567,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
    * WITH ITS COPY THERE, it is told as moved, and there the old copy is offered for removal
    * (0055 T5, 2026-12-31). Until then each file that somebody renamed or moved in a Dropbox
    * stood on *Deleted in the old account* as well, as one found in the bin. Only a move
-   * that can be carried out counts, by the rules of `relocationCheck`: told by an earlier
-   * pass or made in this one, to a copy of ours, with the same bytes or paired by the
-   * file's own id. For any other, *Deleted* is where the old copy can go, as it was.
+   * whose own button can be of use counts, by the one rule of the two (`refusalOfTheArrival`):
+   * the move on the row, or the one that this pass is about to tell. Or one that its owner
+   * answered with *keep*. For any other, *Deleted* is where the old copy can go, as it was.
    */
   const onlyRenamed = async (row: LedgerRecord): Promise<boolean> => {
     if (row.sourceRef !== undefined && unreadFileRefs.has(row.sourceRef)) return true;
@@ -4578,8 +4579,20 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     const copy = await ledger.find(tenantId, mappingId, domain, nameNow);
     if (copy === undefined || !isOnTarget(copy.status)) return true;
     const madeNow = createdThisPass.find((made) => made.naturalKeyHash === nameNow);
-    if (copy.status === 'adopted' || (madeNow === undefined && row.movedToNaturalKeyHash === undefined)) return false;
-    return row.movedByIdentity === true || madeNow?.identity !== undefined || (row.contentHash !== '' && row.contentHash === copy.contentHash);
+    const wentTo = row.movedToNaturalKeyHash ?? madeNow?.naturalKeyHash;
+    if (wentTo === undefined) return false;
+    if (row.moveAcknowledgedAt !== undefined) return true;
+    const arrived = wentTo === nameNow ? copy : await ledger.find(tenantId, mappingId, domain, wentTo);
+    const told = madeNow?.identity !== undefined ? { ...row, movedByIdentity: true } : row;
+    return (await refusalOfTheArrival(told, arrived, async () => (await copiesByBytes()).get(row.contentHash) ?? 0)) === undefined;
+  };
+  /** How many items of this migration hold the same bytes, by those: read once a pass, where it is asked at all. */
+  let byBytes: Map<string, number> | undefined;
+  const copiesByBytes = async (): Promise<ReadonlyMap<string, number>> => {
+    if (byBytes) return byBytes;
+    byBytes = new Map();
+    for (const { contentHash } of await ledger.placedItems(tenantId, mappingId, domain)) byBytes.set(contentHash, (byBytes.get(contentHash) ?? 0) + 1);
+    return byBytes;
   };
   const whatItDidNotReach = listedNothing
     ? 'this pass stopped before listing a single collection'
