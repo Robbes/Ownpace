@@ -620,6 +620,12 @@ export const item = pgTable(
      * (migration 0082, workplan 0092 T13). NULL for every other row.
      */
     placeOf: text('place_of'),
+    /**
+     * The source's handle for an item where it is now, when it moved under the
+     * same key after it was copied (migration 0083, workplan 0092 T15).
+     * `sourceRefHref` stays the one it had where it was copied from.
+     */
+    movedRef: text('moved_ref'),
     supersededAt: timestamp('superseded_at', { withTimezone: true }),
     // What the TARGET said when a confirmation pass last re-read this item
     // (workplan 0117 T2, migration 0045). NULL = never asked.
@@ -751,6 +757,8 @@ export const item = pgTable(
     index('ix_item_source_ref').on(t.tenantId, t.mappingId, t.domain, t.sourceRefHref),
     // Partial in the migration (WHERE place_of IS NOT NULL). See 0082.
     index('ix_item_place_of').on(t.tenantId, t.mappingId, t.domain, t.placeOf),
+    // Partial in the migration (WHERE moved_ref IS NOT NULL). See 0083.
+    index('ix_item_moved_ref').on(t.tenantId, t.mappingId, t.domain, t.movedRef),
   ],
 );
 

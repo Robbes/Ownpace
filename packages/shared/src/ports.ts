@@ -874,6 +874,13 @@ export interface UpsertOptions {
    * whose collections each hold their own items has nothing to do for it.
    */
   readonly ownCopyHere?: boolean;
+  /**
+   * With `overwrite`: where the copy stands, by its own id, when that is not in the collection
+   * given (0092 T15). The item moved to another collection of the source after it was copied. Its
+   * copy stays where it is, and what the item says now is written there. Given for the data
+   * types whose items get a copy in each of their collections alone (calendars).
+   */
+  readonly copyAt?: string;
 }
 
 /**
@@ -1517,6 +1524,13 @@ export interface LedgerRecord {
    */
   readonly deletionAppliedAt?: string;
   readonly movedToCollection?: string;
+  /**
+   * The source's handle for the item in that collection, for a move under the same key that
+   * the pass was sure of (0092 T15, 2026-12-31). `sourceRef` stays the one it had where its
+   * copy was made from. What the source lists or reports as removed under this one is this
+   * item. Absent where nothing moved, and on a row whose move nobody could be sure of.
+   */
+  readonly movedRef?: string;
   /**
    * The natural key the item is listed under NOW, when that key changed too.
    *
@@ -2213,6 +2227,19 @@ export interface Ledger {
     naturalKeyHash: string,
   ): Promise<void>;
   /**
+   * Write down where an item that moved is now, by the source's handle for it there
+   * (`LedgerRecord.movedRef`), beside a move that `recordMove` recorded. It goes with that
+   * move, when it is cleared or leads somewhere else. Without this method nothing the source
+   * says of the item after its move is matched to its copy, as before 0092 T15.
+   */
+  recordMovedRef?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    naturalKeyHash: string,
+    movedRef: string,
+  ): Promise<void>;
+  /**
    * The open moves of items that kept their key, for a pass to ask about again (0092 T13): the
    * row's key, the item's own key, and the two folders. What a screen shows is `listMoves`.
    */
@@ -2276,6 +2303,9 @@ export interface Ledger {
    * Never matches a row with no recorded href: `{}` is "not recorded", not "the
    * item whose href is empty", and treating them alike would attach a removal
    * report to an arbitrary pre-0025 row.
+   *
+   * An item that moved after it was copied is found by its handle where it went too
+   * (`LedgerRecord.movedRef`), and the row says which of the two it was.
    */
   findBySourceRef(
     tenantId: TenantId,

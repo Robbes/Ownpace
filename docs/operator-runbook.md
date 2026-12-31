@@ -3480,7 +3480,7 @@ Two answers for every move, and a third that exists only for one kind:
   folder), close the entries with `keep` and tidy the old copies in the target
   system yourself.
 
-Two limits worth knowing. For **files** the item is keyed by its path, so the
+Three things worth knowing. For **files** the item is keyed by its path, so the
 pass that first sees the move has already copied the file to its new path — the
 target then holds both, and the old one is what `from` points at (and what
 **apply** removes, once you decide that). For **mail**, a
@@ -3490,6 +3490,12 @@ the second folder was listed here as a move nobody had made. The next passes mak
 that second copy and take the entry back, unless you had answered it. While an entry
 stands, open or kept, the message is not offered on *Deleted on the old system*,
 whatever happens to one of the two: the copy here is the only one of both.
+
+An **appointment** in two calendars has a copy in each, by the same rule. And one
+that moved to another calendar goes on being followed: its copy stays in the
+calendar it was copied to, and a change made after the move is written there. When
+it is then deleted in the old account, it goes from this page to *Deleted on the
+old system*.
 
 ## Finishing a migration — cutover and cleanup
 

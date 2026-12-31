@@ -149,6 +149,8 @@ The **Microsoft 365 account** card is one connection holding one delegated grant
 
 **Email** arrives in the folders you kept it in. Is a message in two folders, as an email to yourself is in the Inbox and in Sent Items? Then it is in both in the new account too.
 
+**An event that is in two calendars**, for example the team's and your own, is in both in the new account too.
+
 **Tasks** are Microsoft To Do. Tick them and the consent asks for `Tasks.Read` as well; every To Do list becomes a task list in the new account, and each task keeps its title, notes, status, importance, due date, checklist and repeat rule.
 
 ### Not yet: SharePoint and Teams files, and the online archive {#not-yet}

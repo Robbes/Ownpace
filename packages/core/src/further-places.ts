@@ -25,25 +25,33 @@ export function liesElsewhere(row: Pick<LedgerRecord, 'collection'>, collection:
 }
 
 /**
+ * Whether the target holds a copy for this row. A row whose copy could not be written over the last
+ * time says `failed`, and its copy is there all the same, under the id it has.
+ */
+export function hasACopy(row: Pick<LedgerRecord, 'status' | 'targetId'>): boolean {
+  return isOnTarget(row.status) || (row.status === 'failed' && row.targetId !== '');
+}
+
+/**
  * Which of an item's rows moved to `here`, when one did. `row` is absent when the item is still
  * where each of its rows has it: then `here` is one more place. `sure` is false while a folder that
  * would settle it has not been read, and `row` is then the first one it depends on.
  *
  * `isIn` answers for the folder a row was copied from (`home`) and for the one it was told to have
- * moved to since (`later`), and undefined where the pass cannot tell. A move told before of a row to
- * `here` itself is told again, unless its first folder has the item after all.
+ * moved to since (`later`, asked of such a row alone), and undefined where the pass cannot tell. A move
+ * told before of a row to `here` itself is told again, unless its first folder has the item after all.
  */
 export function whichOneMoved(
   rows: ReadonlyArray<LedgerRecord>,
   here: string,
-  isIn: { readonly home: (row: LedgerRecord) => boolean | undefined; readonly later: (collection: string) => boolean | undefined },
+  isIn: { readonly home: (row: LedgerRecord) => boolean | undefined; readonly later: (row: LedgerRecord) => boolean | undefined },
 ): { readonly row?: LedgerRecord; readonly sure: boolean } {
   let open: LedgerRecord | undefined;
   for (const row of rows) {
     const home = isIn.home(row);
     if (home === true) continue;
     const since = row.movedToCollection;
-    const later = since === undefined || since === here ? false : isIn.later(since);
+    const later = since === undefined || since === here ? false : isIn.later(row);
     if (later === true) continue;
     if (home === false && later === false) return { row, sure: true };
     open ??= row;
@@ -68,7 +76,7 @@ export async function furtherCopies(
   for (let from = 0; from < itemKeys.length; from += ASKED_AT_ONCE) {
     const asked = itemKeys.slice(from, from + ASKED_AT_ONCE);
     for (const row of await ledger.placesOf(of.tenantId, of.mappingId, of.itemType, asked)) {
-      if (row.placeOf === undefined || !isOnTarget(row.status)) continue;
+      if (row.placeOf === undefined || !hasACopy(row)) continue;
       byItem.set(row.placeOf, [...(byItem.get(row.placeOf) ?? []), row]);
     }
   }
@@ -89,7 +97,7 @@ export async function copyIsAnothersToo(
   const others = [...((await furtherCopies(ledger, row, [itemKey])).get(itemKey) ?? [])];
   if (row.placeOf !== undefined) {
     const first = await ledger.find(row.tenantId, row.mappingId, row.itemType, itemKey);
-    if (first && isOnTarget(first.status)) others.push(first);
+    if (first && hasACopy(first)) others.push(first);
   }
   return others.some(
     (other) =>

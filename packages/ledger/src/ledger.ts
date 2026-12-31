@@ -253,9 +253,11 @@ export class PgLedger implements Ledger {
           eq(schemaPg.item.tenantId, tenantId),
           eq(schemaPg.item.mappingId, mappingId),
           eq(schemaPg.item.domain, domain),
-          eq(schemaPg.item.sourceRefHref, sourceRef),
+          or(eq(schemaPg.item.sourceRefHref, sourceRef), eq(schemaPg.item.movedRef, sourceRef)),
         ),
       )
+      // Under the handle its copy was made from, before one that moved to that handle since.
+      .orderBy(sql`(${schemaPg.item.sourceRefHref} = ${sourceRef}) DESC NULLS LAST`)
       .limit(1);
     return result.length === 0 ? undefined : this.mapRowToRecord(result[0]!);
   }
@@ -1700,6 +1702,9 @@ export class PgLedger implements Ledger {
       .update(schemaPg.item)
       .set({
         movedToCollection: toCollection,
+        // Its handle where it went is of that place alone (0092 T15).
+        movedRef: sql`CASE WHEN ${schemaPg.item.movedToCollection} IS DISTINCT FROM ${toCollection}
+          THEN NULL ELSE ${schemaPg.item.movedRef} END`,
         // How the pair was made (0042 T10): what Apply asks of the new copy.
         movedByIdentity: pairedBy === 'identity',
         // Present only for a RELOCATION — a key-changing move (ADR-0030).
@@ -1749,6 +1754,7 @@ export class PgLedger implements Ledger {
       .update(schemaPg.item)
       .set({
         movedToCollection: null,
+        movedRef: null,
         // The arrival key goes too, and this one matters: it is the
         // precondition for `applyRelocation`, so leaving it behind would let an
         // owner remove a target copy on the strength of a relocation the source
@@ -1771,6 +1777,28 @@ export class PgLedger implements Ledger {
           eq(schemaPg.item.mappingId, mappingId),
           eq(schemaPg.item.domain, domain),
           eq(schemaPg.item.naturalKeyHash, naturalKeyHash),
+        ),
+      );
+  }
+
+  /** Where an item that moved is now, by the source's handle for it there (`Ledger.recordMovedRef`). */
+  async recordMovedRef(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    naturalKeyHash: string,
+    movedRef: string,
+  ): Promise<void> {
+    await this.db
+      .update(schemaPg.item)
+      .set({ movedRef, updatedAt: sql`now()` })
+      .where(
+        and(
+          eq(schemaPg.item.tenantId, tenantId),
+          eq(schemaPg.item.mappingId, mappingId),
+          eq(schemaPg.item.domain, domain),
+          eq(schemaPg.item.naturalKeyHash, naturalKeyHash),
+          isNotNull(schemaPg.item.movedToCollection),
         ),
       );
   }
@@ -2630,6 +2658,7 @@ export class PgLedger implements Ledger {
         : {}),
       ...(row.placeOf ? { placeOf: row.placeOf } : {}),
       ...(row.movedToCollection ? { movedToCollection: row.movedToCollection } : {}),
+      ...(row.movedRef ? { movedRef: row.movedRef } : {}),
       ...(row.movedToNaturalKeyHash
         ? { movedToNaturalKeyHash: row.movedToNaturalKeyHash }
         : {}),

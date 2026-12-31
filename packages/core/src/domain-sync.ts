@@ -11,7 +11,7 @@
 import { sided, failureSideOf } from './failure-side.ts';
 import { categoryOfAnAccountsFailure, networkIfAway } from './an-accounts-failure.ts';
 import { categoryOfWhatThrew } from './our-database-fault.ts';
-import { copyIsAnothersToo, furtherCopies, liesElsewhere, whichOneMoved } from './further-places.ts';
+import { copyIsAnothersToo, furtherCopies, hasACopy, liesElsewhere, whichOneMoved } from './further-places.ts';
 import { KeysSeenAlive } from './keys-seen-alive.ts';
 import {
   mapWithConcurrency,
@@ -1753,7 +1753,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
    */
   const changedInPlace = new Map<
     string,
-    { readonly home: string; readonly second: string; readonly cameBack: boolean; readonly itemKey: string }
+    { readonly home: string; readonly second: string; readonly cameBack: boolean; readonly itemKey: string; readonly row: LedgerRecord }
   >();
   /**
    * CURSORS HELD FOR THEIR REMOVALS (after #1116). A collection that reported
@@ -2497,6 +2497,18 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     return toldBefore === undefined && !refsThatLeft.has(row.sourceRef);
   };
   /**
+   * And whether an item that moved is still where it went. A source that names what left a
+   * collection names it by its handle there, which is on the row of a move that was sure (0092
+   * T15). Of any other, that nothing left that collection says it is there.
+   */
+  const isWhereItWent = (row: LedgerRecord): boolean | undefined => {
+    const at = row.movedToCollection ?? '';
+    const held = holdsNow(at, row.placeOf ?? row.naturalKeyHash);
+    if (held !== undefined || !wasRead(at) || !saidWhatLeft.has(at)) return held;
+    if (row.movedRef !== undefined) return !refsThatLeft.has(row.movedRef);
+    return keptEverything.has(at) ? true : undefined;
+  };
+  /**
    * SIGHTINGS NOBODY COULD JUDGE YET: the item was copied from a collection that this pass had
    * still to list. Asked again after the last one, and only then does their collection's
    * cursor move, or a pass that stops in between would leave them out for good.
@@ -2771,28 +2783,54 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     const rowOfThisPlace = async (
       first: LedgerRecord,
       itemKey: string,
-      now: { readonly version?: string | undefined; readonly digest?: string | null | undefined; readonly last: boolean },
-    ): Promise<{ readonly row?: LedgerRecord; readonly key: string; readonly toldInVain?: ReadonlyArray<string> } | 'later'> => {
+      now: {
+        readonly version?: string | undefined;
+        readonly digest?: string | null | undefined;
+        readonly handle?: string | undefined;
+        readonly last: boolean;
+      },
+    ): Promise<
+      | {
+          readonly row?: LedgerRecord;
+          readonly key: string;
+          readonly toldInVain?: ReadonlyArray<string>;
+          /** The row's item left the collection its copy was made from, and this is it (0092 T15). */
+          readonly surelyMoved?: boolean;
+        }
+      | 'later'
+    > => {
       const theItems = { row: first, key: itemKey };
+      /** Whether this very item is the row's: its handle here is on the row, or its first collection holds it no more. */
+      const isTheRows = (row: LedgerRecord): boolean =>
+        (now.handle !== undefined && row.movedRef === now.handle) || holdsNow(row.collection ?? '', itemKey) === false;
+      /** Whether its first collection is still to be listed by this pass, and may have the item again. */
+      const firstStillToCome = ({ collection: at = '' }: LedgerRecord): boolean =>
+        !now.last && collectionsThereAre.has(at) && !seenByCollection.has(at);
       if (!placesOf || catchAllHere || !liesElsewhere(first, collectionPath)) return theItems;
       const here = placeKeyHash(itemKey, collectionPath);
       const own = await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, here));
-      if (own) return { row: own, key: here };
-      // Only of an item that has its copy: one that failed, or that its owner left behind, is
-      // that here too. And a move its owner looked at and left is not asked about again.
+      // With a copy here of its own, a move of the first one to here was none, when that has the item too.
+      const inVain = own && first.movedToCollection === collectionPath && isAtHome(first) === true;
+      if (own) return { row: own, key: here, ...(inVain ? { toldInVain: [first.naturalKeyHash] } : {}) };
+      // Only of an item that has its copy: one that never got one, or that its owner left behind,
+      // is that here too. And a move its owner looked at and left is not asked about again.
       const removed = first.status === 'tombstoned';
-      const itMoved = classifyKnownItem(first, now.version, collectionPath, now.digest) === 'moved';
-      if ((!itMoved && !removed) || decided(first, collectionPath)) return theItems;
-      const further = (await timed(phases, 'ledgerReadMs', () => placesOf(tenantId, mappingId, domain, [itemKey]))).filter((row) =>
-        isOnTarget(row.status),
-      );
+      if (!hasACopy(first) && !removed) return theItems;
+      // Unless it is back in its first collection: then it is in both, and this one gets its copy.
+      if (decided(first, collectionPath) && isAtHome(first) !== true) {
+        return firstStillToCome(first) ? 'later' : { ...theItems, surelyMoved: isTheRows(first) };
+      }
+      const further = (await timed(phases, 'ledgerReadMs', () => placesOf(tenantId, mappingId, domain, [itemKey]))).filter(hasACopy);
       // The first copy removed on its owner's word, and one in another folder still there: it is
       // that one the item is here beside. With none left, the item stays removed, as it always did.
       if (removed && further.length === 0) return theItems;
       const rows = removed ? further : [first, ...further];
-      // Where a moved one went, its handle is on no row. That nothing left that collection says it is there.
-      const later = (at: string) => holdsNow(at, itemKey) ?? (wasRead(at) && keptEverything.has(at) ? true : undefined);
-      const { row: moved, sure } = whichOneMoved(rows, collectionPath, { home: isAtHome, later });
+      // One of them moved to this very handle, and is where it went: this is that one, whatever
+      // became of the others since (0092 T15). Unless its first collection has it again, which
+      // one that is still to be listed may say.
+      const wentHere = rows.find((row) => now.handle !== undefined && row.movedRef === now.handle && isAtHome(row) !== true);
+      if (wentHere) return firstStillToCome(wentHere) ? 'later' : { row: wentHere, key: wentHere.naturalKeyHash, surelyMoved: true };
+      const { row: moved, sure } = whichOneMoved(rows, collectionPath, { home: isAtHome, later: (row) => isWhereItWent(row) });
       // Told as moved to here, and still where they were copied from: by a build that knew one
       // place for an item, or of one that was moved here and put back.
       const toldInVain = rows
@@ -2808,7 +2846,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         // of its folders too. Then it gets its copy: one too many is better than one nobody misses.
         if (rows.some((row) => isAtHome(row) === true)) return { key: here, toldInVain };
       }
-      return { row: moved, key: moved.naturalKeyHash, toldInVain };
+      // A move told by an earlier build may be none, so its word alone does not make this one sure.
+      const proven = sure && (moved.movedToCollection === undefined || moved.movedRef !== undefined);
+      return { row: moved, key: moved.naturalKeyHash, toldInVain, surelyMoved: proven || isTheRows(moved) };
     };
     /** What this collection's items left to be asked again at the end. */
     const again: Array<() => Promise<void>> = [];
@@ -2904,13 +2944,15 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       let placeOf: string | undefined;
       /** Takes back the moves to this very collection that were none, once it has its copy. */
       let takeBackTheMoves: (() => Promise<void>) | undefined;
+      /** The row of a copy that stands in another collection than this one, whose item moved here (0092 T15). */
+      let standsElsewhere: LedgerRecord | undefined;
       /** Which row the sighting is of, and what follows for the writes below. False: asked again later. */
       const settleThePlace = async (
         first: LedgerRecord,
         itemKey: string,
         now: { readonly version?: string | undefined; readonly digest?: string | null | undefined },
-      ): Promise<{ readonly row?: LedgerRecord; readonly key: string } | false> => {
-        const at = await rowOfThisPlace(first, itemKey, { ...now, last });
+      ): Promise<{ readonly row?: LedgerRecord; readonly key: string; readonly surelyMoved?: boolean } | false> => {
+        const at = await rowOfThisPlace(first, itemKey, { ...now, handle: sourceRef?.(item), last });
         if (at === 'later') {
           // Still nobody can say: the collection's cursor stays, and the next pass asks.
           if (last) stillNotKnown.add(collectionPath);
@@ -3066,7 +3108,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             skipped += 1;
             return;
           }
-          if (action === 'moved') {
+          // One whose copy could not be written over the last time can have moved since. Its move is
+          // told like any other's, and the write is tried again below, where the copy stands.
+          const triedAgain = action === 'retry-failed' && at?.surelyMoved === true;
+          if (action === 'moved' || triedAgain) {
             // The source shows this item somewhere else. Do NOTHING to the
             // target: writing it into the new collection would leave the old
             // copy behind as a duplicate, and removing the old copy is the
@@ -3097,7 +3142,18 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
                 to: collectionPath,
               });
             }
-            return;
+            const handle = sourceRef?.(item);
+            if (at?.surelyMoved && handle !== undefined && known.movedRef !== handle) {
+              await timed(phases, 'ledgerWriteMs', async () => ledger.recordMovedRef?.(tenantId, mappingId, domain, key, handle));
+            }
+            // WHERE A COPY STANDS IS ITS OWNER'S TO SAY, AND WHAT IT SAYS IS THE SOURCE'S, until the
+            // switch (0092 T15, 2026-12-31). An appointment that moved to another calendar and was then
+            // set an hour later kept its old hour in the new account, and all that was told was that it
+            // moved. So what it says now is written where its copy stands. Only of one that surely left:
+            // of one in both calendars, this would be the other one's text. Mail has none to follow
+            // (`versionIsKeywords`), and a copy the account had already is not ours to write.
+            const follows = at?.surelyMoved && sourceMoved && !versionIsKeywords && known.status !== 'adopted';
+            if (!triedAgain && (!follows || !sourceIsAuthorityOnExistence)) return;
           }
           // Not moved — so any move we recorded earlier is over, and its queue
           // entry has to go with it. An entry that outlived its cause has
@@ -3112,12 +3168,16 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           // binning this one then offered the only copy of an item alive there.
           // Only an item that came back carries a new handle (a new UID, a new
           // id). Settled after the last folder (`changedInPlace`).
-          if (known.movedToCollection !== undefined && !catchAllHere) {
+          if (action !== 'moved' && !triedAgain && known.movedToCollection !== undefined && !catchAllHere) {
             const handle = sourceRef?.(item);
-            const sameItem = handle === undefined || known.sourceRef === undefined || handle === known.sourceRef;
+            // Of a move that was sure the item had left this place, so here it came back, though a
+            // calendar server gives it the address it had (0092 T15).
+            const sameItem =
+              known.movedRef === undefined &&
+              (handle === undefined || known.sourceRef === undefined || handle === known.sourceRef);
             // Where a further place gets a copy, one that came back can have left another behind it.
             if (isAlsoElsewhere(known) && (sameItem || placesOf)) {
-              changedInPlace.set(key, { home: collectionPath, second: known.movedToCollection, cameBack: !sameItem, itemKey });
+              changedInPlace.set(key, { home: collectionPath, second: known.movedToCollection, cameBack: !sameItem, itemKey, row: known });
             } else {
               await timed(phases, 'ledgerWriteMs', () =>
                 ledger.clearMove(tenantId, mappingId, domain, key),
@@ -3272,7 +3332,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           // `recordUpdate` below turns the tombstone back into a live row.
           // Either way the ledger row already exists.
           hasExistingRow = true;
-          if (sourceRewrite || addressRewrite) rewriteOf = known;
+          if (sourceRewrite || addressRewrite || action === 'moved') rewriteOf = known;
+          // Of a data type whose items get a copy in each place, a copy is written over where it stands.
+          if (rewriteOf && placesOf && liesElsewhere(rewriteOf, collectionPath)) standsElsewhere = rewriteOf;
           // Kept for after the write, where nothing written means the mark
           // must still be settled (guests a target would mail).
           settleAfterNoWrite = settleAddressDue;
@@ -3548,10 +3610,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         // The version travels WITH the write. The writers record the ledger
         // row themselves and win the race (`recordIfAbsent` no-ops on
         // conflict), so a version recorded only here never reached the row.
-        const collectionId = await collectionIdOf();
+        const collectionId = standsElsewhere ? '' : await collectionIdOf();
         const result = await timed(phases, 'upsertMs', () =>
           upsert(collectionId, raw, item, {
             ...(rewriteOf ? { overwrite: true } : {}),
+            ...(standsElsewhere ? { copyAt: standsElsewhere.targetId } : {}),
             // Only on a rewrite, and only when we know what we left there. The
             // writer refuses if the target reports anything else.
             ...(rewriteOf?.targetVersion !== undefined
@@ -3664,8 +3727,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           // whether it is still ours. Absent when the server offered no ETag,
           // which costs this item its overwrite protection and nothing else.
           ...(result.targetVersion !== undefined ? { targetVersion: result.targetVersion } : {}),
-          // The source's own handle, so a removal report can find this row.
-          ...(sourceRef?.(item) !== undefined ? { sourceRef: sourceRef(item) } : {}),
+          // The source's own handle, so a removal report can find this row. A copy that stands
+          // elsewhere keeps the one it has: its item's handle here is with its move (0092 T15).
+          ...(sourceRef?.(item) !== undefined && !standsElsewhere ? { sourceRef: sourceRef(item) } : {}),
           // WHICH item this is, in the words the owner's old account uses. The
           // one field on this row that exists for a person to read rather than
           // for the loop to key on.
@@ -3675,7 +3739,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           // WHERE it came from, not just what it was. Until this was recorded
           // the ledger could not tell an item that had never moved from one
           // that had, so a move was indistinguishable from a steady state.
-          collection: collectionPath,
+          collection: standsElsewhere?.collection ?? collectionPath,
           ...(placeOf !== undefined ? { placeOf } : {}),
           // The address table the copy was written under (ADR-0055), null when
           // it changed nothing. Not on an adopted copy: its bytes are the
@@ -3840,15 +3904,13 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
               // because this call site passes one — the collection half did
               // nothing, because it did not.
               //
-              // Safe here specifically because a MOVED item never reaches this
-              // line: `classifyKnownItem` returns 'moved' when the stored
-              // collection differs from this one, and that branch does nothing
-              // to the target and returns. So on this path the stored value is
-              // either already `collectionPath` (a no-op) or blank — and
-              // filling a blank ENABLES move detection on a row that could
-              // never report one, since the check excludes an empty stored
-              // collection.
-              collection: collectionPath,
+              // Safe here specifically because the copy of a MOVED item keeps
+              // the collection it has (`standsElsewhere`), whatever failed. So
+              // on this path the stored value is either already
+              // `collectionPath` (a no-op) or blank — and filling a blank
+              // ENABLES move detection on a row that could never report one,
+              // since the check excludes an empty stored collection.
+              collection: standsElsewhere?.collection ?? collectionPath,
               ...(placeOf !== undefined ? { placeOf } : {}),
               // The source's own handle, which a failure used to leave out. It
               // is what tells a failure under a name the document no longer has
@@ -3857,7 +3919,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
               // Not on a row under that handle itself: a removal report is
               // matched by it (`findBySourceRef`), and must find the item's own
               // row, not this one.
-              ...(naturalKeyHash !== undefined && sourceRef?.(item) !== undefined
+              ...(naturalKeyHash !== undefined && sourceRef?.(item) !== undefined && !standsElsewhere
                 ? { sourceRef: sourceRef(item) }
                 : {}),
               contentHash: ch,
@@ -4205,10 +4267,14 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   for (const keys of seenByCollection.values()) for (const k of keys) seenKeys.add(k);
   const isAlive = (key: string): boolean =>
     seenKeys.has(key) || [...alsoHere.values()].some((held) => held.has(key));
+  /** The cursors forgotten for that, which nothing later in this pass writes down after all. */
+  const startsOverNext = new Set<string>();
   /** Has the next pass read a collection from its beginning. */
   const listInFullNext = async (collection: string): Promise<void> => {
     const cursorKey = cursorKeyFor(collection, window);
-    if (cursorKey !== undefined) await cursors?.forget?.(tenantId, mappingId, cursorKey);
+    if (cursorKey === undefined || !cursors?.forget) return;
+    startsOverNext.add(cursorKey);
+    await cursors.forget(tenantId, mappingId, cursorKey);
   };
   /** The copies of an item in its further collections, by the item's key (0092 T13). */
   const furtherCopiesOf = (itemKeys: ReadonlyArray<string>) =>
@@ -4235,17 +4301,22 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     const listedNow = new Set(folders.map(collectionPathOf));
     const holds = (collection: string, key: string): boolean =>
       seenByCollection.get(collection)?.has(key) === true || alsoHere.get(collection)?.has(key) === true;
-    for (const [key, { home, second, cameBack, itemKey }] of changedInPlace) {
+    for (const [key, { home, second, cameBack, itemKey, row }] of changedInPlace) {
       // One that came back is over its move, unless the second place holds it too. Where that one was
       // not read, a source that says on every pass what is there says it on the next (below).
       const outside = cameBack
         ? holds(second, itemKey) || (alsoHere.has(home) && listedNow.has(second) && !wasRead(second))
         : [...seenByCollection.keys()].some((at) => at !== home && holds(at, itemKey));
-      const readWithoutIt = seenWhole.has(second) && !unfinishedCollections.has(second) && !holds(second, itemKey);
+      // Read whole without it, or by a source that named it among what left (0092 T15).
+      const readWithoutIt =
+        (seenWhole.has(second) && !unfinishedCollections.has(second) && !holds(second, itemKey)) ||
+        (row.movedRef !== undefined && isWhereItWent(row) === false);
       if (outside || setAsideKeys.has(itemKey) || !(cameBack || readWithoutIt || !listedNow.has(second))) continue;
-      // Here again, and nothing left the second place: it was copied back, and lies there too. That
-      // place is listed in full by the next pass, which makes its copy (0092 T13).
-      if (cameBack && placesOf && wasRead(second) && keptEverything.has(second)) await listInFullNext(second);
+      // Here again, and nothing left the second place, or nobody could ask: it may have been copied
+      // back, and lie there too. That place is listed in full by the next pass, which makes its copy
+      // (0092 T13).
+      const mayBeThereToo = !wasRead(second) ? listedNow.has(second) : isWhereItWent(row) !== false;
+      if (cameBack && placesOf && mayBeThereToo) await listInFullNext(second);
       await timed(phases, 'ledgerWriteMs', () => ledger.clearMove(tenantId, mappingId, domain, key));
     }
   }
@@ -4387,6 +4458,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // collects no removal, so holding a cursor for one waits for nothing.
     if (cursors) {
       for (const held of cursorsHeldForRemovals) {
+        if (startsOverNext.has(held.collectionPath)) continue;
         await cursors.set(tenantId, mappingId, held.collectionPath, held.cursor);
       }
     }
@@ -4855,7 +4927,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
  * (workplan 0164 T2, review of #2019): its href names a copy this tool made
  * that is still on the target (refusals 1 and 2 of `resolveReportedRemovals`),
  * and not an item whose move under the same key is on record (refusal 5,
- * `isAlsoElsewhere`).
+ * `isAlsoElsewhere`), unless it is `removed` where it went.
  *
  * One rule read in three places, so they cannot drift: `resolveReportedRemovals`
  * refuses every other row, a collection's cursor is held for its removals only
@@ -4863,10 +4935,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
  * owner's bin is refused by it as well since 2026-12-23
  * (`resolveDiscardedItems`).
  */
-export function aRemovalCanBeReported(row: LedgerRecord | undefined): row is LedgerRecord {
+export function aRemovalCanBeReported(row: LedgerRecord | undefined, removed?: string): row is LedgerRecord {
   if (row === undefined) return false;
   if (!isOnTarget(row.status)) return false;
-  return !isAlsoElsewhere(row);
+  // One that moved is gone when it is gone from where it went, by its handle there (0092 T15).
+  return !isAlsoElsewhere(row) || (removed !== undefined && row.movedRef === removed);
 }
 
 /** Whether any of a collection's reported removals passes `aRemovalCanBeReported`, asked until one does. */
@@ -4878,7 +4951,7 @@ async function someRemovalCanBeReported(
   removed: ReadonlyArray<string>,
 ): Promise<boolean> {
   for (const href of new Set(removed)) {
-    if (aRemovalCanBeReported(await ledger.findBySourceRef(tenantId, mappingId, domain, href))) return true;
+    if (aRemovalCanBeReported(await ledger.findBySourceRef(tenantId, mappingId, domain, href), href)) return true;
   }
   return false;
 }
@@ -4928,10 +5001,12 @@ async function someRemovalCanBeReported(
  *    the old href's 404 is its echo. Only a move under the same key, where the
  *    row IS the item that moved (calendar, contacts, mail): a file moved by path
  *    leaves its old row beside a new one (`movedToNaturalKeyHash`), both holding
- *    the source's own id, and a removal reported by that id is a removal. The
- *    limit stated plainly: an item that moved and was then deleted where it went
- *    is not reported either, since its new href is on no row; its copy stays
- *    where it was copied, the safe direction, as for any server.
+ *    the source's own id, and a removal reported by that id is a removal.
+ *
+ *    Under the handle it has where it went, on the row since 0092 T15 (`movedRef`),
+ *    it is no echo: the item moved, and is gone from there. Then the move is over
+ *    and the copy is offered like any other. Of a move nobody could be sure of that
+ *    handle is on no row, and its copy stays, the safe direction.
  */
 async function resolveReportedRemovals(args: {
   tenantId: TenantId;
@@ -4958,10 +5033,12 @@ async function resolveReportedRemovals(args: {
   for (const href of new Set(removals)) {
     const row = await ledger.findBySourceRef(tenantId, mappingId, domain, href);
     // Refusals 1, 2 and 5, in the one rule the cursor hold reads too.
-    if (!aRemovalCanBeReported(row)) continue;
+    if (!aRemovalCanBeReported(row, href)) continue;
     if (done.has(row.naturalKeyHash)) continue;
     if ((await isAliveFor(row)) || (await copyIsAnothersToo(ledger, row))) continue;
     done.add(row.naturalKeyHash);
+    // It moved, and is gone from there: what is asked about it is no longer where it went.
+    if (isAlsoElsewhere(row)) await ledger.clearMove(tenantId, mappingId, domain, row.naturalKeyHash);
 
     // Written down before anything is returned. The pass result is read by
     // whoever happens to be watching; the ledger is what an owner can still act

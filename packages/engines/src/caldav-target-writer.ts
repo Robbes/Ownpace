@@ -567,6 +567,7 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
         uid,
         true,
         options.expectedTargetVersion,
+        options.copyAt,
       );
       // The copy is gone from the target (`goneOrEdited`): counted as such,
       // never re-created and never marked as the owner's edit.
@@ -582,7 +583,7 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
       // target would have mailed (above). Reported, not thrown, for the same
       // reasons; and not a conflict, since nobody edited the copy.
       if (written.keptForGuests) return { targetId: written.path, created: false, keptForGuests: true };
-      (await this.keysIn(calendarId))?.set(naturalKey, written.path);
+      if (options.copyAt === undefined) (await this.keysIn(calendarId))?.set(naturalKey, written.path);
       return {
         targetId: written.path,
         created: false,
@@ -1314,6 +1315,8 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
     uid: string,
     overwrite = false,
     expectedTargetVersion?: string,
+    /** A copy that stands in another calendar than this one (`UpsertOptions.copyAt`). */
+    copyAt?: string,
   ): Promise<{
     path: string;
     etag?: string;
@@ -1322,7 +1325,7 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
     alreadyHeld?: boolean;
     keptForGuests?: boolean;
   }> {
-    const eventPath = `${calendarId}${davObjectName(uid, 'ics')}`;
+    const eventPath = copyAt ?? `${calendarId}${davObjectName(uid, 'ics')}`;
 
     // A COPY THAT STILL LISTS GUESTS IS NOT REWRITTEN, at a target that mails
     // its guests itself (workplan 0160, 2026-11-19).

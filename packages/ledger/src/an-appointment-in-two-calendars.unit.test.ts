@@ -217,6 +217,52 @@ describe('an appointment in two calendars, written to a calendar server', () => 
     expect(await m.check()).toEqual({ source: 4, target: 4, missing: [], extra: 0 });
   });
 
+  it('one that moved is written over where its copy stands, and what is said of it there is of its row (T15)', async () => {
+    const m = migration();
+    const dentist = calendarNaturalKeyHash('dentist');
+    await m.pass();
+    m.google.move('dentist', m.mine, m.team);
+    expect(await m.pass()).toMatchObject({ created: 0, moved: 1, failed: 0 });
+    expect(await m.row(dentist)).toMatchObject({
+      collection: m.mine,
+      movedToCollection: m.team,
+      movedRef: m.google.hrefOf(m.team, 'dentist'),
+      sourceRef: m.google.hrefOf(m.mine, 'dentist'),
+    });
+    m.google.change(m.team, 'dentist', 'Dentist at 11');
+    expect(await m.pass()).toMatchObject({ created: 0, updated: 1, conflicted: 0, failed: 0 });
+    expect(m.server.titles()).toEqual({ mine: ['Dentist at 11', 'Meeting'], team: ['Meeting', 'Party'] });
+    expect(await m.check()).toEqual({ source: 4, target: 4, missing: [], extra: 0 });
+
+    // Called off where it went: the server names it by its handle there.
+    m.google.remove(m.team, 'dentist');
+    expect((await m.pass()).deletions).toEqual([expect.objectContaining({ naturalKeyHash: dentist, collection: m.mine, evidence: 'reported' })]);
+    const row = await m.row(dentist);
+    expect(row?.movedToCollection).toBeUndefined();
+    expect(row?.movedRef).toBeUndefined();
+    expect(row?.deletionReportedAt).toBeDefined();
+  });
+
+  it('a handle where one went goes with its move, and is found again as long as that stands (T15)', async () => {
+    const m = migration();
+    await m.pass();
+    const away = m.google.hrefOf(m.team, 'dentist');
+    const dentist = calendarNaturalKeyHash('dentist');
+    const ledger = <T>(run: (one: PgLedger) => Promise<T>) => db((handle) => run(new PgLedger(handle)));
+    await ledger((one) => one.recordMovedRef(TENANT, MAPPING, 'calendar', dentist, away));
+    expect(await m.row(dentist), 'of a row that did not move there is none to write').not.toHaveProperty('movedRef');
+    await ledger((one) => one.recordMove(TENANT, MAPPING, 'calendar', dentist, m.team));
+    await ledger((one) => one.recordMovedRef(TENANT, MAPPING, 'calendar', dentist, away));
+    expect(await ledger((one) => one.findBySourceRef(TENANT, MAPPING, 'calendar', away))).toMatchObject({ naturalKeyHash: dentist, movedRef: away });
+    await ledger((one) => one.recordMove(TENANT, MAPPING, 'calendar', dentist, m.team));
+    expect(await m.row(dentist), 'told again, it stands').toMatchObject({ movedRef: away });
+    await ledger((one) => one.recordMove(TENANT, MAPPING, 'calendar', dentist, 'elsewhere'));
+    expect(await m.row(dentist), 'and somewhere else it is another').not.toHaveProperty('movedRef');
+    await ledger((one) => one.recordMovedRef(TENANT, MAPPING, 'calendar', dentist, away));
+    await ledger((one) => one.clearMove(TENANT, MAPPING, 'calendar', dentist));
+    expect(await ledger((one) => one.findBySourceRef(TENANT, MAPPING, 'calendar', away))).toBeUndefined();
+  });
+
   it('the check names the copy that is gone, by its own row', async () => {
     const m = migration();
     await m.pass();

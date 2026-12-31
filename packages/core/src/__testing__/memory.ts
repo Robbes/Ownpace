@@ -417,13 +417,15 @@ export class MemoryLedger implements Ledger {
     sourceRef: string,
   ): Promise<LedgerRecord | undefined> {
     if (sourceRef === '') return Promise.resolve(undefined);
+    let moved: LedgerRecord | undefined;
     for (const r of this.rows.values()) {
       if (r.tenantId !== tenantId || r.mappingId !== mappingId) continue;
       if (r.itemType !== domain) continue;
+      if (r.movedRef === sourceRef) moved ??= r;
       if (r.sourceRef !== sourceRef) continue;
       return Promise.resolve(r);
     }
-    return Promise.resolve(undefined);
+    return Promise.resolve(moved);
   }
 
   /** Mirrors `PgLedger.placesOf`: the rows of these items' further folders, in the order of their keys. */
@@ -1179,6 +1181,7 @@ export class MemoryLedger implements Ledger {
     this.rows.set(k, {
       ...existing,
       movedToCollection: toCollection,
+      movedRef: existing.movedToCollection === toCollection ? existing.movedRef : undefined,
       movedToNaturalKeyHash: toNaturalKeyHash,
       movedByIdentity: pairedBy === 'identity' ? true : undefined,
       // Same condition as the acknowledgement clear, in the other direction:
@@ -1208,6 +1211,7 @@ export class MemoryLedger implements Ledger {
     this.rows.set(k, {
       ...existing,
       movedToCollection: undefined,
+      movedRef: undefined,
       // Goes with it: it is the precondition for applyRelocation, so leaving it
       // would let an owner remove a copy on the strength of a relocation the
       // source has since undone.
@@ -1216,6 +1220,20 @@ export class MemoryLedger implements Ledger {
       movedRecordedAt: undefined,
       moveAcknowledgedAt: undefined,
     });
+    return Promise.resolve();
+  }
+
+  /** Mirrors `PgLedger.recordMovedRef`, on a row whose item moved alone. */
+  recordMovedRef(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+    domain: LedgerRecord['itemType'],
+    naturalKeyHash: string,
+    movedRef: string,
+  ): Promise<void> {
+    const k = this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash });
+    const existing = this.rows.get(k);
+    if (existing?.movedToCollection !== undefined) this.rows.set(k, { ...existing, movedRef });
     return Promise.resolve();
   }
 
