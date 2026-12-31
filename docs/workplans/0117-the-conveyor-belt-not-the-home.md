@@ -19,6 +19,11 @@ knew of each. It had learned them one by one, in a function of its own.
 - **What was called missing stays so until it is read back again.** Press *Read everything back*.
 - `a-copy-the-read-back-knows-where-it-stands.unit.test.ts`, on the real schema, through the read-back
   as both editions run it.
+- **Asked at real servers** since the same day. It had been tested against stand-ins alone. The tests that
+  ask the check at a real Nextcloud and at real mailboxes read everything back as well
+  (`packages/testing/src/the-confirmed-list.ts`), and the list has to miss what the check misses, and
+  nothing else. The nightly run on an appliance presses *Read everything back* right after its check
+  (`selfhost-verification.e2e.test.ts`). **Open:** the one on the managed stack does not yet.
 
 **2026-12-24, later: what nobody chose for is said as that (for alpha.44, merged in #2511).** For a
 data type whose grace period ended while nobody chose between *End* and *Keep migrating*, *Check*,

@@ -86,6 +86,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   is not copied, and says why.
 - **Folders that you make in the old account after the switch no longer come along empty** (0058 T22). One comes along once
   something new is in it.
+- **The confirmed list is asked at real servers before anything new goes in** (0117 T2). At a Nextcloud and at mail
+  servers, right after the check. Until now it was tested against stand-ins alone.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 

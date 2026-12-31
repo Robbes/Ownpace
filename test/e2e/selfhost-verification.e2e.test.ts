@@ -288,6 +288,60 @@ describe('Verification gate against real servers', () => {
 });
 
 /**
+ * THE CONFIRMED LIST, against real servers (workplan 0117 T2, 2026-12-31).
+ *
+ * The page somebody reads before they delete the originals. The check above
+ * counts what is there, and reads the bytes of ten items of each data type.
+ * *Read everything back* reads every one, and the list names each that is
+ * missing or differs. Until this day no end-to-end run had pressed it, and it
+ * called copies missing that were there: it looked for each by a name that the
+ * new account does not list it by.
+ *
+ * Right after the check, which finds nothing missing in the same account. So
+ * the list may not miss anything either.
+ */
+describe('the confirmed list against real servers', () => {
+  interface ConfirmedList {
+    total: number;
+    byState: Record<string, number>;
+    rows: Array<{ domain: string; state: string }>;
+    lastPass: { state: string; [more: string]: unknown };
+  }
+
+  it('reads everything back, and misses nothing that the check finds', async () => {
+    const press = await fetch(`${APPLIANCE}/confirm`, { method: 'POST' });
+    expect(press.status, `POST /confirm: ${await press.text()}`).toBe(202);
+
+    const deadline = Date.now() + 280_000;
+    let said: ConfirmedList;
+    for (;;) {
+      const res = await fetch(`${APPLIANCE}/confirmed-list`);
+      const raw = await res.text();
+      expect(res.ok, `GET /confirmed-list failed: ${res.status}\n${raw}`).toBe(true);
+      const first = Object.values(JSON.parse(raw) as Record<string, ConfirmedList>)[0];
+      if (!first) throw new Error('no mapping in the /confirmed-list response');
+      said = first;
+      const { state } = said.lastPass;
+      if (state === 'done') break;
+      // `never-run` for a moment after the press: the pass has yet to open its row.
+      if (state !== 'running' && state !== 'never-run') {
+        throw new Error(`the read-back ended as ${JSON.stringify(said.lastPass)}`);
+      }
+      if (Date.now() > deadline) throw new Error(`the read-back was still ${state} at the deadline; see the appliance logs`);
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+    }
+
+    // By data type and state, and no name: the rows are of what is not verified.
+    const perType = said.rows.map(({ domain, state }) => `${domain}: ${state}`).sort();
+    const counted = Object.fromEntries([...new Set(perType)].map((line) => [line, perType.filter((one) => one === line).length]));
+    console.log('[e2e] the confirmed list:', JSON.stringify(said.byState), JSON.stringify(counted));
+    expect(said.total, 'every item the check counted is on the list').toBeGreaterThanOrEqual(report.totalItemsSource);
+    const { missing = 0, differs = 0, unchecked = 0 } = said.byState;
+    expect({ missing, differs, unchecked }, JSON.stringify(counted)).toEqual({ missing: 0, differs: 0, unchecked: 0 });
+  }, 300000);
+});
+
+/**
  * Byte-for-byte fidelity of a file that is NOT valid UTF-8, read straight off
  * both servers.
  *
