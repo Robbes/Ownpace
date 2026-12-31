@@ -392,7 +392,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       }
 
       // The other one that was cut by its program in `EVENTS` is written again too: its copy is right already.
-      expect((await pass()).calendar).toMatchObject({ created: 0, updated: 2, conflicted: 1, failed: 0, moves: [], deletions: [] });
+      expect((await pass()).calendar).toMatchObject({ created: 0, updated: 2, conflicted: 0, changedAfterCutover: 0, failed: 0, moves: [], deletions: [] });
       expect(difference(withOurMark(glued.text), await copyOf(glued))).toBe('the same');
       expect(difference(theirs, await copyOf(edited))).toBe('the same');
       expect(compared(EVENTS, await held(OLD, `calendars/${OLD}`), await held(NEW, `calendars/${NEW}`))).toEqual(allTheSame(EVENTS));
