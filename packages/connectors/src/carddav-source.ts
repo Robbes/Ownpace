@@ -17,7 +17,7 @@
 
 import type { ContactSource, ContactFolder, RawContact, SyncCursor, UnreadableItem } from '@openmig/shared';
 import type { CardDAVSourceConfig, CardDAVSyncToken, CardDAVContactObject, CardDAVHomeSet as _CardDAVHomeSet, CardDAVCollection as _CardDAVCollection } from './carddav-source.types.ts';
-import { carddavMatchAllFilter, davRefusalBody, elementsIn, inTheLog, log, namesPrefixedElement, davElement, firstMatchOf, textsOf, withoutTrailing } from '@openmig/shared';
+import { carddavMatchAllFilter, davRefusalBody, elementsIn, inTheLog, isKeptByNextcloud, log, namesPrefixedElement, davElement, firstMatchOf, textsOf, withoutTrailing } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import type { HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
 import {
@@ -649,7 +649,7 @@ export class CarddavSource implements ContactSource {
       // `displayName || extractNameFromPath(path)` (displayName wins whenever present) let both
       // leak through as syncable collections; every account on the Nextcloud instance showed up
       // as a "contact" to migrate.
-      if (this.isInternalCollection(this.extractNameFromPath(path))) continue;
+      if (isKeptByNextcloud(path)) continue;
 
       const name = displayName || this.extractNameFromPath(path);
       folders.push({
@@ -1243,20 +1243,6 @@ export class CarddavSource implements ContactSource {
   private extractNameFromPath(path: string): string {
     const parts = path.split('/').filter(p => p.length > 0);
     return parts[parts.length - 1] || 'Address Book';
-  }
-
-  /**
-   * Check if a collection name indicates it's an internal Nextcloud collection.
-   * These are auto-created by Nextcloud and should be filtered out.
-   */
-  private isInternalCollection(name: string): boolean {
-    // Nextcloud internal address book collections
-    const internalPatterns = [
-      /^z-server-generated--system$/,
-      /^z-app-generated--contactsinteraction--recent$/,
-      /^contact_birthdays$/,
-    ];
-    return internalPatterns.some(pattern => pattern.test(name));
   }
 
   /**
