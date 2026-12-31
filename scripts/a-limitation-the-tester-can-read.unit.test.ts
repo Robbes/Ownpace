@@ -285,22 +285,21 @@ describe('a limitation a tester can read (0144 T2)', () => {
     }
   });
 
-  // SAID IN BOTH PLACES (workplan 0189 T18, small finding c). These six stood
+  // SAID IN BOTH PLACES (workplan 0189 T18, small finding c). These five stood
   // on this page alone, which a person reads weeks before they start, or
   // never. The app's list before *Start* names each now, and the entry here
   // says which row: the case above then fails when that row leaves the list.
   it('names the row of the app’s own list for each thing that stays behind, in the same sentence where a column holds it', async () => {
     const entries = await limitations();
     const rows = Object.fromEntries(SCOPE_MANIFEST.doesNotMigrate.map((r) => [r.item, r]));
-    const SIX: Record<string, string> = {
+    const FIVE: Record<string, string> = {
       'mail-settings': 'Mailbox settings',
       'calendar-settings': 'Calendar colours and notifications',
       'file-history': 'Earlier versions and comments',
       'drive-loose-files': 'Single files shared with you in Drive',
-      'same-name': 'Two files with the same name in one folder',
       'dropbox-team-folders': 'Team folders in a business Dropbox',
     };
-    for (const [id, row] of Object.entries(SIX)) {
+    for (const [id, row] of Object.entries(FIVE)) {
       const entry = entries.find((l) => l.id === id);
       expect(entry?.manifestRow, `${id}: names no row of the app's list`).toBe(row);
       expect(rows[row], `${row}: not under Does not migrate`).toBeDefined();
@@ -313,7 +312,6 @@ describe('a limitation a tester can read (0144 T2)', () => {
     expect(site('drive-loose-files', 'nl')).toContain(rows['Single files shared with you in Drive']!.nl!.detail);
     expect(site('drive-loose-files', 'en')).toContain(rows['Single files shared with you in Drive']!.more!);
     expect(site('drive-loose-files', 'nl')).toContain(rows['Single files shared with you in Drive']!.nl!.more!);
-    expect(site('same-name', 'en')).toContain('they cannot both come along. Rename one of them in your old account.');
     expect(site('dropbox-team-folders', 'en')).toContain(rows['Team folders in a business Dropbox']!.more!);
     expect(site('dropbox-team-folders', 'nl')).toContain(rows['Team folders in a business Dropbox']!.nl!.more!);
   });

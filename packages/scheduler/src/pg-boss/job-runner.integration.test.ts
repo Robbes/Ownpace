@@ -316,8 +316,14 @@ describe('point 2: a pass killed with SIGKILL is picked up again and converges',
     expect(attempts.map((x) => x.attempt)).toEqual([1, 2]);
     expect(attempts[0]!.pid).toBe(worker.pid);
     expect(attempts[1]!.pid).toBe(process.pid);
-    // The second attempt copied only what the first had not.
-    expect((final.output as { value: { copied: number } }).value.copied).toBe(items - atKill);
+    // The second attempt copied only what the first had not. Read off the rows, not off the
+    // count at the kill: on 2026-12-31 the killed worker's last statement was carried out
+    // after that count, and the second had one row less to copy than it said.
+    const byTheFirst = Number(
+      (await jobsPool.query(`SELECT count(*) FROM ${SCHEMA}.copied_item WHERE mapping_id = $1 AND pid = $2`, [mappingId, worker.pid])).rows[0].count,
+    );
+    expect(byTheFirst).toBeGreaterThanOrEqual(atKill);
+    expect((final.output as { value: { copied: number } }).value.copied).toBe(items - byTheFirst);
     // Picked up within the heartbeat window (10 s) plus the sweep and the retry
     // delay, not at the run's one-hour expiry.
     const recoveredInMs = Date.now() - killedAt;

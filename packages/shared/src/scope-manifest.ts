@@ -1151,19 +1151,6 @@ export const SCOPE_MANIFEST: ScopeManifest = {
           'Welke bestanden voor Alleen één map.',
       },
     },
-    {
-      // The site's `same-name` (workplan 0189 T18, c).
-      // Without the site's *Google Drive allows that*: the line is a column
-      // wide, and this row is shown to a migration from Google Drive only.
-      item: 'Two files with the same name in one folder',
-      detail: 'They cannot both come along. Rename one of them in your old account.',
-      appliesTo: ['google'],
-      domains: ['file'],
-      nl: {
-        item: 'Twee bestanden met dezelfde naam in één map',
-        detail: 'Ze kunnen niet allebei mee. Geef er in uw oude account een van een andere naam.',
-      },
-    },
     // ---- Dropbox ----------------------------------------------------------
     {
       // The site's `dropbox-team-folders` (workplan 0189 T18, c).

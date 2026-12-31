@@ -137,6 +137,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   weekly meeting of which one was moved and one was called off, a meeting with guests, an appointment in Outlook's
   own time zone, a birthday from 1952, a person without the year they were born in, two files that differ in a
   capital alone, and names in Japanese and Arabic. That is what found the four mistakes above.
+- **Files of one name in a Google Drive folder all arrive** (0042 T11). Drive lets two files in one folder have
+  the same name. They had one path here, so the second was written over the first, and every pass after that wrote
+  them over each other again, with nothing said. The oldest keeps the name now, and the next get a number:
+  `scan.pdf`, `scan (2).pdf`. Of two folders with one name only one was read. They become one folder, with the
+  files of both. And nothing came along from a folder with a slash in its name, which arrives with a dash:
+  *Tax 2024/2025* as *Tax 2024-2025*. A migration that runs gets what was missing on its next pass.
+- **No name puts a copy outside its folder** (0042 T12). In a path two dots mean *one folder up*, and Google
+  Drive takes them in the name of a file. So a copy of a file called `../notes.txt` was written beside the folder
+  that it is in, or outside the folder that the copies go into. In a folder that is shared, somebody else can
+  choose such a name. A file that stood there was not written over. Those dots are underscores now, and no
+  address is made with them any more, whatever account the name came from.
 
 ## [0.2.0-alpha.57] - 2026-12-30
 

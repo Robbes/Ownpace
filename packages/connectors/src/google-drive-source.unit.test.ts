@@ -1014,8 +1014,10 @@ describe('a listing under a window (workplan 0170)', () => {
     const { items } = await source.listSince({ path: 'a' }, undefined, { since: SINCE });
 
     expect(items.map((i) => i.item.path)).toEqual(['a/new.pdf']);
-    expect(fileQueries(calls)).toHaveLength(1);
     expect(fileQueries(calls)[0]).toContain(`and ${WINDOW_TERM}`);
+    // Then the folder whole, for the names of the files in it alone (0042 T11).
+    expect(fileQueries(calls)).toHaveLength(2);
+    expect(fileQueries(calls)[1]).not.toContain('modifiedTime >=');
     const folderQueries = calls
       .map((c) => decodeURIComponent(c.url))
       .filter((u) => u.includes(`mimeType='application/vnd.google-apps.folder'`));
