@@ -500,15 +500,18 @@ describe('the other data types', () => {
     d.files.set('summary.pdf', 'id-1');
     d.bin.add('report.pdf');
     d.refuse('summary.pdf');
-    const pass = await d.run();
-    expect(pass.failed).toBe(1);
-    expect(pass.deletions.filter((x) => x.evidence !== 'inferred')).toEqual([]);
+    const old = fileNaturalKeyHash('report.pdf');
+    const offeredAsDeleted = async () => (await d.ledger.find(TENANT, MAPPING, 'file', old))?.deletionTrashedAt;
+    // Nothing this pass had to write fits, so it ends as that, and it learned the same on the way.
+    await expect(d.run()).rejects.toThrow('the new account has no room left');
+    expect(await d.ledger.listFailures(TENANT, MAPPING, 'file')).toHaveLength(1);
+    expect(await offeredAsDeleted()).toBeUndefined();
 
     // A claim made before is taken back by such a pass too.
-    const old = fileNaturalKeyHash('report.pdf');
     await d.ledger.recordTrashedDeletion(TENANT, MAPPING, 'file', old);
-    await d.run();
-    expect((await d.ledger.find(TENANT, MAPPING, 'file', old))?.deletionTrashedAt).toBeUndefined();
+    expect(await offeredAsDeleted()).toBeDefined();
+    await expect(d.run()).rejects.toThrow('the new account has no room left');
+    expect(await offeredAsDeleted()).toBeUndefined();
     expect(d.removed).toEqual([]);
   });
 

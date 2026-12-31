@@ -2,7 +2,15 @@
 
 > **In one line:** Live-account proofs lifting the experimental tag via a Live proofs table (Microsoft 365, Dropbox, Apple, Google Tasks, Soverin), the organiser canary, shared mailboxes, Microsoft-aware detectors, a managed browser walk, the O365 lane, nightly-gate readiness.
 
-## Status — 2026-12-23 (update this block at the end of every session)
+## Status — 2026-12-30 (update this block at the end of every session)
+
+**2026-12-30: Dropbox is proven, and the first row stands under *Recorded proofs* (T3, its Dropbox
+half).** The owner's Drive test of 2026-11-24 began at a real Dropbox (0160 T2b): four files found, two
+copied, two refused with their reasons, and nothing created by the passes after it. It was written down
+there as a proof of the new account, and not of the old one. The owner has used it a lot since: *"Dropbox
+is tests a lot. So yes, take my word"*. It ran on the OTA stack and not on live, against a Cirrux Drive and
+not the Nextcloud §3 names; neither changes what it says of the source. The app and the site no longer tag
+it (0055's Status). Box waits, as before.
 
 **2026-12-23: the live-target lane is skipped until it is armed (T13 (c)).** Nothing has armed it
 since it was built, and every night it took the machine, found no setting there, said so in its
@@ -716,7 +724,7 @@ run. T10's move is merged, #1187.)*
 |---|---|---|
 | T1 The live-proof record: where a proof is written, and what counts | ✅ **done** in #1171, merged 2026-09-25, with 0131 T2 (a); *Proven before this record* is a named deviation (Status). 📋 **Proposed** (D1) | §3. A "Live proofs" table in the feature matrix. 0131 T2's verdicts point at its rows. **Before the first invitation.** |
 | T2 The Microsoft 365 account: all five faces, one pass on the owner's own account | ⏳ **Owner** (D1, D4) | §3. It starts with the calendar, because a "no" there means a rebuild (0059 T5). **Before a tester who uses it.** *(2026-11-08, open question 1: before a tester who names Microsoft 365 calendars; it is the one sitting a tester waits for, and the other four faces lift the label when recorded.)* |
-| T3 Dropbox and Box | ⏳ **Owner** (D1, D3) | §3. Dropbox on the owner's own account, **before a tester who uses it** *(2026-11-08, open question 1: it holds no tester back, and lifts the label when it runs)*. Box with the first Box tester, supervised (0140 T8), **after**. **2026-09-26:** the owner's managed migration met a Paper doc, which `files/download` refuses (0150 T1). Where the sitting's account holds one, it records what happens to it: exported, or refused by name and parked, with the rest of the tree copied (0150 T8). |
+| T3 Dropbox and Box | 🔨 **Dropbox recorded 2026-12-30** (0160 T2b's run; Status); Box ⏳ **Owner** (D1, D3) | §3. Dropbox on the owner's own account, **before a tester who uses it** *(2026-11-08, open question 1: it holds no tester back, and lifts the label when it runs)*. Box with the first Box tester, supervised (0140 T8), **after**. **2026-09-26:** the owner's managed migration met a Paper doc, which `files/download` refuses (0150 T1). Where the sitting's account holds one, it records what happens to it: exported, or refused by name and parked, with the rest of the tree copied (0150 T8). |
 | T4 The Apple account (iCloud) | ⏳ **Owner** | §3. Part 1 of `apple-supervised-run.md`, then the separate first pass it asks for. **Before a tester who uses it.** *(2026-11-08, open question 1: it holds no tester back, and lifts the label when it runs.)* |
 | T5 Google Tasks | ⏳ **Owner** | §3. 0126 T8 as written. **Before a tester who ticks Tasks.** *(2026-11-08, open question 1: it holds no tester back, and lifts the label when it runs.)* |
 | T6 A second Google account, and Drive's open live items | ⏳ **Owner**, with a tester's agreement | §3. **After.** Whole-domain delegation is 🅿️ **Parked (trigger: a Workspace the owner administers, or a tester who asks for it)**. |

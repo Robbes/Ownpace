@@ -372,13 +372,15 @@ went in a repository variable, `EXPOSURE_PROBE_FRONT_PORTS`, which is no longer
 read. On the machine's own address, and on an address only the OTA names
 resolve to, every answer still fails.
 
-**The OTA site is recreated by hand, and only by hand.** No workflow runs
-`www.yml`, and the bring-up does not start the site (*The public site*, below).
-So a change to its publish, or to `WWW_BIND`, or to its image (its build's
-name, below), reaches the OTA site at the next
-`docker compose -f deploy/compose/www.yml up -d` from an updated checkout, and
-not before. Until then `docker ps` shows the site's old publish, and its name
-keeps answering whatever `WWW_BIND` says. Live's copy, `ownpace-live-www`, is
+**The OTA site moves with the nightly gate** (`www-ota.sh`; until 2026-12-30 a
+person did it by hand). The bring-up does not start the site (*The public site*,
+below). The gate does, after its smoke, from the commit it tested. So a change
+to its publish, or to `WWW_BIND`, or to its image (its build's name, below),
+reaches the OTA site that night, or at once with `./deploy/compose/www-ota.sh`
+from an updated checkout. Until then `docker ps` shows the site's old publish,
+and its name keeps answering whatever `WWW_BIND` says. With `WWW_BIND` empty
+while the running site answers on more than loopback, the script refuses and
+leaves the site as it is. Live's copy, `ownpace-live-www`, is
 the one exception: while `WWW_LIVE=true`, `deploy-live.sh` builds and recreates
 it with each deploy of live. By hand it is only restarted as it is (the
 incident runbook) or taken down after switching it off, each with its `-p`
@@ -417,11 +419,11 @@ container with a bind on the mesh address, up, on `127.0.0.1` and that address.
 >    operator's checkout links to. It carries `WEB_BIND` and `ZITADEL_BIND`;
 >    `STATUS_BIND` where a status name is routed there **or the status page is
 >    opened from a laptop over the mesh** (the OTA stack's is).
-> 2. **The site, before it is next recreated.** No gate run touches the site,
->    so it keeps its old publish, on every interface, until somebody runs
->    `docker compose -f deploy/compose/www.yml up -d` from an updated checkout.
->    Set `WWW_BIND` in the `.env` beside `www.yml` in that checkout, then run
->    it, then check that `docker ps --format '{{.Names}} {{.Ports}}'` shows
+> 2. **The site, before it is next recreated.** It keeps its old publish, on
+>    every interface, until it is, and the gate refuses to recreate it while
+>    `WWW_BIND` is empty. Set `WWW_BIND` in that same persisted `.env`, then run
+>    `./deploy/compose/www-ota.sh` from an updated checkout, or leave it to the
+>    night, then check that `docker ps --format '{{.Names}} {{.Ports}}'` shows
 >    `ownpace-www` on `127.0.0.1` and the front's address, and that the site's
 >    name answers.
 
@@ -2725,7 +2727,17 @@ is the step that answers it.
 
 `bootstrap-managed.sh` does not bring the site up — `deploy/compose/www.yml` is
 its own stack, deliberately, so that taking the app down does not take the site
-with it. To publish or re-publish:
+with it. The OTA stack's site is one command, which the nightly managed gate
+runs too, after its smoke (workplan 0132 T1g):
+
+```bash
+./deploy/compose/www-ota.sh
+```
+
+It refuses live's `.env`, builds the site with the stack's own settings, keeps
+it in `~/.persistent/<project>/www`, where no job's checkout is cleaned from
+under the running nginx, brings it up, and asks it for its version and for
+every page. What it runs is this, which another test site is published with:
 
 ```bash
 . deploy/compose/env-read.sh
@@ -2821,7 +2833,7 @@ both must be readable by others, which a checkout under the usual umask
   BusyBox's three packages from Alpine's mirror (`dl-cdn.alpinelinux.org`;
   five, with OpenSSL's two, until alpha.35), and only then
   recreates the container, because its image changed: the OTA site at the next
-  `docker compose -f deploy/compose/www.yml up -d` from an updated checkout,
+  `www-ota.sh`, which is the nightly gate's,
   live's copy in `deploy-live.sh`'s site step, whose `up -d --force-recreate`
   builds the name where the machine does not have it before it recreates the
   container. Live and the OTA site share one Docker daemon, so the first of the
@@ -2866,8 +2878,8 @@ both must be readable by others, which a checkout under the usual umask
 
 ### `www.ownpace.eu`: live's copy
 
-The commands above are the OTA site's (`www.ota.ownpace.eu`, the container
-`ownpace-www`, from `~/ownpace-managed`), and they stay as they are. During the
+What is above is the OTA site's (`www.ota.ownpace.eu`, the container
+`ownpace-www`, by `www-ota.sh`). During the
 alpha the reference machine also serves the production site, `www.ownpace.eu`.
 **That copy is served from live's own checkout, at
 the release tag, and once `WWW_LIVE=true` switches it on, `deploy-live.sh`
@@ -4818,8 +4830,8 @@ journal of whatever ran it), 2 refused.
 > routed **or the status page is opened from a laptop over the mesh**. Each is
 > an IPv4 address, never a name. **The site is
 > not part of this pull**: it keeps its old publish until you set `WWW_BIND` in
-> the `.env` beside `www.yml` and run `docker compose -f deploy/compose/www.yml
-> up -d` from the updated checkout. See *Which address a port answers on*, under
+> the `.env` beside `www.yml` and run `./deploy/compose/www-ota.sh` from the
+> updated checkout, or the nightly gate does. See *Which address a port answers on*, under
 > the ports table in *Before you start*.
 
 **What an update rebuilds.** The api, web and worker images, from the same
@@ -4840,9 +4852,8 @@ pinned by exact version and digest. A move is a pull request, proven by E2E
 (managed) on its branch; `up` pulls a digest the machine does not have and
 recreates the service whose image changed. So the OTA stack takes it at its next
 nightly gate (each database restarts once), live at the next `deploy-live.sh` of
-a tag that carries it, and the OTA site only when somebody runs `docker compose
--f deploy/compose/www.yml up -d` in `~/ownpace-managed`, since nothing else
-recreates it. The pin watch's summary issue says when a newer tag is listed, and
+a tag that carries it, and the OTA site with that same gate (`www-ota.sh`).
+The pin watch's summary issue says when a newer tag is listed, and
 the daily image scan counts the findings a rebuild under the same tag would
 fix.
 

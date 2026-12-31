@@ -37,11 +37,11 @@ import {
   autoApplyRelocations,
   type ApplyDeletionOutcome,
   failureSideOf,
-  categoryOfWhatThrew,
+  categoryOfAnAccountsFailure,
   copyingThe,
   textToKeep,
 } from '@openmig/core';
-import { createLedgerVerificationReader, readPathPhases } from '@openmig/ledger';
+import { createLedgerVerificationReader, letInWhatWaitedForRoom, readPathPhases } from '@openmig/ledger';
 import {
   naturalKeyHash,
   calendarNaturalKeyHash,
@@ -956,6 +956,22 @@ export async function runAllDomains(
 
       if (haltPause) outcome = { ...outcome, haltedBecause: haltPause.reason };
       results.push(outcome);
+      // ROOM AGAIN IN AN ACCOUNT THAT WAS FULL (2026-12-30; workplan 0110), as
+      // the managed pass asks it: before the row forgets that the pass before
+      // found no room.
+      const letIn = await letInWhatWaitedForRoom(
+        ledger.ledgerDb,
+        tenantId,
+        mappingId,
+        domain,
+        outcome.created + (outcome.updated ?? 0),
+      );
+      if (letIn > 0) {
+        log.info(
+          `[Worker] ${domain}: there is room in the new account again, so ${letIn} item(s) that did not fit ` +
+            'there before are tried again on the next pass.',
+        );
+      }
       if (haltPause) {
         // Stopped because it was told to, not finished, and not paused in the
         // status row's sense either: that reason is a ceiling or a hold the
@@ -1147,8 +1163,9 @@ export async function runAllDomains(
         side: failureSideOf(err),
         // The category the throw site stated, which wins over the message
         // (workplan 0160), or our own database's fault, told by what threw it
-        // (0182 T10): the same one `markFailed` stores below.
-        stated: categoryOfWhatThrew(err),
+        // (0182 T10), or an account's server that was away (0030 T2): the same
+        // one `markFailed` stores below.
+        stated: categoryOfAnAccountsFailure(err),
       });
       log.error(`[Worker] ${domain} sync failed [ref ${failed.reference}]: ${loggableWords(err)}`);
       // What the row keeps (0182 T10; the owner's "3 and 4: yes", 2026-12-02):
@@ -1169,7 +1186,7 @@ export async function runAllDomains(
         kept,
         failureSideOf(err),
         failed.reference,
-        categoryOfWhatThrew(err),
+        categoryOfAnAccountsFailure(err),
       );
       await recordAppEvent(failed);
       results.push({ domain, scanned: 0, created: 0, updated: 0, skipped: 0, adopted: 0, failed: 1, error: kept });

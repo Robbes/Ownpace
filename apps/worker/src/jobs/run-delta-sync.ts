@@ -20,7 +20,7 @@ import {
   runFileSync,
   runTaskSync,
   type FileSyncDeps,
-  categoryOfWhatThrew,
+  categoryOfAnAccountsFailure,
   copyingThe,
   failureSideOf,
   itemsHandled,
@@ -59,6 +59,7 @@ import { scannedNothingSaid, type ScannedNothing } from '@openmig/shared';
 import { enabledDomains, describeAbsentDomains } from '@openmig/orchestration/enabled-domains';
 import {
   withTenant,
+  letInWhatWaitedForRoom,
   PgMigrationStatusStore,
   RunStore,
 } from '@openmig/ledger';
@@ -1063,6 +1064,24 @@ export const runDeltaSyncRun = leavesAReference(
           // And one whose new items waited at the data ceiling has not
           // finished either: they are copied on the pass after the yes.
           const held = result.heldAtCeiling ?? 0;
+          // ROOM AGAIN IN AN ACCOUNT THAT WAS FULL (2026-12-30; workplan 0110):
+          // what waited there for somebody to decide is tried again. Before the
+          // status is written, which forgets that the pass before found no room.
+          const letIn = await withTenant(pool, tenantId, (db) =>
+            letInWhatWaitedForRoom(db, tenantId, mappingId, domain, result.created + result.updated),
+          );
+          if (letIn > 0) {
+            await withTenant(pool, tenantId, async (db) => {
+              await new RunStore(db).logEvent(
+                tenantId,
+                runId,
+                'info',
+                `${domain}: there is room in the new account again, so ${letIn} item(s) that did not fit there ` +
+                  'before are tried again on the next pass.',
+                { domain, letIn },
+              );
+            });
+          }
           // And one whose last 90 days are not all in yet has not either: its
           // older items wait for the pass that finishes them (workplan 0170).
           if (!pause && unread.length === 0 && held === 0 && !firstCopyOwed) {
@@ -1424,8 +1443,9 @@ export const runDeltaSyncRun = leavesAReference(
             side: failureSideOf(error),
             // The category the throw site stated, which wins over the message
             // (workplan 0160), or our own database's fault, told by what threw
-            // it (0182 T10): the same one `markFailed` stores below.
-            stated: categoryOfWhatThrew(error),
+            // it (0182 T10), or an account's server that was away (0030 T2):
+            // the same one `markFailed` stores below.
+            stated: categoryOfAnAccountsFailure(error),
           });
           // Not a failure where only the sign-in it was using is refused: it has
           // its turn again with the one stored now, and nobody is told of anything.
@@ -1467,7 +1487,7 @@ export const runDeltaSyncRun = leavesAReference(
                 kept,
                 failureSideOf(error),
                 failed.reference,
-                categoryOfWhatThrew(error),
+                categoryOfAnAccountsFailure(error),
               );
             });
           } catch (statusErr) {

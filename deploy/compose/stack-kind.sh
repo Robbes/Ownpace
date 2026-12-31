@@ -45,6 +45,9 @@
 #   restore-drill.sh            refuses live: its dump and its second database
 #                               would be copies outside that directory (0134
 #                               T5: stack_may_be_live)
+#   www-ota.sh                  refuses live: live's copy of the site moves
+#                               with deploy-live.sh alone (0132 T1g:
+#                               stack_may_be_live)
 #   setup-zitadel.sh            refuses, on live, a run that would add a
 #                               sign-in provider while any of its keys holds
 #                               a value; --print and the two timer modes are

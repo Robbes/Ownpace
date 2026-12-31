@@ -9,6 +9,7 @@
  */
 
 import { sided, failureSideOf } from './failure-side.ts';
+import { categoryOfAnAccountsFailure, networkIfAway } from './an-accounts-failure.ts';
 import { categoryOfWhatThrew } from './our-database-fault.ts';
 import { KeysSeenAlive } from './keys-seen-alive.ts';
 import {
@@ -42,7 +43,7 @@ import { log, isLevelEnabled, type DiscardedListing, type PassMetrics } from '@o
 import { scannedNothing, type ScannedNothing } from '@openmig/shared';
 import { faultOnOurSide, newAppEvent, newReference, recordAppEvent } from '@openmig/shared';
 import { aboutThese, inTheLog, namesOf, loggableWords, withoutNames } from '@openmig/shared';
-import { classifyFailure, isAboutOneFolder, isOurApplicationRefused, type FailureCategory, type FailureSide, type UnreadCollection } from '@openmig/shared';
+import { classifyFailure, isAboutOneFolder, isOurApplicationRefused, withFailureCategory, type FailureCategory, type FailureSide, type UnreadCollection } from '@openmig/shared';
 import type {
   BudgetPause,
   ByteBudgetState,
@@ -1858,6 +1859,39 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   let connectionRefused: { readonly by: unknown } | undefined;
   const refusedTheConnection = (thrown: unknown): boolean =>
     connectionRefused !== undefined && thrown === connectionRefused.by;
+  /**
+   * WHERE THE NEW ACCOUNT'S SERVER WAS AWAY AS A FOLDER WAS MADE READY
+   * (2026-12-30; workplan 0030 T2), and whether it answered for any folder.
+   *
+   * Until this day each item that was to go into the folder was counted a try
+   * for it by every pass, and by each press on *Sync now*. After five of them
+   * what had come in while a server was moved or updated waited for somebody to
+   * decide about it, and still did once the server was back.
+   *
+   * Nothing is wrong with the items or with the folder. So the folder is left
+   * out of this pass, its items as they are, and the next pass asks again
+   * (`leaveOut`). Three in a row end the pass, and a pass in which the server
+   * answered for no folder at all fails at its end, as the network's. Where it
+   * answered for another, the rest goes on: a server can be too slow for one
+   * very large folder on every pass, and the others are still kept in step.
+   *
+   * Never what the writer marked as the answer about one folder
+   * (`isAboutOneFolder`): the server was there to give it, whatever its words
+   * hold, and a folder's name may hold *TLS*.
+   */
+  const isAway = (thrown: unknown, category: FailureCategory): boolean => category === 'network' && !isAboutOneFolder(thrown);
+  let serverAwayHere: { readonly by: unknown } | undefined;
+  const awayHere = (): { readonly by: unknown } | undefined => serverAwayHere;
+  const metItAway = (thrown: unknown): boolean => serverAwayHere !== undefined && thrown === serverAwayHere.by;
+  let firstTimeAway: { readonly by: unknown } | undefined;
+  let targetAnswered = false;
+  /**
+   * WHAT DID NOT FIT IN THE NEW ACCOUNT, in this pass (2026-12-30; workplan
+   * 0110): how many items and folders were refused for want of room, and the
+   * last refusal. Read where the pass ends.
+   */
+  const noRoomFor = { items: 0, folders: 0 };
+  let lastWantOfRoom: unknown;
   /** What each answer was logged under, so the same one is logged once a pass. */
   const loggedAs = new Map<string, string>();
   let listedOne = false;
@@ -2152,6 +2186,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       );
     } catch (err) {
       if (refusedTheConnection(err)) throw err;
+      // Away: its folder is left out of this pass, and the next one compares again.
+      if (metItAway(err)) return;
       keywordsLeft += 1;
       keywordRefusals += 1;
       firstKeywordRefusal ??= loggableWords(aboutThese(err, namesOf(known)));
@@ -2330,11 +2366,16 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // For whoever logs it, here or further up: what its words may name.
     aboutThese(err, [collectionPath, folder.name]);
     const message = (err as Error)?.message ?? String(err);
-    const category = classifyFailure(message, side, statedFailureCategoryOf(err));
+    const category = classifyFailure(message, side, statedFailureCategoryOf(err) ?? networkIfAway(err));
     if (isTheConnections(err, category)) throw err;
+    if (side === 'target' && isAway(err, category)) firstTimeAway ??= { by: err };
     failedInARow[side] = isAboutOneFolder(err) ? 0 : failedInARow[side] + 1;
     if (failedInARow[side] >= ABORT_AFTER_CONSECUTIVE_UNREAD_COLLECTIONS) throw err;
     firstUnreadError ??= err;
+    if (side === 'target' && category === 'target_full') {
+      noRoomFor.folders += 1;
+      lastWantOfRoom = err;
+    }
     // Without the collection's name, in the refusal's words too: the operator's
     // log is metadata, and the name reaches the customer's own status line
     // through the result.
@@ -2446,14 +2487,26 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // marker a collection is made when its first marked item is written, by
     // the same `collectionIdOf` every write already awaits, and a collection
     // holding none is never made at all. Without one, nothing changes.
+    //
+    // A SERVER THAT IS AWAY LEAVES THE FOLDER OUT (2026-12-30; `serverAwayHere`).
     let targetCollection: Promise<string> | undefined;
+    serverAwayHere = undefined;
     const collectionIdOf = (): Promise<string> =>
-      (targetCollection ??= timed(phases, 'collectionSetupMs', () => ensureCollection(folder)).catch((err: unknown) => {
-        const category = classifyFailure((err as Error)?.message ?? String(err), 'target', categoryOfWhatThrew(err));
-        // With what its words may name, for whoever logs the pass it ends.
-        if (isTheConnections(err, category)) connectionRefused = { by: aboutThese(err, [collectionPathOf(folder), folder.name]) };
-        throw err;
-      }));
+      (targetCollection ??= timed(phases, 'collectionSetupMs', () => ensureCollection(folder)).then(
+        (id) => {
+          targetAnswered = true;
+          failedInARow.target = 0;
+          return id;
+        },
+        (err: unknown) => {
+          const category = classifyFailure((err as Error)?.message ?? String(err), 'target', categoryOfAnAccountsFailure(err));
+          // With what its words may name, for whoever logs the pass it ends.
+          if (isTheConnections(err, category)) connectionRefused = { by: aboutThese(err, [collectionPathOf(folder), folder.name]) };
+          if (isAway(err, category)) serverAwayHere = { by: err };
+          else targetAnswered = true;
+          throw err;
+        },
+      ));
     // ONE THE DESTINATION WILL NOT MAKE IS LEFT OUT, NOT THE PASS (2026-12-24;
     // the owner's "2a" for the source, 0055 T3 (e)). It ended the pass, and as
     // it never gets a cursor every later pass met it here again: no folder
@@ -2476,7 +2529,6 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       }
       try {
         await collectionIdOf();
-        failedInARow.target = 0;
       } catch (err) {
         await leaveOut(folder, 'target', err);
         continue;
@@ -2628,6 +2680,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         unfinishedCollections.add(collectionPath);
         return;
       }
+      // The new account's server is away: this folder is the next pass's work.
+      if (serverAwayHere !== undefined) return;
       scanned += 1;
       let naturalKeyHash = naturalKey(item);
       // Beside the hash, never derived from it: a sha256 cannot be turned back
@@ -3458,6 +3512,12 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         if (err instanceof PassAbortError) throw err;
         // Nor is a destination that refuses the connection: said once, for the pass.
         if (refusedTheConnection(err)) throw err;
+        // Nor is one that is away: said once, for the folder (below), and the item
+        // was not looked at.
+        if (metItAway(err)) {
+          scanned -= 1;
+          return;
+        }
 
         // A DECISION IS NOT A FAILURE OF THE WORLD (see `isDecisionError`).
         // A refused Google Form fails the same way on every pass; counting it
@@ -3593,6 +3653,12 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           ),
         );
 
+        // Filed as the ledger files it, from the same three facts.
+        if (classifyFailure(kept, itemSide, itemCategory) === 'target_full') {
+          noRoomFor.items += 1;
+          lastWantOfRoom = err;
+        }
+
         const attempts = row.attemptCount ?? 1;
         const parked = decision || attempts >= MAX_ITEM_ATTEMPTS;
         if (parked) needsDecision += 1;
@@ -3696,6 +3762,13 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           keywordUpkeepFailed(err);
         }
       });
+    }
+    // Away as something was to be written here: the folder is left out, and
+    // nothing in it is concluded. No cursor of it moves.
+    const away = awayHere();
+    if (away !== undefined) {
+      await leaveOut(folder, 'target', away.by);
+      continue;
     }
     // The keyword cursor moves once the changes it covers were all looked at
     // and none of their patches was refused: apart from the content cursor,
@@ -4316,6 +4389,47 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         `next pass. First failure: ${firstKeywordUpkeepFailure}`,
     );
   }
+
+  // A NEW ACCOUNT THAT IS FULL IS THE PASS'S FAILURE, NOT EACH ITEM'S ALONE
+  // (2026-12-30; workplan 0110).
+  //
+  // A run of 25 ends the pass where it stands, above. The day after a first
+  // copy a pass has a handful of new items, and when the account filled up
+  // then, each of them failed and the pass read as finished. Neither Accounts
+  // nor a mail said that the account was full; the weekly summary counted items
+  // that could not be copied. The old account went on getting what the new one
+  // did not have.
+  //
+  // Only when nothing was written. Where a letter still fits and a film does
+  // not, the account is not full for the pass, and the film is its own item's
+  // failure, as it was. One that was there already is no writing. And the
+  // items keep their tries: after five of them each still waits for somebody
+  // to decide, which is how a person says to leave it behind.
+  //
+  // Last, so that everything else this pass learned is kept. Not for a pass
+  // that was told to stop: whoever told it to waits for that answer.
+  if (noRoomFor.items + noRoomFor.folders > 0 && created === 0 && updated === 0 && haltPause === undefined) {
+    const what = [
+      ...(noRoomFor.items > 0 ? [`${noRoomFor.items} item${noRoomFor.items === 1 ? '' : 's'}`] : []),
+      ...(noRoomFor.folders > 0 ? [`${noRoomFor.folders} folder${noRoomFor.folders === 1 ? '' : 's'}`] : []),
+    ].join(' and ');
+    const reason = (lastWantOfRoom as Error | undefined)?.message ?? String(lastWantOfRoom);
+    throw withFailureCategory(
+      'target_full',
+      new PassAbortError(
+        `${domain}: the new account has no room left. Nothing this pass had to write fits there ` +
+          `(${what} to go in). Last error: ${reason}`,
+        { cause: lastWantOfRoom },
+      ),
+    );
+  }
+
+  // AND ONE WHOSE SERVER WAS AWAY IS THE NETWORK'S (2026-12-30; workplan 0030
+  // T2). A pass in step has something for one folder or two, too few to end it
+  // where it stands, and with nothing counted against the items it would read as
+  // finished. It fails with the server's own words, so the page and Accounts say
+  // that the server could not be reached, and the runner asks again at once.
+  if (firstTimeAway !== undefined && !targetAnswered && haltPause === undefined) throw firstTimeAway.by;
 
   // What a pass that scanned no item found, for its line in the run log.
   const foundNothing = scannedNothing({

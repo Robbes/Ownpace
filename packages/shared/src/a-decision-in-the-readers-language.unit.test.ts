@@ -313,8 +313,8 @@ describe('what a queue decision says it did', () => {
         nl: 'De telling van de pogingen is teruggezet. De volgende geplande ronde doorloopt alles opnieuw en probeert het nog eens.',
       },
       failureAccepted: {
-        en: 'This item is left behind for good. It is not tried again, and the check leaves it out.',
-        nl: 'Dit item gaat definitief niet mee. Het wordt niet meer opnieuw geprobeerd en telt niet mee bij de verificatie.',
+        en: 'This item is left behind for good. It is not tried again, and the check leaves it out. It stays in the report.',
+        nl: 'Dit item gaat definitief niet mee. Het wordt niet meer opnieuw geprobeerd en telt niet mee bij de verificatie. Het blijft wel in het rapport staan.',
       },
       failuresMatchedNothing: {
         en: 'Nothing matched, so nothing changed. Check the kind and the words you typed. They are compared exactly as you typed them, not as a pattern.',
@@ -329,12 +329,12 @@ describe('what a queue decision says it did', () => {
         nl: 'De telling van de pogingen is teruggezet voor 1 item. De volgende geplande ronde doorloopt alles opnieuw en probeert het nog eens.',
       },
       failuresAccepted: {
-        en: '{count} items are left behind for good. They are not tried again, and the check leaves them out.',
-        nl: '{count} items gaan definitief niet mee. Ze worden niet meer opnieuw geprobeerd en tellen niet mee bij de verificatie.',
+        en: '{count} items are left behind for good. They are not tried again, and the check leaves them out. They stay in the report.',
+        nl: '{count} items gaan definitief niet mee. Ze worden niet meer opnieuw geprobeerd en tellen niet mee bij de verificatie. Ze blijven wel in het rapport staan.',
       },
       failuresAcceptedOne: {
-        en: '1 item is left behind for good. It is not tried again, and the check leaves it out.',
-        nl: '1 item gaat definitief niet mee. Het wordt niet meer opnieuw geprobeerd en telt niet mee bij de verificatie.',
+        en: '1 item is left behind for good. It is not tried again, and the check leaves it out. It stays in the report.',
+        nl: '1 item gaat definitief niet mee. Het wordt niet meer opnieuw geprobeerd en telt niet mee bij de verificatie. Het blijft wel in het rapport staan.',
       },
     });
   });
@@ -383,8 +383,8 @@ describe('what a queue decision says it did', () => {
       nl: 'De telling van de pogingen is teruggezet voor 82 items. De volgende geplande ronde doorloopt alles opnieuw en probeert ze nog eens.',
     });
     expect(failureGroupEffect('accept', 3)).toEqual({
-      en: '3 items are left behind for good. They are not tried again, and the check leaves them out.',
-      nl: '3 items gaan definitief niet mee. Ze worden niet meer opnieuw geprobeerd en tellen niet mee bij de verificatie.',
+      en: '3 items are left behind for good. They are not tried again, and the check leaves them out. They stay in the report.',
+      nl: '3 items gaan definitief niet mee. Ze worden niet meer opnieuw geprobeerd en tellen niet mee bij de verificatie. Ze blijven wel in het rapport staan.',
     });
   });
 

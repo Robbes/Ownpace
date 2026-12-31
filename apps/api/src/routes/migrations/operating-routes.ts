@@ -84,6 +84,8 @@ import {
   earlierExportsQueue,
   FAILURE_GUIDANCE,
   withheldFailure,
+  NAMED_PER_REASON,
+  notCopiedStatuses,
   MOVES_MEANING,
   MOVE_GUIDANCE,
   REPORTING_CLOSED,
@@ -424,6 +426,14 @@ router.get(
         const adopted = await ledger.countAdoptedByDomain(tenantId, mappingId);
         // And what a decision left behind, which is on no other count (2026-12-23).
         const leftBehind = await ledger.countLeftBehindByDomain(tenantId, mappingId);
+        // By name and with why, as the mail of a finished migration says the
+        // report has them (2026-12-30). In our words, as the queue's rows are.
+        const notCopied = (
+          await ledger.listNotCopied(tenantId, mappingId, {
+            statuses: notCopiedStatuses(s.lifecycle),
+            perReason: NAMED_PER_REASON,
+          })
+        ).map((group) => ({ ...group, items: group.items.map(said.item) }));
         const moves = await ledger.listMoves(tenantId, mappingId);
         const deletions = await ledger.listDeletions(tenantId, mappingId);
         // What discovery found of each data type the migration carries (0154
@@ -467,6 +477,7 @@ router.get(
           failures,
           adopted,
           leftBehind,
+          notCopied,
           found,
           moves,
           deletions,
@@ -495,6 +506,9 @@ router.get(
         deletions: gathered.deletions,
         failures: gathered.failures,
         leftBehind: gathered.leftBehind,
+        notCopied: gathered.notCopied,
+        // As the queue of failures withholds them, for the same account.
+        withholdNames: s.personGranted,
         recentOnly: s.recentOnly,
         // The receipts ARE this edition's answer to "what was removed": every
         // destructive outcome landed on one, human-pressed or auto-applied.

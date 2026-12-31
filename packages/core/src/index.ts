@@ -36,6 +36,7 @@ export * from './pass-summary.ts';
 export * from './failure-side.ts';
 // A fault of our own database, filed as ours (workplan 0182 T10).
 export * from './our-database-fault.ts';
+export * from './an-accounts-failure.ts';
 export * from './dav-sync.ts';
 export * from './largest-file.ts';
 export * from './discovery.ts';

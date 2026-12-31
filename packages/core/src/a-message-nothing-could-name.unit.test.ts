@@ -233,9 +233,9 @@ describe('once it has been read', () => {
 
     source.failing.clear();
     const write = m.target.upsertEmail.bind(m.target);
-    m.target.upsertEmail = () => Promise.reject(new Error('mailbox full'));
+    m.target.upsertEmail = () => Promise.reject(new Error('message refused'));
     await m.pass();
-    expect(await m.failures()).toEqual([expect.objectContaining({ attempts: 1, lastError: 'mailbox full' })]);
+    expect(await m.failures()).toEqual([expect.objectContaining({ attempts: 1, lastError: 'message refused' })]);
 
     m.target.upsertEmail = write;
     await m.pass();

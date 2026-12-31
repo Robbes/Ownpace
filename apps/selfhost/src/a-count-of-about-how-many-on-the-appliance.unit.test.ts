@@ -11,6 +11,10 @@
  * pages do. What a total means is the shared test's business
  * (`a-count-with-no-total.unit.test.ts`); here it is the wiring.
  *
+ * And its report names what somebody left behind, with why (2026-12-30): what
+ * the report says is `a-report-that-names-what-was-left.unit.test.ts`'s, and
+ * here it is this edition's own press and its own route.
+ *
  * The connectors point at port 1 and the schedule never fires: discovery at
  * start-up fails, and keeps the counts written here, as it keeps any count
  * from before an error.
@@ -21,6 +25,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pgliteDriver } from '@openmig/ledger';
+import type { CompletionReport } from '@openmig/shared';
 import { start, type SelfhostHandle } from './index.ts';
 import { mappingSeed, uuidFromString } from './config-dir.ts';
 
@@ -120,6 +125,14 @@ describe('/status on the appliance — of about how many', () => {
       );
     await discovered('calendar', 1_204, 2_000_000, null);
     await discovered('contact', 0, 0, 'ECONNREFUSED 127.0.0.1:1');
+    // And one appointment waits for somebody to decide about it.
+    await asTheDatabase(
+      dataDir,
+      `INSERT INTO item (tenant_id, mapping_id, domain, collection, natural_key, natural_key_hash, display_name, status, attempt_count, last_error, last_error_category)
+       VALUES ($1,$2,'calendar','','uid-of-the-dentist','hash-of-the-dentist','Dentist','failed',5,'refused','target_refused')
+       ON CONFLICT DO NOTHING`,
+      [TENANT, ROW],
+    );
 
     booted = await boot(cfg, dataDir);
     try {
@@ -137,13 +150,24 @@ describe('/status on the appliance — of about how many', () => {
 
       // And the report says the same (0154 T5): found beside what arrived.
       const report = (await (await fetch(`${booted.base}/mappings/${MAPPING}/completion-report`)).json()) as {
-        report: { domains: Row[] };
+        report: { domains: Row[]; notCopied?: CompletionReport['notCopied'] };
         markdown: string;
       };
       const lines = Object.fromEntries(report.report.domains.map((r) => [r.domain, r]));
       expect(lines.calendar).toMatchObject({ itemsSynced: 0, itemsFound: 1_204 });
       expect(lines.contact && 'itemsFound' in lines.contact).toBe(false);
       expect(report.markdown).toContain('| found | left as it was |');
+
+      // WHAT SOMEBODY LEFT BEHIND, BY NAME (2026-12-30), as the managed
+      // service's report has it: nothing until the press, and then which and why.
+      expect(report.report.notCopied).toBeUndefined();
+      const pressed = await fetch(`${booted.base}/mappings/${MAPPING}/failures/hash-of-the-dentist/accept`, { method: 'POST' });
+      expect(pressed.status).toBe(200);
+      const after = (await (await fetch(`${booted.base}/mappings/${MAPPING}/completion-report`)).json()) as typeof report;
+      expect(after.report.notCopied).toMatchObject([
+        { domain: 'calendar', category: 'target_refused', count: 1, items: [{ name: 'Dentist' }] },
+      ]);
+      expect(after.markdown).toContain('### calendar: The new provider refused to accept this (1)\n\n- Dentist\n');
     } finally {
       await booted.handle.stop();
     }

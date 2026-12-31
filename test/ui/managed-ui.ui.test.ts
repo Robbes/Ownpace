@@ -114,6 +114,7 @@ import {
 } from '../../packages/shared/src/operating-contract.ts';
 import { unreadCollectionsNote } from '../../packages/shared/src/unread-collections.ts';
 import { accessThatOutlivesErasure } from '../../packages/shared/src/standing-grants.ts';
+import { WHY_NOT_COPIED } from '../../packages/shared/src/completion-report.ts';
 import { erasureScopeText } from '../../packages/shared/src/erasure-scope.ts';
 import { erasureTimeline, erasureTimelineText } from '../../packages/shared/src/erasure-timeline.ts';
 import { SIGNED_IN_AS_HEADER, SOMEBODY_ELSE_SIGNED_IN } from '../../packages/shared/src/people.ts';
@@ -5199,6 +5200,8 @@ describe('the report on paper, in Dutch (0189 T16, F23)', () => {
   /** `pause.hold.heading`, and the opening of `testMigration.banner`. */
   const HELD = 'Het kopiëren is gepauzeerd';
   const A_TEST = 'Test: alleen items waarvan de titel [proef] bevat, worden gekopieerd.';
+  /** A name with no space in it, wider than a phone: it breaks, and pushes nothing off the screen or the sheet. */
+  const LONG_NAME = 'Scan_van_het_hele_dossier_met_alle_bijlagen_en_de_foto_s_van_de_verbouwing_2019-2021_definitief.pdf';
   const REPORT = {
     mappingId: MAPPING,
     name: 'Anna — Gmail naar Soverin',
@@ -5210,6 +5213,16 @@ describe('the report on paper, in Dutch (0189 T16, F23)', () => {
       { domain: 'email', state: 'completed', itemsSynced: 18_234, itemsFailed: 3, bytesTransferred: 0, itemsFound: 18_300, lastError: 'IMAP FETCH failed: message too large' },
       { domain: 'contact', state: 'completed', itemsSynced: 210, itemsFailed: 0, bytesTransferred: 0, itemsAdopted: 402 },
       { domain: 'task', state: 'skipped', itemsSynced: 0, itemsFailed: 0, bytesTransferred: 0 },
+    ],
+    // What somebody left behind, by name and with why (2026-12-30).
+    notCopied: [
+      {
+        domain: 'email',
+        category: 'too_large',
+        why: WHY_NOT_COPIED.too_large,
+        count: 2,
+        items: [{ name: 'Foto’s van de verbouwing', place: 'INBOX/Huis' }, { name: LONG_NAME, place: 'Verzonden' }],
+      },
     ],
     queues: { movesOpen: 0, movesAcknowledged: 0, relocationsOpen: 0, deletionsOpen: 2, deletionsAcknowledged: 1, failuresNeedingDecision: 3 },
     applied: { deletionsApplied: 4, relocationsApplied: 1, refused: 0 },
@@ -5321,6 +5334,10 @@ describe('the report on paper, in Dutch (0189 T16, F23)', () => {
       expect(onPaper.report).toContain('Wat is aangetroffen, gekopieerd en gecontroleerd? Wat kwam niet mee en waarom?'); // migrationReport.lead
       expect(onPaper.report).toContain(VERDICT);
       expect(onPaper.report).toContain('Wat er is aangekomen'); // migrationReport.arrived.heading
+      // Which ones did not come, and why: what somebody still has to fetch by hand.
+      expect(onPaper.report).toContain('Wat niet is meegekomen'); // migrationReport.notCopied.heading
+      expect(onPaper.report).toContain('Te groot om in één keer te kopiëren (2)');
+      for (const named of ['Foto’s van de verbouwing', 'INBOX/Huis', LONG_NAME]) expect(onPaper.report).toContain(named);
       expect(onPaper.report).toContain('Wat de verificatie heeft vergeleken'); // migrationReport.check.heading
       expect(onPaper.report).toContain('50 van 50 gelijk'); // migrationReport.check.compared
       expect(onPaper.report).not.toContain('Printen of bewaren als pdf');
@@ -5378,6 +5395,7 @@ describe('the report on paper, in Dutch (0189 T16, F23)', () => {
       expect(await own.getByRole('link').getAttribute('href')).toBe(`/mappings/${MAPPING}/report`);
       expect(await page.locator(`[data-report="${MAPPING}"]`).getByRole('heading', { level: 3 }).allInnerTexts()).toEqual([
         'Wat er is aangekomen', // migrationReport.arrived.heading
+        'Wat niet is meegekomen', // migrationReport.notCopied.heading
         'Wat op uw beslissing wacht', // migrationReport.queues.heading
         'Wat er is verwijderd, en na wiens beslissing', // migrationReport.applied.heading
         'Meegenomen deelrechten', // migrationReport.sharing.heading

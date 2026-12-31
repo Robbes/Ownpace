@@ -37,13 +37,14 @@ export const COPY = {
       privacy: 'Privacy',
       terms: 'Terms',
       accessibility: 'Accessibility',
+      about: 'About Ownpace',
       signIn: 'Sign in',
     },
     // The header's name for screen readers, and the button that opens it on a
     // phone (workplan 0152 T2).
     navName: 'Main',
     menu: 'Menu',
-    files: { home: 'index.html', how: 'how-it-works.html', pricing: 'pricing.html', privacy: 'privacy.html', terms: 'terms.html', alpha: 'alpha.html', guide: 'alpha-guide.html', gift: 'gift.html', accessibility: 'accessibility.html', limitations: 'known-limitations.html', 'leaving-google': 'leaving-google.html', 'leaving-microsoft': 'leaving-microsoft-365.html', 'leaving-apple': 'leaving-icloud.html', 'leaving-dropbox': 'leaving-dropbox.html', 'leaving-box': 'leaving-box.html', 'leaving-mail': 'leaving-another-mail-provider.html' },
+    files: { home: 'index.html', how: 'how-it-works.html', pricing: 'pricing.html', privacy: 'privacy.html', terms: 'terms.html', alpha: 'alpha.html', guide: 'alpha-guide.html', gift: 'gift.html', about: 'about.html', accessibility: 'accessibility.html', limitations: 'known-limitations.html', 'leaving-google': 'leaving-google.html', 'leaving-microsoft': 'leaving-microsoft-365.html', 'leaving-apple': 'leaving-icloud.html', 'leaving-dropbox': 'leaving-dropbox.html', 'leaving-box': 'leaving-box.html', 'leaving-mail': 'leaving-another-mail-provider.html' },
     skip: 'Skip to content',
     // The Alpha, said to a visitor who was not invited (workplan 0152 T1 (a);
     // the owner, 2026-10-05: "Do suggestions for non alpha viewers"): one line
@@ -334,6 +335,20 @@ export const COPY = {
       ['Or run it yourself',
        'The whole thing is free, open-source software (Apache-2.0). Run it on your own machine and we never see your data, receive no usage data, and have nothing to be trusted with.'],
     ],
+    // About Ownpace (the owner, 2026-12-30): the page's text is in
+    // pages/en/about.md; these are its two cards, the "or" of the providers it
+    // asks for people with, and the home page's line that leads to it.
+    about: {
+      or: 'or',
+      maker: 'Rob Berentsen',
+      fromHome: (p) => `Who makes this, and why? <a href="${p.about}">About Ownpace</a>`,
+      twoWays: (alpha) => [
+        ['Run it yourself',
+         (p) => `On a mini PC, a Raspberry Pi, a Windows laptop, whatever you have to spare. It costs nothing, but you look after the updates and the backups yourself. <a href="${p.selfHost}">How to set it up</a>`],
+        ['We run it for you',
+         (p) => `You install nothing. ${alpha ? 'During the Alpha it costs nothing. After that it is still free' : 'It is free'}, unless your use is somewhat higher. <a href="${p.pricing}">The prices</a>`],
+      ],
+    },
     wontTitle: 'What it will not do',
     wont: [
       ['It does not sync backwards',
@@ -444,12 +459,13 @@ export const COPY = {
       privacy: 'Privacy',
       terms: 'Voorwaarden',
       accessibility: 'Toegankelijkheid',
+      about: 'Over Ownpace',
       // The app's own word on its sign-in page.
       signIn: 'Aanmelden',
     },
     navName: 'Hoofdmenu',
     menu: 'Menu',
-    files: { home: 'index.html', how: 'hoe-het-werkt.html', pricing: 'prijzen.html', privacy: 'privacy.html', terms: 'voorwaarden.html', alpha: 'alpha.html', guide: 'alpha-handleiding.html', gift: 'cadeau.html', accessibility: 'toegankelijkheid.html', limitations: 'bekende-beperkingen.html', 'leaving-google': 'weg-bij-google.html', 'leaving-microsoft': 'weg-bij-microsoft-365.html', 'leaving-apple': 'weg-bij-icloud.html', 'leaving-dropbox': 'weg-bij-dropbox.html', 'leaving-box': 'weg-bij-box.html', 'leaving-mail': 'weg-bij-een-andere-mailaanbieder.html' },
+    files: { home: 'index.html', how: 'hoe-het-werkt.html', pricing: 'prijzen.html', privacy: 'privacy.html', terms: 'voorwaarden.html', alpha: 'alpha.html', guide: 'alpha-handleiding.html', gift: 'cadeau.html', about: 'over-ownpace.html', accessibility: 'toegankelijkheid.html', limitations: 'bekende-beperkingen.html', 'leaving-google': 'weg-bij-google.html', 'leaving-microsoft': 'weg-bij-microsoft-365.html', 'leaving-apple': 'weg-bij-icloud.html', 'leaving-dropbox': 'weg-bij-dropbox.html', 'leaving-box': 'weg-bij-box.html', 'leaving-mail': 'weg-bij-een-andere-mailaanbieder.html' },
     skip: 'Naar de inhoud',
     alphaVisitor: {
       line: 'Ownpace is in de Alpha. Meedoen kan alleen op uitnodiging.',
@@ -680,6 +696,18 @@ export const COPY = {
       ['Of draai het zelf',
        'Alles is vrije, open-source software (Apache-2.0). Draai het op uw eigen machine en wij zien uw gegevens nooit, ontvangen geen gebruiksgegevens en hebben niets waarin u ons hoeft te vertrouwen.'],
     ],
+    // Over Ownpace: de tekst van de pagina staat in pages/nl/over-ownpace.md.
+    about: {
+      or: 'of',
+      maker: 'Rob Berentsen',
+      fromHome: (p) => `Wie maakt dit, en waarom? <a href="${p.about}">Over Ownpace</a>`,
+      twoWays: (alpha) => [
+        ['Zelf draaien',
+         (p) => `Op een mini-pc, een Raspberry Pi, een Windows-laptop, wat u maar over hebt. Het kost niets, maar de updates en de back-ups regelt u zelf. <a href="${p.selfHost}">Zo zet u het op</a> (in het Engels)`],
+        ['Wij draaien het voor u',
+         (p) => `U installeert niets. ${alpha ? 'Tijdens de Alpha kost het niets. Daarna is het nog steeds gratis' : 'Het is gratis'}, tenzij uw gebruik wat hoger ligt. <a href="${p.pricing}">De prijzen</a>`],
+      ],
+    },
     wontTitle: 'Wat het niet doet',
     wont: [
       ['Het synchroniseert niet terug',
