@@ -2355,8 +2355,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   /**
    * A COLLECTION LEFT OUT OF THIS PASS, for what one side answered about it.
    * Throws `err` again when that is the account's failure and not the
-   * collection's: at once, or as the third in a row. An answer the destination
-   * gave about that one collection is never one of the three.
+   * collection's: at once, or as the third in a row. An answer about that one
+   * collection and no other (`aboutOneFolder`) is never one of the three.
    *
    * The same answer again joins the reference of the first: a mailbox past its
    * destination's limit of folders is told so for every new one, every pass.
@@ -2369,7 +2369,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     const category = classifyFailure(message, side, statedFailureCategoryOf(err) ?? networkIfAway(err));
     if (isTheConnections(err, category)) throw err;
     if (side === 'target' && isAway(err, category)) firstTimeAway ??= { by: err };
-    failedInARow[side] = side === 'target' && isAboutOneFolder(err) ? 0 : failedInARow[side] + 1;
+    failedInARow[side] = isAboutOneFolder(err) ? 0 : failedInARow[side] + 1;
     if (failedInARow[side] >= ABORT_AFTER_CONSECUTIVE_UNREAD_COLLECTIONS) throw err;
     firstUnreadError ??= err;
     if (side === 'target' && category === 'target_full') {
@@ -4238,6 +4238,15 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           'pass finishes them. Nothing was concluded from what was not looked at.',
       );
     }
+    // AND NOTHING BELOW A FOLDER THAT WOULD NOT SAY WHAT IS IN IT (2026-12-30). A
+    // source that walks its tree a folder at a time never comes to the folders in
+    // that one, so it cannot name them, and one it does not name reads as gone.
+    // Three passes with the same folder closed, and all that is below it would
+    // have stood on Deletions, with everything still there.
+    const listedNow = new Set(folders.map(collectionPathOf));
+    const closed = unreadCollections.filter((u) => u.side !== 'target').map((u) => `${u.collection}/`);
+    const belowAClosedFolder = (collection: string): boolean =>
+      !listedNow.has(collection) && closed.some((folder) => collection.startsWith(folder));
     const found = await detectPathKeyedMoves({
       tenantId,
       mappingId,
@@ -4247,7 +4256,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       movedByTheLoop,
       createdThisPass,
       listedByIdentity,
-      unfinishedCollections,
+      notLookedFor: (collection) => unfinishedCollections.has(collection) || belowAClosedFolder(collection),
       unreadFileRefs,
       markedOnly,
     });
@@ -4844,8 +4853,8 @@ async function detectPathKeyedMoves(args: {
     string,
     ReadonlyArray<{ naturalKeyHash: string; collection: string }>
   >;
-  /** Collections the pass stopped before finishing: nothing in them is concluded. */
-  unfinishedCollections: ReadonlySet<string>;
+  /** Collections the pass did not finish, or could not come to: nothing in them is concluded. */
+  notLookedFor: (collection: string) => boolean;
   /** The source's handles of files it listed and could not read: there, whatever they are called. */
   unreadFileRefs: ReadonlySet<string>;
   /** A test migration's marked listing: an unexplained absence proves nothing (0162). */
@@ -4853,7 +4862,7 @@ async function detectPathKeyedMoves(args: {
 }): Promise<{ moves: ItemMove[]; deletions: ItemDeletion[]; drift: number }> {
   const { tenantId, mappingId, domain, ledger, seenByCollection, createdThisPass, listedByIdentity } =
     args;
-  const { unfinishedCollections, unreadFileRefs, movedByTheLoop, markedOnly } = args;
+  const { notLookedFor, unreadFileRefs, movedByTheLoop, markedOnly } = args;
 
   // Content hash -> the new items carrying it, consumed as they are matched.
   // Consuming matters: three identical files deleted and one created is one
@@ -4913,8 +4922,9 @@ async function detectPathKeyedMoves(args: {
     // stopped before finishing. Nothing about it can be concluded — not a
     // disappearance to count, not the old half of a move — until a pass
     // finishes that collection. A collection absent from the source's own
-    // folder list is still gone, and read as such below.
-    if (unfinishedCollections.has(row.collection)) continue;
+    // folder list is still gone, and read as such below, unless it stands in a
+    // folder that would not say what is in it.
+    if (notLookedFor(row.collection)) continue;
 
     // LISTED, AND NOT READ (2026-12-23): the source named this file and the
     // listing could not make an item of it, so its key is not among those seen.

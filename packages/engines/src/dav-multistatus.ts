@@ -17,7 +17,7 @@
  * package.
  */
 
-import { elementsIn, namesElement, type XmlElement, withoutTrailing } from '@openmig/shared';
+import { elementsIn, namesElement, underAddress, type XmlElement, withoutTrailing } from '@openmig/shared';
 
 /** One <response> element of a 207 Multi-Status body. */
 export interface MultiStatusResponse {
@@ -101,22 +101,20 @@ export function decodeHref(href: string): string {
  * Hrefs may be absolute URLs or absolute paths; the writers address everything
  * relative to their own configured endpoint. Returns undefined when the href
  * does not live under the base at all (a server pointing elsewhere).
+ *
+ * BY ITS NAMES (`underAddress`, 2026-12-30). This decoded the href and not the
+ * base, so a base with anything escaped in it held nothing: every file in it
+ * was passed over, and the check said that not one had arrived.
+ *
+ * An absolute href is read as a URL FIRST and decoded after. Decoded first, the
+ * reading escaped it again, and a name with a space came out as `Mijn%20map`.
  */
 export function hrefRelativeTo(href: string, baseUrl: string): string | undefined {
-  const decoded = decodeHref(href);
-  const hrefPath = decoded.startsWith('http://') || decoded.startsWith('https://')
-    ? new URL(decoded).pathname
-    : decoded;
-
-  const basePath = withoutTrailing(new URL(baseUrl).pathname, '/');
-  const normalizedHref = withoutTrailing(hrefPath, '/');
-
-  if (basePath === '' || basePath === '/') {
-    return normalizedHref.replace(/^\/+/, '');
-  }
-  if (normalizedHref === basePath) return '';
-  if (!normalizedHref.startsWith(`${basePath}/`)) return undefined;
-  return normalizedHref.slice(basePath.length + 1);
+  const basePath = new URL(baseUrl).pathname;
+  const under = underAddress(basePath, /^https?:\/\//i.test(href) ? new URL(href).pathname : href);
+  if (under === undefined) return undefined;
+  const relative = withoutTrailing(decodeHref(under), '/');
+  return withoutTrailing(basePath, '/') === '' ? relative.replace(/^\/+/, '') : relative;
 }
 
 /**

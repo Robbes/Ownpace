@@ -13,6 +13,8 @@ export * from './fingerprint-scheme.ts';
 export * from './hash.ts';
 // A run of characters at either end of a text, read in one pass.
 export * from './runs-at-the-ends.ts';
+// Where a DAV server's path stands under an address of ours, by its names.
+export * from './under-an-address.ts';
 // The JMAP parent-chain -> WebDAV path reconstruction (0031 T3). Beside hash.ts
 // deliberately: it exists only to produce something fileNaturalKeyHash can key.
 export * from './jmap-file-path.ts';
