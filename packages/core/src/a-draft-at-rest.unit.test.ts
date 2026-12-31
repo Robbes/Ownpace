@@ -95,9 +95,11 @@ class OldMailbox implements SourceConnector {
   throwsAway(name: string): void {
     this.take('Concepten', name);
   }
-  receives(name: string): void {
+  /** A letter arrives, at Gmail in no folder but *All Mail* when a filter archives it. */
+  receives(name: string, where: 'INBOX' | 'no label' = 'INBOX'): void {
     this.seq += 1;
-    this.held.get('INBOX')!.push({ id: this.seq, n: this.seq, name, text: 'hello', began: this.now, written: this.now });
+    if (!this.held.has(where)) this.held.set(where, []);
+    this.held.get(where)!.push({ id: this.seq, n: this.seq, name, text: 'hello', began: this.now, written: this.now });
   }
   listFolders(): Promise<MailFolder[]> {
     const allMail: MailFolder = { path: 'Archive', specialUse: 'archive', catchAll: true };
@@ -299,6 +301,16 @@ describe.each<[string, Kind]>([
     const pass = await byItself({ excludeSpecialUse: ['drafts'] });
     expect(pass.draftsWaiting).toBeUndefined();
     expect(target.written).toEqual(kind === 'gmail' ? ['Archive: Dear Jan, I'] : []);
+  });
+});
+
+describe('at Gmail, a letter that a filter archives', () => {
+  it('stands in All Mail alone, is nobody’s draft, and is copied at once', async () => {
+    const { old, target, byItself } = journey('gmail');
+    old.writes('to-jan', 'Dear Jan, I');
+    old.receives('newsletter', 'no label');
+    expect(await byItself()).toMatchObject({ created: 1, draftsWaiting: 1 });
+    expect(target.written).toEqual(['Archive: hello']);
   });
 });
 

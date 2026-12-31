@@ -310,6 +310,19 @@ export const LIMITATIONS = [
     },
   },
   {
+    // Why, and what counts as a draft: workplan 0092 T19.
+    id: 'drafts',
+    kind: 'always',
+    nl: {
+      title: 'Een e-mail die u nog schrijft',
+      text: 'Een concept wordt gekopieerd als er een dag niets aan is veranderd. Drukt u in de app op <em>Synchroniseer nu</em>, dan gaat het meteen mee, zoals het dan is.',
+    },
+    en: {
+      title: 'An email you are still writing',
+      text: 'A draft is copied once nothing in it has changed for a day. Press <em>Sync now</em> in the app, and it goes along at once, as it is then.',
+    },
+  },
+  {
     id: 'trash-and-spam',
     kind: 'always',
     manifestRow: 'Trash and Spam',

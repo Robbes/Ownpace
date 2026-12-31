@@ -492,7 +492,8 @@ export const SCOPE_MANIFEST: ScopeManifest = {
       item: 'Email',
       detail: 'Every folder but Trash and Spam, with dates and what you read or flagged.',
       more:
-        'Sent, Drafts and Archive are folders like any other. The marks for answered, forwarded ' +
+        'Sent, Drafts and Archive are folders like any other. A draft is copied once nothing in ' +
+        'it has changed for a day. The marks for answered, forwarded ' +
         'and spam come along where your old account gives them to us; your mail program’s own ' +
         'tags and colour categories do not. Where your old account works with labels, each label ' +
         'arrives as a folder, and a message with several labels arrives once, in one of them.',
@@ -502,7 +503,8 @@ export const SCOPE_MANIFEST: ScopeManifest = {
         item: 'E-mail',
         detail: 'Elke map behalve prullenbak en spam, met datums en wat u las of markeerde.',
         more:
-          'Verzonden, Concepten en Archief zijn mappen zoals elke andere. De markeringen voor ' +
+          'Verzonden, Concepten en Archief zijn mappen zoals elke andere. Een concept wordt ' +
+          'gekopieerd als er een dag niets aan is veranderd. De markeringen voor ' +
           'beantwoord, doorgestuurd en spam komen mee als uw oude account ze aan ons doorgeeft; ' +
           'de eigen tags en kleurcategorieën van uw mailprogramma komen niet mee. Werkt uw oude ' +
           'account met labels, dan komt elk label aan als map, en een bericht met meerdere labels ' +
