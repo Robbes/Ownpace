@@ -253,6 +253,7 @@ export class GraphCalendarSource implements CalendarSource {
     unreadable?: number;
     unreadableItems?: ReadonlyArray<UnreadableItem>;
     removed?: ReadonlyArray<string>;
+    startedOver?: true;
   }> {
     const calendarId = calendarIdOf(folder);
     const calendarName = folder.name ? `"${folder.name}"` : folder.path;
@@ -339,6 +340,8 @@ export class GraphCalendarSource implements CalendarSource {
       items,
       nextCursor,
       ...(removed.length > 0 ? { removed } : {}),
+      // Every listing here is of the whole calendar (see the header), but one of a window.
+      ...(cursor && since === undefined ? { startedOver: true as const } : {}),
       ...(unreadable > 0 ? { unreadable } : {}),
       ...(unreadable > 0 ? { unreadableItems } : {}),
     };

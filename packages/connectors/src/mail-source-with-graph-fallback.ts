@@ -88,6 +88,11 @@ export class MailSourceWithGraphFallback implements SourceConnector, HeaderLineR
     this.active = imap;
   }
 
+  /** By whichever transport is active: Graph's listing names what left a folder, IMAP's does not. */
+  get namesWhatLeft(): true | undefined {
+    return this.active.namesWhatLeft;
+  }
+
   /** True once a run has switched to the Graph transport. Exposed for tests/telemetry. */
   get usingGraphFallback(): boolean {
     return this.fellBack;

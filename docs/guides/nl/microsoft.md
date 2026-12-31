@@ -147,6 +147,10 @@ Voor **Via IMAP** neemt een Exchange-beheerder daarnaast het postvak terug met `
 
 De kaart **Microsoft 365-account** is één verbinding met één gedelegeerde toestemming, voor **vier onderdelen**: e-mail, agenda's, contacten en OneDrive, wat u aanvinkt.
 
+**E-mail** komt aan in de mappen waarin u hem bewaarde. Staat een bericht in twee mappen, zoals een e-mail aan uzelf in Postvak IN en in Verzonden items? Dan staat het in het nieuwe account ook in allebei.
+
+**Een afspraak die in twee agenda's staat**, bijvoorbeeld in die van het team en in die van uzelf, staat in het nieuwe account ook in allebei.
+
 **Taken** zijn Microsoft To Do. Vinkt u ze aan, dan vraagt de toestemming ook `Tasks.Read`. Elke To Do-lijst wordt een takenlijst in het nieuwe account, en elke taak houdt haar titel, notities, status, belang, vervaldatum, checklist en herhaling.
 
 **Een zoekmap in Outlook** toont e-mail die in andere mappen staat. Die e-mail komt mee in de map waar hij staat. De zoekmap zelf komt niet mee.

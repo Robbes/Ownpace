@@ -39,6 +39,11 @@ export interface CursorStore {
    * costs one full, still-idempotent re-scan and nothing else.
    */
   clear(tenantId: TenantId, mappingId: MappingId): Promise<void>;
+  /**
+   * Forget one folder's cursor, so the next pass lists that folder in full. For the same
+   * reason and at the same cost as `clear`, for the one folder that needs it (0092 T13).
+   */
+  forget?(tenantId: TenantId, mappingId: MappingId, folderPath: string): Promise<void>;
 }
 
 /**
@@ -63,6 +68,13 @@ export interface CursorStore {
 export function discardedScanCursorKey(collectionPath: string): string {
   return `\u0001discarded\u0001${collectionPath}`;
 }
+
+/**
+ * Under which a migration keeps that the moves it had told before 0092 T13 were asked about
+ * again, once (2026-12-31). No collection has this name, for the reason given above. Lost with the
+ * cursors, it is asked once more, which costs a listing and nothing else.
+ */
+export const OLD_MOVES_ASKED_KEY = '\u0001old-moves-asked\u0001';
 
 /**
  * What a listing may be asked to leave out (workplan 0170 §3.5), and the one
@@ -236,6 +248,11 @@ export interface SourceConnector {
      */
     alsoHere?: ReadonlyArray<string>;
     /**
+     * Asked from a cursor, the folder was read from its beginning all the same (Graph refused the
+     * link). So it is all the folder holds, and what left it since is not named (0092 T13).
+     */
+    startedOver?: true;
+    /**
      * The keyword cursor to keep once every change in `keywordChanges` is
      * settled: the mailbox's HIGHESTMODSEQ as the listing found it, with its
      * UIDVALIDITY. Only from a source with CONDSTORE.
@@ -268,6 +285,12 @@ export interface SourceConnector {
    * as a second place rather than a move (`DomainSyncDeps.severalPlacesAtOnce`).
    */
   readonly severalPlacesAtOnce?: true;
+  /**
+   * A listing from a cursor names every message that left the folder since, as `removed`
+   * (Graph's `@removed`). So one that it does not name still lies there, though the listing
+   * does not show it (0092 T13). Absent for a source that names none.
+   */
+  readonly namesWhatLeft?: true;
   /**
    * How many messages the source holds, by its OWN count rather than by what
    * was copied: Gmail's All Mail, which holds every message once, Spam and
@@ -356,8 +379,14 @@ export interface CalendarSource {
      * read as "nothing was deleted" — a full listing has no removals to report
      * either, and a source that does not speak sync-collection never populates
      * this at all.
+     *
+     * FROM A CURSOR IT IS EITHER, though (0092 T14): a listing that starts at one names in
+     * here all that left the calendar since, or it is of the whole calendar and says so with
+     * `startedOver`. An event that is in two calendars is told from one that moved by it.
      */
     removed?: ReadonlyArray<string>;
+    /** This listing names everything the calendar holds, although a cursor was given (0092 T14). */
+    startedOver?: true;
     /** Items a selection set aside, a test marker's or a window's. See `SourceConnector.listSince`. */
     unmarked?: ReadonlyArray<RawCalendarEvent>;
   }>;
@@ -839,6 +868,19 @@ export interface UpsertOptions {
    * target's own and were never changed by us.
    */
   readonly addressDigest?: string | null;
+  /**
+   * The item has its copy in another collection already, and this one is to have a copy
+   * of its own (0092 T13): only what this collection holds says that it is there. A writer
+   * whose collections each hold their own items has nothing to do for it.
+   */
+  readonly ownCopyHere?: boolean;
+  /**
+   * With `overwrite`: where the copy stands, by its own id, when that is not in the collection
+   * given (0092 T15). The item moved to another collection of the source after it was copied. Its
+   * copy stays where it is, and what the item says now is written there. Given for the data
+   * types whose items get a copy in each of their collections alone (calendars).
+   */
+  readonly copyAt?: string;
 }
 
 /**
@@ -879,11 +921,16 @@ export interface TargetWriter {
    * `Email/query` on header `Message-ID`; IMAP `SEARCH HEADER Message-ID`) in addition to the
    * ledger fast-path, so even an empty ledger never produces duplicates. Keywords and the
    * original receivedAt are preserved. See ADR-0020 (the ledger is a rebuildable cache).
+   *
+   * `ownCopyHere`: another folder of the old account holds this message too, and has its
+   * copy (0092 T13). So only what THIS mailbox holds says that it is there already, for a
+   * writer that otherwise asks the whole account.
    */
   upsertEmail(
     mailboxId: string,
     raw: RawMessage,
     keywords: ReadonlyArray<MailKeyword>,
+    options?: { readonly ownCopyHere?: boolean },
   ): Promise<UpsertResult>;
   /**
    * Existence check for create-if-absent (ADR-0020): return the target id of an item already
@@ -1383,6 +1430,14 @@ export interface LedgerRecord {
    */
   readonly supersededByNaturalKeyHash?: string;
   /**
+   * Which item this row is a further place of: the `naturalKeyHash` of the row of the
+   * first folder it was copied from (0092 T13, 2026-12-31). The old account holds the
+   * message in this row's `collection` too, and this is the copy made of it there. Its
+   * own key is made of that hash and the folder (`placeKeyHash`), so a row stays one
+   * item in one place. Absent on every other row.
+   */
+  readonly placeOf?: string;
+  /**
    * The SOURCE collection this item lived in when we copied it.
    *
    * The column has existed since 0001 and nothing ever wrote it — every row
@@ -1469,6 +1524,13 @@ export interface LedgerRecord {
    */
   readonly deletionAppliedAt?: string;
   readonly movedToCollection?: string;
+  /**
+   * The source's handle for the item in that collection, for a move under the same key that
+   * the pass was sure of (0092 T15, 2026-12-31). `sourceRef` stays the one it had where its
+   * copy was made from. What the source lists or reports as removed under this one is this
+   * item. Absent where nothing moved, and on a row whose move nobody could be sure of.
+   */
+  readonly movedRef?: string;
   /**
    * The natural key the item is listed under NOW, when that key changed too.
    *
@@ -2087,6 +2149,18 @@ export interface Ledger {
     sourceVersion: string,
   ): Promise<void>;
   /**
+   * Record the handle the source gives a copy's item now (0092 T13): a message put back from
+   * the bin has a new one at Microsoft, and what is said of it later is said by that one. That
+   * column alone, as `recordSourceVersion` writes its own. Optional, as that one is.
+   */
+  recordSourceRef?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    naturalKeyHash: string,
+    sourceRef: string,
+  ): Promise<void>;
+  /**
    * Record the change one copy waits for, or clear it with null (workplan
    * 0168 S3; `LedgerRecord.addressDigestDue`). That column alone: no other
    * column moves, `last_synced_at` included, since nothing was written to the
@@ -2152,6 +2226,30 @@ export interface Ledger {
     domain: DiscoveryDomain,
     naturalKeyHash: string,
   ): Promise<void>;
+  /**
+   * Write down where an item that moved is now, by the source's handle for it there
+   * (`LedgerRecord.movedRef`), beside a move that `recordMove` recorded. It goes with that
+   * move, when it is cleared or leads somewhere else. Without this method nothing the source
+   * says of the item after its move is matched to its copy, as before 0092 T15.
+   */
+  recordMovedRef?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    naturalKeyHash: string,
+    movedRef: string,
+  ): Promise<void>;
+  /**
+   * The open moves of items that kept their key, for a pass to ask about again (0092 T13): the
+   * row's key, the item's own key, and the two folders. What a screen shows is `listMoves`.
+   */
+  openMoves?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+  ): Promise<
+    ReadonlyArray<{ readonly naturalKeyHash: string; readonly itemKeyHash: string; readonly from: string; readonly to: string }>
+  >;
   /** Recorded moves for a mapping — open ones first, then acknowledged. */
   listMoves(
     tenantId: TenantId,
@@ -2172,6 +2270,17 @@ export interface Ledger {
     naturalKeyHash: string,
     action: MoveAction,
   ): Promise<boolean>;
+  /**
+   * The rows of the further folders of these items (`LedgerRecord.placeOf`), whatever
+   * became of each: a copy the owner had removed is among them (0092 T13). Without it,
+   * a pass makes no copy in a further folder and tells it as a move, as it did.
+   */
+  placesOf?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    naturalKeyHashes: ReadonlyArray<string>,
+  ): Promise<ReadonlyArray<LedgerRecord>>;
   /**
    * Where the copies of each source collection were put, by its path at the source: the
    * target collection written down with most of them (`LedgerRecord.targetCollection`,
@@ -2194,6 +2303,9 @@ export interface Ledger {
    * Never matches a row with no recorded href: `{}` is "not recorded", not "the
    * item whose href is empty", and treating them alike would attach a removal
    * report to an arbitrary pre-0025 row.
+   *
+   * An item that moved after it was copied is found by its handle where it went too
+   * (`LedgerRecord.movedRef`), and the row says which of the two it was.
    */
   findBySourceRef(
     tenantId: TenantId,
@@ -3337,6 +3449,25 @@ export interface LedgerVerificationReader {
     mappingId: MappingId,
     domain: DiscoveryDomain,
   ): Promise<ReadonlyArray<{ readonly naturalKey: string; readonly naturalKeyHash: string }>>;
+
+  /**
+   * Every copy of an item that has one in more than one folder (0092 T13): the item's own key,
+   * which is all the target lists it by, the key of the copy's row, and where the copy was put.
+   * Only what belongs in the new account, as the counts are. Optional: a reader without it has
+   * one row for each key.
+   */
+  copiesInSeveralFolders?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+  ): Promise<
+    ReadonlyArray<{
+      readonly itemKeyHash: string;
+      readonly naturalKeyHash: string;
+      readonly targetId: string;
+      readonly targetCollection?: string;
+    }>
+  >;
 
   /**
    * The address table's part of one data type (ADR-0055; workplan 0168 T5):

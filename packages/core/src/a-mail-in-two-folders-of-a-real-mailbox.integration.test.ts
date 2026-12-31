@@ -2,36 +2,38 @@
 
 /**
  * A MAIL IN TWO FOLDERS, ONE OF THEM THROWN AWAY, at a real mail server
- * (workplan 0164, 2026-12-23).
+ * (workplan 0164, 2026-12-23; 0092 T13, 2026-12-31).
  *
- * A mail sent to yourself is in *Inbox* and in *Sent*. It is copied once. Put
- * the *Inbox* one in the bin, and the bin alone was believed: the mail was
+ * A mail sent to yourself is in *Inbox* and in *Sent*. It was copied once, into
+ * *Inbox*. Put that one in the bin, and the bin alone was believed: the mail was
  * offered on *Deleted on the old system*, and removing it there removed the only
- * copy. The unit tests (`a-mail-alive-in-another-folder`) hold the rule to
+ * copy. Since 2026-12-31 each folder gets its copy, and each copy goes the way
+ * of its own mail. The unit tests (`a-mail-in-two-folders`) hold the pass to
  * mailboxes made for it. This holds it to Stalwart, read over IMAP, and to
- * copies in another mailbox of it, with a mail client of the test's own doing
- * what the person does.
+ * copies in another mailbox of it, written over IMAP and over JMAP, whose writer
+ * knows a mail by its Message-ID in the whole account. A mail client of the
+ * test's own does what the person does.
  *
  * Three mails in *Inbox*, and one of them in *Sent* as well:
  *
- *  1. Each is copied once, and the second folder is on that one's row.
- *  2. That one is thrown away from *Inbox*, and so is a second. Of the third a
- *     copy is put in the bin, and it stays where it is. Only the second is
- *     offered: the press removes its copy, and is refused for the other two.
- *  3. Thrown away from *Sent* too, the first is still not offered, and its copy
- *     stays. Known, and the safe direction: what one row knows of a mail in two
- *     folders does not say which of the two is left.
+ *  1. Each folder has its copies, and the next pass makes no more.
+ *  2. The one in two folders is thrown away from *Inbox*, and so is a second. Of
+ *     the third a copy is put in the bin, and it stays where it is. The first two
+ *     are offered: the presses remove those copies from *Inbox*, and the one in
+ *     *Sent* stays. For the third the press is refused.
+ *  3. Thrown away from *Sent* too, that copy is offered as well, and goes.
  *
  * UUID family: `01640000-e29b-41d4-a716-4466554400XX`, built from a prefix.
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { asMappingId, asTenantId, naturalKeyHash } from '@openmig/shared';
+import { asMappingId, asTenantId, naturalKeyHash, placeKeyHash } from '@openmig/shared';
 import { createPgDb } from '../../ledger/src/db.ts';
 import { PgLedger } from '../../ledger/src/ledger.ts';
 import { PgCursorStore } from '../../ledger/src/cursor-store.ts';
 import { ImapFlowSource } from '../../connectors/src/imapflow-source.ts';
 import { ImapFlowDavMailTarget } from '../../connectors/src/imapflow-dav-target.ts';
+import { JmapTargetWriter } from '../../connectors/src/jmap-target.ts';
 import {
   purgeAllMailboxes,
   seedMailbox,
@@ -53,9 +55,10 @@ if (!PG_CONNECTION_STRING) {
 
 const IMAP_HOST = process.env.STALWART_IMAP_HOST;
 const IMAP_PORT = parseInt(process.env.STALWART_IMAP_PORT || '993', 10);
+const JMAP_URL = process.env.STALWART_JMAP_URL;
 
-if (!IMAP_HOST) {
-  console.warn('[a-mail-in-two-folders] Skipping: Stalwart not available. Set STALWART_IMAP_HOST to enable.');
+if (!IMAP_HOST || !JMAP_URL) {
+  console.warn('[a-mail-in-two-folders] Skipping: Stalwart not available. Set STALWART_IMAP_HOST and STALWART_JMAP_URL to enable.');
   describe.skip('a mail in two folders of a real mailbox (Stalwart)', () => {
     it('skipped - Stalwart not configured', () => {
       expect(true).toBe(true);
@@ -117,15 +120,9 @@ if (!IMAP_HOST) {
     for (const at of [OLD, NEW]) await withImapTestClient(at, purgeAllMailboxes);
   };
 
-  describe('a mail in two folders of a real mailbox (Stalwart)', () => {
-    const db = createPgDb(PG_CONNECTION_STRING);
-    const ledger = new PgLedger(db);
-    const cursors = new PgCursorStore(db);
-    let sent = '';
-    let bin = '';
-
-    /** With a connection of its own to the new mailbox, as each pass and each press has. */
-    async function withTarget<T>(fn: (target: ImapFlowDavMailTarget) => Promise<T>): Promise<T> {
+  /** The two writers of a mail account, each with a connection of its own, as each pass and each press has. */
+  const WRITERS = {
+    IMAP: async <T>(fn: (target: ImapFlowDavMailTarget) => Promise<T>): Promise<T> => {
       const target = new ImapFlowDavMailTarget({
         host: NEW.host,
         port: NEW.port,
@@ -139,8 +136,26 @@ if (!IMAP_HOST) {
       } finally {
         await target.disconnect();
       }
-    }
+    },
+    JMAP: async <T>(fn: (target: JmapTargetWriter) => Promise<T>): Promise<T> => {
+      const target = new JmapTargetWriter({ baseUrl: JMAP_URL, username: NEW.user, password: NEW.password });
+      try {
+        return await fn(target);
+      } finally {
+        await target.disconnect();
+      }
+    },
+  } as const;
 
+  describe.each(['IMAP', 'JMAP'] as const)('a mail in two folders of a real mailbox (Stalwart), copied over %s', (protocol) => {
+    const db = createPgDb(PG_CONNECTION_STRING);
+    const ledger = new PgLedger(db);
+    const cursors = new PgCursorStore(db);
+    let sent = '';
+    let bin = '';
+    let sentThere = '';
+
+    const withTarget = <T>(fn: (target: ImapFlowDavMailTarget | JmapTargetWriter) => Promise<T>): Promise<T> => WRITERS[protocol](fn);
     const source = new ImapFlowSource({
       host: OLD.host,
       port: OLD.port,
@@ -152,16 +167,16 @@ if (!IMAP_HOST) {
     const said = { tenantId: TENANT, mappingId: MAPPING, ledger, stillTheAuthority: async () => true };
     const pass = () =>
       withTarget((target) => runShadowPass({ ...said, sourceIsAuthorityOnExistence: true, source, target, cursors }));
-    const press = (m: SeedMessage) => withTarget((target) => applyDeletion({ ...said, domain: 'email', target }, key(m)));
-    const row = (m: SeedMessage) => ledger.find(TENANT, MAPPING, 'email', key(m));
+    const press = (copy: string) => withTarget((target) => applyDeletion({ ...said, domain: 'email', target }, copy));
+    const inSent = () => placeKeyHash(key(TO_MYSELF), sent);
     /** The mails *Deleted on the old system* still asks about: one that was answered stays listed, as history. */
     const offered = async () =>
-      (await ledger.listDeletions(TENANT, MAPPING, 'email')).filter((d) => !d.acknowledgedAt).map((d) => d.naturalKeyHash);
+      (await ledger.listDeletions(TENANT, MAPPING, 'email')).filter((d) => !d.acknowledgedAt).map((d) => d.naturalKeyHash).sort();
 
     beforeAll(async () => {
       await seedMigration(db.$pool, P, { source: { kind: 'imap' }, target: { kind: 'imap' } });
       await emptyBoth();
-      [sent, bin] = [await folderOf(OLD, '\\Sent'), await folderOf(OLD, '\\Trash')];
+      [sent, bin, sentThere] = [await folderOf(OLD, '\\Sent'), await folderOf(OLD, '\\Trash'), await folderOf(NEW, '\\Sent')];
       await withImapTestClient(OLD, async (client) => {
         await seedMailbox(client, [TO_MYSELF, THROWN_AWAY, COPY_BINNED]);
         await seedMailbox(client, [TO_MYSELF], sent);
@@ -174,37 +189,47 @@ if (!IMAP_HOST) {
       await emptyBoth();
     }, 120_000);
 
-    it('each mail is copied once, and the second folder is on the row of the one that has two', async () => {
-      expect(await pass()).toMatchObject({ scanned: 4, created: 3 });
+    it('each folder has its copies, and the next pass makes no more', async () => {
+      expect(await pass()).toMatchObject({ scanned: 4, created: 4, moved: 0 });
       expect(await held(NEW, 'INBOX')).toEqual(['copy-binned', 'thrown-away', 'to-myself']);
-      expect(await row(TO_MYSELF)).toMatchObject({ collection: 'INBOX', movedToCollection: sent });
+      expect(await held(NEW, sentThere)).toEqual(['to-myself']);
+      expect(await ledger.find(TENANT, MAPPING, 'email', inSent())).toMatchObject({ collection: sent, placeOf: key(TO_MYSELF) });
+
+      expect(await pass()).toMatchObject({ created: 0, moved: 0 });
+      // Nor one that knows nothing of the passes before it: the account says what it holds.
+      await db.$pool.query('DELETE FROM item WHERE tenant_id = $1', [TENANT]);
+      await cursors.clear(TENANT, MAPPING);
+      expect(await pass()).toMatchObject({ scanned: 4, created: 0, adopted: 4 });
+      expect(await held(NEW, 'INBOX')).toEqual(['copy-binned', 'thrown-away', 'to-myself']);
+      expect(await held(NEW, sentThere)).toEqual(['to-myself']);
+      // As copies of ours again, which is what a press may remove.
+      await db.$pool.query(`UPDATE item SET status = 'copied' WHERE tenant_id = $1`, [TENANT]);
     }, 120_000);
 
-    it('of what is in the bin, only the mail that is nowhere else is offered, and can be removed', async () => {
+    it('of what is in the bin, each copy whose own folder lost its mail is offered, and no other', async () => {
       await put(TO_MYSELF, 'INBOX', 'messageMove', bin);
       await put(THROWN_AWAY, 'INBOX', 'messageMove', bin);
       await put(COPY_BINNED, 'INBOX', 'messageCopy', bin);
       expect(await held(OLD, bin)).toEqual(['copy-binned', 'thrown-away', 'to-myself']);
 
-      expect((await pass()).deletions).toEqual([
-        expect.objectContaining({ naturalKeyHash: key(THROWN_AWAY), evidence: 'trashed', confirmed: true }),
-      ]);
-      expect(await offered()).toEqual([key(THROWN_AWAY)]);
-
-      for (const alive of [TO_MYSELF, COPY_BINNED]) {
-        expect(await press(alive), alive.subject).toMatchObject({ ok: false, code: 'not_confirmed' });
+      await pass();
+      expect(await offered()).toEqual([key(TO_MYSELF), key(THROWN_AWAY)].sort());
+      for (const alive of [key(COPY_BINNED), inSent()]) {
+        expect(await press(alive), alive).toMatchObject({ ok: false, code: 'not_confirmed' });
       }
-      expect(await press(THROWN_AWAY)).toEqual({ ok: true, kind: 'binned' });
-      expect(await held(NEW, 'INBOX')).toEqual(['copy-binned', 'to-myself']);
+      for (const gone of [TO_MYSELF, THROWN_AWAY]) expect(await press(key(gone)), gone.subject).toEqual({ ok: true, kind: 'binned' });
+      expect(await held(NEW, 'INBOX')).toEqual(['copy-binned']);
+      expect(await held(NEW, sentThere)).toEqual(['to-myself']);
     }, 120_000);
 
-    it('thrown away from its second folder too, it is still not offered, and its copy stays', async () => {
+    it('thrown away from its second folder too, that copy is offered as well, and goes', async () => {
       await put(TO_MYSELF, sent, 'messageMove', bin);
 
-      expect((await pass()).deletions).toBeUndefined();
-      expect(await offered()).toEqual([]);
-      expect(await press(TO_MYSELF)).toMatchObject({ ok: false, code: 'not_confirmed' });
-      expect(await held(NEW, 'INBOX')).toEqual(['copy-binned', 'to-myself']);
+      await pass();
+      expect(await offered()).toEqual([inSent()]);
+      expect(await press(inSent())).toEqual({ ok: true, kind: 'binned' });
+      expect(await held(NEW, sentThere)).toEqual([]);
+      expect(await held(NEW, 'INBOX')).toEqual(['copy-binned']);
     }, 120_000);
   });
 }

@@ -1,8 +1,9 @@
 # ADR-0020: The ledger is a rebuildable cache — recovery via target reindex (natural-key adoption)
 
-- **Status:** Accepted — amended twice: 2026-09-27 (the reindex is run by hand, workplan 0134
-  T3) and 2026-10-03 (the key of mail without a Message-ID is a hash of the message normalised,
-  with a lookup by its old key). See the amendments at the end.
+- **Status:** Accepted — amended three times: 2026-09-27 (the reindex is run by hand, workplan 0134
+  T3), 2026-10-03 (the key of mail without a Message-ID is a hash of the message normalised,
+  with a lookup by its old key) and 2026-12-31 (a mail that lies in two folders has a copy, and a
+  row, for each). See the amendments at the end.
 - **Date:** 2026-06-21
 - **Relates to:** ADR-0005 (idempotency via ledger, non-destructive), ADR-0015 (backup scope), ADR-0016 (ledger schema), ADR-0018 (JMAP/DAV targets).
 
@@ -26,6 +27,10 @@
   raw-bytes key is found by it, in the ledger or on the target, and handled as it was then,
   never copied again (`a-key-that-changed-how-it-is-made.unit.test.ts`). Graph leaves such mail
   unmigrated.
+- **A mail in two folders of the old account has a copy in each, and so has an appointment in two
+  calendars** (owner, 2026-12-31): the first row keeps the item's key, a further one's is made of
+  that key and the place (`placeKeyHash`, `item.place_of`), and the writer asks there alone. Not from
+  Gmail, whose labels are one message (`a-mail-in-two-folders.unit.test.ts`).
 - **Cursors are non-authoritative**; **backups are the fast path, not the safety net** (decisions
   5–6 below).
 
@@ -152,6 +157,32 @@ ledger has forgotten it; a message that failed under the old key is written unde
 the target or the ledger cannot answer writes nothing and leaves no row. `generated-message-id.unit.test.ts`
 pins what the key ignores, what still tells two messages apart, and the old bytes reproduced exactly.
 
+## Amendment, 2026-12-31: a mail in two folders has a copy in each (workplan 0092 T13)
+
+A mail server keeps a message once for every folder it lies in. One that somebody sent to themselves
+lies in *Inbox* and in *Sent* with one Message-ID, and by decision 1 that is one item: it was copied
+into the folder a pass saw first. The other folder was put on record as where the item had moved to,
+because within a pass the two could not be told apart. So a move was told that nobody had made, *Sent*
+lacked every mail to oneself, and what was found was never reached by what was copied.
+
+**Decided.** Each folder gets its copy (owner: *"Yes, merge both for alpha 58."*). Decision 1 stands for the first of them.
+A further folder's copy has a key made of the item's own key and the folder's path, in a row that
+names the item (`item.place_of`). So one row is still one copy in one place, and everything that is
+said of a row, a failure, a deletion, the flags, holds for that copy.
+
+**An empty ledger still duplicates nothing.** The writer is told that the folder is to have a copy of
+its own, and asks that folder alone (decision 2). A server that keeps each message once is asked to
+show it in both, and no removal is offered of a copy that is another folder's as well. A reindex
+(decision 3) finds one Message-ID twice and makes one row; the next pass finds the other copy where
+it is and records it.
+
+**Not decided here.** From Gmail a message with several labels still arrives once: a label is no
+folder, and a copy for each would take the space again.
+
+**And an appointment in two calendars** (0092 T14; owner: *"Yes, merge both for alpha 58."*). Set in the team's calendar by
+somebody who invited themselves, it is in their own with the same UID. It has a copy in each by the
+same rule, and each follows its own calendar.
+
 ## Amendment log
 
 - **2026-09-27** — The operative rules say what is built: the reindex is the worker's command in
@@ -176,3 +207,5 @@ pins what the key ignores, what still tells two messages apart, and the old byte
   the message (`keylessItemHash`, `packages/shared/src/hash.ts`), which is never a natural key and
   under which nothing is written: tried on the next passes, five times at most, then on *Failures*,
   and closed once the message is read (`a-message-nothing-could-name.unit.test.ts`).
+- **2026-12-31** — A mail that lies in two folders of the old account has a copy, and a row, for each
+  (owner: *"Yes, merge both for alpha 58."*). Record: *Amendment, 2026-12-31: a mail in two folders has a copy in each*.

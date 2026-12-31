@@ -114,6 +114,8 @@ function linkIn(cursor: SyncCursor): { readonly link: string; readonly titled: b
 }
 
 export class GraphMailSource implements SourceConnector, HeaderLineReader {
+  /** A folder's delta names what left it, as `@removed` (`SourceConnector.namesWhatLeft`). */
+  readonly namesWhatLeft = true as const;
   private readonly tokenProvider: TokenProvider;
   private readonly httpClient: HttpClient;
   private readonly baseUrl: string;
@@ -321,6 +323,7 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
     nextCursor: SyncCursor;
     unlisted?: number;
     removed?: ReadonlyArray<string>;
+    startedOver?: true;
   }> {
     const titled = options?.titles === true;
     const whole = async () => {
@@ -335,11 +338,11 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
         '[graph] mail: a folder last read without subjects is read from its beginning, once, for a listing that ' +
           'picks by subject. What was copied already is found in the ledger, and is not copied again.',
       );
-      return fromTheBeginning(await whole());
+      return { ...fromTheBeginning(await whole()), startedOver: true as const };
     }
     const since = stored ? await sinceTheLink('mail', () => this.listFrom(stored.link, folder, stored.titled)) : undefined;
     // Undefined when Graph refused the cursor's link, or the cursor holds none.
-    return since ?? fromTheBeginning(await whole());
+    return since ?? { ...fromTheBeginning(await whole()), startedOver: true as const };
   }
 
   /**

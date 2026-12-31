@@ -398,5 +398,32 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       expect(compared(EVENTS, await held(OLD, `calendars/${OLD}`), await held(NEW, `calendars/${NEW}`))).toEqual(allTheSame(EVENTS));
       expect((await pass()).calendar).toMatchObject({ created: 0, updated: 0, conflicted: 0, failed: 0 });
     }, 240_000);
+
+    it('one that is in two calendars is in both, and each copy follows its own calendar (0092 T14)', async () => {
+      const club = `<?xml version="1.0"?><c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:set><d:prop><d:displayname>Club</d:displayname><c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>`;
+      expect((await dav(OLD, 'MKCALENDAR', `calendars/${OLD}/club/`, 'application/xml', club)).status).toBe(201);
+      const uid = uidOf();
+      const meeting = (title: string) => event(title, (u) => vevent(u, `SUMMARY:${title}`, ...HOUR), { uid }).text;
+      // Nextcloud keeps a UID once in a calendar, and takes the same one in another calendar.
+      for (const calendar of ['personal', 'club']) {
+        expect((await dav(OLD, 'PUT', `calendars/${OLD}/${calendar}/both.ics`, 'text/calendar', meeting('Vergadering'))).status, calendar).toBe(201);
+      }
+      const titles = async () =>
+        ((await held(NEW, `calendars/${NEW}`)).get(uid) ?? []).map((text) => said(text).find((line) => line.startsWith('SUMMARY:'))).sort();
+
+      expect((await pass()).calendar).toMatchObject({ created: 2, failed: 0, moves: [] });
+      expect(await titles()).toEqual(['SUMMARY:Vergadering', 'SUMMARY:Vergadering']);
+
+      expect((await dav(OLD, 'PUT', `calendars/${OLD}/club/both.ics`, 'text/calendar', meeting('Vergadering in de zaal'))).status).toBe(204);
+      expect((await pass()).calendar).toMatchObject({ created: 0, updated: 1, failed: 0, moves: [] });
+      expect(await titles()).toEqual(['SUMMARY:Vergadering', 'SUMMARY:Vergadering in de zaal']);
+
+      expect((await dav(OLD, 'DELETE', `calendars/${OLD}/club/both.ics`)).status).toBe(204);
+      const { deletions, moves } = (await pass()).calendar;
+      expect(deletions.map(({ collection, evidence }) => [collection.split('/').filter(Boolean).at(-1), evidence])).toEqual([['club', 'reported']]);
+      expect(moves).toEqual([]);
+      expect(await titles(), 'its owner is asked first').toHaveLength(2);
+      expect((await pass()).calendar).toMatchObject({ created: 0, updated: 0, failed: 0 });
+    }, 240_000);
   });
 }

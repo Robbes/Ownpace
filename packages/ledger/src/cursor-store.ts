@@ -54,6 +54,19 @@ export class PgCursorStore implements CursorStore {
       );
   }
 
+  /** One folder's cursor, and no other's (`CursorStore.forget`). */
+  async forget(tenantId: TenantId, mappingId: MappingId, folderPath: string): Promise<void> {
+    await this.db
+      .delete(schemaPg.cursor)
+      .where(
+        and(
+          eq(schemaPg.cursor.tenantId, tenantId),
+          eq(schemaPg.cursor.mappingId, mappingId),
+          eq(schemaPg.cursor.folderPath, folderPath),
+        ),
+      );
+  }
+
   async set(
     tenantId: TenantId,
     mappingId: MappingId,

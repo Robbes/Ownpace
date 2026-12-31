@@ -345,6 +345,8 @@ export class MarkedOnlyMail implements SourceConnector {
    * only what is marked, so the account's whole count is no measure of it.
    */
   readonly severalPlacesAtOnce?: true;
+  /** What left a folder is named under a marker as without one (`SourceConnector.namesWhatLeft`). */
+  declare readonly namesWhatLeft?: true;
 
   /**
    * Header lines alone (workplan 0188 T2), only of marked mail: the list of
@@ -362,6 +364,8 @@ export class MarkedOnlyMail implements SourceConnector {
     this.marker = assertUsableMarker(marker);
     forwardWhereOffered(this, inner, MAIL_MEASURES);
     if (inner.severalPlacesAtOnce) this.severalPlacesAtOnce = true;
+    // Asked when it is wanted: a source can change its transport after this.
+    Object.defineProperty(this, 'namesWhatLeft', { enumerable: true, get: () => inner.namesWhatLeft });
     if (readsHeaderLines(inner)) {
       const marked = (message: MessageRead, names: ReadonlyArray<string>): MessageRead | null =>
         carriesMarker(decodeEncodedWords(firstLine(message.lines, 'Subject')), this.marker)
