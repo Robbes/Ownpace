@@ -161,6 +161,10 @@ live in [README.md](./README.md), the register.
   raw-bytes key is found by it, in the ledger or on the target, and handled as it was then,
   never copied again (`a-key-that-changed-how-it-is-made.unit.test.ts`). Graph leaves such mail
   unmigrated.
+- **A mail in two folders of the old account has a copy in each** (owner, 2026-12-31): the first
+  folder's row keeps the Message-ID's key, a further one's is made of that key and the folder
+  (`placeKeyHash`, `item.place_of`), and the writer asks that folder alone whether it is there. Not
+  from Gmail, whose labels are one message (`a-mail-in-two-folders.unit.test.ts`).
 - **Cursors are non-authoritative**; **backups are the fast path, not the safety net** (decisions
   5–6 below).
 
