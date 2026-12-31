@@ -48,6 +48,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **Two files that are one at the new account are told** (0058 T19). Does your old account have both *Photos* and
   *photos*, with a file of the same name in each? Cirrux Drive has room for one of them, and nothing said so. Now the
   second is on *Could not be copied*, with both names, so that you can rename one.
+- **A new file under an old name arrives after a failed try as well** (0058 T17). You moved a file, had the old copy
+  removed, and later put another file under the old name. When the first try to copy that one failed, for example because
+  the new account did not answer, it was never copied. Now the next try copies it.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 

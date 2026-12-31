@@ -151,6 +151,8 @@ function world(domain: 'calendar' | 'file', opts?: { listKeys?: boolean }) {
   const folders = new Map<string, Item[]>();
   /** Everything actually on the target, keyed by where it landed. */
   const target = new Map<string, string>();
+  /** Items the target refuses the next time, once each. */
+  const refusesOnce = new Set<string>();
   /** How many times the source was asked to enumerate a collection. */
   let keyListings = 0;
 
@@ -177,6 +179,9 @@ function world(domain: 'calendar' | 'file', opts?: { listKeys?: boolean }) {
       upsert: async (collectionId, raw, i, options): Promise<UpsertResult> => {
         const at = `${collectionId}:${i.key}`;
         const existed = target.has(at);
+        if (refusesOnce.delete(i.key)) throw new Error('503 Service Unavailable');
+        // As every writer answers that is asked to write over a copy that is not there.
+        if (options?.overwrite && !existed) return { targetId: at, created: false, goneFromTarget: true };
         target.set(at, raw as string);
         if (options?.overwrite) return { targetId: at, created: false, updated: true };
         if (existed) return { targetId: at, created: false, adopted: true };
@@ -218,7 +223,7 @@ function world(domain: 'calendar' | 'file', opts?: { listKeys?: boolean }) {
       ensureCollection: async (folder) => `t/${folder.path}`,
     });
 
-  return { folders, target, run, keyListings: () => keyListings };
+  return { folders, target, refusesOnce, run, keyListings: () => keyListings };
 }
 
 describe('a stable-key item moved between source collections', () => {
@@ -1199,6 +1204,26 @@ describe('the old path after an applied relocation', () => {
     await w.run(ledger);
     const open = (await ledger.listMoves(TENANT, MAPPING, 'file')).filter((move) => move.acknowledgedAt === undefined);
     expect(open.map((move) => [move.naturalKeyHash, move.toNaturalKeyHash])).toEqual([['a/report.pdf', 'a/plan.pdf']]);
+  });
+
+  it('and copies this new file on the next pass when its first try failed', async () => {
+    // The row still had the place of the copy that was removed. So the next try was taken for one that
+    // writes over a copy, found nothing there, and left it at that: the file was never copied.
+    const ledger = new MemoryLedger();
+    const w = world('file');
+    const stays = { key: 'a/stays.pdf', body: 'STAYS', version: 'e1' };
+    w.folders.set('a', [stays, { key: 'a/report.pdf', body: 'ORIGINAL', version: 'e1' }]);
+    await w.run(ledger);
+    w.folders.set('a', [stays, { key: 'a/summary.pdf', body: 'ORIGINAL', version: 'e1' }]);
+    await w.run(ledger);
+    expect(await ledger.applyRelocation(TENANT, MAPPING, 'file', 'a/report.pdf')).toBe(true);
+    w.target.delete('t/a:a/report.pdf');
+    w.folders.set('a', [stays, { key: 'a/report.pdf', body: 'ANOTHER ONE', version: 'e2' }]);
+    w.refusesOnce.add('a/report.pdf');
+    expect(await w.run(ledger)).toMatchObject({ created: 0, failed: 1 });
+    expect(await w.run(ledger)).toMatchObject({ created: 1, failed: 0 });
+    expect(w.target.get('t/a:a/report.pdf')).toBe('ANOTHER ONE');
+    expect(await ledger.listFailures(TENANT, MAPPING, 'file')).toEqual([]);
   });
 
   it('and tells that this new file is gone, once it is', async () => {
