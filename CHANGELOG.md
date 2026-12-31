@@ -25,6 +25,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   copy, and nobody could find *that letter of last spring* by its date any more. Each file now goes with its
   own date, small or large, new or changed. From Dropbox, OneDrive and Box that is the date the file itself
   carries, and not the day it was uploaded. A file that was copied before this keeps the date of its copy.
+- **The mail folders that Ownpace makes over JMAP are there in Thunderbird and Outlook** (0092 T9). Such
+  programs show only the folders somebody is *subscribed* to. A mail server should take a new folder as one,
+  says the standard, and need not. Stalwart does not, and Ownpace did not ask for it. So the mail was copied,
+  and its folders were not to be seen there. A folder that was made before this has to be subscribed to by
+  hand, in the mail program's own menu.
 
 ## [0.2.0-alpha.57] - 2026-12-30
 

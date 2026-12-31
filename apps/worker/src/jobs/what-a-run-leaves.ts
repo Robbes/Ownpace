@@ -121,7 +121,10 @@ const isVerdict = (error: unknown): boolean => error instanceof Error && error.n
  * 13:01, and the only way to halt them was `docker stop` on the worker).
  * {@link RunNotRetried} fails the run ONCE, and the sync tick's failing-backoff
  * ladder spaces the next attempts out. A task's own `RunNotRetried`, a verdict
- * such as a refused cutover, stays one too.
+ * such as a refused cutover, stays one too. So is a pass that found no room in
+ * the new account for anything it had to write, however little that was
+ * (2026-12-30): ten seconds make no room, and each try is one of the five an
+ * item has before it waits for somebody to decide.
  *
  * **Everything else is still retried**, and that half matters as much: a thrown
  * pool error, an OOM, a provider 500 are all worth another go, and a blanket
@@ -371,7 +374,9 @@ function sentenceOf({ error, recorded }: RecordedFailure): SaidOfAFailure {
   const stopped = error instanceof PassAbortError;
   const failsOnce = stopped || isVerdict(error);
   const what = stopped
-    ? 'stopped itself after items failed in a row'
+    ? recorded.category === 'target_full'
+      ? 'found no room in the new account'
+      : 'stopped itself after items failed in a row'
     : failsOnce
       ? 'ended, and is not retried'
       : 'failed';

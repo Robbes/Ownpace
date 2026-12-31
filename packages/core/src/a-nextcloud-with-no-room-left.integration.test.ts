@@ -12,10 +12,11 @@
  * answer a server gives: an account whose quota is used up, a files pass into
  * it, and the row the owner's list of failures reads.
  *
- *  1. Neither file is copied and neither is lost: the pass says so, each row is
- *     `failed` with `target_full` and the server's 507, and nothing stands at
- *     its path. One file goes as a single request, the other in pieces, which
- *     Nextcloud measures by the length of the whole file.
+ *  1. Neither file is copied and neither is lost: the pass, which could write
+ *     nothing, ends as that (2026-12-30), each row is `failed` with
+ *     `target_full` and the server's 507, and nothing stands at its path. One
+ *     file goes as a single request, the other in pieces, which Nextcloud
+ *     measures by the length of the whole file.
  *  2. Once there is room, the next pass copies both by itself, byte for byte,
  *     and no failure is left.
  *
@@ -177,9 +178,8 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       const own = await dav('PUT', `${FOLDER}/own.txt`, 'a write of the test’s own');
       expect(own.status, 'the account has room, so there is nothing to read here').toBe(507);
 
-      const result = await pass();
+      await expect(pass()).rejects.toThrow(/^file: the new account has no room left\. .*\(2 items to go in\)/);
 
-      expect(result).toMatchObject({ scanned: FILES.length, created: 0, adopted: 0, failed: FILES.length });
       const failures = await ledger.listFailures(TENANT, MAPPING, 'file');
       expect(failures.map((f) => f.category)).toEqual(['target_full', 'target_full']);
       for (const failure of failures) expect(failure.lastError).toMatch(/\b507\b/);
