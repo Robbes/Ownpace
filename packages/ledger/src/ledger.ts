@@ -53,6 +53,28 @@ function likeLiteral(needle: string): string {
 import type { DiscoveryDomain, FailureCategory } from '@openmig/shared';
 
 /**
+ * ANOTHER FILE UNDER THE NAME OF ONE THAT MOVED AWAY (`relocated-away`, ADR-0030; 0058 T17). The old
+ * copy was removed, and the row is of the new file from now on. What it said of the other one goes:
+ * left there, a move or a deletion of the new file read as one that has been answered, and nobody was
+ * told. What was removed, and when, stays with the removal (`apply_receipt`).
+ */
+const anew = <T>(column: SQLWrapper, instead: SQL<T> = sql<T>`NULL`): SQL<T> =>
+  sql<T>`CASE WHEN ${schemaPg.item.status} = 'tombstoned' THEN ${instead} ELSE ${column} END`;
+const OF_ANOTHER_FILE = {
+  movedToCollection: anew(schemaPg.item.movedToCollection),
+  movedToNaturalKeyHash: anew(schemaPg.item.movedToNaturalKeyHash),
+  movedRef: anew(schemaPg.item.movedRef),
+  movedByIdentity: anew(schemaPg.item.movedByIdentity, sql`false`),
+  movedRecordedAt: anew(schemaPg.item.movedRecordedAt),
+  moveAcknowledgedAt: anew(schemaPg.item.moveAcknowledgedAt),
+  deletionReportedAt: anew(schemaPg.item.deletionReportedAt),
+  deletionTrashedAt: anew(schemaPg.item.deletionTrashedAt),
+  absentPasses: anew(schemaPg.item.absentPasses, sql`0`),
+  deletionAcknowledgedAt: anew(schemaPg.item.deletionAcknowledgedAt),
+  deletionAppliedAt: anew(schemaPg.item.deletionAppliedAt),
+};
+
+/**
  * The target's handle for a copy: its id, and the collection it was put in where
  * the id holds inside that one alone (`LedgerRecord.targetCollection`, 0092 T7).
  */
@@ -693,12 +715,6 @@ export class PgLedger implements Ledger {
    * without ever having recorded copying it.
    */
   async recordUpdate(record: LedgerRecord): Promise<LedgerRecord> {
-    // ANOTHER FILE UNDER THE NAME OF ONE THAT MOVED AWAY (`relocated-away`, ADR-0030; 0058 T17). The
-    // old copy was removed, and this row is of the new file from now on. What it said of the other
-    // one goes: left there, a move or a deletion of the new file read as one that has been answered,
-    // and nobody was told. What was removed, and when, stays with the removal (`apply_receipt`).
-    const anew = <T>(column: SQLWrapper, instead: SQL<T> = sql<T>`NULL`): SQL<T> =>
-      sql<T>`CASE WHEN ${schemaPg.item.status} = 'tombstoned' THEN ${instead} ELSE ${column} END`;
     const updated = await this.db
       .update(schemaPg.item)
       .set({
@@ -758,17 +774,7 @@ export class PgLedger implements Ledger {
         // from it no longer says anything (0042 T8 (b)).
         supersededByNaturalKeyHash: null,
         supersededAt: null,
-        movedToCollection: anew(schemaPg.item.movedToCollection),
-        movedToNaturalKeyHash: anew(schemaPg.item.movedToNaturalKeyHash),
-        movedRef: anew(schemaPg.item.movedRef),
-        movedByIdentity: anew(schemaPg.item.movedByIdentity, sql`false`),
-        movedRecordedAt: anew(schemaPg.item.movedRecordedAt),
-        moveAcknowledgedAt: anew(schemaPg.item.moveAcknowledgedAt),
-        deletionReportedAt: anew(schemaPg.item.deletionReportedAt),
-        deletionTrashedAt: anew(schemaPg.item.deletionTrashedAt),
-        absentPasses: anew(schemaPg.item.absentPasses, sql`0`),
-        deletionAcknowledgedAt: anew(schemaPg.item.deletionAcknowledgedAt),
-        deletionAppliedAt: anew(schemaPg.item.deletionAppliedAt),
+        ...OF_ANOTHER_FILE,
         lastSyncedAt: sql`now()`,
         updatedAt: sql`now()`,
       })
@@ -853,6 +859,15 @@ export class PgLedger implements Ledger {
       this.db
         .update(schemaPg.item)
         .set({
+          // A new file under the name of one that moved away, whose first try this was (0058 T17): what
+          // the row says is of the copy that was removed, its place in the new account too. Kept, the
+          // next try wrote over that copy, found nothing there, and the file was never copied.
+          ...OF_ANOTHER_FILE,
+          targetRef: anew(schemaPg.item.targetRef, sql`'{"id": ""}'::jsonb`),
+          targetVersion: anew(schemaPg.item.targetVersion),
+          sourceVersion: anew(schemaPg.item.sourceVersion),
+          contentHash: anew(schemaPg.item.contentHash, sql`''`),
+          sizeBytes: anew(schemaPg.item.sizeBytes, sql`0`),
           status: 'failed',
           attemptCount: attempts,
           ...(options.park ? { parkedAt: parked } : {}),

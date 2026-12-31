@@ -350,6 +350,26 @@ export class MemoryTarget implements TargetWriter, TargetReindexer {
   }
 }
 
+/** Mirrors `OF_ANOTHER_FILE` of PgLedger: under the name of one that moved away, what the row said of that one goes. */
+function ofAnotherFile(row: LedgerRecord): LedgerRecord {
+  if (row.status !== 'tombstoned') return row;
+  const {
+    movedToCollection: _to,
+    movedToNaturalKeyHash: _toKey,
+    movedRef: _ref,
+    movedByIdentity: _how,
+    movedRecordedAt: _since,
+    moveAcknowledgedAt: _moveAnswered,
+    deletionReportedAt: _reported,
+    deletionTrashedAt: _trashed,
+    absentPasses: _absent,
+    deletionAcknowledgedAt: _answered,
+    deletionAppliedAt: _applied,
+    ...anew
+  } = row;
+  return anew;
+}
+
 /** In-memory idempotency ledger. */
 export class MemoryLedger implements Ledger {
   private readonly rows = new Map<string, LedgerRecord>();
@@ -649,24 +669,8 @@ export class MemoryLedger implements Ledger {
     // state it needed had quietly gone.
     // A copy written is no longer left after the switch (0075), as PgLedger's SET.
     const { addressLeft: _wasLeft, ...notLeft } = existing;
-    // Another file under the name of one that moved away: what the row said of that one goes, as in
-    // PgLedger's SET.
-    const {
-      movedToCollection: _to,
-      movedToNaturalKeyHash: _toKey,
-      movedRef: _ref,
-      movedByIdentity: _how,
-      movedRecordedAt: _since,
-      moveAcknowledgedAt: _moveAnswered,
-      deletionReportedAt: _reported,
-      deletionTrashedAt: _trashed,
-      absentPasses: _absent,
-      deletionAcknowledgedAt: _answered,
-      deletionAppliedAt: _applied,
-      ...anew
-    } = record.addressDigestDue === null ? notLeft : existing;
     const merged: LedgerRecord = {
-      ...(existing.status === 'tombstoned' ? anew : record.addressDigestDue === null ? notLeft : existing),
+      ...ofAnotherFile(record.addressDigestDue === null ? notLeft : existing),
       contentHash: record.contentHash,
       sizeBytes: record.sizeBytes,
       status: record.status ?? 'updated',
@@ -752,7 +756,9 @@ export class MemoryLedger implements Ledger {
     // prevent, one column over.
     const merged: LedgerRecord = existing
       ? {
-          ...existing,
+          ...ofAnotherFile(existing),
+          // The first try of another file under this name: the copy the row speaks of was removed.
+          ...(existing.status === 'tombstoned' ? { targetId: '', targetVersion: undefined, sourceVersion: undefined, contentHash: '', sizeBytes: 0 } : {}),
           status: 'failed',
           attemptCount: attempts,
           ...(parkedAt !== undefined ? { parkedAt } : {}),
