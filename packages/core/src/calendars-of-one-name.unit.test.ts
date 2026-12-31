@@ -156,12 +156,32 @@ describe('a calendar that is renamed halfway', () => {
     expect(Object.values(m.holds()).map((uids) => uids.join(' ')).sort()).toEqual(['a b', 'n']);
   });
 
+  it('is not made a second time while nobody can say whether the first is there', async () => {
+    const m = migration();
+    await m.events([calendar('/c/one/', 'Work', ['a'])]);
+    m.account.troubled = '/calendars/anna/work/';
+    await expect(m.events([calendar('/c/one/', 'Work 2025', ['a', 'b'])])).rejects.toThrow('503');
+    expect(m.holds()).toEqual({ 'Work (work)': ['a'] });
+    m.account.troubled = undefined;
+    expect(await m.events([calendar('/c/one/', 'Work 2025', ['a', 'b'])])).toMatchObject({ created: 1, failed: 0 });
+    expect(m.holds()).toEqual({ 'Work (work)': ['a', 'b'] });
+  });
+
   it('is made again by its name, when its owner deleted it in the new account', async () => {
     const m = migration();
     await m.events([calendar('/c/one/', 'Work', ['a'])]);
     m.account.collections.delete('/calendars/anna/work/');
     await m.events([calendar('/c/one/', 'Work 2025', ['a', 'b'])]);
     expect(m.holds()).toEqual({ 'Work 2025 (work-2025)': ['b'] });
+  });
+});
+
+describe('a calendar whose address in the old account is another one since', () => {
+  it('goes on in the calendar of its name', async () => {
+    const m = migration();
+    await m.events([calendar('/c/one/', 'Work', ['a'])]);
+    await m.events([calendar('/dav/c/one/', 'Work', ['a', 'b'])]);
+    expect(m.holds()).toEqual({ 'Work (work)': ['a', 'b'] });
   });
 });
 
@@ -186,6 +206,17 @@ describe('what the new account has already', () => {
     m.account.bin('/calendars/anna/work/');
     await m.events([calendar('/c/one/', 'Work', ['a', 'b'])]);
     expect(together(m.holds())).toEqual(['Work: b']);
+  });
+
+  it('nor is one that has an address of its own', async () => {
+    const m = migration();
+    const one = calendar('/c/one/', 'Work', ['a']);
+    await m.events([one, calendar('/c/two/', 'Work', ['c'])]);
+    const [own] = [...m.account.collections.keys()].filter((path) => path.startsWith('/calendars/anna/work-'));
+    m.account.bin(own!);
+    await m.events([one, calendar('/c/two/', 'Work', ['c', 'd'])]);
+    await m.events([one, calendar('/c/two/', 'Work', ['c', 'd', 'e'])]);
+    expect(together(m.holds())).toEqual(['Work: a', 'Work: d e']);
   });
 });
 

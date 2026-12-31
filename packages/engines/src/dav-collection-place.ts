@@ -100,15 +100,13 @@ export async function placeFor(
   for (const home of place?.homes ?? []) if (isUsable(await look.at(home, true))) return { path: home, there: true };
   const path = look.pathOf(slug);
   const own = slugOfItsOwn(slug, folder.path);
-  // Another one that leads to the same address can have it, with nothing in it that says so.
-  const contested = isTaken(path, place) || place?.besides?.some((other) => collectionSlug(other.name, other.path, look.fallback) === slug);
   const there = isTaken(path, place) ? 'other' : await look.at(path, false);
-  if (there === 'nothing' && !contested) return { path, there: false };
+  if (there === 'nothing') return { path, there: false };
 
-  // An earlier pass can have given it an address of its own, and that goes before the one of its name.
+  // What is there can be another one's without a copy that says so. So an address of its own, from an
+  // earlier pass, goes before the one of its name.
   const atItsOwn = await look.at(look.pathOf(own), false);
   if (isUsable(atItsOwn)) return { path: look.pathOf(own), there: true };
-  if (there === 'nothing') return { path, there: false };
   if (isUsable(there) && goesByItsName({ ...there, path }, folder)) return { path, there: true };
 
   // Its owner may have thrown that one away, and a Nextcloud keeps it at its address for a while.

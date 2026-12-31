@@ -234,11 +234,11 @@ describe('a server that keeps its calendars elsewhere (Cirrux)', () => {
     const second = { ...FAMILY, path: '/calendars/owner/family-2/' };
     const own = newAt(slugOfItsOwn('family', second.path));
     const listed = [...CIRRUX_CALENDARS, { path: FAMILY_NEW, name: 'Family', holds: ['VEVENT'] }];
-    const first = { taken: new Set([FAMILY_NEW]), besides: [FAMILY] };
+    const first = { taken: new Set([FAMILY_NEW]) };
     const makes = { [`MKCALENDAR ${BASE}${own}`]: { status: 201 }, [`PROPFIND ${BASE}${own}`]: there(own) };
     expect(await server(cirrux(makes, listed)).writer.ensureCalendar(second, first)).toBe(own);
-    // And finds it there, on a pass that knows nothing of the one before.
-    const both = [...listed, { path: own, name: 'Family', holds: ['VEVENT'] }];
+    // And finds it there, renamed since, on a pass that knows nothing of the one before.
+    const both = [...listed, { path: own, name: 'Renamed by its owner', holds: ['VEVENT'] }];
     expect(await server(cirrux({}, both)).writer.ensureCalendar(second, first)).toBe(own);
   });
 
@@ -246,7 +246,7 @@ describe('a server that keeps its calendars elsewhere (Cirrux)', () => {
     const info = vi.spyOn(log, 'info').mockImplementation(() => undefined);
     const second = { ...FAMILY, path: '/calendars/owner/family-2/' };
     const listed = [...CIRRUX_CALENDARS, { path: FAMILY_NEW, name: 'Family', holds: ['VEVENT'] }];
-    expect(await server(cirrux({}, listed)).writer.ensureCalendar(second, { taken: new Set([FAMILY_NEW]), besides: [FAMILY] })).toBe(FAMILY_NEW);
+    expect(await server(cirrux({}, listed)).writer.ensureCalendar(second, { taken: new Set([FAMILY_NEW]) })).toBe(FAMILY_NEW);
     expect(info.mock.calls.flat().join(' ')).toContain(`go into ${FAMILY_NEW}, the calendar with its name`);
     info.mockRestore();
   });

@@ -35,6 +35,8 @@ export class DavAccount implements HttpClient {
   /** By its path from the root of the server: `/calendars/anna/work/`. */
   readonly collections = new Map<string, Collection>();
   readonly asked: string[] = [];
+  /** It answers no question about this address, as a server in trouble does. */
+  troubled: string | undefined;
   private tick = 0;
 
   /** A collection that is there before the migration starts. */
@@ -70,6 +72,7 @@ export class DavAccount implements HttpClient {
     const collection = this.collections.get(dir);
     switch (options.method) {
       case 'PROPFIND': {
+        if (dir === this.troubled) return answer(503);
         const home = /^\/(calendars\/[^/]+|addressbooks\/users\/[^/]+)\/$/.test(dir);
         if (!collection && !home) return answer(404);
         const listed = collection ? [dir] : [...this.collections.keys()].filter((at) => at.startsWith(dir));

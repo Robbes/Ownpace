@@ -977,8 +977,6 @@ export interface CollectionPlace {
   readonly homes?: ReadonlyArray<string>;
   /** What other collections of the old account have there: none of these, unless the account takes no other one. */
   readonly taken?: ReadonlySet<string>;
-  /** Those other collections themselves. One without a copy is in no row, and may have the name of this one. */
-  readonly besides?: ReadonlyArray<{ readonly name?: string; readonly path: string }>;
 }
 
 /**

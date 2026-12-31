@@ -66,8 +66,8 @@ function ownsPrefix(target: unknown): boolean {
 }
 
 /** What the loop knows of a collection's place in the new account, for its writer (0092 T21). */
-function placeOf(homes: ReadonlyArray<string> | undefined, others: Pick<CollectionPlace, 'taken' | 'besides'> | undefined): CollectionPlace {
-  return { ...(homes !== undefined ? { homes } : {}), ...others };
+function placeOf(homes: ReadonlyArray<string> | undefined, taken: ReadonlySet<string> | undefined): CollectionPlace {
+  return { ...(homes !== undefined ? { homes } : {}), ...(taken !== undefined ? { taken } : {}) };
 }
 
 /**
@@ -363,7 +363,7 @@ export async function runCalendarSync(deps: CalendarSyncDeps): Promise<CalendarS
     // is gone.
     sourceRef: (item) => item.item.sourcePath,
     contentHash: (raw) => calendarContentHash((raw as RawCalendarEvent).icalendar),
-    ensureCollection: (folder, homes, others) => target.ensureCalendar(folder, placeOf(homes, others)),
+    ensureCollection: (folder, homes, taken) => target.ensureCalendar(folder, placeOf(homes, taken)),
     collectionsStayApart: true,
     ...(deps.onCollision ? { onCollision: deps.onCollision } : {}),
     // The pass's phase: its data type's own (`readPathPhases`; 0117 D4),
@@ -476,7 +476,7 @@ export async function runTaskSync(deps: TaskSyncDeps): Promise<DomainSyncResult>
     sourceVersion: (item) => item.item.etag,
     sourceRef: (item) => item.item.sourcePath,
     contentHash: (raw) => calendarContentHash((raw as RawCalendarEvent).icalendar),
-    ensureCollection: (folder, homes, others) => target.ensureCalendar(folder, placeOf(homes, others)),
+    ensureCollection: (folder, homes, taken) => target.ensureCalendar(folder, placeOf(homes, taken)),
     collectionsStayApart: true,
     ...(deps.onCollision ? { onCollision: deps.onCollision } : {}),
     // The pass's phase: its data type's own (`readPathPhases`; 0117 D4),
@@ -573,7 +573,7 @@ export async function runContactSync(deps: ContactSyncDeps): Promise<DomainSyncR
     // The DAV href, for the same reason as calendar above.
     sourceRef: (item) => item.item.sourcePath,
     contentHash: (raw) => contactContentHash((raw as RawContact).vcard),
-    ensureCollection: (folder, homes, others) => target.ensureContactFolder(folder, placeOf(homes, others)),
+    ensureCollection: (folder, homes, taken) => target.ensureContactFolder(folder, placeOf(homes, taken)),
     collectionsStayApart: true,
     ...(target.writesDownItsBook ? { idsWithinCollection: true } : {}),
     ...(deps.onCollision ? { onCollision: deps.onCollision } : {}),

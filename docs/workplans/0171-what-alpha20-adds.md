@@ -23,7 +23,9 @@ Nextcloud, in both editions (ADR-0032, its amendment of this day). Built otherwi
   no share by mail, so nobody, or more than one, is refused in words that say what to do.
 - **The calendar is found by what was copied into it** (`item.target_ref`, `readCalendarsAtTarget`).
   Nothing else keeps its address. The writer makes it from the name at every pass, and two calendars
-  whose names come to the same letters are one there; such a one is not shared.
+  whose names come to the same letters are one there; such a one is not shared. (Since 2026-12-31 they
+  stay two, and a calendar goes where its copies are: 0092 T21. What an earlier version put in one is not
+  shared.)
 - **200 is not the answer**: the calendar's own list is read before and after. Who is in it already
   stays as they are.
 - **A calendar in the bin is not shared.** Nextcloud keeps it at its address, and says that it is no

@@ -31,6 +31,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A file you move in OneDrive is told as moved** (0058 T16). It stands at its new place, and is listed under *Moved in
   the old account*, where you can remove the old copy. Until now nothing was said about it. And when a folder takes the
   name of one that you deleted, all its files arrive.
+- **Two calendars of one name stay two** (0092 T21). So do calendars whose names are in another script, or only an
+  emoji: until now all of those became one calendar in the new account. The same goes for lists of tasks and address
+  books. A calendar you rename halfway goes on where its appointments already are, instead of in a second one.
+- **A list of tasks with the name of a calendar arrives** (0092 T21). At a Nextcloud it went into that calendar, which
+  takes no tasks, and every task failed. Now it has a list of its own, and what failed comes by itself.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 

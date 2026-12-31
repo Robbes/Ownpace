@@ -1102,13 +1102,9 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
   readonly onCollision?: 'skip' | 'fail';
   /**
    * Ensure target collection exists. `homes` is where its earlier copies are (`Ledger.collectionHomes`),
-   * and `others` the other collections of the source and what they have there (`collectionsStayApart`).
+   * and `taken` what other collections of the source have there (`collectionsStayApart`).
    */
-  readonly ensureCollection: (
-    folder: Folder,
-    homes?: ReadonlyArray<string>,
-    others?: { readonly taken: ReadonlySet<string>; readonly besides: ReadonlyArray<Folder> },
-  ) => Promise<string>;
+  readonly ensureCollection: (folder: Folder, homes?: ReadonlyArray<string>, taken?: ReadonlySet<string>) => Promise<string>;
   /**
    * The target's ids hold inside one collection only (`TargetWriter.idsWithinMailbox`),
    * so what `ensureCollection` answered is written down with each copy, and is asked for
@@ -2499,17 +2495,15 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   /** And what this pass was answered for each, beside it: one with no copy yet is in no row. */
   const placesOfThisPass = new Map<string, string>();
   /**
-   * The other collections of the source, and what they have in the new account (`collectionsStayApart`).
-   * Those it lists alone: one that is gone, or has another address since, keeps no name from another.
+   * What the other collections of the source have in the new account (`collectionsStayApart`). Those
+   * it lists alone: one that is gone, or has another address since, keeps no name from another.
    */
-  const othersThan = (collectionPath: string): { readonly taken: ReadonlySet<string>; readonly besides: ReadonlyArray<Folder> } => ({
-    taken: new Set(
+  const placesOfOthers = (collectionPath: string): ReadonlySet<string> =>
+    new Set(
       [...(homes ?? []), ...[...placesOfThisPass].map(([other, at]) => [other, [at]] as const)]
         .filter(([other]) => other !== collectionPath && (collectionsThereAre.has(other) || furtherPlaces?.leftAlone?.(other) === true))
         .flatMap(([, places]) => places),
-    ),
-    besides: folders.filter((other) => collectionPathOf(other) !== collectionPath),
-  });
+    );
 
   const findMany = ledger.findMany?.bind(ledger);
   /** The rows of an item's further places, where a further place gets a copy at all (0092 T13). */
@@ -2649,7 +2643,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     let targetCollection: Promise<string> | undefined;
     serverAwayHere = undefined;
     const collectionIdOf = (): Promise<string> =>
-      (targetCollection ??= timed(phases, 'collectionSetupMs', () => ensureCollection(folder, homes?.get(collectionPath), collectionsStayApart ? othersThan(collectionPath) : undefined)).then(
+      (targetCollection ??= timed(phases, 'collectionSetupMs', () => ensureCollection(folder, homes?.get(collectionPath), collectionsStayApart ? placesOfOthers(collectionPath) : undefined)).then(
         (id) => {
           placesOfThisPass.set(collectionPath, id);
           targetAnswered = true;
