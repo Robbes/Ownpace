@@ -82,6 +82,14 @@ export function oldMovesAskedKey(domain: string): string {
 }
 
 /**
+ * Under which a migration keeps that a data type is past its switch, once for each (ADR-0047, 2026-12-31).
+ * A pass that finds it, and whose old account decides again, reads everything from its beginning once.
+ */
+export function sinceTheSwitchKey(domain: string): string {
+  return `\u0001since-the-switch\u0001${domain}`;
+}
+
+/**
  * What a listing may be asked to leave out (workplan 0170 §3.5), and the one
  * thing it may be asked to carry (`titles`).
  *
@@ -893,7 +901,8 @@ export interface UpsertOptions {
    * given (0092 T15). The item moved to another collection of the source after it was copied. Its
    * copy stays where it is, and what the item says now is written there. Given for the data
    * types whose items get a copy in each of their collections alone: appointments, tasks and
-   * contacts.
+   * contacts. And for a file, always: one that moved while the new account decided kept its copy
+   * under the name it had (0058 T22), and after a way back what changes in it is written there.
    */
   readonly copyAt?: string;
 }

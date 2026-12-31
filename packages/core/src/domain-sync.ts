@@ -31,6 +31,7 @@ import {
   isAlsoElsewhere,
   isOnTarget,
   oldMovesAskedKey,
+  sinceTheSwitchKey,
   placeKeyHash,
   type CursorStore,
   type UpsertResult,
@@ -2605,6 +2606,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   /** Collections with a sighting that could not be judged at the end either. */
   const stillNotKnown = new Set<string>();
 
+  // PAST ITS SWITCH, put down for the pass that comes after a way back (below).
+  const switchedKey = sinceTheSwitchKey(domain);
+  const wasSwitched = cursors !== undefined && (await cursors.get(tenantId, mappingId, switchedKey)) !== undefined;
+  if (cursors && !sourceIsAuthorityOnExistence && !wasSwitched) await cursors.set(tenantId, mappingId, switchedKey, { value: 'switched' });
+
   for (const folder of folders) {
     // Set mid-pass by the pre-fetch gate below: stop LISTING new folders too.
     // Counted rather than merely broken out of: "stopped with four
@@ -3842,7 +3848,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         const result = await timed(phases, 'upsertMs', () =>
           upsert(collectionId, raw, item, {
             ...(rewriteOf ? { overwrite: true } : {}),
-            ...(standsElsewhere ? { copyAt: standsElsewhere.targetId } : {}),
+            ...(standsElsewhere ? { copyAt: standsElsewhere.targetId } : domain === 'file' && rewriteOf ? { copyAt: rewriteOf.targetId } : {}),
             // Only on a rewrite, and only when we know what we left there. The
             // writer refuses if the target reports anything else.
             ...(rewriteOf?.targetVersion !== undefined
@@ -4977,6 +4983,21 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       for (const collection of new Set(open.flatMap(({ from, to }) => [from, to]))) await listInFullNext(collection);
       await cursors.set(tenantId, mappingId, asked, { value: 'asked' });
     }
+  }
+
+  // A WAY BACK READS EVERYTHING AGAIN, ONCE (ADR-0047, 2026-12-31). After the switch a change in the old
+  // account is seen and not written (ADR-0048), and every cursor moves past it. Where a rollback sets the old
+  // account in its place again, nobody names what changed meanwhile, and its copy stayed old for good. The next
+  // pass reads it all, and not this one: here each collection has just said what left it, and read from its
+  // beginning it no longer does. One that could not be read is no reason to wait, or it might be for ever.
+  if (wasSwitched && stillDecides && cursors?.forget && !listedNothing && collectionsNotReached === 0 && !paused()) {
+    for (const at of folders.map(collectionPathOf)) {
+      await listInFullNext(at);
+      const cursorKey = cursorKeyFor(at, window);
+      if (cursorKey !== undefined) await cursors.forget(tenantId, mappingId, keywordCursorKey(cursorKey));
+    }
+    await cursors.forget(tenantId, mappingId, switchedKey);
+    log.info(`[sync] ${domain}: the old account decides again. The next pass reads everything in it from the beginning, for what changed meanwhile.`);
   }
 
   // CLAIMS OF DELETION THAT TURNED OUT WRONG GO (`takeBackClaims`), whatever

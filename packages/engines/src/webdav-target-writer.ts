@@ -406,12 +406,12 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     // A WebDAV PUT to the same href replaces the body, so the path — the
     // natural key — is unchanged and nothing is deleted.
     if (options?.overwrite) {
-      const written = await this.uploadFile(raw, true, options.expectedTargetVersion);
+      const written = await this.uploadFile(raw, true, options.expectedTargetVersion, options.copyAt);
       if (written.gone) return { targetId: written.path, created: false, goneFromTarget: true };
       if (written.conflicted) {
         return { targetId: written.path, created: false, conflicted: true };
       }
-      await this.rememberFile(this.normalizeRelativePath(naturalKey), written.path);
+      await this.rememberFile(written.path, written.path);
       return {
         targetId: written.path,
         created: false,
@@ -1096,10 +1096,12 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     raw: RawFileItem,
     overwrite = false,
     expectedTargetVersion?: string,
+    /** Where the copy stands, when that is not under the name its file has now (`UpsertOptions.copyAt`). */
+    copyAt?: string,
   ): Promise<UploadOutcome> {
     // raw.item.path is root-relative and self-contained (see WebdavFileSource.toRelativePath);
     // resolve it directly instead of re-deriving it from a parent directory id.
-    const filePath = this.normalizeRelativePath(raw.item.path);
+    const filePath = this.normalizeRelativePath(copyAt || raw.item.path);
 
     // Ownership, checked by the server in the write itself when our version
     // is strong, and by a read and a comparison when it is weak (workplan 0149

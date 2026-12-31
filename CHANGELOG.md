@@ -92,6 +92,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   sent to both your addresses is in both, and there is one copy of it in the new account. You threw it away in one old
   account and chose *Delete it here too*. The copy was gone, though your other old account still had the email. Now it stays,
   and you read why. Once both have thrown it away, it goes.
+- **After a way back, what changed in the old account meanwhile comes along** (ADR-0047, 0092 T25). Somebody switches, goes
+  on in the old account all the same, and has us set the switch back. What they had read, moved or changed there in
+  between stayed as it was in the new account, and nothing said so. Now everything is read once more after a way back.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 
