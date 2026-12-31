@@ -768,16 +768,18 @@ const PAGE_KEYS = ['home', 'how', 'pricing', 'about', 'privacy', 'terms', 'acces
 
 /**
  * The pages the header lists, before *Sign in* and the language switch
- * (workplan 0152 T2): *Home · How it works · Pricing · About Ownpace · Sign in*.
- * Privacy, Terms and the accessibility statement are linked from the footer.
- * They stay in `PAGE_KEYS`, so the language switch and hreflang still reach
- * them. So does the page of known limitations (0144 T2), which the home page's
- * card *It cannot move everything perfectly* links. The estimate went on
- * 2026-12-06 (the owner); nginx answers its old addresses with a 301 to the
- * pricing page. *About Ownpace* stood in every footer and on the home page
+ * (workplan 0152 T2): *Home · How it works · Pricing · Leaving… · About
+ * Ownpace · Sign in*. Privacy, Terms and the accessibility statement are linked
+ * from the footer. They stay in `PAGE_KEYS`, so the language switch and hreflang
+ * still reach them. So does the page of known limitations (0144 T2), which the
+ * home page's card *It cannot move everything perfectly* links. The estimate
+ * went on 2026-12-06 (the owner); nginx answers its old addresses with a 301 to
+ * the pricing page. *About Ownpace* stood in every footer and on the home page
  * alone for a day, and the owner looked for it and did not see it (2026-12-31).
  */
-const NAV_KEYS = ['home', 'how', 'pricing', 'about'];
+const NAV_KEYS = ['home', 'how', 'pricing'];
+/** And the one after the *Leaving…* pages, right before *Sign in* (the owner, 2026-12-31). */
+const NAV_LAST_KEYS = ['about'];
 
 /**
  * The *Leaving…* pages (workplan 0152 T5), one per provider a person leaves,
@@ -938,13 +940,18 @@ function searchLinks(locale, key) {
 function layout({ title, description, body, locale, key, draft, alpha, addressed = true, data = null }) {
   const c = COPY[locale];
   const leaving = LEAVING.map((p) => leavingLink(locale, p, 20, `leaving-${p.id}` === key)).join('');
+  const entries = (keys) =>
+    keys
+      .map((k) => {
+        const href = urlFor(locale, k);
+        const current = k === key ? ' aria-current="page"' : '';
+        return `<a href="${href}"${current}>${c.nav[k]}</a>`;
+      })
+      .join('');
   const nav =
-    NAV_KEYS.map((k) => {
-      const href = urlFor(locale, k);
-      const current = k === key ? ' aria-current="page"' : '';
-      return `<a href="${href}"${current}>${c.nav[k]}</a>`;
-    }).join('') +
+    entries(NAV_KEYS) +
     `<details class="leaving"><summary>${c.leaving.menu}</summary><div class="leaving-list">${leaving}</div></details>` +
+    entries(NAV_LAST_KEYS) +
     // In the page's language: the app's sign-in reads ?locale=, so a Dutch
     // reader whose browser is set to English still signs in in Dutch.
     `<a href="${esc(`${SIGN_IN_URL}?locale=${locale}`)}">${c.nav.signIn}</a>`;

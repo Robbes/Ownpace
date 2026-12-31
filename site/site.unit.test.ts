@@ -1431,7 +1431,7 @@ describe('the header is short, and no page is left without a link to it (workpla
     }));
   };
 
-  it('lists Home, How it works, Pricing, About Ownpace, the six Leaving… pages and Sign in, in both, on every page', async () => {
+  it('lists Home, How it works, Pricing, the six Leaving… pages, About Ownpace and Sign in, in both, on every page', async () => {
     const { SIGN_IN_URL, APP_URL } = (await import('./prices.mjs')) as unknown as {
       SIGN_IN_URL: string;
       APP_URL: string;
@@ -1442,8 +1442,8 @@ describe('the header is short, and no page is left without a link to it (workpla
       nl: ['Google', 'Microsoft 365', 'Apple iCloud', 'Dropbox', 'Box', 'Een andere mailaanbieder'],
     };
     const expected: Record<string, string[]> = {
-      en: ['Home', 'How it works', 'Pricing', 'About Ownpace', ...leaving.en!, 'Sign in'],
-      nl: ['Home', 'Hoe het werkt', 'Prijzen', 'Over Ownpace', ...leaving.nl!, 'Aanmelden'],
+      en: ['Home', 'How it works', 'Pricing', ...leaving.en!, 'About Ownpace', 'Sign in'],
+      nl: ['Home', 'Hoe het werkt', 'Prijzen', ...leaving.nl!, 'Over Ownpace', 'Aanmelden'],
     };
     for (const page of await renderedPages()) {
       const wide = navLinks(page.html, 'site');
