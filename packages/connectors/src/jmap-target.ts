@@ -1434,11 +1434,15 @@ function targetSegments(folder: MailFolder): ReadonlyArray<string> {
 /**
  * A letter's Message-ID as `Email/get` answers its headers, or `''`. An array of
  * `{name, value}` by the standard; a record of names is taken too.
+ *
+ * THE LAST, OF A LETTER WITH TWO (0092 T8, 2026-12-31). A mail server goes by the last
+ * (its ENVELOPE, and RFC 8621 §4.1.3 of any header), so the ledger knows the letter by
+ * that one. Read by its first here, the check found it missing, and one too many.
  */
 function messageIdOf(headers: unknown): string {
   if (Array.isArray(headers)) {
-    const header = (headers as Array<{ name: string; value: string }>).find((h) => h.name.toLowerCase() === 'message-id');
-    return header?.value.trim() ?? '';
+    const ids = (headers as Array<{ name: string; value: string }>).filter((h) => h.name.toLowerCase() === 'message-id');
+    return ids[ids.length - 1]?.value.trim() ?? '';
   }
   const record = (headers ?? {}) as Record<string, string>;
   return record['Message-ID'] || record['message-id'] || '';

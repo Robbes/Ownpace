@@ -346,6 +346,27 @@ describe('JMAP write cost', () => {
     expect(methods.filter((m) => m === 'Email/import')).toHaveLength(0);
   });
 
+  it('knows a letter with two Message-IDs by the last, as a mail server does (2026-12-31)', async () => {
+    jmapServer([]);
+    const inner = globalThis.fetch;
+    vi.stubGlobal('fetch', async (url: string | URL, init?: RequestInit) => {
+      const call = init?.body === undefined ? undefined : String(init.body);
+      const answer = (body: unknown) => ({ ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body), headers: new Map() }) as unknown as Response;
+      if (call?.includes('"Email/query"')) return answer({ methodResponses: [['Email/query', { ids: ['E7'] }, 'c1']] });
+      if (call?.includes('"Email/get"')) {
+        const headers = [{ name: 'Message-ID', value: ' <first@host>' }, { name: 'Subject', value: ' twice' }, { name: 'Message-Id', value: ' <second@host>' }];
+        return answer({ methodResponses: [['Email/get', { list: [{ id: 'E7', mailboxIds: { m1: true }, headers, size: 9 }] }, 'c1']] });
+      }
+      return inner(url as string, init);
+    });
+    const writer = new JmapTargetWriter(CONFIG as never);
+    const keys: string[] = [];
+    for await (const entry of writer.listEntries()) keys.push(entry.naturalKey);
+    expect(keys).toEqual(['<second@host>']);
+    expect(await writer.findByNaturalKey('m1', '<second@host>')).toBe('E7');
+    expect(await writer.findByNaturalKey('m1', '<first@host>')).toBeUndefined();
+  });
+
   it('pages the enumeration instead of stopping at the first 100', async () => {
     const many = Array.from({ length: 250 }, (_, i) => `old${i}`);
     const { methods } = jmapServer(many);
