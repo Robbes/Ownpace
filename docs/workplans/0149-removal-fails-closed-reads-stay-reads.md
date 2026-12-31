@@ -2,7 +2,14 @@
 
 > **In one line:** Apply deletions fails closed: CalDAV, CardDAV or WebDAV 412 on create recorded as adopted, failed lookups throw, removal needs a recorded version and `If-Match`, cutover gate fails with no hash compared, IMAP source uses EXAMINE.
 
-## Status — 2026-11-30 (update this block at the end of every session)
+## Status — 2026-12-31 (update this block at the end of every session)
+
+**2026-12-31: T8 built, a write that landed though nobody heard it.** Found by random days whose passes are killed at
+any call, beside passes that are not. Nothing went missing and nothing was doubled. But a copy that was written, and
+whose answer or record was lost, came back as one the person had already (T1's *"at worst, our own landed copy"*), and
+what changed in it later at the source never came over. The most usual way to get there is no crash: Nextcloud puts a
+large file together from its pieces, and a proxy in front of it answers 504 after a minute. See T8 below.
+
 
 **2026-11-30, records: the runs §4's minimum asks for, on alpha.2's commit.** Docs only, on the
 branch `claude/ownpace-public-readiness-y7orc6-a24-records`; read from GitHub on 2026-11-30, times
@@ -237,6 +244,7 @@ OTA stack and the appliances.
 | T5 The IMAP source opens folders read-only, and no source can write | ✅ **Built 2026-09-27** | §3. `{ readOnly: true }` (EXAMINE) at the four places `imapflow-source.ts` opens a mailbox. A guard over every source connector's calls. **Alpha minimum.** |
 | T6 The words become true | 🟡 **`APPLY_FLAG_WARNING` done** in #1607, merged 2026-10-16 (`256734c2`), as 0144 T4 (✅ there), guard `a-warning-the-check-keeps`; 0144 T5 still 0144's, 📋 **Proposed** there (corrected 2026-11-01) — *was:* 🔨 built 2026-10-16 on branch `claude/ownpace-public-readiness-y7orc6-a-warning-that-promises-what-holds`, not merged; 📋 **Proposed** | §3. `APPLY_FLAG_WARNING` and 0144 T4 and T5 once T1 to T3 have landed. This is coordination with 0144, which owns the wording. **After** T3. |
 | T7 Ledgers written before the fix | 📋 **Proposed** | §3. A row recorded `copied` after a 412 cannot be told apart from other rows without a version. The rule is T3's, with D3: no recorded version, no removal, and a source change rewrites the row. `ownpace-live` has none of these rows if the alpha tag carries T1. **After**, for the OTA stack and the appliances. |
+| T8 A write that landed, and whose answer nobody heard | ✅ **Done 2026-12-31**, for files, events, tasks and contacts over DAV | A proxy that stops waiting answers 504, or a connection breaks right before the answer, and the server has stored the object all the same. Asked again, it refuses, since something is in its place, and by T1 that is the person's. So our own copy was `adopted`: what changed in it later was not written, and it could not be removed. At many a Nextcloud that went for every file that takes longer to put together from its pieces than the proxy waits. **T1 stands: a refusal proves nothing.** But a write with a try that nobody heard of (a 5xx, or a request that threw) now asks what is there (`landed-unheard.ts`), and so does the next pass, for a first copy that failed that way (`mayHaveLanded`). A file is ours when it has our size and the date that we gave it (0058 T12). An event or a card is ours when it is word for word what we sent. After a rewrite the version it was to replace must be gone, too. Whatever cannot be proven counts as the person's, as before: at a server that keeps no dates, or that writes an event anew in words of its own. **Open:** the same over JMAP and IMAP. And a process that dies between the write and its record leaves no trace of it, so there it is adopted still. Guards: `a-write-that-landed-unheard.unit.test.ts`, `an-event-that-landed-unheard.unit.test.ts`, and at a real Nextcloud `a-write-that-landed-unheard.integration.test.ts` |
 
 ## 1. What there is today
 

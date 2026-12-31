@@ -102,6 +102,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **What you threw away and put back somewhere else gets no second copy** (0092 T26). An event was deleted, and a day later
   it was back in another calendar. If its first calendar could not be read at that moment, it came into the new account
   twice. The same went for an email in Outlook. Now it is the one that moved.
+- **A large file is no longer taken for one that you had already** (0149 T8). Nextcloud puts a large file together from
+  pieces, and that can take longer than the server in front of it waits. We then heard that it had failed, found the file
+  there on the next pass, and took it for yours: *Yours already*. When you changed it in your old account, the new one
+  kept the old version. Now we look: as large as ours, and with the date that we gave it, so ours. The same goes for an
+  event or a contact when the connection breaks right after we sent it.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 
