@@ -394,7 +394,7 @@ nothing structural (every item has a parent, collaborated folders appear in "All
 kept outside the file tree on an account with legacy Paper (⛔, workplan 0150 T7);
 **Drive** shared-with-me items (root a separate mapping) and genuinely orphaned owned files
 (⏳ reported by the 0058 orphan check, not migrated); **OneDrive** `sharedWithMe` (⛔ not
-enumerated).
+enumerated; a shortcut to such a folder, and a OneNote notebook, are one refused line each, 0058 T18).
 
 Every bin read distinguishes **two kinds of skip** (workplan 0057): an entry whose original
 location is outside the migration's root is not counted — it was never copied, so no target copy

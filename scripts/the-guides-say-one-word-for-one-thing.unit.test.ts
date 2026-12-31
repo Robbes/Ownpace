@@ -98,8 +98,8 @@ describe('the guides say one word for one thing', () => {
   });
 
   it('Dutch: an account is verbonden, and only a Drive is losgekoppeld', () => {
-    // Another act, a pair of files, and Dropbox's own word for a shared folder an account has added.
-    const ANOTHER_THING = /loskoppel|los te koppelen|koppel dan Cirrux Drive los|aan elkaar gekoppeld|gekoppelde gedeelde map|niet is gekoppeld/gi;
+    // Another act, a pair of files, a shortcut, and Dropbox's own word for a shared folder an account has added.
+    const ANOTHER_THING = /loskoppel|los te koppelen|koppel dan Cirrux Drive los|aan elkaar gekoppeld|gekoppelde gedeelde map|niet is gekoppeld|snelkoppeling/gi;
     const connecting = nl.map((line) => ({ ...line, text: line.text.replace(ANOTHER_THING, '') }));
     expect(saying(connecting, /koppel/i)).toEqual([]);
     expect(saying(nl, /^## Verbinden\s*$/).length).toBeGreaterThan(10);
