@@ -1814,6 +1814,21 @@ export interface Ledger {
     tenantId: TenantId,
     mappingId: MappingId,
   ): Promise<Readonly<Partial<Record<DiscoveryDomain, number>>>>;
+  /**
+   * WHAT IS NOT ON THE DESTINATION, BY NAME AND WITH WHY (2026-12-30), for the
+   * completion report: the items of these statuses, by data type and by the
+   * category their last refusal was filed under. Each group has its whole
+   * count, and the first `perReason` of its items by name.
+   *
+   * An item a decision left behind is on no queue any more, and until this day
+   * the report only counted it, while the mail of a finished migration said
+   * that the report names it. The largest group of a data type comes first.
+   */
+  listNotCopied(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    options: { readonly statuses: ReadonlyArray<NotCopiedStatus>; readonly perReason: number },
+  ): Promise<ReadonlyArray<NotCopied>>;
   /** Unresolved failures for a domain, newest attempt first. */
   listFailures(
     tenantId: TenantId,
@@ -2452,6 +2467,20 @@ export function isOnTarget(status: LedgerRecord['status']): boolean {
     status !== 'tombstoned' &&
     status !== 'superseded'
   );
+}
+
+/** The two statuses of an item that never reached the destination: still wanted, or left behind by a decision. */
+export type NotCopiedStatus = 'failed' | 'left_behind';
+
+/** The items of one data type that are not on the destination for one reason (`Ledger.listNotCopied`). */
+export interface NotCopied {
+  readonly domain: DiscoveryDomain;
+  /** What the last refusal was filed under; `unknown` where the row holds none this build knows. */
+  readonly category: FailureCategory;
+  /** All of them, also those `items` stops before. */
+  readonly count: number;
+  /** The first of them by name. */
+  readonly items: ReadonlyArray<ItemFailure>;
 }
 
 /** One item that would not migrate, and what can be done about it. */

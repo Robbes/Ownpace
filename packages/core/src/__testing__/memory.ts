@@ -16,6 +16,8 @@ import type {
   MailItem,
   MailKeyword,
   KeywordChange,
+  NotCopied,
+  NotCopiedStatus,
   RawMessage,
   SetupStepRow,
   ShareGrantRow,
@@ -1241,17 +1243,50 @@ export class MemoryLedger implements Ledger {
       if (r.tenantId !== tenantId || r.mappingId !== mappingId) continue;
       if (r.status !== 'failed') continue;
       if (domain && r.itemType !== domain) continue;
-      out.push({
-        domain: r.itemType,
-        naturalKeyHash: r.naturalKeyHash,
-        attempts: r.attemptCount ?? 0,
-        lastError: r.lastError ?? '(no error recorded)',
-        ...(r.lastErrorCategory ? { category: r.lastErrorCategory } : {}),
-        needsDecision: (r.attemptCount ?? 0) >= MAX_ITEM_ATTEMPTS || r.parkedAt !== undefined,
-        ...(r.parkedAt ? { parkedAt: r.parkedAt } : {}),
-      });
+      out.push(this.failureOf(r));
     }
     return Promise.resolve(out);
+  }
+
+  private failureOf(r: LedgerRecord): ItemFailure {
+    return {
+      domain: r.itemType,
+      naturalKeyHash: r.naturalKeyHash,
+      attempts: r.attemptCount ?? 0,
+      lastError: r.lastError ?? '(no error recorded)',
+      ...(r.lastErrorCategory ? { category: r.lastErrorCategory } : {}),
+      needsDecision: (r.attemptCount ?? 0) >= MAX_ITEM_ATTEMPTS || r.parkedAt !== undefined,
+      ...(r.parkedAt ? { parkedAt: r.parkedAt } : {}),
+    };
+  }
+
+  /** Mirrors `PgLedger.listNotCopied`: by data type, the largest reason first, its items by name. */
+  listNotCopied(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+    options: { readonly statuses: ReadonlyArray<NotCopiedStatus>; readonly perReason: number },
+  ): Promise<ReadonlyArray<NotCopied>> {
+    const groups = new Map<string, LedgerRecord[]>();
+    for (const r of this.rows.values()) {
+      if (r.tenantId !== tenantId || r.mappingId !== mappingId) continue;
+      if (!options.statuses.some((status) => status === r.status)) continue;
+      const key = `${r.itemType} ${r.lastErrorCategory ?? 'unknown'}`;
+      groups.set(key, [...(groups.get(key) ?? []), r]);
+    }
+    const said = (r: LedgerRecord): string => (r.displayName || r.naturalKey) ?? '';
+    return Promise.resolve(
+      [...groups.values()]
+        .map((of) => ({
+          domain: of[0]!.itemType,
+          category: of[0]!.lastErrorCategory ?? ('unknown' as const),
+          count: of.length,
+          items: [...of]
+            .sort((a, b) => said(a).localeCompare(said(b)))
+            .slice(0, options.perReason)
+            .map((r) => ({ ...this.failureOf(r), ...named(r) })),
+        }))
+        .sort((a, b) => a.domain.localeCompare(b.domain) || b.count - a.count || a.category.localeCompare(b.category)),
+    );
   }
 
   resolveFailure(

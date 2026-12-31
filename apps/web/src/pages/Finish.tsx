@@ -495,6 +495,15 @@ const Finish: React.FC = () => {
                   <p className="font-medium text-gray-900">{t('finish.aftermath.title')}</p>
                   <ul className="mt-1 list-disc pl-5 text-gray-600">
                     <li>
+                      {/* The report itself first (2026-12-30), in the reader's
+                          language: the mail that says a migration is finished
+                          sends them to this page for it, and it names what was
+                          not copied. Only its file was here, in English. */}
+                      <Link to={`/mappings/${encodeURIComponent(id)}/report`} className="text-blue-700 hover:underline">
+                        {t('migrationReport.open')}
+                      </Link>
+                    </li>
+                    <li>
                       <Link to={`${linkBase}/verify`} className="text-blue-700 hover:underline">
                         {t('finish.aftermath.verify')}
                       </Link>
