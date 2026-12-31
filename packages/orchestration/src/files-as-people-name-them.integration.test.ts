@@ -32,6 +32,7 @@ import { createPgDb } from '../../ledger/src/db.ts';
 import { PgLedger } from '../../ledger/src/ledger.ts';
 import { createLedgerVerificationReader } from '../../ledger/src/verification-queries.ts';
 import { seedMigration } from '../../testing/src/seeded-migration.ts';
+import { confirmedList } from '../../testing/src/the-confirmed-list.ts';
 import { fileEndpointFromCreds } from './dav-endpoint.ts';
 
 const PG_CONNECTION_STRING = process.env.TEST_DATABASE_URL;
@@ -199,6 +200,9 @@ if (!NEXTCLOUD_WEBDAV_URL) {
           }),
         )
       ).files;
+    /** And what the confirmed list says of them (0117 T2). */
+    const list = async (one: Migration, targetFolderPrefix: string) =>
+      (await confirmedList({ pool: db.$pool, tenantId: one.tenantId, mappingId: one.mappingId, targets: { file: writer(one, targetFolderPrefix) } })).file;
 
     /** An old account that names its files as a Mac does. */
     const mac: FileSource = {
@@ -261,6 +265,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
         extraOnTarget: 0,
         checksumMismatches: 0,
       });
+      expect(await list(FROM_NEXTCLOUD, 'Boom')).toEqual({ verified: Object.keys(TREE).length });
     }, 240_000);
 
     it('go over by the names a Mac gives them, and are found again by the check', async () => {
@@ -276,6 +281,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
         extraOnTarget: 0,
         checksumMismatches: 0,
       });
+      expect(await list(FROM_A_MAC, 'Mac')).toEqual({ verified: Object.keys(FROM_THE_MAC).length });
     }, 240_000);
 
     it('stay the files they are when the old account writes their accents the other way (0058 T19)', async () => {
@@ -304,6 +310,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       expect(await ledger.listDeletions(FROM_A_MAC.tenantId, FROM_A_MAC.mappingId, 'file')).toEqual([]);
       const count = Object.keys(now).length;
       expect(await check(FROM_A_MAC, 'Mac')).toMatchObject({ status: 'PASS', sourceCount: count, targetCount: count, missingOnTarget: 0, extraOnTarget: 0, checksumMismatches: 0 });
+      expect(await list(FROM_A_MAC, 'Mac')).toEqual({ verified: count });
     }, 240_000);
 
     it('and a folder with the name of a file that was copied waits for that file alone, and comes once it is gone (0058 T20)', async () => {

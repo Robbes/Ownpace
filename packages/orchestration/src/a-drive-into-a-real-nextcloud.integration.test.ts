@@ -30,6 +30,7 @@ import { createPgDb } from '../../ledger/src/db.ts';
 import { PgLedger } from '../../ledger/src/ledger.ts';
 import { createLedgerVerificationReader } from '../../ledger/src/verification-queries.ts';
 import { seedMigration } from '../../testing/src/seeded-migration.ts';
+import { confirmedList } from '../../testing/src/the-confirmed-list.ts';
 import { fileEndpointFromCreds } from './dav-endpoint.ts';
 
 const PG_CONNECTION_STRING = process.env.TEST_DATABASE_URL;
@@ -180,6 +181,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
         }),
       );
       expect(files).toMatchObject({ status: 'PASS', sourceCount: 9, targetCount: 9, missingOnTarget: 0, extraOnTarget: 0, checksumMismatches: 0 });
+      expect(await confirmedList({ pool: db.$pool, tenantId: FRESH.tenantId, mappingId: FRESH.mappingId, targets: { file: writer(FRESH) } })).toEqual({ file: { verified: 9 } });
     }, 240_000);
 
     it('gets both files beside a copy that holds either of them, as the versions before could leave it', async () => {
