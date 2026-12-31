@@ -2,7 +2,18 @@
 
 > **In one line:** A read of the three E2E workflows and the managed UI smoke as they stand on `main` at `4283d37`: what a person does with Ownpace that no gate tries end to end, in what order to add it, and what each costs on the one self-hosted runner.
 
-## Status — 2026-12-30 (update this block at the end of every session)
+## Status — 2026-12-31 (update this block at the end of every session)
+
+**2026-12-31: the managed gate adds a data type to a migration, stops one, and lets it go on (T11).** Each is
+one press on the migration's page (0125 T6, 0128 T4) and decides what the next pass copies, and nothing had
+pressed one on a running stack. Two accounts of the run's own, named after a mail address: the old one holds
+an event, and a task in a list whose name holds a space, an `&` and an accent. A migration of the calendar
+alone leaves the task; the tasks are added, and the next pass brings it. The tasks stop, and the pass after
+that copies a new event and not a new task; the calendar, the last one that copies, cannot be stopped too.
+The tasks go on, what came in meanwhile is copied, and the check finds all four.
+- **Its first run met Nextcloud's own example event** (E2E (managed) 52860658900), which a new account holds
+  and which was copied as anybody's would be. The step takes it out of both accounts first.
+- **Held off the stack** by 23 cases and 20 breaks (`a-door-and-a-grant-the-gate-walks.unit.test.ts`).
 
 **2026-12-30: the managed gate tidies an old account, and its owner answers what is asked (T11, G9).**
 People go on tidying an old account while Ownpace copies it. The appliance's gate has applied a move

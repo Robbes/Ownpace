@@ -9232,8 +9232,9 @@ fu_leave_behind() {
   echo "$code"
 }
 
-# fu_check — how the check of this migration ends: whether it passed, and how many
-# files it counted in the old account; or what it said instead.
+# fu_check [what it counted, as jq] — how the check of this migration ends: whether
+# it passed, and how many files it counted in the old account, or what the caller
+# asks for instead; or what it said if it did not end.
 fu_check() {
   local code body i=0 state=""
   read -r code body <<<"$(http POST "$API/api/migrations/$FU_MAPPING/verify/start" "$APPLY_TOKEN" '{}')"
@@ -9245,7 +9246,7 @@ fu_check() {
     state="$(jq -r '.state // empty' <<<"$body" 2>/dev/null)"
   done
   [ "$state" = "done" ] || { echo "a check that ended as '${state:-unread}' after $((i * POLL_SLEEP))s"; return 0; }
-  jq -r --arg m "$FU_MAPPING" '.report[$m] | (if .canProceedToCutover then "passed" else "did not pass" end) + " \(.files.sourceCount)"' <<<"$body" 2>/dev/null || echo "?"
+  jq -r --arg m "$FU_MAPPING" '.report[$m] | (if .canProceedToCutover then "passed" else "did not pass" end) + " " + ('"${1:-.files.sourceCount | tostring}"')' <<<"$body" 2>/dev/null || echo "?"
 }
 
 # fu_finish — what *Finish* answered: its code, and what it did or why it did not.
@@ -9721,6 +9722,240 @@ if fu_take_back; then
   echo "both accounts with all that was in them, and the migration, are taken back"
 else
   fail_at "the section of the tidied account could not take back what it added"
+fi
+
+# ---------- a data type that is added later, and one that stops for a while (workplans 0125 T6, 0128 T4; 0179 T11) ----------
+#
+# Somebody starts with their calendar alone, and adds their tasks a week later. And
+# somebody stops one data type of a migration that runs, and lets it go on later.
+# Each is one press on the migration's page, and decides what the next pass copies.
+# Nothing had pressed either on a running stack.
+#
+#  1. two accounts of this run's own at the demo Nextcloud, each with a mail
+#     address for its name, without the example event that it puts in a new one. The
+#     old one holds an event, and a task in a list whose name holds a space, an & and
+#     an accent. A migration of the calendar alone copies the event and leaves the
+#     task;
+#  2. THE TASKS ARE ADDED, and the next pass copies the task;
+#  3. THE TASKS STOP. An event and a task come in at the old account, and the pass
+#     after that copies the event alone. What was copied stays, and the page says
+#     whose stop it was. The calendar is the last one that still copies, and cannot
+#     be stopped too: that is what ending a migration is for;
+#  4. THE TASKS GO ON, and the next pass copies what came in meanwhile;
+#  5. the check finds all four, and the migration may switch over.
+#
+# It borrows the helpers of the two sections above, under a name of its own, and
+# leaves nothing behind, as they do.
+note "a data type that is added later, and one that stops for a while (0125 T6, 0128 T4)"
+GC_PREFIX="gate: added and stopped"
+GC_OURS="tenant_id = '${APPLY_TENANT}' AND mapping_id IN (SELECT id FROM mailbox_mapping WHERE tenant_id = '${APPLY_TENANT}' AND name LIKE '${GC_PREFIX}%')"
+FU_TAG="openmig-gate-stopped-"
+FU_RUN="${FU_TAG}$(date -u +%Y%m%d-%H%M%S)-$$"
+FU_OLD="${FU_RUN}-old@example.test"
+FU_NEW="${FU_RUN}-new@example.test"
+FU_PASSWORD="$(head -c 24 /dev/urandom | base64 | tr -d '/+=\n')-Aa1"
+FU_MAPPING=""
+FU_ACCOUNT=""
+FU_STATE=""
+SR_LIST="klussen%20%26%20%C3%A9%C3%A9n"
+
+# sr_dav <account> <method> <path under /remote.php/dav> [curl's own arguments] —
+# what that account answered, its body and then the code on a line of its own.
+sr_dav() {
+  local account="$1" method="$2" path="$3"
+  shift 3
+  printf 'user = "%s:%s"\n' "$account" "$FU_PASSWORD" |
+    curl -sS -m 30 -K - -X "$method" "$@" -w '\n%{http_code}' "${NC}/remote.php/dav${path}"
+}
+
+# sr_emptied <account> — what answered when that account's own calendar was listed,
+# and each object in it removed: Nextcloud puts an example event in a new one.
+sr_emptied() {
+  local out href codes
+  out="$(sr_dav "$1" PROPFIND "/calendars/$1/personal/" -H 'Depth: 1')"
+  codes="${out##*$'\n'}"
+  while IFS= read -r href; do
+    [ -n "$href" ] || continue
+    href="$(sr_dav "$1" DELETE "${href#*/remote.php/dav}")"
+    codes="${codes} ${href##*$'\n'}"
+  done < <(grep -oE '<([a-zA-Z]+:)?href>[^<]+[.]ics<' <<<"$out" | sed -E 's/^[^>]*>//; s/<$//')
+  echo "$codes"
+}
+
+# sr_put <event|task> <n> — that one, put in the old account: the code that answered.
+sr_put() {
+  local out component=VEVENT where=personal when="DTSTART:20270105T090000Z
+DTEND:20270105T100000Z"
+  [ "$1" = "event" ] || { component=VTODO; where="$SR_LIST"; when="DUE:20270105T170000Z"; }
+  out="$(sr_dav "$FU_OLD" PUT "/calendars/${FU_OLD}/${where}/$1-$2.ics" -H 'Content-Type: text/calendar; charset=utf-8' \
+    --data-binary "BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Ownpace//managed smoke//EN
+BEGIN:${component}
+UID:${FU_RUN}-$1-$2
+DTSTAMP:20260101T000000Z
+${when}
+SUMMARY:$1 $2 of ${FU_RUN}
+END:${component}
+END:VCALENDAR")"
+  echo "${out##*$'\n'}"
+}
+
+# sr_holds — each event and task that the ledger says is copied, where the new
+# account serves it at the place the ledger names; else that place, and the code.
+sr_holds() {
+  local ids id out held=""
+  ids="$(q "SELECT target_ref->>'id' FROM item WHERE mapping_id = '${FU_MAPPING}' AND status IN ('copied', 'updated')")" || { echo "?"; return 0; }
+  for id in $ids; do
+    out="$(sr_dav "$FU_NEW" GET "$id")"
+    case "$out" in
+      *"UID:${FU_RUN}-"*$'\n'200) held="${held}$(grep -oE 'UID:.*-(event|task)-[0-9]+' <<<"$out" | grep -oE '(event|task)-[0-9]+$')"$'\n' ;;
+      *) held="${held}${id##*/}(${out##*$'\n'})"$'\n' ;;
+    esac
+  done
+  sort <<<"$held" | xargs
+}
+
+# sr_pass — one pass over it, and FU_STATE: how each data type's row reads after
+# it, and which of them the page says that their owner stopped.
+sr_pass() {
+  local code body
+  fu_pass
+  case "$FU_STATE" in "no pass"* | "a pass that"*) return 0 ;; esac
+  read -r code body <<<"$(http GET "$API/api/migrations/$FU_MAPPING" "$APPLY_TOKEN")"
+  [ "$code" = "200" ] || { FU_STATE="the page answered ${code}"; return 0; }
+  FU_STATE="$(jq -r '[.domainStatus[]? | select(.domain == "calendar" or .domain == "task")
+    | "\(.domain) \(if .stoppedByOwner == true then "stopped by its owner" else .state end)"] | sort | join(", ")' <<<"$body" 2>/dev/null)" ||
+    FU_STATE="the page could not be read"
+}
+
+# sr_press <path after the migration's own> [json] — what a press answered: its
+# code, and what it changed or why it did not.
+sr_press() {
+  local code body json="${2:-}"
+  [ -n "$json" ] || json='{}'
+  read -r code body <<<"$(http POST "$API/api/migrations/$FU_MAPPING/$1" "$APPLY_TOKEN" "$json")"
+  echo "${code} $(jq -r 'if .refused then .refused elif .error then .error elif .added then "\(.added): \(.domains | join(" "))" else "\(.domain) stopped=\(.stopped) changed=\(.changed)" end' <<<"$body" 2>/dev/null || echo "?")"
+}
+
+if ! fu_take_back; then
+  fail_at "an earlier run's migration with a data type that stopped could not be taken back"
+fi
+
+# 1. THE CALENDAR ALONE.
+SR_ON=""
+if ! fu_occ user:add --password-from-env "$FU_OLD" >/dev/null 2>&1 || ! fu_occ user:add --password-from-env "$FU_NEW" >/dev/null 2>&1; then
+  fail_at "the demo Nextcloud made no accounts of this run's own for a calendar and tasks"
+else
+  # An account's first request makes its calendar.
+  put=""
+  for i in "$FU_OLD" "$FU_NEW"; do
+    out="$(sr_dav "$i" PROPFIND "/principals/users/${i}/" -H 'Depth: 0')"
+    put="${put}${out##*$'\n'} "
+  done
+  emptied="$(sr_emptied "$FU_OLD"), $(sr_emptied "$FU_NEW")"
+  out="$(sr_dav "$FU_OLD" MKCALENDAR "/calendars/${FU_OLD}/${SR_LIST}/" -H 'Content-Type: application/xml' \
+    --data-binary '<?xml version="1.0"?><c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:set><d:prop><d:displayname>Klussen &amp; één</d:displayname><c:supported-calendar-component-set><c:comp name="VTODO"/></c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>')"
+  put="${put}${out##*$'\n'} $(sr_put event 1) $(sr_put task 1)"
+  if ! [[ "$emptied" =~ ^207(\ 204)*,\ 207(\ 204)*$ ]]; then
+    echo "emptying the two calendars that Nextcloud made answered '${emptied}' (expected '207' for each listing, and '204' for each object in it)"
+    fail_at "the example event of Nextcloud's own could not be taken out of this run's accounts"
+  elif [ "$put" != "207 207 201 201 201" ]; then
+    echo "the two accounts, a list for tasks, an event and a task answered '${put}' (expected '207 207 201 201 201')"
+    fail_at "this run's own old account did not take its event and its task"
+  else
+    read -r code body <<<"$(FU_TYPED="$FU_PASSWORD" jq -nc --arg url "$GC_NC_URL" --arg o "$FU_OLD" --arg u "$FU_NEW" --arg n "$GC_PREFIX $FU_RUN" \
+      '{name:$n, sourceType:"caldav", sourceConfig:{url:$url, username:$o, password:$ENV.FU_TYPED},
+        targetType:"nextcloud", targetConfig:{url:$url, username:$u, password:$ENV.FU_TYPED}, syncConfig:{domains:["calendar"]}}' | rc_send POST migrations)"
+    FU_MAPPING="$(jq -r 'select(.status == "paused") | .id // empty' <<<"$body" 2>/dev/null)"
+    if [ "$code" != "201" ] || [ -z "$FU_MAPPING" ]; then
+      echo "making the migration answered $code: ${body:0:300}"
+      fail_at "the migration of a calendar alone could not be made"
+      FU_MAPPING=""
+    fi
+  fi
+fi
+if [ -n "$FU_MAPPING" ]; then
+  read -r code body <<<"$(http POST "$API/api/migrations/$FU_MAPPING/start" "$APPLY_TOKEN" '{}')"
+  i=0
+  state=""
+  while [ "$code" = "200" ] && [ "$i" -lt "$POLLS" ]; do
+    state="$(q "SELECT coalesce((SELECT s.state FROM migration_status s WHERE s.mapping_id = '${FU_MAPPING}' AND s.domain = 'calendar'), 'none')")"
+    case "$state" in completed | failed) break ;; esac
+    sleep "$POLL_SLEEP"
+    i=$((i + 1))
+  done
+  held="$(sr_holds)"
+  if [ "$state" = "completed" ] && [ "$held" = "event-1" ]; then
+    SR_ON=1
+    echo "a migration of the calendar alone copied the event, and left the task where it is"
+  else
+    echo "starting the migration answered $code: ${body:0:200}; then '${state:-<unread>}', and the new account holds '${held}' (expected 'completed', and 'event-1')"
+    fail_at "the first pass of a calendar alone did not copy the event, or copied more"
+  fi
+fi
+
+# 2. THE TASKS ARE ADDED.
+SR_ADDED=""
+if [ -n "$SR_ON" ] && gc_settled; then
+  pressed="$(sr_press domains '{"domain":"task"}')"
+  sr_pass
+  held="$(sr_holds)"
+  if [ "$pressed" != "200 task: calendar task" ] || [ "$FU_STATE" != "calendar completed, task completed" ] || [ "$held" != "event-1 task-1" ]; then
+    echo "adding the tasks answered '${pressed}'; the pass then says '${FU_STATE}', and the new account holds '${held}' (expected '200 task: calendar task', 'calendar completed, task completed', and 'event-1 task-1')"
+    fail_at "a data type added to a running migration was not copied by its next pass"
+  else
+    SR_ADDED=1
+    echo "the tasks were added, and the next pass copied the task beside the event"
+  fi
+elif [ -n "$SR_ON" ]; then
+  fail_at "the first pass of a calendar alone did not end, so nothing was added to it"
+fi
+
+# 3. THE TASKS STOP, AND THE CALENDAR GOES ON.
+SR_STOPPED=""
+if [ -n "$SR_ADDED" ]; then
+  pressed="$(sr_press domains/task/stop) / $(sr_press domains/calendar/stop)"
+  put="$(sr_put event 2) $(sr_put task 2)"
+  sr_pass
+  held="$(sr_holds)"
+  if [ "$pressed" != "200 task stopped=true changed=true / 409 last_one_copying" ]; then
+    echo "stopping the tasks, and then the calendar, answered '${pressed}' (expected '200 task stopped=true changed=true / 409 last_one_copying')"
+    fail_at "stopping one data type did not go, or the last one that copies could be stopped"
+  elif [ "$put" != "201 201" ] || [ "$FU_STATE" != "calendar completed, task stopped by its owner" ] || [ "$held" != "event-1 event-2 task-1" ]; then
+    echo "a new event and a new task answered '${put}'; the pass then says '${FU_STATE}', and the new account holds '${held}' (expected '201 201', 'calendar completed, task stopped by its owner', and 'event-1 event-2 task-1')"
+    fail_at "a data type that its owner stopped was copied, or took the other one along"
+  else
+    SR_STOPPED=1
+    echo "the tasks stopped: the next pass copied the new event and not the new task, and the calendar, the last one that copies, could not be stopped"
+  fi
+fi
+
+# 4. THE TASKS GO ON, AND THE CHECK FINDS ALL OF IT.
+if [ -n "$SR_STOPPED" ]; then
+  pressed="$(sr_press domains/task/resume)"
+  sr_pass
+  held="$(sr_holds)"
+  if [ "$pressed" != "200 task stopped=false changed=true" ] || [ "$FU_STATE" != "calendar completed, task completed" ] || [ "$held" != "event-1 event-2 task-1 task-2" ]; then
+    echo "letting the tasks go on answered '${pressed}'; the pass then says '${FU_STATE}', and the new account holds '${held}' (expected '200 task stopped=false changed=true', 'calendar completed, task completed', and 'event-1 event-2 task-1 task-2')"
+    fail_at "a data type that went on did not copy what came in while it stood still"
+  else
+    echo "the tasks went on, and the next pass copied what came in meanwhile"
+    checked="$(fu_check '"calendar \(.calendar.sourceCount), tasks \(.tasks.sourceCount)"')"
+    if [ "$checked" = "passed calendar 2, tasks 2" ]; then
+      echo "the check finds both events and both tasks"
+    else
+      echo "the check of it: '${checked}' (expected 'passed calendar 2, tasks 2')"
+      fail_at "the check did not find the events and the tasks of accounts named after a mail address"
+    fi
+  fi
+fi
+
+# THE TAKE-BACK, whatever happened above.
+if fu_take_back; then
+  echo "both accounts with all that was in them, and the migration, are taken back"
+else
+  fail_at "the section of the data type that stopped could not take back what it added"
 fi
 
 # ---------- one data type ended, one kept, and everything read back (workplan 0179 T10) ----------
