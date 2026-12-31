@@ -389,24 +389,24 @@ describe('the public site renders', () => {
   }, 60_000);
 
   it('keeps the header one row just above the phone menu, in both languages, and opens Leaving… on screen (0152 T5 (b))', async () => {
-    // 52rem is where the menu folds: just above it the header carries all its
+    // 56rem is where the menu folds: just above it the header carries all its
     // pages, and the longest language must still fit in one row. Below it, on
     // a small tablet, the phone's menu, and nothing runs off the screen.
     for (const path of ['/', '/nl/']) {
-      const { page: narrower } = await open(path, 830);
-      expect(await narrower.isVisible('details.menu > summary'), `${path}: no phone menu at 830 pixels`).toBe(true);
-      expect(await narrower.evaluate(() => document.documentElement.scrollWidth), `${path}: the page is wider than 830 pixels`).toBe(830);
+      const { page: narrower } = await open(path, 890);
+      expect(await narrower.isVisible('details.menu > summary'), `${path}: no phone menu at 890 pixels`).toBe(true);
+      expect(await narrower.evaluate(() => document.documentElement.scrollWidth), `${path}: the page is wider than 890 pixels`).toBe(890);
       await narrower.close();
-      const { page } = await open(path, 840);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${path}: the page is wider than 840 pixels`).toBe(840);
+      const { page } = await open(path, 900);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${path}: the page is wider than 900 pixels`).toBe(900);
       const fit = await page.evaluate(() => {
         const header = document.querySelector('header.site')!.getBoundingClientRect();
         const nav = document.querySelector('nav.site')!.getBoundingClientRect();
         const lang = document.querySelector('header.site a.lang')!.getBoundingClientRect();
         return { height: header.height, navBottom: nav.bottom, navRight: nav.right, langLeft: lang.left, langTop: lang.top };
       });
-      expect(await page.isVisible('nav.site'), `${path}: at 840 pixels the header folds into the menu`).toBe(true);
-      expect(fit.height, `${path}: the header wraps at 840 pixels`).toBeLessThanOrEqual(65);
+      expect(await page.isVisible('nav.site'), `${path}: at 900 pixels the header folds into the menu`).toBe(true);
+      expect(fit.height, `${path}: the header wraps at 900 pixels`).toBeLessThanOrEqual(65);
       expect(fit.navRight, `${path}: the header's pages run into the language switch`).toBeLessThanOrEqual(fit.langLeft);
       await page.close();
     }
