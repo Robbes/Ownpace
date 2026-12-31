@@ -48,9 +48,12 @@ export interface OperatorLogPage {
   readonly limit: number;
 }
 
-/** A time in the one form the page sends, and a real one: 2026-02-30 is refused, not rolled over. */
+/**
+ * A time in the one form the page sends, and a real one: 2026-02-30 is refused, not rolled
+ * over, and so is the year 0, which Postgres does not have.
+ */
 function isLogTime(value: string): boolean {
-  if (!LOG_TIME.test(value)) return false;
+  if (!LOG_TIME.test(value) || value.startsWith('0000')) return false;
   const parsed = new Date(value);
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 19) === value.slice(0, 19);
 }
