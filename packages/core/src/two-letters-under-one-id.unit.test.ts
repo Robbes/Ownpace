@@ -35,7 +35,7 @@ interface OldMailbox extends SourceConnector {
   put(folder: string, page: string): string;
   /** Takes a scan out of a folder. */
   drop(folder: string, handle: string): void;
-  read(folder: string, handle: string): void;
+  read(folder: string, handle: string, seen?: boolean): void;
 }
 
 /** IMAP: every listing sees the whole folder, and hands over what is new. */
@@ -60,8 +60,8 @@ class ImapMailbox implements OldMailbox {
   drop(folder: string, handle: string): void {
     this.held.set(folder, this.in(folder).filter((m) => `${folder}:${m.uid}` !== handle));
   }
-  read(folder: string, handle: string): void {
-    this.in(folder).find((m) => `${folder}:${m.uid}` === handle)!.keywords = ['$seen'];
+  read(folder: string, handle: string, seen = true): void {
+    this.in(folder).find((m) => `${folder}:${m.uid}` === handle)!.keywords = seen ? ['$seen'] : [];
   }
   /** The server gives every message another number (UIDVALIDITY). */
   numberAgain(): void {
@@ -122,9 +122,9 @@ class GraphMailbox implements OldMailbox {
     this.held.set(folder, this.in(folder).filter((m) => m.id !== handle));
     this.gone.set(folder, [...(this.gone.get(folder) ?? []), { id: handle, seq: this.seq }]);
   }
-  read(folder: string, handle: string): void {
+  read(folder: string, handle: string, seen = true): void {
     this.seq += 1;
-    Object.assign(this.in(folder).find((m) => m.id === handle)!, { keywords: ['$seen'], seq: this.seq });
+    Object.assign(this.in(folder).find((m) => m.id === handle)!, { keywords: seen ? ['$seen'] : [], seq: this.seq });
   }
   listFolders(): Promise<MailFolder[]> {
     return Promise.resolve([...this.held.keys()].map((path) => ({ path, specialUse: path === 'INBOX' ? 'inbox' : 'normal' })));
@@ -246,6 +246,10 @@ describe.each([
     expect(target.written).toHaveLength(2);
     await pass();
     expect(target.keywordPatches).toHaveLength(1);
+    // And marked as unread again, it is that one alone.
+    source.read('INBOX', second, false);
+    await pass();
+    expect(target.keywordPatches.slice(1)).toEqual([{ targetId: copyOfTheSecond, add: [], remove: ['$seen'] }]);
   });
 
   it('writes the second one again after a pass that stopped before it was on record, and only once', async () => {
