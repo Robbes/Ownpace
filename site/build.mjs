@@ -530,8 +530,9 @@ nav.menu .leaving-list a { display: flex; align-items: center; gap: 0.6rem; padd
 }
 .tile.t28 { width: 28px; height: 28px; border-radius: 6.16px; font-size: 12.6px; }
 .tile.t48 { width: 48px; height: 48px; border-radius: 10.56px; font-size: 21.6px; }
-/* The row with *About Ownpace* in it needs 812 pixels, so it folds below 52rem. */
-@media (max-width: 52rem) {
+/* The row with *About Ownpace* in it needs 812 to 844 pixels, by how a browser draws
+   the letters, so it folds below 56rem. */
+@media (max-width: 56rem) {
   header.site .wrap { height: 3.5rem; gap: 0.75rem; }
   nav.site { display: none; }
   header.site a.lang { margin-left: auto; }
