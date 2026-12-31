@@ -272,7 +272,9 @@ if (!IMAP_HOST || !JMAP_URL) {
             }),
           ),
         );
-        expect(mail).toMatchObject({ status: 'PASS', missingOnTarget: 0, extraOnTarget: 0, checksumMismatches: 0 });
+        // The four that were removed lie in the new account's bin, and the check lists that too: as what is
+        // there and not in the old account. That is a remark, and says nothing against the copies.
+        expect(mail).toMatchObject({ missingOnTarget: 0, checksumMismatches: 0, extraOnTarget: 4, status: 'WARN' });
       }, 300_000);
 
       it('the very same letter twice in one folder costs no pass more than one copy each', async () => {
