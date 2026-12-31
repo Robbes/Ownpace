@@ -218,7 +218,9 @@ export const SOURCE_PROOFS: {
     'google-calendar': PROVEN_EARLIER,
     'google-contacts': PROVEN_EARLIER,
     'google-drive': PROVEN_EARLIER,
-    dropbox: EXPERIMENTAL,
+    // The owner's own Dropbox: a run with its counts on 2026-11-24, and many since, on the owner's
+    // word of 2026-12-30 (0055 T3 (a)).
+    dropbox: { verdict: 'proven', recorded: '2026-11-24' },
     box: EXPERIMENTAL,
     // Offered and labelled on both editions, managed included (0148 D10).
     archive: EXPERIMENTAL,
