@@ -425,5 +425,25 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       expect(await titles(), 'its owner is asked first').toHaveLength(2);
       expect((await pass()).calendar).toMatchObject({ created: 0, updated: 0, failed: 0 });
     }, 240_000);
+
+    it('a task that was put in another list, and ticked off there, is done in the new account too (0092 T18)', async () => {
+      const list = `<?xml version="1.0"?><c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:set><d:prop><d:displayname>Klussen</d:displayname><c:supported-calendar-component-set><c:comp name="VTODO"/></c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>`;
+      expect((await dav(OLD, 'MKCALENDAR', `calendars/${OLD}/klussen/`, 'application/xml', list)).status).toBe(201);
+      const uid = uidOf();
+      const task = (...lines: string[]) => event('a task', (u) => vtodo(u, 'SUMMARY:Lamp ophangen', ...lines), { uid }).text;
+      const copies = async () => ((await held(NEW, `calendars/${NEW}`)).get(uid) ?? []).map((text) => /STATUS:([A-Z-]+)/.exec(text)?.[1]);
+      expect((await dav(OLD, 'PUT', `calendars/${OLD}/taken/lamp.ics`, 'text/calendar', task('STATUS:NEEDS-ACTION'))).status).toBe(201);
+      expect((await pass()).tasks).toMatchObject({ created: 1, failed: 0 });
+      expect(await copies()).toEqual(['NEEDS-ACTION']);
+
+      // Out of the one list, and into the other.
+      expect((await dav(OLD, 'DELETE', `calendars/${OLD}/taken/lamp.ics`)).status).toBe(204);
+      expect((await dav(OLD, 'PUT', `calendars/${OLD}/klussen/lamp.ics`, 'text/calendar', task('STATUS:NEEDS-ACTION'))).status).toBe(201);
+      expect((await pass()).tasks).toMatchObject({ created: 0, moved: 1, failed: 0, deletions: [] });
+      expect((await dav(OLD, 'PUT', `calendars/${OLD}/klussen/lamp.ics`, 'text/calendar', task('STATUS:COMPLETED'))).status).toBe(204);
+      expect((await pass()).tasks).toMatchObject({ created: 0, updated: 1, failed: 0 });
+      expect(await copies(), 'one copy, where it stood').toEqual(['COMPLETED']);
+      expect((await pass()).tasks).toMatchObject({ created: 0, updated: 0, failed: 0 });
+    }, 240_000);
   });
 }

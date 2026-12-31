@@ -4,6 +4,24 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **Google and Cirrux are no longer called *Experimental*** (0141 T5, 0160 T2). Both have been tested in full
+  with real accounts. The tag is gone from Google's mail and tasks, in the app and on the site, and the page
+  of known limitations no longer names Cirrux. Photos through an export from Google keep it for now.
+- **The site calls things what the app calls them** (0189 T8). It said *your new home*, *your destination* and
+  *the source*, where the app says *your new account*, *your new provider* and *your old account*. In Dutch
+  *uw nieuwe thuis* is *uw nieuwe account* or *uw nieuwe aanbieder*, an account is *verbonden*, and mail and
+  files are *gekopieerd*. The legal texts are as they were.
+- **A draft is copied once nobody is writing in it any more** (0092 T19). Ownpace looks by itself, in the middle
+  of a sentence as easily as after the last one, and what it copied then stayed in the new account until the
+  email was sent. Now a draft waits until nothing in it has changed for a day. The migration's page says how many
+  wait. *Sync now* takes them along at once, as they are, and so does the last pass before you switch.
+- **A task you moved to another list is still followed** (0092 T18). Its copy stays in the list it was copied to,
+  and what you change after the move is written there: ticked off in the old account, it is ticked off in the new
+  one too. Until now it stood open there, under its old name. One that is in two lists arrives in both.
+- **Fixed: an event in two calendars did not get its second copy** in a migration that ran before alpha.58 and
+  copies Outlook mail as well (0092 T13). What earlier versions told as a move is looked at again once, and the
+  mail took the calendars' turn. The missing copies come by themselves.
+
 ## [0.2.0-alpha.58] - 2026-12-31
 
 This release is about what you send, what you move, and what you have in two places.

@@ -90,7 +90,12 @@ const copy = async () =>
           files: Record<string, string>;
           dataTypes: Record<string, string>;
           leaving: { photos: string; and: string; experimental: string; experimentalWhy: string };
-          limitations: { title: string; alphaTitle: string; viaExport: (types: string) => string };
+          limitations: {
+            title: string;
+            alphaTitle: string;
+            viaExport: (types: string) => string;
+            onlyViaExport: (types: string) => string;
+          };
         }
       >;
     }>('copy.mjs')
@@ -342,7 +347,8 @@ describe('a limitation a tester can read (0144 T2)', () => {
         expect(said, `${locale}: ${page.id}'s data types with a tag`).toBe(
           [
             direct ? `${direct.charAt(0).toUpperCase()}${direct.slice(1)}.` : '',
-            exported ? COPY[locale].limitations.viaExport(exported) : '',
+            // *Too* is said only after something: Google's line has nothing but its export since 2026-12-31.
+            exported ? COPY[locale].limitations[direct ? 'viaExport' : 'onlyViaExport'](exported) : '',
           ]
             .filter(Boolean)
             .join(' '),

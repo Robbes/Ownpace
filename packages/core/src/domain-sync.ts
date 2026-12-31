@@ -28,8 +28,8 @@ import {
   DELETION_CONFIRMATIONS,
   isAlsoElsewhere,
   isOnTarget,
-  OLD_MOVES_ASKED_KEY,
   letterKeyHash,
+  oldMovesAskedKey,
   placeKeyHash,
   type CursorStore,
   type UpsertResult,
@@ -771,6 +771,12 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
     readonly drafts?: (collection: string) => boolean;
   };
   /**
+   * Whether an item that has no copy yet is still being written, and waits for a later pass (0092
+   * T19): `here` when it waits in this collection, whose cursor then stays, and `elsewhere` when
+   * the collection it waits in is another one of this account. Mail's drafts only.
+   */
+  readonly stillBeingWritten?: (item: Item, folder: Folder) => 'here' | 'elsewhere' | undefined;
+  /**
    * This pass reads a window, not the whole source (workplan 0170 §3.2).
    * Absent, nothing below changes.
    *
@@ -1405,6 +1411,8 @@ export interface DomainSyncResult {
    * next pass after the yes copies them. 0 without a gate.
    */
   readonly heldAtCeiling: number;
+  /** Items left for a later pass because somebody is still writing them (`stillBeingWritten`). */
+  readonly leftToTheirWriter: number;
   /**
    * What failed and why, for the operator-facing queue.
    *
@@ -1604,6 +1612,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     catchAll,
     severalPlacesAtOnce = false,
     furtherPlaces,
+    stillBeingWritten,
     window,
     deadline,
     now = Date.now,
@@ -1628,6 +1637,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   let leftBehind = 0;
   // First copies that waited at the data ceiling (`firstCopyAllowed`).
   let heldAtCeiling = 0;
+  // And those that wait for the person who is writing them (`stillBeingWritten`).
+  let leftToTheirWriter = 0;
+  /** What waits for a later pass, for either reason: a collection that holds some keeps its cursor. */
+  const waiting = (): number => heldAtCeiling + leftToTheirWriter;
   // The source lists a key again after `apply` removed the target's copy for
   // it. Never re-created — see `DomainSyncResult.reappearedAfterRemoval`.
   let reappearedAfterRemoval = 0;
@@ -2713,9 +2726,13 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // was written with.
     const listedTwice = versionIsKeywords ? keysListedTwice([...items, ...keywordChanges], naturalKey) : new Set<string>();
     // SEVERAL LETTERS UNDER ONE MESSAGE-ID (0092 T17): each has a copy, and a row of its own. Where
-    // the listing says all that is here. A window's later pass does not, and asks the one row.
+    // the listing says all that is here. A window's later pass does not, and asks the one row. Not
+    // among drafts: there each save is another message under the one id, and it is one letter.
     const letters =
-      placesOf && !catchAllHere && (prev === undefined || listing.startedOver || listing.alsoHere || keepsHandles)
+      placesOf &&
+      !catchAllHere &&
+      !furtherPlaces?.drafts?.(collectionPath) &&
+      (prev === undefined || listing.startedOver || listing.alsoHere || keepsHandles)
         ? furtherPlaces?.letters
         : undefined;
     const several = letters
@@ -2723,9 +2740,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       : new Map<string, ReadonlyArray<Item>>();
     const seenHere = seenByCollection.get(collectionPath) ?? new Set<string>();
     seenByCollection.set(collectionPath, seenHere);
-    // Whether an item of this collection waited at the data ceiling: then its
-    // cursor stays, so the pass after the yes lists it again (below).
-    const heldBeforeThisCollection = heldAtCeiling;
+    // Whether an item of this collection waits, at the data ceiling or for its
+    // writer: then its cursor stays, so a later pass lists it again (below).
+    const waitedBeforeThisCollection = waiting();
 
     // Set aside, NOT acted on here. Resolving a removal report needs to know
     // whether the same item turned up anywhere else in this pass — a UID moved
@@ -3530,6 +3547,13 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       // to compute; on a fetch failure there is none, which is honest.
       let ch = '';
       try {
+        // SOMEBODY IS STILL WRITING IT (0092 T19). Only what has no copy: one that was made before,
+        // or that failed, goes on as it did. Before the fetch, also for one keyed by its own bytes.
+        if (!rewriteOf && !hasExistingRow) {
+          const waits = stillBeingWritten?.(item, folder);
+          if (waits === 'here') leftToTheirWriter += 1;
+          if (waits !== undefined) return;
+        }
         // THE DATA CEILING (0109 T6, ADR-0014's amendment of 2026-10-03): a
         // first copy waits for the customer's yes to a move up or a top-up,
         // once the managed edition says the ceiling is reached. Only a first
@@ -4383,11 +4407,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // unprocessed, and the next pass — the one the pause promises — would
     // never see them. `paused()` rather than a named reason, so a pause added
     // later cannot advance a cursor by being forgotten in this one condition.
-    // And a collection one of whose items waited at the data ceiling keeps
-    // its cursor for the same reason a retrying one does: advancing it would
-    // retire that item, and the yes would lift a hold on nothing.
-    const heldHere = heldAtCeiling > heldBeforeThisCollection;
-    const cursorMayMove = !retryablePending && !paused() && !firstReadSawNothing && !heldHere;
+    // And a collection one of whose items waits, at the data ceiling or for
+    // its writer, keeps its cursor for the same reason a retrying one does:
+    // advancing it would retire that item, and no pass would ever ask again.
+    const oneWaitsHere = waiting() > waitedBeforeThisCollection;
+    const cursorMayMove = !retryablePending && !paused() && !firstReadSawNothing && !oneWaitsHere;
     const keepCursor = async (): Promise<void> => {
       if (!cursors || cursorKey === undefined) return;
       // Held, not advanced, while this collection's removals are unresolved:
@@ -4440,7 +4464,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
 
   // WHAT NOBODY COULD PLACE ON THE WAY (0092 T13), now that every collection was listed.
   for (const { folder, again, keepCursor } of askedAgainAtTheEnd) {
-    const heldBefore = heldAtCeiling;
+    const waitedBefore = waiting();
     serverAwayHere = undefined;
     await mapWithConcurrency(again, concurrency, (ask) => ask());
     const away = awayHere();
@@ -4450,7 +4474,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     }
     // By the rules every collection's cursor moves by, above.
     const retryablePending = failures.some((f) => !f.needsDecision);
-    if (stillNotKnown.has(collectionPathOf(folder)) || retryablePending || paused() || heldAtCeiling > heldBefore) continue;
+    if (stillNotKnown.has(collectionPathOf(folder)) || retryablePending || paused() || waiting() > waitedBefore) continue;
     await keepCursor?.();
   }
 
@@ -4876,11 +4900,12 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // their beginning, sees which mails lie in both, and makes their copies. Here, after the removals
   // were resolved: a folder read from its beginning no longer names what left it.
   if (placesOf && keepsHandles && cursors?.forget && reachedEveryCollection) {
-    if ((await cursors.get(tenantId, mappingId, OLD_MOVES_ASKED_KEY)) === undefined) {
+    const asked = oldMovesAskedKey(domain);
+    if ((await cursors.get(tenantId, mappingId, asked)) === undefined) {
       const told = await timed(phases, 'ledgerReadMs', async () => (await ledger.openMoves?.(tenantId, mappingId, domain, true)) ?? []);
       const open = told.filter((move) => !move.decided || drafts?.(move.from));
       for (const collection of new Set(open.flatMap(({ from, to }) => [from, to]))) await listInFullNext(collection);
-      await cursors.set(tenantId, mappingId, OLD_MOVES_ASKED_KEY, { value: 'asked' });
+      await cursors.set(tenantId, mappingId, asked, { value: 'asked' });
     }
   }
 
@@ -5084,6 +5109,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     updated,
     firstCopyBytes,
     heldAtCeiling,
+    leftToTheirWriter,
     changedButAdopted,
     changedAfterCutover,
     ...(keywordsUpdated > 0 ? { keywordsUpdated } : {}),

@@ -757,8 +757,8 @@ describe('during the Alpha, every page says it under the header (0152 T1 (a))', 
       await page.close();
       return [...said, `${backups} × Geen back-ups.`];
     };
-    expect(await during(alpha!.origin)).toEqual(['Bij uw nieuwe thuis', 'Tijdens de Alpha', '1 × Geen back-ups.']);
-    expect(await during(base)).toEqual(['Bij uw nieuwe thuis', '0 × Geen back-ups.']);
+    expect(await during(alpha!.origin)).toEqual(['Bij uw nieuwe aanbieder', 'Tijdens de Alpha', '1 × Geen back-ups.']);
+    expect(await during(base)).toEqual(['Bij uw nieuwe aanbieder', '0 × Geen back-ups.']);
   }, 60_000);
 
   it('keeps the phone’s menu working above it, and the build without the setting says none', async () => {

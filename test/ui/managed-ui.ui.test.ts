@@ -9639,8 +9639,8 @@ describe("the Alpha's build on a phone, in Dutch (0145 T8 (a))", () => {
       await next();
       await l.page.getByRole('heading', { level: 2, name: 'Wat wilt u migreren?' }).waitFor({ timeout: 10_000 });
       await next();
-      await l.page.getByText('Koppelt u Google tijdens de Alpha? Lees eerst:').waitFor({ timeout: 10_000 });
-      expect(await l.page.getByRole('link', { name: /Als u Google koppelt/ }).count(), "the line's link to the guide").toBe(1);
+      await l.page.getByText('Verbindt u Google tijdens de Alpha? Lees eerst:').waitFor({ timeout: 10_000 });
+      expect(await l.page.getByRole('link', { name: /Als u Google verbindt/ }).count(), "the line's link to the guide").toBe(1);
       await expectItFitsAPhone(l.page, "Start a migration's accounts with the Alpha's Google line");
       expect(apiMisses.slice(missesBefore), 'the flow called endpoints with no fixture').toEqual([]);
       expectClean(l, "Start a migration in the Alpha's build on a phone");
@@ -9668,7 +9668,7 @@ describe("the Alpha's build on a phone, in Dutch (0145 T8 (a))", () => {
     expect(text).toContain('Ga daar verder naar Ownpace.');
     expect(text).toContain('Laat Google de verbinding niet toe?');
     expect(text).not.toMatch(/[«»“”]/);
-    expect(await l.page.getByRole('link', { name: /Als u Google koppelt/ }).count(), 'a line to the guide').toBe(0);
+    expect(await l.page.getByRole('link', { name: /Als u Google verbindt/ }).count(), 'a line to the guide').toBe(0);
     expect(await smallThings(l.page), "small or pale on the Alpha's Google step").toEqual([]);
     await expectItFitsAPhone(l.page, "a person's link's Google step in the Alpha's build");
     expectClean(l, "a person's link in the Alpha's build on a phone");
@@ -9677,7 +9677,7 @@ describe("the Alpha's build on a phone, in Dutch (0145 T8 (a))", () => {
 
   it("a migration's grant link fits a phone with the Alpha's Google line above its button", async () => {
     const l = await open(`/grant/${GRANT_LINK}`, { signedIn: false, locale: 'nl', phone: true, base: ALPHA });
-    await l.page.getByText('Koppelt u Google tijdens de Alpha? Lees eerst:').first().waitFor({ timeout: 15_000 });
+    await l.page.getByText('Verbindt u Google tijdens de Alpha? Lees eerst:').first().waitFor({ timeout: 15_000 });
     await expectItFitsAPhone(l.page, "a grant link with the Alpha's Google line");
     expectClean(l, "a grant link in the Alpha's build on a phone");
     await l.page.close();

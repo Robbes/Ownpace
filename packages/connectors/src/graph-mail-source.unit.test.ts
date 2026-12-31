@@ -261,6 +261,30 @@ describe('listSince', () => {
     };
   }
 
+  it('says when a draft was last written to, and of nothing else (0092 T19)', async () => {
+    const at = { receivedDateTime: '2026-12-30T09:00:00Z', lastModifiedDateTime: '2026-12-31T16:20:00Z' };
+    const { client } = fakeClient(
+      listingRoutes({
+        [`${BASE}/me/mailFolders/id-inbox/messages/delta`]: json(200, {
+          value: [
+            { id: 'g1', internetMessageId: '<draft@x>', isRead: true, isDraft: true, ...at },
+            // Read, flagged or moved: a letter that arrived is not written to by any of it.
+            { id: 'g2', internetMessageId: '<letter@x>', isRead: true, isDraft: false, ...at },
+            // From a link that was stored before the date was asked for.
+            { id: 'g3', internetMessageId: '<older@x>', isRead: true, isDraft: true, receivedDateTime: at.receivedDateTime },
+          ],
+          '@odata.deltaLink': `${BASE}/delta-token-1`,
+        }),
+      }),
+    );
+    const { items } = await source(client).listSince(inboxFolder);
+    expect(items.map(({ receivedAt, changedAt }) => [receivedAt, changedAt])).toEqual([
+      ['2026-12-30T09:00:00Z', '2026-12-31T16:20:00Z'],
+      ['2026-12-30T09:00:00Z', undefined],
+      ['2026-12-30T09:00:00Z', undefined],
+    ]);
+  });
+
   it('follows pages to the deltaLink and maps items (keywords, receivedAt, sourceRef)', async () => {
     const { client } = fakeClient(
       listingRoutes({
@@ -354,7 +378,7 @@ describe('listSince', () => {
       await s.listFolders();
       await s.listSince(inboxFolder, undefined, { since: SINCE });
       const delta = seen.filter((url) => url.includes('/messages/delta'));
-      expect(delta).toEqual([`${BASE}/me/mailFolders/id-inbox/messages/delta?$select=id,internetMessageId,receivedDateTime,isRead,isDraft,flag`]);
+      expect(delta).toEqual([`${BASE}/me/mailFolders/id-inbox/messages/delta?$select=id,internetMessageId,receivedDateTime,lastModifiedDateTime,isRead,isDraft,flag`]);
       expect(delta.some((url) => /\$filter|receivedDateTime\s*ge/i.test(url))).toBe(false);
     });
 
@@ -376,7 +400,7 @@ describe('listSince', () => {
     // A test migration picks its mail by the subject. Graph's listing named no
     // subject, so the marker found none in any message, and the screen said
     // that no mail was found to copy.
-    const PLAIN = '$select=id,internetMessageId,receivedDateTime,isRead,isDraft,flag';
+    const PLAIN = '$select=id,internetMessageId,receivedDateTime,lastModifiedDateTime,isRead,isDraft,flag';
     const whole = `${BASE}/me/mailFolders/id-inbox/messages/delta`;
     const firstListings = (seen: string[]) => seen.filter((url) => url.startsWith(`${whole}?`));
 

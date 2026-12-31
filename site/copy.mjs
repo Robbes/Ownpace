@@ -92,10 +92,10 @@ export const COPY = {
     // The hero's picture (workplan 0152 T3 (a)): hero.mjs draws it, and these
     // are its words; the data types in it are dataTypes', as the app names them.
     hero: {
-      title: 'Your data moves from your old account to your new home',
-      desc: 'Email, calendar, contacts, tasks, files and photos go from the old account through Ownpace to the new home. Ownpace copies them, then keeps them in step until you switch.',
+      title: 'Your data moves from your old account to your new one',
+      desc: 'Email, calendar, contacts, tasks, files and photos go from the old account through Ownpace to the new one. Ownpace copies them, then keeps them in step until you switch.',
       old: 'Your old account',
-      new: 'Your new home',
+      new: 'Your new account',
       copies: 'copies',
       keeps: ['then keeps in step,', 'until you switch'],
     },
@@ -105,8 +105,8 @@ export const COPY = {
     // is code, never from its title (the owner, 2026-10-18).
     facts: [
       [
-        'Nothing is deleted at the source.',
-        (p) => `Your old account stays whole: it is your way back. <a href="${p.readsOnly}">The test that checks this</a> (code, on GitHub).`,
+        'Nothing is deleted in your old account.',
+        (p) => `It stays as it is. That is your way back. <a href="${p.readsOnly}">The test that checks this</a> (code, on GitHub).`,
       ],
       ['Kept in step until you switch.', 'New mail and changed files keep arriving.'],
       ['A list of what arrived, item by item.', 'And what could not come, with the reason.'],
@@ -123,8 +123,8 @@ export const COPY = {
       anchor: 'step',
       steps: [
         ['See what it costs, before you connect anything', 'Every price is published, counted in people. No account needed.'],
-        ['Connect your old account and your new home', 'Your new home is an account at a European provider you choose. Ownpace changes nothing in the old one.'],
-        ['We copy, and then we keep copying', 'Every change arrives in your new home, until you switch.'],
+        ['Connect your old and your new account', 'You open your new account with a European provider you choose. Ownpace changes nothing in the old one.'],
+        ['We copy, and then we keep copying', 'Every change arrives in your new account, until you switch.'],
         ['Check everything at your own pace', 'Both accounts keep working. What could not come is clearly reported, with the reason.'],
         ['Switch when you are ready', 'No deadline. Your old account stays as it is.'],
       ],
@@ -165,10 +165,10 @@ export const COPY = {
     // names them (its 'domain.*' strings), and a guard holds them equal.
     whereTitle: 'Where to',
     whereLede:
-      'Your new home is an account you open with a European provider, paid to them. Ownpace moves your data into it and keeps it in step.',
-    // A destination that is somebody else's own account (workplan 0174, alpha.21).
+      'You open your new account with a European provider, and you pay that provider for it. Ownpace copies your data into it and keeps it in step.',
+    // A new account that is somebody else's own (workplan 0174, alpha.21).
     whereByLink:
-      'Is the new home somebody else’s own account, such as a family member’s Soverin or Nextcloud? They connect it themselves with your link: they type its password on their own page, and it never passes through you.',
+      'Is the new account somebody else’s own, such as a family member’s Soverin or Nextcloud? They connect it themselves with your link: they type its password on their own page, and it never passes through you.',
     destinations: {
       soverin: { name: 'Soverin', sub: '' },
       nextcloud: { name: 'Nextcloud', sub: '' },
@@ -194,8 +194,8 @@ export const COPY = {
       },
       title: { mail: 'Leaving another mail provider' },
       titleOf: (name) => `Leaving ${name}`,
-      lede: { mail: 'What Ownpace moves from a mail provider that has no page of its own here, and what you do yourself.' },
-      ledeOf: (name) => `What Ownpace moves from ${name}, the limits that come with it, and what you do yourself.`,
+      lede: { mail: 'What Ownpace copies from a mail provider that has no page of its own here, and what you do yourself.' },
+      ledeOf: (name) => `What Ownpace copies from ${name}, the limits that come with it, and what you do yourself.`,
       photos: 'Photos',
       whatMoves: 'What moves',
       verdict: { moves: 'Moves', limit: 'Moves, with a limit', no: 'Does not move' },
@@ -241,13 +241,13 @@ export const COPY = {
         googleNative:
           'Google Docs, Sheets, Slides and Drawings have no file to copy. They arrive in the format you choose: OpenDocument, Microsoft Office or PDF. Forms, Sites and My Maps have no export at all.',
         takeout:
-          'Google lets no app read a whole photo library. Photos come only through a Google Takeout export, which you ask Google for and put in your new home’s files.',
+          'Google lets no app read a whole photo library. Photos come only through a Google Takeout export, which you ask Google for and put in the files of your new account.',
         otherMailboxes:
           '<em>Connect with Microsoft</em> reads the mailbox of the person who signs in. To move other people’s mailboxes as an administrator, your organisation registers an app of its own. A shared mailbox needs one too, and no real shared mailbox has been copied that way yet.',
         reminders:
-          'Most reminders cannot be read: since iOS 13 and macOS Catalina, Apple keeps an upgraded list where only its own apps can read it. A list that was never upgraded arrives as tasks, so your new home must keep task lists, as Soverin and Nextcloud do. A CalDAV server that keeps only calendars refuses them, task by task.',
+          'Most reminders cannot be read: since iOS 13 and macOS Catalina, Apple keeps an upgraded list where only its own apps can read it. A list that was never upgraded arrives as tasks, so your new provider must keep task lists, as Soverin and Nextcloud do. A CalDAV server that keeps only calendars refuses them, task by task.',
         icloudDrive:
-          'Apple offers no way into iCloud Drive for anyone outside Apple, so its files cannot be read from the account. They come through Apple’s own export, which you ask Apple for and put in your new home’s files. Turn Advanced Data Protection off first, or Apple leaves them out.',
+          'Apple offers no way into iCloud Drive for anyone outside Apple, so its files cannot be read from the account. They come through Apple’s own export, which you ask Apple for and put in the files of your new account. Turn Advanced Data Protection off first, or Apple leaves them out.',
         appleExport:
           'Ownpace cannot reach iCloud Photos from the account either. They come through Apple’s own export too, in the same request.',
         paper:
@@ -275,9 +275,9 @@ export const COPY = {
         googleAll:
           'Sign in with Google once and allow Ownpace to read what you tick: mail, calendars, contacts, Drive and tasks. For mail, calendars and contacts, Google describes a broader permission than Ownpace uses; Ownpace only reads. On a personal account an app password can stand in for mail, though Google advises against it.',
         archive:
-          'For photos, ask Google for a Takeout export of Google Photos, and put it in a folder called Takeout at the top of your new home’s files.',
+          'For photos, ask Google for a Takeout export of Google Photos, and put it in a folder called Takeout at the top of the files of your new account.',
         appleArchive:
-          'For iCloud Drive and photos, ask Apple for a copy of your data at privacy.apple.com, and put its parts, unopened, in the folder Ownpace names in your new home’s files.',
+          'For iCloud Drive and photos, ask Apple for a copy of your data at privacy.apple.com, and put its parts, unopened, in the folder Ownpace names in the files of your new account.',
         microsoft:
           'Sign in with Microsoft and allow Ownpace to read what you tick: mail, calendars, contacts, OneDrive and To Do.',
         graph: 'Are you an administrator moving other people’s mailboxes? Then, instead of the button, your organisation registers an app of its own in Microsoft Entra, once.',
@@ -307,8 +307,9 @@ export const COPY = {
       lede: 'What Ownpace does not bring along, and what has not been proven with a real account yet. So you know before you start.',
       tagIsOn: (tag) => `In the app, the tag ${tag} is on:`,
       viaExport: (types) => `Through an export, ${types} too.`,
-      newHomeTitle: 'At your new home',
-      newHomeLede: 'The tag is about the account you leave. At two of the providers you can go to, not everything has been tried with a real account yet either:',
+      onlyViaExport: (types) => `Only ${types}, through an export.`,
+      newHomeTitle: 'At your new provider',
+      newHomeLede: 'The tag is about the account you leave. Not every provider you can go to has been tried with a real account yet either:',
       cannotTitle: 'What cannot come along (yet)',
       elsewhere: 'Explained on the page about the provider:',
       elsewhereMore: 'Each of those pages also says what else stays behind.',
@@ -324,8 +325,8 @@ export const COPY = {
     diff: [
       ['It keeps copying until you switch',
        'Most migration tools copy once and hand you the result. Ownpace goes on copying. Every change in your old account arrives in the new one, for as long as you want.'],
-      ['Nothing is deleted at the source',
-       (p) => `Ever. Your old account is your fallback, and Ownpace leaves it as it is: <a href="${p.readsOnly}">the software has no code that changes or deletes anything at a source</a>. Some permissions allow more than Ownpace uses; How it works says which.`],
+      ['Nothing is deleted in your old account',
+       (p) => `Ever. It is your way back, and Ownpace leaves it as it is. <a href="${p.readsOnly}">The software has no code that changes or deletes anything there</a>. Some permissions allow more than Ownpace uses. How it works says which.`],
       ['European, all the way down',
        // Where it runs is the stack's OWNPACE_COUNTRY, in this language (`site/country.mjs`,
        // workplan 0176 D16 (a)); a stack that sets none names none.
@@ -492,17 +493,17 @@ export const COPY = {
     heroFree: (name, data, paths, people) =>
       `${name}: voor ${people === 1 ? 'één persoon' : `${people} personen`}, ${paths} migraties tegelijk en tot ${data}, met één ronde per dag. Alle prijzen staan op de prijzenpagina. U hebt geen offerte of verkoopgesprek nodig.`,
     hero: {
-      title: 'Uw gegevens gaan van uw oude account naar uw nieuwe thuis',
-      desc: 'E-mail, agenda, contacten, taken, bestanden en foto’s gaan van het oude account via Ownpace naar het nieuwe thuis. Ownpace kopieert ze, en houdt ze daarna bij tot u overstapt.',
+      title: 'Uw gegevens gaan van uw oude naar uw nieuwe account',
+      desc: 'E-mail, agenda, contacten, taken, bestanden en foto’s gaan van het oude account via Ownpace naar het nieuwe. Ownpace kopieert ze, en houdt ze daarna bij tot u overstapt.',
       old: 'Uw oude account',
-      new: 'Uw nieuwe thuis',
+      new: 'Uw nieuwe account',
       copies: 'kopieert',
       keeps: ['houdt daarna bij,', 'tot u overstapt'],
     },
     facts: [
       [
-        'Bij de bron wordt niets verwijderd.',
-        (p) => `Uw oude account blijft heel: het is uw weg terug. <a href="${p.readsOnly}">De test die dit controleert</a> (code, op GitHub).`,
+        'In uw oude account wordt niets verwijderd.',
+        (p) => `Het blijft zoals het is. Dat is uw weg terug. <a href="${p.readsOnly}">De test die dit controleert</a> (code, op GitHub).`,
       ],
       ['Bijgehouden tot u overstapt.', 'Nieuwe e-mail en gewijzigde bestanden blijven binnenkomen.'],
       ['Een lijst van wat er aankwam, item voor item.', 'En van wat niet mee kon, met de reden.'],
@@ -511,9 +512,9 @@ export const COPY = {
       lede: 'Vijf stappen, en u bepaalt zelf wanneer elke stap gebeurt.',
       anchor: 'stap',
       steps: [
-        ['Zie wat het kost, voordat u iets koppelt', 'Alle prijzen staan op de prijzenpagina, geteld in personen. Geen account nodig.'],
-        ['Koppel uw oude account en uw nieuwe thuis', 'Uw nieuwe thuis is een account bij een Europese aanbieder naar keuze. In het oude account wijzigt Ownpace niets.'],
-        ['Wij kopiëren, en blijven kopiëren', 'Elke wijziging komt aan in uw nieuwe thuis, tot u overstapt.'],
+        ['Zie wat het kost, voordat u een account verbindt', 'Alle prijzen staan op de prijzenpagina, geteld in personen. Geen account nodig.'],
+        ['Verbind uw oude en uw nieuwe account', 'Uw nieuwe account opent u bij een Europese aanbieder naar keuze. In het oude account wijzigt Ownpace niets.'],
+        ['Wij kopiëren, en blijven kopiëren', 'Elke wijziging komt aan in uw nieuwe account, tot u overstapt.'],
         ['Controleer alles in uw eigen tempo', 'Beide accounts blijven werken. Wat niet mee kon, krijgt u duidelijk gerapporteerd, met de reden.'],
         ['Stap over wanneer u er klaar voor bent', 'Geen deadline. Uw oude account blijft zoals het is.'],
       ],
@@ -542,10 +543,10 @@ export const COPY = {
     },
     whereTitle: 'Waar naartoe',
     whereLede:
-      'Uw nieuwe thuis is een account dat u opent bij een Europese aanbieder, en dat u aan hen betaalt. Ownpace migreert uw gegevens daarheen en houdt ze bij.',
-    // Een bestemming die het eigen account van iemand anders is (workplan 0174, alpha.21).
+      'Uw nieuwe account opent u bij een Europese aanbieder, en daarvoor betaalt u die aanbieder. Ownpace kopieert uw gegevens daarheen en houdt ze bij.',
+    // Een nieuw account dat van iemand anders is (workplan 0174, alpha.21).
     whereByLink:
-      'Is het nieuwe thuis het eigen account van iemand anders, zoals de Soverin of Nextcloud van een familielid? Dan verbindt die persoon het zelf met uw link: die typt het wachtwoord op de eigen pagina, en het komt nooit bij u terecht.',
+      'Is het nieuwe account van iemand anders, zoals de Soverin of Nextcloud van een familielid? Dan verbindt die persoon het zelf met uw link: die typt het wachtwoord op de eigen pagina, en het komt nooit bij u terecht.',
     destinations: {
       soverin: { name: 'Soverin', sub: '' },
       nextcloud: { name: 'Nextcloud', sub: '' },
@@ -567,8 +568,8 @@ export const COPY = {
       },
       title: { mail: 'Weg bij een andere mailaanbieder' },
       titleOf: (name) => `Weg bij ${name}`,
-      lede: { mail: 'Wat Ownpace migreert uit een mailaanbieder die hier geen eigen pagina heeft, en wat u zelf doet.' },
-      ledeOf: (name) => `Wat Ownpace uit ${name} migreert, de beperkingen die daarbij horen, en wat u zelf doet.`,
+      lede: { mail: 'Wat Ownpace kopieert van een mailaanbieder die hier geen eigen pagina heeft, en wat u zelf doet.' },
+      ledeOf: (name) => `Wat Ownpace uit ${name} kopieert, de beperkingen die daarbij horen, en wat u zelf doet.`,
       photos: 'Foto’s',
       whatMoves: 'Wat er meegaat',
       verdict: { moves: 'Gaat mee', limit: 'Gaat mee, met een beperking', no: 'Gaat niet mee' },
@@ -606,17 +607,17 @@ export const COPY = {
       guideLink: 'In de handleiding',
       limits: {
         gmailDaily: (gb) =>
-          `Google laat een Gmail-mailbox lezen tot ${gb} GB per dag, dus een grote mailbox kost dagen. Ownpace blijft migreren tot alles binnen is, en uw oude account werkt intussen gewoon.`,
+          `Google laat een Gmail-mailbox lezen tot ${gb} GB per dag, dus een grote mailbox kost dagen. Ownpace blijft kopiëren tot alles binnen is, en uw oude account werkt intussen gewoon.`,
         googleNative:
           'Google Documenten, Spreadsheets, Presentaties en Tekeningen hebben geen bestand om te kopiëren. Ze komen aan in het formaat dat u kiest: OpenDocument, Microsoft Office of pdf. Formulieren, Sites en Mijn kaarten zijn helemaal niet te exporteren.',
         takeout:
-          'Google laat geen enkele app een hele fotobibliotheek lezen. Foto’s komen alleen via een Google Takeout-export, die u bij Google aanvraagt en in de bestanden van uw nieuwe thuis zet.',
+          'Google laat geen enkele app een hele fotobibliotheek lezen. Foto’s komen alleen via een Google Takeout-export, die u bij Google aanvraagt en in de bestanden van uw nieuwe account zet.',
         otherMailboxes:
           '<em>Verbinden met Microsoft</em> leest het postvak van wie zich aanmeldt. Om als beheerder de postvakken van anderen te migreren, registreert uw organisatie een eigen oauth-app. Een gedeelde mailbox heeft die ook nodig, en op die manier is nog geen echte gedeelde mailbox gekopieerd.',
         reminders:
-          'De meeste herinneringen zijn niet te lezen: sinds iOS 13 en macOS Catalina bewaart Apple een bijgewerkte lijst waar alleen de eigen apps van Apple bij kunnen. Een lijst die nooit is bijgewerkt, komt aan als taken, dus uw nieuwe thuis moet takenlijsten bewaren, zoals Soverin en Nextcloud doen. Een CalDAV-server die alleen agenda’s bewaart, weigert ze, taak voor taak.',
+          'De meeste herinneringen zijn niet te lezen: sinds iOS 13 en macOS Catalina bewaart Apple een bijgewerkte lijst waar alleen de eigen apps van Apple bij kunnen. Een lijst die nooit is bijgewerkt, komt aan als taken, dus uw nieuwe aanbieder moet takenlijsten bewaren, zoals Soverin en Nextcloud doen. Een CalDAV-server die alleen agenda’s bewaart, weigert ze, taak voor taak.',
         icloudDrive:
-          'Apple biedt niemand buiten Apple toegang tot iCloud Drive, dus de bestanden zijn niet vanuit het account te lezen. Ze komen via Apples eigen export, die u bij Apple aanvraagt en in de bestanden van uw nieuwe thuis zet. Zet eerst geavanceerde gegevensbescherming uit, anders laat Apple ze weg.',
+          'Apple biedt niemand buiten Apple toegang tot iCloud Drive, dus de bestanden zijn niet vanuit het account te lezen. Ze komen via Apples eigen export, die u bij Apple aanvraagt en in de bestanden van uw nieuwe account zet. Zet eerst geavanceerde gegevensbescherming uit, anders laat Apple ze weg.',
         appleExport:
           'Ook iCloud-foto’s kan Ownpace niet vanuit het account bereiken. Ze komen ook via Apples eigen export, in dezelfde aanvraag.',
         paper:
@@ -642,9 +643,9 @@ export const COPY = {
         googleAll:
           'Meld u één keer aan bij Google en geef Ownpace toegang om te lezen wat u aanvinkt: e-mail, agenda’s, contacten, Drive en taken. Voor e-mail, agenda’s en contacten beschrijft Google een ruimere toestemming dan Ownpace gebruikt; Ownpace leest alleen. Bij een persoonlijk account kan voor e-mail een app-wachtwoord dat vervangen, al raadt Google het af.',
         archive:
-          'Vraag voor foto’s bij Google een Takeout-export van Google Foto’s aan, en zet die in een map Takeout bovenaan in de bestanden van uw nieuwe thuis.',
+          'Vraag voor foto’s bij Google een Takeout-export van Google Foto’s aan, en zet die in een map Takeout bovenaan in de bestanden van uw nieuwe account.',
         appleArchive:
-          'Vraag voor iCloud Drive en foto’s bij Apple een kopie van uw gegevens aan op privacy.apple.com, en zet de delen ongeopend in de map die Ownpace noemt in de bestanden van uw nieuwe thuis.',
+          'Vraag voor iCloud Drive en foto’s bij Apple een kopie van uw gegevens aan op privacy.apple.com, en zet de delen ongeopend in de map die Ownpace noemt in de bestanden van uw nieuwe account.',
         microsoft:
           'Meld u aan bij Microsoft en geef Ownpace toegang om te lezen wat u aanvinkt: e-mail, agenda’s, contacten, OneDrive en To Do.',
         graph: 'Bent u beheerder en migreert u de postvakken van anderen? Registreer dan in plaats van de knop één keer de eigen oauth-app van uw organisatie in Microsoft Entra.',
@@ -669,8 +670,9 @@ export const COPY = {
       lede: 'Wat Ownpace niet meeneemt, en wat nog niet is bewezen met een echt account. Zo weet u het voordat u begint.',
       tagIsOn: (tag) => `In de app staat het label ${tag} bij:`,
       viaExport: (types) => `Via een export ook ${types}.`,
-      newHomeTitle: 'Bij uw nieuwe thuis',
-      newHomeLede: 'Het label gaat over het account dat u verlaat. Ook bij twee aanbieders waar u heen kunt, is nog niet alles met een echt account geprobeerd:',
+      onlyViaExport: (types) => `Alleen ${types}, via een export.`,
+      newHomeTitle: 'Bij uw nieuwe aanbieder',
+      newHomeLede: 'Het label gaat over het account dat u verlaat. Ook niet elke aanbieder waar u heen kunt, is al met een echt account geprobeerd:',
       cannotTitle: 'Wat (nog) niet mee kan',
       elsewhere: 'Uitgelegd op de pagina over de aanbieder:',
       elsewhereMore: 'Elk van die pagina’s noemt ook wat er verder achterblijft.',
@@ -685,8 +687,8 @@ export const COPY = {
     diff: [
       ['Het blijft kopiëren tot u overstapt',
        'De meeste migratietools kopiëren één keer en geven u het resultaat. Ownpace gaat door met kopiëren. Elke wijziging in uw oude account komt ook in het nieuwe aan, zolang u wilt.'],
-      ['Bij de bron wordt niets verwijderd',
-       (p) => `Nooit. Uw oude account is uw vangnet, en Ownpace laat het zoals het is: <a href="${p.readsOnly}">de software heeft geen code die bij een bron iets wijzigt of verwijdert</a>. Sommige toestemmingen staan meer toe dan Ownpace gebruikt; Hoe het werkt zegt welke.`],
+      ['In uw oude account wordt niets verwijderd',
+       (p) => `Nooit. Het is uw vangnet, en Ownpace laat het zoals het is. <a href="${p.readsOnly}">De software heeft geen code die daar iets wijzigt of verwijdert</a>. Sommige toestemmingen staan meer toe dan Ownpace gebruikt. Hoe het werkt zegt welke.`],
       ['Europees, tot op de bodem',
        (p, where) => `Weggaan bij een Amerikaanse cloud via een Amerikaanse dienst schiet zijn doel voorbij. ${where ? `Ownpace draait in ${where.name}${where.eu ? ', in de EU' : ''}, en de software is` : 'De software is'} <a href="${p.repository}">open source</a>, dus u kunt het nakijken in plaats van ons te geloven.`],
       ['Of draai het zelf',

@@ -23,13 +23,14 @@
  *     *Sent* stays. For the third the press is refused.
  *  3. Thrown away from *Sent* too, that copy is offered as well, and goes.
  *  4. A mail that was a draft when it was copied arrives as it was sent (0092 T16).
- *  5. Three letters that share one Message-ID in one folder all arrive, once (0092 T17).
+ *  5. One that somebody wrote to a moment ago waits, when nobody asked for the pass (0092 T19).
+ *  6. Three letters that share one Message-ID in one folder all arrive, once (0092 T17).
  *
  * UUID family: `01640000-e29b-41d4-a716-4466554400XX`, built from a prefix.
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { asMappingId, asTenantId, naturalKeyHash, placeKeyHash } from '@openmig/shared';
+import { asMappingId, asTenantId, naturalKeyHash, placeKeyHash, type ReconcileDeps } from '@openmig/shared';
 import { createPgDb } from '../../ledger/src/db.ts';
 import { PgLedger } from '../../ledger/src/ledger.ts';
 import { PgCursorStore } from '../../ledger/src/cursor-store.ts';
@@ -38,6 +39,7 @@ import { ImapFlowDavMailTarget } from '../../connectors/src/imapflow-dav-target.
 import { JmapTargetWriter } from '../../connectors/src/jmap-target.ts';
 import {
   purgeAllMailboxes,
+  rfc822For,
   seedMailbox,
   withImapTestClient,
   type ImapTestClientConfig,
@@ -167,8 +169,8 @@ if (!IMAP_HOST || !JMAP_URL) {
       rejectUnauthorized: false,
     });
     const said = { tenantId: TENANT, mappingId: MAPPING, ledger, stillTheAuthority: async () => true };
-    const pass = () =>
-      withTarget((target) => runShadowPass({ ...said, sourceIsAuthorityOnExistence: true, source, target, cursors }));
+    const pass = (more: Partial<ReconcileDeps> = {}) =>
+      withTarget((target) => runShadowPass({ ...said, sourceIsAuthorityOnExistence: true, source, target, cursors, ...more }));
     const press = (copy: string) => withTarget((target) => applyDeletion({ ...said, domain: 'email', target }, copy));
     const inSent = () => placeKeyHash(key(TO_MYSELF), sent);
     /** The mails *Deleted on the old system* still asks about: one that was answered stays listed, as history. */
@@ -255,6 +257,31 @@ if (!IMAP_HOST || !JMAP_URL) {
       expect(await held(NEW, sentThere)).toEqual(['all of it']);
       expect(await ledger.openMoves(TENANT, MAPPING, 'email')).toEqual([]);
       expect(await pass()).toMatchObject({ created: 0, moved: 0 });
+    }, 120_000);
+
+    it('a draft of a moment ago waits when nobody asked for the pass, and goes along when somebody did', async () => {
+      const [drafts, draftsThere] = [await folderOf(OLD, '\\Drafts'), await folderOf(NEW, '\\Drafts')];
+      const [now, rested] = [
+        { ...mail('of-now'), subject: 'of now' },
+        { ...mail('of-three-days-ago'), subject: 'of three days ago' },
+      ];
+      await withImapTestClient(OLD, async (client) => {
+        await seedMailbox(client, [now], drafts);
+        // The date a server keeps for a message is the one it was saved on, which a client may give.
+        await client.append(drafts, Buffer.from(rfc822For(rested)), ['\\Draft'], new Date(Date.now() - 3 * 24 * 60 * 60 * 1000));
+      });
+      const byItself = { draftsRest: true };
+      expect(await pass(byItself)).toMatchObject({ created: 1, draftsWaiting: 1 });
+      expect(await held(NEW, draftsThere)).toContain('of three days ago');
+      expect(await held(NEW, draftsThere)).not.toContain('of now');
+      // The next one sees it again, though nothing happened in the folder since.
+      expect(await pass(byItself)).toMatchObject({ created: 0, draftsWaiting: 1 });
+
+      const asked = await pass();
+      expect(asked).toMatchObject({ created: 1 });
+      expect(asked.draftsWaiting).toBeUndefined();
+      expect(await held(NEW, draftsThere)).toContain('of now');
+      expect(await pass(byItself)).toMatchObject({ created: 0 });
     }, 120_000);
 
     it('letters that share one Message-ID in one folder all arrive, each once', async () => {

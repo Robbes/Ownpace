@@ -60,7 +60,7 @@ export function whichOneMoved(
 }
 
 /** The data types whose items get a copy in each place. Of any other nobody is asked. */
-const IN_SEVERAL: ReadonlySet<string> = new Set(['email', 'calendar']);
+const IN_SEVERAL: ReadonlySet<string> = new Set(['email', 'calendar', 'task']);
 
 /** How many items are asked about at once: a bin can hold more than a statement can name. */
 const ASKED_AT_ONCE = 1_000;

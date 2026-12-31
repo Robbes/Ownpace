@@ -37,7 +37,8 @@ app's own verdicts say something else. What differs from the plan:
   cannot say different things, on a stack that asks Google once or per product. The export archive
   is in it as those pages say it, *through an export*.
 - **Two new homes not tried yet are named under that list**: Infomaniak, and Cirrux for mail and
-  tasks. The app's tag is on sources only (0131, open question 5).
+  tasks. The app's tag is on sources only (0131, open question 5). *(Since 2026-12-31 it is
+  Infomaniak alone: the owner tested Cirrux in full, 0160.)*
 - **Two lines of the plan are left out, because they are no longer true.** A file over 8 MB reaches
   a JMAP target (0143 T3b, #1355), and a large Microsoft 365 mailbox no longer holds up its
   calendars, contacts and files (0143 T5, #1262).
