@@ -31,6 +31,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A file you move in OneDrive is told as moved** (0058 T16). It stands at its new place, and is listed under *Moved in
   the old account*, where you can remove the old copy. Until now nothing was said about it. And when a folder takes the
   name of one that you deleted, all its files arrive.
+- **A test that failed once now says why, should it do so again** (0132). After Ctrl-C the daily duties of the
+  server's own checks stop within a moment. On 31 December one test saw them still running after fifteen seconds,
+  and could not say what they waited for. It lists what still runs now.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 
