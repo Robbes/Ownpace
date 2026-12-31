@@ -224,6 +224,9 @@ function cursorsUnderTheTable(
       );
     },
     clear: (tenantId, mappingId) => cursors.clear(tenantId, mappingId),
+    ...(cursors.forget
+      ? { forget: (tenantId, mappingId, folderPath) => cursors.forget!(tenantId, mappingId, folderPath) }
+      : {}),
   };
 }
 
@@ -279,6 +282,7 @@ export interface CalendarSyncResult extends DomainSyncResult {
 export async function runCalendarSync(deps: CalendarSyncDeps): Promise<CalendarSyncResult> {
   const { tenantId, mappingId, source, target, ledger, cursors, concurrency } = deps;
   let leftToTheirOwner = 0;
+  const leftAlone = new Set<string>();
 
   // BEFORE the loop, deliberately — the whole point of the record is that
   // the measurement provably preceded the first write (workplan 0105 T0).
@@ -294,12 +298,21 @@ export async function runCalendarSync(deps: CalendarSyncDeps): Promise<CalendarS
     // Each cursor read under the table it was stored under (`cursorsUnderTheTable`).
     cursors: cursorsUnderTheTable(cursors, deps.addressChanges, 'icalendar'),
     concurrency,
+    // One UID in two calendars is an appointment in each of them (0092 T14, 2026-12-31): set in
+    // the team's calendar by somebody who invited themselves, it is in their own too. So each
+    // gets its copy, and follows what its own calendar says. A calendar's listing names what left
+    // it since the cursor, or it is a whole one and says so (`startedOver`): the port asks for it.
+    furtherPlaces: { apart: () => true, namesWhatLeft: () => true, leftAlone: (calendar) => leftAlone.has(calendar) },
     // A calendar left to its owner's migration is one this pass never opens.
     // So it concludes nothing about it either: what was copied from one that
     // is no longer chosen is neither missing nor deleted.
     listFolders: async () => {
       const calendars = await source.listFolders();
-      const copied = calendars.filter((calendar) => !leftToItsOwner(calendar, deps.calendars));
+      const copied = calendars.filter((calendar) => {
+        if (!leftToItsOwner(calendar, deps.calendars)) return true;
+        leftAlone.add(calendar.path);
+        return false;
+      });
       leftToTheirOwner = calendars.length - copied.length;
       return copied;
     },

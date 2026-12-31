@@ -1,6 +1,6 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 /**
- * AN ITEM THAT LIES IN TWO FOLDERS (0092 T13, 2026-12-31).
+ * AN ITEM THAT LIES IN TWO FOLDERS (0092 T13 and T14, 2026-12-31).
  *
  * A mail server keeps a message once for every folder it lies in. One somebody sent to
  * themselves lies in *Inbox* and in *Sent*, with one Message-ID, and the ledger has one row
@@ -9,6 +9,8 @@
  * what had been copied, and the new account's *Sent* lacked every mail to oneself.
  *
  * Now a further folder gets a copy of its own, with a row of its own (`LedgerRecord.placeOf`).
+ * And so does a further calendar: somebody who sets an appointment in the team's calendar and
+ * invites themselves has it in their own as well, with one UID.
  *
  * WHAT A SIGHTING IN ANOTHER FOLDER MEANS is told by the folders the ledger knows. Each of
  * them still holds the item: then this is one more place. One of them does not: then that one
@@ -49,20 +51,20 @@ export function whichOneMoved(
   return open ? { row: open, sure: false } : { sure: true };
 }
 
+/** The data types whose items get a copy in each place. Of any other nobody is asked. */
+const IN_SEVERAL: ReadonlySet<string> = new Set(['email', 'calendar']);
+
 /** How many items are asked about at once: a bin can hold more than a statement can name. */
 const ASKED_AT_ONCE = 1_000;
 
-/**
- * The copies of these items in their further folders that are on the target, by the item's key.
- * Mail alone has any, so of another data type nobody is asked.
- */
+/** The copies of these items in their further folders that are on the target, by the item's key. */
 export async function furtherCopies(
   ledger: Pick<Ledger, 'placesOf'>,
   of: Pick<LedgerRecord, 'tenantId' | 'mappingId' | 'itemType'>,
   itemKeys: ReadonlyArray<string>,
 ): Promise<ReadonlyMap<string, ReadonlyArray<LedgerRecord>>> {
   const byItem = new Map<string, LedgerRecord[]>();
-  if (of.itemType !== 'email' || !ledger.placesOf) return byItem;
+  if (!IN_SEVERAL.has(of.itemType) || !ledger.placesOf) return byItem;
   for (let from = 0; from < itemKeys.length; from += ASKED_AT_ONCE) {
     const asked = itemKeys.slice(from, from + ASKED_AT_ONCE);
     for (const row of await ledger.placesOf(of.tenantId, of.mappingId, of.itemType, asked)) {
@@ -82,7 +84,7 @@ export async function copyIsAnothersToo(
   ledger: Pick<Ledger, 'placesOf' | 'find'>,
   row: LedgerRecord,
 ): Promise<boolean> {
-  if (row.itemType !== 'email') return false;
+  if (!IN_SEVERAL.has(row.itemType)) return false;
   const itemKey = row.placeOf ?? row.naturalKeyHash;
   const others = [...((await furtherCopies(ledger, row, [itemKey])).get(itemKey) ?? [])];
   if (row.placeOf !== undefined) {

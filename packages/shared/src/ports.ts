@@ -379,8 +379,14 @@ export interface CalendarSource {
      * read as "nothing was deleted" — a full listing has no removals to report
      * either, and a source that does not speak sync-collection never populates
      * this at all.
+     *
+     * FROM A CURSOR IT IS EITHER, though (0092 T14): a listing that starts at one names in
+     * here all that left the calendar since, or it is of the whole calendar and says so with
+     * `startedOver`. An event that is in two calendars is told from one that moved by it.
      */
     removed?: ReadonlyArray<string>;
+    /** This listing names everything the calendar holds, although a cursor was given (0092 T14). */
+    startedOver?: true;
     /** Items a selection set aside, a test marker's or a window's. See `SourceConnector.listSince`. */
     unmarked?: ReadonlyArray<RawCalendarEvent>;
   }>;

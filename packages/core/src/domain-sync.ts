@@ -738,10 +738,11 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
    */
   readonly severalPlacesAtOnce?: boolean;
   /**
-   * An item that lies in two collections gets a copy in each (0092 T13, 2026-12-31): mail,
-   * on a server that keeps a message once for every folder it lies in. The first copy has
-   * the row an item always had, and each further one has a row of its own
-   * (`LedgerRecord.placeOf`), so a row still speaks of one copy in one place.
+   * An item that lies in two collections gets a copy in each (0092 T13 and T14, 2026-12-31):
+   * mail, on a server that keeps a message once for every folder it lies in, and an
+   * appointment in two calendars. The first copy has the row an item always had, and each
+   * further one has a row of its own (`LedgerRecord.placeOf`), so a row still speaks of one
+   * copy in one place.
    *
    * Absent for every other data type, whose second collection reads as a move.
    */
@@ -750,6 +751,11 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
     readonly apart: () => boolean;
     /** Whether a listing from a cursor names all that left the collection (Graph's `@removed`). */
     readonly namesWhatLeft: () => boolean;
+    /**
+     * A collection that is there, and that this pass was asked to leave alone: a calendar left to
+     * its owner. Nothing is concluded about it, so not that an item left it either.
+     */
+    readonly leftAlone?: (collection: string) => boolean;
   };
   /**
    * This pass reads a window, not the whole source (workplan 0170 §3.2).
@@ -2484,6 +2490,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
    */
   const isAtHome = (row: LedgerRecord): boolean | undefined => {
     const at = row.collection ?? '';
+    if (furtherPlaces?.leftAlone?.(at)) return true;
     const held = holdsNow(at, row.placeOf ?? row.naturalKeyHash);
     if (held !== undefined || !wasRead(at) || !saidWhatLeft.has(at) || row.sourceRef === undefined) return held;
     const toldBefore = row.movedToCollection ?? row.deletionReportedAt ?? row.deletionTrashedAt;
