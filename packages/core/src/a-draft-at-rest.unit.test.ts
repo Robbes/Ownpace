@@ -139,7 +139,10 @@ class OldMailbox implements SourceConnector {
 /** A new account that says what was written in it, and where. */
 class NewMailbox extends MemoryTarget {
   readonly written: string[] = [];
+  /** Refuses everything while this is set. */
+  shut = false;
   override async upsertEmail(...asked: Parameters<MemoryTarget['upsertEmail']>): ReturnType<MemoryTarget['upsertEmail']> {
+    if (this.shut) throw new Error('not now');
     const answer = await super.upsertEmail(...asked);
     const [, raw] = asked;
     if (answer.created) this.written.push(`${raw.item.folder.path}: ${new TextDecoder().decode(raw.rfc822).split('\r\n\r\n')[1]}`);
@@ -214,6 +217,16 @@ describe.each<[string, Kind]>([
     expect(target.written).toHaveLength(1);
   });
 
+  it('that somebody asked for and the new account refused is tried again by the next pass, rested or not', async () => {
+    const { old, target, byItself, asked } = journey(kind);
+    old.writes('to-jan', 'Dear Jan, I');
+    target.shut = true;
+    await asked();
+    target.shut = false;
+    expect(await byItself()).toMatchObject({ created: 1 });
+    expect(target.written).toEqual(['Concepten: Dear Jan, I']);
+  });
+
   it('that is sent before it rested arrives as it was sent, and nowhere else', async () => {
     const { old, target, byItself, after, deletions } = journey(kind);
     old.writes('to-jan', 'Dear Jan, I');
@@ -278,6 +291,14 @@ describe.each<[string, Kind]>([
     const pass = await byItself({ excludeSpecialUse: ['drafts', 'archive'] });
     expect(pass.draftsWaiting).toBeUndefined();
     expect(target.written).toEqual([]);
+  });
+
+  it('waits only where a folder of drafts is read: All Mail alone would never show it again', async () => {
+    const { old, target, byItself } = journey(kind);
+    old.writes('to-jan', 'Dear Jan, I');
+    const pass = await byItself({ excludeSpecialUse: ['drafts'] });
+    expect(pass.draftsWaiting).toBeUndefined();
+    expect(target.written).toEqual(kind === 'gmail' ? ['Archive: Dear Jan, I'] : []);
   });
 });
 
