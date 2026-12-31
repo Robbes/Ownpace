@@ -46,15 +46,15 @@ personally. The Alpha lasts a few weeks.
   and write to you when that is done.
 - **Keep your old account until you have checked what arrived.** Ownpace only reads from your old
   account. It changes and deletes nothing there.
-- **Start with an empty destination.** That is the easiest: a new, empty mailbox, calendar,
+- **Start with an empty account.** That is the easiest: a new, empty mailbox, calendar,
   address book and folder at your new provider. Why? Is something already at your new provider
   that is also in your old account? Then Ownpace leaves it alone. If it later changes in your old
   account, Ownpace does not carry that change over. If a message is already in another folder at
   your new provider, it may arrive twice.
-- **Is your destination not empty?** Then choose a target folder. Your mail then goes under that
-  folder. You do this in step 5 below, on *Where does it go?*: under *Where the copies land*, open
-  *Put it in a folder of its own*, and fill in *Folder* there. For files, a target folder only
-  works with the destination *WebDAV* or *Nextcloud*. Unsure? Ask us first.
+- **Is your new account not empty?** Then choose a folder of its own for the copies. Your mail then
+  goes under that folder. You do this in step 5 below, on *Where does it go?*: under *Where the
+  copies land*, open *Put it in a folder of its own*, and fill in *Folder* there. Files only go in
+  such a folder when they go to *WebDAV* or *Nextcloud*. Unsure? Ask us first.
 - **Trash and spam stay behind.** Ownpace does not copy the mail in those two folders. Is there a
   message among it that you want to keep? Then first move it to another folder in your old account.
 - **Open links in a browser** such as Firefox, Safari or Chrome, not in a chat or mail app. If a link opens
@@ -138,9 +138,9 @@ and tell them first again.
 
 ## What is experimental {#what-is-experimental}
 
-Some sources and data types carry the label *Experimental* in the app. It means: built, but not
-yet run against a real account of that kind. With such a source, be sure to keep your old account,
-and check what arrives. Unsure? Ask us before you connect.
+Some accounts and data types carry the label *Experimental* in the app. It means: built, but not
+yet run against a real account of that kind. Then be sure to keep your old account, and check what
+arrives. Unsure? Ask us before you connect the account.
 
 Which ones those are, what cannot come along (yet), and what else is good to know, is on the page
 [Known limitations](./known-limitations.html).

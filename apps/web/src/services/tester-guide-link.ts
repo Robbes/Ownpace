@@ -64,7 +64,8 @@ export function testerGuideUrl(locale: Locale, source: LegalSiteEnv = buildEnv()
  * A section of the guide the app links on its own (the owner, 2026-10-18):
  * the id its heading carries in the guide's source, per language
  * (`### When you connect Google {#google-connect}` in `site/pages/en/`,
- * `### Als u Google koppelt {#google-koppelen}` in `site/pages/nl/`).
+ * `### Als u Google verbindt {#google-koppelen}` in `site/pages/nl/`: an id
+ * outlives its heading's words, so a link somebody kept still works).
  * `AlphaGoogleLine.unit.test.tsx` reads both sources and fails when an id is
  * gone, so a renamed section is not a link to the top of the page.
  */

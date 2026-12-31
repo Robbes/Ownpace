@@ -8,12 +8,12 @@
      under "Zo begint u" carry ids too: an invitation can link the Google
      steps, and a family member's link has its own part (0176 T15).
 
-     Two sentences of "Als u Google koppelt" are the link page's too, word for
+     Two sentences of "Als u Google verbindt" are the link page's too, word for
      word (0176 D12 (a)): "Ga daar verder naar Ownpace." and "Zorg dat alles
      wat Ownpace vraagt een vinkje heeft." Change them in both places. The
-     part for a family member says "kopiëren" for what that person sees
-     (0176 D1); the rest of this page speaks to the member and says
-     "migreren". That part names acquaintances once, in its last sentence,
+     page says "kopiëren" for what happens to mail and files, as every
+     screen does (0176 D1, 0189 T8), and "verbinden" for an account. The part
+     for a family member names acquaintances once, in its last sentence,
      with the glossary's phrase "familie en kennissen" (0176 D19): family
      comes first, and "familielid" stays its word.
 
@@ -75,7 +75,7 @@ voorwaarden.
 
 ## Wat de Alpha is {#wat-de-alpha-is}
 
-Ownpace migreert uw e-mail, agenda, contacten en bestanden van uw oude naar uw nieuwe
+Ownpace kopieert uw e-mail, agenda, contacten en bestanden van uw oude naar uw nieuwe
 aanbieder. In de app heet dat een migratie. Wij draaien de dienst voor u.
 
 De Alpha is een proef met die dienst. Een kleine groep doet mee, en iedereen is persoonlijk
@@ -89,31 +89,31 @@ uitgenodigd. De Alpha duurt enkele weken.
   dienst kan haperen.
 - **Geen back-ups.** Alleen vlak voor een update maken wij één kopie, of vlak voordat wij de sleutel
   vervangen waarmee wij uw toegangsgegevens versleutelen. Wij bewaren deze tot de update succesvol is
-  doorgevoerd, en nooit langer dan 7 dagen. Gaan de gegevens van de dienst verloren? Dan koppelt u uw
+  doorgevoerd, en nooit langer dan 7 dagen. Gaan de gegevens van de dienst verloren? Dan verbindt u uw
   accounts opnieuw en zet u uw migraties opnieuw op. Wat al bij uw nieuwe aanbieder staat, blijft
   daar.
 - **Na de Alpha** gaat de dienst door, onder nieuwe voorwaarden.
 
 ## Voordat u begint {#voordat-u-begint}
 
-- **Google-adressen eerst.** Wilt u een Google-account koppelen? Mail dan eerst elk Google-adres
+- **Google-adressen eerst.** Wilt u een Google-account verbinden? Mail dan eerst elk Google-adres
   naar [support@ownpace.eu](mailto:support@ownpace.eu), ook dat van een familielid. Wacht op ons
   antwoord. Wij zetten het adres bij Google op de lijst van testgebruikers. Zonder die stap laat
-  Google de koppeling niet toe. Kwam u binnen met een code, en zei u daar dat uw e-mailadres een
+  Google de verbinding niet toe. Kwam u binnen met een code, en zei u daar dat uw e-mailadres een
   Google-account is waar u weg wilt? Dan hoeft u dat adres niet te mailen. Wij zetten het op de
   lijst, en schrijven u als dat is gebeurd.
 - **Houd uw oude account tot u hebt gecontroleerd wat er is aangekomen.** Ownpace leest alleen
   uit uw oude account. Het wijzigt en verwijdert daar niets.
-- **Begin met een lege bestemming.** Dat is het makkelijkst: een nieuwe, lege mailbox, agenda,
+- **Begin met een leeg account.** Dat is het makkelijkst: een nieuwe, lege mailbox, agenda,
   adresboek en map bij uw nieuwe aanbieder. Waarom? Staat er bij uw nieuwe aanbieder al iets dat
   ook in uw oude account staat? Dan laat Ownpace dat met rust. Verandert het later in uw oude
   account, dan neemt Ownpace dat niet mee. Staat een e-mail bij uw nieuwe aanbieder al in een
   andere map, dan kan hij dubbel binnenkomen.
-- **Is uw bestemming niet leeg?** Kies dan een doelmap. Uw e-mail komt dan onder die map. Dat
-  doet u in stap 5 hieronder, bij *Waar gaat het naartoe?*: open onder *Waar de kopieën komen*
-  de keuze *In een eigen map zetten*, en vul daar *Map* in. Voor bestanden werkt een doelmap
-  alleen bij de bestemming *WebDAV* of *Nextcloud*. Twijfelt u? Vraag het ons eerst.
-- **Prullenbak en spam blijven achter.** Ownpace migreert de e-mail in die twee mappen niet. Zit er
+- **Is uw nieuwe account niet leeg?** Kies dan een eigen map voor de kopieën. Uw e-mail komt dan
+  onder die map. Dat doet u in stap 5 hieronder, bij *Waar gaat het naartoe?*: open onder *Waar de
+  kopieën komen* de keuze *In een eigen map zetten*, en vul daar *Map* in. Bestanden komen alleen in
+  zo'n map als ze naar *WebDAV* of *Nextcloud* gaan. Twijfelt u? Vraag het ons eerst.
+- **Prullenbak en spam blijven achter.** Ownpace kopieert de e-mail in die twee mappen niet. Zit er
   een bericht tussen dat u wilt houden? Verplaats het dan eerst in uw oude account naar een andere
   map.
 - **Open links in een browser** zoals Firefox, Safari of Chrome, niet in een chat- of mailapp. Opent een
@@ -140,16 +140,16 @@ uitgenodigd. De Alpha duurt enkele weken.
 4. Aanvaard de Voorwaarden voor de Alpha, de [privacyverklaring](./privacy.html) en de
    [servicevoorwaarden](./voorwaarden.html), met *Allemaal aanvaarden*.
 5. Kies bij *Migraties* voor *Migratie starten*. De app vraagt stap voor stap wat er mee moet en
-   waarheen, en verbindt uw accounts. Koppelt u een Google-account? Doe dat pas als wij hebben
+   waarheen, en verbindt uw accounts. Verbindt u een Google-account? Doe dat pas als wij hebben
    gemeld dat uw adres op de lijst staat. Meld u aan met het account dat u hebt ingevuld. Meldt een
    ander account zich aan? Dan wordt er niets opgeslagen, en zegt de app welk account het was.
 6. Lees het laatste scherm, *Controleren, dan starten*. Daar staat wat er achterblijft, hoe groot
-   een bestand mag zijn, en hoeveel migraties u tegelijk kunt hebben. Er wordt niets gemigreerd
+   een bestand mag zijn, en hoeveel migraties u tegelijk kunt hebben. Er wordt niets gekopieerd
    voordat u op *Starten* drukt.
-7. Is alles een eerste keer gemigreerd? Kies dan bij de migratie *Verificatie*, en dan *Voer de
+7. Is alles één keer gekopieerd? Kies dan bij de migratie *Verificatie*, en dan *Voer de
    verificatie uit*. Die vergelijkt oud met nieuw, en verandert aan geen van beide iets.
 
-### Als u Google koppelt {#google-koppelen}
+### Als u Google verbindt {#google-koppelen}
 
 Google toont eerst een waarschuwing. Google heeft Ownpace nog niet gecontroleerd. Daarom
 waarschuwt Google, en dat is terecht. Ga daar verder naar Ownpace. Zorg dat alles wat Ownpace
@@ -191,7 +191,7 @@ Zo werkt het voor familie en kennissen die u helpt.
 
 ### Als Google opnieuw vraagt {#google-opnieuw}
 
-Zolang de app van Ownpace bij Google in de testfase staat, stopt een koppeling met Google na
+Zolang de app van Ownpace bij Google in de testfase staat, stopt een verbinding met Google na
 ongeveer zeven dagen. Stopt daardoor een migratie? Dan krijgt u een e-mail. Ga naar *Accounts*.
 Kies bij dat account *Opnieuw verbinden*, en dan *Verbinden met Google*. Meld u aan met datzelfde
 account. De migratie gaat verder waar ze stopte. Er gaat niets verloren.
@@ -202,10 +202,10 @@ er niet om? Maak dan een nieuwe link voor die persoon, en vertel het weer eerst.
 
 ## Wat experimenteel is {#wat-experimenteel-is}
 
-Sommige bronnen en gegevenssoorten hebben in de app het label *Experimenteel*. Dat betekent:
-gebouwd, maar nog niet gebruikt met een echt account van die soort. Houd bij zo'n bron uw oude
-account zeker aan, en controleer wat er aankomt. Twijfelt u? Vraag het ons dan voordat u
-koppelt.
+Sommige accounts en gegevenssoorten hebben in de app het label *Experimenteel*. Dat betekent:
+gebouwd, maar nog niet gebruikt met een echt account van die soort. Houd dan uw oude account
+zeker aan, en controleer wat er aankomt. Twijfelt u? Vraag het ons voordat u het account
+verbindt.
 
 Welke dat zijn, wat (nog) niet mee kan, en wat verder goed is om te weten, staat op de pagina
 [Bekende beperkingen](./bekende-beperkingen.html).

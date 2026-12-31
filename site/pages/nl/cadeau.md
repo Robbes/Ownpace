@@ -50,7 +50,7 @@ gaf om een nieuwe.
 
 Is uw e-mailadres dat van een Google-account waar u weg wilt? Zeg dat dan op de pagina. Wij zetten
 het met de hand op een lijst bij Google, en schrijven u als dat is gebeurd. Tot dan laat Google de
-koppeling niet toe.
+verbinding niet toe.
 
 ## Wat we bewaren {#wat-we-bewaren}
 

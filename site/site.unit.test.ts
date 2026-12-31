@@ -794,7 +794,9 @@ describe('both locales are complete', () => {
    * Dutch home made one promise two ways: the facts said "Bij de bron wordt
    * niets verwijderd", the card further down "Aan de bron wordt nooit iets
    * verwijderd", above a body that opens "Nooit." The owner chose words for
-   * both, and the card's body stays theirs.
+   * both, and the card's body stays theirs. *Bij de bron* went on 2026-12-31:
+   * the place is *het oude account* since they said *"Account everywhere"*
+   * (2026-12-27), and the site was the last to say it another way.
    *
    * The paragraph was written again on 2026-12-27 (workplan 0189 T9, F39). The
    * owner's paragraph of 2026-10-18 joined two thoughts with a long dash and
@@ -807,7 +809,7 @@ describe('both locales are complete', () => {
    * style note asks for another shape: *"Change them, list them"*. It says
    * what a person can do, once, and keeps the stress on *you*.
    */
-  it("writes the hero's first paragraph as one thought at a time, and the source promise in the owner's words, in both languages", async () => {
+  it("writes the hero's first paragraph as one thought at a time, and the promise about the old account one way, in both languages", async () => {
     const pages = await renderedPages();
     const home = (file: string) => pages.find((p) => p.file === file)!.html;
     const en = home('index.html');
@@ -831,14 +833,14 @@ describe('both locales are complete', () => {
     const lede = nl.match(/<p class="lede">([\s\S]*?)<\/p>/)![1]!;
     expect(lede.match(/\bdeadline\b/gi) ?? [], "nl/index.html's first paragraph says \"deadline\"").toEqual([]);
 
-    // Every heading on the Dutch home that promises nothing is deleted at the
-    // source says it the one way, link or not; there are two (facts, card).
+    // Every heading on the Dutch home that promises nothing is deleted in the
+    // old account says it the one way, link or not; there are two (facts, card).
     const promises = [...nl.matchAll(/<h([23])>([\s\S]*?)<\/h\1>/g)]
       .map((m) => m[2]!.replace(/<[^>]+>/g, '').trim())
       .filter((h) => /verwijderd/i.test(h));
     expect(promises.length, 'the Dutch home no longer promises it in its facts and in its card').toBe(2);
-    for (const h of promises) expect(h.replace(/\.$/, '')).toBe('Bij de bron wordt niets verwijderd');
-    expect(nl).toContain('<h3>Bij de bron wordt niets verwijderd</h3><p>Nooit. Uw oude account is uw vangnet,');
+    for (const h of promises) expect(h.replace(/\.$/, '')).toBe('In uw oude account wordt niets verwijderd');
+    expect(nl).toContain('<h3>In uw oude account wordt niets verwijderd</h3><p>Nooit. Het is uw vangnet, en Ownpace laat het zoals het is.');
   });
 });
 
