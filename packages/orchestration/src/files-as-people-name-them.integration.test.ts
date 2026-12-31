@@ -1,0 +1,275 @@
+// Copyright 2026 The Ownpace authors (Apache-2.0)
+
+/**
+ * FILES AS PEOPLE NAME THEM, into a real Nextcloud (0058 T14, 2026-12-31).
+ *
+ * The tests copied `plan.txt`. People have a file without a byte in it, one with a party
+ * popper in its name, two that differ in a capital alone, a name of two hundred signs, and
+ * names with the signs that mean something else in an address. So a tree of those goes from
+ * one Nextcloud account to another: each file with the same bytes, the same name and its
+ * date, the next pass with nothing to do, and the check with each file found.
+ *
+ * And from a source of this test's own, names as Google Drive and Dropbox hand them over
+ * from a Mac: an accent as two signs, the letter and the mark. Nextcloud keeps the name as
+ * one sign. To a person that is the same name, and it has to be to the check.
+ *
+ * UUID family: `00580014-e29b-41d4-a716-44665544XXXX`, built from two prefixes.
+ */
+
+import { randomBytes, randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { asMappingId, asTenantId, type FileFolder, type FileItem, type FileSource, type RawFileItem } from '@openmig/shared';
+import { WebdavFileSource } from '../../connectors/src/webdav-source.ts';
+import { runFileSync } from '../../core/src/dav-sync.ts';
+import { runVerification } from '../../core/src/verification.ts';
+import { createRealVerificationDeps } from '../../core/src/verification-implementations.ts';
+import { WebDAVTargetWriter } from '../../engines/src/webdav-target-writer.ts';
+import { PgCursorStore } from '../../ledger/src/cursor-store.ts';
+import { createPgDb } from '../../ledger/src/db.ts';
+import { PgLedger } from '../../ledger/src/ledger.ts';
+import { createLedgerVerificationReader } from '../../ledger/src/verification-queries.ts';
+import { seedMigration } from '../../testing/src/seeded-migration.ts';
+import { fileEndpointFromCreds } from './dav-endpoint.ts';
+
+const PG_CONNECTION_STRING = process.env.TEST_DATABASE_URL;
+if (!PG_CONNECTION_STRING) {
+  throw new Error(
+    'TEST_DATABASE_URL is not set. Integration tests require Testcontainers to be running. ' +
+      'Run: pnpm test:integration',
+  );
+}
+
+const NEXTCLOUD_WEBDAV_URL = process.env.NEXTCLOUD_WEBDAV_URL;
+const ADMIN = process.env.NEXTCLOUD_USERNAME || 'testadmin';
+const ADMIN_PASSWORD = process.env.NEXTCLOUD_PASSWORD || 'testadmin_password';
+
+if (!NEXTCLOUD_WEBDAV_URL) {
+  console.warn('[files-as-people-name-them] Skipping: needs the integration Nextcloud (NEXTCLOUD_WEBDAV_URL).');
+  describe.skip('files as people name them (real Nextcloud)', () => {
+    it('skipped - Nextcloud not configured', () => {
+      expect(true).toBe(true);
+    });
+  });
+} else {
+  /** One migration for the tree at Nextcloud, one for the Mac's, each of an organisation of its own. */
+  const migration = (prefix: string) => ({ prefix, tenantId: asTenantId(`${prefix}01`), mappingId: asMappingId(`${prefix}02`) });
+  type Migration = ReturnType<typeof migration>;
+  const FROM_NEXTCLOUD = migration('00580014-e29b-41d4-a716-4466554400');
+  const FROM_A_MAC = migration('00580014-e29b-41d4-a716-4466554401');
+  const DAV = NEXTCLOUD_WEBDAV_URL.replace(/\/$/, '');
+
+  const RUN = randomUUID().slice(0, 8);
+  const OLD = `names-old-${RUN}`;
+  const NEW = `names-new-${RUN}`;
+  /** Long and mixed, for the password policy app Nextcloud ships enabled. */
+  const PASSWORD = `${randomBytes(18).toString('base64url')}-Aa1`;
+
+  const everyByte = Buffer.from(Array.from({ length: 256 }, (_, i) => i));
+  /** A tree at Nextcloud, by the names it takes, with what each file holds. */
+  const TREE: Readonly<Record<string, Buffer>> = {
+    'leeg.txt': Buffer.alloc(0),
+    '🎉 Feest!.txt': Buffer.from('party'),
+    'Foto.jpg': Buffer.from('a capital'),
+    'foto.jpg': Buffer.from('none'),
+    'rapport': Buffer.from('a file by the name of a folder, but for its end'),
+    'rapport 2/rapport.txt': Buffer.from('and one in it'),
+    '100% zeker, 50%20 en %zz.txt': Buffer.from('per cent'),
+    'a+b=c & d;e,f.txt': Buffer.from('plus'),
+    'vraag? nee! #3 ~ [oud] (1) {x} $5 @home.txt': Buffer.from('signs'),
+    "Anna's “eigen” ’t map/het 'boek'.txt": Buffer.from('quotes'),
+    'tijd 12:30 <a> "b" | c * d.txt': Buffer.from('what Windows refuses'),
+    '.verborgen': Buffer.from('hidden'),
+    '.map/.ook': Buffer.from('hidden in hidden'),
+    'einde met een punt.': Buffer.from('dot'),
+    'Île d’Oléron/Übergröße.txt': Buffer.from('accents, each as one sign'),
+    '日本語/ファイル.txt': Buffer.from('no letter of ours'),
+    'مرحبا.txt': Buffer.from('from right to left'),
+    [`${'lang'.repeat(50)}.txt`]: Buffer.from('two hundred signs'),
+    '1/2/3/4/5/6/7/8/9/10/diep.txt': Buffer.from('deep'),
+    'alle bytes.bin': everyByte,
+  };
+  /** As a Mac names them: the accent is a sign of its own, after its letter. */
+  const FROM_THE_MAC: Readonly<Record<string, Buffer>> = {
+    'Financie\u0308n 2026.xlsx': Buffer.from('figures'),
+    'Reu\u0308nie/foto\u2019s van Rene\u0301.jpg': Buffer.from('faces'),
+    'Reu\u0308nie/gewoon.txt': Buffer.from('plain, in a folder that is not'),
+    'zonder.txt': Buffer.from('plain'),
+  };
+  const WRITTEN = '2019-05-04T18:30:00.000Z';
+
+  const basic = (user: string): string =>
+    `Basic ${Buffer.from(`${user}:${user === ADMIN ? ADMIN_PASSWORD : PASSWORD}`).toString('base64')}`;
+
+  /** One call to Nextcloud's user API as the test admin; it throws when the server does not take it. */
+  async function asAdmin(method: string, path: string, form?: Record<string, string>): Promise<void> {
+    const answer = await fetch(`${new URL(DAV).origin}/ocs/v2.php/cloud/users${path}?format=json`, {
+      method,
+      headers: {
+        Authorization: basic(ADMIN),
+        'OCS-APIRequest': 'true',
+        Accept: 'application/json',
+        ...(form ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
+      },
+      ...(form ? { body: new URLSearchParams(form).toString() } : {}),
+    });
+    const body = await answer.text();
+    if (answer.status !== 200 || !body.includes('"status":"ok"')) {
+      throw new Error(`Nextcloud's user API answered ${method} ${path || '/'} with ${answer.status}: ${body.slice(0, 300)}`);
+    }
+  }
+
+  /** A WebDAV call of the test's own, in one of the two accounts. */
+  const dav = (user: string, method: string, path: string, more: { body?: Buffer; headers?: Record<string, string> } = {}): Promise<Response> =>
+    fetch(`${DAV}/files/${encodeURIComponent(user)}/${path.split('/').map(encodeURIComponent).join('/')}`, {
+      method,
+      headers: { Authorization: basic(user), ...more.headers },
+      ...(more.body === undefined ? {} : { body: new Uint8Array(more.body) }),
+    });
+
+  /** What the new account gives for each file, by the name it has at the old one: `the same`, or what differs. */
+  async function compared(tree: Readonly<Record<string, Buffer>>, into = ''): Promise<Record<string, string>> {
+    const said: Record<string, string> = {};
+    for (const [path, bytes] of Object.entries(tree)) {
+      const answer = await dav(NEW, 'GET', `${into}${path}`);
+      const held = Buffer.from(await answer.arrayBuffer());
+      const date = new Date(answer.headers.get('last-modified') ?? 0).toISOString();
+      said[path] =
+        answer.status !== 200 ? `answered ${answer.status}` : !held.equals(bytes) ? `${bytes.length} bytes became ${held.length}` : date !== WRITTEN ? `dated ${date}` : 'the same';
+    }
+    return said;
+  }
+  const allTheSame = (tree: Readonly<Record<string, Buffer>>): Record<string, string> => Object.fromEntries(Object.keys(tree).map((path) => [path, 'the same']));
+
+  describe('files as people name them (real Nextcloud)', () => {
+    const db = createPgDb(PG_CONNECTION_STRING);
+    const ledger = new PgLedger(db);
+    const cursors = new PgCursorStore(db);
+
+    /** The new account's end, as a deployment puts it together from what was typed. */
+    const writer = ({ tenantId, mappingId }: Migration, targetFolderPrefix: string) => {
+      const { url } = fileEndpointFromCreds('target', { url: DAV }, { username: NEW, password: PASSWORD }, 'nextcloud');
+      return new WebDAVTargetWriter(
+        { url, username: NEW, password: PASSWORD, targetFolderPrefix },
+        { ledger, tenantId, mappingId },
+      );
+    };
+    const pass = async (one: Migration, source: FileSource, targetFolderPrefix: string) => {
+      const { tenantId, mappingId } = one;
+      const done = await runFileSync({
+        sourceIsAuthorityOnExistence: true,
+        stillTheAuthority: async () => true,
+        tenantId,
+        mappingId,
+        source,
+        target: writer(one, targetFolderPrefix),
+        ledger,
+        cursors,
+        targetFolderPrefix,
+      });
+      const failed = await ledger.listFailures(tenantId, mappingId);
+      expect(failed.map((f) => `${f.displayName ?? f.naturalKeyHash}: ${f.lastError}`)).toEqual([]);
+      return done;
+    };
+    const check = async (one: Migration, targetFolderPrefix: string) =>
+      (
+        await runVerification(
+          createRealVerificationDeps({
+            tenantId: one.tenantId,
+            mappingId: one.mappingId,
+            config: {
+              checksumSamplePercentage: 100,
+              minSampleSize: 50,
+              maxSampleSize: 1000,
+              requiredMatchPercentage: 1,
+              maxDiscrepancyPercentage: 0,
+              verifyMail: false,
+              verifyCalendar: false,
+              verifyContacts: false,
+              verifyFiles: true,
+              verifyTasks: false,
+            },
+            verificationReader: createLedgerVerificationReader({ db }),
+            targetReindexers: { files: writer(one, targetFolderPrefix) },
+          }),
+        )
+      ).files;
+
+    /** An old account that names its files as a Mac does. */
+    const mac: FileSource = {
+      listFolders: async (): Promise<FileFolder[]> => [{ path: '' }, { path: 'Reu\u0308nie' }],
+      listSince: async (folder) => ({
+        items: Object.entries(FROM_THE_MAC)
+          .filter(([path]) => path.split('/').slice(0, -1).join('/') === folder.path)
+          .map(([path, bytes]): RawFileItem => ({
+            item: { path, name: path.split('/').at(-1)!, isDirectory: false, size: bytes.length, etag: `v-${path}`, modifiedAt: WRITTEN, sourceRef: path },
+          })),
+        nextCursor: { value: 'end' } as never,
+      }),
+      fetch: async (item: FileItem): Promise<RawFileItem> => ({ item, content: new Uint8Array(FROM_THE_MAC[item.path]!) }),
+    };
+
+    beforeAll(async () => {
+      for (const { prefix } of [FROM_NEXTCLOUD, FROM_A_MAC]) {
+        await seedMigration(db.$pool, prefix, { source: { kind: 'webdav' }, target: { kind: 'nextcloud' } });
+      }
+      for (const user of [OLD, NEW]) {
+        await asAdmin('POST', '', { userid: user, password: PASSWORD });
+        // Its first request makes the account's files, and Nextcloud's own examples in them.
+        expect((await dav(user, 'PROPFIND', '')).status, user).toBe(207);
+      }
+      const refused: string[] = [];
+      expect((await dav(OLD, 'MKCOL', 'Boom')).status).toBe(201);
+      const made = new Set<string>();
+      for (const [path, bytes] of Object.entries(TREE)) {
+        const folders = path.split('/').slice(0, -1);
+        for (let depth = 1; depth <= folders.length; depth += 1) {
+          const folder = `Boom/${folders.slice(0, depth).join('/')}`;
+          if (made.has(folder)) continue;
+          made.add(folder);
+          const answer = await dav(OLD, 'MKCOL', folder);
+          if (answer.status !== 201) refused.push(`${folder}: ${answer.status} ${(await answer.text()).replace(/\s+/g, ' ').slice(0, 200)}`);
+        }
+        const answer = await dav(OLD, 'PUT', `Boom/${path}`, { body: bytes, headers: { 'X-OC-Mtime': String(Date.parse(WRITTEN) / 1000) } });
+        if (answer.status !== 201) refused.push(`${path}: ${answer.status} ${(await answer.text()).replace(/\s+/g, ' ').slice(0, 200)}`);
+      }
+      expect(refused).toEqual([]);
+    }, 180_000);
+
+    afterAll(async () => {
+      for (const { tenantId } of [FROM_NEXTCLOUD, FROM_A_MAC]) await db.$pool.query('DELETE FROM tenant WHERE id = $1', [tenantId]);
+      await db.close();
+      for (const user of [OLD, NEW]) await asAdmin('DELETE', `/${encodeURIComponent(user)}`);
+    }, 120_000);
+
+    it('go from one account to another as they were, and the next pass finds nothing left to do', async () => {
+      const source = () => new WebdavFileSource({ url: `${DAV}/files/${OLD}/Boom/`, username: OLD, password: PASSWORD } as never);
+      const first = await pass(FROM_NEXTCLOUD, source(), 'Boom');
+      expect(await compared(TREE, 'Boom/')).toEqual(allTheSame(TREE));
+      expect(first).toMatchObject({ created: Object.keys(TREE).length, failed: 0 });
+      expect(await pass(FROM_NEXTCLOUD, source(), 'Boom')).toMatchObject({ created: 0, updated: 0, failed: 0, moves: [], deletions: [] });
+      expect(await check(FROM_NEXTCLOUD, 'Boom')).toMatchObject({
+        status: 'PASS',
+        sourceCount: Object.keys(TREE).length,
+        targetCount: Object.keys(TREE).length,
+        missingOnTarget: 0,
+        extraOnTarget: 0,
+        checksumMismatches: 0,
+      });
+    }, 240_000);
+
+    it('go over by the names a Mac gives them, and are found again by the check', async () => {
+      const first = await pass(FROM_A_MAC, mac, 'Mac');
+      expect(await compared(FROM_THE_MAC, 'Mac/')).toEqual(allTheSame(FROM_THE_MAC));
+      expect(first).toMatchObject({ created: Object.keys(FROM_THE_MAC).length, failed: 0 });
+      expect(await pass(FROM_A_MAC, mac, 'Mac')).toMatchObject({ created: 0, updated: 0, failed: 0, moves: [], deletions: [] });
+      expect(await check(FROM_A_MAC, 'Mac')).toMatchObject({
+        status: 'PASS',
+        sourceCount: Object.keys(FROM_THE_MAC).length,
+        targetCount: Object.keys(FROM_THE_MAC).length,
+        missingOnTarget: 0,
+        extraOnTarget: 0,
+        checksumMismatches: 0,
+      });
+    }, 240_000);
+  });
+}
