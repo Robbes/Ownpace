@@ -48,6 +48,17 @@ style preferences: **a re-run must converge, never duplicate**, and **nothing is
 destructive** except the explicitly gated `apply` path (ADR-0024). A change that
 cannot show it preserves both will be sent back regardless of how clean it is.
 
+### What you contribute stays yours
+
+All of Ownpace is under the Apache License 2.0
+([ADR-0001](./docs/adr/0001-license-apache-2.0.md)). What you contribute comes in under the same
+licence (its section 5), and you keep the copyright in it. There is no agreement to sign
+([ADR-0040](./docs/adr/0040-the-service-is-ownpace.md)). Contribute only what you may give: your own
+work, or work whose licence allows it, with that licence named.
+
+The owner decides what goes in. For more than a fix, open an issue first, so that nobody writes code
+that is then not taken.
+
 ### If CI fails on `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION`
 
 Dependencies must be **three days old** before this repository installs them — a cooldown

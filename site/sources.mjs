@@ -191,7 +191,7 @@ export const LEAVING = [
     id: 'dropbox',
     tile: 'D',
     cards: ['dropbox'],
-    rows: [{ type: 'file', verdict: 'limit', by: 'dropbox', limit: 'paper', experimental: true }],
+    rows: [{ type: 'file', verdict: 'limit', by: 'dropbox', limit: 'paper', experimental: false }],
     staysBehind: {
       family: 'dropbox',
       items: ['Earlier versions and comments', 'Team folders in a business Dropbox'],
