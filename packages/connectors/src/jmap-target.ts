@@ -18,7 +18,7 @@ import type {
   RemovalResult,
 } from "@openmig/shared";
 import { contentHash } from "@openmig/shared";
-import { arrivalTimeOf, inTheLog, log, withoutNames, wouldNotMakeIt } from '@openmig/shared';
+import { arrivalTimeOf, inTheLog, log, normalizeMessageId, withoutNames, wouldNotMakeIt } from '@openmig/shared';
 import type { DestinationCapacity } from '@openmig/shared';
 import { listAll, mostInOneGet } from './jmap-list-all.ts';
 import { jmapPool, jmapQuotaAnnounced, readJmapCapacity } from './jmap-quota.ts';
@@ -754,17 +754,34 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       // unknown argument with `invalidArguments`. This is the same defect that
       // was fixed in `listEntries` and left here — Stalwart tolerates it, a
       // stricter server would reject every existence check in the migration.
-      const response = await this.apiRequest<EmailQueryResponse>('Email/query', {
-        accountId: this.accountId,
-        filter: {
-          header: ["Message-ID", naturalKey],
-        },
-      });
-
-
-      const ids = (response as { ids?: string[] }).ids || [];
-      const found = ids.length > 0 ? ids[0] : undefined;
-      return found;
+      //
+      // THE WHOLE ID, NOT A PART OF IT (2026-12-31). The filter's second element is
+      // *"the text to look for in the header field value"* (§4.4.1), and the first
+      // answer was taken for the letter itself. An id without brackets (`12@host`)
+      // is a part of another (`112@host`), so the letter it belongs to was left out
+      // as already there. What was found is read, and its id compared whole.
+      const wanted = normalizeMessageId(naturalKey);
+      const LIMIT = 100;
+      for (let position = 0; ; position += LIMIT) {
+        const response = await this.apiRequest<EmailQueryResponse>('Email/query', {
+          accountId: this.accountId,
+          filter: {
+            header: ["Message-ID", naturalKey],
+          },
+          limit: LIMIT,
+          position,
+        });
+        const ids = (response as { ids?: string[] }).ids || [];
+        if (ids.length === 0) return undefined;
+        const found = await this.apiRequest<EmailGetResponse>('Email/get', {
+          accountId: this.accountId!,
+          ids,
+          properties: ['id', 'headers'],
+        });
+        const same = (found.list ?? []).find((email) => normalizeMessageId(messageIdOf(email.headers)) === wanted);
+        if (same) return same.id;
+        if (ids.length < LIMIT) return undefined;
+      }
     } catch (err) {
       // A failed lookup is NOT "not found". upsertEmail reads `undefined` as
       // "this message isn't on the target yet" and APPENDs — so swallowing a
@@ -847,19 +864,8 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       const emails = (getResponse as { list?: EmailGetResponse['list'] }).list || [];
 
       for (const email of emails) {
-        // Extract Message-ID from headers
-        // JMAP returns headers as an array of {name, value} objects
-        let messageId = '';
-        if (Array.isArray(email.headers)) {
-          const messageIdHeader = email.headers.find(h => h.name.toLowerCase() === 'message-id');
-          if (messageIdHeader) {
-            messageId = messageIdHeader.value.trim();
-          }
-        } else if (email.headers) {
-          // Fallback: try record format (name: value)
-          messageId = (email.headers as Record<string, string>)['Message-ID'] || (email.headers as Record<string, string>)['message-id'] || '';
-        }
-        
+        const messageId = messageIdOf(email.headers);
+
         // If no Message-ID, skip this email (it won't have a natural key)
         if (!messageId) {
           continue;
@@ -1443,6 +1449,23 @@ function targetSegments(folder: MailFolder): ReadonlyArray<string> {
     );
   }
   return segments;
+}
+
+/**
+ * A letter's Message-ID as `Email/get` answers its headers, or `''`. An array of
+ * `{name, value}` by the standard; a record of names is taken too.
+ *
+ * THE LAST, OF A LETTER WITH TWO (0092 T8, 2026-12-31). A mail server goes by the last
+ * (its ENVELOPE, and RFC 8621 §4.1.3 of any header), so the ledger knows the letter by
+ * that one. Read by its first here, the check found it missing, and one too many.
+ */
+function messageIdOf(headers: unknown): string {
+  if (Array.isArray(headers)) {
+    const ids = (headers as Array<{ name: string; value: string }>).filter((h) => h.name.toLowerCase() === 'message-id');
+    return ids[ids.length - 1]?.value.trim() ?? '';
+  }
+  const record = (headers ?? {}) as Record<string, string>;
+  return record['Message-ID'] || record['message-id'] || '';
 }
 
 /**
