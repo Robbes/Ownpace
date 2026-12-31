@@ -183,7 +183,7 @@ Een adres dat eindigt op `@gmail.com` of `@googlemail.com` hoort bij Google en k
 
 **Afspraken die al voorbij zijn, houden het oude adres**, als vastlegging van wat er is gebeurd, en taken die al waren afgerond of geannuleerd ook; de rest krijgt het nieuwe. Een afspraak is voorbij als hij, en bij een terugkerende afspraak de laatste keer, was afgelopen voordat de migratie begon, en een taak als die toen al klaar was. Een taak die u later afrondt, houdt het nieuwe adres.
 
-**Namen die in Drive mogen en in een map elders niet.** Twee bestanden in één map van Drive mogen dezelfde naam hebben. Ze gaan allebei mee: het oudste houdt de naam, en het volgende krijgt een nummer (`scan.pdf`, `scan (2).pdf`). Twee mappen met dezelfde naam op één plek worden één map, met de bestanden van allebei. En een schuine streep in de naam van een map wordt een streepje. *Belasting 2024/2025* komt dan aan als *Belasting 2024-2025*.
+**Namen die in Drive mogen en in een map elders niet.** Twee bestanden in één map van Drive mogen dezelfde naam hebben. Ze gaan allebei mee. Het oudste houdt de naam, en het volgende krijgt een nummer (`scan.pdf`, `scan (2).pdf`). Twee mappen met dezelfde naam op één plek worden één map, met de bestanden van allebei. En een schuine streep in de naam van een map wordt een streepje. *Belasting 2024/2025* komt dan aan als *Belasting 2024-2025*.
 
 ### Wat een Drive-migratie nog niet doet {#drive-not-yet}
 
