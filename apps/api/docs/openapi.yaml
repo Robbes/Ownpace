@@ -6778,6 +6778,17 @@ paths:
         left as it already was, and `itemsLeftBehind`, what a decision left
         behind, which is no failure any more and did not arrive either.
 
+        `report.notCopied` (2026-12-30) names what is not in the new account:
+        by data type and by the category its last refusal was filed under,
+        each with `why` in English and Dutch, the `count` of all of them, and
+        the first 200 `items` by name, with the folder each is in (`place`).
+        `words` has what was recorded of an item only where the category is
+        `unknown`. While the migration runs these are the items a decision
+        left behind; what still fails is on `/failures`. Once it is finished,
+        those too. For an account the person connected themselves `items` is
+        empty and `namesWithheld` is true (ADR-0035 decision 5). Absent where
+        nothing stayed behind.
+
         `report.verdict` is `complete` only when every data type finished,
         nothing waits on a decision, and nothing failed or was left behind.
         Otherwise it is `complete_with_items_not_copied`,

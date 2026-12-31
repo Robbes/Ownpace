@@ -29,8 +29,12 @@
  *  - *a new account that fills up after the first copy, and has room again*
  *    (0110; 2026-12-30): two accounts of the run's own, and the new one's quota
  *    is taken to nothing. Each pass says so, *Accounts* says it, its owners get
- *    one mail of it, and one of the letters that wait is left behind. With room
- *    again the others go along with nobody pressing anything.
+ *    one mail of it, *Finish* is refused, and one of the letters that wait is
+ *    left behind. With room again the others go along with nobody pressing
+ *    anything. The check passes without the one left behind. Then *Finish* ends
+ *    the migration: it holds no place any more, a mail says that one item was not
+ *    copied, the report names that one with the reason, and what comes in
+ *    afterwards is not copied.
  *
  * No pull request runs the gate (the maintainer dispatches it), so a section
  * that cannot pass, or one that passes whatever the stack does, would merge
@@ -294,6 +298,7 @@ function run(
       '    *"SELECT s.state"*"last_error_category"*) key=gc-ended ;;',
       '    "SELECT status FROM run WHERE"*"finished_at IS NOT NULL"*) key=fu-over ;;',
       '    "SELECT last_error_reference"*) key=gc-reference ;;',
+      '    *"FROM path_lifecycle WHERE"*"ended_at IS NULL"*) key=fu-held ;;',
       '    *"SELECT count(*) FROM item WHERE"*"openmig-gate-journey-"*) key=gc-copied ;;',
       '    *"string_agg"*) key=gc-met ;;',
       '    *"grant_withdrawn_at IS NOT NULL"*) key=gc-held ;;',
@@ -1275,7 +1280,7 @@ const FULL_SOURCE = '01100000-e29b-41d4-a716-446655440011';
 const INTO_FULL = '01100000-e29b-41d4-a716-446655440013';
 /** The two accounts that an earlier run left there. */
 const EARLIER = ['openmig-gate-full-20261230-120000-7-old', 'openmig-gate-full-20261230-120000-7-new'] as const;
-const PASSES = Array.from({ length: 7 }, (_, n) => `0110aaaa-e29b-41d4-a716-44665544000${n + 1}`);
+const PASSES = Array.from({ length: 8 }, (_, n) => `0110aaaa-e29b-41d4-a716-44665544000${n + 1}`);
 const filledUp = (over: Api = {}, after = '') =>
   run(['GC_NC_URL="http://nextcloud/remote.php/dav"', ...['gc_settled', 'rc_send'].map(defined), FULL, after].join('\n'), full(over));
 const saysFull = (onIt: readonly string[], onTheSource: readonly string[] = []) => {
@@ -1291,8 +1296,36 @@ const toldBy = (n: number) => ({
   messages: [
     { ID: 'first', Subject: 'Ownpace — de eerste kopie is klaar', To: [{ Address: DEMO_OWNER }] },
     ...Array.from({ length: n }, (_, i) => ({ ID: `m${i}`, Subject: 'Ownpace — een migratie blijft mislukken', To: [{ Address: DEMO_OWNER }] })),
+    { ID: 'finished', Subject: 'Ownpace — de migratie is afgerond', To: [{ Address: DEMO_OWNER }] },
   ],
 });
+/** What that last mail says, in the language of the organisation. */
+const finishedMail = (said = '1 item is niet gekopieerd. In het rapport staat welk, en waarom.'): Answer => [
+  200,
+  { ID: 'finished', Text: `Migratie: gate: full account\n\nDeze migratie is afgerond.\n\n${said}\n\nZeg het oude account nog niet op.` },
+];
+/** The report of the migration, once it is finished. */
+const reported = (over: Record<string, unknown> = {}): Answer => [
+  200,
+  {
+    report: {
+      lifecycle: 'done',
+      verdict: 'complete_with_items_not_copied',
+      notCopied: [{ domain: 'file', category: 'target_full', count: 1, items: [{ name: 'letter-3.txt', place: 'letters' }] }],
+      ...over,
+    },
+    markdown: '# Migration completion report',
+  },
+];
+/** The check of it, once it is over: whether it passed, and what it counted at the old account. */
+const checked = (passed: boolean, files: number): Answer => [
+  200,
+  { state: 'done', report: { [INTO_FULL]: { canProceedToCutover: passed, files: { status: passed ? 'WARN' : 'FAIL', sourceCount: files, targetCount: 9 } } } },
+];
+const CHECKING: Answer = [200, { state: 'running' }];
+const REFUSED: Answer = [409, { error: 'finish_refused', message: '2 item(s) could not be copied', code: 'unresolved_failures' }];
+const FINISHED: Answer = [200, { status: 'ok', action: 'finish', mappingId: INTO_FULL }];
+const ALREADY: Answer = [200, { status: 'ok', action: 'finish', alreadyDone: true }];
 /** The migration's page: the letters that wait for somebody to decide, and those still being tried. */
 const lists = (waiting: readonly number[], tried: readonly number[], category = 'target_full') => {
   const rows = (letters: readonly number[]) => letters.map((n) => ({ naturalKeyHash: `hash-${n}`, displayName: `letter-${n}.txt`, category }));
@@ -1311,8 +1344,9 @@ function full(over: Api = {}): Api {
     'q gc-mappings': [[0, ''], [0, INTO_FULL]],
     'q gc-connections': [[0, ''], [0, FULL_ACCOUNT]],
     'q gc-state': [[0, 'active in_progress'], [0, 'active completed']],
-    'q gc-ended': [NO_ROOM, NO_ROOM, NO_ROOM, NO_ROOM, NO_ROOM, DONE, DONE],
+    'q gc-ended': [NO_ROOM, NO_ROOM, NO_ROOM, NO_ROOM, NO_ROOM, DONE, DONE, DONE],
     'q fu-over': [0, 'over'],
+    'q fu-held': [0, '0'],
     'occ user:add --password-from-env <full>-old': [0, 'made'],
     'occ user:add --password-from-env <full>-new': [0, 'made'],
     'occ user:setting <full>-new files quota 0 B': [0, ''],
@@ -1321,9 +1355,10 @@ function full(over: Api = {}): Api {
     'occ user:delete <full>-old': [0, 'gone'],
     'occ user:delete <full>-new': [0, 'gone'],
     'MKCOL <full>-old/letters': [201, ''],
-    ...Object.fromEntries([1, 2, 3, 4].map((n) => [`PUT <full>-old/letters/letter-${n}.txt`, [201, ''] as Answer])),
+    ...Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`PUT <full>-old/letters/letter-${n}.txt`, [201, ''] as Answer])),
     ...Object.fromEntries([1, 2, 4].map((n) => [`GET <full>-new/letter-${n}.txt`, [200, 'as it was'] as Answer])),
     'GET <full>-new/letter-3.txt': [404, 'none'],
+    'GET <full>-new/letter-5.txt': [404, 'none'],
     'POST /api/connections': [201, { id: FULL_ACCOUNT, ok: true }],
     'POST /api/migrations': [201, { id: INTO_FULL, status: 'paused' }],
     [`POST /api/migrations/${INTO_FULL}/start`]: [200, { status: 'active' }],
@@ -1331,7 +1366,12 @@ function full(over: Api = {}): Api {
     'GET /api/connections': [[200, saysFull(['target_full'])], [200, saysFull([])]],
     [`GET /api/migrations/${INTO_FULL}/failures`]: [THREE, THREE, [200, lists([2], [4])], [200, lists([], [])]],
     [`POST /api/migrations/${INTO_FULL}/failures/hash-3/accept`]: [200, { status: 'ok', action: 'accept' }],
+    [`POST /api/migrations/${INTO_FULL}/verify/start`]: [202, { state: 'running' }],
+    [`GET /api/migrations/${INTO_FULL}/verify/report`]: [CHECKING, checked(true, 3)],
+    [`POST /api/migrations/${INTO_FULL}/finish`]: [REFUSED, FINISHED, ALREADY],
+    [`GET /api/migrations/${INTO_FULL}/completion-report`]: reported(),
     'mail found': [200, toldBy(1)],
+    'mail read': finishedMail(),
     [`PUT /api/migrations/${INTO_FULL}`]: [200, {}],
     [`DELETE /api/migrations/${INTO_FULL}`]: [200, {}],
     [`DELETE /api/connections/${FULL_ACCOUNT}`]: [200, {}],
@@ -1349,22 +1389,25 @@ describe('the gate fills an account up, and makes room again (0110)', () => {
     for (const said of [
       "two accounts of this run's own, and the new one has the old one's first letter",
       'the new account filled up: each pass says so, Accounts says it of that account and of no other, its owners got one mail of it, and the page lists what waits',
-      'the owner left one of the two behind, and the page lists the other alone as waiting',
+      'Finish is refused while two letters wait; the owner left one of the two behind, and the page lists the other alone as waiting',
       'with room again the next pass copied what was still being tried, the one after it what had waited, with nobody pressing anything, and the one left behind stayed behind',
+      'checked without the one left behind, and finished by its button: it holds no place, its owners were told that one item was not copied, the report names it with the reason, and what came in afterwards was not copied',
       'both accounts with all that was in them, and the migration, are taken back',
     ]) {
       expect(out).toContain(said);
     }
   });
 
-  it('takes the room away after the first copy, lets the fourth letter in with the fifth pass, and gives room once one was left behind', () => {
+  it('takes the room away after the first copy, lets the fourth letter in with the fifth pass, gives room once one was left behind, and finishes last', () => {
     const { calls } = filledUp();
     const at = (c: string): number => {
       expect(calls).toContain(c);
       return calls.indexOf(c);
     };
     const passes = calls.flatMap((c, i) => (c === `POST /api/migrations/${INTO_FULL}/sync` ? [i] : []));
-    expect(passes).toHaveLength(7);
+    expect(passes).toHaveLength(8);
+    const finishes = calls.flatMap((c, i) => (c === `POST /api/migrations/${INTO_FULL}/finish` ? [i] : []));
+    expect(finishes).toHaveLength(3);
     const inOrder = [
       at('GET <full>-new/letter-1.txt'),
       at('occ user:setting <full>-new files quota 0 B'),
@@ -1374,12 +1417,22 @@ describe('the gate fills an account up, and makes room again (0110)', () => {
       passes[3]!,
       at('PUT <full>-old/letters/letter-4.txt'),
       passes[4]!,
+      finishes[0]!,
       at(`POST /api/migrations/${INTO_FULL}/failures/hash-3/accept`),
       at('occ user:setting <full>-new files quota none'),
       passes[5]!,
       at('GET <full>-new/letter-4.txt'),
       passes[6]!,
       at('GET <full>-new/letter-2.txt'),
+      at(`POST /api/migrations/${INTO_FULL}/verify/start`),
+      calls.lastIndexOf(`GET /api/migrations/${INTO_FULL}/verify/report`),
+      finishes[1]!,
+      finishes[2]!,
+      at('mail read'),
+      at(`GET /api/migrations/${INTO_FULL}/completion-report`),
+      at('PUT <full>-old/letters/letter-5.txt'),
+      passes[7]!,
+      at('GET <full>-new/letter-5.txt'),
     ];
     expect(inOrder).toEqual([...inOrder].sort((a, b) => a - b));
   });
@@ -1442,6 +1495,27 @@ describe('the gate fills an account up, and makes room again (0110)', () => {
     ['whether that one arrived cannot be told', { 'GET <full>-new/letter-3.txt': [401, 'who are you'] }, 'did not go along once there was some'],
     ['the first pass with room fails', { 'q gc-ended': [NO_ROOM, NO_ROOM, NO_ROOM, NO_ROOM, NO_ROOM, NO_ROOM, DONE] }, 'did not go along once there was some'],
     ['Accounts goes on saying it', { 'GET /api/connections': [200, saysFull(['target_full'])] }, 'a new account with room again still reads as full'],
+    ['it can be finished over what waits', { [`POST /api/migrations/${INTO_FULL}/finish`]: [FINISHED, ALREADY] }, 'a migration could be finished over what waits for a decision'],
+    ['it is refused for another reason', { [`POST /api/migrations/${INTO_FULL}/finish`]: [409, { error: 'finish_refused', code: 'paused' }] }, 'a migration could be finished over what waits for a decision'],
+    ['the check counts the one left behind', { [`GET /api/migrations/${INTO_FULL}/verify/report`]: checked(false, 4) }, 'the check of a migration did not leave out what was left behind'],
+    ['the check does not pass', { [`GET /api/migrations/${INTO_FULL}/verify/report`]: checked(false, 3) }, 'the check of a migration did not leave out what was left behind'],
+    ['the check passes over fewer', { [`GET /api/migrations/${INTO_FULL}/verify/report`]: checked(true, 0) }, 'the check of a migration did not leave out what was left behind'],
+    ['no check can be started', { [`POST /api/migrations/${INTO_FULL}/verify/start`]: [409, { error: 'paused' }] }, "the check of it: 'no check: it answered 409'"],
+    ['the check fails', { [`GET /api/migrations/${INTO_FULL}/verify/report`]: [200, { state: 'failed' }] }, "the check of it: 'a check that ended as 'failed'"],
+    ['the check does not end', { [`GET /api/migrations/${INTO_FULL}/verify/report`]: CHECKING }, "the check of it: 'a check that ended as 'running'"],
+    ['nothing waits, and it cannot be finished', { [`POST /api/migrations/${INTO_FULL}/finish`]: REFUSED }, 'a migration with nothing left to decide could not be finished'],
+    ['a second press finishes it once more', { [`POST /api/migrations/${INTO_FULL}/finish`]: [REFUSED, FINISHED] }, 'a migration with nothing left to decide could not be finished'],
+    ['it is finished, and holds its place', { 'q fu-held': [0, '1'] }, 'a migration with nothing left to decide could not be finished'],
+    ['no mail says that it is finished', { 'mail found': [200, { messages: toldBy(1).messages.slice(0, -1) }] }, 'its owners were not told that the migration is finished'],
+    ['that mail says nothing of the one', { 'mail read': finishedMail('Alles is goed.') }, 'its owners were not told that the migration is finished'],
+    ['that mail counts another number', { 'mail read': finishedMail('3 items zijn niet gekopieerd. In het rapport staat welke, en waarom.') }, 'its owners were not told that the migration is finished'],
+    ['the report only counts it, as until 2026-12-30', { [`GET /api/migrations/${INTO_FULL}/completion-report`]: reported({ notCopied: undefined }) }, 'the report of a finished migration did not name what was not copied'],
+    ['the report gives another reason', { [`GET /api/migrations/${INTO_FULL}/completion-report`]: reported({ notCopied: [{ category: 'unknown', count: 1, items: [{ name: 'letter-3.txt' }] }] }) }, 'the report of a finished migration did not name what was not copied'],
+    ['the report names another item', { [`GET /api/migrations/${INTO_FULL}/completion-report`]: reported({ notCopied: [{ category: 'target_full', count: 1, items: [{ name: 'letter-2.txt' }] }] }) }, 'the report of a finished migration did not name what was not copied'],
+    ['the report has it as still running', { [`GET /api/migrations/${INTO_FULL}/completion-report`]: reported({ lifecycle: 'active' }) }, 'the report of a finished migration did not name what was not copied'],
+    ['the report cannot be read', { [`GET /api/migrations/${INTO_FULL}/completion-report`]: [500, { error: 'completion_report_failed' }] }, 'the report of a finished migration did not name what was not copied'],
+    ['a letter goes along after it', { 'GET <full>-new/letter-5.txt': [200, 'as it was'] }, 'a finished migration went on copying'],
+    ['the pass after it does not end', { 'q fu-over': [...Array.from({ length: 7 }, (): Answer => [0, 'over']), [0, '']] }, 'a finished migration went on copying'],
     ['the page goes on listing one', { [`GET /api/migrations/${INTO_FULL}/failures`]: [THREE, THREE, [200, lists([2], [4])]] }, 'a new account with room again still reads as full'],
   ])('fails when %s, and still takes everything back', (_what, over, said) => {
     const { out, fail, calls } = filledUp(over);
@@ -1450,6 +1524,18 @@ describe('the gate fills an account up, and makes room again (0110)', () => {
     for (const gone of GONE) expect(calls, gone).toContain(gone);
     // The accounts go once nothing writes into them any more, and nothing of ours signs in to them.
     expect(calls.lastIndexOf('occ user:delete <full>-new')).toBeGreaterThan(calls.lastIndexOf(`DELETE /api/connections/${FULL_ACCOUNT}`));
+  });
+
+  it('reads the mail in English too', () => {
+    const english = { messages: [...toldBy(1).messages.slice(0, -1), { ID: 'finished', Subject: 'Ownpace — the migration is finished', To: [{ Address: DEMO_OWNER }] }] };
+    const { out, fail } = filledUp({ 'mail found': [200, english], 'mail read': finishedMail('1 item was not copied. The report says which one, and why.') });
+    expect(fail, out).toBe(false);
+  });
+
+  it('pauses nothing that is finished, which no status update brings back: its take-back goes on to delete it', () => {
+    const asked = filledUp().sql.filter((s) => s.includes("AND status <> 'paused'"));
+    expect(asked.length).toBeGreaterThan(1);
+    for (const query of asked) expect(query).toContain("AND status <> 'done'");
   });
 
   it("takes an earlier run's accounts and rows back first, and of the accounts its own alone", () => {

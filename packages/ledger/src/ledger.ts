@@ -4,6 +4,8 @@ import {
   type Ledger,
   type LedgerRecord,
   type ItemFailure,
+  type NotCopied,
+  type NotCopiedStatus,
   type FailureAction,
   type ItemMove,
   type MoveAction,
@@ -21,13 +23,14 @@ import {
   classifyFailure,
   isAlsoElsewhere,
   isFailureCategory,
+  FAILURE_CATEGORIES,
   nameOnRow,
   exportAuditEvent,
   type FailureSide,
   type FormerName,
 } from '@openmig/shared';
 import type { PgDatabase } from './db.ts';
-import { eq, and, ne, gt, gte, inArray, isNull, isNotNull, or, desc, sql } from 'drizzle-orm';
+import { eq, and, ne, gt, gte, lte, inArray, isNull, isNotNull, or, asc, desc, sql, getTableColumns } from 'drizzle-orm';
 import * as schemaPg from './schema-pg.ts';
 import { afterCommit } from './after-commit.ts';
 
@@ -92,6 +95,45 @@ function named(row: {
 }): { readonly displayName?: string } {
   const name = nameOnRow(row);
   return name ? { displayName: name } : {};
+}
+
+/** An item's row as the queue of failures says it, and as the report names what was not copied. */
+function failureOf(row: typeof schemaPg.item.$inferSelect): ItemFailure {
+  return {
+    domain: row.domain as ItemFailure['domain'],
+    naturalKeyHash: row.naturalKeyHash,
+    // The name, when the row has one (migration 0050). The hash above is
+    // still the handle for both actions; this is the only thing on the row a
+    // person can recognise, and without it this queue asked the owner to act
+    // on `926caf98adce563`.
+    ...named(row),
+    ...(row.collection ? { collection: row.collection } : {}),
+    attempts: row.attemptCount,
+    lastError: row.lastError ?? '(no error recorded)',
+    // Through the guard rather than cast: the column is `text` with no CHECK
+    // (the vocabulary is a product decision, revisable without a lock), so a
+    // value written by an older or a newer build must not become a category
+    // the screen has no sentence for. Absent when NULL, which is every row
+    // written before migration 0049 — the prose still shows, as it always
+    // did, and the next attempt on that item writes a real one.
+    ...(isFailureCategory(row.lastErrorCategory) ? { category: row.lastErrorCategory } : {}),
+    ...(row.updatedAt
+      ? {
+          lastAttemptAt:
+            row.updatedAt instanceof Date ? row.updatedAt.toISOString() : String(row.updatedAt),
+        }
+      : {}),
+    // A decision-class failure is parked from its first attempt, so the
+    // count alone no longer answers this — that is the whole point of
+    // separating them.
+    needsDecision: row.attemptCount >= MAX_ITEM_ATTEMPTS || row.parkedAt !== null,
+    ...(row.parkedAt
+      ? {
+          parkedAt:
+            row.parkedAt instanceof Date ? row.parkedAt.toISOString() : String(row.parkedAt),
+        }
+      : {}),
+  };
 }
 
 /**
@@ -875,6 +917,61 @@ export class PgLedger implements Ledger {
     return this.countByDomain(tenantId, mappingId, 'left_behind');
   }
 
+  async listNotCopied(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    options: { readonly statuses: ReadonlyArray<NotCopiedStatus>; readonly perReason: number },
+  ): Promise<ReadonlyArray<NotCopied>> {
+    if (options.statuses.length === 0) return [];
+    // COUNTED AND NUMBERED IN ONE READ. A decision over a whole group leaves
+    // thousands of items behind at once, and the report names the first of
+    // each reason: the database counts them all and hands over only those.
+    const item = schemaPg.item;
+    // No reason on the row, and one a newer build wrote, are one reason to
+    // this build: not known.
+    const reason = sql<FailureCategory>`case when ${inArray(item.lastErrorCategory, [...FAILURE_CATEGORIES])} then ${item.lastErrorCategory} else 'unknown' end`;
+    const ofOneReason = sql`partition by ${item.domain}, ${reason}`;
+    const numbered = this.db
+      .select({
+        ...getTableColumns(item),
+        reason: reason.as('reason'),
+        ofThisReason: sql`count(*) over (${ofOneReason})`.mapWith(Number).as('of_this_reason'),
+        place: sql`row_number() over (${ofOneReason} order by coalesce(nullif(${item.displayName}, ''), ${item.naturalKey}), ${item.id})`
+          .mapWith(Number)
+          .as('place_in_reason'),
+      })
+      .from(item)
+      .where(
+        and(
+          eq(item.tenantId, tenantId),
+          eq(item.mappingId, mappingId),
+          inArray(item.status, [...options.statuses]),
+        ),
+      )
+      .as('numbered');
+    const rows = await this.db
+      .select()
+      .from(numbered)
+      .where(lte(numbered.place, options.perReason))
+      .orderBy(asc(numbered.domain), desc(numbered.ofThisReason), asc(numbered.reason), asc(numbered.place));
+
+    const groups = new Map<string, { domain: DiscoveryDomain; category: FailureCategory; count: number; items: ItemFailure[] }>();
+    for (const row of rows) {
+      const key = `${row.domain} ${row.reason}`;
+      const group = groups.get(key);
+      if (group) group.items.push(failureOf(row));
+      else {
+        groups.set(key, {
+          domain: row.domain as DiscoveryDomain,
+          category: row.reason,
+          count: row.ofThisReason,
+          items: [failureOf(row)],
+        });
+      }
+    }
+    return [...groups.values()];
+  }
+
   private async countByDomain(
     tenantId: TenantId,
     mappingId: MappingId,
@@ -925,41 +1022,7 @@ export class PgLedger implements Ledger {
       .where(and(...where))
       .orderBy(desc(schemaPg.item.updatedAt));
 
-    return rows.map((row) => ({
-      domain: row.domain as ItemFailure['domain'],
-      naturalKeyHash: row.naturalKeyHash,
-      // The name, when the row has one (migration 0050). The hash above is
-      // still the handle for both actions; this is the only thing on the row a
-      // person can recognise, and without it this queue asked the owner to act
-      // on `926caf98adce563`.
-      ...named(row),
-      ...(row.collection ? { collection: row.collection } : {}),
-      attempts: row.attemptCount,
-      lastError: row.lastError ?? '(no error recorded)',
-      // Through the guard rather than cast: the column is `text` with no CHECK
-      // (the vocabulary is a product decision, revisable without a lock), so a
-      // value written by an older or a newer build must not become a category
-      // the screen has no sentence for. Absent when NULL, which is every row
-      // written before migration 0049 — the prose still shows, as it always
-      // did, and the next attempt on that item writes a real one.
-      ...(isFailureCategory(row.lastErrorCategory) ? { category: row.lastErrorCategory } : {}),
-      ...(row.updatedAt
-        ? {
-            lastAttemptAt:
-              row.updatedAt instanceof Date ? row.updatedAt.toISOString() : String(row.updatedAt),
-          }
-        : {}),
-      // A decision-class failure is parked from its first attempt, so the
-      // count alone no longer answers this — that is the whole point of
-      // separating them.
-      needsDecision: row.attemptCount >= MAX_ITEM_ATTEMPTS || row.parkedAt !== null,
-      ...(row.parkedAt
-        ? {
-            parkedAt:
-              row.parkedAt instanceof Date ? row.parkedAt.toISOString() : String(row.parkedAt),
-          }
-        : {}),
-    }));
+    return rows.map(failureOf);
   }
 
   /**

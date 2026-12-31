@@ -29,7 +29,8 @@ does not walk yet.
   integration tests on a real Nextcloud and a real mail server hold the pass's ending too.
 - **The managed gate fills an account up each night:** two accounts of its own at the test Nextcloud, and
   the new one's quota taken to nothing. Five passes say so, its owners get one mail, one of the letters
-  that wait is left behind on the page, and with room again the others go along.
+  that wait is left behind on the page, and with room again the others go along. Then it finishes that
+  migration by its button, and reads the report that names the letter left behind (0047).
 
 **2026-12-23: a full destination is a category of its own, the thirteenth: `target_full`.** Merged
 in #2495 (`d9cb0c05`). The rule for `quota_exceeded` had no side, so a mailbox with no room left
