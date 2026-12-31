@@ -122,7 +122,7 @@ describe('a CalDAV listing with a window', () => {
 
   it('claims nothing in its cursor, and reports no removals, whatever cursor came in', async () => {
     const { client } = server({ timeRange: multistatus({ upcoming: UPCOMING }) });
-    const result = await source(client).listSince(FOLDER, { value: 'sync-token:https://example.org/tok/41' }, { since: SINCE });
+    const result = await source(client).listSince(FOLDER, { value: 'sync-token/2:https://example.org/tok/41' }, { since: SINCE });
 
     expect(result.nextCursor).toEqual({ value: '' });
     expect(result.removed).toBeUndefined();

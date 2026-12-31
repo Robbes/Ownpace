@@ -89,6 +89,12 @@ export interface ListOptions {
    */
   readonly keywordCursor?: SyncCursor;
   /**
+   * Files only (workplan 0042 T11): whether the copy at a path is not ours: it was there
+   * before the migration, or somebody changed it since. Asked by Google Drive for a name
+   * that several files in one folder have. Any other source ignores it.
+   */
+  readonly notOurs?: (path: string) => Promise<boolean>;
+  /**
    * Mail only: the caller picks what it copies by each message's own title, its
    * Subject (a test migration's marker, workplan 0162 §2 (a)), so the listing
    * has to carry one on every item (`MailItem.subject`), the empty text for a
@@ -3319,6 +3325,18 @@ export interface LedgerVerificationReader {
     mappingId: MappingId,
     domain: DiscoveryDomain
   ): Promise<string[]>;
+
+  /**
+   * The names, as they were read, of the items of a data type whose key is a name and
+   * holds a sign outside ASCII, each with its hash (0058 T14). A destination may list
+   * such a name in its other spelling, and a hash says nothing of that. Optional: a
+   * reader without it has every item found by the one spelling alone.
+   */
+  namesOutsideAscii?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+  ): Promise<ReadonlyArray<{ readonly naturalKey: string; readonly naturalKeyHash: string }>>;
 
   /**
    * The address table's part of one data type (ADR-0055; workplan 0168 T5):

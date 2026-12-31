@@ -34,6 +34,7 @@ import {
 } from '@openmig/shared';
 import { payloadDefectNote, repairPayload } from './dav-payload-defects.ts';
 import { collectionSlug } from './dav-collection-path.ts';
+import { davObjectName } from './dav-object-name.ts';
 import { refusalSaysUidAlreadyPresent } from './dav-uid-conflict.ts';
 import {
   parseMultiStatus,
@@ -876,9 +877,7 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
     overwrite = false,
     expectedTargetVersion?: string,
   ): Promise<{ path: string; etag?: string; conflicted?: boolean; gone?: boolean; alreadyHeld?: boolean }> {
-    // Generate contact filename from UID
-    const filename = `${uid}.vcf`;
-    const contactPath = `${folderId}${filename}`;
+    const contactPath = `${folderId}${davObjectName(uid, 'vcf')}`;
 
     // Ownership, checked by the server in the PUT itself when our version is
     // strong, and by a read and a comparison when it is weak (workplan 0149

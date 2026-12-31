@@ -946,7 +946,11 @@ function run(s: Stage, args: string[], extra: NodeJS.ProcessEnv = {}, input?: st
   for (const l of out.split('\n')) expect(l.length, `a line over 90 characters: ${l}`).toBeLessThanOrEqual(90);
   // Nothing from .env, no key id, no address, no port, no machine.
   for (const [k, v] of Object.entries(SECRETS)) expect(out, `it printed ${k}'s value`).not.toContain(v);
-  for (const v of [APP_HOST, WWW_BIND, WWW_PORT, KEY_ID, HOSTNAME, '55432', '4352m']) expect(out, `it printed ${v}`).not.toContain(v);
+  for (const v of [APP_HOST, KEY_ID, HOSTNAME]) expect(out, `it printed ${v}`).not.toContain(v);
+  // A number is looked for outside the commit ids: the fixture's are new in each run, and one of 0-9
+  // and a-f holds four given digits now and then, as in CI on 2026-12-31. No number here has seven.
+  const words = out.replace(/\b[0-9a-f]{7,40}\b/g, '(a commit)');
+  for (const v of [WWW_BIND, WWW_PORT, '55432', '4352m']) expect(words, `it printed ${v}`).not.toContain(v);
   expect(out, 'it printed the home directory, which names the account').not.toContain(s.env.HOME!);
   expect(out, 'it printed an IPv4 address').not.toMatch(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/);
   // Every statement a SELECT; nothing asked of Docker that changes anything.

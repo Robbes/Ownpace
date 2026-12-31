@@ -114,6 +114,44 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   Dovecot, which has dots. And 25 letters of the odd kind, compared byte for byte: accents from before UTF-8,
   lines of five thousand characters, a date that is none, a letter whole inside another. The tests had tidy
   letters in folders with plain names, one deep, at one server.
+- **A long description of an event keeps its spaces** (0058 T13). A calendar file holds no line of more than 75
+  bytes, so a program cuts a longer one and puts a space before the rest. Where it cut before a space of the text
+  itself, we took off both, and two words arrived as one: *tot morgen* became *totmorgen*. It held for every
+  calendar that is read over CalDAV, so Google's, iCloud's and Nextcloud's.
+- **The copies that miss a space are mended by themselves** (0058 T15). The first pass after this lists each
+  calendar whole once, and writes the copies again of which the text was cut so, and no others. One that its owner
+  edited in the new account stays as they made it, and so do those of a migration that has switched over.
+- **An event, a task or a contact whose UID holds a slash is copied** (0058 T13). A copy is called by its UID in
+  the new account, and some programs give an item a whole web address for one. As a name that is a path through
+  folders that are not there, so a Nextcloud refused it on every pass, and its owner could do nothing about it.
+  Such an item gets a name of its own now.
+- **The check finds a file whose name a Mac wrote** (0058 T14). An accent is one sign, or a letter with the accent
+  after it, and a Mac writes the second in a file's name. A Nextcloud keeps the first. So of a Google Drive or a
+  Dropbox that was filled from a Mac, the check called each file with an accent in its name missing, while it was
+  there.
+- **A contact arrives with the end of its last line** (0058 T13). Half of it was lost on the way. No program is
+  known to mind.
+- **Events, tasks, people and files as people have them, at a real Nextcloud** (0058 T13, T14). The tests copied an
+  event with a title and an hour, a contact with a name, and a file called `plan.txt`. Fifteen events, three tasks,
+  nine people and 24 files now go into a real account, and every line and every byte is compared. Among them are a
+  weekly meeting of which one was moved and one was called off, a meeting with guests, an appointment in Outlook's
+  own time zone, a birthday from 1952, a person without the year they were born in, two files that differ in a
+  capital alone, and names in Japanese and Arabic. That is what found the four mistakes above.
+- **Files of one name in a Google Drive folder all arrive** (0042 T11). Drive lets two files in one folder have
+  the same name. They had one path here, so the second was written over the first, and every pass after that wrote
+  them over each other again, with nothing said. The oldest keeps the name now, and the next get a number:
+  `scan.pdf`, `scan (2).pdf`. Of two folders with one name only one was read. They become one folder, with the
+  files of both. And nothing came along from a folder with a slash in its name, which arrives with a dash:
+  *Tax 2024/2025* as *Tax 2024-2025*. A migration that runs gets what was missing on its next pass.
+- **No name puts a copy outside its folder** (0042 T12). In a path two dots mean *one folder up*, and Google
+  Drive takes them in the name of a file. So a copy of a file called `../notes.txt` was written beside the folder
+  that it is in, or outside the folder that the copies go into. In a folder that is shared, somebody else can
+  choose such a name. A file that stood there was not written over. Those dots are underscores now, and no
+  address is made with them any more, whatever account the name came from.
+- **A letter that the new mail server rewrites by itself is not called different** (0092 T11). Some old mail has a
+  line feed on its own in it, or a zero byte, and a Dovecot stores those as a whole line end and as 0x80, whoever
+  puts the letter there. The check compares the bytes, and one such letter in a sample of ten held up a finish.
+  It says now that it could not measure such a letter, and every other one is compared as before.
 
 ## [0.2.0-alpha.57] - 2026-12-30
 
