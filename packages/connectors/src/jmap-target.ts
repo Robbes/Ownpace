@@ -777,7 +777,8 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       // *"the text to look for in the header field value"* (§4.4.1), and the first
       // answer was taken for the letter itself. An id without brackets (`12@host`)
       // is a part of another (`112@host`), so the letter it belongs to was left out
-      // as already there. What was found is read, and its id compared whole.
+      // as already there. What was found is read, and its id compared whole. One that
+      // is found and does not say its id is no answer: neither there nor absent.
       const wanted = normalizeMessageId(naturalKey);
       const LIMIT = 100;
       for (let position = 0; ; position += LIMIT) {
@@ -798,6 +799,9 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
         });
         const same = (found.list ?? []).find((email) => normalizeMessageId(messageIdOf(email.headers)) === wanted);
         if (same) return same.id;
+        if (found.list === undefined || found.list.some((email) => messageIdOf(email.headers) === '')) {
+          throw new Error('the server found a letter and did not say its Message-ID');
+        }
         if (ids.length < LIMIT) return undefined;
       }
     } catch (err) {
