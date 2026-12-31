@@ -831,6 +831,8 @@ export class DropboxFileSource implements FileSource {
       // never copied again.
       ...fileVersion(entry.content_hash, entry.server_modified),
       modifiedAt: entry.server_modified ?? entry.client_modified ?? new Date(0).toISOString(),
+      // The file's own date, which Dropbox shows and the copy is given.
+      ...(entry.client_modified ? { contentModifiedAt: entry.client_modified } : {}),
       // The source's own handle — stable across renames, unlike the path.
       sourceRef: entry.id,
       // AND WHAT PAIRS A RENAMED PAPER DOC (0150 T3 (b), D8), as it pairs a

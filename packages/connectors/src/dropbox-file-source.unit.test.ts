@@ -168,6 +168,19 @@ describe('the version an edit is detected by', () => {
   });
 });
 
+describe('the date a copy is given', () => {
+  it("is the file's own, which Dropbox keeps beside the moment it was put there", async () => {
+    const { transport } = fakeDropbox({
+      '': [{ entries: [FILE('/a.jpg', { client_modified: '2009-07-14T12:00:00Z' }), FILE('/b.jpg')], cursor: 'c', has_more: false }],
+    });
+    const { items } = await new DropboxFileSource(transport, { apiBaseUrl: API, contentBaseUrl: CONTENT }).listSince({ path: '' });
+
+    expect(items.map((i) => i.item.contentModifiedAt)).toEqual(['2009-07-14T12:00:00Z', undefined]);
+    // An edit and a window still go by the server's.
+    expect(items.map((i) => i.item.modifiedAt)).toEqual(['2026-08-01T10:00:00Z', '2026-08-01T10:00:00Z']);
+  });
+});
+
 describe('pagination', () => {
   it('follows has_more to the end — a partial listing is never the folder', async () => {
     const { transport, calls } = fakeDropbox({

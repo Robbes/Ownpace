@@ -63,6 +63,16 @@ export interface FileItem {
   readonly contentHash?: string;
   /** Last modified time (ISO 8601). */
   readonly modifiedAt: string;
+  /**
+   * When the file itself was last changed, on the computer of whoever wrote it, where
+   * the source says that apart from `modifiedAt` (0058 T12, 2026-12-31). Dropbox,
+   * OneDrive and Box hold it beside the moment the file was put in the account. A
+   * photo of 2009 that was uploaded last week is from 2009 to its owner.
+   *
+   * A copy is given this date (`dateForTheCopy`), and nothing decides on it: an edit is
+   * detected by `etag`, and a window goes by `modifiedAt`.
+   */
+  readonly contentModifiedAt?: string;
   /** Created time (ISO 8601), if available. */
   readonly createdAt?: string;
   /**
@@ -205,4 +215,19 @@ export interface FileSyncResult {
   readonly action: 'created' | 'updated' | 'skipped' | 'error';
   readonly targetPath?: string;
   readonly error?: string;
+}
+
+/**
+ * The date a copy of a file is given: the file's own, or else that of its last change
+ * in the account. Undefined where the source has neither (0058 T12).
+ *
+ * THE FIRST DAY OF 1970 IS NO DATE. A source without one says so with that day, and
+ * Nextcloud refuses to write a file that is given it.
+ */
+export function dateForTheCopy(item: Pick<FileItem, 'modifiedAt' | 'contentModifiedAt'>): Date | undefined {
+  for (const said of [item.contentModifiedAt, item.modifiedAt]) {
+    const at = said === undefined ? Number.NaN : Date.parse(said);
+    if (at > 86_400_000) return new Date(at);
+  }
+  return undefined;
 }

@@ -10,6 +10,7 @@
 import type {
   FileTargetWriter,
   FileFolder,
+  FileItem,
   RawFileItem,
   UpsertResult,
   UpsertOptions,
@@ -22,7 +23,7 @@ import type {
   TargetHashScheme,
   RemovalResult,
 } from '@openmig/shared';
-import { fileNaturalKeyHash, containerContentHash, fileContentHash, streamingFileContentHash, isOnTarget, applyTargetFolderPrefix, TargetFolderMissingError, bodyOfBytes, markNeedsDecision, type FileBody, withoutEither } from '@openmig/shared';
+import { dateForTheCopy, fileNaturalKeyHash, containerContentHash, fileContentHash, streamingFileContentHash, isOnTarget, applyTargetFolderPrefix, TargetFolderMissingError, bodyOfBytes, markNeedsDecision, type FileBody, withoutEither } from '@openmig/shared';
 import { davRefusalBody, isAwayStatus, STREAMED_REQUEST_INIT, withFailureCategory } from '@openmig/shared';
 import { capacityFromDavQuota, DAV_QUOTA_PROPFIND, type DestinationCapacity } from '@openmig/shared';
 import { parseMultiStatus, isCollection, hrefRelativeTo, sizeOf } from './dav-multistatus.ts';
@@ -113,6 +114,18 @@ interface UploadOutcome {
  * before, and its own answer is what the item then reads.
  */
 const UPLOADS_UNAVAILABLE = new Set([403, 404, 405, 409, 501]);
+
+/**
+ * The date the file had in the old account, as Nextcloud and ownCloud take it with a
+ * write: `X-OC-Mtime`, in seconds (0058 T12, 2026-12-31). Without it every copy was
+ * dated the day it was made, and somebody who looks for a letter of last spring by its
+ * date found all their files changed today. A server that does not know the header
+ * leaves it aside.
+ */
+function ownDate(item: FileItem): { 'X-OC-Mtime'?: string } {
+  const at = dateForTheCopy(item);
+  return at === undefined ? {} : { 'X-OC-Mtime': String(Math.floor(at.getTime() / 1000)) };
+}
 
 /**
  * WebDAV target writer implementation
@@ -1151,6 +1164,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
         body: raw.content,
         headers: {
           'Content-Type': raw.item.mimeType || 'application/octet-stream',
+          ...ownDate(raw.item),
           // Create-only, atomically (RFC 4918 §10.4.2 / RFC 9110 §13.1.2),
           // UNLESS this is a deliberate rewrite.
           //
@@ -1229,6 +1243,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
         body: (await body.open()).pipeThrough(hasher.through),
         headers: {
           'Content-Type': raw.item.mimeType || 'application/octet-stream',
+          ...ownDate(raw.item),
           // The length the source promised. Without it the request is chunked
           // transfer-encoded, which some DAV servers refuse outright and others
           // accept while reporting a size of zero afterwards.
@@ -1318,10 +1333,9 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
    * changed in between would assemble a file from two versions under a hash
    * of one.
    *
-   * WHAT IS NOT SENT: `X-OC-Mtime`. Nextcloud honours it on the MOVE
-   * (measured), but the single PUT does not send one, and a file's properties
-   * on the target must not depend on its size (`a-type-the-big-files-lost`).
-   * Setting the time is a decision for both paths or neither.
+   * THE FILE'S OWN DATE GOES WITH THE MOVE (`ownDate`), as it goes with the
+   * single PUT: a file's properties on the target must not depend on its size
+   * (`a-type-the-big-files-lost`).
    */
   private async uploadChunked(
     filePath: string,
@@ -1447,6 +1461,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
         url: `${transfer}/.file`,
         headers: {
           Destination: destination,
+          ...ownDate(raw.item),
           // Checked against what arrived: pieces that do not add up are
           // refused, and nothing is written (measured, 400).
           'OC-Total-Length': totalLength,
