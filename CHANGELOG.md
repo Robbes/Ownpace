@@ -38,6 +38,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   takes no tasks, and every task failed. Now it has a list of its own, and what failed comes by itself.
 - **A new file with the name of one that moved away is followed too** (0058 T17). It was copied, but when you moved or
   deleted it later, you were not told. It happened where the old copy of the first file had been removed.
+- **A OneNote notebook in OneDrive is said to be one** (0058 T18). Microsoft does not hand it over as a file, but we took
+  it for one, tried five times, and then showed Microsoft's own words. Now it is one line on *Could not be copied*, at
+  once, with what you can do: export the notes from OneNote. A shortcut to a folder that somebody else shares with you is
+  told in the same way.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 

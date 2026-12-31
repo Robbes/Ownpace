@@ -19,14 +19,14 @@
 
 import { graphFailure } from './graph-refusal.ts';
 import type { FileSource, FileFolder, ListOptions, RawFileItem, SyncCursor, ThrottleLimiter, FileItem, UnreadableItem } from '@openmig/shared';
-import type { GraphDriveSourceConfig, GraphDriveItem, GraphDriveDeltaResponse, GraphDriveDeltaCursor, ParsedPath, NormalizePathOptions } from './graph-drive-source.types.ts';
+import type { GraphDriveSourceConfig, GraphDriveItem, GraphDriveDeltaResponse, GraphDriveDeltaCursor, GraphDriveFileItem, NoFile, ParsedPath, NormalizePathOptions } from './graph-drive-source.types.ts';
 import { graphScopePrefix } from './graph-scope.ts';
 import { linkOnOrigin } from './graph-link.ts';
 import { deltaFailure, fromTheBeginning, sinceTheLink } from './graph-delta.ts';
 import { splitByWindow } from './file-window.ts';
 import { RATE_LIMIT_BASE_BACKOFF_MS, RATE_LIMIT_TOTAL_BUDGET_MS } from './http-rate-limit.ts';
 import type { HttpClient as _HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
-import { fileVersion, log, STREAM_FILES_LARGER_THAN_BYTES } from '@openmig/shared';
+import { fileVersion, log, markNeedsDecision, STREAM_FILES_LARGER_THAN_BYTES, withFailureCategory } from '@openmig/shared';
 import { textBodyOf } from '@openmig/shared';
 import { flooredFetch } from '@openmig/shared/tls-floor';
 
@@ -80,6 +80,47 @@ const unplacedFile = (item: GraphDriveItem): UnreadableItem => ({
   error: new Error('OneDrive listed this file without its name or without the folder it is in, so it was not copied.'),
 });
 
+/**
+ * WHAT STANDS IN A ONEDRIVE AND IS NO FILE (0058 T18, 2026-12-31).
+ *
+ * Microsoft: *"Only driveItem objects with the file property can be downloaded."* A OneNote notebook
+ * has none, and neither has a shortcut to a folder that somebody else shares. Both were taken for
+ * files: asked for on five passes, refused five times, and then shown to their owner with Graph's
+ * words. Where the drive's listing names the sections of a notebook, each was said to be a file
+ * without a folder.
+ *
+ * Now the listing says what it is, and this is thrown before anything is asked for. It is one line
+ * for a whole notebook, and it waits for its owner from the first pass on, as a shortcut at Google
+ * does (`NativeFileRefused`).
+ */
+export class OneDriveNoFile extends Error {
+  constructor(name: string, kind: NoFile) {
+    super(
+      kind === 'notebook'
+        ? `"${name}" is a OneNote notebook. Microsoft hands it over as no file, so nothing in it was copied. ` +
+            'To keep its notes, export them from OneNote, for example as a PDF. Accept leaving the notebook behind here.'
+        : kind === 'shortcut'
+          ? `"${name}" is a shortcut to something that somebody else shares. It is no file or folder of this ` +
+            'OneDrive, so there is nothing to copy. To bring it along, copy it into this OneDrive first. ' +
+            'Otherwise accept leaving the shortcut behind.'
+          : `"${name}" is something that OneDrive keeps in a form of its own and hands over as no file, so it was ` +
+            'not copied. Accept leaving it behind.',
+    );
+    this.name = 'OneDriveNoFile';
+    markNeedsDecision(this);
+    withFailureCategory('source_refused', this);
+  }
+}
+
+/** What an entry is that has nothing to download, or undefined for a file. */
+function noFileOf(item: GraphDriveItem): NoFile | undefined {
+  if (item.package !== undefined) return item.package.type === 'oneNote' ? 'notebook' : 'package';
+  return item.remoteItem !== undefined && item.file === undefined ? 'shortcut' : undefined;
+}
+
+/** A folder of this drive. A shortcut to somebody else's is none: nothing that is in it is listed here. */
+const isFolder = (item: GraphDriveItem): boolean => item.folder !== undefined && item.remoteItem === undefined;
+
 export class GraphDriveSource implements FileSource {
   private readonly config: GraphDriveSourceConfig;
   private readonly baseUrl: string;
@@ -103,6 +144,8 @@ export class GraphDriveSource implements FileSource {
    * keep its old path.
    */
   private folderPathById = new Map<string, string>();
+  /** The notebooks the last walk found: what is in one is part of it, and no file of a folder (0058 T18). */
+  private notebooks = new Set<string>();
   /**
    * THE WHOLE DRIVE, READ ONCE FOR THIS PASS (2026-09-22).
    *
@@ -195,6 +238,7 @@ export class GraphDriveSource implements FileSource {
   private async walkFolders(): Promise<ReadonlyArray<FileFolder>> {
     const folders: FileFolder[] = [{ path: '' }];
     this.folderPathById = new Map();
+    this.notebooks = new Set();
 
     const walk = async (url: string, prefix: string, depth: number): Promise<void> => {
       // A drive cannot nest this deep; a walk that says otherwise is looping,
@@ -233,7 +277,8 @@ export class GraphDriveSource implements FileSource {
           // the root as an item of its own.
           const parentId = item.parentReference?.id;
           if (parentId !== undefined) this.folderPathById.set(parentId, prefix);
-          if (!item.folder) {
+          if (!isFolder(item)) {
+            if (item.package !== undefined) this.notebooks.add(item.id);
             if (item.name) this.filePaths.set(prefix, [...(this.filePaths.get(prefix) ?? []), this.normalizePath(`${prefix}/${item.name}`)]);
             continue;
           }
@@ -242,7 +287,7 @@ export class GraphDriveSource implements FileSource {
           folders.push({
             path,
             name: item.name,
-            quota: item.folder.childCount
+            quota: item.folder?.childCount
               ? {
                   used: 0, // Graph doesn't provide folder quota directly
                   available: undefined,
@@ -275,7 +320,7 @@ export class GraphDriveSource implements FileSource {
 
     const folderById = new Map<string, GraphDriveItem>();
     for (const item of live) {
-      if (item.folder && item.id !== root.id) folderById.set(item.id, item);
+      if (isFolder(item) && item.id !== root.id) folderById.set(item.id, item);
     }
     const pathById = new Map<string, string>([[root.id, '']]);
     // Each chain is climbed once and remembered, so a deep tree costs its
@@ -306,18 +351,30 @@ export class GraphDriveSource implements FileSource {
     }
     folders.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 
+    // The sections of a notebook are part of it, and so are the groups they are in, which are
+    // folders. The notebook has one line for all of them (`OneDriveNoFile`).
+    const notebooks = new Set(live.filter((item) => item.package !== undefined).map((item) => item.id));
+    const inANotebook = (parentId: string | undefined): boolean => {
+      let id = parentId;
+      for (let depth = 0; id !== undefined && depth <= MAX_FOLDER_DEPTH; depth += 1) {
+        if (notebooks.has(id)) return true;
+        id = folderById.get(id)?.parentReference?.id;
+      }
+      return false;
+    };
+
     const filesByParent = new Map<string, GraphDriveItem[]>();
     const unplaced: GraphDriveItem[] = [];
     let files = 0;
     for (const item of live) {
-      if (item.folder || item.root !== undefined) continue;
+      if (isFolder(item) || item.root !== undefined) continue;
       files += 1;
       const parentId = item.parentReference?.id;
       if (item.name && parentId !== undefined && pathById.has(parentId)) {
         const siblings = filesByParent.get(parentId) ?? [];
         siblings.push(item);
         filesByParent.set(parentId, siblings);
-      } else {
+      } else if (!inANotebook(parentId)) {
         unplaced.push(item);
       }
     }
@@ -388,7 +445,7 @@ export class GraphDriveSource implements FileSource {
       '@odata.nextLink'?: string;
     };
     const folders: FileFolder[] = data.value
-      .filter((item) => item.folder !== undefined)
+      .filter(isFolder)
       .map((item) => ({ path: `/${item.name}`, name: item.name }));
     return { folders, truncated: data['@odata.nextLink'] !== undefined };
   }
@@ -487,7 +544,7 @@ export class GraphDriveSource implements FileSource {
     if (parentId !== undefined) {
       const walked = this.folderPathById.get(parentId);
       if (walked !== undefined) return walked === here ? { dir: walked } : 'elsewhere';
-      if (foldersInThisRead.has(parentId)) return 'elsewhere';
+      if (foldersInThisRead.has(parentId) || this.notebooks.has(parentId)) return 'elsewhere';
     }
     const reported = this.reportedDir(item);
     if (reported === undefined) return 'unplaced';
@@ -709,10 +766,12 @@ export class GraphDriveSource implements FileSource {
         removed.push(item.id);
         continue;
       }
-      if (item.folder || item.root !== undefined) {
+      if (isFolder(item) || item.root !== undefined) {
         foldersInThisRead.add(item.id);
         continue;
       }
+      // A notebook has a line of its own, and what is in it has none (0058 T18).
+      if (item.package !== undefined) foldersInThisRead.add(item.id);
       files.push(item);
     }
 
@@ -781,6 +840,7 @@ export class GraphDriveSource implements FileSource {
 
         // Get change detection hash (quickXorHash or cTag)
         const changeHash = item.quickXorHash || item.cTag;
+        const noFile = noFileOf(item);
 
         items.push({
           item: {
@@ -806,6 +866,7 @@ export class GraphDriveSource implements FileSource {
               : {}),
             mimeType: item.file?.mimeType,
             sourceRef: item.id,
+            ...(noFile !== undefined ? { noFile } : {}),
           },
           // Content is NOT fetched here - use fetch() method instead
           content: undefined,
@@ -923,6 +984,8 @@ export class GraphDriveSource implements FileSource {
     if (!itemId) {
       throw new Error(`Item missing sourceRef: ${JSON.stringify(item)}`);
     }
+    const { noFile } = item as GraphDriveFileItem;
+    if (noFile !== undefined) throw new OneDriveNoFile(item.path.slice(item.path.lastIndexOf('/') + 1), noFile);
 
     /**
      * A LARGE FILE ARRIVES AS A BODY, NOT AS BYTES (workplan 0120 T5).

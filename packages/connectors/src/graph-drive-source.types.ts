@@ -6,7 +6,7 @@
  * Follows Microsoft Graph API v1.0 for file synchronization.
  */
 
-import type { TokenProvider } from '@openmig/shared';
+import type { FileItem, TokenProvider } from '@openmig/shared';
 
 /**
  * Configuration for Graph Drive source connection.
@@ -68,11 +68,28 @@ export interface GraphDriveItem {
     hashes?: { quickXorHash?: string; sha1Hash?: string; crc32Hash?: string };
   };
   readonly folder?: { childCount?: number };
+  /**
+   * On what OneDrive keeps as neither a file nor a folder: a OneNote notebook, whose `type` is
+   * `oneNote`. Microsoft: *"driveItems with the package facet do not include a folder or file
+   * facet"*, and *"you should expect other package types to be returned"*.
+   */
+  readonly package?: { readonly type?: string };
+  /**
+   * On a shortcut to what stands in somebody else's drive. The feed returns the shortcut, and
+   * nothing of what is in it.
+   */
+  readonly remoteItem?: object;
   readonly deleted?: object;
   /** Present on the drive's root item, which the root delta returns first. */
   readonly root?: object;
   readonly '@odata.deltaLink'?: string;
 }
+
+/** What stands in a drive and has nothing to download (0058 T18). */
+export type NoFile = 'notebook' | 'package' | 'shortcut';
+
+/** A listed OneDrive file: a `FileItem`, marked where it is none, so that `fetch` asks nothing for it. */
+export type GraphDriveFileItem = FileItem & { readonly noFile?: NoFile };
 
 /**
  * Graph API response for delta query.
