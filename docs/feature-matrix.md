@@ -58,7 +58,10 @@ two-factor account's own password is refused by IMAP, CalDAV and CardDAV by desi
 What migrates: messages as **verbatim RFC822 bytes**, the folder tree, and the seven marks the
 engines map (`$seen`, `$flagged`, `$draft`, `$answered`, `$forwarded`, `$junk`, `$notjunk`; the
 Graph source gives the first three, and the others are omitted rather than guessed). Idempotent
-on Message-ID: a re-run copies nothing twice, even after a wiped ledger. Trash and Junk are
+on Message-ID: a re-run copies nothing twice, even after a wiped ledger. Each folder is made
+at its own place in the tree, whatever either server puts between folders, and sent mail,
+drafts and the archive go to the new account's own folder for them (by role on JMAP, by its
+RFC 6154 mark on IMAP), whatever each side calls it (2026-12-31). Trash and Junk are
 **left behind by default** (`excludeSpecialUse`; set `[]` to take them), while the trash is still
 read as deletion evidence. *Review and start* says how much stays behind, and in which folders
 (2026-12-23). Gmail: labels arrive as folders; Starred and Important are dropped by attribute, and All

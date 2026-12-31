@@ -187,7 +187,8 @@ Proton's E2E/zero-access encryption is exactly what blocks openness — no CalDA
 
 ### 10.1 Folders, Sent items and special-use folders
 - **Full folder tree by default.** The mail sync copies all folders, so Inbox, **Sent**, Drafts, Archive and subfolders all migrate (Trash/Junk are excluded by default — see §11.1's `excludeSpecialUse`).
-- **Special-use mapping (RFC 6154):** "Sent Items" (O365) is mapped to the target Sent (`\Sent`), and likewise `\Drafts`/`\Junk`/`\Trash`/`\Archive`, so the client recognises them correctly.
+- **Special-use mapping (RFC 6154):** "Sent Items" (O365) is mapped to the target Sent (`\Sent`), and likewise `\Drafts`/`\Junk`/`\Trash`/`\Archive`, so the client recognises them correctly. For a folder at the top, and for Gmail's own in `[Gmail]`. The IMAP end does so since 2026-12-31; until then it went by the folder's name, but for the archive (workplan 0092 T10).
+- **Each folder at its own place**, whatever a server puts between a folder and the one it is in (`/`, or `.` with everything under `INBOX.`; workplan 0092 T7).
 - **Sent is continuously synced during shadow** (idempotent on Message-ID), not just on the initial copy.
 - **With asymmetric sending (§11):** the target accumulates its own new sends while O365-Sent is synced in one-way, so at cutover the target holds the complete Sent history; Message-ID keys de-duplicate.
 
