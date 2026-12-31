@@ -4,6 +4,59 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.58] - 2026-12-31
+
+This release is about what you send, what you move, and what you have in two places.
+
+An email arrives as you sent it (0092 T16). When Ownpace came by while you were writing, it copied
+the draft. What you sent after that could be taken for the same email, and was not copied. Then the
+new account had half an email in *Drafts*, and nothing in *Sent*. What you send is copied now, and
+a migration that already runs gets the emails it missed by itself. Every release until now has this
+mistake.
+
+A mail server keeps an email once for every folder it is in (0092 T13). One you send to yourself is
+in the Inbox and in Sent, and it arrived in the first of the two only. It was told as moved as
+well, although nobody had moved it. It arrives in both now, from Outlook and from every other mail
+server. From Gmail it still arrives once, because the labels there are no folders. A migration that
+already runs gets its second copies by itself, and they take room in the new account, as they do in
+the old one.
+
+An event that you set in the team's calendar and invite yourself to is in your own calendar too,
+and it arrives in both as well (0092 T14). And one that moves to another calendar is followed after
+that (0092 T15). Until now its copy kept the time it had when it moved, and stayed when it was
+called off.
+
+Outlook lets a slash stand in the name of a mail folder, such as *Invoices 2023/2024*. With a
+folder *2024* in *Invoices 2023* beside it, the email of one of the two was never copied (0092
+T12). Each is a folder of its own now, and a running migration copies the rest on its next pass.
+
+On the site, *About Ownpace* is in the menu.
+
+This release adds two migrations of the ledger (0082 and 0083, each a column that starts empty and
+its index), no managed one, and no job schema version (49), pg-boss version or identity provider
+version moved. **A deploy of it is one-way over every release before it**, by these two: the way
+back is the copy the deploy takes before it.
+
+### Added
+- **About Ownpace stands in the menu of the site** (0152 T2), right before *Sign in*. It could only be found at the
+  very bottom of a page.
+- **An email in two folders arrives in both** (0092 T13). One you send to yourself is in the Inbox and in Sent. It
+  arrived in the first of the two, was listed under *Moved in the old account* although nobody had moved it, and the
+  number copied never reached the number found. It arrives in both now, from Outlook and from every mail server. From
+  Gmail an email with more than one label still arrives once, in one of those folders. A migration that already runs
+  gets its second copies by itself. They take room in the new account, as they do in the old one.
+- **An event in two calendars arrives in both** (0092 T14). One you set in the team's calendar and invite yourself
+  to is in your own calendar too. It arrived in the first of the two only. A migration that already runs gets its
+  second copies by itself.
+
+### Changed
+- **The scan of the running API knows one answer that is right on its own stack** (0178). It takes every
+  answer from 500 up for a fault of ours. The VAT check asks a service of the European Commission, and says
+  503 when that could not be asked, which on a stack with no way out is always. A scan that had saved a VAT
+  number by chance was then red, on a pull request that had nothing to do with it. That one status of that
+  one operation is no finding any more. A 500 there still is. Nothing a release ships changes.
+
+### Fixed
 - **An Outlook folder with a slash in its name is a folder of its own** (0092 T12). Outlook takes a slash in the
   name of a mail folder, such as *Invoices 2023/2024*. Here that read as a folder *2024* in *Invoices 2023*. Who had
   both got the mail of only one of them, and nothing said so. A migration that runs gets the rest on its next pass.
@@ -17,29 +70,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **The keyboard goes along in the same step as the page** (0189 T17). Where you press a button and its answer or
   its question takes its place, the keyboard focus goes there. In 24 places it followed one step later. For a moment
   it was nowhere, which a screen reader could say aloud. Nothing looks different.
-- **The scan of the running API knows one answer that is right on its own stack** (0178). It takes every
-  answer from 500 up for a fault of ours. The VAT check asks a service of the European Commission, and says
-  503 when that could not be asked, which on a stack with no way out is always. A scan that had saved a VAT
-  number by chance was then red, on a pull request that had nothing to do with it. That one status of that
-  one operation is no finding any more. A 500 there still is. Nothing a release ships changes.
-- **About Ownpace stands in the menu of the site** (0152 T2), right before *Sign in*. It could only be found at the
-  very bottom of a page.
-- **An email in two folders arrives in both** (0092 T13). One you send to yourself is in the Inbox and in Sent. It
-  arrived in the first of the two, was listed under *Moved in the old account* although nobody had moved it, and the
-  number copied never reached the number found. It arrives in both now, from Outlook and from every mail server. From
-  Gmail an email with more than one label still arrives once, in one of those folders. A migration that already runs
-  gets its second copies by itself. They take room in the new account, as they do in the old one.
-- **An event in two calendars arrives in both** (0092 T14). One you set in the team's calendar and invite yourself
-  to is in your own calendar too. It arrived in the first of the two only. A migration that already runs gets its
-  second copies by itself.
 - **An event that moved to another calendar is still followed** (0092 T15). Its copy stays where it was copied to,
   and *Moved in the old account* asks you about it, as before. But when you changed the time after the move, the
   new account kept the old time. It gets the new one now. And when you called it off, nothing said so. It is listed
   under *Deleted in the old account* now.
-- **An email arrives as you sent it, not as you were writing it** (0092 T16). An email keeps its Message-ID from the
-  first word on. When Ownpace came by while you were writing, it copied the draft. What you sent was then told as
-  moved from *Drafts* to *Sent*, and was not copied. So the new account had half an email in *Drafts*, and nothing in
-  *Sent*. What you send is copied now. In a migration that already runs, the ones that were missed come by themselves.
+- **An email arrives as you sent it, not as you were writing it** (0092 T16). When Ownpace came by while
+  you were writing, it copied the draft. A mail program can keep an email's Message-ID when you send it, as Outlook
+  does. What you sent was then told as moved from *Drafts* to *Sent*, and was not copied. So the new account had half
+  an email in *Drafts*, and nothing in *Sent*. What you send is copied now. In a migration that already runs, the ones
+  that were missed come by themselves.
 
 ## [0.2.0-alpha.57] - 2026-12-31
 

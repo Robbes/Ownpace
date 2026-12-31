@@ -2,7 +2,30 @@
 
 > **In one line:** `ownpace-live`, a second compose stack at the production names beside the OTA `ownpace-managed` stack and nightly gate: project-derived container and network names, own `.env`, database passwords, Trigger.dev plane and Zitadel, loopback ports, tag deploys.
 
-## Status — 2026-12-30 (update this block at the end of every session)
+## Status — 2026-12-31 (update this block at the end of every session)
+
+**2026-12-31, records: live runs alpha.57 (T6), one-way from alpha.55.** Read from what the owner
+pasted and said; times are UTC.
+- **alpha.57 took on 2026-12-31, before 11:45**, within an hour and a half of the publishing of its
+  release (Release run #112). It carries two releases: alpha.56 was tagged, and the owner skipped
+  its deploy.
+- **It is one-way over alpha.55**, by one migration of the ledger (0081) and one managed one (0083),
+  applied under the hold. The way back is the copy that the deploy took right before them, for
+  alpha.55 was proven the day before.
+- **What stands between the hold and the runner went in one command**, for the first time
+  (`deploy-day.sh`, 0187 T8). `after` said ok to all twenty-one checks.
+- **The outside probe ended green at 11:46** (run 52958635456), started on the owner's word (*"Go
+  probe"*). The hold was lifted at 11:45, while it still ran.
+- **With it on live:** files over WebDAV read to the last folder, both of two Google Drive files
+  with one name, descriptions of events without words stuck together, sent mail in the new account's
+  own *Sent*, the question whether to keep or finish a migration with nothing left to do, and *About
+  Ownpace* on the site.
+- **What this version does wrong, as every release before it:** a mail that was being written when a
+  pass came by arrives as that draft, and what was sent does not, where the mail program keeps its
+  Message-ID. Found within an hour of the deploy, and mended for alpha.58 (0092 T16). Also mended
+  there: an email in two folders arrives in one of them, and an event that moved to another calendar
+  and was then changed keeps its old time (T13 to T15).
+- **Open:** `afternoon`, after the daily duties of 13:17.
 
 **2026-12-30, T1g: the test stack's site goes with its app.** The gate brought the app there to `main`
 every night, and nothing did so for the site beside it. A person rebuilt it, out of the operator's

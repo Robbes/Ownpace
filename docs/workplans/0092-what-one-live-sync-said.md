@@ -5,8 +5,9 @@
 ## Status — 2026-12-31 (update this block at the end of every session)
 
 **2026-12-31, at noon: a draft that was sent (T16).** Found while asking what else can share a Message-ID
-(T13). A mail has its Message-ID from its first word on, and keeps it when it is sent. A pass that came while
-somebody was writing copied the draft. The mail they sent was then told as one that had moved from *Drafts* to
+(T13). A mail has its Message-ID from its first word on, and a mail program can keep it when it is sent, as
+Microsoft's does (there it can be changed on a draft alone). A pass that came while somebody was writing copied
+the draft. The mail they sent was then told as one that had moved from *Drafts* to
 *Sent*, and for a move nothing is written. So the new account had half a letter in *Drafts*, and nothing in
 *Sent*. On a migration that looks every hour that is a mail or two a day for somebody who writes ten, and
 every release so far has it. **Built:** T16 below. **Open:** a draft that is saved again after it was copied
