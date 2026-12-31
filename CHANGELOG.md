@@ -74,8 +74,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A long description of an event keeps its spaces** (0058 T13). A calendar file holds no line of more than 75
   bytes, so a program cuts a longer one and puts a space before the rest. Where it cut before a space of the text
   itself, we took off both, and two words arrived as one: *tot morgen* became *totmorgen*. It held for every
-  calendar that is read over CalDAV, so Google's, iCloud's and Nextcloud's. An event that was copied before keeps
-  its text until it changes in the old account.
+  calendar that is read over CalDAV, so Google's, iCloud's and Nextcloud's.
+- **The copies that miss a space are mended by themselves** (0058 T15). The first pass after this lists each
+  calendar whole once, and writes the copies again of which the text was cut so, and no others. One that its owner
+  edited in the new account stays as they made it, and so do those of a migration that has switched over.
 - **An event, a task or a contact whose UID holds a slash is copied** (0058 T13). A copy is called by its UID in
   the new account, and some programs give an item a whole web address for one. As a name that is a path through
   folders that are not there, so a Nextcloud refused it on every pass, and its owner could do nothing about it.
