@@ -237,11 +237,13 @@ describe('Which account are you leaving or moving? (screen 2)', () => {
     renderAt();
     await user.type(await screen.findByLabelText('Name'), 'Anna Jansen');
     await user.click(next());
-    for (const tagged of ['Microsoft 365', 'Apple iCloud', 'Dropbox', 'Box']) {
+    for (const tagged of ['Microsoft 365', 'Apple iCloud', 'Box']) {
       expect(screen.getByRole('checkbox', { name: `${tagged} Experimental` })).toBeInTheDocument();
     }
-    expect(screen.getByRole('checkbox', { name: 'Google' })).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Another mail provider' })).toBeInTheDocument();
+    // Dropbox met one on 2026-11-24 (0055 T3 (a)).
+    for (const met of ['Google', 'Dropbox', 'Another mail provider']) {
+      expect(screen.getByRole('checkbox', { name: met })).toBeInTheDocument();
+    }
   });
 
   it('folds the why inside its own tile, and opening it does not tick the tile', async () => {
