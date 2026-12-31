@@ -47,7 +47,7 @@
 import type { Pool } from 'pg';
 import { sql } from 'drizzle-orm';
 import { withTenant, type LedgerDriver } from '@openmig/ledger';
-import { readerOverTarget, type ConfirmationReader, type TargetBudget } from '@openmig/core';
+import { readerOverTarget, type ConfirmationReader, type RecordedCopies, type TargetBudget } from '@openmig/core';
 import {
   DISCOVERY_DOMAINS,
   type DiscoveryDomain,
@@ -105,6 +105,8 @@ export interface ConfirmationReaders {
  */
 export async function buildConfirmationReaders(args: {
   open: OpenTarget;
+  /** A data type's copies, as the ledger has them: whose copy each thing is that its target lists. */
+  recorded: (domain: DiscoveryDomain) => Promise<RecordedCopies>;
   wanted?: readonly DiscoveryDomain[];
   /** The tenant's budget for the target's provider, when one is known (D9). */
   budget?: TargetBudget;
@@ -124,7 +126,7 @@ export async function buildConfirmationReaders(args: {
       const reindexer = asReindexer<TargetReindexer>(target);
       if (!reindexer) return undefined;
       return readerOverTarget({
-        domain,
+        recorded: await args.recorded(domain),
         reindexer,
         ...(budget ? { budget } : {}),
         ...(args.mustList ? { mustList: true } : {}),

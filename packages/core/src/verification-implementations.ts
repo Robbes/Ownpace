@@ -15,15 +15,8 @@ import type {
   TargetReindexer,
   TargetEntry,
 } from '@openmig/shared';
-import {
-  naturalKeyHash,
-  calendarNaturalKeyHash,
-  contactNaturalKeyHash,
-  fileNaturalKeyHash,
-  taskNaturalKeyHash,
-} from '@openmig/shared';
 import type { VerificationDeps } from './verification.ts';
-import { onePlace } from './two-names-in-one.ts';
+import { entriesWithTheirRows, recordedCopies } from './whose-copy-is-it.ts';
 import { refuseOnceAccessEnded, type AccessEndedNow } from './while-the-organisation-is-open.ts';
 import type { DiscoveryDomain } from '@openmig/shared';
 
@@ -220,7 +213,7 @@ async function getTargetCountFromReindexer(
     throw new Error(`No target reindexer for ${dataType}: the target count cannot be measured.`);
   }
 
-  const recorded = await recordedKeys(reader, tenantId, mappingId, dataType);
+  const recorded = await recordedCopies(reader, tenantId, mappingId, mapDataTypeToDomain(dataType) as DiscoveryDomain);
 
   // Count only entries that exist in the ledger for this domain
   let count = 0;
@@ -279,7 +272,7 @@ async function getTargetSamplesFromReindexer(
     entry: TargetEntry;
   }> = [];
 
-  const recorded = await recordedKeys(reader, tenantId, mappingId, dataType);
+  const recorded = await recordedCopies(reader, tenantId, mappingId, mapDataTypeToDomain(dataType) as DiscoveryDomain);
   for await (const { entry, rows } of entriesWithTheirRows(targetReindexer, recorded)) {
     for (const naturalKeyHash of rows) {
       allEntries.push({ id: entry.targetId, naturalKeyHash, content: entry.contentHash ?? '', entry });
@@ -367,7 +360,7 @@ async function findMissingOnTarget(
     throw new Error(`No target reindexer for ${dataType}: missing items cannot be determined.`);
   }
 
-  const recorded = await recordedKeys(reader, tenantId, mappingId, dataType);
+  const recorded = await recordedCopies(reader, tenantId, mappingId, mapDataTypeToDomain(dataType) as DiscoveryDomain);
 
   // Get all natural keys from the target
   const targetKeys = new Set<string>();
@@ -400,7 +393,7 @@ async function findExtraOnTarget(
     throw new Error(`No target reindexer for ${dataType}: extra items cannot be determined.`);
   }
 
-  const recorded = await recordedKeys(reader, tenantId, mappingId, dataType);
+  const recorded = await recordedCopies(reader, tenantId, mappingId, mapDataTypeToDomain(dataType) as DiscoveryDomain);
 
   // If ledger has no entries for this domain, there should be no extra items
   // (the target should also have no entries for this domain)
@@ -449,7 +442,7 @@ async function getTotalBytesFromReindexer(
 ): Promise<number | null> {
   if (!targetReindexer) return null;
 
-  const recorded = await recordedKeys(reader, tenantId, mappingId, dataType);
+  const recorded = await recordedCopies(reader, tenantId, mappingId, mapDataTypeToDomain(dataType) as DiscoveryDomain);
 
   let total = 0;
   let measured = 0;
@@ -484,140 +477,6 @@ async function getTotalBytesFromReindexer(
  * because a partial sum would look like a shortfall — i.e. like data loss —
  * rather than like a gap in measurement.
  */
-
-/**
- * Hash a natural key the way the ledger stored it.
- *
- * The ledger's `item.natural_key_hash` is a sha256 of a domain-prefixed key
- * (`mid:` / `cal:` / `card:` / `file:`) — see @openmig/shared's hash.ts, which is
- * what the sync path writes. The target reindexers, by contrast, yield the RAW
- * key in `TargetEntry.naturalKey` (a Message-ID, a UID, a path).
- *
- * Comparing those two directly — which this file used to do — means comparing a
- * 64-char hex digest against a Message-ID. The sets can never intersect, so every
- * ledger row came back "missing on target", every target entry came back "extra",
- * and the mandatory pre-cutover gate would FAIL on first real use. Anything that
- * compares a target key against a ledger hash must go through here first.
- */
-function hashTargetNaturalKey(
-  dataType: 'mail' | 'calendar' | 'contacts' | 'files' | 'tasks',
-  rawKey: string,
-): string {
-  switch (dataType) {
-    case 'mail':
-      return naturalKeyHash(rawKey);
-    case 'calendar':
-      return calendarNaturalKeyHash(rawKey);
-    case 'contacts':
-      return contactNaturalKeyHash(rawKey);
-    case 'files':
-      return fileNaturalKeyHash(rawKey);
-    case 'tasks':
-      // NOT `calendarNaturalKeyHash`, and that is the whole point of the
-      // separate function: a VTODO and a VEVENT can legitimately share a UID,
-      // and hashing both under `cal:` would make them collide on one ledger
-      // row — the second one adopted as already-migrated and never copied
-      // (workplan 0113).
-      return taskNaturalKeyHash(rawKey);
-  }
-}
-
-/**
- * What the ledger holds of a data type, and under which of its hashes something that the
- * target lists is there.
- *
- * ONE NAME, TWO SPELLINGS (0058 T14, 2026-12-31). An `é` is one sign, or an `e` with an
- * accent after it, and a Mac writes the second in the name of a file. Google Drive and
- * Dropbox hand it over as it is. A Nextcloud keeps every name in the first way, and lists
- * it so. The file was there with the right bytes, under what is the same name to anybody
- * who reads it, and the check called it missing, and one too many. So a name that is not
- * in the ledger as it is listed is looked for by its other spelling. Of two files whose
- * names differ in that alone the account can hold one, and the other is still missing.
- *
- * And then by the id the copy has there (0058 T19). To Cirrux Drive *Photos* is the folder
- * *photos* that the account had, and the files we put in it are listed under that name.
- */
-async function recordedKeys(
-  reader: LedgerVerificationReader,
-  tenantId: TenantId,
-  mappingId: MappingId,
-  dataType: 'mail' | 'calendar' | 'contacts' | 'files' | 'tasks',
-): Promise<Recorded> {
-  const domain = mapDataTypeToDomain(dataType) as DiscoveryDomain;
-  const hashes = new Set(await reader.getAllNaturalKeyHashes(tenantId, mappingId, domain));
-  // A Message-ID and a UID are no names: the bytes are the key.
-  const names = dataType === 'files' ? ((await reader.namesOutsideAscii?.(tenantId, mappingId, domain)) ?? []) : [];
-  const bySpelling = new Map(names.map(({ naturalKey, naturalKeyHash }) => [naturalKey.normalize('NFC'), naturalKeyHash]));
-  let byPlace: Promise<ReadonlyMap<string, string>> | undefined;
-  const readPlaces = async (): Promise<ReadonlyMap<string, string>> => {
-    const copies = dataType === 'files' ? ((await reader.whereCopiesStand?.(tenantId, mappingId, domain)) ?? []) : [];
-    return new Map(copies.map(({ targetId, naturalKeyHash }) => [onePlace(targetId), naturalKeyHash]));
-  };
-  const copiesOf = new Map<string, CopyOfSeveral[]>();
-  for (const copy of (await reader.copiesInSeveralFolders?.(tenantId, mappingId, domain)) ?? []) {
-    copiesOf.set(copy.itemKeyHash, [...(copiesOf.get(copy.itemKeyHash) ?? []), copy]);
-  }
-  return {
-    hashes,
-    copiesOf,
-    hashOf: async ({ naturalKey: listed, targetId }) => {
-      const asListed = hashTargetNaturalKey(dataType, listed);
-      if (hashes.has(asListed)) return asListed;
-      return bySpelling.get(listed.normalize('NFC')) ?? (await (byPlace ??= readPlaces())).get(onePlace(targetId)) ?? asListed;
-    },
-  };
-}
-
-type CopyOfSeveral = Awaited<ReturnType<NonNullable<LedgerVerificationReader['copiesInSeveralFolders']>>>[number];
-
-interface Recorded {
-  readonly hashes: ReadonlySet<string>;
-  readonly hashOf: (listed: Pick<TargetEntry, 'naturalKey' | 'targetId'>) => Promise<string>;
-  /** The copies of an item that has one in more than one folder, by the key the target lists it by. */
-  readonly copiesOf: ReadonlyMap<string, ReadonlyArray<CopyOfSeveral>>;
-}
-
-/**
- * What the target holds, each entry with the recorded rows it is the copy of.
- *
- * ONE KEY, AND A COPY IN TWO FOLDERS (0092 T13, 2026-12-31). A mail to oneself is in *Inbox* and in
- * *Sent*. The target lists it twice under one Message-ID, and the ledger has a row for each copy.
- * Matched by the key alone the second was missing for good. So each entry is the copy it was recorded
- * as, by its id, and what no id tells apart goes to the copies that are left, one each. A server that
- * keeps each message once lists it once, and there one entry is both.
- */
-async function* entriesWithTheirRows(
-  targetReindexer: TargetReindexer,
-  recorded: Recorded,
-): AsyncIterable<{ readonly entry: TargetEntry; readonly rows: ReadonlyArray<string> }> {
-  const ofSeveral = new Map<string, TargetEntry[]>();
-  for await (const entry of targetReindexer.listEntries()) {
-    const key = await recorded.hashOf(entry);
-    if (!recorded.copiesOf.has(key)) yield { entry, rows: [key] };
-    else ofSeveral.set(key, [...(ofSeveral.get(key) ?? []), entry]);
-  }
-  for (const [key, entries] of ofSeveral) {
-    const left = new Set(recorded.copiesOf.get(key));
-    const notById: TargetEntry[] = [];
-    for (const entry of entries) {
-      const itsOwn = [...left].filter(
-        ({ targetId, targetCollection }) =>
-          targetId !== '' && targetId === entry.targetId && (targetCollection ?? entry.mailboxId) === entry.mailboxId,
-      );
-      if (itsOwn.length === 0) {
-        notById.push(entry);
-        continue;
-      }
-      for (const copy of itsOwn) left.delete(copy);
-      yield { entry, rows: itsOwn.map((copy) => copy.naturalKeyHash) };
-    }
-    for (const entry of notById) {
-      const [copy] = left;
-      if (copy) left.delete(copy);
-      yield { entry, rows: [copy?.naturalKeyHash ?? key] };
-    }
-  }
-}
 
 /**
  * Map data type to domain string used in the ledger

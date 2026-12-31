@@ -65,11 +65,13 @@ import {
   ConfirmationStore,
   RunStore,
   accessEndedNow,
+  createLedgerVerificationReader,
   withTenant,
   type LedgerDriver,
   type PgDatabase,
 } from '@openmig/ledger';
 import {
+  recordedCopies,
   runConfirmationPass,
   type ConfirmationRecorder,
   type ConfirmationRunLog,
@@ -378,6 +380,8 @@ export async function runConfirmationOver(args: {
     const known = readBack.domains !== undefined;
     readers = await buildConfirmationReaders({
       open: args.open,
+      recorded: (domain) =>
+        withTenant(source, tenantId, (db: PgDatabase) => recordedCopies(createLedgerVerificationReader({ db }), tenantId, mappingId, domain)),
       wanted: opened.toOpen,
       ...(args.budget ? { budget: args.budget } : {}),
       ...(known ? { mustList: true } : {}),

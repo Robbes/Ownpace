@@ -10,7 +10,8 @@
 // ## One enumeration, then lookups — not one request per item
 //
 // `listEntries` is header/metadata only and pages, so walking it once and
-// indexing by natural key is far cheaper than asking the target N times. The
+// indexing by the row each is the copy of (`whose-copy-is-it.ts`) is far cheaper
+// than asking the target N times. The
 // index holds short strings, not bodies: a hundred thousand of them is a few
 // megabytes, and the thing D7(a) authorised paying for is the BODY fetch behind
 // `hashOnTarget`, one item at a time, not the listing.
@@ -57,37 +58,15 @@
 
 import {
   CONTAINER_FINGERPRINT_VERSION,
-  calendarNaturalKeyHash,
-  contactNaturalKeyHash,
-  fileNaturalKeyHash,
-  naturalKeyHash,
-  taskNaturalKeyHash,
   versionOf,
   type ByteBudget,
-  type DiscoveryDomain,
   type RateBudget,
   type TargetEntry,
   type TargetHashScheme,
   type TargetReindexer,
 } from '@openmig/shared';
 import type { ConfirmableItem, ConfirmationReader } from './confirmation-pass.ts';
-
-/**
- * How each domain turns a target's natural key into the ledger's key.
- *
- * A TOTAL `Record`, so a sixth domain is a compile error here rather than a
- * domain whose every item silently fails to match and reads as `missing`.
- * There is no single hashing function — mail normalises a Message-ID, files
- * take a path, the DAV domains take a UID — and pretending otherwise is how the
- * keys would drift apart.
- */
-const KEY_OF: Readonly<Record<DiscoveryDomain, (naturalKey: string) => string>> = {
-  email: naturalKeyHash,
-  file: fileNaturalKeyHash,
-  calendar: calendarNaturalKeyHash,
-  contact: contactNaturalKeyHash,
-  task: taskNaturalKeyHash,
-};
+import { entriesWithTheirRows, type RecordedCopies } from './whose-copy-is-it.ts';
 
 /**
  * THE TENANT'S BUDGET FOR THE TARGET'S PROVIDER — the key, then the two halves.
@@ -145,7 +124,12 @@ export interface TargetBudget {
  * actually bites.
  */
 export async function readerOverTarget(args: {
-  domain: DiscoveryDomain;
+  /**
+   * The data type's copies, as the ledger has them (`recordedCopies`). Not every copy is listed under the
+   * key of its row: a mail in a second folder, a name the new account writes in another way, one that it
+   * counts as the same. Looked for by the key alone, each was called missing.
+   */
+  recorded: RecordedCopies;
   reindexer: TargetReindexer;
   /** Scope the enumeration to one mailbox/collection, when the caller can. */
   mailboxId?: string;
@@ -159,8 +143,8 @@ export async function readerOverTarget(args: {
   /** Throw when the target cannot be listed, instead of answering so for every item. */
   mustList?: boolean;
 }): Promise<ConfirmationReader> {
-  const keyOf = KEY_OF[args.domain];
-  const byKey = new Map<string, TargetEntry>();
+  /** What was found of each row, by its key. */
+  const byRow = new Map<string, TargetEntry>();
 
   // One token per request against the target, from the budget the migration
   // uses. `acquire` WAITS rather than refusing (`RateBudget`'s contract): a
@@ -183,8 +167,8 @@ export async function readerOverTarget(args: {
     // here — the bytes it costs are metadata, and the reads worth budgeting
     // are the bodies below.
     await token();
-    for await (const entry of args.reindexer.listEntries(args.mailboxId)) {
-      byKey.set(keyOf(entry.naturalKey), entry);
+    for await (const { entry, rows } of entriesWithTheirRows(args.reindexer, args.recorded, args.mailboxId)) {
+      for (const row of rows) byRow.set(row, entry);
     }
   } catch (err) {
     if (args.mustList) throw err;
@@ -216,13 +200,13 @@ function schemeFor(contentHash: string | null): TargetHashScheme {
   return {
     async isPresent(item: ConfirmableItem): Promise<boolean> {
       if (enumerationFailed !== undefined) refuse();
-      return byKey.has(item.naturalKeyHash);
+      return byRow.has(item.naturalKeyHash);
     },
     ...(hashOnTarget
       ? {
           async hashOnTarget(item: ConfirmableItem): Promise<string | undefined> {
             if (enumerationFailed !== undefined) refuse();
-            const entry = byKey.get(item.naturalKeyHash);
+            const entry = byRow.get(item.naturalKeyHash);
             // Not on the target: there is nothing to hash, and `answerFor`
             // never asks in that case. Answering `undefined` rather than
             // throwing keeps a direct caller honest too. Nothing is spent and
