@@ -21,6 +21,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **Fixed: an event in two calendars did not get its second copy** in a migration that ran before alpha.58 and
   copies Outlook mail as well (0092 T13). What earlier versions told as a move is looked at again once, and the
   mail took the calendars' turn. The missing copies come by themselves.
+- **Fixed: something you deleted stayed on the list of what failed** (0168). When a change could not be written to
+  the new account, and you then deleted that copy, or the item in the old account, there was nothing left to write.
+  It stayed among what failed all the same, and a deletion in the old account was not told. Now it leaves the
+  list, and what you deleted in the old account is offered for removal like anything else.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 
