@@ -463,6 +463,13 @@ describe('JmapTargetWriter.ensureMailbox — a folder whose path does not say wh
     expect(made(calls)).toHaveLength(2);
   });
 
+  it('is one its owner is subscribed to, or Thunderbird would leave it out', async () => {
+    const calls = growing([...STALWART_DEFAULTS]);
+    await new JmapTargetWriter(CONFIG).ensureMailbox(folder({ path: 'INBOX.Werk.2024', place: ['Werk', '2024'] }));
+    const asked = calls.filter((c) => c.method === 'Mailbox/set').map((c) => (c.args.create as Record<string, Record<string, unknown>>)['0']!.isSubscribed);
+    expect(asked).toEqual([true, true]);
+  });
+
   it("puts such a server's own Sent in the account's, by its role", async () => {
     const calls = growing([...STALWART_DEFAULTS]);
     const id = await new JmapTargetWriter(CONFIG).ensureMailbox(

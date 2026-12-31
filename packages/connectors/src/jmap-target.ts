@@ -589,6 +589,9 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
           parentId,
           role,
           sortOrder: 0,
+          // Thunderbird, and others, show only the folders somebody is subscribed to.
+          // A server SHOULD take a new one as such (RFC 8621 §2), and need not.
+          isSubscribed: true,
         },
       },
     });

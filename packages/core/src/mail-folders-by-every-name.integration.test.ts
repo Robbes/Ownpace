@@ -107,6 +107,12 @@ if (!IMAP_HOST || !JMAP_URL) {
     return held;
   };
 
+  /** The ones that a mail program which shows only the folders somebody is subscribed to leaves out. */
+  const leftOutOfThunderbird = (at: ImapTestClientConfig): Promise<string[]> =>
+    withImapTestClient(at, async (client) =>
+      (await client.list()).filter((box) => box.path.startsWith(ROOT) && !box.subscribed).map((box) => box.path),
+    );
+
   const withoutOurs = (at: ImapTestClientConfig): Promise<void> =>
     withImapTestClient(at, async (client) => {
       const ours = (await listMailboxPaths(client)).filter((p) => p.startsWith(ROOT)).sort((a, b) => b.length - a.length);
@@ -197,6 +203,7 @@ if (!IMAP_HOST || !JMAP_URL) {
       const first = await pass();
       expect(first.unreadCollections ?? []).toEqual([]);
       expect(first).toMatchObject({ created: FOLDERS.length, skipped: 0 });
+      expect(await leftOutOfThunderbird(NEW)).toEqual([]);
       expect(await tree(NEW)).toEqual(whole());
 
       expect(await pass()).toMatchObject({ created: 0, adopted: 0 });
