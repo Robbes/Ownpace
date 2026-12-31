@@ -486,6 +486,30 @@ export class MemoryLedger implements Ledger {
     return Promise.resolve(found.sort((a, b) => (a.naturalKeyHash < b.naturalKeyHash ? -1 : 1)).map((r) => ({ absentPasses: 0, ...r })));
   }
 
+  /** Test helper: from which old account to which new one a migration goes. Of any other nothing is known. */
+  readonly accountsOf = new Map<string, { readonly from: string; readonly to: string }>();
+
+  /** Mirrors `PgLedger.copiesOfOtherMigrations`: an item's rows of other old accounts that go to the same new one. */
+  copiesOfOtherMigrations(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+    domain: LedgerRecord['itemType'],
+    of: { readonly itemKey: string; readonly targetId?: string },
+  ): Promise<ReadonlyArray<LedgerRecord>> {
+    const mine = this.accountsOf.get(mappingId);
+    const sharesTheNewOne = (id: string): boolean =>
+      mine !== undefined && this.accountsOf.get(id)?.to === mine.to && this.accountsOf.get(id)?.from !== mine.from;
+    const found = [...this.rows.values()].filter(
+      (r) =>
+        r.tenantId === tenantId &&
+        r.mappingId !== mappingId &&
+        r.itemType === domain &&
+        sharesTheNewOne(r.mappingId) &&
+        (r.naturalKeyHash === of.itemKey || r.placeOf === of.itemKey || (of.targetId !== undefined && r.targetId === of.targetId)),
+    );
+    return Promise.resolve(found.map((r) => ({ absentPasses: 0, ...r })));
+  }
+
   /** Mirrors `PgLedger.collectionHomes`: where a collection's copies were put, most of them first. */
   collectionHomes(
     tenantId: LedgerRecord['tenantId'],

@@ -146,8 +146,8 @@ async function seedItem(fields: {
        tenant_id, mapping_id, domain, collection, natural_key, natural_key_hash,
        status, attempt_count, last_error,
        deletion_reported_at, deletion_acknowledged_at,
-       moved_to_collection, moved_to_natural_key_hash, move_acknowledged_at
-     ) VALUES ($1, $2, 'email', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+       moved_to_collection, moved_to_natural_key_hash, move_acknowledged_at, moved_recorded_at
+     ) VALUES ($1, $2, 'email', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, CASE WHEN $11::text IS NOT NULL THEN now() END)`,
     [
       TENANT_ID,
       LEDGER_MAPPING_ID,

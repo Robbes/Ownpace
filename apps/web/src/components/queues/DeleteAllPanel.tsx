@@ -216,6 +216,7 @@ const REFUSED: Readonly<Record<string, StringKey>> = {
   edited_on_target: 'deletions.refused.editedOnTarget',
   version_unknown: 'deletions.refused.versionUnknown',
   kept_for_guests: 'deletions.refused.keptForGuests',
+  another_migrations_too: 'deletions.refused.anotherMigrationsToo',
   mass_deletion_suspected: 'deletions.refused.massDeletionSuspected',
   removed_not_recorded: 'deletions.refused.removedNotRecorded',
   removed_record_pending: 'deletions.refused.removedRecordPending',

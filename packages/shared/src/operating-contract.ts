@@ -1093,6 +1093,7 @@ export const APPLY_REFUSAL_CODES = [
   'edited_on_target',
   'version_unknown',
   'kept_for_guests',
+  'another_migrations_too',
   'mass_deletion_suspected',
   'mass_relocation_suspected',
   'already_kept',

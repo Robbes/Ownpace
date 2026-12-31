@@ -31,6 +31,7 @@ import {
 } from '@openmig/shared';
 import type { PgDatabase } from './db.ts';
 import { eq, and, ne, gt, gte, lte, inArray, notInArray, isNull, isNotNull, or, asc, desc, sql, getTableColumns, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import * as schemaPg from './schema-pg.ts';
 import { afterCommit } from './after-commit.ts';
 import { whereCopiesStand } from './where-copies-stand.ts';
@@ -312,6 +313,57 @@ export class PgLedger implements Ledger {
         ),
       )
       .orderBy(asc(schemaPg.item.naturalKeyHash));
+    return rows.map((row) => this.mapRowToRecord(row));
+  }
+
+  /** What the other migrations into the same new account have of an item (`Ledger.copiesOfOtherMigrations`). */
+  async copiesOfOtherMigrations(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    of: { readonly itemKey: string; readonly targetId?: string },
+  ): Promise<ReadonlyArray<LedgerRecord>> {
+    // One account is one mailbox, or two of one address where somebody connected it twice. An old one can have
+    // the address of another at another provider, so there the kind has to be the same as well.
+    const [one, other] = [alias(schemaPg.mailboxMapping, 'one'), alias(schemaPg.mailboxMapping, 'other')];
+    const [to, otherTo] = [alias(schemaPg.mailbox, 'to_account'), alias(schemaPg.mailbox, 'other_to_account')];
+    const [from, otherFrom] = [alias(schemaPg.mailbox, 'from_account'), alias(schemaPg.mailbox, 'other_from_account')];
+    const [at, otherAt] = [alias(schemaPg.connection, 'at_provider'), alias(schemaPg.connection, 'other_at_provider')];
+    const others = await this.db
+      .select({ id: other.id })
+      .from(one)
+      .innerJoin(other, and(eq(other.tenantId, one.tenantId), ne(other.id, one.id)))
+      .innerJoin(to, eq(to.id, one.targetMailboxId))
+      .innerJoin(otherTo, eq(otherTo.id, other.targetMailboxId))
+      .innerJoin(from, eq(from.id, one.sourceMailboxId))
+      .innerJoin(otherFrom, eq(otherFrom.id, other.sourceMailboxId))
+      .innerJoin(at, eq(at.id, from.connectionId))
+      .innerJoin(otherAt, eq(otherAt.id, otherFrom.connectionId))
+      .where(
+        and(
+          eq(one.tenantId, tenantId),
+          eq(one.id, mappingId),
+          or(eq(otherTo.id, to.id), sql`lower(${otherTo.primaryAddress}) = lower(${to.primaryAddress})`),
+          sql`(${otherFrom.id} = ${from.id} OR (lower(${otherFrom.primaryAddress}) = lower(${from.primaryAddress}) AND ${otherAt.kind} = ${at.kind})) IS NOT TRUE`,
+        ),
+      );
+    if (others.length === 0) return [];
+    const rows = await this.db
+      .select()
+      .from(schemaPg.item)
+      .where(
+        and(
+          eq(schemaPg.item.tenantId, tenantId),
+          inArray(schemaPg.item.mappingId, others.map(({ id }) => id)),
+          eq(schemaPg.item.domain, domain),
+          or(
+            eq(schemaPg.item.naturalKeyHash, of.itemKey),
+            eq(schemaPg.item.placeOf, of.itemKey),
+            ...(of.targetId ? [sql`${schemaPg.item.targetRef}->>'id' = ${of.targetId}`] : []),
+          ),
+        ),
+      )
+      .orderBy(asc(schemaPg.item.mappingId), asc(schemaPg.item.naturalKeyHash));
     return rows.map((row) => this.mapRowToRecord(row));
   }
 

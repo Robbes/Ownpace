@@ -2361,6 +2361,18 @@ export interface Ledger {
     naturalKeyHashes: ReadonlyArray<string>,
   ): Promise<ReadonlyArray<LedgerRecord>>;
   /**
+   * The rows of an item in the organisation's migrations of its other old accounts into the same new one,
+   * whatever became of each (0092 T24): by the item's own key (`placeOf`, else the row's), or by where its
+   * copy is. Two old accounts can hold one mail, and then there is one copy for both. A second migration of
+   * the same old account is not among them: what is gone there is gone for both.
+   */
+  copiesOfOtherMigrations?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    of: { readonly itemKey: string; readonly targetId?: string },
+  ): Promise<ReadonlyArray<LedgerRecord>>;
+  /**
    * Where the copies of each source collection were put, by its path at the source, the
    * target collection with most of them first: as it is written down with each
    * (`LedgerRecord.targetCollection`, 0092 T10), or as the address of a DAV copy names it

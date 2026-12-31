@@ -24,7 +24,9 @@
  *  3. Thrown away from *Sent* too, that copy is offered as well, and goes.
  *  4. A mail that was a draft when it was copied arrives as it was sent (0092 T16).
  *  5. One that somebody wrote to a moment ago waits, when nobody asked for the pass (0092 T19).
- *  6. Three letters that share one Message-ID in one folder all arrive, once (0092 T17).
+ *  6. One that a second old mailbox has as well has one copy for both, which stays until it is thrown away
+ *     there too (0092 T24).
+ *  7. Three letters that share one Message-ID in one folder all arrive, once (0092 T17).
  *
  * UUID family: `01640000-e29b-41d4-a716-4466554400XX`, built from a prefix.
  */
@@ -46,6 +48,7 @@ import {
   type SeedMessage,
 } from '../../testing/src/imap-test-client.ts';
 import { seedMigration } from '../../testing/src/seeded-migration.ts';
+import { confirmedList } from '../../testing/src/the-confirmed-list.ts';
 import { applyDeletion } from './apply-deletion.ts';
 import { runShadowPass } from './reconcile.ts';
 
@@ -75,6 +78,8 @@ if (!IMAP_HOST || !JMAP_URL) {
 
   const OLD: ImapTestClientConfig = { host: IMAP_HOST, port: IMAP_PORT, user: 'source@dev.local', password: 'source_password' };
   const NEW: ImapTestClientConfig = { ...OLD, user: 'target@dev.local', password: 'target_password' };
+  /** A second old mailbox, for the case that brings two to the new one. */
+  const OLD_TOO: ImapTestClientConfig = { ...OLD, user: 'shared@dev.local', password: 'shared_password' };
 
   const mail = (name: string): SeedMessage => ({ messageId: `<${name}@two-folders.dev.local>`, subject: name, body: name });
   /** In *Inbox* and in *Sent*. */
@@ -106,9 +111,9 @@ if (!IMAP_HOST || !JMAP_URL) {
       }
     });
 
-  /** What the person does in the old mailbox: one mail to another folder, moved or copied. */
-  const put = (m: SeedMessage, from: string, how: 'messageMove' | 'messageCopy', to: string): Promise<void> =>
-    withImapTestClient(OLD, async (client) => {
+  /** What the person does in an old mailbox: one mail to another folder, moved or copied. */
+  const put = (m: SeedMessage, from: string, how: 'messageMove' | 'messageCopy', to: string, at = OLD): Promise<void> =>
+    withImapTestClient(at, async (client) => {
       const lock = await client.getMailboxLock(from);
       try {
         const messages = await client.fetchAll('1:*', { uid: true, envelope: true }, { uid: true });
@@ -160,14 +165,9 @@ if (!IMAP_HOST || !JMAP_URL) {
     let sentThere = '';
 
     const withTarget = <T>(fn: (target: ImapFlowDavMailTarget | JmapTargetWriter) => Promise<T>): Promise<T> => WRITERS[protocol](fn);
-    const source = new ImapFlowSource({
-      host: OLD.host,
-      port: OLD.port,
-      tls: true,
-      auth: { user: OLD.user, password: OLD.password },
-      authType: 'LOGIN',
-      rejectUnauthorized: false,
-    });
+    const reads = ({ host, port, user, password }: ImapTestClientConfig) =>
+      new ImapFlowSource({ host, port, tls: true, auth: { user, password }, authType: 'LOGIN', rejectUnauthorized: false });
+    const source = reads(OLD);
     const said = { tenantId: TENANT, mappingId: MAPPING, ledger, stillTheAuthority: async () => true };
     const pass = (more: Partial<ReconcileDeps> = {}) =>
       withTarget((target) => runShadowPass({ ...said, sourceIsAuthorityOnExistence: true, source, target, cursors, ...more }));
@@ -198,6 +198,8 @@ if (!IMAP_HOST || !JMAP_URL) {
       expect(await held(NEW, 'INBOX')).toEqual(['copy-binned', 'thrown-away', 'to-myself']);
       expect(await held(NEW, sentThere)).toEqual(['to-myself']);
       expect(await ledger.find(TENANT, MAPPING, 'email', inSent())).toMatchObject({ collection: sent, placeOf: key(TO_MYSELF) });
+      // Both copies of the one in two folders are there, says the confirmed list too (0117 T2).
+      expect(await withTarget((email) => confirmedList({ pool: db.$pool, tenantId: TENANT, mappingId: MAPPING, targets: { email } }))).toEqual({ email: { verified: 4 } });
 
       expect(await pass()).toMatchObject({ created: 0, moved: 0 });
       // Nor one that knows nothing of the passes before it: the account says what it holds.
@@ -282,6 +284,44 @@ if (!IMAP_HOST || !JMAP_URL) {
       expect(asked.draftsWaiting).toBeUndefined();
       expect(await held(NEW, draftsThere)).toContain('of now');
       expect(await pass(byItself)).toMatchObject({ created: 0 });
+    }, 120_000);
+
+    it('one that a second old mailbox has as well is not removed for the first alone (0092 T24)', async () => {
+      const both = mail('to-both-addresses');
+      const [second, itsBin] = [asMappingId(`${P}08`), await folderOf(OLD_TOO, '\\Trash')];
+      await withImapTestClient(OLD_TOO, purgeAllMailboxes);
+      try {
+        await db.$pool.query(
+          `INSERT INTO connection (id, tenant_id, role, kind, display_name, config, status) VALUES ($1, $2, 'source', 'imap', 'the second', '{}'::jsonb, 'connected')`,
+          [`${P}07`, TENANT],
+        );
+        await db.$pool.query(`INSERT INTO mailbox (id, tenant_id, connection_id, kind, status) VALUES ($1, $2, $3, 'user', 'active')`, [`${P}09`, TENANT, `${P}07`]);
+        await db.$pool.query(
+          `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, target_mailbox_id, mode, status) VALUES ($1, $2, $3, $4, 'mirror', 'active')`,
+          [second, TENANT, `${P}09`, `${P}06`],
+        );
+        for (const at of [OLD, OLD_TOO]) await withImapTestClient(at, (client) => seedMailbox(client, [both]));
+        const passOfTheSecond = () => pass({ mappingId: second, source: reads(OLD_TOO) });
+
+        expect(await pass()).toMatchObject({ created: 1 });
+        expect(await passOfTheSecond()).toMatchObject({ created: 0, adopted: 1 });
+        const copies = async () => (await held(NEW, 'INBOX')).filter((subject) => subject === both.subject).length;
+        expect(await copies()).toBe(1);
+
+        await put(both, 'INBOX', 'messageMove', bin);
+        await pass();
+        await passOfTheSecond();
+        expect(await offered()).toEqual([key(both)]);
+        expect(await press(key(both))).toMatchObject({ ok: false, code: 'another_migrations_too' });
+        expect(await copies()).toBe(1);
+
+        await put(both, 'INBOX', 'messageMove', itsBin, OLD_TOO);
+        await passOfTheSecond();
+        expect(await press(key(both))).toEqual({ ok: true, kind: 'binned' });
+        expect(await copies()).toBe(0);
+      } finally {
+        await withImapTestClient(OLD_TOO, purgeAllMailboxes);
+      }
     }, 120_000);
 
     it('letters that share one Message-ID in one folder all arrive, each once', async () => {

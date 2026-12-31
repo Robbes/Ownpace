@@ -122,6 +122,18 @@ describe('the details given, with the address the invoice is e-mailed to', () =>
     });
   });
 
+  // U+0085 ends a line. To PostgreSQL on Alpine, which live runs, it is a space, and to JavaScript it
+  // is none: so the API let it through, the column's check did not, and the answer was a fault of ours.
+  it.each([
+    ['the end of a line that only some call a space', 'invoices\u0085@example.invalid'],
+    ['a control character', 'invoices@example\u0007.invalid'],
+    ['a space of no width, as a copied address can have', 'invoices\u200b@example.invalid'],
+  ])('refuses one with %s in it, and says so', async (_what, invoiceEmail) => {
+    const res = await request(app).put('/api/billing/party').send({ ...DETAILS, invoiceEmail });
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ error: 'invalid_body', message: 'invoiceEmail must be an e-mail address, or empty' });
+  });
+
   it('stores the details and the address, and serves them back', async () => {
     const put = await request(app)
       .put('/api/billing/party')
