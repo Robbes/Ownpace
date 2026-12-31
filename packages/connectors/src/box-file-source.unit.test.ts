@@ -136,6 +136,19 @@ describe('the version an edit is detected by', () => {
   });
 });
 
+describe('the date a copy is given', () => {
+  it("is the file's own, which Box is asked for beside the moment it was put there", async () => {
+    const { transport, calls } = fakeBox({
+      '0': [{ entries: [FILE('f1', 'a.jpg', { content_modified_at: '2009-07-14T14:00:00+02:00' }), FILE('f2', 'b.jpg')] }],
+    });
+    const { items } = await new BoxFileSource(transport, { baseUrl: API }).listSince({ path: '' });
+
+    expect(items.map((i) => i.item.contentModifiedAt)).toEqual(['2009-07-14T14:00:00+02:00', undefined]);
+    expect(items.map((i) => i.item.modifiedAt)).toEqual(['2026-08-01T10:00:00Z', '2026-08-01T10:00:00Z']);
+    expect(JSON.stringify(calls), 'Box gives only the fields it is asked for').toContain('content_modified_at');
+  });
+});
+
 describe('pagination', () => {
   it('follows next_marker to the end — a partial listing is never the folder', async () => {
     const { transport, calls } = fakeBox({

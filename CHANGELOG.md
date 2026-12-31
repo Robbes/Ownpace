@@ -28,19 +28,40 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   goes at the third one, once. And when there is room again, what had waited for a decision goes along by
   itself, where it waited for a press on *Try again*. Where small items still fit and a large one does
   not, the large one is its own failure, as before. The nightly gate fills an account up to prove it.
+- **A copied file keeps the date it had** (0058 T12). Nextcloud dates a file the moment it is written, unless
+  the write says otherwise, and Ownpace said nothing. So after a migration every file was from the day of the
+  copy, and nobody could find *that letter of last spring* by its date any more. Each file now goes with its
+  own date, small or large, new or changed. From Dropbox, OneDrive and Box that is the date the file itself
+  carries, and not the day it was uploaded. A file that was copied before this keeps the date of its copy.
+- **The mail folders that Ownpace makes over JMAP are there in Thunderbird and Outlook** (0092 T9). Such
+  programs show only the folders somebody is *subscribed* to. A mail server should take a new folder as one,
+  says the standard, and need not. Stalwart does not, and Ownpace did not ask for it. So the mail was copied,
+  and its folders were not to be seen there. A folder that was made before this has to be subscribed to by
+  hand, in the mail program's own menu.
 - **A mail folder keeps its place in the tree, whatever the server puts between folders** (0092 T7).
   Ownpace writes a folder in a folder with a slash between them. Some mail servers put a dot there, and every
   folder under `INBOX.`. From such an old account *2024* in *Werk* arrived as one folder called
   `INBOX.Werk.2024`, and its *Sent* as `INBOX.Sent`. As the new account such a server refused `Werk/2024`, and
   the mail in it stayed behind on every pass. Each folder is now made at its own place, in the words of the
   server it is made at. A folder that an earlier pass made otherwise stays the one in use.
-- **A removal opens the mail folder that the copy was put in** (0092 T7). At an IMAP account a message is a
-  number within its folder. The folder is now written down with each copy, and no longer worked out from the
-  old account's name for it.
-- **Mail folders by every name people give them, at two real mail servers** (0092 T7). `Reizen & vakantie`,
-  `Île d’Oléron`, `v1.2 concept` and `日本語`, three deep, over JMAP and over IMAP. And a tree between Stalwart,
-  which has slashes, and Dovecot, which has dots, in both directions. The tests had plain names, one deep, at
-  one server.
+- **Sent mail goes to the new account's own folder for it** (0092 T10). Gmail keeps sent mail and drafts in
+  `[Gmail]`, a name that only leads to them. In the new account they became two folders in a folder by that
+  name, and its own *Sent* stayed empty. Over IMAP, Outlook's *Verzonden items* became a second folder beside
+  *Sent*, and a Dutch Outlook's *Postvak IN* one beside the inbox. A folder with such a role now goes to the
+  one that the new account has for it, whatever each calls it, and so do drafts, junk, the bin and the archive.
+  A folder that an earlier pass made stays in use, so a migration that runs goes on as it is.
+- **A removal opens the mail folder that the copy was put in** (0092 T7), and so does a change of its marks. At
+  an IMAP account a message is a number within its folder. The folder is now written down with each copy, and
+  no longer worked out from the old account's name for it.
+- **Over JMAP a letter is known by its whole Message-ID, and by the last of two** (0092 T8). The check named a
+  letter that has two of them as missing, and as one too many. And in a new account of more than 50,000 letters
+  one was looked for by a text in the id: asked for `12@host`, a server answers `112@host` too, and the letter
+  was left out as already there.
+- **Mail as people have it, at two real mail servers** (0092 T7, T8). Folders called `Reizen & vakantie`,
+  `Île d’Oléron`, `v1.2 concept` and `日本語`, three deep, and a tree between Stalwart, which has slashes, and
+  Dovecot, which has dots. And 25 letters of the odd kind, compared byte for byte: accents from before UTF-8,
+  lines of five thousand characters, a date that is none, a letter whole inside another. The tests had tidy
+  letters in folders with plain names, one deep, at one server.
 
 ## [0.2.0-alpha.57] - 2026-12-30
 

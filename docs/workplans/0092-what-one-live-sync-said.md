@@ -4,20 +4,26 @@
 
 ## Status — 2026-12-31 (update this block at the end of every session)
 
-**2026-12-31: a mail folder keeps its place in the tree, whatever the server puts between folders (T7).**
-Our paths have a `/` between a folder and the one it is in, and so does the wizard's prefix. Some servers put a
-dot there, and every folder under `INBOX.`. The tree of such an old account arrived flat, as `INBOX.Werk.2024`
-and `INBOX.Sent`. Such a new account refused `Werk/2024`, and the mail in it stayed behind on every pass.
-- **The source says where a folder stands** (`MailFolder.place`), beside the path, which stays the key. The JMAP
-  end makes that tree, and the IMAP end joins it with the separator its server lists folders with (not
-  imapflow's namespace alone, which answers a dot where a server names none). A folder that is there by its path
-  stays the one in use, so a migration that runs goes on as it is.
-- **The folder of a copy is written down with it** (`LedgerRecord.targetCollection`, in `item.target_ref`), at a
-  new account whose ids hold inside one folder. A removal opens that one. It worked the folder out before, and
-  the old account's name no longer says it.
-- **Met at two real servers** (`a-folder-tree-at-a-server-with-dots.integration.test.ts`): Dovecot from its own
-  image, with dots, and Stalwart, both ways. With it, folders by every name people give them, three deep
-  (`mail-folders-by-every-name.integration.test.ts`). The tests had plain names, one deep, at one server.
+**2026-12-31: mail ends up where its owner looks for it, at whatever server (T7 to T10).** Four things that no
+test had tried, because every one of them used tidy letters in folders with plain names, one deep, at one server.
+- **A folder in a folder (T7).** Our paths have a `/` between the two. Some servers put a dot there, and every
+  folder under `INBOX.`. The tree of such an old account arrived flat, as `INBOX.Werk.2024`, and such a new
+  account refused `Werk/2024`, so its mail stayed behind. The source now says where a folder stands
+  (`MailFolder.place`), beside the path, which stays the key. Each end makes it there, the IMAP one with the
+  separator its server lists folders with (not imapflow's namespace alone, which answers a dot where a server
+  names none).
+- **Sent mail (T10).** `[Gmail]/Verzonden berichten` became a folder in a folder called *[Gmail]*. Over IMAP
+  *Verzonden items* stood beside *Sent*, and *Postvak IN*, as Microsoft's own API names a Dutch inbox, beside
+  the inbox. The IMAP end goes by the role now (RFC 6154), as the JMAP end does. It could not, while a removal
+  had to work out the folder from the path.
+- **So the folder of a copy is written down with it** (`LedgerRecord.targetCollection`, in `item.target_ref`),
+  at a new account whose ids hold inside one folder. A removal and a change of marks open that one.
+- **What an earlier pass made stays in use**, in all of this, so a migration that runs goes on as it is.
+- **Letters (T8).** Of 25 odd ones each arrived byte for byte, from Dovecot to Stalwart and back. The check over
+  JMAP read the first of two Message-IDs, where everybody goes by the last. And in an account past the
+  snapshot's limit a letter was looked for by a part of its id.
+- **Met at two real servers:** `a-folder-tree-at-a-server-with-dots`, `letters-as-people-have-them` and
+  `mail-folders-by-every-name` (`.integration.test.ts`), with Dovecot from its own image beside Stalwart.
 
 **2026-12-18, index pass (0147 T3):** T4's row said the front door had nothing behind it, and that
 the build was 0086 T1/T4. It was built in two other plans. Asking for access is 0093 T1 to T7
@@ -38,6 +44,9 @@ answered is read from CI and not claimed here. T5 stays ✅.
 | T5 The create path nothing had ever run | ✅ **Written 2026-08-22, not yet run** | `packages/connectors/src/jmap-mailbox-creation.integration.test.ts` — 4 cases against a real Stalwart. Every existing integration test that touched `ensureMailbox` passed it `INBOX`, so all of them exercised ADOPTION and none exercised CREATION; that is the gap T2 lived in. Mailbox assertions go over **IMAP**, deliberately — asking JMAP whether JMAP did the right thing lets one wrong id agree with itself. Needs docker: not run in this sandbox. |
 | T6 The choice the JMAP target ignored | ✅ **Done 2026-08-22, proven on a real Stalwart** | `targetFolderPrefix` (owner decision 2026-08-16) is offered by the wizard, validated, stored and honoured by the IMAP and WebDAV targets — and silently dropped by JMAP, which read `folder.name` before `folder.path` where they read `path` first, and never sent a `parentId`. Probed against the real code path before touching it: prefixed `Sent` returned the account's ROOT Sent with no `Mailbox/set` at all; prefixed `Projects` was created at the root with no `Gmail` above it. JMAP now walks the tree, and a source hierarchy nests instead of flattening (`Archive/2024` was becoming a root mailbox called `2024`). 6 more unit cases, 2 more integration cases. |
 | T7 A folder tree at a server that separates with a dot | ✅ **Done 2026-12-31, met at a real Dovecot and a real Stalwart** | From such an old account the tree arrived flat, as folders called `INBOX.Werk.2024`; such a new account refused `Werk/2024`, and its mail stayed behind. The source says where a folder stands (`MailFolder.place`), both new ends make it there, and the folder of a copy is written down with it (`LedgerRecord.targetCollection`) for a removal to open. `a-folder-tree-at-a-server-with-dots.integration.test.ts` and `mail-folders-by-every-name.integration.test.ts` at the servers; `a-server-that-separates-with-a-dot`, `jmap-ensure-mailbox` and the two `the-folder-a-copy-was-put-in` off them |
+| T8 Letters as people have them | ✅ **Done 2026-12-31, met at a real Dovecot and a real Stalwart** | *"Messages as verbatim RFC822 bytes"*, and the tests copied tidy ones. 25 odd letters go from the one server to the other and back, compared byte for byte, with their marks and the moment they arrived (`letters-as-people-have-them.integration.test.ts`): all of them the same, but for what Dovecot makes of any letter by itself. One mistake of ours came out, in the check over JMAP: of a letter with two Message-IDs it read the first, and a mail server goes by the last. Found beside it by reading: past `SNAPSHOT_MAX_ENTRIES` a letter was looked for by a text in its id, so `12@host` was taken to be there where `112@host` was (`findByNaturalKey`) |
+| T9 The folders that Thunderbird did not show | ✅ **Fixed 2026-12-31** | A mail program shows the folders somebody is subscribed to. RFC 8621 §2 says that a server SHOULD take a new mailbox as one; Stalwart v1.2.2 gives a new one no subscribers unless the request asks (`Mailbox::new`, its own source), and `createMailbox` did not. So every folder made over JMAP was missing in Thunderbird and Outlook. It is asked for now, and `jmap-mailbox-creation.integration.test.ts` asks the server over IMAP. One made before this stays as it is: whether its owner took it off their list cannot be told |
+| T10 Sent mail beside Sent | ✅ **Done 2026-12-31, met at a real Dovecot and a real Stalwart, not yet at a real Gmail** | Gmail's sent mail and drafts became folders in a folder *[Gmail]*; over IMAP *Verzonden items* and *Postvak IN* became folders beside the new account's own. The source leaves behind a container that holds no mail, for a folder with a role, and `mailboxFor` goes to the one the server marks with that role. What an earlier pass made stays in use. `sent-mail-goes-to-sent.unit.test.ts`, and *Verzonden* against *Sent Items* at the two servers |
 | T4 A front door with nothing behind it | ✅ **Corrected 2026-12-18 (0147 T3): built as 0093 T1 to T7 (asking for access) and 0093 T5 to T5c with 0102 T1 (the sign-in)** — *was:* 📋 **Answered in 0086 (2026-08-18)** — request access, the owner provisions; self-serve later. The build is 0086 T1/T4, owner-gated | `site/build.mjs:412` — the site's only CTA is `mailto:`. `apps/web/src/pages/Login.tsx:44` — the app's sign-in is a textarea you paste a JWT into. `apps/api/src/routes/tenants/index.ts:110` — `POST /api/tenants` answers **501** by design. The only path from visitor to account is the owner running `deploy/compose/seed-managed.sh` and emailing a token that expires in 7 days. |
 
 ## Why this exists

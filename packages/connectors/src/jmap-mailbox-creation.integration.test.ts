@@ -150,6 +150,14 @@ if (!BASE || !PASSWORD || !IMAP_HOST) {
       expect(paths).toContain(NEW_FOLDER);
     }, 120_000);
 
+    it('makes one its owner is subscribed to, or Thunderbird would leave it out (0092 T9)', async () => {
+      await writer.ensureMailbox(folder);
+      const subscribed = await withImapTestClient(imap, async (client: ImapFlow) =>
+        (await client.list()).filter((box) => box.subscribed).map((box) => box.path),
+      );
+      expect(subscribed).toContain(NEW_FOLDER);
+    }, 60_000);
+
     it('writes a message INTO that mailbox, which the wrong id could not do', async () => {
       const id = await writer.ensureMailbox(folder);
 
