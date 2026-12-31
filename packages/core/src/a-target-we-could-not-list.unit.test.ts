@@ -23,12 +23,25 @@
 import { describe, it, expect } from 'vitest';
 import { readerOverTarget } from './confirmation-reader.ts';
 import { confirmEach, type ConfirmableItem } from './confirmation-pass.ts';
+import { recordedCopies } from './whose-copy-is-it.ts';
 import {
+  asMappingId,
+  asTenantId,
   fileNaturalKeyHash,
   naturalKeyHash,
+  type DiscoveryDomain,
   type TargetEntry,
   type TargetReindexer,
 } from '@openmig/shared';
+
+/** A ledger that tells nothing of where its copies are: each is found by the key of its item. */
+const nothingOnRecord = (domain: DiscoveryDomain) =>
+  recordedCopies(
+    { getAllNaturalKeyHashes: () => Promise.resolve([]) },
+    asTenantId('01170021-e29b-41d4-a716-446655440001'),
+    asMappingId('01170021-e29b-41d4-a716-446655440002'),
+    domain,
+  );
 
 /** A reindexer over a fixed list, optionally one that falls over. */
 const reindexer = (
@@ -71,7 +84,7 @@ const statesFor = async (
 describe('a target we could not list', () => {
   it('reads every item as unchecked, never missing', async () => {
     const reader = await readerOverTarget({
-      domain: 'email',
+      recorded: await nothingOnRecord('email'),
       reindexer: reindexer([], { throws: true }),
     });
     const states = await statesFor(reader, [item('a'), item('b'), item('c')]);
@@ -87,7 +100,7 @@ describe('a target we could not list', () => {
     // to refuse rather than answer `undefined`, because `undefined` means
     // *present, nothing to compare*: an outage would come out `present`.
     const reader = await readerOverTarget({
-      domain: 'email',
+      recorded: await nothingOnRecord('email'),
       reindexer: reindexer([], { throws: true, hashes: {} }),
     });
     await expect(reader.hashOnTarget!(item('a'))).rejects.toThrow(/would not list/);
@@ -98,7 +111,7 @@ describe('a target we could not list', () => {
     // domain. Every row of THAT domain is honestly unchecked; the others are
     // untouched.
     await expect(
-      readerOverTarget({ domain: 'email', reindexer: reindexer([], { throws: true }) }),
+      readerOverTarget({ recorded: await nothingOnRecord('email'), reindexer: reindexer([], { throws: true }) }),
     ).resolves.toBeDefined();
   });
 });
@@ -106,7 +119,7 @@ describe('a target we could not list', () => {
 describe('a target we could list', () => {
   it('finds what is there and misses what is not', async () => {
     const reader = await readerOverTarget({
-      domain: 'email',
+      recorded: await nothingOnRecord('email'),
       reindexer: reindexer([entry('a'), entry('b')]),
     });
     expect(await statesFor(reader, [item('a'), item('b'), item('gone')])).toEqual([
@@ -121,7 +134,7 @@ describe('a target we could list', () => {
     // the two directly would match nothing and report a healthy account as
     // entirely missing.
     const reader = await readerOverTarget({
-      domain: 'email',
+      recorded: await nothingOnRecord('email'),
       reindexer: reindexer([entry('<abc@example.com>')]),
     });
     expect(await reader.isPresent(item('<abc@example.com>'))).toBe(true);
@@ -131,7 +144,7 @@ describe('a target we could list', () => {
     // A file's key is its path, hashed by `fileNaturalKeyHash` — a different
     // function from mail's. Using one for the other silently matches nothing.
     const reader = await readerOverTarget({
-      domain: 'file',
+      recorded: await nothingOnRecord('file'),
       reindexer: reindexer([entry('/Documents/a.txt')]),
     });
     expect(
@@ -147,7 +160,7 @@ describe('a target we could list', () => {
 describe('the byte comparison, where the target can make one', () => {
   it('verifies when the hashes agree', async () => {
     const reader = await readerOverTarget({
-      domain: 'email',
+      recorded: await nothingOnRecord('email'),
       reindexer: reindexer([entry('a')], { hashes: { a: 'HASH' } }),
     });
     expect(await statesFor(reader, [item('a', { contentHash: 'HASH' })])).toEqual(['verified']);
@@ -155,7 +168,7 @@ describe('the byte comparison, where the target can make one', () => {
 
   it('says differs when they do not', async () => {
     const reader = await readerOverTarget({
-      domain: 'email',
+      recorded: await nothingOnRecord('email'),
       reindexer: reindexer([entry('a')], { hashes: { a: 'OTHER' } }),
     });
     expect(await statesFor(reader, [item('a', { contentHash: 'HASH' })])).toEqual(['differs']);
@@ -168,7 +181,7 @@ describe('the byte comparison, where the target can make one', () => {
     // reaches the page — calendar, contacts and tasks come out `present`,
     // never `verified` — and this is where it bites.
     const reader = await readerOverTarget({
-      domain: 'calendar',
+      recorded: await nothingOnRecord('calendar'),
       reindexer: reindexer([entry('uid-1')]),
     });
     expect(reader.hashOnTarget).toBeUndefined();
@@ -176,7 +189,7 @@ describe('the byte comparison, where the target can make one', () => {
 
   it('answers undefined rather than throwing for an item that is not there', async () => {
     const reader = await readerOverTarget({
-      domain: 'email',
+      recorded: await nothingOnRecord('email'),
       reindexer: reindexer([entry('a')], { hashes: { a: 'HASH' } }),
     });
     await expect(reader.hashOnTarget!(item('gone'))).resolves.toBeUndefined();

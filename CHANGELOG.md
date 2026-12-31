@@ -77,6 +77,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   longer had a use. What was there before the switch stays, until you answer it.
 - **What you throw away after the switch and put back in another folder is not copied twice** (0092 T23). It happened with
   email from Outlook, and with events and contacts.
+- **The confirmed list finds both copies of a mail in two folders** (0117 T2). Since alpha.58 there is a copy in each, and
+  the list called one of the two missing, though it was there. The same for an event in two calendars, and for a file
+  whose name a Mac had written with an accent. Press *Read everything back* once more, and it says so.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 

@@ -30,13 +30,14 @@ import { createPgliteDb } from './pglite-driver.ts';
 import { runMigrations } from './migrate.ts';
 import { ConfirmationStore } from './confirmation-store.ts';
 import { RunStore } from './run-store.ts';
-import { readerOverTarget, runConfirmationPass } from '@openmig/core';
+import { readerOverTarget, recordedCopies, runConfirmationPass } from '@openmig/core';
 import { statementsInTurn, type LedgerDriver, type StatementsInTurn } from './driver.ts';
 import type { PgDatabase } from './db-types.ts';
 import {
   fileNaturalKeyHash,
   naturalKeyHash,
   type ByteBudgetState,
+  type DiscoveryDomain,
   type DownloadMeter,
   type MappingId,
   type RateBudget,
@@ -53,6 +54,10 @@ const SRC = '00470000-e29b-41d4-a716-446655440004';
 const DST = '00470000-e29b-41d4-a716-446655440005';
 
 const PROVIDER = 'gmail-imap';
+
+/** Each copy is found by the key of its item: nothing is on record that says otherwise. */
+const nothingOnRecord = (domain: DiscoveryDomain) =>
+  recordedCopies({ getAllNaturalKeyHashes: () => Promise.resolve([]) }, TENANT, MAPPING, domain);
 
 let driver: LedgerDriver;
 let conn: StatementsInTurn;
@@ -232,7 +237,7 @@ describe('what a confirmation spends', () => {
     await seedItems(4);
     const meter = meterOver(1_000_000);
     const reader = await readerOverTarget({
-      domain: 'email',
+      recorded: await nothingOnRecord('email'),
       reindexer: targetOf(4, { sizeBytes: 2_048 }),
       budget: { tenantId: TENANT, provider: PROVIDER, meter: meter.budget },
     });
@@ -260,7 +265,7 @@ describe('what a confirmation spends', () => {
     await seedItems(3);
     const meter = meterOver(1_000_000);
     const reader = await readerOverTarget({
-      domain: 'email',
+      recorded: await nothingOnRecord('email'),
       reindexer: targetOf(3),
       budget: { tenantId: TENANT, provider: PROVIDER, meter: meter.budget },
     });
@@ -288,7 +293,7 @@ describe('what a confirmation spends', () => {
     const meter = meterOver(1_000_000);
     const rate = countingRate();
     const reader = await readerOverTarget({
-      domain: 'email',
+      recorded: await nothingOnRecord('email'),
       reindexer: targetOf(2, { sizeBytes: 10 }),
       budget: { tenantId: TENANT, provider: PROVIDER, meter: meter.budget, rate },
     });
@@ -324,7 +329,7 @@ describe('what a confirmation spends', () => {
     await seedItems(2);
     const rate = countingRate();
     const reader = await readerOverTarget({
-      domain: 'email',
+      recorded: await nothingOnRecord('email'),
       reindexer: targetOf(2, { sizeBytes: 10 }),
       budget: { tenantId: TENANT, provider: PROVIDER, rate },
     });
@@ -350,7 +355,7 @@ describe('what a confirmation spends', () => {
     // mysteriously slow. No budget means the pass runs to the end.
     await seedItems(5);
     const reader = await readerOverTarget({
-      domain: 'email',
+      recorded: await nothingOnRecord('email'),
       reindexer: targetOf(5, { sizeBytes: 10_000_000_000 }),
     });
 
@@ -374,7 +379,7 @@ describe('what a confirmation spends', () => {
     await seedItems(4, 'calendar');
     const meter = meterOver(1_000_000);
     const reader = await readerOverTarget({
-      domain: 'calendar',
+      recorded: await nothingOnRecord('calendar'),
       reindexer: targetOf(4, { canHash: false, domain: 'calendar' }),
       budget: { tenantId: TENANT, provider: PROVIDER, meter: meter.budget },
     });
@@ -438,7 +443,7 @@ describe('a confirmation that runs out of the day’s bytes', () => {
     await seedItems(7);
     const meter = meterOver(1_000);
     const reader = await readerOverTarget({
-      domain: 'email',
+      recorded: await nothingOnRecord('email'),
       reindexer: targetOf(7, { sizeBytes: 250 }),
       budget: { tenantId: TENANT, provider: PROVIDER, meter: meter.budget },
     });
@@ -498,12 +503,12 @@ describe('a confirmation that runs out of the day’s bytes', () => {
     const meter = meterOver(500);
     const readers = {
       email: await readerOverTarget({
-        domain: 'email',
+        recorded: await nothingOnRecord('email'),
         reindexer: targetOf(4, { sizeBytes: 250 }),
         budget: { tenantId: TENANT, provider: PROVIDER, meter: meter.budget },
       }),
       file: await readerOverTarget({
-        domain: 'file',
+        recorded: await nothingOnRecord('file'),
         reindexer: targetOf(4, { sizeBytes: 250, domain: 'file' }),
         budget: { tenantId: TENANT, provider: PROVIDER, meter: meter.budget },
       }),
@@ -541,12 +546,12 @@ describe('a confirmation that runs out of the day’s bytes', () => {
     const meter = meterOver(250);
     const readers = {
       email: await readerOverTarget({
-        domain: 'email',
+        recorded: await nothingOnRecord('email'),
         reindexer: targetOf(2, { sizeBytes: 250 }),
         budget: { tenantId: TENANT, provider: PROVIDER, meter: meter.budget },
       }),
       calendar: await readerOverTarget({
-        domain: 'calendar',
+        recorded: await nothingOnRecord('calendar'),
         reindexer: targetOf(3, { canHash: false, domain: 'calendar' }),
         budget: { tenantId: TENANT, provider: PROVIDER, meter: meter.budget },
       }),

@@ -215,6 +215,20 @@ describe('the check of a file that the new account has under another name', () =
     expect(files).toMatchObject({ status: 'PASS', sourceCount: 2, targetCount: 2, missingOnTarget: 0, extraOnTarget: 0, checksumMatches: 2, totalBytesTarget: 20 });
   });
 
+  it('and of two that are one there it misses the one that was not copied, and not the other', async () => {
+    await copied('photos/a.txt');
+    await as((ledger) => ledger.recordFailure(row('Photos/a.txt', { status: 'failed', targetId: '' }), 'one name', { park: true }));
+    // Listed by the name of the folder that the account had, which is the name of the one that failed.
+    expect(await checked([{ naturalKey: 'Photos/a.txt', targetId: 'id of photos/a.txt' }])).toMatchObject({ sourceCount: 2, targetCount: 1, missingOnTarget: 1, extraOnTarget: 0, checksumMatches: 1 });
+  });
+
+  it.each([['before'], ['after']])('and one that stands under the first name of another is itself, written %s it', async (when) => {
+    if (when === 'before') await copied('a.txt');
+    await copied('b.txt', { targetId: 'id of a.txt' });
+    if (when === 'after') await copied('a.txt');
+    expect(await checked([{ naturalKey: 'a.txt', targetId: 'id of a.txt' }])).toMatchObject({ sourceCount: 2, targetCount: 1, missingOnTarget: 1, checksumMatches: 1 });
+  });
+
   it('and still says that one is missing', async () => {
     await copied('photos/a.txt');
     await copied('photos/b.txt');
