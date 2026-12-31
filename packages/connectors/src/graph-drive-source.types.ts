@@ -47,6 +47,8 @@ export interface GraphDriveItem {
   };
   readonly size: number;
   readonly lastModifiedDateTime: string;
+  /** The dates the file has on the computer it was put in the drive from. */
+  readonly fileSystemInfo?: { readonly lastModifiedDateTime?: string };
   readonly cTag?: string;
   /**
    * NOT a field Graph sends. The real one is `file.hashes.quickXorHash`
