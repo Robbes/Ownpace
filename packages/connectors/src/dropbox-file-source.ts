@@ -19,10 +19,11 @@
  *    the same bin read Drive and WebDAV have. Absence-counting still covers
  *    what the tombstones cannot say, and a tombstone that cannot be NAMED is
  *    counted rather than dropped (see `TrashListing`).
- *  - **The path is the natural key**, display-cased (`path_display`), RELATIVE
- *    to the configured root — the same tree lands the same way whichever root
- *    carried it. `sourceRef` is Dropbox's own `id`, stable across renames,
- *    which is how `fetch` finds the bytes and how relocations correlate.
+ *  - **The path is the natural key**, made of the names of the folders and the
+ *    file (`namedPaths`), RELATIVE to the configured root — the same tree lands
+ *    the same way whichever root carried it. `sourceRef` is Dropbox's own `id`,
+ *    stable across renames, which is how `fetch` finds the bytes and how
+ *    relocations correlate.
  *
  * `content_hash` is Dropbox's block hash — stable per content, compared only
  * against itself across passes (the same contract Drive's md5 has): unchanged
@@ -160,6 +161,9 @@ export class DropboxNativeRefused extends Error {
     withFailureCategory(category, this);
   }
 }
+
+/** A name in a folder of this source; the top one is ''. */
+const inFolder = (folder: string, name: string): string => (folder === '' ? name : `${folder}/${name}`);
 
 /** The name's extension, lower-cased and without the dot; '' when it has none. */
 function extensionOf(name: string): string {
@@ -411,6 +415,56 @@ export class DropboxFileSource implements FileSource {
     return entries;
   }
 
+  /**
+   * Each folder's path by the one Dropbox compares (`path_lower`), as the last `listFolders` read them.
+   */
+  private folderPaths: ReadonlyMap<string, string> = new Map();
+
+  /**
+   * THE FOLDERS' PATHS, MADE OF THEIR OWN NAMES (0055 T4, 2026-12-31).
+   *
+   * Dropbox makes no difference between capitals, and in the path it shows of a file (`path_display`)
+   * only the last part is sure to be right. Its own people advise on their forum to make the path of the
+   * name of each part. So of a folder renamed from *photos* to *Photos* the files still said *photos*, and
+   * at a Nextcloud, where the two are not one, they stood in a folder of that name beside the right one,
+   * which stayed empty.
+   *
+   * A folder's own entry has its own name right. So each path is that of the folder it is in, and its
+   * name. An entry without a `path_lower`, or in a folder that the read did not name, goes by what it shows.
+   */
+  private namedPaths(folders: ReadonlyArray<DropboxEntry>): Map<string, string> {
+    const byLower = new Map(folders.flatMap((entry) => (entry.path_lower ? [[entry.path_lower, entry] as const] : [])));
+    const rootDepth = this.rootPath.split('/').length;
+    const paths = new Map<string, string>();
+    const pathOf = (lower: string): string | undefined => {
+      if (lower.split('/').length <= rootDepth) return '';
+      const entry = byLower.get(lower);
+      const known = paths.get(lower);
+      if (known !== undefined || entry === undefined) return known;
+      const parent = pathOf(lower.slice(0, lower.lastIndexOf('/')));
+      const path = parent === undefined ? this.relativePath(entry) : inFolder(parent, entry.name);
+      if (path) paths.set(lower, path);
+      return path;
+    };
+    for (const lower of byLower.keys()) pathOf(lower);
+    return paths;
+  }
+
+  /**
+   * Where something that was deleted stood: in its folder by the name that has now, or in the nearest one
+   * that is still there. What is gone with it goes by what Dropbox shows.
+   */
+  private pathOfDeleted({ path_lower: lower, path_display: display }: DropboxEntry): string | undefined {
+    const compared = lower?.split('/') ?? [];
+    const shown = display?.split('/') ?? [];
+    if (compared.length !== shown.length) return undefined;
+    for (let at = compared.length - 1; at > 0; at -= 1) {
+      const folder = this.folderPaths.get(compared.slice(0, at).join('/'));
+      if (folder !== undefined) return inFolder(folder, shown.slice(at).join('/'));
+    }
+    return undefined;
+  }
+
   /** Display path → root-relative natural-key path. */
   private relativePath(entry: DropboxEntry): string | undefined {
     const display = entry.path_display;
@@ -422,12 +476,15 @@ export class DropboxFileSource implements FileSource {
   async listFolders(): Promise<ReadonlyArray<FileFolder>> {
     const out: FileFolder[] = [{ path: '' }];
     // Page by page, keeping the folders only (see `listPages`).
+    const folders: DropboxEntry[] = [];
     for await (const page of this.listPages(this.rootPath, true)) {
-      for (const entry of page) {
-        if (entry['.tag'] !== 'folder') continue;
-        const path = this.relativePath(entry);
-        if (path) out.push({ path, name: entry.name });
-      }
+      for (const entry of page) if (entry['.tag'] === 'folder') folders.push(entry);
+    }
+    this.folderPaths = this.namedPaths(folders);
+    for (const entry of folders) {
+      // The top folder is in its own listing, with nothing left for a path. It is the first one here.
+      const path = (entry.path_lower === undefined ? undefined : this.folderPaths.get(entry.path_lower)) ?? this.relativePath(entry);
+      if (path) out.push({ path, name: entry.name });
     }
     return out;
   }
@@ -517,7 +574,7 @@ export class DropboxFileSource implements FileSource {
     const unreadableItems: UnreadableItem[] = [];
     for (const entry of await this.listAll(apiPath)) {
       if (entry['.tag'] !== 'file') continue;
-      const item = this.toFileItem(entry);
+      const item = this.toFileItem(entry, folder.path);
       if (item) listed.push({ item });
       else {
         unreadableItems.push({
@@ -584,7 +641,7 @@ export class DropboxFileSource implements FileSource {
           unnameable += 1;
           continue;
         }
-        const path = this.relativePath(entry);
+        const path = this.pathOfDeleted(entry) ?? this.relativePath(entry);
         if (!path) continue;
         out.add(path);
         // A DELETED PAPER DOC, UNDER THE NAME IT ARRIVED BY (0150 T3 (b)). A
@@ -800,9 +857,11 @@ export class DropboxFileSource implements FileSource {
     return { item, content: new Uint8Array(await response.arrayBuffer()) };
   }
 
-  private toFileItem(entry: DropboxEntry): DropboxFileItem | undefined {
-    const listed = this.relativePath(entry);
-    if (!listed || !entry.id) return undefined;
+  private toFileItem(entry: DropboxEntry, folder: string): DropboxFileItem | undefined {
+    if (!this.relativePath(entry) || !entry.id) return undefined;
+    // In the folder that was asked for, under its own name: of the folders in `path_display` the
+    // capitals are not sure (`namedPaths`).
+    const listed = inFolder(folder, entry.name);
     // THE NAME IS CHOSEN HERE, AT LISTING (0150 T3 (b)). The sync loop writes
     // under the listed path and keeps only the bytes `fetch` returns, so an
     // export's name has to be the item's before anything is fetched. The path
