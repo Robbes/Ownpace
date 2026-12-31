@@ -97,6 +97,8 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     furtherPlaces: {
       apart: () => !source.severalPlacesAtOnce && !anyFolderShowsOthersMail,
       namesWhatLeft: () => source.namesWhatLeft === true,
+      // And two letters of one folder can have one Message-ID (0092 T16).
+      letters: { sizeOf: (item) => (item as MailItem).size },
     },
     // FOLDERS THE OWNER ASKED US TO LEAVE BEHIND never reach the loop.
     //
@@ -263,8 +265,11 @@ export const runShadowPass: RunShadowPass = async (deps) => {
       };
     },
     upsert: async (mailboxId, raw, item, options) =>
-      options?.ownCopyHere
-        ? target.upsertEmail(mailboxId, raw as RawMessage, (item as MailItem).keywords, { ownCopyHere: true })
+      options?.ownCopyHere || options?.besides
+        ? target.upsertEmail(mailboxId, raw as RawMessage, (item as MailItem).keywords, {
+            ...(options.ownCopyHere ? { ownCopyHere: true } : {}),
+            ...(options.besides ? { besides: options.besides } : {}),
+          })
         : target.upsertEmail(mailboxId, raw as RawMessage, (item as MailItem).keywords),
     // Undefined for a message the source could not key: its natural key is a
     // hash of its own bytes, which are not available until the fetch.

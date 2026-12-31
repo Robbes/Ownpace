@@ -11,6 +11,7 @@ import type {
   DeletionAction,
   Ledger,
   LedgerRecord,
+  MailCopyOptions,
   MailFolder,
   MoveAction,
   MailItem,
@@ -227,6 +228,7 @@ export class MemorySource implements SourceConnector {
     removed?: ReadonlyArray<string>;
     keywordChanges?: ReadonlyArray<MailItem>;
     alsoHere?: ReadonlyArray<string>;
+    sameIdHere?: ReadonlyArray<MailItem>;
   }> {
     const all = this.byFolder.get(folder.path) ?? [];
     // Cursor = "items already seen" offset; malformed/absent -> full scan (non-authoritative, ADR-0020).
@@ -240,12 +242,17 @@ export class MemorySource implements SourceConnector {
     const known = all.slice(0, start);
     // And, as the IMAP source answers it, which of them are still here.
     const alsoHere = known.filter((i) => !this.flaggedDeleted.has(i.sourceRef)).map((i) => i.messageId);
+    // And those that share their Message-ID with another one here.
+    const sameIdHere = all.filter(
+      (i) => i.messageId !== '' && !this.flaggedDeleted.has(i.sourceRef) && all.some((other) => other !== i && other.messageId === i.messageId),
+    );
     return Promise.resolve({
       items: all.slice(start),
       nextCursor: { value: String(all.length) },
       ...(removed && removed.length > 0 ? { removed } : {}),
       ...(known.length > 0 ? { keywordChanges: known } : {}),
       alsoHere,
+      ...(sameIdHere.length > 0 ? { sameIdHere } : {}),
     });
   }
 
@@ -289,8 +296,8 @@ export class MemoryTarget implements TargetWriter, TargetReindexer {
     mailboxId: string,
     raw: RawMessage,
     keywords: ReadonlyArray<MailKeyword>,
-    // Each mailbox is asked on its own here, as an IMAP writer does, so there is nothing to do for it.
-    _options?: { readonly ownCopyHere?: boolean },
+    // Each mailbox is asked on its own here, as an IMAP writer does, so there is nothing to do for `ownCopyHere`.
+    options?: MailCopyOptions,
   ): Promise<UpsertResult> {
     // Keyed off the RFC822 BYTES, exactly as the real writers do
     // (`JmapTargetWriter.extractMessageIdFromRfc822`). Reading
@@ -299,8 +306,11 @@ export class MemoryTarget implements TargetWriter, TargetReindexer {
     // empty string — and this double would "prove" an idempotency the real
     // targets do not have.
     const messageId = readMessageId(raw.rfc822) ?? raw.item.messageId;
-    const k = this.key(mailboxId, messageId);
-    const existing = this.store.get(k);
+    const under = this.key(mailboxId, messageId);
+    // The copies of other letters with this Message-ID (0092 T16) are kept beside the first.
+    const kept = [...this.store].filter(([key]) => key === under || key.startsWith(`${under}\u0000`));
+    const k = kept.length === 0 ? under : `${under}\u0000${kept.length + 1}`;
+    const existing = kept.map(([, one]) => one).find((one) => !options?.besides?.includes(one.targetId));
     // `adopted: true`, as every real writer reports for this branch. Without it
     // the double could not tell "the target already had it" from "our ledger
     // already had it" — the very distinction under test — and would silently

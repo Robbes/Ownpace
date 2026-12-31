@@ -463,6 +463,9 @@ export class ImapFlowSource implements SourceConnector, HeaderLineReader {
       const items: MailItem[] = [];
       const keywordChanges: MailItem[] = [];
       const alsoHere: string[] = [];
+      const idsHere = new Set<string>();
+      /** The Message-IDs that more than one message of this folder has (0092 T16). */
+      const idsOfSeveral = new Set<string>();
       let maxUidNext = uidNext;
       let unkeyable = 0;
       // CONDSTORE (workplan 0171 §5.3): the MODSEQ the last pass compared up
@@ -484,6 +487,8 @@ export class ImapFlowSource implements SourceConnector, HeaderLineReader {
 
       for (const msg of messages) {
         const uid = msg.uid;
+        const itsId = messageIdFromEnvelopeValue(msg.envelope?.messageId);
+        if (itsId) (idsHere.has(itsId) ? idsOfSeveral : idsHere).add(itsId);
         // Filtered by UID rather than by a range search, matching
         // `ImapSource`: `>=` the cursor's uidNext, so a message that arrived
         // AT the boundary is included rather than skipped.
@@ -492,14 +497,14 @@ export class ImapFlowSource implements SourceConnector, HeaderLineReader {
           // wanted now (0171 §5.3). Unchanged since the keyword cursor, it is
           // not even compared. One with no Message-ID has no key to compare
           // under without reading its bytes, and is passed over.
-          const knownId = messageIdFromEnvelopeValue(msg.envelope?.messageId);
+          const knownId = itsId;
           if (knownId && !flaggedDeleted(msg)) alsoHere.push(knownId);
           if (changedSince !== undefined && typeof msg.modseq === 'bigint' && msg.modseq <= changedSince) continue;
           if (knownId) keywordChanges.push(this.itemOf(msg, folder, knownId));
           continue;
         }
 
-        const messageId = messageIdFromEnvelopeValue(msg.envelope?.messageId);
+        const messageId = itsId;
         if (!messageId) {
           // No Message-ID, so no natural key from the listing. Emitted with an
           // empty one: the sync path derives a stable id from the body bytes,
@@ -516,6 +521,14 @@ export class ImapFlowSource implements SourceConnector, HeaderLineReader {
         }
       }
 
+      const sameIdHere =
+        since === undefined && idsOfSeveral.size > 0
+          ? messages.flatMap((msg) => {
+              const id = messageIdFromEnvelopeValue(msg.envelope?.messageId);
+              return id && idsOfSeveral.has(id) && !flaggedDeleted(msg) ? [this.itemOf(msg, folder, id)] : [];
+            })
+          : [];
+
       return {
         items,
         nextCursor: {
@@ -527,6 +540,9 @@ export class ImapFlowSource implements SourceConnector, HeaderLineReader {
         ...(unkeyable > 0 ? { unkeyable } : {}),
         ...(keywordChanges.length > 0 ? { keywordChanges } : {}),
         ...(since === undefined ? { alsoHere } : {}),
+        ...(sameIdHere.length > 0 ? { sameIdHere } : {}),
+        // Every message has another number now (UIDVALIDITY), so none of them says which it was.
+        ...(cursor !== undefined && cursorUidNext === undefined && since === undefined ? { startedOver: true as const } : {}),
         ...(highestModseq !== undefined
           ? { nextKeywordCursor: { value: encodeKeywordCursor(uidValidity, highestModseq) } }
           : {}),

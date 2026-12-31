@@ -406,7 +406,8 @@ export class MarkedOnlyMail implements SourceConnector {
     // selects by: a listing that reads a subject only when asked (Graph's)
     // gave none until 2026-12-24, and no message carried the marker.
     const listed = await this.inner.listSince(folder, cursor, { ...options, titles: true });
-    const { items: _all, unkeyable: _counted, unmarked, keywordChanges: _seen, ...rest } = listed;
+    // (`sameIdHere` goes with what the marker sets aside: a test copies what it selects, and no more.)
+    const { items: _all, unkeyable: _counted, unmarked, keywordChanges: _seen, sameIdHere: _twins, ...rest } = listed;
     const split = byMarker(listed.items, (item) => carriesMarker(item.subject, this.marker), unmarked);
     // Promised a copy under a generated id: only what is kept will get one.
     const unkeyable = split.items.filter((item) => !item.messageId).length;

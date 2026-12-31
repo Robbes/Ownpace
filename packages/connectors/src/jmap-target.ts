@@ -10,6 +10,7 @@ import type {
   TargetWriter,
   TargetReindexer,
   TargetEntry,
+  MailCopyOptions,
   MailFolder,
   RawMessage,
   MailKeyword,
@@ -799,7 +800,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
   async findByNaturalKey(
     mailboxId: string,
     naturalKey: string,
-    options?: { readonly inThisMailbox?: boolean },
+    options?: { readonly inThisMailbox?: boolean; readonly besides?: ReadonlySet<string> },
   ): Promise<string | undefined> {
     await this.ensureConnected();
 
@@ -839,7 +840,9 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
           ids,
           properties: ['id', 'headers'],
         });
-        const same = (found.list ?? []).find((email) => normalizeMessageId(messageIdOf(email.headers)) === wanted);
+        const same = (found.list ?? []).find(
+          (email) => normalizeMessageId(messageIdOf(email.headers)) === wanted && options?.besides?.has(email.id) !== true,
+        );
         if (same) return same.id;
         if (found.list === undefined || found.list.some((email) => messageIdOf(email.headers) === '')) {
           throw new Error('the server found a letter and did not say its Message-ID');
@@ -1091,7 +1094,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     mailboxId: string,
     raw: RawMessage,
     keywords: ReadonlyArray<MailKeyword>,
-    options?: { readonly ownCopyHere?: boolean },
+    options?: MailCopyOptions,
   ): Promise<UpsertResult> {
     await this.ensureConnected();
 
@@ -1105,13 +1108,17 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     // two folders, and the account has the other one's copy. The snapshot knows a
     // message by its Message-ID and not by where it is, so this mailbox is asked, and
     // the snapshot keeps the first copy's id.
-    const ownCopyHere = options?.ownCopyHere === true;
+    //
+    // AND A SECOND LETTER UNDER ONE ID (0092 T16) is asked for in the same way: the copies
+    // that are of the others there are not it (`besides`).
+    const besides = new Set(options?.besides);
+    const ownCopyHere = options?.ownCopyHere === true || besides.size > 0;
     const snapshot = messageId && !ownCopyHere ? await this.targetKeys() : undefined;
     if (messageId) {
       const kept = snapshot?.get(messageId);
       const existingId = snapshot
         ? (kept?.find((one) => one.mailboxId === mailboxId) ?? kept?.[0])?.id
-        : await this.findByNaturalKey(mailboxId, messageId, ownCopyHere ? { inThisMailbox: true } : undefined);
+        : await this.findByNaturalKey(mailboxId, messageId, ownCopyHere ? { inThisMailbox: true, besides } : undefined);
       if (existingId) {
         // Already on the target under our natural key: not written, ADOPTED.
         // Distinct from a ledger fast-path skip — see UpsertResult.adopted.
