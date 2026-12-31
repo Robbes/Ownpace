@@ -131,10 +131,13 @@ async function seedMappingRows(opts: {
   `);
 }
 
-/** DELETE a collection or file; a 404 is the normal case on a first run. */
+/**
+ * DELETE a collection or file; a 404 is the normal case on a first run. Past Nextcloud's bin, where a
+ * calendar keeps its address for a month: nothing is written into one that its owner threw away (0092 T21).
+ */
 async function remove(url: string): Promise<void> {
   try {
-    await fetch(url, { method: 'DELETE', headers: { Authorization: AUTH_HEADER } });
+    await fetch(url, { method: 'DELETE', headers: { Authorization: AUTH_HEADER, 'X-NC-CalDAV-No-Trashbin': '1' } });
   } catch {
     // Never existed — fine.
   }

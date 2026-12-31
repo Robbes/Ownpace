@@ -457,7 +457,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
         expect((await dav(OLD, 'PUT', `calendars/${OLD}/${at}/of-one-name-${(n += 1)}.ics`, 'text/calendar', text)).status, title).toBe(201);
       };
       /** What stands together in the new account, by the name its calendar shows: of these titles alone. */
-      const ours = ['Overleg', 'Planning', 'Rapport af', 'Зустріч', 'День народження', 'Jaarplan', 'Borrel'];
+      const ours = ['Weekstart', 'Planning', 'Rapport af', 'Зустріч', 'День народження', 'Jaarplan', 'Borrel'];
       const together = async () => {
         const listing = await fetch(`${DAV}/calendars/${NEW}/`, {
           method: 'PROPFIND',
@@ -486,7 +486,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       await make('werk-lijst', 'Werk', 'VTODO');
       await make('robota', 'Робота', 'VEVENT');
       await make('rodyna', 'Родина', 'VEVENT');
-      await put('werk-1', 'Overleg');
+      await put('werk-1', 'Weekstart');
       await put('werk-2', 'Planning');
       await put('werk-lijst', 'Rapport af', 'VTODO');
       await put('robota', 'Зустріч');
@@ -494,14 +494,14 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       const first = await pass();
       expect(first.calendar).toMatchObject({ created: 4, failed: 0 });
       expect(first.tasks).toMatchObject({ created: 1, failed: 0 });
-      expect(await together()).toEqual(['Werk: Overleg', 'Werk: Planning', 'Werk: Rapport af', 'Робота: Зустріч', 'Родина: День народження'].sort());
+      expect(await together()).toEqual(['Werk: Planning', 'Werk: Weekstart', 'Werk: Rapport af', 'Робота: Зустріч', 'Родина: День народження'].sort());
 
       // Renamed in the old account: it goes on where its copies are.
       const renamed = '<d:propertyupdate xmlns:d="DAV:"><d:set><d:prop><d:displayname>Werk 2026</d:displayname></d:prop></d:set></d:propertyupdate>';
       expect((await dav(OLD, 'PROPPATCH', `calendars/${OLD}/werk-1/`, 'application/xml', renamed)).status).toBe(207);
       await put('werk-1', 'Jaarplan');
       expect((await pass()).calendar).toMatchObject({ created: 1, failed: 0 });
-      expect(await together()).toContain('Werk: Jaarplan, Overleg');
+      expect(await together()).toContain('Werk: Jaarplan, Weekstart');
 
       // Thrown away in the new account: what comes after that is not written in the bin.
       const thrown = (await fetch(`${DAV}/calendars/${NEW}/werk/`, { method: 'DELETE', headers: { Authorization: basic(NEW) } })).status;
