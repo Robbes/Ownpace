@@ -52,6 +52,8 @@ export interface BoxItem {
   /** Box's own content hash — stable per content, the cheap change signal. */
   readonly sha1?: string;
   readonly modified_at?: string;
+  /** When the file itself was last changed, which whoever uploads it may say. */
+  readonly content_modified_at?: string;
   readonly created_at?: string;
   /**
    * The ordered ANCESTOR CHAIN, root first (`0` = "All Files"). Box answers

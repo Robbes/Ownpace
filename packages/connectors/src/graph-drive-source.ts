@@ -769,6 +769,9 @@ export class GraphDriveSource implements FileSource {
             // create and modify (Microsoft's delta documentation).
             ...fileVersion(item.file?.hashes?.quickXorHash ?? item.cTag, item.lastModifiedDateTime),
             modifiedAt: item.lastModifiedDateTime,
+            ...(item.fileSystemInfo?.lastModifiedDateTime
+              ? { contentModifiedAt: item.fileSystemInfo.lastModifiedDateTime }
+              : {}),
             mimeType: item.file?.mimeType,
             sourceRef: item.id,
           },
