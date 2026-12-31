@@ -215,11 +215,11 @@ beforeAll(async () => {
       (${B}, ${B_MAPPING}, 'email', 'mail', 'INBOX', 'b-del-1', 'h-0138e-b-del-1', 'copied', now(), NULL)`);
   await owner.execute(sql`
     INSERT INTO item (tenant_id, mapping_id, domain, item_type, collection, natural_key, natural_key_hash, status,
-                      moved_to_collection, move_acknowledged_at) VALUES
-      (${A}, ${A_MAPPING}, 'email', 'mail', 'INBOX', 'a-mv-1', 'h-0138e-a-mv-1', 'copied', 'Archive', NULL),
-      (${A}, ${A_MAPPING}, 'email', 'mail', 'INBOX', 'a-mv-2', 'h-0138e-a-mv-2', 'copied', 'Archive', now()),
-      (${B}, ${B_MAPPING}, 'email', 'mail', 'INBOX', 'b-mv-1', 'h-0138e-b-mv-1', 'copied', 'Archive', NULL),
-      (${B}, ${B_MAPPING}, 'email', 'mail', 'INBOX', 'b-mv-2', 'h-0138e-b-mv-2', 'copied', 'Archive', NULL)`);
+                      moved_to_collection, moved_recorded_at, move_acknowledged_at) VALUES
+      (${A}, ${A_MAPPING}, 'email', 'mail', 'INBOX', 'a-mv-1', 'h-0138e-a-mv-1', 'copied', 'Archive', now(), NULL),
+      (${A}, ${A_MAPPING}, 'email', 'mail', 'INBOX', 'a-mv-2', 'h-0138e-a-mv-2', 'copied', 'Archive', now(), now()),
+      (${B}, ${B_MAPPING}, 'email', 'mail', 'INBOX', 'b-mv-1', 'h-0138e-b-mv-1', 'copied', 'Archive', now(), NULL),
+      (${B}, ${B_MAPPING}, 'email', 'mail', 'INBOX', 'b-mv-2', 'h-0138e-b-mv-2', 'copied', 'Archive', now(), NULL)`);
   // Relocations applied by themselves, and each organisation's last digest
   // between two of them: A's two hours ago, with one relocation before it and
   // two after; B's five hours ago, with one before and one after. Read in the

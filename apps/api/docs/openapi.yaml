@@ -10466,8 +10466,8 @@ paths:
                   maxLength: 254
                   description: |
                     Where the invoice is e-mailed (0111 decision 11, managed 0048).
-                    One `@` with something on either side, as the column's check;
-                    empty or absent stores none, and e-mail delivery is then
+                    One `@` with something on either side, and no space or character
+                    that is not written; empty or absent stores none, and e-mail delivery is then
                     refused for this organisation by name.
                   examples: [invoices@example.com]
       responses:
