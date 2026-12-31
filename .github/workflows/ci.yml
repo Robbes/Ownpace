@@ -1209,13 +1209,15 @@ jobs:
   ui-tests:
     name: ui-tests
     runs-on: ${{ github.event_name == 'push' && vars.CI_PUSH_ON_SELF_HOSTED == 'true' && 'self-hosted' || github.event_name != 'pull_request' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
-    # 5.6 minutes usually and 6.8 at worst, measured on 2026-12-23 over the
-    # runs since the screens read by axe, the phones and WebKit joined it. 20 is
-    # over three times that 5.6, and leaves room for three tries of four
-    # minutes at WebKit's packages (its step says why). The browsers usually
-    # come from the cache; a run that downloads them, into an empty pnpm store,
-    # takes longer.
-    timeout-minutes: 20
+    # 12.5 minutes usually and 13.6 at worst, measured on 2026-12-31 over
+    # sixteen runs of that night; it was 5.6 on 2026-12-23, and 20 was the limit
+    # since. That night Ubuntu's archive was slow, two of the three tries at
+    # WebKit's packages were cut off (their step says why), and the tests had
+    # eight minutes left of the twelve they take: the job was cancelled with no
+    # test failed. 40 is over three times that 12.5, and leaves room for all
+    # three tries. The browsers usually come from the cache; a run that
+    # downloads them, into an empty pnpm store, takes longer.
+    timeout-minutes: 40
     # Beside lint and the unit tests since 2026-12-23: it read nothing of
     # lint's, which it waited a minute for.
     needs: detect-changes
