@@ -11,7 +11,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
-import type { DiscoveryDomain, MappingId, TenantId } from '@openmig/shared';
+import type { DiscoveryDomain, MappingId, TenantId } from '../../shared/src/index.ts';
 import { ConfirmationStore } from '../../ledger/src/confirmation-store.ts';
 import { withTenant } from '../../ledger/src/db.ts';
 import { runConfirmationOver } from '../../orchestration/src/run-confirmation-pass.ts';
