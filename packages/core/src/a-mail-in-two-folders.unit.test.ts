@@ -386,6 +386,28 @@ describe('a move that a pass told before, and that was none', () => {
     expect(await m.pass()).toMatchObject({ scanned: 0, created: 0 });
   });
 
+  it('at Microsoft, where a listing shows only what changed, the folders of such moves are read once more', async () => {
+    const source = new GraphMailbox('INBOX', 'Sent', 'Work', 'Other');
+    for (const folder of ['INBOX', 'Sent']) source.put(folder, M);
+    source.put('Work', '<moved@example.org>');
+    source.put('Other', '<nothing-happened@example.org>');
+    const m = migration(source);
+    const now = before(m.ledger);
+    await m.pass();
+    source.move('<moved@example.org>', 'Work', 'Sent');
+    await m.pass();
+    expect(await m.moves()).toEqual(expect.arrayContaining(['INBOX to Sent', 'Work to Sent']));
+
+    now();
+    expect(await m.pass(), 'one pass as any other').toMatchObject({ scanned: 0, created: 0 });
+    expect(await m.pass(), 'then those three folders, and not the fourth').toMatchObject({ scanned: 3, created: 1 });
+    expect(await m.holds(M)).toEqual(['INBOX', 'Sent']);
+    expect(await m.moves(), 'the one that did move stays').toEqual(['Work to Sent']);
+    source.move('<moved@example.org>', 'Sent', 'INBOX');
+    await m.pass();
+    expect(await m.pass(), 'and never again').toMatchObject({ scanned: 0, created: 0 });
+  });
+
   it('is taken back of a mail that came back while its second folder could not be read', async () => {
     const source = new ImapMailbox('INBOX', 'Work');
     source.put('INBOX', M);

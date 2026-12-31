@@ -70,6 +70,13 @@ export function discardedScanCursorKey(collectionPath: string): string {
 }
 
 /**
+ * Under which a migration keeps that the moves it had told before 0092 T13 were asked about
+ * again, once (2026-12-31). No collection has this name, for the reason given above. Lost with the
+ * cursors, it is asked once more, which costs a listing and nothing else.
+ */
+export const OLD_MOVES_ASKED_KEY = '\u0001old-moves-asked\u0001';
+
+/**
  * What a listing may be asked to leave out (workplan 0170 §3.5), and the one
  * thing it may be asked to carry (`titles`).
  *

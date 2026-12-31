@@ -27,6 +27,7 @@ import {
   DELETION_CONFIRMATIONS,
   isAlsoElsewhere,
   isOnTarget,
+  OLD_MOVES_ASKED_KEY,
   placeKeyHash,
   type CursorStore,
   type UpsertResult,
@@ -4578,6 +4579,19 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     moves.push(...found.moves);
     deletions.push(...found.deletions);
     drift += found.drift;
+  }
+
+  // THE MOVES TOLD BEFORE, ASKED ABOUT ONCE (0092 T13), where a listing shows only what changed. Until
+  // 2026-12-31 a mail in two folders was told as moved to the second, and nothing here says any more
+  // whether the first one holds it. So the next pass reads the folders of the moves that are open from
+  // their beginning, sees which mails lie in both, and makes their copies. Here, after the removals
+  // were resolved: a folder read from its beginning no longer names what left it.
+  if (placesOf && keepsHandles && cursors?.forget && reachedEveryCollection) {
+    if ((await cursors.get(tenantId, mappingId, OLD_MOVES_ASKED_KEY)) === undefined) {
+      const open = await timed(phases, 'ledgerReadMs', async () => (await ledger.openMoves?.(tenantId, mappingId, domain)) ?? []);
+      for (const collection of new Set(open.flatMap(({ from, to }) => [from, to]))) await listInFullNext(collection);
+      await cursors.set(tenantId, mappingId, OLD_MOVES_ASKED_KEY, { value: 'asked' });
+    }
   }
 
   // CLAIMS OF DELETION THAT TURNED OUT WRONG GO (`takeBackClaims`), whatever
