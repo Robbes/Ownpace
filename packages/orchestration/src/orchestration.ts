@@ -499,6 +499,8 @@ export async function runAllDomains(
   ledger: LedgerOptions,
   runsNow: (domain: DiscoveryDomain) => boolean = () => true,
   whyItStops?: (domain: DiscoveryDomain) => Promise<PassStopReason | null>,
+  // Whether the pass came by itself, so that a draft may rest (0092 T19).
+  draftsRest = false,
 ): Promise<DomainSyncResult[]> {
   const results: DomainSyncResult[] = [];
   const domains = domainsFromConfig(config);
@@ -682,11 +684,22 @@ export async function runAllDomains(
       // Each builder opens a Postgres pool; always release it after the pass
       // (finally) so a long-running scheduler never leaks a pool per domain.
       if (domain === 'email') {
-        const deps = { ...(await buildDeps(config, builtWith)), ...startsAs, ...askedWhy(domain) };
+        const deps = {
+          ...(await buildDeps(config, builtWith)),
+          ...startsAs,
+          ...askedWhy(domain),
+          ...(draftsRest ? { draftsRest } : {}),
+        };
         try {
           const result = await withWindow(deps.cursors, (window) =>
             runShadowPass(window ? { ...deps, window } : deps),
           );
+          if (result.draftsWaiting) {
+            log.info(
+              `[Worker] ${domain}: ${result.draftsWaiting} draft(s) somebody wrote to within the last day were left ` +
+                'for a later pass, which copies each once it has rested a day. Sync now takes them along as they are.',
+            );
+          }
           // The day's ceiling, carried out of the branch (see budgetPause above).
           budgetPause = result.budgetPause;
           // And the stop it was told to make, the same way (see haltPause above).
@@ -697,7 +710,7 @@ export async function runAllDomains(
           // the same `runDomainSync`, so it reports one; this was the only
           // branch that dropped it, and the appliance's run log printed what
           // this object held.
-          outcome = { domain, collectionsListed: result.collectionsListed, ...(result.scannedNothing ? { scannedNothing: result.scannedNothing } : {}), scanned: result.scanned, created: result.created, updated: result.updated, skipped: result.skipped, adopted: result.adopted ?? 0, moved: result.moved ?? 0, failed: 0 };
+          outcome = { domain, collectionsListed: result.collectionsListed, ...(result.scannedNothing ? { scannedNothing: result.scannedNothing } : {}), scanned: result.scanned, created: result.created, updated: result.updated, skipped: result.skipped, adopted: result.adopted ?? 0, moved: result.moved ?? 0, failed: 0, ...(result.metrics ? { metrics: result.metrics } : {}) };
           // Said out loud, every pass. Quietly not copying someone's Deleted
           // Items is the same class of failure as quietly copying it, and this
           // is the only place the choice becomes visible during a run.

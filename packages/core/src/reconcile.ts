@@ -24,6 +24,7 @@ import { applyTargetFolderPrefix,
   keywordVersion,
   mailFolderLeftOut,
   passClock,
+  wasJustWrittenTo,
 } from '@openmig/shared';
 import { runDomainSync, type DomainSyncDeps as _DomainSyncDeps } from './domain-sync.ts';
 import { mailInWindow } from '@openmig/shared';
@@ -67,6 +68,9 @@ export const runShadowPass: RunShadowPass = async (deps) => {
   let anyFolderShowsOthersMail = false;
   /** The folders of what is still being written, by the role the server gives them. */
   let draftFolders: ReadonlySet<string> = new Set();
+  /** Of those, the ones this pass reads. */
+  let draftFoldersRead: ReadonlySet<string> = new Set();
+  const began = (deps.now ?? Date.now)();
 
   // Delegate to generalized runDomainSync with mail-specific injections
   const result = await runDomainSync<SourceConnector, TargetWriter, MailItem, MailFolder>({
@@ -103,6 +107,19 @@ export const runShadowPass: RunShadowPass = async (deps) => {
       // written has its draft (0092 T16).
       drafts: (folder) => draftFolders.has(folder),
     },
+    // And a pass that came by itself does not take one somebody wrote to within the last day (0092
+    // T19). Gmail shows a draft once more in All Mail, where it is left to the folder of drafts:
+    // copied from there it would land in the archive.
+    ...(deps.draftsRest
+      ? {
+          stillBeingWritten: (item: MailItem, folder: MailFolder) => {
+            const here = draftFoldersRead.has(folder.path);
+            const shownAgain = folder.catchAll === true && draftFoldersRead.size > 0 && item.keywords.includes('$draft');
+            if (!(here || shownAgain) || !wasJustWrittenTo(item, began)) return undefined;
+            return here ? ('here' as const) : ('elsewhere' as const);
+          },
+        }
+      : {}),
     // FOLDERS THE OWNER ASKED US TO LEAVE BEHIND never reach the loop.
     //
     // Filtered here rather than inside the loop because a skipped folder is not
@@ -128,6 +145,7 @@ export const runShadowPass: RunShadowPass = async (deps) => {
         if (!excludedCollections.includes(role)) excludedCollections.push(role);
         if (role === 'trash') binned.push(f);
       }
+      draftFoldersRead = new Set(keep.filter((f) => draftFolders.has(f.path)).map((f) => f.path));
       // TRASH ONLY, not every excluded role. A message in Junk was very likely
       // put there by a spam filter rather than by a person, and the entire value
       // of this signal is that it is unambiguous owner intent; reading Junk as
@@ -366,6 +384,12 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     created: result.created,
     firstCopyBytes: result.firstCopyBytes,
     ...(result.heldAtCeiling > 0 ? { heldAtCeiling: result.heldAtCeiling } : {}),
+    ...(result.leftToTheirWriter > 0 ? { draftsWaiting: result.leftToTheirWriter } : {}),
+    // Mail was the one data type whose pass measured itself and told nobody, so its `lastPass`
+    // stayed empty. The drafts are in it because the migration's page says how many wait.
+    ...(result.metrics
+      ? { metrics: { ...result.metrics, ...(result.leftToTheirWriter > 0 ? { draftsWaiting: result.leftToTheirWriter } : {}) } }
+      : {}),
     skipped: result.skipped,
     adopted: result.adopted,
     // The one count this result dropped, beside the comment below saying every

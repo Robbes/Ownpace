@@ -47,6 +47,11 @@ describe('resolveSyncJob', () => {
     });
   });
 
+  it('says that somebody asked for the pass, and says nothing when nobody did (0092 T19)', () => {
+    expect(resolveSyncJob(TENANT, MAPPING, { draftsToo: true }).payload).toEqual({ tenantId: TENANT, mappingId: MAPPING, draftsToo: true });
+    expect(resolveSyncJob(TENANT, MAPPING, { draftsToo: false }).payload).toEqual({ tenantId: TENANT, mappingId: MAPPING });
+  });
+
   it("omits the option entirely for an explicit type 'delta'", () => {
     // Absent means absent: an explicit `false` would read as a choice somebody
     // made, and the job's schema marks the field optional rather than nullable.

@@ -98,6 +98,7 @@ If the account belongs to a colleague, a family member or a client, you do not n
 - **For the new account** this card receives mail only: on **Where does it go?**, only the row for email offers it. Calendars, contacts, files and tasks go to a CalDAV, CardDAV or WebDAV account ([the DAV guide](dav.md)) or to a Nextcloud ([the Nextcloud guide](nextcloud.md)), chosen in their own rows, and **Start a migration** makes a migration for each.
 - Folders the new account does not have yet are created. Sent and Drafts become the new account's own Sent and Drafts. In a folder of its own, they arrive as ordinary folders inside it, because a mail program can only have one of each.
 - Is a message in two folders, as an email to yourself is in the Inbox and in Sent? Then it is in both in the new account too.
+- Is somebody still writing an email? A draft is copied once nothing in it has changed for a day. With **Sync now** it goes along at once, as it is then.
 - A migration may run again and again: a message already in the new account is recognised and not copied a second time.
 
 ## When the test reports a problem {#when-test-says}

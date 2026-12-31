@@ -15,7 +15,7 @@ import {
   asMappingId,
   asTenantId,
   naturalKeyHash,
-  OLD_MOVES_ASKED_KEY,
+  oldMovesAskedKey,
   type MailFolder,
   type MailItem,
   type RawMessage,
@@ -194,7 +194,7 @@ describe.each<[string, Kind]>([
     for (const folder of await source.listFolders()) {
       await cursors.set(TENANT, MAPPING, folder.path, (await source.listSince(folder)).nextCursor);
     }
-    await cursors.forget(TENANT, MAPPING, OLD_MOVES_ASKED_KEY);
+    await cursors.forget(TENANT, MAPPING, oldMovesAskedKey('email'));
     await pass();
     await pass();
     expect(target.written).toEqual(['Concepten: Dear Jan, I', 'Verzonden: Dear Jan, it is done.']);

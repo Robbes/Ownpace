@@ -310,7 +310,8 @@ describe('the one rule for a removal that can become a deletion (review of #2019
   it('takes a copy on the target, and nothing else', () => {
     expect(aRemovalCanBeReported(undefined)).toBe(false);
     expect(aRemovalCanBeReported(row({}))).toBe(true);
-    expect(aRemovalCanBeReported(row({ status: 'failed' }))).toBe(false);
+    expect(aRemovalCanBeReported(row({ status: 'failed', targetId: '' })), 'it was never copied').toBe(false);
+    expect(aRemovalCanBeReported(row({ status: 'failed' })), 'its copy is there, and a change to it failed').toBe(true);
   });
 
   it('refuses an item whose move under the same key is on record', () => {

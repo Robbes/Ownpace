@@ -261,6 +261,30 @@ describe('listSince', () => {
     };
   }
 
+  it('says when a draft was last written to, and of nothing else (0092 T19)', async () => {
+    const at = { receivedDateTime: '2026-12-30T09:00:00Z', lastModifiedDateTime: '2026-12-31T16:20:00Z' };
+    const { client } = fakeClient(
+      listingRoutes({
+        [`${BASE}/me/mailFolders/id-inbox/messages/delta`]: json(200, {
+          value: [
+            { id: 'g1', internetMessageId: '<draft@x>', isRead: true, isDraft: true, ...at },
+            // Read, flagged or moved: a letter that arrived is not written to by any of it.
+            { id: 'g2', internetMessageId: '<letter@x>', isRead: true, isDraft: false, ...at },
+            // From a link that was stored before the date was asked for.
+            { id: 'g3', internetMessageId: '<older@x>', isRead: true, isDraft: true, receivedDateTime: at.receivedDateTime },
+          ],
+          '@odata.deltaLink': `${BASE}/delta-token-1`,
+        }),
+      }),
+    );
+    const { items } = await source(client).listSince(inboxFolder);
+    expect(items.map(({ receivedAt, changedAt }) => [receivedAt, changedAt])).toEqual([
+      ['2026-12-30T09:00:00Z', '2026-12-31T16:20:00Z'],
+      ['2026-12-30T09:00:00Z', undefined],
+      ['2026-12-30T09:00:00Z', undefined],
+    ]);
+  });
+
   it('follows pages to the deltaLink and maps items (keywords, receivedAt, sourceRef)', async () => {
     const { client } = fakeClient(
       listingRoutes({
@@ -294,7 +318,7 @@ describe('listSince', () => {
     expect(items[1]!.keywords).toEqual(['$draft']);
     // `isRead: false` is read state known: unread, and lands unread (0171 §5.3).
     expect(items[1]!.readStateUnknown).toBeUndefined();
-    expect(nextCursor.value).toBe(`graph-mail-delta:${BASE}/delta-token-1`);
+    expect(nextCursor.value).toBe(`graph-mail-delta@folder:id-inbox|${BASE}/delta-token-1`);
     expect(unlisted).toBeUndefined();
   });
 
@@ -354,7 +378,7 @@ describe('listSince', () => {
       await s.listFolders();
       await s.listSince(inboxFolder, undefined, { since: SINCE });
       const delta = seen.filter((url) => url.includes('/messages/delta'));
-      expect(delta).toEqual([`${BASE}/me/mailFolders/id-inbox/messages/delta?$select=id,internetMessageId,receivedDateTime,isRead,isDraft,flag`]);
+      expect(delta).toEqual([`${BASE}/me/mailFolders/id-inbox/messages/delta?$select=id,internetMessageId,receivedDateTime,lastModifiedDateTime,isRead,isDraft,flag`]);
       expect(delta.some((url) => /\$filter|receivedDateTime\s*ge/i.test(url))).toBe(false);
     });
 
@@ -376,7 +400,7 @@ describe('listSince', () => {
     // A test migration picks its mail by the subject. Graph's listing named no
     // subject, so the marker found none in any message, and the screen said
     // that no mail was found to copy.
-    const PLAIN = '$select=id,internetMessageId,receivedDateTime,isRead,isDraft,flag';
+    const PLAIN = '$select=id,internetMessageId,receivedDateTime,lastModifiedDateTime,isRead,isDraft,flag';
     const whole = `${BASE}/me/mailFolders/id-inbox/messages/delta`;
     const firstListings = (seen: string[]) => seen.filter((url) => url.startsWith(`${whole}?`));
 
@@ -395,7 +419,7 @@ describe('listSince', () => {
 
       expect(firstListings(seen)).toEqual([`${whole}?${PLAIN}`]);
       expect(items.map((item) => 'subject' in item)).toEqual([false]);
-      expect(nextCursor.value).toBe(`graph-mail-delta:${BASE}/delta-plain`);
+      expect(nextCursor.value).toBe(`graph-mail-delta@folder:id-inbox|${BASE}/delta-plain`);
     });
 
     it('asked for titles, asks Graph for each subject and carries one on every item, empty where a message has none', async () => {
@@ -417,7 +441,7 @@ describe('listSince', () => {
       expect(firstListings(seen)).toEqual([`${whole}?${PLAIN},subject`]);
       expect(items.map((item) => item.subject)).toEqual(['Re: [Ownpace-test] test mail', '', '']);
       // The cursor says its link was made with subjects: Graph keeps a listing's fields in its link.
-      expect(nextCursor.value).toBe(`graph-mail-delta+subject:${BASE}/delta-titled`);
+      expect(nextCursor.value).toBe(`graph-mail-delta+subject@folder:id-inbox|${BASE}/delta-titled`);
     });
 
     it('goes on from a link that was made with subjects, and the cursor it ends on says so too', async () => {
@@ -456,13 +480,13 @@ describe('listSince', () => {
       expect(seen).not.toContain(`${BASE}/delta-plain`);
       expect(firstListings(seen)).toEqual([`${whole}?${PLAIN},subject`]);
       expect(first.items.map((item) => item.subject)).toEqual(['[Ownpace-test] there all along']);
-      expect(first.nextCursor.value).toBe(`graph-mail-delta+subject:${BASE}/delta-titled`);
+      expect(first.nextCursor.value).toBe(`graph-mail-delta+subject@folder:id-inbox|${BASE}/delta-titled`);
 
       // Once: the next listing goes on from the link that reading ended on.
       const second = await s.listSince(inboxFolder, first.nextCursor, { titles: true });
       expect(firstListings(seen)).toHaveLength(1);
       expect(second.items).toEqual([]);
-      expect(second.nextCursor.value).toBe(`graph-mail-delta+subject:${BASE}/delta-titled-2`);
+      expect(second.nextCursor.value).toBe(`graph-mail-delta+subject@folder:id-inbox|${BASE}/delta-titled-2`);
     });
 
     it('claims nothing for a folder that reading finds empty, as any reading from the beginning for a pass that held a cursor', async () => {

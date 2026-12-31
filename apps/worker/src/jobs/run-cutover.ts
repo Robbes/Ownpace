@@ -419,9 +419,10 @@ export const runCutoverRun = leavesAReference(
               // file, which opens a database pool when imported, is never
               // loaded here.
               // One data type's final sync is that data type's pass alone.
+              // Drafts too: no pass comes after it to take the ones that rest.
               const pass = await context.runner.enqueueAndWait(
                 'run-delta-sync',
-                { tenantId, mappingId, ...(domain !== undefined ? { domains: [domain] } : {}) },
+                { tenantId, mappingId, draftsToo: true, ...(domain !== undefined ? { domains: [domain] } : {}) },
                 {
                   serializeBy: mappingId,
                   tags: [`tenant:${tenantId}`, `mapping:${mappingId}`, 'cutover-final-sync'],

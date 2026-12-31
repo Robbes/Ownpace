@@ -147,7 +147,7 @@ Voor **Via IMAP** neemt een Exchange-beheerder daarnaast het postvak terug met `
 
 De kaart **Microsoft 365-account** is één verbinding met één gedelegeerde toestemming, voor **vier onderdelen**: e-mail, agenda's, contacten en OneDrive, wat u aanvinkt.
 
-**E-mail** komt aan in de mappen waarin u hem bewaarde. Staat een bericht in twee mappen, zoals een e-mail aan uzelf in Postvak IN en in Verzonden items? Dan staat het in het nieuwe account ook in allebei.
+**E-mail** komt aan in de mappen waarin u hem bewaarde. Staat een bericht in twee mappen, zoals een e-mail aan uzelf in Postvak IN en in Verzonden items? Dan staat het in het nieuwe account ook in allebei. Schrijft iemand nog aan een e-mail? Een concept wordt gekopieerd als er een dag niets aan is veranderd. Met **Synchroniseer nu** gaat het meteen mee, zoals het dan is.
 
 **Een afspraak die in twee agenda's staat**, bijvoorbeeld in die van het team en in die van uzelf, staat in het nieuwe account ook in allebei.
 

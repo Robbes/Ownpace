@@ -44,15 +44,15 @@ vi.mock('../../middleware/auth.ts', async (importOriginal) => {
 });
 
 const { enqueued } = vi.hoisted(() => ({
-  enqueued: [] as Array<{ taskId: string; options: Record<string, unknown> }>,
+  enqueued: [] as Array<{ taskId: string; payload: Record<string, unknown>; options: Record<string, unknown> }>,
 }));
 vi.hoisted(() => {
   // The API refuses to make its producer without a jobs URL (__testing__/a-queue-stand-in.ts).
   process.env.JOBS_DATABASE_URL ??= 'postgres://ownpace_jobs@jobs.stand-in.invalid:6432/none';
 });
 vi.mock('@openmig/scheduler/pg-boss', async (importOriginal) =>
-  (await import('../../__testing__/a-queue-stand-in.ts')).aQueueStandIn(await importOriginal(), (taskId: string, _payload: unknown, options: Record<string, unknown>) => {
-      enqueued.push({ taskId, options });
+  (await import('../../__testing__/a-queue-stand-in.ts')).aQueueStandIn(await importOriginal(), (taskId: string, payload: unknown, options: Record<string, unknown>) => {
+      enqueued.push({ taskId, payload: payload as Record<string, unknown>, options });
       return `run-${enqueued.length}`;
   }),
 );
@@ -123,5 +123,15 @@ describe('POST /:mappingId/sync', () => {
         'tenant, and runs beside the scheduled pass on the same mapping',
     ).toBe(MAPPING);
     expect(enqueued[0]!.options.tags).toEqual([`tenant:${TENANT}`, `mapping:${MAPPING}`]);
+    // A pass that comes by itself leaves a draft to rest for a day. Somebody asked for this one, so it
+    // takes the drafts as they are, and after the last one before the switch no other comes (0092 T19).
+    expect(enqueued[0]!.payload.draftsToo).toBe(true);
+  });
+
+  it('is not what the service presses by itself, and that pass leaves the drafts to rest', async () => {
+    const { pressSyncNow } = await import('./sync-now.ts');
+    const answer = { status: () => answer, json: () => answer } as unknown as Parameters<typeof pressSyncNow>[0];
+    expect(await pressSyncNow(answer, TENANT, MAPPING, {}, driver)).not.toBeNull();
+    expect(enqueued.map(({ payload }) => payload)).toEqual([{ tenantId: TENANT, mappingId: MAPPING }]);
   });
 });

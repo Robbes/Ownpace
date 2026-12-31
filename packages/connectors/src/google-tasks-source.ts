@@ -118,11 +118,12 @@ export class GoogleTasksSource implements CalendarSource {
   /** Every task in the list; the deleted ones as removals. The cursor is ignored (see the header). */
   async listSince(
     folder: CalendarFolder,
-    _cursor?: SyncCursor,
+    cursor?: SyncCursor,
   ): Promise<{
     items: ReadonlyArray<RawCalendarEvent>;
     nextCursor: SyncCursor;
     removed?: ReadonlyArray<string>;
+    startedOver?: true;
   }> {
     const listId = listIdOf(folder);
     const tasks = await this.collect<GoogleTask>(
@@ -139,6 +140,8 @@ export class GoogleTasksSource implements CalendarSource {
       items,
       nextCursor: { value: `full-listing:${folder.path}` },
       ...(removed.length > 0 ? { removed } : {}),
+      // All there is, every time: a task that is not in it has left the list (0092 T18).
+      ...(cursor ? { startedOver: true as const } : {}),
     };
   }
 

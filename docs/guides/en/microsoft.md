@@ -147,7 +147,7 @@ For **Via IMAP**, an Exchange administrator also takes the mailbox back with `Re
 
 The **Microsoft 365 account** card is one connection holding one delegated grant, serving **four faces** — mail, calendars, contacts and OneDrive — whichever you tick.
 
-**Email** arrives in the folders you kept it in. Is a message in two folders, as an email to yourself is in the Inbox and in Sent Items? Then it is in both in the new account too.
+**Email** arrives in the folders you kept it in. Is a message in two folders, as an email to yourself is in the Inbox and in Sent Items? Then it is in both in the new account too. Is somebody still writing an email? A draft is copied once nothing in it has changed for a day. With **Sync now** it goes along at once, as it is then.
 
 **An event that is in two calendars**, for example the team's and your own, is in both in the new account too.
 
