@@ -360,7 +360,8 @@ describe('a file larger than one piece goes up in pieces', () => {
     expect(move.headers['OC-Total-Length']).toBe(String(content.byteLength));
     // Create-only: the MOVE's `If-None-Match: *`.
     expect(move.headers.Overwrite).toBe('F');
-    expect(move.headers['X-OC-Mtime'], 'the single PUT sends no time, so neither does this').toBeUndefined();
+    // The file's own date, as the single PUT sends it (`a-file-that-lost-its-date.unit.test.ts`).
+    expect(move.headers['X-OC-Mtime']).toBe(String(Date.parse('2026-10-03T09:50:21Z') / 1000));
 
     // Arrived whole, nothing left in the upload area, nothing to clean up.
     const landed = nc.files.get('2021/Nog uitzoeken/VID #1.mp4');

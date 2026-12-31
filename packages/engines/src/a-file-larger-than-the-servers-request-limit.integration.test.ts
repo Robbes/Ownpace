@@ -93,12 +93,12 @@ if (!NEXTCLOUD_WEBDAV_URL || !Number.isFinite(NEXTCLOUD_BODY_LIMIT_BYTES) || NEX
     },
   });
 
-  const itemOf = (name: string, content: Uint8Array): RawFileItem => ({
+  const itemOf = (name: string, content: Uint8Array, modifiedAt = '2026-10-03T09:50:21Z'): RawFileItem => ({
     item: {
       path: `${FOLDER}/${name}`,
       isDirectory: false,
       size: content.byteLength,
-      modifiedAt: '2026-10-03T09:50:21Z',
+      modifiedAt,
       sourceRef: name,
       mimeType: 'video/mp4',
     },
@@ -127,14 +127,15 @@ if (!NEXTCLOUD_WEBDAV_URL || !Number.isFinite(NEXTCLOUD_BODY_LIMIT_BYTES) || NEX
 
   const urlOf = (name: string): string => `${FILES_URL}/${FOLDER}/${encodeURIComponent(name)}`;
 
-  /** What the server holds at `name`: its bytes' hash, length and ETag, or nothing. */
-  async function held(name: string): Promise<{ sha256: string; length: number; etag: string } | undefined> {
+  /** What the server holds at `name`: its bytes' hash, length, ETag and date, or nothing. */
+  async function held(name: string): Promise<{ sha256: string; length: number; etag: string; date: string } | undefined> {
     const response = await fetch(urlOf(name), { headers: { Authorization: AUTH } });
     if (response.status === 404) return undefined;
     expect(response.status, `GET ${name}`).toBe(200);
     const bytes = new Uint8Array(await response.arrayBuffer());
     const etag = (response.headers.get('etag') ?? '').replace(/^W\//, '').replace(/"/g, '');
-    return { sha256: sha256(bytes), length: bytes.byteLength, etag };
+    const date = new Date(response.headers.get('last-modified') ?? '');
+    return { sha256: sha256(bytes), length: bytes.byteLength, etag, date: Number.isNaN(date.getTime()) ? '' : date.toISOString() };
   }
 
   describe("a file larger than the server's request limit (real Nextcloud)", () => {
@@ -184,6 +185,31 @@ if (!NEXTCLOUD_WEBDAV_URL || !Number.isFinite(NEXTCLOUD_BODY_LIMIT_BYTES) || NEX
       const again = await writerWith([], PIECE).upsertFile('', itemOf('in-pieces.mp4', content));
       expect(again).toMatchObject({ created: false, adopted: true });
       expect((await held('in-pieces.mp4'))?.etag, 'the re-run wrote the file again').toBe(landed?.etag);
+    });
+
+    it('it has the date it had, in one request and in pieces, and the version it is answered with is the file’s', async () => {
+      // 0058 T12. Nextcloud makes a file's version of its date, among other things. Were
+      // the answer to a write the version from before the date was set, the next rewrite
+      // would carry that and be refused, as if the owner had edited the file.
+      for (const [name, bytes] of [['small.mp4', 5000], ['large.mp4', SIZE]] as const) {
+        const first = await writerWith([], PIECE).upsertFile('', itemOf(name, contentOf(8, bytes), '2009-07-14T12:00:00Z'));
+        const landed = await held(name);
+        expect(landed, name).toMatchObject({ length: bytes, date: '2009-07-14T12:00:00.000Z' });
+        expect(first.targetVersion, name).toBe(landed?.etag);
+
+        const again = await writerWith([], PIECE).upsertFile('', itemOf(name, contentOf(9, bytes), '2010-01-02T03:04:05Z'), {
+          overwrite: true,
+          expectedTargetVersion: first.targetVersion!,
+        });
+        expect(again, name).toMatchObject({ updated: true });
+        const now = await held(name);
+        expect(now, name).toMatchObject({ sha256: sha256(contentOf(9, bytes)), date: '2010-01-02T03:04:05.000Z' });
+        expect(again.targetVersion, name).toBe(now?.etag);
+      }
+      // A source without a date says the first day of 1970, for which Nextcloud would refuse the file.
+      const undated = await writerWith([], PIECE).upsertFile('', itemOf('undated.mp4', contentOf(10, 5000), new Date(0).toISOString()));
+      expect(undated.created).toBe(true);
+      expect(Date.parse((await held('undated.mp4'))!.date)).toBeGreaterThan(Date.now() - 3_600_000);
     });
 
     it('a path taken after the listing is adopted, and the file there is untouched', async () => {

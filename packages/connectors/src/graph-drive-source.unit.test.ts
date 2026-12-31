@@ -738,6 +738,29 @@ describe('GraphDriveSource', () => {
     });
   });
 
+  describe('the date a copy is given', () => {
+    it("is the file's own, which OneDrive keeps beside the moment it was put there", async () => {
+      const at = { path: '/drive/root:' };
+      fetchMock.mockResolvedValueOnce({
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            value: [
+              { id: 'a', name: 'a.jpg', parentReference: at, size: 1, lastModifiedDateTime: '2026-09-01T00:00:00Z',
+                fileSystemInfo: { createdDateTime: '2009-07-14T12:00:00Z', lastModifiedDateTime: '2009-07-14T12:00:00Z' }, file: {} },
+              { id: 'b', name: 'b.jpg', parentReference: at, size: 1, lastModifiedDateTime: '2026-09-02T00:00:00Z', file: {} },
+            ],
+            '@odata.deltaLink': 'https://graph.microsoft.com/v1.0/delta?deltatoken=v',
+          }),
+        headers: new Map(),
+      });
+      const { items } = await new GraphDriveSource({ tokenProvider: mockTokenProvider, tenantId: 't' }).listSince({ path: '' });
+
+      expect(items.map((i) => i.item.contentModifiedAt)).toEqual(['2009-07-14T12:00:00Z', undefined]);
+      expect(items.map((i) => i.item.modifiedAt)).toEqual(['2026-09-01T00:00:00Z', '2026-09-02T00:00:00Z']);
+    });
+  });
+
   describe('Delta Paging', () => {
     it('should handle pagination in delta query results', async () => {
       const page1 = {
