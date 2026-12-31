@@ -162,3 +162,36 @@ describe('a slash in a name', () => {
     expect(await paths(new ADrive(file('a', 'Offer 12/2026.pdf', 1)))).toEqual({ a: 'Offer 12/2026.pdf' });
   });
 });
+
+describe('a name, or a part of one, that means here or one folder up in a path (T12)', () => {
+  const shared = (...more: Kept[]): ADrive => new ADrive(folder('s', 'Shared'), ...more);
+  const inShared = { parents: ['s'] };
+
+  it('has underscores for its dots, so a file stays in the folder it is in', async () => {
+    const drive = shared(
+      file('a', '..', 1, inShared), file('b', '../../Documents/will.pdf', 2, inShared), file('c', './x.txt', 3, inShared), file('d', 'a\\..\\..\\y.txt', 4, inShared),
+      folder('up', '..', 's'), folder('here', '.', 's'), folder('w', '..\\..', 's'),
+      file('e', 'letter.pdf', 5, { parents: ['up'] }), file('f', 'letter.pdf', 6, { parents: ['here'] }), file('g', 'letter.pdf', 7, { parents: ['w'] }),
+    );
+    const found = await paths(drive);
+    expect(found).toEqual({
+      a: 'Shared/__', b: 'Shared/__/__/Documents/will.pdf', c: 'Shared/_/x.txt', d: 'Shared/a\\__\\__\\y.txt',
+      e: 'Shared/__/letter.pdf', f: 'Shared/_/letter.pdf', g: 'Shared/__\\__/letter.pdf',
+    });
+    for (const path of Object.values(found)) expect(path.split(/[\\/]/).filter((part) => part === '.' || part === '..'), path).toEqual([]);
+  });
+
+  it('is a name like the others after that: numbered beside one that has it already, and the same to `listKeys` and in the bin', async () => {
+    const drive = shared(file('a', '__', 1, inShared), file('b', '..', 2, inShared));
+    expect(await paths(drive)).toEqual({ a: 'Shared/__', b: 'Shared/__ (2)' });
+    expect(await sourceOf(drive).listKeys({ path: 'Shared' })).toEqual(['Shared/__', 'Shared/__ (2)']);
+    const binned = shared(file('c', '../z.txt', 3, { ...inShared, trashed: true }));
+    expect(await sourceOf(binned).listTrashedPaths()).toEqual({ paths: ['Shared/__/z.txt'], unnameable: 0 });
+  });
+
+  it('is left alone where dots mean nothing', async () => {
+    const names = ['...', '..txt', 'a..b', '.profile', 'v1.', '%2e%2e'];
+    const drive = new ADrive(...names.map((name, n) => file(`f${n}`, name, n + 1)));
+    expect(Object.values(await paths(drive)).sort()).toEqual([...names].sort());
+  });
+});

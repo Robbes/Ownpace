@@ -232,15 +232,16 @@ const EVERY_POLICY: ReadonlyArray<NativeFilePolicy> = [
  * says why the name matters: it is part of the natural key.
  */
 function exportedNameUnder(file: DriveFile, policy: NativeFilePolicy): string {
-  if (policy === 'refuse' || !isNativeEditorFile(file.mimeType)) return file.name;
+  const name = keptInItsFolder(file.name);
+  if (policy === 'refuse' || !isNativeEditorFile(file.mimeType)) return name;
   const target = NATIVE_EXPORT_TYPES[policy][file.mimeType];
-  if (!target) return file.name;
+  if (!target) return name;
   const ext = NATIVE_EXPORT_EXTENSIONS[target];
   // No extension known for an export we do map is a gap in the table, not a
   // reason to rename the file: leave the name alone rather than inventing a
   // suffix. The guard test makes this branch unreachable.
-  if (!ext) return file.name;
-  return file.name.toLowerCase().endsWith(ext) ? file.name : `${file.name}${ext}`;
+  if (!ext) return name;
+  return name.toLowerCase().endsWith(ext) ? name : `${name}${ext}`;
 }
 
 /**
@@ -249,7 +250,20 @@ function exportedNameUnder(file: DriveFile, policy: NativeFilePolicy): string {
  * was copied. A dash is how such a year is written where a slash cannot stand.
  */
 function inAPath(folderName: string): string {
-  return folderName.replaceAll('/', '-');
+  return keptInItsFolder(folderName.replaceAll('/', '-'));
+}
+
+/**
+ * A name that stays in its folder (0042 T12). In a path `.` means *here* and `..` *one folder
+ * up*, and Drive takes both as names, and as a part of one with a slash in it. A copy of such
+ * a file would stand beside its folder and not in it. So the dots of such a part are
+ * underscores. A backslash is a slash here too, as it is where a WebDAV address is made.
+ */
+function keptInItsFolder(name: string): string {
+  return name
+    .split(/([\\/])/)
+    .map((part) => (part === '.' || part === '..' ? '_'.repeat(part.length) : part))
+    .join('');
 }
 
 /** `scan.pdf`, `scan (2).pdf`: a number before the ending, as a computer gives a second file. */
@@ -978,7 +992,7 @@ export class GoogleDriveSource implements FileSource {
       if (current === undefined) return { why: 'out_of_scope' }; // topped out ≠ our root
       if (current === rootId) {
         // Pushed child-upward; the path reads root-downward.
-        return { path: this.childPath([...segments].reverse().join('/'), file.name) };
+        return { path: this.childPath([...segments].reverse().join('/'), keptInItsFolder(file.name)) };
       }
       let meta = folders.get(current);
       if (!meta) {

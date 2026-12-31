@@ -24,7 +24,7 @@ import type {
   RemovalResult,
 } from '@openmig/shared';
 import { dateForTheCopy, fileNaturalKeyHash, containerContentHash, fileContentHash, streamingFileContentHash, isOnTarget, applyTargetFolderPrefix, TargetFolderMissingError, bodyOfBytes, markNeedsDecision, type FileBody, withoutEither } from '@openmig/shared';
-import { davRefusalBody, isAwayStatus, STREAMED_REQUEST_INIT, withFailureCategory } from '@openmig/shared';
+import { aboutOneFolder, davRefusalBody, isAwayStatus, STREAMED_REQUEST_INIT, withFailureCategory } from '@openmig/shared';
 import { capacityFromDavQuota, DAV_QUOTA_PROPFIND, type DestinationCapacity } from '@openmig/shared';
 import { parseMultiStatus, isCollection, hrefRelativeTo, sizeOf } from './dav-multistatus.ts';
 import { collectionRefused, requestWithDavRetry } from './dav-retry.ts';
@@ -1734,12 +1734,34 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
    * A URL for a path that is ALREADY wire-relative — the prefix's own
    * directories, which no natural key contains and so nothing else would ever
    * create.
+   *
+   * NO PART OF IT IS `.` OR `..` (0042 T12). Encoding leaves those as they are, and an
+   * address is resolved at them before it is sent. So a file called `../x` would be
+   * written beside its folder, and with enough of them outside the files altogether.
+   * Every address of this writer is made here, so none can lead out of its folder,
+   * whatever source the name came from. The file is refused by itself, as a name, and
+   * so is a folder: the pass leaves that one out and goes on (`aboutOneFolder`).
    */
   private buildUrlUnprefixed(path: string, asRoot = false): string {
     const baseUrl = this.config.url.replace(/\/$/, '');
     const normalizedPath = path.replace(/^\/+/, '');
     if (normalizedPath === '') return `${baseUrl}/`;
-    const encoded = normalizedPath.split('/').map((segment) => encodeURIComponent(segment)).join('/');
+    const segments = normalizedPath.split('/');
+    const leadsOut = segments.find((segment) => segment === '.' || segment === '..');
+    if (leadsOut !== undefined) {
+      throw aboutOneFolder(
+        withFailureCategory(
+          'format_refused',
+          markNeedsDecision(
+            new Error(
+              `A part of this name is “${leadsOut}”, which an address does not read as a name but as ` +
+                `${leadsOut === '.' ? 'the same folder' : 'one folder up'}. Nothing was written; rename it at the source.`,
+            ),
+          ),
+        ),
+      );
+    }
+    const encoded = segments.map((segment) => encodeURIComponent(segment)).join('/');
     // THE ROOT KEEPS ITS TRAILING SLASH. `hrefRelativeTo` measures listings
     // against `buildUrl('')`; without the slash the separator would be left on
     // the front of every path it hands back.

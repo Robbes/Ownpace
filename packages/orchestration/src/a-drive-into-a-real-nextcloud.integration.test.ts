@@ -152,14 +152,18 @@ if (!NEXTCLOUD_WEBDAV_URL) {
         file('b', 'scan.pdf', 5), file('a', 'scan.pdf', 3), file('c', 'scan (2).pdf', 7),
         folder('f1', 'Foto'), folder('f2', 'Foto'), folder('g', '2024', 'f2'), folder('t', 'Belasting 2024/2025'),
         file('d', 'zee.jpg', 1, 'f1'), file('e', 'zee.jpg', 2, 'f2'), file('h', 'bos.jpg', 2, 'g'), file('i', 'aangifte.pdf', 3, 't'),
+        // Names that lead out of their folder in an address (T12): these would be written beside it.
+        file('j', '../../Elders/brief.txt', 4, 't'), folder('up', '..'), file('k', 'los.txt', 5, 'up'),
       );
-      expect(await pass(FRESH, drive)).toMatchObject({ created: 7, updated: 0, failed: 0 });
+      expect(await pass(FRESH, drive)).toMatchObject({ created: 9, updated: 0, failed: 0 });
       const whole = {
         'scan.pdf': 'the bytes of a', 'scan (3).pdf': 'the bytes of b', 'scan (2).pdf': 'the bytes of c',
         'Foto/zee.jpg': 'the bytes of d', 'Foto/zee (2).jpg': 'the bytes of e', 'Foto/2024/bos.jpg': 'the bytes of h',
         'Belasting 2024-2025/aangifte.pdf': 'the bytes of i',
+        'Belasting 2024-2025/__/__/Elders/brief.txt': 'the bytes of j', '__/los.txt': 'the bytes of k',
       };
       expect(await heldIn(FRESH.into)).toEqual(whole);
+      for (const outside of ['Elders', 'los.txt']) expect((await dav('PROPFIND', outside)).status, outside).toBe(404);
       expect(await pass(FRESH, drive)).toMatchObject({ created: 0, updated: 0, failed: 0, moves: [], deletions: [] });
       expect(await heldIn(FRESH.into)).toEqual(whole);
 
@@ -175,7 +179,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
           targetReindexers: { files: writer(FRESH) },
         }),
       );
-      expect(files).toMatchObject({ status: 'PASS', sourceCount: 7, targetCount: 7, missingOnTarget: 0, extraOnTarget: 0, checksumMismatches: 0 });
+      expect(files).toMatchObject({ status: 'PASS', sourceCount: 9, targetCount: 9, missingOnTarget: 0, extraOnTarget: 0, checksumMismatches: 0 });
     }, 240_000);
 
     it('gets both files beside a copy that holds either of them, as the versions before could leave it', async () => {
