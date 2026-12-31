@@ -360,7 +360,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
           targetReindexers: ends(),
         }),
       );
-    /** And the confirmed list, which was asked of no real server until 2026-12-31 (0117 T2). */
+    /** And the confirmed list, which was asked of a real server for tasks alone until 2026-12-31 (0117 T2). */
     const list = () => {
       const { calendar, tasks: task, contacts: contact } = ends();
       return confirmedList({ pool: db.$pool, tenantId: TENANT, mappingId: MAPPING, targets: { calendar, task, contact } });

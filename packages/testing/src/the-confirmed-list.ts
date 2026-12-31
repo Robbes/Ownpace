@@ -3,10 +3,10 @@
 /**
  * WHAT THE CONFIRMED LIST SAYS, for a test at real servers (0117 T2, 2026-12-31).
  *
- * The list is what somebody reads before they delete the originals. No test had asked it of a real server, and
- * it called copies missing that were there: it looked for each by a name that the server does not list it by.
- * Here everything is read back as both editions do it, from the account that the test copied into, and what the
- * list then says is counted per data type.
+ * The list is what somebody reads before they delete the originals. It was asked of a real server for tasks
+ * alone, by the nightly run on the managed stack, and it called copies missing that were there: it looked for
+ * each by a name that the server does not list it by. Here everything is read back as both editions do it, from
+ * the account that the test copied into, and what the list then says is counted per data type.
  */
 
 import { randomUUID } from 'node:crypto';

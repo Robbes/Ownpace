@@ -293,9 +293,10 @@ describe('Verification gate against real servers', () => {
  * The page somebody reads before they delete the originals. The check above
  * counts what is there, and reads the bytes of ten items of each data type.
  * *Read everything back* reads every one, and the list names each that is
- * missing or differs. Until this day no end-to-end run had pressed it, and it
- * called copies missing that were there: it looked for each by a name that the
- * new account does not list it by.
+ * missing or differs. Until this day the nightly run on the managed stack had
+ * pressed it for a list of tasks, and no run for anything else. It called copies
+ * missing that were there: it looked for each by a name that the new account
+ * does not list it by.
  *
  * Right after the check, which finds nothing missing in the same account. So
  * the list may not miss anything either.
