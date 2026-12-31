@@ -18,7 +18,7 @@ import type {
   RemovalResult,
 } from "@openmig/shared";
 import { contentHash } from "@openmig/shared";
-import { arrivalTimeOf, inTheLog, isAboutOneFolder, log, normalizeMessageId, withoutNames, wouldNotMakeIt } from '@openmig/shared';
+import { arrivalTimeOf, inTheLog, isAboutOneFolder, isUsableMessageId, log, normalizeMessageId, withoutNames, wouldNotMakeIt } from '@openmig/shared';
 import type { DestinationCapacity } from '@openmig/shared';
 import { listAll, mostInOneGet } from './jmap-list-all.ts';
 import { jmapPool, jmapQuotaAnnounced, readJmapCapacity } from './jmap-quota.ts';
@@ -54,10 +54,12 @@ interface Mailbox {
   name: string;
   parentId?: string | null;
   role?: string;
+  /** How many letters it holds, as it was read. */
+  totalEmails?: number;
 }
 
-/** What is asked of each mailbox: the four above, by the names RFC 8621 §2 gives them. */
-const MAILBOX_PROPERTIES = ['id', 'name', 'parentId', 'role'];
+/** What is asked of each mailbox: the five above, by the names RFC 8621 §2 gives them. */
+const MAILBOX_PROPERTIES = ['id', 'name', 'parentId', 'role', 'totalEmails'];
 
 /**
  * JMAP Mailbox set response type.
@@ -126,6 +128,9 @@ export interface JmapTargetConfig {
 /**
  * Special-use role mapping from our internal type to JMAP roles.
  */
+/** What a server says of a folder that another place would get as well (RFC 8620 §5.3). */
+const NOT_FOR_ITS_PLACE = /"type":"(overQuota|rateLimit)"/;
+
 const SPECIAL_USE_ROLE_MAP: Record<
   string,
   "inbox" | "sent" | "drafts" | "archive" | "junk" | "trash" | undefined
@@ -483,26 +488,50 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    * **What lies in a folder with a role goes with it** (`MailFolder.underRole`, 0092
    * T10): *2019* in *Archief* into this account's own archive, whatever that is called.
    * The mail of *Archief* went there by the role, and *2019* into a second *Archief*
-   * beside it. By its own names it still goes where one of that name is there already,
-   * or where the server takes no folder in its own (`mayCreateChild`).
+   * beside it. By its own names it still goes where one by those names is there, or
+   * others beside it, or where the server takes no folder in its own (`mayCreateChild`).
+   * Not into the bin or the junk, which a server empties by itself.
+   *
+   * **Where the server refuses one**, it is asked for by its own names and without a
+   * role, and else as one folder by the path it had: Gmail's sent mail at a server that
+   * has no such mailbox and lets no client make one.
    */
   async ensureMailbox(folder: MailFolder): Promise<string> {
     await this.ensureConnected();
 
     const byItsPath = targetSegments(folder);
     const place = (folder.place ?? []).map((name) => name.trim()).filter((name) => name !== '');
-    const segments = place.length > 0 && !(await this.holds(byItsPath)) ? place : byItsPath;
-    if (segments.length === 1) return await this.ensureTree(segments, SPECIAL_USE_ROLE_MAP[folder.specialUse]);
-
-    const around = folder.underRole === undefined ? undefined : SPECIAL_USE_ROLE_MAP[folder.underRole];
-    if (around !== undefined && !(await this.holds(segments.slice(0, 1)))) {
+    const segments = place.length > 0 && (await this.find(byItsPath)) === undefined ? place : byItsPath;
+    const role = segments.length === 1 ? SPECIAL_USE_ROLE_MAP[folder.specialUse] : await this.roleAround(segments, folder.underRole);
+    const ways: Array<[names: ReadonlyArray<string>, atTheTop: string | undefined]> = [[segments, role]];
+    if (role !== undefined) ways.push([segments, undefined]);
+    if (byItsPath.join('/') !== segments.join('/')) ways.push([byItsPath, undefined]);
+    let refusal: unknown;
+    for (const [names, atTheTop] of ways) {
       try {
-        return await this.ensureTree(segments, around);
+        return await this.ensureTree(names, atTheTop);
       } catch (err) {
-        if (!isAboutOneFolder(err)) throw err;
+        if (!isAboutOneFolder(err) || NOT_FOR_ITS_PLACE.test((err as Error).message)) throw err;
+        refusal ??= err;
       }
     }
-    return await this.ensureTree(segments, undefined);
+    throw refusal;
+  }
+
+  /** The role of the mailbox that a folder in one goes into, or undefined where it goes by its own names. */
+  private async roleAround(segments: ReadonlyArray<string>, underRole: MailFolder['underRole']): Promise<string | undefined> {
+    if (underRole === undefined || underRole === 'trash' || underRole === 'junk') return undefined;
+    const role = SPECIAL_USE_ROLE_MAP[underRole];
+    const byItsNames = await this.find(segments);
+    const home = (await this.allMailboxes()).find((m) => m.role?.toLowerCase() === role);
+    const inIt = home === undefined ? undefined : await this.find(segments.slice(1), home.id);
+    if (byItsNames !== undefined && (inIt === undefined || byItsNames.totalEmails !== 0)) return undefined;
+    if (inIt !== undefined) return role;
+    // One by the old name with no folder in it is nobody's reason to stand there: its
+    // own mail goes by the role, and an attempt that was refused may have left it.
+    const mailboxes = await this.allMailboxes();
+    const byItsName = matchChild(mailboxes, segments[0]!, null);
+    return byItsName !== undefined && mailboxes.some((m) => m.parentId === byItsName.id) ? undefined : role;
   }
 
   /**
@@ -521,16 +550,15 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     return id;
   }
 
-  /** Whether the account has this folder, name by name from the top. Makes nothing. */
-  private async holds(segments: ReadonlyArray<string>): Promise<boolean> {
+  /** The mailbox of this folder, name by name from the top, or from the mailbox `within`. Makes nothing. */
+  private async find(segments: ReadonlyArray<string>, within: string | null = null): Promise<Mailbox | undefined> {
     const mailboxes = await this.allMailboxes();
-    let parentId: string | null = null;
+    let there: Mailbox | undefined;
     for (const name of segments) {
-      const there = matchChild(mailboxes, name, parentId);
-      if (!there) return false;
-      parentId = there.id;
+      there = matchChild(mailboxes, name, there?.id ?? within);
+      if (!there) return undefined;
     }
-    return true;
+    return there;
   }
 
   /**
@@ -690,7 +718,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     if (this.mailboxes) {
       this.mailboxes = [
         ...this.mailboxes,
-        { id: createdId, name, parentId, ...(role ? { role } : {}) },
+        { id: createdId, name, parentId, ...(role ? { role } : {}), totalEmails: 0 },
       ];
     }
 
@@ -777,7 +805,8 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       // *"the text to look for in the header field value"* (§4.4.1), and the first
       // answer was taken for the letter itself. An id without brackets (`12@host`)
       // is a part of another (`112@host`), so the letter it belongs to was left out
-      // as already there. What was found is read, and its id compared whole.
+      // as already there. What was found is read, and its id compared whole. One that
+      // is found and does not say its id is no answer: neither there nor absent.
       const wanted = normalizeMessageId(naturalKey);
       const LIMIT = 100;
       for (let position = 0; ; position += LIMIT) {
@@ -798,6 +827,9 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
         });
         const same = (found.list ?? []).find((email) => normalizeMessageId(messageIdOf(email.headers)) === wanted);
         if (same) return same.id;
+        if (found.list === undefined || found.list.some((email) => messageIdOf(email.headers) === '')) {
+          throw new Error('the server found a letter and did not say its Message-ID');
+        }
         if (ids.length < LIMIT) return undefined;
       }
     } catch (err) {
@@ -1475,11 +1507,13 @@ function targetSegments(folder: MailFolder): ReadonlyArray<string> {
  *
  * THE LAST, OF A LETTER WITH TWO (0092 T8, 2026-12-31). A mail server goes by the last
  * (its ENVELOPE, and RFC 8621 §4.1.3 of any header), so the ledger knows the letter by
- * that one. Read by its first here, the check found it missing, and one too many.
+ * that one. Read by its first here, the check found it missing, and one too many. Of
+ * those that name something: an empty one stays in a letter that was given an id
+ * (`ensureMessageId`), and is none.
  */
 function messageIdOf(headers: unknown): string {
   if (Array.isArray(headers)) {
-    const ids = (headers as Array<{ name: string; value: string }>).filter((h) => h.name.toLowerCase() === 'message-id');
+    const ids = (headers as Array<{ name: string; value: string }>).filter((h) => h.name.toLowerCase() === 'message-id' && isUsableMessageId(h.value));
     return ids[ids.length - 1]?.value.trim() ?? '';
   }
   const record = (headers ?? {}) as Record<string, string>;

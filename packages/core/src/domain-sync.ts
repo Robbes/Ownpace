@@ -1055,11 +1055,12 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
    * same behaviour from one implementation instead of five.
    */
   readonly onCollision?: 'skip' | 'fail';
-  /** Ensure target collection exists */
-  readonly ensureCollection: (folder: Folder) => Promise<string>;
+  /** Ensure target collection exists. `home` is where its earlier copies are (`Ledger.collectionHomes`). */
+  readonly ensureCollection: (folder: Folder, home?: string) => Promise<string>;
   /**
    * The target's ids hold inside one collection only (`TargetWriter.idsWithinMailbox`),
-   * so what `ensureCollection` answered is written down with each copy.
+   * so what `ensureCollection` answered is written down with each copy, and is asked for
+   * again on every later pass.
    */
   readonly idsWithinCollection?: boolean;
   /**
@@ -2421,6 +2422,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     unfinishedCollections.add(collectionPath);
   };
 
+  // Where the earlier passes put the copies of each collection, once for the whole pass.
+  const homes = idsWithinCollection ? await ledger.collectionHomes?.(tenantId, mappingId, domain) : undefined;
+
   for (const folder of folders) {
     // Set mid-pass by the pre-fetch gate below: stop LISTING new folders too.
     // Counted rather than merely broken out of: "stopped with four
@@ -2499,7 +2503,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     let targetCollection: Promise<string> | undefined;
     serverAwayHere = undefined;
     const collectionIdOf = (): Promise<string> =>
-      (targetCollection ??= timed(phases, 'collectionSetupMs', () => ensureCollection(folder)).then(
+      (targetCollection ??= timed(phases, 'collectionSetupMs', () => ensureCollection(folder, homes?.get(collectionPath))).then(
         (id) => {
           targetAnswered = true;
           failedInARow.target = 0;

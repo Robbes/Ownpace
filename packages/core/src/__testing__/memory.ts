@@ -415,6 +415,23 @@ export class MemoryLedger implements Ledger {
     return Promise.resolve(undefined);
   }
 
+  /** Mirrors `PgLedger.collectionHomes`: where most of a collection's copies were put. */
+  collectionHomes(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+    domain: LedgerRecord['itemType'],
+  ): Promise<ReadonlyMap<string, string>> {
+    const copies = new Map<string, { collection: string; home: string; count: number }>();
+    for (const r of this.rows.values()) {
+      if (r.tenantId !== tenantId || r.mappingId !== mappingId || r.itemType !== domain) continue;
+      if (r.collection === undefined || r.targetCollection === undefined) continue;
+      const at = `${r.collection}\u0000${r.targetCollection}`;
+      copies.set(at, { collection: r.collection, home: r.targetCollection, count: (copies.get(at)?.count ?? 0) + 1 });
+    }
+    const ordered = [...copies.values()].sort((a, b) => a.count - b.count || (a.home < b.home ? -1 : 1));
+    return Promise.resolve(new Map(ordered.map(({ collection, home }) => [collection, home])));
+  }
+
   /**
    * Mirrors `PgLedger.supersedeFormerNames`: only a `failed` row under a former
    * name, and a row that records a source handle only for the document with the

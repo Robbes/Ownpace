@@ -68,6 +68,7 @@ import type {
   TargetRemover,
   TargetEntry,
   MailFolder,
+  SpecialUse,
   RawMessage,
   MailKeyword,
   KeywordChange,
@@ -94,6 +95,16 @@ import { imapRefusalParts, isCertificateError, isSelectableFolder } from './imap
  * (`GMAIL_ARCHIVE_PATH` in orchestration, the same word).
  */
 export const ARCHIVE_COLLECTION = 'Archive';
+
+/**
+ * A role whose mailbox a server keeps as its owner left it. Not the bin and the junk:
+ * those it empties by itself.
+ */
+const keptByTheServer = (role: SpecialUse | undefined): SpecialUse | undefined =>
+  role === 'normal' || role === 'trash' || role === 'junk' ? undefined : role;
+
+/** RFC 5530's codes for a refusal that another place in the account would get as well. */
+const NOT_FOR_ITS_PLACE = /\b(OVERQUOTA|LIMIT|INUSE)\b/;
 
 /**
  * One of the account's mailboxes, with what this server puts between a folder and the
@@ -300,17 +311,20 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
    * that THIS server marks with the same RFC 6154 attribute, whatever its name. An
    * old account's *Verzonden items*, or Gmail's *Verzonden berichten*, is the new
    * one's own *Sent*, and not a second folder beside it (0092 T10, 2026-12-31). So
-   * are drafts, junk, trash and the archive, and *Postvak IN*, as Microsoft calls a
-   * Dutch inbox, is the inbox. A server that marks none gets the folder by its path.
-   * A JMAP target does the same by role (`JmapTarget.ensureMailbox`). A collection
-   * called `Archive` counts as the archive by its name alone (Gmail's All Mail lands
-   * there; the owner's decision of 2026-11-24).
+   * are drafts and the archive, and *Postvak IN*, as Microsoft calls a Dutch inbox,
+   * is the inbox. A server that marks none gets the folder by its path. A JMAP target
+   * does the same by role (`JmapTarget.ensureMailbox`). A collection called `Archive`
+   * counts as the archive by its name alone (Gmail's All Mail lands there; the owner's
+   * decision of 2026-11-24).
+   *
+   * NOT THE BIN AND THE JUNK. They come along only for who asks for that, and who does
+   * wants those letters kept. A server empties its own by itself, after some weeks.
    *
    * AND WHAT LIES IN SUCH A FOLDER GOES WITH IT (`MailFolder.underRole`): *2019* in
    * *Archief* into this server's own archive, and *Project* in *Postvak IN* into the
    * inbox. By its own names it would stand in a second *Archief*, beside the one that
-   * holds the mail of the first. So it does where there is one by that name already, or
-   * where the server takes no folder there (`ensureMailbox`).
+   * holds the mail of the first. So it does where one by those names is there, or
+   * others beside it, or where the server takes no folder there (`ensureMailbox`).
    *
    * THE ROLE COMES FROM THE FOLDER, and a removal of a copy from before 2026-12-31
    * knows only the ledger's collection path (`apply-deletion.ts`), and asks here
@@ -334,6 +348,8 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
    *
    * ONE THAT IS THERE BY THE PATH AS IT IS stays the one in use, or the copies of an
    * earlier pass would be looked for in another folder, and the next ones put there.
+   * But not one without a letter in it, where the server has its own for that role: a
+   * mail program that somebody opened the new account with first made it, for itself.
    */
   private async mailboxFor(
     collection: string,
@@ -341,8 +357,8 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     folder?: Pick<MailFolder, 'place' | 'specialUse' | 'underRole'>,
   ): Promise<string> {
     const place = folder?.place;
-    const around = folder?.underRole;
-    const role = folder !== undefined && folder.specialUse !== 'normal' ? folder.specialUse : undefined;
+    const around = keptByTheServer(folder?.underRole);
+    const role = keptByTheServer(folder?.specialUse);
     // Not its `delimiter` where it can be asked otherwise: imapflow answers a dot
     // for a server that names no namespace of the account's own.
     const { prefix = '', delimiter } = (await this.live()).namespace ?? {};
@@ -361,21 +377,42 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       // *Archive* by its name goes before one that is there; a role, and a place, do not.
       const byItsName = place === undefined && names[0] === ARCHIVE_COLLECTION;
       const wanted = byItsName || names[0] === ARCHIVE_COLLECTION ? 'archive' : role;
-      if (wanted === 'inbox' && !inUse) return 'INBOX';
-      const marked = wanted !== undefined && (byItsName || !inUse) ? mailboxes.find((f) => f.specialUse === wanted) : undefined;
-      if (marked) return marked.path;
+      const itsOwn = wanted === 'inbox' ? 'INBOX' : wanted === undefined ? undefined : mailboxes.find((f) => f.specialUse === wanted)?.path;
+      if (itsOwn !== undefined && (byItsName || !inUse || itsOwn === asItIs || !(await this.holdsMail(asItIs)))) return itsOwn;
     }
     if (inUse || names.length === 0) return asItIs;
+    const byItsNames = under(written(names));
     if (names.length > 1 && around !== undefined) {
-      const top = under(written(names.slice(0, 1)));
-      const besideIt = mailboxes.some((f) => f.path === top || f.path.startsWith(`${top}${separator}`));
       const home = mailboxes.find((f) => (around === 'inbox' ? f.path.toUpperCase() === 'INBOX' : f.specialUse === around));
-      if (!besideIt && home !== undefined && !home.takesNone) return `${home.path}${separator}${written(names.slice(1))}`;
+      const inIt = home === undefined ? undefined : `${home.path}${separator}${written(names.slice(1))}`;
+      const top = under(written(names.slice(0, 1)));
+      const besideIt = top !== home?.path && mailboxes.some((f) => f.path === top || f.path.startsWith(`${top}${separator}`));
+      if (inIt !== undefined && !mailboxes.some((f) => f.path === byItsNames)) {
+        if (mailboxes.some((f) => f.path === inIt) || (!besideIt && !home?.takesNone)) return inIt;
+      }
     }
-    return under(written(names));
+    return byItsNames;
   }
 
-  async ensureMailbox(folder: MailFolder): Promise<string> {
+  /** Whether a mailbox has a letter in it. A server that does not say is taken to have one. */
+  private async holdsMail(path: string): Promise<boolean> {
+    try {
+      const said = await (await this.live()).status(path, { messages: true });
+      return said === false || said.messages !== 0;
+    } catch {
+      return true;
+    }
+  }
+
+  /**
+   * The mailbox a folder's mail goes to, made where it is not there.
+   *
+   * WHERE ITS EARLIER COPIES ARE, when this migration has any (`home`), before anything
+   * else. A mail program that somebody opens the new account with may make a *Verzonden
+   * items* of its own there. The mail of last week is in *Sent*, and that of today goes
+   * with it.
+   */
+  async ensureMailbox(folder: MailFolder, home?: string): Promise<string> {
     const client = await this.live();
     const asked = folder.path || folder.name;
     if (!asked) {
@@ -383,19 +420,24 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     }
 
     const existing = await this.listMailboxes();
+    if (home !== undefined && existing.some((f) => f.path === home)) return home;
+
     // The server's own folder with the same role, and a folder in a folder as this
-    // server writes one (`mailboxFor`).
-    const wanted = await this.mailboxFor(asked, existing, folder);
-    try {
-      return await this.makeUnlessThere(client, wanted, existing);
-    } catch (err) {
-      // A server may take no folder in its inbox, or in its own sent mail, and say so
-      // only when it is asked. Then this one stands by its own names, beside it.
-      const itself = { specialUse: folder.specialUse, ...(folder.place ? { place: folder.place } : {}) };
-      const besideIt = folder.underRole === undefined ? wanted : await this.mailboxFor(asked, existing, itself);
-      if (besideIt === wanted || !isAboutOneFolder(err)) throw err;
-      return await this.makeUnlessThere(client, besideIt, existing);
+    // server writes one (`mailboxFor`). It may take none in its inbox, or in its own sent
+    // mail, or in any folder that holds mail, and say so only when it is asked. Then this
+    // one stands by its own names, and else in one folder by the path it had.
+    const itself = { specialUse: folder.specialUse, ...(folder.place ? { place: folder.place } : {}) };
+    const places = [await this.mailboxFor(asked, existing, folder), await this.mailboxFor(asked, existing, itself), await this.mailboxFor(asked, existing)];
+    let refusal: unknown;
+    for (const mailboxName of new Set(places)) {
+      try {
+        return await this.makeUnlessThere(client, mailboxName, existing);
+      } catch (err) {
+        if (!isAboutOneFolder(err) || NOT_FOR_ITS_PLACE.test((err as RemoteRefusal).providerWords ?? '')) throw err;
+        refusal ??= err;
+      }
     }
+    throw refusal;
   }
 
   private async makeUnlessThere(client: ImapFlow, mailboxName: string, existing: ReadonlyArray<ListedMailbox>): Promise<string> {

@@ -853,8 +853,14 @@ export type DestinationCapacity =
 
 /** A target mailbox store the engine writes to. NEVER deletes or overwrites (non-destructive). */
 export interface TargetWriter {
-  /** Ensure a mailbox exists for the given folder/role; return its target id. */
-  ensureMailbox(folder: MailFolder): Promise<string>;
+  /**
+   * Ensure a mailbox exists for the given folder/role; return its target id.
+   *
+   * `home` is the mailbox that this migration's earlier copies of the folder are in, by
+   * the id this method answered then (`Ledger.collectionHomes`). Where it is still there
+   * it is the one, whatever else the folder would lead to by now.
+   */
+  ensureMailbox(folder: MailFolder, home?: string): Promise<string>;
   /**
    * Set by a writer whose ids hold inside one mailbox only (an IMAP UID). The
    * mailbox is then written down with each copy (`LedgerRecord.targetCollection`),
@@ -2160,6 +2166,18 @@ export interface Ledger {
     naturalKeyHash: string,
     action: MoveAction,
   ): Promise<boolean>;
+  /**
+   * Where the copies of each source collection were put, by its path at the source: the
+   * target collection written down with most of them (`LedgerRecord.targetCollection`,
+   * 0092 T10). None for a collection whose rows say nothing of it, as those from before
+   * 2026-12-31 do not. So new mail joins the mail that is there, also when its folder
+   * would lead somewhere else by now: a mail program made one by the old account's name.
+   */
+  collectionHomes?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+  ): Promise<ReadonlyMap<string, string>>;
   /**
    * The row a source href belongs to, or undefined.
    *

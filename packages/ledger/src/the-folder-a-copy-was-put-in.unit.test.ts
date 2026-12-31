@@ -108,3 +108,34 @@ describe('the folder a copy was put in', () => {
     expect(await sql(`SELECT target_ref FROM item WHERE natural_key_hash = 'older'`)).toEqual([{ target_ref: { id: '12' } }]);
   });
 });
+
+describe('where the copies of a folder are', () => {
+  const homes = (mapping = MAPPING, domain: LedgerRecord['itemType'] = 'email') => ledger((l) => l.collectionHomes(TENANT, mapping, domain));
+
+  it('is where most of them were put, folder by folder, and unknown where no row says it', async () => {
+    await sql('DELETE FROM item WHERE mapping_id = $1', [MAPPING]);
+    for (const [key, collection, targetCollection] of [
+      ['s1', 'Verzonden items', 'Sent'],
+      ['s2', 'Verzonden items', 'Sent'],
+      ['s3', 'Verzonden items', 'Verzonden items'],
+      ['i1', 'INBOX', 'INBOX'],
+      ['o1', 'Werk', undefined],
+      ['o2', 'Reizen', undefined],
+      ['o3', 'Reizen', 'Reizen'],
+    ] as const) {
+      await ledger((l) => l.recordIfAbsent(row(key, { collection, ...(targetCollection ? { targetCollection } : {}) })));
+    }
+    await ledger((l) => l.recordFailure(row('f1', { collection: 'Mislukt', targetId: '' }), 'the server was away'));
+    expect(Object.fromEntries(await homes())).toEqual({ 'Verzonden items': 'Sent', INBOX: 'INBOX', Reizen: 'Reizen' });
+    // Of this migration and this data type alone.
+    expect([...(await homes(MAPPING, 'calendar'))]).toEqual([]);
+    expect([...(await homes('00920007-e29b-41d4-a716-446655440032' as MappingId))]).toEqual([]);
+  });
+
+  it('follows the copy, and not a letter that was moved in the old account since', async () => {
+    await sql('DELETE FROM item WHERE mapping_id = $1', [MAPPING]);
+    await ledger((l) => l.recordIfAbsent(row('moved', { collection: 'INBOX', targetCollection: 'INBOX' })));
+    await ledger((l) => l.recordMove(TENANT, MAPPING, 'email', 'moved', 'Archief'));
+    expect(Object.fromEntries(await homes())).toEqual({ INBOX: 'INBOX' });
+  });
+});
