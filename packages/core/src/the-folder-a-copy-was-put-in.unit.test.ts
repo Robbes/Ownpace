@@ -166,4 +166,34 @@ describe('a copy in a folder that stands elsewhere than its path says', () => {
     await pass();
     expect(target.keywordsOf('<sent@example.test>')).toEqual(['$flagged']);
   });
+
+  it('lies in one like any other, in a folder that the migration was given', async () => {
+    // *2019* in *Archief* goes into the new account's own archive, but not from under *Oud*.
+    const asked = async (targetFolderPrefix?: string) => {
+      const source = new MemorySource();
+      source.add({ folderPath: 'Archief/2019', messageId: '<a@example.test>', rfc822: 'Message-ID: <a@example.test>\r\n\r\nhello' });
+      const listed = source.listFolders.bind(source);
+      source.listFolders = async () => (await listed()).map((folder) => ({ ...folder, underRole: 'archive' as const }));
+      const target = new NewAccount(true);
+      const folders: Array<{ path: string; underRole?: string | undefined }> = [];
+      const make = target.ensureMailbox.bind(target);
+      target.ensureMailbox = (folder) => {
+        folders.push({ path: folder.path, underRole: folder.underRole });
+        return make({ ...folder, place: ['2019'] });
+      };
+      await runShadowPass({
+        tenantId: TENANT,
+        mappingId: MAPPING,
+        source,
+        target,
+        ledger: new MemoryLedger(),
+        sourceIsAuthorityOnExistence: true,
+        stillTheAuthority: async () => true,
+        ...(targetFolderPrefix !== undefined ? { targetFolderPrefix } : {}),
+      });
+      return folders;
+    };
+    expect(await asked()).toEqual([{ path: 'Archief/2019', underRole: 'archive' }]);
+    expect(await asked('Oud')).toEqual([{ path: 'Oud/Archief/2019', underRole: undefined }]);
+  });
 });

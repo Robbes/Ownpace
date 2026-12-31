@@ -29,6 +29,13 @@ export interface MailFolder {
    * it by its path.
    */
   readonly place?: ReadonlyArray<string>;
+  /**
+   * The role of the folder at the top of the account that this one lies in, at any
+   * depth: *2019* in the account's own *Archief* (0092 T10, 2026-12-31). A destination
+   * makes it in ITS folder with that role, where the mail of the one around it goes, or
+   * the tree would stand in two places. Left out for a folder at the top.
+   */
+  readonly underRole?: Exclude<SpecialUse, 'normal'>;
   /** Detected special-use role (RFC 6154); 'normal' if none. */
   readonly specialUse: SpecialUse;
   /**

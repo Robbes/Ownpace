@@ -300,7 +300,9 @@ export class ImapFlowSource implements SourceConnector, HeaderLineReader {
     const containers = new Set(listed.filter((box) => !isSelectableFolder(box.flags)).map((box) => box.path));
     return selectable.map((box) => {
       const insideOf = trashOrSpamAround(box, roles);
-      const place = placeInTheAccount(box, client.namespace?.prefix ?? '', roles.get(box.path) !== 'normal' ? containers : undefined);
+      const prefix = client.namespace?.prefix ?? '';
+      const place = placeInTheAccount(box, prefix, roles.get(box.path) !== 'normal' ? containers : undefined);
+      const underRole = roleAtTheTop(box, prefix, roles);
       return {
         path: box.path,
         name: box.name,
@@ -310,6 +312,7 @@ export class ImapFlowSource implements SourceConnector, HeaderLineReader {
         specialUse: roles.get(box.path) ?? 'normal',
         ...(insideOf !== undefined ? { insideOf } : {}),
         ...(place !== undefined ? { place } : {}),
+        ...(underRole !== undefined ? { underRole } : {}),
         // And the attributes themselves, for consumers whose question is not one
         // of the six roles — see MailFolder.listAttributes.
         listAttributes: [...(box.flags ?? [])],
@@ -1082,6 +1085,27 @@ function placeInTheAccount(
   if (names.length > 1 && containers?.has(path.slice(0, path.lastIndexOf(delimiter)))) return [names[names.length - 1]!];
   if (delimiter === '/' && inside === path) return undefined;
   return names.length === 0 || (names.length === 1 && names[0] === path) ? undefined : names;
+}
+
+/**
+ * The role of the folder at the top that a mailbox lies in, or undefined
+ * (`MailFolder.underRole`): of `Archief/2019/mei` that of `Archief`. The inbox is
+ * one by its name, which RFC 3501 keeps for it. After the server's prefix, so of
+ * `INBOX.Werk.2024` it is *Werk* that stands at the top.
+ */
+function roleAtTheTop(
+  box: { readonly path: string; readonly delimiter?: string },
+  prefix: string,
+  roles: ReadonlyMap<string, SpecialUse>,
+): MailFolder['underRole'] {
+  const { path, delimiter } = box;
+  if (!delimiter) return undefined;
+  const at = path.indexOf(delimiter, prefix !== '' && path.startsWith(prefix) ? prefix.length : 0);
+  if (at < 0) return undefined;
+  const top = path.slice(0, at);
+  if (top.toUpperCase() === 'INBOX') return 'inbox';
+  const role = roles.get(top);
+  return role === 'normal' ? undefined : role;
 }
 
 /**

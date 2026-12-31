@@ -74,7 +74,7 @@ import type {
   RemovalResult,
   UpsertResult,
 } from '@openmig/shared';
-import { arrivalTimeOf, capacityFromImapQuota, contentHash, imapAnnouncesQuota, log, RemoteRefusal, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
+import { arrivalTimeOf, capacityFromImapQuota, contentHash, imapAnnouncesQuota, isAboutOneFolder, log, RemoteRefusal, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
 import type { DestinationCapacity } from '@openmig/shared';
 import { reachableHost } from '@openmig/shared/reachable-host';
 import { noteTlsVersion } from '@openmig/shared/tls-versions-seen';
@@ -95,8 +95,11 @@ import { imapRefusalParts, isCertificateError, isSelectableFolder } from './imap
  */
 export const ARCHIVE_COLLECTION = 'Archive';
 
-/** One of the account's mailboxes, with what this server puts between a folder and the one it is in. */
-type ListedMailbox = MailFolder & { readonly separator?: string };
+/**
+ * One of the account's mailboxes, with what this server puts between a folder and the
+ * one it is in, and whether it says that it takes no folder in it (RFC 3501 §7.2.2).
+ */
+type ListedMailbox = MailFolder & { readonly separator?: string; readonly takesNone?: true };
 
 /**
  * The mail write path, on `imapflow`.
@@ -286,6 +289,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       name: box.name,
       specialUse: mapImapSpecialUse([...(box.flags ?? [])]),
       ...(box.delimiter ? { separator: box.delimiter } : {}),
+      ...([...(box.flags ?? [])].some((flag) => flag.toLowerCase() === '\\noinferiors') ? { takesNone: true as const } : {}),
     }));
   }
 
@@ -301,6 +305,12 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
    * A JMAP target does the same by role (`JmapTarget.ensureMailbox`). A collection
    * called `Archive` counts as the archive by its name alone (Gmail's All Mail lands
    * there; the owner's decision of 2026-11-24).
+   *
+   * AND WHAT LIES IN SUCH A FOLDER GOES WITH IT (`MailFolder.underRole`): *2019* in
+   * *Archief* into this server's own archive, and *Project* in *Postvak IN* into the
+   * inbox. By its own names it would stand in a second *Archief*, beside the one that
+   * holds the mail of the first. So it does where there is one by that name already, or
+   * where the server takes no folder there (`ensureMailbox`).
    *
    * THE ROLE COMES FROM THE FOLDER, and a removal of a copy from before 2026-12-31
    * knows only the ledger's collection path (`apply-deletion.ts`), and asks here
@@ -328,9 +338,10 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
   private async mailboxFor(
     collection: string,
     listed?: ReadonlyArray<ListedMailbox>,
-    folder?: Pick<MailFolder, 'place' | 'specialUse'>,
+    folder?: Pick<MailFolder, 'place' | 'specialUse' | 'underRole'>,
   ): Promise<string> {
     const place = folder?.place;
+    const around = folder?.underRole;
     const role = folder !== undefined && folder.specialUse !== 'normal' ? folder.specialUse : undefined;
     // Not its `delimiter` where it can be asked otherwise: imapflow answers a dot
     // for a server that names no namespace of the account's own.
@@ -338,9 +349,12 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     const under = (name: string): string =>
       name.toUpperCase() === 'INBOX' ? 'INBOX' : name.startsWith(prefix) ? name : `${prefix}${name}`;
     const asItIs = under(collection);
-    if (place === undefined && role === undefined && collection !== ARCHIVE_COLLECTION && (delimiter || '/') === '/') return asItIs;
+    const plain = place === undefined && role === undefined && around === undefined;
+    if (plain && collection !== ARCHIVE_COLLECTION && (delimiter || '/') === '/') return asItIs;
 
     const mailboxes = listed ?? (await this.listMailboxes());
+    const separator = mailboxes.find((f) => f.separator !== undefined)?.separator ?? (delimiter || '/');
+    const written = (some: ReadonlyArray<string>): string => some.map((name) => name.split(separator).join('-')).join(separator);
     const names = (place ?? collection.split('/')).filter((name) => name !== '');
     const inUse = mailboxes.some((f) => f.path === asItIs);
     if (names.length === 1) {
@@ -352,8 +366,13 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       if (marked) return marked.path;
     }
     if (inUse || names.length === 0) return asItIs;
-    const separator = mailboxes.find((f) => f.separator !== undefined)?.separator ?? (delimiter || '/');
-    return under(names.map((name) => name.split(separator).join('-')).join(separator));
+    if (names.length > 1 && around !== undefined) {
+      const top = under(written(names.slice(0, 1)));
+      const besideIt = mailboxes.some((f) => f.path === top || f.path.startsWith(`${top}${separator}`));
+      const home = mailboxes.find((f) => (around === 'inbox' ? f.path.toUpperCase() === 'INBOX' : f.specialUse === around));
+      if (!besideIt && home !== undefined && !home.takesNone) return `${home.path}${separator}${written(names.slice(1))}`;
+    }
+    return under(written(names));
   }
 
   async ensureMailbox(folder: MailFolder): Promise<string> {
@@ -366,7 +385,20 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     const existing = await this.listMailboxes();
     // The server's own folder with the same role, and a folder in a folder as this
     // server writes one (`mailboxFor`).
-    const mailboxName = await this.mailboxFor(asked, existing, folder);
+    const wanted = await this.mailboxFor(asked, existing, folder);
+    try {
+      return await this.makeUnlessThere(client, wanted, existing);
+    } catch (err) {
+      // A server may take no folder in its inbox, or in its own sent mail, and say so
+      // only when it is asked. Then this one stands by its own names, beside it.
+      const itself = { specialUse: folder.specialUse, ...(folder.place ? { place: folder.place } : {}) };
+      const besideIt = folder.underRole === undefined ? wanted : await this.mailboxFor(asked, existing, itself);
+      if (besideIt === wanted || !isAboutOneFolder(err)) throw err;
+      return await this.makeUnlessThere(client, besideIt, existing);
+    }
+  }
+
+  private async makeUnlessThere(client: ImapFlow, mailboxName: string, existing: ReadonlyArray<ListedMailbox>): Promise<string> {
     if (existing.some((f) => f.path === mailboxName)) {
       return mailboxName;
     }

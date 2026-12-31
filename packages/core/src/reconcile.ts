@@ -314,7 +314,7 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     displayName: (_item, raw) =>
       raw === undefined ? undefined : displayNameForMessage((raw as RawMessage).rfc822),
     contentHash: (raw) => contentHash((raw as RawMessage).rfc822),
-    ensureCollection: (folder) =>
+    ensureCollection: ({ underRole, ...folder }) =>
       target.ensureMailbox(
         // The one composition (`applyTargetFolderPrefix`), shared with the
         // destructive path: the mailbox created here is the mailbox a removal
@@ -325,8 +325,9 @@ export const runShadowPass: RunShadowPass = async (deps) => {
               ...folder,
               path: applyTargetFolderPrefix(deps.targetFolderPrefix, folder.path),
               ...(folder.place ? { place: [...deps.targetFolderPrefix.split('/'), ...folder.place] } : {}),
+              // And no `underRole`: in a folder of its own, *Archief* is one like any other.
             }
-          : folder,
+          : { ...folder, ...(underRole !== undefined ? { underRole } : {}) },
       ),
     ...(target.idsWithinMailbox ? { idsWithinCollection: true } : {}),
     ...(onCollision ? { onCollision } : {}),

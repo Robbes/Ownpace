@@ -18,7 +18,7 @@ import type {
   RemovalResult,
 } from "@openmig/shared";
 import { contentHash } from "@openmig/shared";
-import { arrivalTimeOf, inTheLog, log, normalizeMessageId, withoutNames, wouldNotMakeIt } from '@openmig/shared';
+import { arrivalTimeOf, inTheLog, isAboutOneFolder, log, normalizeMessageId, withoutNames, wouldNotMakeIt } from '@openmig/shared';
 import type { DestinationCapacity } from '@openmig/shared';
 import { listAll, mostInOneGet } from './jmap-list-all.ts';
 import { jmapPool, jmapQuotaAnnounced, readJmapCapacity } from './jmap-quota.ts';
@@ -479,6 +479,12 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    * 0092 T7). Until 2026-12-31 a folder of a server that separates with a dot was
    * made as one, called `INBOX.Werk.2024`. One that an earlier pass made so stays the
    * one in use, or the next pass would start a second folder beside it.
+   *
+   * **What lies in a folder with a role goes with it** (`MailFolder.underRole`, 0092
+   * T10): *2019* in *Archief* into this account's own archive, whatever that is called.
+   * The mail of *Archief* went there by the role, and *2019* into a second *Archief*
+   * beside it. By its own names it still goes where one of that name is there already,
+   * or where the server takes no folder in its own (`mayCreateChild`).
    */
   async ensureMailbox(folder: MailFolder): Promise<string> {
     await this.ensureConnected();
@@ -486,18 +492,30 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     const byItsPath = targetSegments(folder);
     const place = (folder.place ?? []).map((name) => name.trim()).filter((name) => name !== '');
     const segments = place.length > 0 && !(await this.holds(byItsPath)) ? place : byItsPath;
-    const role = SPECIAL_USE_ROLE_MAP[folder.specialUse];
+    if (segments.length === 1) return await this.ensureTree(segments, SPECIAL_USE_ROLE_MAP[folder.specialUse]);
 
-    // Walk the tree top-down, adopting what is there and creating what is not.
+    const around = folder.underRole === undefined ? undefined : SPECIAL_USE_ROLE_MAP[folder.underRole];
+    if (around !== undefined && !(await this.holds(segments.slice(0, 1)))) {
+      try {
+        return await this.ensureTree(segments, around);
+      } catch (err) {
+        if (!isAboutOneFolder(err)) throw err;
+      }
+    }
+    return await this.ensureTree(segments, undefined);
+  }
+
+  /**
+   * Walk the tree top-down, adopting what is there and creating what is not. A role
+   * belongs to a mailbox at the root, and to nothing else.
+   */
+  private async ensureTree(segments: ReadonlyArray<string>, roleAtTheTop: string | undefined): Promise<string> {
     // `parentId` stays null until the first level is settled, which is how a
     // root mailbox is expressed in JMAP.
     let parentId: string | null = null;
     let id = '';
     for (const [index, name] of segments.entries()) {
-      const isLeaf = index === segments.length - 1;
-      // The role belongs to a leaf sitting at the root, and to nothing else.
-      const wanted = isLeaf && index === 0 ? role : undefined;
-      id = await this.ensureOneLevel(name, parentId, wanted);
+      id = await this.ensureOneLevel(name, parentId, index === 0 ? roleAtTheTop : undefined);
       parentId = id;
     }
     return id;
