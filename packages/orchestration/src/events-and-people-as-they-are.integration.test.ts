@@ -538,8 +538,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       await put('werk-1', 'Borrel');
       await put('werk-2', 'Borrel');
       expect((await pass()).calendar).toMatchObject({ created: 2, failed: 0 });
-      const after = await together();
-      expect(after.filter((one) => one.endsWith('Borrel')), after.join(' | ')).toHaveLength(2);
+      expect(await together()).toEqual(['Werk 2026: Borrel', 'Werk: Borrel, Planning', 'Werk: Rapport af', 'Робота: Зустріч', 'Родина: День народження'].sort());
       expect((await pass()).calendar).toMatchObject({ created: 0, updated: 0, failed: 0 });
     }, 240_000);
   });
