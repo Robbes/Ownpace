@@ -4867,6 +4867,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           ...(leftOutCollection ? { leftOutCollection } : {}),
           furtherCopiesOf,
           isAtHome,
+          isWhereItWent,
         })),
       );
     }
@@ -5284,12 +5285,22 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
  * owner's bin is refused by it as well since 2026-12-23
  * (`resolveDiscardedItems`).
  */
-export function aRemovalCanBeReported(row: LedgerRecord | undefined, removed?: string): row is LedgerRecord {
+export function aRemovalCanBeReported(
+  row: LedgerRecord | undefined,
+  removed?: string,
+  /** Whether one that moved is still where it went, for a source that says what each folder holds (0092 T27). */
+  isWhereItWent?: (row: LedgerRecord) => boolean | undefined,
+): row is LedgerRecord {
   // A copy that a change could not be written to the last time is a copy all the same.
   if (row === undefined || !hasACopy(row)) return false;
   // One that left its place after the switch, and was seen nowhere since, is not elsewhere (0092 T25). And one
-  // that moved is gone when it is gone from where it went, by its handle there (0092 T15).
-  return row.movedToCollection === LEFT_ITS_PLACE || !isAlsoElsewhere(row) || (removed !== undefined && row.movedRef === removed);
+  // that moved is gone when it is gone from where it went, by its handle there (0092 T15), or by that folder's own word.
+  return (
+    row.movedToCollection === LEFT_ITS_PLACE ||
+    !isAlsoElsewhere(row) ||
+    (removed !== undefined && row.movedRef === removed) ||
+    isWhereItWent?.(row) === false
+  );
 }
 
 /**
@@ -5487,9 +5498,11 @@ async function resolveDiscardedItems(args: {
   /** The copies in an item's further collections, and whether a row's item is still in its own (0092 T13). */
   furtherCopiesOf: (naturalKeyHashes: ReadonlyArray<string>) => Promise<ReadonlyMap<string, ReadonlyArray<LedgerRecord>>>;
   isAtHome: (row: LedgerRecord) => boolean | undefined;
+  /** And whether one that moved is still where it went. */
+  isWhereItWent: (row: LedgerRecord) => boolean | undefined;
 }): Promise<ItemDeletion[]> {
   const { tenantId, mappingId, domain, ledger, discarded, isAlive, onlyRenamed, leftOutCollection } = args;
-  const { furtherCopiesOf, isAtHome } = args;
+  const { furtherCopiesOf, isAtHome, isWhereItWent } = args;
 
   const out: ItemDeletion[] = [];
   const thrownAway = [...new Set(discarded)];
@@ -5508,7 +5521,7 @@ async function resolveDiscardedItems(args: {
       // that this one never left.
       if (further.length > 0 ? isAtHome(copy) !== false : isAtHome(copy) === true) continue;
       // Refusals 1, 2 and 5, in the one rule the other channel reads too.
-      if (!aRemovalCanBeReported(copy)) continue;
+      if (!aRemovalCanBeReported(copy, undefined, isWhereItWent)) continue;
       if (await onlyRenamed(copy)) continue;
       if (copy.collection !== undefined && leftOutCollection?.(copy.collection)) continue;
       if (await copyIsAnothersToo(ledger, copy)) continue;

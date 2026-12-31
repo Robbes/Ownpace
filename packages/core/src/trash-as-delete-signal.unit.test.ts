@@ -162,6 +162,42 @@ describe('the owner deletes a message in the old system', () => {
 });
 
 // 2026-12-23. What lies in the bin is the bin, a folder in it as well.
+/**
+ * A mail goes from *Inbox* to *Work*, and is deleted there a week later. Over IMAP that was never asked about: the move
+ * was on record, and one that is on record in a second place counted as alive there for good (0092 T27, 2026-12-31).
+ */
+describe('the owner moves a message in the old system first', () => {
+  const moves = async (ledger: MemoryLedger) => (await ledger.listMoves(TENANT, MAPPING, 'email')).map(({ from, to }) => `${from} to ${to}`);
+
+  it.each([['with no cursor', undefined], ['from a cursor', new MemoryCursorStore()]] as const)('and deletes it where it went: that is reported, and no longer the move, %s', async (_how, cursors) => {
+    const source = mailbox();
+    source.add({ folderPath: 'Work', messageId: '<w@dev.local>', rfc822: 'Subject: w\r\n\r\nbody' });
+    const [target, ledger] = [new MemoryTarget(), new MemoryLedger()];
+    await pass(source, target, ledger, cursors);
+    source.move('<a@dev.local>', 'INBOX', 'Work');
+    await pass(source, target, ledger, cursors);
+    expect(await moves(ledger)).toEqual(['INBOX to Work']);
+
+    source.move('<a@dev.local>', 'Work', 'Trash');
+    const after = await pass(source, target, ledger, cursors);
+    expect(after.deletions).toMatchObject([{ naturalKeyHash: key('<a@dev.local>'), collection: 'INBOX', evidence: 'trashed' }]);
+    expect(await moves(ledger)).toEqual([]);
+    expect((await ledger.listDeletions(TENANT, MAPPING, 'email')).map((gone) => gone.naturalKeyHash)).toEqual([key('<a@dev.local>')]);
+    expect(target.size(), 'and nothing is taken out by itself').toBe(3);
+  });
+
+  it('and one like it is in the bin, while it lies where it went: nothing is reported', async () => {
+    const source = mailbox();
+    source.add({ folderPath: 'Work', messageId: '<w@dev.local>', rfc822: 'Subject: w\r\n\r\nbody' });
+    const [target, ledger] = [new MemoryTarget(), new MemoryLedger()];
+    await pass(source, target, ledger);
+    source.move('<a@dev.local>', 'INBOX', 'Work');
+    source.add({ folderPath: 'Trash', specialUse: 'trash', messageId: '<a@dev.local>', rfc822: 'Subject: a\r\n\r\nbody' });
+    for (const _again of [1, 2]) expect((await pass(source, target, ledger)).deletions).toBeUndefined();
+    expect(await moves(ledger)).toEqual(['INBOX to Work']);
+  });
+});
+
 describe('the owner deletes a whole folder in the old system', () => {
   it('reports what it held as deleted, where the copies are, and copies none of it out of the bin', async () => {
     const source = mailbox();

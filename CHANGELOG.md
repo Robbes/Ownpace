@@ -102,6 +102,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **What you threw away and put back somewhere else gets no second copy** (0092 T26). An event was deleted, and a day later
   it was back in another calendar. If its first calendar could not be read at that moment, it came into the new account
   twice. The same went for an email in Outlook. Now it is the one that moved.
+- **An email that you filed in another folder and then deleted is offered for removal** (0092 T27). For an old account over
+  IMAP it stayed on *Moved in the old account* for good, and nobody asked whether the copy may go. Now it is on *Deleted in
+  the old account*, as it already was for Outlook.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 
