@@ -350,6 +350,26 @@ export class MemoryTarget implements TargetWriter, TargetReindexer {
   }
 }
 
+/** Mirrors `OF_ANOTHER_FILE` of PgLedger: under the name of one that moved away, what the row said of that one goes. */
+function ofAnotherFile(row: LedgerRecord): LedgerRecord {
+  if (row.status !== 'tombstoned') return row;
+  const {
+    movedToCollection: _to,
+    movedToNaturalKeyHash: _toKey,
+    movedRef: _ref,
+    movedByIdentity: _how,
+    movedRecordedAt: _since,
+    moveAcknowledgedAt: _moveAnswered,
+    deletionReportedAt: _reported,
+    deletionTrashedAt: _trashed,
+    absentPasses: _absent,
+    deletionAcknowledgedAt: _answered,
+    deletionAppliedAt: _applied,
+    ...anew
+  } = row;
+  return anew;
+}
+
 /** In-memory idempotency ledger. */
 export class MemoryLedger implements Ledger {
   private readonly rows = new Map<string, LedgerRecord>();
@@ -470,6 +490,69 @@ export class MemoryLedger implements Ledger {
     return Promise.resolve(new Map([...copies].map(([collection, there]) => [collection, most(there)])));
   }
 
+  /** Mirrors `PgLedger.whereCopiesStand`: the id of each copy, and never of what was removed. */
+  whereCopiesStand(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+    domain: LedgerRecord['itemType'],
+  ): Promise<ReadonlyArray<{ readonly targetId: string; readonly naturalKeyHash: string }>> {
+    const none: ReadonlyArray<LedgerRecord['status']> = ['left_behind', 'tombstoned', 'superseded'];
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter((r) => r.tenantId === tenantId && r.mappingId === mappingId && r.itemType === domain && !none.includes(r.status) && r.targetId !== '')
+        .map(({ targetId, naturalKeyHash }) => ({ targetId, naturalKeyHash })),
+    );
+  }
+
+  /** Mirrors `PgLedger.renameItem`: the row goes on under the new key, and a failed one there is closed. */
+  renameItem(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+    domain: LedgerRecord['itemType'],
+    naturalKeyHash: string,
+    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'>,
+  ): Promise<boolean> {
+    const keyOf = (key: string) => this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash: key });
+    const taken = this.rows.get(keyOf(now.naturalKeyHash));
+    if (taken && (taken.status === 'failed' || taken.status === 'superseded') && taken.targetId === '') {
+      const aside = `closed-${this.rows.size}-${now.naturalKeyHash}`;
+      this.rows.delete(keyOf(now.naturalKeyHash));
+      this.rows.set(keyOf(aside), { ...taken, naturalKeyHash: aside, status: 'superseded', supersededByNaturalKeyHash: now.naturalKeyHash });
+    }
+    const row = this.rows.get(keyOf(naturalKeyHash));
+    const none: ReadonlyArray<LedgerRecord['status']> = ['left_behind', 'tombstoned', 'superseded'];
+    if (!row || none.includes(row.status) || this.rows.has(keyOf(now.naturalKeyHash))) return Promise.resolve(false);
+    const {
+      movedToCollection: _to,
+      movedToNaturalKeyHash: _toKey,
+      movedRef: _ref,
+      movedByIdentity: _how,
+      movedRecordedAt: _since,
+      moveAcknowledgedAt: _moveAnswered,
+      deletionReportedAt: _reported,
+      deletionTrashedAt: _trashed,
+      deletionAcknowledgedAt: _answered,
+      absentPasses: _absent,
+      ...kept
+    } = row;
+    this.rows.delete(keyOf(naturalKeyHash));
+    this.rows.set(keyOf(now.naturalKeyHash), {
+      ...kept,
+      absentPasses: 0,
+      naturalKeyHash: now.naturalKeyHash,
+      ...(now.naturalKey !== undefined && now.naturalKey !== '' ? { naturalKey: now.naturalKey } : {}),
+      ...(now.collection !== undefined ? { collection: now.collection } : {}),
+      ...(now.sourceRef !== undefined ? { sourceRef: now.sourceRef } : {}),
+    });
+    for (const [key, other] of this.rows) {
+      if (other.tenantId !== tenantId || other.mappingId !== mappingId || other.itemType !== domain) continue;
+      const moved = other.movedToNaturalKeyHash === naturalKeyHash ? { movedToNaturalKeyHash: now.naturalKeyHash } : {};
+      const gaveWay = other.supersededByNaturalKeyHash === naturalKeyHash ? { supersededByNaturalKeyHash: now.naturalKeyHash } : {};
+      this.rows.set(key, { ...other, ...moved, ...gaveWay });
+    }
+    return Promise.resolve(true);
+  }
+
   /**
    * Mirrors `PgLedger.supersedeFormerNames`: only a `failed` row under a former
    * name, and a row that records a source handle only for the document with the
@@ -586,24 +669,8 @@ export class MemoryLedger implements Ledger {
     // state it needed had quietly gone.
     // A copy written is no longer left after the switch (0075), as PgLedger's SET.
     const { addressLeft: _wasLeft, ...notLeft } = existing;
-    // Another file under the name of one that moved away: what the row said of that one goes, as in
-    // PgLedger's SET.
-    const {
-      movedToCollection: _to,
-      movedToNaturalKeyHash: _toKey,
-      movedRef: _ref,
-      movedByIdentity: _how,
-      movedRecordedAt: _since,
-      moveAcknowledgedAt: _moveAnswered,
-      deletionReportedAt: _reported,
-      deletionTrashedAt: _trashed,
-      absentPasses: _absent,
-      deletionAcknowledgedAt: _answered,
-      deletionAppliedAt: _applied,
-      ...anew
-    } = record.addressDigestDue === null ? notLeft : existing;
     const merged: LedgerRecord = {
-      ...(existing.status === 'tombstoned' ? anew : record.addressDigestDue === null ? notLeft : existing),
+      ...ofAnotherFile(record.addressDigestDue === null ? notLeft : existing),
       contentHash: record.contentHash,
       sizeBytes: record.sizeBytes,
       status: record.status ?? 'updated',
@@ -689,7 +756,9 @@ export class MemoryLedger implements Ledger {
     // prevent, one column over.
     const merged: LedgerRecord = existing
       ? {
-          ...existing,
+          ...ofAnotherFile(existing),
+          // The first try of another file under this name: the copy the row speaks of was removed.
+          ...(existing.status === 'tombstoned' ? { targetId: '', targetVersion: undefined, sourceVersion: undefined, contentHash: '', sizeBytes: 0 } : {}),
           status: 'failed',
           attemptCount: attempts,
           ...(parkedAt !== undefined ? { parkedAt } : {}),

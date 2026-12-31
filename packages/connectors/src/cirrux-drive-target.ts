@@ -663,6 +663,18 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
     return (await this.fileAtPath(segments.join('/'), name))?.uuid;
   }
 
+  /**
+   * What stands where a file of this path goes, by Cirrux's own rule: capitals and the way an accent is
+   * written do not count (`FileTargetWriter.standsAt`, 0058 T19). From the listings this pass keeps.
+   */
+  async standsAt(naturalKey: string): Promise<string | undefined> {
+    const segments = splitPath(this.prefixed(normalizeRelativePath(naturalKey)));
+    const name = segments.pop();
+    const folder = name === undefined ? undefined : await this.existingFolderAt(segments.join('/'));
+    if (name === undefined || folder === undefined) return undefined;
+    return (await this.children(folder)).files.get(cirruxNameKey(name))?.uuid;
+  }
+
   // ---------------------------------------------------------------------
   // The pool
   // ---------------------------------------------------------------------

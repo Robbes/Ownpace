@@ -1055,6 +1055,14 @@ export interface FileTargetWriter {
    */
   findFileByNaturalKey(parentId: string, naturalKey: string): Promise<string | undefined>;
   /**
+   * What this target has where a file of that path goes, by its own rule for names (0058 T19). For
+   * some accounts two names are one: Cirrux Drive counts no capitals, and a Nextcloud keeps each
+   * accent in one way. The sync asks this of a file that has no copy on record, to tell its own copy
+   * of another name from what the account had already. Answered from what the writer has listed, with
+   * at most a request for a name with an accent. OPTIONAL: without it a name is only itself.
+   */
+  standsAt?(naturalKey: string): Promise<string | undefined>;
+  /**
    * A file this target will refuse, refused BEFORE the source is asked for a
    * byte (workplan 0160 T5). OPTIONAL: a writer whose limit is a property of
    * the destination (Cirrux Drive's 2 GiB a file, its 100 MB a simple upload)
@@ -2325,6 +2333,34 @@ export interface Ledger {
     domain: DiscoveryDomain,
   ): Promise<ReadonlyMap<string, ReadonlyArray<string>>>;
   /**
+   * Where the copies of a data type stand in the new account: the id that each has there, with the
+   * key of its row (0058 T19). Read once in a pass at most, when a file without a copy finds
+   * something in its place. Only of rows that have a copy, one that could not be written over the
+   * last time included.
+   */
+  whereCopiesStand?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+  ): Promise<ReadonlyArray<{ readonly targetId: string; readonly naturalKeyHash: string }>>;
+  /**
+   * The item of this row goes by another name in the old account, and to the new account that name is
+   * the same (0058 T19): *photos* became *Photos*. The copy is the one there is, so the row stays the
+   * row it was, from here on under the new key. What it said of the old name, that the item moved or
+   * was gone, goes with that name.
+   *
+   * The one place where a row's key changes. Only for an item that has no copy under the new key: a
+   * row of it that failed is closed (`superseded`). False when there is a copy under it, or no row
+   * under the old key, and then nothing was changed.
+   */
+  renameItem?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    naturalKeyHash: string,
+    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'>,
+  ): Promise<boolean>;
+  /**
    * The row a source href belongs to, or undefined.
    *
    * The lookup a removal report needs. A `sync-collection` 404 gives an href and
@@ -3490,6 +3526,17 @@ export interface LedgerVerificationReader {
     mappingId: MappingId,
     domain: DiscoveryDomain,
   ): Promise<ReadonlyArray<{ readonly naturalKey: string; readonly naturalKeyHash: string }>>;
+
+  /**
+   * Where the copies stand, as `Ledger.whereCopiesStand` says it. A destination that counts two names
+   * as one lists a copy by the name it was made under, and by its id it is the same copy (0058 T19).
+   * Optional: a reader without it has every item found by its name alone.
+   */
+  whereCopiesStand?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+  ): Promise<ReadonlyArray<{ readonly targetId: string; readonly naturalKeyHash: string }>>;
 
   /**
    * Every copy of an item that has one in more than one folder (0092 T13): the item's own key,

@@ -1,0 +1,70 @@
+// Copyright 2026 The Ownpace authors (Apache-2.0)
+
+/**
+ * TWO NAMES THAT ARE ONE IN THE NEW ACCOUNT (0058 T19, 2026-12-31).
+ *
+ * To Cirrux Drive *photos* and *Photos* are one folder, and a name with an accent is one name however
+ * the accent is written, as it is to a Nextcloud. In our books a file goes by its path, letter for
+ * letter. So when somebody changed the capitals of a folder in the old account, each file in it was
+ * another file to us, and something stood in its place already. That was taken for the new account's
+ * own: not copied, and not followed any more. The copy that it was itself was told as gone from the old
+ * account. And of two folders that stand beside each other there and are one here, a file that both
+ * have was passed over in the second, without a word.
+ *
+ * So the pass asks what stands in the place of a file that has no copy (`FileTargetWriter.standsAt`).
+ * Where that is a copy of its own, made under another name, the old account decides. It has no file of
+ * that other name any more: then this is the same copy, and its row goes on under the new name
+ * (`Ledger.renameItem`). It has both: then the second is not copied, and its owner reads which of the
+ * two to rename. What the account had before we came is still taken as it is.
+ */
+
+import { aboutThese, markNeedsDecision, withFailureCategory, type DiscoveryDomain, type Ledger, type MappingId, type TenantId } from '@openmig/shared';
+
+/** One spelling of a place: a server may write an accent in another way than the name we sent it. */
+export const onePlace = (targetId: string): string => targetId.normalize('NFC');
+
+/**
+ * Whether two of a folder's files may be one in the new account: then they go one at a time, so that
+ * the second finds the first. Wider than any account's own rule, and it refuses nothing by itself.
+ */
+export function someMayBeOne(paths: ReadonlyArray<string>): boolean {
+  return new Set(paths.map((path) => path.normalize('NFC').toLowerCase())).size < paths.length;
+}
+
+/** The refusal of a file whose place another one's copy has, in the old account's own names. */
+export function anotherHasItsPlace(path: string, other: string): Error {
+  return withFailureCategory(
+    'format_refused',
+    markNeedsDecision(
+      aboutThese(
+        new Error(
+          `“${path}” was not copied. To the new account its name is the same as “${other}”, and that file has its ` +
+            'copy there: capitals, or accents written in another way, make no difference. Give one of the two another ' +
+            'name in the old account and try again, or leave this one behind.',
+        ),
+        [path, other],
+      ),
+    ),
+  );
+}
+
+/** This migration's copies by the place they have, read once, when the first file finds something in its own. */
+export class CopiesByPlace {
+  readonly #read: () => Promise<Map<string, string>>;
+  #keys: Promise<Map<string, string>> | undefined;
+
+  constructor(ledger: Required<Pick<Ledger, 'whereCopiesStand'>>, tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain) {
+    this.#read = async () =>
+      new Map((await ledger.whereCopiesStand(tenantId, mappingId, domain)).map(({ targetId, naturalKeyHash }) => [onePlace(targetId), naturalKeyHash]));
+  }
+
+  /** The key of the row whose copy stands there, or undefined: then the account had it before. */
+  async keyAt(targetId: string): Promise<string | undefined> {
+    return (await (this.#keys ??= this.#read())).get(onePlace(targetId));
+  }
+
+  /** A copy this pass made, or found to be another item's. Nothing to do while nobody has asked: the first question reads them all. */
+  async stands(targetId: string, naturalKeyHash: string): Promise<void> {
+    (await this.#keys)?.set(onePlace(targetId), naturalKeyHash);
+  }
+}

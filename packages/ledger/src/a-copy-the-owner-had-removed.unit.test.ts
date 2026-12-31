@@ -209,4 +209,23 @@ describe('a new file under the name of one that moved away (0058 T17)', () => {
     await ledger((l) => l.recordUpdate({ ...now, contentHash: 'newer bytes', status: 'updated' }));
     expect(await row(name!)).toMatchObject({ status: 'updated', movedToNaturalKeyHash: elsewhere });
   });
+
+  it('has no copy when its first try failed, and any other row that failed keeps the one it has', async () => {
+    const [name, went] = ['post/b.txt', 'archief/b.txt'].map((path) => fileNaturalKeyHash(path));
+    for (const path of ['post/b.txt', 'archief/b.txt']) await put(path);
+    const row = async (key: string) => (await ledger((l) => l.find(TENANT, MAPPING, 'file', key)))!;
+    const first = await row(name!);
+    expect(first.targetId, 'or this says nothing').not.toBe('');
+    // One that could not be written over: its copy is there all the same.
+    expect(await ledger((l) => l.recordFailure(first, '503'))).toMatchObject({ status: 'failed', targetId: first.targetId, contentHash: first.contentHash });
+    await ledger((l) => l.recordUpdate({ ...first, status: 'copied', targetVersion: 't1', sourceVersion: 'v1' }));
+
+    await ledger((l) => l.recordMove(TENANT, MAPPING, 'file', name!, 'archief', went!));
+    expect(await ledger((l) => l.applyRelocation(TENANT, MAPPING, 'file', name!))).toBe(true);
+    const failed = await ledger((l) => l.recordFailure({ ...first, targetId: '', contentHash: '' }, '503'));
+    expect(failed).toMatchObject({ status: 'failed', targetId: '', contentHash: '' });
+    for (const said of ['targetVersion', 'sourceVersion', 'movedToCollection', 'movedToNaturalKeyHash', 'deletionAppliedAt'] as const) {
+      expect(failed[said], said).toBeUndefined();
+    }
+  });
 });

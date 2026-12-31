@@ -51,6 +51,7 @@ import { runDomainSync, type DomainSyncResult } from './domain-sync.ts';
 import { eventInWindow, fileInWindow, type PassWindow } from '@openmig/shared';
 import { fileTooLarge } from './largest-file.ts';
 import { SlowFiles } from './slow-files.ts';
+import { someMayBeOne } from './two-names-in-one.ts';
 
 /**
  * Does this target apply `targetFolderPrefix` itself?
@@ -635,7 +636,11 @@ export async function runFileSync(deps: FileSyncDeps): Promise<DomainSyncResult>
     ledger,
     cursors,
     concurrency,
-    oneAtATime: (items) => slow.slowTogether(items, (item) => fileNaturalKeyHash(item.item.path)),
+    // Two that may be one in the new account go one after the other, so that the second finds the first (0058 T19).
+    oneAtATime: async (items) =>
+      (target.standsAt !== undefined && someMayBeOne(items.map((item) => item.item.path))) ||
+      (await slow.slowTogether(items, (item) => fileNaturalKeyHash(item.item.path))),
+    ...(target.standsAt ? { standsAt: (item: RawFileItem) => target.standsAt!(item.item.path) } : {}),
     listFolders: () => source.listFolders(),
     listSince: (folder, cursor, options) =>
       source.listSince(folder, cursor, {

@@ -271,5 +271,33 @@ if (!NEXTCLOUD_WEBDAV_URL) {
         checksumMismatches: 0,
       });
     }, 240_000);
+
+    it('stay the files they are when the old account writes their accents the other way (0058 T19)', async () => {
+      const [CHANGED, asTheMac] = ['Reu\u0308nie/gewoon.txt'.normalize('NFC'), (path: string) => path.normalize('NFD')];
+      const now: Readonly<Record<string, Buffer>> = {
+        ...Object.fromEntries(Object.entries(FROM_THE_MAC).map(([path, bytes]) => [path.normalize('NFC'), bytes])),
+        [CHANGED]: Buffer.from('plain, and changed since'),
+      };
+      expect(Object.keys(now).filter((path) => path in FROM_THE_MAC), 'or this says nothing').toEqual(['zonder.txt']);
+      const own = (folder: FileFolder) => Object.keys(now).filter((path) => path.split('/').slice(0, -1).join('/') === folder.path);
+      const source: FileSource = {
+        listFolders: async () => [{ path: '' }, { path: 'Reu\u0308nie'.normalize('NFC') }],
+        listSince: async (folder) => ({
+          items: own(folder).map((path): RawFileItem => ({
+            item: { path, name: path.split('/').at(-1)!, isDirectory: false, size: now[path]!.length, etag: path === CHANGED ? 'v-2' : `v-${asTheMac(path)}`, modifiedAt: WRITTEN, sourceRef: asTheMac(path) },
+          })),
+          nextCursor: { value: 'end' } as never,
+        }),
+        listKeys: async (folder) => own(folder),
+        fetch: async (item: FileItem): Promise<RawFileItem> => ({ item, content: new Uint8Array(now[item.path]!) }),
+      };
+      // Each is the copy it was, and the one that changed is written over where it stands.
+      expect(await pass(FROM_A_MAC, source, 'Mac')).toMatchObject({ created: 0, adopted: 0, updated: 1, failed: 0, moves: [], deletions: [] });
+      expect(await pass(FROM_A_MAC, source, 'Mac')).toMatchObject({ created: 0, adopted: 0, updated: 0, failed: 0, moves: [], deletions: [] });
+      expect(await compared(now, 'Mac/')).toEqual(allTheSame(now));
+      expect(await ledger.listDeletions(FROM_A_MAC.tenantId, FROM_A_MAC.mappingId, 'file')).toEqual([]);
+      const count = Object.keys(now).length;
+      expect(await check(FROM_A_MAC, 'Mac')).toMatchObject({ status: 'PASS', sourceCount: count, targetCount: count, missingOnTarget: 0, extraOnTarget: 0, checksumMismatches: 0 });
+    }, 240_000);
   });
 }

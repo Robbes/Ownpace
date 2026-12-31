@@ -155,6 +155,10 @@ export, carries its **Dropbox id**. A rename changes neither.
   `classifyKnownItem` returns `relocated-away` and the item is copied again, on a row that says
   nothing any more of the one that moved (0058 T17); a deletion's
   tombstone never is (`move-detection.unit.test.ts`).
+- **A name that is the same one to the new account is no relocation** (0058 T19, 2026-12-31).
+  Cirrux Drive counts no capitals, so *photos* and *Photos* have one copy between them. Its row
+  goes on under the new key (`Ledger.renameItem`), the one place where a row's key changes.
+  Where the old account has both, the second is refused (`two-names-in-one.unit.test.ts`).
 - **The schema changes are additive** (migrations 0009, 0010 and 0058); existing rows read as
   before.
 
