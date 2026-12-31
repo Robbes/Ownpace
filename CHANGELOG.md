@@ -4,6 +4,22 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **Two of CI's scanners move: Semgrep 1.190.0 and Schemathesis 4.36.5** (0119). Each is pinned by its
+  tag and index digest, read from Docker Hub's registry and its tag API, and each is past its
+  three-day floor. Semgrep reads the same languages. Schemathesis writes the same report, with the same
+  failure codes, and asks one thing more of the running API: a media type that an operation does not
+  produce, where a server error is a finding. Nothing a release ships changes.
+- **The test stack's site goes with its app** (0132 T1g). The nightly gate brought the app on the test
+  stack to `main` every night, and its site moved only when a person rebuilt it, so whoever went to look
+  at a release there before it went to live could find an older site beside it. The gate moves it now,
+  after everything else passed, with `www-ota.sh`, and asks it for its version and for every page. Your
+  own look at the test stack is a step of a release now (`docs/release.md`).
+- **The check does not miss a copy that you had removed yourself** (0179 T11). Somebody deletes a file in the
+  old account and has it deleted in the new one too, or has the old copy of a moved file removed. The check
+  then went on counting that copy among what belongs in the new account, and said that it was missing. Of a
+  few files that was enough to keep somebody from switching over. It counts what belongs there now, and
+  still misses what is really gone. The nightly gate found it, on the first night it had a copy removed and
+  checked afterwards.
 - **A new account that fills up after the first copy is told to its owner** (0110). An account with no
   room left was said on the migration's page, on *Accounts* and by mail only when 25 items in a row did
   not fit. After a first copy there are a few new items at a time, so each failed by itself and the pass
@@ -35,6 +51,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   two are thrown away after they were copied. The owner is asked about all four, has one of each removed
   and keeps the other, and the worker carries it out. The job that removes a moved file's old copy had never
   run on the managed service's test stack.
+- **The nightly gate adds a data type to a migration, stops one, and lets it go on** (0179 T11). A migration of
+  somebody's calendar alone gets their tasks as well, and the next copy brings those. Then the tasks stop
+  while the calendar goes on, and the calendar, the last one that still copies, cannot be stopped too. When
+  the tasks go on, what came in meanwhile is copied. Nothing had pressed any of these on a running stack.
 
 ## [0.2.0-alpha.57] - 2026-12-30
 
@@ -105,6 +125,9 @@ back is the copy the deploy takes before it.
   admin, the mail reaches them in the inviter's name and signs nobody in, they join, and the owner takes
   them out again. The gate walked the three answers to an invitation already, on rows it wrote itself.
   Nothing had pressed the button that makes one on a running stack.
+- ***Recommend someone* looks as the app's other pages** (0177 T6). Its text and its buttons were larger
+  than on any other page of the menu. The card you give keeps its large letters, and so does the page
+  where somebody types the code.
 
 ### Fixed
 - **A migration on *Automatic* now does look less often once everything is copied** (0157 T7). The

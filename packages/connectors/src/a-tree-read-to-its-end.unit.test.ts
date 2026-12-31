@@ -186,7 +186,8 @@ describe('a folder that will not open', () => {
     expect(isAboutOneFolder(refusal), 'three of these beside each other are not the server failing').toBe(true);
     expect(asked).toEqual([]);
     // And the next pass asks again.
-    expect((await pass(from)).files).toEqual(['shut/in/3.txt', 'a/b/2.txt', 'z/y/5.txt'].sort((a, b) => a.localeCompare(b)));
+    const files = ['shut/in/3.txt', 'a/b/2.txt', 'z/y/5.txt'].sort((a, b) => a.localeCompare(b));
+    expect(await pass(from)).toMatchObject({ files, shut: [] });
   });
 
   it('is named too when the server fails on it, and that may be the server', async () => {

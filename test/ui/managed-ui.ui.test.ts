@@ -4715,6 +4715,48 @@ describe('the card a giver prints (0177 T2)', () => {
     }
   }
 
+  // The owner, 2026-12-30, of this page beside *Abonnementen/diensten* on a phone: *"different
+  // look, larger texts"*, and *"same text size / style as the others"*. The card on it is for the
+  // person who gets it, and keeps its large letters.
+  it('looks as its neighbour in the menu, and the card on it keeps its larger letters', async () => {
+    const sizes = (l: Loaded) =>
+      l.page.locator('main').evaluate((main) => {
+        const of = (el: Element | null | undefined) => {
+          const style = getComputedStyle(el!);
+          return { size: style.fontSize, weight: style.fontWeight, color: style.color };
+        };
+        const title = main.querySelector('h1')!;
+        // The first sentence after the title, wherever each page puts it.
+        const under = [...main.querySelectorAll('p')].find((p) => title.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING);
+        return { title: of(title), under: of(under) };
+      });
+    const before = FIXTURES['GET /api/correspondents'];
+    FIXTURES['GET /api/correspondents'] = {
+      enabled: true,
+      mailboxes: [{ mappingId: MAPPING, mailbox: 'jan@oud.example', consented: false, cannotStart: null }],
+    };
+    const theirs = await (async () => {
+      const neighbour = await open('/who-writes', { locale: 'nl', phone: true });
+      await neighbour.page.getByText('jan@oud.example').first().waitFor({ timeout: 15_000 });
+      const read = await sizes(neighbour);
+      await neighbour.page.close();
+      return read;
+    })().finally(() => {
+      FIXTURES['GET /api/correspondents'] = before;
+    });
+    const l = await withACard('nl', false);
+    expect(await sizes(l)).toEqual(theirs);
+    expect(theirs.under.size).toBe('14px');
+    const letters = (selector: string) =>
+      l.page.locator(selector).evaluateAll((all) => [...new Set(all.map((el) => getComputedStyle(el).fontSize))]);
+    expect(await letters('main p:not(.gift-card p)')).toEqual(['14px']);
+    expect(await letters('.gift-card ol')).toEqual(['18px']);
+    // A main button as high as the app's others, and no higher.
+    expect((await l.page.getByRole('button', { name: 'Printen of bewaren als pdf' }).boundingBox())!.height).toBe(44);
+    expectClean(l, 'the giver’s page beside its neighbour');
+    await l.page.close();
+  });
+
   /** A sheet, in millimetres, and the print rule's margin. */
   const SHEETS = { A4: { width: 210, height: 297 }, Letter: { width: 215.9, height: 279.4 } } as const;
   const MARGIN_MM = 10;

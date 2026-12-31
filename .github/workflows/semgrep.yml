@@ -117,23 +117,23 @@ jobs:
       security-events: write
       actions: read
     env:
-      # Semgrep 1.189.0 by its index digest, `2408c330d17e…`, with linux/amd64
-      # (`5884bd49…`) and linux/arm64 (`49b12cc4…`) in it beside two
-      # attestation manifests, read on 2026-12-13
+      # Semgrep 1.190.0 by its index digest, `7addb2e70ff1…`, with linux/amd64
+      # (`0c0fe9fe…`) and linux/arm64 (`82f057d0…`) in it beside two
+      # attestation manifests, read on 2026-12-30
       # as the Docker-Content-Digest of the tag's manifest from Docker Hub's
       # registry, whose body hashes to it, and the same digest from Docker
-      # Hub's tag API, which gives its push as 2026-12-09 21:09:09 UTC. It was
-      # past its three-day floor (CONTRIBUTING.md) when read, so the owner's
-      # words of 2026-12-12 for alpha.32, "I still waive all nights and
-      # waiting.", were not needed. It was Semgrep's newest release that day
-      # (the pin watch of 2026-12-12), the index `canary` names; `latest`
-      # still named 1.188.0's. Its notes were not read. Its language list
+      # Hub's tag API, which gives its push as 2026-12-17 19:22:18 UTC, past
+      # its three-day floor (CONTRIBUTING.md). It was Semgrep's newest release
+      # that day, the index `canary` names; `latest` still named 1.189.0's.
+      # Its notes were not read. Its language list
       # (`semgrep_interfaces/lang.json`, in both releases' source
-      # distributions on PyPI) is 1.188.0's byte for byte. It moved from
-      # 1.188.0 (pushed 2026-12-02), and 1.187.0 and 1.186.0 before that,
-      # which the scan ran first; the outside check ran 1.178.0, and so did
-      # workplan 0163's three measure runs.
-      SEMGREP_IMAGE: semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40
+      # distributions on PyPI) is 1.189.0's byte for byte. Of the wrapper
+      # around the engine six files differ, for Semgrep's own platform and for
+      # lockfiles, and this scan uses neither. It moved from 1.189.0 (pushed
+      # 2026-12-09), and 1.188.0, 1.187.0 and 1.186.0 before that, which the
+      # scan ran first; the outside check ran 1.178.0, and so did workplan
+      # 0163's three measure runs.
+      SEMGREP_IMAGE: semgrep/semgrep:1.190.0@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

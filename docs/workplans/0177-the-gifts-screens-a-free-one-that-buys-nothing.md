@@ -2,7 +2,15 @@
 
 > **In one line:** The screens a gift's giver and recipient see: a free gift becomes a recommendation that lets a person in at once and buys nothing; the code gets a door of its own; the card reads without a screen; the two mails say what happened; the Alpha gets two ceilings; a paid gift code stays as 0172 left it.
 
-## Status — 2026-12-24 (update this block at the end of every session)
+## Status — 2026-12-30 (update this block at the end of every session)
+
+**2026-12-30, build: the giver's page has the app's own sizes (§10, T6), for alpha.57.** It had the
+door's, sentences at 18 pixels and a button of 60, and beside its neighbours in the menu it read as a
+page of another app. The owner, with a picture of it beside *Abonnementen/diensten*: *"'Iemand
+aanbevelen' has different look, larger texts, then other menu items"*, and then *"Yes, same text size /
+style as the others."* The card on that page and the door the code opens keep the large ones: those are
+for the person who is recommended. A browser holds the page's title and first sentence against that
+neighbour's, and the card's letters at 18.
 
 **2026-12-24, build: a closed organisation is no access (§5), for alpha.43. Merged in #2506.** An
 address whose organisation was closed before its person came was told at the code's door that it
@@ -1022,7 +1030,7 @@ blocks nothing. The yes mail's third step takes its words when they are known.
 
 Serves R1, R2, R3 and R10. No schema.
 
-- **What it does, first and at reading size,** in §7's words: you tell us you know somebody;
+- **What it does, first,** in §7's words: you tell us you know somebody;
   that is enough, and they are let in at once; they get an account of their own.
 - **How many, and that the card is the way in.** How many people the member may recommend,
   and that whoever has the code is let in, so the card is given by hand.
@@ -1050,8 +1058,9 @@ Serves R1, R2, R3 and R10. No schema.
 
 ## 10. Size, contrast and targets (T6)
 
-On the door, its endings and the giver's page, by 0176 §13's figures, which were worked out
-from the app's own palette:
+On the door and its endings, by 0176 §13's figures, which were worked out from the app's own
+palette. The giver's page had them too until 2026-12-30, when the owner asked for the size and style
+of the app's other pages; the card on it keeps them:
 
 - Sentences at 18 pixels, and nothing under 16.
 - A main button at least 60 pixels high, and as wide as the column on a phone. Every other
@@ -1707,7 +1716,7 @@ T1's screens, T2 on the screen, T5, T10, T16's screens, T6's sizes. Done means:
 
 **The giver's page and the card.**
 
-11. The page says first, at reading size, what a recommendation does; then how many; that
+11. The page says first what a recommendation does; then how many; that
     whoever has the code is let in; and what the giver will see.
 12. The list says each card's state in words, with the day it was used and *let in*.
 13. A link stands beside the card, with one line and no written message. The code stands
