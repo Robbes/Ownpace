@@ -98,7 +98,6 @@ export const LEAVING = [
         'Google Keep',
         'Google Sites, Forms',
         'Single files shared with you in Drive',
-        'Two files with the same name in one folder',
       ],
       except: ['Google Photos'],
     },

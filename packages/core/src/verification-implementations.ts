@@ -219,14 +219,12 @@ async function getTargetCountFromReindexer(
     throw new Error(`No target reindexer for ${dataType}: the target count cannot be measured.`);
   }
 
-  const domain = mapDataTypeToDomain(dataType) as DiscoveryDomain;
-  // Get all natural key hashes from the ledger for this domain
-  const ledgerHashes = new Set(await reader.getAllNaturalKeyHashes(tenantId, mappingId, domain));
+  const recorded = await recordedKeys(reader, tenantId, mappingId, dataType);
 
   // Count only entries that exist in the ledger for this domain
   let count = 0;
   for await (const entry of targetReindexer.listEntries()) {
-    if (ledgerHashes.has(hashTargetNaturalKey(dataType, entry.naturalKey))) {
+    if (recorded.hashes.has(recorded.hashOf(entry.naturalKey))) {
       count++;
     }
   }
@@ -282,10 +280,11 @@ async function getTargetSamplesFromReindexer(
     entry: TargetEntry;
   }> = [];
 
+  const { hashOf } = await recordedKeys(reader, tenantId, mappingId, dataType);
   for await (const entry of targetReindexer.listEntries()) {
     allEntries.push({
       id: entry.targetId,
-      naturalKeyHash: hashTargetNaturalKey(dataType, entry.naturalKey),
+      naturalKeyHash: hashOf(entry.naturalKey),
       content: entry.contentHash ?? '',
       entry,
     });
@@ -364,8 +363,6 @@ async function findMissingOnTarget(
   dataType: 'mail' | 'calendar' | 'contacts' | 'files' | 'tasks',
   targetReindexer?: TargetReindexer
 ): Promise<Array<{ id: string; sourceRef: string }>> {
-  const domain = mapDataTypeToDomain(dataType) as DiscoveryDomain;
-  
   // "Cannot read the target" is not the same as "the target is empty". Reporting
   // every ledger row as missing produced a FAIL that looked like catastrophic
   // data loss; the domain is simply unverifiable, which runVerification reports
@@ -374,18 +371,17 @@ async function findMissingOnTarget(
     throw new Error(`No target reindexer for ${dataType}: missing items cannot be determined.`);
   }
 
-  // Get all natural key hashes from the ledger
-  const ledgerHashes = await reader.getAllNaturalKeyHashes(tenantId, mappingId, domain);
+  const recorded = await recordedKeys(reader, tenantId, mappingId, dataType);
 
   // Get all natural keys from the target
   const targetKeys = new Set<string>();
   for await (const entry of targetReindexer.listEntries()) {
-    targetKeys.add(hashTargetNaturalKey(dataType, entry.naturalKey));
+    targetKeys.add(recorded.hashOf(entry.naturalKey));
   }
   
   // Find ledger items that are missing on target
   const missing: Array<{ id: string; sourceRef: string }> = [];
-  for (const hash of ledgerHashes) {
+  for (const hash of recorded.hashes) {
     if (!targetKeys.has(hash)) {
       missing.push({ id: hash, sourceRef: hash });
     }
@@ -408,21 +404,18 @@ async function findExtraOnTarget(
     throw new Error(`No target reindexer for ${dataType}: extra items cannot be determined.`);
   }
 
-  const domain = mapDataTypeToDomain(dataType) as DiscoveryDomain;
-
-  // Get all natural key hashes from the ledger for this domain
-  const ledgerHashes = new Set(await reader.getAllNaturalKeyHashes(tenantId, mappingId, domain));
+  const recorded = await recordedKeys(reader, tenantId, mappingId, dataType);
 
   // If ledger has no entries for this domain, there should be no extra items
   // (the target should also have no entries for this domain)
-  if (ledgerHashes.size === 0) {
+  if (recorded.hashes.size === 0) {
     return [];
   }
   
   // Get all natural keys from the target and find extras
   const extra: Array<{ id: string; targetRef: string }> = [];
   for await (const entry of targetReindexer.listEntries()) {
-    if (!ledgerHashes.has(hashTargetNaturalKey(dataType, entry.naturalKey))) {
+    if (!recorded.hashes.has(recorded.hashOf(entry.naturalKey))) {
       extra.push({ id: entry.targetId, targetRef: entry.naturalKey });
     }
   }
@@ -460,14 +453,13 @@ async function getTotalBytesFromReindexer(
 ): Promise<number | null> {
   if (!targetReindexer) return null;
 
-  const domain = mapDataTypeToDomain(dataType) as DiscoveryDomain;
-  const ledgerHashes = new Set(await reader.getAllNaturalKeyHashes(tenantId, mappingId, domain));
+  const recorded = await recordedKeys(reader, tenantId, mappingId, dataType);
 
   let total = 0;
   let measured = 0;
   let matched = 0;
   for await (const entry of targetReindexer.listEntries()) {
-    if (!ledgerHashes.has(hashTargetNaturalKey(dataType, entry.naturalKey))) continue;
+    if (!recorded.hashes.has(recorded.hashOf(entry.naturalKey))) continue;
     matched++;
     if (typeof entry.sizeBytes === 'number') {
       total += entry.sizeBytes;
@@ -530,6 +522,38 @@ function hashTargetNaturalKey(
       // (workplan 0113).
       return taskNaturalKeyHash(rawKey);
   }
+}
+
+/**
+ * What the ledger holds of a data type, and under which of its hashes something that the
+ * target lists is there.
+ *
+ * ONE NAME, TWO SPELLINGS (0058 T14, 2026-12-31). An `é` is one sign, or an `e` with an
+ * accent after it, and a Mac writes the second in the name of a file. Google Drive and
+ * Dropbox hand it over as it is. A Nextcloud keeps every name in the first way, and lists
+ * it so. The file was there with the right bytes, under what is the same name to anybody
+ * who reads it, and the check called it missing, and one too many. So a name that is not
+ * in the ledger as it is listed is looked for by its other spelling. Of two files whose
+ * names differ in that alone the account can hold one, and the other is still missing.
+ */
+async function recordedKeys(
+  reader: LedgerVerificationReader,
+  tenantId: TenantId,
+  mappingId: MappingId,
+  dataType: 'mail' | 'calendar' | 'contacts' | 'files' | 'tasks',
+): Promise<{ readonly hashes: ReadonlySet<string>; readonly hashOf: (listed: string) => string }> {
+  const domain = mapDataTypeToDomain(dataType) as DiscoveryDomain;
+  const hashes = new Set(await reader.getAllNaturalKeyHashes(tenantId, mappingId, domain));
+  // A Message-ID and a UID are no names: the bytes are the key.
+  const names = dataType === 'files' ? ((await reader.namesOutsideAscii?.(tenantId, mappingId, domain)) ?? []) : [];
+  const bySpelling = new Map(names.map(({ naturalKey, naturalKeyHash }) => [naturalKey.normalize('NFC'), naturalKeyHash]));
+  return {
+    hashes,
+    hashOf: (listed) => {
+      const asListed = hashTargetNaturalKey(dataType, listed);
+      return hashes.has(asListed) ? asListed : (bySpelling.get(listed.normalize('NFC')) ?? asListed);
+    },
+  };
 }
 
 /**

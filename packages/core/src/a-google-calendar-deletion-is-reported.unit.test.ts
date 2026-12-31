@@ -138,8 +138,8 @@ describe('the first pass over a Google calendar', () => {
     expect(result.created).toBe(45);
     expect(w.target.events.size).toBe(45);
     expect(w.google.askedOf('calendar-query'), 'a calendar was listed whole').toHaveLength(0);
-    expect(await w.cursorOf(w.family)).toBe('sync-token:tok:family:40');
-    expect(await w.cursorOf(w.work)).toBe('sync-token:tok:work:5');
+    expect(await w.cursorOf(w.family)).toBe('sync-token/2:tok:family:40');
+    expect(await w.cursorOf(w.work)).toBe('sync-token/2:tok:work:5');
     // The rows hold the href sync-collection names, which a later 404 names.
     const row = await w.ledger.find(TENANT, MAPPING, 'calendar', key('e3'));
     expect(row?.sourceRef).toBe(w.google.hrefOf(w.family, 'e3'));
@@ -163,7 +163,7 @@ describe('an event deleted at Google', () => {
     expect(w.target.events.has('target:Family:e3'), 'a pass removed what the owner did not apply').toBe(true);
     expect((await w.ledger.find(TENANT, MAPPING, 'calendar', key('e3')))?.status).toBe('copied');
     expect(result.updated).toBe(1);
-    expect(await w.cursorOf(w.family)).toBe('sync-token:tok:family:42');
+    expect(await w.cursorOf(w.family)).toBe('sync-token/2:tok:family:42');
   });
 
   it('is read with the rest of what changed, and the calendar is not listed whole: 45 skipped a pass ends', async () => {
@@ -205,7 +205,7 @@ describe('a 404 in a reading with no token', () => {
     expect(result.deletions.map((d) => [d.naturalKeyHash, d.evidence])).toEqual([[key('e5'), 'reported']]);
     expect(await w.ledger.findBySourceRef(TENANT, MAPPING, 'calendar', w.google.hrefOf(w.family, 'never-copied'))).toBeUndefined();
     expect(result.skipped, 'the first pass on this reader reads every event once more').toBe(39);
-    expect(await w.cursorOf(w.family)).toBe('sync-token:tok:family:41');
+    expect(await w.cursorOf(w.family)).toBe('sync-token/2:tok:family:41');
   });
 });
 
@@ -259,7 +259,7 @@ describe('a recorded move, when the calendar it left is read with no token', () 
 
   it('is not a removal when Google refuses that calendar\'s token and it is read again with none', async () => {
     const w = await moved();
-    w.google.refusedTokens.add((await w.cursorOf(w.family))!.replace(/^sync-token:/, ''));
+    w.google.refusedTokens.add((await w.cursorOf(w.family))!.replace(/^sync-token\/2:/, ''));
 
     const later = await w.pass();
 
@@ -289,7 +289,7 @@ describe('a recorded move, when the calendar it left is read with no token', () 
 
     expect(during.deletions).toHaveLength(0);
     expect(await w.cursorOf(w.family), 'a 500 dropped the token').toBe(before);
-    expect(w.google.askedOf('sync-collection', w.family).map((a) => `sync-token:${a.token}`)).toEqual([before]);
+    expect(w.google.askedOf('sync-collection', w.family).map((a) => `sync-token/2:${a.token}`)).toEqual([before]);
     expect(after.deletions).toHaveLength(0);
   });
 });
@@ -339,7 +339,7 @@ describe('a cursor held for removals that cannot become deletions (review of #20
     w.google.asked.length = 0;
     const second = await w.pass();
 
-    expect(await w.cursorOf(w.family), 'held for a removal that could come to nothing').toBe('sync-token:tok:family:40');
+    expect(await w.cursorOf(w.family), 'held for a removal that could come to nothing').toBe('sync-token/2:tok:family:40');
     expect(w.google.askedOf('sync-collection', w.family).map((a) => a.token)).toEqual(['tok:family:40']);
     expect(w.google.askedOf('calendar-multiget', w.family), 'the calendar was read whole again').toHaveLength(0);
     expect(second.skipped).toBe(0);
@@ -365,7 +365,7 @@ describe('a multiget that answers 404 for events that are there, in the loop (re
     const result = await w.pass();
 
     expect(result.created, 'events that are there were taken as gone, and never copied').toBe(45);
-    expect(await w.cursorOf(w.family)).toBe('sync-token:tok:family:40');
+    expect(await w.cursorOf(w.family)).toBe('sync-token/2:tok:family:40');
   });
 });
 
@@ -386,10 +386,10 @@ describe('the token is saved only once the pass has handled what it read', () =>
     w.google.asked.length = 0;
     const retried = await w.pass();
 
-    expect(w.google.askedOf('sync-collection', w.family).map((a) => `sync-token:${a.token}`)).toEqual([before]);
+    expect(w.google.askedOf('sync-collection', w.family).map((a) => `sync-token/2:${a.token}`)).toEqual([before]);
     expect(retried.created).toBe(1);
     expect(w.target.events.get('target:Family:e41')).toContain('SUMMARY:Added at Google');
-    expect(await w.cursorOf(w.family)).toBe('sync-token:tok:family:41');
+    expect(await w.cursorOf(w.family)).toBe('sync-token/2:tok:family:41');
   });
 
   it('is held while a removal waits on a calendar the pass could not read, and the next pass reports it', async () => {
@@ -411,7 +411,7 @@ describe('the token is saved only once the pass has handled what it read', () =>
     const next = await w.pass();
 
     expect(next.deletions.map((d) => [d.naturalKeyHash, d.evidence])).toEqual([[key('e7'), 'reported']]);
-    expect(await w.cursorOf(w.family)).toBe('sync-token:tok:family:41');
+    expect(await w.cursorOf(w.family)).toBe('sync-token/2:tok:family:41');
   });
 });
 
@@ -436,7 +436,7 @@ describe('a stale token refused with a 410, in the loop (second review of #2019)
     expect(refused.deletions.filter((d) => d.evidence === 'reported'), 'a whole listing reports no removal').toEqual([]);
     expect(w.google.askedOf('sync-collection', w.family).map((a) => a.token)[0], 'the stale token was asked again').toBe('');
     expect(next.deletions.map((d) => [d.naturalKeyHash, d.evidence])).toEqual([[key('e9'), 'reported']]);
-    expect(await w.cursorOf(w.family)).toBe('sync-token:tok:family:41');
+    expect(await w.cursorOf(w.family)).toBe('sync-token/2:tok:family:41');
   });
 });
 
@@ -451,7 +451,7 @@ describe('a token Google refuses, in the loop', () => {
     const result = await w.pass();
 
     expect(result.deletions.map((d) => d.naturalKeyHash)).toEqual([key('e8')]);
-    expect(await w.cursorOf(w.family)).toBe('sync-token:tok:family:41');
+    expect(await w.cursorOf(w.family)).toBe('sync-token/2:tok:family:41');
     expect(w.google.askedOf('calendar-query')).toHaveLength(0);
   });
 });

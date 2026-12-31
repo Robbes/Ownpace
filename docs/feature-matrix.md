@@ -403,6 +403,11 @@ explained on the pass result. Those deletions are still found by absence-countin
 evidence drops to `inferred`, which gate 3 will not apply — so the count is what tells an owner
 why an apply button is missing rather than leaving them to guess.
 
+**Names that Drive allows and a path does not** (workplan 0042 T11): of several files of one
+name in one folder the oldest keeps the name and the others get a number, folders of one name are
+copied as one, and a slash in a folder's name becomes a dash. Until 2026-12-31 this page called the
+first a hard stop. It was not: the files were written over each other, pass after pass.
+
 Not (yet) migrated:
 - ⏳ **Google Docs / Sheets / Slides / Drawings** — left behind by default, each named with the
   reason: they have no bytes, only exports. An owner chooses a format **per kind**
@@ -415,8 +420,6 @@ Not (yet) migrated:
 - 🚫 **Sharing permissions / ACLs, version history, comments, stars** — the file's bytes
   and place migrate; its social metadata does not. The Finish screen's **permissions
   handover** document is the deliberate substitute for ACL migration.
-- 🚫 **Two same-named files in one folder** — the path is the natural key and the ledger's
-  unique index makes the second a hard stop, not a silent overwrite.
 - ⛔ **Incremental Drive delta** — every pass lists every folder (the ledger still copies
   nothing twice; the cost is listing time, not correctness). `changes.list` is deliberately
   unused for now (workplan 0042 T1 records why).

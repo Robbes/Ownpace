@@ -17,7 +17,7 @@
 
 import type { ContactSource, ContactFolder, RawContact, SyncCursor, UnreadableItem } from '@openmig/shared';
 import type { CardDAVSourceConfig, CardDAVSyncToken, CardDAVContactObject, CardDAVHomeSet as _CardDAVHomeSet, CardDAVCollection as _CardDAVCollection } from './carddav-source.types.ts';
-import { carddavMatchAllFilter, davRefusalBody, elementsIn, inTheLog, isKeptByNextcloud, log, namesPrefixedElement, davElement, firstMatchOf, textsOf, withoutTrailing } from '@openmig/shared';
+import { carddavMatchAllFilter, davRefusalBody, elementsIn, inTheLog, isKeptByNextcloud, log, namesPrefixedElement, davElement, firstMatchOf, textsOf, withoutLeading, withoutTrailing } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import type { HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
 import {
@@ -706,7 +706,10 @@ export class CarddavSource implements ContactSource {
       // Extract vCard data - namespace-agnostic
       const vcardMatch = firstMatchOf(responseContent, davElement('address-data', LETTERS_PREFIX), 'element');
       if (vcardMatch && vcardMatch[1]) {
-        const vcardData = this.decodeXmlEntities(vcardMatch[1].trim());
+        // Decoded first, and then without the white space of the XML around it. The other
+        // way about, a card's last line end lost its half: a server writes one as `&#13;`
+        // and a line feed, and the line feed was taken for white space (0058 T13).
+        const vcardData = withoutTrailing(withoutLeading(this.decodeXmlEntities(vcardMatch[1]), ' \t\r\n'), ' \t');
         // This card's OWN etag, scoped to its <response> — not the
         // collection-level scrape above, which takes whichever getetag comes
         // first in the body and would give every card the same value.
@@ -1026,8 +1029,9 @@ export class CarddavSource implements ContactSource {
    * vCard lines can be folded with leading whitespace (RFC 6350 Section 3.1).
    */
   private unfoldAndDecode(str: string): string {
-    // First unfold any folded lines
-    const unfolded = str.replace(/\r?\n\s+/g, '');
+    // First unfold any folded lines: one space or tab, and a second is the text's own
+    // (`CalDAVSource.unfoldLines`)
+    const unfolded = str.replace(/\r?\n[ \t]/g, '');
     // Then decode vCard special characters
     return unfolded
       .replace(/\\n/gi, '\n')

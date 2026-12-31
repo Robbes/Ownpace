@@ -23,7 +23,7 @@ import type {
   RawCalendarEvent,
   UnreadableItem,
 } from '@openmig/shared';
-import { CALENDAR_COMPONENTS, COMPONENT_ITEM_TYPES, collectionCarries, componentOfIcalendar, davRefusalParts, RemoteRefusal, withoutTrailing, davElement, firstMatchOf, textsOf, withoutElements, firstPlainTextOf, firstTextOf, isKeptByNextcloud, withFailureCategory } from '@openmig/shared';
+import { CALENDAR_COMPONENTS, COMPONENT_ITEM_TYPES, collectionCarries, componentOfIcalendar, davRefusalParts, readBetter, RemoteRefusal, withoutTrailing, davElement, firstMatchOf, textsOf, withoutElements, firstPlainTextOf, firstTextOf, isKeptByNextcloud, withFailureCategory } from '@openmig/shared';
 import type { CalDAVSourceConfig, CalDAVSyncToken, CalDAVCalendarObject } from './caldav-source.types.ts';
 import {
   caldavComponentFilter,
@@ -162,6 +162,18 @@ export const hasNoUid = (): Error =>
 const LETTERS_PREFIX = /^[A-Za-z]+:/;
 
 /**
+ * What a stored sync token is written after. The second is what it was until 2026-12-31,
+ * when a long line that was cut lost the spaces after the cut (`unfoldLines`): see
+ * `syncCollection` for the one whole listing such a token costs. A version that does not
+ * know a prefix reads from the start.
+ */
+const TOKEN = 'sync-token/2:';
+const TOKEN_FROM_BEFORE = 'sync-token:';
+
+/** A line cut before white space of its own text: what an earlier reader got wrong. */
+const CUT_BEFORE_A_SPACE = /\r?\n[ \t][ \t]/;
+
+/**
  * CalDAV source connector implementation.
  */
 export class CalDAVSource implements CalendarSource {
@@ -251,7 +263,7 @@ export class CalDAVSource implements CalendarSource {
 
     // Create next cursor from sync token
     const nextCursor: SyncCursor = {
-      value: result.syncToken ? this.encodeSyncToken(result.syncToken) : (result.ctag ? this.encodeCTag(result.ctag, collectionPath) : ''),
+      value: result.syncToken ? this.encodeSyncToken(result.syncToken, result.mayMissSpaces) : (result.ctag ? this.encodeCTag(result.ctag, collectionPath) : ''),
     };
 
     // The objects the server said are GONE, carried up instead of dropped.
@@ -515,16 +527,22 @@ export class CalDAVSource implements CalendarSource {
     removed: string[];
     /** Members even a listing of the whole calendar gave without their data. */
     unread?: string[];
+    /** Some copies may still miss a space, so the next pass asks for the whole calendar too (0058 T15). */
+    mayMissSpaces?: boolean;
   }> {
     // Build sync-collection REPORT
     let syncToken: string | undefined;
     let ctag: string | undefined;
+    // Stored by a reader that glued words together: some copies made before it may miss
+    // a space (`TOKEN_FROM_BEFORE`).
+    let mayMissSpaces = false;
 
     if (cursor) {
       try {
         const decoded = this.decodeSyncToken(cursor);
         if (decoded.isSyncToken) {
           syncToken = decoded.token;
+          mayMissSpaces = cursor.value.startsWith(TOKEN_FROM_BEFORE);
         } else {
           ctag = decoded.token;
         }
@@ -661,6 +679,39 @@ export class CalDAVSource implements CalendarSource {
       const answeredNothing =
         reading.objects.length === 0 && toRead.length === 0 && reading.removed.length === 0;
       if (!(answeredNothing && syncToken === undefined)) {
+        if (mayMissSpaces) {
+          /**
+           * COPIES THAT MISS A SPACE (0058 T15, 2026-12-31). Until then this source took
+           * every space off after a cut in a long line, so some copies have two words glued
+           * together. The answer to a token names what changed, and those events did not. So
+           * the calendar is listed whole once, and the removals and the token are kept, as
+           * the contacts' source does for a token of its own from before. An event that was
+           * read wrongly has another version then (`readBetter`), and the pass writes its
+           * copy again. Any other is where it was.
+           *
+           * NEVER IN THE WAY OF THE COPYING. Where that listing fails, the pass goes on with
+           * what the token says, as it did before, and the next one asks again.
+           */
+          const [whole, why] = await this.calendarQueryAll(collectionPath).then(
+            (listed) => [listed, ''] as const,
+            (error: unknown) => [undefined, error instanceof Error ? error.message : String(error)] as const,
+          );
+          log.warn(
+            '[caldav] a calendar\'s sync token was stored by a version that took a space of the text off where a long line was cut, ' +
+              'so this pass asked for the calendar whole with calendar-query (RFC 4791 §7.8), ' +
+              (whole
+                ? `once, and keeps the ${reading.removed.length} removal(s) the server reported and its sync token.`
+                : `and goes on without: ${withoutNames(why, [collectionPath])}`),
+          );
+          if (whole === undefined) {
+            return { ...(await this.withEveryMemberRead(collectionPath, reading, toRead)), mayMissSpaces };
+          }
+          return {
+            ...whole,
+            ...(reading.syncToken !== undefined ? { syncToken: reading.syncToken } : {}),
+            removed: reading.removed,
+          };
+        }
         return this.withEveryMemberRead(collectionPath, reading, toRead);
       }
       log.warn(
@@ -1409,7 +1460,8 @@ export class CalDAVSource implements CalendarSource {
         continue;
       }
 
-      const icalendar = this.parseCalendarData(calendarDataMatch[1]);
+      const cut = this.decodeXmlEntities(calendarDataMatch[1]);
+      const icalendar = this.unfoldLines(cut);
 
       // This object's OWN etag, scoped to its <response> — not the
       // collection-level scrape above, which takes whichever getetag appears
@@ -1421,7 +1473,7 @@ export class CalDAVSource implements CalendarSource {
         href,
         icalendar,
         syncToken,
-        ...(etag ? { etag } : {}),
+        ...(etag ? { etag: CUT_BEFORE_A_SPACE.test(cut) ? readBetter(etag) : etag } : {}),
       });
     }
 
@@ -1433,25 +1485,16 @@ export class CalDAVSource implements CalendarSource {
   }
 
   /**
-   * Parse iCalendar data from XML response.
-   * Handles XML entity decoding and line folding.
-   */
-  private parseCalendarData(rawData: string): string {
-    // Decode XML entities
-    let icalendar = this.decodeXmlEntities(rawData);
-    
-    // Handle iCalendar line folding (lines starting with space/tab are continuations)
-    icalendar = this.unfoldLines(icalendar);
-    
-    return icalendar;
-  }
-
-  /**
    * Unfold iCalendar lines (RFC 5545 Section 3.1).
    * Lines starting with whitespace are continuations of the previous line.
+   *
+   * ONE SPACE OR TAB, AND NO MORE (0058 T13, 2026-12-31). A program cuts a line at 75
+   * bytes, wherever that is, and puts one space before the rest. Where it cuts before a
+   * space of the text itself, the next line begins with two. This took off all of them,
+   * so of a long description *tot morgen* arrived as *totmorgen*, without a word about it.
    */
   private unfoldLines(text: string): string {
-    return text.replace(/[\r\n]+[ \t]+/g, '');
+    return text.replace(/\r?\n[ \t]/g, '');
   }
 
   /**
@@ -1648,8 +1691,8 @@ export class CalDAVSource implements CalendarSource {
   /**
    * Encode sync token for cursor storage.
    */
-  private encodeSyncToken(token: string): string {
-    return `sync-token:${token}`;
+  private encodeSyncToken(token: string, mayMissSpaces = false): string {
+    return `${mayMissSpaces ? TOKEN_FROM_BEFORE : TOKEN}${token}`;
   }
 
   /**
@@ -1665,12 +1708,8 @@ export class CalDAVSource implements CalendarSource {
   private decodeSyncToken(cursor: SyncCursor): CalDAVSyncToken {
     const value = cursor.value;
     
-    if (value.startsWith('sync-token:')) {
-      return {
-        token: value.slice('sync-token:'.length),
-        isSyncToken: true,
-        collectionPath: '',
-      };
+    for (const prefix of [TOKEN, TOKEN_FROM_BEFORE]) {
+      if (value.startsWith(prefix)) return { token: value.slice(prefix.length), isSyncToken: true, collectionPath: '' };
     }
 
     if (value.startsWith('ctag:')) {

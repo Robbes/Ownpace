@@ -4,16 +4,16 @@
  * WHAT THE SITE SAYS STAYS BEHIND IS IN THE APP'S OWN LIST (workplan 0189 T18,
  * small finding c).
  *
- * The site's page *Known limitations* named six things a person cannot take
- * along that the app's list before *Start* did not:
+ * The site's page *Known limitations* named five things a person cannot take
+ * along that the app's list before *Start* did not (six until 2026-12-31: two
+ * files of one name in a folder of Google Drive both come along now, 0042 T11):
  *
  *  1. a mailbox's filter rules, signatures and out-of-office replies;
  *  2. a calendar's colours and default notifications;
  *  3. a file's earlier versions, comments and stars, which the list said for
  *     Google Drive alone, and of versions only;
  *  4. single files somebody shares with you in Google Drive;
- *  5. two files with the same name in one folder of Google Drive;
- *  6. team folders in a business Dropbox.
+ *  5. team folders in a business Dropbox.
  *
  * A person reads the site weeks before they start, or never. They read the
  * app's list at the moment they decide. So each is a row under *Does not
@@ -45,13 +45,12 @@ const row = (item: string): ScopeManifestEntry => {
 const told = (families: ScopeFamily[], domains: Parameters<typeof scopeManifestFor>[2]): string[] =>
   scopeManifestFor(SCOPE_MANIFEST, families, domains).doesNotMigrate.map((e) => e.item);
 
-describe('the six, each for its providers and its kind of data', () => {
+describe('the five, each for its providers and its kind of data', () => {
   it.each([
     ['Mailbox settings', ['google', 'microsoft', 'standards', 'imap'], ['email']],
     ['Calendar colours and notifications', ['google', 'microsoft', 'standards'], ['calendar']],
     ['Earlier versions and comments', ['google', 'microsoft', 'dropbox', 'box'], ['file']],
     ['Single files shared with you in Drive', ['google'], ['file']],
-    ['Two files with the same name in one folder', ['google'], ['file']],
     ['Team folders in a business Dropbox', ['dropbox'], ['file']],
   ] as const)('%s', (item, families, domains) => {
     const entry = row(item);
@@ -109,16 +108,6 @@ describe('in the words of the site, in both languages', () => {
     expect(said('Single files shared with you in Drive', 'nl').more).toContain('kies bij Welke bestanden voor Alleen één map');
   });
 
-  it('two files of one name, with what to do first', () => {
-    expect(said('Two files with the same name in one folder', 'en').detail).toBe(
-      'They cannot both come along. Rename one of them in your old account.',
-    );
-    expect(said('Two files with the same name in one folder', 'nl')).toMatchObject({
-      item: 'Twee bestanden met dezelfde naam in één map',
-      detail: 'Ze kunnen niet allebei mee. Geef er in uw oude account een van een andere naam.',
-    });
-  });
-
   it('team folders in a business Dropbox, with what to do first', () => {
     // What to do is the line, a column wide. Why is in the fold.
     expect(said('Team folders in a business Dropbox', 'en')).toMatchObject({
@@ -141,18 +130,16 @@ describe('who is told what', () => {
       'Calendar colours and notifications',
       'Earlier versions and comments',
       'Single files shared with you in Drive',
-      'Two files with the same name in one folder',
     ]) {
       expect(rows, item).not.toContain(item);
     }
   });
 
-  it('a Google Drive migration is told the three things about files', () => {
+  it('a Google Drive migration is told the two things about files', () => {
     const rows = told(['google'], ['file']);
     for (const item of [
       'Earlier versions and comments',
       'Single files shared with you in Drive',
-      'Two files with the same name in one folder',
     ]) {
       expect(rows, item).toContain(item);
     }
