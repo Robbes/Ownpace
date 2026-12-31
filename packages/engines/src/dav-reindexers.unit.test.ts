@@ -96,6 +96,13 @@ const CAL_HOME_SET = `<?xml version="1.0"?>
   </d:response>
 </d:multistatus>`;
 
+/** The same home, with a collection of that name in it as Nextcloud lists one that it keeps by itself. */
+const holding = (home: string, path: string, type: string): string =>
+  home.replace(
+    '</d:multistatus>',
+    `<d:response><d:href>/remote.php/dav/${path}/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/><${type}/></d:resourcetype></d:prop></d:propstat></d:response></d:multistatus>`,
+  );
+
 const CAL_EVENTS = `<?xml version="1.0"?>
 <d:multistatus xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav">
   <d:response>
@@ -181,6 +188,17 @@ describe('CalDAVTargetWriter.listEntries', () => {
     // canned route's regex still matched it, so the double agreed with a URL
     // Nextcloud answers with 404. See the URL-shape test below.
     expect(reports[0]).toBe(`${CAL_BASE}/calendars/alice/personal/`);
+  });
+
+  it('does not count the birthdays that Nextcloud makes from the contacts', async () => {
+    // Each was an event "in the new account and not in the old one" (2026-12-31).
+    const { writer, calls } = calWriter([
+      { match: /^PROPFIND/, body: holding(CAL_HOME_SET, 'calendars/alice/contact_birthdays', 'cal:calendar') },
+      { match: /^REPORT/, body: CAL_EVENTS },
+    ]);
+
+    expect(await collect(writer.listEntries())).toHaveLength(2);
+    expect(calls.filter((c) => c.method === 'REPORT').map((c) => c.url)).toEqual([`${CAL_BASE}/calendars/alice/personal/`]);
   });
 
   it('does not double the DAV prefix when turning a server href into a URL', async () => {
@@ -314,6 +332,19 @@ describe('CardDAVTargetWriter.listEntries', () => {
     expect(entries.map((e) => e.naturalKey)).toEqual(['contact-a', 'contact-b']);
     expect(contactNaturalKeyHash(entries[0]!.naturalKey)).toBe(contactNaturalKeyHash('contact-a'));
   });
+
+  it.each(['z-server-generated--system', 'z-app-generated--contactsinteraction--recent'])(
+    'does not count what Nextcloud keeps in %s: the other accounts of the server, or whom somebody met lately',
+    async (book) => {
+      const { writer, calls } = cardWriter([
+        { match: /^PROPFIND/, body: holding(CARD_HOME_SET, `addressbooks/users/alice/${book}`, 'card:addressbook') },
+        { match: /^REPORT/, body: CARD_CONTACTS },
+      ]);
+
+      expect(await collect(writer.listEntries())).toHaveLength(2);
+      expect(calls.filter((c) => c.method === 'REPORT').map((c) => c.url)).toEqual([`${CAL_BASE}/addressbooks/users/alice/contacts/`]);
+    },
+  );
 
   it('does not double the DAV prefix when turning a server href into a URL', async () => {
     // Identical defect to the CalDAV one above; the calendar domain simply

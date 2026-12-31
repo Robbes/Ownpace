@@ -65,6 +65,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   somebody move, and working on it. Every page of the site links it at the foot, in both languages. The
   contribution guide says that what you contribute stays yours, and the trademark policy names *powered by
   Ownpace* as something you may say.
+- **The check does not count what Nextcloud keeps by itself** (0058 T10). Nextcloud makes a calendar of the
+  birthdays among somebody's contacts, and an address book of the other accounts on the server. The old
+  account leaves those out, and the check of the new one counted them. So for each birthday it named a
+  calendar item, and for each other account a contact, that was "in the new account and not in the old one".
+  Found by a new test, with two accounts named after a mail address at a real Nextcloud. Calendars, tasks
+  and contacts go over whole between them.
 - **A copied file keeps the date it had** (0058 T12). Nextcloud dates a file the moment it is written, unless
   the write says otherwise, and Ownpace said nothing. So after a migration every file was from the day of the
   copy, and nobody could find *that letter of last spring* by its date any more. Each file now goes with its
@@ -75,6 +81,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   says the standard, and need not. Stalwart does not, and Ownpace did not ask for it. So the mail was copied,
   and its folders were not to be seen there. A folder that was made before this has to be subscribed to by
   hand, in the mail program's own menu.
+- **A zero byte in an address is the caller's mistake, not ours** (0178 A1). A text with a zero byte cannot be
+  stored, so a request that holds one is refused with that reason. The path of a request was passed over, and
+  two doors asked the database about it: they answered that something was wrong on our side. So did the
+  operator's log for a time in the year 0. Every operation of the API was then asked with made-up input,
+  171,000 requests in all, and none answers so any more.
 - **A mail folder keeps its place in the tree, whatever the server puts between folders** (0092 T7).
   Ownpace writes a folder in a folder with a slash between them. Some mail servers put a dot there, and every
   folder under `INBOX.`. From such an old account *2024* in *Werk* arrived as one folder called

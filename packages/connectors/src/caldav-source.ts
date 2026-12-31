@@ -23,7 +23,7 @@ import type {
   RawCalendarEvent,
   UnreadableItem,
 } from '@openmig/shared';
-import { CALENDAR_COMPONENTS, COMPONENT_ITEM_TYPES, collectionCarries, componentOfIcalendar, davRefusalParts, RemoteRefusal, withoutTrailing, davElement, firstMatchOf, textsOf, withoutElements, firstPlainTextOf, firstTextOf, withFailureCategory } from '@openmig/shared';
+import { CALENDAR_COMPONENTS, COMPONENT_ITEM_TYPES, collectionCarries, componentOfIcalendar, davRefusalParts, RemoteRefusal, withoutTrailing, davElement, firstMatchOf, textsOf, withoutElements, firstPlainTextOf, firstTextOf, isKeptByNextcloud, withFailureCategory } from '@openmig/shared';
 import type { CalDAVSourceConfig, CalDAVSyncToken, CalDAVCalendarObject } from './caldav-source.types.ts';
 import {
   caldavComponentFilter,
@@ -1316,7 +1316,7 @@ export class CalDAVSource implements CalendarSource {
       // (e.g. "z-server-generated--system" displays as "Accounts"), which never matches these
       // patterns, so checking `displayName || extractNameFromPath(href)` (displayName wins
       // whenever present) would let them leak through as syncable collections.
-      if (this.isInternalCollection(this.extractNameFromPath(href))) continue;
+      if (isKeptByNextcloud(href)) continue;
       const name = displayName || this.extractNameFromPath(href);
 
       // Build the folder path
@@ -1820,20 +1820,6 @@ export class CalDAVSource implements CalendarSource {
   private extractNameFromPath(path: string): string {
     const parts = path.split('/').filter(p => p.length > 0);
     return parts[parts.length - 1] || 'Calendar';
-  }
-
-  /**
-   * Check if a collection name indicates it's an internal Nextcloud collection.
-   * These are auto-created by Nextcloud and should be filtered out.
-   */
-  private isInternalCollection(name: string): boolean {
-    // Nextcloud internal calendar collections
-    const internalPatterns = [
-      /^z-server-generated--system$/,
-      /^z-app-generated--contactsinteraction--recent$/,
-      /^contact_birthdays$/,
-    ];
-    return internalPatterns.some(pattern => pattern.test(name));
   }
 
   /**
