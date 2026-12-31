@@ -2,7 +2,16 @@
 
 > **In one line:** Live-account proofs lifting the experimental tag via a Live proofs table (Microsoft 365, Dropbox, Apple, Google Tasks, Soverin), the organiser canary, shared mailboxes, Microsoft-aware detectors, a managed browser walk, the O365 lane, nightly-gate readiness.
 
-## Status — 2026-12-30 (update this block at the end of every session)
+## Status — 2026-12-31 (update this block at the end of every session)
+
+**2026-12-31: Google's mail and tasks are proven on the owner's word (T5).** The owner read the site's
+page of known limitations and said: *"Cirrux is al wel helemaal getest. Net als Google. Dus die zijn niet
+meer experimenteel."* So the Google account's mail and its tasks lose the tag, in the app and on the site.
+The counts T1 asks for were not taken, so *Live proofs* has a third table that says so: the day, the
+words, and that they are about accounts of the owner's own. A new row there needs new words of theirs, and
+its name in the guard's list. **What stays tagged at Google** is photos through a Takeout export: the
+export's card is one for Google's and Apple's, and the owner is asked whether they brought over photos
+that way.
 
 **2026-12-30: Dropbox is proven, and the first row stands under *Recorded proofs* (T3, its Dropbox
 half).** The owner's Drive test of 2026-11-24 began at a real Dropbox (0160 T2b): four files found, two
@@ -726,7 +735,7 @@ run. T10's move is merged, #1187.)*
 | T2 The Microsoft 365 account: all five faces, one pass on the owner's own account | ⏳ **Owner** (D1, D4) | §3. It starts with the calendar, because a "no" there means a rebuild (0059 T5). **Before a tester who uses it.** *(2026-11-08, open question 1: before a tester who names Microsoft 365 calendars; it is the one sitting a tester waits for, and the other four faces lift the label when recorded.)* |
 | T3 Dropbox and Box | 🔨 **Dropbox recorded 2026-12-30** (0160 T2b's run; Status); Box ⏳ **Owner** (D1, D3) | §3. Dropbox on the owner's own account, **before a tester who uses it** *(2026-11-08, open question 1: it holds no tester back, and lifts the label when it runs)*. Box with the first Box tester, supervised (0140 T8), **after**. **2026-09-26:** the owner's managed migration met a Paper doc, which `files/download` refuses (0150 T1). Where the sitting's account holds one, it records what happens to it: exported, or refused by name and parked, with the rest of the tree copied (0150 T8). |
 | T4 The Apple account (iCloud) | ⏳ **Owner** | §3. Part 1 of `apple-supervised-run.md`, then the separate first pass it asks for. **Before a tester who uses it.** *(2026-11-08, open question 1: it holds no tester back, and lifts the label when it runs.)* |
-| T5 Google Tasks | ⏳ **Owner** | §3. 0126 T8 as written. **Before a tester who ticks Tasks.** *(2026-11-08, open question 1: it holds no tester back, and lifts the label when it runs.)* |
+| T5 Google Tasks | ✅ **On the owner's word, 2026-12-31** (Status) — *was:* ⏳ **Owner** | §3. 0126 T8 as written. **Before a tester who ticks Tasks.** *(2026-11-08, open question 1: it holds no tester back, and lifts the label when it runs.)* |
 | T6 A second Google account, and Drive's open live items | ⏳ **Owner**, with a tester's agreement | §3. **After.** Whole-domain delegation is 🅿️ **Parked (trigger: a Workspace the owner administers, or a tester who asks for it)**. |
 | T7 Soverin as a target | ✅ **done** in #1215, merged 2026-09-27 (the runbook's corrections, (a)); ⏳ **Owner** (the sitting, and its source: open question 9) — *was:* ⏳ **Owner** | §3. 0105 T3's sitting. Its step H needs a correction first. **Before a tester who picks the Soverin card.** *(2026-11-08, open question 1: it holds no tester back, and lifts the label when it runs.)* |
 | T8 Nextcloud and JMAP targets beyond our own servers | 📋 **Proposed** (the JMAP legs); ⏳ **Owner** (a hosted Nextcloud); ✅ (c) **Built 2026-09-27**, as 0149 T1 to T3 | §3. **After.** Until then, a tester's contacts and files go to CardDAV or WebDAV rather than JMAP. |

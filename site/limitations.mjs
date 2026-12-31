@@ -87,15 +87,6 @@ export const LIMITATIONS = [
       text: 'Email, calendar, contacts and tasks have not been tried with it yet. Ownpace asks the server to send the guests of your events nothing. Whether Infomaniak keeps to that has not been seen yet.',
     },
   },
-  {
-    id: 'cirrux-mail-tasks',
-    kind: 'gap',
-    matrixRow: 'Cirrux as a destination for mail and for tasks',
-    newHome: true,
-    guide: 'cirrux#what-moves',
-    nl: { title: 'Cirrux', text: 'E-mail en taken zijn er nog niet mee geprobeerd. Agenda, contacten en bestanden wel.' },
-    en: { title: 'Cirrux', text: 'Email and tasks have not been tried with it yet. Calendar, contacts and files have.' },
-  },
 
   // -------------------------------------------- gaps: what stays behind --
   {
@@ -250,7 +241,6 @@ export const LIMITATIONS = [
     experimental: { page: 'microsoft', types: ['calendar', 'contact', 'file', 'task'] },
   },
   { kind: 'gap', matrixRow: 'Microsoft To Do as a task source', experimental: { page: 'microsoft', types: ['task'] } },
-  { kind: 'gap', matrixRow: 'Google Tasks as a task source', experimental: { page: 'google', types: ['task'] } },
   {
     kind: 'gap',
     matrixRow: 'Apple (iCloud) against a real Apple Account',

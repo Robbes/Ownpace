@@ -85,7 +85,7 @@ export const LEAVING = [
       { type: 'calendar', verdict: 'moves', by: 'google', experimental: false },
       { type: 'contact', verdict: 'moves', by: 'google', experimental: false },
       { type: 'file', verdict: 'limit', by: 'google-drive', limit: 'googleNative', experimental: false },
-      { type: 'task', verdict: 'moves', by: 'google', experimental: true },
+      { type: 'task', verdict: 'moves', by: 'google', experimental: false },
       { type: 'photos', verdict: 'limit', by: 'archive', limit: 'takeout', experimental: true },
     ],
     staysBehind: {
@@ -245,10 +245,10 @@ export const LEAVING = [
  * reads mail and files through the Google account too: `carrierOf` in
  * `apps/web/src/services/start-plan.ts` hands them to the `google` card, so
  * *Start a migration* asks for one sign-in where the default asks for three.
- * On that build the Google page says the same. Its mail row is the account's,
- * tagged as the app tags the account's mail face (not yet proven through the
- * account, `SOURCE_PROOFS`), its files row is the account's, and the person
- * does two things: the one button, and the export for photos.
+ * On that build the Google page says the same. Its mail row and its files row
+ * are the account's, tagged as the app tags the account's faces
+ * (`SOURCE_PROOFS`), and the person does two things: the one button, and the
+ * export for photos.
  *
  * Only the rows and the steps differ; the cards, the limits and the typical
  * case are the default page's. `site/build.mjs` picks this from the stack's
@@ -256,11 +256,11 @@ export const LEAVING = [
  */
 export const GOOGLE_ONE_CONSENT = {
   rows: [
-    { type: 'email', verdict: 'moves', by: 'google', experimental: true },
+    { type: 'email', verdict: 'moves', by: 'google', experimental: false },
     { type: 'calendar', verdict: 'moves', by: 'google', experimental: false },
     { type: 'contact', verdict: 'moves', by: 'google', experimental: false },
     { type: 'file', verdict: 'limit', by: 'google', limit: 'googleNative', experimental: false },
-    { type: 'task', verdict: 'moves', by: 'google', experimental: true },
+    { type: 'task', verdict: 'moves', by: 'google', experimental: false },
     { type: 'photos', verdict: 'limit', by: 'archive', limit: 'takeout', experimental: true },
   ],
   steps: [

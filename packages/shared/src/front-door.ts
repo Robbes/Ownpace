@@ -130,7 +130,8 @@ export function frontDoorFamilyOf(id: string): string | undefined {
  *   the "Live proofs" section of `docs/feature-matrix.md` (0141 T1), or
  *   `PROVEN_BEFORE_THE_RECORD` for a row of that section's second table, the
  *   runs that happened before the record existed and whose counts it does not
- *   hold;
+ *   hold, or `ON_THE_OWNERS_WORD` for a row of its third, what the owner has
+ *   tested on an account of their own and says so;
  * - **experimental**: built, and not yet run against a real account.
  *
  * `scripts/a-proof-that-was-written-down.unit.test.ts` holds every proven
@@ -143,6 +144,9 @@ export type SourceProof =
 /** A proven verdict whose row is in "Proven before this record". */
 export const PROVEN_BEFORE_THE_RECORD = 'before the record';
 
+/** A proven verdict whose row is in "On the owner's word". */
+export const ON_THE_OWNERS_WORD = 'on the owner’s word';
+
 /** The word a Live proofs row uses for Google's whole-domain delegation. */
 export const WHOLE_DOMAIN_PROOF_KIND = 'whole-domain';
 
@@ -150,6 +154,7 @@ export const WHOLE_DOMAIN_PROOF_KIND = 'whole-domain';
 export const SHARED_MAILBOX_PROOF_KIND = 'shared-mailbox';
 
 const PROVEN_EARLIER: SourceProof = { verdict: 'proven', recorded: PROVEN_BEFORE_THE_RECORD };
+const THE_OWNER_SAYS_SO: SourceProof = { verdict: 'proven', recorded: ON_THE_OWNERS_WORD };
 const EXPERIMENTAL: SourceProof = { verdict: 'experimental' };
 
 /**
@@ -173,8 +178,9 @@ const EXPERIMENTAL: SourceProof = { verdict: 'experimental' };
  *   0114's Test measured it, and a measurement is not a pass (0141 §1).
  * - The Google account's file face is proven: the owner's live migration reads
  *   Drive through it, and its Sharing defect of 2026-09-17 was found there
- *   (`apps/api/src/routes/permissions.ts`). Its mail face is experimental: no
- *   run through the account is recorded, only through the `gmail` card.
+ *   (`apps/api/src/routes/permissions.ts`). Its mail and its tasks are proven
+ *   on the owner's word of 2026-12-31: *"Cirrux is al wel helemaal getest. Net
+ *   als Google."* No run through the account was counted for either.
  * - `soverin` as a source is experimental. It is not offered at either door;
  *   0105 T5 parked it. Its faces have verdicts because orchestration builds
  *   them, and a face with no verdict is what
@@ -234,12 +240,12 @@ export const SOURCE_PROOFS: {
   },
   faces: {
     google: {
-      email: EXPERIMENTAL,
+      email: THE_OWNER_SAYS_SO,
       calendar: PROVEN_EARLIER,
       contact: PROVEN_EARLIER,
       file: PROVEN_EARLIER,
-      // 0126 T8, the owner's sitting, is 0141 T5.
-      task: EXPERIMENTAL,
+      // 0126 T8 is 0141 T5.
+      task: THE_OWNER_SAYS_SO,
     },
     soverin: { email: EXPERIMENTAL, calendar: EXPERIMENTAL, contact: EXPERIMENTAL, task: EXPERIMENTAL },
     // All five in one sitting, calendar first: a "no" there is a rebuild (0141 T2).
@@ -254,7 +260,8 @@ export const SOURCE_PROOFS: {
     apple: { email: EXPERIMENTAL, calendar: EXPERIMENTAL, contact: EXPERIMENTAL, task: EXPERIMENTAL },
     // A destination first (workplan 0160), and as a source in Soverin's
     // state: orchestration can build its faces, because the account table
-    // serves both roles, and no door offers it as a place to leave.
+    // serves both roles, and no door offers it as a place to leave. What the
+    // owner tested in full (2026-12-31) is moving to it.
     cirrux: { email: EXPERIMENTAL, calendar: EXPERIMENTAL, contact: EXPERIMENTAL, task: EXPERIMENTAL },
     // Cirrux's state, for Cirrux's reason (workplan 0161): a destination
     // first, buildable as a source because the account table serves both

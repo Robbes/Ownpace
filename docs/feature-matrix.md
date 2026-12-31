@@ -34,9 +34,9 @@ name when email is ticked, never guessed from the provider's name).
 Also a target: **Cirrux** (`cirrux`, workplan 0160) — the same mail face, from the same stored
 `mailHost`, which the form pre-fills with the server Cirrux publishes (`imap.cirrux.co:993`,
 read from `https://cirrux.co/help/setup` on 2026-11-19); the password is an app password made
-per mailbox, since Cirrux refuses the account's own. ⏳ built, not yet run against a live
-Cirrux mailbox (0160 T2). Cirrux keeps folders as labels and shows them as IMAP folders, so a
-folder this tool creates becomes a label.
+per mailbox, since Cirrux refuses the account's own. ✅ run by the owner against a live Cirrux
+mailbox, on their word of 2026-12-31; its counts were not taken (0160 T2). Cirrux keeps folders as
+labels and shows them as IMAP folders, so a folder this tool creates becomes a label.
 
 Also a target: **Infomaniak** (`infomaniak`, workplan 0161) — the same mail face, from the same
 stored `mailHost`, pre-filled with the server Infomaniak publishes (`mail.infomaniak.com:993`,
@@ -117,7 +117,7 @@ host Cirrux publishes for its Calendar, Contacts and Reminders, `api.cirrux.co`,
 URL left empty because Cirrux publishes no path: the calendar home is found from the host's root.
 ✅ calendars run against a live Cirrux mailbox on the test environment on 2026-11-19 and 2026-11-20
 (0160 T2): calendars made there, 6,211 events written, and a later pass writing none of them
-again; ⏳ its task lists have had no turn there yet. Since 2026-11-20 (ADR-0043) its events and
+again; ✅ its task lists too, on the owner's word of 2026-12-31. Since 2026-11-20 (ADR-0043) its events and
 tasks keep their guests and organiser again, each marked `SCHEDULE-AGENT=CLIENT`, as at Nextcloud,
 on Cirrux's word that its server, which mailed the guests of what was written on 2026-11-19, keeps
 to the marker now. The owner's test on the test environment, on 2026-11-20, saw no mail at a first
@@ -539,7 +539,6 @@ an answer whose row has gone, fails `scripts/a-limitation-the-tester-can-read.un
 | Dropbox native formats: a Paper doc, or any file Dropbox hands over only as an export | ⏳ a Paper doc is exported as Markdown or HTML once the migration names a format: the appliance's mapping file takes it, and *Start a migration* asks for it on *What moves?* with Markdown suggested, the migration's page changes it, and the confirm screen counts the Paper docs left behind before Start; unset, a Paper doc is refused by name and parked on first sight, and every other such file always is | workplan 0150 T3, T4 |
 | Box against a real account | ⏳ built, unproven | workplan 0056 T3(a) |
 | Cirrux Drive refusing a replace because its copy changed there (`409 version_conflict` under `base_ctag`) | ⏳ built against a fake; everything else of the Drive ran against a live client on 2026-11-24 (Files, above), and Cirrux's web app cannot provoke this one | workplan 0160 T2b; ADR-0052 |
-| Cirrux as a destination for mail and for tasks, against a live Cirrux mailbox | ⏳ built; contacts and calendars had their turn on 2026-11-19 and 2026-11-20, mail and tasks none yet | workplan 0160 T2, §4 step 8 |
 | Cirrux's calendar server and `SCHEDULE-AGENT=CLIENT` at a removal: whether removing a copy whose guests are marked mails any of them | ⏳ guests are written, marked, as at Nextcloud (ADR-0043, 2026-11-20); the owner's test on 2026-11-20 saw no mail at a first write, a change or a guest taken off, and could not reach a removal, because Google's calendars reported no deletions then; they do since workplan 0164 T2, not yet run on the test environment | workplan 0160 §4, steps 10 and 11 |
 | Infomaniak against a real account: the sync login and the mailbox's login each reaching its faces, one small pass, and whether its SabreDAV mails the guests of an event written into it | ⏳ built, unproven; guests are written, marked `SCHEDULE-AGENT=CLIENT`, as at Nextcloud (ADR-0043, 2026-11-20), and that pass watches whether any is emailed | workplan 0161 T2 |
 | Whole-tenant Google migration (domain-wide delegation, opt-in) | ⏳ built, awaiting first contact with a real Workspace | ADR-0033; workplan 0053 |
@@ -548,7 +547,6 @@ an answer whose row has gone, fails `scripts/a-limitation-the-tester-can-read.un
 | Apple (iCloud) against a real Apple Account — the app-specific password's dashed form, the username's local-part-vs-address question, and the first live face counts | ⏳ built, unproven | `apple-supervised-run.md`; workplan 0115 |
 | iCloud Drive as a live source | 🚫 impossible — Apple publishes no API to anyone | Files section above; the archive route is workplan 0116 |
 | Microsoft To Do as a task source | ⏳ `graph-todo-source`: the account kind's fifth face, `Tasks.Read` asked only when ticked; unmeasured against a live tenant (needs a consent nobody in CI can press) | workplan 0114 T9 |
-| Google Tasks as a task source | ⏳ `google-tasks-source`: the Google account's third face, `tasks.readonly` asked only when ticked; unmeasured against a live account | workplan 0126 |
 | Sieve rules, signatures, OOF, ACLs, invitation state, version history | 🚫 out of scope, stated per domain above | this document |
 
 ## Live proofs
@@ -599,8 +597,8 @@ numbers, and anything the run found.
 These ran against a real account, or for `imap` against a server we run, before this record
 existed. The repository says what ran and where, and does not hold the counts a recorded proof
 needs, so *Counts* says "not recorded" where they were not. The table only shrinks: a face leaves it
-when a recorded proof replaces its row, and a new proof goes in the table above
-(`scripts/a-proof-that-was-written-down.unit.test.ts`).
+when a recorded proof replaces its row, and a new proof goes in the first table above, or in the one
+below on the owner's own words (`scripts/a-proof-that-was-written-down.unit.test.ts`).
 
 | Kind | Face | Account | What ran | Counts | Where it is written |
 |---|---|---|---|---|---|
@@ -612,3 +610,15 @@ when a recorded proof replaces its row, and a new proof goes in the table above
 | `google` | calendar | the owner's own | The owner's live Google to Nextcloud migration, on the `google` account kind. On 2026-09-22 an update reached the copy and the catcher stayed silent | not recorded | `docs/workplans/0103-the-mail-a-migration-must-not-send.md` (Status, 2026-09-22), `docs/workplans/0141-proof-before-strangers.md` (§1) |
 | `google` | contact | the owner's own | The same migration, as 0141 §1 reads it | not recorded | `docs/workplans/0141-proof-before-strangers.md` (§1) |
 | `google` | file | the owner's own | The same migration's Drive files. The Sharing page's defect of 2026-09-17 was found on it | not recorded | `apps/api/src/routes/permissions.ts`, `docs/workplans/0042-google-drive-source.md` (T8, T10) |
+
+### On the owner's word
+
+The owner uses Ownpace for accounts of their own, and says of these that they have tested them in
+full. Nobody took the counts a recorded proof needs, so a row gives the day and the words instead. A
+face leaves this table when a recorded proof replaces its row, and enters it only on the owner's own
+words, with its name added to the list in `scripts/a-proof-that-was-written-down.unit.test.ts`.
+
+| Date | Kind | Face | Account | The owner's words | Where it is written |
+|---|---|---|---|---|---|
+| 2026-12-31 | `google` | email | the owner's own | *"Cirrux is al wel helemaal getest. Net als Google."* | `docs/workplans/0141-proof-before-strangers.md` (Status, T5) |
+| 2026-12-31 | `google` | task | the owner's own | *"Cirrux is al wel helemaal getest. Net als Google."* | `docs/workplans/0126-a-task-list-google-kept-apart.md` (Status, T8) |

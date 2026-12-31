@@ -34,7 +34,8 @@
  * 3. Every proven verdict names a Live proofs row with the same kind (and,
  *    for an account's face, the same face), and no experimental verdict has
  *    one.
- * 4. *Proven before this record* (below) only shrinks.
+ * 4. *Proven before this record* (below) only shrinks, and *On the owner's
+ *    word* holds what is named here, each with the day and the words.
  * 5. Shared mailboxes (0141 T10): their verdict is one of the verdicts above,
  *    recorded as the kind `shared-mailbox` and the face `email`, and until it
  *    is proven the matrix marks no shared mailbox ✅ and its open gaps list
@@ -57,6 +58,16 @@
  * (`BEFORE_THE_RECORD` below). A face leaves it when a recorded proof replaces
  * its row; a new proof goes in the first table, to 0141 T1's standard.
  *
+ * ## On the owner's word
+ *
+ * On 2026-12-31 the owner read the site's page of known limitations, and said
+ * that Cirrux and Google had been tested in full and are not experimental any
+ * more. They are the one who runs the service and moves accounts of their own
+ * with it, so for those two it is true, and the counts were not taken. A third
+ * table says exactly that. It is no way around the first: a row needs the
+ * owner's own words with their date, and its kind and face in
+ * `ON_THE_OWNERS_WORD_ROWS`, so nobody adds one in passing.
+ *
  * ROOT-LEVEL, SO VITEST AND NODE BUILTINS ONLY, and the verdict table is
  * imported by relative path, as other guards here import package source:
  * `front-door.ts` has no runtime import at all, only types.
@@ -68,6 +79,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   SOURCE_PROOFS,
+  ON_THE_OWNERS_WORD,
   PROVEN_BEFORE_THE_RECORD,
   SHARED_MAILBOX_PROOF_KIND,
   WHOLE_DOMAIN_PROOF_KIND,
@@ -100,6 +112,10 @@ const RECORDED_HEADER = [
   'Detail in',
 ];
 const EARLIER_HEADER = ['Kind', 'Face', 'Account', 'What ran', 'Counts', 'Where it is written'];
+const SAID_HEADER = ['Date', 'Kind', 'Face', 'Account', "The owner's words", 'Where it is written'];
+
+/** What the owner said they had tested in full, and when. A new one needs new words of theirs. */
+const ON_THE_OWNERS_WORD_ROWS = new Set(['2026-12-31 google email', '2026-12-31 google task']);
 
 /**
  * The rows *Proven before this record* held when it was written, 2026-09-24.
@@ -189,10 +205,11 @@ function problemsWithRecordedRow(cells: ReadonlyArray<string>): string[] {
 const LIVE = section(MATRIX, 'Live proofs');
 const RECORDED = table(subsection(LIVE, 'Recorded proofs'));
 const EARLIER = table(subsection(LIVE, 'Proven before this record'));
+const SAID = table(subsection(LIVE, "On the owner's word"));
 
 /** A row of either table, as the verdicts look it up. */
 interface ProofRow {
-  readonly table: 'recorded' | 'earlier';
+  readonly table: 'recorded' | 'earlier' | 'said';
   readonly kind: string;
   readonly face: string;
   readonly date?: string;
@@ -200,6 +217,7 @@ interface ProofRow {
 const ROWS: ProofRow[] = [
   ...RECORDED.rows.map((c) => ({ table: 'recorded' as const, date: c[0], kind: ticked(c[1] ?? ''), face: c[2] ?? '' })),
   ...EARLIER.rows.map((c) => ({ table: 'earlier' as const, kind: ticked(c[0] ?? ''), face: c[1] ?? '' })),
+  ...SAID.rows.map((c) => ({ table: 'said' as const, date: c[0], kind: ticked(c[1] ?? ''), face: c[2] ?? '' })),
 ];
 
 /** Every verdict, with the kind and (for an account) the face a row must carry. */
@@ -246,7 +264,7 @@ function sharedMailboxCalledDone(text: string): string[] {
   return units.filter((u) => u.includes('✅') && SHARED_MAILBOX.test(u));
 }
 
-describe('the matrix has a Live proofs section, in two tables', () => {
+describe('the matrix has a Live proofs section, in three tables', () => {
   it('Recorded proofs, with 0141 T1’s fields', () => {
     expect(LIVE, 'docs/feature-matrix.md has no "## Live proofs" section').not.toBe('');
     expect(RECORDED.header).toEqual(RECORDED_HEADER);
@@ -254,6 +272,10 @@ describe('the matrix has a Live proofs section, in two tables', () => {
 
   it('Proven before this record', () => {
     expect(EARLIER.header).toEqual(EARLIER_HEADER);
+  });
+
+  it('On the owner’s word', () => {
+    expect(SAID.header).toEqual(SAID_HEADER);
   });
 });
 
@@ -312,6 +334,33 @@ describe('a row proven before this record says what ran and where', () => {
   });
 });
 
+describe('a row on the owner’s word gives the day and the words', () => {
+  it('quotes them, for an account of their own, and names the plan that tells it', () => {
+    for (const cells of SAID.rows) {
+      const [date, kind, face, account, words, where] = cells;
+      const row = cells.join(' | ');
+      expect(cells.length, row).toBe(SAID_HEADER.length);
+      expect(FACES, `${row}: not a face`).toContain(face);
+      expect(account, row).toBe("the owner's own");
+      expect(words, `${row}: no words of the owner's`).toMatch(/^\*"[^"]{20,}"\*$/);
+      expect(date, row).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(ticked(kind!), `${row}: not a backticked kind`).not.toBe('');
+      const plan = /`(docs\/workplans\/[^`]+\.md)`/.exec(where ?? '')?.[1];
+      expect(plan && existsSync(join(REPO_ROOT, plan)), `${row}: names no plan there is`).toBe(true);
+      expect(row, 'carries an address').not.toContain('@');
+    }
+  });
+
+  it('holds what is named here and nothing else', () => {
+    expect(SAID.rows.map(([date, kind, face]) => `${date} ${ticked(kind!)} ${face}`).sort()).toEqual([...ON_THE_OWNERS_WORD_ROWS].sort());
+  });
+
+  it('no kind and face stands in two tables', () => {
+    const named = ROWS.map((r) => `${r.kind} ${r.face}`);
+    expect(named.filter((one, at) => named.indexOf(one) !== at)).toEqual([]);
+  });
+});
+
 describe('the open gaps do not call an unmeasured thing done', () => {
   it('no row carries ✅ beside "unmeasured" or "unproven"', () => {
     const gaps = table(section(MATRIX, 'The open gaps, in one place'));
@@ -331,18 +380,19 @@ describe('a verdict says proven only where the record says so', () => {
     for (const { kind, face, proof } of proven) {
       if (proof.verdict !== 'proven') continue;
       const where = face ? `${kind} ${face}` : kind;
-      const earlier = proof.recorded === PROVEN_BEFORE_THE_RECORD;
-      if (!earlier) {
-        expect(proof.recorded, `${where}: "recorded" is neither a date nor the earlier table`).toMatch(
+      const table: ProofRow['table'] =
+        proof.recorded === PROVEN_BEFORE_THE_RECORD ? 'earlier' : proof.recorded === ON_THE_OWNERS_WORD ? 'said' : 'recorded';
+      if (table === 'recorded') {
+        expect(proof.recorded, `${where}: "recorded" is neither a date nor one of the other tables`).toMatch(
           /^\d{4}-\d{2}-\d{2}$/,
         );
       }
       const row = ROWS.find(
         (r) =>
-          r.table === (earlier ? 'earlier' : 'recorded') &&
+          r.table === table &&
           r.kind === kind &&
           (face === undefined || r.face === face) &&
-          (earlier || r.date === proof.recorded),
+          (table !== 'recorded' || r.date === proof.recorded),
       );
       expect(row, `${where} is proven and no Live proofs row records it (${proof.recorded})`).toBeDefined();
     }
