@@ -445,3 +445,48 @@ describe('an account that is listed and one that is not', () => {
     vi.useRealTimers();
   });
 });
+
+/** A scanner can give every scan one Message-ID (0092 T17), and each came in on a day of its own. */
+describe('several emails with one Message-ID, in an account that is listed and in one that is not', () => {
+  const scan = (n: number): RawMessage => letter('always-the-same', `2026-0${n * 2}-10T10:00:00Z`, `Tue, 0${n} Sep 2026 10:00:00 +0000`);
+  /** Each scan in the order they came, and of each whether it was written now. */
+  const passOver = async (by: JmapTargetWriter, upTo = 3) => {
+    const answers = [];
+    for (let n = 1; n <= upTo; n += 1) answers.push(await by.upsertEmail('inbox', scan(n), []));
+    return { ids: answers.map(({ targetId }) => targetId), created: answers.map(({ created }) => created) };
+  };
+
+  const ACCOUNTS = [
+    ['listed', { holdsBesides: 0 }],
+    ['not listed', { holdsBesides: 50_001 }],
+    ['not listed, at a server that finds a letter by its header', { holdsBesides: 50_001, findsByHeader: true }],
+  ] as const;
+
+  it.each(ACCOUNTS)('%s: each is found by a migration that was made anew, and one that comes later is copied', async (_which, how) => {
+    const server = account(how);
+    const first = await passOver(writer(), 2);
+    expect(first.created).toEqual([true, true]);
+    const anew = await passOver(writer());
+    expect(anew.created).toEqual([false, false, true]);
+    expect(anew.ids.slice(0, 2)).toEqual(first.ids);
+    expect(server.holds()).toHaveLength(3);
+  });
+
+  it.each(ACCOUNTS)('%s: one that comes later is copied too where the server gave those before it another id', async (_which, how) => {
+    const server = account(how);
+    const { ids } = await passOver(writer(), 2);
+    for (const id of ids) server.renumber(id);
+    expect(await writer().upsertEmail('inbox', scan(3), [])).toMatchObject({ created: true });
+    expect(server.holds()).toHaveLength(3);
+  });
+
+  it('one that came in during the pass is that one and no other', async () => {
+    const server = account({ holdsBesides: 0 });
+    const [one, other] = [writer(), writer()];
+    await other.upsertEmail('inbox', letter('begins'), []);
+    await one.upsertEmail('inbox', scan(1), []);
+    expect(await other.upsertEmail('inbox', scan(2), [])).toMatchObject({ created: true });
+    expect(await other.upsertEmail('inbox', scan(1), [])).toMatchObject({ created: false, adopted: true });
+    expect(server.holds()).toHaveLength(3);
+  });
+});

@@ -285,6 +285,25 @@ describe('listSince', () => {
     ]);
   });
 
+  /** With the Message-ID it says which email it is, where several have one (0092 T17). */
+  it('says when a letter was sent, and not of a draft, nor by a link that did not ask for it', async () => {
+    const at = { internetMessageId: '<scan@printer>', isRead: true, receivedDateTime: '2026-09-01T10:00:09Z' };
+    const { client } = fakeClient(
+      listingRoutes({
+        [`${BASE}/me/mailFolders/id-inbox/messages/delta`]: json(200, {
+          value: [
+            { id: 'g1', isDraft: false, sentDateTime: '2026-09-01T10:00:00Z', ...at },
+            { id: 'g2', isDraft: true, sentDateTime: '2026-09-01T10:00:00Z', ...at },
+            { id: 'g3', isDraft: false, ...at },
+          ],
+          '@odata.deltaLink': `${BASE}/delta-token-1`,
+        }),
+      }),
+    );
+    const { items } = await source(client).listSince(inboxFolder);
+    expect(items.map(({ sentAt }) => sentAt)).toEqual([Date.UTC(2026, 8, 1, 10) / 1000, undefined, undefined]);
+  });
+
   it('follows pages to the deltaLink and maps items (keywords, receivedAt, sourceRef)', async () => {
     const { client } = fakeClient(
       listingRoutes({

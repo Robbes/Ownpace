@@ -31,6 +31,8 @@ import {
 interface FakeMsg {
   uid: number;
   messageId?: string;
+  /** Of its `Date:` line, as imapflow reads it in the envelope. */
+  date?: Date;
   size?: number;
   source?: Buffer;
   flags?: string[];
@@ -147,7 +149,7 @@ vi.mock('imapflow', () => {
       if (failFetch) throw failFetch;
       return (boxes.get(box) ?? []).map((m) => ({
         uid: m.uid,
-        ...(query.envelope ? { envelope: { messageId: m.messageId } } : {}),
+        ...(query.envelope ? { envelope: { messageId: m.messageId, ...(m.date ? { date: m.date } : {}) } } : {}),
         ...(query.size ? { size: m.size } : {}),
       }));
     }
@@ -156,7 +158,7 @@ vi.mock('imapflow', () => {
       calls.push(`fetchOne(${box},${seq})`);
       const m = (boxes.get(box) ?? []).find((x) => String(x.uid) === seq);
       if (!m) return false;
-      return { uid: m.uid, ...(query.source ? { source: m.source } : {}) };
+      return { uid: m.uid, ...(query.source ? { source: m.source } : {}), ...(query.envelope ? { envelope: { messageId: m.messageId, ...(m.date ? { date: m.date } : {}) } } : {}) };
     }
     async append(path: string, content: Buffer, flags?: string[], idate?: Date | string) {
       calls.push(`append(${path},[${(flags ?? []).join(',')}])`);
@@ -164,11 +166,13 @@ vi.mock('imapflow', () => {
       const uid = nextUid++;
       const text = content.toString('utf8');
       const messageId = /Message-ID:\s*([^\r\n]+)/i.exec(text)?.[1]?.trim().replace(/[<>]/g, '');
+      const date = /^Date:\s*([^\r\n]+)/im.exec(text)?.[1];
       const box = boxes.get(path) ?? [];
       boxes.set(path, box);
       box.push({
         uid,
         ...(messageId ? { messageId } : {}),
+        ...(date ? { date: new Date(date) } : {}),
         size: content.byteLength,
         source: content,
         flags,
@@ -560,6 +564,57 @@ describe('upsertEmail', () => {
     expect(again.created).toBe(false);
     expect(again.adopted).toBe(true);
     expect(boxes.get('INBOX')).toHaveLength(1);
+  });
+
+  /** SEVERAL EMAILS WITH ONE MESSAGE-ID, as a scanner makes them: each was sent at another moment (0092 T17). */
+  describe('of several with one Message-ID', () => {
+    const scan = (n: number): RawMessage => ({ rfc822: new TextEncoder().encode(`Message-ID: <scan@printer>\r\nDate: Tue, 01 Sep 2026 10:00:0${n} +0000\r\n\r\npage ${n}`) }) as RawMessage;
+    const SENT = Date.UTC(2026, 8, 1, 10, 0, 0) / 1000;
+
+    it('writes each beside the others, and finds each again: by this connection, and by one that read nothing yet', async () => {
+      const t = await target();
+      const made = [];
+      for (const n of [1, 2, 3]) made.push(await t.upsertEmail('INBOX', scan(n), []));
+      expect(made.map(({ targetId, created }) => [targetId, created])).toEqual([['1', true], ['2', true], ['3', true]]);
+      for (const again of [t, await target()]) {
+        for (const n of [3, 1, 2]) expect(await again.upsertEmail('INBOX', scan(n), [])).toMatchObject({ targetId: String(n), created: false, adopted: true });
+      }
+      expect(boxes.get('INBOX')).toHaveLength(3);
+    });
+
+    it('finds the one that it wrote where the server gives no number for it', async () => {
+      const t = await target();
+      await t.upsertEmail('INBOX', scan(1), []);
+      appendReturnsUid = false;
+      expect(await t.upsertEmail('INBOX', scan(2), [])).toMatchObject({ targetId: '2', created: true });
+    });
+
+    it('writes one that somebody took away once more, though another is there', async () => {
+      const t = await target();
+      for (const n of [1, 2]) await t.upsertEmail('INBOX', scan(n), []);
+      boxes.get('INBOX')!.shift();
+      expect(await t.upsertEmail('INBOX', scan(1), [])).toMatchObject({ targetId: '3', created: true });
+    });
+
+    it('takes one that says no date for the one that is there, which is all that can be known', async () => {
+      const t = await target();
+      await t.upsertEmail('INBOX', scan(1), []);
+      expect(await t.upsertEmail('INBOX', rawMessage('<scan@printer>'), [])).toMatchObject({ targetId: '1', adopted: true });
+    });
+
+    it('a copy says when it was sent, and nothing where its number names nothing there any more, or another one', async () => {
+      const t = await target();
+      await t.upsertEmail('INBOX', scan(4), []);
+      const at = { expectedTargetVersion: String(uidValidity) };
+      expect(await t.sentAtOfCopy('INBOX', '1', at)).toBe(SENT + 4);
+      expect(await t.sentAtOfCopy('INBOX', '9', at)).toBeUndefined();
+      expect(await t.sentAtOfCopy('INBOX', '1', { expectedTargetVersion: '41' }), 'the mailbox was made anew').toBeUndefined();
+      expect(await t.sentAtOfCopy('INBOX', '1'), 'the row does not say of which mailbox the number is').toBeUndefined();
+      expect(await t.sentAtOfCopy('Gone', '1', at)).toBeUndefined();
+      const entries: Array<number | undefined> = [];
+      for await (const { sentAt } of t.listEntries()) entries.push(sentAt);
+      expect(entries).toEqual([SENT + 4]);
+    });
   });
 
   it('falls back to a COMPLETE rescan when the server gives no APPENDUID', async () => {

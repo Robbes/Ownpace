@@ -3,7 +3,8 @@
 /**
  * A MAIL ACCOUNT OVER JMAP, FOR TESTS (0092 T38). It says what changed (`Email/changes`, RFC 8620 §5.2), a few at a time as a
  * server may. It takes another copy of a message without a word, as a real Stalwart does, and its search by header finds
- * nothing and says so with an empty list, as Stalwart's does out of the box. And it gives a header as it stands in the letter, a space before the colon included.
+ * nothing and says so with an empty list, as Stalwart's does out of the box. And it gives a header as it stands in the letter, a space
+ * before the colon included. Of the other lines it gives the date.
  */
 
 interface Kept {
@@ -22,7 +23,7 @@ const FOLDERS = ['inbox', 'sent', 'trash', 'junk'];
 export type Refusal = { readonly refused: string } | { readonly status: number };
 
 export interface MailAccountOverJmap {
-  /** Somebody else puts a message there. Gives the server's id for it. */
+  /** Somebody else puts a message there, one without a date. Gives the server's id for it. */
   readonly put: (messageId: string, ...mailboxes: string[]) => string;
   readonly destroy: (id: string) => void;
   /** Its owner files a message elsewhere. */
@@ -79,6 +80,10 @@ export function mailAccountOverJmap(how: {
     kept.splice(kept.findIndex((one) => one.id === id), 1);
     log.push({ destroyed: id });
   };
+  const dateLineOf = ({ blobId }: Kept): Array<{ name: string; value: string }> => {
+    const value = /^Date:(.*)$/im.exec(new TextDecoder().decode(blobs.get(blobId)).split('\r\n\r\n')[0]!)?.[1];
+    return value === undefined ? [] : [{ name: 'Date', value }];
+  };
   /** What one patch says (RFC 8620 §5.3): `mailboxIds/<id>` and `keywords/<name>`, set or taken off. */
   const patch = (one: Kept, changes: Record<string, true | null>): void => {
     for (const [path, value] of Object.entries(changes)) {
@@ -121,7 +126,7 @@ export function mailAccountOverJmap(how: {
               id: one.id,
               blobId: one.blobId,
               mailboxIds: { ...one.mailboxIds },
-              headers: [{ name: 'Message-ID ', value: one.messageId }],
+              headers: [{ name: 'Message-ID ', value: one.messageId }, ...dateLineOf(one)],
               size: blobs.get(one.blobId)!.byteLength,
             })),
         };

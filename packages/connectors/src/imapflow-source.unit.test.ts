@@ -41,7 +41,7 @@ import {
 interface FakeMessage {
   uid: number;
   flags?: Set<string>;
-  envelope?: { messageId?: string; subject?: string };
+  envelope?: { messageId?: string; subject?: string; date?: Date | string };
   internalDate?: Date;
   size?: number;
   source?: Buffer;
@@ -573,6 +573,20 @@ describe('the known messages’ keywords (workplan 0171 §5.3)', () => {
     expect(listed.alsoHere).toEqual(['<a@dev.local>', '<b@dev.local>']);
     expect(listed.items.map((i) => i.messageId)).toEqual(['<c@dev.local>']);
     expect(calls.filter((c) => c.startsWith('fetchAll')), 'from the one listing fetch').toHaveLength(1);
+  });
+
+  /** With the Message-ID it says which email it is, where several have one (0092 T17). */
+  it('says of each when it was sent, by the date in its envelope, and not of a draft', async () => {
+    const sent = (uid: number, date: Date | string | undefined, ...flags: string[]) => ({
+      uid, flags: new Set(flags), envelope: { messageId: '<scan@printer>', ...(date === undefined ? {} : { date }) }, size: 1, internalDate: new Date(0), modseq: 60n,
+    });
+    const at = new Date('2026-09-01T10:00:00.400Z');
+    // The last says what imapflow cannot read as a date, and hands over as it stands.
+    messages = [sent(1, at), sent(2, at, '\\Draft'), sent(3, undefined), sent(4, 'yesterday')];
+    const said = [at.getTime() / 1000 - 0.4, undefined, undefined, undefined];
+    expect((await source().listSince(INBOX)).items.map(({ sentAt }) => sentAt)).toEqual(said);
+    const behind = await source().listSince(INBOX, { value: '42:9' });
+    expect([behind.alsoHere, behind.alsoHereSentAt]).toEqual([Array.from({ length: 4 }, () => '<scan@printer>'), said]);
   });
 
   it('says so of an empty folder and of a first listing, and says nothing from a window', async () => {

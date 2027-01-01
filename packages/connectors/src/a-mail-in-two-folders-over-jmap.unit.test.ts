@@ -21,6 +21,7 @@ interface Kept {
   readonly id: string;
   readonly messageId: string;
   readonly mailboxIds: Record<string, true>;
+  readonly date: string;
 }
 
 /** A mail account over JMAP: its messages, and what was asked of it. */
@@ -29,7 +30,7 @@ function account(
 ) {
   const kept: Kept[] = [];
   const asked: string[] = [];
-  let uploaded = '';
+  let uploaded = { messageId: '', date: '' };
   const answer = (method: string, args: Record<string, unknown>): unknown => {
     switch (method) {
       case 'Email/query': {
@@ -45,14 +46,14 @@ function account(
         return {
           list: kept
             .filter((one) => (args.ids as string[]).includes(one.id))
-            .map((one) => ({ id: one.id, mailboxIds: one.mailboxIds, headers: [{ name: 'Message-ID', value: one.messageId }], size: 1 })),
+            .map((one) => ({ id: one.id, mailboxIds: one.mailboxIds, headers: [{ name: 'Message-ID', value: one.messageId }, { name: 'Date', value: one.date }], size: 1 })),
         };
       case 'Email/import': {
         const { mailboxIds } = (args.emails as Record<string, { mailboxIds: Record<string, true> }>)['0']!;
-        const there = kept.find((one) => one.messageId === uploaded);
+        const there = kept.find((one) => one.messageId === uploaded.messageId);
         if (how.keepsEachOnce && there) return { notCreated: { '0': { type: 'alreadyExists', existingId: there.id } } };
         const id = `E${kept.length + 1}`;
-        kept.push({ id, messageId: uploaded, mailboxIds });
+        kept.push({ id, ...uploaded, mailboxIds });
         return { created: { '0': { id } } };
       }
       case 'Email/set': {
@@ -79,7 +80,8 @@ function account(
         });
       }
       if (String(url).includes('/upload/')) {
-        uploaded = /^Message-ID:\s*(\S+)/im.exec(await (init?.body as Blob).text())![1]!;
+        const says = await (init?.body as Blob).text();
+        uploaded = { messageId: /^Message-ID:\s*(\S+)/im.exec(says)![1]!, date: /^Date:\s*(.+)$/im.exec(says)![1]! };
         return ok({ blobId: 'b1' });
       }
       const [method, args] = (JSON.parse(String(init?.body)) as { methodCalls: Array<[string, Record<string, unknown>, string]> }).methodCalls[0]!;
@@ -93,6 +95,9 @@ function account(
 const writer = () => new JmapTargetWriter({ baseUrl: 'https://mail.example.com', username: 'new@example.com', password: 'pw' });
 const toMyself = {
   rfc822: new TextEncoder().encode('Message-ID: <to-myself@example.org>\r\nDate: Thu, 31 Dec 2026 09:00:00 +0100\r\n\r\nbody\r\n'),
+} as RawMessage;
+const another = {
+  rfc822: new TextEncoder().encode('Message-ID: <to-myself@example.org>\r\nDate: Thu, 31 Dec 2026 09:00:07 +0100\r\n\r\nbody\r\n'),
 } as RawMessage;
 const OWN = { ownCopyHere: true } as const;
 
@@ -136,6 +141,27 @@ describe('a mail in two folders, over JMAP', () => {
     for (const again of [target, writer()]) {
       expect(await again.upsertEmail('sent', toMyself, [], OWN)).toEqual({ targetId: 'E1', created: false, adopted: true });
     }
+  });
+
+  /** ANOTHER EMAIL WITH THE SAME MESSAGE-ID, as a scanner makes them (0092 T17). */
+  it('has another email beside it that was sent at another moment, and finds each of them again', async () => {
+    const server = account();
+    const target = writer();
+    for (const again of [target, writer()]) {
+      const made = again === target;
+      expect(await again.upsertEmail('inbox', toMyself, [])).toEqual({ targetId: 'E1', created: made, ...(made ? {} : { adopted: true }) });
+      expect(await again.upsertEmail('inbox', another, [])).toEqual({ targetId: 'E2', created: made, ...(made ? {} : { adopted: true }) });
+    }
+    expect(server.imports()).toBe(2);
+  });
+
+  it('a server that keeps one email for each Message-ID takes no other one, and that is said', async () => {
+    const server = account({ keepsEachOnce: true });
+    const target = writer();
+    await target.upsertEmail('inbox', toMyself, []);
+    for (const by of [target, writer()]) await expect(by.upsertEmail('inbox', another, [])).rejects.toThrow('keeps one email for each Message-ID, and has another email');
+    expect(await target.upsertEmail('inbox', toMyself, [])).toEqual({ targetId: 'E1', created: false, adopted: true });
+    expect(server.kept).toHaveLength(1);
   });
 
   it('is a failure, and says why, when that server will not show it in the second', async () => {
