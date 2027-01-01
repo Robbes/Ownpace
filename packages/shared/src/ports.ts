@@ -107,15 +107,6 @@ export function askedByAnEarlierReleaseKey(domain: string): string {
 }
 
 /**
- * Under which a migration keeps since when each row has the number of its own letter (0092 T17): since the first pass of a
- * release that tells several letters under one Message-ID apart. One before it gave its one row the number of the last
- * letter that it saw. Lost with the cursors, the letters are read once more to know them, and nothing else is different.
- */
-export function numbersHoldSinceKey(domain: string): string {
-  return `\u0001numbers-hold-since\u0001${domain}`;
-}
-
-/**
  * At which folder a pass stopped asking what stands under the names that are taken (0058 T23): the new account did not say
  * it of some, or there were too many. The next pass begins after that one, so that every folder has its turn.
  */

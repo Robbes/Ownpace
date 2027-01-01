@@ -12,7 +12,7 @@ import { sided, failureSideOf } from './failure-side.ts';
 import { categoryOfAnAccountsFailure, networkIfAway } from './an-accounts-failure.ts';
 import { categoryOfWhatThrew } from './our-database-fault.ts';
 import { copyIsAnothersToo, furtherCopies, hasACopy, LEFT_ITS_PLACE, liesElsewhere, whichOneMoved } from './further-places.ts';
-import { handleIn, isCalledDrafts, isOneOfSeveral, LettersSeen, sayDifferentThings, severalUnderOneKey, whoseRowItIs, type WhereItIs } from './letters-under-one-id.ts';
+import { atAnotherMoment, handleIn, isCalledDrafts, isOneOfSeveral, LettersSeen, sayDifferentThings, severalUnderOneKey, whoseRowItIs, type WhereItIs } from './letters-under-one-id.ts';
 import { endFailuresOfWhatIsGone, endFailuresOfWhatLeft } from './failures-that-are-over.ts';
 import { refusalOfTheArrival } from './apply-deletion.ts';
 import { KeysSeenAlive } from './keys-seen-alive.ts';
@@ -39,7 +39,6 @@ import {
   isOnTarget,
   letterKeyHash,
   askedByAnEarlierReleaseKey,
-  numbersHoldSinceKey,
   namesAskedUntilKey,
   oldMovesAskedKey,
   ownCursorKey,
@@ -2669,19 +2668,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   const lettersSeen = new Map<string, LettersSeen>();
   /** Collections in which every letter has another number now. */
   const numberedAgain = new Set<string>();
-  /** The rows of the letters that this pass told apart, or copied: each of them is in its place. */
+  /** The rows of the letters that this pass told apart, copied or found there: each of them is in its place. */
   const metNow = new Set<string>();
   /** Whether a release before this one ran here since this one read it all, or never did. */
   const ranBefore = tellsLetters !== undefined && (await cursors?.get(tenantId, mappingId, askedByAnEarlierReleaseKey(domain))) !== undefined;
-  /** Since when this release wrote the rows, and gave each the number of its own letter (`numbersHoldSinceKey`). */
-  const numbersHoldSince = await (async (): Promise<number> => {
-    if (!tellsLetters || !cursors) return phases.startedAt;
-    const since = ranBefore ? undefined : await cursors.get(tenantId, mappingId, numbersHoldSinceKey(domain));
-    if (since) return Date.parse(since.value);
-    await cursors.set(tenantId, mappingId, numbersHoldSinceKey(domain), { value: new Date(phases.startedAt).toISOString() });
-    return phases.startedAt;
-  })();
-  /** And whether this release read everything from its beginning since, and put the older rows right. */
+  /** Whether this release read everything from its beginning since the one before it ran, and put the rows of that one right. */
   const readItAllSince = tellsLetters !== undefined && !ranBefore && (await cursors?.get(tenantId, mappingId, oldMovesAskedKey(domain))) !== undefined;
   /** Where this migration's copies stand, for a target that counts some names as one (0058 T19). */
   const copiesByPlace =
@@ -2734,24 +2725,24 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     if (row.movedRef !== undefined) return !refsThatLeft.has(row.movedRef);
     return keptEverything.has(at) ? true : undefined;
   };
-  /** Whether a row was made by this very pass, or its letter met: then its number is of now. */
-  const madeByThisPass = (row: LedgerRecord): boolean => metNow.has(row.naturalKeyHash) || Date.parse(row.createdAt) >= phases.startedAt;
-  /** Whether the number that a row's letter has in this collection is its own. */
+  /**
+   * Whether the number that a row's letter has in this collection is its own. A release before this one gave its one row the
+   * number of the last letter that it saw, and such a row does not say when its letter came in.
+   */
   const numberHolds = (row: LedgerRecord, collection: string): boolean =>
-    madeByThisPass(row) ||
-    (!numberedAgain.has(collection) && (Date.parse(row.createdAt) >= numbersHoldSince || (readItAllSince && !readFromItsBeginning.has(collection))));
+    metNow.has(row.naturalKeyHash) || (!numberedAgain.has(collection) && (row.arrivedAt !== undefined || (readItAllSince && !readFromItsBeginning.has(collection))));
   /** Whether the letter that a row's copy was made of is in this one of its places, by the number it has there (0092 T17). */
   const isStillIn = (row: LedgerRecord, collection: string): WhereItIs => {
     const number = handleIn(row, collection);
     if (number === undefined || !collectionsThereAre.has(collection)) return 'not there';
     const { movedToCollection, deletionReportedAt, deletionTrashedAt } = row;
     const isSaidToHaveLeft = collection === row.collection && (movedToCollection ?? deletionReportedAt ?? deletionTrashedAt) !== undefined;
-    if (madeByThisPass(row) && !isSaidToHaveLeft) return 'in its place';
+    if (metNow.has(row.naturalKeyHash) && !isSaidToHaveLeft) return 'in its place';
     // A source that names what left does so once. One that shows all of a folder is asked again, for it can be back there.
     if (keepsHandles && isSaidToHaveLeft) return 'not there';
     if (!wasRead(collection)) return 'not read yet';
     const seen = lettersSeen.get(collection);
-    if (seen && !seen.has(row.placeOf ?? row.naturalKeyHash, number)) return 'not there';
+    if (seen && !seen.has(row.placeOf ?? row.naturalKeyHash, number, row.arrivedAt)) return 'not there';
     if (!numberHolds(row, collection)) return 'nobody says';
     if (seen) return 'in its place';
     // And only of a row with a copy it is put down that its letter left.
@@ -3109,7 +3100,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         const key = listing.alsoHere?.[n];
         return key === undefined ? [] : [[key, handle]];
       });
-      lettersSeen.set(collectionPath, new LettersSeen([...here, ...before]));
+      const moments = [...several].flatMap(([key, letters]) => letters.map((item) => [key, sourceRef?.(item) ?? '', tellsLetters.arrivedAt(item)] as const));
+      lettersSeen.set(collectionPath, new LettersSeen([...here, ...before], moments));
     }
     const seenHere = seenByCollection.get(collectionPath) ?? new Set<string>();
     seenByCollection.set(collectionPath, seenHere);
@@ -3261,7 +3253,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     const cameAtAnotherTime = (row: LedgerRecord, item: Item): boolean => {
       const at = Date.parse(letters?.arrivedAt(item) ?? '');
       if (isOfDrafts(row.collection ?? '') || Number.isNaN(at)) return false;
-      return row.arrivedAt !== undefined ? Math.abs(at - Date.parse(row.arrivedAt)) >= 1000 : at > Date.parse(row.createdAt) + 10 * 60_000;
+      return row.arrivedAt !== undefined ? atAnotherMoment(row.arrivedAt, letters!.arrivedAt(item)!) : at > Date.parse(row.createdAt) + 10 * 60_000;
     };
     /** And once the bytes said that it is the same one, its row has the date of now, so that nobody reads it for that again. */
     const keepItsArrival = async (row: LedgerRecord, item: Item): Promise<void> => {
@@ -3785,7 +3777,6 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         const at = first && (await settleThePlace(first, itemKey, { version, digest: digestNow, fromTheListing: true }));
         if (at === false) return;
         isUnread = at?.unread === true;
-        if (!first && several.has(itemKey)) metNow.add(itemKey);
         const known = at?.row;
         const key = at?.key ?? itemKey;
         if (known && handleNow !== undefined && known.collection === collectionPath && known.sourceRef !== handleNow) {
@@ -4603,6 +4594,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         await timed(phases, 'ledgerWriteMs', () =>
           hasExistingRow ? ledger.recordUpdate(row) : ledger.recordIfAbsent(row),
         );
+        if (tellsLetters) metNow.add(naturalKeyHash);
         await takeBackTheMoves?.();
         // What stands there can be another file, and is no copy of ours then.
         if (!result.nameTaken) await copiesByPlace?.stands(row.targetId, naturalKeyHash);

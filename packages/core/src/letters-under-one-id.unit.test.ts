@@ -207,6 +207,10 @@ describe('the number of a letter in a folder', () => {
     const seen = new LettersSeen([['a', 'INBOX:1'], ['b', 'INBOX:2']]);
     expect([seen.has('a', 'INBOX:1'), seen.has('b', 'INBOX:2'), seen.has('a', 'INBOX:2'), seen.has('c', 'INBOX:1')]).toEqual([true, true, false, false]);
     expect(new LettersSeen([]).has('a', 'INBOX:1')).toBe(false);
+    // Of several under one id it is known when each came in, and a row can say it of its letter.
+    const [nine, ten] = ['2027-01-01T09:00:00Z', '2027-01-01T10:00:00Z'];
+    const moments = new LettersSeen([['a', 'INBOX:1'], ['b', 'INBOX:2']], [['a', 'INBOX:1', nine]]);
+    expect([moments.has('a', 'INBOX:1', nine), moments.has('a', 'INBOX:1', ten), moments.has('a', 'INBOX:1'), moments.has('b', 'INBOX:2', ten)]).toEqual([true, false, true, true]);
   });
 });
 

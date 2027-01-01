@@ -236,7 +236,11 @@ describe('a server that numbers the folder again', () => {
  * An account whose copying began with a release before this one. There one row was all that such letters had: the first was
  * copied, the others were counted as there, and the row was given the number of the last one that was seen.
  */
-describe.each(mailboxes)('the scans that an earlier release left behind, in %s', (_name, mailbox) => {
+describe.each(mailboxes.flatMap(([name, mailbox]) => [
+  [name, 'began with that release', mailbox, false] as const,
+  // Its one row was written by this release, which went back for a day.
+  [name, 'this release went back to it', mailbox, true] as const,
+]))('the scans that an earlier release left behind, in %s, where %s', (_name, _how, mailbox, saysWhenItCame) => {
   /** Each of these in the inbox in turn: the first copied, the others passed by, and the folder read to its end. */
   async function asItWasLeft(source: Imap | Graph, pages: string[]) {
     const handles = [source.put('INBOX', SCAN, pages[0]!)];
@@ -245,6 +249,7 @@ describe.each(mailboxes)('the scans that an earlier release left behind, in %s',
     for (const page of pages.slice(1)) handles.push(source.put('INBOX', SCAN, page));
     await readBefore(source, one.cursors);
     await one.ledger.recordSourceRef!(TENANT, MAPPING, 'email', KEY, handles.at(-1)!);
+    if (!saysWhenItCame) for (const [key, row] of one.ledger.rows) one.ledger.rows.set(key, { ...row, arrivedAt: undefined });
     await one.cursors.forget(TENANT, MAPPING, oldMovesAskedKey('email'));
     later();
     return { ...one, handles };
@@ -272,7 +277,8 @@ describe.each(mailboxes)('the scans that an earlier release left behind, in %s',
   it('come over as well where the row has the bytes of one that was not copied', async () => {
     const { target, ledger, rows, pass } = await asItWasLeft(mailbox(), ['one', 'two']);
     const row = (await ledger.find(TENANT, MAPPING, 'email', KEY))!;
-    await ledger.recordUpdate({ ...row, contentHash: contentHash(bytes(SCAN, 'two')) });
+    // That release wrote the row anew, and it does not know of the moment that a letter came in.
+    await ledger.recordUpdate({ ...row, arrivedAt: undefined, contentHash: contentHash(bytes(SCAN, 'two')) });
     for (let i = 0; i < 4; i += 1) await pass();
     expect(target.written).toEqual(['INBOX one', 'INBOX two']);
     expect(new Set(rows().map(({ targetId }) => targetId)).size, 'each row with a copy of its own').toBe(2);

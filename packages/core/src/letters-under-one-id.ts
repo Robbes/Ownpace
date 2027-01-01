@@ -70,19 +70,30 @@ export function severalUnderOneKey<Item>(
   return new Map([...all].filter(([, under]) => under.size > 1).map(([key, under]) => [key, [...under.values()]]));
 }
 
+/** Two moments that a server says of one letter, in its own words each time: it says them in whole seconds. */
+export const atAnotherMoment = (one: string, other: string): boolean => Math.abs(Date.parse(one) - Date.parse(other)) >= 1000;
+
 /**
  * Which letters the listing of a whole folder saw, by id and number together, in 8 bytes each. The id alone says that a letter
- * under it is there, and not which one. The number alone can have been given out again since.
+ * under it is there, and not which one. The number alone can have been given out again since. So of several under one id the
+ * moment is kept as well at which each came in.
  */
 export class LettersSeen {
   readonly #seen: KeysSeenAlive;
+  readonly #arrived: ReadonlyMap<string, string>;
 
-  constructor(letters: ReadonlyArray<readonly [key: string, handle: string]>) {
+  constructor(
+    letters: ReadonlyArray<readonly [key: string, handle: string]>,
+    several: ReadonlyArray<readonly [key: string, handle: string, arrivedAt: string | undefined]> = [],
+  ) {
     this.#seen = new KeysSeenAlive(letters.map(([key, handle]) => together(key, handle)));
+    this.#arrived = new Map(several.flatMap(([key, handle, at]) => (at === undefined ? [] : [[together(key, handle), at]])));
   }
 
-  has(key: string, handle: string): boolean {
-    return this.#seen.has(together(key, handle));
+  has(key: string, handle: string, arrivedAt?: string): boolean {
+    const letter = together(key, handle);
+    const at = arrivedAt === undefined ? undefined : this.#arrived.get(letter);
+    return this.#seen.has(letter) && (at === undefined || !atAnotherMoment(at, arrivedAt!));
   }
 }
 

@@ -461,6 +461,7 @@ describe('a migration of the last ninety days', () => {
         window: { since: new Date('2026-10-01T00:00:00Z'), only: true },
       } as never);
     await pass();
+    later();
     source.put('INBOX', SCAN, 'two');
     await pass();
     await pass();
