@@ -1,6 +1,6 @@
 # ADR-0024: `apply` — an explicit, gated exception to non-destructiveness
 
-- **Status:** Accepted 2026-07-30; amended seven times (2026-09-27, 2026-10-05, 2026-11-21, 2026-11-22, 2026-11-25, 2026-12-24, 2026-12-31)
+- **Status:** Accepted 2026-07-30; amended eight times (2026-09-27, 2026-10-05, 2026-11-21, 2026-11-22, 2026-11-25, 2026-12-24, 2026-12-31, 2027-01-01)
 - **Date:** 2026-07-30
 - **Relates to:** ADR-0005 (idempotency via ledger, non-destructive by default), ADR-0020 (ledger as rebuildable cache). Arch doc §11.1, §11.2, §20.
 
@@ -13,7 +13,7 @@
 - `apply` is the **only destructive code path**: each item decided by itself, owner-called,
   never automatic. Relocations go through `applyRelocation`, behind the same gates
   (ADR-0030/0031). `packages/core/src/apply-deletion.ts` holds the only calls to `removeItem`.
-- **Six gates** in `applyDeletion`; (1), a per-mapping switch, is gone since 2026-11-25
+- **Six gates** in `applyDeletion`; (1), a per-mapping switch, went 2026-11-25
   (`packages/shared/src/deleting-by-hand-needs-no-switch.unit.test.ts`). (2)
   `TargetRemover`; (3) **positive evidence only**, never `inferred`; (4) `copied`/`updated` only,
   never `adopted`, nor shared (`another_migrations_too`); (5) no edit since (DAV `If-Match`; JMAP contacts, files: a read; IMAP
@@ -35,11 +35,11 @@
   (unless already removing); the keep ends with its cause (seen again, earlier export
   current again); removing closes its relocation (core: `a-deletion-the-owner-kept`,
   `a-name-the-document-outgrew`, `apply-relocation`).
-- Order is **remove-then-record**; a missing record is the next try's to write, never *failed*
+- Order is **remove-then-record**; a missing record is the next try's to write
   (`packages/core/src/a-removal-that-was-not-written-down.unit.test.ts`); rows are tombstoned,
-  never deleted; a deleted item's reappearance is **never re-copied** (a relocated one's is:
-  ADR-0030) (`packages/core/src/tombstone-not-restored.unit.test.ts`); outcomes state
-  `kind: binned|deleted`, understating recoverability.
+  never deleted; a removed item that reappears is **never re-copied**, another file under its
+  name is (ADR-0030; core: `tombstone-not-restored`, `a-new-file-under-a-removed-name`);
+  outcomes state `kind: binned|deleted`, understating recoverability.
 
 ## Context
 Hard rule 2 and ADR-0005 say the target is never auto-deleted or overwritten, and that source deletions surface as user decisions rather than being propagated. That produced a **deletions queue** (§11.1): items the source no longer lists, evidenced as `reported` (the source's own removal report), `trashed` (found in the owner's bin) or `inferred` (repeated absence), reported at `GET /deletions` with a `keep` action that only ever acknowledges.
@@ -379,6 +379,26 @@ What is left: a gate that says no between the two tries, a keep pressed in those
 said as that gate says it, though the copy is gone. Verification reports the item as missing on the
 target, as before.
 
+## Amendment, 2027-01-01: another file under the name of a removed one
+
+*A reappearance is never re-copied* was written for the item that was removed: an owner may have had it
+erased, and nothing may bring it back by itself. But a file is known by its path, and a path outlives its
+file. Somebody throws *report.pdf* away, has its copy removed here, and makes a new *report.pdf* in the same folder a
+month later. That one was never copied, and the only word of it was a line in the operator's log. Asked
+*"Shall I build that for alpha.61: a new file under the name of a removed one is copied again?"*, the
+owner said *"Yes"*.
+
+- **Another file is a new file.** It is copied as any other is, and has a row of its own. The row of the one that was removed
+  steps aside, under a key that its number is part of, so what was removed, and when, stays on record.
+- **The file that was removed stays away when it comes back under that name**, also when it is worked on after that, and whatever
+  file has had the name since.
+- **Only where the provider gives each file a number that no other one gets**: Dropbox, OneDrive, Google Drive and Box. Elsewhere, as
+  at a Nextcloud, there is only its path. Nobody can tell a new file there from the one that was put back and worked on, so the
+  name stays closed.
+- Left as it was: under another name a removed file is copied when it comes back, as any file with a new name is, and after the
+  switch it is not (0058 T22).
+- Nothing changes for mail, calendars, tasks and contacts: their keys belong to the item, and no other one gets them.
+
 ## Amendment, 2026-12-31: a copy that two old accounts share
 
 Gate 4 asks whether the copy is one that this migration wrote. That is one half of whose it is. Somebody can
@@ -400,6 +420,10 @@ And a copy that the second migration found there stays on its own list with an a
 that one it *was there before*, as it said until now.
 
 ## Amendment log
+
+- **2027-01-01** — Another file under the name of one that was removed here is a new file, and is copied, where the
+  provider numbers its files. The one that was removed still is not, when it comes back (the owner's *"Yes"*; workplan 0058 T26).
+  Record: *Amendment, 2027-01-01: another file under the name of a removed one*.
 
 - **2026-12-31** — A copy that another migration, of another old account, counts on as well is not removed
   while that account has the item: `another_migrations_too`, gate 4's other half (workplan 0092 T24).
