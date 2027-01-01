@@ -170,6 +170,13 @@ describe('what the detector is handed', () => {
     expect(byKey['report-pdf']).toBeDefined();
     expect(byKey['report-pdf']).not.toHaveProperty('sourceRef');
   });
+
+  it('and whether each copy is ours, and how a pair was made', async () => {
+    await renamed('identity', { status: 'adopted' });
+    const placed = await ledger((l) => l.placedItems(TENANT, MAPPING, 'file'));
+    const said = Object.fromEntries(placed.map(({ naturalKeyHash, status, movedByIdentity }) => [naturalKeyHash, [status, movedByIdentity]]));
+    expect(said).toEqual({ [OLD]: ['copied', true], [NEW]: ['adopted', undefined] });
+  });
 });
 
 describe('the last word on a removal (gate 7)', () => {
