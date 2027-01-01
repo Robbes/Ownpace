@@ -3502,7 +3502,7 @@ fi
 # rows out of the ledger, and an earlier run's too.
 note "mail, three scans under one Message-ID (0092 T17)"
 SC_RUN="scans-$(date -u +%Y%m%d-%H%M%S)-$$"
-SC_ROWS="tenant_id = '${VERIFY_TENANT}' AND mapping_id = '${VERIFY_MAPPING}'"
+SC_ROWS="i.tenant_id = '${VERIFY_TENANT}' AND i.mapping_id = '${VERIFY_MAPPING}' AND i.domain = 'email' AND i.display_name LIKE 'Scan % (scans-%'"
 
 # sc_hand <old|new> <what> [scans] — what a person does in that account, or sees
 # there: one line (test/e2e/letters-under-one-id.mjs).
@@ -3558,8 +3558,8 @@ sc_take_back() {
   local out
   out="$(sc_hand old remove) $(sc_hand new remove)"
   case "$out" in *"no answer"*) echo "taking the scans out of the two accounts answered '${out}'"; return 1 ;; esac
-  q "DELETE FROM apply_receipt WHERE ${SC_ROWS} AND natural_key_hash IN (SELECT natural_key_hash FROM item WHERE ${SC_ROWS} AND display_name LIKE 'Scan % (scans-%')" >/dev/null &&
-    q "DELETE FROM item WHERE ${SC_ROWS} AND display_name LIKE 'Scan % (scans-%'" >/dev/null
+  q "DELETE FROM apply_receipt r USING item i WHERE r.tenant_id = i.tenant_id AND r.mapping_id = i.mapping_id AND r.natural_key_hash = i.natural_key_hash AND ${SC_ROWS}" >/dev/null &&
+    q "DELETE FROM item i WHERE ${SC_ROWS}" >/dev/null
 }
 
 if ! sc_take_back; then

@@ -115,9 +115,13 @@ describe('the managed gate, with three scans under one Message-ID', () => {
     expect(said).toContain("that one is in the new account's bin, the other two are in its inbox");
     expect([left('old'), left('new')]).toEqual(['', '']);
     // Before it begins and when it is done: an earlier run that died here left its own.
-    expect(left('sql').split('\n').filter(Boolean)).toEqual(
-      [1, 2].flatMap(() => [expect.stringMatching(/^DELETE FROM apply_receipt WHERE tenant_id = 't1' AND mapping_id = 'm1' AND /), expect.stringMatching(/^DELETE FROM item WHERE tenant_id = 't1' AND mapping_id = 'm1' AND display_name LIKE 'Scan /)]),
-    );
+    const theirRows = /AND i\.domain = 'email' AND i\.display_name LIKE 'Scan % \(scans-%'$/;
+    const sql = left('sql').split('\n').filter(Boolean);
+    expect(sql.map((one) => one.split(' ').slice(0, 3).join(' '))).toEqual(['DELETE FROM apply_receipt', 'DELETE FROM item', 'DELETE FROM apply_receipt', 'DELETE FROM item']);
+    for (const one of sql) {
+      expect(one).toMatch(theirRows);
+      expect(one).toContain("i.tenant_id = 't1' AND i.mapping_id = 'm1'");
+    }
   });
 
   it.each([
