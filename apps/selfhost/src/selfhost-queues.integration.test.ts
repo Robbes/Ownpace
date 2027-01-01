@@ -719,9 +719,10 @@ describe('the appliance answers one decision over a group', () => {
     return rows[0]?.attempt_count ?? -1;
   };
 
+  /** How many collections have a cursor of their own. One that starts over keeps what it had under another key (0092 T45). */
   const cursors = async (): Promise<number> => {
     const { rows } = await pool.query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM cursor WHERE tenant_id = $1`,
+      `SELECT count(*)::text AS n FROM cursor WHERE tenant_id = $1 AND left(folder_path, 1) <> chr(1)`,
       [TENANT_ID],
     );
     return Number(rows[0]?.n ?? '0');
@@ -742,7 +743,7 @@ describe('the appliance answers one decision over a group', () => {
     expect(await cursors()).toBe(1);
   });
 
-  it('retries the group, zeroes the attempts, and clears the cursors', async () => {
+  it('retries the group, zeroes the attempts, and has every collection start over', async () => {
     await seedFileFailures();
 
     const res = await press({ action: 'retry', domain: 'file', errorContains: 'MKCOL' });

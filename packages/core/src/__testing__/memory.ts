@@ -34,6 +34,8 @@ import type {
   UpsertResult,
 } from '@openmig/shared';
 import {
+  beforeItStartedOverKey,
+  isACollectionsCursor,
   isOnTarget,
   readMessageId,
   MAX_ITEM_ATTEMPTS,
@@ -2104,6 +2106,20 @@ export class MemoryCursorStore implements CursorStore {
     const prefix = `${tenantId}\u0000${mappingId}\u0000`;
     for (const k of [...this.m.keys()]) {
       if (k.startsWith(prefix)) this.m.delete(k);
+    }
+    return Promise.resolve();
+  }
+
+  /** Mirrors `PgCursorStore.startOver`: what *Try again* does. */
+  startOver(tenantId: string, mappingId: string): Promise<void> {
+    const prefix = `${tenantId}\u0000${mappingId}\u0000`;
+    for (const [k, cursor] of [...this.m]) {
+      if (!k.startsWith(prefix)) continue;
+      const key = k.slice(prefix.length);
+      if (key.startsWith(beforeItStartedOverKey(''))) continue;
+      this.m.delete(k);
+      const beside = prefix + beforeItStartedOverKey(key);
+      if (isACollectionsCursor(key) && !this.m.has(beside)) this.m.set(beside, cursor);
     }
     return Promise.resolve();
   }

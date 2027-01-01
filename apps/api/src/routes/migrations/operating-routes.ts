@@ -1325,7 +1325,7 @@ router.post('/:mappingId/failures', authenticate, async (req: AuthenticatedReque
     // that is a bill for nothing.
     if (action === 'retry' && matched > 0) {
       await withTenantDb(s.tenantId, pool(), (db) =>
-        new PgCursorStore(db).clear(s.tenantId as TenantId, s.mappingId as MappingId),
+        new PgCursorStore(db).startOver(s.tenantId as TenantId, s.mappingId as MappingId),
       );
     }
 
@@ -1381,12 +1381,12 @@ router.post(
       if (action === 'retry') {
         // A parked item does not hold the cursor back, so by now the source may
         // not list it as changed. Cursors are non-authoritative (ADR-0020):
-        // dropping them costs one full, still-idempotent re-scan and guarantees
+        // starting over costs one full, still-idempotent re-scan and guarantees
         // the item is put back in front of the loop. Same reasoning, same
         // behaviour, as the appliance — an edition where "retry" quietly did
         // less would be the same button meaning two different things.
         await withTenantDb(s.tenantId, pool(), (db) =>
-          new PgCursorStore(db).clear(s.tenantId as TenantId, s.mappingId as MappingId),
+          new PgCursorStore(db).startOver(s.tenantId as TenantId, s.mappingId as MappingId),
         );
       }
 

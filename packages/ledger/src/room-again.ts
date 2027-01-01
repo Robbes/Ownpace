@@ -67,6 +67,6 @@ export async function letInWhatWaitedForRoom(
   const items = Number(waits?.items ?? 0);
   if (items === 0) return 0;
   await new PgLedger(db).resolveFailureGroup(tenantId, mappingId, 'retry', { domain, category: 'target_full' });
-  await new PgCursorStore(db).clear(tenantId, mappingId);
+  await new PgCursorStore(db).startOver(tenantId, mappingId);
   return items;
 }

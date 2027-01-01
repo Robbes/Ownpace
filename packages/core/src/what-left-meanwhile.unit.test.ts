@@ -43,6 +43,8 @@ interface Account {
   /** What the cursor store keeps for folders, by its own keys. */
   readonly kept: () => string[];
   readonly startsOver: () => Promise<void>;
+  /** Somebody presses *Try again* on the page of what could not be copied. */
+  readonly triesAgain: () => Promise<void>;
   readonly listings: () => number;
   refusesItsLink?: (how: 'too old' | 'not now') => void;
   readonly target?: MemoryTarget;
@@ -50,8 +52,10 @@ interface Account {
 
 const keysOf = (cursors: MemoryCursorStore): string[] =>
   [...(cursors as unknown as { m: Map<string, unknown> }).m.keys()].map((key) => key.split('\u0000').slice(2).join('\u0000'));
-const again = (cursors: MemoryCursorStore, tenant: TenantId, mapping: MappingId, domain: DiscoveryDomain) => () =>
-  cursors.forget(tenant, mapping, oldMovesAskedKey(domain));
+const again = (cursors: MemoryCursorStore, tenant: TenantId, mapping: MappingId, domain: DiscoveryDomain) => ({
+  startsOver: () => cursors.forget(tenant, mapping, oldMovesAskedKey(domain)),
+  triesAgain: () => cursors.startOver(tenant, mapping),
+});
 /** Counts how often a folder is listed, and keeps the second one shut when it is told to. */
 const watched = (source: { listSince: unknown }, isShut: (path: string) => boolean) => {
   const listSince = (source.listSince as (...asked: unknown[]) => unknown).bind(source);
@@ -94,7 +98,7 @@ function outlook(): Account {
     hasThePlace: () => target.mailboxNames().includes('Inbox'),
     throwsAwayThePlace: () => target.loseMailbox('Inbox'),
     kept: () => keysOf(cursors),
-    startsOver: again(cursors, TENANT, MAPPING, 'email'),
+    ...again(cursors, TENANT, MAPPING, 'email'),
     listings,
     refusesItsLink: (how) =>
       void graph.refused.set(
@@ -125,7 +129,7 @@ function calendars(make: () => ReturnType<(typeof KINDS)[number][1]>): Account {
     hasThePlace: () => m.target.calendars.has('Mine'),
     throwsAwayThePlace: () => m.target.loseCalendar('Mine'),
     kept: () => keysOf(m.cursors),
-    startsOver: again(m.cursors, CALENDAR_TENANT, CALENDAR_MAPPING, old.tasks ? 'task' : 'calendar'),
+    ...again(m.cursors, CALENDAR_TENANT, CALENDAR_MAPPING, old.tasks ? 'task' : 'calendar'),
     listings,
   };
   const upsert = m.target.upsertCalendarEvent.bind(m.target);
@@ -152,7 +156,7 @@ function addressBooks(): Account {
     hasThePlace: () => itsPlace() !== undefined,
     throwsAwayThePlace: () => void m.account.collections.delete(itsPlace()!),
     kept: () => keysOf(m.cursors),
-    startsOver: again(m.cursors, BOOK_TENANT, BOOK_MAPPING, 'contact'),
+    ...again(m.cursors, BOOK_TENANT, BOOK_MAPPING, 'contact'),
     listings,
   };
   const upsert = m.target.upsertContact.bind(m.target);
@@ -224,6 +228,20 @@ describe.each<[string, () => Account]>([
     account.closed = false;
     await account.pass();
     expect(await account.offered()).toBe(1);
+  });
+
+  it('thrown away between the last pass and a press on *Try again*, it is asked about (0092 T45)', async () => {
+    const account = make();
+    account.put('goes');
+    account.put('stays');
+    for (let time = 0; time < 2; time += 1) await account.pass();
+    account.remove('goes');
+    // Pressed twice, for two that could not be copied.
+    for (let time = 0; time < 2; time += 1) await account.triesAgain();
+    expect(await account.pass()).toMatchObject({ created: 0 });
+    expect(await account.offered()).toBe(1);
+    for (let time = 0; time < 2; time += 1) await account.pass();
+    expect([await account.offered(), account.kept().filter(beside)]).toEqual([1, []]);
   });
 
   it('a folder that was emptied since is read as any other, once it has started over', async () => {

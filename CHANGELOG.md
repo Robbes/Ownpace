@@ -6,6 +6,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 - **The type of an item stands on one line** in the list of what the new account can confirm (0117 T2). In a narrow
   window *Calendar* and *Contacts* were broken in two, for the long folder names beside them took the room.
+- **What you threw away right before you pressed *Try again* is asked about** (0092 T45). Outlook, Google and a Nextcloud tell us once
+  what left a folder. *Try again* has every folder read from its beginning, and it forgot how far we had come. So nobody asked you
+  about what you had thrown away since the last round, and its copy stayed. Now the next round asks that as well.
 
 ## [0.2.0-alpha.60] - 2027-01-01
 
