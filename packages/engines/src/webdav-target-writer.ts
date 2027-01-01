@@ -24,11 +24,12 @@ import type {
   RemovalResult,
 } from '@openmig/shared';
 import { dateForTheCopy, fileNaturalKeyHash, containerContentHash, fileContentHash, streamingFileContentHash, isOnTarget, applyTargetFolderPrefix, TargetFolderMissingError, bodyOfBytes, markNeedsDecision, type FileBody, withoutEither } from '@openmig/shared';
-import { aboutOneFolder, aFileHasTheNameOf, aFolderHasTheNameOf, davRefusalBody, isAwayStatus, STREAMED_REQUEST_INIT, withFailureCategory } from '@openmig/shared';
+import { aboutOneFolder, aFileHasTheNameOf, aFolderHasTheNameOf, davRefusalBody, isAwayStatus, mayHaveLanded, STREAMED_REQUEST_INIT, withFailureCategory } from '@openmig/shared';
 import { capacityFromDavQuota, DAV_QUOTA_PROPFIND, type DestinationCapacity } from '@openmig/shared';
-import { parseMultiStatus, isCollection, hrefRelativeTo, sizeOf } from './dav-multistatus.ts';
+import { firstElementText, parseMultiStatus, isCollection, hrefRelativeTo, sizeOf, unescapeXml } from './dav-multistatus.ts';
 import { collectionRefused, requestWithDavRetry } from './dav-retry.ts';
-import { readVersion, ifMatchFor, goneOrEdited, rewritePrecondition, type RewritePrecondition } from './dav-target-version.ts';
+import { heardBy, noneYet, orWhatLanded, type Tries } from './landed-unheard.ts';
+import { readEtag, readVersion, ifMatchFor, goneOrEdited, ownershipOf, rewritePrecondition, type RewritePrecondition } from './dav-target-version.ts';
 import { removeDavResource, assertRemovableTargetId } from './dav-remove.ts';
 import {
   ChunkSlicer,
@@ -406,12 +407,16 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     // A WebDAV PUT to the same href replaces the body, so the path — the
     // natural key — is unchanged and nothing is deleted.
     if (options?.overwrite) {
-      const written = await this.uploadFile(raw, true, options.expectedTargetVersion);
+      let written = await this.uploadFile(raw, true, options.expectedTargetVersion, options.copyAt);
       if (written.gone) return { targetId: written.path, created: false, goneFromTarget: true };
       if (written.conflicted) {
-        return { targetId: written.path, created: false, conflicted: true };
+        // Or it is what we wrote the last time, and never heard of (0149 T8).
+        const before = await this.ledger.find(this.tenantId, this.mappingId, 'file', naturalKeyHash);
+        const landed = mayHaveLanded(before) ? await this.whatWeSentIsAt(written.path, raw, true, options.expectedTargetVersion) : undefined;
+        if (!landed) return { targetId: written.path, created: false, conflicted: true };
+        written = landed;
       }
-      await this.rememberFile(this.normalizeRelativePath(naturalKey), written.path);
+      await this.rememberFile(written.path, written.path);
       return {
         targetId: written.path,
         created: false,
@@ -542,12 +547,14 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
       return { targetId, created: false, adopted: true };
     };
 
-    // Check if file already exists on target
+    // Check if file already exists on target. Unless an earlier try to write it got no clear answer, and what
+    // stands there is that very file: then it landed, and is ours (0149 T8).
     const existingId = await this.existingTargetId(_parentId, naturalKey);
-    if (existingId) return adopt(existingId);
+    const landed = existingId && mayHaveLanded(known) ? await this.whatWeSentIsAt(existingId, raw, false) : undefined;
+    if (existingId && !landed) return adopt(existingId);
 
     // Upload the file to the target
-    const written = await this.uploadFile(raw);
+    const written = landed ?? (await this.uploadFile(raw));
     // THE PATH WAS TAKEN AFTER ALL: the check above missed it, and the create
     // was refused. Nothing was written, so none of the create-path recording
     // below is true of it. The snapshot is kept current, as the create path
@@ -1017,6 +1024,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
    */
   private async requestWithRetry(
     options: HttpRequestOptions,
+    tries?: Tries,
   ): Promise<HttpResponse> {
     // Shared with the other DAV writers and with the seed script's proven
     // parameters — see dav-retry.ts for why 5 attempts with jitter, and why
@@ -1025,7 +1033,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     // Safe for every body shape this overload takes — a string, a Buffer, a
     // Uint8Array — because all of them can be sent twice. A STREAM cannot, and
     // must go through `requestRebuilding` below instead.
-    return requestWithDavRetry(() => this.httpClient.request(options));
+    return requestWithDavRetry(() => this.httpClient.request(options), heardBy(tries));
   }
 
   /**
@@ -1052,8 +1060,9 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
    */
   private async requestRebuilding(
     build: () => Promise<HttpRequestOptions>,
+    tries: Tries,
   ): Promise<HttpResponse> {
-    return requestWithDavRetry(async () => this.httpClient.request(await build()));
+    return requestWithDavRetry(async () => this.httpClient.request(await build()), heardBy(tries));
   }
 
   /**
@@ -1068,8 +1077,9 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
    * our own PUT may have landed behind a 5xx its retry never saw.
    *
    * The path is this file's natural key, so what is there is adopted AT it —
-   * never rewritten and never removed as ours, including, at worst, our own
-   * landed copy. But only once asked what it is: a 412 answers for a
+   * never rewritten and never removed as ours. Our own landed copy is found
+   * before this, where it can be proven (T8, `whatWeSentIsAt`); where it
+   * cannot, it is adopted too. But only once asked what it is: a 412 answers for a
    * DIRECTORY at the path too, and adopting one records an item whose bytes
    * were never written, the defect `findFileByNaturalKey` already refuses.
    */
@@ -1096,10 +1106,12 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     raw: RawFileItem,
     overwrite = false,
     expectedTargetVersion?: string,
+    /** Where the copy stands, when that is not under the name its file has now (`UpsertOptions.copyAt`). */
+    copyAt?: string,
   ): Promise<UploadOutcome> {
     // raw.item.path is root-relative and self-contained (see WebdavFileSource.toRelativePath);
     // resolve it directly instead of re-deriving it from a parent directory id.
-    const filePath = this.normalizeRelativePath(raw.item.path);
+    const filePath = this.normalizeRelativePath(copyAt || raw.item.path);
 
     // Ownership, checked by the server in the write itself when our version
     // is strong, and by a read and a comparison when it is weak (workplan 0149
@@ -1157,7 +1169,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
       const body = raw.body ?? bodyOfBytes(raw.content!);
       // Only a strong version: the MOVE's tagged `If` cannot say `*` (above).
       const strong = overwrite ? ifMatchFor(expectedTargetVersion) : undefined;
-      const chunked = await this.uploadChunked(filePath, raw, body, overwrite, strong);
+      const chunked = await this.uploadChunked(filePath, raw, body, overwrite, strong, expectedTargetVersion);
       if (chunked !== undefined) return chunked;
     }
 
@@ -1174,12 +1186,13 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
      * provider's limit for one file.
      */
     if (raw.body) {
-      return this.uploadStreamed(filePath, raw, overwrite, ifMatch);
+      return this.uploadStreamed(filePath, raw, overwrite, ifMatch, expectedTargetVersion);
     }
 
     // Simple PUT for small files - only if content exists
     if (raw.content) {
-      const response = await this.requestWithRetry({
+      const tries = noneYet();
+      const sent = this.requestWithRetry({
         method: 'PUT',
         url: this.buildUrl(filePath),
         body: raw.content,
@@ -1206,7 +1219,9 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
           ...(overwrite ? (ifMatch !== undefined ? { 'If-Match': ifMatch } : {}) : { 'If-None-Match': '*' }),
           Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
         },
-      });
+      }, tries);
+      const response = await orWhatLanded(sent, tries, () => this.whatWeSentIsAt(filePath, raw, overwrite, expectedTargetVersion));
+      if ('path' in response) return response;
       // 412: something is already at this path, and it is not ours
       // (`heldAtPath`, workplan 0149 T1). On the overwrite path it is
       // `If-Match` refusing (T3): the file is no longer the one we wrote, so
@@ -1248,15 +1263,17 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     overwrite: boolean,
     /** A rewrite's `If-Match`: our version when it is strong (0149 T3), `*` when it is weak. */
     ifMatch?: string,
+    expectedTargetVersion?: string,
   ): Promise<UploadOutcome> {
     const body = raw.body!;
+    const tries = noneYet();
     // ONE HASHER PER ATTEMPT, for the same reason as one stream per attempt:
     // a digest is a fact about the bytes that went out on the request the
     // server accepted. Hashing across a failed attempt and a successful one
     // produces a value that describes neither, and that value is what the
     // ledger stores and §20 compares.
     let hasher = streamingFileContentHash();
-    const response = await this.requestRebuilding(async () => {
+    const sent = this.requestRebuilding(async () => {
       hasher = streamingFileContentHash();
       return {
         method: 'PUT',
@@ -1273,7 +1290,9 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
           Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
         },
       };
-    });
+    }, tries);
+    const response = await orWhatLanded(sent, tries, () => this.whatWeSentIsAt(filePath, raw, overwrite, expectedTargetVersion));
+    if ('path' in response) return response;
     if (response.status === 412) {
       // The same answers as the buffered PUT's: a rewrite refused by
       // `If-Match` is the owner's file now (0149 T3), and a create is asked
@@ -1365,6 +1384,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     overwrite: boolean,
     /** Our version, quoted, when this is a rewrite and it is strong (0149 T3). */
     ifMatch: string | undefined,
+    expectedTargetVersion?: string,
   ): Promise<UploadOutcome | undefined> {
     const uploads = this.uploadsUrl;
     if (uploads === undefined) {
@@ -1477,7 +1497,11 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
         );
       }
 
-      const moved = await this.requestWithRetry({
+      // PUTTING A LARGE FILE TOGETHER TAKES LONGER THAN A PROXY WAITS (0149 T8). The answer is then a 504, while
+      // Nextcloud goes on and finishes; asked again, it says that the pieces are gone (404) or that the file is
+      // there (412).
+      const tries = noneYet();
+      const assembly = this.requestWithRetry({
         method: 'MOVE',
         url: `${transfer}/.file`,
         headers: {
@@ -1493,7 +1517,12 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
             : { Overwrite: 'F' }),
           Authorization: authorization,
         },
-      });
+      }, tries);
+      const moved = await orWhatLanded(assembly, tries, () => this.whatWeSentIsAt(filePath, raw, overwrite, expectedTargetVersion));
+      if ('path' in moved) {
+        assembled = true;
+        return moved;
+      }
       if (moved.status === 201 || moved.status === 204) {
         // Nextcloud removes the upload folder itself once it has assembled it.
         assembled = true;
@@ -1532,6 +1561,41 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
       );
     } finally {
       if (!assembled) await this.discardUpload(transfer, filePath, authorization);
+    }
+  }
+
+  /**
+   * WHETHER THE FILE AT THIS PATH IS THE ONE WE SENT, though nobody heard that it arrived (0149 T8): as many bytes,
+   * and the date that we gave it (`ownDate`). An edit has a date of its own, and so has a file that somebody put there
+   * by hand. A rewrite has landed only where the version it was to replace is gone. A server that keeps no date, and
+   * a file that has none, cannot be told, and what is there stays somebody else's, as it always was.
+   */
+  private async whatWeSentIsAt(filePath: string, raw: RawFileItem, overwrite: boolean, replaced?: string): Promise<UploadOutcome | undefined> {
+    const date = dateForTheCopy(raw.item);
+    if (date === undefined || (overwrite && replaced === undefined)) return undefined;
+    try {
+      const response = await this.httpClient.request({
+        method: 'PROPFIND',
+        url: this.buildUrl(filePath),
+        body: `<?xml version="1.0" encoding="utf-8"?>
+        <D:propfind xmlns:D="DAV:"><D:prop><D:resourcetype/><D:getcontentlength/><D:getlastmodified/><D:getetag/></D:prop></D:propfind>`,
+        headers: {
+          Depth: '0',
+          'Content-Type': 'application/xml',
+          Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
+        },
+      });
+      const [there] = response.status === 207 ? parseMultiStatus(response.body as string) : [];
+      if (!there || isCollection(there.xml)) return undefined;
+      const seconds = (at: number) => Math.floor(at / 1000);
+      if (sizeOf(there.xml).sizeBytes !== (raw.body?.sizeBytes ?? raw.content?.byteLength)) return undefined;
+      if (seconds(Date.parse(firstElementText(there.xml, 'getlastmodified') ?? '')) !== seconds(date.getTime())) return undefined;
+      const etag = readVersion({ status: 207, headers: { etag: unescapeXml(firstElementText(there.xml, 'getetag') ?? '') } });
+      if (overwrite && (etag === undefined || ownershipOf(replaced, readEtag({ status: 207, headers: { etag } })) === 'ours')) return undefined;
+      return { path: filePath, ...(etag !== undefined ? { etag } : {}) };
+    } catch {
+      // It cannot say what is there, so nothing is proven, and the write's own answer stands.
+      return undefined;
     }
   }
 

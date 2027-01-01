@@ -601,7 +601,8 @@ live in [README.md](./README.md), the register.
 - A rollback is a **setback**: the cutover ledger goes to `ROLLED_BACK` and the mapping back to
   `active` from `cutover` or `continuous`; nothing else. It never swaps source and target, writes
   the source or DNS, or removes or copies anything on the target; the MX record is the operator's
-  hand. Guard: `cutover-rollback.unit.test.ts`.
+  hand. Then everything is read anew, once. Guards:
+  `cutover-rollback.unit.test.ts`, `a-way-back-reads-everything-again.unit.test.ts`.
 - **A rollback of one data type** (`--kind`, workplan 0128 T5 slice 5b) sets back its own ledger
   and path alone; the migration's status is its paths' roll-up, and only mail has an MX record to
   point back. A whole rollback leaves a data type kept on its own in the lane (owner, 0128 D9;

@@ -628,6 +628,18 @@ describe('the ownership guard', () => {
     expect(second.updated).toBe(true);
   });
 
+  it('writes to the copy itself, when its file has another name by now (0092 T25)', async () => {
+    responders['FileNode/get'] = treeResponder(tree);
+    let written: string[] = [];
+    responders['FileNode/set'] = (args) => {
+      written = Object.keys((args as { update: Record<string, unknown> }).update);
+      return { updated: { f1: null } };
+    };
+    const result = await target().upsertFile('', rawFile('report-of-2027.pdf'), { overwrite: true, copyAt: 'f1' });
+    expect(result).toMatchObject({ targetId: 'f1', created: false, updated: true });
+    expect(written).toEqual(['f1']);
+  });
+
   it('does not depend on the server keeping its key order stable', async () => {
     // JMAP makes no promise about key order and Stalwart demonstrably varies
     // it between reads. Hashing the raw JSON would therefore report a conflict
