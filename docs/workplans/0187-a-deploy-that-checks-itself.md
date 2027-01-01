@@ -4,6 +4,11 @@
 
 ## Status — 2027-01-01 (update this block at the end of every session)
 
+**2027-01-01, records: the tenth deploy with it, of alpha.59, the third in one command (T6, T8).**
+Live took alpha.59 at 08:52 UTC, reversible over alpha.58 (0132's Status). `deploy-day.sh` ended
+with *DONE*: `before` without a refusal, the visits counted, the deploy, and `after` with ok on all
+twenty-one checks. The probe from outside was green before the hold went off.
+
 **2026-12-31, records: the ninth deploy with it, of alpha.58, the second in one command (T6, T8).**
 Live took alpha.58 at 14:30 UTC, one-way over alpha.57 (0132's Status), three hours after that one.
 `deploy-day.sh` ended with *DONE*: `before` without a refusal, the visits counted, the deploy, and

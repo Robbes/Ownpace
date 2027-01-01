@@ -4,6 +4,26 @@
 
 ## Status — 2027-01-01 (update this block at the end of every session)
 
+**2027-01-01, records: live runs alpha.59 (T6), reversible over alpha.58.** Read from what the owner
+pasted and said; times are UTC.
+- **alpha.59 took on 2027-01-01, at 08:52**, a quarter of an hour after the publishing of its
+  release (Release run #114).
+- **It is reversible over alpha.58:** no migration, and no version of the job schema, pg-boss or the
+  identity provider moved. The box checks proved it within three hours, and the copy from before it
+  is gone.
+- **What stands between the hold and the runner went in one command, for the third time**
+  (`deploy-day.sh`, 0187 T8). `after` said ok to all twenty-one checks.
+- **The outside probe ended green at 09:11** (run 53117430265), started on the owner's word (*"go
+  probe"*). The hold was lifted after it, at 09:13, and the runner is back.
+- **With it on live:** a draft waits until nothing in it has changed for a day; what has the name of
+  another thing, or takes one that was in use, is followed as itself; after the switch nobody is
+  asked about what they tidy in the old account; and the confirmed list finds both copies of a mail
+  in two folders.
+- **What was left out of it on purpose:** that each of several emails with one number is copied, as
+  a scanner sends them. That had to be tried in a real installation first.
+- **Open:** `afternoon`, after the daily duties of 13:17. It said ok to eight of its nine checks at
+  noon; the ninth is those duties.
+
 **2026-12-31, records: live runs alpha.58 (T6), one-way from alpha.57.** Read from what the owner
 pasted and said; times are UTC.
 - **alpha.58 took on 2026-12-31, at 14:30**, within half an hour of the publishing of its release
@@ -22,7 +42,8 @@ pasted and said; times are UTC.
 - **What this version leaves out:** in a migration that ran before it, with both Outlook mail and
   calendars, an appointment in two calendars does not get its second copy. Mended for alpha.59
   (0092's Status), after which it comes by itself.
-- **Open:** `afternoon`, after the daily duties of 1 January, 13:17.
+- **`afternoon` was not asked of it:** alpha.59 took on the next morning, before the daily duties of
+  13:17.
 
 **2026-12-31, records: live runs alpha.57 (T6), one-way from alpha.55.** Read from what the owner
 pasted and said; times are UTC.
