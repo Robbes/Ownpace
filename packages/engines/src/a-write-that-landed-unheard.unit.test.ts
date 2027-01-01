@@ -114,11 +114,11 @@ const looksAtTheFolder = (writer: WebDAVTargetWriter) =>
   writer.upsertFile('', { item: { ...file('x').item, path: 'other.txt' }, content: new TextEncoder().encode('x') } as RawFileItem);
 const KEY = fileNaturalKeyHash('film.mp4');
 const row = (ledger: MemoryLedger) => ledger.find(TENANT, MAPPING, 'file', KEY);
-const failed = (ledger: MemoryLedger, words: string) =>
+const failed = (ledger: MemoryLedger, words: string, side: 'source' | 'target' = 'target') =>
   ledger.recordFailure(
-    { tenantId: TENANT, mappingId: MAPPING, itemType: 'file', naturalKeyHash: KEY, contentHash: '', targetId: '', createdAt: OWN_DATE, collection: '' },
+    { tenantId: TENANT, mappingId: MAPPING, itemType: 'file', naturalKeyHash: KEY, contentHash: side === 'target' ? 'what it says' : '', targetId: '', createdAt: OWN_DATE, collection: '' },
     words,
-    { side: 'target' },
+    { side },
   );
 
 /** Small enough for one request, streamed in one request, and in pieces. */
@@ -232,6 +232,14 @@ describe('a file of which the pass before heard nothing', () => {
     const again = await cloud.writer(ledger).upsertFile('', file('a longer film', { date: '2026-01-02T03:04:05Z' }), { overwrite: true, expectedTargetVersion: first.targetVersion! });
     expect(again).toMatchObject({ updated: true, targetVersion: 'v2' });
   });
+});
+
+it('a file that we never got from the old account, and that somebody copied over by hand, is theirs', async () => {
+  const cloud = nextcloud();
+  const ledger = new MemoryLedger();
+  await failed(ledger, 'fetch failed', 'source');
+  cloud.putsThere('film.mp4', 'short', Date.parse(OWN_DATE));
+  expect(await cloud.writer(ledger).upsertFile('', file('short'), { sourceVersion: 's1' })).toMatchObject({ created: false, adopted: true });
 });
 
 it('at a server that keeps no dates nothing is proven, and the copy counts as theirs, as it always did', async () => {
