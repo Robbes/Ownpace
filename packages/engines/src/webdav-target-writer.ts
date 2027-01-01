@@ -656,13 +656,15 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
   /**
    * What stands where a file of this path goes, by the server's own rule (`FileTargetWriter.standsAt`;
    * 0058 T19). A Nextcloud keeps an accent in one way, so a name in its other spelling is that same file.
-   * Another server may keep the two apart, so where the listing has the other one alone, it is asked.
+   * Another server may keep the two apart, so where the listing has the other one alone, it is asked. And
+   * where the folder could not be listed, for that is no word on what is in it.
    */
   async standsAt(naturalKey: string): Promise<string | undefined> {
     const path = this.normalizeRelativePath(naturalKey);
     const listing = await this.listingOf(this.parentOf(path));
-    const own = listing?.files.get(path);
-    const other = listing?.spelled.get(path.normalize('NFC'));
+    if (!listing) return this.findFileByNaturalKey('', naturalKey);
+    const own = listing.files.get(path);
+    const other = listing.spelled.get(path.normalize('NFC'));
     if (own !== undefined || other === undefined) return own;
     return (await this.findFileByNaturalKey('', naturalKey)) === undefined ? undefined : other;
   }
