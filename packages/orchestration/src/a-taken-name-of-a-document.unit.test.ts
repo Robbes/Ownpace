@@ -12,7 +12,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { containerContentHash, fileContentHash } from '@openmig/shared';
-import { docx } from '../../shared/src/__testing__/a-rendered-document.ts';
+import { docx } from '../../connectors/src/__testing__/a-rendered-document.ts';
 import { bytes, clean, down, migration, newAccount, oldAccount, OTHER, q, SPRING, TENANT, up } from './__testing__/accounts-with-files.ts';
 
 beforeAll(up, 120_000);

@@ -7,7 +7,7 @@
  * by its owner, is told by its size and its date.
  */
 import { describe, expect, it } from 'vitest';
-import { docx } from './__testing__/a-rendered-document.ts';
+import { docx } from '../../connectors/src/__testing__/a-rendered-document.ts';
 import { FINGERPRINT_OF_NOTHING } from './fingerprint-scheme.ts';
 import { asItsRowHasIt, byItsParts, bySizeAndDate, isAnotherFile, READ_TO_COMPARE_UP_TO_BYTES, type FileToPlace } from './a-name-that-is-taken.ts';
 import type { WhatStandsThere } from './ports.ts';

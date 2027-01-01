@@ -31,7 +31,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createHash } from 'node:crypto';
 import type { RawFileItem } from '@openmig/shared';
 import { isDecisionError, statedFailureCategoryOf } from '@openmig/shared';
-import { docx } from '../../shared/src/__testing__/a-rendered-document.ts';
+import { docx } from './__testing__/a-rendered-document.ts';
 import { JmapFileTarget } from './jmap-file-target.ts';
 
 const MB = 1024 * 1024;

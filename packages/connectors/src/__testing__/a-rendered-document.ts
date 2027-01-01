@@ -1,6 +1,6 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 /** A document as Google renders it for whoever asks: the same words are other bytes each time (ADR-0046). */
-import { crc32 } from 'node:zlib';
+import { crc32 } from '../crc32.ts';
 
 /** A stored zip, from the specification. `time` is what Drive moves at each export. */
 export function docx(text: string, time: number): Uint8Array {
