@@ -1,0 +1,128 @@
+// Copyright 2026 The Ownpace authors (Apache-2.0)
+
+/**
+ * A MAIL ACCOUNT OVER JMAP, FOR TESTS (0092 T38). It says what changed (`Email/changes`, RFC 8620 §5.2), a few at a time as a
+ * server may. It takes another copy of a message without a word, as a real Stalwart does, and its search by header misses
+ * what came in, as Stalwart's can for a moment.
+ */
+
+interface Kept {
+  readonly id: string;
+  readonly messageId: string;
+  readonly mailboxIds: Record<string, true>;
+}
+
+/** A refusal of the method itself, or of the whole request. */
+export type Refusal = { readonly refused: string } | { readonly status: number };
+
+export interface MailAccountOverJmap {
+  /** Somebody else puts a message there. Gives the server's id for it. */
+  readonly put: (messageId: string, ...mailboxes: string[]) => string;
+  readonly destroy: (id: string) => void;
+  /** The Message-IDs it holds, in the order of the alphabet. */
+  readonly holds: () => string[];
+  /** How often it was asked for this method. */
+  readonly times: (method: string) => number;
+  /** What a program that talks to it gets for `fetch`. */
+  readonly fetch: typeof fetch;
+}
+
+export function mailAccountOverJmap(how: {
+  /** The name one signs in with there. */
+  readonly login: string;
+  /** A refusal instead of an answer, by the method and the how manieth time it is asked. */
+  readonly refuses?: (method: string, times: number) => Refusal | undefined;
+  /** How long a request is on its way, and its answer on the way back. */
+  readonly onTheWay?: () => Promise<unknown>;
+}): MailAccountOverJmap {
+  const kept: Kept[] = [];
+  const log: Array<{ readonly created?: string; readonly destroyed?: string }> = [];
+  const folders = new Map<string, string>([['Inbox', 'inbox']]);
+  const asked: string[] = [];
+  const uploads = new Map<string, string>();
+  const onTheWay = how.onTheWay ?? (() => Promise.resolve());
+
+  const put = (messageId: string, ...mailboxes: string[]): string => {
+    const id = `E${log.length + 1}`;
+    kept.push({ id, messageId, mailboxIds: Object.fromEntries(mailboxes.map((box) => [box, true])) as Record<string, true> });
+    log.push({ created: id });
+    return id;
+  };
+
+  const answer = (method: string, args: Record<string, unknown>): unknown => {
+    switch (method) {
+      case 'Mailbox/get':
+        return { list: [...folders].map(([name, id]) => ({ id, name, parentId: null, role: id === 'inbox' ? 'inbox' : null, totalEmails: 0 })) };
+      case 'Email/query': {
+        if ((args.filter as { header?: unknown } | undefined)?.header) return { ids: [] };
+        const from = Number(args.position ?? 0);
+        return { ids: kept.map((one) => one.id).slice(from, from + 100) };
+      }
+      case 'Email/get':
+        return {
+          state: `s${log.length}`,
+          list: kept
+            .filter((one) => (args.ids as string[]).includes(one.id))
+            .map((one) => ({ id: one.id, mailboxIds: one.mailboxIds, headers: [{ name: 'Message-ID', value: one.messageId }], size: 1 })),
+        };
+      case 'Email/changes': {
+        const from = Number(String(args.sinceState).slice(1));
+        const some = log.slice(from, from + 3);
+        return {
+          oldState: args.sinceState,
+          newState: `s${from + some.length}`,
+          hasMoreChanges: from + some.length < log.length,
+          created: some.flatMap((one) => one.created ?? []),
+          updated: [],
+          destroyed: some.flatMap((one) => one.destroyed ?? []),
+        };
+      }
+      case 'Email/import': {
+        const { blobId, mailboxIds } = (args.emails as Record<string, { blobId: string; mailboxIds: Record<string, true> }>)['0']!;
+        return { created: { '0': { id: put(uploads.get(blobId)!, ...Object.keys(mailboxIds)) } } };
+      }
+      default:
+        return {};
+    }
+  };
+
+  const says = (body: unknown, status = 200): Response =>
+    ({ ok: status < 300, status, json: async () => body, text: async () => JSON.stringify(body), headers: new Map() }) as unknown as Response;
+  const server = async (url: unknown, init?: RequestInit): Promise<Response> => {
+    if (String(url).includes('.well-known/jmap')) {
+      return says({
+        accounts: { a1: { name: how.login } },
+        primaryAccounts: { 'urn:ietf:params:jmap:mail': 'a1' },
+        apiUrl: 'https://mail.example.com/jmap',
+      });
+    }
+    if (String(url).includes('/upload/')) {
+      const messageId = /^Message-ID:\s*(\S+)/im.exec(await (init?.body as Blob).text())![1]!;
+      const blobId = `b${uploads.size + 1}`;
+      uploads.set(blobId, messageId);
+      return says({ blobId });
+    }
+    const [method, args] = (JSON.parse(String(init?.body)) as { methodCalls: Array<[string, Record<string, unknown>, string]> }).methodCalls[0]!;
+    asked.push(method);
+    const refusal = how.refuses?.(method, asked.filter((one) => one === method).length);
+    if (refusal && 'status' in refusal) return says({}, refusal.status);
+    if (refusal) return says({ methodResponses: [['error', { type: refusal.refused }, 'c1']] });
+    return says({ methodResponses: [[method, answer(method, args), 'c1']] });
+  };
+
+  return {
+    put,
+    destroy: (id) => {
+      kept.splice(kept.findIndex((one) => one.id === id), 1);
+      log.push({ destroyed: id });
+    },
+    holds: () => kept.map(({ messageId }) => messageId).sort(),
+    times: (method) => asked.filter((one) => one === method).length,
+    fetch: (async (url: unknown, init?: RequestInit) => {
+      await onTheWay();
+      const answered = await server(url, init);
+      await onTheWay();
+      return answered;
+    }) as unknown as typeof fetch,
+  };
+}

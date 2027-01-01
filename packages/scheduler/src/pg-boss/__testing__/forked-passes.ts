@@ -6,10 +6,13 @@
  * behaves, and one that never ends; and, for what crosses back to the parent
  * (workplan 0167 T5's gaps E4 to E6), one that talks on both streams, one
  * that says something and dies, one that throws an error by a given name, and
- * one that hands back what it was told about its run. `runInChild` forks this
+ * one that hands back what it was told about its run, and one that writes a
+ * letter in its turn (0092 T38). `runInChild` forks this
  * module as the run's process.
  */
 
+import { appendFileSync } from 'node:fs';
+import { inTurn } from '@openmig/shared';
 import { serveRuns } from '../run-in-child.ts';
 
 export function runaway(): number {
@@ -93,6 +96,16 @@ export function whoAmI(_payload: unknown, run: unknown): unknown {
   return { run, pid: process.pid };
 }
 
+/** Writes one letter in its turn: notes in the file when it begins and when it is done, `ms` later. */
+export function writesALetter({ who, letter, file, ms }: { who: string; letter: string; file: string; ms: number }): Promise<{ othersWrite: boolean }> {
+  return inTurn({ account: 'new@example.com', letter, writer: who }, async ({ othersWrite }) => {
+    appendFileSync(file, `${who} begins\n`);
+    await new Promise((resolve) => setTimeout(resolve, ms));
+    appendFileSync(file, `${who} is done\n`);
+    return { othersWrite };
+  });
+}
+
 serveRuns({
   runaway,
   behaves: (p) => behaves(p as { items: number }),
@@ -105,4 +118,5 @@ serveRuns({
   warnsThenRunsAway,
   saysAThousandLines,
   writesOneLongLine,
+  writesALetter: (p) => writesALetter(p as Parameters<typeof writesALetter>[0]),
 });

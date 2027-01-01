@@ -37,6 +37,7 @@ vi.mock('imapflow', () => ({
     readonly namespace = namespace;
     on(): void {}
     async connect(): Promise<void> {}
+    async noop(): Promise<void> {}
     async logout(): Promise<void> {}
     close(): void {}
     /** As imapflow's own `normalizePath`: the prefix before it, and nothing else. */
