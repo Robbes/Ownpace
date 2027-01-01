@@ -75,8 +75,9 @@ vi.mock('imapflow', () => {
     async noop(): Promise<void> {}
     async logout(): Promise<void> {}
     close(): void {}
-    async list() {
-      return [...accounts.get(this.user)!].map(([path, one]) => ({ path, name: path, delimiter: '/', flags: one.flags }));
+    async list(options?: { statusQuery?: { uidValidity?: boolean } }) {
+      const numbered = options?.statusQuery?.uidValidity === true;
+      return [...accounts.get(this.user)!].map(([path, one]) => ({ path, name: path, delimiter: '/', flags: one.flags, ...(numbered ? { status: { path, uidValidity: one.validity } } : {}) }));
     }
     async mailboxCreate(path: string) {
       const created = !accounts.get(this.user)!.has(path);
@@ -331,11 +332,15 @@ describe('an update from a release that knew an email by its Message-ID alone', 
     expect([holds(NEW, 'INBOX').sort(), holds(NEW, 'Scans')]).toEqual([['an ordinary one', 'one', 'three', 'two'], ['four*']]);
   });
 
-  it('also where a row does not say in which mailbox its copy is, as those from before alpha.57: no mailbox is asked for it', async () => {
+  it('also where a row does not say in which mailbox its copy is, as those from before alpha.57: that one is found by its numbering', async () => {
     const { pass, update, ledger, open } = await before();
     for (const [key, { targetCollection: _unknown, ...row }] of ledger.rows) ledger.rows.set(key, row);
+    box(OLD, 'Trash', '\\Trash');
+    move(OLD, 'INBOX', 1, 'Trash');
     await update();
     for (let n = 0; n < 3; n += 1) await pass();
-    expect([holds(NEW, 'INBOX').sort(), holds(NEW, 'Scans'), await open()]).toEqual([['an ordinary one', 'one', 'three', 'two'], ['four'], []]);
+    expect([holds(NEW, 'INBOX').sort(), holds(NEW, 'Scans')]).toEqual([['an ordinary one', 'one', 'three', 'two'], ['four']]);
+    // So that the one that was thrown away is known to be the one that was copied, and its copy is asked about.
+    expect((await open()).map(({ evidence }) => evidence)).toEqual(['trashed']);
   });
 });

@@ -493,6 +493,23 @@ describe.each(mailboxes)('an update from a release that knew an email by its Mes
     expect([m.target.holds(), await askedAbout(m)]).toEqual([['one', 'two', 'two'], m.target.holds().length === 3 && source instanceof Graph ? ['one'] : []]);
   });
 
+  it('copies nothing once more of a letter to oneself whose two versions say two dates, and of which the second changed right before', async () => {
+    const TO_MYSELF = '<scan-to-myself@example.org>';
+    const source = mailbox();
+    source.put('INBOX', TO_MYSELF, 'received');
+    const sent = source.put('Sent', TO_MYSELF, 'sent');
+    const m = journey(source);
+    m.byIdAlone();
+    await passes(m, 2);
+    // And its copy has another number by now, so that it cannot be asked.
+    const rows = () => [...m.ledger.rows.values()];
+    m.target.files(rows().find(({ placeOf }) => placeOf !== undefined)!.targetId);
+    source.mark(sent, ['$seen']);
+    await m.update();
+    await passes(m, 4);
+    expect([m.target.holds(), rows().length]).toEqual([['received', 'sent'], 2]);
+  });
+
   it('brings each with its own marks', async () => {
     const { m, source, scans } = await before();
     source.mark(scans[1]!, ['$flagged']);
@@ -615,6 +632,20 @@ it('the last ninety days at Microsoft, which names what is older as well: that o
   source.drop(one);
   for (let n = 0; n < 2; n += 1) await pass();
   expect([m.target.holds(), (await m.open()).map(({ evidence }) => evidence)]).toEqual([['one'], ['reported']]);
+});
+
+it('at Microsoft, a scan whose folder is gone is where it was put, and its new folder is not read from the beginning on every pass', async () => {
+  const source = new Graph();
+  source.put('INBOX', SCAN, 'one');
+  const two = source.put('Old', SCAN, 'two');
+  const m = journey(source);
+  m.byIdAlone();
+  await passes(m, 2);
+  source.move(two, 'New');
+  source.boxes.delete('Old');
+  await m.update();
+  await passes(m, 6);
+  expect([m.target.holds(), source.fromTheBeginning.filter((path) => path === 'New').length]).toEqual([['one', 'two'], 1]);
 });
 
 describe('over IMAP, a server that numbers its folders again', () => {

@@ -324,9 +324,17 @@ describe('and whose copy cannot be asked: its owner filed it elsewhere, or threw
     const { letters, row, several } = await given([{ contentHash: contentHash(text(7)) }]);
     await letters.lookAt('INBOX', [letter(100), letter(200, { at: 'INBOX:2' })], WHOLE);
     expect([await several(), (await row())!.sentAt, (await row())!.sourceRef]).toEqual([[{ messageId: SCAN, first: null }], undefined, undefined]);
-    // And so has any other one that is met from here on, wherever it comes from.
+    // And so has any other one that is met from here on, wherever it comes from and whenever it came in.
     expect([100, 200, 7].map((at) => letters.keyOf(SCAN, at))).toEqual([100, 200, 7].map((at) => letterKeyHash(SCAN, at)));
     await letters.lookAt('Scans', [letter(300, { at: 'Scans:1' })], WHOLE);
+    await letters.lookAt('INBOX', [letter(TEN, { at: 'INBOX:3', receivedAt: new Date(TEN * 1000).toISOString() })]);
+    expect(await several()).toEqual([{ messageId: SCAN, first: null }]);
+  });
+
+  it('nor where its own folder was seen before, without it', async () => {
+    const { letters, several } = await given([{}]);
+    await letters.lookAt('INBOX', [letter(100, { messageId: '<hello@home.example>' })], WHOLE);
+    await letters.lookAt('Scans', [letter(100, { at: 'Scans:1' }), letter(200, { at: 'Scans:2' })], WHOLE);
     expect(await several()).toEqual([{ messageId: SCAN, first: null }]);
   });
 
@@ -337,6 +345,34 @@ describe('and whose copy cannot be asked: its owner filed it elsewhere, or threw
     expect(await status()).toEqual(['superseded', 'copied', 'copied']);
     await letters.lookAt('Scans', [letter(300, { at: 'Scans:1' }), letter(400, { at: 'Scans:2' })], WHOLE);
     expect(await status()).toEqual(['superseded', 'superseded', 'copied']);
+  });
+
+  it('but not one whose copy says it, nor the first while it can be found yet', async () => {
+    const { letters, row } = await given([{ contentHash: contentHash(text(7)) }, place('Scans', 'in Scans')], { 'in Scans': 300 });
+    await letters.lookAt('INBOX', [letter(100), letter(200, { at: 'INBOX:2' })], WHOLE);
+    expect(await row(letterKeyHash(SCAN, 300))).toMatchObject({ targetId: 'in Scans', status: 'copied' });
+    const later = await given([{}, place('INBOX', 'in INBOX')], { 'in INBOX': TEN });
+    await later.letters.lookAt('INBOX', [letter(100, { messageId: '<hello@home.example>' })], WHOLE);
+    await later.letters.lookAt('INBOX', [letter(TEN, { at: 'INBOX:3', receivedAt: new Date(TEN * 1000).toISOString() })]);
+    expect([await later.several(), (await later.row())!.status]).toEqual([[{ messageId: SCAN, first: null, others: [TEN] }], 'copied']);
+  });
+
+  it('and a copy in a further folder is not of one that has a row, where that is the only one there by now', async () => {
+    const ofAnother = { naturalKeyHash: letterKeyHash(SCAN, 200), targetId: 'copy of 200', sentAt: 200 };
+    const { letters, read, row } = await given([{ sentAt: 100 }, ofAnother, place('Scans', 'in Scans'), place('Sent', 'in Sent')]);
+    await letters.lookAt('INBOX', [letter(100), letter(200, { at: 'INBOX:2' })], WHOLE);
+    await letters.lookAt('Scans', [letter(200, { at: 'Scans:1' })], WHOLE);
+    expect((await row(placeKeyHash(KEY, 'Scans')))!.sentAt).toBeUndefined();
+    // And of one that has none it is, without a look at what it says.
+    await letters.lookAt('Sent', [letter(300, { at: 'Sent:1' })], WHOLE);
+    expect([await row(letterKeyHash(SCAN, 300)), read]).toEqual([expect.objectContaining({ targetId: 'in Sent' }), []]);
+  });
+
+  it('and of an email that shares its id with no other our books are asked once, however many of them there are', async () => {
+    const { letters, ledger, read, row } = await given([{}]);
+    const asked = vi.spyOn(ledger, 'findMany');
+    await letters.lookAt('INBOX', [letter(100)], WHOLE);
+    expect([asked.mock.calls.length, read, (await row())!.sentAt]).toEqual([1, [], 100]);
   });
 
   it('and two that lie together in another folder are two, whichever of them was copied, once all of that folder was seen', async () => {
@@ -638,12 +674,18 @@ describe('the folders that are read from their beginning once more', () => {
       await one.lookAt('Archive', [letter(200, { at: 'Archive:1' })], WHOLE);
       expect((await never.pass()).wasRead('Archive')).toBe(wasRead);
     }
+    // Nor for a folder that was seen, and does not have it.
+    const seen = await given([{}]);
+    await seen.letters.lookAt('INBOX', [letter(100, { messageId: '<hello@home.example>' })], WHOLE);
+    await seen.letters.lookAt('Archive', [letter(200, { at: 'Archive:1' })], WHOLE);
+    expect(seen.letters.wasRead('Archive')).toBe(true);
     // And where each of them has its own key by now, or the first one is known, nothing waits.
     const two = await given([{}]);
     await two.letters.lookAt('Archive', [letter(200, { at: 'Archive:1' }), letter(300, { at: 'Archive:2' })], WHOLE);
     const known = await given([{}], { copy: 100 });
     await known.letters.lookAt('Archive', [letter(200, { at: 'Archive:1' })], WHOLE);
-    expect([two.letters.wasRead('Archive'), known.letters.wasRead('Archive')]).toEqual([true, true]);
+    await known.letters.lookAt('Sent', [letter(100, { at: 'Sent:1' })], WHOLE);
+    expect([two.letters.wasRead('Archive'), known.letters.wasRead('Archive'), known.letters.wasRead('Sent')]).toEqual([true, true, true]);
   });
 
   it('and then the bin is heard once more, where what was taken for one email turned out to be several', async () => {
@@ -658,6 +700,9 @@ describe('the folders that are read from their beginning once more', () => {
     expect(next.hearsTheBin).toBe(true);
     await next.heardTheBin();
     expect([next.hearsTheBin, (await pass()).hearsTheBin]).toEqual([false, false]);
+    // What comes in from there on is heard as it is.
+    await next.lookAt('INBOX', [letter(300, { at: 'INBOX:3' })]);
+    expect([next.keyOf(SCAN, 300), next.hearsTheBin]).toEqual([letterKeyHash(SCAN, 300), false]);
   });
 
   it('what is in the bin is looked at each time, and says nothing of what a folder holds', async () => {
@@ -668,6 +713,10 @@ describe('the folders that are read from their beginning once more', () => {
     const known = await given([{ sentAt: 100 }]);
     await (await known.pass(true)).lookInTheBin('Trash', [letter(200, { at: 'Trash:1' })]);
     expect(await known.several()).toEqual([{ messageId: SCAN, first: 100 }]);
+    // Two in it can be the one that was copied and another one, and that one is asked about by its id while nobody knows which it is.
+    const two = await given([{}]);
+    await (await two.pass(true)).lookInTheBin('Trash', [letter(100, { at: 'Trash:1' }), letter(200, { at: 'Trash:2' })]);
+    expect(await two.several()).toEqual([]);
   });
 });
 
