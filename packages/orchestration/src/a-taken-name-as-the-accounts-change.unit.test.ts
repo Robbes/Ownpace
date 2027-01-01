@@ -87,18 +87,21 @@ describe('a file that is not in the new account, and nothing says so', () => {
     to.instead.answer = (method) => (method === 'GET' && once ? ((once = false), 503) : undefined);
     const one = migration(from, to);
     await one.pass();
+    expect(await one.list(), 'asked once more after a moment').toEqual({ 'budget.xls': 'name-taken' });
     for (let passes = 0; passes < 3; passes += 1) await one.pass();
     expect(to.says('budget.xls')).toBe('rent 950');
     expect(await one.list()).toEqual({ 'budget.xls': 'name-taken' });
   });
 
-  it('the new account did not hand over what stands there, for a whole pass', async () => {
+  // Busy, or the password was taken back just then. Neither says anything of this file.
+  it.each([503, 401])('the new account did not hand over what stands there, for a whole pass (HTTP %i)', async (status) => {
     const [from, to] = [oldAccount(), newAccount()];
     from.put('budget.xls', 'rent 900');
     to.put('budget.xls', 'rent 950');
-    to.instead.answer = (method) => (method === 'GET' ? 503 : undefined);
+    to.instead.answer = (method) => (method === 'GET' ? status : undefined);
     const one = migration(from, to);
-    expect(await one.pass()).toMatchObject({ failed: 1 });
+    // No failure: it is adopted, as it always was. Nobody has looked yet, so the next pass does.
+    expect(await one.pass()).toMatchObject({ failed: 0, adopted: 1 });
     delete to.instead.answer;
     await one.pass();
     expect(to.says('budget.xls')).toBe('rent 950');
@@ -575,9 +578,13 @@ describe('what an earlier release found there', () => {
   });
 });
 
-describe('a new account whose password is not taken any more', () => {
-  it('is not tried with it again for every folder that has a taken name', async () => {
-    const [from, to] = [oldAccount(), newAccount()];
+describe('a new account that answers for none of its folders', () => {
+  it.each([
+    // The password is not taken any more. Some servers shut out who goes on guessing.
+    [401, ['folder 10']],
+    [403, ['folder 10', 'folder 11', 'folder 12']],
+  ])('is not asked about every folder that has a taken name (HTTP %i)', async (status, folders) => {
+    const [from, to] = [oldAccount({ tells: 'what changed' }), newAccount()];
     for (let n = 10; n < 40; n += 1) {
       from.put(`folder ${n}/cv.pdf`, OURS);
       to.folders.add(`folder ${n}`);
@@ -585,11 +592,30 @@ describe('a new account whose password is not taken any more', () => {
     }
     const one = migration(from, to);
     await one.pass();
-    to.instead.answer = () => 401;
+    to.instead.answer = () => status;
     to.asked.length = 0;
     await one.pass().catch(() => undefined);
-    // The pass itself stops at the first folder that says so.
-    expect(to.asked.length).toBeLessThan(10);
+    const askedAbout = to.asked.flatMap((line) => /folder \d+/.exec(line)?.[0] ?? []);
+    expect([...new Set(askedAbout)]).toEqual(folders);
+  });
+
+  it('nor about every file of one such folder, in an old account that names them all on every pass', async () => {
+    const [from, to] = [oldAccount(), newAccount()];
+    for (let n = 0; n < 40; n += 1) {
+      from.put(`Work/cv ${n}.pdf`, OURS);
+      to.put(`Work/cv ${n}.pdf`, THEIRS);
+    }
+    const one = migration(from, to);
+    await one.pass();
+    to.instead.answer = (_method, path) => (path.startsWith('Work') ? 403 : undefined);
+    to.asked.length = 0;
+    await one.pass();
+    expect(to.asked.filter((line) => line.includes('Work')).length).toBeLessThan(12);
+    // And the next pass that gets an answer goes on with all of them.
+    delete to.instead.answer;
+    to.rename('Work/cv 39.pdf', 'Work/mine.pdf');
+    await one.pass();
+    expect(to.says('Work/cv 39.pdf')).toBe(OURS);
   });
 });
 
@@ -660,4 +686,158 @@ it.each(['all', 'what changed'] as const)('a name that we had a copy under, whic
   from.readInFull.length = 0;
   for (let passes = 0; passes < 3; passes += 1) await one.pass();
   expect({ cv: to.says('cv.pdf'), readInFull: from.readInFull.length }).toEqual({ cv: OURS, readInFull: 0 });
+});
+
+/** A Nextcloud whose database is locked for every second question (500), as with SQLite while somebody writes. */
+const busyForEverySecond = (to: ReturnType<typeof newAccount>) => {
+  let n = 0;
+  to.instead.answer = (method) => (method === 'PROPFIND' && (n += 1) % 2 === 1 ? 500 : undefined);
+};
+
+describe('the new account is busy for some questions of one pass', () => {
+  it('what the port promises: whatStandsAt throws where the server does not say, and never answers that nothing stands there', async () => {
+    const [from, to] = [oldAccount(), newAccount()];
+    to.put('cv.pdf', THEIRS);
+    busyForEverySecond(to);
+    const there = inDb(async (db) => migration(from, to).writer(new PgLedger(db)).whatStandsAt('cv.pdf'));
+    // Either the file, or an error. Undefined is "nothing stands there".
+    const said = await there.then((file) => (file === undefined ? 'nothing stands there' : 'a file'), () => 'the server did not say');
+    expect(said).not.toBe('nothing stands there');
+  });
+
+  it('a file that the release before this one found there: told as taken by the next pass that can ask', async () => {
+    const [from, to] = [oldAccount(), newAccount()];
+    from.put('cv.pdf', OURS);
+    to.put('cv.pdf', THEIRS);
+    const one = migration(from, to);
+    await one.pass();
+    await asBefore();
+    busyForEverySecond(to);
+    await one.pass();
+    to.instead.answer = undefined;
+    for (let passes = 0; passes < 3; passes += 1) await one.pass();
+    expect(to.says('cv.pdf')).toBe(THEIRS);
+    expect(await one.list()).toEqual({ 'cv.pdf': 'name-taken' });
+  });
+
+  it('a file that is told as taken already stays so, over two passes with the busy server', async () => {
+    const [from, to] = [oldAccount(), newAccount()];
+    from.put('cv.pdf', OURS);
+    to.put('cv.pdf', THEIRS);
+    const one = migration(from, to);
+    await one.pass();
+    expect(await one.list()).toEqual({ 'cv.pdf': 'name-taken' });
+    for (let passes = 0; passes < 2; passes += 1) {
+      busyForEverySecond(to);
+      await one.pass();
+    }
+    to.instead.answer = undefined;
+    for (let passes = 0; passes < 3; passes += 1) await one.pass();
+    expect(to.says('cv.pdf')).toBe(THEIRS);
+    expect((await one.report()).notCopied).toBeDefined();
+    expect(await one.list()).toEqual({ 'cv.pdf': 'name-taken' });
+  });
+
+  it('a migration of this release, whose first two passes met the busy server', async () => {
+    const [from, to] = [oldAccount(), newAccount()];
+    from.put('cv.pdf', OURS);
+    to.put('cv.pdf', THEIRS);
+    const one = migration(from, to);
+    for (let passes = 0; passes < 2; passes += 1) {
+      busyForEverySecond(to);
+      await one.pass();
+    }
+    to.instead.answer = undefined;
+    for (let passes = 0; passes < 3; passes += 1) await one.pass();
+    expect(to.says('cv.pdf')).toBe(THEIRS);
+    expect(await one.list()).toEqual({ 'cv.pdf': 'name-taken' });
+  });
+});
+
+describe('folders that will not say what stands in them, for as long as it lasts', () => {
+  const folders = ['Disk/2019', 'Disk/2020', 'Disk/2021', 'Disk/2022', 'Disk/2023', 'Work'];
+  /** A share without the right to read, or a disk that is away. */
+  const closed = (to: ReturnType<typeof newAccount>, which: readonly string[]) => {
+    to.instead.answer = (_method, path) => (which.some((folder) => path === folder || path.startsWith(`${folder}/`)) ? 403 : undefined);
+  };
+  const bed = () => {
+    const [from, to] = [oldAccount({ tells: 'what changed' }), newAccount()];
+    for (const folder of ['Disk', ...folders]) to.folders.add(folder);
+    for (const folder of folders) {
+      from.put(`${folder}/cv.pdf`, OURS);
+      to.put(`${folder}/cv.pdf`, THEIRS);
+    }
+    return { from, to, one: migration(from, to) };
+  };
+
+  it.each([2, 3, 5])('a name that is free in another folder, while %i others will not say: ours comes', async (many) => {
+    const { to, one } = bed();
+    await one.pass();
+    to.rename('Work/cv.pdf', 'Work/mine.pdf');
+    closed(to, folders.slice(0, many));
+    for (let passes = 0; passes < 6; passes += 1) await one.pass();
+    expect(to.says('Work/cv.pdf')).toBe(OURS);
+  });
+
+  it.each([2, 3, 5])('what the release before this one found in another folder, while %i others will not say: it is told', async (many) => {
+    const { to, one } = bed();
+    await one.pass();
+    await asBefore();
+    closed(to, folders.slice(0, many));
+    for (let passes = 0; passes < 6; passes += 1) await one.pass();
+    expect(await one.list()).toMatchObject({ 'Work/cv.pdf': 'name-taken' });
+  });
+});
+
+/** Of these folders alone, as the release before this one wrote its rows: the id alone. */
+const asBeforeIn = (folder: string) =>
+  q(`UPDATE item SET target_ref = jsonb_build_object('id', target_ref->>'id') WHERE tenant_id = $1 AND collection = $2`, [TENANT, folder]);
+
+const disks = ['Disk/2019', 'Disk/2020', 'Disk/2021', 'Work'];
+describe('folders that do not say, each with a file that is told as taken', () => {
+  it.each([2, 3])('%i of them: what an earlier release found in another folder is told', async (many) => {
+    const [from, to] = [oldAccount({ tells: 'what changed' }), newAccount()];
+    for (const folder of ['Disk', ...disks]) to.folders.add(folder);
+    for (const folder of disks) {
+      from.put(`${folder}/cv.pdf`, OURS);
+      to.put(`${folder}/cv.pdf`, THEIRS);
+    }
+    const one = migration(from, to);
+    await one.pass();
+    await asBeforeIn('Work');
+    const closed = disks.slice(0, many);
+    to.instead.answer = (_method, path) => (closed.some((folder) => path === folder || path.startsWith(`${folder}/`)) ? 403 : undefined);
+    for (let passes = 0; passes < 8; passes += 1) await one.pass();
+    expect(await one.list()).toMatchObject({ 'Work/cv.pdf': 'name-taken' });
+  });
+});
+
+describe('a file that is the very same in both accounts', () => {
+  it('is no failure where the server was busy for one look at it', async () => {
+    const [from, to] = [oldAccount(), newAccount()];
+    from.put('notes.txt', 'notes', SPRING);
+    to.put('notes.txt', 'notes', new Date(SPRING));
+    let n = 0;
+    to.instead.answer = (method) => (method === 'PROPFIND' && (n += 1) % 2 === 1 ? 500 : undefined);
+    const one = migration(from, to);
+    const said = await one.pass();
+    expect({ failures: said.failures.length, status: (await one.row('notes.txt'))?.status }).toEqual({ failures: 0, status: 'adopted' });
+  });
+});
+
+/** In the words of an error the name of a file can read as a refused sign-in. */
+const names = ['cv.pdf', '401k plan.pdf', 'status 401.pdf', 'quota 2026.xlsx', 'rate limit.txt', 'invalid_grant.txt', 'Unauthorized.pdf', 'too many requests.txt', 'token expired.txt'];
+it.each(names)('one closed folder, with %s in it, does not keep the next folder from being asked about', async (name) => {
+  const [from, to] = [oldAccount({ tells: 'what changed' }), newAccount()];
+  for (const folder of ['Disk', 'Work']) to.folders.add(folder);
+  from.put(`Disk/${name}`, OURS);
+  to.put(`Disk/${name}`, THEIRS);
+  from.put('Work/cv.pdf', OURS);
+  to.put('Work/cv.pdf', THEIRS);
+  const one = migration(from, to);
+  await one.pass();
+  to.rename('Work/cv.pdf', 'Work/mine.pdf');
+  to.instead.answer = (_method, path) => (path === 'Disk' || path.startsWith('Disk/') ? 403 : undefined);
+  for (let passes = 0; passes < 4; passes += 1) await one.pass();
+  expect(to.says('Work/cv.pdf')).toBe(OURS);
 });

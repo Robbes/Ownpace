@@ -55,7 +55,7 @@
  * reaches the file and not whatever now sits at the old path.
  */
 
-import { CIRRUX_LARGEST_FILE_BYTES, CIRRUX_SIMPLE_UPLOAD_MAX_BYTES, applyTargetFolderPrefix, bodyOfBytes, byItsParts, bySizeAndDate, containerContentHash, dateForTheCopy, fileContentHash, hashOfFile, hashedOnTheWay, isAnotherFile, log, markNeedsDecision, streamingFileContentHash, withFailureCategory, type FileFolder, type FileItem, type FileTargetWriter, type RawFileItem, type RemovalResult, type TargetEntry, type TargetHashScheme, type TargetPresenceCheck, type TargetReindexer, type TargetRemover, type UpsertOptions, type UpsertResult, type WhatStandsThere, withoutEither, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
+import { CIRRUX_LARGEST_FILE_BYTES, CIRRUX_SIMPLE_UPLOAD_MAX_BYTES, applyTargetFolderPrefix, bodyOfBytes, bySizeAndDate, dateForTheCopy, fileContentHash, hashOfFile, hashedOnTheWay, whoHasTheName, log, markNeedsDecision, streamingFileContentHash, withFailureCategory, type FileFolder, type FileItem, type FileTargetWriter, type RawFileItem, type RemovalResult, type TargetEntry, type TargetHashScheme, type TargetPresenceCheck, type TargetReindexer, type TargetRemover, type UpsertOptions, type UpsertResult, type WhatStandsThere, withoutEither, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
 import {
   CirruxApiError,
   CirruxPartRefused,
@@ -447,16 +447,8 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
     const stands = this.asItStandsThere(there, naturalKey);
     const contentHash = await hashOfFile(raw);
     // The same file, or another one that has its name (0058 T23).
-    const another = await isAnotherFile(
-      {
-        sizeBytes: raw.content?.byteLength ?? raw.body?.sizeBytes,
-        date: dateForTheCopy(raw.item),
-        byItsParts: byItsParts(raw),
-        hash: async () => contentHash,
-      },
-      stands,
-    );
-    return { targetId: there.uuid, created: false, adopted: true, contentHash, nameTaken: another && stands.is };
+    const nameTaken = await whoHasTheName(raw, naturalKey, async () => contentHash, async () => stands);
+    return { targetId: there.uuid, created: false, adopted: true, contentHash, ...nameTaken };
   }
 
   /**
@@ -682,10 +674,7 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
       is: `${there.uuid}, ${bySizeAndDate({ sizeBytes: there.file_size_bytes, date })}`,
       sizeBytes: there.file_size_bytes,
       date,
-      hash: async (scheme) => {
-        const bytes = await this.api.download(there.uuid);
-        return scheme === 'bytes' ? fileContentHash(bytes) : (containerContentHash(bytes) ?? undefined);
-      },
+      read: () => this.api.download(there.uuid),
     };
   }
 

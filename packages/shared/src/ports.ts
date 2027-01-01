@@ -116,6 +116,14 @@ export function numbersHoldSinceKey(domain: string): string {
 }
 
 /**
+ * At which folder a pass stopped asking what stands under the names that are taken (0058 T23): the new account did not say
+ * it of some, or there were too many. The next pass begins after that one, so that every folder has its turn.
+ */
+export function namesAskedUntilKey(domain: string): string {
+  return `\u0001names-asked-until\u0001${domain}`;
+}
+
+/**
  * Under which a collection that is to be read from its beginning keeps the cursor it had (0092 T30,
  * 2027-01-01). A source that names what left a collection says so once, and says it since a cursor: read
  * from the beginning it no longer does. What was thrown away between the two passes was never asked
@@ -1188,8 +1196,11 @@ export interface WhatStandsThere {
   readonly sizeBytes?: number | undefined;
   /** When it last changed, where the new account says so. Our own copies have the date of their file (0058 T12). */
   readonly date?: Date | undefined;
-  /** Its fingerprint, or undefined where it cannot be had of this file. Throws where the server does not answer now. */
-  readonly hash: (scheme: TargetHashScheme) => Promise<string | undefined>;
+  /**
+   * What it says. Asked of a small one alone, for it is read whole (`READ_TO_COMPARE_UP_TO_BYTES`). Undefined where it cannot be
+   * read at all. Throws where the server does not hand it over right now.
+   */
+  readonly read: () => Promise<Uint8Array | undefined>;
 }
 
 /**
@@ -2547,9 +2558,10 @@ export interface Ledger {
   /**
    * The files whose name another file has in the new account (`LedgerRecord.nameTaken`, 0058 T23), as far as the old account
    * still has them, and up to `most` of those that an earlier release found there, of which nobody looked. A pass asks at
-   * its beginning what stands at those names now. OPTIONAL, and `recordNameTaken` with it, which writes down what it found.
+   * its beginning what stands at those names now. Folder by folder, those after the folder `after` first and then the others.
+   * OPTIONAL, and `recordNameTaken` with it, which writes down what it found.
    */
-  namesToAskAbout?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, most: number): Promise<ReadonlyArray<LedgerRecord>>;
+  namesToAskAbout?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, most: number, after?: string): Promise<ReadonlyArray<LedgerRecord>>;
   recordNameTaken?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, naturalKeyHash: string, taken: string | false): Promise<void>;
   /**
    * The item of this row goes by another name in the old account, and to the new account that name is

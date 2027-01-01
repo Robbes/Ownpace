@@ -984,11 +984,14 @@ export class MemoryLedger implements Ledger {
     mappingId: LedgerRecord['mappingId'],
     domain: LedgerRecord['itemType'],
     most: number,
+    after?: string,
   ): Promise<ReadonlyArray<LedgerRecord>> {
-    const byName = (one: LedgerRecord, other: LedgerRecord): number => ((one.naturalKey ?? '') < (other.naturalKey ?? '') ? -1 : 1);
-    const rows = [...this.rows.values()].filter((r) => r.tenantId === tenantId && r.mappingId === mappingId && r.itemType === domain).sort(byName);
+    const place = ({ collection = '', naturalKey = '' }: LedgerRecord): string => `${after !== undefined && collection <= after ? 1 : 0}\u0000${collection}\u0000${naturalKey}`;
+    const inOrder = (one: LedgerRecord, other: LedgerRecord): number => (place(one) < place(other) ? -1 : 1);
+    const rows = [...this.rows.values()].filter((r) => r.tenantId === tenantId && r.mappingId === mappingId && r.itemType === domain).sort(inOrder);
     const notLookedAt = rows.filter((r) => r.status === 'adopted' && r.nameTaken === undefined && r.targetVersion === undefined && !!r.naturalKey && isStillThere(r));
-    return Promise.resolve([...rows.filter(isMissedForItsName), ...notLookedAt.slice(0, most)]);
+    const some = new Set(notLookedAt.slice(0, most));
+    return Promise.resolve(rows.filter((r) => isMissedForItsName(r) || some.has(r)));
   }
 
   /** Mirrors `PgLedger.recordNameTaken`. */

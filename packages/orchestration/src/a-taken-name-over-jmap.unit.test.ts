@@ -9,7 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { JmapFileTarget } from '@openmig/connectors';
 import { createRealVerificationDeps, runFileSync, runVerification } from '@openmig/core';
 import { ConfirmationStore, createLedgerVerificationReader, PgCursorStore, PgLedger } from '@openmig/ledger';
-import { docx } from '../../shared/src/__testing__/a-rendered-document.ts';
+import { docx } from '../../connectors/src/__testing__/a-rendered-document.ts';
 import { bytes, clean, down, inDb, oldAccount, ONE, SPRING, TENANT, up } from './__testing__/accounts-with-files.ts';
 
 beforeAll(up, 120_000);

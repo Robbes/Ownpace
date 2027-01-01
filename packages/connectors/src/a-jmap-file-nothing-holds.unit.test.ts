@@ -31,7 +31,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createHash } from 'node:crypto';
 import type { RawFileItem } from '@openmig/shared';
 import { isDecisionError, statedFailureCategoryOf } from '@openmig/shared';
-import { docx } from '../../shared/src/__testing__/a-rendered-document.ts';
+import { docx } from './__testing__/a-rendered-document.ts';
 import { JmapFileTarget } from './jmap-file-target.ts';
 
 const MB = 1024 * 1024;
@@ -250,8 +250,9 @@ describe('a file handed over as a stream', () => {
     download = () => new Response('rent 950');
     expect(await target().upsertFile('', bill)).toMatchObject({ adopted: true, nameTaken: 'f1, stored-f1, 8 bytes' });
     download = () => new Response('not now', { status: 503 });
-    await expect(target().upsertFile('', bill)).rejects.toThrow('could not be read: HTTP 503');
-    expect(await (await target().whatStandsAt('bill.txt'))!.hash('bytes').catch(() => 'nobody can say')).toBe('nobody can say');
+    expect(await target().upsertFile('', bill)).toMatchObject({ adopted: true });
+    expect(await target().upsertFile('', bill)).not.toHaveProperty('nameTaken');
+    await expect((await target().whatStandsAt('bill.txt'))!.read()).rejects.toThrow('could not be read: HTTP 503');
   });
 
   it('a document that is rendered anew each time is the same one by its parts', async () => {

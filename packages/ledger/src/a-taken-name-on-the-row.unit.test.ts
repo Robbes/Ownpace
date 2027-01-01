@@ -96,6 +96,22 @@ describe('a file whose name is taken, on its row', () => {
     expect(await named(['left_behind', 'failed'])).toEqual([]);
   });
 
+  it('has its turn: the folders after the one where a pass stopped come first', async () => {
+    for (const folder of ['A', 'B', 'C']) {
+      await put(`${folder}/cv.pdf`, { nameTaken: THEIRS });
+      await put(`${folder}/from before.txt`);
+    }
+    const inTurn = (most: number, after?: string) =>
+      both(async (ledger) => (await ledger.namesToAskAbout(TENANT, MAPPING, 'file', most, after)).map(({ naturalKey }) => naturalKey));
+    // One list, folder by folder. Were the taken ones all of them first, then three closed folders would keep the rest waiting.
+    const of = (...letters: string[]) => letters.flatMap((f) => [`${f}/cv.pdf`, `${f}/from before.txt`]);
+    expect(await inTurn(10)).toEqual(of('A', 'B', 'C'));
+    expect(await inTurn(10, 'A')).toEqual(of('B', 'C', 'A'));
+    // Of those that nobody looked at so many, and no more.
+    expect(await inTurn(1, 'C')).toEqual([...of('A'), 'B/cv.pdf', 'C/cv.pdf']);
+    expect(await inTurn(1, 'B')).toEqual([...of('C'), 'A/cv.pdf', 'B/cv.pdf']);
+  });
+
   it('is expected by nobody, and what stands there is no copy of ours (2)', async () => {
     await put('cv.pdf', { nameTaken: THEIRS });
     await put('yours.txt');
