@@ -279,9 +279,11 @@ function Legend({ q }: { q: ConfirmedListQueue }): React.ReactElement | null {
   );
 }
 
-/** A Type and a Where cell: small on a phone, under the item; a column from `sm`. */
-const SIDE_CELL =
-  'text-xs text-gray-600 [overflow-wrap:anywhere] sm:table-cell sm:py-2 sm:pr-3 sm:text-sm';
+/**
+ * A Type and a Where cell: small on a phone, under the item; a column from `sm`. A folder may break anywhere, and the type is a
+ * word: in a column that may break anywhere it stood in two pieces, for such a column gets no width of its own (2027-01-01).
+ */
+const SIDE_CELL = 'text-xs text-gray-600 sm:table-cell sm:py-2 sm:pr-3 sm:text-sm';
 
 /**
  * A DECLARED CHANGE, NEVER A SILENT ONE (workplan 0168 §3.1, T5; ADR-0055):
@@ -361,7 +363,7 @@ function Row({ r }: { r: ConfirmedRowView }): React.ReactElement {
   return (
     <tr className="grid grid-cols-2 gap-x-3 gap-y-0.5 border-b border-gray-100 py-2 last:border-0 sm:table-row sm:py-0 align-top">
       <td className={SIDE_CELL}>{t(DOMAIN_STRING_KEY[r.domain])}</td>
-      <td className={SIDE_CELL}>{r.collection}</td>
+      <td className={`${SIDE_CELL} [overflow-wrap:anywhere]`}>{r.collection}</td>
       <td className="col-span-2 order-first font-medium [overflow-wrap:anywhere] sm:order-none sm:table-cell sm:py-2 sm:pr-3">
         {/* THE NAME, WHEN THERE IS ONE (the owner, 2026-09-17: *"Why not show
             calander item names and contact names?"*).

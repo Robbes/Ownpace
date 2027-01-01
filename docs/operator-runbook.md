@@ -2952,8 +2952,8 @@ a *retry* of any failure of the migration does.
 Three answers, per item:
 
 - **retry** (`POST /mappings/{id}/failures/{hash}/retry`) — the cause is fixed;
-  attempts reset and the mapping's cursors are cleared so the item is certainly
-  re-listed.
+  attempts reset and every folder of the mapping starts over, so the item is
+  certainly re-listed.
 - **accept** (`POST /mappings/{id}/failures/{hash}/accept`) — migrate without
   it. Permanent, and it stops counting as missing at the §20 gate, so it no
   longer blocks cutover. The row and its error remain as the audit trail.

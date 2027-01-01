@@ -122,14 +122,14 @@ describe('the appliance answers one decision over a group of failures', () => {
     // The live bug this feature answers was half-fixed by hand: an UPDATE that
     // zeroed attempt counts and left the cursors, so the source no longer
     // listed the items as changed and the retry copied nothing. Sliced to the
-    // group handler alone — the per-item handler below it clears cursors too,
+    // group handler alone — the per-item handler below it starts over too,
     // and a region-wide substring would be satisfied by the wrong code.
     const groupHandler = SOURCE.slice(
       SOURCE.indexOf('const failureGroupMatch ='),
       SOURCE.indexOf('const failureMatch ='),
     );
     expect(groupHandler).toContain('resolveFailureGroup');
-    expect(groupHandler).toContain('cursorStore.clear');
+    expect(groupHandler).toContain('cursorStore.startOver');
     // And it must narrow: a press naming neither is refused, not widened,
     // under the managed route's code (workplan 0182 T4).
     expect(groupHandler).toContain("error: 'match_required'");

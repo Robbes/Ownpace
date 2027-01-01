@@ -1,5 +1,5 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
-import type { CursorStore, SyncCursor, TenantId, MappingId } from '@openmig/shared';
+import { beforeItStartedOverKey, isACollectionsCursor, type CursorStore, type SyncCursor, type TenantId, type MappingId } from '@openmig/shared';
 import type { PgDatabase } from './db.ts';
 import { eq, and, sql } from 'drizzle-orm';
 import * as schemaPg from './schema-pg.ts';
@@ -43,8 +43,7 @@ export class PgCursorStore implements CursorStore {
    * Drop every cursor for a mapping so the next pass lists in full.
    *
    * Cursors are non-authoritative (ADR-0020): losing one forces a re-scan that
-   * is still idempotent, never a re-copy. That is what makes this safe to
-   * offer as an operator action.
+   * is still idempotent, never a re-copy.
    */
   async clear(tenantId: TenantId, mappingId: MappingId): Promise<void> {
     await this.db
@@ -52,6 +51,24 @@ export class PgCursorStore implements CursorStore {
       .where(
         and(eq(schemaPg.cursor.tenantId, tenantId), eq(schemaPg.cursor.mappingId, mappingId)),
       );
+  }
+
+  /**
+   * What *Try again* does (`CursorStore.startOver`): each collection's cursor goes beside its own, where the next pass finds it, and
+   * the rest is dropped. Of one that starts over already, the cursor that stands there is from before this one, and stays.
+   */
+  async startOver(tenantId: TenantId, mappingId: MappingId): Promise<void> {
+    const { cursor } = schemaPg;
+    const ofThisOne = and(eq(cursor.tenantId, tenantId), eq(cursor.mappingId, mappingId));
+    const all = await this.db.select({ key: cursor.folderPath, cursorValue: cursor.cursorValue }).from(cursor).where(ofThisOne);
+    const beside = all.filter(({ key }) => isACollectionsCursor(key)).map(({ key, cursorValue }) => ({ folderPath: beforeItStartedOverKey(key), cursorValue }));
+    if (beside.length > 0) {
+      await this.db
+        .insert(cursor)
+        .values(beside.map((one) => ({ id: sql`gen_random_uuid()`, tenantId, mappingId, ...one, updatedAt: sql`now()` })))
+        .onConflictDoNothing({ target: [cursor.tenantId, cursor.mappingId, cursor.folderPath] });
+    }
+    await this.db.delete(cursor).where(and(ofThisOne, sql`NOT starts_with(${cursor.folderPath}, ${beforeItStartedOverKey('')})`));
   }
 
   /** One folder's cursor, and no other's (`CursorStore.forget`). */
