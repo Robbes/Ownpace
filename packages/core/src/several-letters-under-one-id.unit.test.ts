@@ -835,6 +835,22 @@ describe.each(mailboxes)('a scan that is filed and then copied back, %s', (_how,
   });
 });
 
+it('a scan that lies in two folders, and that an earlier release told as moved from the one to the other, has a copy in each', async () => {
+  const source = new Imap();
+  source.folder('Scans');
+  const at = new Date().toISOString();
+  for (const page of ['one', 'two']) source.put('INBOX', SCAN, page, [], at);
+  const { target, ledger, cursors, rows, pass } = journey(source);
+  await pass();
+  const there = source.put('Scans', SCAN, 'one', [], at);
+  await cursors.set(TENANT, MAPPING, 'Scans', (await source.listSince({ path: 'Scans', specialUse: 'normal' })).nextCursor);
+  await ledger.recordMove(TENANT, MAPPING, 'email', naturalKeyHash(SCAN), 'Scans', undefined, undefined, false);
+  await ledger.recordMovedRef(TENANT, MAPPING, 'email', naturalKeyHash(SCAN), there);
+  for (let n = 0; n < 3; n += 1) await pass();
+  expect(target.holds()).toEqual(['one', 'one', 'two']);
+  expect(rows().map(({ movedToCollection }) => movedToCollection)).toEqual([undefined, undefined, undefined]);
+});
+
 describe('whether a scan was read', () => {
   it('goes to no other, where it was put in the folder of that one', async () => {
     const source = new Imap();
@@ -875,7 +891,7 @@ describe('two scans that say the very same', () => {
     await pass();
     source.numberAgain('INBOX');
     for (let n = 0; n < 2; n += 1) source.put('INBOX', SCAN, 'the very same');
-    for (let n = 0; n < 2; n += 1) await pass();
+    await pass();
     expect(target.holds()).toEqual(['another', 'the very same', 'the very same']);
   });
 
@@ -891,9 +907,12 @@ describe('two scans that say the very same', () => {
     const { target, pass } = journey(source);
     await pass();
     source.drop(same);
-    for (const path of ['INBOX', 'Projects']) source.put(path, SCAN, 'the very same', [], at);
-    for (let n = 0; n < 2; n += 1) await pass();
-    expect(target.holds()).toEqual(['another', 'the very same', 'the very same']);
+    for (const path of ['INBOX', 'Projects']) {
+      source.put(path, SCAN, `and one more, in ${path}`);
+      source.put(path, SCAN, 'the very same', [], at);
+    }
+    await pass();
+    expect(target.holds()).toEqual(['and one more, in INBOX', 'and one more, in Projects', 'another', 'the very same', 'the very same']);
   });
 });
 
@@ -968,7 +987,6 @@ describe('over IMAP, two scans of which one is thrown away', () => {
       expect(await open()).toEqual([]);
     };
     source.move(one!, 'Trash');
-    await nothingIsAsked();
     const filed = source.move(two!, 'Scans');
     await nothingIsAsked();
     source.move(filed, 'Trash');

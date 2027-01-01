@@ -5815,7 +5815,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // So where anything was read before this pass, the next one reads all of it from the beginning, sees what
   // lies where, and makes the copies that are not there. All of it, and not one folder now and another later:
   // which one an item left is told by reading both. A migration that begins with this pass has just done so.
-  // Mail is read so once more for the letters that share a Message-ID, which a release before alpha.61 passed by (T17), and
+  // Mail is read so once more for the letters that share a Message-ID, which a release before alpha.60 passed by (T17), and
   // again where one of those ran since.
   // Nor does one that is past its switch: its owner may have thrown that one copy away in the new account (T35).
   if (placesOf && cursors?.forget && reachedEveryCollection && stillDecides) {
