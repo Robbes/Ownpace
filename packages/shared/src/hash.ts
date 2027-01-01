@@ -5,7 +5,8 @@ import { MAIL_FINGERPRINT_VERSION } from './fingerprint-scheme.ts';
 import type { MailItem } from './mail.ts';
 import type { CalendarEvent } from './calendar.ts';
 import type { Contact } from './contact.ts';
-import type { FileItem } from './file.ts';
+import type { FileItem, RawFileItem } from './file.ts';
+import type { FileBody } from './file-body.ts';
 
 /**
  * Normalize an RFC 5322 Message-ID for use as a stable natural key:
@@ -488,4 +489,20 @@ export function streamingFileContentHash(): StreamingContentHash {
 
 function sha256Hex(input: string): string {
   return createHash('sha256').update(input, 'utf8').digest('hex');
+}
+
+/** The same body, hashed on its way through: with a fresh hasher each time that it is opened, which is once for each try. */
+export function hashedOnTheWay(body: FileBody, fresh: () => StreamingContentHash): FileBody {
+  return {
+    sizeBytes: body.sizeBytes,
+    open: async () => (await body.open()).pipeThrough(fresh().through),
+  };
+}
+
+/** The fingerprint of a file that is not written, and so passes by nobody: read through, and never held. */
+export async function hashOfFile(raw: Pick<RawFileItem, 'content' | 'body'>): Promise<string> {
+  if (!raw.body) return fileContentHash(raw.content ?? new Uint8Array(0));
+  const hasher = streamingFileContentHash();
+  await (await raw.body.open()).pipeThrough(hasher.through).pipeTo(new WritableStream<Uint8Array>({ write() {} }));
+  return hasher.digest();
 }

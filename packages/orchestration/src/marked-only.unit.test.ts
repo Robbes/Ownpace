@@ -390,6 +390,8 @@ describe('files', () => {
   class FullSource {
     readonly snapshot = true as const;
     readonly refStaysWithFile = true as const;
+    readonly saysOnceWhatLeft = true as const;
+    readonly rendersDocuments = true as const;
     listFolders = async () => [FOLDER];
     listSince = async () => listing;
     fetch = async (item: RawFileItem['item']) => ({ item, content: new Uint8Array([1]) });
@@ -437,7 +439,7 @@ describe('files', () => {
   it('forwards the snapshot, what its numbers are, the refusal count and the measures, bound to the source', async () => {
     const wrapped = new MarkedOnlyFiles(new FullSource(), MARKER);
     expect(wrapped.snapshot).toBe(true);
-    expect(wrapped.refStaysWithFile).toBe(true);
+    expect([wrapped.refStaysWithFile, wrapped.saysOnceWhatLeft, wrapped.rendersDocuments]).toEqual([true, true, true]);
     expect(wrapped.nativeRefusals!()).toEqual({ presentation: 2 });
     expect(await wrapped.storageUsage!()).toEqual({ bytes: 42 });
     expect(await wrapped.listTopLevelFolders!()).toEqual({ folders: [FOLDER], truncated: false });

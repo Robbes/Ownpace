@@ -20,6 +20,7 @@ import {
   type FirstCopyFacts,
 } from '@openmig/shared';
 import * as schemaPg from './schema-pg.ts';
+import { IS_MISSED_FOR_ITS_NAME } from './a-taken-name.ts';
 import type { PgDatabase } from './db-types.ts';
 import { SYNCED_STATUSES } from './migration-status-store.ts';
 
@@ -79,7 +80,8 @@ const NOT_COPIED_STATUSES = ['failed', 'left_behind'] as const;
 /**
  * What one migration's copy came to, per data type, for the first-copy mail
  * (2026-12-23): `arrived` as the status page counts it, what was left as it
- * was, and what was not copied, a decision to leave it included. One read
+ * was, and what was not copied, a decision to leave it included and a file
+ * whose name another file has (0058 T23). One read
  * over the item table, taken once, by the pass that won the claim.
  */
 export async function readFirstCopyCounts(
@@ -92,8 +94,8 @@ export async function readFirstCopyCounts(
     .select({
       domain: i.domain,
       arrived: sql`count(*) FILTER (WHERE ${inArray(i.status, [...SYNCED_STATUSES])})`.mapWith(Number),
-      leftAsIs: sql`count(*) FILTER (WHERE ${i.status} = 'adopted')`.mapWith(Number),
-      notCopied: sql`count(*) FILTER (WHERE ${inArray(i.status, [...NOT_COPIED_STATUSES])})`.mapWith(Number),
+      leftAsIs: sql`count(*) FILTER (WHERE ${i.status} = 'adopted' AND NOT (${IS_MISSED_FOR_ITS_NAME}))`.mapWith(Number),
+      notCopied: sql`count(*) FILTER (WHERE ${inArray(i.status, [...NOT_COPIED_STATUSES])} OR ${IS_MISSED_FOR_ITS_NAME})`.mapWith(Number),
     })
     .from(i)
     .where(and(eq(i.tenantId, tenantId), eq(i.mappingId, mappingId)))

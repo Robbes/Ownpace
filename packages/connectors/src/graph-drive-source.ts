@@ -123,6 +123,7 @@ const isFolder = (item: GraphDriveItem): boolean => item.folder !== undefined &&
 
 export class GraphDriveSource implements FileSource {
   readonly refStaysWithFile = true as const;
+  readonly saysOnceWhatLeft = true as const;
   private readonly config: GraphDriveSourceConfig;
   private readonly baseUrl: string;
   private readonly throttleLimiter?: ThrottleLimiter;

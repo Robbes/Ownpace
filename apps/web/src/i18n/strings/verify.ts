@@ -90,6 +90,11 @@ export const en = {
     '{n} sampled {type} items had already come along from another of your old accounts. An email that reached two of your addresses differs in the lines that mail servers add on the way. This does not mean the copy is wrong.',
   'verify.issue.cameAlong.one':
     '1 sampled {type} item had already come along from another of your old accounts. An email that reached two of your addresses differs in the lines that mail servers add on the way. This does not mean the copy is wrong.',
+  // Another file has their name in the new account (0058 T23; the owner, 2027-01-01).
+  'verify.issue.nameTaken':
+    '{n} {type} items were not copied, because the new account has another file with the same name, or another version of it. We left that alone. The page “What can the new provider confirm?” names them. Look there before you empty the old account.',
+  'verify.issue.nameTaken.one':
+    '1 {type} item was not copied, because the new account has another file with the same name, or another version of it. We left that alone. The page “What can the new provider confirm?” names it. Look there before you empty the old account.',
   'verify.issue.contentUnavailable':
     'The content of {n} sampled {type} items could not be compared, because the new provider gives no fingerprint of it. The counts were still compared.',
   'verify.issue.contentUnavailable.one':
@@ -241,6 +246,10 @@ export const nl: Record<keyof typeof en, string> = {
     '{n} items ({type}) uit de steekproef waren al meegekomen uit een ander oud account van u. Een e-mail die op twee van uw adressen binnenkwam, verschilt in de regels die mailservers onderweg toevoegen. Met de kopie is daardoor niets mis.',
   'verify.issue.cameAlong.one':
     '1 item ({type}) uit de steekproef was al meegekomen uit een ander oud account van u. Een e-mail die op twee van uw adressen binnenkwam, verschilt in de regels die mailservers onderweg toevoegen. Met de kopie is daardoor niets mis.',
+  'verify.issue.nameTaken':
+    '{n} items ({type}) zijn niet gekopieerd, omdat in het nieuwe account een ander bestand met dezelfde naam staat, of een andere versie ervan. Daar zijn wij van afgebleven. Op de pagina “Wat kan de nieuwe aanbieder bevestigen?” staan ze met naam. Kijk daar voordat u het oude account leegmaakt.',
+  'verify.issue.nameTaken.one':
+    '1 item ({type}) is niet gekopieerd, omdat in het nieuwe account een ander bestand met dezelfde naam staat, of een andere versie ervan. Daar zijn wij van afgebleven. Op de pagina “Wat kan de nieuwe aanbieder bevestigen?” staat het met naam. Kijk daar voordat u het oude account leegmaakt.',
   'verify.issue.contentUnavailable':
     'De inhoud van {n} items ({type}) uit de steekproef kon niet worden vergeleken, omdat de nieuwe aanbieder er geen vingerafdruk van geeft. De aantallen zijn wel vergeleken.',
   'verify.issue.contentUnavailable.one':

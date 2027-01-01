@@ -49,12 +49,13 @@ import {
   unescapeXml,
   sizeOf,
 } from './dav-multistatus.ts';
+import { firstWriteTo } from './dav-first-write.ts';
 import { collectionRefused, requestWithDavRetry } from './dav-retry.ts';
 import { heardBy, noneYet, orWhatLanded, theTextAt, type Tries } from './landed-unheard.ts';
 import { NOT_THIS_PLACE, discoverHomeSet, type CollectionAt } from './dav-home-set.ts';
 import { readVersion, goneOrEdited, rewritePrecondition, type RewritePrecondition } from './dav-target-version.ts';
 import { removeDavResource, assertRemovableTargetId } from './dav-remove.ts';
-import { aboutThese, isKeptByNextcloud, log, mayHaveLanded } from '@openmig/shared';
+import { aNameForAWriter, aboutThese, isKeptByNextcloud, log, mayHaveLanded } from '@openmig/shared';
 import { textBodyOf } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 
@@ -79,6 +80,8 @@ export interface CardDAVTargetConfig {
  */
 export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer {
   private readonly config: CardDAVTargetConfig;
+  /** This writer, among those that take turns (`firstWriteTo`). */
+  private readonly itsName = aNameForAWriter();
   private readonly ledger: Ledger;
   private readonly tenantId: TenantId;
   private readonly mappingId: MappingId;
@@ -931,7 +934,7 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
     const ifMatch = precondition.ifMatch;
 
     const tries = noneYet();
-    const sent = this.requestWithRetry({
+    const put = (): Promise<HttpResponse> => this.requestWithRetry({
       method: 'PUT',
       url: this.buildUrl(contactPath),
       body: raw.vcard,
@@ -948,6 +951,7 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
         Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
       },
     }, tries);
+    const sent = overwrite ? put() : firstWriteTo(this.buildUrl(contactPath), this.itsName, put);
     const response = await orWhatLanded(sent, tries, () => this.whatWeSentIsAt(contactPath, raw));
     if ('path' in response) return response;
 

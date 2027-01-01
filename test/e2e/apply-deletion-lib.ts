@@ -194,7 +194,7 @@ export async function runPassNow(mappingId: string): Promise<void> {
  * on the cron — and it is also more honest about what is being tested, which is
  * that a sync pass detects the change, not that a scheduler fires.
  */
-async function driveUntil<T>(
+export async function driveUntil<T>(
   mappingId: string,
   check: () => Promise<T | undefined>,
   maxMs: number,

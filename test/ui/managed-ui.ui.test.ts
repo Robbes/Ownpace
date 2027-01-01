@@ -6517,7 +6517,7 @@ describe('help a finger can reach, on a phone, in Dutch (0145 T7 (b))', () => {
       // The strip counts what it left, and says why under the same word.
       await page.getByText('2 ongemoeid gelaten: deze stonden al in het nieuwe account, of waren sindsdien gewijzigd').waitFor({ timeout: 10_000 });
       expect(await tapOpen(page, 'Waarom?', 'daarom met rust gelaten'), 'why copies were left as they are').toEqual([
-        'Deze stonden al in het nieuwe account, of waren sindsdien gewijzigd, en zijn daarom met rust gelaten. Ze zijn niet overschreven en er is niets verloren gegaan.',
+        'Deze stonden al in het nieuwe account, of waren sindsdien gewijzigd, en zijn daarom met rust gelaten. Ze zijn niet overschreven. Ook een bestand waarvan een ander bestand daar de naam heeft, telt hier mee. Dat is niet gekopieerd, en het rapport noemt het.',
       ]); // confirm.progress.leftAsIs.why
       await expectItFitsAPhone(page, 'a migration, with its folds open');
       expect(await onlyInAHoverText(page), 'the migration says this only to a mouse').toEqual([]);

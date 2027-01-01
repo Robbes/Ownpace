@@ -55,7 +55,7 @@
  * reaches the file and not whatever now sits at the old path.
  */
 
-import { CIRRUX_LARGEST_FILE_BYTES, CIRRUX_SIMPLE_UPLOAD_MAX_BYTES, applyTargetFolderPrefix, bodyOfBytes, dateForTheCopy, fileContentHash, log, markNeedsDecision, streamingFileContentHash, withFailureCategory, type FileBody, type FileFolder, type FileItem, type FileTargetWriter, type RawFileItem, type RemovalResult, type TargetEntry, type TargetHashScheme, type TargetPresenceCheck, type TargetReindexer, type TargetRemover, type UpsertOptions, type UpsertResult, withoutEither, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
+import { CIRRUX_LARGEST_FILE_BYTES, CIRRUX_SIMPLE_UPLOAD_MAX_BYTES, applyTargetFolderPrefix, bodyOfBytes, bySizeAndDate, dateForTheCopy, fileContentHash, hashOfFile, hashedOnTheWay, whoHasTheName, log, markNeedsDecision, streamingFileContentHash, withFailureCategory, type FileFolder, type FileItem, type FileTargetWriter, type RawFileItem, type RemovalResult, type TargetEntry, type TargetHashScheme, type TargetPresenceCheck, type TargetReindexer, type TargetRemover, type UpsertOptions, type UpsertResult, type WhatStandsThere, withoutEither, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
 import {
   CirruxApiError,
   CirruxPartRefused,
@@ -330,7 +330,7 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
         contentType: raw.item.mimeType || 'application/octet-stream',
         folderUuid: parent,
         ...modifiedAt(raw.item),
-        body: hashing(body, () => (hasher = streamingFileContentHash())),
+        body: hashedOnTheWay(body, () => (hasher = streamingFileContentHash())),
         path: naturalKey,
       });
     } catch (err) {
@@ -444,21 +444,11 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
         ),
       );
     }
-    if (there.upload_status === 'uploading') {
-      // Cirrux lists a file whose chunked upload is still under way, and it is
-      // not downloadable yet: not a copy to take as this one. Asked again next
-      // pass; the upload completes within 24 hours or is discarded.
-      throw new Error(
-        `${DRIVE} holds “${there.name}” where ${naturalKey} goes, still being uploaded, so it was not ` +
-          'taken as the copy and nothing was written. The next pass looks again.',
-      );
-    }
-    return {
-      targetId: there.uuid,
-      created: false,
-      adopted: true,
-      contentHash: await contentHashOf(raw),
-    };
+    const stands = this.asItStandsThere(there, naturalKey);
+    const contentHash = await hashOfFile(raw);
+    // The same file, or another one that has its name (0058 T23).
+    const nameTaken = await whoHasTheName(raw, naturalKey, async () => contentHash, async () => stands);
+    return { targetId: there.uuid, created: false, adopted: true, contentHash, ...nameTaken };
   }
 
   /**
@@ -663,16 +653,45 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
     return (await this.fileAtPath(segments.join('/'), name))?.uuid;
   }
 
+  /** And which file it is (`FileTargetWriter.whatStandsAt`, 0058 T23). */
+  async whatStandsAt(naturalKey: string): Promise<WhatStandsThere | undefined> {
+    const there = await this.theFileAt(naturalKey);
+    return there && this.asItStandsThere(there, naturalKey);
+  }
+
+  private asItStandsThere(there: CirruxDriveFile, naturalKey: string): WhatStandsThere {
+    if (there.upload_status === 'uploading') {
+      // Cirrux lists a file whose chunked upload is still under way, and it is
+      // not downloadable yet: not a copy to take as this one. Asked again next
+      // pass; the upload completes within 24 hours or is discarded.
+      throw new Error(
+        `${DRIVE} holds “${there.name}” where ${naturalKey} goes, still being uploaded, so it was not ` +
+          'taken as the copy and nothing was written. The next pass looks again.',
+      );
+    }
+    const date = dateForTheCopy({ modifiedAt: there.content_modified_at ?? '' });
+    return {
+      is: `${there.uuid}, ${bySizeAndDate({ sizeBytes: there.file_size_bytes, date })}`,
+      sizeBytes: there.file_size_bytes,
+      date,
+      read: () => this.api.download(there.uuid),
+    };
+  }
+
   /**
    * What stands where a file of this path goes, by Cirrux's own rule: capitals and the way an accent is
    * written do not count (`FileTargetWriter.standsAt`, 0058 T19). From the listings this pass keeps.
    */
   async standsAt(naturalKey: string): Promise<string | undefined> {
+    return (await this.theFileAt(naturalKey))?.uuid;
+  }
+
+  private async theFileAt(naturalKey: string): Promise<CirruxDriveFile | undefined> {
     const segments = splitPath(this.prefixed(normalizeRelativePath(naturalKey)));
     const name = segments.pop();
     const folder = name === undefined ? undefined : await this.existingFolderAt(segments.join('/'));
     if (name === undefined || folder === undefined) return undefined;
-    return (await this.children(folder)).files.get(cirruxNameKey(name))?.uuid;
+    return (await this.children(folder)).files.get(cirruxNameKey(name));
   }
 
   // ---------------------------------------------------------------------
@@ -869,18 +888,3 @@ function modifiedAt(item: FileItem): { contentModifiedAt?: string } {
   return at === undefined ? {} : { contentModifiedAt: at.toISOString() };
 }
 
-/** A body that hashes what it hands over, with a fresh hasher for each read. */
-function hashing(body: FileBody, fresh: () => ReturnType<typeof streamingFileContentHash>): FileBody {
-  return {
-    sizeBytes: body.sizeBytes,
-    open: async () => (await body.open()).pipeThrough(fresh().through),
-  };
-}
-
-/** The content hash of an item this writer did not write: read through, held never. */
-async function contentHashOf(raw: RawFileItem): Promise<string> {
-  if (raw.content) return fileContentHash(raw.content);
-  const hasher = streamingFileContentHash();
-  await (await raw.body!.open()).pipeThrough(hasher.through).pipeTo(new WritableStream<Uint8Array>({ write() {} }));
-  return hasher.digest();
-}

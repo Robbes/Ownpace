@@ -157,6 +157,7 @@ const ADDED = [
   'conflicted',
   'keptForGuests',
   'changedButAdopted',
+  'namesTaken',
   'changedAfterCutover',
   'addressChanged',
   'reappearedAfterRemoval',

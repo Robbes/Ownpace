@@ -153,6 +153,9 @@ describe('mergePhases', () => {
       { created: 5, updated: 0, scanned: 9, skipped: 2, moves: ['b'], failed: 0 },
     );
     expect(merged).toEqual({ created: 7, updated: 1, scanned: 9, skipped: 2, moves: ['a', 'b'], failed: 0 });
+    // A file whose name was taken is counted in the phase that met it, and passed by in the other (0058 T23).
+    expect(mergePhases<Record<string, number>>({ namesTaken: 2 }, { created: 1 })).toEqual({ created: 1, namesTaken: 2 });
+    expect(mergePhases({ namesTaken: 2 }, { namesTaken: 1 })).toEqual({ namesTaken: 3 });
   });
 });
 

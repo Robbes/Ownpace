@@ -50,6 +50,7 @@ export const ONE: Readonly<Partial<Record<StringKey, StringKey>>> = {
   'verify.issue.checksum': 'verify.issue.checksum.one',
   'verify.issue.extra': 'verify.issue.extra.one',
   'verify.issue.cameAlong': 'verify.issue.cameAlong.one',
+  'verify.issue.nameTaken': 'verify.issue.nameTaken.one',
   'verify.issue.contentUnavailable': 'verify.issue.contentUnavailable.one',
   'verify.issue.notSampled': 'verify.issue.notSampled.one',
   'verify.issue.notSampledHeld': 'verify.issue.notSampledHeld.one',
@@ -124,6 +125,8 @@ function sentenceForMany(
   // Brought by another old account of theirs, and not the same to the last byte (0092 T41): no fault of a copy.
   const cameAlong = d.cameAlong ?? 0;
   if (is('CAME_ALONG') && cameAlong > 0) return { key: 'verify.issue.cameAlong', n: cameAlong };
+  // Another file has the name of these in the new account, so they are not there (0058 T23).
+  if (is('NAME_TAKEN') && (d.namesTaken ?? 0) > 0) return { key: 'verify.issue.nameTaken', n: d.namesTaken! };
   // No fingerprint to compare with, where the counts still decide.
   if (is('CHECKSUM_UNAVAILABLE') && d.checksumUnavailable - cameAlong > 0) {
     return { key: 'verify.issue.contentUnavailable', n: d.checksumUnavailable - cameAlong };

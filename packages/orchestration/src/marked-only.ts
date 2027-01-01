@@ -497,6 +497,8 @@ export class MarkedOnlyFiles implements FileSource {
   private readonly inner: FileSource;
   declare readonly snapshot?: true;
   declare readonly refStaysWithFile?: true;
+  declare readonly saysOnceWhatLeft?: true;
+  declare readonly rendersDocuments?: true;
   declare readonly listKeys?: (folder: FileFolder) => Promise<ReadonlyArray<string>>;
   declare readonly listTrashedPaths?: () => Promise<TrashListing>;
   declare readonly nativeRefusals?: () => Readonly<Record<string, number>>;
@@ -508,7 +510,9 @@ export class MarkedOnlyFiles implements FileSource {
     this.marker = assertUsableMarker(marker);
     // An archive's listing is a snapshot whatever selects from it (0116 §5).
     if (inner.snapshot) Object.defineProperty(this, 'snapshot', { value: true, enumerable: true });
-    if (inner.refStaysWithFile) Object.defineProperty(this, 'refStaysWithFile', { value: true, enumerable: true });
+    for (const said of ['refStaysWithFile', 'saysOnceWhatLeft', 'rendersDocuments'] as const) {
+      if (inner[said]) Object.defineProperty(this, said, { value: true, enumerable: true });
+    }
     // UNFILTERED: every path the folder holds, as the inner source lists it.
     forwardWhereOffered(this, inner, ['listKeys', ...FILE_EXTRAS]);
     if (typeof inner.listTrashedPaths === 'function') {

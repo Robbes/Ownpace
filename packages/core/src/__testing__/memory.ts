@@ -368,6 +368,14 @@ export class MemoryTarget implements TargetWriter, TargetReindexer {
   }
 }
 
+/** Mirrors `IS_STILL_THERE`: the old account has it under this name still, by all that was heard of it. */
+const isStillThere = (r: LedgerRecord): boolean =>
+  r.deletionReportedAt === undefined && r.deletionTrashedAt === undefined && r.movedToCollection === undefined && (r.absentPasses ?? 0) < DELETION_CONFIRMATIONS;
+
+/** Mirrors `IS_MISSED_FOR_ITS_NAME`: another file has its name there, and the old account still has this one. */
+const isMissedForItsName = (r: LedgerRecord): boolean =>
+  r.status === 'adopted' && typeof r.nameTaken === 'string' && r.nameTaken !== '' && isStillThere(r);
+
 /** Mirrors `OF_ANOTHER_FILE` of PgLedger: under the name of one that moved away, what the row said of that one goes. */
 function ofAnotherFile(row: LedgerRecord): LedgerRecord {
   if (row.status !== 'tombstoned') return row;
@@ -551,7 +559,7 @@ export class MemoryLedger implements Ledger {
     const none: ReadonlyArray<LedgerRecord['status']> = ['left_behind', 'tombstoned', 'superseded'];
     return Promise.resolve(
       [...this.rows.values()]
-        .filter((r) => r.tenantId === tenantId && r.mappingId === mappingId && r.itemType === domain && !none.includes(r.status) && r.targetId !== '')
+        .filter((r) => r.tenantId === tenantId && r.mappingId === mappingId && r.itemType === domain && !none.includes(r.status) && r.targetId !== '' && typeof r.nameTaken !== 'string')
         .map(({ targetId, naturalKeyHash }) => ({ targetId, naturalKeyHash })),
     );
   }
@@ -745,10 +753,12 @@ export class MemoryLedger implements Ledger {
       sizeBytes: record.sizeBytes,
       status: record.status ?? 'updated',
       targetId: record.targetId,
+      // Beside the id in `target_ref`, so it goes with the id it was about.
+      nameTaken: record.nameTaken,
       sourceVersion: record.sourceVersion,
       // Conditional exactly as the SQL is: a caller with nothing to say must
       // not blank what we already knew.
-      ...(record.targetVersion !== undefined ? { targetVersion: record.targetVersion } : {}),
+      targetVersion: record.targetVersion ?? (existing.status === 'tombstoned' ? undefined : existing.targetVersion),
       ...(record.collection !== undefined ? { collection: record.collection } : {}),
       ...(record.sourceRef !== undefined ? { sourceRef: record.sourceRef } : {}),
       // Said, null included, as PgLedger's SET is (ADR-0055); a null digest
@@ -827,6 +837,10 @@ export class MemoryLedger implements Ledger {
     const merged: LedgerRecord = existing
       ? {
           ...ofAnotherFile(existing),
+          // What the new account had already: nothing on the row is of a copy of ours (`notOfTheirs`).
+          ...(existing.status === 'adopted'
+            ? { targetId: '', targetVersion: undefined, nameTaken: undefined, sourceVersion: record.sourceVersion, contentHash: record.contentHash, sizeBytes: record.sizeBytes }
+            : {}),
           // The first try of another file under this name: the copy the row speaks of was removed.
           ...(existing.status === 'tombstoned' ? { targetId: '', targetVersion: undefined, sourceVersion: undefined, contentHash: '', sizeBytes: 0 } : {}),
           status: 'failed',
@@ -946,6 +960,37 @@ export class MemoryLedger implements Ledger {
     mappingId: LedgerRecord['mappingId'],
   ): Promise<Readonly<Partial<Record<DiscoveryDomain, number>>>> {
     return Promise.resolve(this.countByDomain(tenantId, mappingId, 'adopted'));
+  }
+
+  /** Mirrors `PgLedger.namesToAskAbout`: those that are missed, and up to `most` that nobody looked at. */
+  namesToAskAbout(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+    domain: LedgerRecord['itemType'],
+    most: number,
+    after?: string,
+  ): Promise<ReadonlyArray<LedgerRecord>> {
+    const place = ({ collection = '', naturalKey = '' }: LedgerRecord): string => `${after !== undefined && collection <= after ? 1 : 0}\u0000${collection}\u0000${naturalKey}`;
+    const inOrder = (one: LedgerRecord, other: LedgerRecord): number => (place(one) < place(other) ? -1 : 1);
+    const rows = [...this.rows.values()].filter((r) => r.tenantId === tenantId && r.mappingId === mappingId && r.itemType === domain).sort(inOrder);
+    const notLookedAt = rows.filter((r) => r.status === 'adopted' && r.nameTaken === undefined && r.targetVersion === undefined && !!r.naturalKey && isStillThere(r));
+    const some = new Set(notLookedAt.slice(0, most));
+    return Promise.resolve(rows.filter((r) => isMissedForItsName(r) || some.has(r)));
+  }
+
+  /** Mirrors `PgLedger.recordNameTaken`. */
+  recordNameTaken(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+    domain: LedgerRecord['itemType'],
+    naturalKeyHash: string,
+    taken: string | false,
+  ): Promise<void> {
+    for (const [k, r] of this.rows) {
+      if (r.tenantId !== tenantId || r.mappingId !== mappingId || r.itemType !== domain || r.naturalKeyHash !== naturalKeyHash) continue;
+      if (r.status === 'adopted') this.rows.set(k, { ...r, nameTaken: taken });
+    }
+    return Promise.resolve();
   }
 
   /** Mirrors `PgLedger.countLeftBehindByDomain`, the absence included. */
@@ -1543,8 +1588,9 @@ export class MemoryLedger implements Ledger {
     const groups = new Map<string, LedgerRecord[]>();
     for (const r of this.rows.values()) {
       if (r.tenantId !== tenantId || r.mappingId !== mappingId) continue;
-      if (!options.statuses.some((status) => status === r.status)) continue;
-      const key = `${r.itemType} ${r.lastErrorCategory ?? 'unknown'}`;
+      const taken = isMissedForItsName(r);
+      if (!options.statuses.some((status) => (status === 'name_taken' ? taken : status === r.status))) continue;
+      const key = `${r.itemType} ${taken ? 'name_taken' : (r.lastErrorCategory ?? 'unknown')}`;
       groups.set(key, [...(groups.get(key) ?? []), r]);
     }
     const said = (r: LedgerRecord): string => (r.displayName || r.naturalKey) ?? '';
@@ -1552,7 +1598,7 @@ export class MemoryLedger implements Ledger {
       [...groups.values()]
         .map((of) => ({
           domain: of[0]!.itemType,
-          category: of[0]!.lastErrorCategory ?? ('unknown' as const),
+          category: isMissedForItsName(of[0]!) ? ('name_taken' as const) : (of[0]!.lastErrorCategory ?? ('unknown' as const)),
           count: of.length,
           items: [...of]
             .sort((a, b) => said(a).localeCompare(said(b)))
@@ -1980,10 +2026,12 @@ export function verificationReaderOf(ledger: MemoryLedger): LedgerVerificationRe
   const belongsThere = (tenantId: string, mappingId: string, domain: string): LedgerRecord[] =>
     [...ledger.rows.values()]
       .filter((row) => row.tenantId === tenantId && row.mappingId === mappingId && row.itemType === domain)
-      .filter(({ status }) => status !== 'left_behind' && status !== 'superseded' && status !== 'tombstoned')
+      .filter(({ status, nameTaken }) => status !== 'left_behind' && status !== 'superseded' && status !== 'tombstoned' && typeof nameTaken !== 'string')
       .sort((one, other) => one.naturalKeyHash.localeCompare(other.naturalKeyHash));
   return {
     countItems: async (...of: [string, string, string]) => belongsThere(...of).length,
+    countNamesTaken: async (tenantId: LedgerRecord['tenantId'], mappingId: LedgerRecord['mappingId'], domain: LedgerRecord['itemType']) =>
+      (await ledger.namesToAskAbout(tenantId, mappingId, domain, 0)).length,
     totalSizeBytes: async (...of: [string, string, string]) => belongsThere(...of).reduce((sum, { sizeBytes }) => sum + (sizeBytes ?? 0), 0),
     getAllNaturalKeyHashes: async (...of: [string, string, string]) => belongsThere(...of).map(({ naturalKeyHash }) => naturalKeyHash),
     getSamples: async (tenantId: string, mappingId: string, domain: string, count: number) =>

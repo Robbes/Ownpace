@@ -181,6 +181,7 @@ export * from './xml-elements.ts';
 export * from './remote-refusal.ts';
 export * from './a-server-that-was-away.ts';
 export * from './a-write-nobody-heard-of.ts';
+export * from './a-name-that-is-taken.ts';
 // What the operator's log calls a folder, and an error's words without its name (0055 T3 (e)).
 export * from './names-in-the-log.ts';
 export * from './provider-answer.ts';

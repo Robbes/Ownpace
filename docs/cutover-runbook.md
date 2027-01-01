@@ -120,7 +120,11 @@ Two legs, both real:
   came along from another old account into the same new one, and is not the
   same there to the last byte (`CAME_ALONG_mail`), is said and does not block:
   one that reached two addresses differs in the lines of the servers it passed,
-  and it is held to the bytes of the migration that wrote it.
+  and it is held to the bytes of the migration that wrote it. A file that was
+  not copied because the new account has another file with the same name, or
+  another version of it, is said and does not block either
+  (`NAME_TAKEN_files`). It is in none of the counts, and the confirmed list
+  names it (`name-taken`).
 
 On a fully green run the CLI advances `PREPARING → READY_FOR_CUTOVER` itself
 (that is the verification's own outcome, not a `--yes` action). Exit code 0

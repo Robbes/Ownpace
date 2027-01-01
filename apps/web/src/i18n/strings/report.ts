@@ -123,6 +123,7 @@ export const en = {
   'migrationReport.col.leftAsIs': 'Left as it was',
   'migrationReport.col.couldNotCome': 'Could not be copied',
   'migrationReport.leftBehind': 'Of these, {n} left behind by a decision.',
+  'migrationReport.nameTaken': 'Of these, {n} because the new account has another file with the same name.',
   'migrationReport.notCounted': 'not counted',
   'migrationReport.why': 'Why:',
   'migrationReport.seeWhich': 'See which, and why',
@@ -134,6 +135,9 @@ export const en = {
   'migrationReport.notCopied.heading': 'What was not copied',
   'migrationReport.notCopied.lead':
     'These items are not in the new account. Take what is still needed from the old account by hand.',
+  // Under the files whose name another file has there, while a pass can still copy them (0058 T23).
+  'migrationReport.notCopied.nameTaken':
+    'Give the file in the new account another name, and this one is copied in the next pass.',
   'migrationReport.notCopied.more': 'And {n} more.',
   'migrationReport.notCopied.withheld':
     'Which ones is not shown here. The person connected this account themselves, and the names can show what is in it.',
@@ -268,6 +272,7 @@ export const nl: Record<keyof typeof en, string> = {
   'migrationReport.col.leftAsIs': 'Ongemoeid gelaten',
   'migrationReport.col.couldNotCome': 'Niet meegekomen',
   'migrationReport.leftBehind': 'Hiervan {n} bewust achtergelaten.',
+  'migrationReport.nameTaken': 'Hiervan {n} omdat het nieuwe account een ander bestand met dezelfde naam heeft.',
   'migrationReport.notCounted': 'niet geteld',
   'migrationReport.why': 'Waarom:',
   'migrationReport.seeWhich': 'Bekijk welke, en waarom',
@@ -275,6 +280,8 @@ export const nl: Record<keyof typeof en, string> = {
   'migrationReport.notCopied.heading': 'Wat niet is meegekomen',
   'migrationReport.notCopied.lead':
     'Deze items staan niet in het nieuwe account. Haal met de hand uit het oude account wat nog nodig is.',
+  'migrationReport.notCopied.nameTaken':
+    'Geef het bestand in het nieuwe account een andere naam, dan komt dit in de volgende ronde alsnog mee.',
   'migrationReport.notCopied.more': 'En nog {n}.',
   'migrationReport.notCopied.withheld':
     'Welke dat zijn, wordt hier niet getoond. De persoon heeft dit account zelf verbonden, en de namen kunnen laten zien wat erin staat.',

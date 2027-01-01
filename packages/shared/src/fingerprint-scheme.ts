@@ -90,3 +90,6 @@ export function versionOf(fingerprint: string): string | undefined {
   const match = /^([a-z0-9]+):/i.exec(fingerprint);
   return match?.[1];
 }
+
+/** The sha256 of no bytes at all. On the row of a file that has a size it is no fingerprint of that file (0058 T24). */
+export const FINGERPRINT_OF_NOTHING = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';

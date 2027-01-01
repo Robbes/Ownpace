@@ -160,6 +160,12 @@ export function sizeOf(responseXml: string): { sizeBytes?: number } {
   return Number.isInteger(parsed) && parsed >= 0 ? { sizeBytes: parsed } : {};
 }
 
+/** When a response says that its file last changed (`getlastmodified`), as a spreadable `{ date }`. */
+export function dateOf(responseXml: string): { date?: Date } {
+  const at = Date.parse(firstElementText(responseXml, 'getlastmodified') ?? '');
+  return Number.isNaN(at) ? {} : { date: new Date(at) };
+}
+
 /** XML's five predefined entities (XML 1.0 §4.6). */
 const NAMED_ENTITIES: Readonly<Record<string, string>> = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
 

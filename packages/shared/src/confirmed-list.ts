@@ -137,6 +137,12 @@ export type RowState =
    * See `rowFor` for why this can never be `verified`.
    */
   | 'yours'
+  /**
+   * NOT on the target: another file has its name there, or another version of it, and that one was left alone (workplan
+   * 0058 T23; the owner, 2027-01-01). It read as `yours`, a file that is there, and whoever then emptied the old account
+   * had lost it. It asks for no answer, and a pass copies it once that name is free.
+   */
+  | 'name-taken'
   /** We placed it and the re-read cannot find it. The one that needs action. */
   | 'missing'
   /** It was never placed on the target, and the list must still show it. */
@@ -167,7 +173,7 @@ export type RowState =
  * Every state, with a count of nought — the shape a sweep starts from, and the
  * one place the list of states is written down.
  *
- * Annotated rather than inferred, so a ninth `RowState` is a compile error in
+ * Annotated rather than inferred, so a tenth `RowState` is a compile error in
  * this literal. `ROW_STATES` below reads its keys, so a state cannot be known
  * to one and not the other: a breakdown that silently omitted a state would
  * subtract items from an account somebody is about to empty.
@@ -177,6 +183,7 @@ const NO_ROWS_YET: Readonly<Record<RowState, number>> = {
   differs: 0,
   present: 0,
   yours: 0,
+  'name-taken': 0,
   missing: 0,
   'never-placed': 0,
   removed: 0,
@@ -184,7 +191,7 @@ const NO_ROWS_YET: Readonly<Record<RowState, number>> = {
 };
 
 /**
- * All eight states, in the union's own order — for a caller that must sweep
+ * All nine states, in the union's own order — for a caller that must sweep
  * them (a breakdown line, a legend, a test that walks every one).
  */
 export const ROW_STATES = Object.keys(NO_ROWS_YET) as ReadonlyArray<RowState>;
@@ -315,6 +322,8 @@ export function rowFor(args: {
    * both hold the value; the compiler names any third.
    */
   readonly contentHash: string | null;
+  /** What stands there is another file, which has this one's name (`LedgerRecord.nameTaken`), and the old account still has this one. */
+  readonly nameTaken?: boolean;
   /**
    * The address table's word on the copy (ADR-0055; workplan 0168 T5, S3):
    * the digest it was written under (`item.address_digest`), the change a
@@ -388,6 +397,7 @@ function rowBeforeTheAddressTable(args: {
   readonly status: LedgerRecord['status'];
   readonly answer: TargetAnswer;
   readonly contentHash: string | null;
+  readonly nameTaken?: boolean;
 }): ConfirmedRow {
   const { domain, status, answer, contentHash } = args;
 
@@ -416,8 +426,11 @@ function rowBeforeTheAddressTable(args: {
       return { state: 'never-placed', claim: 'none' };
 
     // Rule 2 — the customer's own bytes, both shapes.
+    //
+    // Unless those bytes are another file's, or another version's (0058 T23). Then this one is not there, and that is
+    // what somebody has to read before they empty the old account.
     case 'adopted':
-      return { state: 'yours', claim: 'none' };
+      return { state: args.nameTaken === true ? 'name-taken' : 'yours', claim: 'none' };
 
     // The one status this product creates by destroying something. The row is
     // kept deliberately as the record that it existed, was migrated and was
@@ -511,6 +524,7 @@ export function countsAsVerified(row: ConfirmedRow): boolean {
 export function mustAppearDespiteNoClaim(row: ConfirmedRow): boolean {
   return (
     row.state === 'never-placed' ||
+    row.state === 'name-taken' ||
     row.state === 'missing' ||
     row.state === 'removed' ||
     // The one a template would filter out hardest, because it looks like an

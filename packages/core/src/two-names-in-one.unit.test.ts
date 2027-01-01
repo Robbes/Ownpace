@@ -198,6 +198,20 @@ describe('at Cirrux Drive, two files of the old account that are one there', () 
     `not copied: “${path}” was not copied. To the new account its name is the same as “${other}”, and that file has its copy there: capitals, or accents written ` +
     'in another way, make no difference. Give one of the two another name in the old account and try again, or leave this one behind.';
 
+  it('in two folders beside each other, where the account had another file of that name: neither is a failure, and each row says it (0058 T23)', async () => {
+    const old = oldAccount();
+    const there = cirruxDrive();
+    const own: RawFileItem['item'] = { path: 'photos/a.txt', name: 'a.txt', isDirectory: false, size: 6, modifiedAt: '', sourceRef: '' } as RawFileItem['item'];
+    await there.target().upsertFile('', { item: own, content: new TextEncoder().encode('theirs') });
+    old.put('photos/a.txt', 'the first of the two');
+    old.put('Photos/a.txt', 'the other one of the two');
+    const m = migration(old, there.target);
+    await passes(m);
+    expect(there.holds()).toEqual({ 'photos/a.txt': 'theirs' });
+    expect(await m.told()).toEqual([]);
+    expect((await m.ledger.namesToAskAbout(TENANT, MAPPING, 'file', 0)).map(({ naturalKey }) => naturalKey).sort()).toEqual(['Photos/a.txt', 'photos/a.txt']);
+  });
+
   it('in two folders beside each other: the second is not copied, and says so, and the others in it are', async () => {
     const old = oldAccount();
     const there = cirruxDrive();

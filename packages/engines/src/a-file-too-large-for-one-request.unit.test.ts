@@ -371,7 +371,7 @@ describe('a file larger than one piece goes up in pieces', () => {
 
     // Recorded as the single PUT records: created, the whole file's hash, the
     // version the MOVE answered with.
-    expect(result).toEqual({ targetId: '2021/Nog uitzoeken/VID #1.mp4', created: true, targetVersion: 'assembled-1' });
+    expect(result).toEqual({ targetId: '2021/Nog uitzoeken/VID #1.mp4', created: true, targetVersion: 'assembled-1', contentHash: fileContentHash(content) });
     expect(rows).toHaveLength(1);
     expect(rows[0]!.contentHash).toBe(fileContentHash(content));
     expect(rows[0]!.targetVersion).toBe('assembled-1');
@@ -489,7 +489,7 @@ describe('the same answers as the single PUT', () => {
     );
 
     expect(nc.of('MOVE')[0]!.status).toBe(412);
-    expect(result).toEqual({ targetId: 'clip.mp4', created: false, adopted: true });
+    expect(result).toEqual({ targetId: 'clip.mp4', created: false, adopted: true, contentHash: fileContentHash(bytesOf(PIECE * 2)), nameTaken: false });
     expect(rows[0]!.status).toBe('adopted');
     const held = nc.files.get('clip.mp4');
     expect(held !== 'dir' && held?.etag, 'the file already there was replaced').toBe('theirs');
@@ -518,7 +518,7 @@ describe('the same answers as the single PUT', () => {
     expect(move.headers.Overwrite, 'a rewrite replaces').toBeUndefined();
     expect(move.headers['If-Match'], 'If-Match on this MOVE is checked against .file').toBeUndefined();
     expect(nc.of('HEAD', 'files'), 'a strong version needs no read first').toHaveLength(0);
-    expect(result).toEqual({ targetId: 'clip.mp4', created: false, updated: true, targetVersion: 'assembled-1' });
+    expect(result).toEqual({ targetId: 'clip.mp4', created: false, updated: true, targetVersion: 'assembled-1', contentHash: fileContentHash(content) });
     const held = nc.files.get('clip.mp4');
     expect(held !== 'dir' && held?.bytes).toEqual(content);
   });
@@ -536,7 +536,7 @@ describe('the same answers as the single PUT', () => {
 
     expect(nc.of('MOVE')[0]!.status).toBe(204);
     expect(nc.of('HEAD', 'files'), 'the file was not asked for its version').toHaveLength(1);
-    expect(result).toEqual({ targetId: 'clip.mp4', created: false, updated: true, targetVersion: 'assembled-1' });
+    expect(result).toEqual({ targetId: 'clip.mp4', created: false, updated: true, targetVersion: 'assembled-1', contentHash: fileContentHash(content) });
 
     // And the next rewrite carries the version the file has, so it is taken.
     const again = await writerFor(nc.client).upsertFile('', itemOf('clip.mp4', streamedBody(bytesOf(PIECE * 2 + 1))), {
@@ -552,7 +552,7 @@ describe('the same answers as the single PUT', () => {
       overwrite: true,
       expectedTargetVersion: 'ours',
     });
-    expect(result).toEqual({ targetId: 'clip.mp4', created: false, conflicted: true });
+    expect(result).toMatchObject({ targetId: 'clip.mp4', created: false, conflicted: true });
     const held = nc.files.get('clip.mp4');
     expect(held !== 'dir' && held?.etag).toBe('their-edit');
     expect(nc.of('DELETE')).toHaveLength(1);

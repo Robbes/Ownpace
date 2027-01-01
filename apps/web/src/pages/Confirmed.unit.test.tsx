@@ -330,6 +330,7 @@ describe('the confirmed list screen', () => {
           differs: 0,
           present: 0,
           yours: 6,
+          'name-taken': 0,
           missing: 0,
           'never-placed': 1,
           removed: 0,
@@ -372,6 +373,7 @@ describe('the confirmed list screen', () => {
           differs: 0,
           present: 0,
           yours: 6000,
+          'name-taken': 0,
           missing: 1,
           'never-placed': 0,
           removed: 0,
@@ -385,6 +387,23 @@ describe('the confirmed list screen', () => {
       text.indexOf('Missing'),
       'one missing item asks something of the reader; six thousand kept ones ask nothing',
     ).toBeLessThan(text.indexOf('Yours already'));
+  });
+
+  it('names a file whose name another file has in the new account, and never as one that is there (0058 T23)', async () => {
+    show(
+      queue({
+        verified: 2,
+        total: 6,
+        rows: [row({ state: 'name-taken', claim: 'none', naturalKey: 'Documents/cv.pdf' }), row({ state: 'yours', claim: 'none', naturalKey: 'Documents/notes.txt' })],
+        byState: { verified: 2, differs: 0, present: 0, yours: 3, 'name-taken': 1, missing: 0, 'never-placed': 0, removed: 0, unchecked: 0 },
+      }),
+    );
+    const text = (await screen.findByText('The rest of the account:')).textContent ?? '';
+    expect(text).toContain('Name taken');
+    expect(text.indexOf('Name taken')).toBeLessThan(text.indexOf('Yours already'));
+    const line = screen.getByText('Documents/cv.pdf').closest('tr')!;
+    expect(within(line).getByText('Name taken')).toHaveAttribute('title', expect.stringMatching(/^Not copied\. The new account has another file with this name/));
+    expect(within(line).queryByText('Yours already')).toBeNull();
   });
 
   it('says nothing at all when every item is verified', async () => {

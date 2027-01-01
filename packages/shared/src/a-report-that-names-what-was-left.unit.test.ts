@@ -26,6 +26,7 @@ import {
   buildCompletionReport,
   FAILURE_CATEGORIES,
   NAMED_PER_REASON,
+  arrivedAndNot,
   notCopiedStatuses,
   renderCompletionReportMarkdown,
   WHY_NOT_COPIED,
@@ -142,8 +143,23 @@ describe('a report that names what was not copied', () => {
   });
 
   it('names what still fails only once nothing tries it any more (6)', () => {
-    expect(notCopiedStatuses('done')).toEqual(['left_behind', 'failed']);
-    for (const lifecycle of ['active', 'paused', 'cutover', 'continuous']) expect(notCopiedStatuses(lifecycle)).toEqual(['left_behind']);
+    expect(notCopiedStatuses('done')).toEqual(['left_behind', 'name_taken', 'failed']);
+    for (const lifecycle of ['active', 'paused', 'cutover', 'continuous']) expect(notCopiedStatuses(lifecycle)).toEqual(['left_behind', 'name_taken']);
+  });
+
+  it('counts a file whose name another file has there as not copied, and not as left as it was (8)', () => {
+    const line = { domain: 'file' as const, state: 'completed' as const, itemsSynced: 100, itemsFailed: 0, bytesTransferred: 1, itemsRetrying: 0, itemsNeedingDecision: 0, lastActiveAt: '' };
+    const built = report([group({ category: 'name_taken', count: 3, items: [item('cv.pdf', 'Documents')] })], { domains: [{ ...line, itemsAdopted: 5 }] });
+    expect(built.domains[0]).toMatchObject({ itemsAdopted: 2, itemsNameTaken: 3 });
+    expect(built.verdict).toBe('complete_with_items_not_copied');
+    expect(arrivedAndNot(built)).toEqual({ arrived: 100, notCopied: 3 });
+    const document = renderCompletionReportMarkdown(built);
+    expect(document).toContain('### file: The new account has another file with this name, or another version of it (3)\n\n- cv.pdf, in Documents\n');
+    expect(document).toContain('| left behind | name taken |');
+    expect(document).toMatch(/\| file \|.*\| 2 \| 0 \| 3 \|/);
+    // All of what was found there can be that.
+    expect(report([group({ category: 'name_taken', count: 3 })], { domains: [{ ...line, itemsAdopted: 3 }] }).domains[0]).not.toHaveProperty('itemsAdopted');
+    expect(report([group()], { domains: [line] }).domains[0]).not.toHaveProperty('itemsNameTaken');
   });
 
   it('reads a name as a name in the document (7)', () => {

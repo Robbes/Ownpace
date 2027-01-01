@@ -192,6 +192,13 @@ export interface RawFileItem {
    * a file extension, and nothing may start.
    */
   readonly rendering?: true;
+  /**
+   * The same word, as the pass hands it on to the writer: this is an export that was made for us, so it has other bytes each
+   * time. A writer that finds a file under its name holds the two against each other by their parts (0058 T23). Not
+   * `rendering` itself, which would change the fingerprint on the row: the pass does not hand that one on, so these rows have
+   * the fingerprint of the bytes that were sent, and the check before the switch finds those bytes in the new account.
+   */
+  readonly madeForUs?: true;
 }
 
 /** File folder/collection. */

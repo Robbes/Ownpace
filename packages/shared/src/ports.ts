@@ -96,6 +96,14 @@ export function oldMovesAskedKey(domain: string): string {
 }
 
 /**
+ * At which folder a pass stopped asking what stands under the names that are taken (0058 T23): the new account did not say
+ * it of some, or there were too many. The next pass begins after that one, so that every folder has its turn.
+ */
+export function namesAskedUntilKey(domain: string): string {
+  return `\u0001names-asked-until\u0001${domain}`;
+}
+
+/**
  * Under which a collection that is to be read from its beginning keeps the cursor it had (0092 T30,
  * 2027-01-01). A source that names what left a collection says so once, and says it since a cursor: read
  * from the beginning it no longer does. What was thrown away between the two passes was never asked
@@ -641,6 +649,17 @@ export interface FileSource {
    */
   readonly refStaysWithFile?: true;
   /**
+   * It names what was deleted since a cursor, and names it once (`listSince().removed`), as OneDrive does. So where a folder is
+   * read from its beginning, what left it until then is asked first (`WhatLeftMeanwhile`). One that says on every pass what
+   * it holds, or keeps a bin, does not say this.
+   */
+  readonly saysOnceWhatLeft?: true;
+  /**
+   * Some of what it hands over was made for us by its provider (`RawFileItem.rendering`), and has other bytes each time. So the
+   * fingerprint on a row cannot say by itself that a file in the new account is another one (0058 T23).
+   */
+  readonly rendersDocuments?: true;
+  /**
    * Every file path currently in this collection, ignoring any cursor.
    *
    * Optional, and it exists for exactly one purpose: telling a file that MOVED
@@ -774,6 +793,12 @@ export interface UpsertResult {
    * decision about the customer's data and has to be visible before cutover.
    */
   readonly adopted?: boolean;
+  /**
+   * Only beside `adopted`, and only of a file (`isAnotherFile`, 0058 T23). A text: what stands there is ANOTHER FILE, which
+   * has this one's name. It was left alone, so this one is not in the new account. The text is which one it is
+   * (`WhatStandsThere.is`). False: it is this very file.
+   */
+  readonly nameTaken?: string | false;
   /**
    * The target's own version marker for what we just wrote — a DAV ETag.
    *
@@ -1104,6 +1129,20 @@ export interface ContactTargetWriter {
   findContactByNaturalKey(folderId: string, naturalKey: string): Promise<string | undefined>;
 }
 
+/** A file in the new account, as `FileTargetWriter.whatStandsAt` finds it under a name. */
+export interface WhatStandsThere {
+  /** Which file it is, and which version of it, in the server's words. Another text is another file, or an edited one. */
+  readonly is: string;
+  readonly sizeBytes?: number | undefined;
+  /** When it last changed, where the new account says so. Our own copies have the date of their file (0058 T12). */
+  readonly date?: Date | undefined;
+  /**
+   * What it says. Asked of a small one alone, for it is read whole (`READ_TO_COMPARE_UP_TO_BYTES`). Undefined where it cannot be
+   * read at all. Throws where the server does not hand it over right now.
+   */
+  readonly read: () => Promise<Uint8Array | undefined>;
+}
+
 /**
  * File target writer for WebDAV sync.
  */
@@ -1134,6 +1173,11 @@ export interface FileTargetWriter {
    * at most a request for a name with an accent. OPTIONAL: without it a name is only itself.
    */
   standsAt?(naturalKey: string): Promise<string | undefined>;
+  /**
+   * And which file it is (0058 T23): undefined where nothing stands there. Throws where the server does not say, for that is
+   * neither.
+   */
+  whatStandsAt?(naturalKey: string): Promise<WhatStandsThere | undefined>;
   /**
    * A file this target will refuse, refused BEFORE the source is asked for a
    * byte (workplan 0160 T5). OPTIONAL: a writer whose limit is a property of
@@ -1478,6 +1522,13 @@ export interface LedgerRecord {
    * was written before 2026-12-31, whose copy is where `collection` says.
    */
   readonly targetCollection?: string;
+  /**
+   * On an `adopted` row of a file, what its writer found at `targetId` (0058 T23). A text: ANOTHER FILE, which has this
+   * one's name, and which one (`WhatStandsThere.is`). This one is not in the new account. Once that name is free there, a
+   * pass copies it after all. The empty text: and the old account has no such file any more. False: it was this very file.
+   * Absent: nobody looked, for an earlier release found it.
+   */
+  readonly nameTaken?: string | false;
   /** ISO 8601 timestamp the row was first recorded. */
   readonly createdAt: string;
   /** Size in bytes of the item (optional for backward compatibility). */
@@ -2445,6 +2496,14 @@ export interface Ledger {
     domain: DiscoveryDomain,
   ): Promise<ReadonlyArray<{ readonly targetId: string; readonly naturalKeyHash: string }>>;
   /**
+   * The files whose name another file has in the new account (`LedgerRecord.nameTaken`, 0058 T23), as far as the old account
+   * still has them, and up to `most` of those that an earlier release found there, of which nobody looked. A pass asks at
+   * its beginning what stands at those names now. Folder by folder, those after the folder `after` first and then the others.
+   * OPTIONAL, and `recordNameTaken` with it, which writes down what it found.
+   */
+  namesToAskAbout?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, most: number, after?: string): Promise<ReadonlyArray<LedgerRecord>>;
+  recordNameTaken?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, naturalKeyHash: string, taken: string | false): Promise<void>;
+  /**
    * The item of this row goes by another name in the old account, and to the new account that name is
    * the same (0058 T19): *photos* became *Photos*. The copy is the one there is, so the row stays the
    * row it was, from here on under the new key. What it said of the old name, that the item moved or
@@ -2823,14 +2882,20 @@ export function isOnTarget(status: LedgerRecord['status']): boolean {
   );
 }
 
-/** The two statuses of an item that never reached the destination: still wanted, or left behind by a decision. */
-export type NotCopiedStatus = 'failed' | 'left_behind';
+/**
+ * The ways in which an item is not on the destination: a copy that failed and is still wanted, one left behind by a
+ * decision, and a file whose name another file has there (`LedgerRecord.nameTaken`, 0058 T23).
+ */
+export type NotCopiedStatus = 'failed' | 'left_behind' | 'name_taken';
+
+/** Why an item is not there: what the refusal was filed under, or that its name is taken. */
+export type NotCopiedReason = FailureCategory | 'name_taken';
 
 /** The items of one data type that are not on the destination for one reason (`Ledger.listNotCopied`). */
 export interface NotCopied {
   readonly domain: DiscoveryDomain;
   /** What the last refusal was filed under; `unknown` where the row holds none this build knows. */
-  readonly category: FailureCategory;
+  readonly category: NotCopiedReason;
   /** All of them, also those `items` stops before. */
   readonly count: number;
   /** The first of them by name. */
@@ -3741,6 +3806,13 @@ export interface LedgerVerificationReader {
    * "E yes"). Optional: a reader without it leaves the comparison as it was.
    */
   countLeftBehind?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<number>;
+
+  /**
+   * How many files were not copied because another file has their name in the new account (`LedgerRecord.nameTaken`, 0058
+   * T23). Outside `countItems`, as what is left behind is: none of them is expected there, and what stands there under
+   * that name is no copy to compare. Optional: a reader without it tells nothing of them.
+   */
+  countNamesTaken?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<number>;
 }
 
 /** What `LedgerVerificationReader.sourceCountWindow` answers. */

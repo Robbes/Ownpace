@@ -130,6 +130,11 @@ export interface VerificationDeps {
    * Absent: none is added, as before.
    */
   getLeftBehindCount?(dataType: VerificationDomain): Promise<number>;
+  /**
+   * How many files were not copied because another file has their name in the new account (0058 T23). The ledger's count
+   * leaves them out too: what stands there under that name is no copy to hold to the bytes. Told, and no fault of a copy.
+   */
+  getNamesTakenCount?(dataType: VerificationDomain): Promise<number>;
   getTargetCount(dataType: VerificationDomain): Promise<number>;
   
   // Sample retrieval for checksum verification. `theirs`: it was found there, and this is the fingerprint of what the
@@ -620,6 +625,12 @@ export async function runVerification(
         );
       }
       if (!(side.held !== undefined && side.held > 0)) {
+        // Of each file that there is, another one has the name (0058 T23). There is no copy to look at, and that is what to say.
+        const namesTaken = await howManyNamesAreTaken(deps, dataType);
+        if (namesTaken > 0) {
+          const nothingCopied = notMeasured(dataType, 'SKIPPED', `No ${dataType} item was copied.`);
+          return { ...nothingCopied, status: 'WARN', namesTaken, issues: [nameTakenIssue(dataType, namesTaken)] };
+        }
         const skipped = notMeasured(
           dataType,
           'SKIPPED',
@@ -771,6 +782,21 @@ export async function runVerification(
 }
 
 /**
+ * ANOTHER FILE HAS ITS NAME THERE (0058 T23; the owner, 2027-01-01). Left alone, and so was ours. It asks for no answer and
+ * holds nothing up, but it is not in the new account, and this is read right before the switch.
+ */
+const howManyNamesAreTaken = async (deps: VerificationDeps, dataType: VerificationDomain): Promise<number> =>
+  dataType === 'files' && deps.getNamesTakenCount ? deps.getNamesTakenCount(dataType) : 0;
+
+const nameTakenIssue = (dataType: VerificationDomain, namesTaken: number): DataTypeVerification['issues'][number] => ({
+  id: `NAME_TAKEN_${dataType}`,
+  severity: 'WARNING',
+  message:
+    `${namesTaken} ${dataType} item(s) were not copied, because the new account has another file with the same ` +
+    'name, or another version of it, which was left alone. The list of what the new provider can confirm names them.',
+});
+
+/**
  * Verify a single data type.
  *
  * `contentHeld` is answered beside the result, not in it: see the set of the
@@ -916,6 +942,9 @@ async function verifyDataType(
           // computed one. That comparison says nothing about the data, so it
           // must not be scored as corruption. Upgrading mid-migration would
           // otherwise turn every pre-upgrade item into a reported mismatch.
+          checksumUnavailable++;
+        } else if (!isComparableContent(sourceSample.content)) {
+          // Nor has the row a fingerprint of its item in every case (`ITS_FINGERPRINT`).
           checksumUnavailable++;
         } else if (compareContent(sourceSample.content, targetSample.content)) {
           checksumMatches++;
@@ -1099,6 +1128,9 @@ async function verifyDataType(
     });
   }
 
+  const namesTaken = await howManyNamesAreTaken(deps, dataType);
+  if (namesTaken > 0) issues.push(nameTakenIssue(dataType, namesTaken));
+
   if (neverCopied > 0) {
     issues.push({
       id: `NEVER_COPIED_${dataType}`,
@@ -1225,6 +1257,7 @@ async function verifyDataType(
     checksumMismatches,
     checksumUnavailable,
     ...(cameAlong > 0 ? { cameAlong } : {}),
+    ...(namesTaken > 0 ? { namesTaken } : {}),
     ...(address
       ? {
           addressChanges: {

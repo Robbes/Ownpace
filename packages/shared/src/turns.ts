@@ -9,8 +9,9 @@
  * same. The pass that is behind finds what the other brought, so it has less to do and catches up. From there on the two
  * keep pace, and nearly every letter arrives twice: 339 of 400, with two passes that started together.
  *
- * Calendars, address books and files need nothing of the kind: their writes say that nothing may be there yet, and the
- * server holds them to it. A mail server takes a second copy of a letter without a word, over IMAP and over JMAP.
+ * A mail server takes a second copy of a letter without a word, over IMAP and over JMAP. A write to a calendar, an address
+ * book or a folder says that nothing may be there yet, and the server holds it to that, except at the very same moment. So
+ * those writes take turns as well, each for the one address it writes to (`dav-first-write.ts`, T43).
  *
  * So whoever writes a letter takes its turn for it first, and looks when it has it. Within one process that is the list
  * below. In the managed edition each pass is a process of its own, and the worker that started them has the list
