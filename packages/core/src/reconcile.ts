@@ -2,6 +2,7 @@
 import { applyTargetFolderPrefix,
   asWrittenBefore,
   contentHash,
+  fileContentHash,
   displayNameForMessage,
   ensureMessageId,
   isUsableMessageId,
@@ -106,11 +107,13 @@ export const runShadowPass: RunShadowPass = async (deps) => {
       namesWhatLeft: () => source.namesWhatLeft === true,
       // And two letters of one folder can have one Message-ID (0092 T17).
       letters: {
-        sizeOf: (item) => (item as MailItem).size,
         arrivedAt: (item) => (item as MailItem).receivedAt,
+        isStillWritten: (item) => (item as MailItem).keywords.includes('$draft'),
+        // Until 2026-12-31 a letter had the plain one, whatever a server makes of its lines (T11).
+        fingerprints: (raw) => [contentHash((raw as RawMessage).rfc822), fileContentHash((raw as RawMessage).rfc822)],
         ...('contentHashFor' in target && typeof target.contentHashFor === 'function'
           ? {
-              bytesOfTheCopy: (row, mailboxId) =>
+              ofTheCopy: (row, mailboxId) =>
                 (target as unknown as Required<TargetReindexer>).contentHashFor({ naturalKey: row.naturalKey ?? '', targetId: row.targetId, mailboxId }),
             }
           : {}),
@@ -177,12 +180,14 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     // ledger, so the loop can tell a message that is still there from one that
     // is gone (`alsoHere`).
     listSince: async (folder, cursor, options) => {
-      const { alsoHere, ...listed } = await (options
+      const { alsoHere, alsoHereAs, ...listed } = await (options
         ? source.listSince(folder, cursor, options)
         : source.listSince(folder, cursor));
       return {
         ...listed,
         ...(alsoHere ? { alsoHere: alsoHere.filter(isUsableMessageId).map(naturalKeyHash) } : {}),
+        // The two go together, so one is left out of both.
+        ...(alsoHere && alsoHereAs ? { alsoHereAs: alsoHereAs.filter((_handle, n) => isUsableMessageId(alsoHere[n]!)) } : {}),
       };
     },
     // KEPT IN STEP (workplan 0171 §5.3). A message's version is its keywords,
@@ -199,6 +204,7 @@ export const runShadowPass: RunShadowPass = async (deps) => {
               ...(where.targetVersion !== undefined ? { expectedTargetVersion: where.targetVersion } : {}),
               ...(isUsableMessageId(messageId) ? { naturalKey: messageId } : {}),
               ...(where.sizeBytes !== undefined ? { sizeBytes: where.sizeBytes } : {}),
+              ...(where.ofOtherLetters ? { ofOtherLetters: where.ofOtherLetters } : {}),
             }),
         }
       : {}),
@@ -298,10 +304,10 @@ export const runShadowPass: RunShadowPass = async (deps) => {
       };
     },
     upsert: async (mailboxId, raw, item, options) =>
-      options?.ownCopyHere || options?.besides
+      options?.ownCopyHere || options?.ofOtherLetters
         ? target.upsertEmail(mailboxId, raw as RawMessage, (item as MailItem).keywords, {
             ...(options.ownCopyHere ? { ownCopyHere: true } : {}),
-            ...(options.besides ? { besides: options.besides } : {}),
+            ...(options.ofOtherLetters ? { ofOtherLetters: options.ofOtherLetters } : {}),
           })
         : target.upsertEmail(mailboxId, raw as RawMessage, (item as MailItem).keywords),
     // Undefined for a message the source could not key: its natural key is a

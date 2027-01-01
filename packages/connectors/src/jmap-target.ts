@@ -10,17 +10,18 @@ import type {
   TargetWriter,
   TargetReindexer,
   TargetEntry,
-  MailCopyOptions,
   MailFolder,
   RawMessage,
   MailKeyword,
   KeywordChange,
   KeywordsPatched,
+  CopyOfAnotherLetter,
+  MailCopyOptions,
   UpsertResult,
   RemovalResult,
 } from "@openmig/shared";
 import { contentHash } from "@openmig/shared";
-import { aNameForAWriter, inTurn, LOOK_AGAIN_AFTER_MS, messageIdServersGoBy, unfolded } from '@openmig/shared';
+import { aNameForAWriter, inTurn, keepsOneOfEachMessageId, LOOK_AGAIN_AFTER_MS, messageIdServersGoBy, unfolded } from '@openmig/shared';
 import { arrivalTimeOf, inTheLog, isAboutOneFolder, isUsableMessageId, log, normalizeMessageId, saysNothingOfTheRest, withoutNames, wouldNotMakeIt } from '@openmig/shared';
 import type { DestinationCapacity } from '@openmig/shared';
 import { listAll, mostInOneGet } from './jmap-list-all.ts';
@@ -910,16 +911,6 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
   }
 
   /**
-   * How many of these messages are not there by this id any more. None of them is in the list. Of a whole one that says it.
-   * Of an account that is not listed it says only that they arrived on other days than were read, so the server is asked.
-   */
-  private async notThereByTheirId(unseen: ReadonlyArray<string>): Promise<number> {
-    if (unseen.length === 0 || (await this.keptMail()).all) return unseen.length;
-    const { list } = await this.apiRequest<EmailGetResponse>('Email/get', { accountId: this.accountId, ids: [...unseen], properties: ['id'] });
-    return unseen.filter((id) => !(list ?? []).some((one) => one.id === id)).length;
-  }
-
-  /**
    * Whether the account holds more messages than this, known beforehand: reading fifty thousand entries to throw them away took
    * a minute of every pass. Its mailboxes say it, and a message that is in three of them counts three times there. So
    * where they say more, the server is asked for the number itself.
@@ -1188,7 +1179,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
   async findByNaturalKey(
     mailboxId: string,
     naturalKey: string,
-    options?: { readonly inThisMailbox?: boolean; readonly besides?: ReadonlySet<string> },
+    options?: { readonly inThisMailbox?: boolean },
   ): Promise<string | undefined> {
     await this.ensureConnected();
 
@@ -1210,12 +1201,6 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       // is found and does not say its id is no answer: neither there nor absent.
       const wanted = normalizeMessageId(naturalKey);
       const LIMIT = 100;
-      // Of several letters under one id (0092 T17) the one that is not any of the others, each of which is there by its
-      // id or, where the server gave it another one, is one of the rest.
-      const others = new Set(options?.besides);
-      const rest: string[] = [];
-      const notOneOfThem = async (): Promise<string | undefined> =>
-        rest.length > 0 && rest.length > (await this.notThereByTheirId([...others])) ? rest[0] : undefined;
       for (let position = 0; ; position += LIMIT) {
         const response = await this.apiRequest<EmailQueryResponse>('Email/query', {
           accountId: this.accountId,
@@ -1228,20 +1213,18 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
           position,
         });
         const ids = (response as { ids?: string[] }).ids || [];
-        if (ids.length === 0) return await notOneOfThem();
+        if (ids.length === 0) return undefined;
         const found = await this.apiRequest<EmailGetResponse>('Email/get', {
           accountId: this.accountId!,
           ids,
           properties: ['id', 'headers'],
         });
-        for (const email of found.list ?? []) {
-          if (normalizeMessageId(messageIdOf(email.headers)) === wanted && !others.delete(email.id)) rest.push(email.id);
-        }
-        if (rest.length > 0 && !options?.besides?.size) return rest[0];
+        const same = (found.list ?? []).find((email) => normalizeMessageId(messageIdOf(email.headers)) === wanted);
+        if (same) return same.id;
         if (found.list === undefined || found.list.some((email) => messageIdOf(email.headers) === '')) {
           throw new Error('the server found a letter and did not say its Message-ID');
         }
-        if (ids.length < LIMIT) return await notOneOfThem();
+        if (ids.length < LIMIT) return undefined;
       }
     } catch (err) {
       // A failed lookup is NOT "not found". upsertEmail reads `undefined` as
@@ -1524,18 +1507,13 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     // to their own second address is in *Sent* of the first and in *Inbox* of the second. Or the
     // server put a forwarded one in its junk.
     //
-    // AND A SECOND LETTER UNDER ONE ID (0092 T17): the copies here that are of the others are not this one's (`besides`).
-    // One of those that is not there by its id is there under another one (T39), so for each of them one of the rest
-    // is taken as well. Otherwise a scan that came in later was taken for one of them, and was not copied.
-    const besides = new Set(options?.besides);
-    const ownCopyHere = options?.ownCopyHere === true || besides.size > 0;
-    const notOfTheOthers = async (kept: ReadonlyArray<KeptAs>, here: ReadonlyArray<KeptAs>): Promise<ReadonlyArray<KeptAs>> => {
-      const rest = here.filter(({ id }) => !besides.has(id));
-      if (rest.length === 0 || besides.size === 0) return rest;
-      const unseen = [...besides].filter((id) => !kept.some((one) => one.id === id));
-      return rest.length > (await this.notThereByTheirId(unseen)) ? rest : NONE;
-    };
-    if (messageId) {
+    // WHERE OTHER LETTERS HAVE ITS MESSAGE-ID the id says nothing of what is there (0092 T17; `itsOwnAmongSeveral`).
+    const ownCopyHere = options?.ownCopyHere === true;
+    const others = messageId ? options?.ofOtherLetters : undefined;
+    if (messageId && others) {
+      const own = await this.itsOwnAmongSeveral(mailboxId, messageId, raw.rfc822.byteLength, others);
+      if (own !== undefined) return { targetId: own, created: false, adopted: true };
+    } else if (messageId) {
       let unsure = false;
       const keptNow = async (): Promise<ReadonlyArray<KeptAs>> => {
         const { keys, all } = await this.keptMail();
@@ -1546,10 +1524,10 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
         return others.length > 0 ? [...kept, ...others] : kept;
       };
       const whereItIs = async (kept: ReadonlyArray<KeptAs>): Promise<string | undefined> => {
-        const here = (await notOfTheOthers(kept, kept.filter((one) => one.mailboxId === mailboxId)))[0]?.id;
+        const here = kept.find((one) => one.mailboxId === mailboxId)?.id;
         if (here !== undefined) return here;
         const anywhere = ownCopyHere ? undefined : kept.find((one) => one.cameIn !== true)?.id;
-        return anywhere ?? (await this.whichIsIn(mailboxId, await notOfTheOthers(kept, kept)));
+        return anywhere ?? (await this.whichIsIn(mailboxId, kept));
       };
       await this.lookAgain(false);
       let kept = await keptNow();
@@ -1563,7 +1541,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       if (!existingId && !(await this.keptMail()).all) {
         const anywhere = ownCopyHere ? undefined : await this.findByNaturalKey(mailboxId, messageId);
         const here = ownCopyHere || kept.some(({ id, cameIn }) => id === anywhere && cameIn === true);
-        existingId = here ? await this.findByNaturalKey(mailboxId, messageId, { inThisMailbox: true, besides }) : anywhere;
+        existingId = here ? await this.findByNaturalKey(mailboxId, messageId, { inThisMailbox: true }) : anywhere;
         if (!existingId && unsure && !(await this.findsByHeader())) {
           const nobodyKnows = new Error(
             'the target did not say what arrived on the days of this message, and its search for a header does not find what is there; ' +
@@ -1645,9 +1623,12 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
         const existingId =
           error.existingId ??
           (messageId ? await this.findByNaturalKey(mailboxId, messageId) : undefined);
-        // The other letter's, by a server that keeps one of each: the caller, who knows both, says
-        // whether they are the same (0092 T17).
-        if (existingId && besides.has(existingId)) return { targetId: existingId, created: false, adopted: true };
+        if (existingId && others) {
+          // Another letter's, mostly. Where it says the very same it is this one's as well.
+          const known = others.find(({ targetId }) => targetId === existingId);
+          const isThisOne = known ? known.same : (await this.sizeOf(existingId)) === raw.rfc822.byteLength;
+          if (!isThisOne) throw keepsOneOfEachMessageId();
+        }
         if (existingId && ownCopyHere) {
           // This server keeps a message once (RFC 8621 §4.8 lets it), and shows it in
           // every mailbox it is put in: then that is what two folders are here.
@@ -1688,6 +1669,38 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     if (messageId) remember(await this.keptMail(), messageId, { id: createdId, mailboxId });
     this.ours.add(createdId);
     return { targetId: createdId, created: true };
+  }
+
+  /**
+   * The copy of this very letter in this mailbox, where others have its Message-ID too (0092 T17): one that is as long, and that
+   * is none of theirs. One of theirs that is not there by its own id can be there under another one (T39). So for each of
+   * those one of what is left is taken, or a new scan was taken for an older one, and was not copied.
+   */
+  private async itsOwnAmongSeveral(
+    mailboxId: string,
+    messageId: string,
+    sizeBytes: number,
+    others: ReadonlyArray<CopyOfAnotherLetter>,
+  ): Promise<string | undefined> {
+    const theirs = new Set(others.map(({ targetId }) => targetId));
+    const left = (await this.lettersLike({ naturalKey: messageId, sizeBytes }, mailboxId)).filter(({ id }) => !theirs.has(id));
+    if (left.length === 0) return undefined;
+    const gone = await this.notThereByTheirId(others.filter(({ here }) => here).map(({ targetId }) => targetId));
+    return left.length > gone ? left[0]!.id : undefined;
+  }
+
+  /** How many of these messages are not there by this id any more, by the server's own word. */
+  private async notThereByTheirId(ids: ReadonlyArray<string>): Promise<number> {
+    if (ids.length === 0) return 0;
+    const { list } = await this.apiRequest<EmailGetResponse>('Email/get', { accountId: this.accountId!, ids: [...ids], properties: ['id'] });
+    if (list === undefined) throw new Error('the server did not say which messages are there');
+    return ids.filter((id) => !list.some((one) => one.id === id)).length;
+  }
+  /** How long a message is, by the server's own word. */
+  private async sizeOf(id: string): Promise<number | undefined> {
+    const found = await this.apiRequest<EmailGetResponse>('Email/get', { accountId: this.accountId!, ids: [id], properties: ['id', 'size'] });
+    const size = found.list?.find((email) => email.id === id)?.size;
+    return typeof size === 'number' ? size : undefined;
   }
 
   /** Which of these messages is in this mailbox, whatever others it is in, by the server's own word. */
@@ -1752,7 +1765,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     mailboxId: string,
     targetId: string,
     change: KeywordChange,
-    options?: { readonly naturalKey?: string; readonly sizeBytes?: number },
+    options?: { readonly naturalKey?: string; readonly sizeBytes?: number; readonly ofOtherLetters?: () => Promise<ReadonlyArray<string>> },
   ): Promise<KeywordsPatched> {
     const patch: Record<string, true | null> = {};
     for (const keyword of change.add) patch[`keywords/${kindToJmapKeyword(keyword)}`] = true;
@@ -1760,7 +1773,10 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     if (Object.keys(patch).length === 0) return;
     await this.ensureConnected();
     if (await this.patchKeywords(targetId, patch)) return;
-    const now = await this.lettersLike(options, mailboxId);
+    const like = await this.lettersLike(options, mailboxId);
+    // Two scans under one Message-ID can be as long as each other (0092 T17): the other one's copy is not this one's.
+    const theirs = like.length > 0 ? ((await options?.ofOtherLetters?.()) ?? []) : [];
+    const now = like.filter(({ id }) => !theirs.includes(id));
     if (now.length !== 1 || !(await this.patchKeywords(now[0]!.id, patch))) return { outOfReach: true };
   }
 

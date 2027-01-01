@@ -232,6 +232,7 @@ export class MemorySource implements SourceConnector {
     removed?: ReadonlyArray<string>;
     keywordChanges?: ReadonlyArray<MailItem>;
     alsoHere?: ReadonlyArray<string>;
+    alsoHereAs?: ReadonlyArray<string>;
     sameIdHere?: ReadonlyArray<MailItem>;
   }> {
     const all = this.byFolder.get(folder.path) ?? [];
@@ -245,7 +246,8 @@ export class MemorySource implements SourceConnector {
     // source returns them (0171 §5.3): to compare, never to copy.
     const known = all.slice(0, start);
     // And, as the IMAP source answers it, which of them are still here.
-    const alsoHere = known.filter((i) => !this.flaggedDeleted.has(i.sourceRef)).map((i) => i.messageId);
+    const still = known.filter((i) => !this.flaggedDeleted.has(i.sourceRef));
+    const alsoHere = still.map((i) => i.messageId);
     // And those that share their Message-ID with another one here.
     const sameIdHere = all.filter(
       (i) => i.messageId !== '' && !this.flaggedDeleted.has(i.sourceRef) && all.some((other) => other !== i && other.messageId === i.messageId),
@@ -256,6 +258,7 @@ export class MemorySource implements SourceConnector {
       ...(removed && removed.length > 0 ? { removed } : {}),
       ...(known.length > 0 ? { keywordChanges: known } : {}),
       alsoHere,
+      alsoHereAs: still.map((i) => i.sourceRef),
       ...(sameIdHere.length > 0 ? { sameIdHere } : {}),
     });
   }
@@ -272,6 +275,7 @@ interface StoredEmail {
   readonly mailboxId: string;
   readonly messageId: string;
   readonly keywords: ReadonlyArray<MailKeyword>;
+  readonly size: number;
 }
 
 /** In-memory create-if-absent target, keyed by (mailboxId, messageId). Also a reindexer. */
@@ -314,14 +318,16 @@ export class MemoryTarget implements TargetWriter, TargetReindexer {
     // The copies of other letters with this Message-ID (0092 T17) are kept beside the first.
     const kept = [...this.store].filter(([key]) => key === under || key.startsWith(`${under}\u0000`));
     const k = kept.length === 0 ? under : `${under}\u0000${kept.length + 1}`;
-    const existing = kept.map(([, one]) => one).find((one) => !options?.besides?.includes(one.targetId));
+    const size = raw.rfc822.byteLength;
+    const others = options?.ofOtherLetters;
+    const existing = kept.map(([, one]) => one).find((one) => !others || (one.size === size && !others.some(({ targetId }) => targetId === one.targetId)));
     // `adopted: true`, as every real writer reports for this branch. Without it
     // the double could not tell "the target already had it" from "our ledger
     // already had it" — the very distinction under test — and would silently
     // prove that adoptions are counted when they are not.
     if (existing) return Promise.resolve({ targetId: existing.targetId, created: false, adopted: true });
     const targetId = nextId('email');
-    this.store.set(k, { targetId, mailboxId, messageId, keywords });
+    this.store.set(k, { targetId, mailboxId, messageId, keywords, size });
     return Promise.resolve({ targetId, created: true });
   }
 

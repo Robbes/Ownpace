@@ -107,6 +107,15 @@ export function askedByAnEarlierReleaseKey(domain: string): string {
 }
 
 /**
+ * Under which a migration keeps since when each row has the number of its own letter (0092 T17): since the first pass of a
+ * release that tells several letters under one Message-ID apart. One before it gave its one row the number of the last
+ * letter that it saw. Lost with the cursors, the letters are read once more to know them, and nothing else is different.
+ */
+export function numbersHoldSinceKey(domain: string): string {
+  return `\u0001numbers-hold-since\u0001${domain}`;
+}
+
+/**
  * Under which a collection that is to be read from its beginning keeps the cursor it had (0092 T30,
  * 2027-01-01). A source that names what left a collection says so once, and says it since a cursor: read
  * from the beginning it no longer does. What was thrown away between the two passes was never asked
@@ -304,6 +313,11 @@ export interface SourceConnector {
      * (Graph's delta, a window's), which is "not known", never "not here".
      */
     alsoHere?: ReadonlyArray<string>;
+    /**
+     * And the handle of each of those (`MailItem.sourceRef`), in the same order. Where several letters have one Message-ID, it
+     * says which of them is still here (0092 T17).
+     */
+    alsoHereAs?: ReadonlyArray<string>;
     /**
      * The messages of this folder whose Message-ID another one in it has too, all of them, whichever
      * pass listed them first (0092 T17). Two letters can share one, and each of them has a copy.
@@ -963,11 +977,8 @@ export interface UpsertOptions {
    * whose collections each hold their own items has nothing to do for it.
    */
   readonly ownCopyHere?: boolean;
-  /**
-   * Copies in this collection, by their own ids, that are of other items under the same key
-   * (0092 T17): none of them says that this item is there already.
-   */
-  readonly besides?: ReadonlyArray<string>;
+  /** This item shares its key with others, and these are their copies (0092 T17; `MailCopyOptions`). */
+  readonly ofOtherLetters?: ReadonlyArray<CopyOfAnotherLetter>;
   /**
    * With `overwrite`: where the copy stands, by its own id. The item can have moved to another collection of the
    * source after it was copied (0092 T15), and its collection can have another place in the new account since (T33).
@@ -994,10 +1005,25 @@ export type DestinationCapacity =
   | { readonly known: true; readonly freeBytes: number; readonly totalBytes?: number; readonly pool: string }
   | { readonly known: false; readonly why: 'not_offered' | 'unlimited' | 'not_answered' };
 
+/** The copy of another letter with the same Message-ID (0092 T17). */
+export interface CopyOfAnotherLetter {
+  readonly targetId: string;
+  /** Whether it is in the mailbox that this letter goes to. */
+  readonly here: boolean;
+  /** Whether it says the very same, to the last byte. */
+  readonly same: boolean;
+}
+
+/** Said of a letter that a server has no place for, as it keeps one message for each Message-ID (RFC 8621 §4.8 lets it). */
+export const keepsOneOfEachMessageId = (): Error =>
+  new Error(
+    'the new account keeps one message for each Message-ID, and it has another letter with this one’s. ' + 'So this letter could not be put there.',
+  );
+
 /** What a mail writer is told of the other copies of a message (`TargetWriter.upsertEmail`). */
 export interface MailCopyOptions {
   readonly ownCopyHere?: boolean;
-  readonly besides?: ReadonlyArray<string>;
+  readonly ofOtherLetters?: ReadonlyArray<CopyOfAnotherLetter>;
 }
 
 /** A target mailbox store the engine writes to. NEVER deletes or overwrites (non-destructive). */
@@ -1027,8 +1053,9 @@ export interface TargetWriter {
    * copy (0092 T13). So only what THIS mailbox holds says that it is there already, for a
    * writer that otherwise asks the whole account.
    *
-   * `besides`: the copies in this mailbox that are of other letters with the same
-   * Message-ID (0092 T17), by their target ids. None of them is this one's.
+   * `ofOtherLetters`: other letters have the same Message-ID (0092 T17), and these are their copies, if any. So the id says
+   * nothing of what is there. A copy is this letter's own only where it is none of those and as long as this letter.
+   * A server that keeps one message for each Message-ID has no place for this one, and that is an error in words.
    */
   upsertEmail(
     mailboxId: string,
@@ -1076,6 +1103,8 @@ export interface TargetWriter {
        */
       readonly naturalKey?: string;
       readonly sizeBytes?: number;
+      /** The copies of other letters with that Message-ID (0092 T17), asked for only where the copy has to be looked for. */
+      readonly ofOtherLetters?: () => Promise<ReadonlyArray<string>>;
     },
   ): Promise<KeywordsPatched>;
 }

@@ -67,6 +67,43 @@ describe('a Google document that is not in the new account, for another file has
   });
 });
 
+/** As the release before this one wrote the row of what it found there: the id alone, and the fingerprint of one export. */
+const asBefore = (exported: Uint8Array) =>
+  q(`UPDATE item SET target_ref = jsonb_build_object('id', target_ref->>'id'), content_hash = $2 WHERE tenant_id = $1`, [TENANT, fileContentHash(exported)]);
+
+describe('what an earlier release found under the name of a Google document', () => {
+  it('is told where it is another document, and then nothing more is read for it', async () => {
+    let time = 0;
+    const [from, to] = [oldAccount({ renders: () => docx('the plan of this year', (time += 1)) }), newAccount()];
+    from.put('Plan.docx', 'the plan', SPRING);
+    to.put('Plan.docx', docx('the plan of years ago', 99), new Date('2026-09-22T10:00:00Z'));
+    const one = migration(from, to);
+    await one.pass();
+    await asBefore(docx('the plan of this year', 1));
+    await one.pass();
+    expect(await one.list()).toEqual({ 'Plan.docx': 'name-taken' });
+    const read = from.fetched.length;
+    for (let passes = 0; passes < 3; passes += 1) await one.pass();
+    expect(from.fetched).toHaveLength(read);
+  });
+
+  it('is asked about no more once the old account has it no more, also after the switch', async () => {
+    const [from, to] = [oldAccount({ tells: 'what changed', renders: () => docx('the plan of this year', 1) }), newAccount()];
+    from.put('Work/Plan.docx', 'the plan', SPRING);
+    from.put('Work/Budget.docx', 'the budget', SPRING);
+    to.folders.add('Work');
+    to.put('Work/Plan.docx', docx('the plan of years ago', 99), new Date('2026-09-22T10:00:00Z'));
+    const one = migration(from, to);
+    await one.pass();
+    await asBefore(docx('the plan of this year', 2));
+    from.throwAway('Work/Plan.docx');
+    for (let passes = 0; passes < 2; passes += 1) await one.pass('after the switch');
+    from.readInFull.length = 0;
+    for (let passes = 0; passes < 3; passes += 1) await one.pass('after the switch');
+    expect(from.readInFull.filter((folder) => folder !== '')).toEqual([]);
+  });
+});
+
 describe('a Google document that is in the new account, whole', () => {
   it('found there by the release before this one, which kept the fingerprint of the whole export', async () => {
     let time = 0;

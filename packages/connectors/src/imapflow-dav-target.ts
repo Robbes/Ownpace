@@ -68,6 +68,7 @@ import type {
   TargetRemover,
   TargetEntry,
   MailCopyOptions,
+  CopyOfAnotherLetter,
   MailFolder,
   SpecialUse,
   RawMessage,
@@ -79,7 +80,7 @@ import type {
 } from '@openmig/shared';
 import { arrivalTimeOf, capacityFromImapQuota, contentHash, imapAnnouncesQuota, isAboutOneFolder, log, RemoteRefusal, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
 import type { DestinationCapacity } from '@openmig/shared';
-import { aNameForAWriter, inTurn, LOOK_AGAIN_AFTER_MS } from '@openmig/shared';
+import { aNameForAWriter, inTurn, keepsOneOfEachMessageId, LOOK_AGAIN_AFTER_MS } from '@openmig/shared';
 import { reachableHost } from '@openmig/shared/reachable-host';
 import { noteTlsVersion } from '@openmig/shared/tls-versions-seen';
 import { tlsBelowTheFloor, tlsFloorFor } from '@openmig/shared';
@@ -505,7 +506,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
   async findByNaturalKey(
     mailboxId: string,
     naturalKey: string,
-    options?: { readonly othersWrite?: boolean; readonly besides?: ReadonlySet<string> },
+    options?: { readonly othersWrite?: boolean; readonly amongSeveral?: AmongSeveral },
   ): Promise<string | undefined> {
     const client = await this.live();
     // Both sides stripped identically. `extractMessageIdFromRfc822` already
@@ -524,7 +525,8 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
 
     try {
       await this.hearWhatCameIn(client, options?.othersWrite === true);
-      return await this.lookUp(client, mailboxId, wanted, options?.besides ?? new Set());
+      const found = await this.lookUp(client, mailboxId, wanted);
+      return options?.amongSeveral ? await this.itsOwnAmongSeveral(client, mailboxId, wanted, options.amongSeveral) : found;
     } catch (err) {
       // Nothing read before a failure is kept: the next lookup reads the
       // mailbox again from the start.
@@ -567,12 +569,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
    *   order (RFC 9051 §2.3.1.1), and below that every message was read; so a
    *   key still absent is absent from the whole mailbox.
    */
-  private async lookUp(
-    client: ImapFlow,
-    mailbox: string,
-    wanted: string,
-    besides: ReadonlySet<string>,
-  ): Promise<string | undefined> {
+  private async lookUp(client: ImapFlow, mailbox: string, wanted: string): Promise<string | undefined> {
     const box = client.mailbox;
     if (!box || typeof box === 'boolean') throw new Error('No mailbox opened');
     const uidValidity = String(box.uidValidity);
@@ -583,16 +580,35 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       await readNewer(client, keys);
       this.mailboxKeys.set(mailbox, keys);
       // Read from the whole mailbox just now: nothing to confirm.
-      return lowestUid(keys, wanted, besides);
+      return lowestUid(keys, wanted);
     }
 
     if (known.uids.has(wanted)) {
-      await confirmHeld(client, known, wanted);
-      const still = lowestUid(known, wanted, besides);
-      if (still !== undefined) return still;
+      const still = await confirmHeld(client, known, wanted);
+      if (still !== undefined) return String(still);
     }
     await readNewer(client, known);
-    return lowestUid(known, wanted, besides);
+    return lowestUid(known, wanted);
+  }
+
+  /**
+   * The copy of this very letter, where others have its Message-ID too (0092 T17), asked after `lookUp` under the same lock: one
+   * that is as long, and that is none of theirs. Its owner can have taken one of theirs out and put it back, and then it
+   * has another UID. So for each of theirs that is gone one of what is left is taken, or a new scan was taken for an
+   * older one, and was not copied.
+   */
+  private async itsOwnAmongSeveral(client: ImapFlow, mailbox: string, wanted: string, { sizeBytes, others }: AmongSeveral): Promise<string | undefined> {
+    const keys = this.mailboxKeys.get(mailbox);
+    if (keys === undefined) return undefined;
+    await confirmHeld(client, keys, wanted);
+    await readNewer(client, keys);
+    const held = keys.uids.get(wanted) ?? [];
+    const theirs = others.filter(({ here }) => here).map(({ targetId }) => Number(targetId));
+    const left = held.filter((uid) => !theirs.includes(uid));
+    if (left.length <= theirs.filter((uid) => !held.includes(uid)).length) return undefined;
+    const sizes = await client.fetchAll(left.join(','), { uid: true, size: true }, { uid: true });
+    const asLong = sizes.filter(({ uid, size }) => left.includes(uid) && size === sizeBytes).map(({ uid }) => uid);
+    return asLong.length > 0 ? String(Math.min(...asLong)) : undefined;
   }
 
   /**
@@ -633,7 +649,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       throw new Error('No Message-ID found in raw message');
     }
     return inTurn({ account: this.config.username.toLowerCase(), letter: messageId, writer: this.itsName }, ({ othersWrite }) =>
-      this.upsertInItsTurn(mailboxId, raw, keywords, messageId, othersWrite, new Set(options?.besides)),
+      this.upsertInItsTurn(mailboxId, raw, keywords, messageId, othersWrite, options?.ofOtherLetters),
     );
   }
 
@@ -643,11 +659,12 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     keywords: ReadonlyArray<MailKeyword>,
     messageId: string,
     othersWrite: boolean,
-    besides: ReadonlySet<string>,
+    others: ReadonlyArray<CopyOfAnotherLetter> | undefined,
   ): Promise<UpsertResult> {
     const client = await this.live();
 
-    const existingUid = await this.findByNaturalKey(mailboxId, messageId, { othersWrite, besides });
+    const amongSeveral = others && { others, sizeBytes: raw.rfc822.byteLength };
+    const existingUid = await this.findByNaturalKey(mailboxId, messageId, { othersWrite, ...(amongSeveral ? { amongSeveral } : {}) });
     if (existingUid) {
       // Already on the target under our natural key: not written, ADOPTED.
       // Distinct from a ledger fast-path skip — see `UpsertResult.adopted`.
@@ -693,6 +710,9 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     // and this is the ONLY way to know for certain which message we just wrote.
     // `ImapDavMailTarget` had to search afterwards and fall back to a rescan.
     if (typeof appended.uid === 'number') {
+      // A server that keeps one message for each Message-ID answers with the one it has (Gmail does).
+      const kept = others?.find(({ here, targetId }) => here && targetId === String(appended.uid));
+      if (kept && !kept.same) throw keepsOneOfEachMessageId();
       this.noteAppended(mailboxId, messageId, appended.uid, appended.uidValidity);
       return { targetId: String(appended.uid), created: true, targetVersion };
     }
@@ -706,7 +726,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     // the ledger row it produced pointed our natural key at somebody else's
     // mail. `removeItem` acts on that id, so the guess was one `apply` away
     // from deleting the wrong message.
-    const rescanned = await this.findByNaturalKey(mailboxId, messageId, { besides });
+    const rescanned = await this.findByNaturalKey(mailboxId, messageId, amongSeveral ? { amongSeveral } : {});
     if (rescanned) {
       return { targetId: rescanned, created: true, targetVersion };
     }
@@ -1223,6 +1243,12 @@ function normaliseKey(value: string): string {
   return value.replace(/[<>]/g, '').trim();
 }
 
+/** A letter whose Message-ID others have too (0092 T17): how long it is, and the copies of the others. */
+interface AmongSeveral {
+  readonly sizeBytes: number;
+  readonly others: ReadonlyArray<CopyOfAnotherLetter>;
+}
+
 /**
  * One mailbox's messages by Message-ID, as `findByNaturalKey` has read them
  * (workplan 0006 §AD): the whole mailbox once, then only what is newer.
@@ -1275,12 +1301,13 @@ async function readNewer(client: ImapFlow, keys: MailboxKeys): Promise<void> {
 }
 
 /**
- * Keeps, of the UIDs `keys` holds for `wanted`, the ones that still carry it, read by those
- * UIDs' own envelopes. A UID that is gone, or carries another Message-ID, is taken off `wanted`.
+ * The lowest of the UIDs `keys` holds for `wanted` that still carries it, read
+ * by those UIDs' own envelopes, or undefined. A UID that is gone, or carries
+ * another Message-ID, is taken off `wanted`.
  */
-async function confirmHeld(client: ImapFlow, keys: MailboxKeys, wanted: string): Promise<void> {
+async function confirmHeld(client: ImapFlow, keys: MailboxKeys, wanted: string): Promise<number | undefined> {
   const held = keys.uids.get(wanted) ?? [];
-  if (held.length === 0) return;
+  if (held.length === 0) return undefined;
   const messages = await client.fetchAll(held.join(','), { uid: true, envelope: true }, { uid: true });
   const still = messages
     .filter((msg) => held.includes(msg.uid))
@@ -1289,14 +1316,13 @@ async function confirmHeld(client: ImapFlow, keys: MailboxKeys, wanted: string):
     .sort((a, b) => a - b);
   if (still.length > 0) keys.uids.set(wanted, still);
   else keys.uids.delete(wanted);
+  return still[0];
 }
 
-/** The lowest UID `keys` holds for `wanted`, as the ledger records it, or undefined. Not one of `besides`. */
-function lowestUid(keys: MailboxKeys, wanted: string, besides: ReadonlySet<string>): string | undefined {
-  return keys.uids
-    .get(wanted)
-    ?.map(String)
-    .find((uid) => !besides.has(uid));
+/** The lowest UID `keys` holds for `wanted`, as the ledger records it, or undefined. */
+function lowestUid(keys: MailboxKeys, wanted: string): string | undefined {
+  const uid = keys.uids.get(wanted)?.[0];
+  return uid === undefined ? undefined : String(uid);
 }
 
 /** File `uid` among the UIDs that carry `key`, once, lowest first. */

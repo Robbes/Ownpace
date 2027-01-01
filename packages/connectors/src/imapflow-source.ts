@@ -463,6 +463,8 @@ export class ImapFlowSource implements SourceConnector, HeaderLineReader {
       const items: MailItem[] = [];
       const keywordChanges: MailItem[] = [];
       const alsoHere: string[] = [];
+      /** And the handle of each of those, in the same order (0092 T17). */
+      const alsoHereAs: string[] = [];
       const idsHere = new Set<string>();
       /** The Message-IDs that more than one message of this folder has (0092 T17). */
       const idsOfSeveral = new Set<string>();
@@ -498,7 +500,10 @@ export class ImapFlowSource implements SourceConnector, HeaderLineReader {
           // not even compared. One with no Message-ID has no key to compare
           // under without reading its bytes, and is passed over.
           const knownId = itsId;
-          if (knownId && !flaggedDeleted(msg)) alsoHere.push(knownId);
+          if (knownId && !flaggedDeleted(msg)) {
+            alsoHere.push(knownId);
+            alsoHereAs.push(`${folder.path}:${uid}`);
+          }
           if (changedSince !== undefined && typeof msg.modseq === 'bigint' && msg.modseq <= changedSince) continue;
           if (knownId) keywordChanges.push(this.itemOf(msg, folder, knownId));
           continue;
@@ -539,7 +544,7 @@ export class ImapFlowSource implements SourceConnector, HeaderLineReader {
         },
         ...(unkeyable > 0 ? { unkeyable } : {}),
         ...(keywordChanges.length > 0 ? { keywordChanges } : {}),
-        ...(since === undefined ? { alsoHere } : {}),
+        ...(since === undefined ? { alsoHere, alsoHereAs } : {}),
         ...(sameIdHere.length > 0 ? { sameIdHere } : {}),
         // Every message has another number now (UIDVALIDITY), so none of them says which it was.
         ...(cursor !== undefined && cursorUidNext === undefined && since === undefined ? { startedOver: true as const } : {}),
