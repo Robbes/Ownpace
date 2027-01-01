@@ -2,9 +2,9 @@
 
 - **Status:** Accepted (owner decision, 2026-08-16 — "yes, accepted") — first slice built
   the same day, the folder press 2026-09-19; **amended** 2026-09-26 (each share at its own data
-  type's cutover), 2026-12-20 (the evidence kept), 2026-12-24 (a calendar, over CalDAV, at a
-  Nextcloud) and 2026-12-25 (the one mail to people outside the organisation). Dated history: the
-  Amendment log at the end.
+  type's cutover), 2026-12-20 (the evidence kept), 2026-12-24 (a calendar), 2026-12-25 (the one
+  mail outside) and 2027-01-01 (only what is copied is read). Dated history: the Amendment log
+  at the end.
 - **Date:** 2026-08-16
 - **Deciders:** owner
 - **Relates to:** workplan 0029 (the permission inventory — §14.2's read half; this is the
@@ -21,6 +21,8 @@
 
 - Grants are **rows** (`share_grant`) with verbatim source evidence, less what opens a share without its owner (a link's token, address or password hash), rewritten by each rescan (0006 §AD); applying a share is a **per-grant owner decision** (apply/skip/edit) — never a pass side-effect; bulk is a loop over the same gated per-row apply.
 - **Nextcloud is the only apply-capable target**: files and folders over OCS, one person's read or write access to a calendar over CalDAV, settled only once the calendar's own list has them. A share that is there already stays as it is. Every other row stays manual and says why. Link shares are **never auto-recreated**.
+- Who something is shared with is read when a person asks, and **only for the kinds of data the migration copies**. What was not read is said as that, never as *nobody*. A permission only this reading needs (Dropbox's `sharing.read`) is asked for only where the person ticked it.
+- **A press shares the copy that our books know of, with no more than the person had, or refuses.** A whole reading takes the last one's place; settled rows stay.
 - The **target's own messaging notifies the grantee** of a share Ownpace applies. Apply is refused until the share's **own data type** is at or past its cutover (`cutover`, `done` or `continuous`; 0128 T5, slice 6).
 - **Ownpace mails somebody outside the organisation only to announce shares a person carried by hand** (0104 T3): at that person's press, once per data type at its own cutover, each grantee their own items, again only on purpose and at most once a day, and never more than fifty such mails a day for one organisation.
 - Grantee addresses are proposed by the machine and **confirmed by a person**; attribution names the decider.
@@ -359,6 +361,66 @@ What the rule says now, and what holds each part of it:
 
 Nothing in the code changed with this amendment.
 
+## Amendment, 2027-01-01: only what is copied is read, and a Dropbox where its owner allows it (workplans 0055 T6 and 0052 T7)
+
+The owner opened the page for three migrations and it said something untrue each time. A Dropbox
+was refused because it *does not record which mailbox it reads*, and it has none. A finished
+migration was told to note things before it switched over. And a Microsoft account got three
+paragraphs that said one thing. He asked for the reading at Dropbox, and for a page that says what
+is true.
+
+- **Only what the migration copies is read.** The scans read who an account's files and calendars
+  were shared with, whatever the migration took along. Nothing of a kind that stays behind can be
+  shared again from here, and who it is shared with is no business of this migration. So a kind it
+  does not copy is not asked about and is not on the page, and the report names it at its end, apart
+  from what was not read and ends at the switch.
+- **No address is no reason to refuse.** Only Microsoft's directory is asked by somebody's address,
+  and says so as a line of its own. Everything else is read from the account that signed in. What is
+  still refused is a migration whose old account is not to be found in its organisation.
+- **Dropbox is read**, for what the account owns: the members of its shared folders, those of a file
+  that is shared by itself, and the links that open for somebody. In Dropbox's own words, as §1
+  asks. A link's address is a key and is never kept, as since 2026-12-20. More than 500 shared
+  things are not listed at all, because a part of a list reads as all of it.
+- **Its permission is the person's to give.** `sharing.read` is asked for only where they tick it,
+  because Dropbox refuses the whole sign-in when it is asked for and the app does not carry it. A
+  Dropbox that may not be read yet is an answer of its own, `needs: 'permission'`, with the account
+  whose *Reconnect* can change it. Another provider with a permission of its own can answer the same.
+- **A press shares the copy of that very thing, or nothing** (`whereFilesAreShared`). It went by the
+  path, and in the new account that can be another file that had the name already, one that was there
+  before, or nothing. Now our books say it: a file's own row has a copy of ours, or the very file that
+  its owner had there, and a folder has at least one such file in it. The place is the row's too, for
+  what was renamed after the switch keeps its copy under the old name. The folder that a migration
+  began at is never shared, nor one around it: what was in it stands at the top of the new account, or
+  in a folder that can hold another old account as well. And an address that ends in a folder puts the
+  copies in there.
+- **With no more than they had.** A share shows all of a folder. In a Dropbox team a folder can be kept
+  apart from the one around it, and whoever could not open it, or could do less in it, is a person's
+  step. So is a right of a group, of a whole organisation, of a name without an address, and one that
+  the old account does not name. A Nextcloud's account name is pressed only from its own row or folder,
+  where a person confirms it (§6): in the new account somebody else can have that name.
+- **A reading takes the last one's place.** A list kept what was on it, so somebody whose access was
+  taken back since was still offered. An open row that a whole reading did not bring goes, and so does
+  one of a kind that is not copied. What was answered stays, also when the thing has another name now.
+- **The list is what its owner shares.** What somebody else shares with the account is copied too, and
+  who else can open it is theirs to say. So no sentence says that nothing is shared with anyone, and
+  the page says that the others do not come along (`fromOthers`).
+- ***Try again later* only for what passes**: a server that is busy, away or slow (`whyNotRead`). A
+  sign-in that has ended is said as that, with where to make it again, and so is a folder that is gone.
+  Anything else has the old account's own words.
+- **A press on a folder says that it shares all of it**, with what is in it there, on the page.
+- **The page says each thing once** (§1's blind spots, as a person reads them): one title, a short
+  line for each thing that was not read, and one closing line, in the words of before the switch or
+  of after it. The report keeps its paragraphs.
+
+Gates: `packages/connectors/src/who-a-dropbox-is-shared-with.unit.test.ts` (what is read, and what is
+not), `packages/core/src/share-queue.unit.test.ts` (the answer in parts),
+`packages/orchestration/src/where-the-copy-of-a-shared-file-stands.unit.test.ts` and
+`packages/ledger/src/where-the-copy-of-a-shared-file-is.unit.test.ts` (the press, and the list that a
+reading takes the place of), the doors on both editions, `apps/api/src/routes/a-dropbox-read-without-an-address.unit.test.ts` and
+`apps/selfhost/src/a-dropbox-read-without-an-address-on-the-appliance.unit.test.ts`, and the page,
+`apps/web/src/pages/what-the-sharing-page-says-after-a-reading.unit.test.tsx`. No test shows what a
+real Dropbox answers.
+
 ## Amendment log
 
 - **2026-08-16** — Accepted; first slice built the same day, with the owner's own addition:
@@ -402,3 +464,7 @@ Nothing in the code changed with this amendment.
   mail it does send, the announcement of shares a person carried by hand, with the limits the code
   holds (the owner, 2026-12-24; the words read 2026-12-25). Nothing in the code changed. Record:
   *Amendment, 2026-12-25: the one mail to people outside the organisation (workplan 0104 T3)*.
+- **2027-01-01** — **Amended**: only the kinds of data a migration copies are read, a migration
+  without an address is read all the same, and a Dropbox is read where its owner ticked that
+  (workplans 0055 T6 and 0052 T7). Record: *Amendment, 2027-01-01: only what is copied is read, and a
+  Dropbox where its owner allows it (workplans 0055 T6 and 0052 T7)*.

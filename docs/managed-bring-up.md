@@ -2018,9 +2018,12 @@ on *Start a migration* and on the Accounts page, with the App key and secret
 folded away behind *Use your own Dropbox app*.
 
 1. **[Dropbox App Console](https://www.dropbox.com/developers/apps) → Create app**
-   → *Scoped access* → *Full Dropbox*. **Permissions**: `files.metadata.read`
-   and `files.content.read`, nothing else — the app is read-only by
-   construction, and a consent asked through it can grant no more.
+   → *Scoped access* → *Full Dropbox*. **Permissions**: `files.metadata.read`,
+   `files.content.read` and `sharing.read`, nothing else — the app is read-only
+   by construction, and a consent asked through it can grant no more. The third
+   reads who somebody shares with, and is asked for only where they tick it
+   (workplan 0055 T6). Without it on the app, Dropbox refuses the whole sign-in
+   of whoever does: *"This app is not valid"*.
 2. **Settings → OAuth 2 → Redirect URIs.** Add
    `https://<your API host>/api/migrations/dropbox/callback` — the exact
    string `GET /api/redirect-uris` lists (the app's *Redirect URIs* page shows

@@ -19,7 +19,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { log, type CalendarFolder, type CalendarSource, type PermissionGrant, type PermissionListing } from '@openmig/shared';
+import { calendarSharingLine, log, missingCredentials, type CalendarFolder, type CalendarSource, type PermissionGrant, type PermissionListing } from '@openmig/shared';
 import { CalDAVSource } from './caldav-source.ts';
 import { scanCalendarSharing } from './calendar-sharing-scan.ts';
 import type { HttpRequestOptions } from './dav-http.types.ts';
@@ -208,7 +208,19 @@ describe('a CalDAV server says who was invited to a calendar', () => {
     const nobodys = `<d:response><d:href>${HOME}family/</d:href><d:propstat><d:prop><d:displayname>Family</d:displayname>
       <d:resourcetype><d:collection/><cal:calendar/></d:resourcetype>${list(invited('principal:principals/users/anna', 'read'))}</d:prop>
       <d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`;
-    expect(rows(await server([nobodys]).scan())).toContain('not read: ');
+    const listing = await server([nobodys]).scan();
+    expect(rows(listing)).toContain('not read: ');
+    // It will not say it later either, so nobody is told to try again.
+    expect(listing).not.toHaveProperty('line');
+  });
+
+  it('nor is somebody whose sign-in is not complete', async () => {
+    vi.spyOn(log, 'warn').mockImplementation(() => {});
+    const listing = await scanCalendarSharing(() => {
+      throw missingCredentials({ subject: 'caldav source', subjectNl: 'De CalDAV-bron', missing: ['password'], detailEn: 'It is needed.', detailNl: 'Dat is nodig.' });
+    }, ['bea']);
+    expect(listing.kind).toBe('not_discoverable');
+    expect(listing).not.toHaveProperty('line');
   });
 
   it('an account the server lists no calendar of is not one that shares nothing', async () => {
@@ -275,8 +287,31 @@ describe('a CalDAV server says who was invited to a calendar', () => {
     const listing = await scanned;
     expect(rows(listing)).toContain('could not be read just now');
     expect(listing).toMatchObject({ reasonNl: expect.stringContaining('zojuist niet worden gelezen') as unknown });
+    // And for the page, in one line (workplan 0052 T7).
+    expect(listing).toMatchObject({ line: calendarSharingLine('again') });
     expect(JSON.stringify(listing)).not.toContain('Anna de Vries');
     expect(warn).toHaveBeenCalled();
+  });
+
+  it('a sign-in that has ended is one to make again, and an answer that does not pass is nothing to try later', async () => {
+    vi.spyOn(log, 'warn').mockImplementation(() => {});
+    const after = (thrown: unknown) =>
+      scanCalendarSharing(
+        () => ({
+          listFolders: async () => {
+            throw thrown;
+          },
+        }),
+        ['bea'],
+      );
+    const refused = await after(Object.assign(new Error('the calendar server answered (401): no'), { status: 401 }));
+    expect(refused).toMatchObject({ needs: 'signIn' });
+    const forbidden = await after(Object.assign(new Error('the calendar server answered (403): no'), { status: 403 }));
+    expect(forbidden).not.toHaveProperty('needs');
+    for (const listing of [refused, forbidden]) {
+      expect(listing).not.toHaveProperty('line');
+      expect(JSON.stringify(listing)).not.toMatch(/Try again later|later opnieuw/);
+    }
   });
 });
 

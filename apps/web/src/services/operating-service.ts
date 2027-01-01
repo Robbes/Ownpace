@@ -46,6 +46,7 @@ import type {
   PersonDeleted,
   DestinationCapacity,
   DiscoveryDomain,
+  NotRead,
 } from '@openmig/shared';
 import { MAPPING_LIFECYCLES } from '@openmig/shared';
 import { z } from 'zod';
@@ -314,6 +315,15 @@ export async function fetchGroupRunbook(): Promise<string> {
 }
 
 /**
+ * HOW LONG A READING OF THE SHARING MAY TAKE (workplan 0055 T6). It asks the old
+ * provider while the page waits, and a large Dropbox is walked whole to find
+ * the files that are shared by themselves: minutes, where every other call here
+ * is given half a minute. The same five minutes as the proxy in front of the
+ * API waits for an answer (`proxy_read_timeout`, `nginx.conf.template`).
+ */
+const SHARING_IS_READ_MS = 300_000;
+
+/**
  * The §14.2 permission inventory for a migration's mailbox (workplan 0029).
  *
  * By mappingId rather than by address: the screen knows which migration the
@@ -329,7 +339,7 @@ export async function fetchPermissionReport(mappingId: string, lang: Locale): Pr
     return (
       await client.get<string>(
         `/permissions/report?mappingId=${encodeURIComponent(mappingId)}&lang=${lang}`,
-        { responseType: 'text' },
+        { responseType: 'text', timeout: SHARING_IS_READ_MS },
       )
     ).data;
   } catch (err) {
@@ -578,12 +588,19 @@ export async function fetchSharing(mappingId: string): Promise<SharingResponse> 
 }
 
 /**
- * What a rescan answers: the rows still open, and what could not be read, in
- * English and, since 2026-10-16, in Dutch beside it (same order, the English
- * where a sentence has no Dutch). Absent from an older server.
+ * What a rescan answers: the rows still open, and what was not read.
+ *
+ * `notRead` is that in parts, for the page (2027-01-01): what each is about,
+ * one short line in both languages, and what would help. Absent from an older
+ * server, as is how many kinds of thing it did read. The two lists are the same
+ * in whole paragraphs, in English and, since 2026-10-16, in Dutch beside it
+ * (same order, the English where a sentence has no Dutch).
  */
 export interface RescanAnswer {
   readonly open: number;
+  readonly notRead?: ReadonlyArray<NotRead>;
+  readonly kindsRead?: number;
+  readonly fromOthers?: boolean;
   readonly blindSpots: ReadonlyArray<string>;
   readonly blindSpotsNl?: ReadonlyArray<string>;
 }
@@ -593,9 +610,9 @@ export async function rescanSharing(
   mappingId: string,
 ): Promise<RescanAnswer> {
   return (
-    await client.post<RescanAnswer>(
-      `${mappingPath(mappingId)}/sharing/rescan`,
-    )
+    await client.post<RescanAnswer>(`${mappingPath(mappingId)}/sharing/rescan`, undefined, {
+      timeout: SHARING_IS_READ_MS,
+    })
   ).data;
 }
 

@@ -22,7 +22,7 @@ import request from 'supertest';
 import { pgliteDriver, runMigrations, type LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
 import { SecretStore } from '@openmig/core/secret-store';
-import { addressKey, log, shareRefusalSaid, type CalendarShareRefusal } from '@openmig/shared';
+import { fileNaturalKeyHash, addressKey, log, shareRefusalSaid, type CalendarShareRefusal } from '@openmig/shared';
 import {
   FakeNextcloudCalendars,
   calendarOf,
@@ -169,7 +169,12 @@ interface Row {
   itemKey?: string;
   state: string;
 }
-const rescan = async (mapping = MAPPING) => (await request(app).post(`/api/migrations/${mapping}/sharing/rescan`).send({}).expect(200)).body as { open: number; blindSpots: string[]; blindSpotsNl: string[] };
+const rescan = async (mapping = MAPPING) => (await request(app).post(`/api/migrations/${mapping}/sharing/rescan`).send({}).expect(200)).body as {
+  open: number;
+  blindSpots: string[];
+  blindSpotsNl: string[];
+  notRead: Array<{ about: string }>;
+};
 const list = async (mapping = MAPPING) => (await request(app).get(`/api/migrations/${mapping}/sharing`).expect(200)).body as { grants: Row[]; summary: { openManual: number } };
 const calendarsIn = async (mapping = MAPPING) => (await list(mapping)).grants.filter((g) => g.subject === 'calendar');
 const rowOf = async (grantee: string) => (await calendarsIn()).find((g) => g.grantee === grantee)!;
@@ -214,9 +219,11 @@ describe('who each calendar is shared with, read when somebody asks', () => {
   });
 
   it('is said not to be read where this migration copies no calendars', async () => {
-    const { blindSpots, blindSpotsNl } = await rescan(FILES_ONLY);
-    expect(blindSpots.join(' ')).toContain('this migration does not copy calendars');
-    expect(blindSpotsNl.join(' ')).toContain("deze migratie kopieert geen agenda's");
+    const { blindSpots, blindSpotsNl, notRead } = await rescan(FILES_ONLY);
+    expect(blindSpots.join(' ')).toContain('This migration does not copy calendars');
+    expect(blindSpotsNl.join(' ')).toContain("Deze migratie kopieert geen agenda's");
+    // And the page, which speaks of what is copied, has nothing of them (2027-01-01).
+    expect(notRead.map(({ about }) => about)).toEqual(['drive_item']);
     expect(await calendarsIn(FILES_ONLY)).toEqual([]);
   });
 
@@ -279,8 +286,13 @@ describe('a calendar shared again when somebody presses', () => {
   it('all of them in one go: each calendar once, a file to its own share, and what is a person’s left to them', async () => {
     await sql(
       `INSERT INTO share_grant (tenant_id, mapping_id, grant_hash, subject, on_label, grantee, role, raw, verdict, verdict_target)
-       VALUES ($1, $2, 'a-file', 'drive_item', 'plan.odt', 'anna', 'reader', '{}', 'clean', 'a Nextcloud share')`,
+       VALUES ($1, $2, 'a-file', 'drive_item', 'plan.odt', 'anna@example.org', 'reader', '{}', 'clean', 'a Nextcloud share')`,
       [TENANT, MAPPING],
+    );
+    await sql(
+      `INSERT INTO item (tenant_id, mapping_id, domain, collection, natural_key, natural_key_hash, status, target_ref)
+       VALUES ($1, $2, 'file', '', 'plan.odt', $3, 'copied', '{"id":"plan.odt"}'::jsonb)`,
+      [TENANT, MAPPING, fileNaturalKeyHash('plan.odt')],
     );
     await switched('calendar');
     await switched('file');

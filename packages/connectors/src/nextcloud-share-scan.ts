@@ -9,8 +9,10 @@
  * against. OCS answers the question in one request: every share the
  * authenticated account created, path, grantee and level included.
  *
- * Read-only by construction: one GET, no writes, no mail — listing what is
- * shared cannot notify anybody. The refusal shape is the inventory's own
+ * Read-only by construction: two GETs, no writes, no mail — listing what is
+ * shared cannot notify anybody. The second asks only whether anybody shares
+ * something with this account: a pass copies that as well, and who else has it
+ * is not ours to list. The refusal shape is the inventory's own
  * (`not_discoverable` with the server's words), so a WebDAV server that is
  * not a Nextcloud becomes an honest blind-spot line, never a crash.
  *
@@ -35,7 +37,8 @@
  * reading two fields it was already being handed.
  */
 
-import { ocsOriginFrom, type NextcloudShareOptions } from './nextcloud-ocs.ts';
+import { fileSharingLine, whyNotRead, type NotReadLine } from '@openmig/shared';
+import { folderOfAFilesAddress, ocsOriginFrom, type NextcloudShareOptions } from './nextcloud-ocs.ts';
 
 /** The inventory's grant shape (shared's PermissionGrant, structurally). */
 export interface ScannedGrant {
@@ -74,8 +77,24 @@ export interface ScannedGrant {
 export const ACCOUNT_ROOT = '/';
 
 export type NextcloudShareListing =
-  | { readonly kind: 'listed'; readonly grants: readonly ScannedGrant[] }
-  | { readonly kind: 'not_discoverable'; readonly reason: string };
+  | {
+      readonly kind: 'listed';
+      readonly grants: readonly ScannedGrant[];
+      /** Somebody else shares something with this account, or the server does not say that nobody does. */
+      readonly fromOthers?: true;
+    }
+  | {
+      readonly kind: 'not_discoverable';
+      readonly reason: string;
+      /** A refused sign-in, which stays refused until somebody signs in once more. */
+      readonly needs?: 'signIn';
+      /**
+       * For the Sharing page: to try again where that may help, for nothing
+       * answered, the server had a fault of its own, or it asks to be asked
+       * less. Else what the server answered.
+       */
+      readonly line?: NotReadLine;
+    };
 
 interface OcsShareItem {
   readonly share_type?: number;
@@ -136,10 +155,9 @@ export async function scanNextcloudShares(
     };
   }
 
-  let response;
-  try {
-    response = await options.httpClient.request({
-      url: `${origin}/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json`,
+  const ask = (query: string) =>
+    options.httpClient.request({
+      url: `${origin}/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json${query}`,
       method: 'GET',
       headers: {
         Authorization: `Basic ${Buffer.from(`${options.username}:${options.password}`).toString('base64')}`,
@@ -147,13 +165,22 @@ export async function scanNextcloudShares(
         Accept: 'application/json',
       },
     });
-  } catch (err) {
+  const notRead = (reason: string, thrown: unknown): NextcloudShareListing => {
+    const why = whyNotRead(thrown);
     return {
       kind: 'not_discoverable',
-      reason: err instanceof Error ? err.message : String(err),
+      reason,
+      ...(why === 'signIn' ? { needs: 'signIn' as const } : { line: fileSharingLine(undefined, why) }),
     };
+  };
+  let response;
+  try {
+    response = await ask('');
+  } catch (err) {
+    return notRead(err instanceof Error ? err.message : String(err), err);
   }
 
+  const { status } = response;
   let data: OcsShareItem[] | undefined;
   try {
     const parsed = JSON.parse(response.body) as {
@@ -163,16 +190,24 @@ export async function scanNextcloudShares(
       data = parsed.ocs.data ?? [];
     } else {
       const said = parsed.ocs?.meta?.message?.trim() || response.body.slice(0, 300);
-      return { kind: 'not_discoverable', reason: `OCS answered ${response.status}: ${said}` };
+      return notRead(`OCS answered ${status}: ${said}`, Object.assign(new Error(said), { status }));
     }
   } catch {
-    return {
-      kind: 'not_discoverable',
-      reason: `OCS answered ${response.status} with a body that is not its JSON envelope — a WebDAV server without OCS, most likely: ${response.body.slice(0, 200)}`,
-    };
+    const reason = `OCS answered ${status} with a body that is not its JSON envelope — a WebDAV server without OCS, most likely: ${response.body.slice(0, 200)}`;
+    // Of a server without this there is nothing to quote: its answer is a page of its own.
+    return status === 401 || status === 408 || status === 429 || status >= 500
+      ? notRead(reason, Object.assign(new Error(''), { status }))
+      : { kind: 'not_discoverable', reason };
   }
 
-  const grants: ScannedGrant[] = data.map((item) => {
+  // ONLY WHAT IS IN THE FOLDER THAT THE MIGRATION COPIES, where its address ends
+  // in one, and a folder around it: whoever can open that one can open this.
+  const folder = folderOfAFilesAddress(options.webdavUrl) ?? '';
+  const concernsIt = (path: string): boolean =>
+    folder === '' || path === '' || path === folder || path.startsWith(`${folder}/`) || folder.startsWith(`${path}/`);
+  const pathOf = (item: OcsShareItem): string => (item.path ?? '').replace(/^\//, '').replace(/\/$/, '');
+
+  const grants: ScannedGrant[] = data.filter((item) => concernsIt(pathOf(item))).map((item) => {
     const path = (item.path ?? '').replace(/^\//, '');
     const viaLink = item.share_type === 3;
     const cut = path.lastIndexOf('/');
@@ -209,5 +244,16 @@ export async function scanNextcloudShares(
       ...ownNameOf(path),
     };
   });
-  return { kind: 'listed', grants };
+  return { kind: 'listed', grants, ...((await sharedWithIt()) ? { fromOthers: true as const } : {}) };
+
+  /** Whether the migration copies something that somebody else shares with this account. A server that does not say may hold some. */
+  async function sharedWithIt(): Promise<boolean> {
+    try {
+      const answer = await ask('&shared_with_me=true');
+      const received = (JSON.parse(answer.body) as { ocs?: { data?: OcsShareItem[] } }).ocs?.data;
+      return !Array.isArray(received) || received.some((item) => concernsIt(pathOf(item)));
+    } catch {
+      return true;
+    }
+  }
 }

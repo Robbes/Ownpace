@@ -55,9 +55,14 @@ import {
   A_TEST_ORGANISATIONS_SHARING_IS_PER_MIGRATION,
   CALENDAR_SHARING_IS_PER_MIGRATION,
   CALENDAR_SHARING_OF_NO_CALENDARS,
+  FILE_SHARING_OF_NO_FILES,
+  MAILBOX_ACCESS_OF_NO_MAIL,
+  SHARING_NEEDS_AN_ADDRESS,
+  fileSharingLine,
   fileSharingNotReadForThisSourceSaid,
   googleMailboxDelegationNotReadSaid,
   grantWithdrawnRefusal,
+  isCredentialRefusal,
   localeOf,
   mailboxAccessNotReadForThisSourceSaid,
   microsoftAccountCalendarSharingNotRead,
@@ -67,11 +72,20 @@ import {
   log,
   notReadListing,
   notReadSaid,
+  parseGoogleDriveSource,
   permissionsNotDiscoverable,
+  resolveDropboxClient,
   resolveGoogleClient,
+  sharingLinesOf,
   targetCredentialRecord,
+  whyNotRead,
+  withItsLine,
+  withWhatHelps,
   type Bilingual,
+  type DiscoveryDomain,
+  type NotReadLine,
   type PermissionListing,
+  type SharingSource,
   loggableWords,
 } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
@@ -95,13 +109,18 @@ import {
   buildGoogleDriveSourceFrom,
   STORED_GOOGLE_CREDENTIAL_NAMES,
 } from '@openmig/orchestration/drive-source-factory';
+import { DROPBOX_CONNECTION_KIND } from '@openmig/orchestration/dropbox-source-factory';
 import {
   connectionKindsWithFace,
   directorySourceOf,
   googleSourceKinds,
   microsoftSourceKinds,
 } from '@openmig/orchestration/source-face-builders';
-import { buildCalendarSourceFromConnection, sourceCredentialsFor } from '@openmig/orchestration/build-deps-from-mapping';
+import {
+  buildCalendarSourceFromConnection,
+  buildFileSourceFromConnection,
+  sourceCredentialsFor,
+} from '@openmig/orchestration/build-deps-from-mapping';
 import { calendarTargetOf } from '@openmig/orchestration/calendar-share';
 import { markedSharesOnly, type MarkedShares } from '@openmig/orchestration/marked-only';
 import { measureTargetScheduling } from '@openmig/orchestration/target-scheduling';
@@ -190,34 +209,13 @@ router.get('/report', authenticate, async (req: AuthenticatedRequest, res: Respo
       return;
     }
 
+    // NO ADDRESS IS NO REASON TO REFUSE (the owner, 2027-01-01). A Dropbox has
+    // none, and a Nextcloud's or a Drive's may be stored without one: what can
+    // be read there is read, and the one scan that is asked by address says so
+    // itself (`inventoryScansFrom`).
     if (mailbox === '' && mappingId !== '') {
       mailbox = (await resolveMappingMailbox(tenantId, mappingId)) ?? '';
-      if (mailbox === '') {
-        // A mapping whose source address the ledger never recorded cannot be
-        // read, and saying which is missing beats a bare 400 (rule 9). In a
-        // tester's words, both languages (the owner, 2026-10-16): the way
-        // around it, `?mailbox=`, is a query parameter nobody on the Finish
-        // page can type, so it goes to the log, and the tester to us.
-        log.warn(
-          `[permissions] migration ${mappingId} records no source mailbox; ` +
-            'ask for the report with ?mailbox=someone@example.com instead',
-        );
-        // Under the appliance's code for the same fact, as the sharing rescan's
-        // (workplan 0182 T3).
-        writeRefusal(res, 409, {
-          error: 'address_unstated',
-          message:
-            'This migration does not record which mailbox it reads, so its permissions could ' +
-            'not be read. Please contact us.',
-          messageNl:
-            'Deze migratie legt niet vast welk postvak ze leest, dus de rechten konden niet ' +
-            'worden gelezen. Neem contact met ons op.',
-        });
-        return;
-      }
-    }
-
-    if (mailbox === '') {
+    } else if (mailbox === '') {
       // The appliance's code for the same refusal (workplan 0182 T3).
       writeRefusal(res, 400, {
         error: 'missing_mailbox',
@@ -264,7 +262,7 @@ router.get('/report', authenticate, async (req: AuthenticatedRequest, res: Respo
     if (refusedOverTestLimit(req, res)) return;
 
     const scans = ofItsMigration
-      ? await migrationInventoryScans(tenantId, mappingId, mailbox)
+      ? await migrationInventoryScans(tenantId, mappingId, mailbox || undefined)
       : await tenantInventoryScans(tenantId, mailbox);
     // A test migration whose old system gave a share without saying what it
     // is on: no report is made, as no list is saved (`InventoryScans.refused`).
@@ -286,7 +284,8 @@ router.get('/report', authenticate, async (req: AuthenticatedRequest, res: Respo
       : await tenantTargetConduct(tenantId);
 
     const markdown = await runPermissionInventory({
-      mappingLabel: mailbox,
+      // By its address, and by what it is called where there is none.
+      mappingLabel: mailbox || scans.migrationName || mappingId.slice(0, 8),
       generatedOn: new Date().toISOString().slice(0, 10),
       lang,
       // A test migration's report says, at its head, that it lists the
@@ -297,6 +296,7 @@ router.get('/report', authenticate, async (req: AuthenticatedRequest, res: Respo
       // see `tenantInventoryScans`.
       delegationReason: scans.delegationReason,
       delegationReasonNl: scans.delegationReasonNl,
+      ...(scans.copies ? { copies: scans.copies } : {}),
       // Whether a calendar can be shared again from here (workplan 0171 T7).
       ...(ofItsMigration ? { calendars: await migrationCalendarTarget(tenantId, mappingId) } : {}),
       // BOTH scans are always passed, even when nothing can be read. An
@@ -315,6 +315,29 @@ router.get('/report', authenticate, async (req: AuthenticatedRequest, res: Respo
     // answered as a migration that is not there, never as the organisation's.
     if (error instanceof MigrationGone) {
       writeRefusal(res, 404, NO_SUCH_MIGRATION);
+      return;
+    }
+    if (error instanceof SourceNotFound) {
+      // A mapping whose source the ledger cannot find in this organisation
+      // cannot be read, and saying which is missing beats a bare 400 (rule 9).
+      // In a tester's words, both languages (the owner, 2026-10-16): the way
+      // around it, `?mailbox=`, is a query parameter nobody on the Finish page
+      // can type, so it goes to the log, and the tester to us.
+      log.warn(
+        `[permissions] migration ${error.mappingId} names no source of this organisation; ` +
+          'ask for the report with ?mailbox=someone@example.com instead',
+      );
+      // Under the appliance's code for the same fact, as the sharing rescan's
+      // (workplan 0182 T3).
+      writeRefusal(res, 409, {
+        error: 'address_unstated',
+        message:
+          'This migration does not record which mailbox it reads, so its permissions could ' +
+          'not be read. Please contact us.',
+        messageNl:
+          'Deze migratie legt niet vast welk postvak ze leest, dus de rechten konden niet ' +
+          'worden gelezen. Neem contact met ons op.',
+      });
       return;
     }
     serverFault(res, 'report_failed', 'rendering the permission report', error);
@@ -356,9 +379,11 @@ function graphToken(available: Available, graphTenantId: string): () => Promise<
 }
 
 /**
- * The mailbox behind a mapping, when it recorded one — the same resolution
- * the report route uses, exported so the sharing queue's rescan (ADR-0032)
- * asks the identical question and refuses with the identical sentence.
+ * The address behind a mapping, when it recorded one: the same resolution the
+ * report route uses, exported so the sharing queue's rescan (ADR-0032) asks the
+ * identical question. Many record none. A Dropbox has no mailbox, and the
+ * create route stores an empty address for whatever was typed without one. So
+ * none is an answer, and no refusal.
  */
 export async function resolveMappingMailbox(
   tenantId: string,
@@ -504,8 +529,8 @@ export async function tenantInventoryScans(
   tenantId: string,
   mailbox: string,
 ): Promise<InventoryScans> {
-  // The three lookups, in one transaction in the caller's organisation.
-  const { microsoftRows, driveRows, davRows } = await inTenant(tenantId, async (db) => ({
+  // The four lookups, in one transaction in the caller's organisation.
+  const { microsoftRows, driveRows, davRows, dropboxRows } = await inTenant(tenantId, async (db) => ({
     // EVERY MICROSOFT KIND, not `o365` alone (workplan 0141 T11). A tenant whose
     // source was a Microsoft account found nothing here, and its calendar section
     // said the tenant had no Microsoft 365 source connection.
@@ -547,6 +572,12 @@ export async function tenantInventoryScans(
       sql`SELECT secret_ref, config FROM connection
       WHERE tenant_id = ${tenantId} AND role = 'source' AND kind IN ('nextcloud', 'webdav') LIMIT 1`,
     ),
+    // A Dropbox source (workplan 0055 T6), by the kinds whose files are one.
+    dropboxRows: await rowsOf<{ secret_ref: string | null; config: unknown }>(
+      db,
+      sql`SELECT secret_ref, config FROM connection
+      WHERE tenant_id = ${tenantId} AND role = 'source' AND kind = ANY(${sql.param([...connectionKindsWithFace('file', 'dropbox')])}::text[]) LIMIT 1`,
+    ),
   }));
   const stored = (row: { secret_ref: string | null; config: unknown }): ScanConnection => ({
     config: row.config,
@@ -556,6 +587,7 @@ export async function tenantInventoryScans(
     microsoftRows,
     driveRows: driveRows.map(stored),
     davRows: davRows.map(stored),
+    dropboxRows: dropboxRows.map(stored),
   });
 }
 
@@ -579,12 +611,19 @@ export async function tenantInventoryScans(
  * A WITHDRAWN GRANT READS NOTHING (ADR-0035): each scan answers with the same
  * sentence the pass refuses with, and no credential is decrypted.
  *
- * A migration whose source mailbox, or the connection that mailbox names, is
- * another organisation's, which only a row written by hand reaches, keeps
- * the organisation-wide answer it has always had, said in the log, as
- * the pass falls back for the same rows. A withdrawn grant is read before
- * that fallback, so such a migration reads nothing either once its grant is
- * taken back.
+ * A migration whose source mailbox names another organisation's connection,
+ * which only a row written by hand reaches, keeps the organisation-wide answer
+ * it has always had, said in the log, as the pass falls back for the same rows.
+ * A withdrawn grant is read before that fallback, so such a migration reads
+ * nothing either once its grant is taken back. And one whose source mailbox is
+ * itself another organisation's has neither an address nor an account of its
+ * own: nothing is read for it, and `SourceNotFound` is thrown for the door to
+ * say so.
+ *
+ * ONLY WHAT THE MIGRATION COPIES IS READ (workplan 0171 T7 for calendars; the
+ * owner, 2027-01-01, for the rest). Who the files of an account are shared with
+ * is no business of a migration of its mail, and nothing there could be shared
+ * again. A section it does not copy says that, and asks nobody.
  *
  * A TEST MIGRATION'S SCANS KEEP ONLY WHAT ITS MARKER SELECTS (workplan 0162,
  * the first thing T1 settles before any marker can be set). The scans read
@@ -608,11 +647,14 @@ export async function tenantInventoryScans(
 export async function migrationInventoryScans(
   tenantId: string,
   mappingId: string,
-  mailbox: string,
+  mailbox: string | undefined,
 ): Promise<InventoryScans> {
   const own = await migrationSourceOf(tenantId, mappingId);
   if (own === undefined) throw new MigrationGone(mappingId);
-  const scans = await sourceInventoryScans(tenantId, mappingId, mailbox, own);
+  const scans: InventoryScans = {
+    ...(await sourceInventoryScans(tenantId, mappingId, mailbox, own)),
+    ...(own.name?.trim() ? { migrationName: own.name.trim() } : {}),
+  };
   const marker = own.test_marker ?? undefined;
   return marker === undefined ? scans : { ...(await onlyMarkedShares(scans, marker)), testMarker: marker };
 }
@@ -632,19 +674,37 @@ export class MigrationGone extends Error {
   }
 }
 
+/**
+ * A migration whose old account is not to be found in its organisation: its
+ * source mailbox is another one's, and so are the address and the connection
+ * behind it. Nothing is read, and each door answers that it could not be (409).
+ */
+export class SourceNotFound extends Error {
+  readonly mappingId: string;
+
+  constructor(mappingId: string) {
+    super(`migration ${mappingId} names no source of its organisation`);
+    this.name = 'SourceNotFound';
+    this.mappingId = mappingId;
+  }
+}
+
 /** A migration's own row, as its scans read it. */
 interface MigrationSource {
+  /** What its owner calls it, or null. */
+  readonly name: string | null;
   /** Its test marker, or null for a migration that is not a test. */
   readonly test_marker: string | null;
-  /** Its source connection's kind, or null where its source mailbox, or that mailbox's connection, is another organisation's. */
+  /** Its source connection, with its kind, or nulls where its source mailbox, or that mailbox's connection, is another organisation's. */
+  readonly connection_id: string | null;
   readonly kind: string | null;
   readonly config: unknown;
   readonly secret_ref: string | null;
   readonly override: unknown;
   readonly mapping_secret_ref: string | null;
   readonly grant_withdrawn_at: Date | string | null;
-  /** Whether it copies calendars: only then is who they are shared with read (workplan 0171 T7). */
-  readonly copies_calendars: boolean;
+  /** The kinds of data it copies: only of those is the sharing read. */
+  readonly copies: ReadonlyArray<DiscoveryDomain>;
 }
 
 /**
@@ -657,11 +717,11 @@ async function migrationSourceOf(tenantId: string, mappingId: string): Promise<M
   const rows = await inTenant(tenantId, (db) =>
     rowsOf<MigrationSource>(
       db,
-      sql`SELECT mm.test_marker, c.kind, c.config, c.secret_ref, mm.source_config_override AS override,
+      sql`SELECT mm.name, mm.test_marker, c.id AS connection_id, c.kind, c.config, c.secret_ref,
+             mm.source_config_override AS override,
              mm.source_secret_ref AS mapping_secret_ref, mm.grant_withdrawn_at,
-             EXISTS (SELECT 1 FROM scope_selection sel
-                      WHERE sel.tenant_id = mm.tenant_id AND sel.mapping_id = mm.id
-                        AND sel.domain = 'calendar' AND sel.included) AS copies_calendars
+             ARRAY(SELECT sel.domain FROM scope_selection sel
+                    WHERE sel.tenant_id = mm.tenant_id AND sel.mapping_id = mm.id AND sel.included) AS copies
        FROM mailbox_mapping mm
        LEFT JOIN mailbox mb ON mb.id = mm.source_mailbox_id AND mb.tenant_id = mm.tenant_id
        LEFT JOIN connection c ON c.id = mb.connection_id AND c.tenant_id = mm.tenant_id
@@ -740,38 +800,37 @@ export async function onlyMarkedShares(scans: InventoryScans, marker: string): P
 async function sourceInventoryScans(
   tenantId: string,
   mappingId: string,
-  mailbox: string,
+  mailbox: string | undefined,
   source: MigrationSource,
 ): Promise<InventoryScans> {
   const kind = source.kind;
+  const copies = new Set(source.copies);
   // A WITHDRAWN GRANT FIRST, whatever the mailbox names (#2011's second
   // review): read before the fallback below, which would otherwise read the
   // organisation's connections for a migration whose grant was taken back,
   // and save their sharing on a rescan. Nothing is read, no provider is
   // asked, and no credential is decrypted.
   if (source.grant_withdrawn_at) {
-    const withdrawn: PermissionListing = notReadListing(
-      notReadSaid(grantWithdrawnRefusal(new Date(source.grant_withdrawn_at))),
-    );
+    const withdrawn = notReadSaid(grantWithdrawnRefusal(new Date(source.grant_withdrawn_at)));
+    const lines = sharingLinesOf(sharingSourceOf(kind ?? undefined, {}), 'withdrawn');
+    // Handed no connection, these ask nobody. What the migration does not copy
+    // they say themselves, whoever withdrew what.
+    const unasked = inventoryScansFrom(mailbox, { ...(kind !== null ? { sourceKind: kind } : {}), copies });
     return {
-      ...inventoryScansFrom(mailbox, {
-        ...(kind !== null ? { sourceKind: kind } : {}),
-        microsoftRows: [],
-        driveRows: [],
-        davRows: [],
-      }),
-      scanCalendars: async () => withdrawn,
-      scanDrive: async () => withdrawn,
+      ...unasked,
+      ...(copies.has('calendar') ? { scanCalendars: async () => notReadListing(withdrawn, lines.calendars) } : {}),
+      ...(copies.has('file') ? { scanDrive: async () => notReadListing(withdrawn, lines.files) } : {}),
     };
   }
   if (kind === null) {
+    if (mailbox === undefined) throw new SourceNotFound(mappingId);
     log.warn(
       `[permissions] migration ${mappingId}: its source mailbox, or the connection that mailbox ` +
         "names, is not this organisation's (only a row written by hand reaches that); reading " +
         "the organisation's source connections instead. Fine for an organisation with one " +
         'source; ambiguous the moment there are two.',
     );
-    return tenantInventoryScans(tenantId, mailbox);
+    return { ...(await tenantInventoryScans(tenantId, mailbox)), copies };
   }
   const config = {
     ...((source.config ?? {}) as Record<string, unknown>),
@@ -789,10 +848,16 @@ async function sourceInventoryScans(
   };
   return inventoryScansFrom(mailbox, {
     sourceKind: kind,
+    copies,
     microsoftRows: microsoftSourceKinds().includes(kind) ? [{ kind, config }] : [],
     driveRows: connectionKindsWithFace('file', 'google-drive').includes(kind) ? [own] : [],
     davRows: kind === 'nextcloud' || kind === 'webdav' ? [own] : [],
-    calendars: { ...own, kind, copied: source.copies_calendars },
+    dropboxRows: connectionKindsWithFace('file', 'dropbox').includes(kind) ? [own] : [],
+    calendars: { ...own, kind },
+    // A person's own sign-in, given through their link, stands on the
+    // migration. The page Accounts has no *Reconnect* for it, and a link does
+    // not ask for more, so there is nowhere to send anybody.
+    ...(source.connection_id !== null && source.mapping_secret_ref === null ? { reconnectAt: source.connection_id } : {}),
   });
 }
 
@@ -804,15 +869,20 @@ interface ScanSources {
    * connections and is placed by the rows found.
    */
   readonly sourceKind?: string;
-  readonly microsoftRows: ReadonlyArray<{ kind: string; config: unknown }>;
-  readonly driveRows: ReadonlyArray<ScanConnection>;
-  readonly davRows: ReadonlyArray<ScanConnection>;
+  /** What the migration copies. Absent for an address asked for directly, which is no migration. */
+  readonly copies?: ReadonlySet<DiscoveryDomain>;
+  readonly microsoftRows?: ReadonlyArray<{ kind: string; config: unknown }>;
+  readonly driveRows?: ReadonlyArray<ScanConnection>;
+  readonly davRows?: ReadonlyArray<ScanConnection>;
+  readonly dropboxRows?: ReadonlyArray<ScanConnection>;
   /**
-   * The migration's source as its calendars are read, and whether it copies
-   * them (workplan 0171 T7). Absent for an address asked for directly: whose
-   * calendars and which of them are copied is one migration's to say.
+   * The migration's source as its calendars are read (workplan 0171 T7). Absent
+   * for an address asked for directly: whose calendars and which of them are
+   * copied is one migration's to say.
    */
-  readonly calendars?: ScanConnection & { readonly kind: string; readonly copied: boolean };
+  readonly calendars?: ScanConnection & { readonly kind: string };
+  /** The connection whose *Reconnect* can give a permission that a scan misses, where there is one. */
+  readonly reconnectAt?: string;
 }
 
 /**
@@ -836,6 +906,12 @@ export interface InventoryScans {
   delegationReason: string;
   /** The same, in Dutch, for the Sharing checklist (the owner, 2026-10-16). */
   delegationReasonNl: string;
+  /** And as that page lists it: one short line (the owner, 2027-01-01). */
+  delegationLine?: NotReadLine;
+  /** What the migration copies, which is all that page speaks of. Absent for an address asked for directly. */
+  copies?: ReadonlySet<DiscoveryDomain>;
+  /** What the migration is called: what names a report of one that has no address. */
+  migrationName?: string;
   /**
    * Set for a test migration whose scans gave a grant without the name of
    * what it is on (workplan 0162): a grant that can be neither kept nor set
@@ -867,10 +943,7 @@ function storedCredentials(secretRef: string | null, config: unknown): Record<st
  * siblings). Until then every source that was not a Google Drive was handed
  * Microsoft's: Exchange Online PowerShell for an IMAP mailbox, and *"this
  * tenant has no Microsoft 365 source connection"* for a Dropbox's calendars.
- */
-type SourceFamily = 'microsoft' | 'microsoftAccount' | 'google' | 'dav' | 'other';
-
-/**
+ *
  * PERSONAL OR AN ORGANISATION'S, as far as the stored row can say (the owner,
  * 2026-10-16). The kind tells them apart: `o365` is an administrator's app
  * registration in an organisation's Microsoft 365, the one kind that can hold
@@ -879,25 +952,94 @@ type SourceFamily = 'microsoft' | 'microsoftAccount' | 'google' | 'dav' | 'other
  * sign-in, the way an Outlook.com account is connected. The second can be a
  * work or school account too, and nothing stored says which, so its sentences
  * are true of both (`microsoftAccountMailboxAccessNotRead` in shared).
+ *
+ * A migration's own kind decides: a `gmail` row has no Drive face and is a
+ * Google source all the same. An address asked for directly has no kind, and
+ * keeps the rows' answer.
  */
-function familyOf(
+function sharingSourceOf(
   sourceKind: string | undefined,
-  microsoftKind: string | undefined,
-  googleDrive: boolean,
-  dav: boolean,
-): SourceFamily {
+  found: { readonly microsoftKind?: string | undefined; readonly googleDrive?: boolean; readonly dropbox?: boolean },
+): SharingSource {
+  const microsoftKind =
+    found.microsoftKind ?? (sourceKind !== undefined && microsoftSourceKinds().includes(sourceKind) ? sourceKind : undefined);
   if (microsoftKind !== undefined) return microsoftKind === 'o365' ? 'microsoft' : 'microsoftAccount';
-  // A migration's own kind decides: a `gmail` row has no Drive face and is a
-  // Google source all the same. An address asked for directly has no kind,
-  // and keeps the rows' answer.
-  if (sourceKind !== undefined ? googleSourceKinds().includes(sourceKind) : googleDrive) return 'google';
-  if (dav) return 'dav';
-  return 'other';
+  if (sourceKind !== undefined ? googleSourceKinds().includes(sourceKind) : found.googleDrive) return 'google';
+  if (sourceKind !== undefined ? connectionKindsWithFace('file', 'dropbox').includes(sourceKind) : found.dropbox) return 'dropbox';
+  return sourceKind !== undefined && connectionKindsWithFace('file', 'box').includes(sourceKind) ? 'box' : 'other';
+}
+
+/**
+ * A source that could not be opened, or that threw. One whose sign-in is not
+ * complete says so itself, in both languages. For any other it depends on what
+ * it says whether asking again can help (`whyNotRead`).
+ */
+function couldNotBeOpened(err: unknown, place: string): PermissionListing {
+  if (isCredentialRefusal(err)) return notReadListing(notReadSaid(err.refusal));
+  const why = whyNotRead(err);
+  return {
+    kind: 'not_discoverable',
+    reason: permissionsNotDiscoverable(err instanceof Error ? err.message : String(err)),
+    ...(why === 'signIn' ? { needs: 'signIn' as const } : { line: fileSharingLine(place, why) }),
+  };
+}
+
+/**
+ * Who a Google Drive's files are shared with, asked of the Drive a pass would
+ * open: from the folder it begins at, and with its formats for Google's own
+ * documents, which are in the names of their copies.
+ */
+async function googleDriveSharing(connection: ScanConnection): Promise<PermissionListing> {
+  try {
+    const creds = connection.credentials();
+    // THE DEPLOYMENT MAY CARRY THE CLIENT (ADR-0041). An account
+    // connection made through Connect with Google stores the refresh
+    // token and, when the deployment has its own application, no client
+    // pair at all — so handing these credentials straight to the builder
+    // would refuse for a missing clientId on a connection that is
+    // perfectly usable. The same resolver every other Google door uses
+    // decides, and its refusal is a sentence rather than a throw.
+    const client = resolveGoogleClient({ clientId: creds['clientId'], clientSecret: creds['clientSecret'] });
+    if (!client.ok) return { kind: 'not_discoverable', reason: permissionsNotDiscoverable(client.reason) };
+    const source = buildGoogleDriveSourceFrom(
+      parseGoogleDriveSource((connection.config ?? {}) as Record<string, unknown>),
+      { ...creds, clientId: client.clientId, clientSecret: client.clientSecret },
+      STORED_GOOGLE_CREDENTIAL_NAMES,
+    ) as unknown as { listOwnedShareGrants(): Promise<PermissionListing> };
+    return await source.listOwnedShareGrants();
+  } catch (err) {
+    return couldNotBeOpened(err, 'Google Drive');
+  }
+}
+
+/**
+ * Who a Dropbox is shared with (workplan 0055 T6), asked of the Dropbox a pass
+ * would open, as a pass opens it: at the one folder the migration reads, where
+ * it reads one, with its format for Paper documents, and with the deployment's
+ * own app where the connection has none (ADR-0041).
+ */
+async function dropboxSharing(connection: ScanConnection): Promise<PermissionListing> {
+  try {
+    const creds = connection.credentials();
+    const client = resolveDropboxClient({ clientId: creds['clientId'], clientSecret: creds['clientSecret'] });
+    if (!client.ok) return { kind: 'not_discoverable', reason: permissionsNotDiscoverable(client.reason) };
+    const source = buildFileSourceFromConnection(
+      {
+        kind: DROPBOX_CONNECTION_KIND,
+        config: (connection.config ?? {}) as Record<string, unknown>,
+        creds: { ...creds, clientId: client.clientId, clientSecret: client.clientSecret },
+      },
+      undefined,
+    ) as unknown as { listOwnedShareGrants(): Promise<PermissionListing> };
+    return await source.listOwnedShareGrants();
+  } catch (err) {
+    return couldNotBeOpened(err, 'Dropbox');
+  }
 }
 
 function inventoryScansFrom(
-  mailbox: string,
-  { sourceKind, microsoftRows, driveRows, davRows, calendars }: ScanSources,
+  mailbox: string | undefined,
+  { sourceKind, copies, microsoftRows = [], driveRows = [], davRows = [], dropboxRows = [], calendars, reconnectAt }: ScanSources,
 ): InventoryScans {
   const microsoftSource = directorySourceOf(microsoftRows);
   const graphTenantId = (microsoftSource?.config as { tenantId?: string } | undefined)?.tenantId;
@@ -917,12 +1059,15 @@ function inventoryScansFrom(
 
   const googleDriveConnection = driveRows[0];
   const davSourceConnection = davRows[0];
-  const family = familyOf(
-    sourceKind,
-    microsoftSource?.kind,
-    googleDriveConnection !== undefined,
-    davSourceConnection !== undefined,
-  );
+  const dropboxConnection = dropboxRows[0];
+  const family = sharingSourceOf(sourceKind, {
+    microsoftKind: microsoftSource?.kind,
+    googleDrive: googleDriveConnection !== undefined,
+    dropbox: dropboxConnection !== undefined,
+  });
+  const lines = sharingLinesOf(family);
+  /** Whether the migration copies this: only then is anything asked about it. */
+  const copied = (kind: DiscoveryDomain): boolean => copies === undefined || copies.has(kind);
 
   // Each family its own sentence. `mailboxDelegations()` names
   // `Get-MailboxPermission` and `Get-RecipientPermission`, which are Exchange
@@ -930,8 +1075,9 @@ function inventoryScansFrom(
   // mailbox or an Outlook.com account: only an organisation's own
   // registration is told about them. "No Microsoft source" is the row, not
   // its tenant id: a Microsoft account stores none (0141 T11).
-  const delegation: Bilingual =
-    family === 'google'
+  const delegation: Bilingual = !copied('email')
+    ? MAILBOX_ACCESS_OF_NO_MAIL
+    : family === 'google'
       ? googleMailboxDelegationNotReadSaid()
       : family === 'microsoftAccount'
         ? microsoftAccountMailboxAccessNotRead()
@@ -947,124 +1093,102 @@ function inventoryScansFrom(
                 : { en: 'not read', nl: 'niet gelezen' };
             })();
 
+  const readCalendars = async (): Promise<PermissionListing> => {
+    // Whose sharing would it be? A migration that copies no calendar has
+    // none to carry over, whatever its source says of the ones it holds.
+    if (!copied('calendar')) return notReadListing(CALENDAR_SHARING_OF_NO_CALENDARS);
+    // One person's own sign-in reads no sharing at all, whatever this
+    // deployment's environment says (`directoryAvailability`).
+    if (family === 'microsoftAccount') return notReadListing(microsoftAccountCalendarSharingNotRead());
+    if (available.ok) {
+      // Graph is asked for somebody's calendars by address, and it is the one
+      // that is (`SHARING_NEEDS_AN_ADDRESS`).
+      if (mailbox === undefined) return notReadListing(notReadSaid(SHARING_NEEDS_AN_ADDRESS));
+      return scanCalendarPermissions(mailbox, graphToken(available, graphTenantId!), httpClient, scanOptions);
+    }
+    if (family === 'microsoft') return graphUnread(available.reason);
+    if (!calendars) return notReadListing(notReadSaid(CALENDAR_SHARING_IS_PER_MIGRATION));
+    // Google, and every calendar server, by its own word: from the source
+    // the migration's calendars are copied from, opened as a pass opens it.
+    const { kind, config } = calendars;
+    const creds = calendars.credentials();
+    const signedInAs = [mailbox, creds['username'], (config as { user?: unknown }).user];
+    return scanCalendarSharing(
+      () =>
+        buildCalendarSourceFromConnection(
+          { kind, config: (config ?? {}) as Record<string, unknown>, creds },
+          undefined,
+          { readSharing: true },
+        ),
+      signedInAs.filter((name) => typeof name === 'string'),
+    );
+  };
+
+  const readFiles = async (): Promise<PermissionListing> => {
+    if (!copied('file')) return notReadListing(FILE_SHARING_OF_NO_FILES);
+    if (googleDriveConnection) return googleDriveSharing(googleDriveConnection);
+    if (davSourceConnection) {
+      const config = (davSourceConnection.config ?? {}) as {
+        url?: string;
+        baseUrl?: string;
+        host?: string;
+        port?: number;
+        useSsl?: boolean;
+      };
+      const creds = davSourceConnection.credentials();
+      // `url` first: the base URL a WebDAV source's door takes (workplan
+      // 0169), which wins over host and port as `davUrl`'s precedence says.
+      const webdavUrl =
+        config.url ??
+        config.baseUrl ??
+        `${config.useSsl === false ? 'http' : 'https'}://${config.host}${config.port ? `:${config.port}` : ''}`;
+      return scanNextcloudShares({
+        webdavUrl,
+        username: creds.username ?? '',
+        password: creds.password ?? '',
+        httpClient,
+      });
+    }
+    if (dropboxConnection) return dropboxSharing(dropboxConnection);
+    // A source that is not Microsoft's has no OneDrive or SharePoint, so
+    // neither sentence below is its own (the owner, 2026-10-14): a Gmail
+    // mailbox or an IMAP one, a Dropbox or an archive was told about them.
+    // One person's own sign-in reads no OneDrive sharing either, and has no
+    // organisation for "every file in your organisation" to be about.
+    if (family === 'microsoftAccount') return notReadListing(microsoftAccountFileSharingNotRead());
+    if (family !== 'microsoft') return notReadListing(fileSharingNotReadForThisSourceSaid());
+    // The consent decision answers first, because it holds whatever the
+    // credentials say: a deployment without `Files.Read.All` would get a
+    // 403 here, and a 403 reads as a fault to fix rather than a choice.
+    // Said in a tester's words: the operator's sentence (`drive.reason`)
+    // names this stack's setting and an operator document, and the
+    // appliance's report keeps it (the owner, 2026-10-14).
+    if (!drive.ok) {
+      return {
+        kind: 'not_discoverable' as const,
+        reason: DRIVE_SHARING_NOT_INVENTORIED_FOR_A_TESTER,
+        reasonNl: DRIVE_SHARING_NOT_INVENTORIED_FOR_A_TESTER_NL,
+      };
+    }
+    if (!available.ok) return graphUnread(available.reason);
+    if (mailbox === undefined) return notReadListing(notReadSaid(SHARING_NEEDS_AN_ADDRESS));
+    // `/drives/{id}` is the only addressing the sharing endpoints take, so
+    // the drive id is resolved first rather than built by concatenation.
+    const token = graphToken(available, graphTenantId!);
+    const found = await resolveUserDriveId(mailbox, token, httpClient, scanOptions);
+    if (!found.ok) return { kind: 'not_discoverable' as const, reason: found.reason };
+    return scanDrivePermissions(found.id, token, httpClient, scanOptions);
+  };
+
   return {
     delegationReason: delegation.en,
     delegationReasonNl: delegation.nl,
-    scanCalendars: async () => {
-      // Whose sharing would it be? A migration that copies no calendar has
-      // none to carry over, whatever its source says of the ones it holds.
-      if (calendars && !calendars.copied) return notReadListing(notReadSaid(CALENDAR_SHARING_OF_NO_CALENDARS));
-      // One person's own sign-in reads no sharing at all, whatever this
-      // deployment's environment says (`directoryAvailability`).
-      if (family === 'microsoftAccount') return notReadListing(microsoftAccountCalendarSharingNotRead());
-      if (available.ok) {
-        return scanCalendarPermissions(mailbox, graphToken(available, graphTenantId!), httpClient, scanOptions);
-      }
-      if (family === 'microsoft') return graphUnread(available.reason);
-      if (!calendars) return notReadListing(notReadSaid(CALENDAR_SHARING_IS_PER_MIGRATION));
-      // Google, and every calendar server, by its own word: from the source
-      // the migration's calendars are copied from, opened as a pass opens it.
-      const { kind, config } = calendars;
-      const creds = calendars.credentials();
-      const signedInAs = [creds['username'], (config as { user?: unknown }).user];
-      return scanCalendarSharing(
-        () =>
-          buildCalendarSourceFromConnection(
-            { kind, config: (config ?? {}) as Record<string, unknown>, creds },
-            undefined,
-            { readSharing: true },
-          ),
-        [mailbox, ...signedInAs.filter((name) => typeof name === 'string')],
-      );
-    },
-    scanDrive: async () => {
-      if (googleDriveConnection) {
-        try {
-          const creds = googleDriveConnection.credentials();
-          // THE DEPLOYMENT MAY CARRY THE CLIENT (ADR-0041). An account
-          // connection made through Connect with Google stores the refresh
-          // token and, when the deployment has its own application, no client
-          // pair at all — so handing these credentials straight to the builder
-          // would refuse for a missing clientId on a connection that is
-          // perfectly usable. The same resolver every other Google door uses
-          // decides, and its refusal is a sentence rather than a throw.
-          const client = resolveGoogleClient({
-            clientId: creds['clientId'],
-            clientSecret: creds['clientSecret'],
-          });
-          if (!client.ok) {
-            return {
-              kind: 'not_discoverable' as const,
-              reason: permissionsNotDiscoverable(client.reason),
-            };
-          }
-          const source = buildGoogleDriveSourceFrom(
-            {},
-            { ...creds, clientId: client.clientId, clientSecret: client.clientSecret },
-            STORED_GOOGLE_CREDENTIAL_NAMES,
-          ) as unknown as {
-            listOwnedShareGrants(): Promise<PermissionListing>;
-          };
-          return await source.listOwnedShareGrants();
-        } catch (err) {
-          return {
-            kind: 'not_discoverable' as const,
-            reason: permissionsNotDiscoverable(
-              err instanceof Error ? err.message : String(err),
-            ),
-          };
-        }
-      }
-      if (davSourceConnection) {
-        const config = (davSourceConnection.config ?? {}) as {
-          url?: string;
-          baseUrl?: string;
-          host?: string;
-          port?: number;
-          useSsl?: boolean;
-        };
-        const creds = davSourceConnection.credentials();
-        // `url` first: the base URL a WebDAV source's door takes (workplan
-        // 0169), which wins over host and port as `davUrl`'s precedence says.
-        const webdavUrl =
-          config.url ??
-          config.baseUrl ??
-          `${config.useSsl === false ? 'http' : 'https'}://${config.host}${config.port ? `:${config.port}` : ''}`;
-        return scanNextcloudShares({
-          webdavUrl,
-          username: creds.username ?? '',
-          password: creds.password ?? '',
-          httpClient,
-        });
-      }
-      // A source that is not Microsoft's has no OneDrive or SharePoint, so
-      // neither sentence below is its own (the owner, 2026-10-14): a Gmail
-      // mailbox or an IMAP one, a Dropbox or an archive was told about them.
-      // One person's own sign-in reads no OneDrive sharing either, and has no
-      // organisation for "every file in your organisation" to be about.
-      if (family === 'microsoftAccount') return notReadListing(microsoftAccountFileSharingNotRead());
-      if (family !== 'microsoft') return notReadListing(fileSharingNotReadForThisSourceSaid());
-      // The consent decision answers first, because it holds whatever the
-      // credentials say: a deployment without `Files.Read.All` would get a
-      // 403 here, and a 403 reads as a fault to fix rather than a choice.
-      // Said in a tester's words: the operator's sentence (`drive.reason`)
-      // names this stack's setting and an operator document, and the
-      // appliance's report keeps it (the owner, 2026-10-14).
-      if (!drive.ok) {
-        return {
-          kind: 'not_discoverable' as const,
-          reason: DRIVE_SHARING_NOT_INVENTORIED_FOR_A_TESTER,
-          reasonNl: DRIVE_SHARING_NOT_INVENTORIED_FOR_A_TESTER_NL,
-        };
-      }
-      if (!available.ok) return graphUnread(available.reason);
-      // `/drives/{id}` is the only addressing the sharing endpoints take, so
-      // the drive id is resolved first rather than built by concatenation.
-      const token = graphToken(available, graphTenantId!);
-      const found = await resolveUserDriveId(mailbox, token, httpClient, scanOptions);
-      if (!found.ok) return { kind: 'not_discoverable' as const, reason: found.reason };
-      return scanDrivePermissions(found.id, token, httpClient, scanOptions);
-    },
+    delegationLine: lines.mailbox,
+    ...(copies === undefined ? {} : { copies }),
+    // Each with what somebody can do about it, where that is so, and else with
+    // the line of its kind of account, unless it wrote one itself.
+    scanCalendars: async () => withItsLine(withWhatHelps(await readCalendars(), 'calendar', { account: reconnectAt }), lines.calendars),
+    scanDrive: async () => withItsLine(withWhatHelps(await readFiles(), 'drive_item', { account: reconnectAt }), lines.files),
   };
 }
 

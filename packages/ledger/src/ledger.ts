@@ -1631,6 +1631,7 @@ export class PgLedger implements Ledger {
       readonly parentKey?: string;
       readonly isContainer?: boolean;
     }>,
+    replaced: readonly string[] = [],
   ): Promise<number> {
     // THE MIGRATION FIRST, AND HELD (workplan 0139 T6; privacy §4.6 and §9,
     // privacy-sharing-list (b)). `share_grant.mapping_id` has no foreign key
@@ -1651,8 +1652,41 @@ export class PgLedger implements Ledger {
       .where(and(eq(schemaPg.mailboxMapping.id, mappingId), eq(schemaPg.mailboxMapping.tenantId, tenantId)))
       .for('key share');
     if (!migration) throw new ShareListWithoutMigration(mappingId);
+    const { shareGrant } = schemaPg;
+    const ofThisMigration = and(eq(shareGrant.tenantId, tenantId), eq(shareGrant.mappingId, mappingId));
     let created = 0;
     for (const g of grants) {
+      // THE SAME THING UNDER ANOTHER NAME IS THE SAME ROW. What a row is known by
+      // has the name in it. So a renamed file came back as a new row, and a share
+      // that somebody had settled came back open. Google Drive's rows had the bare
+      // name until 2027-01-01, and have the path since. And what we say behind a
+      // right's word (`fileRole`) may be new, as the word itself is not.
+      if (g.itemKey !== undefined) {
+        const [asItWasCalled] = await this.db
+          .select({ id: shareGrant.id })
+          .from(shareGrant)
+          .where(
+            and(
+              ofThisMigration,
+              eq(shareGrant.subject, g.subject),
+              eq(shareGrant.itemKey, g.itemKey),
+              g.grantee ? eq(shareGrant.grantee, g.grantee) : isNull(shareGrant.grantee),
+              inArray(shareGrant.role, [g.role, g.role.replace(/ \([^()]*\)$/, '')]),
+              eq(shareGrant.viaLink, g.viaLink),
+              ne(shareGrant.grantHash, g.grantHash),
+              sql`NOT EXISTS (SELECT 1 FROM ${shareGrant} AS there WHERE there.tenant_id = ${tenantId} AND there.mapping_id = ${mappingId} AND there.grant_hash = ${g.grantHash})`,
+            ),
+          )
+          // A settled one first, for that is the one to keep.
+          .orderBy(sql`(${shareGrant.state} = 'open')`, desc(shareGrant.scannedAt))
+          .limit(1);
+        if (asItWasCalled) {
+          await this.db
+            .update(schemaPg.shareGrant)
+            .set({ grantHash: g.grantHash, onLabel: g.onLabel, role: g.role })
+            .where(eq(shareGrant.id, asItWasCalled.id));
+        }
+      }
       // Insert-or-touch, one grant at a time: identity is the hash, and a
       // known row refreshes what this reading says of it — a decision is never
       // reset by a rescan (ADR-0032). Row counts are small (the scan itself is capped),
@@ -1720,6 +1754,17 @@ export class PgLedger implements Ledger {
         // is the honest number to give it.
         created += 1;
       }
+    }
+    // What this reading did not bring any more, of the kinds that it is the whole of.
+    if (replaced.length > 0) {
+      await this.db.delete(shareGrant).where(
+        and(
+          ofThisMigration,
+          eq(shareGrant.state, 'open'),
+          inArray(shareGrant.subject, [...replaced]),
+          ...(grants.length === 0 ? [] : [notInArray(shareGrant.grantHash, grants.map((g) => g.grantHash))]),
+        ),
+      );
     }
     return created;
   }

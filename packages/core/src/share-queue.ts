@@ -33,7 +33,11 @@ import type {
   DiscoveryDomain,
   Ledger,
   MappingId,
+  NotRead,
+  NotReadLine,
+  NotReadListing,
   PermissionGrant,
+  PermissionListing,
   PermissionSubject,
   ShareGrantRow,
   ShareLimit,
@@ -165,6 +169,9 @@ export function verdictTargetFor(row: RowFacts, lang: ReportLanguage, calendars?
   return mapGrant(grantOf(row), lang, calendars).target;
 }
 
+/** Every kind of thing that a row can be about. */
+const SUBJECTS: readonly PermissionSubject[] = ['mailbox', 'calendar', 'drive_item'];
+
 export interface RefreshShareGrantsDeps {
   readonly tenantId: TenantId;
   readonly mappingId: MappingId;
@@ -176,10 +183,7 @@ export interface RefreshShareGrantsDeps {
    * composes (calendar sharing, drive sharing), so the queue can never know
    * MORE than the report.
    */
-  readonly scans: ReadonlyArray<() => Promise<
-    | { readonly kind: 'listed'; readonly grants: readonly PermissionGrant[] }
-    | { readonly kind: 'not_discoverable'; readonly reason: string; readonly reasonNl?: string }
-  >>;
+  readonly scans: ReadonlyArray<() => Promise<PermissionListing>>;
   /**
    * Why mailbox delegation could not be inventoried, in the source's words.
    *
@@ -200,6 +204,20 @@ export interface RefreshShareGrantsDeps {
    * 2026-10-16). Absent, the Dutch list says the English as it came.
    */
   readonly delegationReasonNl?: string;
+  /** And as the page lists it: one short line. */
+  readonly delegationLine?: NotReadLine;
+  /**
+   * What the migration copies. Its page speaks of nothing else (the owner,
+   * 2027-01-01): a Dropbox migration was told of a mailbox and of calendars,
+   * and has neither. Not said, nothing is left out.
+   */
+  readonly copies?: ReadonlySet<DiscoveryDomain>;
+  /**
+   * Whether a kind of thing is past its own switch, as `ApplyShareDeps` asks
+   * it. What was not read is then looked up in the old account, and no longer
+   * noted beforehand. Not said, it is before the switch.
+   */
+  readonly isCutOver?: (subject: string) => boolean;
 }
 
 export interface RefreshShareGrantsResult {
@@ -217,26 +235,83 @@ export interface RefreshShareGrantsResult {
    * shorter than `blindSpots`, so a reader of either list misses nothing.
    */
   readonly blindSpotsNl: ReadonlyArray<string>;
+  /**
+   * The same again for the page, in parts (the owner, 2027-01-01): what each
+   * is about, one short sentence in both languages, whether that is past its
+   * switch, and what would help. Only of what the migration copies. The two
+   * lists above stay as they were for whoever reads them.
+   */
+  readonly notRead: ReadonlyArray<NotRead>;
+  /**
+   * How many kinds of thing were read, with anything shared among them or not.
+   * Without it an empty list has two meanings, and a page can only guess:
+   * nobody shares anything, or nothing was read. A migration of contacts alone
+   * has nothing to read, and nothing that was not read either (hard rule 9).
+   */
+  readonly kindsRead: number;
+  /**
+   * Whether the migration copies things that somebody else shares with this
+   * account. Those are not on the list, for who can open them is theirs to say,
+   * and the page tells that the others do not come along.
+   */
+  readonly fromOthers: boolean;
 }
 
-/** Run the scans and upsert the queue's rows. Decisions survive (ADR-0032). */
+/**
+ * Run the scans and write the queue's rows. Decisions survive (ADR-0032).
+ *
+ * A READING TAKES THE PLACE OF THE LAST ONE (2027-01-01). A list kept what was on
+ * it, so somebody whose access was taken back in the old account since was still
+ * there, and a press gave it to them in the new one. Now a kind that was read
+ * whole loses the open rows that this reading did not bring. One that could not
+ * be read, or not to its end, loses none. And a kind that the migration does not
+ * copy has no business on the list, whatever an earlier release put there.
+ */
 export async function refreshShareGrants(
   deps: RefreshShareGrantsDeps,
 ): Promise<RefreshShareGrantsResult> {
   const rows: Array<ReturnType<typeof shareGrantRowFrom>> = [];
+  const blindSpots: string[] = [];
+  const blindSpotsNl: string[] = [];
+  const notRead: NotRead[] = [];
+  const say = ({ reason, reasonNl = reason, line, needs, connectionId }: NotReadListing): void => {
+    blindSpots.push(reason);
+    blindSpotsNl.push(reasonNl);
+    const kind = line && dataTypeOfShare(line.about);
+    if (kind !== undefined && deps.copies?.has(kind) === false) return;
+    notRead.push({
+      // A reason that nobody made a line of is said as it came. It is long,
+      // and a reading that failed must not go by in silence (hard rule 9).
+      ...(line ?? { en: reason, nl: reasonNl }),
+      // For one that is about nothing in particular, the whole migration's.
+      switched: deps.isCutOver?.(line?.about ?? '') === true,
+      ...(needs === undefined ? {} : { needs }),
+      ...(connectionId === undefined ? {} : { connectionId }),
+    });
+  };
   // First and always, whatever the caller passed. See `delegationReason`.
-  const blindSpots: string[] = [deps.delegationReason];
-  const blindSpotsNl: string[] = [deps.delegationReasonNl ?? deps.delegationReason];
+  say({
+    kind: 'not_discoverable',
+    reason: deps.delegationReason,
+    ...(deps.delegationReasonNl === undefined ? {} : { reasonNl: deps.delegationReasonNl }),
+    ...(deps.delegationLine === undefined ? {} : { line: deps.delegationLine }),
+  });
+  let kindsRead = 0;
+  let fromOthers = false;
+  const replaced = new Set<PermissionSubject>(
+    SUBJECTS.filter((subject) => deps.copies?.has(dataTypeOfShare(subject)!) === false),
+  );
   for (const scan of deps.scans) {
     const listing = await scan();
-    if (listing.kind === 'listed') rows.push(...listing.grants.map((grant) => shareGrantRowFrom(grant, deps.calendars)));
-    else {
-      blindSpots.push(listing.reason);
-      blindSpotsNl.push(listing.reasonNl ?? listing.reason);
-    }
+    if (listing.kind === 'listed') {
+      kindsRead += 1;
+      fromOthers ||= listing.fromOthers === true;
+      if (listing.about !== undefined) replaced.add(listing.about);
+      rows.push(...listing.grants.map((grant) => shareGrantRowFrom(grant, deps.calendars)));
+    } else say(listing);
   }
-  const open = await deps.ledger.upsertShareGrants(deps.tenantId, deps.mappingId, rows);
-  return { open, blindSpots, blindSpotsNl };
+  const open = await deps.ledger.upsertShareGrants(deps.tenantId, deps.mappingId, rows, [...replaced]);
+  return { open, blindSpots, blindSpotsNl, notRead, kindsRead, fromOthers };
 }
 
 /** The checklist's progress line: what is settled, what still waits. */

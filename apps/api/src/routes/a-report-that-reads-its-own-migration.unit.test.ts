@@ -26,9 +26,15 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { MICROSOFT_ACCOUNT_IS_DELEGATED } from '@openmig/connectors';
 import {
+  CALENDAR_SHARING_OF_NO_CALENDARS,
+  DISCOVERY_DOMAINS,
+  FILE_SHARING_OF_NO_FILES,
+  MAILBOX_ACCESS_OF_NO_MAIL,
+  SHARING_NEEDS_AN_ADDRESS,
   microsoftAccountCalendarSharingNotRead,
   microsoftAccountFileSharingNotRead,
   microsoftAccountMailboxAccessNotRead,
+  type DiscoveryDomain,
   type PermissionListing,
 } from '@openmig/shared';
 
@@ -46,8 +52,8 @@ interface Mapping {
   readonly source: string | null;
   readonly override?: unknown;
   readonly grantWithdrawnAt?: Date;
-  /** Whether calendars are among what it copies: read with its row (workplan 0171 T7). */
-  readonly copiesCalendars?: boolean;
+  /** What it copies, read with its row: only of that is the sharing read. All of it unless said. */
+  readonly copies?: readonly DiscoveryDomain[];
 }
 
 const h = vi.hoisted(() => ({
@@ -82,14 +88,16 @@ vi.mock('pg', () => ({
             return {
               rows: [
                 {
+                  name: null,
                   test_marker: null,
+                  connection_id: conn?.id ?? null,
                   kind: conn?.kind ?? null,
                   config: conn?.config ?? null,
                   secret_ref: conn?.secret_ref ?? null,
                   override: mapping.override ?? null,
                   mapping_secret_ref: null,
                   grant_withdrawn_at: mapping.grantWithdrawnAt ?? null,
-                  copies_calendars: mapping.copiesCalendars ?? false,
+                  copies: mapping.copies ?? DISCOVERY_DOMAINS,
                 },
               ],
             };
@@ -136,7 +144,7 @@ vi.mock('@openmig/orchestration/drive-source-factory', async (importOriginal) =>
   };
 });
 
-const { migrationInventoryScans, tenantInventoryScans } = await import('./permissions.ts');
+const { SourceNotFound, migrationInventoryScans, tenantInventoryScans } = await import('./permissions.ts');
 
 const TENANT = '0156a000-e29b-41d4-a716-446655440001';
 const MAILBOX = 'rob@example.test';
@@ -180,8 +188,8 @@ beforeEach(() => {
   h.mappings.splice(
     0,
     h.mappings.length,
-    { id: MS_2_NC, source: MICROSOFT.id, copiesCalendars: true },
-    { id: GOOG_2_NC, source: GOOGLE.id, copiesCalendars: true },
+    { id: MS_2_NC, source: MICROSOFT.id },
+    { id: GOOG_2_NC, source: GOOGLE.id },
   );
   saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
   for (const k of ENV) delete process.env[k];
@@ -303,45 +311,71 @@ describe('what else the migration says', () => {
  * calendars, and OneDrive and SharePoint for its files. Each now gets a
  * sentence true of it, and each still says it as a blind spot, never as
  * "nothing there" (hard rule 9).
+ *
+ * And of what the migration does not copy it says just that (2027-01-01), and
+ * not that its access ends at the switch. A Dropbox is read since then, which
+ * `a-dropbox-read-without-an-address.unit.test.ts` holds.
  */
 describe('a source that is neither a Microsoft account nor a Google account with a Drive', () => {
-  const OTHERS: ReadonlyArray<{ name: string; kind: string; family: 'google' | 'other' }> = [
-    { name: 'a Gmail mailbox', kind: 'gmail', family: 'google' },
-    { name: 'an IMAP mailbox', kind: 'imap', family: 'other' },
-    { name: 'a Dropbox', kind: 'dropbox', family: 'other' },
-    { name: 'a Soverin account', kind: 'soverin', family: 'other' },
+  const OTHERS: ReadonlyArray<{ name: string; kind: string; copies: DiscoveryDomain; said: string; line: string }> = [
+    { name: 'a Gmail mailbox', kind: 'gmail', copies: 'email', said: 'Gmail delegation', line: "Gmail's settings say so." },
+    {
+      name: 'an IMAP mailbox',
+      kind: 'imap',
+      copies: 'email',
+      said: 'who else could open this account or send mail from it is not read by Ownpace',
+      line: "Your old provider's settings say so.",
+    },
+    {
+      name: 'a Soverin account',
+      kind: 'soverin',
+      copies: 'email',
+      said: 'who else could open this account or send mail from it is not read by Ownpace',
+      line: "Your old provider's settings say so.",
+    },
+    {
+      name: 'a Box',
+      kind: 'box',
+      copies: 'file',
+      said: 'file and folder sharing is not read by Ownpace for this kind of account',
+      line: 'Who you shared files and folders with in Box.',
+    },
+    {
+      name: 'an export',
+      kind: 'archive',
+      copies: 'file',
+      said: 'file and folder sharing is not read by Ownpace for this kind of account',
+      line: 'Who you shared files and folders with.',
+    },
   ];
-  const MICROSOFT_WORDS = /PowerShell|Get-MailboxPermission|Get-RecipientPermission|FullAccess|SendAs|Exchange|Microsoft 365|Graph|OneDrive|SharePoint|tenant/;
+  const MICROSOFT_WORDS = /PowerShell|Get-MailboxPermission|Get-RecipientPermission|FullAccess|SendAs|Exchange|Microsoft 365|Graph|OneDrive|SharePoint|tenant|Outlook/;
 
-  it.each(OTHERS)("$name: the report says nothing of Microsoft's", async ({ kind, family }) => {
+  it.each(OTHERS)("$name: the report says nothing of Microsoft's, and a blind spot of what is copied", async ({ kind, copies, said, line }) => {
     const id = `conn-${kind}`;
     const migration = '0156a000-e29b-41d4-a716-446655440099';
     h.connections.push({ id, kind, secret_ref: null, config: {} });
-    h.mappings.push({ id: migration, source: id });
+    h.mappings.push({ id: migration, source: id, copies: [copies] });
 
-    const { delegationReason, scanCalendars, scanDrive } = await migrationInventoryScans(
+    const { delegationReason, delegationLine, scanCalendars, scanDrive } = await migrationInventoryScans(
       TENANT,
       migration,
       MAILBOX,
     );
-    const calendars = reasonOf(await scanCalendars());
-    const files = reasonOf(await scanDrive());
-
-    for (const said of [delegationReason, calendars, files]) {
-      expect(said, `a ${kind} source was handed Microsoft's words`).not.toMatch(MICROSOFT_WORDS);
+    const [calendars, files] = [await scanCalendars(), await scanDrive()];
+    const sections = { email: delegationReason, calendar: reasonOf(calendars), file: reasonOf(files) };
+    for (const [section, text] of Object.entries(sections)) {
+      expect(text, `a ${kind} source was handed Microsoft's words`).not.toMatch(MICROSOFT_WORDS);
       // A blind spot, said as one: nothing was looked at, which is never
       // "there is nothing to find".
-      expect(said).toContain('was not read');
-      expect(said).toContain('nothing was looked at');
+      expect(text).toContain('was not read');
+      if (section === copies) expect(text).toContain('nothing was looked at');
+      else expect(text).toMatch(/^This migration does not copy \w+, so who .* was not read\.$/);
     }
-    expect(delegationReason).toContain(
-      family === 'google'
-        ? 'Gmail delegation'
-        : 'who else could open this account or send mail from it is not read by Ownpace',
-    );
-    // None of these migrations copies calendars, which is why (workplan 0171 T7).
-    expect(calendars).toContain('this migration does not copy calendars, so who they are shared with was not read');
-    expect(files).toContain('file and folder sharing is not read by Ownpace for this kind of account');
+    expect(copies === 'email' ? sections.email : sections.file).toContain(said);
+    // And in one line, for the page.
+    const short = copies === 'email' ? delegationLine : files.kind === 'listed' ? undefined : files.line;
+    expect(short?.en).toContain(line);
+    expect(`${short?.en} ${short?.nl}`).not.toMatch(MICROSOFT_WORDS);
     // And no Drive was read for it.
     expect(h.built).toEqual([]);
   });
@@ -349,9 +383,69 @@ describe('a source that is neither a Microsoft account nor a Google account with
   it('says the same with the file scope consented, which is a Microsoft setting', async () => {
     process.env.GRAPH_FILES_READ_CONSENTED = 'true';
     const migration = '0156a000-e29b-41d4-a716-446655440098';
-    h.connections.push({ id: 'conn-imap', kind: 'imap', secret_ref: null, config: {} });
-    h.mappings.push({ id: migration, source: 'conn-imap' });
+    h.connections.push({ id: 'conn-box', kind: 'box', secret_ref: null, config: {} });
+    h.mappings.push({ id: migration, source: 'conn-box' });
     const { scanDrive } = await migrationInventoryScans(TENANT, migration, MAILBOX);
     expect(reasonOf(await scanDrive())).not.toMatch(MICROSOFT_WORDS);
+  });
+});
+
+/**
+ * ONLY WHAT A MIGRATION COPIES IS READ (workplan 0171 T7 for calendars; the
+ * owner, 2027-01-01, for the rest). Somebody who moves the mail of a Google
+ * account was listed every share of its Drive, for files that are not in the
+ * new account and that no press could share there.
+ */
+describe('what a migration does not copy', () => {
+  it('is not read: a Google migration of mail alone asks nothing of the Drive', async () => {
+    h.mappings.splice(1, 1, { id: GOOG_2_NC, source: GOOGLE.id, copies: ['email'] });
+    const { scanDrive, scanCalendars, delegationReason, copies } = await migrationInventoryScans(TENANT, GOOG_2_NC, MAILBOX);
+
+    expect(reasonOf(await scanDrive())).toBe(FILE_SHARING_OF_NO_FILES.en);
+    expect(reasonOf(await scanCalendars())).toBe(CALENDAR_SHARING_OF_NO_CALENDARS.en);
+    expect(h.built, 'the Drive of a migration without files was read').toEqual([]);
+    expect(delegationReason).toContain('Gmail delegation');
+    expect([...(copies ?? [])]).toEqual(['email']);
+  });
+
+  it('and one of files alone says nothing of who could open a mailbox', async () => {
+    h.mappings.splice(1, 1, { id: GOOG_2_NC, source: GOOGLE.id, copies: ['file'] });
+    const { scanDrive, delegationReason, delegationReasonNl } = await migrationInventoryScans(TENANT, GOOG_2_NC, MAILBOX);
+
+    expect((await scanDrive()).kind).toBe('listed');
+    expect([delegationReason, delegationReasonNl]).toEqual([MAILBOX_ACCESS_OF_NO_MAIL.en, MAILBOX_ACCESS_OF_NO_MAIL.nl]);
+  });
+});
+
+/**
+ * WITHOUT AN ADDRESS (the owner, 2027-01-01). A Dropbox migration was refused
+ * because it *does not record which mailbox it reads*, and it has none. Only
+ * Graph is asked by address.
+ */
+describe('a migration that has no address', () => {
+  it('is read all the same where the reading opens the account that signed in', async () => {
+    const { scanDrive } = await migrationInventoryScans(TENANT, GOOG_2_NC, undefined);
+    expect((await scanDrive()).kind).toBe('listed');
+  });
+
+  it("says so as a line of its own where Graph is asked, and reads nobody else's", async () => {
+    process.env.GRAPH_FILES_READ_CONSENTED = 'true';
+    process.env.OAUTH2_CLIENT_ID = 'app-id';
+    process.env.OAUTH2_CLIENT_SECRET = 'not-a-real-secret';
+    const migration = '0156a000-e29b-41d4-a716-446655440097';
+    h.connections.push({ id: 'conn-o365', kind: 'o365', secret_ref: null, config: { type: 'graph-mail', tenantId: 'contoso.example.test' } });
+    h.mappings.push({ id: migration, source: 'conn-o365' });
+    const { scanDrive, scanCalendars } = await migrationInventoryScans(TENANT, migration, undefined);
+    for (const listing of [await scanDrive(), await scanCalendars()]) {
+      expect(reasonOf(listing)).toContain(SHARING_NEEDS_AN_ADDRESS.en);
+      expect(listing).toMatchObject({ reasonNl: expect.stringContaining(SHARING_NEEDS_AN_ADDRESS.nl), line: expect.anything() });
+    }
+  });
+
+  it('is refused only where its old account is not to be found in this organisation', async () => {
+    h.mappings.splice(0, 1, { id: MS_2_NC, source: null });
+    await expect(migrationInventoryScans(TENANT, MS_2_NC, undefined)).rejects.toBeInstanceOf(SourceNotFound);
+    expect(h.queries.some((q) => q.text.includes("role = 'source'")), "the organisation's other accounts were looked up").toBe(false);
+    expect(h.built).toEqual([]);
   });
 });

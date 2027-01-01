@@ -106,13 +106,21 @@ export const EvidenceBadge: React.FC<{ evidence: DeletionEvidence }> = ({ eviden
   );
 };
 
-/** Shown above a finished migration's queues, in place of nagging. */
-export const ClosedBanner: React.FC<{ text: string }> = ({ text }) => (
-  <div className="flex items-start gap-2 p-3 mb-4 rounded-lg bg-gray-100 text-gray-700 text-sm">
-    <Info className="w-4 h-4 mt-0.5 flex-shrink-0" />
-    <span>{text}</span>
-  </div>
-);
+/**
+ * Shown above a finished migration's queues, in place of nagging. In the
+ * reader's language (the owner, 2027-01-01): the server's sentence,
+ * `REPORTING_CLOSED`, is English alone, and a Dutch page printed it as it came.
+ * It stays what says THAT a migration is finished.
+ */
+export const ClosedBanner: React.FC = () => {
+  const t = useT();
+  return (
+    <div className="flex items-start gap-2 p-3 mb-4 rounded-lg bg-gray-100 text-gray-700 text-sm">
+      <Info className="w-4 h-4 mt-0.5 flex-shrink-0" />
+      <span>{t('queue.reportingClosed')}</span>
+    </div>
+  );
+};
 
 /**
  * What a queue means and what can be done about it, in the reader's language.

@@ -16,7 +16,7 @@ import { LocaleProvider } from '../i18n/index.tsx';
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { DeletionsResponse, EarlierExport, ItemDeletion } from '@openmig/shared';
+import { REPORTING_CLOSED, type DeletionsResponse, type EarlierExport, type ItemDeletion } from '@openmig/shared';
 import {
   DELETE_BY_HAND_WARNING,
   DELETIONS_MEANING,
@@ -801,19 +801,30 @@ describe('when the queue cannot be read', () => {
 });
 
 describe('a finished migration', () => {
+  // Every queue draws it in the one frame they share (`QueueScreen`), and a Dutch
+  // page printed the server's English (the owner, 2027-01-01).
+  it('says that it is in Dutch to a Dutch reader, whom the server told in English', async () => {
+    fetchDeletions.mockResolvedValue(queue({ migrationStatus: 'done', reportingClosed: REPORTING_CLOSED }));
+    renderDutch();
+    expect(
+      await screen.findByText(
+        'Deze migratie is afgerond, dus hier wordt niets meer bijgehouden. Wat er staat, was nog open toen ze eindigde, en blijft ter informatie staan.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(REPORTING_CLOSED)).not.toBeInTheDocument();
+  });
+
   it('keeps its items but stops presenting them as work to do', async () => {
     fetchDeletions.mockResolvedValue(
       queue({
         migrationStatus: 'done',
-        reportingClosed: 'This migration is finished, so nothing here is still being watched.',
+        reportingClosed: REPORTING_CLOSED,
         acknowledged: [deletion({ naturalKeyHash: 'h4', acknowledgedAt: '2026-07-01T00:00:00Z' })],
       }),
     );
     renderScreen();
 
-    expect(
-      await screen.findByText(/This migration is finished, so nothing here is still being watched./),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(REPORTING_CLOSED)).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: /Already decided\s*\(1\)/ }),
     ).toBeInTheDocument();

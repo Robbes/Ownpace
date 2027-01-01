@@ -14,6 +14,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { fileRole } from './file-shares.ts';
 import type { ShareGrantRow } from './ports.ts';
 import {
   SHARE_ANNOUNCEMENT_SUBJECTS,
@@ -74,6 +75,19 @@ describe('assembleShareAnnouncements', () => {
 
     expect(assembly.withoutAddress).toBe(1);
     expect(assembly.digests).toHaveLength(1);
+  });
+
+  it('writes to no group, no organisation and no bare name: none of those is an address', () => {
+    const byHand = (grantee: string, role: string) => row({ state: 'done_manual', grantee, role });
+    const assembly = assembleShareAnnouncements([
+      byHand('Marketing', fileRole('editor', 'group')),
+      byHand('example.nl', fileRole('reader', 'domain')),
+      byHand('jan', fileRole('viewer', 'name')),
+      // Somebody with an address, who had less than all of the folder, and has now what was made by hand.
+      byHand('bram@example.nl', fileRole('editor', 'partly')),
+    ]);
+    expect(assembly.withoutAddress).toBe(3);
+    expect(assembly.digests.map((d) => d.grantee)).toEqual(['bram@example.nl']);
   });
 });
 

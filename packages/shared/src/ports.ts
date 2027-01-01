@@ -2310,6 +2310,13 @@ export interface Ledger {
    * (workplan 0171 T7) — an owner's decision is NEVER reset to open by looking
    * again. Returns how many rows are new.
    *
+   * The same thing under another name is the same row, where the source says
+   * which thing it is (`itemKey`): a settled one stays settled when a file is
+   * renamed, and when a release names it by its path where it had the bare name.
+   *
+   * `replaced` are the subjects whose open rows this list takes the place of:
+   * those that are not in it go (workplan 0052 T7). A settled row never does.
+   *
    * The Postgres ledger writes nothing, and throws `ShareListWithoutMigration`,
    * when the migration is not there (workplan 0139 T6): the list goes with its
    * migration, and a list written for one a delete already took would never
@@ -2334,6 +2341,7 @@ export interface Ledger {
       readonly parentKey?: string;
       readonly isContainer?: boolean;
     }>,
+    replaced?: readonly string[],
   ): Promise<number>;
   /**
    * Setup-checklist state for one side of one provider, for this tenant

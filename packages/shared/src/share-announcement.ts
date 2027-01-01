@@ -38,6 +38,7 @@
  * our policy is not theirs.
  */
 
+import { fileShareIn } from './file-shares.ts';
 import type { ShareGrantRow } from './ports.ts';
 import type { NotificationLocale, NotificationMessage } from './notifications.ts';
 
@@ -69,7 +70,10 @@ export function assembleShareAnnouncements(
   const byGrantee = new Map<string, Array<{ on: string; role: string }>>();
   let withoutAddress = 0;
   for (const row of manual) {
-    if (!row.grantee) {
+    // Nor is there one for a group or a whole organisation, or for somebody of
+    // whom the old account gave only a name (`fileRole`). A letter was made out
+    // to that name, and there is no such address.
+    if (!row.grantee || fileShareIn(row.role).marks.some((mark) => mark !== 'partly')) {
       withoutAddress += 1;
       continue;
     }

@@ -14,8 +14,9 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { classifyFailure, isDecisionError } from '@openmig/shared';
+import { classifyFailure, fileSharingLine, isDecisionError } from '@openmig/shared';
 import { GoogleDriveSource, NativeFileRefused, isNativeEditorFile } from './google-drive-source.ts';
+import { DRIVE_FOLDER, FakeDrive, reader } from './__testing__/drive-fake.ts';
 import type { DriveTransport } from './google-drive-source.types.ts';
 
 const BASE = 'https://drive.test/v3';
@@ -625,35 +626,33 @@ describe('listTrashedPaths — the bin as positive deletion evidence', () => {
 
 describe('listOwnedShareGrants (workplan 0029, the Google half)', () => {
   const SHARES_LIST = "q='me'%20in%20owners";
+  const sourceOf = (drive: FakeDrive, config: object = {}) => new GoogleDriveSource(drive.transport, { baseUrl: BASE, ...config });
+  const grantsOf = async (drive: FakeDrive, config: object = {}) => {
+    const listing = await sourceOf(drive, config).listOwnedShareGrants();
+    if (listing.kind !== 'listed') throw new Error(listing.reason);
+    return listing.grants;
+  };
+  const sharedWith = reader('x@example.com');
 
   it('maps Drive permissions to grants: owner row skipped, anyone flagged as a link', async () => {
-    const { transport, calls } = fakeDrive({
-      [SHARES_LIST]: {
-        files: [
-          {
-            id: 'f-1',
-            name: 'budget.xlsx',
-            shared: true,
-            permissions: [
-              { type: 'user', role: 'owner', emailAddress: 'me@example.nl' },
-              { type: 'user', role: 'writer', emailAddress: 'anna@example.nl' },
-              { type: 'anyone', role: 'reader', allowFileDiscovery: false },
-              { type: 'domain', role: 'commenter', domain: 'example.nl' },
-            ],
-          },
-          // Unshared: only the owner can reach it — nothing to act on.
-          { id: 'f-2', name: 'private.txt', permissions: [{ type: 'user', role: 'owner' }] },
+    const drive = new FakeDrive([
+      {
+        id: 'f-1',
+        name: 'budget.xlsx',
+        permissions: [
+          { type: 'user', role: 'writer', emailAddress: 'anna@example.nl' },
+          { type: 'anyone', role: 'reader', allowFileDiscovery: false },
+          { type: 'domain', role: 'commenter', domain: 'example.nl' },
+          { type: 'user', role: 'reader', displayName: 'Jan' },
+          { type: 'user', emailAddress: 'bea@example.nl' },
         ],
       },
-    });
-    const source = new GoogleDriveSource(transport, { baseUrl: BASE });
-
-    const listing = await source.listOwnedShareGrants();
-
-    expect(listing.kind).toBe('listed');
-    if (listing.kind !== 'listed') return;
-    expect(listing.grants).toHaveLength(3);
-    const [person, link, domain] = listing.grants;
+      // Unshared: only the owner can reach it — nothing to act on.
+      { id: 'f-2', name: 'private.txt' },
+    ]);
+    const grants = await grantsOf(drive);
+    expect(grants).toHaveLength(5);
+    const [person, link, domain, named, unnamed] = grants;
     expect(person).toMatchObject({
       subject: 'drive_item',
       on: 'budget.xlsx',
@@ -665,29 +664,97 @@ describe('listOwnedShareGrants (workplan 0029, the Google half)', () => {
     // know about — it must never flatten into the list of names.
     expect(link).toMatchObject({ role: 'reader', viaLink: true });
     expect(link!.grantee).toBeUndefined();
-    expect(domain).toMatchObject({ role: 'commenter', grantee: 'example.nl' });
+    // A whole organisation, and a name without an address, are nobody that a press can share with,
+    // and a right that Drive does not name is not one to read.
+    expect(domain).toMatchObject({ role: 'commenter (domain)', grantee: 'example.nl' });
+    expect(named).toMatchObject({ role: 'reader (no address)', grantee: 'Jan' });
+    expect(unnamed).toMatchObject({ role: 'other', grantee: 'bea@example.nl' });
     // raw keeps Drive's own fields verbatim, file id included.
-    expect(JSON.parse(person!.raw)).toMatchObject({ fileId: 'f-1', type: 'user', role: 'writer' });
+    expect(JSON.parse(person!.raw)).toMatchObject({ fileId: 'f-1', path: 'budget.xlsx', type: 'user', role: 'writer' });
     // The name the file was given, which a test migration's marker reads (0162).
-    expect(listing.grants.map((g) => g.ownName)).toEqual(['budget.xlsx', 'budget.xlsx', 'budget.xlsx']);
+    expect(new Set(grants.map((g) => g.ownName))).toEqual(new Set(['budget.xlsx']));
     // The query scopes to OWNED, untrashed files — outbound shares only.
-    const asked = decodeURIComponent(calls[0]!.url);
-    expect(asked).toContain("'me' in owners and trashed=false");
-    expect(asked).toContain('permissions(');
+    expect(drive.asked[0]).toContain("'me' in owners and trashed=false");
+    expect(drive.asked[0]).toContain('permissions(');
   });
 
-  it('says no name for a file Drive answered without one, so a test migration cannot mistake it (0162)', async () => {
-    const { transport } = fakeDrive({
-      [SHARES_LIST]: {
-        files: [{ id: 'f-9', shared: true, permissions: [{ type: 'user', role: 'reader', emailAddress: 'x@example.com' }] }],
-      },
-    });
-    const listing = await new GoogleDriveSource(transport, { baseUrl: BASE }).listOwnedShareGrants();
+  /**
+   * BY THE PATH THAT ITS COPY HAS (2027-01-01). A row had the bare name, and a
+   * press for it shared whatever was called so at the top of the new account.
+   */
+  it('names each thing as a pass names its copy, with the folders it is in', async () => {
+    const drive = new FakeDrive([
+      { id: 'd-1', name: 'Work 2026/2027', mimeType: DRIVE_FOLDER, permissions: [sharedWith] },
+      { id: 'd-2', name: 'Team', in: 'd-1', mimeType: DRIVE_FOLDER },
+      { id: 'f-1', name: 'Plan.pdf', in: 'd-2', createdTime: '2020-01-01T00:00:00Z' },
+      { id: 'f-2', name: 'Plan.pdf', in: 'd-2', createdTime: '2021-01-01T00:00:00Z', permissions: [sharedWith] },
+      { id: 'f-3', name: 'Minutes', in: 'd-2', mimeType: 'application/vnd.google-apps.document', permissions: [sharedWith] },
+      { id: 'f-4', name: 'Plan.pdf', permissions: [sharedWith] },
+    ]);
+    const source = sourceOf(drive, { nativeFilePolicy: 'export-office' });
+    const passes = new Set<string>();
+    for (const folder of await source.listFolders()) {
+      passes.add(folder.path);
+      for (const { item } of (await source.listSince(folder)).items) passes.add(item.path);
+    }
+    const grants = await grantsOf(drive, { nativeFilePolicy: 'export-office' });
+    expect(grants.map((g) => g.on).sort()).toEqual(['Plan.pdf', 'Work 2026-2027', 'Work 2026-2027/Team/Minutes.docx', 'Work 2026-2027/Team/Plan (2).pdf']);
+    for (const { on } of grants) expect([...passes], 'a name that no pass gives').toContain(on);
+    // What it was called in the Drive is kept apart, and so is which thing it is.
+    expect(grants.find((g) => g.itemKey === 'f-2')).toMatchObject({ ownName: 'Plan.pdf', parentKey: 'd-2', isContainer: false });
+  });
 
-    expect(listing.kind).toBe('listed');
-    if (listing.kind !== 'listed') return;
-    expect(listing.grants).toHaveLength(1);
-    expect(listing.grants[0]).not.toHaveProperty('ownName');
+  it('leaves out what no pass copies: in no folder, or outside the folder that the migration began at', async () => {
+    const drive = new FakeDrive([
+      { id: 'd-1', name: 'Work', mimeType: DRIVE_FOLDER, permissions: [sharedWith] },
+      { id: 'f-1', name: 'Plan.pdf', in: 'd-1', permissions: [sharedWith] },
+      { id: 'f-2', name: 'Will.pdf', permissions: [sharedWith] },
+      { id: 'f-3', name: 'Lost.pdf', in: null, permissions: [sharedWith] },
+    ]);
+    expect((await grantsOf(drive)).map((g) => g.on).sort()).toEqual(['Will.pdf', 'Work', 'Work/Plan.pdf']);
+    // The folder itself by its own name: whoever can open it can open all that is copied.
+    expect((await grantsOf(drive, { rootFolderId: 'd-1' })).map((g) => [g.on, g.itemKey])).toEqual([
+      ['Work', 'd-1'],
+      ['Plan.pdf', 'f-1'],
+    ]);
+  });
+
+  it('says that it copies what is somebody else’s, where it began at a shared drive or at a folder of theirs', async () => {
+    const drive = new FakeDrive([
+      { id: 'd-team', name: 'Team', mimeType: DRIVE_FOLDER, ownedByMe: false, driveId: 'd-team' },
+      { id: 'd-hers', name: 'Hers', mimeType: DRIVE_FOLDER, ownedByMe: false },
+      { id: 'd-mine', name: 'Mine', mimeType: DRIVE_FOLDER },
+    ]);
+    const of = async (rootFolderId?: string) => sourceOf(drive, rootFolderId === undefined ? {} : { rootFolderId }).listOwnedShareGrants();
+    for (const root of ['d-team', 'd-hers']) expect(await of(root)).toEqual({ kind: 'listed', grants: [], fromOthers: true });
+    for (const root of ['d-mine', undefined]) expect(await of(root)).toEqual({ kind: 'listed', grants: [] });
+  });
+
+  it('is no list where Drive did not answer for a folder on the way: what is in it is shared all the same', async () => {
+    const things = [
+      { id: 'd-1', name: 'Work', mimeType: DRIVE_FOLDER },
+      { id: 'f-1', name: 'Plan.pdf', in: 'd-1', permissions: [sharedWith] },
+      { id: 'f-2', name: 'Will.pdf', permissions: [sharedWith] },
+    ];
+    for (const when of [/files\/d-1\?/, /'d-1' in parents/]) {
+      const drive = new FakeDrive(things);
+      drive.refuses = { when, status: 503, body: 'busy' };
+      expect(await sourceOf(drive).listOwnedShareGrants()).toMatchObject({ kind: 'not_discoverable', line: fileSharingLine('Google Drive', 'again') });
+    }
+    // One whose folder is gone for good is in no folder, and no pass copies it.
+    const drive = new FakeDrive([{ id: 'f-3', name: 'Lost.pdf', in: 'd-gone', permissions: [sharedWith] }, things[2]!]);
+    expect((await grantsOf(drive)).map((g) => g.on)).toEqual(['Will.pdf']);
+  });
+
+  it('asks for each folder on the way once, however many shared things are in it', async () => {
+    const drive = new FakeDrive([
+      { id: 'd-1', name: 'Work', mimeType: DRIVE_FOLDER },
+      { id: 'd-2', name: 'Team', in: 'd-1', mimeType: DRIVE_FOLDER },
+      { id: 'd-3', name: 'Press', in: 'd-1', mimeType: DRIVE_FOLDER },
+      ...[1, 2, 3, 4, 5].map((n) => ({ id: `f-${n}`, name: `${n}.pdf`, in: n < 3 ? 'd-2' : 'd-3', permissions: [sharedWith] })),
+    ]);
+    expect(await grantsOf(drive)).toHaveLength(5);
+    expect(new Set(drive.asked).size, 'the same question twice').toBe(drive.asked.length);
   });
 
   it('a hit cap answers not_discoverable — never a short list dressed as the whole one', async () => {
@@ -707,6 +774,8 @@ describe('listOwnedShareGrants (workplan 0029, the Google half)', () => {
     expect(listing.kind).toBe('not_discoverable');
     if (listing.kind !== 'not_discoverable') return;
     expect(listing.reason).toContain('more than 2');
+    // And for the page, in one line (workplan 0052 T7).
+    expect(listing.line).toEqual(fileSharingLine('Google Drive', { moreThan: 2 }));
   });
 
   it('a failed listing is a stated blind spot, not an empty inventory (hard rule 9)', async () => {
@@ -719,6 +788,26 @@ describe('listOwnedShareGrants (workplan 0029, the Google half)', () => {
     expect(listing.kind).toBe('not_discoverable');
     if (listing.kind !== 'not_discoverable') return;
     expect(listing.reason).toContain('This does not mean nothing is shared');
+    // Google's own words: nobody knows that a 404 passes.
+    expect(listing.line?.en).toMatch(/^Who you shared files and folders with in Google Drive\. The answer was: Drive API 404 /);
+  });
+
+  it('tells a busy Drive from a sign-in that has ended, and from a folder that is gone', async () => {
+    const asked = async (refuses: FakeDrive['refuses'], config: object = {}) => {
+      const drive = new FakeDrive([]);
+      if (refuses) drive.refuses = refuses;
+      return sourceOf(drive, config).listOwnedShareGrants();
+    };
+    expect(await asked({ when: /in owners/, status: 503, body: 'busy' })).toMatchObject({ line: fileSharingLine('Google Drive', 'again') });
+    expect(await asked({ when: /in owners/, status: 401, body: 'no' })).toMatchObject({ needs: 'signIn' });
+    expect(await asked(undefined, { rootFolderId: 'd-gone' })).toMatchObject({ line: fileSharingLine('Google Drive', 'gone') });
+    const ended = new GoogleDriveSource(
+      async () => {
+        throw new Error('Google refused the token request (400): {"error":"invalid_grant","error_description":"Token has been expired or revoked."}');
+      },
+      { baseUrl: BASE },
+    );
+    expect(await ended.listOwnedShareGrants()).toMatchObject({ needs: 'signIn', reason: expect.stringContaining('invalid_grant') });
   });
 });
 

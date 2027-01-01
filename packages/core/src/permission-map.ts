@@ -22,7 +22,7 @@
  * runbook says so, rather than letting `clean` be read as `handled`.
  */
 
-import { calendarShareIn, type PermissionGrant } from '@openmig/shared';
+import { calendarShareIn, fileShareIn, type PermissionGrant } from '@openmig/shared';
 
 /** The reader's language for `target` (workplan 0144); `note` stays English. */
 export type ReportLanguage = 'en' | 'nl';
@@ -91,6 +91,8 @@ export function mapGrant(
         note: 'Not a right held by a person, so there is nothing to translate.',
       };
     }
+    const byHand = fileByHand(grant.role, say);
+    if (byHand !== undefined) return byHand;
     const writable = /write|owner|editor/i.test(grant.role);
     return {
       verdict: 'clean',
@@ -136,6 +138,89 @@ export function mapGrant(
     ),
     note: 'This table has no entry for it, which is itself worth knowing before cutover.',
   };
+}
+
+/**
+ * A file's or a folder's right that is a person's to decide about (workplan
+ * 0055 T6), or undefined for one that a share on the new account equals.
+ *
+ * A share there is one person's, and is for all of what is shared. So a right
+ * of a group, or of a whole organisation, is a person's step, and so is that of
+ * somebody of whom there is only a name: in the new account it can be another
+ * person's. So is a right that was for less than what is in the folder:
+ * `traverse`, where somebody only passes through to a folder in it that they do
+ * have, or a folder in it that was kept from them. And so is one whose word
+ * nobody knows, which Dropbox calls `other`.
+ */
+function fileByHand(role: string, say: (en: string, nl: string) => string): PermissionMapping | undefined {
+  const { word, marks } = fileShareIn(role);
+  if (marks.includes('domain')) {
+    return {
+      verdict: 'manual',
+      target: say(
+        'a whole organisation had this access, not one person: share this yourself in the new account, with the ' +
+          'people who need it',
+        'een hele organisatie had deze toegang, niet één persoon. Deel dit zelf in het nieuwe account, met de mensen ' +
+          'die het nodig hebben',
+      ),
+    };
+  }
+  if (marks.includes('name')) {
+    return {
+      verdict: 'manual',
+      target: say(
+        'the old account gives only a name here, and no address. In the new account somebody else can have that name, ' +
+          'so share this yourself',
+        'het oude account geeft hier alleen een naam, en geen adres. In het nieuwe account kan iemand anders zo heten. ' +
+          'Deel dit daarom zelf',
+      ),
+    };
+  }
+  if (marks.includes('group')) {
+    return {
+      verdict: 'manual',
+      target: say(
+        'a group had this access, not one person: share this yourself in the new account, with the people of that ' +
+          'group who need it',
+        'een groep had deze toegang, niet één persoon. Deel dit zelf in het nieuwe account, met de mensen uit die ' +
+          'groep die het nodig hebben',
+      ),
+    };
+  }
+  if (marks.includes('partly')) {
+    return {
+      verdict: 'manual',
+      target: say(
+        'this person could not open or change everything in this folder. A share in the new account is for all of it, ' +
+          'so decide yourself whether to share this folder',
+        'deze persoon kon niet alles in deze map openen of wijzigen. Delen in het nieuwe account geldt voor de hele ' +
+          'map. Beslis daarom zelf of u deze map deelt',
+      ),
+    };
+  }
+  if (word === 'traverse') {
+    return {
+      verdict: 'manual',
+      target: say(
+        'this person could pass through this folder, and not see all that is in it. A share in the new account ' +
+          'shows all of it, so decide yourself whether to share this folder',
+        'deze persoon kon wel door deze map heen, maar niet alles zien wat erin staat. Delen in het nieuwe account ' +
+          'toont alles. Beslis daarom zelf of u deze map deelt',
+      ),
+    };
+  }
+  if (word === 'other') {
+    return {
+      verdict: 'manual',
+      target: say(
+        'it is not known what this access allowed: look it up in the old account, then share this yourself in the ' +
+          'new account',
+        'het is niet bekend wat deze toegang toestond. Zoek dat op in het oude account en deel dit daarna zelf in ' +
+          'het nieuwe account',
+      ),
+    };
+  }
+  return undefined;
 }
 
 /**

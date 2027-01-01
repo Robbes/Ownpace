@@ -673,3 +673,42 @@ export const NO_GRANTEE_TO_SHARE_WITH: Bilingual = {
     'Dit recht noemt geen adres om mee te delen (een link of een domein): er is niemand om mee te delen. ' +
     'Regel het zelf en vink de regel daarna af.',
 };
+
+/**
+ * A row on the folder that a migration began at, or on one around it (workplan
+ * 0055 T6). What was in it stands at the top of the new account, or in a folder
+ * that can hold more than that. Neither is its copy, so neither is shared.
+ */
+export const NO_FOLDER_OF_ITS_OWN_THERE: Bilingual = {
+  en: 'In the new account there is no folder of its own for this. Share what this person needs there yourself, then mark the row done.',
+  nl: 'Hiervoor is er in het nieuwe account geen eigen map. Deel daar zelf wat deze persoon nodig heeft, en vink de regel daarna af.',
+};
+
+/**
+ * A row with the name of an account in the old system, pressed by nobody who
+ * looked at it: in the new one somebody else can have that name. On the page a
+ * person sees it, and confirms it or types another.
+ */
+export const A_NAME_IS_NO_ADDRESS: Bilingual = {
+  en: 'This row has the name of an account in the old system, and no address. In the new account somebody else can have that name. Check who it is, and share this from its own row.',
+  nl: 'Deze regel heeft de naam van een account in het oude systeem, en geen adres. In het nieuwe account kan iemand anders zo heten. Kijk na wie het is, en deel dit vanaf de regel zelf.',
+};
+
+/**
+ * A Google Drive's row from before 2027-01-01, which has the bare name of a file
+ * that can be in any folder. Another reading gives it the path.
+ */
+export const READ_THIS_LIST_AGAIN: Bilingual = {
+  en: 'This row comes from an earlier version, which did not say which folder this is in. Press Refresh from the old account first.',
+  nl: 'Deze regel komt van een eerdere versie, die niet zei in welke map dit staat. Druk eerst op Opnieuw inlezen uit het oude account.',
+};
+
+/**
+ * A row on a file or a folder of which our books know no copy: it was not
+ * copied, it was removed again, or another file has its name there. A press
+ * went by the name, and shared that other one.
+ */
+export const NO_COPY_OF_IT_THERE: Bilingual = {
+  en: 'There is no copy of this in the new account, or something else has its name there. Look there first, and share it yourself. Then mark the row done.',
+  nl: 'Hiervan staat geen kopie in het nieuwe account, of iets anders heeft daar die naam. Kijk daar eerst, en deel het zelf. Vink de regel daarna af.',
+};

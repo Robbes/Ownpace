@@ -16,6 +16,10 @@
  * FullAccess or SendAs), and those are precisely the rights whose silent loss
  * on cutover day §14.2 exists to prevent.
  *
+ * What the migration does not copy is no blind spot (2027-01-01). Nobody
+ * looked there either, but nothing of it ends when this migration switches, so
+ * it stands apart, at the end, and never under the sentence that says so.
+ *
  * **`clean` never reads as `handled`.** §14.2's apply step is deferred by
  * owner decision, so a clean mapping means *this is what it corresponds to on
  * the target*, not *we will create it*. Every item in this document is a step
@@ -41,6 +45,8 @@ export interface PermissionSection {
   /** What this group of rights is, in the owner's terms. */
   readonly title: string;
   readonly listing: PermissionListing;
+  /** The migration does not copy this kind of data, and the listing's reason is that sentence. */
+  readonly notCopied?: boolean;
 }
 
 export interface PermissionReportInput {
@@ -106,9 +112,13 @@ const WORDS = {
       'stops working without warning when you switch over, unless you note it by hand.',
     blindInEnglish: '',
     found: '## What was found',
-    noneFound:
-      '_No rights were found in the categories that were read._ Read the section ' +
-      'above before concluding that nothing is shared.',
+    noneFound: '_No rights were found in the categories that were read._',
+    noneFoundBeside: 'Read the section above before concluding that nothing is shared.',
+    // Of a migration of contacts alone, and of one whose readings all failed.
+    nothingRead: '_Nothing was read, so there is nothing to list here._',
+    fromOthers:
+      'What somebody else shares with you is not listed here. The others who can open it do not come along to the ' +
+      'new account.',
     tableHead: '| What | Who | Right | In the new account |',
     viaLink: '_anyone with the link_',
     notStated: '_not stated_',
@@ -117,7 +127,9 @@ const WORDS = {
     noSteps:
       '_Nothing in the categories that were read needs a manual decision._ That is not the ' +
       'same as "nothing needs doing" — everything above still has to be created in the ' +
-      'new account, and nothing in the first section was read.',
+      'new account.',
+    noStepsBeside: 'And nothing in the first section was read.',
+    notCopied: '## Not part of this migration',
   },
   // The owner's conventions: short sentences, "u", *migratie*, and the app's
   // own words for the same things (postvak, rechten, het nieuwe account,
@@ -149,9 +161,12 @@ const WORDS = {
       'het zelf noteert.',
     blindInEnglish: 'Een deel van de uitleg hieronder staat nog in het Engels.',
     found: '## Wat is gevonden',
-    noneFound:
-      '_Er zijn geen rechten gevonden in de onderdelen die zijn gelezen._ ' +
-      'Lees eerst het deel hierboven, voordat u concludeert dat er niets is gedeeld.',
+    noneFound: '_Er zijn geen rechten gevonden in de onderdelen die zijn gelezen._',
+    noneFoundBeside: 'Lees eerst het deel hierboven, voordat u concludeert dat er niets is gedeeld.',
+    nothingRead: '_Er is niets gelezen, dus hier staat niets._',
+    fromOthers:
+      'Wat iemand anders met u deelt, staat hier niet bij. Wie er nog meer bij kan, gaat niet mee naar het nieuwe ' +
+      'account.',
     tableHead: '| Wat | Wie | Recht | In het nieuwe account |',
     viaLink: '_iedereen met de link_',
     notStated: '_niet vermeld_',
@@ -160,7 +175,9 @@ const WORDS = {
     noSteps:
       '_Niets in de onderdelen die zijn gelezen, vraagt een beslissing van u._ Dat is niet ' +
       'hetzelfde als "er hoeft niets te gebeuren". Alles hierboven moet u nog aanmaken in het ' +
-      'nieuwe account. En wat in het eerste deel staat, is niet gelezen.',
+      'nieuwe account.',
+    noStepsBeside: 'En wat in het eerste deel staat, is niet gelezen.',
+    notCopied: '## Hoort niet bij deze migratie',
   },
 } as const satisfies Record<ReportLanguage, Record<string, string | ((marker: string) => string)>>;
 
@@ -169,7 +186,18 @@ export function renderPermissionReport(input: PermissionReportInput): string {
   const lang = input.lang ?? 'en';
   const w = WORDS[lang];
   const out: string[] = [];
-  const blind = input.sections.filter((s) => s.listing.kind === 'not_discoverable');
+  const unread = input.sections.filter((s) => s.listing.kind === 'not_discoverable');
+  const blind = unread.filter((s) => !s.notCopied);
+  const notCopied = unread.filter((s) => s.notCopied);
+  // A reason in the reader's language where one was written (`reasonNl`,
+  // #1605); a provider's words or an error have none, and are said as they
+  // came, with one sentence saying so rather than passing as translated.
+  const reasonOf = ({ listing }: PermissionSection): { readonly reason: string; readonly translated: boolean } =>
+    listing.kind !== 'not_discoverable'
+      ? { reason: '', translated: true }
+      : lang === 'nl' && listing.reasonNl !== undefined
+        ? { reason: listing.reasonNl, translated: true }
+        : { reason: listing.reason, translated: lang === 'en' };
   const found = input.sections.filter((s) => s.listing.kind === 'listed');
 
   out.push(w.title);
@@ -198,16 +226,7 @@ export function renderPermissionReport(input: PermissionReportInput): string {
   if (blind.length > 0) {
     out.push(w.blind);
     out.push('');
-    // A reason in the reader's language where one was written (`reasonNl`,
-    // #1605); a provider's words or an error have none, and are said as they
-    // came, with one sentence saying so rather than passing as translated.
-    const said = blind.map((section) =>
-      section.listing.kind !== 'not_discoverable'
-        ? { title: section.title, reason: '', translated: true }
-        : lang === 'nl' && section.listing.reasonNl !== undefined
-          ? { title: section.title, reason: section.listing.reasonNl, translated: true }
-          : { title: section.title, reason: section.listing.reason, translated: lang === 'en' },
-    );
+    const said = blind.map((section) => ({ title: section.title, ...reasonOf(section) }));
     out.push(said.every((s) => s.translated) || !w.blindInEnglish ? w.blindIntro : `${w.blindIntro} ${w.blindInEnglish}`);
     out.push('');
     for (const section of said) {
@@ -226,8 +245,18 @@ export function renderPermissionReport(input: PermissionReportInput): string {
     (n, s) => n + (s.listing.kind === 'listed' ? s.listing.grants.length : 0),
     0,
   );
+  // Pointed at only where it is there: a files-only migration whose files were
+  // read has nothing that was not.
+  const beside = (said: string, more: string): string => (blind.length > 0 ? `${said} ${more}` : said);
+  // What nobody looked for was not *not found*, and no step follows from it.
+  const nothingRead = found.length === 0;
   if (total === 0) {
-    out.push(w.noneFound);
+    out.push(nothingRead ? w.nothingRead : beside(w.noneFound, w.noneFoundBeside));
+    out.push('');
+  }
+  // Copied as well, and theirs to say who else has it (workplan 0052 T7).
+  if (found.some((s) => s.listing.kind === 'listed' && s.listing.fromOthers === true)) {
+    out.push(w.fromOthers);
     out.push('');
   }
 
@@ -250,16 +279,25 @@ export function renderPermissionReport(input: PermissionReportInput): string {
     out.push('');
   }
 
-  out.push(w.steps);
-  out.push('');
-  if (manual.length === 0) {
-    out.push(w.noSteps);
+  if (!nothingRead) {
+    out.push(w.steps);
+    out.push('');
+  }
+  if (!nothingRead && manual.length === 0) {
+    out.push(beside(w.noSteps, w.noStepsBeside));
     out.push('');
   }
   for (const item of manual) {
     out.push(`- **${item.grant.on}**${item.grant.grantee ? ` (${item.grant.grantee})` : ''} — ${item.target}`);
   }
   if (manual.length > 0) out.push('');
+
+  if (notCopied.length > 0) {
+    out.push(w.notCopied);
+    out.push('');
+    for (const section of notCopied) out.push(`- ${reasonOf(section).reason}`);
+    out.push('');
+  }
 
   return out.join('\n');
 }

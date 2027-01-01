@@ -207,24 +207,14 @@ describe('a refusal on the appliance, in the one shape (0182 T4)', () => {
         'The announcement must say where things live now — write one or two sentences with the new location. ' +
         'The product cannot know where a by-hand share landed.',
     });
-
-    const rescan = await ask('POST', `/mappings/${OF_ME}/sharing/rescan`);
-    expect(rescan.status).toBe(409);
-    expect(rescan.json).toEqual({
-      error: 'address_unstated',
-      message: 'This mapping does not state which mailbox it reads, so its sharing cannot be inventoried.',
-    });
   });
 
-  it('says the permission report refused for a mapping that states no mailbox', async () => {
-    const res = await ask('GET', `/permissions/report?mappingId=${OF_ME}`);
-    expect(res.status).toBe(409);
-    expect(res.json).toEqual({
-      error: 'address_unstated',
-      message:
-        'This mapping does not state which mailbox it reads, so its permissions cannot be inventoried. Ask for a ' +
-        'mailbox directly: ?mailbox=someone@example.com',
-    });
+  it('refuses neither the sharing nor the report of a mapping that states no mailbox (2027-01-01)', async () => {
+    const rescan = await ask('POST', `/mappings/${OF_ME}/sharing/rescan`);
+    expect(rescan.status).toBe(200);
+    const report = await fetch(`${base}/permissions/report?mappingId=${OF_ME}`);
+    expect(report.status).toBe(200);
+    expect(await report.text()).toContain(`**Migration:** ${OF_ME}`);
   });
 
   it("says the queues' refusals: an item that is not there, and a group decision that names no group", async () => {

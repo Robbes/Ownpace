@@ -57,6 +57,10 @@ describe('nextcloudPermissionsFor', () => {
     expect(nextcloudPermissionsFor('write')).toBe(15);
     expect(nextcloudPermissionsFor('reader')).toBe(1);
     expect(nextcloudPermissionsFor('commenter')).toBe(1);
+    // Dropbox's own words (workplan 0055 T6).
+    expect(nextcloudPermissionsFor('editor')).toBe(15);
+    expect(nextcloudPermissionsFor('viewer')).toBe(1);
+    expect(nextcloudPermissionsFor('viewer_no_comment')).toBe(1);
   });
 });
 

@@ -23,7 +23,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pgliteDriver } from '@openmig/ledger';
-import { limitAfterRefusals, shareRefusalSaid } from '@openmig/shared';
+import { fileNaturalKeyHash, limitAfterRefusals, shareRefusalSaid } from '@openmig/shared';
 import { start, type SelfhostHandle } from './index.ts';
 import { mappingSeed, uuidFromString } from './config-dir.ts';
 
@@ -171,6 +171,13 @@ async function seeded(): Promise<{ cfg: string; dataDir: string }> {
       `INSERT INTO share_grant (id, tenant_id, mapping_id, grant_hash, subject, on_label, grantee, role, raw, verdict, verdict_target)
        VALUES ($1, $2, $3, $4, 'drive_item', $5, $6, 'read', '{}', 'clean', 'a Nextcloud share')`,
       [id, TENANT, ROW, `hash-${i}`, `Projects/item-${i + 1}.xlsx`, `outsider-${i + 1}@example.invalid`],
+    );
+    // Its copy, as our books have it: only a copy is shared (workplan 0055 T6).
+    await asTheDatabase(
+      dataDir,
+      `INSERT INTO item (tenant_id, mapping_id, domain, collection, natural_key, natural_key_hash, status, target_ref)
+       VALUES ($1, $2, 'file', '', $3, $4, 'copied', jsonb_build_object('id', $3::text))`,
+      [TENANT, ROW, `Projects/item-${i + 1}.xlsx`, fileNaturalKeyHash(`Projects/item-${i + 1}.xlsx`)],
     );
   }
   // The files are cut over, so the gate lets a share through.

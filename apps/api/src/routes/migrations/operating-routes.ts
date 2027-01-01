@@ -98,7 +98,6 @@ import {
   renderCompletionReportMarkdown,
   finishTransition,
   log,
-  NO_GRANTEE_TO_SHARE_WITH,
   privacyPolicyUrl,
   reasonPair,
 } from '@openmig/shared';
@@ -143,12 +142,14 @@ import {
 import { SecretStore } from '@openmig/core/secret-store';
 import { createNextcloudShare, type HttpClient } from '@openmig/connectors';
 import { calendarTargetOf, shareCalendarRow } from '@openmig/orchestration/calendar-share';
+import { whereFilesAreShared, whoToShareWith } from '@openmig/orchestration/file-share';
 import { davUrl } from '@openmig/orchestration/dav-endpoint';
 import { shareRefusalAnswers } from '../../share-refusal-answer.ts';
 import type { ShareGrantRow } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import {
   MigrationGone,
+  SourceNotFound,
   migrationCalendarTarget,
   migrationInventoryScans,
   resolveMappingMailbox,
@@ -616,9 +617,9 @@ router.get('/:mappingId/failures', authenticate, async (req: AuthenticatedReques
  * and a calendar, over CalDAV (workplan 0171 T7). Both are Nextcloud's; one
  * that is absent makes `applyShareGrant` refuse the row, or leave it a
  * person's, rather than this file inventing a way. A share is created with the
- * TARGET's credentials: a file's at the path the copy actually lives at
- * (`targetFolderPrefix` included), a calendar's on the calendar its events
- * were copied into. The target tells the grantee itself, as it is set to,
+ * TARGET's credentials: a file's where our books say that its copy is
+ * (`whereFilesAreShared`), and nothing where they say there is none, a
+ * calendar's on the calendar its events were copied into. The target tells the grantee itself, as it is set to,
  * which is the point (ADR-0032 §4).
  *
  * A refusal is said in our words, in English and Dutch, and never in the
@@ -628,9 +629,10 @@ router.get('/:mappingId/failures', authenticate, async (req: AuthenticatedReques
  */
 async function sharesOfTheTarget(
   s: Scoped,
-  note?: string,
+  /** `only` is the one row that is pressed, where it is one. */
+  { note, only }: { readonly note?: string | undefined; readonly only?: string } = {},
 ): Promise<Pick<ApplyShareDeps, 'createShare' | 'createCalendarShare'>> {
-  const { target, calendarAt } = await withTenantDb(s.tenantId, pool(), async (db) => {
+  const { target, fileAt, calendarAt } = await withTenantDb(s.tenantId, pool(), async (db) => {
     const [row] = await db
       .select({
         kind: schema.connection.kind,
@@ -648,21 +650,46 @@ async function sharesOfTheTarget(
           eq(schema.mailboxMapping.tenantId, s.tenantId),
         ),
       );
-    const opened = row && {
-      ...row,
-      config: { ...((row.config ?? {}) as Record<string, unknown>), ...((row.override ?? {}) as Record<string, unknown>) },
-    };
+    const [from] = await db
+      .select({
+        kind: schema.connection.kind,
+        config: schema.connection.config,
+        override: schema.mailboxMapping.sourceConfigOverride,
+      })
+      .from(schema.mailboxMapping)
+      .innerJoin(schema.mailbox, eq(schema.mailbox.id, schema.mailboxMapping.sourceMailboxId))
+      .innerJoin(schema.connection, eq(schema.connection.id, schema.mailbox.connectionId))
+      .where(
+        and(
+          eq(schema.mailboxMapping.id, s.mappingId),
+          eq(schema.mailboxMapping.tenantId, s.tenantId),
+        ),
+      );
+    /** With this migration's own settings over its account's, as a pass opens it. */
+    const withItsOwn = <Side extends { config: unknown; override: unknown }>(side: Side) => ({
+      ...side,
+      config: { ...((side.config ?? {}) as Record<string, unknown>), ...((side.override ?? {}) as Record<string, unknown>) },
+    });
+    const opened = row && withItsOwn(row);
     return {
       target: opened,
+      // 'webdav' and 'nextcloud' are the same door for files: the demo seeds its
+      // DAV connections as kind 'nextcloud' with a baseUrl, and the first live press
+      // would have refused no_share_api on the very stack the gate runs against
+      // (found while building 0104 T2's proof — reading beat waiting for the red).
+      fileAt:
+        opened?.kind === 'webdav' || opened?.kind === 'nextcloud'
+          ? await whereFilesAreShared(
+              db,
+              { tenantId: s.tenantId, mappingId: s.mappingId, ...(only === undefined ? {} : { only }) },
+              from && withItsOwn(from),
+              { ...opened, into: opened.prefix },
+            )
+          : undefined,
       calendarAt: calendarTargetOf(opened) === 'nextcloud' ? await readCalendarsAtTarget(db, s.tenantId, s.mappingId) : undefined,
     };
   });
-  // 'webdav' and 'nextcloud' are the same door for files: the demo seeds its
-  // DAV connections as kind 'nextcloud' with a baseUrl, and the first live press
-  // would have refused no_share_api on the very stack the gate runs against
-  // (found while building 0104 T2's proof — reading beat waiting for the red).
-  const sharesFiles = target?.kind === 'webdav' || target?.kind === 'nextcloud';
-  if (!target || (!sharesFiles && !calendarAt)) return {};
+  if (!target || (!fileAt && !calendarAt)) return {};
 
   const creds = target.secretRef
     ? SecretStore.decryptCredentials(target.secretRef)
@@ -689,19 +716,19 @@ async function sharesOfTheTarget(
   const inOurWords = shareRefusalAnswers('applying a share', s.tenantId, s.mappingId);
 
   return {
-    ...(sharesFiles
+    ...(fileAt
       ? {
           // Where a person confirmed it should go (ADR-0032 §6), when they did.
           createShare: async (row, confirmed) => {
-            const shareWith = confirmed ?? row.grantee;
-            if (!shareWith) {
-              return { ok: false, ...reasonPair(NO_GRANTEE_TO_SHARE_WITH) };
-            }
+            const to = whoToShareWith(row, confirmed);
+            if ('refusal' in to) return { ok: false, ...reasonPair(to.refusal) };
+            const at = fileAt(row);
+            if ('refusal' in at) return { ok: false, ...reasonPair(at.refusal) };
             const created = await createNextcloudShare(
               { webdavUrl: url, username, password, httpClient },
               {
-                path: target.prefix ? `${target.prefix}/${row.onLabel}` : row.onLabel,
-                shareWith,
+                path: at.path,
+                shareWith: to.who,
                 role: row.role,
                 ...(note ? { note } : {}),
               },
@@ -761,21 +788,9 @@ router.post(
       if (!s) return;
       // A rescan reads the source with its stored access (0085 T2).
       if (await refusedAsClosed(res, s.tenantId, pool())) return;
+      // No address is no reason to refuse (the owner, 2027-01-01): a Dropbox
+      // has none. What needs one says so as a line of its own.
       const mailbox = await resolveMappingMailbox(s.tenantId, s.mappingId);
-      if (!mailbox) {
-        // The same sentence the permission report answers with — one fact
-        // missing, named (rule 9).
-        // Under the appliance's code for the same fact (`address_unstated`).
-        return void writeRefusal(res, 409, {
-          error: 'address_unstated',
-          message:
-            'This migration does not record which mailbox it reads, so its sharing could not ' +
-            'be read. Please contact us.',
-          messageNl:
-            'Deze migratie legt niet vast welk postvak ze leest, dus het delen kon niet worden ' +
-            'gelezen. Neem contact met ons op.',
-        });
-      }
       // This migration's own source, never the organisation's others: the
       // rows are saved under this migration's id (the owner, 2026-10-03).
       // A test migration's scans keep only the grants on marked things
@@ -800,8 +815,8 @@ router.post(
         // and nothing is written: its list went with it, and a new one would
         // stay until the organisation's erasure.
         ledger: {
-          upsertShareGrants: (tenantId, mappingId, rows) =>
-            withLedger(s.tenantId, (l) => l.upsertShareGrants(tenantId, mappingId, rows)),
+          upsertShareGrants: (tenantId, mappingId, rows, replaced) =>
+            withLedger(s.tenantId, (l) => l.upsertShareGrants(tenantId, mappingId, rows, replaced)),
         },
         scans: [scans.scanCalendars, scans.scanDrive],
         calendars: await migrationCalendarTarget(s.tenantId, s.mappingId),
@@ -810,6 +825,11 @@ router.post(
         // silence reads as "nothing to find". See `RefreshShareGrantsDeps`.
         delegationReason: scans.delegationReason,
         delegationReasonNl: scans.delegationReasonNl,
+        ...(scans.delegationLine ? { delegationLine: scans.delegationLine } : {}),
+        // The page speaks of what this migration copies, and of each in the
+        // tense of its own switch.
+        ...(scans.copies ? { copies: scans.copies } : {}),
+        isCutOver: await shareGateOf(s),
       });
       res.json(result);
     } catch (error) {
@@ -817,6 +837,20 @@ router.post(
         // As `scope` answers a migration that is not there: deleted while the
         // scans ran, or before they read its row (workplan 0162).
         return void writeRefusal(res, 404, NO_SUCH_MIGRATION);
+      }
+      if (error instanceof SourceNotFound) {
+        // The same sentence the permission report answers with — one fact
+        // missing, named (rule 9).
+        // Under the appliance's code for the same fact (`address_unstated`).
+        return void writeRefusal(res, 409, {
+          error: 'address_unstated',
+          message:
+            'This migration does not record which mailbox it reads, so its sharing could not ' +
+            'be read. Please contact us.',
+          messageNl:
+            'Deze migratie legt niet vast welk postvak ze leest, dus het delen kon niet worden ' +
+            'gelezen. Neem contact met ons op.',
+        });
       }
       serverError(res, 'sharing_rescan_failed', 'rescanning sharing', error);
     }
@@ -849,7 +883,7 @@ router.post(
       // What the target can share is read before the ledger's transaction
       // opens, as the gate is: one connection at a time, never one inside
       // another.
-      const shares = isCutOver !== undefined ? await sharesOfTheTarget(s) : {};
+      const shares = isCutOver !== undefined ? await sharesOfTheTarget(s, { only: grantId }) : {};
 
       const outcome = await withLedger(s.tenantId, async (l) => {
         const deps = {
@@ -923,7 +957,7 @@ router.post(
       const isCutOver = await shareGateOf(s);
 
       // Read before the ledger's transaction opens, as the gate is.
-      const shares = await sharesOfTheTarget(s, note);
+      const shares = await sharesOfTheTarget(s, { note });
 
       const outcome = await withLedger(s.tenantId, async (l) => {
         return applyAllOpenShareGrants({
@@ -1004,7 +1038,7 @@ router.post(
       const isCutOver = await shareGateOf(s);
 
       // Read before the ledger's transaction opens, as the gate is.
-      const shares = await sharesOfTheTarget(s, note);
+      const shares = await sharesOfTheTarget(s, { note });
 
       const outcome = await withLedger(s.tenantId, async (l) => {
         return applyShareGrantsInFolder(

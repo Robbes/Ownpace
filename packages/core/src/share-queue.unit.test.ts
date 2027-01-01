@@ -15,7 +15,17 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import type { MappingId, PermissionGrant, ShareGrantRow, TenantId } from '@openmig/shared';
+import {
+  calendarSharingLine,
+  fileSharingLine,
+  mailboxAccessLine,
+  type DiscoveryDomain,
+  type MappingId,
+  type PermissionGrant,
+  type PermissionListing,
+  type ShareGrantRow,
+  type TenantId,
+} from '@openmig/shared';
 import { MemoryLedger } from './__testing__/memory.ts';
 import {
   NOT_CUT_OVER_REASON,
@@ -146,6 +156,91 @@ describe('refreshShareGrants', () => {
     expect(result.blindSpots).toEqual([DELEGATION]);
   });
 
+  /**
+   * WHAT WAS NOT READ, IN PARTS (the owner, 2027-01-01), for a page that says
+   * each thing once, and speaks only of what its migration copies.
+   */
+  describe('in parts, for the page', () => {
+    const unread = (over: Partial<Extract<PermissionListing, { kind: 'not_discoverable' }>> = {}) =>
+      async (): Promise<PermissionListing> => ({ kind: 'not_discoverable', reason: 'a long reason', ...over });
+    const parts = async (
+      scans: ReadonlyArray<() => Promise<PermissionListing>>,
+      over: { copies?: ReadonlySet<DiscoveryDomain>; isCutOver?: (subject: string) => boolean } = {},
+    ) =>
+      refreshShareGrants({
+        tenantId: TENANT,
+        mappingId: MAPPING,
+        ledger: new MemoryLedger(),
+        delegationReason: DELEGATION,
+        delegationLine: mailboxAccessLine('outlook'),
+        scans,
+        ...over,
+      });
+
+    it('says what each is about and its short line, in the order they were asked', async () => {
+      const { notRead } = await parts([unread({ line: calendarSharingLine('outlook') }), unread({ line: fileSharingLine('OneDrive') })]);
+      expect(notRead).toEqual([
+        { ...mailboxAccessLine('outlook'), switched: false },
+        { ...calendarSharingLine('outlook'), switched: false },
+        { ...fileSharingLine('OneDrive'), switched: false },
+      ]);
+    });
+
+    it('says nothing of what this migration does not copy, where the two lists still do', async () => {
+      const scans = [unread({ line: calendarSharingLine('oldProvider') }), unread({ line: fileSharingLine('Dropbox') })];
+      const { notRead, blindSpots, blindSpotsNl } = await parts(scans, { copies: new Set<DiscoveryDomain>(['file']) });
+      expect(notRead.map(({ about }) => about)).toEqual(['drive_item']);
+      // As they are for whoever reads them: a page from before this.
+      expect([blindSpots.length, blindSpotsNl.length]).toEqual([3, 3]);
+      expect((await parts(scans, { copies: new Set<DiscoveryDomain>(['contact']) })).notRead).toEqual([]);
+    });
+
+    it('says of each whether its own kind of data has switched', async () => {
+      const { notRead } = await parts([unread({ line: calendarSharingLine('outlook') }), unread({ line: fileSharingLine('OneDrive') })], {
+        isCutOver: (subject) => subject === 'mailbox',
+      });
+      expect(notRead.map(({ about, switched }) => [about, switched])).toEqual([
+        ['mailbox', true],
+        ['calendar', false],
+        ['drive_item', false],
+      ]);
+    });
+
+    it('counts what was read, so that an empty list can say which empty it is', async () => {
+      const empty = async (): Promise<PermissionListing> => ({ kind: 'listed', grants: [] });
+      expect(await parts([empty, empty])).toMatchObject({ open: 0, kindsRead: 2 });
+      expect(await parts([empty, unread()])).toMatchObject({ open: 0, kindsRead: 1 });
+      // A migration of contacts alone: nothing was read, and the page is told of nothing that was not.
+      const contacts = await parts([unread({ line: calendarSharingLine('oldProvider') }), unread({ line: fileSharingLine() })], {
+        copies: new Set<DiscoveryDomain>(['contact']),
+      });
+      expect(contacts).toMatchObject({ open: 0, kindsRead: 0, notRead: [] });
+    });
+
+    it('says whether the migration copies what somebody else shares', async () => {
+      const files = (over: object = {}) => async (): Promise<PermissionListing> => ({ kind: 'listed', grants: [], ...over });
+      expect(await parts([files(), files({ fromOthers: true })])).toMatchObject({ fromOthers: true });
+      expect(await parts([files(), unread()])).toMatchObject({ fromOthers: false });
+    });
+
+    it('carries what would help, and the account to do it on', async () => {
+      const { notRead } = await parts([unread({ line: fileSharingLine('Dropbox'), needs: 'permission', connectionId: 'c-1' })]);
+      expect(notRead[1]).toEqual({ ...fileSharingLine('Dropbox'), switched: false, needs: 'permission', connectionId: 'c-1' });
+      expect(notRead[0]).not.toHaveProperty('needs');
+    });
+
+    it('a reason nobody made a line of is said as it came, and is never left out', async () => {
+      const { notRead } = await parts([unread({ reason: 'Graph said 403' }), unread({ reason: 'the tunnel is down', reasonNl: 'de tunnel is dicht' })], {
+        copies: new Set<DiscoveryDomain>(['file']),
+        isCutOver: () => true,
+      });
+      expect(notRead).toEqual([
+        { en: 'Graph said 403', nl: 'Graph said 403', switched: true },
+        { en: 'the tunnel is down', nl: 'de tunnel is dicht', switched: true },
+      ]);
+    });
+  });
+
   it('a rescan never resets a decision — the ticked item stays ticked', async () => {
     const ledger = new MemoryLedger();
     await refreshed(ledger);
@@ -169,6 +264,47 @@ describe('refreshShareGrants', () => {
     expect(shareGrantHash(PERSON_GRANT)).not.toBe(
       shareGrantHash({ ...PERSON_GRANT, role: 'reader' }),
     );
+  });
+});
+
+/**
+ * A READING TAKES THE PLACE OF THE LAST ONE (2027-01-01). A list kept what was on
+ * it, and a press gave somebody in the new account what was taken from them in
+ * the old one since.
+ */
+describe('a list that is read again', () => {
+  const grant = (subject: 'calendar' | 'drive_item', on: string): PermissionGrant => ({ subject, on, grantee: 'bram@example.org', role: 'editor', raw: '{}' });
+  const listed = (about: 'calendar' | 'drive_item' | undefined, ...on: string[]) => async (): Promise<PermissionListing> => ({
+    kind: 'listed',
+    grants: on.map((name) => grant(about ?? 'drive_item', name)),
+    ...(about === undefined ? {} : { about }),
+  });
+  const failed = async (): Promise<PermissionListing> => ({ kind: 'not_discoverable', reason: 'busy' });
+  const ledger = new MemoryLedger();
+  const reading = (scans: ReadonlyArray<() => Promise<PermissionListing>>, copies?: readonly DiscoveryDomain[]) =>
+    refreshShareGrants({
+      tenantId: TENANT,
+      mappingId: MAPPING,
+      ledger,
+      delegationReason: DELEGATION,
+      scans,
+      ...(copies === undefined ? {} : { copies: new Set(copies) }),
+    });
+  const open = async () => (await ledger.listShareGrants(TENANT, MAPPING)).filter((r) => r.state === 'open').map((r) => r.onLabel).sort();
+
+  it('loses what a whole reading did not bring, and nothing for one that failed or does not say that it is whole', async () => {
+    await reading([listed('calendar', 'Family'), listed('drive_item', 'Choir', 'Plan.pdf')]);
+    await reading([failed, failed]);
+    await reading([listed(undefined)]);
+    expect(await open()).toEqual(['Choir', 'Family', 'Plan.pdf']);
+    await reading([failed, listed('drive_item', 'Choir')]);
+    expect(await open()).toEqual(['Choir', 'Family']);
+  });
+
+  it('loses with any reading what the migration does not copy, whoever listed it', async () => {
+    await reading([listed('calendar', 'Family'), listed('drive_item', 'Choir')]);
+    await reading([failed, failed], ['calendar']);
+    expect(await open()).toEqual(['Family']);
   });
 });
 

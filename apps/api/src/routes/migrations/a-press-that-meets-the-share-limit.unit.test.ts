@@ -32,7 +32,7 @@ import type { AddressInfo } from 'node:net';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
-import { limitAfterRefusals, log, setAppEventSink, shareRefusalSaid, type AppEvent } from '@openmig/shared';
+import { fileNaturalKeyHash, limitAfterRefusals, log, setAppEventSink, shareRefusalSaid, type AppEvent } from '@openmig/shared';
 
 // UUID family 0104a429-…, unused elsewhere in the repo.
 const TENANT = '0104a429-e29b-41d4-a716-446655440001';
@@ -99,6 +99,14 @@ let recorded: AppEvent[] = [];
 let server: http.Server;
 let base = '';
 
+/** A file of ours in the new account, as our books have it: only a copy is shared (workplan 0055 T6). */
+const copied = (name: string) =>
+  sql(
+    `INSERT INTO item (tenant_id, mapping_id, domain, collection, natural_key, natural_key_hash, status, target_ref)
+     VALUES ($1, $2, 'file', '', $3, $4, 'copied', jsonb_build_object('id', $3::text))`,
+    [TENANT, MAPPING, name, fileNaturalKeyHash(name)],
+  );
+
 beforeAll(async () => {
   server = http.createServer((req, res) => {
     let body = '';
@@ -141,7 +149,7 @@ beforeAll(async () => {
     `INSERT INTO connection (id, tenant_id, role, kind, display_name, config, status) VALUES
        ($1,$3,'source','imap','typed source','{"host":"mail.example.invalid"}'::jsonb,'connected'),
        ($2,$3,'target','webdav','typed target',$4::jsonb,'connected')`,
-    [SOURCE, TARGET, TENANT, JSON.stringify({ baseUrl: base, credentials: { username: 'pat', password: 'pw' } })],
+    [SOURCE, TARGET, TENANT, JSON.stringify({ baseUrl: `${base}/remote.php/dav/files/pat/`, credentials: { username: 'pat', password: 'pw' } })],
   );
   await sql(
     `INSERT INTO mailbox (id, tenant_id, connection_id, kind, primary_address) VALUES
@@ -163,6 +171,7 @@ beforeAll(async () => {
        VALUES ($1,$2,$3,$4,'drive_item',$5,$6,'read','{}','clean','a Nextcloud share')`,
       [id, TENANT, MAPPING, `0104a429-alone-${n}`, `Projects/item-${n}.xlsx`, `outsider-${n}@example.invalid`],
     );
+    await copied(`Projects/item-${n}.xlsx`);
   }
   for (const [id, on, itemKey, parentKey, container] of [
     [FOLDER[0], 'Shared/Photos', 'F', 'root', true],
@@ -175,6 +184,7 @@ beforeAll(async () => {
        VALUES ($1,$2,$3,$4,'drive_item',$5,'anna@example.invalid','read','{}','clean','a Nextcloud share',$6,$7,$8)`,
       [id, TENANT, MAPPING, `0104a429-folder-${itemKey}`, on, itemKey, parentKey, container],
     );
+    if (!container) await copied(on);
   }
 }, 120_000);
 

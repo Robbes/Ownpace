@@ -32,7 +32,7 @@ import { runManagedMigrations } from '@openmig/managed';
 import {
   CALENDAR_SHARING_NOT_SAID,
   CALENDAR_SHARING_OF_NO_CALENDARS,
-  fileSharingNotReadForThisSourceSaid,
+  FILE_SHARING_OF_NO_FILES,
 } from '@openmig/shared';
 import { SecretStore } from '@openmig/core/secret-store';
 
@@ -84,8 +84,8 @@ async function query<T>(sql: string, params: unknown[] = []): Promise<T[]> {
   }
 }
 
-/** One source connection of `kind`, its mailbox and a migration from it; the ids end in `n`. */
-async function aMigrationFrom(kind: string, n: number, config: Record<string, unknown>): Promise<string> {
+/** One source connection of `kind`, its mailbox and a migration of `domain` from it; the ids end in `n`. */
+async function aMigrationFrom(kind: string, n: number, domain: string, config: Record<string, unknown>): Promise<string> {
   const id = (tail: number) => `01690001-e29b-41d4-a716-4466554400${String(tail).padStart(2, '0')}`;
   const [connection, mailbox, mapping] = [id(10 + n), id(20 + n), id(30 + n)];
   await query(
@@ -108,6 +108,7 @@ async function aMigrationFrom(kind: string, n: number, config: Record<string, un
     TENANT,
     mailbox,
   ]);
+  await query(`INSERT INTO scope_selection (tenant_id, mapping_id, domain, included) VALUES ($1, $2, $3, true)`, [TENANT, mapping, domain]);
   return mapping;
 }
 
@@ -122,14 +123,14 @@ beforeAll(async () => {
   await query('INSERT INTO tenant (id, name) VALUES ($1, $2)', [TENANT, 'an organisation']);
   // As the create door stores a WebDAV source typed by its base URL: host and
   // port beside it, and the URL wins.
-  WEBDAV = await aMigrationFrom('webdav', 1, {
+  WEBDAV = await aMigrationFrom('webdav', 1, 'file', {
     host: 'not-asked.example.org',
     port: 443,
     useSsl: true,
     url: 'https://cloud.example.org/remote.php/dav/files/anna/',
   });
-  CALDAV = await aMigrationFrom('caldav', 2, { host: 'dav.example.org', port: 443, useSsl: true });
-  CARDDAV = await aMigrationFrom('carddav', 3, { host: 'dav.example.org', port: 443, useSsl: true });
+  CALDAV = await aMigrationFrom('caldav', 2, 'task', { host: 'dav.example.org', port: 443, useSsl: true });
+  CARDDAV = await aMigrationFrom('carddav', 3, 'contact', { host: 'dav.example.org', port: 443, useSsl: true });
   // PGlite's WASM warm-up on a cold runner exceeds vitest's 10s default.
 }, 120_000);
 
@@ -146,7 +147,9 @@ describe('a WebDAV source', () => {
     const scans = await migrationInventoryScans(TENANT, WEBDAV, ADDRESS);
     const drive = await scans.scanDrive();
 
-    expect(h.asked).toEqual(['https://cloud.example.org/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json']);
+    // And whether somebody else shares something with it, which is copied too.
+    const shares = 'https://cloud.example.org/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json';
+    expect(h.asked).toEqual([shares, `${shares}&shared_with_me=true`]);
     expect(drive.kind).toBe('listed');
   });
 
@@ -170,7 +173,7 @@ describe.each([
 
     expect(h.asked).toEqual([]);
     expect(JSON.stringify(calendars)).toContain(CALENDAR_SHARING_OF_NO_CALENDARS.en);
-    expect(JSON.stringify(drive)).toContain(fileSharingNotReadForThisSourceSaid().en);
+    expect(JSON.stringify(drive)).toContain(FILE_SHARING_OF_NO_FILES.en);
   });
 });
 

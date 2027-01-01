@@ -2478,8 +2478,8 @@ router.post(
 // shared OAuth shape; Dropbox's App Console words for the first two are
 // "App key" and "App secret". Needs the `sharing.read` scope beside the
 // files scopes — an app created without it gets Dropbox's refusal verbatim,
-// and so does a token from Connect with Dropbox, which does not ask for it
-// (workplan 0140 T7 (b); whether it should is 0140's open question 5).
+// and so does a token from Connect with Dropbox where the person did not tick
+// that Ownpace may read who they share with (workplan 0140, open question 5).
 router.post(
   '/dropbox/shared-folders',
   authenticate,

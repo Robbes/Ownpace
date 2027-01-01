@@ -1280,8 +1280,14 @@ export class MemoryLedger implements Ledger {
       readonly parentKey?: string;
       readonly isContainer?: boolean;
     }>,
+    replaced: readonly string[] = [],
   ): Promise<number> {
     let open = 0;
+    const brought = new Set(grants.map((g) => g.grantHash));
+    for (const r of [...this.shareGrants]) {
+      const goes = r.tenantId === tenantId && r.mappingId === mappingId && r.state === 'open' && replaced.includes(r.subject);
+      if (goes && !brought.has(r.grantHash)) this.shareGrants.splice(this.shareGrants.indexOf(r), 1);
+    }
     for (const g of grants) {
       const existing = this.shareGrants.find(
         (r) =>

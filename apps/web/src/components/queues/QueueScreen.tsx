@@ -236,7 +236,7 @@ export function QueueScreen<T extends QueueEnvelope>({
               <StateChip entity="lifecycle" state={queue.migrationStatus} />
             </span>
           </div>
-          {queue.reportingClosed && <ClosedBanner text={queue.reportingClosed} />}
+          {queue.reportingClosed && <ClosedBanner />}
           {LIFECYCLE_NOTE_KEY[queue.migrationStatus] && (
             <p className="mb-3 text-sm text-gray-600">
               {t(LIFECYCLE_NOTE_KEY[queue.migrationStatus]!)}

@@ -11,6 +11,14 @@
  */
 
 import { describe, it, expect, vi } from 'vitest';
+import {
+  CALENDAR_SHARING_OF_NO_CALENDARS,
+  FILE_SHARING_OF_NO_FILES,
+  MAILBOX_ACCESS_OF_NO_MAIL,
+  notReadListing,
+  type DiscoveryDomain,
+  type PermissionListing,
+} from '@openmig/shared';
 import { runPermissionInventory } from './run-permission-inventory.ts';
 
 const REASON = 'Graph does not expose them — use Get-MailboxPermission';
@@ -47,6 +55,83 @@ describe('a category with no reader', () => {
     // from one that came back empty.
     expect(md).toContain('File and folder sharing');
     expect(md).toContain('Nothing was looked at either way');
+  });
+});
+
+/**
+ * WHAT THE MIGRATION DOES NOT COPY STANDS APART (workplan 0052 T7; 2027-01-01).
+ * A Dropbox's report opened with a mailbox and calendars that it does not have,
+ * under a sentence saying that whatever was granted there stops working at the
+ * switch. Nothing of those switches with this migration.
+ */
+describe('a kind of data that the migration does not copy', () => {
+  const dropbox = (lang: 'en' | 'nl', scanDrive: () => Promise<PermissionListing>) =>
+    runPermissionInventory({
+      lang,
+      copies: new Set<DiscoveryDomain>(['file']),
+      delegationReason: MAILBOX_ACCESS_OF_NO_MAIL.en,
+      delegationReasonNl: MAILBOX_ACCESS_OF_NO_MAIL.nl,
+      scanCalendars: async () => notReadListing(CALENDAR_SHARING_OF_NO_CALENDARS),
+      scanDrive,
+    });
+  const WORDS = {
+    en: { unread: 'what was NOT read', apart: '## Not part of this migration', stops: 'stops working', pointed: ['the section above', 'the first section'] },
+    nl: { unread: 'wat NIET is gelezen', apart: '## Hoort niet bij deze migratie', stops: 'werkt zonder waarschuwing niet meer', pointed: ['het deel hierboven', 'het eerste deel'] },
+  } as const;
+
+  it.each(['en', 'nl'] as const)('is said at the end, and nothing is called unread where all of it was read (%s)', async (lang) => {
+    const md = await dropbox(lang, async () => ({ kind: 'listed', grants: [] }));
+    const { unread, apart, stops, pointed } = WORDS[lang];
+    const last = md.slice(md.indexOf(apart));
+    expect(last).toContain(`- ${MAILBOX_ACCESS_OF_NO_MAIL[lang]}\n- ${CALENDAR_SHARING_OF_NO_CALENDARS[lang]}`);
+    for (const untrue of [unread, stops, ...pointed]) expect(md).not.toContain(untrue);
+  });
+
+  it.each(['en', 'nl'] as const)('and is not among what was not read, where something was not (%s)', async (lang) => {
+    const md = await runPermissionInventory({
+      lang,
+      copies: new Set<DiscoveryDomain>(['calendar', 'file']),
+      delegationReason: MAILBOX_ACCESS_OF_NO_MAIL.en,
+      delegationReasonNl: MAILBOX_ACCESS_OF_NO_MAIL.nl,
+      scanCalendars: async () => ({ kind: 'listed', grants: [] }),
+      scanDrive: async () => ({ kind: 'not_discoverable', reason: 'no answer', reasonNl: 'geen antwoord' }),
+    });
+    const { unread, apart, stops, pointed } = WORDS[lang];
+    const frame = md.slice(md.indexOf(unread), md.indexOf(apart));
+    expect(frame).toContain(stops);
+    expect(frame).toContain(lang === 'nl' ? 'geen antwoord' : 'no answer');
+    expect(frame).not.toContain(MAILBOX_ACCESS_OF_NO_MAIL[lang]);
+    for (const there of pointed) expect(frame).toContain(there);
+  });
+
+  it.each(['en', 'nl'] as const)('of a migration of which nothing was read is not said to have no rights in it (%s)', async (lang) => {
+    const nothing = lang === 'nl' ? 'Er is niets gelezen, dus hier staat niets.' : 'Nothing was read, so there is nothing to list here.';
+    const contacts = await runPermissionInventory({
+      lang,
+      copies: new Set<DiscoveryDomain>(['contact']),
+      delegationReason: MAILBOX_ACCESS_OF_NO_MAIL.en,
+      delegationReasonNl: MAILBOX_ACCESS_OF_NO_MAIL.nl,
+      scanCalendars: async () => notReadListing(CALENDAR_SHARING_OF_NO_CALENDARS),
+      scanDrive: async () => notReadListing(FILE_SHARING_OF_NO_FILES),
+    });
+    for (const md of [contacts, await dropbox(lang, async () => ({ kind: 'not_discoverable', reason: 'no answer' }))]) {
+      expect(md).toContain(nothing);
+      expect(md).not.toMatch(/No rights were found|geen rechten gevonden|needs a manual decision|vraagt een beslissing/);
+    }
+  });
+
+  it.each([
+    ['en', 'What somebody else shares with you is not listed here.'],
+    ['nl', 'Wat iemand anders met u deelt, staat hier niet bij.'],
+  ] as const)('and what somebody else shares is said not to be listed, where the migration copies some of it (%s)', async (lang, said) => {
+    expect(await dropbox(lang, async () => ({ kind: 'listed', grants: [], fromOthers: true }))).toContain(said);
+    expect(await dropbox(lang, async () => ({ kind: 'listed', grants: [] }))).not.toContain(said);
+  });
+
+  it('of an address asked for directly, which names no migration, stands where it did', async () => {
+    const md = await runPermissionInventory({ delegationReason: REASON });
+    expect(md).not.toContain(WORDS.en.apart);
+    expect(md.slice(md.indexOf(WORDS.en.unread))).toContain(REASON);
   });
 });
 
