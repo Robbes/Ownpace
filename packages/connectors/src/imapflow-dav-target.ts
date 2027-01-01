@@ -78,6 +78,7 @@ import type {
 } from '@openmig/shared';
 import { arrivalTimeOf, capacityFromImapQuota, contentHash, imapAnnouncesQuota, isAboutOneFolder, log, RemoteRefusal, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
 import type { DestinationCapacity } from '@openmig/shared';
+import { aNameForAWriter, inTurn, LOOK_AGAIN_AFTER_MS } from '@openmig/shared';
 import { reachableHost } from '@openmig/shared/reachable-host';
 import { noteTlsVersion } from '@openmig/shared/tls-versions-seen';
 import { tlsBelowTheFloor, tlsFloorFor } from '@openmig/shared';
@@ -138,6 +139,10 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
    * `disconnect()`, and per mailbox by any lookup that fails.
    */
   private readonly mailboxKeys = new Map<string, MailboxKeys>();
+  /** When this connection was last told what others put in the mailbox that is open (`hearWhatCameIn`). */
+  private heardAt = 0;
+  /** This writer, among those that take turns (`inTurn`). */
+  private readonly itsName = aNameForAWriter();
 
   constructor(config: ImapDavTargetConfig) {
     this.config = config;
@@ -496,7 +501,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
    * server: workplan 0032 saw Stalwart's search miss a message that was there,
    * and a miss here is a duplicate.
    */
-  async findByNaturalKey(mailboxId: string, naturalKey: string): Promise<string | undefined> {
+  async findByNaturalKey(mailboxId: string, naturalKey: string, options?: { readonly othersWrite?: boolean }): Promise<string | undefined> {
     const client = await this.live();
     // Both sides stripped identically. `extractMessageIdFromRfc822` already
     // strips, but the caller is not always that function — a ledger row carries
@@ -513,6 +518,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     }
 
     try {
+      await this.hearWhatCameIn(client, options?.othersWrite === true);
       return await this.lookUp(client, mailboxId, wanted);
     } catch (err) {
       // Nothing read before a failure is kept: the next lookup reads the
@@ -522,6 +528,21 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     } finally {
       lock.release();
     }
+  }
+
+  /**
+   * WHAT OTHERS PUT IN THE MAILBOX SINCE IT WAS OPENED (0092 T38, 2027-01-01).
+   *
+   * A server tells a connection of new mail when it sees fit (RFC 3501 §7.3.1), and until it has, a FETCH of
+   * everything newer leaves that mail out. Most tell at the end of a command, so the next one has it and this one has
+   * not: what a second old account's pass put there a moment ago was not seen, and went in once more. NOOP is how a
+   * client asks to be told (§6.1.2). Before every letter while somebody else of ours writes to this account, and now
+   * and then while nobody does.
+   */
+  private async hearWhatCameIn(client: ImapFlow, othersWrite: boolean): Promise<void> {
+    if (!othersWrite && Date.now() - this.heardAt < LOOK_AGAIN_AFTER_MS) return;
+    this.heardAt = Date.now();
+    await client.noop();
   }
 
   /**
@@ -585,19 +606,34 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
   // Writing
   // ---------------------------------------------------------------------
 
+  /**
+   * In this message's own turn (0092 T38): two passes that write to this account
+   * must not both look for it, hear that it is not there, and put it there.
+   */
   async upsertEmail(
     mailboxId: string,
     raw: RawMessage,
     keywords: ReadonlyArray<MailKeyword>,
   ): Promise<UpsertResult> {
-    const client = await this.live();
-
     const messageId = extractMessageIdFromRfc822(raw.rfc822);
     if (!messageId) {
       throw new Error('No Message-ID found in raw message');
     }
+    return inTurn({ account: this.config.username.toLowerCase(), letter: messageId, writer: this.itsName }, ({ othersWrite }) =>
+      this.upsertInItsTurn(mailboxId, raw, keywords, messageId, othersWrite),
+    );
+  }
 
-    const existingUid = await this.findByNaturalKey(mailboxId, messageId);
+  private async upsertInItsTurn(
+    mailboxId: string,
+    raw: RawMessage,
+    keywords: ReadonlyArray<MailKeyword>,
+    messageId: string,
+    othersWrite: boolean,
+  ): Promise<UpsertResult> {
+    const client = await this.live();
+
+    const existingUid = await this.findByNaturalKey(mailboxId, messageId, { othersWrite });
     if (existingUid) {
       // Already on the target under our natural key: not written, ADOPTED.
       // Distinct from a ledger fast-path skip — see `UpsertResult.adopted`.

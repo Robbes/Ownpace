@@ -96,6 +96,7 @@ vi.mock('imapflow', () => {
       if (connectError) throw connectError;
       for (const c of capabilities) this.capabilities.set(c, true);
     }
+    async noop(): Promise<void> {}
     async logout(): Promise<void> {
       calls.push('logout');
     }

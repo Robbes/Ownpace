@@ -14,6 +14,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   two files in one folder whose names differ by a space at the end alone. At a Nextcloud: two that differ in the way an accent is
   written, while the server could not list their folder. Now the second one is on *Could not be copied*, and you read which two
   names clash.
+- **Two old accounts with the same mail bring every email once** (0092 T38). Bring two old accounts to one new account, and much of
+  the mail can be in both: one was forwarded to the other for years. When both were copied at the same time, those emails arrived
+  twice. Now each arrives once. The same goes for an email that your old account forwards to the new one while the first copy
+  runs, at a mail server of your own that is connected over JMAP.
+- **Emails from Microsoft 365 are recognised by a mail server over JMAP** (0092 T38). Many carry their number on a line of its
+  own, and we read that as none. So a migration that you removed and made again copied them a second time.
 
 ## [0.2.0-alpha.59] - 2027-01-01
 

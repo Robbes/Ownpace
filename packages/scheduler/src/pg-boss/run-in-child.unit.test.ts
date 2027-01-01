@@ -4,12 +4,15 @@
  * One pass, one process (workplan 0167, point 8, the half with no database),
  * and what crosses back from the run's process (T5's gaps E4 to E6): its
  * lines, prefixed, to the parent's output and nowhere else; its error's name;
- * and its death when the parent dies.
+ * and its death when the parent dies. And the turns its parent gives it, so that
+ * two runs do not write one letter at the same moment (0092 T38).
  */
 
 import { describe, it, expect, onTestFinished } from 'vitest';
 import { fork } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { ChildRunDied, RunOutOfMemory, RunPossiblyOutOfMemory, runInChild, serveRuns } from './run-in-child.ts';
 import { RunTimedOut, settlementFor } from './job-runner.ts';
@@ -106,6 +109,68 @@ describe('runInChild', () => {
       run,
     });
   });
+});
+
+describe('runs that write to one account take turns, which the process that started them gives out (0092 T38)', () => {
+  /** What the runs note, and a run that writes a letter and notes it. */
+  const notes = () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ownpace-turns-'));
+    onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+    const file = join(dir, 'notes');
+    const noted = (): string[] => (existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n') : []);
+    return {
+      noted,
+      until: async (line: string): Promise<void> => {
+        for (let i = 0; i < 400 && !noted().includes(line); i += 1) await new Promise((resolve) => setTimeout(resolve, 25));
+        expect(noted()).toContain(line);
+      },
+      writes: (who: string, how: { letter?: string; ms?: number; signal?: AbortSignal } = {}) =>
+        runInChild(FIXTURE, { who, letter: how.letter ?? '<a@x>', file, ms: how.ms ?? 50 }, {
+          maxOldSpaceMb: 64,
+          call: 'writesALetter',
+          output: collect(),
+          ...(how.signal ? { signal: how.signal } : {}),
+        }),
+    };
+  };
+
+  it('one letter is written by one run at a time, and the one that waited knows that others write', async () => {
+    const { noted, until, writes } = notes();
+    const first = writes('one', { ms: 1_500 });
+    await until('one begins');
+    const second = writes('two');
+    await expect(first).resolves.toMatchObject({});
+    await expect(second).resolves.toEqual({ othersWrite: true });
+    expect(noted()).toEqual(['one begins', 'one is done', 'two begins', 'two is done']);
+  }, 30_000);
+
+  it('another letter does not wait', async () => {
+    const { noted, until, writes } = notes();
+    const first = writes('one', { ms: 4_000 });
+    await until('one begins');
+    await writes('two', { letter: '<b@x>' });
+    expect(noted()).toEqual(['one begins', 'two begins', 'two is done']);
+    await first;
+  }, 30_000);
+
+  it('a run that is killed gives back its turn, and one killed while it waits holds nobody up', async () => {
+    const { noted, until, writes } = notes();
+    const [stopFirst, stopSecond] = [new AbortController(), new AbortController()];
+    const first = writes('one', { ms: 60_000, signal: stopFirst.signal }).catch((err: unknown) => err);
+    await until('one begins');
+    const second = writes('two', { signal: stopSecond.signal }).catch((err: unknown) => err);
+    // Long enough to have asked for its turn. Had it not yet, the last one is only earlier in line.
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    const third = writes('three');
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    stopSecond.abort();
+    expect(await second).toBeInstanceOf(ChildRunDied);
+    expect(noted()).toEqual(['one begins']);
+    stopFirst.abort();
+    expect(await first).toBeInstanceOf(ChildRunDied);
+    await third;
+    expect(noted()).toEqual(['one begins', 'three begins', 'three is done']);
+  }, 30_000);
 });
 
 describe("the run's lines reach the parent's output, prefixed, and only there (E4)", () => {
