@@ -18,7 +18,7 @@
  *     policy refusals, which re-park the moment they are seen again. "Retry
  *     everything" costs a refetch per undecidable item and changes nothing
  *     about them.
- *  2. **A retry clears the cursors, and only when something matched.** Retry
+ *  2. **A retry has every collection start over, and only when something matched.** Retry
  *     has always been two things (zero the attempts AND drop the cursors,
  *     ADR-0020); the SQL the owner ran by hand did the first. A press that
  *     matched nothing must NOT clear them: re-scanning whole accounts to put
@@ -35,6 +35,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vites
 import { Pool } from 'pg';
 import supertest from 'supertest';
 import jwt from 'jsonwebtoken';
+import { beforeItStartedOverKey } from '@openmig/shared';
 
 // Importing the app pulls in the sync/cutover routes, which enqueue on pg-boss:
 // its producer is stood in for, so nothing connects.
@@ -139,9 +140,10 @@ describe('one press over a group of failures', () => {
     return r.rows[0]?.attempt_count ?? -1;
   }
 
+  /** How many collections have a cursor of their own. One that starts over keeps what it had under another key (0092 T45). */
   async function cursorCount(tenant: string): Promise<number> {
     const r = await owner.query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM cursor WHERE tenant_id = $1`,
+      `SELECT count(*)::text AS n FROM cursor WHERE tenant_id = $1 AND left(folder_path, 1) <> chr(1)`,
       [tenant],
     );
     return Number(r.rows[0]?.n ?? '0');
@@ -220,7 +222,7 @@ describe('one press over a group of failures', () => {
     expect(notADomain.body).not.toHaveProperty('hint');
   });
 
-  it('retries a domain, zeroes every attempt count, and clears the cursors ONCE', async () => {
+  it('retries a domain, zeroes every attempt count, and has every collection start over, which says how far it was read', async () => {
     for (const n of [1, 2, 3]) {
       await parked(TENANT, MAPPING, `f${n}`, 'MKCOL 404 on the parent collection');
     }
@@ -235,6 +237,8 @@ describe('one press over a group of failures', () => {
     for (const n of [1, 2, 3]) expect(await attemptsOf(TENANT, `f${n}`)).toBe(0);
     expect(await attemptsOf(TENANT, 'c1')).toBe(5);
     expect(await cursorCount(TENANT)).toBe(0);
+    const kept = await owner.query<{ folder_path: string; cursor_value: string }>(`SELECT folder_path, cursor_value FROM cursor WHERE tenant_id = $1`, [TENANT]);
+    expect(kept.rows).toEqual([{ folder_path: beforeItStartedOverKey('/caldav/v2/events/'), cursor_value: 'sync-token:abc' }]);
   });
 
   it('matches the error substring literally — a % is a percent sign', async () => {

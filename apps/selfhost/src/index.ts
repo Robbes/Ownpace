@@ -3916,7 +3916,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           match,
         );
         if (action === 'retry' && matched > 0) {
-          await cursorStore.clear(m.config.tenantId as TenantId, m.mailboxMappingId as MappingId);
+          await cursorStore.startOver(m.config.tenantId as TenantId, m.mailboxMappingId as MappingId);
         }
 
         log.info(
@@ -3965,9 +3965,9 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         if (action === 'retry') {
           // A parked item does not hold the cursor back, so by now the source
           // may not be listing it as changed. Cursors are non-authoritative
-          // (ADR-0020): dropping them costs one full, still-idempotent re-scan
+          // (ADR-0020): starting over costs one full, still-idempotent re-scan
           // and guarantees the item is put back in front of the loop.
-          await cursorStore.clear(m.config.tenantId as TenantId, m.mailboxMappingId as MappingId);
+          await cursorStore.startOver(m.config.tenantId as TenantId, m.mailboxMappingId as MappingId);
         }
 
         log.info(`[selfhost] ${m.config.mappingId}: operator chose '${action}' for item ${hash.slice(0, 12)}`);

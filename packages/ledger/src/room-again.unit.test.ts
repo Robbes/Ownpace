@@ -6,7 +6,7 @@
  * reads.
  *
  *  1. after a pass that found no room, the first one that writes gives the
- *     items that waited for a decision their tries back, and drops the cursors,
+ *     items that waited for a decision their tries back, and has every folder start over,
  *     as a press on *Try again* does;
  *  2. of that data type, of that cause, of that migration and that organisation
  *     alone, and never one that somebody left behind;
@@ -59,7 +59,8 @@ const tries = async () =>
       `SELECT natural_key, attempt_count, parked_at IS NOT NULL AS parked FROM item WHERE status = 'failed' ORDER BY natural_key`,
     )).map((r) => [r.natural_key, r.parked ? 'parked' : r.attempt_count]),
   );
-const cursors = async () => (await query<{ n: number }>('SELECT count(*)::int AS n FROM cursor'))[0]!.n;
+/** How many folders have a cursor of their own. One that starts over keeps what it had under another key (0092 T45). */
+const cursors = async () => (await query<{ n: number }>('SELECT count(*)::int AS n FROM cursor WHERE left(folder_path, 1) <> chr(1)'))[0]!.n;
 
 /** The pass before this one failed on `category`; without one, it got through. */
 async function thePassBefore(category?: FailureCategory, domain: DiscoveryDomain = 'email'): Promise<void> {

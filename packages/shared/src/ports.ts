@@ -40,6 +40,13 @@ export interface CursorStore {
    */
   clear(tenantId: TenantId, mappingId: MappingId): Promise<void>;
   /**
+   * Has the next pass list every collection in full, as `clear` does, and tells it how far each was read until now (0092 T45,
+   * 2027-01-01). Outlook, Google Calendar and a Nextcloud name what left a collection, and they name it once. So without that, what
+   * somebody threw away between the last pass and a press on *Try again* was never asked about. `clear` is for an account that has
+   * become another one: its old cursors say nothing any more.
+   */
+  startOver?(tenantId: TenantId, mappingId: MappingId): Promise<void>;
+  /**
    * Forget one folder's cursor, so the next pass lists that folder in full. For the same
    * reason and at the same cost as `clear`, for the one folder that needs it (0092 T13).
    */
@@ -67,6 +74,14 @@ export interface CursorStore {
  */
 export function discardedScanCursorKey(collectionPath: string): string {
   return `\u0001discarded\u0001${collectionPath}`;
+}
+
+/**
+ * Whether a collection of the old account keeps under this key how far it was read, and not one of the other things that stand with
+ * the cursors: which mail was marked, how far its bin was read, what was asked once (0092 T45).
+ */
+export function isACollectionsCursor(key: string): boolean {
+  return !key.startsWith('\u0001') || key.startsWith('\u0001read\u0001') || key.startsWith('\u0001window\u0001');
 }
 
 /**
