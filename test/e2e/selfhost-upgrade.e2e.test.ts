@@ -27,7 +27,13 @@
  *     database untouched in between.
  *  4. It is healthy; its migrations apply on top of the released ones, ending at
  *     this build's newest; the ledger's counts are the ones read before; and a
- *     pass after the upgrade completes and changes none of them.
+ *     pass after the upgrade completes and changes none of them, but for:
+ *
+ * THREE SCANS UNDER ONE MESSAGE-ID (workplan 0092 T17) lie in the source before the
+ * released appliance starts. A release before alpha.61 brings one of them and passes the
+ * others by in silence. This build reads all mail from its beginning once after such an
+ * upgrade, and brings those too. From alpha.61 on the release before brings all three, and
+ * then none of the counts changes.
  *
  * THE SECOND LEG (workplan 0181 T9; the owner's "7 yes" of 2026-12-06), with
  * UPGRADE_LEG=postgresql-18, on the PGlite night only. Since alpha.28 the
@@ -80,12 +86,15 @@ import {
   BASE_URL,
   DAV_TARGET_USER,
   NEXTCLOUD_URL,
+  PASS_WAIT_MS,
   TARGET_DAV_PASSWORD,
+  driveUntil,
   nextcloudFetch,
   startMapping,
   statusAfterAPass,
   type DomainStatus,
 } from './apply-deletion-lib.ts';
+import { scansOf } from './scans-lib.ts';
 import {
   AS_OF_COLUMNS,
   LEDGER_COUNTS_SQL,
@@ -239,6 +248,12 @@ const down = (): void => {
   }
 };
 
+const scans = scansOf(`upgrade-${Date.now()}-${process.pid}`);
+/** Every scan out of both accounts: what the walk of the scans left is not this gate's, and this gate leaves none. */
+const takeTheScansAway = (): void => (['old', 'new'] as const).forEach((account) => scans.hand(account, 'remove'));
+/** Which of the three the released appliance brought. */
+let broughtByTheRelease: number[] = [];
+
 let releasedPass: Record<string, DomainStatus | null> = {};
 let before: DatabaseRead = { ledger: {}, migrations: [] };
 let afterTheUpgrade: DatabaseRead = { ledger: {}, migrations: [] };
@@ -262,6 +277,9 @@ describe('the upgrade gate: the previous release, with data, upgraded in place t
     chmodSync(configDir, 0o777);
     chmodSync(join(configDir, 'mapping.json'), 0o644);
 
+    takeTheScansAway();
+    scans.hand('old', 'put', 1, 2, 3);
+
     down();
     compose(FROM_IMAGE, 'pull', 'app');
     compose(FROM_IMAGE, 'up', '-d', '--no-build', '--wait');
@@ -269,6 +287,7 @@ describe('the upgrade gate: the previous release, with data, upgraded in place t
     await makeTheFolder();
     await startMapping(UPGRADE_MAPPING_ID);
     releasedPass = await passEveryDomain();
+    broughtByTheRelease = scans.in('new');
     // On PGlite this stops the released appliance, as an operator does before an upgrade.
     before = await readTheDatabase(FROM_IMAGE, 'leave it stopped');
 
@@ -298,6 +317,7 @@ describe('the upgrade gate: the previous release, with data, upgraded in place t
     }
     down();
     rmSync(configDir, { recursive: true, force: true });
+    takeTheScansAway();
     await takeTheFolderBack();
   }, 120_000);
 
@@ -310,6 +330,8 @@ describe('the upgrade gate: the previous release, with data, upgraded in place t
       const rows = Object.entries(before.ledger).filter(([k]) => k.startsWith(`${domain} `));
       expect(rows.length, `the released appliance's ledger has no ${domain} row`).toBeGreaterThan(0);
     }
+    console.log(`[upgrade] of three scans with one Message-ID the release brought ${broughtByTheRelease.join(', ') || 'none'}`);
+    expect([1, 3], 'one of the scans, or all of them from alpha.61 on').toContain(broughtByTheRelease.length);
   });
 
   it("this build starts on the released appliance's database, and its migrations apply on top", () => {
@@ -343,7 +365,7 @@ describe('the upgrade gate: the previous release, with data, upgraded in place t
     console.log(`[upgrade] ${startsOfThisBuild} starts of this build, carried over at the first, the kept directory named ${named} time(s)`);
   });
 
-  it('a pass after the upgrade completes, every data type, and changes none of the counts', async () => {
+  it('a pass after the upgrade completes, every data type, and changes none of the counts, but brings the scans that the release passed by', async () => {
     const after = await passEveryDomain();
     for (const domain of DOMAINS) {
       expect(after[domain]?.state, `${domain} on the upgraded appliance`).toBe('completed');
@@ -351,7 +373,15 @@ describe('the upgrade gate: the previous release, with data, upgraded in place t
         releasedPass[domain]?.itemsFailed ?? 0,
       );
     }
-    expect((await readTheDatabase(TO_IMAGE, 'leave it stopped')).ledger).toEqual(before.ledger);
+    await driveUntil(UPGRADE_MAPPING_ID, async () => (scans.in('new').length >= 3 ? true : undefined), PASS_WAIT_MS);
+    // And once more: what came over comes over once.
+    await passEveryDomain();
+    expect(scans.in('new')).toEqual([1, 2, 3]);
+    const passedBy = 3 - broughtByTheRelease.length;
+    expect((await readTheDatabase(TO_IMAGE, 'leave it stopped')).ledger).toEqual({
+      ...before.ledger,
+      ...(passedBy > 0 ? { 'email copied': (before.ledger['email copied'] ?? 0) + passedBy } : {}),
+    });
   }, 600_000);
 
   it.runIf(CARRY)(

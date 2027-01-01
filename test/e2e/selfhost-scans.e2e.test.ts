@@ -20,35 +20,12 @@
 // which MUST have run to completion first.
 
 import { describe, it, expect } from 'vitest';
-import { execFileSync } from 'node:child_process';
-import {
-  MAIN_MAPPING_ID,
-  PASS_WAIT_MS,
-  SOURCE_IMAP_PASSWORD,
-  STALWART_IMAPS_PORT,
-  TARGET_JMAP_PASSWORD,
-  applyDeletion,
-  driveUntil,
-  getDeletions,
-  runPassNow,
-} from './apply-deletion-lib.ts';
+import { MAIN_MAPPING_ID, PASS_WAIT_MS, applyDeletion, driveUntil, getDeletions, runPassNow } from './apply-deletion-lib.ts';
+import { scansOf } from './scans-lib.ts';
 
 const RUN = `scans-${Date.now()}-${process.pid}`;
 
-/** What a person does in one of the two accounts, or sees there: one line (several-emails-under-one-id.mjs). */
-const hand = (account: 'old' | 'new', ...what: ReadonlyArray<string | number>): string =>
-  execFileSync('node', ['test/e2e/several-emails-under-one-id.mjs', ...what.map(String)], {
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      IMAP_HOST: '127.0.0.1',
-      IMAP_PORT: STALWART_IMAPS_PORT,
-      IMAP_TLS: 'true',
-      IMAP_USER: account === 'old' ? 'source@dev.local' : 'target@dev.local',
-      IMAP_PASSWORD: account === 'old' ? SOURCE_IMAP_PASSWORD : TARGET_JMAP_PASSWORD,
-      MESSAGE_ID: `<${RUN}@scans.example>`,
-    },
-  }).trim();
+const { hand } = scansOf(RUN);
 
 /** The lines about these three on the page with what was deleted in the old account. */
 const lines = async () =>
