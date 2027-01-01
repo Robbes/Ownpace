@@ -2686,7 +2686,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   const stillNotKnown = new Set<string>();
   /** The collections that start over, and what left them until now, of a source that names it (0092 T30). */
   const meanwhile = cursors?.forget
-    ? new WhatLeftMeanwhile(cursors as CursorStore & Required<Pick<CursorStore, 'forget'>>, tenantId, mappingId, keepsHandles || domain === 'file')
+    ? new WhatLeftMeanwhile(cursors as CursorStore & Required<Pick<CursorStore, 'forget'>>, tenantId, mappingId, keepsHandles || domain === 'file', keepsHandles)
     : undefined;
   /** The collections whose cursor this pass kept, by its key. */
   const keptItsCursor = new Set<string>();

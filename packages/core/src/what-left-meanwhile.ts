@@ -22,6 +22,8 @@ type Store = Pick<CursorStore, 'get' | 'set'> & Required<Pick<CursorStore, 'forg
 interface Reading {
   /** The cursor it was asked from, when it was read from its beginning before this pass as well. */
   readonly before?: SyncCursor;
+  /** That cursor lay in the place that all data types shared (0092 T31), so it can be another one's. */
+  readonly shared?: true;
   /** The cursor that this reading gave. */
   readonly next?: SyncCursor;
   /** How many it named that left since. */
@@ -36,14 +38,17 @@ export class WhatLeftMeanwhile {
   readonly #mappingId: MappingId;
   /** Whether the old account names what left a collection. One that does not is asked nothing. */
   readonly #isNamed: boolean;
+  /** Whether it is asked with a cursor out of the shared place too. Files are not: a folder of mail can have the same name. */
+  readonly #withAShared: boolean;
   /** What this pass read from its beginning, by the key of the collection's own cursor. */
   readonly #read = new Map<string, Reading>();
 
-  constructor(store: Store, tenantId: TenantId, mappingId: MappingId, whatLeftIsNamed: boolean) {
+  constructor(store: Store, tenantId: TenantId, mappingId: MappingId, whatLeftIsNamed: boolean, withAShared = whatLeftIsNamed) {
     this.#store = store;
     this.#tenantId = tenantId;
     this.#mappingId = mappingId;
     this.#isNamed = whatLeftIsNamed;
+    this.#withAShared = withAShared;
   }
 
   /**
@@ -52,16 +57,17 @@ export class WhatLeftMeanwhile {
    */
   async startsOver(cursorKey: string, ofAll?: string): Promise<boolean> {
     const kept = (key: string) => this.#store.get(this.#tenantId, this.#mappingId, key);
-    const before = (await kept(beforeItStartedOverKey(cursorKey))) ?? (ofAll === undefined || ofAll === cursorKey ? undefined : await kept(ofAll)) ?? undefined;
-    if (before !== undefined) this.#read.set(cursorKey, { before, named: 0 });
+    const own = (await kept(beforeItStartedOverKey(cursorKey))) ?? undefined;
+    const before = own ?? (ofAll === undefined || ofAll === cursorKey ? undefined : await kept(ofAll)) ?? undefined;
+    if (before !== undefined) this.#read.set(cursorKey, { before, ...(own === undefined ? { shared: true } : {}), named: 0 });
     return before !== undefined;
   }
 
   /** What left such a collection since the cursor that is kept beside its own, and the cursor that it gives now. */
   async of(cursorKey: string, next: SyncCursor, since: (before: SyncCursor) => Promise<ReadonlyArray<string>>): Promise<ReadonlyArray<string>> {
-    const before = this.#read.get(cursorKey)?.before;
+    const { before, shared } = this.#read.get(cursorKey) ?? {};
     if (!this.#isNamed) return [];
-    const left = before === undefined ? [] : await since(before);
+    const left = before === undefined || (shared && !this.#withAShared) ? [] : await since(before);
     this.#read.set(cursorKey, { ...(before ? { before } : {}), next, named: left.length });
     return left;
   }
