@@ -6337,11 +6337,12 @@ async function detectPathKeyedMoves(args: {
     // A row's own disappearance needs explaining exactly once: it cannot move
     // again under this key, and if it comes BACK the branch above clears the
     // move and correlation applies again from scratch.
-    // AND NOT WHERE ITS FILE IS NOWHERE ANY MORE: it moved, and was thrown away since. The place that it went to has nothing either, so
-    // nobody could ever remove this copy for having another one there. It is gone, and told as what is gone.
+    // AND NOT WHERE ITS FILE IS NOWHERE ANY MORE: it moved, and was thrown away since. Where it went there is nothing either, or another
+    // file that holds something else, so nobody could ever remove this copy for having one there. It is gone, and told as what is gone.
     const wentTo = row.movedToNaturalKeyHash === undefined ? undefined : placedByKey.get(row.movedToNaturalKeyHash);
+    const holdsTheSame = wentTo !== undefined && isListed(wentTo) && wentTo.contentHash !== '' && wentTo.contentHash === row.contentHash;
     const isNowhere =
-      refStaysWithItem && sawEveryFolder && row.sourceRef !== undefined && row.moveAcknowledgedAt === undefined && wentTo !== undefined && !isListed(wentTo) && !notLookedFor(wentTo.collection) && !onlyRenamed(row);
+      refStaysWithItem && sawEveryFolder && row.sourceRef !== undefined && row.moveAcknowledgedAt === undefined && wentTo !== undefined && !holdsTheSame && !notLookedFor(wentTo.collection) && !onlyRenamed(row);
     if (row.movedToCollection !== undefined && isNowhere) await ledger.clearMove(tenantId, mappingId, domain, row.naturalKeyHash);
     else if (row.movedToCollection !== undefined) {
       // BUT FOR WHERE IT WENT, IF ITS NUMBER SAYS ANOTHER PLACE: the bytes had paired it with a twin, or it was renamed
