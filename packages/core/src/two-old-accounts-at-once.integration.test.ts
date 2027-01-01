@@ -91,6 +91,10 @@ if (!IMAP_HOST || !JMAP_URL) {
       const ledger = new MemoryLedger();
       for (const [n, id] of OLD.entries()) ledger.accountsOf.set(id, { from: `old-${n}`, to: 'new' });
       const all = new Set<string>();
+      const begun = OLD.map(() => {
+        let now!: () => void;
+        return { at: new Promise<void>((resolve) => (now = resolve)), now: () => now() };
+      });
       const passes = OLD.map(async (mappingId, n) => {
         const source = new MemorySource();
         const add = (folderPath: string, id: string, gap = ' '): void => {
@@ -101,9 +105,17 @@ if (!IMAP_HOST || !JMAP_URL) {
           add(i < 10 ? FOLDER : 'INBOX', `both-${i}`, i % 4 === 0 ? '\r\n ' : ' ');
           if (i % 8 === n) add('INBOX', `own-${n}-${i}`);
         }
-        // Last, so that each comes in while the other pass writes.
+        // Each comes in while the other pass writes: last, and not before that one has read what the account holds. A server that
+        // took 0.8 s to make a folder held one pass up until the other was done, and then it is the open case of T40.
         for (let i = 0; i < 8; i += 1) add(n === 0 ? `${FOLDER}/To my other address` : 'INBOX', `from-one-to-the-other-${i}`);
         const { target, done } = write();
+        const upsertEmail = target.upsertEmail.bind(target);
+        target.upsertEmail = async (...args) => {
+          if (/^Message-ID:\s+<from-one-to-the-other-/.test(new TextDecoder().decode(args[1].rfc822))) await begun[1 - n]!.at;
+          const landed = await upsertEmail(...args);
+          begun[n]!.now();
+          return landed;
+        };
         try {
           return await runShadowPass({ tenantId: TENANT, mappingId, source, target, ledger, cursors: new MemoryCursorStore(), concurrency: 4, sourceIsAuthorityOnExistence: true, stillTheAuthority: () => Promise.resolve(true) });
         } finally {
