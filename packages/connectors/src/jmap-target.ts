@@ -910,6 +910,16 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
   }
 
   /**
+   * How many of these messages are not there by this id any more. None of them is in the list. Of a whole one that says it.
+   * Of an account that is not listed it says only that they arrived on other days than were read, so the server is asked.
+   */
+  private async notThereByTheirId(unseen: ReadonlyArray<string>): Promise<number> {
+    if (unseen.length === 0 || (await this.keptMail()).all) return unseen.length;
+    const { list } = await this.apiRequest<EmailGetResponse>('Email/get', { accountId: this.accountId, ids: [...unseen], properties: ['id'] });
+    return unseen.filter((id) => !(list ?? []).some((one) => one.id === id)).length;
+  }
+
+  /**
    * Whether the account holds more messages than this, known beforehand: reading fifty thousand entries to throw them away took
    * a minute of every pass. Its mailboxes say it, and a message that is in three of them counts three times there. So
    * where they say more, the server is asked for the number itself.
@@ -1513,9 +1523,11 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     // is taken as well. Otherwise a scan that came in later was taken for one of them, and was not copied.
     const besides = new Set(options?.besides);
     const ownCopyHere = options?.ownCopyHere === true || besides.size > 0;
-    const notOfTheOthers = (kept: ReadonlyArray<KeptAs>): ReadonlyArray<KeptAs> => {
-      const rest = kept.filter(({ id }) => !besides.has(id));
-      return rest.length > besides.size - (kept.length - rest.length) ? rest : NONE;
+    const notOfTheOthers = async (kept: ReadonlyArray<KeptAs>, here: ReadonlyArray<KeptAs>): Promise<ReadonlyArray<KeptAs>> => {
+      const rest = here.filter(({ id }) => !besides.has(id));
+      if (rest.length === 0 || besides.size === 0) return rest;
+      const unseen = [...besides].filter((id) => !kept.some((one) => one.id === id));
+      return rest.length > (await this.notThereByTheirId(unseen)) ? rest : NONE;
     };
     if (messageId) {
       let unsure = false;
@@ -1528,10 +1540,10 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
         return others.length > 0 ? [...kept, ...others] : kept;
       };
       const whereItIs = async (kept: ReadonlyArray<KeptAs>): Promise<string | undefined> => {
-        const here = notOfTheOthers(kept.filter((one) => one.mailboxId === mailboxId))[0]?.id;
+        const here = (await notOfTheOthers(kept, kept.filter((one) => one.mailboxId === mailboxId)))[0]?.id;
         if (here !== undefined) return here;
         const anywhere = ownCopyHere ? undefined : kept.find((one) => one.cameIn !== true)?.id;
-        return anywhere ?? (await this.whichIsIn(mailboxId, notOfTheOthers(kept)));
+        return anywhere ?? (await this.whichIsIn(mailboxId, await notOfTheOthers(kept, kept)));
       };
       await this.lookAgain(false);
       let kept = await keptNow();
