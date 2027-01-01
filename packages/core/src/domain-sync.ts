@@ -220,6 +220,8 @@ export function quietSkip(
     row.deletionReportedAt === undefined &&
     row.deletionTrashedAt === undefined &&
     row.movedToCollection === undefined &&
+    // Not copied, for another file had its name there: that name may be free by now (0058 T23).
+    row.nameTaken !== true &&
     // A copy marked as waiting for an address change (0168 S3) is asked about
     // afresh: the mark may have to go, now that the table says otherwise.
     (addressDigestNow === undefined || (row.addressDigestDue ?? null) === null) &&
@@ -694,6 +696,11 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
    * item that has no copy. Absent, a name is only itself.
    */
   readonly standsAt?: (item: Item) => Promise<string | undefined>;
+  /**
+   * The same of a name alone, for the files that were not copied because another file has their name there (0058 T23).
+   * Asked at the beginning of a pass.
+   */
+  readonly standsAtName?: (naturalKey: string) => Promise<string | undefined>;
   /**
    * The source endpoint's daily download meter (workplan 0090 T4). Absent
    * means no ceiling and no gate. When present, the pass reads it before
@@ -1333,6 +1340,11 @@ export interface DomainSyncResult {
    */
   readonly changedButAdopted: number;
   /**
+   * Of the files found there on this pass (`adopted`): how many of them are another file, which has the name of the one
+   * that was to be copied (0058 T23). Absent where there is none.
+   */
+  readonly namesTaken?: number;
+  /**
    * Items that changed on the source AFTER CUTOVER and were left as the target
    * has them (the owner, 2026-10-05: "Stop overwriting").
    *
@@ -1596,6 +1608,7 @@ function withSides<Source, Target, Item, Folder extends FolderLike>(
     upsert: sided('target', deps.upsert),
     ensureCollection: sided('target', deps.ensureCollection),
     ...(deps.standsAt ? { standsAt: sided('target', deps.standsAt) } : {}),
+    ...(deps.standsAtName ? { standsAtName: sided('target', deps.standsAtName) } : {}),
   };
 }
 
@@ -1611,6 +1624,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     concurrency = DEFAULT_CONCURRENCY,
     oneAtATime,
     standsAt,
+    standsAtName,
     listFolders,
     listSince,
     fetchRaw,
@@ -1702,6 +1716,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // Changed on the source, but the target copy is the customer's own — left
   // alone by hard rule 2, and counted so that is a fact rather than a silence.
   let changedButAdopted = 0;
+  let namesTaken = 0;
   let changedAfterCutover = 0;
   // Kept in step (workplan 0171 §5.3): copies whose keywords were patched, and
   // those left as they were because the destination could not or would not.
@@ -2671,6 +2686,42 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   const sinceTheSwitch = (await cursors?.get(tenantId, mappingId, switchedKey))?.value;
   if (cursors && !sourceIsAuthorityOnExistence && sinceTheSwitch !== 'switched') await cursors.set(tenantId, mappingId, switchedKey, { value: 'switched' });
 
+  /** The cursors forgotten for that, which nothing later in this pass writes down after all. */
+  const startsOverNext = new Set<string>();
+  /** Has a collection read from its beginning by whoever lists it first from here on, and what left it until then asked as well. */
+  const startOver = async (cursorKey: string | undefined): Promise<void> => {
+    if (cursorKey === undefined || !cursors?.forget) return;
+    await meanwhile?.tellTheNext(cursorKey, (await cursors.get(tenantId, mappingId, cursorKey)) ?? undefined);
+    await cursors.forget(tenantId, mappingId, cursorKey);
+  };
+  /** Has the next pass do so. */
+  const listInFullNext = async (collection: string): Promise<void> => {
+    const cursorKey = cursorKeyFor(domain, collection, window);
+    if (cursorKey === undefined || !cursors?.forget || startsOverNext.has(cursorKey)) return;
+    startsOverNext.add(cursorKey);
+    await startOver(cursorKey);
+  };
+
+  // A NAME THAT ANOTHER FILE HAD, AND THAT IS FREE NOW (0058 T23, 2027-01-01). Its owner gave that file another name in the
+  // new account, so that ours can come as well. A source that tells only what changed would not name that file again, so
+  // its folder is read from the beginning.
+  if (standsAtName && ledger.namesTaken && cursors?.forget) {
+    const readAnew = new Set<string>();
+    for (const taken of await ledger.namesTaken(tenantId, mappingId, domain)) {
+      if (readAnew.has(taken.collection)) continue;
+      if (await stopTakingNewWork()) break;
+      try {
+        if ((await timed(phases, 'collectionSetupMs', () => standsAtName(taken.naturalKey))) !== undefined) continue;
+      } catch (err) {
+        // No answer is no free name. Nothing of this pass hangs on it, and the next one asks again.
+        log.warn(`[sync] ${domain}: could not ask whether a name that was taken is free now: ${loggableWords(aboutThese(err, [taken.naturalKey]))}`);
+        break;
+      }
+      readAnew.add(taken.collection);
+      await startOver(cursorKeyFor(domain, taken.collection, window));
+    }
+  }
+
   for (const folder of folders) {
     // Set mid-pass by the pre-fetch gate below: stop LISTING new folders too.
     // Counted rather than merely broken out of: "stopped with four
@@ -3125,6 +3176,27 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       return timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, itemKey));
     };
     /**
+     * Whether a file that the new account had something in the place of is tried again (0058 T23; the owner, 2027-01-01).
+     * ONE WHOSE NAME ANOTHER FILE HAD is, once that name is free there: its owner gave the other one another name. This is
+     * its first copy, so it is made after the switch as well. AND ONE THAT CHANGED IN THE OLD ACCOUNT since is held
+     * against what stands there once more. It was the same file, and by now that can be an older version of it, which
+     * read as *Yours already*. Nothing is written over what stands there, and where its owner threw that away nothing is
+     * made in its place.
+     */
+    const isTriedAgain = async (known: LedgerRecord, action: KnownItemAction, item: Item): Promise<boolean> => {
+      if (known.status !== 'adopted' || standsAt === undefined) return false;
+      const changed = action === 'leave-adopted' && sourceIsAuthorityOnExistence;
+      if (known.nameTaken !== true && !changed) return false;
+      try {
+        const there = await timed(phases, 'upsertMs', () => standsAt(item));
+        return there === undefined ? known.nameTaken === true : changed;
+      } catch (err) {
+        // No answer is no free name, and the row stays what it was.
+        log.warn(`[sync] ${domain}: could not ask what stands in the place of item ${known.naturalKeyHash.slice(0, 12)}: ${loggableWords(aboutThese(err, [known.naturalKey]))}`);
+        return false;
+      }
+    };
+    /**
      * Whether the item has a copy after all, made under a name that is the same to the new account
      * (0058 T19; `two-names-in-one.ts`). True once the row of that copy is this item's. 'later' while a
      * folder that can tell is still to be read. Throws where the old account has the other name too.
@@ -3245,6 +3317,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
        * data that is safely on the target.
        */
       let hasExistingRow = false;
+      /** Something stood in its place when it was first found, and it is looked at once more (`isTriedAgain`). */
+      let triedOnceMore = false;
       /** What this copy waits for, settled when a write sends nothing (0168 S3). */
       let settleAfterNoWrite: (() => Promise<void>) | undefined;
       /** The rewrite only mends what an earlier reader read wrongly (0058 T15). */
@@ -3367,7 +3441,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             skipped += 1;
             return;
           }
-          const action = classifyKnownItem(known, version, collectionPath, digestNow);
+          const asItIs = classifyKnownItem(known, version, collectionPath, digestNow);
+          triedOnceMore = await isTriedAgain(known, asItIs, item);
+          // By the way of one that failed: fetched, and written where nothing stands.
+          const action = triedOnceMore ? 'retry-failed' : asItIs;
           // WHAT THIS COPY WAITS FOR (workplan 0168 S3). A copy we wrote whose
           // rows moved, and that this pass leaves as it is, is marked with the
           // digest it should carry, so the confirmed list, verification and
@@ -4055,6 +4132,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
               ...rewriteOf!,
               status: 'adopted',
               targetId: result.targetId,
+              // Another version of a file is there now, and the one of the old account is not (0058 T23).
+              ...(domain === 'file' && result.nameTaken !== false ? { nameTaken: true } : {}),
             }),
           );
           log.warn(
@@ -4079,9 +4158,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           contentHash: ch,
           targetId: result.targetId,
           ...(idsWithinCollection ? { targetCollection: collectionId } : {}),
+          ...(result.nameTaken ? { nameTaken: true } : {}),
           createdAt: new Date().toISOString(),
           sizeBytes,
-          status: result.created ? 'copied' : result.adopted ? 'adopted' : 'updated',
+          // What was found there is ours only once it was made by us.
+          status: result.created ? 'copied' : result.adopted || triedOnceMore ? 'adopted' : 'updated',
           ...(version !== undefined ? { sourceVersion: version } : {}),
           // What the TARGET says our copy is now, so the next rewrite can tell
           // whether it is still ours. Absent when the server offered no ETag,
@@ -4120,7 +4201,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           hasExistingRow ? ledger.recordUpdate(row) : ledger.recordIfAbsent(row),
         );
         await takeBackTheMoves?.();
-        await copiesByPlace?.stands(row.targetId, naturalKeyHash);
+        // What stands there can be another file, and is no copy of ours then.
+        if (!result.nameTaken) await copiesByPlace?.stands(row.targetId, naturalKeyHash);
 
         consecutiveFailures = 0;
         if ((rewriteOf || result.created) && fetched.addressDigest) addressChanged += 1;
@@ -4144,8 +4226,13 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             ...(pairedBy ? { identity: pairedBy } : {}),
           });
         }
-        else if (result.adopted) {
+        else if (triedOnceMore) {
+          // Counted when it was first found, and passed by since.
+          if (result.nameTaken) changedButAdopted += 1;
+          else skipped += 1;
+        } else if (result.adopted) {
           adopted += 1;
+          if (result.nameTaken) namesTaken += 1;
           if (onCollision === 'fail') {
             // Thrown after the ledger row is written, so the item that stopped
             // the pass is identifiable afterwards rather than merely counted.
@@ -4636,16 +4723,6 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   for (const keys of seenByCollection.values()) for (const k of keys) seenKeys.add(k);
   const isAlive = (key: string): boolean =>
     seenKeys.has(key) || [...alsoHere.values()].some((held) => held.has(key));
-  /** The cursors forgotten for that, which nothing later in this pass writes down after all. */
-  const startsOverNext = new Set<string>();
-  /** Has the next pass read a collection from its beginning, and ask as well what left it until then. */
-  const listInFullNext = async (collection: string): Promise<void> => {
-    const cursorKey = cursorKeyFor(domain, collection, window);
-    if (cursorKey === undefined || !cursors?.forget || startsOverNext.has(cursorKey)) return;
-    await meanwhile?.tellTheNext(cursorKey, (await cursors.get(tenantId, mappingId, cursorKey)) ?? undefined);
-    startsOverNext.add(cursorKey);
-    await cursors.forget(tenantId, mappingId, cursorKey);
-  };
   /** The copies of an item in its further collections, by the item's key (0092 T13). */
   const furtherCopiesOf = (itemKeys: ReadonlyArray<string>) =>
     furtherCopies(ledger, { tenantId, mappingId, itemType: domain }, itemKeys);
@@ -5478,6 +5555,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     heldAtCeiling,
     leftToTheirWriter,
     changedButAdopted,
+    ...(namesTaken > 0 ? { namesTaken } : {}),
     changedAfterCutover,
     ...(keywordsUpdated > 0 ? { keywordsUpdated } : {}),
     ...(keywordsLeft > 0 ? { keywordsLeft } : {}),

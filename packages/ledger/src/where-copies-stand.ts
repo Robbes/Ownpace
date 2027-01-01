@@ -9,10 +9,11 @@
  * so. The sync asks it and so does the check, so it is written once.
  */
 
-import { and, eq, notInArray, sql } from 'drizzle-orm';
+import { and, eq, not, notInArray, sql } from 'drizzle-orm';
 import type { DiscoveryDomain, MappingId, TenantId } from '@openmig/shared';
 import type { PgDatabase } from './db-types.ts';
 import { item } from './schema-pg.ts';
+import { ITS_NAME_IS_TAKEN } from './a-taken-name.ts';
 
 /** Each copy's id in the new account, with the key of its row (`Ledger.whereCopiesStand`). */
 export async function whereCopiesStand(
@@ -34,6 +35,8 @@ export async function whereCopiesStand(
         // A `failed` row that has an id could not be written over the last time, and its copy is there.
         notInArray(item.status, ['left_behind', 'tombstoned', 'superseded']),
         sql`coalesce(${targetId}, '') <> ''`,
+        // What stands there is another file, and no copy of this one.
+        not(ITS_NAME_IS_TAKEN),
       ),
     );
 }

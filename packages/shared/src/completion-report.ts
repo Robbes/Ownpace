@@ -26,10 +26,9 @@ import {
   type OutlivingAccess,
 } from './standing-grants.ts';
 import type { DomainStatusReport } from './operating-contract.ts';
-import type { FailureCategory } from './failure-category.ts';
 import type { Bilingual } from './link-holder-refusals.ts';
 import { WINDOWED_DOMAINS, type WindowedDomain } from './recent-window.ts';
-import type { AddressChangeWaitsFor, ItemDeletion, ItemFailure, ItemMove, NotCopied, NotCopiedStatus } from './ports.ts';
+import type { AddressChangeWaitsFor, ItemDeletion, ItemFailure, ItemMove, NotCopied, NotCopiedReason, NotCopiedStatus } from './ports.ts';
 
 /** One domain's line in the report. */
 export interface CompletionDomainLine {
@@ -56,6 +55,11 @@ export interface CompletionDomainLine {
    * (2026-12-23). Absent where nothing was.
    */
   readonly itemsLeftBehind?: number;
+  /**
+   * Files that were not copied because another file has their name in the new account (0058 T23). No failure, and not on
+   * the new system either, so they are counted beside the others. Not among `itemsAdopted`. Absent where there is none.
+   */
+  readonly itemsNameTaken?: number;
 }
 
 /**
@@ -68,7 +72,7 @@ export interface CompletionDomainLine {
  * sentences' own words, and stops.
  * Exhaustive by type: a category added later cannot reach a report unsaid.
  */
-export const WHY_NOT_COPIED: Readonly<Record<FailureCategory, Bilingual>> = {
+export const WHY_NOT_COPIED: Readonly<Record<NotCopiedReason, Bilingual>> = {
   auth_expired: { en: 'The connection to an account had expired', nl: 'De verbinding met een account was verlopen' },
   rate_limited: { en: 'A provider asked us to slow down', nl: 'Een aanbieder vroeg ons om rustiger aan te doen' },
   quota_exceeded: { en: 'The daily limit of a provider was reached', nl: 'De daglimiet van een aanbieder was bereikt' },
@@ -83,6 +87,10 @@ export const WHY_NOT_COPIED: Readonly<Record<FailureCategory, Bilingual>> = {
     en: 'The new provider does not accept this kind of file, or its name',
     nl: 'De nieuwe aanbieder accepteert dit soort bestand of deze naam niet',
   },
+  name_taken: {
+    en: 'The new account has another file with this name, or another version of it',
+    nl: 'Het nieuwe account heeft een ander bestand met deze naam, of een andere versie ervan',
+  },
   network: { en: 'A server could not be reached', nl: 'Een server was niet bereikbaar' },
   unknown: { en: 'We do not know what went wrong here', nl: 'Wij weten niet wat hier misging' },
 };
@@ -91,12 +99,13 @@ export const WHY_NOT_COPIED: Readonly<Record<FailureCategory, Bilingual>> = {
 export const NAMED_PER_REASON = 200;
 
 /**
- * Which items a report names as not copied: what a decision left behind, and
+ * Which items a report names as not copied: what a decision left behind, a file
+ * whose name another file has in the new account (0058 T23), and
  * once the migration is finished what still failed then, which nothing tries
  * any more. While it runs, what fails is on a page of its own, with a press.
  */
 export function notCopiedStatuses(lifecycle: string): ReadonlyArray<NotCopiedStatus> {
-  return lifecycle === 'done' ? ['left_behind', 'failed'] : ['left_behind'];
+  return lifecycle === 'done' ? ['left_behind', 'name_taken', 'failed'] : ['left_behind', 'name_taken'];
 }
 
 /** One item the report names. */
@@ -111,7 +120,7 @@ export interface NotCopiedItem {
 /** The items of one data type that did not come along for one reason. */
 export interface CompletionNotCopied {
   readonly domain: DomainStatusReport['domain'];
-  readonly category: FailureCategory;
+  readonly category: NotCopiedReason;
   readonly why: Bilingual;
   /** All of them: more than `items` where the list is long, or the names are withheld. */
   readonly count: number;
@@ -403,6 +412,8 @@ export function buildCompletionReport(inputs: CompletionReportInputs): Completio
   // instead (0125 T7).
   const enabled = inputs.domains.filter((d) => d.state !== 'skipped' && d.state !== 'stopped');
   const allComplete = enabled.length > 0 && enabled.every((d) => d.state === 'completed');
+  const nameTaken = (domain: CompletionDomainLine['domain']): number =>
+    (inputs.notCopied ?? []).reduce((n, group) => n + (group.domain === domain && group.category === 'name_taken' ? group.count : 0), 0);
   const domains = inputs.domains.map((d): CompletionDomainLine => ({
     domain: d.domain,
     state: d.state,
@@ -413,8 +424,10 @@ export function buildCompletionReport(inputs: CompletionReportInputs): Completio
     ...(d.lastError ? { lastError: d.lastError } : {}),
     ...(d.stoppedByOwner === true ? { stoppedByOwner: true as const } : {}),
     ...(d.itemsFound !== undefined ? { itemsFound: d.itemsFound } : {}),
-    ...(d.itemsAdopted ? { itemsAdopted: d.itemsAdopted } : {}),
+    // Of what was left as it is there, some can be another file than the one it was found for.
+    ...((d.itemsAdopted ?? 0) > nameTaken(d.domain) ? { itemsAdopted: d.itemsAdopted! - nameTaken(d.domain) } : {}),
     ...(inputs.leftBehind?.[d.domain] ? { itemsLeftBehind: inputs.leftBehind[d.domain] } : {}),
+    ...(nameTaken(d.domain) > 0 ? { itemsNameTaken: nameTaken(d.domain) } : {}),
   }));
 
   return {
@@ -466,16 +479,17 @@ function namedNotCopied(group: NotCopied, withhold: boolean): CompletionNotCopie
 
 /**
  * What the verdict's sentence counts, across the report's lines: what arrived,
- * and what could not be copied, with what a decision left behind among it. One
+ * and what was not copied, with what a decision left behind among it, and the
+ * files whose name was taken. One
  * sum for the document and the screen (2026-12-23), so neither says
  * *everything* of a migration the other counts.
  */
 export function arrivedAndNot(report: {
-  readonly domains: ReadonlyArray<Pick<CompletionDomainLine, 'itemsSynced' | 'itemsFailed' | 'itemsLeftBehind'>>;
+  readonly domains: ReadonlyArray<Pick<CompletionDomainLine, 'itemsSynced' | 'itemsFailed' | 'itemsLeftBehind' | 'itemsNameTaken'>>;
 }): { readonly arrived: number; readonly notCopied: number } {
   return {
     arrived: report.domains.reduce((n, d) => n + d.itemsSynced, 0),
-    notCopied: report.domains.reduce((n, d) => n + d.itemsFailed + (d.itemsLeftBehind ?? 0), 0),
+    notCopied: report.domains.reduce((n, d) => n + d.itemsFailed + (d.itemsLeftBehind ?? 0) + (d.itemsNameTaken ?? 0), 0),
   };
 }
 
@@ -578,15 +592,15 @@ export function renderCompletionReportMarkdown(report: CompletionReport): string
   lines.push('');
   lines.push('## What moved');
   lines.push('');
-  // Found, left as it was and left behind come last, so a reader of an older
+  // Found, left as it was, left behind and name taken come last, so a reader of an older
   // report finds the columns they knew where they were (0154 T5).
-  lines.push('| domain | state | items synced | failed | bytes | last synced | found | left as it was | left behind |');
-  lines.push('|---|---|---:|---:|---:|---|---:|---:|---:|');
+  lines.push('| domain | state | items synced | failed | bytes | last synced | found | left as it was | left behind | name taken |');
+  lines.push('|---|---|---:|---:|---:|---|---:|---:|---:|---:|');
   for (const d of report.domains) {
     lines.push(
       `| ${d.domain} | ${d.state} | ${d.itemsSynced} | ${d.itemsFailed} | ` +
         `${d.bytesTransferred} | ${d.lastSyncedAt ?? '—'} | ${d.itemsFound ?? '—'} | ${d.itemsAdopted ?? 0} | ` +
-        `${d.itemsLeftBehind ?? 0} |`,
+        `${d.itemsLeftBehind ?? 0} | ${d.itemsNameTaken ?? 0} |`,
     );
   }
   const skipped = report.domains.filter((d) => d.state === 'skipped');

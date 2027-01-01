@@ -26,7 +26,7 @@ import type {
 import { naturalKeyForCalendar, naturalKeyForTask, naturalKeyTextForCalendar, naturalKeyTextForTask, calendarContentHash, displayNameForCalendar, isOnTarget, neutraliseScheduling, namesGuests, withoutGuests, asciiLower, namesElement } from '@openmig/shared';
 import { createHash } from 'node:crypto';
 import { CALENDAR_COMPONENTS, collectionCarries, componentOfIcalendar } from '@openmig/shared';
-import { aboutThese, davRefusalBody, isKeptByNextcloud, mayHaveLanded, withFailureCategory, wouldNotMakeIt } from '@openmig/shared';
+import { aNameForAWriter, aboutThese, davRefusalBody, isKeptByNextcloud, mayHaveLanded, withFailureCategory, wouldNotMakeIt } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import { payloadDefectNote } from './dav-payload-defects.ts';
 import type { CalendarComponent } from '@openmig/shared';
@@ -45,6 +45,7 @@ import {
   unescapeXml,
   sizeOf,
 } from './dav-multistatus.ts';
+import { firstWriteTo } from './dav-first-write.ts';
 import { collectionRefused, requestWithDavRetry } from './dav-retry.ts';
 import { heardBy, noneYet, orWhatLanded, theTextAt, type Tries } from './landed-unheard.ts';
 import { NOT_THIS_PLACE, isNamed, discoverHomeSet, type CollectionAt } from './dav-home-set.ts';
@@ -169,6 +170,8 @@ export function newCalendarSegment(username: string, domain: CalDavLedgerDomain,
  */
 export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer {
   private readonly config: CalDAVTargetConfig;
+  /** This writer, among those that take turns (`firstWriteTo`). */
+  private readonly itsName = aNameForAWriter();
   private readonly ledger: Ledger;
   private readonly tenantId: TenantId;
   private readonly mappingId: MappingId;
@@ -1419,7 +1422,7 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
     const ifMatch = precondition.ifMatch;
 
     const tries = noneYet();
-    const sent = this.requestWithRetry({
+    const put = (): Promise<HttpResponse> => this.requestWithRetry({
       method: 'PUT',
       url: this.buildUrl(eventPath),
       // NEUTERED, at the one choke point every calendar byte passes through
@@ -1459,6 +1462,7 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
         Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
       },
     }, tries);
+    const sent = overwrite ? put() : firstWriteTo(this.buildUrl(eventPath), this.itsName, put);
     const response = await orWhatLanded(sent, tries, () => this.whatWeSentIsAt(eventPath, raw));
     if ('path' in response) return response;
 

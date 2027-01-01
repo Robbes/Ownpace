@@ -28,6 +28,7 @@ const LineSchema = z.object({
   itemsFound: z.number().optional(),
   itemsAdopted: z.number().optional(),
   itemsLeftBehind: z.number().optional(),
+  itemsNameTaken: z.number().optional(),
 });
 
 export const CompletionReportSchema = z.object({
@@ -43,7 +44,7 @@ export const CompletionReportSchema = z.object({
     .array(
       z.object({
         domain: z.enum(DISCOVERY_DOMAINS),
-        category: z.enum(FAILURE_CATEGORIES),
+        category: z.enum([...FAILURE_CATEGORIES, 'name_taken']),
         why: SaidSchema,
         count: z.number(),
         items: z.array(z.object({ name: z.string().optional(), place: z.string().optional(), words: z.string().optional() })),

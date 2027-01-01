@@ -106,6 +106,12 @@ export function createRealVerificationDeps(
     targetCanHash: (dataType) => reindexerFor(dataType)?.contentHashFor !== undefined,
     getSourceCount: (dataType) =>
       getSourceCountFromLedger(verificationReader, tenantId, mappingId, dataType),
+    ...(verificationReader.countNamesTaken
+      ? {
+          getNamesTakenCount: (dataType: 'mail' | 'calendar' | 'contacts' | 'files' | 'tasks') =>
+            verificationReader.countNamesTaken!(tenantId, mappingId, mapDataTypeToDomain(dataType) as DiscoveryDomain),
+        }
+      : {}),
     ...(deps.sourceSideCounts && Object.keys(deps.sourceSideCounts).length > 0
       ? {
           getSourceSideCount: async (dataType: 'mail' | 'calendar' | 'contacts' | 'files' | 'tasks') => {

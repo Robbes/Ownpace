@@ -123,6 +123,13 @@ export interface DataTypeVerification {
   cameAlong?: number;
 
   /**
+   * Files that were not copied because the new account has another file with the same name, or another version of it, which
+   * was left alone (0058 T23). In none of the counts here: they are not in the new account, and nobody expects them
+   * there. Absent when none.
+   */
+  namesTaken?: number;
+
+  /**
    * The address table's part of this data type (ADR-0055; workplan 0168 T5,
    * S3), when the ledger keeps one: the table's digest now, named; how many
    * copies carry a change and wait for none; and how many wait for a change

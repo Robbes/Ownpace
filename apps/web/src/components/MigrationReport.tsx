@@ -185,13 +185,20 @@ export const MigrationReport: React.FC<{
                   <Count label={t('migrationReport.col.arrived')}>{number(d.itemsSynced)}</Count>
                   <Count label={t('migrationReport.col.leftAsIs')}>{number(d.itemsAdopted ?? 0)}</Count>
                   <Count label={t('migrationReport.col.couldNotCome')} last>
-                    {number(d.itemsFailed + (d.itemsLeftBehind ?? 0))}
+                    {number(d.itemsFailed + (d.itemsLeftBehind ?? 0) + (d.itemsNameTaken ?? 0))}
                   </Count>
                 </tr>
                 {d.itemsLeftBehind !== undefined && d.itemsLeftBehind > 0 && (
                   <tr className="block sm:table-row">
                     <td colSpan={5} className="block pb-2 text-sm text-gray-700 sm:table-cell">
                       {t('migrationReport.leftBehind', { n: number(d.itemsLeftBehind) })}
+                    </td>
+                  </tr>
+                )}
+                {d.itemsNameTaken !== undefined && d.itemsNameTaken > 0 && (
+                  <tr className="block sm:table-row">
+                    <td colSpan={5} className="block pb-2 text-sm text-gray-700 sm:table-cell">
+                      {t('migrationReport.nameTaken', { n: number(d.itemsNameTaken) })}
                     </td>
                   </tr>
                 )}
@@ -240,6 +247,9 @@ export const MigrationReport: React.FC<{
                     {group.why[locale]} ({number(group.count)})
                   </span>
                 </p>
+                {group.category === 'name_taken' && report.lifecycle !== 'done' && (
+                  <p className="mt-1 text-gray-600">{t('migrationReport.notCopied.nameTaken')}</p>
+                )}
                 {group.items.length > 0 && (
                   <ul className="mt-1 list-disc space-y-0.5 pl-5 text-gray-700">
                     {group.items.map((item, i) => (

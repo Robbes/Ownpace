@@ -6776,7 +6776,9 @@ paths:
         `itemsFound`, what discovery found of the data type, where a count
         exists (absent, never 0, where none does), `itemsAdopted`, what was
         left as it already was, and `itemsLeftBehind`, what a decision left
-        behind, which is no failure any more and did not arrive either.
+        behind, which is no failure any more and did not arrive either. And
+        `itemsNameTaken`: files that were not copied because the new account
+        has another file with the same name, which was left alone.
 
         `report.notCopied` (2026-12-30) names what is not in the new account:
         by data type and by the category its last refusal was filed under,
@@ -6784,8 +6786,9 @@ paths:
         the first 200 `items` by name, with the folder each is in (`place`).
         `words` has what was recorded of an item only where the category is
         `unknown`. While the migration runs these are the items a decision
-        left behind; what still fails is on `/failures`. Once it is finished,
-        those too. For an account the person connected themselves `items` is
+        left behind, and the files whose name another file has in the new
+        account (category `name_taken`); what still fails is on `/failures`.
+        Once it is finished, those too. For an account the person connected themselves `items` is
         empty and `namesWithheld` is true (ADR-0035 decision 5). Absent where
         nothing stayed behind.
 
@@ -7249,13 +7252,14 @@ paths:
                         sent would describe the first page as if it were the
                         account. `byState.verified` equals `verified`.
                       required:
-                        [verified, differs, present, yours, missing, never-placed, removed, unchecked]
+                        [verified, differs, present, yours, name-taken, missing, never-placed, removed, unchecked]
                       additionalProperties: false
                       properties:
                         verified: { type: integer }
                         differs: { type: integer }
                         present: { type: integer }
                         yours: { type: integer }
+                        name-taken: { type: integer }
                         missing: { type: integer }
                         never-placed: { type: integer }
                         removed: { type: integer }
@@ -7278,15 +7282,16 @@ paths:
                           domain: { type: string }
                           byState:
                             type: object
-                            description: The same eight states as `byState` above, of this data type alone.
+                            description: The same nine states as `byState` above, of this data type alone.
                             required:
-                              [verified, differs, present, yours, missing, never-placed, removed, unchecked]
+                              [verified, differs, present, yours, name-taken, missing, never-placed, removed, unchecked]
                             additionalProperties: false
                             properties:
                               verified: { type: integer }
                               differs: { type: integer }
                               present: { type: integer }
                               yours: { type: integer }
+                              name-taken: { type: integer }
                               missing: { type: integer }
                               never-placed: { type: integer }
                               removed: { type: integer }
@@ -7299,7 +7304,7 @@ paths:
                         properties:
                           state:
                             type: string
-                            enum: [verified, differs, present, yours, missing, never-placed, removed, unchecked]
+                            enum: [verified, differs, present, yours, name-taken, missing, never-placed, removed, unchecked]
                           claim:
                             type: string
                             enum: [byte-hash, fingerprint, container-parts, none]

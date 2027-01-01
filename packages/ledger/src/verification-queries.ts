@@ -19,12 +19,14 @@ import {
 } from '@openmig/shared';
 import { readAddressChangeWaitsFor, readPathPhases } from './path-phases.ts';
 import { whereCopiesStand } from './where-copies-stand.ts';
+import { IS_MISSED_FOR_ITS_NAME, ITS_NAME_IS_TAKEN } from './a-taken-name.ts';
+import { ITS_FINGERPRINT } from './the-fingerprint-on-a-row.ts';
 import type { OthersInto } from './a-copy-of-two-migrations.ts';
 import { othersIntoTheSameAccount } from './others-into-the-same-account.ts';
 import { createPgDb } from './db.ts';
 import type { PgDatabase } from './db-types.ts';
 import * as schema from './schema-pg.ts';
-import { eq, and, sql, exists, inArray, isNotNull, notInArray, or } from 'drizzle-orm';
+import { eq, and, sql, exists, inArray, isNotNull, not, notInArray, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { DiscoveryDomain } from '@openmig/shared';
 
@@ -89,6 +91,9 @@ export interface LedgerVerificationReader {
 
   /** How many items the person chose to leave behind (`left_behind`), as the shared port says. */
   countLeftBehind(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<number>;
+
+  /** How many files another file's name keeps out (0058 T23), as the shared port says. */
+  countNamesTaken(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<number>;
 }
 
 /**
@@ -104,10 +109,16 @@ export interface LedgerVerificationReader {
  *    of seven files two copies were removed on the owner's word, and the check then said that two were
  *    missing, and that nobody could switch over. The nightly gate found it (0179 T11).
  *
+ * And one is settled by the file that stands in its place (0058 T23): another file has its name in the new account, which
+ * was left alone. Counted, it was there by its name, and where it was among the samples it was a copy that differs.
+ *
  * Everything else, `failed` included, still counts, because a failed item IS missing and the operator
  * must see that.
  */
-const BELONGS_IN_THE_NEW_ACCOUNT = notInArray(schema.item.status, ['left_behind', 'superseded', 'tombstoned']);
+const BELONGS_IN_THE_NEW_ACCOUNT = and(
+  notInArray(schema.item.status, ['left_behind', 'superseded', 'tombstoned']),
+  not(ITS_NAME_IS_TAKEN),
+)!;
 
 /**
  * Configuration for creating a LedgerVerificationReader.
@@ -195,6 +206,21 @@ export function createLedgerVerificationReader(
       return result[0]?.count ?? 0;
     },
 
+    async countNamesTaken(tenantId, mappingId, domain): Promise<number> {
+      const [counted] = await db
+        .select({ count: sql`count(*)`.mapWith(Number) })
+        .from(schema.item)
+        .where(
+          and(
+            eq(schema.item.tenantId, tenantId),
+            eq(schema.item.mappingId, mappingId),
+            eq(schema.item.domain, domain),
+            IS_MISSED_FOR_ITS_NAME,
+          ),
+        );
+      return counted?.count ?? 0;
+    },
+
     async totalSizeBytes(tenantId, mappingId, domain): Promise<number> {
       const result = await db
         .select({ 
@@ -217,7 +243,7 @@ export function createLedgerVerificationReader(
         .select({
           id: schema.item.id,
           naturalKeyHash: schema.item.naturalKeyHash,
-          contentHash: schema.item.contentHash,
+          contentHash: ITS_FINGERPRINT,
         })
         .from(schema.item)
         .where(
@@ -234,7 +260,7 @@ export function createLedgerVerificationReader(
       return result.map((row) => ({
         id: row.id,
         naturalKeyHash: row.naturalKeyHash,
-        contentHash: row.contentHash ?? '',
+        contentHash: row.contentHash,
       }));
     },
 

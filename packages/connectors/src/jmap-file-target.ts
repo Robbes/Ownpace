@@ -79,7 +79,7 @@ import type {
   RemovalResult,
   FileNodeRef,
 } from '@openmig/shared';
-import { parseRetryAfterMs, log, fileContentHash, reconstructFileNodePath, fileNodeIndex, markNeedsDecision, STREAMED_REQUEST_INIT, withFailureCategory, withoutEither, loggableWords, aboutThese, aFileHasTheNameOf, aFolderHasTheNameOf, wouldNotMakeIt } from '@openmig/shared';
+import { parseRetryAfterMs, log, containerContentHash, dateForTheCopy, fileContentHash, hashOfFile, hashedOnTheWay, isAnotherFile, streamingFileContentHash, reconstructFileNodePath, fileNodeIndex, markNeedsDecision, STREAMED_REQUEST_INIT, withFailureCategory, withoutEither, loggableWords, aboutThese, aFileHasTheNameOf, aFolderHasTheNameOf, wouldNotMakeIt } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import { createHash } from 'node:crypto';
 
@@ -754,15 +754,11 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
       throw aFolderHasTheNameOf(naturalKey);
     }
 
-    const existing = snapshot
-      ? snapshot.files.get(naturalKey)?.id
-      : await this.findFileByNaturalKey('', naturalKey);
-    if (existing) {
-      // Already on the target under our natural key: not written, ADOPTED.
-      // A distinct fact from a ledger fast-path skip, and it has to be visible
-      // before a cutover — see `UpsertResult.adopted`.
-      return { targetId: existing, created: false, adopted: true };
-    }
+    const existing = (snapshot ?? (await this.readTree())).files.get(naturalKey);
+    // Already on the target under our natural key: not written, ADOPTED.
+    // A distinct fact from a ledger fast-path skip, and it has to be visible
+    // before a cutover — see `UpsertResult.adopted`.
+    if (existing) return this.adopt(existing, naturalKey, raw);
 
     // Before any folder is made for it: a file the server would refuse leaves
     // nothing behind on the target.
@@ -778,7 +774,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
       );
     }
 
-    const blobId = await this.upload(raw);
+    const { blobId, contentHash } = await this.upload(raw);
     const response = await this.apiRequest<NodeSetResponse>('FileNode/set', {
       accountId: this.accountId,
       create: {
@@ -801,8 +797,8 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
       // snapshot, is what actually guarantees no second copy here.
       if (failure?.type === 'alreadyExists') {
         this.invalidateTree();
-        const found = await this.findFileByNaturalKey('', naturalKey);
-        if (found) return { targetId: found, created: false, adopted: true };
+        const found = (await this.readTree()).files.get(naturalKey);
+        if (found) return this.adopt(found, naturalKey, raw);
       }
       throw new Error(
         `FileNode/set refused ${naturalKey}: ${failure?.type ?? 'no id returned'}` +
@@ -828,7 +824,26 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
       targetId: createdId,
       created: true,
       ...(targetVersion !== undefined ? { targetVersion } : {}),
+      ...(contentHash !== undefined ? { contentHash } : {}),
     };
+  }
+
+  /** What stands there under the name of this file: the same file, or another one that has its name (0058 T23). */
+  private async adopt(there: FileNode, naturalKey: string, raw: RawFileItem): Promise<UpsertResult> {
+    const contentHash = await hashOfFile(raw);
+    const nameTaken = await isAnotherFile(
+      {
+        sizeBytes: raw.content?.byteLength ?? raw.body?.sizeBytes,
+        date: dateForTheCopy(raw.item),
+        rendering: raw.rendering,
+        hash: async () => (raw.rendering === true ? containerContentHash(raw.content ?? new Uint8Array(0)) ?? '' : contentHash),
+      },
+      {
+        sizeBytes: there.size ?? undefined,
+        hash: async (scheme) => (scheme === 'bytes' ? this.contentHashFor({ naturalKey, targetId: there.id, mailboxId: '' }) : undefined),
+      },
+    );
+    return { targetId: there.id, created: false, adopted: true, contentHash, ...(nameTaken ? { nameTaken } : {}) };
   }
 
   /**
@@ -882,7 +897,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
     }
     this.refuseAboveServerLimit(naturalKey, raw);
 
-    const blobId = await this.upload(raw);
+    const { blobId, contentHash } = await this.upload(raw);
     const response = await this.apiRequest<NodeSetResponse>('FileNode/set', {
       accountId: this.accountId,
       update: {
@@ -917,6 +932,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
       created: false,
       updated: true,
       ...(targetVersion !== undefined ? { targetVersion } : {}),
+      ...(contentHash !== undefined ? { contentHash } : {}),
     };
   }
 
@@ -934,9 +950,10 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
   /**
    * Upload the file's bytes so `FileNode/set` has a blob to attach: the bytes
    * the source read, or, for a file it handed over as a stream, the stream
-   * (0143 T3b).
+   * (0143 T3b). With the fingerprint of a stream's bytes, taken on their way: nobody
+   * holds them, so nobody else can take it, and its row said that the file is empty.
    */
-  private async upload(raw: RawFileItem): Promise<string> {
+  private async upload(raw: RawFileItem): Promise<{ readonly blobId: string; readonly contentHash?: string }> {
     if (!this.apiUrl || !this.authHeader) throw new Error('Not connected to JMAP server');
     // Built from the resolved apiUrl, not the session's `uploadUrl`, for the
     // same reason `connect()` ignores `apiUrl`: the advertised host is
@@ -947,6 +964,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
       'Content-Type': raw.item.mimeType || 'application/octet-stream',
     };
     const content = raw.content;
+    let hasher: ReturnType<typeof streamingFileContentHash> | undefined;
     const response = content
       ? await this.fetchWithRateLimitRetry(url, {
           method: 'POST',
@@ -963,7 +981,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
             ) as ArrayBuffer,
           ]),
         })
-      : await this.uploadStreamed(url, headers, raw.body!);
+      : await this.uploadStreamed(url, headers, hashedOnTheWay(raw.body!, () => (hasher = streamingFileContentHash())));
     if (!response.ok) {
       const detail = await response.text().catch(() => '');
       throw new Error(`File blob upload failed: HTTP ${response.status} - ${detail.slice(0, 300)}`);
@@ -973,7 +991,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
     // Returned for the CREATE call only. It must never be kept for a later
     // read — Stalwart re-issues the handle once the blob is attached to a
     // node (spike, 2026-08-06), so the uploaded id stops being the store's.
-    return blobId;
+    return { blobId, ...(hasher ? { contentHash: hasher.digest() } : {}) };
   }
 
   /**

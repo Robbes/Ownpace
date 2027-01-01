@@ -643,7 +643,9 @@ export async function runFileSync(deps: FileSyncDeps): Promise<DomainSyncResult>
     oneAtATime: async (items) =>
       (target.standsAt !== undefined && someMayBeOne(items.map((item) => item.item.path))) ||
       (await slow.slowTogether(items, (item) => fileNaturalKeyHash(item.item.path))),
-    ...(target.standsAt ? { standsAt: (item: RawFileItem) => target.standsAt!(item.item.path) } : {}),
+    ...(target.standsAt
+      ? { standsAt: (item: RawFileItem) => target.standsAt!(item.item.path), standsAtName: (path: string) => target.standsAt!(path) }
+      : {}),
     listFolders: () => source.listFolders(),
     listSince: (folder, cursor, options) =>
       source.listSince(folder, cursor, {

@@ -904,6 +904,13 @@ export async function runAllDomains(
             // As the three branches above: the pass's metrics, for lastPass.
             metrics: result.metrics,
           };
+          // Counts alone (workplan 0168): which files they are, the confirmed list and the report say (0058 T23).
+          if (result.namesTaken) {
+            log.info(
+              `[Worker] file: ${result.namesTaken} file(s) not copied: another file has the name at the destination. ` +
+                'It is left alone, and ours is copied once the name is free there.',
+            );
+          }
           // Auto-apply (ADR-0031, accepted 2026-08-16): only after a completed
           // pass, only when the mapping opted in, and only through the same
           // applyRelocation a human's button presses — the function narrates

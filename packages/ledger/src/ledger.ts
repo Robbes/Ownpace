@@ -5,6 +5,7 @@ import {
   type LedgerRecord,
   type ItemFailure,
   type NotCopied,
+  type NotCopiedReason,
   type NotCopiedStatus,
   type FailureAction,
   type ItemMove,
@@ -36,6 +37,8 @@ import { eq, and, ne, gt, gte, lte, inArray, notInArray, isNull, isNotNull, or, 
 import * as schemaPg from './schema-pg.ts';
 import { afterCommit } from './after-commit.ts';
 import { whereCopiesStand } from './where-copies-stand.ts';
+import { IS_MISSED_FOR_ITS_NAME } from './a-taken-name.ts';
+import { ITS_FINGERPRINT } from './the-fingerprint-on-a-row.ts';
 
 /**
  * Former names read per query in `supersedeFormerNames`: far inside Postgres's
@@ -80,9 +83,21 @@ const OF_ANOTHER_FILE = {
  * The target's handle for a copy: its id, and the collection it was put in where
  * the id holds inside that one alone (`LedgerRecord.targetCollection`, 0092 T7).
  */
-function targetRefOf(record: Pick<LedgerRecord, 'targetId' | 'targetCollection'>): { id: string; in?: string } {
-  return { id: record.targetId, ...(record.targetCollection !== undefined ? { in: record.targetCollection } : {}) };
+function targetRefOf(record: Pick<LedgerRecord, 'targetId' | 'targetCollection' | 'nameTaken'>): { id: string; in?: string; taken?: true } {
+  return {
+    id: record.targetId,
+    ...(record.targetCollection !== undefined ? { in: record.targetCollection } : {}),
+    // What stands there is another file (`ITS_NAME_IS_TAKEN`).
+    ...(record.nameTaken === true ? { taken: true as const } : {}),
+  };
 }
+
+/**
+ * What a row keeps through a failure, unless it is of something that the new account had already. Its own first try failed
+ * then, and nothing on the row is of a copy that we made. Kept, its id made the next try write over what stands there.
+ */
+const notOfTheirs = (kept: SQLWrapper, ofThisTry: unknown): SQL =>
+  sql`CASE WHEN ${schemaPg.item.status} = 'adopted' THEN ${ofThisTry} ELSE ${kept} END`;
 
 /**
  * SQL-backed idempotency ledger for PostgreSQL — workplan 0001, T0.
@@ -948,11 +963,11 @@ export class PgLedger implements Ledger {
           // the row says is of the copy that was removed, its place in the new account too. Kept, the
           // next try wrote over that copy, found nothing there, and the file was never copied.
           ...OF_ANOTHER_FILE,
-          targetRef: anew(schemaPg.item.targetRef, sql`'{"id": ""}'::jsonb`),
-          targetVersion: anew(schemaPg.item.targetVersion),
-          sourceVersion: anew(schemaPg.item.sourceVersion),
-          contentHash: anew(schemaPg.item.contentHash, sql`''`),
-          sizeBytes: anew(schemaPg.item.sizeBytes, sql`0`),
+          targetRef: notOfTheirs(anew(schemaPg.item.targetRef, sql`'{"id": ""}'::jsonb`), sql`'{"id": ""}'::jsonb`),
+          targetVersion: notOfTheirs(anew(schemaPg.item.targetVersion), sql`NULL`),
+          sourceVersion: notOfTheirs(anew(schemaPg.item.sourceVersion), sql`${record.sourceVersion ?? null}::text`),
+          contentHash: notOfTheirs(anew(schemaPg.item.contentHash, sql`''`), sql`${record.contentHash}::text`),
+          sizeBytes: notOfTheirs(anew(schemaPg.item.sizeBytes, sql`0`), sql`${record.sizeBytes ?? null}::bigint`),
           status: 'failed',
           attemptCount: attempts,
           ...(options.park ? { parkedAt: parked } : {}),
@@ -1082,7 +1097,7 @@ export class PgLedger implements Ledger {
     const rows = await this.db
       .select({
         naturalKeyHash: schemaPg.item.naturalKeyHash,
-        contentHash: schemaPg.item.contentHash,
+        contentHash: ITS_FINGERPRINT,
         collection: schemaPg.item.collection,
         movedToCollection: schemaPg.item.movedToCollection,
         movedToNaturalKeyHash: schemaPg.item.movedToNaturalKeyHash,
@@ -1117,7 +1132,7 @@ export class PgLedger implements Ledger {
       );
     return rows.map((r) => ({
       naturalKeyHash: r.naturalKeyHash,
-      contentHash: r.contentHash ?? '',
+      contentHash: r.contentHash,
       collection: r.collection,
       ...(r.movedToCollection ? { movedToCollection: r.movedToCollection } : {}),
       // Carried so a remembered RELOCATION can be re-reported with the key it
@@ -1160,6 +1175,19 @@ export class PgLedger implements Ledger {
     }));
   }
 
+  async namesTaken(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+  ): Promise<ReadonlyArray<{ readonly naturalKey: string; readonly collection: string }>> {
+    const { item } = schemaPg;
+    return this.db
+      .select({ naturalKey: item.naturalKey, collection: item.collection })
+      .from(item)
+      .where(and(eq(item.tenantId, tenantId), eq(item.mappingId, mappingId), eq(item.domain, domain), IS_MISSED_FOR_ITS_NAME))
+      .orderBy(asc(item.collection), asc(item.naturalKey));
+  }
+
   async countAdoptedByDomain(
     tenantId: TenantId,
     mappingId: MappingId,
@@ -1187,7 +1215,7 @@ export class PgLedger implements Ledger {
     const item = schemaPg.item;
     // No reason on the row, and one a newer build wrote, are one reason to
     // this build: not known.
-    const reason = sql<FailureCategory>`case when ${inArray(item.lastErrorCategory, [...FAILURE_CATEGORIES])} then ${item.lastErrorCategory} else 'unknown' end`;
+    const reason = sql<NotCopiedReason>`case when ${IS_MISSED_FOR_ITS_NAME} then 'name_taken' when ${inArray(item.lastErrorCategory, [...FAILURE_CATEGORIES])} then ${item.lastErrorCategory} else 'unknown' end`;
     const ofOneReason = sql`partition by ${item.domain}, ${reason}`;
     const numbered = this.db
       .select({
@@ -1203,7 +1231,10 @@ export class PgLedger implements Ledger {
         and(
           eq(item.tenantId, tenantId),
           eq(item.mappingId, mappingId),
-          inArray(item.status, [...options.statuses]),
+          or(
+            inArray(item.status, options.statuses.filter((status) => status !== 'name_taken')),
+            ...(options.statuses.includes('name_taken') ? [IS_MISSED_FOR_ITS_NAME] : []),
+          ),
         ),
       )
       .as('numbered');
@@ -1213,7 +1244,7 @@ export class PgLedger implements Ledger {
       .where(lte(numbered.place, options.perReason))
       .orderBy(asc(numbered.domain), desc(numbered.ofThisReason), asc(numbered.reason), asc(numbered.place));
 
-    const groups = new Map<string, { domain: DiscoveryDomain; category: FailureCategory; count: number; items: ItemFailure[] }>();
+    const groups = new Map<string, { domain: DiscoveryDomain; category: NotCopiedReason; count: number; items: ItemFailure[] }>();
     for (const row of rows) {
       const key = `${row.domain} ${row.reason}`;
       const group = groups.get(key);
@@ -2828,6 +2859,7 @@ export class PgLedger implements Ledger {
       naturalKeyHash: row.naturalKeyHash,
       contentHash: row.contentHash ?? '',
       targetId: (row.targetRef as { id?: string })?.id ?? '',
+      ...((row.targetRef as { taken?: boolean })?.taken === true ? { nameTaken: true } : {}),
       ...((row.targetRef as { in?: string })?.in !== undefined
         ? { targetCollection: (row.targetRef as { in: string }).in }
         : {}),

@@ -142,6 +142,11 @@ const STATE: Readonly<
     helpKey: 'confirmed.help.neverPlaced',
     className: 'text-amber-800',
   },
+  'name-taken': {
+    nameKey: 'confirmed.state.nameTaken',
+    helpKey: 'confirmed.help.nameTaken',
+    className: 'text-amber-800',
+  },
   removed: {
     nameKey: 'confirmed.state.removed',
     helpKey: 'confirmed.help.removed',
@@ -174,7 +179,7 @@ const CLAIM: Readonly<Record<ClaimKind, StringKey>> = {
 /**
  * THE ORDER THE REST OF THE ACCOUNT IS READ IN.
  *
- * Annotated as a total record over every state but `verified`, so a ninth state
+ * Annotated as a total record over every state but `verified`, so a tenth state
  * cannot be added without deciding where in this sentence it belongs — a state
  * missing from the order would be items missing from the account.
  *
@@ -187,10 +192,11 @@ const BREAKDOWN_RANK: Readonly<Record<Exclude<RowState, 'verified'>, number>> = 
   missing: 1,
   differs: 2,
   'never-placed': 3,
-  unchecked: 4,
-  removed: 5,
-  present: 6,
-  yours: 7,
+  'name-taken': 4,
+  unchecked: 5,
+  removed: 6,
+  present: 7,
+  yours: 8,
 };
 
 const BREAKDOWN_ORDER = ROW_STATES.filter((state) => state !== 'verified').sort(

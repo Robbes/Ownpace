@@ -775,6 +775,12 @@ export interface UpsertResult {
    */
   readonly adopted?: boolean;
   /**
+   * Only beside `adopted` or `conflicted`, and only of a file: what stands there is ANOTHER FILE, which has this one's
+   * name, or another version of it (`isAnotherFile`, 0058 T23). It was left alone, so this one is not in the new account.
+   * Beside `conflicted`, a writer that does not look says nothing, and then it is taken to be one: both sides changed.
+   */
+  readonly nameTaken?: boolean;
+  /**
    * The target's own version marker for what we just wrote — a DAV ETag.
    *
    * Persisted so a LATER pass can tell whether the copy is still the one we
@@ -1478,6 +1484,11 @@ export interface LedgerRecord {
    * was written before 2026-12-31, whose copy is where `collection` says.
    */
   readonly targetCollection?: string;
+  /**
+   * On an `adopted` row of a file: what stands at `targetId` is ANOTHER FILE, which has this one's name (0058 T23). This
+   * one is not in the new account. Once that name is free there, a pass copies it after all.
+   */
+  readonly nameTaken?: boolean;
   /** ISO 8601 timestamp the row was first recorded. */
   readonly createdAt: string;
   /** Size in bytes of the item (optional for backward compatibility). */
@@ -2445,6 +2456,16 @@ export interface Ledger {
     domain: DiscoveryDomain,
   ): Promise<ReadonlyArray<{ readonly targetId: string; readonly naturalKeyHash: string }>>;
   /**
+   * The files that were not copied because another file has their name in the new account (`LedgerRecord.nameTaken`,
+   * 0058 T23), as far as the old account still has them. A pass asks at its beginning whether one of those names is free
+   * by now. OPTIONAL: without it such a file is copied once the old account lists it again.
+   */
+  namesTaken?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+  ): Promise<ReadonlyArray<{ readonly naturalKey: string; readonly collection: string }>>;
+  /**
    * The item of this row goes by another name in the old account, and to the new account that name is
    * the same (0058 T19): *photos* became *Photos*. The copy is the one there is, so the row stays the
    * row it was, from here on under the new key. What it said of the old name, that the item moved or
@@ -2823,14 +2844,20 @@ export function isOnTarget(status: LedgerRecord['status']): boolean {
   );
 }
 
-/** The two statuses of an item that never reached the destination: still wanted, or left behind by a decision. */
-export type NotCopiedStatus = 'failed' | 'left_behind';
+/**
+ * The ways in which an item is not on the destination: a copy that failed and is still wanted, one left behind by a
+ * decision, and a file whose name another file has there (`LedgerRecord.nameTaken`, 0058 T23).
+ */
+export type NotCopiedStatus = 'failed' | 'left_behind' | 'name_taken';
+
+/** Why an item is not there: what the refusal was filed under, or that its name is taken. */
+export type NotCopiedReason = FailureCategory | 'name_taken';
 
 /** The items of one data type that are not on the destination for one reason (`Ledger.listNotCopied`). */
 export interface NotCopied {
   readonly domain: DiscoveryDomain;
   /** What the last refusal was filed under; `unknown` where the row holds none this build knows. */
-  readonly category: FailureCategory;
+  readonly category: NotCopiedReason;
   /** All of them, also those `items` stops before. */
   readonly count: number;
   /** The first of them by name. */
@@ -3741,6 +3768,13 @@ export interface LedgerVerificationReader {
    * "E yes"). Optional: a reader without it leaves the comparison as it was.
    */
   countLeftBehind?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<number>;
+
+  /**
+   * How many files were not copied because another file has their name in the new account (`LedgerRecord.nameTaken`, 0058
+   * T23). Outside `countItems`, as what is left behind is: none of them is expected there, and what stands there under
+   * that name is no copy to compare. Optional: a reader without it tells nothing of them.
+   */
+  countNamesTaken?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<number>;
 }
 
 /** What `LedgerVerificationReader.sourceCountWindow` answers. */

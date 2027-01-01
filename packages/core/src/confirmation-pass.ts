@@ -284,6 +284,7 @@ const EMPTY_TALLY: Readonly<Record<RowState, number>> = {
   differs: 0,
   present: 0,
   yours: 0,
+  'name-taken': 0,
   missing: 0,
   'never-placed': 0,
   removed: 0,

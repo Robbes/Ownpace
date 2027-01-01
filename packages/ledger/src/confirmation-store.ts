@@ -39,6 +39,8 @@ import {
 import { and, asc, count, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { PgDatabase } from './db.ts';
 import * as schemaPg from './schema-pg.ts';
+import { IS_MISSED_FOR_ITS_NAME } from './a-taken-name.ts';
+import { ITS_FINGERPRINT } from './the-fingerprint-on-a-row.ts';
 
 /**
  * The placeholder for a status that needs no target read.
@@ -224,7 +226,7 @@ export class ConfirmationStore {
           id: schemaPg.item.id,
           naturalKeyHash: schemaPg.item.naturalKeyHash,
           status: schemaPg.item.status,
-          contentHash: schemaPg.item.contentHash,
+          contentHash: ITS_FINGERPRINT,
         })
         .from(schemaPg.item)
         .where(
@@ -245,7 +247,7 @@ export class ConfirmationStore {
           itemId: r.id,
           naturalKeyHash: r.naturalKeyHash,
           status: r.status as LedgerRecord['status'],
-          contentHash: r.contentHash ?? null,
+          contentHash: r.contentHash || null,
         };
       }
       after = page[page.length - 1]!.id;
@@ -332,6 +334,7 @@ export class ConfirmationStore {
         // is and the name says which item a person is looking at.
         displayName: schemaPg.item.displayName,
         status: schemaPg.item.status,
+        nameTaken: sql<boolean>`coalesce(${IS_MISSED_FOR_ITS_NAME}, false)`,
         confirmedAnswer: schemaPg.item.confirmedAnswer,
         confirmedAt: schemaPg.item.confirmedAt,
         // When the copy was written again: an answer from before that is not
@@ -396,6 +399,7 @@ export class ConfirmationStore {
         status,
         answer,
         contentHash: r.contentHash,
+        nameTaken: r.nameTaken,
         ...(args.addressWaitsFor !== undefined
           ? {
               addressDigest: {

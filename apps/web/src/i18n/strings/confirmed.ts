@@ -86,6 +86,7 @@ export const en = {
   'confirmed.state.yours': 'Yours already',
   'confirmed.state.missing': 'Missing',
   'confirmed.state.neverPlaced': 'Never placed',
+  'confirmed.state.nameTaken': 'Name taken',
   'confirmed.state.removed': 'Removed',
   'confirmed.state.unchecked': 'Not checked',
   'confirmed.help.verified': 'Re-read from the new account and it matched what we wrote.',
@@ -97,6 +98,9 @@ export const en = {
     'We placed it and the re-read cannot find it. Keep your original.',
   'confirmed.help.neverPlaced':
     'It was never copied. It was skipped, it failed, or it was left behind by choice.',
+  // It read *Yours already*, and somebody who then emptied the old account had lost the file (the owner, 2027-01-01).
+  'confirmed.help.nameTaken':
+    'Not copied. The new account has another file with this name, or another version of it, and we left that alone. While this migration runs you can give that one another name. Then this one is copied in the next pass.',
   'confirmed.help.removed':
     'We removed our own copy, on a decision recorded at the time.',
   // Two reasons, and the first is the ordinary one: a document that changed is
@@ -172,6 +176,7 @@ export const nl: Record<keyof typeof en, string> = {
   'confirmed.state.yours': 'Al van u',
   'confirmed.state.missing': 'Ontbreekt',
   'confirmed.state.neverPlaced': 'Nooit geplaatst',
+  'confirmed.state.nameTaken': 'Naam bezet',
   'confirmed.state.removed': 'Verwijderd',
   'confirmed.state.unchecked': 'Niet gecontroleerd',
   'confirmed.help.verified':
@@ -187,6 +192,8 @@ export const nl: Record<keyof typeof en, string> = {
     'Wij hebben het geplaatst, maar bij het teruglezen is het niet gevonden. Bewaar uw origineel.',
   'confirmed.help.neverPlaced':
     'Het is nooit gekopieerd. Het is overgeslagen, mislukt of bewust achtergelaten.',
+  'confirmed.help.nameTaken':
+    'Niet gekopieerd. In het nieuwe account staat een ander bestand met deze naam, of een andere versie ervan, en daar zijn wij van afgebleven. Zolang deze migratie loopt, kunt u dat een andere naam geven. Dan komt dit in de volgende ronde mee.',
   'confirmed.help.removed':
     'Wij verwijderden onze eigen kopie, op een destijds vastgelegd besluit.',
   'confirmed.help.unchecked':

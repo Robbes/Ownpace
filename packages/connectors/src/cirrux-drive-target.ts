@@ -55,7 +55,7 @@
  * reaches the file and not whatever now sits at the old path.
  */
 
-import { CIRRUX_LARGEST_FILE_BYTES, CIRRUX_SIMPLE_UPLOAD_MAX_BYTES, applyTargetFolderPrefix, bodyOfBytes, dateForTheCopy, fileContentHash, log, markNeedsDecision, streamingFileContentHash, withFailureCategory, type FileBody, type FileFolder, type FileItem, type FileTargetWriter, type RawFileItem, type RemovalResult, type TargetEntry, type TargetHashScheme, type TargetPresenceCheck, type TargetReindexer, type TargetRemover, type UpsertOptions, type UpsertResult, withoutEither, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
+import { CIRRUX_LARGEST_FILE_BYTES, CIRRUX_SIMPLE_UPLOAD_MAX_BYTES, applyTargetFolderPrefix, bodyOfBytes, containerContentHash, dateForTheCopy, fileContentHash, hashOfFile, hashedOnTheWay, isAnotherFile, log, markNeedsDecision, streamingFileContentHash, withFailureCategory, type FileBody, type FileFolder, type FileItem, type FileTargetWriter, type RawFileItem, type RemovalResult, type TargetEntry, type TargetHashScheme, type TargetPresenceCheck, type TargetReindexer, type TargetRemover, type UpsertOptions, type UpsertResult, withoutEither, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
 import {
   CirruxApiError,
   CirruxPartRefused,
@@ -330,7 +330,7 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
         contentType: raw.item.mimeType || 'application/octet-stream',
         folderUuid: parent,
         ...modifiedAt(raw.item),
-        body: hashing(body, () => (hasher = streamingFileContentHash())),
+        body: hashedOnTheWay(body, () => (hasher = streamingFileContentHash())),
         path: naturalKey,
       });
     } catch (err) {
@@ -453,12 +453,25 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
           'taken as the copy and nothing was written. The next pass looks again.',
       );
     }
-    return {
-      targetId: there.uuid,
-      created: false,
-      adopted: true,
-      contentHash: await contentHashOf(raw),
-    };
+    const contentHash = await hashOfFile(raw);
+    // The same file, or another one that has its name (0058 T23).
+    const nameTaken = await isAnotherFile(
+      {
+        sizeBytes: raw.content?.byteLength ?? raw.body?.sizeBytes,
+        date: dateForTheCopy(raw.item),
+        rendering: raw.rendering,
+        hash: async () => (raw.rendering === true ? containerContentHash(raw.content ?? new Uint8Array(0)) ?? '' : contentHash),
+      },
+      {
+        sizeBytes: there.file_size_bytes,
+        date: dateForTheCopy({ modifiedAt: there.content_modified_at ?? '' }),
+        hash: async (scheme) => {
+          const bytes = await this.api.download(there.uuid);
+          return scheme === 'bytes' ? fileContentHash(bytes) : (containerContentHash(bytes) ?? undefined);
+        },
+      },
+    );
+    return { targetId: there.uuid, created: false, adopted: true, contentHash, ...(nameTaken ? { nameTaken } : {}) };
   }
 
   /**
@@ -869,18 +882,3 @@ function modifiedAt(item: FileItem): { contentModifiedAt?: string } {
   return at === undefined ? {} : { contentModifiedAt: at.toISOString() };
 }
 
-/** A body that hashes what it hands over, with a fresh hasher for each read. */
-function hashing(body: FileBody, fresh: () => ReturnType<typeof streamingFileContentHash>): FileBody {
-  return {
-    sizeBytes: body.sizeBytes,
-    open: async () => (await body.open()).pipeThrough(fresh().through),
-  };
-}
-
-/** The content hash of an item this writer did not write: read through, held never. */
-async function contentHashOf(raw: RawFileItem): Promise<string> {
-  if (raw.content) return fileContentHash(raw.content);
-  const hasher = streamingFileContentHash();
-  await (await raw.body!.open()).pipeThrough(hasher.through).pipeTo(new WritableStream<Uint8Array>({ write() {} }));
-  return hasher.digest();
-}
