@@ -3,7 +3,7 @@
 /**
  * A MAIL ACCOUNT OVER JMAP, FOR TESTS (0092 T38). It says what changed (`Email/changes`, RFC 8620 §5.2), a few at a time as a
  * server may. It takes another copy of a message without a word, as a real Stalwart does, and its search by header misses
- * what came in, as Stalwart's can for a moment.
+ * what came in, as Stalwart's can for a moment. And it gives a header as it stands in the letter, a space before the colon included.
  */
 
 interface Kept {
@@ -40,8 +40,8 @@ export interface MailAccountOverJmap {
 export function mailAccountOverJmap(how: {
   /** The name one signs in with there. */
   readonly login: string;
-  /** A refusal instead of an answer, by the method and the how manieth time it is asked. */
-  readonly refuses?: (method: string, times: number) => Refusal | undefined;
+  /** A refusal instead of an answer, by the method, the how manieth time it is asked, and what is asked. */
+  readonly refuses?: (method: string, times: number, args: Record<string, unknown>) => Refusal | undefined;
   /** How long a request is on its way, and its answer on the way back. */
   readonly onTheWay?: () => Promise<unknown>;
   /** Its search by header finds what it has. */
@@ -90,7 +90,7 @@ export function mailAccountOverJmap(how: {
           state: `s${log.length}`,
           list: kept
             .filter((one) => (args.ids as string[]).includes(one.id))
-            .map((one) => ({ id: one.id, mailboxIds: { ...one.mailboxIds }, headers: [{ name: 'Message-ID', value: one.messageId }], size: 1 })),
+            .map((one) => ({ id: one.id, mailboxIds: { ...one.mailboxIds }, headers: [{ name: 'Message-ID ', value: one.messageId }], size: 1 })),
         };
       case 'Email/changes': {
         const from = Number(String(args.sinceState).slice(1));
@@ -148,7 +148,7 @@ export function mailAccountOverJmap(how: {
     }
     const [method, args] = (JSON.parse(String(init?.body)) as { methodCalls: Array<[string, Record<string, unknown>, string]> }).methodCalls[0]!;
     asked.push(method);
-    const refusal = how.refuses?.(method, asked.filter((one) => one === method).length);
+    const refusal = how.refuses?.(method, asked.filter((one) => one === method).length, args);
     if (refusal && 'status' in refusal) return says({}, refusal.status);
     if (refusal) return says({ methodResponses: [['error', { type: refusal.refused }, 'c1']] });
     return says({ methodResponses: [[method, answer(method, args), 'c1']] });

@@ -122,7 +122,7 @@ describe('a mail in two folders, over JMAP', () => {
     const server = account();
     const target = writer();
     await target.upsertEmail('inbox', toMyself, []);
-    expect(await target.upsertEmail('archive', toMyself, [])).toEqual({ targetId: 'E1', created: false, adopted: true, elsewhere: true });
+    expect(await target.upsertEmail('archive', toMyself, [])).toEqual({ targetId: 'E1', created: false, adopted: true });
     expect(server.imports()).toBe(1);
   });
 

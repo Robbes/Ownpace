@@ -19,7 +19,7 @@ import type {
   RemovalResult,
 } from "@openmig/shared";
 import { contentHash } from "@openmig/shared";
-import { aNameForAWriter, inTurn, LOOK_AGAIN_AFTER_MS, messageIdServersGoBy } from '@openmig/shared';
+import { aNameForAWriter, inTurn, LOOK_AGAIN_AFTER_MS, messageIdServersGoBy, unfolded } from '@openmig/shared';
 import { arrivalTimeOf, inTheLog, isAboutOneFolder, isUsableMessageId, log, normalizeMessageId, withoutNames, wouldNotMakeIt } from '@openmig/shared';
 import type { DestinationCapacity } from '@openmig/shared';
 import { listAll, mostInOneGet } from './jmap-list-all.ts';
@@ -71,8 +71,11 @@ function remember({ keys }: KeptMail, messageId: string, one: KeptAs): void {
 /** A refusal that passes: the server is out of order, or asked too much. */
 const passes = (err: JmapMethodError): boolean => /^(?:server|rateLimit)/.test(err.type);
 
-/** Where the questions about what came in fail for this long on end, this server does not answer them. */
+/** Where the questions about what came in fail for this long on end, this server does not answer them. Until then each is asked again. */
 const LOOKS_FAIL_FOR_MS = 60_000;
+const ASKED_AGAIN_AFTER_MS = 2_000;
+const NO_ANSWER = 'it has not answered for a minute';
+const pause = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, ASKED_AGAIN_AFTER_MS));
 
 /** A refusal of the method itself (RFC 8620 §3.6.2), as against a request that did not come through. */
 class JmapMethodError extends Error {
@@ -819,14 +822,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    * caller falls back to the per-item probe instead — slower, still correct.
    */
   private async keptMail(): Promise<KeptMail> {
-    if (!this.keySnapshot) {
-      const reading = this.buildKeySnapshot();
-      this.keySnapshot = reading;
-      // A server that is out of order for a moment: the next message asks again.
-      reading.catch(() => {
-        if (this.keySnapshot === reading) this.keySnapshot = null;
-      });
-    }
+    this.keySnapshot ??= this.buildKeySnapshot();
     return this.keySnapshot;
   }
 
@@ -867,15 +863,20 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
 
   /** The state of the account's messages now, or undefined where this server does not say one. */
   private async stateOfTheMail(): Promise<string | undefined> {
-    try {
-      const said = await this.apiRequest<EmailGetResponse>('Email/get', { accountId: this.accountId, ids: [], properties: ['id'] });
-      if (typeof said.state === 'string') return said.state;
-      this.cannotSayWhatCameIn('it gives no state');
-    } catch (err) {
-      // No answer is not "it cannot say": a pass would go on for an hour without looking.
-      if (!(err instanceof JmapMethodError) || passes(err)) throw err;
-      this.cannotSayWhatCameIn(err.type);
+    let why: string | undefined;
+    for (const since = Date.now(); why === undefined; ) {
+      try {
+        const said = await this.apiRequest<EmailGetResponse>('Email/get', { accountId: this.accountId, ids: [], properties: ['id'] });
+        if (typeof said.state === 'string') return said.state;
+        why = 'it gives no state';
+      } catch (err) {
+        // No answer is not "it cannot say": a pass would go on for an hour without looking. So it is waited out here too.
+        if (err instanceof JmapMethodError && !passes(err)) why = err.type;
+        else if (Date.now() - since >= LOOKS_FAIL_FOR_MS) why = NO_ANSWER;
+        else await pause();
+      }
     }
+    this.cannotSayWhatCameIn(why);
     return undefined;
   }
 
@@ -896,21 +897,26 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    * Whoever comes while an asking is still to go out shares it. One that is under way may have been
    * answered before this message's turn came.
    *
-   * Where the server does not answer for a moment, the message waits for the next pass if somebody
-   * else of ours writes here: no answer is not "nothing came in". A pass that is alone goes on.
+   * NO ANSWER IS NOT "NOTHING CAME IN". Where the server does not answer for a moment and somebody
+   * else of ours writes here, the message waits in its turn and the question is asked again, for a
+   * minute at most. It failed the message instead, at first: a second of it stopped both passes, by
+   * 25 messages that failed in a row. A pass that is alone goes on.
    */
   private async lookAgain(othersWrite: boolean): Promise<void> {
-    if (this.mailState === undefined) return;
-    if (!othersWrite && Date.now() - this.lookedAt < LOOK_AGAIN_AFTER_MS) return;
-    this.nextLook ??= this.look.then(() => {
-      this.nextLook = null;
-      return this.readWhatCameIn();
-    });
-    const asked = this.nextLook;
-    this.look = asked.catch(() => undefined);
-    await asked.catch((err: unknown) => {
-      if (othersWrite) throw err;
-    });
+    while (this.mailState !== undefined && (othersWrite || Date.now() - this.lookedAt >= LOOK_AGAIN_AFTER_MS)) {
+      this.nextLook ??= this.look.then(() => {
+        this.nextLook = null;
+        return this.readWhatCameIn();
+      });
+      const asked = this.nextLook;
+      this.look = asked.catch(() => undefined);
+      const answered = await asked.then(
+        () => true,
+        () => false,
+      );
+      if (answered || !othersWrite) return;
+      await pause();
+    }
   }
 
   private async readWhatCameIn(): Promise<void> {
@@ -939,7 +945,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
         return;
       }
       this.looksFailSince ??= asked;
-      if (asked - this.looksFailSince >= LOOKS_FAIL_FOR_MS) return this.cannotSayWhatCameIn('it has not answered for a minute');
+      if (asked - this.looksFailSince >= LOOKS_FAIL_FOR_MS) return this.cannotSayWhatCameIn(NO_ANSWER);
       throw err;
     }
     this.looksFailSince = undefined;
@@ -1322,13 +1328,11 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     // server put a forwarded one in its junk.
     const ownCopyHere = options?.ownCopyHere === true;
     if (messageId) {
-      let elsewhere = false;
       const keptNow = async (): Promise<ReadonlyArray<KeptAs>> => (await this.keptMail()).keys.get(keyOf(messageId)) ?? NONE;
       const whereItIs = async (kept: ReadonlyArray<KeptAs>): Promise<string | undefined> => {
         const here = kept.find((one) => one.mailboxId === mailboxId)?.id;
         if (here !== undefined) return here;
         const anywhere = ownCopyHere ? undefined : kept.find((one) => one.cameIn !== true)?.id;
-        elsewhere = anywhere !== undefined;
         return anywhere ?? (await this.whichIsIn(mailboxId, kept));
       };
       await this.lookAgain(false);
@@ -1344,12 +1348,11 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
         const anywhere = ownCopyHere ? undefined : await this.findByNaturalKey(mailboxId, messageId);
         const here = ownCopyHere || kept.some(({ id, cameIn }) => id === anywhere && cameIn === true);
         existingId = here ? await this.findByNaturalKey(mailboxId, messageId, { inThisMailbox: true }) : anywhere;
-        elsewhere = existingId !== undefined && !here;
       }
       if (existingId) {
         // Already on the target under our natural key: not written, ADOPTED.
         // Distinct from a ledger fast-path skip — see UpsertResult.adopted.
-        return { targetId: existingId, created: false, adopted: true, ...(elsewhere ? { elsewhere } : {}) };
+        return { targetId: existingId, created: false, adopted: true };
       }
     }
 
@@ -1829,8 +1832,8 @@ function targetSegments(folder: MailFolder): ReadonlyArray<string> {
  */
 function messageIdOf(headers: unknown): string {
   if (Array.isArray(headers)) {
-    const ids = (headers as Array<{ name: string; value: string }>).filter((h) => h.name.toLowerCase() === 'message-id' && isUsableMessageId(h.value));
-    return ids[ids.length - 1]?.value.trim() ?? '';
+    const ids = (headers as Array<{ name: string; value: string }>).filter((h) => h.name.trim().toLowerCase() === 'message-id' && isUsableMessageId(h.value));
+    return unfolded(ids[ids.length - 1]?.value ?? '').trim();
   }
   const record = (headers ?? {}) as Record<string, string>;
   return record['Message-ID'] || record['message-id'] || '';
