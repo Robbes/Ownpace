@@ -522,6 +522,32 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       for (const { created, deletions } of [after.calendar, after.tasks, after.contacts]) expect({ created, deletions }).toEqual({ created: 0, deletions: [] });
     }, 240_000);
 
+    it('events and tasks of one calendar both arrive, and so do the ones that come later (0092 T31)', async () => {
+      // Made without a word of what it is for, a calendar takes both. Nextcloud's first one takes no tasks (above).
+      const both = `<?xml version="1.0"?><c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:set><d:prop><d:displayname>Samen</d:displayname></d:prop></d:set></c:mkcalendar>`;
+      expect((await dav(OLD, 'MKCALENDAR', `calendars/${OLD}/samen/`, 'application/xml', both)).status).toBe(201);
+      const put = async (one: Item) => expect((await dav(OLD, 'PUT', `calendars/${OLD}/samen/${one.uid}.ics`, 'text/calendar', one.text)).status, one.what).toBe(201);
+      const some = [
+        event('an event there', (u) => vevent(u, 'SUMMARY:Tandarts', ...HOUR)),
+        event('a task there', (u) => vtodo(u, 'SUMMARY:Melk halen')),
+        event('an event that came later', (u) => vevent(u, 'SUMMARY:Eten bij Noor', ...HOUR)),
+        event('a task that came later', (u) => vtodo(u, 'SUMMARY:Bank bellen')),
+      ];
+      for (const one of some.slice(0, 2)) await put(one);
+      const first = await pass();
+      expect([first.calendar.created, first.tasks.created]).toEqual([1, 1]);
+      for (const one of some.slice(2)) await put(one);
+      const second = await pass();
+      expect([second.calendar.created, second.tasks.created]).toEqual([1, 1]);
+      expect(compared(some, await held(OLD, `calendars/${OLD}`), await held(NEW, `calendars/${NEW}`))).toEqual(allTheSame(some));
+
+      for (const one of some.slice(0, 2)) expect((await dav(OLD, 'DELETE', `calendars/${OLD}/samen/${one.uid}.ics`)).status, one.what).toBe(204);
+      const third = await pass();
+      expect([third.calendar.deletions.length, third.tasks.deletions.length]).toEqual([1, 1]);
+      const quiet = await pass();
+      for (const { scanned, created } of [quiet.calendar, quiet.tasks]) expect({ scanned, created }).toEqual({ scanned: 0, created: 0 });
+    }, 240_000);
+
     it('what was thrown away before a calendar is read from its beginning again is asked about (0092 T30)', async () => {
       const uid = uidOf();
       const things = [
