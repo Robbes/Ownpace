@@ -6,11 +6,14 @@
  * file that somebody renamed or moved stood on *Moved in the old account*, and on *Deleted in the old account*
  * as well, as one that was found in the bin. Nobody had thrown it away.
  *
- * It is on *Moved* alone now, as long as the move can be carried out from there. Where it cannot, *Deleted* is
- * the one place where the old copy can go, and it is there as before. Over the real reader and the real pass.
+ * It is on *Moved* alone now, and since 2027-01-01 that holds for each of them: it is known by the number that Dropbox
+ * gave it, and no more by its bytes alone (ADR-0030). Over the real reader and the real pass.
+ *
+ * And a tombstone counts once the pass before has missed the file too. One that is moved while a pass runs, into a folder that was
+ * listed by then, is nowhere in that pass, and its tombstone is there: its only copy was offered for removal until the next one.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { asMappingId, asTenantId, DELETION_CONFIRMATIONS, fileNaturalKeyHash, type FileTargetWriter, type RawFileItem } from '@openmig/shared';
+import { asMappingId, asTenantId, DELETION_CONFIRMATIONS, fileNaturalKeyHash, type FileFolder, type FileSource, type FileTargetWriter, type RawFileItem } from '@openmig/shared';
 import { DropboxFileSource, type DropboxTransport } from '@openmig/connectors';
 import { applyDeletion, applyRelocation } from './apply-deletion.ts';
 import { runFileSync } from './dav-sync.ts';
@@ -26,8 +29,24 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** A Dropbox with one folder of files, and a migration of it into an account that keeps what it is given. */
-function migration() {
+/** The same files under their paths, which is all that is known of them, and with no bin. Or by what they hold, as an export gives them. */
+function withoutNumbers(real: DropboxFileSource, by: 'path' | 'contentHash'): FileSource {
+  return {
+    listFolders: () => real.listFolders(),
+    listKeys: (folder: FileFolder) => real.listKeys(folder),
+    listSince: async (folder: FileFolder) => {
+      const { items, nextCursor } = await real.listSince(folder);
+      return { items: items.map((raw) => ({ ...raw, item: { ...raw.item, sourceRef: raw.item[by]!, theNumber: raw.item.sourceRef } })), nextCursor };
+    },
+    fetch: (item: RawFileItem['item'] & { theNumber?: string }) => real.fetch({ ...item, sourceRef: item.theNumber! }),
+  } as unknown as FileSource;
+}
+
+/**
+ * A Dropbox with one folder of files, and a migration of it into an account that keeps what it is given. Without numbers it is
+ * like a provider that gives a file another handle with each name, as WebDAV does.
+ */
+function migration({ numbers = true, by = 'path' as 'path' | 'contentHash' } = {}) {
   const files = new Map<string, { name: string; text: string }>();
   const left = new Set<string>();
   const isPaper = (name: string) => name.endsWith('.paper');
@@ -61,12 +80,18 @@ function migration() {
   } as unknown as FileTargetWriter;
   const ledger = new MemoryLedger();
   const cursors = new MemoryCursorStore();
-  const source = () => new DropboxFileSource(transport, { apiBaseUrl: 'https://api.test/2', contentBaseUrl: 'https://content.test/2', nativeFilePolicies: { paper: 'markdown' } });
+  const source = (): FileSource => {
+    const real = new DropboxFileSource(transport, { apiBaseUrl: 'https://api.test/2', contentBaseUrl: 'https://content.test/2', nativeFilePolicies: { paper: 'markdown' } });
+    return numbers ? real : withoutNumbers(real, by);
+  };
   const pass = () => runFileSync({ tenantId: TENANT, mappingId: MAPPING, source: source(), target, ledger, cursors, sourceIsAuthorityOnExistence: true, stillTheAuthority: async () => true });
   const nameOf = async (key: string | undefined) => (key === undefined ? '?' : ((await ledger.find(TENANT, MAPPING, 'file', key))?.naturalKey ?? '?'));
   const deps = { tenantId: TENANT, mappingId: MAPPING, domain: 'file', ledger, target, stillTheAuthority: async () => true } as const;
   return {
     ledger, holds, refuses, pass, nameOf,
+    passes: async (many: number) => {
+      for (let n = 0; n < many; n += 1) await pass();
+    },
     put: (id: string, name: string, text: string) => files.set(id, { name, text }),
     rename(id: string, name: string): void {
       left.add(files.get(id)!.name);
@@ -84,7 +109,9 @@ function migration() {
 }
 
 async function copied(...names: string[]) {
-  const m = migration();
+  return begun(migration(), ...names);
+}
+async function begun(m: ReturnType<typeof migration>, ...names: string[]) {
   names.forEach((name) => m.put(`id:${name}`, name, `text of ${name}`));
   await m.pass();
   return m;
@@ -121,7 +148,7 @@ describe('a file that was renamed in Dropbox', () => {
     m.rename('id:report.pdf', 'summary.pdf');
     await m.pass();
     m.throwAway('id:report.pdf');
-    await m.pass();
+    await m.passes(2);
     expect((await m.deleted()).sort()).toEqual(['report.pdf, trashed', 'summary.pdf, trashed']);
   });
 
@@ -145,9 +172,9 @@ describe('a file that was given a name under which its owner has a file of their
     m.rename('id:budget.xlsx', 'Budget 2027.xlsx');
     for (let i = 0; i < 3; i += 1) {
       await m.pass();
-      // It is not seen under its old name any more, and that is all that is said of it, as at every other provider.
-      expect([await m.moved(), await m.deleted()], `pass ${i + 1}`).toEqual([[], ['budget.xlsx, inferred']]);
-      expect(await m.deleteItHereToo('budget.xlsx')).toMatchObject({ ok: false });
+      // It is there, so it is not missed. That its new name is taken, its own list says.
+      expect([await m.moved(), await m.deleted()], `pass ${i + 1}`).toEqual([[], []]);
+      for (const press of [m.deleteItHereToo, m.removeTheOldCopyOf]) expect(await press('budget.xlsx')).toMatchObject({ ok: false });
     }
     expect(Object.fromEntries(m.holds)).toEqual({ 'budget.xlsx': 'text of budget.xlsx', 'Budget 2027.xlsx': theirs });
   });
@@ -158,7 +185,7 @@ describe('a file that was given a name under which its owner has a file of their
     m.rename('id:budget.xlsx', 'Budget 2027.xlsx');
     await m.pass();
     m.throwAway('id:budget.xlsx');
-    await m.pass();
+    await m.passes(2);
     expect(await m.deleted()).toContain('budget.xlsx, trashed');
     expect(await m.deleteItHereToo('budget.xlsx')).toMatchObject({ ok: true });
     expect(await m.deleteItHereToo('Budget 2027.xlsx')).toMatchObject({ ok: false });
@@ -166,33 +193,59 @@ describe('a file that was given a name under which its owner has a file of their
   });
 });
 
-describe('a file whose move was seen late, since its first try under the new name failed', () => {
-  async function seenLate(between: (m: Awaited<ReturnType<typeof copied>>) => Promise<unknown> = async () => undefined) {
-    const m = await copied('report.pdf');
+describe('a file whose first try under its new name failed', () => {
+  async function waits(m: Awaited<ReturnType<typeof copied>>) {
     m.refuses.add('summary.pdf');
     m.rename('id:report.pdf', 'summary.pdf');
     for (let i = 0; i < DELETION_CONFIRMATIONS; i += 1) await m.pass();
-    expect(await m.deleted(), 'or this says nothing').toEqual(['report.pdf, inferred']);
-    await between(m);
-    m.refuses.clear();
-    await m.pass();
     return m;
   }
+  const atLast = async (m: Awaited<ReturnType<typeof copied>>) => {
+    m.refuses.clear();
+    await m.pass();
+    return [await m.moved(), await m.deleted()];
+  };
 
-  it('is told as moved then, and as missing no more', async () => {
-    const m = await seenLate();
-    expect([await m.moved(), await m.deleted()]).toEqual([['report.pdf to summary.pdf'], []]);
+  it('is not missed meanwhile, for its number is there, and it is told as moved once it has its copy', async () => {
+    const m = await waits(await copied('report.pdf'));
+    expect([await m.moved(), await m.deleted()]).toEqual([[], []]);
+    expect(await atLast(m)).toEqual([['report.pdf to summary.pdf'], []]);
   });
 
-  it('and what its owner had answered about it stays', async () => {
-    const m = await seenLate((it) => it.ledger.resolveDeletion(TENANT, MAPPING, fileNaturalKeyHash('report.pdf'), 'keep'));
-    expect((await m.ledger.find(TENANT, MAPPING, 'file', fileNaturalKeyHash('report.pdf')))?.deletionAcknowledgedAt).toBeDefined();
+  it('nor is it told as the file with the same words that comes meanwhile', async () => {
+    const m = await waits(await copied('report.pdf'));
+    m.put('id:another', 'another.pdf', 'text of report.pdf');
+    for (let i = 0; i < DELETION_CONFIRMATIONS; i += 1) await m.pass();
+    expect([await m.moved(), await m.deleted()]).toEqual([[], []]);
+    expect(await atLast(m)).toEqual([['report.pdf to summary.pdf'], []]);
   });
 
+  it('what a version before had counted goes, and what its owner answered to that stays', async () => {
+    for (const answered of [false, true]) {
+      const m = await copied('report.pdf');
+      for (let i = 0; i < DELETION_CONFIRMATIONS; i += 1) await m.ledger.recordAbsent(TENANT, MAPPING, 'file', fileNaturalKeyHash('report.pdf'));
+      expect(await m.deleted(), 'or this says nothing').toEqual(['report.pdf, inferred']);
+      if (answered) await m.ledger.resolveDeletion(TENANT, MAPPING, fileNaturalKeyHash('report.pdf'), 'keep');
+      await waits(m);
+      expect([await m.moved(), await m.deleted()]).toEqual([[], []]);
+      // Whoever kept the old copy already is not asked about it once more.
+      expect(await atLast(m)).toEqual([answered ? [] : ['report.pdf to summary.pdf'], []]);
+      expect((await m.ledger.find(TENANT, MAPPING, 'file', fileNaturalKeyHash('report.pdf')))?.deletionAcknowledgedAt !== undefined).toBe(answered);
+    }
+  });
+
+  it('where a provider gives no number it is missed, and told as moved and as missing no more once it has its copy', async () => {
+    const m = await waits(await begun(migration({ numbers: false }), 'report.pdf'));
+    expect(await m.deleted()).toEqual(['report.pdf, inferred']);
+    expect(await atLast(m)).toEqual([['report.pdf to summary.pdf'], []]);
+  });
+});
+
+describe('a file that was thrown away', () => {
   it('nor does it take back what the bin said of a file, when another one with the same words comes', async () => {
     const m = await copied('report.pdf');
     m.throwAway('id:report.pdf');
-    await m.pass();
+    await m.passes(2);
     expect(await m.deleted()).toEqual(['report.pdf, trashed']);
     m.put('id:another', 'another.pdf', 'text of report.pdf');
     await m.pass();
@@ -234,15 +287,19 @@ describe('the mark of a version before, which told it on both', () => {
   });
 });
 
-describe('where the old copy cannot go as one that moved, it is told as deleted as before', () => {
-  it('when the file changed with its name', async () => {
+describe('by its number a file is known whatever its bytes say, and its old copy can go', () => {
+  // Among enough others, or two of three that moved look like something that went wrong (ADR-0024, gate 6).
+  const OTHERS = Array.from({ length: 20 }, (_, n) => `other ${n}.pdf`);
+  const left = (m: Awaited<ReturnType<typeof copied>>) => Object.fromEntries([...m.holds].filter(([name]) => !OTHERS.includes(name)));
+
+  it('when it changed with its name', async () => {
     const m = await copied('report.pdf');
     m.rename('id:report.pdf', 'summary.pdf');
     m.put('id:report.pdf', 'summary.pdf', 'other words');
     await m.pass();
-    expect([await m.moved(), await m.deleted()]).toEqual([[], ['report.pdf, trashed']]);
-    expect(await m.deleteItHereToo('report.pdf')).toMatchObject({ ok: true });
-    expect([...m.holds]).toEqual([['summary.pdf', 'other words']]);
+    expect([await m.moved(), await m.deleted()]).toEqual([['report.pdf to summary.pdf'], []]);
+    expect(await m.removeTheOldCopyOf('report.pdf')).toMatchObject({ ok: true });
+    expect(left(m)).toEqual({ 'summary.pdf': 'other words' });
   });
 
   it('when it changed after it, and the two copies are not the same any more', async () => {
@@ -251,26 +308,24 @@ describe('where the old copy cannot go as one that moved, it is told as deleted 
     await m.pass();
     m.put('id:report.pdf', 'summary.pdf', 'other words');
     await m.pass();
-    expect(await m.removeTheOldCopyOf('report.pdf'), 'or this says nothing').toMatchObject({ ok: false });
-    expect(await m.deleted()).toEqual(['report.pdf, trashed']);
+    expect([await m.moved(), await m.deleted()]).toEqual([['report.pdf to summary.pdf'], []]);
+    expect(await m.removeTheOldCopyOf('report.pdf')).toMatchObject({ ok: true });
+    expect(left(m)).toEqual({ 'summary.pdf': 'other words' });
   });
 
-  it('when it was renamed twice: with three copies of the same words, which one moved is a guess', async () => {
-    // Among enough others, or two of three that moved look like something that went wrong (ADR-0024, gate 6).
-    const others = Array.from({ length: 20 }, (_, n) => `other ${n}.pdf`);
-    const m = await copied('report.pdf', ...others);
+  it('when it was renamed twice: each name that it had went to the one that it has', async () => {
+    const m = await copied('report.pdf', ...OTHERS);
     m.rename('id:report.pdf', 'summary.pdf');
     await m.pass();
     m.rename('id:report.pdf', 'final.pdf');
     await m.pass();
-    expect(await m.removeTheOldCopyOf('summary.pdf'), 'or this says nothing').toMatchObject({ ok: false, reason: expect.stringContaining('which one moved is a guess') });
-    expect((await m.deleted()).sort()).toEqual(['report.pdf, trashed', 'summary.pdf, trashed']);
-    for (const name of ['report.pdf', 'summary.pdf']) expect(await m.deleteItHereToo(name)).toMatchObject({ ok: true });
-    expect([...m.holds.keys()].filter((name) => !others.includes(name))).toEqual(['final.pdf']);
+    expect([(await m.moved()).sort(), await m.deleted()]).toEqual([['report.pdf to final.pdf', 'summary.pdf to final.pdf'], []]);
+    for (const name of ['report.pdf', 'summary.pdf']) expect(await m.removeTheOldCopyOf(name)).toMatchObject({ ok: true });
+    expect(left(m)).toEqual({ 'final.pdf': 'text of report.pdf' });
   });
 
-  it('when the copy that it went to was changed since, though it has a third name with the first words', async () => {
-    const m = await copied('report.pdf');
+  it('when it was renamed twice and changed in between', async () => {
+    const m = await copied('report.pdf', ...OTHERS);
     m.rename('id:report.pdf', 'summary.pdf');
     await m.pass();
     m.put('id:report.pdf', 'summary.pdf', 'other words');
@@ -278,22 +333,81 @@ describe('where the old copy cannot go as one that moved, it is told as deleted 
     m.rename('id:report.pdf', 'final.pdf');
     m.put('id:report.pdf', 'final.pdf', 'text of report.pdf');
     await m.pass();
-    // The first name went to the second, whose copy has other words now.
-    expect(await m.removeTheOldCopyOf('report.pdf'), 'or this says nothing').toMatchObject({ ok: false });
-    expect(await m.deleted()).toContain('report.pdf, trashed');
+    expect([(await m.moved()).sort(), await m.deleted()]).toEqual([['report.pdf to final.pdf', 'summary.pdf to final.pdf'], []]);
+    for (const name of ['report.pdf', 'summary.pdf']) expect(await m.removeTheOldCopyOf(name)).toMatchObject({ ok: true });
+    expect(left(m)).toEqual({ 'final.pdf': 'text of report.pdf' });
   });
 
-  it('when another file with the same words had the new copy put to its name', async () => {
-    const m = migration();
+  it('when another file with the same words was thrown away in the same pass: that one is told as deleted, and this one as moved', async () => {
+    const m = await begun(migration(), ...OTHERS);
     m.put('id:a', 'a.pdf', 'the same words');
     m.put('id:b', 'b.pdf', 'the same words');
     await m.pass();
     m.throwAway('id:a');
     m.rename('id:b', 'c.pdf');
     for (let i = 0; i < 3; i += 1) await m.pass();
-    // Whichever of the two is told as moved, each old copy is somewhere with a button of its own.
-    const told = [...(await m.moved()).map((one) => one.split(' to ')[0]!), ...(await m.deleted()).filter((one) => one.endsWith('trashed')).map((one) => one.split(',')[0]!)];
-    expect([...new Set(told)].sort()).toEqual(['a.pdf', 'b.pdf']);
+    expect([await m.moved(), await m.deleted()]).toEqual([['b.pdf to c.pdf'], ['a.pdf, trashed']]);
+    expect(await m.removeTheOldCopyOf('b.pdf')).toMatchObject({ ok: true });
+    expect(await m.deleteItHereToo('a.pdf')).toMatchObject({ ok: true });
+    expect(left(m)).toEqual({ 'c.pdf': 'the same words' });
+  });
+
+  it('when its new name got a copy in a pass that could not tell what was gone', async () => {
+    const m = await copied('report.pdf');
+    m.rename('id:report.pdf', 'summary.pdf');
+    await m.pass();
+    // As a version before left it, whose pass had seen the new name and not yet the old one's absence.
+    await m.ledger.clearMove(TENANT, MAPPING, 'file', fileNaturalKeyHash('report.pdf'));
+    await m.pass();
+    expect([await m.moved(), await m.deleted()]).toEqual([['report.pdf to summary.pdf'], []]);
+  });
+
+  it('also where nobody has a fingerprint of the two copies, as of large ones from before 0058 T24', async () => {
+    const m = await copied('report.pdf');
+    m.rename('id:report.pdf', 'summary.pdf');
+    await m.pass();
+    for (const [key, row] of m.ledger.rows) m.ledger.rows.set(key, { ...row, contentHash: '' });
+    expect(await m.removeTheOldCopyOf('report.pdf'), 'or this says nothing').toMatchObject({ ok: false });
+    await m.pass();
+    expect(await m.removeTheOldCopyOf('report.pdf')).toMatchObject({ ok: true });
+  });
+
+  it('and one that is nowhere any more is known by its bytes as before: thrown away, and put back from a copy', async () => {
+    const m = await copied('report.pdf');
+    m.throwAway('id:report.pdf');
+    m.put('id:put back', 'report (1).pdf', 'text of report.pdf');
+    await m.pass();
+    expect(await m.moved()).toEqual(['report.pdf to report (1).pdf']);
+  });
+
+  it('and it is put down once, and not by every pass again', async () => {
+    const m = await copied('report.pdf');
+    m.rename('id:report.pdf', 'summary.pdf');
+    m.put('id:report.pdf', 'summary.pdf', 'other words');
+    const put = vi.spyOn(m.ledger, 'recordMove');
+    for (let i = 0; i < 3; i += 1) await m.pass();
+    expect([await m.moved(), put.mock.calls.length]).toEqual([['report.pdf to summary.pdf'], 1]);
+  });
+
+  it('but a handle that says what a file holds is no number: two that hold the same are two', async () => {
+    const m = migration({ numbers: false, by: 'contentHash' });
+    m.put('id:a', 'a.pdf', 'the same words');
+    m.put('id:b', 'b.pdf', 'the same words');
+    await m.pass();
+    m.throwAway('id:a');
+    for (let i = 0; i < DELETION_CONFIRMATIONS; i += 1) await m.pass();
+    expect([await m.moved(), await m.deleted()]).toEqual([[], ['a.pdf, inferred']]);
+  });
+
+  it('and a copy that holds the same words but is of another file does not vouch for it', async () => {
+    const m = await copied('report.pdf', ...OTHERS);
+    m.rename('id:report.pdf', 'summary.pdf');
+    m.put('id:twin', 'twin.pdf', 'text of report.pdf');
+    await m.pass();
+    expect(await m.moved()).toEqual(['report.pdf to summary.pdf']);
+    // Somebody takes the new copy away in the new account. The twin's is there still, and is not its copy.
+    m.holds.delete('summary.pdf');
+    expect(await m.removeTheOldCopyOf('report.pdf')).toMatchObject({ ok: false, code: 'relocation_unconfirmed' });
   });
 
   it('and not while the new name has no copy: that old copy is the only one', async () => {
