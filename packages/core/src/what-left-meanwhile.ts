@@ -72,10 +72,14 @@ export class WhatLeftMeanwhile {
     if (reading) this.#read.set(cursorKey, { ...reading, empty: true });
   }
 
-  /** Has the next pass know that it starts over, and the cursor it had until then. */
+  /**
+   * Has the next pass know that it starts over, and the cursor it had until then. One that was read from its beginning by
+   * this pass too has what it had beside its own already, and keeps that: an empty one would have its cursor back (below),
+   * and where everything is to be read once, one collection or another was always left out (0092 T37).
+   */
   async tellTheNext(cursorKey: string, had: SyncCursor | undefined): Promise<void> {
-    if (had === undefined) return;
     this.#read.delete(cursorKey);
+    if (had === undefined) return;
     await this.#store.set(this.#tenantId, this.#mappingId, beforeItStartedOverKey(cursorKey), had);
   }
 

@@ -36,6 +36,7 @@ import {
   letterKeyHash,
   oldMovesAskedKey,
   ownCursorKey,
+  sharedPlaceKey,
   sinceTheSwitchKey,
   placeKeyHash,
   type CursorStore,
@@ -2578,13 +2579,22 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         .flatMap(([, places]) => places),
     );
 
+  /** And what an earlier pass was told of one that has no row of its own (`sharedPlaceKey`). */
+  const placesKept = new Map<string, string>();
+  for (const at of furtherPlaces?.oneCopyInOnePlace ? folders.map(collectionPathOf) : []) {
+    const kept = (await cursors?.get(tenantId, mappingId, sharedPlaceKey(domain, at)))?.value;
+    if (kept !== undefined) placesKept.set(at, kept);
+  }
+  /** What a collection of the source has in the new account, as far as it is known. */
+  const placesFor = (at: string) => [...(homes?.get(at) ?? []), ...[placesOfThisPass.get(at), placesKept.get(at)].filter((place) => place !== undefined)];
   /** Whether two collections of the source have one place in the new account, and an item in both one copy (0092 T22). */
   const standTogether = (one: string, other: string): boolean => {
     if (furtherPlaces?.oneCopyInOnePlace !== true) return false;
-    const placesFor = (at: string) => [...(homes?.get(at) ?? []), ...(placesOfThisPass.has(at) ? [placesOfThisPass.get(at)!] : [])];
     const others = placesFor(other);
     return placesFor(one).some((place) => others.includes(place));
   };
+  /** And whether any other one has the place of this: the new account has one address book, say, for several. */
+  const sharesItsPlace = (at: string): boolean => [...collectionsThereAre].some((other) => other !== at && standTogether(at, other));
 
   const findMany = ledger.findMany?.bind(ledger);
   /** The rows of an item's further places, where a further place gets a copy at all (0092 T13). */
@@ -3058,23 +3068,30 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       const elsewhere = liesElsewhere(first, collectionPath);
       if (!askForPlaces || catchAllHere) return theItems;
       if (elsewhere && furtherPlaces?.oneCopyInOnePlace) {
-        // Where this one goes is known once it was asked for.
+        // Where this one goes is known once it was asked for. It is written down before this one's cursor can move on.
         await collectionIdOf();
+        const place = placesOfThisPass.get(collectionPath);
+        if (place !== undefined && placesKept.get(collectionPath) !== place && standTogether(first.collection!, collectionPath)) {
+          placesKept.set(collectionPath, place);
+          await cursors?.set(tenantId, mappingId, sharedPlaceKey(domain, collectionPath), { value: place });
+        }
         if (standTogether(first.collection!, collectionPath)) {
           // Whether it left the other one is said by that one's listing: later in this pass, or in the next
           // where it could not be read.
           const seenNowhereElse = first.movedToCollection === undefined || first.movedToCollection === LEFT_ITS_PLACE;
-          if (seenNowhereElse && (firstStillToCome(first) || unfinishedCollections.has(first.collection!))) return 'later';
+          if (firstStillToCome(first) || unfinishedCollections.has(first.collection!)) return 'later';
           // Out of the one, and into the other: in the new account it is where it was, so nothing moved.
           // Its row goes along, and with it goes on being followed. Only on the word of a listing, and
           // not of one that was seen in a second book before: that it lies there too is on this row
           // alone, and keeps it from being offered for removal while the old account still has it.
+          //
+          // One that was in a second too goes along once the first is read without it: it is here now (T37).
           const left =
-            seenNowhereElse &&
-            (holdsNow(first.collection!, itemKey) === false ||
-              first.deletionReportedAt !== undefined ||
-              first.movedToCollection !== undefined ||
-              (first.sourceRef !== undefined && refsThatLeft.has(first.sourceRef)));
+            holdsNow(first.collection!, itemKey) === false ||
+            (seenNowhereElse &&
+              (first.deletionReportedAt !== undefined ||
+                first.movedToCollection !== undefined ||
+                (first.sourceRef !== undefined && refsThatLeft.has(first.sourceRef))));
           const goesAlong =
             left &&
             hasACopy(first) &&
@@ -5018,6 +5035,24 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   const whatItDidNotReach = listedNothing
     ? 'this pass stopped before listing a single collection'
     : `this pass stopped before finishing ${unfinishedCollections.size} collection(s)`;
+  // ONE COPY FOR TWO COLLECTIONS, OF WHICH THE ITEM LEFT THE FIRST (0092 T37, 2027-01-01): a contact in two address books,
+  // where the new account has one. Her copy followed the first book, and that she is in the second as well kept it from
+  // being offered for removal. Out of the first, nothing was heard of her any more. Now that is put down, and everything
+  // is read from its beginning by the next pass: it meets her where she is, and there her copy is followed from then on.
+  const sharesSomePlace = stillDecides && furtherPlaces?.oneCopyInOnePlace === true && [...collectionsThereAre].some(sharesItsPlace);
+  let readThemAllNext = false;
+  /** Who left the first, by this very pass: it says nothing of the second, so nobody is asked about them yet. */
+  const notKnownYet = new Set<string>();
+  for (const ref of stillDecides && furtherPlaces?.oneCopyInOnePlace ? refsThatLeft : []) {
+    const row = await timed(phases, 'ledgerReadMs', () => ledger.findBySourceRef(tenantId, mappingId, domain, ref));
+    if (!row || row.sourceRef !== ref || !hasACopy(row) || !isAlsoElsewhere(row) || row.movedRef !== undefined || row.movedToCollection === LEFT_ITS_PLACE) continue;
+    if (sharesItsPlace(row.collection ?? '')) {
+      await timed(phases, 'ledgerWriteMs', () => ledger.recordMove(tenantId, mappingId, domain, row.naturalKeyHash, LEFT_ITS_PLACE, undefined, undefined, false));
+      readThemAllNext = true;
+      notKnownYet.add(ref);
+      // What the second has in the new account is not known while it has nobody of its own. To read it says so.
+    } else if (placesFor(row.movedToCollection!).length === 0) readThemAllNext = true;
+  }
   if (!reachedEveryCollection) {
     if (stillDecides && reportedRemovals.length > 0) {
       log.info(
@@ -5028,6 +5063,22 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       );
     }
   } else {
+    // Read from its beginning by this pass, all of it: who left the first of two such collections is where this met
+    // them by now. Or they are nowhere, and their owner is asked (0092 T37, above).
+    if (sharesSomePlace) {
+      const readsAll = [...collectionsThereAre].every((at) => readFromItsBeginning.has(at));
+      for (const { naturalKeyHash, itemKeyHash, from, to } of (await timed(phases, 'ledgerReadMs', async () => ledger.openMoves?.(tenantId, mappingId, domain, true))) ?? []) {
+        if (isAlive(itemKeyHash) || !sharesItsPlace(from)) continue;
+        if (!readsAll) {
+          if (to === LEFT_ITS_PLACE) readThemAllNext = true;
+          continue;
+        }
+        const row = await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, naturalKeyHash));
+        if (row?.sourceRef === undefined || !hasACopy(row)) continue;
+        await timed(phases, 'ledgerWriteMs', () => ledger.clearMove(tenantId, mappingId, domain, naturalKeyHash));
+        reportedRemovals.push(row.sourceRef);
+      }
+    }
     // AND WHAT LEFT WHILE THE NEW ACCOUNT DECIDED (0092 T25). It was put down then, and nobody was asked about
     // it. The old account decides again, and this pass read all of it from the beginning, so what it did not see is gone.
     if (readAllAgain) {
@@ -5043,7 +5094,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         mappingId,
         domain,
         ledger,
-        removals: reportedRemovals,
+        removals: reportedRemovals.filter((ref) => !notKnownYet.has(ref)),
         isAliveFor,
       });
       deletions.push(...reported);
@@ -5059,6 +5110,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       }
     }
   }
+
+  if (readThemAllNext) for (const at of collectionsThereAre) await listInFullNext(at);
 
   // AFTER THE SWITCH, WHAT LEFT A COLLECTION IS WRITTEN DOWN FOR THE PASSES THAT FOLLOW (0092 T23). Nobody is
   // asked about it, and a source that names what left says so once. A mail that was thrown away there, and
@@ -5231,18 +5284,19 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     await timed(phases, 'ledgerWriteMs', async () => ledger.recordFailurePlace?.(tenantId, mappingId, domain, key, same ?? at[0]!));
   }
 
+  /** Where the item of what could not be written is now: a change can be refused, and the item can move while that waits for an answer. */
+  const itsPlace = (row: LedgerRecord): { readonly at: string; readonly handle?: string | undefined } =>
+    row.movedToCollection !== undefined && row.movedToCollection !== LEFT_ITS_PLACE
+      ? { at: row.movedToCollection, handle: row.movedRef }
+      : // One that could not be read is on record under its reference, and has no other (`recordUnreadable`).
+        { at: row.collection ?? '', handle: row.sourceRef ?? row.naturalKey };
+
   // AND OF THE OTHER DATA TYPES (0092 T28, 2026-12-31), by what the old account says of its own: this is in the
   // bin, that left this calendar. Heard until then for what has a copy, and what has none stayed on the list.
   // Nothing of the kind in a pass over the last ninety days: no reading of it is a look at all there is (T32).
   if (domain !== 'file' && window === undefined && reachedEveryCollection && stillDecides && !markedOnly && stoodFailed.size > 0) {
     const metAgain = new Set(failures.map((failure) => failure.naturalKeyHash));
     const everyOne = [...collectionsThereAre];
-    /** Where its item is now: a change can be refused, and the item can move while that waits for an answer. */
-    const itsPlace = (row: LedgerRecord): { readonly at: string; readonly handle?: string | undefined } =>
-      row.movedToCollection !== undefined && row.movedToCollection !== LEFT_ITS_PLACE
-        ? { at: row.movedToCollection, handle: row.movedRef }
-        : // One that could not be read is on record under its reference, and has no other (`recordUnreadable`).
-          { at: row.collection ?? '', handle: row.sourceRef ?? row.naturalKey };
     const over = await timed(phases, 'ledgerWriteMs', () =>
       endFailuresOfWhatLeft({
         tenantId,
@@ -5411,6 +5465,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         isAlive,
         onlyRenamed,
         isAliveFor,
+        waits: (key) => stoodFailed.has(key),
+        isWhereItIsLookedFor: (row) => setAsideKeys.has(row.placeOf ?? row.naturalKeyHash) || holdsNow(itsPlace(row).at, row.placeOf ?? row.naturalKeyHash) === true,
         furtherCopiesOf,
         namesWhatLeft: keepsHandles,
       }),
@@ -5978,23 +6034,28 @@ async function takeBackClaims(args: {
   onlyRenamed: (row: LedgerRecord) => Promise<boolean>;
   /** For an item with a copy in each of its collections: alive in the row's own (0092 T13). */
   isAliveFor: (row: LedgerRecord) => Promise<boolean>;
+  /** Whether it could not be written, and was on the list for that when the pass began. */
+  waits: (naturalKeyHash: string) => boolean;
+  /** Whether the place where such a one is looked for has it. */
+  isWhereItIsLookedFor: (row: LedgerRecord) => boolean;
   furtherCopiesOf: (naturalKeyHashes: ReadonlyArray<string>) => Promise<ReadonlyMap<string, unknown>>;
   /** Whether a claim here stands on the source's own word that the item left its collection, which it gives once. */
   namesWhatLeft: boolean;
 }): Promise<number> {
-  const { tenantId, mappingId, domain, ledger, isAlive, onlyRenamed, isAliveFor, furtherCopiesOf, namesWhatLeft } = args;
+  const { tenantId, mappingId, domain, ledger, isAlive, onlyRenamed, isAliveFor, waits, isWhereItIsLookedFor, furtherCopiesOf, namesWhatLeft } = args;
   const claims = (await ledger.listDeletions(tenantId, mappingId, domain, { everyClaim: true })).filter(
     (claim) => claim.decided !== 'applied' && claim.decided !== 'relocated',
   );
   const seen = claims.filter((claim) => isAlive(claim.naturalKeyHash));
   // Seen, and with a copy in more than one collection: this claim is about one of them.
   const inSeveral = seen.length > 0 ? await furtherCopiesOf(seen.map((claim) => claim.naturalKeyHash)) : new Map();
-  const wrong = seen.filter((claim) => !inSeveral.has(claim.naturalKeyHash)).map((claim) => claim.naturalKeyHash);
+  const wrong = seen.filter((claim) => !inSeveral.has(claim.naturalKeyHash) && !waits(claim.naturalKeyHash)).map((claim) => claim.naturalKeyHash);
 
   // The rest that somebody could still act on, read at once where the ledger can.
   const open = claims.filter(
     (claim) =>
       inSeveral.has(claim.naturalKeyHash) ||
+      (waits(claim.naturalKeyHash) && isAlive(claim.naturalKeyHash)) ||
       (!isAlive(claim.naturalKeyHash) && claim.evidence !== 'inferred' && claim.acknowledgedAt === undefined),
   );
   const keys = open.map((claim) => claim.naturalKeyHash);
@@ -6003,6 +6064,13 @@ async function takeBackClaims(args: {
   for (const { naturalKeyHash, evidence, acknowledgedAt } of open) {
     const row = rows ? rows.get(naturalKeyHash) : await ledger.find(tenantId, mappingId, domain, naturalKeyHash);
     if (row === undefined) continue;
+    // WHAT COULD NOT BE WRITTEN is missed in the place where it is looked for, and that it was met in another one says
+    // nothing of that (0092 T36). With the count back at none it was missed again by the next pass, which had everything
+    // read from its beginning to find it, and so on, for as long as it was on the list.
+    if (row.status === 'failed' && waits(naturalKeyHash) && isAlive(naturalKeyHash)) {
+      if (isWhereItIsLookedFor(row) && (await isAliveFor(row))) wrong.push(naturalKeyHash);
+      continue;
+    }
     if ((row.placeOf !== undefined || inSeveral.has(naturalKeyHash)) && (await isAliveFor(row))) wrong.push(naturalKeyHash);
     else if (acknowledgedAt !== undefined) continue;
     // What could not be written is counted here as well, until it is over (0092 T32): that is no claim to take back.

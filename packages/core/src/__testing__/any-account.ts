@@ -26,17 +26,20 @@ export interface Account {
   readonly remove: (place: string, what?: string) => void;
   readonly pass: (how: How) => Promise<unknown>;
   readonly copies: () => number;
+  /** How many times a place was read from its beginning. */
+  readonly readWhole: () => number;
   /** The place a row's copy was made from. */
   readonly nameOf: (path: string) => string | undefined;
 }
 
 /** What a folder source answers, with one folder that cannot be read, or that is not on the list. */
-function disturbed(source: { listFolders: unknown; listSince: unknown }, now: { how: How }, nameOf: (path: string) => string | undefined): void {
+function disturbed(source: { listFolders: unknown; listSince: unknown }, now: { how: How; readWhole: number }, nameOf: (path: string) => string | undefined): void {
   const listFolders = (source.listFolders as () => Promise<Array<{ path: string }>>).bind(source);
   const listSince = (source.listSince as (...asked: unknown[]) => Promise<unknown>).bind(source);
   source.listFolders = async () => (await listFolders()).filter(({ path }) => now.how.away === undefined || nameOf(path) !== now.how.away);
   source.listSince = async (...asked: unknown[]) => {
     if (now.how.closed !== undefined && nameOf((asked[0] as { path: string }).path) === now.how.closed) throw new Error('503 not now');
+    if (asked[1] === undefined) now.readWhole += 1;
     return listSince(...asked);
   };
 }
@@ -64,6 +67,7 @@ export const ACCOUNTS: ReadonlyArray<readonly [string, () => Account]> = [
           await m.pass(switched ? { sourceIsAuthorityOnExistence: false, stillTheAuthority: async () => false } : {});
         },
         copies: () => target.store.size,
+        readWhole: () => m.state.readWhole,
         nameOf: (path) => path,
       };
     };
@@ -73,7 +77,7 @@ export const ACCOUNTS: ReadonlyArray<readonly [string, () => Account]> = [
     const account = (): Account => {
       const old = make();
       const m = ofCalendars(old);
-      const now = { how: {} as How };
+      const now = { how: {} as How, readWhole: 0 };
       const places = ['Mine', 'Team', 'Club'] as const;
       const nameOf = (path: string) => places.find((place) => old.pathOf(place) === path);
       disturbed(old.source, now, nameOf);
@@ -87,6 +91,7 @@ export const ACCOUNTS: ReadonlyArray<readonly [string, () => Account]> = [
         remove: (place, what = 'one') => old.remove(place, what),
         pass: (how) => ((now.how = how), m.pass(undefined, how.switched === true)),
         copies: () => m.target.copies.size,
+        readWhole: () => now.readWhole,
         nameOf,
       };
     };
@@ -96,7 +101,7 @@ export const ACCOUNTS: ReadonlyArray<readonly [string, () => Account]> = [
     const account = (): Account => {
       const old = make();
       const m = ofBooks(old);
-      const now = { how: {} as How };
+      const now = { how: {} as How, readWhole: 0 };
       const places = ['Contacts', 'Work', 'Club'] as const;
       const nameOf = (path: string) => places.find((place) => old.pathOf(place) === path);
       disturbed(m.source, now, nameOf);
@@ -110,6 +115,7 @@ export const ACCOUNTS: ReadonlyArray<readonly [string, () => Account]> = [
         remove: (place, what = 'one') => old.remove(place as (typeof places)[number], what),
         pass: (how) => ((now.how = how), m.pass(how.switched === true)),
         copies: () => [...m.account.collections.values()].reduce((sum, { objects }) => sum + objects.size, 0),
+        readWhole: () => now.readWhole,
         nameOf,
       };
     };
