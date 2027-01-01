@@ -257,7 +257,7 @@ describe('a server that does not say what arrived on a day', () => {
   });
 
   it('and refuses to, for good, gets its mail as before there was this, though it finds no header either', async () => {
-    const server = account({ refuses: (method, _times, args) => (days(method, args) ? { refused: 'unsupportedFilter' } : undefined) });
+    account({ refuses: (method, _times, args) => (days(method, args) ? { refused: 'unsupportedFilter' } : undefined) });
     expect(await inTime(() => writer().upsertEmail('inbox', letter('new'), []))).toMatchObject({ created: true });
   });
 

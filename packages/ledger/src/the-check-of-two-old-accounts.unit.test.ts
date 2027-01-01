@@ -244,6 +244,15 @@ describe('a copy that is not the same as what this old account has', () => {
   });
 });
 
+describe('a file, which goes by its path', () => {
+  it('is no question to the books: there is one of it', async () => {
+    const file = { of: 'Documents/report.pdf', id: 'Documents/report.pdf', folder: 'Documents', bytes: 'a' };
+    await row(FIRST, 'file', file, 'copied');
+    await row(SECOND, 'file', file, 'adopted');
+    expect(await db((handle) => createLedgerVerificationReader({ db: handle }).copiesOfTwoAccounts(TENANT, SECOND, 'file'))).toEqual([]);
+  });
+});
+
 describe('an appliance, whose accounts are in the operator’s files', () => {
   it('says itself which migrations go together', async () => {
     await row(FIRST, 'email', { of: 'm', id: '1', folder: 'INBOX', bytes: 'a' }, 'copied', 'INBOX');

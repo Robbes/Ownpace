@@ -303,7 +303,6 @@ export function createLedgerVerificationReader(
             eq(schema.item.tenantId, tenantId),
             eq(schema.item.mappingId, mappingId),
             eq(schema.item.domain, domain),
-            BELONGS_IN_THE_NEW_ACCOUNT,
             sql`${id(schema.item)} <> ''`,
           ),
         )
