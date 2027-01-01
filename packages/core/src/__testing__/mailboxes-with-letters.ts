@@ -8,7 +8,6 @@
  * Two kinds of old account: IMAP, whose listing sees the whole folder and whose numbers begin again with one where a server gives
  * them out anew, and Microsoft's, which names what changed and what left, and gives a letter another number in another folder.
  */
-import { vi } from 'vitest';
 import {
   asMappingId,
   asTenantId,
@@ -29,13 +28,21 @@ import {
 import { runShadowPass } from '../reconcile.ts';
 import { MemoryCursorStore, MemoryLedger, MemoryTarget } from './memory.ts';
 
+/** The made clock of a test, which hands over its `vi`: this file is no test, so it loads no test runner. */
+interface MadeClock {
+  useFakeTimers(how: { toFake: ['Date']; now: Date }): unknown;
+  setSystemTime(now: number): unknown;
+}
+let clock: MadeClock | undefined;
+
 /** Called before each test. */
-export function atNine(): void {
-  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-01T09:00:00Z') });
+export function atNine(of: MadeClock): void {
+  clock = of;
+  of.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-01T09:00:00Z') });
   dates.clear();
 }
 /** Some time goes by. */
-export const later = (minutes = 20): void => void vi.setSystemTime(Date.now() + minutes * 60_000);
+export const later = (minutes = 20): void => void clock!.setSystemTime(Date.now() + minutes * 60_000);
 
 export const TENANT = asTenantId('00920016-e29b-41d4-a716-446655440001');
 export const MAPPING = asMappingId('00920016-e29b-41d4-a716-446655440002');

@@ -17,7 +17,7 @@ import { runShadowPass } from './reconcile.ts';
 import { atNine, Graph, Imap, journey, later, MAPPING, SCAN, TENANT } from './__testing__/mailboxes-with-letters.ts';
 
 beforeEach(() => {
-  atNine();
+  atNine(vi);
   (['warn', 'log', 'info'] as const).forEach((one) => vi.spyOn(console, one).mockImplementation(() => undefined));
 });
 afterEach(() => {
@@ -253,7 +253,7 @@ describe.each(mailboxes)('the scans of one scanner, %s', (_how, mailbox) => {
 
   it('each arrive once, wherever a pass is cut off', async () => {
     const week = async (cutAfter: number) => {
-      atNine();
+      atNine(vi);
       const source = mailbox();
       source.folder('Trash');
       const one = source.put('INBOX', SCAN, 'one');
