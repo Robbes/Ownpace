@@ -631,16 +631,20 @@ describe('upsertEmail', () => {
     expect(await (await target()).findByNaturalKey('INBOX', '<twice@home>')).toBe('2');
   });
 
-  it('a mailbox that is not for this account to look into says nothing of its copies, and one that is out of order for a moment is asked again', async () => {
+  it('a mailbox that is not for this account to look into, or does not open any more, says nothing of its copies, and one that is busy is asked again', async () => {
     boxes.set('Closed', [{ uid: 1, messageId: 'scan@printer', date: new Date(1000) }]);
     const t = await target();
     const ask = () => t.sentAtOfCopies([{ mailboxId: 'Closed', targetId: '1', expectedTargetVersion: String(uidValidity) }]);
     expect(await ask()).toEqual([1]);
     try {
-      notOpened.set('Closed', 'NOPERM');
-      expect(await ask()).toEqual([undefined]);
-      notOpened.set('Closed', 'UNAVAILABLE');
-      await expect(ask()).rejects.toThrow('not now');
+      for (const code of ['NOPERM', '']) {
+        notOpened.set('Closed', code);
+        expect(await ask(), code).toEqual([undefined]);
+      }
+      for (const code of ['UNAVAILABLE', 'INUSE']) {
+        notOpened.set('Closed', code);
+        await expect(ask(), code).rejects.toThrow('not now');
+      }
     } finally {
       notOpened.clear();
     }

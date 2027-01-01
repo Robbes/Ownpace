@@ -29,14 +29,6 @@ export function readSentAt(rfc822: Uint8Array): number | undefined {
   return inSeconds(dateLineOf(unfoldedLines(headerSection(rfc822))));
 }
 
-/**
- * Whether its `Date:` line names a time zone. Without one it is read in the zone of the machine that reads it. That is right
- * for two that are read at one time, and not to be written down for later, when it can be another machine.
- */
-export function saysItsTimeZone(rfc822: Uint8Array): boolean {
-  return /(?:[+-]\d{4}|\b(?:GMT|UTC?|Z|[ECMP][SD]T))(?: \([^()]*\))?$/i.test(dateLineOf(unfoldedLines(headerSection(rfc822))) ?? '');
-}
-
 /** Whether two emails with one Message-ID are not one email: both say when they were sent, and it is not the same moment. */
 export function sentAtAnotherMoment(one: number | undefined, other: number | undefined): boolean {
   return one !== undefined && other !== undefined && one !== other;

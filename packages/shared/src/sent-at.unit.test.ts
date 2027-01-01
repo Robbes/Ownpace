@@ -2,7 +2,7 @@
 /** When an email was sent, by its own `Date:` line, in whatever way its sender wrote that (0092 T17, 2027-01-01). */
 import { describe, expect, it } from 'vitest';
 import { letterKeyHash, naturalKeyHash } from './hash.ts';
-import { dateLineOf, inSeconds, readSentAt, saysItsTimeZone, sentAtAnotherMoment } from './sent-at.ts';
+import { dateLineOf, inSeconds, readSentAt, sentAtAnotherMoment } from './sent-at.ts';
 
 const mail = (...lines: string[]): Uint8Array => new TextEncoder().encode(`${[...lines, '', 'Date: Mon, 1 Jan 2001 00:00:00 +0000', 'text'].join('\r\n')}`);
 const NINE = Date.UTC(2027, 0, 1, 9, 0, 0) / 1000;
@@ -36,25 +36,6 @@ describe('when an email was sent', () => {
   it('counts in whole seconds, as a header does', () => {
     expect([inSeconds(new Date('2027-01-01T09:00:00.999Z')), inSeconds('2027-01-01T09:00:00Z'), inSeconds(undefined), inSeconds(''), inSeconds(new Date(Number.NaN))]).toEqual([NINE, NINE, undefined, undefined, undefined]);
   });
-});
-
-it.each([
-  ['Fri, 1 Jan 2027 10:00:00 +0100', true],
-  ['Fri, 1 Jan 2027 10:00:00 -0000', true],
-  ['Fri, 1 Jan 2027 10:00:00 +0100 (Central European Time)', true],
-  ['1 Jan 2027 10:00:00 GMT', true],
-  ['1 Jan 2027 10:00:00 est', true],
-  ['1 Jan 2027 10:00:00 Z', true],
-  ['1 Jan 2027 10:00:00', false],
-  ['2027-01-01 10:00', false],
-])('a date of which the moment does not hang on the machine that reads it: %s is %s', (line, says) => {
-  expect(saysItsTimeZone(mail(`Date: ${line}`))).toBe(says);
-});
-
-it('a long line of what looks like a time zone is read in no time', () => {
-  const started = performance.now();
-  for (const piece of ['+0000 (', '+0000', ' (a', '(', ' GMT (x']) saysItsTimeZone(mail(`Date: ${piece.repeat(60_000)}`));
-  expect(performance.now() - started).toBeLessThan(2_000);
 });
 
 it('two emails are not one where both say when they were sent, and it is not the same moment', () => {

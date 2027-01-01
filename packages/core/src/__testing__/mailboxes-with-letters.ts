@@ -224,6 +224,15 @@ export class NewAccount extends MemoryTarget implements TargetRemover {
   loses(targetId: string): void {
     for (const [at, copy] of [...this.copies]) if (copy.targetId === targetId) this.copies.delete(at);
   }
+  /** Its owner files a copy in another folder there, where it has another number, as over IMAP. */
+  files(targetId: string): void {
+    for (const [at, copy] of [...this.copies]) {
+      if (copy.targetId !== targetId) continue;
+      this.copies.delete(at);
+      this.copies.set(`elsewhere ${at}`, { ...copy, targetId: `${targetId}, filed`, mailboxId: 'a folder of their own' });
+      this.text.set(`${targetId}, filed`, this.text.get(targetId)!);
+    }
+  }
   removeItem(targetId: string): Promise<RemovalResult> {
     this.loses(targetId);
     return Promise.resolve({ kind: 'binned' });
@@ -263,7 +272,7 @@ export function journey(source: SourceConnector, target = new NewAccount(), ledg
     await cursors.set(TENANT, MAPPING, oldMovesAskedKey('email'), { value: 'asked' });
     await cursors.forget(TENANT, MAPPING, MESSAGE_IDS_OF_SEVERAL_KEY);
   };
-  const pass = async (how: { decides?: boolean } = {}) => {
+  const pass = async (how: { decides?: boolean; window?: { since: Date; only: true } } = {}) => {
     const done = await runShadowPass({
       tenantId: TENANT,
       mappingId: MAPPING,
@@ -273,6 +282,7 @@ export function journey(source: SourceConnector, target = new NewAccount(), ledg
       cursors,
       sourceIsAuthorityOnExistence: how.decides !== false,
       stillTheAuthority: () => Promise.resolve(how.decides !== false),
+      ...(how.window ? { window: how.window } : {}),
     });
     later();
     return done;

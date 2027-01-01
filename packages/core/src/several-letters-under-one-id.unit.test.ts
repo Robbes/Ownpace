@@ -391,6 +391,94 @@ describe.each(mailboxes)('an update from a release that knew an email by its Mes
     expect(m.target.holds()).toEqual(['four', 'one', 'three']);
   });
 
+  it.each(['the old account does not list it', 'the new account does not make it'])('comes to each folder by itself: one that is refused on every pass, for %s, keeps no other one waiting', async (who) => {
+    const { m, source } = await before();
+    source.put('Locked', '<locked@example.org>', 'locked');
+    const [list, ensure] = [source.listSince.bind(source) as Imap['listSince'], m.target.ensureMailbox.bind(m.target)];
+    const no = (): Promise<never> => Promise.reject(new Error('NO [NOPERM] not for you'));
+    if (who.startsWith('the old')) source.listSince = ((folder: MailFolder, cursor?: SyncCursor) => (folder.path === 'Locked' ? no() : list(folder, cursor))) as never;
+    else m.target.ensureMailbox = (folder) => (folder.path === 'Locked' ? no() : ensure(folder));
+    await m.update();
+    await passes(m, 4);
+    expect(m.target.holds()).toEqual(['four', 'one', 'three', 'to myself, in INBOX', 'to myself, in Sent', 'two']);
+  });
+
+  it('comes to a folder as well that was not on the list in the first pass', async () => {
+    const { m, source } = await before();
+    await m.update();
+    const folders = source.listFolders.bind(source);
+    source.listFolders = async () => (await folders()).filter(({ path }) => path !== 'INBOX');
+    await m.pass();
+    source.listFolders = folders;
+    await passes(m, 3);
+    expect(m.target.holds()).toEqual(['four', 'one', 'three', 'to myself, in INBOX', 'to myself, in Sent', 'two']);
+  });
+
+  it.each(['INBOX', 'Scans'])('undoes nothing that its owner did in the new account: of a scan that they threw away or filed there no second copy comes, and the next one is in %s', async (second) => {
+    for (const what of ['loses', 'files'] as const) {
+      const source = mailbox();
+      const m = journey(source);
+      source.put('INBOX', SCAN, 'one');
+      m.byIdAlone();
+      await m.pass();
+      source.put(second, SCAN, 'two');
+      await m.pass();
+      m.target[what](m.rows().find(({ placeOf }) => placeOf === undefined)!.targetId);
+      await m.update();
+      await passes(m, 4);
+      expect(m.target.holds(), what).toEqual(what === 'loses' ? ['two'] : ['one', 'two']);
+    }
+  });
+
+  it('keeps the only copy of a scan that is put in the archive afterwards, where the copy of another one was, which its owner threw away in the new account', async () => {
+    const source = mailbox();
+    for (const box of ['Archive', 'INBOX', 'Trash']) source.folder(box);
+    const one = source.put('INBOX', SCAN, 'one');
+    const m = journey(source);
+    m.byIdAlone();
+    await m.pass();
+    source.put('Archive', SCAN, 'two');
+    await passes(m, 2);
+    expect(m.target.holds()).toEqual(['one', 'two']);
+    m.target.loses(m.rows().find(({ placeOf }) => placeOf !== undefined)!.targetId);
+    await m.update();
+    await passes(m, 4);
+    source.move(one, 'Archive');
+    await passes(m, 3);
+    expect([await m.open(), m.target.holds().includes('one')]).toEqual([[], true]);
+  });
+
+  it('ends the pass where our own books refuse, and blames no folder for it', async () => {
+    const { m, source } = await before();
+    await m.update();
+    await m.pass();
+    source.put('INBOX', SCAN, 'five');
+    const findMany = m.ledger.findMany.bind(m.ledger);
+    m.ledger.findMany = () => Promise.reject(new Error('canceling statement due to statement timeout'));
+    const refused = await m.pass().catch((err: unknown) => err);
+    expect([(refused as Error).message, failureSideOf(refused)]).toEqual(['canceling statement due to statement timeout', undefined]);
+    m.ledger.findMany = findMany;
+    await passes(m, 3);
+    expect(m.target.holds()).toContain('five');
+  });
+
+  it('asks our books for no more than five hundred emails at once, also for what is in a large bin', async () => {
+    const source = mailbox();
+    const gone = source.put('INBOX', '<gone@example.org>', 'gone');
+    source.put('INBOX', '<here@example.org>', 'here');
+    source.folder('Trash');
+    for (let n = 0; n < 1100; n += 1) source.put('Trash', `<${n}@example.org>`, String(n));
+    const m = journey(source);
+    m.byIdAlone();
+    await m.pass();
+    await m.update();
+    source.move(gone, 'Trash');
+    const asked = vi.spyOn(m.ledger, 'findMany');
+    await passes(m, 2);
+    expect(Math.max(...asked.mock.calls.map(([, , , keys]) => keys.length))).toBe(500);
+    expect(await askedAbout(m)).toEqual(['gone']);
+  });
+
   it('leaves out a folder whose copies the new account would not speak of for a moment, and says that it is that one which refused', async () => {
     const { m } = await before();
     const says = m.target.sentAtOfCopies.bind(m.target);
@@ -415,6 +503,42 @@ describe.each(mailboxes)('an update from a release that knew an email by its Mes
     await passes(m, 2);
     expect(m.target.holds()).toEqual(['four', 'one', 'three', 'to myself, in INBOX', 'to myself, in Sent', 'two']);
   });
+});
+
+describe('an update, where the folders show each other\u2019s mail', () => {
+  const shows = (source: Imap, path: string, said: Partial<MailFolder>): Imap => {
+    const folders = source.listFolders.bind(source);
+    source.listFolders = async () => (await folders()).map((folder) => (folder.path === path ? { ...folder, ...said } : folder));
+    return source;
+  };
+  it.each([
+    ['as the labels of Gmail do', () => shows(Object.assign(new Imap(), { severalPlacesAtOnce: true as const }), '[Gmail]/All Mail', { catchAll: true }), true],
+    ['as one with all that is starred does', () => shows(new Imap(), 'Starred', { listAttributes: ['\\Flagged'] }), false],
+  ])('%s: the scans that were passed by come over', async (_how, mailbox, again) => {
+    const source = mailbox();
+    for (const path of ['INBOX', ...(again ? ['[Gmail]/All Mail'] : [])]) for (const page of ['one', 'two', 'three']) source.put(path, SCAN, page);
+    if (!again) source.folder('Starred');
+    const m = journey(source);
+    m.byIdAlone();
+    await passes(m, 2);
+    expect(m.target.holds()).toEqual(['one']);
+    await m.update();
+    await passes(m, 3);
+    expect(m.target.holds()).toEqual(['one', 'three', 'two']);
+  });
+});
+
+it('the last ninety days at Microsoft, which names what is older as well: that one is no sign of life of the one that was copied', async () => {
+  const source = new Graph();
+  const one = source.put('Scans', SCAN, 'one');
+  source.folder('INBOX');
+  const m = journey(source);
+  const pass = () => m.pass({ window: { since: new Date('2026-10-01T00:00:00Z'), only: true } });
+  for (let n = 0; n < 2; n += 1) await pass();
+  source.put('INBOX', SCAN, 'of last year', [], '2026-02-01T09:00:00.000Z');
+  source.drop(one);
+  for (let n = 0; n < 2; n += 1) await pass();
+  expect([m.target.holds(), (await m.open()).map(({ evidence }) => evidence)]).toEqual([['one'], ['reported']]);
 });
 
 describe('over IMAP, a server that numbers its folders again', () => {
