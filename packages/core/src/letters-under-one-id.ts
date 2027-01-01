@@ -306,12 +306,11 @@ export class LettersUnderOneId {
     const row = rows.find((one) => one.naturalKeyHash === key);
     if (row === undefined) return this.#shared.get(key) ?? { messageId, first: dates[0]! };
     const first = moments.get(key);
-    if (first !== undefined) {
-      return this.#shared.has(key) || [...dates, ...moments.values()].some((sentAt) => sentAt !== first) ? { messageId, first } : undefined;
-    }
-    // Nobody can say which one was copied. Of several that lie where it was copied from, none is taken for it, or it stays away for good.
-    const isHere = whole && (row.collection === folder || row.movedToCollection === folder);
-    const surely = [...listed].filter(([sentAt, item]) => (isHere && dates.length > 1) || cameLater(item, sentAt, row)).map(([sentAt]) => sentAt);
+    if (first !== undefined) return [...dates, ...moments.values()].some((sentAt) => sentAt !== first) ? { messageId, first } : undefined;
+    // Nobody can say which one was copied. Of several that lie in one folder none is taken for it, or that one stays away for good. But it
+    // can be found out yet while the folder was not seen whole.
+    const areSeveral = dates.length > 1 && (whole || this.#wasRead.has(folder));
+    const surely = [...listed].filter(([sentAt, item]) => areSeveral || cameLater(item, sentAt, row)).map(([sentAt]) => sentAt);
     const others = [...new Set([...(this.#shared.get(key)?.others ?? []), ...surely])];
     return others.length === 0 ? undefined : { messageId, first: null, others };
   }
