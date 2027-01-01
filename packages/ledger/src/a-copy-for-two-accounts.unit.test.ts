@@ -36,7 +36,7 @@ async function sql(text: string, params: unknown[] = []): Promise<Array<Record<s
 }
 
 /** The accounts: at which provider, and with what address. */
-const PROVIDERS = { google: '11', microsoft: '12', google2: '13', soverin: '14', soverin2: '15', soverin3: '16' } as const;
+const PROVIDERS = { google: '11', microsoft: '12', google2: '13', soverin: '14', soverin2: '15', soverin3: '16', webdav: '17', webdav2: '18' } as const;
 const ACCOUNTS = {
   private: ['21', 'google', 'anna@example.org'],
   work: ['22', 'google', 'a.bakker@example.com'],
@@ -46,6 +46,9 @@ const ACCOUNTS = {
   new: ['26', 'soverin', 'anna@new.example'],
   newOnceMore: ['27', 'soverin2', 'Anna@new.example'],
   another: ['28', 'soverin3', 'bram@new.example'],
+  // As the hosted edition writes one down whose sign-in names nobody: with an address that is empty.
+  server: ['29', 'webdav', ''],
+  anotherServer: ['2a', 'webdav2', ''],
 } as const;
 
 /** The migration beside `MINE`, which goes from *private* to *new*. */
@@ -116,6 +119,34 @@ describe('a second migration into the same new account', () => {
     }
   });
 
+  it('of two old accounts of one kind that were written down without an address', async () => {
+    await sql('UPDATE mailbox_mapping SET source_mailbox_id = $2 WHERE id = $1', [MINE, P + ACCOUNTS.server[0]]);
+    try {
+      const other = await besideMine('anotherServer', 'new');
+      await row(other, 'email', KEY);
+      expect((await asked({ itemKey: KEY })).map((one) => one.mappingId)).toEqual([other]);
+    } finally {
+      await sql('UPDATE mailbox_mapping SET source_mailbox_id = $2 WHERE id = $1', [MINE, P + ACCOUNTS.private[0]]);
+    }
+  });
+
+  it('as the caller says, where the accounts are in its files: for the data type that it is asked about', async () => {
+    const other = await besideMine('work', 'another');
+    await row(other, 'email', KEY);
+    await row(other, 'file', 'a.txt');
+    const told: unknown[] = [];
+    const ask = (domain: 'email' | 'file') =>
+      db((handle) =>
+        new PgLedger(handle, (mappingId, of) => {
+          told.push([mappingId, of]);
+          return { mine: { id: mappingId }, others: of === 'file' ? [{ id: other }] : [] };
+        }).copiesOfOtherMigrations(TENANT, MINE, domain, { itemKey: domain === 'file' ? 'a.txt' : KEY }),
+      );
+    expect(await ask('email')).toEqual([]);
+    expect((await ask('file')).map((one) => one.mappingId)).toEqual([other]);
+    expect(told).toEqual([[MINE, 'email'], [MINE, 'file']]);
+  });
+
   it('gives the row of a further folder, and none of another item or kind', async () => {
     const other = await besideMine('work', 'new');
     await row(other, 'email', placeKeyHash(KEY, 'Projects'), { placeOf: KEY });
@@ -130,6 +161,45 @@ describe('a second migration into the same new account', () => {
     await row(other, 'file', 'b.txt', { target: { id: 'work/b.txt' } });
     expect(await asked({ itemKey: 'work/a.txt' }, 'file')).toEqual([]);
     expect((await asked({ itemKey: 'work/a.txt', targetId: 'work/a.txt' }, 'file')).map((one) => one.naturalKeyHash)).toEqual(['a.txt']);
+  });
+
+  describe('that brings its files into a folder of its own', () => {
+    const into = (mappingId: string, folder: string | null) => sql('UPDATE mailbox_mapping SET target_folder_prefix = $2 WHERE id = $1', [mappingId, folder]);
+    /** A copy of each, by the id that its own migration has for it, and what the first one is told of the second's. */
+    async function two(folders: readonly [string | null, string | null], mine: string, theirs: string) {
+      const other = await besideMine('work', 'new');
+      await into(MINE, folders[0]);
+      await into(other, folders[1]);
+      try {
+        await row(other, 'file', `theirs: ${theirs}`, { target: { id: theirs } });
+        return (await asked({ itemKey: `mine: ${mine}`, targetId: mine }, 'file')).map((one) => one.targetId);
+      } finally {
+        await into(MINE, null);
+      }
+    }
+    it.each([
+      ['the first has that folder itself', [null, 'Work'], 'Work/a.txt', 'a.txt', ['Work/a.txt']],
+      ['the second has the folder of the first', ['Work', null], 'a.txt', 'Work/a.txt', ['a.txt']],
+      ['one folder is in the other', ['Work', 'Work/Old'], 'Old/a.txt', 'a.txt', ['Old/a.txt']],
+      ['both bring theirs into one', ['Work', 'Work'], 'a.txt', 'a.txt', ['a.txt']],
+      ['a server gives each file a number', [null, 'Work'], '7f0c2f4e-0000-4000-8000-000000000001', '7f0c2f4e-0000-4000-8000-000000000001', ['7f0c2f4e-0000-4000-8000-000000000001', 'Work/7f0c2f4e-0000-4000-8000-000000000001']],
+      ['and a name that looks like a number is taken for both', [null, 'Work'], 'Work/Makefile', 'Makefile', ['Makefile', 'Work/Makefile']],
+      ['two files of one name stand apart', [null, 'Work'], 'a.txt', 'a.txt', []],
+      ['in two folders', ['Home', 'Work'], 'a.txt', 'a.txt', []],
+      ['whose names begin alike', ['Work', 'Work 2'], 'a.txt', 'a.txt', []],
+    ] as const)('%s', async (_what, folders, mine, theirs, expected) => {
+      expect(await two(folders, mine, theirs)).toEqual(expected);
+    });
+
+    it('and a file of the same name is told by where it stands', async () => {
+      const other = await besideMine('work', 'new');
+      await into(other, 'Work');
+      await row(other, 'file', 'a.txt', { target: { id: 'a.txt' } });
+      const told = async () => (await asked({ itemKey: 'a.txt', targetId: 'a.txt' }, 'file')).map((one) => one.targetId);
+      expect(await told()).toEqual(['Work/a.txt']);
+      await into(other, null);
+      expect(await told()).toEqual(['a.txt']);
+    });
   });
 
   it('and nothing to another organisation that asks', async () => {

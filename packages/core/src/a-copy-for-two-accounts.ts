@@ -24,18 +24,21 @@ const goneThereToo = (row: LedgerRecord): boolean =>
  *
  * An IMAP UID counts inside its folder only, and a row from before that folder was written down has none.
  * Mail is therefore looked for by the item itself, and a folder that nobody wrote down is taken to be the same.
+ * The id of anything else counts in the whole account. Over JMAP a contact is one card, also where the two old
+ * accounts have it in address books of different names, and a removal takes the whole card (2027-01-01).
  */
 export async function copyIsAnotherMigrationsToo(ledger: Pick<Ledger, 'copiesOfOtherMigrations'>, row: LedgerRecord): Promise<boolean> {
   if (!ledger.copiesOfOtherMigrations || !hasACopy(row)) return false;
+  const isMail = row.itemType === 'email';
   const others = await ledger.copiesOfOtherMigrations(row.tenantId, row.mappingId, row.itemType, {
     itemKey: row.placeOf ?? row.naturalKeyHash,
-    ...(row.itemType !== 'email' ? { targetId: row.targetId } : {}),
+    ...(isMail ? {} : { targetId: row.targetId }),
   });
   return others.some(
     (other) =>
       hasACopy(other) &&
       onePlace(other.targetId) === onePlace(row.targetId) &&
-      (other.targetCollection ?? row.targetCollection) === (row.targetCollection ?? other.targetCollection) &&
+      (!isMail || (other.targetCollection ?? row.targetCollection) === (row.targetCollection ?? other.targetCollection)) &&
       !goneThereToo(other),
   );
 }
