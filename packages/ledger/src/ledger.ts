@@ -1105,8 +1105,10 @@ export class PgLedger implements Ledger {
         naturalKeyHash: schemaPg.item.naturalKeyHash,
         contentHash: ITS_FINGERPRINT,
         collection: schemaPg.item.collection,
+        status: schemaPg.item.status,
         movedToCollection: schemaPg.item.movedToCollection,
         movedToNaturalKeyHash: schemaPg.item.movedToNaturalKeyHash,
+        movedByIdentity: schemaPg.item.movedByIdentity,
         moveAcknowledgedAt: schemaPg.item.moveAcknowledgedAt,
         absentPasses: schemaPg.item.absentPasses,
         deletionAcknowledgedAt: schemaPg.item.deletionAcknowledgedAt,
@@ -1140,7 +1142,9 @@ export class PgLedger implements Ledger {
       naturalKeyHash: r.naturalKeyHash,
       contentHash: r.contentHash,
       collection: r.collection,
+      status: r.status as LedgerRecord['status'],
       ...(r.movedToCollection ? { movedToCollection: r.movedToCollection } : {}),
+      ...(r.movedByIdentity ? { movedByIdentity: true } : {}),
       // Carried so a remembered RELOCATION can be re-reported with the key it
       // went to on later passes, when the arrival is no longer new and there is
       // nothing left to correlate against (ADR-0030).

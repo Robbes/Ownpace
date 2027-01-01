@@ -710,8 +710,10 @@ export class MemoryLedger implements Ledger {
     const k = this.key(record);
     const existing = this.rows.get(k);
     if (existing) return Promise.resolve(existing);
-    this.rows.set(k, record);
-    return Promise.resolve(record);
+    // A writer that names no state made the copy itself, and the real books say so (`PgLedger.recordIfAbsent`).
+    const made: LedgerRecord = { ...record, status: record.status ?? 'copied' };
+    this.rows.set(k, made);
+    return Promise.resolve(made);
   }
 
   /**
@@ -897,8 +899,10 @@ export class MemoryLedger implements Ledger {
       naturalKeyHash: string;
       contentHash: string;
       collection: string;
+      status?: LedgerRecord['status'];
       movedToCollection?: string;
       movedToNaturalKeyHash?: string;
+      movedByIdentity?: boolean;
       moveAcknowledgedAt?: string;
       absentPasses?: number;
       deletionAcknowledgedAt?: string;
@@ -911,8 +915,10 @@ export class MemoryLedger implements Ledger {
       naturalKeyHash: string;
       contentHash: string;
       collection: string;
+      status?: LedgerRecord['status'];
       movedToCollection?: string;
       movedToNaturalKeyHash?: string;
+      movedByIdentity?: boolean;
       moveAcknowledgedAt?: string;
       absentPasses?: number;
       deletionAcknowledgedAt?: string;
@@ -929,7 +935,9 @@ export class MemoryLedger implements Ledger {
         naturalKeyHash: r.naturalKeyHash,
         contentHash: r.contentHash ?? '',
         collection: r.collection,
+        ...(r.status ? { status: r.status } : {}),
         ...(r.movedToCollection ? { movedToCollection: r.movedToCollection } : {}),
+        ...(r.movedByIdentity ? { movedByIdentity: true } : {}),
         ...(r.movedToNaturalKeyHash
           ? { movedToNaturalKeyHash: r.movedToNaturalKeyHash }
           : {}),

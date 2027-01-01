@@ -13,7 +13,6 @@ import { categoryOfAnAccountsFailure, networkIfAway } from './an-accounts-failur
 import { categoryOfWhatThrew } from './our-database-fault.ts';
 import { copyIsAnothersToo, furtherCopies, hasACopy, LEFT_ITS_PLACE, liesElsewhere, whichOneMoved } from './further-places.ts';
 import { endFailuresOfWhatIsGone, endFailuresOfWhatLeft } from './failures-that-are-over.ts';
-import { refusalOfTheArrival } from './apply-deletion.ts';
 import { KeysSeenAlive } from './keys-seen-alive.ts';
 import { anotherHasItsPlace, CopiesByPlace } from './two-names-in-one.ts';
 import { WhatLeftMeanwhile } from './what-left-meanwhile.ts';
@@ -4982,42 +4981,15 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
    * A FILE LISTED UNDER ANOTHER NAME NOW IS RENAMED, NOT DELETED (2026-12-23). Dropbox
    * answers a rename with a tombstone at the old path, which its bin read lists.
    *
-   * WITH NO COPY UNDER THAT NAME HERE, the copy under its old name is the only one there
-   * is: a new name that failed its first copy has none yet, and deleting the old copy left
-   * nothing here until the new one went through. A test migration reads a renamed file as
-   * renamed either way (0162): its new name may be outside the marker. And so is one that
-   * is listed and could not be read, under whatever name it has. And so is one whose new name its owner had a
-   * file of their own under, in the new account (2027-01-01): that one is not a copy of it, whatever it holds.
-   *
-   * WITH ITS COPY THERE, it is told as moved, and there the old copy is offered for removal
-   * (0055 T5, 2026-12-31). Until then each file that somebody renamed or moved in a Dropbox
-   * stood on *Deleted in the old account* as well, as one found in the bin. Only a move
-   * whose own button can be of use counts, by the one rule of the two (`refusalOfTheArrival`):
-   * the move on the row, or the one that this pass is about to tell. Or one that its owner
-   * answered with *keep*. For any other, *Deleted* is where the old copy can go, as it was.
+   * With its copy there, it is told as moved, and there the old copy is offered for removal (0055 T5). Without one, the
+   * copy under its old name is the only one there is: a new name that failed its first copy has none yet, one that is
+   * outside a test migration's marker gets none (0162), and a file that its owner had under it in the new account is no copy
+   * of it, whatever it holds. And one that is listed and could not be read is there, under whatever name it has.
    */
-  const onlyRenamed = async (row: LedgerRecord): Promise<boolean> => {
-    if (row.sourceRef !== undefined && unreadFileRefs.has(row.sourceRef)) return true;
-    const nameNow = row.sourceRef !== undefined ? listedFileRefs.get(row.sourceRef) : undefined;
-    if (nameNow === undefined || nameNow === row.naturalKeyHash) return false;
-    if (markedOnly) return true;
-    const copy = await ledger.find(tenantId, mappingId, domain, nameNow);
-    if (copy === undefined || !isOnTarget(copy.status) || copy.status === 'adopted') return true;
-    const madeNow = createdThisPass.find((made) => made.naturalKeyHash === nameNow);
-    const wentTo = row.movedToNaturalKeyHash ?? madeNow?.naturalKeyHash;
-    if (wentTo === undefined) return false;
-    if (row.moveAcknowledgedAt !== undefined) return true;
-    const arrived = wentTo === nameNow ? copy : await ledger.find(tenantId, mappingId, domain, wentTo);
-    const told = madeNow?.identity !== undefined ? { ...row, movedByIdentity: true } : row;
-    return (await refusalOfTheArrival(told, arrived, async () => (await copiesByBytes()).get(row.contentHash) ?? 0)) === undefined;
-  };
-  /** How many items of this migration hold the same bytes, by those: read once a pass, where it is asked at all. */
-  let byBytes: Map<string, number> | undefined;
-  const copiesByBytes = async (): Promise<ReadonlyMap<string, number>> => {
-    if (byBytes) return byBytes;
-    byBytes = new Map();
-    for (const { contentHash } of await ledger.placedItems(tenantId, mappingId, domain)) byBytes.set(contentHash, (byBytes.get(contentHash) ?? 0) + 1);
-    return byBytes;
+  const onlyRenamed = (row: { readonly naturalKeyHash: string; readonly sourceRef?: string }): boolean => {
+    if (row.sourceRef === undefined) return false;
+    const nameNow = listedFileRefs.get(row.sourceRef);
+    return unreadFileRefs.has(row.sourceRef) || (nameNow !== undefined && nameNow !== row.naturalKeyHash);
   };
   const whatItDidNotReach = listedNothing
     ? 'this pass stopped before listing a single collection'
@@ -5393,6 +5365,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       movedByTheLoop,
       createdThisPass,
       listedByIdentity,
+      refStaysWithItem: refStaysWithItem === true,
+      onlyRenamed,
       notLookedFor,
       unreadFileRefs,
       markedOnly,
@@ -5918,8 +5892,7 @@ async function resolveReportedRemovals(args: {
  * is one copy, and binning the *Inbox* one offered it for removal while the
  * other was alive, the only copy of it, which no later pass makes again.
  *
- * And a sixth, for files: one renamed at the source, whose new name has no copy
- * here yet or is told as moved (`onlyRenamed`), read off the handle its copy was made from.
+ * And a sixth, for files: one renamed at the source (`onlyRenamed`), read off the handle its copy was made from.
  * A Dropbox rename answers the old path with a tombstone, which is how a file
  * renamed out of a test migration's marker reached the queue as `trashed` while
  * it was still there (workplan 0162).
@@ -5944,7 +5917,7 @@ async function resolveDiscardedItems(args: {
   discarded: ReadonlyArray<string>;
   /** Whether the pass saw the item anywhere, set aside or behind a cursor included. */
   isAlive: (naturalKeyHash: string) => boolean;
-  onlyRenamed: (row: LedgerRecord) => Promise<boolean>;
+  onlyRenamed: (row: LedgerRecord) => boolean;
   leftOutCollection?: (collection: string) => boolean;
   /** The copies in an item's further collections, and whether a row's item is still in its own (0092 T13). */
   furtherCopiesOf: (naturalKeyHashes: ReadonlyArray<string>) => Promise<ReadonlyMap<string, ReadonlyArray<LedgerRecord>>>;
@@ -5973,7 +5946,7 @@ async function resolveDiscardedItems(args: {
       if (further.length > 0 ? isAtHome(copy) !== false : isAtHome(copy) === true) continue;
       // Refusals 1, 2 and 5, in the one rule the other channel reads too.
       if (!aRemovalCanBeReported(copy, undefined, isWhereItWent)) continue;
-      if (await onlyRenamed(copy)) continue;
+      if (onlyRenamed(copy)) continue;
       if (copy.collection !== undefined && leftOutCollection?.(copy.collection)) continue;
       if (await copyIsAnothersToo(ledger, copy)) continue;
 
@@ -6026,7 +5999,7 @@ async function takeBackClaims(args: {
   domain: DiscoveryDomain;
   ledger: Ledger;
   isAlive: (naturalKeyHash: string) => boolean;
-  onlyRenamed: (row: LedgerRecord) => Promise<boolean>;
+  onlyRenamed: (row: LedgerRecord) => boolean;
   /** For an item with a copy in each of its collections: alive in the row's own (0092 T13). */
   isAliveFor: (row: LedgerRecord) => Promise<boolean>;
   /** Whether it could not be written, and was on the list for that when the pass began. */
@@ -6069,7 +6042,7 @@ async function takeBackClaims(args: {
     if ((row.placeOf !== undefined || inSeveral.has(naturalKeyHash)) && (await isAliveFor(row))) wrong.push(naturalKeyHash);
     else if (acknowledgedAt !== undefined) continue;
     // What could not be written is counted here as well, until it is over (0092 T32): that is no claim to take back.
-    else if ((isAlsoElsewhere(row) && row.status !== 'failed') || (evidence === 'trashed' && (await onlyRenamed(row)))) wrong.push(naturalKeyHash);
+    else if ((isAlsoElsewhere(row) && row.status !== 'failed') || (evidence === 'trashed' && onlyRenamed(row))) wrong.push(naturalKeyHash);
   }
 
   for (const naturalKeyHash of wrong) {
@@ -6151,6 +6124,10 @@ async function detectPathKeyedMoves(args: {
     string,
     ReadonlyArray<{ naturalKeyHash: string; collection: string }>
   >;
+  /** Whether the handle on a row is a number that the provider gave the file itself (`FileSource.refStaysWithFile`). */
+  refStaysWithItem: boolean;
+  /** Whether the file of a row is listed under another name by this pass, whatever became of it there. */
+  onlyRenamed: (row: { readonly naturalKeyHash: string; readonly sourceRef?: string }) => boolean;
   /** Collections the pass did not finish, or could not come to: nothing in them is concluded. */
   notLookedFor: (collection: string) => boolean;
   /** The source's handles of files it listed and could not read: there, whatever they are called. */
@@ -6160,7 +6137,45 @@ async function detectPathKeyedMoves(args: {
 }): Promise<{ moves: ItemMove[]; deletions: ItemDeletion[]; drift: number }> {
   const { tenantId, mappingId, domain, ledger, seenByCollection, createdThisPass, listedByIdentity } =
     args;
-  const { notLookedFor, unreadFileRefs, movedByTheLoop, markedOnly } = args;
+  const { refStaysWithItem, onlyRenamed, notLookedFor, unreadFileRefs, movedByTheLoop, markedOnly } = args;
+
+  const placed = await ledger.placedItems(tenantId, mappingId, domain);
+  type Placed = (typeof placed)[number];
+  /** Our copies by key, for the names a Google document is listed under now. */
+  const placedByKey = new Map(placed.map((p) => [p.naturalKeyHash, p]));
+  const isListed = (row: Placed): boolean => seenByCollection.get(row.collection)?.has(row.naturalKeyHash) === true;
+  const isOurs = (status: Placed['status']): boolean => status === undefined || status === 'copied' || status === 'updated';
+  /**
+   * THE SAME FILE UNDER ANOTHER NAME, BY THE NUMBER THAT ITS PROVIDER GAVE IT (ADR-0030, the owner's word of 2027-01-01).
+   *
+   * Every row that a file has had, by that number. Dropbox, OneDrive, Google Drive and Box leave it on a file that is
+   * renamed, moved or changed, and give it to no other. Until then only bytes paired a file, and only with one that came
+   * in the same pass. So with one photo in two folders, each of which got another name, the old copy of the one was
+   * told as moved to the other's place. And a file that moved and changed, or whose new name was copied in a pass
+   * before, was told as deleted while it was there.
+   */
+  const byNumber = new Map<string, Placed[]>();
+  if (refStaysWithItem) {
+    for (const row of placed) {
+      if (row.sourceRef === undefined || row.deletionAppliedAt !== undefined) continue;
+      const its = byNumber.get(row.sourceRef);
+      if (its === undefined) byNumber.set(row.sourceRef, [row]);
+      else its.push(row);
+    }
+  }
+  /** The copy of this very file under the name that it has now, where this migration made one (and not one that its owner had there). */
+  const asItIsNow = (row: Placed): Placed | undefined =>
+    row.sourceRef === undefined ? undefined : byNumber.get(row.sourceRef)?.find((one) => one !== row && isOurs(one.status) && isListed(one));
+  /** How many rows hold the same bytes, counted as the press that removes an old copy counts them (`relocationCheck`). */
+  const holdersOf = new Map<string, number>();
+  for (const { contentHash } of placed) holdersOf.set(contentHash, (holdersOf.get(contentHash) ?? 0) + 1);
+  /**
+   * WHAT APPLY WILL ASK OF THE NEW COPY. Where its bytes are those of the old one, and no third one has them, the pair
+   * is a bytes pair, as it was before ids paired anything: Apply's bytes gates, and unattended apply, treat it as they
+   * always did. Otherwise the id is the evidence, and the new copy owes the same id instead.
+   */
+  const pairedBy = (row: Placed, now: Placed | undefined): 'content' | 'identity' =>
+    row.contentHash !== '' && row.contentHash === now?.contentHash && (holdersOf.get(row.contentHash) ?? 0) <= 2 ? 'content' : 'identity';
 
   // Content hash -> the new items carrying it, consumed as they are matched.
   // Consuming matters: three identical files deleted and one created is one
@@ -6172,6 +6187,9 @@ async function detectPathKeyedMoves(args: {
     // must never pair it with another file's old name.
     if (c.identity) continue;
     if (!c.contentHash) continue;
+    // And so is a file whose number says which of the missing ones it is: it explains that one, and no other.
+    const number = placedByKey.get(c.naturalKeyHash)?.sourceRef;
+    if (number !== undefined && byNumber.get(number)?.some((one) => one.naturalKeyHash !== c.naturalKeyHash && !isListed(one))) continue;
     const list = arrivals.get(c.contentHash) ?? [];
     list.push({ naturalKeyHash: c.naturalKeyHash, collection: c.collection });
     arrivals.set(c.contentHash, list);
@@ -6181,7 +6199,6 @@ async function detectPathKeyedMoves(args: {
   const deletions: ItemDeletion[] = [];
   let drift = 0;
 
-  const placed = await ledger.placedItems(tenantId, mappingId, domain);
   /**
    * A MOVE THAT WAS SEEN LATE EXPLAINS THE ABSENCE BEFORE IT (0055 T5, 2026-12-31). A file that was
    * renamed, and whose first try under its new name failed, is missed under the old one until the next
@@ -6193,8 +6210,12 @@ async function detectPathKeyedMoves(args: {
     const now = await ledger.find(tenantId, mappingId, domain, row.naturalKeyHash);
     if (now?.deletionReportedAt === undefined && now?.deletionTrashedAt === undefined) await ledger.clearAbsent(tenantId, mappingId, domain, row.naturalKeyHash);
   };
-  /** Our copies by key, for the names a Google document is listed under now. */
-  const placedByKey = new Map(placed.map((p) => [p.naturalKeyHash, p]));
+  /** Told as moved to the name that its file has now. It is there, so whatever was concluded from its absence goes. */
+  const movedTo = async (row: Placed, now: { readonly naturalKeyHash: string; readonly collection: string }, how: 'content' | 'identity'): Promise<void> => {
+    await ledger.recordMove(tenantId, mappingId, domain, row.naturalKeyHash, now.collection, now.naturalKeyHash, how);
+    await ledger.clearAbsent(tenantId, mappingId, domain, row.naturalKeyHash);
+    moves.push({ domain, naturalKeyHash: row.naturalKeyHash, from: row.collection, to: now.collection, toNaturalKeyHash: now.naturalKeyHash });
+  };
   for (const row of placed) {
     // A row whose copy has already been REMOVED takes no further part in this.
     //
@@ -6294,6 +6315,17 @@ async function detectPathKeyedMoves(args: {
     // again under this key, and if it comes BACK the branch above clears the
     // move and correlation applies again from scratch.
     if (row.movedToCollection !== undefined) {
+      // BUT FOR WHERE IT WENT, IF ITS NUMBER SAYS ANOTHER PLACE: the bytes had paired it with a twin, or it was renamed
+      // once more. And if its copy there changed since, or a third one holds the same bytes, the bytes vouch for nothing
+      // any more, and the number does. What its owner answered stands.
+      const now = row.moveAcknowledgedAt === undefined ? asItIsNow(row) : undefined;
+      if (now !== undefined) {
+        const how = pairedBy(row, now);
+        if (now.naturalKeyHash !== row.movedToNaturalKeyHash || (how === 'identity' && row.movedByIdentity !== true)) {
+          await movedTo(row, now, how);
+          continue;
+        }
+      }
       await absenceIsExplained(row);
       if (row.moveAcknowledgedAt === undefined) {
         moves.push({
@@ -6339,34 +6371,24 @@ async function detectPathKeyedMoves(args: {
           ?.find((name) => placedByKey.has(name.naturalKeyHash))
       : undefined;
     if (sameDocument) {
-      // WHAT APPLY WILL ASK OF THE NEW COPY. Where the two exports are still
-      // byte-identical (PDF and SVG are), the pair is a bytes pair, exactly as
-      // it was before ids paired anything: Apply's bytes gates, and unattended
-      // apply, treat it as they always did. Only where the bytes differ is the
-      // id the evidence, and the new copy owes the same id instead.
-      const sameBytes =
-        !!row.contentHash &&
-        row.contentHash === placedByKey.get(sameDocument.naturalKeyHash)?.contentHash;
-      await ledger.recordMove(
-        tenantId,
-        mappingId,
-        domain,
-        row.naturalKeyHash,
-        sameDocument.collection,
-        sameDocument.naturalKeyHash,
-        sameBytes ? 'content' : 'identity',
-      );
       // And the absence a rename seen late had run up goes, with any deletion
       // reported from it: the Deletions queue stops saying that a document was
       // deleted in Google while it is listed under its new name.
-      await ledger.clearAbsent(tenantId, mappingId, domain, row.naturalKeyHash);
-      moves.push({
-        domain,
-        naturalKeyHash: row.naturalKeyHash,
-        from: row.collection,
-        to: sameDocument.collection,
-        toNaturalKeyHash: sameDocument.naturalKeyHash,
-      });
+      await movedTo(row, sameDocument, pairedBy(row, placedByKey.get(sameDocument.naturalKeyHash)));
+      continue;
+    }
+
+    // AND ANY FILE THAT KEEPS ITS NUMBER (see `byNumber`). One whose owner already said to keep the old copy, when it
+    // was told as deleted, is not asked about once more.
+    const now = asItIsNow(row);
+    if (now !== undefined) {
+      if (row.deletionAcknowledgedAt === undefined) await movedTo(row, now, pairedBy(row, now));
+      continue;
+    }
+    // It is there under another name, and has no copy of ours under that one: it could not be written yet, or its owner
+    // has a file of their own there. Nothing is missing, and no other file is this one, whatever it holds.
+    if (refStaysWithItem && onlyRenamed(row)) {
+      if (row.absentPasses && row.deletionAcknowledgedAt === undefined) await ledger.clearAbsent(tenantId, mappingId, domain, row.naturalKeyHash);
       continue;
     }
 

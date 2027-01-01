@@ -2001,6 +2001,8 @@ export interface Ledger {
       naturalKeyHash: string;
       contentHash: string;
       collection: string;
+      /** Whether this migration made the copy (`copied`, `updated`), or it was there, or it is gone. */
+      status?: LedgerRecord['status'];
       /** A move already recorded against this row, if any. See `recordMove`. */
       movedToCollection?: string;
       /**
@@ -2010,6 +2012,8 @@ export interface Ledger {
        * left to correlate against.
        */
       movedToNaturalKeyHash?: string;
+      /** And whether it was paired with that one by the file's own number, and not by its bytes. */
+      movedByIdentity?: boolean;
       /** When the move was recorded; re-stamped when the destination changes. */
       movedRecordedAt?: string;
       /** Set once the owner has decided about that move. */
