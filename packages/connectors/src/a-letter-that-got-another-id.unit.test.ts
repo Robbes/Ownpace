@@ -13,6 +13,7 @@ import { mailAccountOverJmap, type Refusal } from './__testing__/mail-account-ov
 import { JmapTargetWriter } from './jmap-target.ts';
 
 const PLANS = '<plans@mail.org>';
+const AS_LONG = '<plane@mail.org>';
 const READ = { add: ['$seen'], remove: [] } as const;
 /** How long the letter is in the new account: `put` writes its Message-ID and nothing else. */
 const LENGTH = `Message-ID: ${PLANS}\r\n\r\n`.length;
@@ -24,6 +25,8 @@ function newAccount(folders: string[], refuses?: (method: string, times: number)
   const server = mailAccountOverJmap({ login: 'new@example.com', ...(refuses ? { refuses } : {}) });
   vi.stubGlobal('fetch', server.fetch);
   server.put('<another@mail.org>', 'inbox');
+  // And one that is as long by chance.
+  server.put(AS_LONG, 'inbox');
   const ids = folders.map((folder) => server.put(PLANS, folder));
   const writer = new JmapTargetWriter({ baseUrl: 'https://mail.example.com', username: 'new@example.com', password: 'pw' });
   return { server, ids, writer };
@@ -53,8 +56,10 @@ describe('whether a letter was read', () => {
     const { server, ids, writer } = newAccount(['inbox']);
     server.renumber(ids[0]!);
     expect(await writer.updateKeywords('inbox', ids[0]!, READ, { ...OURS, sizeBytes: LENGTH + 90 })).toEqual({ outOfReach: true });
+    const asked = server.times('Email/query');
     expect(await writer.updateKeywords('inbox', ids[0]!, READ, { naturalKey: PLANS })).toEqual({ outOfReach: true });
-    expect(server.read(PLANS)).toEqual([]);
+    expect(server.times('Email/query')).toBe(asked);
+    expect([server.read(PLANS), server.read(AS_LONG)]).toEqual([[], []]);
   });
 
   it('is asked for once at a server that has no such search, and again at one that is out of order for a moment', async () => {
@@ -75,7 +80,7 @@ describe('the removal of a copy', () => {
     const { server, ids, writer } = newAccount(['inbox']);
     server.renumber(ids[0]!);
     expect(await writer.removeItem(ids[0]!, { ...OURS, otherCopies: [], goneCounts })).toEqual({});
-    expect(server.holds('inbox')).toEqual(['<another@mail.org>', PLANS]);
+    expect(server.holds('inbox')).toEqual(['<another@mail.org>', AS_LONG, PLANS]);
   });
 
   it('is done where ours is gone, and the one that is there came by another way', async () => {
@@ -83,7 +88,7 @@ describe('the removal of a copy', () => {
     server.destroy(ids[0]!);
     server.put(PLANS, 'inbox');
     expect(await writer.removeItem(ids[0]!, { ...OURS, sizeBytes: LENGTH + 90, otherCopies: [], goneCounts: true })).toEqual({ kind: 'deleted' });
-    expect(server.holds('inbox')).toEqual(['<another@mail.org>', PLANS]);
+    expect(server.holds('inbox')).toEqual(['<another@mail.org>', AS_LONG, PLANS]);
   });
 
   it('is not done either where the one that is there beside the copies of the books can be its owner’s own', async () => {
@@ -114,6 +119,6 @@ describe('the removal of a copy', () => {
     server.destroy(ids[1]!);
     expect(await writer.removeItem(ids[1]!, { ...OURS, otherCopies: [ids[0]!], goneCounts: true })).toEqual({ kind: 'deleted' });
     await expect(writer.removeItem(ids[1]!, { ...OURS, otherCopies: [ids[0]!] })).rejects.toThrow('notFound');
-    expect(server.holds()).toEqual(['<another@mail.org>', PLANS]);
+    expect(server.holds()).toEqual(['<another@mail.org>', AS_LONG, PLANS]);
   });
 });
