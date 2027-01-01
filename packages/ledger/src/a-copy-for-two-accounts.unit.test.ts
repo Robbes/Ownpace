@@ -87,7 +87,7 @@ beforeEach(async () => {
   await sql('DELETE FROM mailbox_mapping WHERE id = $1', [`${P}32`]);
 });
 
-const asked = (of: { itemKey: string; targetId?: string }, domain: 'email' | 'file' = 'email') =>
+const asked = (of: { itemKey: string; orKeys?: string[]; targetId?: string }, domain: 'email' | 'file' = 'email') =>
   db((handle) => new PgLedger(handle).copiesOfOtherMigrations(TENANT, MINE, domain, of));
 
 describe('a second migration into the same new account', () => {
@@ -106,6 +106,14 @@ describe('a second migration into the same new account', () => {
     await row(other, 'email', KEY);
     const rows = await asked({ itemKey: KEY });
     expect(rows.map((one) => [one.mappingId, one.targetId, one.targetCollection, one.status])).toEqual(found ? [[other, '7', 'INBOX', 'adopted']] : []);
+  });
+
+  it('that has the same email under another key, as the one of several with one Message-ID (0092 T17)', async () => {
+    const other = await besideMine('work', 'new');
+    await row(other, 'email', 'its own key');
+    await row(other, 'email', 'its place', { placeOf: 'its own key', target: { id: '8', in: 'Scans' } });
+    expect(await asked({ itemKey: KEY })).toEqual([]);
+    expect((await asked({ itemKey: KEY, orKeys: ['its own key'] })).map((one) => one.targetId).sort()).toEqual(['7', '8']);
   });
 
   it('of the same old account, whose address nobody knows', async () => {

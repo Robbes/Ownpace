@@ -83,12 +83,16 @@ const OF_ANOTHER_FILE = {
  * The target's handle for a copy: its id, and the collection it was put in where
  * the id holds inside that one alone (`LedgerRecord.targetCollection`, 0092 T7).
  */
-function targetRefOf(record: Pick<LedgerRecord, 'targetId' | 'targetCollection' | 'nameTaken'>): { id: string; in?: string; taken?: string | false } {
+function targetRefOf(
+  record: Pick<LedgerRecord, 'targetId' | 'targetCollection' | 'nameTaken' | 'sentAt'>,
+): { id: string; in?: string; taken?: string | false; sent?: number } {
   return {
     id: record.targetId,
     ...(record.targetCollection !== undefined ? { in: record.targetCollection } : {}),
     // Whether what stands there is another file, and which one (`ITS_NAME_IS_TAKEN`).
     ...(record.nameTaken !== undefined ? { taken: record.nameTaken } : {}),
+    // And when the email was sent that it was made of (`LedgerRecord.sentAt`).
+    ...(record.sentAt !== undefined ? { sent: record.sentAt } : {}),
   };
 }
 
@@ -96,6 +100,14 @@ const nameTakenOf = (targetRef: unknown): Pick<LedgerRecord, 'nameTaken'> => {
   const taken = (targetRef as { taken?: unknown } | null)?.taken;
   return typeof taken === 'string' || taken === false ? { nameTaken: taken } : {};
 };
+
+const sentAtOfRow = (targetRef: unknown): Pick<LedgerRecord, 'sentAt'> => {
+  const sent = (targetRef as { sent?: unknown } | null)?.sent;
+  return typeof sent === 'number' ? { sentAt: sent } : {};
+};
+
+/** Of how many rows one statement writes down when their emails were sent: after an update those of a whole mailbox are. */
+const WRITTEN_AT_ONCE = 200;
 
 /**
  * What a row keeps through a failure, unless it is of something that the new account had already. Its own first try failed
@@ -349,10 +361,11 @@ export class PgLedger implements Ledger {
     tenantId: TenantId,
     mappingId: MappingId,
     domain: DiscoveryDomain,
-    of: { readonly itemKey: string; readonly targetId?: string },
+    of: { readonly itemKey: string; readonly orKeys?: ReadonlyArray<string>; readonly targetId?: string },
   ): Promise<ReadonlyArray<LedgerRecord>> {
     const { mine, others } = this.othersInto?.(mappingId, domain) ?? (await othersIntoTheSameAccount(this.db, tenantId, mappingId));
     if (others.length === 0) return [];
+    const keys = [...new Set([of.itemKey, ...(of.orKeys ?? [])])];
     // A file goes by its path inside the folder that its migration brings everything into.
     const idsAt = (id: string, from: IntoAFolder, to: IntoAFolder) => (domain === 'file' ? idsAtAnother(id, from.intoFolder, to.intoFolder) : [id]);
     const standsThere = of.targetId
@@ -366,7 +379,7 @@ export class PgLedger implements Ledger {
           eq(schemaPg.item.tenantId, tenantId),
           inArray(schemaPg.item.mappingId, others.map(({ id }) => id)),
           eq(schemaPg.item.domain, domain),
-          or(eq(schemaPg.item.naturalKeyHash, of.itemKey), eq(schemaPg.item.placeOf, of.itemKey), ...standsThere),
+          or(inArray(schemaPg.item.naturalKeyHash, keys), inArray(schemaPg.item.placeOf, keys), ...standsThere),
         ),
       )
       .orderBy(asc(schemaPg.item.mappingId), asc(schemaPg.item.naturalKeyHash));
@@ -417,7 +430,7 @@ export class PgLedger implements Ledger {
     mappingId: MappingId,
     domain: DiscoveryDomain,
     naturalKeyHash: string,
-    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'>,
+    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'> & { readonly placeOf?: string | null },
   ): Promise<boolean> {
     const under = (key: string) =>
       and(
@@ -446,22 +459,26 @@ export class PgLedger implements Ledger {
         ...(now.collection !== undefined ? { collection: now.collection } : {}),
         ...(now.sourceRef !== undefined ? { sourceRefHref: now.sourceRef } : {}),
         // Said of the old name, that it moved or was gone. The item is here, so none of it is so.
-        movedToCollection: null,
-        movedToNaturalKeyHash: null,
-        movedRef: null,
-        movedByIdentity: false,
-        movedRecordedAt: null,
-        moveAcknowledgedAt: null,
-        deletionReportedAt: null,
-        deletionTrashedAt: null,
-        deletionAcknowledgedAt: null,
-        absentPasses: 0,
+        ...(now.placeOf !== undefined
+          ? { placeOf: now.placeOf }
+          : {
+              movedToCollection: null,
+              movedToNaturalKeyHash: null,
+              movedRef: null,
+              movedByIdentity: false,
+              movedRecordedAt: null,
+              moveAcknowledgedAt: null,
+              deletionReportedAt: null,
+              deletionTrashedAt: null,
+              deletionAcknowledgedAt: null,
+              absentPasses: 0,
+            }),
         updatedAt: sql`now()`,
       })
       .where(
         and(
           under(naturalKeyHash),
-          notInArray(schemaPg.item.status, ['left_behind', 'tombstoned', 'superseded']),
+          notInArray(schemaPg.item.status, now.placeOf !== undefined ? ['superseded'] : ['left_behind', 'tombstoned', 'superseded']),
           sql`NOT EXISTS (SELECT 1 FROM ${schemaPg.item} AS taken WHERE taken.tenant_id = ${tenantId} AND taken.mapping_id = ${mappingId} AND taken.natural_key_hash = ${now.naturalKeyHash} AND taken.id <> ${schemaPg.item.id})`,
         ),
       )
@@ -482,6 +499,31 @@ export class PgLedger implements Ledger {
         );
     }
     return true;
+  }
+
+  /** The email of this row is none of those that are there (`Ledger.endRowOfNobody`, 0092 T17). */
+  async endRowOfNobody(tenantId: TenantId, mappingId: MappingId, naturalKeyHash: string): Promise<void> {
+    await this.db
+      .update(schemaPg.item)
+      .set({
+        status: 'superseded',
+        supersededAt: sql`now()`,
+        // Its number can be that of another one of them, which has it on its own row.
+        sourceRefHref: null,
+        absentPasses: 0,
+        deletionReportedAt: null,
+        deletionTrashedAt: null,
+        updatedAt: sql`now()`,
+      })
+      .where(
+        and(
+          eq(schemaPg.item.tenantId, tenantId),
+          eq(schemaPg.item.mappingId, mappingId),
+          eq(schemaPg.item.domain, 'email'),
+          eq(schemaPg.item.naturalKeyHash, naturalKeyHash),
+          notInArray(schemaPg.item.status, ['tombstoned', 'left_behind', 'superseded']),
+        ),
+      );
   }
 
   async endFailure(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, naturalKeyHash: string, by?: string): Promise<boolean> {
@@ -1217,6 +1259,31 @@ export class PgLedger implements Ledger {
       );
   }
 
+  /** Not `updated_at`: nothing came of it, in the old account or in the new one. */
+  async recordSentAts(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    sent: ReadonlyArray<{ readonly naturalKeyHash: string; readonly sentAt: number }>,
+  ): Promise<void> {
+    const { item } = schemaPg;
+    for (let from = 0; from < sent.length; from += WRITTEN_AT_ONCE) {
+      const some = sent.slice(from, from + WRITTEN_AT_ONCE);
+      const said = sql.join(some.map(({ naturalKeyHash, sentAt }) => sql`(${naturalKeyHash}::text, ${sentAt}::bigint)`), sql`, `);
+      await this.db
+        .update(schemaPg.item)
+        .set({ targetRef: sql`${item.targetRef} || (SELECT jsonb_build_object('sent', said.sent) FROM (VALUES ${said}) AS said(key, sent) WHERE said.key = ${item.naturalKeyHash} LIMIT 1)` })
+        .where(
+          and(
+            eq(item.tenantId, tenantId),
+            eq(item.mappingId, mappingId),
+            eq(item.domain, domain),
+            inArray(item.naturalKeyHash, some.map(({ naturalKeyHash }) => naturalKeyHash)),
+          ),
+        );
+    }
+  }
+
   async countAdoptedByDomain(
     tenantId: TenantId,
     mappingId: MappingId,
@@ -1775,7 +1842,7 @@ export class PgLedger implements Ledger {
     mappingId: MappingId,
     domain: DiscoveryDomain,
     naturalKeyHash: string,
-    sourceRef: string,
+    sourceRef: string | null,
   ): Promise<void> {
     await this.db
       .update(schemaPg.item)
@@ -2889,6 +2956,7 @@ export class PgLedger implements Ledger {
       contentHash: row.contentHash ?? '',
       targetId: (row.targetRef as { id?: string })?.id ?? '',
       ...nameTakenOf(row.targetRef),
+      ...sentAtOfRow(row.targetRef),
       ...((row.targetRef as { in?: string })?.in !== undefined
         ? { targetCollection: (row.targetRef as { in: string }).in }
         : {}),

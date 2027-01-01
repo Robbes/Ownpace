@@ -13,6 +13,7 @@ import {
   sourceStillDecides,
   type AddressChangesInLedger,
   type CopyOfTwoAccounts,
+  type EmailUnderOneId,
   type SourceCountWindow,
   type TenantId,
   type MappingId,
@@ -26,7 +27,7 @@ import { othersIntoTheSameAccount } from './others-into-the-same-account.ts';
 import { createPgDb } from './db.ts';
 import type { PgDatabase } from './db-types.ts';
 import * as schema from './schema-pg.ts';
-import { eq, and, sql, exists, inArray, isNotNull, not, notInArray, or } from 'drizzle-orm';
+import { and, eq, exists, inArray, isNotNull, isNull, ne, not, notInArray, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { DiscoveryDomain } from '@openmig/shared';
 
@@ -82,6 +83,9 @@ export interface LedgerVerificationReader {
       readonly targetCollection?: string;
     }>
   >;
+
+  /** The emails of each Message-ID that several have (0092 T17), as the shared port says. */
+  emailsUnderOneId(tenantId: TenantId, mappingId: MappingId): Promise<ReadonlyArray<EmailUnderOneId>>;
 
   /** The address table's part of one data type (ADR-0055), as the shared port says. */
   addressChangesOf(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<AddressChangesInLedger>;
@@ -338,7 +342,22 @@ export function createLedgerVerificationReader(
           ),
         )
         .groupBy(schema.item.id);
-      return rows.map(({ targetCollection, theirs, ...copy }) => ({
+      // Of several emails with one Message-ID each account calls the one that it met first by that id alone (0092 T17). So the
+      // same email can have two keys, and it is known by its copy.
+      const byItsCopy =
+        domain !== 'email'
+          ? []
+          : await db
+              .select({ naturalKeyHash: schema.item.naturalKeyHash, targetId: id(schema.item), targetCollection: within(schema.item), theirs: its.contentHash })
+              .from(schema.item)
+              .innerJoin(
+                its,
+                and(eq(its.tenantId, schema.item.tenantId), inArray(its.mappingId, others.map((other) => other.id)), eq(its.domain, schema.item.domain), eq(id(its), id(schema.item))),
+              )
+              .where(
+                and(eq(schema.item.tenantId, tenantId), eq(schema.item.mappingId, mappingId), eq(schema.item.domain, domain), sql`${id(schema.item)} <> ''`, itsOwnCopy, ne(item(its), item(schema.item))),
+              );
+      return [...new Map([...rows, ...byItsCopy].map((copy) => [copy.naturalKeyHash, copy])).values()].map(({ targetCollection, theirs, ...copy }) => ({
         ...copy,
         ...(targetCollection ? { targetCollection } : {}),
         ...(theirs ? { theirs } : {}),
@@ -390,6 +409,28 @@ export function createLedgerVerificationReader(
         targetId: targetId ?? '',
         ...(targetCollection ? { targetCollection } : {}),
       }));
+    },
+
+    async emailsUnderOneId(tenantId, mappingId) {
+      // A row that was made from what the new account has keeps the id as it stands there, in its brackets.
+      const messageId = sql<string>`btrim(${schema.item.naturalKey}, '<> ')`;
+      const anEmail = and(
+        eq(schema.item.tenantId, tenantId),
+        eq(schema.item.mappingId, mappingId),
+        eq(schema.item.domain, 'email'),
+        isNull(schema.item.placeOf),
+        ne(schema.item.status, 'superseded'),
+      );
+      const several = db.select({ messageId }).from(schema.item).where(anEmail).groupBy(messageId).having(sql`count(*) > 1`);
+      const rows = await db
+        .select({ messageId, naturalKeyHash: schema.item.naturalKeyHash, targetRef: schema.item.targetRef })
+        .from(schema.item)
+        .where(and(anEmail, inArray(messageId, several)))
+        .orderBy(schema.item.naturalKeyHash);
+      return rows.map(({ targetRef, ...email }) => {
+        const { id, in: within, sent } = (targetRef ?? {}) as { id?: string; in?: string; sent?: number };
+        return { ...email, targetId: id ?? '', ...(within ? { targetCollection: within } : {}), ...(typeof sent === 'number' ? { sentAt: sent } : {}) };
+      });
     },
 
     async addressChangesOf(tenantId, mappingId, domain) {
