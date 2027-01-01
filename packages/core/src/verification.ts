@@ -132,11 +132,11 @@ export interface VerificationDeps {
   getLeftBehindCount?(dataType: VerificationDomain): Promise<number>;
   getTargetCount(dataType: VerificationDomain): Promise<number>;
   
-  // Sample retrieval for checksum verification
+  // Sample retrieval for checksum verification. `wasThere`: the new account had it before we came to it.
   getSourceSamples(
     dataType: VerificationDomain,
     count: number
-  ): Promise<Array<{ id: string; naturalKeyHash: string; content: Uint8Array | string }>>;
+  ): Promise<Array<{ id: string; naturalKeyHash: string; content: Uint8Array | string; wasThere?: true }>>;
   
   /**
    * Target-side samples to compare against the source samples.
@@ -849,6 +849,16 @@ async function verifyDataType(
   // Samples the target answered with a hash, of whichever version: none, from
   // a target that can hash, holds the gate (0149 T4, below).
   let hashedByTarget = 0;
+  // THERE BEFORE WE CAME, AND NOT THE SAME TO THE LAST BYTE (0092 T41,
+  // 2027-01-01). Somebody brings two old accounts, and a mail came to both:
+  // each of the two has other lines of the servers it passed. The second
+  // migration finds the first one's copy there, leaves it, and held it to its
+  // own bytes here, so nobody could switch the second account over. We did
+  // not write it, so that is no fault of a copy: it is not compared, and it is
+  // said. An event, a contact and a task have a number of their own as well.
+  // A FILE HAS NONE: under its name can stand another file, which is not in
+  // the new account then, so that stays a mismatch.
+  let thereAlready = 0;
   // THE ADDRESS TABLE (ADR-0055; workplan 0168 T5, S3). A copy a change of
   // the table waits for is NEVER a match: its hash agreeing with the ledger
   // proves only that it is what we wrote then. Such a sample is never asked
@@ -905,6 +915,9 @@ async function verifyDataType(
           checksumUnavailable++;
         } else if (compareContent(sourceSample.content, targetSample.content)) {
           checksumMatches++;
+        } else if (sourceSample.wasThere && dataType !== 'files') {
+          thereAlready++;
+          checksumUnavailable++;
         } else {
           checksumMismatches++;
         }
@@ -1058,15 +1071,27 @@ async function verifyDataType(
     });
   }
 
-  if (checksumUnavailable > 0 && !contentHeld) {
+  const withoutHash = checksumUnavailable - thereAlready;
+  if (withoutHash > 0 && !contentHeld) {
     // Surface, never silently pass (hard rule 9): the operator must know the
     // checksum half of the gate did not actually run for these items.
     issues.push({
       id: `CHECKSUM_UNAVAILABLE_${dataType}`,
       severity: 'WARNING',
       message:
-        `${checksumUnavailable} of ${sourceSamples.length} sampled ${dataType} item(s) could not be ` +
+        `${withoutHash} of ${sourceSamples.length} sampled ${dataType} item(s) could not be ` +
         `content-verified: the target does not expose a content hash. Count parity still applies.`,
+    });
+  }
+
+  if (thereAlready > 0) {
+    issues.push({
+      id: `THERE_ALREADY_${dataType}`,
+      severity: 'WARNING',
+      message:
+        `${thereAlready} of ${sourceSamples.length} sampled ${dataType} item(s) were in the new account before ` +
+        'the migration came to them, and are not the same there to the last byte. They were not written by it, ' +
+        'so this is no fault of a copy. A mail that came to two addresses has other server lines in each.',
     });
   }
 
@@ -1195,6 +1220,7 @@ async function verifyDataType(
     checksumMatches,
     checksumMismatches,
     checksumUnavailable,
+    ...(thereAlready > 0 ? { thereAlready } : {}),
     ...(address
       ? {
           addressChanges: {

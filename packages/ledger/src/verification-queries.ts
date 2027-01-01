@@ -15,6 +15,7 @@ import {
   type SourceCountWindow,
   type TenantId,
   type MappingId,
+  type VerificationSample,
 } from '@openmig/shared';
 import { readAddressChangeWaitsFor, readPathPhases } from './path-phases.ts';
 import { whereCopiesStand } from './where-copies-stand.ts';
@@ -42,7 +43,7 @@ export interface LedgerVerificationReader {
     mappingId: MappingId,
     domain: DiscoveryDomain,
     count: number
-  ): Promise<Array<{ id: string; naturalKeyHash: string; contentHash: string }>>;
+  ): Promise<Array<VerificationSample>>;
 
   /** Get all natural key hashes for a given domain (used for discrepancy detection) */
   getAllNaturalKeyHashes(
@@ -203,12 +204,13 @@ export function createLedgerVerificationReader(
       return result[0]?.total ?? 0;
     },
     
-    async getSamples(tenantId, mappingId, domain, count): Promise<Array<{ id: string; naturalKeyHash: string; contentHash: string }>> {
+    async getSamples(tenantId, mappingId, domain, count): Promise<Array<VerificationSample>> {
       const result = await db
         .select({
           id: schema.item.id,
           naturalKeyHash: schema.item.naturalKeyHash,
           contentHash: schema.item.contentHash,
+          status: schema.item.status,
         })
         .from(schema.item)
         .where(
@@ -226,6 +228,7 @@ export function createLedgerVerificationReader(
         id: row.id,
         naturalKeyHash: row.naturalKeyHash,
         contentHash: row.contentHash ?? '',
+        ...(row.status === 'adopted' ? { wasThere: true as const } : {}),
       }));
     },
 

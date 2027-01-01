@@ -85,6 +85,11 @@ export const en = {
     '{n} {type} items are in the new account and not in the old one. They were there already, were added there, or were deleted in the old account after they were copied. This does not mean the copy is wrong.',
   'verify.issue.extra.one':
     '1 {type} item is in the new account and not in the old one. It was there already, was added there, or was deleted in the old account after it was copied. This does not mean the copy is wrong.',
+  // What another old account of theirs brought before, for one (0092 T41).
+  'verify.issue.thereAlready':
+    '{n} sampled {type} items were in the new account already, and are not exactly the same there. An email that reached two of your addresses differs in the lines that mail servers add on the way. This does not mean the copy is wrong.',
+  'verify.issue.thereAlready.one':
+    '1 sampled {type} item was in the new account already, and is not exactly the same there. An email that reached two of your addresses differs in the lines that mail servers add on the way. This does not mean the copy is wrong.',
   'verify.issue.contentUnavailable':
     'The content of {n} sampled {type} items could not be compared, because the new provider gives no fingerprint of it. The counts were still compared.',
   'verify.issue.contentUnavailable.one':
@@ -232,6 +237,10 @@ export const nl: Record<keyof typeof en, string> = {
     '{n} items ({type}) staan in het nieuwe account en niet in het oude. Ze stonden er al, zijn er daar bijgekomen, of zijn in het oude account verwijderd nadat ze waren gekopieerd. Met de kopie is daardoor niets mis.',
   'verify.issue.extra.one':
     '1 item ({type}) staat in het nieuwe account en niet in het oude. Het stond er al, is er daar bijgekomen, of is in het oude account verwijderd nadat het was gekopieerd. Met de kopie is daardoor niets mis.',
+  'verify.issue.thereAlready':
+    '{n} items ({type}) uit de steekproef stonden al in het nieuwe account en zijn daar niet precies gelijk. Een e-mail die op twee van uw adressen binnenkwam, verschilt in de regels die mailservers onderweg toevoegen. Met de kopie is daardoor niets mis.',
+  'verify.issue.thereAlready.one':
+    '1 item ({type}) uit de steekproef stond al in het nieuwe account en is daar niet precies gelijk. Een e-mail die op twee van uw adressen binnenkwam, verschilt in de regels die mailservers onderweg toevoegen. Met de kopie is daardoor niets mis.',
   'verify.issue.contentUnavailable':
     'De inhoud van {n} items ({type}) uit de steekproef kon niet worden vergeleken, omdat de nieuwe aanbieder er geen vingerafdruk van geeft. De aantallen zijn wel vergeleken.',
   'verify.issue.contentUnavailable.one':

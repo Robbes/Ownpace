@@ -114,6 +114,14 @@ export interface DataTypeVerification {
    * "checksum sampling" half of the §20 gate did not really run.
    */
   checksumUnavailable: number;
+  /**
+   * Of `checksumUnavailable`, those that the new account had before we came to them (`adopted`) and
+   * that are not the same there to the last byte (0092 T41). We did not write them, so that is no
+   * fault of a copy, and it does not hold the gate. An email that came to two addresses is so: each
+   * has the lines of the servers it passed. Absent when none. Never of files: what stands under a
+   * file's name can be another file, and that stays a mismatch.
+   */
+  thereAlready?: number;
 
   /**
    * The address table's part of this data type (ADR-0055; workplan 0168 T5,

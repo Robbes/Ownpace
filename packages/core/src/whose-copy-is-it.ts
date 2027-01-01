@@ -17,6 +17,7 @@ import {
   fileNaturalKeyHash,
   naturalKeyHash,
   taskNaturalKeyHash,
+  type CopyStands,
   type DiscoveryDomain,
   type LedgerVerificationReader,
   type MappingId,
@@ -84,15 +85,17 @@ export async function recordedCopies(
   // A Message-ID and a UID are no names: the bytes are the key.
   const names = domain === 'file' ? ((await reader.namesOutsideAscii?.(tenantId, mappingId, domain)) ?? []) : [];
   const bySpelling = new Map(names.map(({ naturalKey, naturalKeyHash }) => [naturalKey.normalize('NFC'), naturalKeyHash]));
-  const copies = domain === 'file' ? ((await reader.whereCopiesStand?.(tenantId, mappingId, domain)) ?? []) : [];
-  const byPlace = new Map(copies.map(({ targetId, naturalKeyHash }) => [onePlace(targetId), naturalKeyHash]));
-  const placeOf = new Map(copies.map(({ targetId, naturalKeyHash }) => [naturalKeyHash, onePlace(targetId)]));
+  const copies = (await reader.whereCopiesStand?.(tenantId, mappingId, domain)) ?? [];
+  const files = domain === 'file' ? copies : [];
+  const byPlace = new Map(files.map(({ targetId, naturalKeyHash }) => [onePlace(targetId), naturalKeyHash]));
+  const placeOf = new Map(files.map(({ targetId, naturalKeyHash }) => [naturalKeyHash, onePlace(targetId)]));
   const copiesOf = new Map<string, CopyOfSeveral[]>();
   for (const copy of (await reader.copiesInSeveralFolders?.(tenantId, mappingId, domain)) ?? []) {
     copiesOf.set(copy.itemKeyHash, [...(copiesOf.get(copy.itemKeyHash) ?? []), copy]);
   }
   return {
     hashes,
+    standsAt: new Map(domain === 'file' ? [] : copies.map((copy) => [copy.naturalKeyHash, copy])),
     copiesOf,
     hashOf: ({ naturalKey: listed, targetId }) => {
       const asListed = KEY_OF[domain](listed);
@@ -113,9 +116,15 @@ export interface RecordedCopies {
   readonly hashes: ReadonlySet<string>;
   /** The row a listed thing is the copy of, or the key it would have had. */
   readonly hashOf: (listed: Pick<TargetEntry, 'naturalKey' | 'targetId'>) => string;
+  /** Where the copy of a row stands. Not of files: a name is there once, and `hashOf` goes by the place. */
+  readonly standsAt: ReadonlyMap<string, CopyStands>;
   /** The copies of an item that has one in more than one folder, by the key the target lists it by. */
   readonly copiesOf: ReadonlyMap<string, ReadonlyArray<CopyOfSeveral>>;
 }
+
+/** Whether what is listed is this very copy. Where its row does not say in which collection its id holds, it is the one it is listed in. */
+const isThisCopy = ({ targetId, targetCollection }: Pick<CopyStands, 'targetId' | 'targetCollection'>, entry: TargetEntry): boolean =>
+  targetId !== '' && targetId === entry.targetId && (targetCollection ?? entry.mailboxId) === entry.mailboxId;
 
 /**
  * What the target holds, each entry with the recorded rows it is the copy of.
@@ -125,6 +134,14 @@ export interface RecordedCopies {
  * Matched by the key alone the second was missing for good. So each entry is the copy it was recorded
  * as, by its id, and what no id tells apart goes to the copies that are left, one each. A server that
  * keeps each message once lists it once, and there one entry is both.
+ *
+ * TWO OLD ACCOUNTS WITH THE SAME ITEM (0092 T41, 2027-01-01). What somebody wrote from their first address to their
+ * second is in *Sent* of the one and in *Inbox* of the other, and the new account can have a copy of each. They
+ * are not the same to the last byte: the second has the lines of the servers it passed. Matched by the key
+ * alone the last one listed was ours, so each was held to the other's bytes, and nobody could switch over. So
+ * here too a row's own copy is the one with its id. What has the key and another id is ours only where
+ * ours is not listed: a server can give a copy another id (T39). Else it is another account's, or its
+ * owner's, and is one that the new account has beside ours.
  */
 export async function* entriesWithTheirRows(
   targetReindexer: TargetReindexer,
@@ -132,19 +149,27 @@ export async function* entriesWithTheirRows(
   mailboxId?: string,
 ): AsyncIterable<{ readonly entry: TargetEntry; readonly rows: ReadonlyArray<string> }> {
   const ofSeveral = new Map<string, TargetEntry[]>();
+  const found = new Set<string>();
+  const underAnotherId: Array<{ readonly entry: TargetEntry; readonly key: string }> = [];
   for await (const entry of targetReindexer.listEntries(mailboxId)) {
     const key = recorded.hashOf(entry);
-    if (!recorded.copiesOf.has(key)) yield { entry, rows: [key] };
-    else ofSeveral.set(key, [...(ofSeveral.get(key) ?? []), entry]);
+    const stands = recorded.standsAt.get(key);
+    if (recorded.copiesOf.has(key)) ofSeveral.set(key, [...(ofSeveral.get(key) ?? []), entry]);
+    else if (stands !== undefined && !isThisCopy(stands, entry)) underAnotherId.push({ entry, key });
+    else {
+      found.add(key);
+      yield { entry, rows: [key] };
+    }
+  }
+  for (const { entry, key } of underAnotherId) {
+    yield { entry, rows: found.has(key) ? [] : [key] };
+    found.add(key);
   }
   for (const [key, entries] of ofSeveral) {
     const left = new Set(recorded.copiesOf.get(key));
     const notById: TargetEntry[] = [];
     for (const entry of entries) {
-      const itsOwn = [...left].filter(
-        ({ targetId, targetCollection }) =>
-          targetId !== '' && targetId === entry.targetId && (targetCollection ?? entry.mailboxId) === entry.mailboxId,
-      );
+      const itsOwn = [...left].filter((copy) => isThisCopy(copy, entry));
       if (itsOwn.length === 0) {
         notById.push(entry);
         continue;
@@ -155,7 +180,7 @@ export async function* entriesWithTheirRows(
     for (const entry of notById) {
       const [copy] = left;
       if (copy) left.delete(copy);
-      yield { entry, rows: [copy?.naturalKeyHash ?? key] };
+      yield { entry, rows: copy ? [copy.naturalKeyHash] : [] };
     }
   }
 }

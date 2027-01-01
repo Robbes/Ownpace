@@ -10,7 +10,7 @@
  */
 
 import { and, eq, notInArray, sql } from 'drizzle-orm';
-import type { DiscoveryDomain, MappingId, TenantId } from '@openmig/shared';
+import type { CopyStands, DiscoveryDomain, MappingId, TenantId } from '@openmig/shared';
 import type { PgDatabase } from './db-types.ts';
 import { item } from './schema-pg.ts';
 
@@ -20,10 +20,10 @@ export async function whereCopiesStand(
   tenantId: TenantId,
   mappingId: MappingId,
   domain: DiscoveryDomain,
-): Promise<ReadonlyArray<{ readonly targetId: string; readonly naturalKeyHash: string }>> {
+): Promise<ReadonlyArray<CopyStands>> {
   const targetId = sql<string>`${item.targetRef}->>'id'`;
-  return db
-    .select({ targetId, naturalKeyHash: item.naturalKeyHash })
+  const rows = await db
+    .select({ targetId, naturalKeyHash: item.naturalKeyHash, targetCollection: sql<string | null>`${item.targetRef}->>'in'` })
     .from(item)
     .where(
       and(
@@ -36,4 +36,5 @@ export async function whereCopiesStand(
         sql`coalesce(${targetId}, '') <> ''`,
       ),
     );
+  return rows.map(({ targetCollection, ...copy }) => ({ ...copy, ...(targetCollection ? { targetCollection } : {}) }));
 }

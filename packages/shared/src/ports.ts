@@ -2434,11 +2434,7 @@ export interface Ledger {
    * something in its place. Only of rows that have a copy, one that could not be written over the
    * last time included.
    */
-  whereCopiesStand?(
-    tenantId: TenantId,
-    mappingId: MappingId,
-    domain: DiscoveryDomain,
-  ): Promise<ReadonlyArray<{ readonly targetId: string; readonly naturalKeyHash: string }>>;
+  whereCopiesStand?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<ReadonlyArray<CopyStands>>;
   /**
    * The item of this row goes by another name in the old account, and to the new account that name is
    * the same (0058 T19): *photos* became *Photos*. The copy is the one there is, so the row stays the
@@ -3616,6 +3612,24 @@ export interface TokenProvider {
   getTokenStatus(): TokenStatus;
 }
 
+/** Where one copy stands in the new account, by the key of its row (`whereCopiesStand`). */
+export interface CopyStands {
+  readonly naturalKeyHash: string;
+  /** The id that it has there. */
+  readonly targetId: string;
+  /** Where the id holds in one collection alone (`LedgerRecord.targetCollection`): which one. */
+  readonly targetCollection?: string;
+}
+
+/** One of the rows whose content the check compares with what the new account holds. */
+export interface VerificationSample {
+  id: string;
+  naturalKeyHash: string;
+  contentHash: string;
+  /** The new account had it before we came to it, so we never wrote it (`adopted`). */
+  wasThere?: true;
+}
+
 /**
  * Port for reading verification data from the ledger.
  * Used by the verification orchestrator to compare source vs target state.
@@ -3634,7 +3648,7 @@ export interface LedgerVerificationReader {
     mappingId: MappingId,
     domain: DiscoveryDomain,
     count: number
-  ): Promise<Array<{ id: string; naturalKeyHash: string; contentHash: string }>>;
+  ): Promise<Array<VerificationSample>>;
   
   /** Get all natural key hashes for a given domain (used for discrepancy detection) */
   getAllNaturalKeyHashes(
@@ -3658,13 +3672,11 @@ export interface LedgerVerificationReader {
   /**
    * Where the copies stand, as `Ledger.whereCopiesStand` says it. A destination that counts two names
    * as one lists a copy by the name it was made under, and by its id it is the same copy (0058 T19).
+   * And a mail or an event that two old accounts have both can have a copy of each there, under one
+   * number: by its id each is the copy of the one that made it (0092 T41).
    * Optional: a reader without it has every item found by its name alone.
    */
-  whereCopiesStand?(
-    tenantId: TenantId,
-    mappingId: MappingId,
-    domain: DiscoveryDomain,
-  ): Promise<ReadonlyArray<{ readonly targetId: string; readonly naturalKeyHash: string }>>;
+  whereCopiesStand?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<ReadonlyArray<CopyStands>>;
 
   /**
    * Every copy of an item that has one in more than one folder (0092 T13): the item's own key,

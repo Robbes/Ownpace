@@ -10,6 +10,7 @@
  * Dovecot, and every letter is there once. Some of them are in a folder that the new account has not got, and that both
  * passes come to make. Some have their Message-ID on a line of its own, as Microsoft 365 writes its long ones. And some lie
  * in another folder in each, as a mail does that somebody wrote from their first address to their second: those are there twice.
+ * Then the check before the switch reads back every letter for each of the two accounts (T41).
  *
  * The old accounts are in memory: nothing here is about them.
  *
@@ -17,13 +18,15 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { asMappingId, asTenantId, type TargetWriter } from '@openmig/shared';
+import { asMappingId, asTenantId, type TargetReindexer, type TargetWriter } from '@openmig/shared';
 import { ImapFlowDavMailTarget } from '../../connectors/src/imapflow-dav-target.ts';
 import { JmapTargetWriter } from '../../connectors/src/jmap-target.ts';
 import { startDovecotWithDots, type DovecotWithDots } from '../../testing/src/dovecot-with-dots.ts';
 import { purgeAllMailboxes, withImapTestClient, type ImapTestClientConfig } from '../../testing/src/imap-test-client.ts';
-import { MemoryCursorStore, MemoryLedger, MemorySource } from './__testing__/memory.ts';
+import { MemoryCursorStore, MemoryLedger, MemorySource, verificationReaderOf } from './__testing__/memory.ts';
 import { runShadowPass } from './reconcile.ts';
+import { createRealVerificationDeps } from './verification-implementations.ts';
+import { runVerification } from './verification.ts';
 
 const IMAP_HOST = process.env.STALWART_IMAP_HOST;
 const IMAP_PORT = parseInt(process.env.STALWART_IMAP_PORT || '993', 10);
@@ -92,7 +95,7 @@ if (!IMAP_HOST || !JMAP_URL) {
         const source = new MemorySource();
         const add = (folderPath: string, id: string, gap = ' '): void => {
           all.add(`${folderPath} <${id}@at-once.test>`);
-          source.add({ folderPath, messageId: `<${id}@at-once.test>`, rfc822: `Message-ID:${gap}<${id}@at-once.test>\r\nDate: Tue, 01 Dec 2026 10:00:00 +0000\r\nSubject: ${id}\r\n\r\n${id}\r\n` });
+          source.add({ folderPath, messageId: `<${id}@at-once.test>`, rfc822: `Received: from a by mx${n}.at-once.test; Tue, 01 Dec 2026 10:00:00 +0000\r\nMessage-ID:${gap}<${id}@at-once.test>\r\nDate: Tue, 01 Dec 2026 10:00:00 +0000\r\nSubject: ${id}\r\n\r\n${id}\r\n` });
         };
         for (let i = 0; i < SHARED; i += 1) {
           add(i < 10 ? FOLDER : 'INBOX', `both-${i}`, i % 4 === 0 ? '\r\n ' : ' ');
@@ -112,6 +115,31 @@ if (!IMAP_HOST || !JMAP_URL) {
       // Each letter of both was brought by one of the two, and the other found it there.
       expect(one!.created + other!.created).toBe(all.size);
       expect(one!.adopted + other!.adopted).toBe(SHARED);
+
+      // And each can switch over (T41): held to the bytes of its own copies, and not to those of the other one's.
+      const config = { checksumSamplePercentage: 100, minSampleSize: 1, maxSampleSize: 1_000, requiredMatchPercentage: 1, maxDiscrepancyPercentage: 0 };
+      const types = { verifyMail: true, verifyCalendar: false, verifyContacts: false, verifyFiles: false, verifyTasks: false };
+      let found = 0;
+      for (const mappingId of OLD) {
+        const { target, done } = write();
+        try {
+          const { mail, canProceedToCutover } = await runVerification(
+            createRealVerificationDeps({
+              tenantId: TENANT,
+              mappingId,
+              config: { ...config, ...types },
+              verificationReader: verificationReaderOf(ledger),
+              targetReindexers: { mail: target as unknown as TargetReindexer },
+            }),
+          );
+          expect(mail).toMatchObject({ missingOnTarget: 0, checksumMismatches: 0, checksumUnavailable: mail.thereAlready ?? 0 });
+          expect(canProceedToCutover).toBe(true);
+          found += mail.thereAlready ?? 0;
+        } finally {
+          await done();
+        }
+      }
+      expect(found).toBe(SHARED);
     });
   });
 

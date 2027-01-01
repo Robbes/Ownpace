@@ -233,7 +233,7 @@ async function getSourceSamplesFromLedger(
   mappingId: MappingId,
   dataType: 'mail' | 'calendar' | 'contacts' | 'files' | 'tasks',
   count: number
-): Promise<Array<{ id: string; naturalKeyHash: string; content: Uint8Array | string }>> {
+): Promise<Array<{ id: string; naturalKeyHash: string; content: Uint8Array | string; wasThere?: true }>> {
   const domain = mapDataTypeToDomain(dataType) as DiscoveryDomain;
   const samples = await reader.getSamples(tenantId, mappingId, domain, count);
   
@@ -241,6 +241,7 @@ async function getSourceSamplesFromLedger(
     id: s.id,
     naturalKeyHash: s.naturalKeyHash,
     content: s.contentHash ?? '',
+    ...(s.wasThere ? { wasThere: true as const } : {}),
   }));
 }
 
