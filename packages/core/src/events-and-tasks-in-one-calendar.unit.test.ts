@@ -2,21 +2,27 @@
 /**
  * EVENTS AND TASKS IN ONE CALENDAR (0092 T31, 2027-01-01).
  *
- * The first calendar that a Nextcloud makes for somebody holds both, and so does any it makes without being told
- * otherwise. With *Calendars* and *Tasks* both ticked, that calendar is read twice in a pass: for its events, and then
- * for its tasks. Both kept what they had read up to in the same place. So the second heard that nothing had changed:
- * no task of that calendar ever arrived, and none was on any list. An event that was made between the two readings was
- * lost the same way.
+ * *New calendar with task list*, a Nextcloud calls it, and one that another program made there without a word of what
+ * it is for holds both as well. With *Calendars* and *Tasks* both ticked, such a calendar is read twice in a pass: for
+ * its events, and then for its tasks. Both kept what they had read up to in the same place. So the second heard that
+ * nothing had changed: no task of that calendar ever arrived, and none was on any list. An event that was made between
+ * the two readings was lost the same way.
  *
- * Over the real passes, with the real reader.
+ * A folder of files with the name of a folder of mail did the same to it. Outlook names what left a folder once, and since
+ * a cursor: with the other one in its place, nothing that was thrown away in that folder was ever asked about.
+ *
+ * Over the real passes, with the real readers of calendars and of Outlook.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { asMappingId, asTenantId, oldMovesAskedKey } from '@openmig/shared';
+import { asMappingId, asTenantId, type FileSource, type FileTargetWriter, oldMovesAskedKey, type TokenProvider } from '@openmig/shared';
 import { CalDAVSource } from '../../connectors/src/caldav-source.ts';
 import { FAKE_CALDAV_URL, FAKE_HOME, GoogleLikeCalDav } from '../../connectors/src/__testing__/google-like-caldav.ts';
+import { FAKE_GRAPH_BASE, FakeGraphDelta } from '../../connectors/src/__testing__/graph-delta-fake.ts';
+import { GraphMailSource } from '../../connectors/src/graph-mail-source.ts';
 import { NewAccount } from './__testing__/calendars.ts';
-import { MemoryCursorStore, MemoryLedger } from './__testing__/memory.ts';
-import { runCalendarSync, runTaskSync } from './dav-sync.ts';
+import { MemoryCursorStore, MemoryLedger, MemoryTarget } from './__testing__/memory.ts';
+import { runCalendarSync, runFileSync, runTaskSync } from './dav-sync.ts';
+import { runShadowPass } from './reconcile.ts';
 
 const TENANT = asTenantId('00920031-e29b-41d4-a716-446655440001');
 const MAPPING = asMappingId('00920031-e29b-41d4-a716-446655440002');
@@ -171,5 +177,41 @@ describe('a migration that an earlier version began', () => {
     m.remove('buy milk');
     await m.pass();
     expect(await m.offered()).toEqual([0, 1]);
+  });
+});
+
+describe('a folder of files with the name of a folder of mail', () => {
+  it('leaves that one where it was: nothing is read twice, and what was thrown away is asked about', async () => {
+    const graph = new FakeGraphDelta();
+    const feed = '/mailFolders/archive-id/messages';
+    const answer = (text: string) => ({ status: 200, body: text, bodyBytes: new TextEncoder().encode(text), headers: {} });
+    graph.routes.set(`${FAKE_GRAPH_BASE}/mailFolders`, answer(JSON.stringify({ value: [{ id: 'archive-id', displayName: 'Archive' }] })));
+    graph.collection(feed);
+    for (const id of ['goes', 'stays']) {
+      graph.put(feed, { id, internetMessageId: `<${id}@example.org>`, receivedDateTime: '2026-12-31T09:00:00Z', isRead: true });
+      graph.routes.set(`${FAKE_GRAPH_BASE}/messages/${id}/$value`, answer(`Message-ID: <${id}@example.org>\r\nSubject: x\r\n\r\nbody\r\n`));
+    }
+    const token: TokenProvider = { getToken: () => Promise.resolve({ accessToken: 'token', tokenType: 'Bearer', expiresAt: Date.now() + 3_600_000 }) } as never;
+    const mail = new GraphMailSource(token, 'tenant', undefined, { httpClient: graph.client });
+    const given: Array<string | undefined> = [];
+    const files = {
+      listFolders: async () => [{ path: 'Archive' }],
+      listSince: async ({ path }: { path: string }, cursor?: { value: string }) => (given.push(cursor?.value), { items: [], unmarked: [{ item: { path: 'Archive/a.txt' } }], nextCursor: { value: `full-listing:${path}` } }),
+    } as unknown as FileSource;
+    const target: FileTargetWriter = { ensureDirectory: async () => 'Archive', upsertFile: async () => ({ targetId: 'x', created: true }), findFileByNaturalKey: async () => undefined } as unknown as FileTargetWriter;
+    const ledger = new MemoryLedger();
+    const said = { tenantId: TENANT, mappingId: MAPPING, ledger, cursors: new MemoryCursorStore(), sourceIsAuthorityOnExistence: true, stillTheAuthority: async () => true };
+    const copies = new MemoryTarget();
+    const pass = async () => {
+      const done = await runShadowPass({ ...said, source: mail, target: copies });
+      await runFileSync({ ...said, source: files, target });
+      return done;
+    };
+    expect(await pass()).toMatchObject({ created: 2 });
+    expect(await pass()).toMatchObject({ scanned: 0, created: 0 });
+    graph.remove(feed, 'goes');
+    await pass();
+    expect(await ledger.listDeletions(TENANT, MAPPING, 'email')).toHaveLength(1);
+    expect(given, 'and the files are given their own').toEqual([undefined, 'full-listing:Archive', 'full-listing:Archive']);
   });
 });

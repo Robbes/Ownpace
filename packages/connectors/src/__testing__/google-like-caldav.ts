@@ -132,7 +132,7 @@ export function icalendarOf(uid: string, summary: string, component: 'VEVENT' | 
 }
 
 export class GoogleLikeCalDav {
-  /** What its collections hold: appointments, or tasks as a Nextcloud keeps them, or both as its first calendar does. */
+  /** What its collections hold: appointments, or tasks as a Nextcloud keeps them, or both as its calendar with a task list does. */
   holds: 'VEVENT' | 'VTODO' | 'both' = 'VEVENT';
   /** Entries per page; Google's held about 250. */
   pageSize = 250;

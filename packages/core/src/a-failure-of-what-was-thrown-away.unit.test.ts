@@ -43,7 +43,8 @@ function migration(server: Server) {
     listSince: async (folder, cursor) => {
       if (state.closed === folder.path) throw new Error('403 not this folder now');
       const [there, since] = [held.get(folder.path)!, Number(cursor?.value ?? 0)];
-      if (cursor === undefined) state.readWhole += 1;
+      // An empty one has no cursor yet, and is read so every time.
+      if (cursor === undefined && there.length > 0) state.readWhole += 1;
       const item = ({ id, ref }: { id: string; ref: string }): MailItem => ({ messageId: id, folder, keywords: [], receivedAt: '2026-12-31T09:00:00Z', sourceRef: ref });
       return {
         items: there.filter((mail) => mail.at > since).map(item),
@@ -308,12 +309,17 @@ it('a mail without a number of its own, that was read and refused, stays on the 
   m.put('INBOX', '');
   m.refuses.add('');
   await m.passes(5);
-  await m.passes(4);
-  expect(await m.notCopied()).toBe(1);
+  // No folder names it, and that is no reason to read them all from their beginning, on this pass or on a later one.
+  const quiet = async () => {
+    const before = m.state.readWhole;
+    await m.passes(4);
+    return [m.state.readWhole - before, await m.notCopied()];
+  };
+  expect(await quiet()).toEqual([0, 1]);
   // And in a folder that has another name since.
   m.rename('INBOX', 'Scans');
-  await m.passes(5);
-  expect(await m.notCopied()).toBe(1);
+  await m.passes(3);
+  expect(await quiet()).toEqual([0, 1]);
   // Gone, no folder says that it was this one. *Try again* reads everything from its beginning.
   m.throwAway('Scans', '');
   m.state.away = 'Scans';
@@ -497,6 +503,32 @@ describe.each(OTHERS)('what could not be copied from %s', (kind, account) => {
     m.remove(m.home, 'new');
     for (const _pass of [1, 2, 3]) await m.pass(true);
     expect(await m.failures()).toHaveLength(1);
+  });
+});
+
+describe.each([KINDS[0]!, TASK_KINDS[0]!])('a change that waits for an answer, of one that moved, at %s', (_kind, make) => {
+  it('is looked for where that went, when the calendar it came from is gone', async () => {
+    const old = make();
+    const m = ofCalendars(old);
+    for (const [at, uid] of [['Mine', 'one'], ['Team', 'two'], ['Club', 'three']] as const) old.put(at, uid, uid);
+    await m.pass();
+    const upsert = m.target.upsertCalendarEvent.bind(m.target);
+    m.target.upsertCalendarEvent = async (...sent) => {
+      if (sent[1].icalendar.includes('a later lunch')) throw new Error('PUT failed with status 403: not allowed here');
+      return upsert(...sent);
+    };
+    old.change('Mine', 'one', 'a later lunch');
+    for (let n = 0; n < 6; n += 1) await m.pass();
+    old.remove('Mine', 'one');
+    old.put('Team', 'one', 'a later lunch');
+    await m.pass();
+
+    const [listFolders, listSince] = [old.source.listFolders.bind(old.source), old.source.listSince.bind(old.source)];
+    const listedWhole: string[] = [];
+    old.source.listFolders = async () => (await listFolders()).filter(({ path }) => path !== old.pathOf('Mine'));
+    old.source.listSince = async (...asked) => (asked[1] === undefined && listedWhole.push(asked[0].path), listSince(...asked));
+    for (let n = 0; n < 5; n += 1) await m.pass();
+    expect([(await m.ledger.listFailures(CALENDAR_TENANT, CALENDAR_MAPPING, old.tasks ? 'task' : 'calendar')).length, listedWhole]).toEqual([1, []]);
   });
 });
 
