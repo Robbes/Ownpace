@@ -466,11 +466,14 @@ describe('several letters under one Message-ID, in an account that is listed and
     return { ids, created };
   };
 
-  it.each([
-    ['listed', 0],
-    ['not listed', 50_001],
-  ])('%s: each is found by a migration that was made anew, and one that comes later is copied', async (_which, holdsBesides) => {
-    const server = account({ holdsBesides });
+  const ACCOUNTS = [
+    ['listed', { holdsBesides: 0 }],
+    ['not listed', { holdsBesides: 50_001 }],
+    ['not listed, at a server that finds a letter by its header', { holdsBesides: 50_001, findsByHeader: true }],
+  ] as const;
+
+  it.each(ACCOUNTS)('%s: each is found by a migration that was made anew, and one that comes later is copied', async (_which, how) => {
+    const server = account(how);
     const first = await passOver(writer(), 2);
     expect(first.created).toEqual([true, true]);
     const anew = await passOver(writer());
@@ -479,11 +482,8 @@ describe('several letters under one Message-ID, in an account that is listed and
     expect(server.holds()).toHaveLength(3);
   });
 
-  it.each([
-    ['listed', 0],
-    ['not listed', 50_001],
-  ])('%s: one that comes later is copied too where the server gave those before it another id', async (_which, holdsBesides) => {
-    const server = account({ holdsBesides });
+  it.each(ACCOUNTS)('%s: one that comes later is copied too where the server gave those before it another id', async (_which, how) => {
+    const server = account(how);
     const { ids } = await passOver(writer(), 2);
     for (const id of ids) server.renumber(id);
     expect(await writer().upsertEmail('inbox', scan(3), [], { besides: ids })).toMatchObject({ created: true });

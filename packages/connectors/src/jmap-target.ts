@@ -1210,6 +1210,12 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       // is found and does not say its id is no answer: neither there nor absent.
       const wanted = normalizeMessageId(naturalKey);
       const LIMIT = 100;
+      // Of several letters under one id (0092 T17) the one that is not any of the others, each of which is there by its
+      // id or, where the server gave it another one, is one of the rest.
+      const others = new Set(options?.besides);
+      const rest: string[] = [];
+      const notOneOfThem = async (): Promise<string | undefined> =>
+        rest.length > 0 && rest.length > (await this.notThereByTheirId([...others])) ? rest[0] : undefined;
       for (let position = 0; ; position += LIMIT) {
         const response = await this.apiRequest<EmailQueryResponse>('Email/query', {
           accountId: this.accountId,
@@ -1222,20 +1228,20 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
           position,
         });
         const ids = (response as { ids?: string[] }).ids || [];
-        if (ids.length === 0) return undefined;
+        if (ids.length === 0) return await notOneOfThem();
         const found = await this.apiRequest<EmailGetResponse>('Email/get', {
           accountId: this.accountId!,
           ids,
           properties: ['id', 'headers'],
         });
-        const same = (found.list ?? []).find(
-          (email) => normalizeMessageId(messageIdOf(email.headers)) === wanted && options?.besides?.has(email.id) !== true,
-        );
-        if (same) return same.id;
+        for (const email of found.list ?? []) {
+          if (normalizeMessageId(messageIdOf(email.headers)) === wanted && !others.delete(email.id)) rest.push(email.id);
+        }
+        if (rest.length > 0 && !options?.besides?.size) return rest[0];
         if (found.list === undefined || found.list.some((email) => messageIdOf(email.headers) === '')) {
           throw new Error('the server found a letter and did not say its Message-ID');
         }
-        if (ids.length < LIMIT) return undefined;
+        if (ids.length < LIMIT) return await notOneOfThem();
       }
     } catch (err) {
       // A failed lookup is NOT "not found". upsertEmail reads `undefined` as
