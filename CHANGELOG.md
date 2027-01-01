@@ -18,6 +18,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   the mail can be in both: one was forwarded to the other for years. When both were copied at the same time, those emails arrived
   twice. Now each arrives once. The same goes for an email that your old account forwards to the new one while the first copy
   runs, at a mail server of your own that is connected over JMAP.
+- **Two old accounts that bring the same folder to a Nextcloud at the same moment both bring its files** (0092 T38). Nextcloud can
+  tell one of the two that it could not make the folder, while the other has just made it. Then that one's files waited for
+  the next round. Now we look whether the folder is there.
 - **Emails from Microsoft 365 are recognised by a mail server over JMAP** (0092 T38). Many carry their number on a line of its
   own, and we read that as none. So a migration that you removed and made again copied them a second time.
 - **An email that your new mail server gives another number is still recognised** (0092 T39). Stalwart, over JMAP, does that
