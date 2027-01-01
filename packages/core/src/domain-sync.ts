@@ -3236,7 +3236,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       return asked;
     };
     /**
-     * What a row's copy is made of. Until alpha.60 the one row of several letters could have the fingerprint of one that was
+     * What a row's copy is made of. Until alpha.61 the one row of several letters could have the fingerprint of one that was
      * not copied, as it could have its number. So then the new account is asked what the copy says, and the row is put right.
      */
     const copiesSay = new Map<string, Promise<string>>();
@@ -5210,9 +5210,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
    */
   const isAliveFor = async (row: LedgerRecord): Promise<boolean> => {
     const itemKey = row.placeOf ?? row.naturalKeyHash;
-    // One of several letters that has no copy: nobody can be asked to remove it, so it goes by its own number alone.
+    // One of several letters that has no copy: nobody can be asked to remove it, so it goes by its own number alone. Where
+    // nobody says that it is there, it is missed, as any other is that could not be copied.
     const isOneThere = (await keysOfSeveral([itemKey])).get(itemKey);
-    if (isOneThere !== undefined) return hasACopy(row) ? isOneThere : whereIsItsLetter(row) !== 'not there';
+    if (isOneThere !== undefined) return hasACopy(row) ? isOneThere : ['in its place', 'not read yet'].includes(whereIsItsLetter(row));
     if (row.placeOf === undefined && !(await furtherCopiesOf([itemKey])).has(itemKey)) return isAlive(itemKey);
     return setAsideKeys.has(itemKey) || isAtHome(row) === true;
   };
@@ -5853,7 +5854,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // So where anything was read before this pass, the next one reads all of it from the beginning, sees what
   // lies where, and makes the copies that are not there. All of it, and not one folder now and another later:
   // which one an item left is told by reading both. A migration that begins with this pass has just done so.
-  // Mail is read so once more for the letters that share a Message-ID, which a release before alpha.60 passed by (T17), and
+  // Mail is read so once more for the letters that share a Message-ID, which a release before alpha.61 passed by (T17), and
   // again where one of those ran since.
   // Nor does one that is past its switch: its owner may have thrown that one copy away in the new account (T35).
   if (placesOf && cursors?.forget && reachedEveryCollection && stillDecides) {

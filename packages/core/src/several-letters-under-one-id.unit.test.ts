@@ -1135,6 +1135,26 @@ describe.each(mailboxes)('a scan that the new account refuses, %s', (_how, mailb
   });
 });
 
+it('at Microsoft, a scan that could not be copied is a failure no more once it is gone, also where the pass that heard of it was cut off', async () => {
+  const source = new Graph();
+  for (const page of ['one', 'three']) source.put('INBOX', SCAN, page);
+  const { target, ledger, pass } = journey(source);
+  const upsert = target.upsertEmail.bind(target);
+  target.upsertEmail = async (...asked) => {
+    if (new TextDecoder().decode(asked[1].rfc822).endsWith('two')) throw new Error('NO [TOOBIG]');
+    return upsert(...asked);
+  };
+  await pass();
+  const two = source.put('INBOX', SCAN, 'two');
+  await pass();
+  expect(await ledger.listFailures(TENANT, MAPPING)).toHaveLength(1);
+  source.drop(two);
+  // It says once what left, and that pass came to no end.
+  source.folder('INBOX').gone.length = 0;
+  for (let n = 0; n < 4; n += 1) await pass();
+  expect(await ledger.listFailures(TENANT, MAPPING)).toEqual([]);
+});
+
 describe('over IMAP, two scans of which one is thrown away', () => {
   it('nobody is asked while the other is there, and then about each', async () => {
     const source = new Imap();

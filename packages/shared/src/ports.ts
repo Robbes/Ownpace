@@ -91,7 +91,7 @@ export function ownCursorKey(domain: string, collectionPath: string): string {
  * Of alpha.58 it was one for all of them, and the first data type that asked took the turn of the
  * others: of an account's mail and calendars, the calendars were never asked (0092 T18).
  *
- * Mail is asked once more from alpha.60 on: until then of several letters under one Message-ID the first
+ * Mail is asked once more from alpha.61 on: until then of several letters under one Message-ID the first
  * alone was copied (T17), and only a listing from the beginning says which others there are.
  */
 export function oldMovesAskedKey(domain: string): string {
@@ -99,7 +99,7 @@ export function oldMovesAskedKey(domain: string): string {
 }
 
 /**
- * Where the releases before alpha.60 kept that. For mail this one takes it away once it has asked itself. So where it is
+ * Where the releases before alpha.61 kept that. For mail this one takes it away once it has asked itself. So where it is
  * there, one of those ran since: an update, or a way back and up again, and what it passed by is asked about.
  */
 export function askedByAnEarlierReleaseKey(domain: string): string {
