@@ -3261,6 +3261,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
      * read as *Yours already*. So is one that came back under that name. Nothing is written over what stands there, and where
      * its owner threw that away nothing is made in its place.
      */
+    let unanswered = 0;
     const isTriedAgain = async (known: LedgerRecord, action: KnownItemAction, name: string | undefined): Promise<'free' | 'changed' | false> => {
       // Not a copy of ours that its owner edited (hard rule 2): it has the version on its row that we wrote, and was theirs to
       // throw away. Made again, it came back.
@@ -3268,12 +3269,14 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       const taken = typeof known.nameTaken === 'string';
       const changed =
         known.nameTaken === '' || heldAgainstTheFile.has(known.naturalKeyHash) || (action === 'leave-adopted' && sourceIsAuthorityOnExistence);
-      if (!taken && !changed) return false;
+      // A folder that did not say three times is asked no more on this pass: the next one does.
+      if ((!taken && !changed) || unanswered >= 3) return false;
       try {
         const there = await timed(phases, 'upsertMs', () => whatStandsAt(name));
         return there === undefined ? (taken ? 'free' : false) : changed && 'changed';
       } catch (err) {
         // No answer is no free name, and the row stays what it was.
+        unanswered += 1;
         log.warn(`[sync] ${domain}: could not ask what stands in the place of item ${known.naturalKeyHash.slice(0, 12)}: ${loggableWords(aboutThese(err, [name]))}`);
         return false;
       }

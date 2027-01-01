@@ -87,6 +87,7 @@ describe('a file that is not in the new account, and nothing says so', () => {
     to.instead.answer = (method) => (method === 'GET' && once ? ((once = false), 503) : undefined);
     const one = migration(from, to);
     await one.pass();
+    expect(await one.list(), 'asked once more after a moment').toEqual({ 'budget.xls': 'name-taken' });
     for (let passes = 0; passes < 3; passes += 1) await one.pass();
     expect(to.says('budget.xls')).toBe('rent 950');
     expect(await one.list()).toEqual({ 'budget.xls': 'name-taken' });
@@ -577,9 +578,13 @@ describe('what an earlier release found there', () => {
   });
 });
 
-describe('a new account whose password is not taken any more', () => {
-  it('is not tried with it again for every folder that has a taken name', async () => {
-    const [from, to] = [oldAccount(), newAccount()];
+describe('a new account that answers for none of its folders', () => {
+  it.each([
+    // The password is not taken any more. Some servers shut out who goes on guessing.
+    [401, ['folder 10']],
+    [403, ['folder 10', 'folder 11', 'folder 12']],
+  ])('is not asked about every folder that has a taken name (HTTP %i)', async (status, folders) => {
+    const [from, to] = [oldAccount({ tells: 'what changed' }), newAccount()];
     for (let n = 10; n < 40; n += 1) {
       from.put(`folder ${n}/cv.pdf`, OURS);
       to.folders.add(`folder ${n}`);
@@ -587,11 +592,30 @@ describe('a new account whose password is not taken any more', () => {
     }
     const one = migration(from, to);
     await one.pass();
-    to.instead.answer = () => 401;
+    to.instead.answer = () => status;
     to.asked.length = 0;
     await one.pass().catch(() => undefined);
-    // At the first folder that says so, as the pass itself stops. Some servers shut out who goes on guessing.
-    expect(new Set(to.asked.map((one) => one.replace('/cv.pdf', '')))).toEqual(new Set(['PROPFIND folder 10', 'PROPFIND ']));
+    const askedAbout = to.asked.flatMap((line) => /folder \d+/.exec(line)?.[0] ?? []);
+    expect([...new Set(askedAbout)]).toEqual(folders);
+  });
+
+  it('nor about every file of one such folder, in an old account that names them all on every pass', async () => {
+    const [from, to] = [oldAccount(), newAccount()];
+    for (let n = 0; n < 40; n += 1) {
+      from.put(`Work/cv ${n}.pdf`, OURS);
+      to.put(`Work/cv ${n}.pdf`, THEIRS);
+    }
+    const one = migration(from, to);
+    await one.pass();
+    to.instead.answer = (_method, path) => (path.startsWith('Work') ? 403 : undefined);
+    to.asked.length = 0;
+    await one.pass();
+    expect(to.asked.filter((line) => line.includes('Work')).length).toBeLessThan(12);
+    // And the next pass that gets an answer goes on with all of them.
+    delete to.instead.answer;
+    to.rename('Work/cv 39.pdf', 'Work/mine.pdf');
+    await one.pass();
+    expect(to.says('Work/cv 39.pdf')).toBe(OURS);
   });
 });
 
