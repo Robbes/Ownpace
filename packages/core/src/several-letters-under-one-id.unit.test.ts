@@ -911,6 +911,30 @@ it('a scan that lies in two folders, and that an earlier release told as moved f
   expect(rows().map(({ movedToCollection }) => movedToCollection)).toEqual([undefined, undefined, undefined]);
 });
 
+it('of more than twenty scanners, each of which gives all its scans one id, every scan keeps its own copy when the server gave its numbers out anew and nobody heard', async () => {
+  const source = new Imap();
+  for (let n = 1; n <= 25; n += 1) {
+    for (const page of ['one', 'two']) {
+      source.put('INBOX', `<scan-${n}@printer>`, `${page} of ${n}`);
+      later();
+    }
+  }
+  const { target, cursors, pass } = journey(source);
+  for (let n = 0; n < 2; n += 1) await pass();
+  const held = target.holds();
+  expect(held).toHaveLength(50);
+  // As after *Try again*: no pass knows any more which numbers it saw. And each of them is the other scan's now.
+  const { list } = source.folder('INBOX');
+  for (let n = 0; n < list.length; n += 2) list.splice(n, 2, list[n + 1]!, list[n]!);
+  source.numberAgain('INBOX');
+  await cursors.forget(TENANT, MAPPING, 'INBOX');
+  for (let n = 0; n < 2; n += 1) await pass();
+  expect(target.holds()).toEqual(held);
+  source.mark('INBOX:50', ['$seen']);
+  await pass();
+  expect([target.marksOf('one of 25'), target.marksOf('two of 25')]).toEqual([[['$seen']], [[]]]);
+});
+
 it('a scan that is copied to another folder on the day that its own was numbered again has a copy in each', async () => {
   const source = new Imap();
   const before = source.put('INBOX', '<another@example.org>', 'another');

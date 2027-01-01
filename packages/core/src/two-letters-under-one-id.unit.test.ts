@@ -315,7 +315,12 @@ describe.each(mailboxes.flatMap(([name, mailbox]) => [
 
 /** As alpha.59 left the books: how long each letter is, and not when it came in, and that it had asked of everything. */
 async function asAlpha59LeftIt({ ledger, cursors, target }: ReturnType<typeof journey>, source: Imap | Graph): Promise<void> {
-  for (const [key, row] of ledger.rows) ledger.rows.set(key, { ...row, arrivedAt: undefined, sizeBytes: bytes(SCAN, target.text.get(row.targetId) ?? '').byteLength });
+  const letters = [...source.boxes.values()].flatMap(({ list }) => list as ReadonlyArray<{ readonly id: string; readonly text: string }>);
+  for (const [key, row] of ledger.rows) {
+    const text = target.text.get(row.targetId) ?? '';
+    const id = letters.find((one) => one.text === text)?.id ?? SCAN;
+    ledger.rows.set(key, { ...row, arrivedAt: undefined, sizeBytes: bytes(id, text).byteLength });
+  }
   for (const path of source.boxes.keys()) await cursors.set(TENANT, MAPPING, path, (await source.listSince({ path, specialUse: 'normal' })).nextCursor);
   await cursors.set(TENANT, MAPPING, askedByAnEarlierReleaseKey('email'), { value: 'asked' });
   await cursors.forget(TENANT, MAPPING, oldMovesAskedKey('email'));
@@ -358,6 +363,22 @@ it.each(mailboxes)('a copy that an earlier release offered for removal by mistak
   for (let i = 0; i < 3; i += 1) await m.pass();
   expect(await m.open()).toEqual([]);
   expect(m.target.holds()).toEqual(['one', 'two']);
+});
+
+it('the scan that an earlier release left behind comes over after the update, also where the server numbered a full folder again that day', async () => {
+  const source = new Imap();
+  for (let n = 1; n <= 25; n += 1) source.put('INBOX', `<${n}@example.org>`, `letter ${n}`);
+  const one = source.put('INBOX', SCAN, 'one');
+  const m = journey(source);
+  await m.pass();
+  source.put('INBOX', SCAN, 'the other');
+  await asAlpha59LeftIt(m, source);
+  // So every letter there has another number than its row, and that says nothing of any of them.
+  source.drop('INBOX:1');
+  source.drop(one);
+  source.numberAgain('INBOX');
+  for (let i = 0; i < 4; i += 1) await m.pass();
+  expect(m.target.holds().filter((text) => !text.startsWith('letter'))).toEqual(['one', 'the other']);
 });
 
 it('after the update a folder of ordinary mail that is numbered again is not read for it', async () => {
