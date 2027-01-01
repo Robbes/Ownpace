@@ -3190,7 +3190,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
      * The rows under a key that several letters share. A scanner can have sent thousands under one. So they are read once for
      * this collection, and after that the one whose turn it was is read again (`copyInTurn`), with any other that was written.
      */
-    const rowsKept = new Map<string, { readonly rows: Map<string, LedgerRecord>; written: Set<string>; inTurn?: string }>();
+    const rowsKept = new Map<string, { readonly rows: Map<string, LedgerRecord>; written: Set<string>; inTurn?: string | undefined }>();
     const itsTurn = (itemKey: string, key: string): void => {
       const kept = rowsKept.get(itemKey);
       if (kept) kept.written.add((kept.inTurn = key));
@@ -4879,6 +4879,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       const passedBy = listedBefore.filter((item) => keys.has(naturalKey(item)!) && known.has(naturalKey(item)!) && !told.has(sourceRef?.(item)));
       await mapWithConcurrency(passedBy, concurrency, (item) => copyInTurn(item, -1));
     }
+
+    // The last of them had its turn, and nothing is written of it any more.
+    for (const kept of rowsKept.values()) kept.inTurn = undefined;
 
     // WHAT THIS LISTING FOUND AND COULD NOT READ, after what it could.
     await mapWithConcurrency(listing.unreadableItems ?? [], concurrency, async (item) => {
