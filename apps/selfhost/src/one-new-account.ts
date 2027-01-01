@@ -17,13 +17,20 @@ import { DOMAIN_CONFIG_KEY, type DiscoveryDomain } from '@openmig/shared';
 import type { OthersInto } from '@openmig/ledger';
 import type { LoadedMapping } from './config-dir.ts';
 
-function accountOf(endpoint: object): string | undefined {
+interface Account {
+  readonly name: string;
+  readonly at: string;
+}
+
+function accountOf(endpoint: object): Account | undefined {
   const { user, host, url, baseUrl } = endpoint as { user?: string; host?: string; url?: string; baseUrl?: string };
   const address = url ?? baseUrl;
   const at = address !== undefined && URL.canParse(address) ? new URL(address).hostname : host;
   const name = user?.trim().toLowerCase();
-  return name && at ? `${name} at ${at.trim().toLowerCase()}` : undefined;
+  return name && at ? { name, at: at.trim().toLowerCase() } : undefined;
 }
+
+const areOne = (one: Account | undefined, other: Account | undefined): boolean => one !== undefined && one.name === other?.name && one.at === other.at;
 
 const between = ({ config }: LoadedMapping, domain: DiscoveryDomain) => {
   const own = config.domains?.[DOMAIN_CONFIG_KEY[domain]];
@@ -40,9 +47,8 @@ export const othersIntoOneNewAccount =
     const { from, to } = between(mine, domain);
     const others = mappings
       .filter((other) => other !== mine && other.config.tenantId === mine.config.tenantId)
-      .filter((other) => {
-        const its = between(other, domain);
-        return to !== undefined && its.to === to && (from === undefined || its.from !== from);
-      });
-    return { mine: withFolder(mine), others: others.map(withFolder) };
+      .map((other) => ({ other, its: between(other, domain) }))
+      .filter(({ its }) => areOne(its.to, to) && !areOne(its.from, from))
+      .map(({ other, its }) => ({ ...withFolder(other), ...(from && its.from && from.name !== its.from.name ? { surely: true as const } : {}) }));
+    return { mine: withFolder(mine), others };
   };

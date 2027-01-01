@@ -68,6 +68,7 @@ import {
   createLedgerVerificationReader,
   withTenant,
   type LedgerDriver,
+  type OthersInto,
   type PgDatabase,
 } from '@openmig/ledger';
 import {
@@ -215,7 +216,10 @@ export function confirmationRunLog(
  * same, so a `running` row says as much here as on the managed edition.
  */
 export async function readEverythingBack(
-  args: Omit<Parameters<typeof runConfirmationOver>[0], 'readBackId' | 'deadline' | 'endsBy' | 'carryOn'>,
+  args: Omit<Parameters<typeof runConfirmationOver>[0], 'readBackId' | 'deadline' | 'endsBy' | 'carryOn' | 'othersInto'> & {
+    // Asked for, and not left out: this one is the appliance's, and its database does not know.
+    readonly othersInto: OthersInto;
+  },
 ): Promise<void> {
   const readBackId = randomUUID();
   const now = args.now ?? Date.now;
@@ -357,6 +361,8 @@ export async function runConfirmationOver(args: {
   carryOn: () => Promise<void>;
   /** The runner's own id for this job, for the run row (`orchestrator_ref`). */
   orchestratorRef?: string;
+  /** Which other migrations go into the same new account, where the database does not know: an appliance's (0092 T41). */
+  othersInto?: OthersInto | undefined;
 }): Promise<ConfirmationOutcome> {
   const { source, tenantId, mappingId } = args;
   const runs = confirmationRunLog(source, tenantId);
@@ -381,7 +387,7 @@ export async function runConfirmationOver(args: {
     readers = await buildConfirmationReaders({
       open: args.open,
       recorded: (domain) =>
-        withTenant(source, tenantId, (db: PgDatabase) => recordedCopies(createLedgerVerificationReader({ db }), tenantId, mappingId, domain)),
+        withTenant(source, tenantId, (db: PgDatabase) => recordedCopies(createLedgerVerificationReader({ db, othersInto: args.othersInto }), tenantId, mappingId, domain)),
       wanted: opened.toOpen,
       ...(args.budget ? { budget: args.budget } : {}),
       ...(known ? { mustList: true } : {}),

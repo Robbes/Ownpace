@@ -63,7 +63,7 @@ it('lets the second account switch over, where the operator’s files say that b
     await ledger.recordIfAbsent({ ...row, mappingId: SECOND, contentHash: contentHash(new TextEncoder().encode(`Received: by another server\r\nMessage-ID: ${messageId}\r\n\r\n`)), status: 'adopted' });
   }
   const check = (othersInto: OthersInto) => verifyMapping(second, { ledgerDb, othersInto });
-  expect(await check((id) => ({ mine: { id }, others: [{ id: FIRST }] }))).toMatchObject({ overallStatus: 'PASS', mail: { checksumMismatches: 0, cameAlong: 10 } });
+  expect(await check((id) => ({ mine: { id }, others: [{ id: FIRST, surely: true }] }))).toMatchObject({ overallStatus: 'PASS', mail: { checksumMismatches: 0, cameAlong: 10 } });
   // And an appliance whose files say nothing of the kind holds it to the bytes, as ever.
   expect(await check((id) => ({ mine: { id }, others: [] }))).toMatchObject({ overallStatus: 'FAIL', mail: { checksumMismatches: 10 } });
 });

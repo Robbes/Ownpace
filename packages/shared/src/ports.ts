@@ -3628,7 +3628,7 @@ export interface CopyOfTwoAccounts {
   readonly targetId: string;
   /** Where the id holds in one collection alone (`LedgerRecord.targetCollection`): which one. */
   readonly targetCollection?: string;
-  /** The other account's migration wrote it, and this one found it there (`adopted`). */
+  /** The migration of an account that is another one for sure wrote it, and this one found it there (`adopted`). */
   readonly theirs?: true;
 }
 

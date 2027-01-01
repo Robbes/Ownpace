@@ -20,7 +20,7 @@ import type {
 } from "@openmig/shared";
 import { contentHash } from "@openmig/shared";
 import { aNameForAWriter, inTurn, LOOK_AGAIN_AFTER_MS, messageIdServersGoBy, unfolded } from '@openmig/shared';
-import { arrivalTimeOf, inTheLog, isAboutOneFolder, isUsableMessageId, log, normalizeMessageId, withoutNames, wouldNotMakeIt } from '@openmig/shared';
+import { arrivalTimeOf, inTheLog, isAboutOneFolder, isUsableMessageId, log, normalizeMessageId, saysNothingOfTheRest, withoutNames, wouldNotMakeIt } from '@openmig/shared';
 import type { DestinationCapacity } from '@openmig/shared';
 import { listAll, mostInOneGet } from './jmap-list-all.ts';
 import { jmapPool, jmapQuotaAnnounced, readJmapCapacity } from './jmap-quota.ts';
@@ -43,6 +43,8 @@ import { jmapPool, jmapQuotaAnnounced, readJmapCapacity } from './jmap-quota.ts'
 const SNAPSHOT_MAX_ENTRIES = 50_000;
 
 const DAY_MS = 86_400_000;
+/** The days of a year with four signs, which is all that a UTCDate has (RFC 3339). Programs of 2000 wrote *19100*. */
+const LAST_DAY = Math.floor(Date.UTC(9999, 11, 30) / DAY_MS);
 
 /** A message that `lettersLike` finds, and the mailboxes it is in. */
 interface FoundLetter {
@@ -98,11 +100,12 @@ class JmapHttpError extends Error {
 
 /**
  * Whether it can be another answer in a moment: the server is out of order or was asked too much, or the question did
- * not reach it. Not a method that it does not have, nor a request that it refuses, as where the sign-in has ended.
+ * not reach it. Not a method that it does not have, nor a request that it refuses, as where the sign-in has ended. A 404 is
+ * of what stands in front of a server that starts again: a moment before it was there.
  */
 function passes(err: unknown): boolean {
   if (err instanceof JmapMethodError) return /^(?:server|rateLimit)/.test(err.type);
-  return !(err instanceof JmapHttpError) || err.httpStatus >= 500 || err.httpStatus === 408 || err.httpStatus === 429;
+  return !(err instanceof JmapHttpError) || err.httpStatus >= 500 || [404, 408, 429].includes(err.httpStatus);
 }
 const inWords = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
@@ -887,7 +890,8 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     this.lookedAt = asked;
     this.ours.clear();
     try {
-      if ((await this.holds(most)) === 'more') return tooMany();
+      // It is the Message-IDs that are counted below, and an account can hold two letters of each.
+      if ((await this.holds(2 * most)) === 'more') return tooMany();
       for await (const entry of this.listEntries()) {
         remember({ keys }, entry.naturalKey, { id: entry.targetId, mailboxId: entry.mailboxId });
         if (keys.size > most) return tooMany();
@@ -938,7 +942,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     const wanted = new Set<number>();
     for (const at of [arrivalTimeOf({ rfc822, item }), arrivalTimeOf({ rfc822 })]) {
       const day = Math.floor((at?.getTime() ?? NaN) / DAY_MS);
-      if (!Number.isNaN(day)) for (const one of [day - 1, day, day + 1]) wanted.add(one);
+      if (day <= LAST_DAY) for (const one of [day - 1, day, day + 1]) wanted.add(one);
     }
     this.makeRoomFor(wanted);
     const about = await Promise.all([...wanted].map((day) => this.arrivedOn(day)));
@@ -982,15 +986,17 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
 
   /**
    * What arrived on this day. Undefined where the server did not say it for a minute: then nobody knows of that day in this pass.
-   * After three such days in a row it says it of none, and is asked once a minute whether it does again. And one that refuses
-   * the question for good is asked for each header alone, as every server was before there was this.
+   * After three such days in a row it says it of none, and is asked once a minute whether it does again. And where it refused
+   * the question itself for three, it is asked for each header alone, as every server was before there was this.
    */
   private async readDay(day: number): Promise<Map<string, KeptAs[]> | undefined> {
     // Without the thousandths: a UTCDate has none where they are nothing (RFC 8620 §1.4).
     const time = (ms: number): string => new Date(ms).toISOString().replace('.000Z', 'Z');
     // From a second before it, for a server that takes *after* for later than.
     const filter = { after: time(day * DAY_MS - 1_000), before: time((day + 1) * DAY_MS) };
-    for (const since = Date.now(); this.saysWhatArrived; await pause()) {
+    // The minute is one in which it did not get further: a full day takes longer than that to read.
+    let [furthest, since] = [0, 0];
+    for (; this.saysWhatArrived; await pause()) {
       if (this.daysUnknown.has(day) || (this.unknownInARow >= 3 && Date.now() - this.dayFailedAt < LOOKS_FAIL_FOR_MS)) return undefined;
       const keys = new Map<string, KeptAs[]>();
       try {
@@ -1004,13 +1010,14 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
         return keys;
       } catch (err) {
         this.dayFailedAt = Date.now();
+        if (since === 0 || keys.size > furthest) [furthest, since] = [keys.size, this.dayFailedAt];
         if (passes(err) && this.dayFailedAt - since < LOOKS_FAIL_FOR_MS) continue;
-        if (!passes(err)) this.saysWhatArrived = false;
         if (this.unknownInARow === 0) {
           log.warn(`[jmap] the target does not say what arrived on a day (${inWords(err)}); a message of then is looked for by its header alone`);
         }
         this.daysUnknown.add(day);
         this.unknownInARow += 1;
+        if (err instanceof JmapMethodError && !passes(err) && this.unknownInARow >= 3) this.saysWhatArrived = false;
       }
     }
     return new Map();
@@ -1529,10 +1536,12 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
         const here = ownCopyHere || kept.some(({ id, cameIn }) => id === anywhere && cameIn === true);
         existingId = here ? await this.findByNaturalKey(mailboxId, messageId, { inThisMailbox: true }) : anywhere;
         if (!existingId && unsure && !(await this.findsByHeader())) {
-          throw new Error(
+          const nobodyKnows = new Error(
             'the target did not say what arrived on the days of this message, and its search for a header does not find what is there; ' +
               'refusing to treat that as "not present" because that would append a duplicate',
           );
+          // Of these days alone, where it does say it of others.
+          throw this.unknownInARow < 3 ? saysNothingOfTheRest(nobodyKnows) : nobodyKnows;
         }
       }
       if (existingId) {

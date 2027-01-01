@@ -22,7 +22,7 @@ let said: string[];
 
 function account(how: Partial<Parameters<typeof mailAccountOverJmap>[0]> = {}): MailAccountOverJmap {
   login += 1;
-  const server = mailAccountOverJmap({ login: `large${login}@example.com`, holdsBesides: 50_001, ...how });
+  const server = mailAccountOverJmap({ login: `large${login}@example.com`, holdsBesides: 100_001, ...how });
   vi.stubGlobal('fetch', server.fetch);
   return server;
 }
@@ -205,6 +205,29 @@ describe('the days that are read', () => {
     expect(await writer().upsertEmail('inbox', letter('brought-in', ARRIVED, 'Mon, 04 May 2009 12:00:00 +0200'), [])).toMatchObject({ targetId: there, adopted: true });
   });
 
+  it('are none for a letter of a program that wrote the year 2000 as 19100, and the next ones are still found', async () => {
+    // A UTCDate has four signs for the year, and a server refuses what has more.
+    const strange = (args: Record<string, unknown>): boolean => Object.values((args.filter ?? {}) as Record<string, unknown>).some((one) => typeof one === 'string' && !/^\d{4}-/.test(one));
+    const server = account({ refuses: (method, _times, args) => (method === 'Email/query' && strange(args) ? { refused: 'invalidArguments' } : undefined) });
+    const there = server.put('<there@mail.org>', 'inbox');
+    server.arrived(there, ARRIVED);
+    const target = writer();
+    expect(await target.upsertEmail('inbox', letter('y2k', '2000-01-01T12:00:00Z', 'Sat, 01 Jan 19100 12:00:00 GMT'), [])).toMatchObject({ created: true });
+    expect(await target.upsertEmail('inbox', letter('there'), [])).toMatchObject({ targetId: there, adopted: true });
+    expect(said.filter((line) => line.includes('does not say what arrived'))).toEqual([]);
+  });
+
+  it('are read to the end though they take over a minute, and one answer fails on the way', async () => {
+    let asked = 0;
+    const server = account({
+      onTheWay: () => new Promise((resolve) => setTimeout(resolve, 400)),
+      refuses: (method, _times, args) => (method === 'Email/query' && (args.filter as { after?: string } | undefined)?.after === '2026-03-09T23:59:59Z' && (asked += 1) === 45 ? { status: 500 } : undefined),
+    });
+    for (let n = 0; n < 6_000; n += 1) server.arrived(server.put(`<${n}@mail.org>`, 'inbox'), ARRIVED);
+    expect(await inTime(() => writer().upsertEmail('inbox', letter('5000'), []))).toMatchObject({ adopted: true });
+    expect(server.holds()).toHaveLength(6_000);
+  });
+
   it('are not read to the end where somebody filled the account on one of them', async () => {
     const server = account();
     for (let n = 0; n < 900; n += 1) server.arrived(server.put(`<${n}@mail.org>`, 'inbox'), ARRIVED);
@@ -232,7 +255,7 @@ describe('the days that are read', () => {
 describe('a server that does not say what arrived on a day', () => {
   const days = (method: string, args: Record<string, unknown>): boolean => method === 'Email/query' && (args.filter as { after?: string } | undefined)?.after !== undefined;
 
-  it.each([{ status: 500 }, { refused: 'serverFail' }])('for a moment (%o) is waited for: that is not "not there"', async (refusal) => {
+  it.each([{ status: 500 }, { refused: 'serverFail' }, { status: 404 }])('for a moment (%o) is waited for: that is not "not there"', async (refusal) => {
     let refused = 0;
     const server = account({ refuses: (method, _times, args) => (days(method, args) && (refused += 1) <= 3 ? refusal : undefined) });
     server.arrived(server.put('<there@mail.org>', 'inbox'), ARRIVED);
@@ -259,6 +282,17 @@ describe('a server that does not say what arrived on a day', () => {
   it('and refuses to, for good, gets its mail as before there was this, though it finds no header either', async () => {
     account({ refuses: (method, _times, args) => (days(method, args) ? { refused: 'unsupportedFilter' } : undefined) });
     expect(await inTime(() => writer().upsertEmail('inbox', letter('new'), []))).toMatchObject({ created: true });
+  });
+
+  it('and refuses it of one day alone is still asked of the others', async () => {
+    const server = account({ refuses: (method, _times, args) => (method === 'Email/query' && (args.filter as { after?: string } | undefined)?.after === '2026-03-09T23:59:59Z' ? { refused: 'invalidArguments' } : undefined) });
+    const there = server.put('<there@mail.org>', 'inbox');
+    server.arrived(there, '2026-05-10T12:00:00Z');
+    const target = writer();
+    await inTime(async () => {
+      await expect(target.upsertEmail('inbox', letter('nobody-knows'), [])).rejects.toThrow('refusing to treat that as "not present"');
+      expect(await target.upsertEmail('inbox', letter('there', '2026-05-10T12:00:00Z'), [])).toMatchObject({ targetId: there, adopted: true });
+    });
   });
 
   it('is asked again once a minute, and no more', async () => {
@@ -358,11 +392,19 @@ describe('a letter that says no time of its arrival', () => {
 
 describe('an account whose letters are in several mailboxes each', () => {
   it('is listed where the server says that they are no more than that', async () => {
-    const server = account({ holdsBesides: 20_000, inFolders: 3 });
+    const server = account({ holdsBesides: 40_000, inFolders: 3 });
     const there = server.put('<there@mail.org>', 'inbox');
     server.arrived(there, '2011-01-01T00:00:00Z');
     expect(await writer().upsertEmail('inbox', letter('there'), [])).toMatchObject({ targetId: there, adopted: true });
     expect(wholeLists(server)).toBeGreaterThan(0);
+  });
+
+  it('is listed where it holds two letters of most Message-IDs, and no more of those than a list does', async () => {
+    const server = account({ holdsBesides: 0 });
+    for (let n = 0; n < 300; n += 1) server.put(`<${n % 150}@mail.org>`, 'inbox');
+    // Somebody put this one there by hand, and it stands on another day.
+    expect(await writer({ listsUpTo: 200 }).upsertEmail('inbox', letter('7', '2015-03-10T10:00:00Z'), [])).toMatchObject({ adopted: true });
+    expect(server.holds()).toHaveLength(300);
   });
 });
 
@@ -373,7 +415,7 @@ describe('an account that is listed and one that is not', () => {
     const random = (below: number): number => (at = (at * 48271) % 2147483647) % below;
     for (let run = 0; run < 100; run += 1) {
       const [seed, outcomes] = [at, [] as unknown[]];
-      for (const holdsBesides of [0, 50_001]) {
+      for (const holdsBesides of [0, 100_001]) {
         at = seed;
         const server = account({ holdsBesides });
         const names = ['a', 'b', 'c', 'd', 'e', 'f'];

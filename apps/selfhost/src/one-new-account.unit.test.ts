@@ -58,12 +58,14 @@ describe('two migrations of the appliance', () => {
   const [anna, work] = [mailbox('anna@old.example'), mailbox('a.bakker@work.example')];
   const jmap = (user: string, baseUrl: string) => ({ type: 'jmap', baseUrl, user, auth: { kind: 'basic', passwordFromEnv: 'X' } });
 
-  it.each<[string, Config, Config]>([
-    ['over IMAP', { source: anna, target: newMailbox('anna@new.example') }, { source: work, target: newMailbox('Anna@new.example') }],
-    ['over JMAP', { source: anna, target: jmap('anna', 'https://mail.example.org') }, { source: work, target: jmap('anna', 'https://mail.example.org:8443') }],
+  it.each<[string, Config, Config, true?]>([
+    ['over IMAP', { source: anna, target: newMailbox('anna@new.example') }, { source: work, target: newMailbox('Anna@new.example') }, true],
+    ['over JMAP', { source: anna, target: jmap('anna', 'https://mail.example.org') }, { source: work, target: jmap('anna', 'https://mail.example.org:8443') }, true],
+    // One server can have two names, so this may be one account after all.
+    ['where the old ones go by one name at two hosts', { source: mailbox('anna', 'imap.old.example'), target: newMailbox('anna') }, { source: mailbox('anna', 'mail.old.example'), target: newMailbox('anna') }],
     ['where no file says whose the old ones are', { source: { type: 'google-drive' }, target: dav('webdav', 'anna') }, { source: { type: 'google-drive' }, target: dav('webdav', 'anna') }],
-  ])('bring two old accounts to one new one: %s', (_what, one, other) => {
-    expect(told(one, other)).toEqual([{ id: 'other', intoFolder: undefined }]);
+  ])('bring two old accounts to one new one: %s', (_what, one, other, surely) => {
+    expect(told(one, other)).toEqual([{ id: 'other', intoFolder: undefined, ...(surely ? { surely } : {}) }]);
   });
 
   it.each<[string, Config, Config]>([
@@ -80,7 +82,7 @@ describe('two migrations of the appliance', () => {
     const one = { source: anna, target: newMailbox('anna'), domains: files('anna'), targetFolderPrefix: 'Home' };
     const other = { source: work, target: newMailbox('bram'), domains: files('bakker'), targetFolderPrefix: 'Work' };
     expect(told(one, other)).toEqual([]);
-    expect(told(one, other, 'file')).toEqual([{ id: 'other', intoFolder: 'Work' }]);
+    expect(told(one, other, 'file')).toEqual([{ id: 'other', intoFolder: 'Work', surely: true }]);
   });
 
   it('and one that is not in the files is told of nobody', () => {

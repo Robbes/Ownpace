@@ -2255,6 +2255,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
               { ...m.config, mappingId: m.mailboxMappingId } as typeof m.config,
               ledgerOptions,
             ),
+            othersInto,
             trigger: 'manual',
           })
             .catch((err: unknown) => {

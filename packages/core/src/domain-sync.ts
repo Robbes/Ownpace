@@ -21,6 +21,7 @@ import {
   mapWithConcurrency,
   MAX_ITEM_ATTEMPTS,
   isDecisionError,
+  isOnlyAboutSome,
   statedFailureCategoryOf,
   type FormerName,
   type Ledger,
@@ -4193,7 +4194,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         // resets nothing and trips nothing.
         const decision = isDecisionError(err);
         failed += 1;
-        if (!decision) consecutiveFailures += 1;
+        if (!decision && !isOnlyAboutSome(err)) consecutiveFailures += 1;
         const error = err as Error;
         const reason = error?.message ?? String(err);
 

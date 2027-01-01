@@ -280,7 +280,14 @@ export function createLedgerVerificationReader(
       const id = (of: typeof schema.item | typeof its) => sql<string>`coalesce(${of.targetRef}->>'id', '')`;
       const within = (of: typeof schema.item | typeof its) => sql<string>`coalesce(${of.targetRef}->>'in', '')`;
       const item = (of: typeof schema.item | typeof its) => sql`coalesce(${of.placeOf}, ${of.naturalKeyHash})`;
-      const itsOwnCopy = and(eq(schema.item.status, 'adopted'), inArray(its.status, ['copied', 'updated']), eq(id(its), id(schema.item)), eq(within(its), within(schema.item)));
+      const another = others.filter(({ surely }) => surely).map((one) => one.id);
+      const itsOwnCopy = and(
+        eq(schema.item.status, 'adopted'),
+        another.length > 0 ? inArray(its.mappingId, another) : sql`false`,
+        inArray(its.status, ['copied', 'updated']),
+        eq(id(its), id(schema.item)),
+        eq(within(its), within(schema.item)),
+      );
       const rows = await db
         .select({
           naturalKeyHash: schema.item.naturalKeyHash,

@@ -28,10 +28,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   little in each: every mail server adds lines on the way. The check before the switch called that a difference in the copy,
   and with more than one in a hundred you could not switch over. Now it says that those emails had come along from your other
   account, and it does not hold you back. Everything else is checked as strictly as before.
-- **In a very large mailbox at Stalwart, no email is copied twice** (0092 T42). Over JMAP, with more than 50,000 emails in the new
-  account, we asked the server for each email by its number, and a standard Stalwart never finds one that way. So an email that
-  was there already came in a second time: one that your old account had forwarded, or all of them when you removed a migration
-  and made it again. Now we look at the days around its arrival. That also makes each round quicker there.
+- **In a very large mailbox at Stalwart, an email that is there already is found** (0092 T42). Over JMAP, with more than 50,000
+  emails in the new account, we asked the server for each email by its number, and a standard Stalwart never finds one that way.
+  So an email that was there already came in a second time: one that your old account had forwarded, or all of them when you
+  removed a migration and made it again. Now we look at the days around its arrival. Where the server cannot say, the email
+  waits for the next round, for a second copy would stay.
 
 ## [0.2.0-alpha.59] - 2027-01-01
 

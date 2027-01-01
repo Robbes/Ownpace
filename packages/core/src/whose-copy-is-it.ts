@@ -167,6 +167,7 @@ export async function* entriesWithTheirRows(
   }
   for (const [key, entries] of ofSeveral) {
     const left = new Set(recorded.copiesOf.get(key));
+    const ofTwo = [...left].some((copy) => recorded.ofTwoAccounts.has(copy.naturalKeyHash));
     const notById: TargetEntry[] = [];
     for (const entry of entries) {
       const itsOwn = [...left].filter((copy) => isThisCopy(copy, entry));
@@ -180,7 +181,7 @@ export async function* entriesWithTheirRows(
     for (const entry of notById) {
       const [copy] = left;
       if (copy) left.delete(copy);
-      yield { entry, rows: copy ? [copy.naturalKeyHash] : [] };
+      yield { entry, rows: copy ? [copy.naturalKeyHash] : ofTwo ? [] : [key] };
     }
   }
 }

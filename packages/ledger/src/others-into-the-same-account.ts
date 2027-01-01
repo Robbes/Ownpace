@@ -24,7 +24,12 @@ export async function othersIntoTheSameAccount(db: PgDatabase, tenantId: TenantI
   const [from, otherFrom] = [alias(schemaPg.mailbox, 'from_account'), alias(schemaPg.mailbox, 'other_from_account')];
   const [at, otherAt] = [alias(schemaPg.connection, 'at_provider'), alias(schemaPg.connection, 'other_at_provider')];
   const found = await db
-    .select({ id: other.id, intoFolder: other.targetFolderPrefix, mine: one.targetFolderPrefix })
+    .select({
+      id: other.id,
+      intoFolder: other.targetFolderPrefix,
+      mine: one.targetFolderPrefix,
+      surely: sql<boolean>`(${written(otherFrom.primaryAddress)} <> ${written(from.primaryAddress)}) IS TRUE`,
+    })
     .from(one)
     .innerJoin(other, and(eq(other.tenantId, one.tenantId), ne(other.id, one.id)))
     .innerJoin(to, eq(to.id, one.targetMailboxId))
@@ -41,6 +46,6 @@ export async function othersIntoTheSameAccount(db: PgDatabase, tenantId: TenantI
         sql`(${otherFrom.id} = ${from.id} OR (${written(otherFrom.primaryAddress)} = ${written(from.primaryAddress)} AND ${otherAt.kind} = ${at.kind})) IS NOT TRUE`,
       ),
     );
-  const others = found.map(({ id, intoFolder }) => ({ id, intoFolder: intoFolder ?? undefined }));
+  const others = found.map(({ id, intoFolder, surely }) => ({ id, intoFolder: intoFolder ?? undefined, ...(surely ? { surely } : {}) }));
   return { mine: { id: mappingId, intoFolder: found[0]?.mine ?? undefined }, others };
 }

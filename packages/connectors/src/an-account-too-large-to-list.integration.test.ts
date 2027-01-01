@@ -28,7 +28,7 @@ if (!IMAP_HOST || !JMAP_URL) {
 } else {
   const AT: ImapTestClientConfig = { host: IMAP_HOST, port: IMAP_PORT, user: 'target@dev.local', password: 'target_password' };
   const RUN = `${process.pid}-${Date.now()}`;
-  const writer = () => new JmapTargetWriter({ baseUrl: JMAP_URL, username: AT.user, password: AT.password, listsUpTo: 5 });
+  const writer = () => new JmapTargetWriter({ baseUrl: JMAP_URL, username: AT.user, password: AT.password, listsUpTo: 2 });
   const id = (name: string): string => `<${name}.${RUN}@too-large.test>`;
   const bytes = (name: string): string => `Message-ID: ${id(name)}\r\nFrom: Noor <noor@dev.local>\r\nSubject: ${name}\r\n\r\n${name}\r\n`;
   const letter = (name: string, receivedAt: string): RawMessage => ({ rfc822: new TextEncoder().encode(bytes(name)), item: { receivedAt } }) as RawMessage;

@@ -65,9 +65,12 @@ afterAll(async () => {
   await driver.end?.();
 });
 const intoAnotherAccount = (mapping: string): Promise<void> => sql('UPDATE mailbox_mapping SET target_mailbox_id = $2 WHERE id = $1', [mapping, `${P}13`]);
+const isCalled = (account: string, address: string | null): Promise<void> => sql('UPDATE mailbox SET primary_address = $2 WHERE id = $1', [P + account, address]);
 beforeEach(async () => {
   await sql('DELETE FROM item WHERE tenant_id = $1', [TENANT]);
   await sql('UPDATE mailbox_mapping SET target_mailbox_id = $2 WHERE tenant_id = $1', [TENANT, `${P}12`]);
+  await isCalled('10', 'anna@old.example');
+  await isCalled('11', 'a.bakker@work.example');
 });
 
 const DATA_TYPES: Record<DiscoveryDomain, { readonly type: VerificationDomain; readonly keyOf: (id: string) => string }> = {
@@ -210,6 +213,21 @@ describe('a copy that is not the same as what this old account has', () => {
     ['the other one wrote another copy of it', async () => row(FIRST, 'email', { ...THERE, id: 'x2' }, 'copied')],
     ['the other one wrote it in another folder, under the same number', async () => row(FIRST, 'email', THERE, 'copied', 'elsewhere')],
     [
+      'nobody wrote down whose accounts they are: one that was connected twice would vouch for its own copies',
+      async () => {
+        await row(FIRST, 'email', THERE, 'copied');
+        await isCalled('10', null);
+        await isCalled('11', '');
+      },
+    ],
+    [
+      'both go by one address',
+      async () => {
+        await row(FIRST, 'email', THERE, 'copied');
+        await isCalled('11', 'Anna@Old.example');
+      },
+    ],
+    [
       'the other one goes to another new account, where the same number is another mail',
       async () => {
         await row(FIRST, 'email', THERE, 'copied');
@@ -244,6 +262,29 @@ describe('a copy that is not the same as what this old account has', () => {
   });
 });
 
+describe('one old account, with a mail in two folders of it, and one more copy in the new account', () => {
+  const copies = [
+    { of: 'to-myself', id: 'x1', folder: 'Inbox', bytes: 'one' },
+    { of: 'to-myself', id: 'x2', folder: 'Sent', bytes: 'one' },
+    { of: 'to-myself', id: 'x3', folder: 'Archive', bytes: 'one' },
+  ] as const;
+  const inBoth = async () => {
+    await row(FIRST, 'email', copies[0], 'copied', 'Inbox');
+    await row(FIRST, 'email', copies[1], 'copied', 'Sent', placeKeyHash(naturalKeyHash('to-myself'), 'Sent'));
+  };
+
+  it('has nothing in the new account that the old one has not: its owner made that copy', async () => {
+    await inBoth();
+    expect(await check(FIRST, 'email', targetWith(copies))).toMatchObject({ status: 'PASS', checksumMatches: 2, extraOnTarget: 0, issues: [] });
+  });
+
+  it('has one beside its own where another old account brought it', async () => {
+    await inBoth();
+    await row(SECOND, 'email', copies[2], 'copied', 'Archive');
+    expect(await check(FIRST, 'email', targetWith(copies))).toMatchObject({ checksumMatches: 2, checksumMismatches: 0, extraOnTarget: 1 });
+  });
+});
+
 describe('a file, which goes by its path', () => {
   it('is no question to the books: there is one of it', async () => {
     const file = { of: 'Documents/report.pdf', id: 'Documents/report.pdf', folder: 'Documents', bytes: 'a' };
@@ -260,8 +301,10 @@ describe('an appliance, whose accounts are in the operator’s files', () => {
     await intoAnotherAccount(FIRST);
     const asked = (othersInto?: OthersInto) => db((handle) => createLedgerVerificationReader({ db: handle, othersInto }).copiesOfTwoAccounts(TENANT, SECOND, 'email'));
     expect(await asked()).toEqual([]);
-    expect(await asked((id) => ({ mine: { id }, others: [{ id: FIRST }] }))).toEqual([
+    expect(await asked((id) => ({ mine: { id }, others: [{ id: FIRST, surely: true }] }))).toEqual([
       { naturalKeyHash: naturalKeyHash('m'), targetId: '1', targetCollection: 'INBOX', theirs: true },
     ]);
+    // And where its files do not say whose the other one is, nobody vouches.
+    expect(await asked((id) => ({ mine: { id }, others: [{ id: FIRST }] }))).toEqual([{ naturalKeyHash: naturalKeyHash('m'), targetId: '1', targetCollection: 'INBOX' }]);
   });
 });
