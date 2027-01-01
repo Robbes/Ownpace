@@ -87,6 +87,7 @@ import {
   type DomainStatus,
 } from './apply-deletion-lib.ts';
 import {
+  AS_OF_COLUMNS,
   LEDGER_COUNTS_SQL,
   MIGRATIONS_SQL,
   PGLITE_READ,
@@ -171,7 +172,7 @@ async function waitHealthy(what: string): Promise<void> {
  * whether the appliance is started again after a PGlite read, for a step of the
  * gate that needs it serving.
  */
-async function readTheDatabase(image: string, then: 'start it again' | 'leave it stopped'): Promise<DatabaseRead> {
+async function readTheDatabase(image: string, then: 'start it again' | 'leave it stopped', asOf?: DatabaseRead): Promise<DatabaseRead> {
   if (BACKEND === 'postgres') {
     return {
       ledger: ledgerCounts(sql(image, LEDGER_COUNTS_SQL)),
@@ -179,7 +180,7 @@ async function readTheDatabase(image: string, then: 'start it again' | 'leave it
     };
   }
   compose(image, 'stop', '--timeout', '60', 'app');
-  const read = readADirectory(image, 'pglite');
+  const read = readADirectory(image, 'pglite', asOf);
   if (then === 'start it again') await startAgain(image);
   return read;
 }
@@ -187,11 +188,13 @@ async function readTheDatabase(image: string, then: 'start it again' | 'leave it
 /**
  * A PGlite directory on the gate's volume, read by `image`'s own Node and
  * PGlite in a one-off container, the appliance stopped: the database, or the
- * directory a carry-over kept beside it (0181 T9).
+ * directory a carry-over kept beside it (0181 T9). The item rows also by the
+ * columns they had at an earlier read (`asOf`): a later release adds some.
  */
-function readADirectory(image: string, name: string): DatabaseRead {
+function readADirectory(image: string, name: string, asOf?: DatabaseRead): DatabaseRead {
+  const columns = asOf?.pglite ? ['-e', `${AS_OF_COLUMNS}=${JSON.stringify(asOf.pglite.itemColumns)}`] : [];
   return pgliteRead(
-    compose(image, 'run', '--rm', '--no-deps', '-T', '-e', `SELFHOST_PGLITE_DIR=${PGLITE_ROOT}/${name}`, '--name', `${PROJECT}-read`, 'app', '--input-type=module', '-e', PGLITE_READ),
+    compose(image, 'run', '--rm', '--no-deps', '-T', '-e', `SELFHOST_PGLITE_DIR=${PGLITE_ROOT}/${name}`, ...columns, '--name', `${PROJECT}-read`, 'app', '--input-type=module', '-e', PGLITE_READ),
   );
 }
 
@@ -279,7 +282,7 @@ describe('the upgrade gate: the previous release, with data, upgraded in place t
     }
     // The carry-over leg: the carried-over directory read before anything else
     // starts, then the kept one by the released engine, then this build again.
-    afterTheUpgrade = await readTheDatabase(TO_IMAGE, 'leave it stopped');
+    afterTheUpgrade = await readTheDatabase(TO_IMAGE, 'leave it stopped', before);
     const kept = afterTheUpgrade.pglite?.kept ?? [];
     if (kept.length === 1) theKept = readADirectory(FROM_IMAGE, kept[0]!);
     await startAgain(TO_IMAGE);
@@ -329,7 +332,7 @@ describe('the upgrade gate: the previous release, with data, upgraded in place t
       const { keptName, changedByTheStart } = carriedOver({ before, after: afterTheUpgrade, kept: theKept });
       console.log(
         `[upgrade] carried over from PostgreSQL ${before.pglite?.engine} to ${afterTheUpgrade.pglite?.engine}; ` +
-          `kept ${keptName}; every row of item equal (${afterTheUpgrade.pglite?.tables.item}); ` +
+          `kept ${keptName}; every row of item equal (${afterTheUpgrade.pglite?.itemAsBefore}, by the ${before.pglite?.itemColumns.length} columns it had); ` +
           `the tables this build's start wrote to: ${changedByTheStart.join(', ') || 'none'}`,
       );
     },

@@ -166,6 +166,19 @@ export const TABLES_SQL =
 export const ROWS_SQL_HEAD =
   "SELECT count(*)::int AS n, md5(coalesce(string_agg(t::text, E'\\n' ORDER BY t::text COLLATE \"C\"), '')) AS d FROM public.";
 
+/** The columns of the item table, in their order: what a row of it as text consists of. */
+export const ITEM_COLUMNS_SQL =
+  "SELECT attname AS name FROM pg_attribute WHERE attrelid = 'public.item'::regclass AND attnum > 0 AND NOT attisdropped ORDER BY attnum";
+
+/** The rows of the item table by some of its columns, digested as above: what stands before and after the row's own text. */
+export const ITEM_AS_OF_SQL = [
+  "SELECT count(*)::int AS n, md5(coalesce(string_agg(r, E'\\n' ORDER BY r COLLATE \"C\"), '')) AS d FROM (SELECT ",
+  '::text AS r FROM public.item) x',
+] as const;
+
+/** The columns of the item table to read its rows by, as a JSON list: the ones that the release before had. */
+export const AS_OF_COLUMNS = 'UPGRADE_GATE_ITEM_COLUMNS';
+
 /** Marks the one line of the PGlite read the gate reads; PGlite may print lines of its own. */
 export const READ_MARK = 'UPGRADE-GATE-READ ';
 
@@ -184,6 +197,10 @@ export const READ_MARK = 'UPGRADE-GATE-READ ';
  * (`<dir>.postgresql-*`), and every table's rows: their count and the md5 of
  * every row as text, one per line, in byte order (`COLLATE "C"`, which both
  * majors sort alike). The carry-over leg compares those.
+ *
+ * A LATER RELEASE ADDS COLUMNS TO THE ITEM TABLE (2027-01-01; alpha.58 was the first since alpha.27), and then a row as
+ * text is another one, though every value in it is the same. So the read says which columns there are, and reads the
+ * rows once more by those it is given (`UPGRADE_GATE_ITEM_COLUMNS`): what the release before had.
  *
  * Run from the image's working directory, `/app`, where the payload keeps
  * `node_modules/@electric-sql/pglite` (`scripts/package-appliance.mjs`), so its
@@ -210,16 +227,34 @@ export const PGLITE_READ = [
   `    const r = (await db.query(${JSON.stringify(ROWS_SQL_HEAD)} + quoted + ' t')).rows[0];`,
   "    tables[name] = r.n + ':' + r.d;",
   '  }',
+  `  const itemColumns = (await db.query(${JSON.stringify(ITEM_COLUMNS_SQL)})).rows.map((r) => r.name);`,
+  `  const asOf = JSON.parse(process.env.${AS_OF_COLUMNS} || 'null');`,
+  '  let itemAsBefore;',
+  '  if (asOf) {',
+  `    const row = 'ROW(' + asOf.map((c) => '"' + c.replaceAll('"', '""') + '"').join(', ') + ')';`,
+  `    const r = (await db.query(${JSON.stringify(ITEM_AS_OF_SQL[0])} + row + ${JSON.stringify(ITEM_AS_OF_SQL[1])})).rows[0];`,
+  "    itemAsBefore = r.n + ':' + r.d;",
+  '  }',
   '  console.log(' +
     JSON.stringify(READ_MARK) +
-    " + JSON.stringify({ ledger: ledger.rows.map((r) => r.domain + '|' + r.status + '|' + r.n), migrations: migrations.rows.map((r) => r.version), engine, pgVersion, kept, tables }));",
+    " + JSON.stringify({ ledger: ledger.rows.map((r) => r.domain + '|' + r.status + '|' + r.n), migrations: migrations.rows.map((r) => r.version), engine, pgVersion, kept, itemColumns, itemAsBefore, tables }));",
   '} finally {',
   '  await db.close();',
   '}',
 ].join('\n');
 
-/** What a PGlite read says beyond the ledger (0181 T9): the engine, the directory, what is beside it, every table's rows. */
-export type PgliteFacts = { engine: string; pgVersion: string; kept: string[]; tables: Record<string, string> };
+/**
+ * What a PGlite read says beyond the ledger (0181 T9): the engine, the directory, what is beside it, every table's rows.
+ * And of the item table its columns, and its rows by the columns that the release before had, where it was asked for those.
+ */
+export type PgliteFacts = {
+  engine: string;
+  pgVersion: string;
+  kept: string[];
+  tables: Record<string, string>;
+  itemColumns: string[];
+  itemAsBefore?: string;
+};
 
 /** What one read of an appliance's database gives the gate. A PGlite read carries `pglite`. */
 export type DatabaseRead = { ledger: Record<string, number>; migrations: string[]; pglite?: PgliteFacts };
@@ -239,7 +274,7 @@ export function pgliteRead(stdout: string): DatabaseRead {
   } catch {
     throw new Error(`the PGlite read printed a line the gate cannot read: ${marked[0]!.slice(0, 200)}`);
   }
-  const { ledger, migrations, engine, pgVersion, kept, tables } = (read ?? {}) as Record<string, unknown>;
+  const { ledger, migrations, engine, pgVersion, kept, tables, itemColumns, itemAsBefore } = (read ?? {}) as Record<string, unknown>;
   const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
   const cannot = () => new Error(`the PGlite read printed a line the gate cannot read: ${marked[0]!.slice(0, 200)}`);
   if (!strings(ledger) || !strings(migrations)) throw cannot();
@@ -250,7 +285,8 @@ export function pgliteRead(stdout: string): DatabaseRead {
   const digests = (v: unknown): v is Record<string, string> =>
     v !== null && typeof v === 'object' && !Array.isArray(v) && Object.values(v).every((d) => typeof d === 'string' && /^\d+:[0-9a-f]{32}$/.test(d));
   if (typeof engine !== 'string' || typeof pgVersion !== 'string' || !strings(kept) || !digests(tables)) throw cannot();
-  return { ...counted, pglite: { engine, pgVersion, kept, tables } };
+  if (!strings(itemColumns) || itemColumns.length === 0 || (itemAsBefore !== undefined && !digests({ itemAsBefore }))) throw cannot();
+  return { ...counted, pglite: { engine, pgVersion, kept, tables, itemColumns, ...(itemAsBefore !== undefined ? { itemAsBefore: itemAsBefore as string } : {}) } };
 }
 
 /** The PostgreSQL major the carry-over leg starts on, and the line the carry-over logs once it is done. */
@@ -287,7 +323,7 @@ function tablesThatDiffer(a: Record<string, string>, b: Record<string, string>):
  *
  * Before: PostgreSQL 18, nothing kept. After: a newer major, and exactly one
  * directory kept under the carry-over's name. Every row of the item table the
- * same after as before; every row of every table the same in the kept
+ * same after as before, by the columns it had before; every row of every table the same in the kept
  * directory as before, and its migrations too, since nothing may have touched
  * it. Returns the kept directory's name, and the tables this build's start
  * wrote to (its log page, its runs), which the gate prints and does not hold.
@@ -304,15 +340,16 @@ export function carriedOver({ before, after, kept }: { before: DatabaseRead; aft
   if (a.kept.length !== 1 || !KEPT_NAME.test(a.kept[0]!)) {
     throw new Error(`after the upgrade beside the directory is kept [${a.kept.join(', ')}], where a carry-over keeps one pglite.postgresql-${FROM_MAJOR}-<YYYYMMDDTHHMMSSZ>`);
   }
-  if (a.tables.item !== b.tables.item) {
-    throw new Error(`the item table after the carry-over reads ${a.tables.item}, rows and digest; before it read ${b.tables.item}`);
+  if (a.itemAsBefore === undefined) throw new Error('after the upgrade the item table was not read by the columns that the release before had, so its rows cannot be compared');
+  if (a.itemAsBefore !== b.tables.item) {
+    throw new Error(`the item table after the carry-over reads ${a.itemAsBefore}, rows and digest, by the ${b.itemColumns.length} columns of the release before; before it read ${b.tables.item}`);
   }
   const k = factsOf(kept, `the kept directory ${a.kept[0]}`);
   if (k.pgVersion !== FROM_MAJOR) throw new Error(`the kept directory ${a.kept[0]} holds PostgreSQL ${k.pgVersion}, not ${FROM_MAJOR}`);
   const touched = tablesThatDiffer(b.tables, k.tables);
   if (touched.length > 0) throw new Error(`the kept directory ${a.kept[0]} is not what the release left: ${touched.join(', ')} differ`);
   if (kept.migrations.join(',') !== before.migrations.join(',')) throw new Error(`the kept directory ${a.kept[0]} records other migrations than the release left`);
-  return { keptName: a.kept[0]!, changedByTheStart: tablesThatDiffer(b.tables, a.tables) };
+  return { keptName: a.kept[0]!, changedByTheStart: tablesThatDiffer(b.tables, { ...a.tables, item: a.itemAsBefore }) };
 }
 
 /**
