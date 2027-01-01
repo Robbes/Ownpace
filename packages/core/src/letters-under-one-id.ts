@@ -225,7 +225,7 @@ export class LettersUnderOneId {
       const shared = this.#several(folder, whole, one, moments);
       if (shared === undefined) continue;
       several.push(shared);
-      afterwards.push(() => this.#toldApart(folder, one, moments, shared.first));
+      afterwards.push(() => this.#toldApart(folder, one, moments));
     }
     // Before any row goes by it. Cut off after this, the folder is looked at again as a whole.
     const isNew = several.filter((shared) => JSON.stringify(this.#shared.get(naturalKeyHash(shared.messageId))) !== JSON.stringify(shared));
@@ -236,20 +236,24 @@ export class LettersUnderOneId {
   }
 
   /** When the email of each of these rows was sent, as the old account says it. None for a row of which nobody can tell. */
-  async #momentsOf(folder: string, whole: boolean, { listed, rows }: UnderOneId, says: ReadonlyMap<string, number | undefined>): Promise<Map<string, number>> {
+  async #momentsOf(folder: string, whole: boolean, { key, messageId, listed, rows }: UnderOneId, says: ReadonlyMap<string, number | undefined>): Promise<Map<string, number>> {
     const moments = new Map<string, number>();
     for (const row of rows) {
-      const sentAt = row.sentAt ?? says.get(row.naturalKeyHash);
+      // What is kept goes before the copy: a pass that was cut off right after it had not put it on the row yet.
+      const kept = row.naturalKeyHash === key ? this.#shared.get(key)?.first : undefined;
+      const sentAt = row.sentAt ?? kept ?? says.get(row.naturalKeyHash);
       if (sentAt !== undefined) moments.set(row.naturalKeyHash, sentAt);
     }
     const undated = rows.filter((row) => row.sentAt === undefined);
     await this.#asTheOldAccountSaysIt(listed, undated, moments);
-    if (!whole) return moments;
-    for (const row of undated) {
-      if (moments.has(row.naturalKeyHash) || (row.collection !== folder && row.movedToCollection !== folder)) continue;
+    for (const row of whole ? undated : []) {
+      if (moments.has(row.naturalKeyHash) || !liesIn(folder, row)) continue;
       const sentAt = await this.#theOneHere(row, listed, moments);
       if (sentAt !== undefined) moments.set(row.naturalKeyHash, sentAt);
     }
+    // One that was surely another one has a row and a copy of its own since. So it is not the first after all.
+    const first = moments.get(key);
+    if (first !== undefined && undated.some((row) => row.naturalKeyHash === key) && this.keyOf(messageId, first) !== key) moments.delete(key);
     return moments;
   }
 
@@ -279,7 +283,9 @@ export class LettersUnderOneId {
   /** Of a row whose copy nobody can ask: the email that lies where the row has it from, and of several the one with the bytes that were copied. */
   async #theOneHere(row: LedgerRecord, listed: ReadonlyMap<number, MailItem>, moments: ReadonlyMap<string, number>): Promise<number | undefined> {
     const { tenantId, mappingId, ledger } = this.#of;
-    const here = [...listed].filter(([sentAt, item]) => !cameLater(item, sentAt, row));
+    // The first is none of those that are surely another one.
+    const canBeIt = (sentAt: number, item: MailItem): boolean => !cameLater(item, sentAt, row) && (row.placeOf !== undefined || this.keyOf(item.messageId, sentAt) === row.naturalKeyHash);
+    const here = [...listed].filter(([sentAt, item]) => canBeIt(sentAt, item));
     if (listed.size < 2) return here[0]?.[0];
     const own = (await ledger.findMany?.(tenantId, mappingId, 'email', here.map(([sentAt, { messageId }]) => letterKeyHash(messageId, sentAt)))) ?? new Map<string, LedgerRecord>();
     const inQuestion = here.filter(([sentAt, { messageId }]) => !own.has(letterKeyHash(messageId, sentAt)));
@@ -307,10 +313,11 @@ export class LettersUnderOneId {
     if (row === undefined) return this.#shared.get(key) ?? { messageId, first: dates[0]! };
     const first = moments.get(key);
     if (first !== undefined) return [...dates, ...moments.values()].some((sentAt) => sentAt !== first) ? { messageId, first } : undefined;
-    // Nobody can say which one was copied. Of several that lie in one folder none is taken for it, or that one stays away for good. But it
+    // Nobody can say which one was copied. Of several that lie in one folder none is taken for it, or the next one stays away for good. But it
     // can be found out yet while the folder was not seen whole.
-    const areSeveral = dates.length > 1 && (whole || this.#wasRead.has(folder));
-    const surely = [...listed].filter(([sentAt, item]) => areSeveral || cameLater(item, sentAt, row)).map(([sentAt]) => sentAt);
+    const lieHere = new Set([...dates, ...rows.flatMap((one) => (liesIn(folder, one) ? (moments.get(one.naturalKeyHash) ?? []) : []))]);
+    const areSeveral = lieHere.size > 1 && (whole || this.#wasRead.has(folder));
+    const surely = areSeveral ? lieHere : [...listed].filter(([sentAt, item]) => cameLater(item, sentAt, row)).map(([sentAt]) => sentAt);
     const others = [...new Set([...(this.#shared.get(key)?.others ?? []), ...surely])];
     return others.length === 0 ? undefined : { messageId, first: null, others };
   }
@@ -322,19 +329,19 @@ export class LettersUnderOneId {
    * And that release gave its one row the number of the last one that it saw. So of a row that said no date until now the number is believed
    * only if it is that of its own email, here. Otherwise it is put down once that is met.
    */
-  async #toldApart(folder: string, { key, messageId, listed, rows }: UnderOneId, moments: ReadonlyMap<string, number>, first: number | null): Promise<void> {
+  async #toldApart(folder: string, { key, messageId, listed, rows }: UnderOneId, moments: ReadonlyMap<string, number>): Promise<void> {
     const { tenantId, mappingId, ledger } = this.#of;
     for (const row of rows) {
       const sentAt = moments.get(row.naturalKeyHash);
+      const own = this.keyOf(messageId, sentAt);
       let now = row.naturalKeyHash;
-      if (row.naturalKeyHash !== key && first !== null && sentAt !== undefined && sentAt !== first) {
-        const own = letterKeyHash(messageId, sentAt);
+      if (row.naturalKeyHash !== key && own !== key) {
         // In three folders, it can be there twice.
         const taken = await ledger.find(tenantId, mappingId, 'email', own);
         const apart = taken && hasACopy(taken) ? { naturalKeyHash: placeKeyHash(own, row.collection ?? ''), placeOf: own } : { naturalKeyHash: own, placeOf: null };
         if (!(await ledger.renameItem?.(tenantId, mappingId, 'email', row.naturalKeyHash, apart))) continue;
         now = apart.naturalKeyHash;
-        await ledger.recordSentAts?.(tenantId, mappingId, 'email', [{ naturalKeyHash: now, sentAt }]);
+        await ledger.recordSentAts?.(tenantId, mappingId, 'email', [{ naturalKeyHash: now, sentAt: sentAt! }]);
       }
       if (row.sentAt !== undefined) continue;
       const itself = sentAt !== undefined && row.collection === folder ? listed.get(sentAt) : undefined;
@@ -348,6 +355,9 @@ export class LettersUnderOneId {
     await cursors?.set(tenantId, mappingId, MESSAGE_IDS_OF_SEVERAL_KEY, { value: JSON.stringify(kept) });
   }
 }
+
+/** Whether a row has its email from this folder, or has followed it there. */
+const liesIn = (folder: string, { collection, movedToCollection }: LedgerRecord): boolean => collection === folder || movedToCollection === folder;
 
 /** Whether an email was sent, and came in, after this row's copy was made. Then it is another one, whatever its copy can say. */
 function cameLater(item: MailItem, sentAt: number, { createdAt }: LedgerRecord): boolean {

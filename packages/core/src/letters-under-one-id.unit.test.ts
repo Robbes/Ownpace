@@ -327,6 +327,48 @@ describe('and whose copy cannot be asked: its owner filed it elsewhere, or threw
     expect(await atOnce.several()).toEqual([{ messageId: SCAN, first: null, others: [100, 200] }]);
   });
 
+  it('and a copy in a further folder goes with its own email then, so that it is not made twice', async () => {
+    const { letters, several, row } = await given([{}, place('Scans', 'in Scans')], { 'in Scans': 100 });
+    await letters.lookAt('Scans', [letter(100, { at: 'Scans:1' }), letter(200, { at: 'Scans:2' })], WHOLE);
+    expect(await several()).toEqual([{ messageId: SCAN, first: null, others: [100, 200] }]);
+    expect(await row(letterKeyHash(SCAN, 100))).toMatchObject({ targetId: 'in Scans', sentAt: 100 });
+    expect((await row(letterKeyHash(SCAN, 100)))!.placeOf).toBeUndefined();
+    // What was surely another one is not the first after all, whether it is the only one in its folder or its copy can be asked again.
+    await letters.lookAt('INBOX', [letter(100)], WHOLE);
+    expect([(await row())!.sentAt, letters.keyOf(SCAN, 100)]).toEqual([undefined, letterKeyHash(SCAN, 100)]);
+    await letters.lookAt('INBOX', [letter(100), letter(300, { at: 'INBOX:3' })], WHOLE);
+    expect([letters.keyOf(SCAN, 100), letters.keyOf(SCAN, 300)]).toEqual([letterKeyHash(SCAN, 100), letterKeyHash(SCAN, 300)]);
+  });
+
+  it('and of the next one in a folder nobody thinks that it is there already, for the copy there says another date', async () => {
+    const { letters, several, row, pass } = await given([{}, place('Scans', 'in Scans')], { 'in Scans': 100 });
+    await letters.lookAt('Scans', [letter(100, { at: 'Scans:1' })], WHOLE);
+    expect([await several(), (await row(placeKeyHash(KEY, 'Scans')))!.sentAt]).toEqual([[], 100]);
+    const next = await pass();
+    await next.lookAt('Scans', [letter(200, { at: 'Scans:2' })]);
+    expect([next.keyOf(SCAN, 200), next.keyOf(SCAN, 100)]).toEqual([letterKeyHash(SCAN, 200), letterKeyHash(SCAN, 100)]);
+    expect(await row(letterKeyHash(SCAN, 100))).toMatchObject({ targetId: 'in Scans' });
+  });
+
+  it('and a copy that can be asked again says nothing any more, once its email is another one', async () => {
+    const says: Record<string, number | undefined> = {};
+    const { letters, several, row } = await given([{}], says, () => text(7));
+    await letters.lookAt('INBOX', [letter(100), letter(200, { at: 'INBOX:2' })], WHOLE);
+    says['copy'] = 100;
+    await letters.lookAt('INBOX', [letter(100)]);
+    expect([await several(), (await row())!.sentAt]).toEqual([[{ messageId: SCAN, first: null, others: [100, 200] }], undefined]);
+  });
+
+  it('is what was kept, where a pass was cut off before it stood on the row', async () => {
+    const { letters, several, row, pass, ledger } = await given([{}], { copy: 100 });
+    ledger.recordSentAts = () => Promise.reject(new Error('cut off'));
+    await expect(letters.lookAt('INBOX', [letter(100), letter(200, { at: 'INBOX:2' })], WHOLE)).rejects.toThrow('cut off');
+    delete (ledger as Partial<MemoryLedger>).recordSentAts;
+    const next = await pass();
+    await next.lookAt('INBOX', [letter(200, { at: 'INBOX:2' }), letter(TEN, { at: 'INBOX:3', receivedAt: new Date(TEN * 1000).toISOString() })], WHOLE);
+    expect([await several(), (await row())!.sentAt]).toEqual([[{ messageId: SCAN, first: 100 }], 100]);
+  });
+
   it('is not taken for the last one that no other row has', async () => {
     const { letters, several, row } = await given([{ contentHash: contentHash(text(7)) }, place('Scans', 'in Scans')], { 'in Scans': 100 });
     await letters.lookAt('INBOX', [letter(100), letter(200, { at: 'INBOX:2' })], WHOLE);

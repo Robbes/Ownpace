@@ -448,6 +448,44 @@ describe.each(mailboxes)('an update from a release that knew an email by its Mes
     expect([await m.open(), m.target.holds().includes('one')]).toEqual([[], true]);
   });
 
+  it.each([
+    ['INBOX', 'Scans'],
+    ['Scans', 'INBOX'],
+  ])('offers no copy of a scan that is there, where it lies in two folders beside another one and its first copy is gone: %s is read before %s', async (...order) => {
+    for (const what of ['loses', 'files'] as const) {
+      const source = mailbox();
+      for (const box of [...order, 'Trash']) source.folder(box);
+      const first = source.put('INBOX', SCAN, 'one');
+      const m = journey(source);
+      m.byIdAlone();
+      await m.pass();
+      for (const page of ['one', 'two']) source.put('Scans', SCAN, page);
+      await passes(m, 2);
+      expect(m.target.holds()).toEqual(['one', 'one']);
+      m.target[what](m.rows().find(({ placeOf }) => placeOf === undefined)!.targetId);
+      await m.update();
+      await passes(m, 4);
+      expect([new Set(m.target.holds()), await askedAbout(m)], what).toEqual([new Set(['one', 'two']), []]);
+      // And it goes on as one email in two folders: what is thrown away in the one has its copy in the other.
+      source.move(first, 'Trash');
+      await passes(m, 3);
+      for (const { naturalKeyHash: key, evidence } of await m.open()) {
+        if (evidence !== 'inferred') await applyDeletion({ tenantId: TENANT, mappingId: MAPPING, domain: 'email', ledger: m.ledger, target: m.target, stillTheAuthority: () => Promise.resolve(true) }, key);
+      }
+      expect(new Set(m.target.holds()), what).toEqual(new Set(['one', 'two']));
+    }
+  });
+
+  it('puts no marks of a scan that was passed by on the copy of the one before it', async () => {
+    const { m, source, scans } = await before();
+    source.mark(scans[1]!, ['$flagged']);
+    await m.update();
+    await m.pass();
+    expect(m.target.marksOf('one')).toEqual([[]]);
+    await passes(m, 2);
+    expect([m.target.marksOf('one'), m.target.marksOf('two')]).toEqual([[[]], [['$flagged']]]);
+  });
+
   it('ends the pass where our own books refuse, and blames no folder for it', async () => {
     const { m, source } = await before();
     await m.update();
@@ -457,6 +495,10 @@ describe.each(mailboxes)('an update from a release that knew an email by its Mes
     m.ledger.findMany = () => Promise.reject(new Error('canceling statement due to statement timeout'));
     const refused = await m.pass().catch((err: unknown) => err);
     expect([(refused as Error).message, failureSideOf(refused)]).toEqual(['canceling statement due to statement timeout', undefined]);
+    // And while the bin is looked at, which a pass goes on without where it is the old account that refuses it.
+    source.put('Trash', '<binned@example.org>', 'binned');
+    m.ledger.findMany = (...asked) => (asked[3].includes(naturalKeyHash('<binned@example.org>')) ? Promise.reject(new Error('out of order')) : findMany(...asked));
+    await expect(m.pass()).rejects.toThrow('out of order');
     m.ledger.findMany = findMany;
     await passes(m, 3);
     expect(m.target.holds()).toContain('five');
@@ -558,6 +600,18 @@ describe('over IMAP, a server that numbers its folders again', () => {
     source.mark('INBOX:1', ['$seen']);
     await m.pass();
     expect(['one', 'two', 'three'].map((page) => m.target.marksOf(page))).toEqual([[['$seen']], [[], []], [[]]]);
+  });
+
+  it('right at the update, is read from its beginning once, and not once more for what rows do not say yet', async () => {
+    const source = new Imap();
+    for (const page of ['one', 'two']) source.put('INBOX', SCAN, page);
+    const m = journey(source);
+    m.byIdAlone();
+    await passes(m, 2);
+    source.numberAgain('INBOX');
+    await m.update();
+    await passes(m, 3);
+    expect([m.target.holds(), source.fromTheBeginning]).toEqual([['one', 'two'], ['INBOX']]);
   });
 });
 
