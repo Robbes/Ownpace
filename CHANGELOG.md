@@ -4,6 +4,45 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.60] - 2027-01-01
+
+This release is about two old accounts that go to one new one, and about what is in the new account
+already: mail, and files whose name is taken.
+
+Somebody forwards their mail from one account to the other for years, and then brings both to one
+new account. Most of the mail is in both. Copied at the same time, each of those emails arrived
+twice. Now each arrives once (0092 T38). The second of the two accounts could not switch over, for
+the check before the switch compares an email to the last byte, and one that reached two addresses
+has other server lines in each. Now it is held to what the first account brought (T41). And when
+both bring the same folder to a Nextcloud at the same moment, both bring its files (T38).
+
+A mail server of your own can be connected over JMAP, as Stalwart can. That one gives an email
+another number when two conversations turn out to be one. From then on *read* and *flagged* no
+longer came over, and *Delete it here too* could say that a copy was gone while it was still there
+(T39). In a new account with more than 50,000 emails it never found one that was there already, so
+what your old account had forwarded came in a second time (T42). And an email whose number stands
+on a line of its own, as Microsoft 365 writes many, was not recognised. So a migration that you
+removed and made again copied those once more (T38).
+
+A file in your old account whose name another file has in the new one was never copied, for we
+leave yours alone. All you read of it was *Yours already*. Now *What can the new provider confirm?*
+calls it *Name taken*, the report names it, and the check before the switch tells you, so that you
+can give one of the two another name (0058 T23). Where two old accounts bring a file, an event or a
+contact of the same name at the same moment, the second no longer goes over the first (0092 T43).
+And that check no longer calls a whole large file a different one (0058 T24).
+
+Somebody who is in two of your address books is followed when you take them out of one of them,
+where the new account has one book, as Cirrux has (0092 T37). What could not be copied no longer
+has your old account read over and over (T36). And a file that the new account cannot tell from
+another one by its name is now on the list of what could not be copied, in two cases that we passed
+over in silence (0058 T19).
+
+This release adds no migration of the ledger and no managed one, and no job schema version (49),
+pg-boss version or identity provider version moved. A deploy of it over alpha.59 or alpha.58 is
+reversible. **A deploy over any release before alpha.58 is one-way**, by the migrations of the
+releases between: the way back is the copy the deploy takes before it.
+
+### Fixed
 - **Somebody in two of your address books is followed when you take them out of one** (0092 T37). Where the new account has
   one address book, as Cirrux has, their card followed the first of the two. Once they were only in the second, what you
   changed there did not come over, and nothing said so. Now it does. And when you throw them away altogether, you are asked
