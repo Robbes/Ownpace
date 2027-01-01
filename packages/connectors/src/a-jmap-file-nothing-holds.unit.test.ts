@@ -31,6 +31,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createHash } from 'node:crypto';
 import type { RawFileItem } from '@openmig/shared';
 import { isDecisionError, statedFailureCategoryOf } from '@openmig/shared';
+import { docx } from '../../shared/src/__testing__/a-rendered-document.ts';
 import { JmapFileTarget } from './jmap-file-target.ts';
 
 const MB = 1024 * 1024;
@@ -110,6 +111,8 @@ let uploads: Upload[];
 let methods: string[];
 /** How the next uploads answer, first to last; then 200. */
 let uploadAnswers: Array<() => Response>;
+/** What a download of a node's file answers; none is asked for where this is empty. */
+let download: (() => Response) | undefined;
 /** The fake store: node id -> node. */
 let nodes: Map<string, Record<string, unknown>>;
 
@@ -126,6 +129,7 @@ beforeEach(() => {
   uploads = [];
   methods = [];
   uploadAnswers = [];
+  download = undefined;
   nodes = new Map();
 
   vi.stubGlobal('fetch', async (url: string, init: RequestInit & { duplex?: unknown }) => {
@@ -158,6 +162,8 @@ beforeEach(() => {
       });
       return new Response(JSON.stringify({ blobId: `uploaded-${uploads.length}` }), { status: 200 });
     }
+
+    if (url.includes('/download/') && download) return download();
 
     const body = JSON.parse(String(init.body)) as { methodCalls: Array<[string, Record<string, unknown>, string]> };
     const [method, args] = body.methodCalls[0]!;
@@ -233,6 +239,31 @@ describe('a file handed over as a stream', () => {
     nodes.set('f1', { ...nodes.get('f1'), size: SIZE - 1 });
     expect(await target().upsertFile('', streamed('holiday.mov', streamedBody().body))).toMatchObject({ adopted: true, nameTaken: expect.stringMatching(/^f1, \d+ bytes$/) });
     expect(uploads).toHaveLength(0);
+  });
+
+  it('and one that is as large is read for it, unless the server is busy: then nobody can say', async () => {
+    const bytes = new TextEncoder().encode('rent 900');
+    const bill: RawFileItem = { item: { path: 'bill.txt', isDirectory: false, size: 8, modifiedAt: '2026-09-29T01:00:00.000Z', sourceRef: 'b' }, content: bytes };
+    nodes.set('f1', { id: 'f1', name: 'bill.txt', parentId: null, nodeType: 'file', blobId: 'stored-f1', size: 8 });
+    download = () => new Response('rent 900');
+    expect(await target().upsertFile('', bill)).toMatchObject({ adopted: true, nameTaken: false });
+    download = () => new Response('rent 950');
+    expect(await target().upsertFile('', bill)).toMatchObject({ adopted: true, nameTaken: 'f1, 8 bytes' });
+    download = () => new Response('not now', { status: 503 });
+    await expect(target().upsertFile('', bill)).rejects.toThrow('could not be read: HTTP 503');
+    expect(await (await target().whatStandsAt('bill.txt'))!.hash('bytes').catch(() => 'nobody can say')).toBe('nobody can say');
+  });
+
+  it('a document that is rendered anew each time is the same one by its parts', async () => {
+    const plan = (text: string, time: number): RawFileItem => ({
+      item: { path: 'Plan.docx', isDirectory: false, size: 0, modifiedAt: '2026-09-29T01:00:00.000Z', sourceRef: 'p' },
+      content: docx(text, time),
+      rendering: true,
+    });
+    nodes.set('f1', { id: 'f1', name: 'Plan.docx', parentId: null, nodeType: 'file', blobId: 'stored-f1', size: docx('the plan', 1).byteLength });
+    download = () => new Response(Buffer.from(docx('the plan', 1)));
+    expect(await target().upsertFile('', plan('the plan', 2))).toMatchObject({ adopted: true, nameTaken: false });
+    expect(await target().upsertFile('', plan('the PLAN', 2))).toMatchObject({ adopted: true, nameTaken: expect.stringMatching(/^f1, /) });
   });
 
   it('rewrites a copy already there the same way', async () => {

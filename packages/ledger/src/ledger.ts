@@ -1185,15 +1185,12 @@ export class PgLedger implements Ledger {
     const of = and(eq(item.tenantId, tenantId), eq(item.mappingId, mappingId), eq(item.domain, domain));
     const inOrder = [asc(item.collection), asc(item.naturalKey)];
     const missed = await this.db.select().from(item).where(and(of, IS_MISSED_FOR_ITS_NAME)).orderBy(...inOrder);
-    const notLookedAt =
-      most === 0
-        ? []
-        : await this.db
-            .select()
-            .from(item)
-            .where(and(of, NOBODY_LOOKED_AT_IT))
-            .orderBy(...inOrder)
-            .limit(most);
+    const notLookedAt = await this.db
+      .select()
+      .from(item)
+      .where(and(of, NOBODY_LOOKED_AT_IT))
+      .orderBy(...inOrder)
+      .limit(most);
     return [...missed, ...notLookedAt].map((row) => this.mapRowToRecord(row));
   }
 
@@ -1206,7 +1203,7 @@ export class PgLedger implements Ledger {
   ): Promise<void> {
     const { item } = schemaPg;
     await this.db
-      .update(item)
+      .update(schemaPg.item)
       .set({ targetRef: sql`${item.targetRef} || ${JSON.stringify({ taken })}::jsonb`, updatedAt: sql`now()` })
       .where(
         and(

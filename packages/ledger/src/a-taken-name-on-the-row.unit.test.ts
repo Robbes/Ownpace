@@ -85,6 +85,8 @@ describe('a file whose name is taken, on its row', () => {
     expect(await asked()).toEqual(missed);
     expect(await asked(10)).toEqual(['/: from before too.txt, not looked at', '/: from before.txt, not looked at', ...missed]);
     expect(await asked(1)).toHaveLength(3);
+    // One that was looked at, and is the same file, is told from one that nobody looked at.
+    expect(await Promise.all(['yours.txt', 'from before.txt'].map(async (path) => (await find(path)).nameTaken))).toEqual([false, null]);
     const named = (statuses: Parameters<PgLedger['listNotCopied']>[2]['statuses'], perReason = 10) =>
       both(async (ledger) => (await ledger.listNotCopied(TENANT, MAPPING, { statuses, perReason })).map(({ category, count, items }) => [category, count, items.map(({ displayName }) => displayName)]));
     expect(await named(['left_behind', 'name_taken'])).toEqual([['name_taken', 2, ['a letter.odt', 'cv.pdf']]]);

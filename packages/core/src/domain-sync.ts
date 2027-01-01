@@ -2749,7 +2749,6 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           },
         });
         if (!tooMany) await ledger.recordNameTaken(tenantId, mappingId, domain, row.naturalKeyHash, another && there.is);
-        if (!tooMany && !another && then !== undefined) askedAbout.pop();
       } catch (err) {
         // No answer is no free name, and no other file. Nothing of this pass hangs on it, and the next one asks again.
         didNotSay.add(at);

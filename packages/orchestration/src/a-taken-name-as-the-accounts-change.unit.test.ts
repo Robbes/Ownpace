@@ -9,10 +9,10 @@
  * were found by a second reading.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { crc32 } from 'node:zlib';
 import { createRealVerificationDeps, runVerification } from '@openmig/core';
 import { createLedgerVerificationReader, PgLedger, readFirstCopyCounts } from '@openmig/ledger';
 import { bodyOfBytes, containerContentHash, fileContentHash, naturalKeyHash } from '@openmig/shared';
+import { docx } from '../../shared/src/__testing__/a-rendered-document.ts';
 import { bytes, clean, down, inDb, migration, newAccount, oldAccount, ONE, OTHER, OURS, q, SPRING, TENANT, THEIRS, up } from './__testing__/accounts-with-files.ts';
 
 beforeAll(up, 120_000);
@@ -59,8 +59,12 @@ describe('a file that is in the new account, whole, and is still called taken', 
     expect(await one.list()).not.toMatchObject({ 'cv.pdf': 'name-taken' });
   });
 
-  it.each([true, false])('after the switch it got another name in the old account, and was copied under that (its files have numbers: %s)', async (numbers) => {
-    const [from, to] = [oldAccount({ numbers }), newAccount()];
+  it.each([
+    ['one whose files have numbers', { numbers: true }],
+    ['one whose files have none', {}],
+    ['one that says what changed, and not what it holds', { numbers: true, tells: 'what changed', keys: false }],
+  ] as const)('after the switch it got another name in the old account, %s, and was copied under that', async (_which, kind) => {
+    const [from, to] = [oldAccount(kind), newAccount()];
     from.put('cv.pdf', OURS);
     to.put('cv.pdf', THEIRS);
     const one = migration(from, to);
@@ -84,6 +88,38 @@ describe('a file that is not in the new account, and nothing says so', () => {
     for (let passes = 0; passes < 3; passes += 1) await one.pass();
     expect(to.says('budget.xls')).toBe('rent 950');
     expect(await one.list()).toEqual({ 'budget.xls': 'name-taken' });
+  });
+
+  it('the new account did not hand over what stands there, for a whole pass', async () => {
+    const [from, to] = [oldAccount(), newAccount()];
+    from.put('budget.xls', 'rent 900');
+    to.put('budget.xls', 'rent 950');
+    to.instead.answer = (method) => (method === 'GET' ? 503 : undefined);
+    const one = migration(from, to);
+    expect(await one.pass()).toMatchObject({ failed: 1 });
+    delete to.instead.answer;
+    await one.pass();
+    expect(to.says('budget.xls')).toBe('rent 950');
+    expect(await one.list()).toEqual({ 'budget.xls': 'name-taken' });
+  });
+
+  it('thrown away in the old account, and put back there', async () => {
+    const [from, to] = [oldAccount({ bin: false }), newAccount()];
+    from.put('cv.pdf', OURS);
+    from.put('notes.txt', 'notes');
+    to.put('cv.pdf', THEIRS);
+    const one = migration(from, to);
+    await one.pass();
+    from.throwAway('cv.pdf');
+    await one.pass();
+    expect((await one.report()).notCopied).toBeUndefined();
+    from.put('cv.pdf', OURS);
+    await one.pass();
+    expect(to.says('cv.pdf')).toBe(THEIRS);
+    expect(await one.list()).toMatchObject({ 'cv.pdf': 'name-taken' });
+    to.rename('cv.pdf', 'mine.pdf');
+    for (let passes = 0; passes < 2; passes += 1) await one.pass();
+    expect(to.says('cv.pdf')).toBe(OURS);
   });
 
   it('found there by the release before this one', async () => {
@@ -349,6 +385,56 @@ describe('an old account that names once what was deleted in it, as OneDrive doe
   });
 });
 
+describe('what a pass asks for it', () => {
+  /** What the new account was asked for the bytes of, since the last time. */
+  const readThere = (to: ReturnType<typeof newAccount>) => to.asked.splice(0).filter((one) => one.startsWith('GET '));
+
+  it('nothing is read again on a pass where the same file still stands there', async () => {
+    const [from, to] = [oldAccount({ tells: 'what changed' }), newAccount()];
+    from.put('budget.xls', 'rent 900');
+    to.put('budget.xls', 'rent 950');
+    const one = migration(from, to);
+    await one.pass();
+    expect(readThere(to)).toEqual(['GET budget.xls']);
+    for (let passes = 0; passes < 3; passes += 1) await one.pass();
+    expect(readThere(to)).toEqual([]);
+  });
+
+  it('of what an earlier release found there, a part is read on each pass until all were looked at', async () => {
+    const [from, to] = [oldAccount({ tells: 'what changed' }), newAccount()];
+    const names = Array.from({ length: 205 }, (_, n) => `bill ${n}.txt`);
+    for (const name of names) {
+      from.put(name, `of ${name}`);
+      to.put(name, `OF ${name}`);
+    }
+    const one = migration(from, to);
+    await one.pass();
+    await q(`UPDATE item SET target_ref = target_ref - 'taken' WHERE tenant_id = $1`, [TENANT]);
+    const passes: number[] = [];
+    for (let n = 0; n < 3; n += 1) {
+      readThere(to);
+      await one.pass();
+      passes.push(readThere(to).length);
+    }
+    expect(passes).toEqual([200, 5, 0]);
+    expect((await one.report()).notCopied).toMatchObject([{ count: 205 }]);
+  });
+
+  it('and what its owner threw away since does not come back, nor is its folder read from the beginning for it', async () => {
+    const [from, to] = [oldAccount({ tells: 'what changed' }), newAccount()];
+    from.put('cv.pdf', OURS);
+    to.put('cv.pdf', THEIRS);
+    const one = migration(from, to);
+    await one.pass();
+    await q(`UPDATE item SET target_ref = target_ref - 'taken' WHERE tenant_id = $1`, [TENANT]);
+    to.files.delete('cv.pdf');
+    from.readInFull.length = 0;
+    for (let passes = 0; passes < 3; passes += 1) await one.pass();
+    expect(to.says('cv.pdf')).toBeUndefined();
+    expect(from.readInFull).toEqual([]);
+  });
+});
+
 describe('two folders with a taken name each', () => {
   it('one that the server will not answer for does not keep the other from being asked about', async () => {
     const [from, to] = [oldAccount({ tells: 'what changed' }), newAccount()];
@@ -362,8 +448,12 @@ describe('two folders with a taken name each', () => {
     // A storage of its own that is gone: Nextcloud refuses what is in it, on every pass.
     to.instead.answer = (_method, path) => (path.startsWith('Admin') ? 403 : undefined);
     to.rename('Home/letter.txt', 'Home/my letter.txt');
+    from.readInFull.length = 0;
     for (let passes = 0; passes < 4; passes += 1) await one.pass();
     expect(to.says('Home/letter.txt')).toBe('dear Noor');
+    // No answer is no free name: of the two folders only the other one is read from its beginning, and once. (An empty one,
+    // as the top is here, always is.)
+    expect(from.readInFull.filter((folder) => folder !== '')).toEqual(['Home']);
   });
 });
 
@@ -380,37 +470,6 @@ describe('at the data ceiling', () => {
     expect(await one.list()).toEqual({ 'letter.txt': 'name-taken' });
   });
 });
-
-/** A stored zip, from the specification. `time` is what Drive moves at each export. */
-function docx(text: string, time: number): Uint8Array {
-  const [name, body] = [Buffer.from('word/document.xml'), Buffer.from(text)];
-  const local = Buffer.alloc(30);
-  local.writeUInt32LE(0x04034b50, 0);
-  local.writeUInt16LE(20, 4);
-  local.writeUInt16LE(time, 10);
-  local.writeUInt16LE(0x5931, 12);
-  local.writeUInt32LE(crc32(body), 14);
-  local.writeUInt32LE(body.length, 18);
-  local.writeUInt32LE(body.length, 22);
-  local.writeUInt16LE(name.length, 26);
-  const central = Buffer.alloc(46);
-  central.writeUInt32LE(0x02014b50, 0);
-  central.writeUInt16LE(20, 4);
-  central.writeUInt16LE(20, 6);
-  central.writeUInt16LE(time, 12);
-  central.writeUInt16LE(0x5931, 14);
-  central.writeUInt32LE(crc32(body), 16);
-  central.writeUInt32LE(body.length, 20);
-  central.writeUInt32LE(body.length, 24);
-  central.writeUInt16LE(name.length, 28);
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(1, 8);
-  end.writeUInt16LE(1, 10);
-  end.writeUInt32LE(central.length + name.length, 12);
-  end.writeUInt32LE(local.length + name.length + body.length, 16);
-  return new Uint8Array(Buffer.concat([local, name, body, central, name, end]));
-}
 
 it('the same document twice is other bytes, as large, and the same parts', () => {
   const [one, two] = [docx('the plan', 1), docx('the plan', 2)];
