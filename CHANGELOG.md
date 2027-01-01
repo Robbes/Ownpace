@@ -10,6 +10,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   about the card in the new account.
 - **What could not be copied no longer has your old account read over and over** (0092 T36). It happened to an event, a task or
   a contact that you had moved, and that is in a third calendar, list or address book as well.
+- **A file is no longer passed over in silence because its name looks like another one's** (0058 T19). Two cases were left. At Cirrux Drive:
+  two files in one folder whose names differ by a space at the end alone. At a Nextcloud: two that differ in the way an accent is
+  written, while the server could not list their folder. Now the second one is on *Could not be copied*, and you read which two
+  names clash.
 - **Two old accounts with the same mail bring every email once** (0092 T38). Bring two old accounts to one new account, and much of
   the mail can be in both: one was forwarded to the other for years. When both were copied at the same time, those emails arrived
   twice. Now each arrives once. The same goes for an email that your old account forwards to the new one while the first copy

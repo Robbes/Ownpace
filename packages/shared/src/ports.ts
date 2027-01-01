@@ -1022,8 +1022,12 @@ export interface TargetWriter {
     change: KeywordChange,
     options?: {
       readonly expectedTargetVersion?: string;
-      /** The message's own id (Message-ID), for a writer whose server can give a copy another one than it had (0092 T39). */
+      /**
+       * The message's own id (Message-ID), and how long the one is that we wrote. For a writer whose server can give a
+       * copy another id than it had (0092 T39).
+       */
       readonly naturalKey?: string;
+      readonly sizeBytes?: number;
     },
   ): Promise<KeywordsPatched>;
 }
@@ -1238,10 +1242,10 @@ export interface TargetRemover {
    * server's *not found*, which a wrong id gets as well. The DAV writers and
    * Cirrux count it always.
    *
-   * `naturalKey` and `otherCopies`, of mail alone (0092 T39): the message's own id, and the ids of the
-   * copies that the books have of it beside this one. A mail server can give a copy another id than it had
-   * when it was made, so what is not found is not gone yet. Where another one is there that can be it,
-   * nothing is removed, and nothing is called gone.
+   * `naturalKey`, `sizeBytes` and `otherCopies`, of mail alone (0092 T39): the message's own id, how long the
+   * one is that we wrote, and the ids of the copies that the books have of it beside this one. A mail server can
+   * give a copy another id than it had when it was made, so what is not found is not gone yet. Where another one
+   * is there that can be it, nothing is removed, and nothing is called gone.
    */
   removeItem(
     targetId: string,
@@ -1251,6 +1255,7 @@ export interface TargetRemover {
       readonly writtenIn?: string;
       readonly goneCounts?: boolean;
       readonly naturalKey?: string;
+      readonly sizeBytes?: number;
       readonly otherCopies?: ReadonlyArray<string>;
     },
   ): Promise<RemovalResult>;

@@ -9,62 +9,111 @@
  * its place. Held to the real server in `a-letter-that-got-another-id.integration.test.ts`.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mailAccountOverJmap } from './__testing__/mail-account-over-jmap.ts';
+import { mailAccountOverJmap, type Refusal } from './__testing__/mail-account-over-jmap.ts';
 import { JmapTargetWriter } from './jmap-target.ts';
 
 const PLANS = '<plans@mail.org>';
 const READ = { add: ['$seen'], remove: [] } as const;
+/** How long the letter is in the new account: `put` writes its Message-ID and nothing else. */
+const LENGTH = `Message-ID: ${PLANS}\r\n\r\n`.length;
+/** What the books have of it: its Message-ID without the brackets, and how long it is. */
+const OURS = { naturalKey: 'plans@mail.org', sizeBytes: LENGTH } as const;
 
 /** The new account, with the letter in these of its folders under these ids. */
-function newAccount(...folders: string[]) {
-  const server = mailAccountOverJmap({ login: 'new@example.com', findsByHeader: true });
+function newAccount(folders: string[], refuses?: (method: string, times: number) => Refusal | undefined) {
+  const server = mailAccountOverJmap({ login: 'new@example.com', ...(refuses ? { refuses } : {}) });
   vi.stubGlobal('fetch', server.fetch);
   server.put('<another@mail.org>', 'inbox');
   const ids = folders.map((folder) => server.put(PLANS, folder));
   const writer = new JmapTargetWriter({ baseUrl: 'https://mail.example.com', username: 'new@example.com', password: 'pw' });
   return { server, ids, writer };
 }
+/** A server that does not search by size (RFC 8621 §4.4.1 has it, and somebody can have left it out). */
+const noSearch = (method: string): Refusal | undefined => (method === 'Email/query' ? { refused: 'unsupportedFilter' } : undefined);
 afterEach(() => vi.unstubAllGlobals());
 
 describe('whether a letter was read', () => {
   it('goes to the letter under the id it has now', async () => {
-    const { server, ids, writer } = newAccount('inbox', 'sent');
+    const { server, ids, writer } = newAccount(['inbox', 'sent']);
     const now = server.renumber(ids[0]!);
-    expect(await writer.updateKeywords('inbox', ids[0]!, READ, { naturalKey: 'plans@mail.org' })).toBeUndefined();
+    expect(await writer.updateKeywords('inbox', ids[0]!, READ, OURS)).toBeUndefined();
     expect(server.read(PLANS)).toEqual([now]);
   });
 
   it('goes to nobody where it was thrown away, or where two are there and either can be it', async () => {
-    const { server, ids, writer } = newAccount('inbox', 'sent');
+    const { server, ids, writer } = newAccount(['inbox', 'sent']);
     server.destroy(ids[0]!);
-    expect(await writer.updateKeywords('inbox', ids[0]!, READ, { naturalKey: PLANS })).toEqual({ outOfReach: true });
+    expect(await writer.updateKeywords('inbox', ids[0]!, READ, OURS)).toEqual({ outOfReach: true });
     for (let i = 0; i < 2; i += 1) server.put(PLANS, 'inbox');
+    expect(await writer.updateKeywords('inbox', ids[0]!, READ, OURS)).toEqual({ outOfReach: true });
+    expect(server.read(PLANS)).toEqual([]);
+  });
+
+  it('goes to nobody where the one that is there came by another way, or where nobody says how long ours is', async () => {
+    const { server, ids, writer } = newAccount(['inbox']);
+    server.renumber(ids[0]!);
+    expect(await writer.updateKeywords('inbox', ids[0]!, READ, { ...OURS, sizeBytes: LENGTH + 90 })).toEqual({ outOfReach: true });
     expect(await writer.updateKeywords('inbox', ids[0]!, READ, { naturalKey: PLANS })).toEqual({ outOfReach: true });
     expect(server.read(PLANS)).toEqual([]);
+  });
+
+  it('is asked for once at a server that has no such search, and again at one that is out of order for a moment', async () => {
+    const { server, ids, writer } = newAccount(['inbox'], noSearch);
+    server.renumber(ids[0]!);
+    expect(await writer.updateKeywords('inbox', ids[0]!, READ, OURS)).toEqual({ outOfReach: true });
+
+    const later = newAccount(['inbox'], (method, times) => (method === 'Email/query' && times === 1 ? { status: 500 } : undefined));
+    const now = later.server.renumber(later.ids[0]!);
+    await expect(later.writer.updateKeywords('inbox', later.ids[0]!, READ, OURS)).rejects.toThrow('HTTP 500');
+    expect(await later.writer.updateKeywords('inbox', later.ids[0]!, READ, OURS)).toBeUndefined();
+    expect(later.server.read(PLANS)).toEqual([now]);
   });
 });
 
 describe('the removal of a copy', () => {
   it.each([false, true])('is not done where the letter is there under another id, and it is not called gone (an earlier press: %s)', async (goneCounts) => {
-    const { server, ids, writer } = newAccount('inbox');
+    const { server, ids, writer } = newAccount(['inbox']);
     server.renumber(ids[0]!);
-    expect(await writer.removeItem(ids[0]!, { naturalKey: 'plans@mail.org', otherCopies: [], goneCounts })).toEqual({});
+    expect(await writer.removeItem(ids[0]!, { ...OURS, otherCopies: [], goneCounts })).toEqual({});
+    expect(server.holds('inbox')).toEqual(['<another@mail.org>', PLANS]);
+  });
+
+  it('is done where ours is gone, and the one that is there came by another way', async () => {
+    const { server, ids, writer } = newAccount(['inbox']);
+    server.destroy(ids[0]!);
+    server.put(PLANS, 'inbox');
+    expect(await writer.removeItem(ids[0]!, { ...OURS, sizeBytes: LENGTH + 90, otherCopies: [], goneCounts: true })).toEqual({ kind: 'deleted' });
     expect(server.holds('inbox')).toEqual(['<another@mail.org>', PLANS]);
   });
 
   it('is not done either where the one that is there beside the copies of the books can be its owner’s own', async () => {
-    const { server, ids, writer } = newAccount('sent', 'inbox');
+    const { server, ids, writer } = newAccount(['sent', 'inbox']);
     server.destroy(ids[1]!);
     server.put(PLANS, 'projects');
-    expect(await writer.removeItem(ids[1]!, { naturalKey: PLANS, otherCopies: [ids[0]!], goneCounts: true })).toEqual({});
+    expect(await writer.removeItem(ids[1]!, { ...OURS, otherCopies: [ids[0]!], goneCounts: true })).toEqual({});
     expect([server.holds('sent'), server.holds('projects')]).toEqual([[PLANS], [PLANS]]);
   });
 
+  it.each([false, true])('is done where the one that is there lies in the bin alone, as a removal leaves it (an earlier press: %s)', async (goneCounts) => {
+    const { server, ids, writer } = newAccount(['inbox']);
+    const now = server.renumber(ids[0]!);
+    server.file(now, 'trash');
+    expect(await writer.removeItem(ids[0]!, { ...OURS, otherCopies: [], goneCounts })).toEqual({ kind: 'binned' });
+    expect(server.holds('trash')).toEqual([PLANS]);
+  });
+
+  it('is as it was at a server that has no such search', async () => {
+    const { server, ids, writer } = newAccount(['inbox'], noSearch);
+    server.destroy(ids[0]!);
+    await expect(writer.removeItem(ids[0]!, { ...OURS, otherCopies: [] })).rejects.toThrow('notFound');
+    expect(await writer.removeItem(ids[0]!, { ...OURS, otherCopies: [], goneCounts: true })).toEqual({ kind: 'deleted' });
+  });
+
   it('counts as done where it is gone, and the other copies of the books are all there is', async () => {
-    const { server, ids, writer } = newAccount('sent', 'inbox');
+    const { server, ids, writer } = newAccount(['sent', 'inbox']);
     server.destroy(ids[1]!);
-    expect(await writer.removeItem(ids[1]!, { naturalKey: PLANS, otherCopies: [ids[0]!], goneCounts: true })).toEqual({ kind: 'deleted' });
-    await expect(writer.removeItem(ids[1]!, { naturalKey: PLANS, otherCopies: [ids[0]!] })).rejects.toThrow('notFound');
+    expect(await writer.removeItem(ids[1]!, { ...OURS, otherCopies: [ids[0]!], goneCounts: true })).toEqual({ kind: 'deleted' });
+    await expect(writer.removeItem(ids[1]!, { ...OURS, otherCopies: [ids[0]!] })).rejects.toThrow('notFound');
     expect(server.holds()).toEqual(['<another@mail.org>', PLANS]);
   });
 });
