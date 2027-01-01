@@ -93,6 +93,29 @@ describe('a failure that is ended', () => {
   });
 });
 
+describe('where what could not be copied is now (0092 T32)', () => {
+  const metAt = (path: string, place: { collection: string; sourceRef?: string }, domain: DiscoveryDomain = 'file') => as((ledger) => ledger.recordFailurePlace(TENANT, MAPPING, domain, key(path), place));
+
+  it('is put on its row, and a try is not counted for it', async () => {
+    await failed('Work/con.txt');
+    await metAt('Work/con.txt', { collection: 'Home', sourceRef: 'another' });
+    expect(await find('Work/con.txt')).toMatchObject({ status: 'failed', collection: 'Home', sourceRef: 'another', attemptCount: 1 });
+    await metAt('Work/con.txt', { collection: 'Work' });
+    expect(await find('Work/con.txt'), 'of a source that gives no handle').toMatchObject({ collection: 'Work', sourceRef: 'another' });
+  });
+
+  it('but not on one that has a copy, is no failure, or is of another data type', async () => {
+    await as((ledger) => ledger.recordIfAbsent(row('Work/list.txt', { status: 'copied', targetId: 'c-1', contentHash: 'one' })));
+    await metAt('Work/list.txt', { collection: 'Home' });
+    await failed('Work/list.txt');
+    await metAt('Work/list.txt', { collection: 'Home' });
+    expect(await find('Work/list.txt')).toMatchObject({ collection: 'Work', targetId: 'c-1' });
+    await failed('Work/con.txt');
+    await metAt('Work/con.txt', { collection: 'Home' }, 'contact');
+    expect(await find('Work/con.txt')).toMatchObject({ collection: 'Work' });
+  });
+});
+
 describe('a failure whose file was missed once', () => {
   const missed = async () => as((ledger) => ledger.recordAbsent(TENANT, MAPPING, 'file', key('Work/con.txt')));
   const told = (options?: { everyClaim: boolean }) => as((ledger) => ledger.listDeletions(TENANT, MAPPING, 'file', options));
