@@ -84,7 +84,7 @@ interface Shared {
   /** Whether the rows were put right since (`#putRight`). */
   readonly rowsAreRight: boolean;
   /**
-   * Whether every email is read from its beginning once more, and the bin. Found in the books of an earlier release, by the words of an
+   * Whether all mail is read from its beginning once more. Found in the books of an earlier release, by the words of an
    * email, for the copy could not say when it was sent. Until it was known that there are several, each of them passed for the one of
    * that row. Where the copy can say it, each is held against it as it is met, and none passes.
    */
@@ -240,8 +240,8 @@ export class LettersUnderOneId {
     for (const row of ((await ledger.findMany?.(tenantId, mappingId, 'email', keys)) ?? new Map<string, LedgerRecord>()).values()) rows.set(row.naturalKeyHash, [row]);
     if (rows.size === 0) return rows;
     for (const place of (await ledger.placesOf?.(tenantId, mappingId, 'email', [...rows.keys()])) ?? []) rows.get(place.placeOf!)?.push(place);
-    const written = [...rows].map(([key, its]) => [key, its.filter((row) => (hasACopy(row) || row.status === 'tombstoned') && !this.#isDraft(row))] as const);
-    return new Map(written.filter(([, its]) => its.some(({ sentAt }) => sentAt === undefined)));
+    const sentOnes = [...rows].map(([key, its]) => [key, its.filter((row) => !this.#isDraft(row))] as const);
+    return new Map(sentOnes.filter(([, its]) => its.some(({ sentAt }) => sentAt === undefined)));
   }
 
   /**

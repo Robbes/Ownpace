@@ -26,7 +26,7 @@ interface Kept {
 
 /** A mail account over JMAP: its messages, and what was asked of it. */
 function account(
-  how: { readonly keepsEachOnce?: boolean | 'and does not say which'; readonly refusesASecondMailbox?: boolean; readonly findsNoHeader?: boolean } = {},
+  how: { readonly keepsEachOnce?: boolean | 'and does not say which' | 'by its date as well'; readonly refusesASecondMailbox?: boolean; readonly findsNoHeader?: boolean } = {},
 ) {
   const kept: Kept[] = [];
   const asked: string[] = [];
@@ -50,7 +50,7 @@ function account(
         };
       case 'Email/import': {
         const { mailboxIds } = (args.emails as Record<string, { mailboxIds: Record<string, true> }>)['0']!;
-        const there = kept.find((one) => one.messageId === uploaded.messageId);
+        const there = kept.find((one) => one.messageId === uploaded.messageId && (how.keepsEachOnce !== 'by its date as well' || one.date === uploaded.date));
         if (how.keepsEachOnce && there) return { notCreated: { '0': { type: 'alreadyExists', ...(how.keepsEachOnce === true ? { existingId: there.id } : {}) } } };
         const id = `E${kept.length + 1}`;
         kept.push({ id, ...uploaded, mailboxIds });
@@ -99,6 +99,7 @@ const toMyself = {
 const another = {
   rfc822: new TextEncoder().encode('Message-ID: <to-myself@example.org>\r\nDate: Thu, 31 Dec 2026 09:00:07 +0100\r\n\r\nbody\r\n'),
 } as RawMessage;
+const other = (name: string) => ({ rfc822: new TextEncoder().encode(`Message-ID: <${name}@example.org>\r\nDate: Thu, 31 Dec 2026 08:00:00 +0100\r\n\r\nbody\r\n`) }) as RawMessage;
 const OWN = { ownCopyHere: true } as const;
 
 afterEach(() => vi.unstubAllGlobals());
@@ -162,6 +163,16 @@ describe('a mail in two folders, over JMAP', () => {
     for (const by of [target, writer()]) await expect(by.upsertEmail('inbox', another, [])).rejects.toThrow('keeps one email for each Message-ID, and has another email');
     expect(await target.upsertEmail('inbox', toMyself, [])).toEqual({ targetId: 'E1', created: false, adopted: true });
     expect(server.kept).toHaveLength(1);
+  });
+
+  it('a server that has this very one, and says no more than that, is asked which it is: by its date', async () => {
+    const server = account({ keepsEachOnce: 'by its date as well' });
+    const target = writer();
+    await target.upsertEmail('inbox', other('first'), []);
+    // Meanwhile somebody else put both there.
+    await writer().upsertEmail('inbox', toMyself, []);
+    await writer().upsertEmail('inbox', another, []);
+    expect(await target.upsertEmail('inbox', another, [])).toEqual({ targetId: server.kept.at(-1)!.id, created: false, adopted: true });
   });
 
   it('is a failure, and says why, when that server will not show it in the second', async () => {

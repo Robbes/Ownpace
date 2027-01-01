@@ -483,10 +483,14 @@ describe('several emails with one Message-ID, in an account that is listed and i
   it('not listed, and two of one day: the second is copied, and each is found again', async () => {
     const server = account({ holdsBesides: 50_001 });
     const ofOneDay = (n: number) => letter('always-the-same', `2026-03-10T1${n}:00:00Z`, `Tue, 10 Mar 2026 1${n}:00:00 +0000`);
-    for (const created of [true, false]) {
+    const overAgain = async () => {
       const by = writer();
-      for (const n of [1, 2]) expect(await by.upsertEmail('inbox', ofOneDay(n), [])).toMatchObject({ created });
-    }
+      const answers = [];
+      for (const n of [1, 2]) answers.push(await by.upsertEmail('inbox', ofOneDay(n), []));
+      return { ids: answers.map(({ targetId }) => targetId), created: answers.map(({ created }) => created) };
+    };
+    const first = await overAgain();
+    expect([first.created, await overAgain()]).toEqual([[true, true], { ids: first.ids, created: [false, false] }]);
     expect(server.holds()).toHaveLength(2);
   });
 

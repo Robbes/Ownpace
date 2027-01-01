@@ -626,6 +626,11 @@ describe('upsertEmail', () => {
     });
   });
 
+  it('of two copies of one email the one with the lowest number is found, in whatever order they are listed', async () => {
+    boxes.set('INBOX', [5, 2, 9].map((uid) => ({ uid, messageId: 'twice@home', date: new Date(1000) })));
+    expect(await (await target()).findByNaturalKey('INBOX', '<twice@home>')).toBe('2');
+  });
+
   it('a mailbox that is not for this account to look into says nothing of its copies, and one that is out of order for a moment is asked again', async () => {
     boxes.set('Closed', [{ uid: 1, messageId: 'scan@printer', date: new Date(1000) }]);
     const t = await target();

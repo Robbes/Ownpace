@@ -331,6 +331,27 @@ describe.each(mailboxes)('an update from a release that knew an email by its Mes
     expect(m.target.holds()).toEqual(['five', 'four', 'one', 'six', 'three', 'to myself, in INBOX', 'to myself, in Sent', 'two']);
   });
 
+  it('asks about nothing that was answered, though the bin is read from its beginning once more', async () => {
+    const source = mailbox();
+    source.folder('Trash');
+    const idOf = (text: string) => `<${text.replace(' ', '-')}@example.org>`;
+    const was = new Map(['kept', 'removed', 'waits', 'is there'].map((text) => [text, source.put('INBOX', idOf(text), text)]));
+    const m = journey(source);
+    m.byIdAlone();
+    await passes(m, 2);
+    for (const text of ['kept', 'removed', 'waits']) source.move(was.get(text)!, 'Trash');
+    source.put('Trash', idOf('is there'), 'is there');
+    await passes(m, 2);
+    expect(await askedAbout(m)).toEqual(['kept', 'removed', 'waits']);
+    const rowOf = (text: string) => [...m.ledger.rows].find(([, { targetId }]) => m.target.text.get(targetId) === text)!;
+    const [at, kept] = rowOf('kept');
+    m.ledger.rows.set(at, { ...kept, deletionAcknowledgedAt: new Date().toISOString() });
+    await applyDeletion({ tenantId: TENANT, mappingId: MAPPING, domain: 'email', ledger: m.ledger, target: m.target, stillTheAuthority: () => Promise.resolve(true) }, rowOf('removed')[1].naturalKeyHash);
+    await m.update();
+    await passes(m, 3);
+    expect([await askedAbout(m), m.target.holds(), source.fromTheBeginning.includes('Trash')]).toEqual([['waits'], ['is there', 'kept', 'waits'], true]);
+  });
+
   it('reads nothing once more after the switch, and brings what is new', async () => {
     const { m, source } = await before();
     await m.update();
@@ -371,6 +392,18 @@ describe.each(mailboxes)('an update from a release that knew an email by its Mes
     source.fromTheBeginning = [];
     await passes(m, 3);
     expect(source.fromTheBeginning).toEqual([]);
+  });
+
+  it('leaves out a folder whose copies the new account would not speak of for a moment, and says that it is that one which refused', async () => {
+    const { m } = await before();
+    const says = m.target.sentAtOfCopies.bind(m.target);
+    let times = 0;
+    m.target.sentAtOfCopies = (copies) => ((times += 1) === 1 ? Promise.reject(new Error('Internal error occurred')) : says(copies));
+    await m.update();
+    const leftOut = [];
+    for (let n = 0; n < 4; n += 1) leftOut.push(...((await m.pass()).unreadCollections ?? []));
+    expect(leftOut).toMatchObject([{ collection: 'INBOX', side: 'target' }]);
+    expect(m.target.holds()).toEqual(['four', 'one', 'three', 'to myself, in INBOX', 'to myself, in Sent', 'two']);
   });
 
   it('asks again with the next pass where the new account refuses to say it, and puts that down to the new account', async () => {

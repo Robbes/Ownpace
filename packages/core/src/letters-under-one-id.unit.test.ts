@@ -387,6 +387,9 @@ it('a folder that shows two at once asks the copy which of them it has, and wher
   // There before the copy was made, and no copy can be asked.
   expect(await first({})).toBe(100);
   expect(await first({ sourceRef: 'INBOX:2' }), 'it has the number of another one').toBeNull();
+  const { letters, row } = await given([{ sourceRef: 'INBOX:2' }]);
+  await letters.lookAt(two);
+  expect((await row())!.sourceRef, 'which is taken off the row, or that one would be told as gone with it').toBeUndefined();
   expect(await first({ sourceRef: 'INBOX:3' }), 'nothing here has its number').toBeNull();
   expect(await first({ status: 'failed', targetId: '', contentHash: '', sourceRef: 'INBOX:2' }), 'one that failed is tried again under its number').toBe(200);
 });

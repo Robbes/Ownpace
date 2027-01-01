@@ -165,6 +165,9 @@ live in [README.md](./README.md), the register.
   calendars** (owner, 2026-12-31): the first row keeps the item's key, a further one's is made of
   that key and the place (`placeKeyHash`, `item.place_of`), and the writer asks there alone. Not from
   Gmail, whose labels are one message (`a-mail-in-two-folders.unit.test.ts`).
+- **Several emails with one Message-ID**, as a scanner makes them, are told apart by their `Date:`
+  line (2027-01-01): the first keeps the id's own key, another one's has its moment in it
+  (`letterKeyHash`). Drafts, and mail that says no date, go by the id alone.
 - **Cursors are non-authoritative**; **backups are the fast path, not the safety net** (decisions
   5–6 below).
 

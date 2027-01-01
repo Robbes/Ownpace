@@ -1109,8 +1109,8 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
    * apart from others later.
    *
    * `readAllAgain`: what was found in the books of an earlier release makes it ask for all mail to be read from its beginning
-   * by the next pass, and it hears of that once it is sure to be (`willBeReadAgain`). The bin is read again with it
-   * (`readTheBinAgain`): of two, the one that was thrown away was not told, for the other was there.
+   * by the next pass, and it hears of that once it is sure to be (`willBeReadAgain`). After an update the bin is read from its
+   * beginning too (`readTheBinAgain`): of two, the one that was thrown away was not told, for the other was there.
    */
   readonly letters?: {
     readonly isOfAnother: (row: LedgerRecord, item: Item) => Promise<boolean>;
@@ -5459,7 +5459,6 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     }
     if (letters?.readAllAgain()) {
       for (const at of folders.map(collectionPathOf)) await listInFullNext(at);
-      await letters.readTheBinAgain();
       await letters.willBeReadAgain();
     }
   }
