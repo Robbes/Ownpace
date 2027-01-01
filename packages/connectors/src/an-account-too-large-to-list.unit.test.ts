@@ -220,11 +220,15 @@ describe('the days that are read', () => {
     expect(said.filter((line) => line.includes('does not say what arrived'))).toEqual([]);
   });
 
-  it('are read to the end though they take over a minute, and one answer fails on the way', async () => {
+  it.each([
+    ['one answer fails on the way', [45]],
+    // Each time it gets further than before, and more than a minute lies between the two.
+    ['two do', [10, 55]],
+  ])('are read to the end though they take over a minute, and %s', async (_what, failing) => {
     let asked = 0;
     const server = account({
       onTheWay: () => new Promise((resolve) => setTimeout(resolve, 400)),
-      refuses: (method, _times, args) => (method === 'Email/query' && (args.filter as { after?: string } | undefined)?.after === '2026-03-09T23:59:59Z' && (asked += 1) === 45 ? { status: 500 } : undefined),
+      refuses: (method, _times, args) => (method === 'Email/query' && (args.filter as { after?: string } | undefined)?.after === '2026-03-09T23:59:59Z' && failing.includes((asked += 1)) ? { status: 500 } : undefined),
     });
     for (let n = 0; n < 6_000; n += 1) server.arrived(server.put(`<${n}@mail.org>`, 'inbox'), ARRIVED);
     expect(await inTime(() => writer().upsertEmail('inbox', letter('5000'), []))).toMatchObject({ adopted: true });
