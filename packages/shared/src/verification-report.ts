@@ -114,6 +114,13 @@ export interface DataTypeVerification {
    * "checksum sampling" half of the §20 gate did not really run.
    */
   checksumUnavailable: number;
+  /**
+   * Of `checksumUnavailable`, the emails that came along from another old account into this new one and
+   * are not the same there to the last byte (0092 T41): an email that reached two addresses has the
+   * lines of the servers it passed in each. They are there as the migration that wrote them
+   * wrote them, so nothing is wrong with them. Absent when none.
+   */
+  cameAlong?: number;
 
   /**
    * The address table's part of this data type (ADR-0055; workplan 0168 T5,

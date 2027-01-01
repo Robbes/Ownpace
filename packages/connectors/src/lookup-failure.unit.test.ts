@@ -137,7 +137,7 @@ describe('JmapTargetWriter.findByNaturalKey — lookup failure', () => {
     // a behaviour that is still correct.
     const methods = apiRequest.mock.calls.map((c) => c[0]);
     expect(methods).toContain('Email/query');
-    expect(methods.filter((m) => m !== 'Email/query')).toEqual([]);
+    expect(methods.filter((m) => m !== 'Email/query' && m !== 'Email/get' && m !== 'Mailbox/get')).toEqual([]);
     expect(blobUpload).not.toHaveBeenCalled();
   });
 });

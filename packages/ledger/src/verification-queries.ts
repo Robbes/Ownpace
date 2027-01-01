@@ -12,12 +12,15 @@ import {
   waitsForAnAddressChange,
   sourceStillDecides,
   type AddressChangesInLedger,
+  type CopyOfTwoAccounts,
   type SourceCountWindow,
   type TenantId,
   type MappingId,
 } from '@openmig/shared';
 import { readAddressChangeWaitsFor, readPathPhases } from './path-phases.ts';
 import { whereCopiesStand } from './where-copies-stand.ts';
+import type { OthersInto } from './a-copy-of-two-migrations.ts';
+import { othersIntoTheSameAccount } from './others-into-the-same-account.ts';
 import { createPgDb } from './db.ts';
 import type { PgDatabase } from './db-types.ts';
 import * as schema from './schema-pg.ts';
@@ -57,6 +60,9 @@ export interface LedgerVerificationReader {
     mappingId: MappingId,
     domain: DiscoveryDomain
   ): Promise<ReadonlyArray<{ readonly naturalKey: string; readonly naturalKeyHash: string }>>;
+
+  /** The copies of what another old account into the same new one has as well (0092 T41), as the shared port says. */
+  copiesOfTwoAccounts(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<ReadonlyArray<CopyOfTwoAccounts>>;
 
   /** Where the copies stand, by their id there (0058 T19), as the shared port says. */
   whereCopiesStand(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): ReturnType<typeof whereCopiesStand>;
@@ -122,6 +128,8 @@ export interface LedgerVerificationReaderConfig {
  */
 export interface LedgerVerificationReaderHandle {
   db: PgDatabase;
+  /** Which other migrations go into the same new account, where the database does not know: an appliance's. */
+  othersInto?: OthersInto | undefined;
 }
 
 /** A reader that owns its connection pool and must be closed. */
@@ -146,6 +154,7 @@ export function createLedgerVerificationReader(
   const provided = 'db' in config ? config.db : undefined;
   const owned = provided ? undefined : createPgDb((config as LedgerVerificationReaderConfig).connectionString);
   const db = (provided ?? owned)!;
+  const othersInto = 'db' in config ? config.othersInto : undefined;
   
   return {
     async close(): Promise<void> {
@@ -260,6 +269,54 @@ export function createLedgerVerificationReader(
             sql`${schema.item.naturalKey} ~ '[^ -~]'`,
           )
         );
+    },
+
+    async copiesOfTwoAccounts(tenantId, mappingId, domain) {
+      // A file goes by its path, and there is one of it there.
+      if (domain === 'file') return [];
+      const { others } = othersInto?.(mappingId, domain) ?? (await othersIntoTheSameAccount(db, tenantId, mappingId));
+      if (others.length === 0) return [];
+      const its = alias(schema.item, 'its');
+      const id = (of: typeof schema.item | typeof its) => sql<string>`coalesce(${of.targetRef}->>'id', '')`;
+      const within = (of: typeof schema.item | typeof its) => sql<string>`coalesce(${of.targetRef}->>'in', '')`;
+      const item = (of: typeof schema.item | typeof its) => sql`coalesce(${of.placeOf}, ${of.naturalKeyHash})`;
+      const itsOwnCopy = and(
+        eq(schema.item.status, 'adopted'),
+        inArray(its.status, ['copied', 'updated']),
+        eq(id(its), id(schema.item)),
+        eq(within(its), within(schema.item)),
+      );
+      const rows = await db
+        .select({
+          naturalKeyHash: schema.item.naturalKeyHash,
+          targetId: id(schema.item),
+          targetCollection: within(schema.item),
+          theirs: sql<string | null>`max(CASE WHEN ${itsOwnCopy} THEN ${its.contentHash} END)`,
+        })
+        .from(schema.item)
+        .innerJoin(
+          its,
+          and(
+            eq(its.tenantId, schema.item.tenantId),
+            inArray(its.mappingId, others.map((other) => other.id)),
+            eq(its.domain, schema.item.domain),
+            eq(item(its), item(schema.item)),
+          ),
+        )
+        .where(
+          and(
+            eq(schema.item.tenantId, tenantId),
+            eq(schema.item.mappingId, mappingId),
+            eq(schema.item.domain, domain),
+            sql`${id(schema.item)} <> ''`,
+          ),
+        )
+        .groupBy(schema.item.id);
+      return rows.map(({ targetCollection, theirs, ...copy }) => ({
+        ...copy,
+        ...(targetCollection ? { targetCollection } : {}),
+        ...(theirs ? { theirs } : {}),
+      }));
     },
 
     whereCopiesStand: (tenantId, mappingId, domain) => whereCopiesStand(db, tenantId, mappingId, domain),

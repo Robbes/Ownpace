@@ -1040,7 +1040,15 @@ export interface TargetWriter {
     mailboxId: string,
     targetId: string,
     change: KeywordChange,
-    options?: { readonly expectedTargetVersion?: string },
+    options?: {
+      readonly expectedTargetVersion?: string;
+      /**
+       * The message's own id (Message-ID), and how long the one is that we wrote. For a writer whose server can give a
+       * copy another id than it had (0092 T39).
+       */
+      readonly naturalKey?: string;
+      readonly sizeBytes?: number;
+    },
   ): Promise<KeywordsPatched>;
 }
 
@@ -1253,6 +1261,11 @@ export interface TargetRemover {
    * mailbox may have been moved by its owner, and a JMAP one passes on the
    * server's *not found*, which a wrong id gets as well. The DAV writers and
    * Cirrux count it always.
+   *
+   * `naturalKey`, `sizeBytes` and `otherCopies`, of mail alone (0092 T39): the message's own id, how long the
+   * one is that we wrote, and the ids of the copies that the books have of it beside this one. A mail server can
+   * give a copy another id than it had when it was made, so what is not found is not gone yet. Where another one
+   * is there that can be it, nothing is removed, and nothing is called gone.
    */
   removeItem(
     targetId: string,
@@ -1261,6 +1274,9 @@ export interface TargetRemover {
       readonly collection?: string;
       readonly writtenIn?: string;
       readonly goneCounts?: boolean;
+      readonly naturalKey?: string;
+      readonly sizeBytes?: number;
+      readonly otherCopies?: ReadonlyArray<string>;
     },
   ): Promise<RemovalResult>;
 }
@@ -3625,6 +3641,17 @@ export interface TokenProvider {
   getTokenStatus(): TokenStatus;
 }
 
+/** The copy of an item that two old accounts have both, by the key of its row (`copiesOfTwoAccounts`). */
+export interface CopyOfTwoAccounts {
+  readonly naturalKeyHash: string;
+  /** The id that it has in the new account. */
+  readonly targetId: string;
+  /** Where the id holds in one collection alone (`LedgerRecord.targetCollection`): which one. */
+  readonly targetCollection?: string;
+  /** Where the other account's migration wrote it, and this one found it there (`adopted`): the fingerprint of what that one wrote. */
+  readonly theirs?: string;
+}
+
 /**
  * Port for reading verification data from the ledger.
  * Used by the verification orchestrator to compare source vs target state.
@@ -3674,6 +3701,13 @@ export interface LedgerVerificationReader {
     mappingId: MappingId,
     domain: DiscoveryDomain,
   ): Promise<ReadonlyArray<{ readonly targetId: string; readonly naturalKeyHash: string }>>;
+
+  /**
+   * The copies of what another of this organisation's migrations into the same new account has as well (0092 T41), of
+   * this migration's own rows. Which migrations those are, is as `Ledger.copiesOfOtherMigrations` has it. Nothing of files.
+   * Optional: a reader without it has every copy found by its key alone.
+   */
+  copiesOfTwoAccounts?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<ReadonlyArray<CopyOfTwoAccounts>>;
 
   /**
    * Every copy of an item that has one in more than one folder (0092 T13): the item's own key,

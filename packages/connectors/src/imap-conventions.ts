@@ -25,7 +25,7 @@
  * @see docs/workplans/0032-imapflow-migration.md — T3b
  */
 
-import { isUsableMessageId } from '@openmig/shared';
+import { isUsableMessageId, messageIdServersGoBy } from '@openmig/shared';
 import type { DownloadMeter, SyncCursor, TokenProvider, MailKeyword, SpecialUse } from '@openmig/shared';
 
 /**
@@ -255,12 +255,8 @@ export function messageIdFromEnvelopeValue(raw: unknown): string | null {
  * matched to any message whose own id was as empty (RSK-01 F23). It is no id.
  */
 export function extractMessageIdFromRfc822(raw: Uint8Array | string): string | null {
-  const content = typeof raw === 'string' ? raw : Buffer.from(raw).toString('utf-8');
-  const match = content.match(/Message-ID:\s*([^\r\n]+)/i);
-  if (match) {
-    return match[1]?.replace(/[<>]/g, '').trim() || null;
-  }
-  return null;
+  const id = messageIdServersGoBy(typeof raw === 'string' ? Buffer.from(raw, 'utf8') : raw);
+  return id?.replace(/[<>]/g, '').trim() || null;
 }
 
 /**

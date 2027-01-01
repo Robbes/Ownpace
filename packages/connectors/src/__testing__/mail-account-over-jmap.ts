@@ -1,0 +1,227 @@
+// Copyright 2026 The Ownpace authors (Apache-2.0)
+
+/**
+ * A MAIL ACCOUNT OVER JMAP, FOR TESTS (0092 T38). It says what changed (`Email/changes`, RFC 8620 §5.2), a few at a time as a
+ * server may. It takes another copy of a message without a word, as a real Stalwart does, and its search by header finds
+ * nothing and says so with an empty list, as Stalwart's does out of the box. And it gives a header as it stands in the letter, a space before the colon included.
+ */
+
+interface Kept {
+  id: string;
+  readonly messageId: string;
+  mailboxIds: Record<string, true>;
+  keywords: Record<string, true>;
+  blobId: string;
+  receivedAt: number;
+}
+
+/** The folders it has, each by its role, which is its id as well. */
+const FOLDERS = ['inbox', 'sent', 'trash', 'junk'];
+
+/** A refusal of the method itself, or of the whole request. */
+export type Refusal = { readonly refused: string } | { readonly status: number };
+
+export interface MailAccountOverJmap {
+  /** Somebody else puts a message there. Gives the server's id for it. */
+  readonly put: (messageId: string, ...mailboxes: string[]) => string;
+  readonly destroy: (id: string) => void;
+  /** Its owner files a message elsewhere. */
+  readonly file: (id: string, mailbox: string) => void;
+  /** A message gets another id, as a real Stalwart gives one when two conversations turn out to be one. */
+  readonly renumber: (id: string) => string;
+  /** The Message-IDs it holds, of one mailbox or of all, in the order of the alphabet. */
+  readonly holds: (mailbox?: string) => string[];
+  /** The ids of the messages with this Message-ID that somebody has read. */
+  readonly read: (messageId: string) => string[];
+  /** The server spoils the bytes of a message. */
+  readonly spoil: (id: string) => void;
+  /** When a message that somebody else put there had arrived. Without this: now. */
+  readonly arrived: (id: string, at: string) => void;
+  /** How often it was asked for this method, and what it was asked. */
+  readonly times: (method: string) => number;
+  readonly asked: (method: string) => ReadonlyArray<Record<string, unknown>>;
+  /** What a program that talks to it gets for `fetch`. */
+  readonly fetch: typeof fetch;
+}
+
+export function mailAccountOverJmap(how: {
+  /** The name one signs in with there. */
+  readonly login: string;
+  /** A refusal instead of an answer, by the method, the how manieth time it is asked, and what is asked. */
+  readonly refuses?: (method: string, times: number, args: Record<string, unknown>) => Refusal | undefined;
+  /** How long a request is on its way, and its answer on the way back. */
+  readonly onTheWay?: (method?: string) => Promise<unknown>;
+  /** Its search by header finds what it has. */
+  readonly findsByHeader?: boolean;
+  /** How many more messages it says it holds than it has here, for an account that is too large to list. */
+  readonly holdsBesides?: number;
+  /** In how many of its folders each of those is. Without this: in one. */
+  readonly inFolders?: number;
+}): MailAccountOverJmap {
+  const kept: Kept[] = [];
+  const log: Array<{ readonly created?: string; readonly destroyed?: string }> = [];
+  const asked: Array<{ readonly method: string; readonly args: Record<string, unknown> }> = [];
+  const blobs = new Map<string, Uint8Array>();
+  const onTheWay = how.onTheWay ?? ((_method?: string) => Promise.resolve());
+
+  const keep = (bytes: Uint8Array): string => {
+    const blobId = `b${blobs.size + 1}`;
+    blobs.set(blobId, bytes);
+    return blobId;
+  };
+  const create = (messageId: string, mailboxes: string[], keywords: Record<string, true>, blobId: string, receivedAt = Date.now()): string => {
+    const id = `E${log.length + 1}`;
+    kept.push({ id, messageId, mailboxIds: Object.fromEntries(mailboxes.map((box) => [box, true])) as Record<string, true>, keywords, blobId, receivedAt });
+    log.push({ created: id });
+    return id;
+  };
+  const destroy = (id: string): void => {
+    kept.splice(kept.findIndex((one) => one.id === id), 1);
+    log.push({ destroyed: id });
+  };
+  /** What one patch says (RFC 8620 §5.3): `mailboxIds/<id>` and `keywords/<name>`, set or taken off. */
+  const patch = (one: Kept, changes: Record<string, true | null>): void => {
+    for (const [path, value] of Object.entries(changes)) {
+      const [what, name] = path.split('/') as ['mailboxIds' | 'keywords', string];
+      if (value === null) delete one[what][name];
+      else one[what][name] = true;
+    }
+  };
+
+  const answer = (method: string, args: Record<string, unknown>): unknown => {
+    switch (method) {
+      case 'Mailbox/get':
+        return { list: FOLDERS.map((role, n) => ({ id: role, name: role, parentId: null, role, totalEmails: (n < (how.inFolders ?? 1) ? (how.holdsBesides ?? 0) : 0) + kept.filter(({ mailboxIds }) => mailboxIds[role]).length })) };
+      case 'Email/query': {
+        const { header, inMailbox, minSize = 0, maxSize = Infinity, after, before } = (args.filter ?? {}) as {
+          header?: readonly [string, string];
+          inMailbox?: string;
+          minSize?: number;
+          maxSize?: number;
+          after?: string;
+          before?: string;
+        };
+        const [from0, to0] = [after === undefined ? -Infinity : Date.parse(after), before === undefined ? Infinity : Date.parse(before)];
+        const found = kept.filter((one) => {
+          const size = blobs.get(one.blobId)!.byteLength;
+          if (inMailbox !== undefined && !one.mailboxIds[inMailbox]) return false;
+          return size >= minSize && size < maxSize && one.receivedAt >= from0 && one.receivedAt < to0;
+        });
+        const from = Number(args.position ?? 0);
+        const ids = found.filter((one) => header === undefined || (how.findsByHeader && one.messageId.includes(header[1]))).map((one) => one.id);
+        return { ids: ids.slice(from, from + Number(args.limit ?? 100)), ...(args.calculateTotal ? { total: ids.length + (how.holdsBesides ?? 0) } : {}) };
+      }
+      case 'Email/get': {
+        const wanted = new Set(args.ids as string[]);
+        return {
+          state: `s${log.length}`,
+          list: kept
+            .filter((one) => wanted.has(one.id))
+            .map((one) => ({
+              id: one.id,
+              blobId: one.blobId,
+              mailboxIds: { ...one.mailboxIds },
+              headers: [{ name: 'Message-ID ', value: one.messageId }],
+              size: blobs.get(one.blobId)!.byteLength,
+            })),
+        };
+      }
+      case 'Email/changes': {
+        const from = Number(String(args.sinceState).slice(1));
+        const some = log.slice(from, from + 3);
+        return {
+          oldState: args.sinceState,
+          newState: `s${from + some.length}`,
+          hasMoreChanges: from + some.length < log.length,
+          created: some.flatMap((one) => one.created ?? []),
+          updated: [],
+          destroyed: some.flatMap((one) => one.destroyed ?? []),
+        };
+      }
+      case 'Email/import': {
+        const { blobId, mailboxIds, keywords, receivedAt } = (
+          args.emails as Record<string, { blobId: string; mailboxIds: Record<string, true>; keywords?: Record<string, true>; receivedAt: string }>
+        )['0']!;
+        const messageId = /^Message-ID:\s*(\S+)/im.exec(new TextDecoder().decode(blobs.get(blobId)))![1]!;
+        return { created: { '0': { id: create(messageId, Object.keys(mailboxIds), { ...keywords }, blobId, Date.parse(receivedAt)) } } };
+      }
+      case 'Email/set': {
+        // An id that is nobody's is not found, whoever had it before.
+        const updated: Record<string, null> = {};
+        const notUpdated: Record<string, { type: string }> = {};
+        for (const [id, changes] of Object.entries((args.update ?? {}) as Record<string, Record<string, true | null>>)) {
+          const one = kept.find((message) => message.id === id);
+          if (one) patch(one, changes);
+          if (one) updated[id] = null;
+          else notUpdated[id] = { type: 'notFound' };
+        }
+        const notDestroyed: Record<string, { type: string }> = {};
+        for (const id of (args.destroy ?? []) as string[]) {
+          if (kept.some((message) => message.id === id)) destroy(id);
+          else notDestroyed[id] = { type: 'notFound' };
+        }
+        return { updated, notUpdated, notDestroyed };
+      }
+      default:
+        return {};
+    }
+  };
+
+  const says = (body: unknown, status = 200): Response =>
+    ({ ok: status < 300, status, json: async () => body, text: async () => JSON.stringify(body), headers: new Map() }) as unknown as Response;
+  const server = async (url: unknown, init?: RequestInit): Promise<Response> => {
+    if (String(url).includes('.well-known/jmap')) {
+      return says({
+        accounts: { a1: { name: how.login } },
+        primaryAccounts: { 'urn:ietf:params:jmap:mail': 'a1' },
+        apiUrl: 'https://mail.example.com/jmap',
+      });
+    }
+    if (String(url).includes('/upload/')) {
+      const bytes = new Uint8Array(await (init?.body as Blob).arrayBuffer());
+      return says({ blobId: keep(bytes) });
+    }
+    if (String(url).includes('/download/')) {
+      const bytes = blobs.get(decodeURIComponent(String(url).split('/').pop()!))!;
+      return { ...says({}), arrayBuffer: async () => bytes.slice().buffer } as unknown as Response;
+    }
+    const [method, args] = (JSON.parse(String(init?.body)) as { methodCalls: Array<[string, Record<string, unknown>, string]> }).methodCalls[0]!;
+    asked.push({ method, args });
+    const refusal = how.refuses?.(method, asked.filter((one) => one.method === method).length, args);
+    if (refusal && 'status' in refusal) return says({}, refusal.status);
+    if (refusal) return says({ methodResponses: [['error', { type: refusal.refused }, 'c1']] });
+    return says({ methodResponses: [[method, answer(method, args), 'c1']] });
+  };
+
+  return {
+    put: (messageId, ...mailboxes) => create(messageId, mailboxes, {}, keep(new TextEncoder().encode(`Message-ID: ${messageId}\r\n\r\n`))),
+    destroy,
+    file: (id, mailbox) => {
+      kept.find((one) => one.id === id)!.mailboxIds = { [mailbox]: true };
+    },
+    renumber: (id) => {
+      const now = `${id}-again`;
+      kept.find((one) => one.id === id)!.id = now;
+      log.push({ destroyed: id, created: now });
+      return now;
+    },
+    holds: (mailbox) => kept.filter(({ mailboxIds }) => mailbox === undefined || mailboxIds[mailbox]).map(({ messageId }) => messageId).sort(),
+    read: (messageId) => kept.filter((one) => one.messageId === messageId && one.keywords['$seen']).map(({ id }) => id),
+    spoil: (id) => {
+      const one = kept.find((message) => message.id === id)!;
+      one.blobId = keep(blobs.get(one.blobId)!.slice(0, -4));
+    },
+    arrived: (id, at) => {
+      kept.find((one) => one.id === id)!.receivedAt = Date.parse(at);
+    },
+    times: (method) => asked.filter((one) => one.method === method).length,
+    asked: (method) => asked.filter((one) => one.method === method).map(({ args }) => args),
+    fetch: (async (url: unknown, init?: RequestInit) => {
+      const method = /"methodCalls":\[\["([^"]+)"/.exec(String(init?.body))?.[1];
+      await onTheWay(method);
+      const answered = await server(url, init);
+      await onTheWay(method);
+      return answered;
+    }) as unknown as typeof fetch,
+  };
+}

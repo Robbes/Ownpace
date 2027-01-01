@@ -10,6 +10,32 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   about the card in the new account.
 - **What could not be copied no longer has your old account read over and over** (0092 T36). It happened to an event, a task or
   a contact that you had moved, and that is in a third calendar, list or address book as well.
+- **A file is no longer passed over in silence because its name looks like another one's** (0058 T19). Two cases were left. At Cirrux Drive:
+  two files in one folder whose names differ by a space at the end alone. At a Nextcloud: two that differ in the way an accent is
+  written, while the server could not list their folder. Now the second one is on *Could not be copied*, and you read which two
+  names clash.
+- **Two old accounts with the same mail bring every email once** (0092 T38). Bring two old accounts to one new account, and much of
+  the mail can be in both: one was forwarded to the other for years. When both were copied at the same time, those emails arrived
+  twice. Now each arrives once. The same goes for an email that your old account forwards to the new one while the first copy
+  runs, at a mail server of your own that is connected over JMAP.
+- **Two old accounts that bring the same folder to a Nextcloud at the same moment both bring its files** (0092 T38). Nextcloud can
+  tell one of the two that it could not make the folder, while the other has just made it. Then that one's files waited for
+  the next round. Now we look whether the folder is there.
+- **Emails from Microsoft 365 are recognised by a mail server over JMAP** (0092 T38). Many carry their number on a line of its
+  own, and we read that as none. So a migration that you removed and made again copied them a second time.
+- **An email that your new mail server gives another number is still recognised** (0092 T39). Stalwart, over JMAP, does that
+  when two conversations turn out to be one. After it, whether you had read or flagged the email in your old account did not
+  come over any more. And *Delete it here too* could say that the copy was gone while it was still there. Now the first comes
+  over again, and for the second you read that nothing changed there, so that you can delete it yourself.
+- **Two old accounts with the same mail can both switch over** (0092 T41). An email that reached both of your addresses differs a
+  little in each: every mail server adds lines on the way. The check before the switch called that a difference in the copy,
+  and with more than one in a hundred you could not switch over. Now it says that those emails had come along from your other
+  account, and it does not hold you back. Everything else is checked as strictly as before.
+- **In a very large mailbox at Stalwart, an email that is there already is found** (0092 T42). Over JMAP, with more than 50,000
+  emails in the new account, we asked the server for each email by its number, and a standard Stalwart never finds one that way.
+  So an email that was there already came in a second time: one that your old account had forwarded, or all of them when you
+  removed a migration and made it again. Now we look at the days around its arrival. Where the server cannot say, the email
+  waits for the next round, for a second copy would stay.
 
 ## [0.2.0-alpha.59] - 2027-01-01
 

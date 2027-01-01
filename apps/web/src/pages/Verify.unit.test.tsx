@@ -1131,6 +1131,16 @@ describe('every finding the check writes has a sentence (workplan 0189 T1)', () 
     expect(shown(SAYS[locale].notSampledHeld)).toHaveLength(0);
   });
 
+  it('tells what came along from another old account apart from what gave no fingerprint (0092 T41)', () => {
+    const d = found('mail', { checksumSampleSize: 20, checksumUnavailable: 7, cameAlong: 5 });
+    const said = (prefix: string, more: object = {}) => issueSentence(issue(`${prefix}_mail`, 'WARNING', 'x') as never, { ...(d as object), ...more } as never);
+    expect(said('CAME_ALONG')).toEqual({ key: 'verify.issue.cameAlong', n: 5 });
+    expect(said('CHECKSUM_UNAVAILABLE')).toEqual({ key: 'verify.issue.contentUnavailable', n: 2 });
+    expect(said('CAME_ALONG', { cameAlong: 1 })).toEqual({ key: 'verify.issue.cameAlong.one', n: 1 });
+    expect(STRINGS.nl['verify.issue.cameAlong']).toContain('al meegekomen uit een ander oud account');
+    expect(STRINGS.en['verify.issue.cameAlong']).toContain('already come along from another of your old accounts');
+  });
+
   it('has a sentence for every id the check writes, read from the check’s own source', () => {
     const core = readFileSync(join(__dirname, '../../../../packages/core/src/verification.ts'), 'utf8');
     // Every finding is written as `id: `PREFIX_${dataType}``, the prefix a word or a constant of the same name.
@@ -1146,6 +1156,7 @@ describe('every finding the check writes has a sentence (workplan 0189 T1)', () 
       checksumSampleSize: 20,
       checksumMismatches: 1,
       checksumUnavailable: 2,
+      cameAlong: 1,
       addressChanges: { digest: null, changed: 9, older: 6, unguarded: 1, left: 1 },
     } as never;
     const without = [...new Set(prefixes)].filter(

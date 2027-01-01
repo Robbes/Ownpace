@@ -31,10 +31,12 @@
  * fake would hide a defect: its lock is a queue, as imapflow's is, so two
  * lookups never run at once on one connection; and a UID set is read as RFC
  * 9051 §9 reads it, where `*` is the highest UID in the folder, so `51:*` in a
- * folder whose newest message is 50 still answers message 50.
+ * folder whose newest message is 50 still answers message 50. And a connection
+ * knows of the messages it was told of: what another one put there is told at
+ * the end of its own next command, as Dovecot does, or at a NOOP (0092 T38).
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { RawMessage } from '@openmig/shared';
 
 /** One message in the fake server. */
@@ -54,6 +56,8 @@ let reads: string[];
 let envelopesRead: number;
 /** When set, the next UID FETCH fails with it, whatever it asks. */
 let failNextRead: Error | null;
+/** How many times a connection asked to be told of what came in. */
+let noops: number;
 /** When set, runs once as an APPEND arrives, before it takes its UID: another client's delivery. */
 let duringNextAppend: (() => void) | null;
 
@@ -79,6 +83,15 @@ vi.mock('imapflow', () => {
   class FakeImapFlow {
     mailbox: unknown = false;
     capabilities = new Map<string, boolean>([['UIDPLUS', true]]);
+    /** The UIDs this connection was told of, in the folder it has open. */
+    private told = new Set<number>();
+    private tell(path: string): void {
+      this.told = new Set((boxes.get(path) ?? []).map((m) => m.uid));
+    }
+    async noop(): Promise<void> {
+      noops += 1;
+      this.tell((this.mailbox as { path: string }).path);
+    }
     on(): void {}
     async connect(): Promise<void> {}
     async logout(): Promise<void> {}
@@ -98,6 +111,8 @@ vi.mock('imapflow', () => {
         release();
         throw new Error(`NONEXISTENT ${path}`);
       }
+      const open = this.mailbox as { path?: string; uidValidity?: bigint };
+      if (open.path !== path || open.uidValidity !== uidValidity) this.tell(path);
       this.mailbox = { path, uidValidity, uidNext: nextUid, exists: boxes.get(path)!.length };
       return { path, release };
     }
@@ -110,13 +125,14 @@ vi.mock('imapflow', () => {
         failNextRead = null;
         throw failure;
       }
-      const box = boxes.get(path) ?? [];
+      const box = (boxes.get(path) ?? []).filter((m) => this.told.has(m.uid));
       const named = namedBy(range, box.map((m) => m.uid));
       const answered = box
         .filter((m) => named.has(m.uid))
         .sort((x, y) => x.uid - y.uid)
         .map((m) => ({ uid: m.uid, ...(query.envelope ? { envelope: { messageId: m.messageId } } : {}) }));
       envelopesRead += answered.length;
+      this.tell(path);
       return answered;
     }
     async append(path: string, content: Buffer) {
@@ -126,6 +142,7 @@ vi.mock('imapflow', () => {
       const uid = nextUid++;
       const messageId = /Message-ID:\s*([^\r\n]+)/i.exec(content.toString('utf8'))?.[1]?.trim().replace(/[<>]/g, '');
       boxes.get(path)!.push({ uid, ...(messageId ? { messageId } : {}) });
+      this.tell(path);
       return { destination: path, ...(appendUid ? { uid, uidValidity } : {}) };
     }
   }
@@ -134,12 +151,12 @@ vi.mock('imapflow', () => {
 
 const { ImapFlowDavMailTarget } = await import('./imapflow-dav-target.ts');
 
-function target() {
+function target(username = 'target@dev.local') {
   return new ImapFlowDavMailTarget({
     host: 'imap.test',
     port: 993,
     tls: true,
-    username: 'target@dev.local',
+    username,
     password: 'pw',
   });
 }
@@ -180,7 +197,12 @@ beforeEach(() => {
   envelopesRead = 0;
   failNextRead = null;
   duringNextAppend = null;
+  noops = 0;
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-01T10:00:00Z') });
 });
+afterEach(() => vi.useRealTimers());
+/** So much later on the clock. */
+const later = (seconds: number): void => void vi.setSystemTime(Date.now() + seconds * 1000);
 
 describe('a folder is read once, not once per message', () => {
   it('reads the folder once for 200 new messages, where it read it 200 times — the finding', async () => {
@@ -230,12 +252,44 @@ describe('what the folder held then is not trusted blindly now', () => {
     const t = target();
     await t.upsertEmail('INBOX', raw('first@dev.local'), []);
     const theirs = deliver('theirs@dev.local');
+    later(10);
 
     const written = await t.upsertEmail('INBOX', raw('theirs@dev.local'), []);
 
     expect(written).toMatchObject({ created: false, adopted: true, targetId: String(theirs) });
     expect(copiesOf('theirs@dev.local')).toBe(1);
     expect(wholeFolderReads()).toBe(1);
+  });
+
+  it('sees at once what another pass of ours put there, and asks for news before every letter while that one writes (0092 T38)', async () => {
+    seed(3);
+    const [one, other] = [target('Two@dev.local'), target('two@DEV.local')];
+    await one.upsertEmail('INBOX', raw('first@dev.local'), []);
+    await other.upsertEmail('INBOX', raw('of-the-other@dev.local'), []);
+    for (const id of ['a', 'b', 'c']) {
+      expect(await one.upsertEmail('INBOX', raw(`${id}@dev.local`), [])).toMatchObject({ created: true });
+      expect(await other.upsertEmail('INBOX', raw(`${id}@dev.local`), [])).toMatchObject({ created: false, adopted: true });
+      expect(copiesOf(`${id}@dev.local`)).toBe(1);
+    }
+    expect(noops).toBe(8);
+  });
+
+  it('asks for news now and then while it writes alone, not before every letter', async () => {
+    seed(3);
+    const t = target('alone@dev.local');
+    for (let i = 0; i < 60; i += 1) {
+      await t.upsertEmail('INBOX', raw(`alone-${i}@dev.local`), []);
+      later(1);
+    }
+    expect(noops).toBe(6);
+  });
+
+  it('writes a letter once when two passes come to it at the same moment', async () => {
+    seed(3);
+    const [one, other] = [target('both@dev.local'), target('both@dev.local')];
+    const names = Array.from({ length: 30 }, (_, i) => `both-${i}@dev.local`);
+    for (const id of names) await Promise.all([one, other].map((t) => t.upsertEmail('INBOX', raw(id), [])));
+    for (const id of names) expect(copiesOf(id)).toBe(1);
   });
 
   it('adopts a message delivered between its lookup and its APPEND, below the UID the APPEND got', async () => {

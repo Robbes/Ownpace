@@ -321,7 +321,7 @@ describe('a read-back larger than one job can read', () => {
   it('is read to its end in one process too, on the appliance, which has no queue', async () => {
     // A listing of 47 minutes leaves each part three reads before its fiftieth.
     listingTakes = 47;
-    await theWholeReadBack({ ...scope(), open, wanted: ['email'], trigger: 'manual', now: () => clock });
+    await theWholeReadBack({ ...scope(), open, wanted: ['email'], othersInto: (id) => ({ mine: { id }, others: [] }), trigger: 'manual', now: () => clock });
     expect([...reads].sort()).toEqual([...MAILS].sort());
     const rows = await runRows();
     expect(rows.map((r) => [r.stats.itemsProcessed, r.stats.readBack?.continues ?? false])).toEqual([

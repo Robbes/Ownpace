@@ -1,5 +1,6 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 import type {
+  CopyOfTwoAccounts,
   CursorStore,
   DiscoveryDomain,
   FailureAction,
@@ -11,6 +12,7 @@ import type {
   DeletionAction,
   Ledger,
   LedgerRecord,
+  LedgerVerificationReader,
   MailCopyOptions,
   MailFolder,
   MoveAction,
@@ -398,7 +400,7 @@ function ofAnotherFile(row: LedgerRecord): LedgerRecord {
 
 /** In-memory idempotency ledger. */
 export class MemoryLedger implements Ledger {
-  private readonly rows = new Map<string, LedgerRecord>();
+  readonly rows = new Map<string, LedgerRecord>();
   /** Test helper: how often each read was asked, and for how many keys in all. */
   readonly reads = { find: 0, findMany: 0, keysAskedInBatches: 0 };
   /** Writes a test may want to count. */
@@ -1981,6 +1983,48 @@ export class MemoryLedger implements Ledger {
   clear(): void {
     this.rows.clear();
   }
+}
+
+/** What the check before the switch asks the books (`createLedgerVerificationReader`), of these in memory. */
+export function verificationReaderOf(ledger: MemoryLedger): LedgerVerificationReader {
+  const belongsThere = (tenantId: string, mappingId: string, domain: string): LedgerRecord[] =>
+    [...ledger.rows.values()]
+      .filter((row) => row.tenantId === tenantId && row.mappingId === mappingId && row.itemType === domain)
+      .filter(({ status }) => status !== 'left_behind' && status !== 'superseded' && status !== 'tombstoned')
+      .sort((one, other) => one.naturalKeyHash.localeCompare(other.naturalKeyHash));
+  return {
+    countItems: async (...of: [string, string, string]) => belongsThere(...of).length,
+    totalSizeBytes: async (...of: [string, string, string]) => belongsThere(...of).reduce((sum, { sizeBytes }) => sum + (sizeBytes ?? 0), 0),
+    getAllNaturalKeyHashes: async (...of: [string, string, string]) => belongsThere(...of).map(({ naturalKeyHash }) => naturalKeyHash),
+    getSamples: async (tenantId: string, mappingId: string, domain: string, count: number) =>
+      belongsThere(tenantId, mappingId, domain)
+        .slice(0, count)
+        .map(({ naturalKeyHash, contentHash }) => ({ id: naturalKeyHash, naturalKeyHash, contentHash })),
+    whereCopiesStand: ledger.whereCopiesStand.bind(ledger),
+    copiesOfTwoAccounts: async (tenantId: LedgerRecord['tenantId'], mappingId: LedgerRecord['mappingId'], domain: LedgerRecord['itemType']) => {
+      const shared: CopyOfTwoAccounts[] = [];
+      for (const { naturalKeyHash, placeOf, targetId, targetCollection, status } of domain === 'file' ? [] : belongsThere(tenantId, mappingId, domain)) {
+        const others = (await ledger.copiesOfOtherMigrations(tenantId, mappingId, domain, { itemKey: placeOf ?? naturalKeyHash })) ?? [];
+        if (others.length === 0 || targetId === '') continue;
+        const wroteIt = (one: LedgerRecord): boolean => (one.status === 'copied' || one.status === 'updated') && one.targetId === targetId && one.targetCollection === targetCollection;
+        const theirs = status === 'adopted' ? others.find(wroteIt)?.contentHash : undefined;
+        shared.push({ naturalKeyHash, targetId, ...(targetCollection !== undefined ? { targetCollection } : {}), ...(theirs ? { theirs } : {}) });
+      }
+      return shared;
+    },
+    copiesInSeveralFolders: async (...of: [string, string, string]) => {
+      const rows = belongsThere(...of);
+      const several = new Set(rows.flatMap(({ placeOf }) => placeOf ?? []));
+      return rows
+        .filter(({ naturalKeyHash, placeOf }) => several.has(placeOf ?? naturalKeyHash))
+        .map(({ naturalKeyHash, placeOf, targetId, targetCollection }) => ({
+          itemKeyHash: placeOf ?? naturalKeyHash,
+          naturalKeyHash,
+          targetId,
+          ...(targetCollection !== undefined ? { targetCollection } : {}),
+        }));
+    },
+  } as unknown as LedgerVerificationReader;
 }
 
 /** In-memory per-folder cursor store. */

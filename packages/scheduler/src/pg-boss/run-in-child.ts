@@ -30,6 +30,12 @@
  * child exits the moment its IPC channel to the parent closes, which the
  * kernel does when the parent dies, by any signal.
  *
+ * TURNS, SAID OVER THE SAME CHANNEL (0092 T38). Two runs that write mail to one
+ * new account must not both put the same letter there, and a list in memory is
+ * no good to processes that share none. So a run asks its parent for its turn,
+ * and the parent has the one list for all of them. A run that dies gives back
+ * what it had.
+ *
  * The CPU half of `small-1x` is not something a process can set on itself:
  * that stays the worker container's `cpus:` (Compose) or `resources.limits`
  * (Kubernetes), the same cgroup mechanism Trigger.dev's runner containers use.
@@ -38,6 +44,7 @@
 import { fork } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
+import { takeTurnsFrom, turnsOfThisProcess, type TakeTurn, type Turn, type TurnAsked } from '@openmig/shared';
 
 /** How a run's process ended without answering. */
 export type ChildDeath = 'out-of-memory' | 'killed' | 'exited';
@@ -139,6 +146,34 @@ type Answer =
   | { readonly ok: true; readonly value: unknown }
   | { readonly ok: false; readonly error: { readonly name: string; readonly message: string } };
 
+/** What a run says of its turns, each by a number of its own, and the one thing its parent says back. */
+type AboutATurn =
+  | { readonly turn: 'asked'; readonly id: number; readonly asked: TurnAsked }
+  | { readonly turn: 'over'; readonly id: number };
+type YourTurn = { readonly turn: 'yours'; readonly id: number; readonly othersWrite: boolean };
+
+/** The one list of every run this process starts. */
+const turns = turnsOfThisProcess();
+
+/** In a run's own process: its turns are its parent's to give. */
+function turnsOfTheParent(): TakeTurn {
+  const waiting = new Map<number, (turn: Turn) => void>();
+  const say = (word: AboutATurn): void => void process.send?.(word);
+  let asked = 0;
+  process.on('message', (word: YourTurn | Order) => {
+    if (!('turn' in word)) return;
+    const { id, othersWrite } = word;
+    waiting.get(id)?.({ othersWrite, over: () => say({ turn: 'over', id }) });
+    waiting.delete(id);
+  });
+  return (which) =>
+    new Promise((resolve) => {
+      const id = (asked += 1);
+      waiting.set(id, resolve);
+      say({ turn: 'asked', id, asked: which });
+    });
+}
+
 /**
  * Call this at the bottom of a module `runInChild` forks: it answers the one
  * order the parent sends, with the handler the order names, then exits. The
@@ -148,6 +183,7 @@ export function serveRuns(handlers: Readonly<Record<string, RunFn>>): void {
   if (typeof process.send !== 'function' || !process.argv.includes(RUN_IN_CHILD_MARKER)) return;
   // The parent is gone (killed, or crashed): so is the claim on this run.
   process.once('disconnect', () => process.kill(process.pid, 'SIGKILL'));
+  takeTurnsFrom(turnsOfTheParent());
   process.once('message', (order: Order) => {
     void (async () => {
       let answer: Answer;
@@ -258,8 +294,29 @@ export function runInChild(entryUrl: string, payload: unknown, opts: RunInChildO
     };
     opts.signal?.addEventListener('abort', onAbort, { once: true });
     if (opts.signal?.aborted) onAbort();
-    child.on('message', (msg: Answer) => {
-      answer ??= msg;
+    // The turns this run has. Its death ends them, and one that comes up for it afterwards is over at once.
+    const itsTurns = new Map<number, Turn>();
+    let gone = false;
+    child.on('message', (msg: Answer | AboutATurn) => {
+      if (!('turn' in msg)) {
+        answer ??= msg;
+      } else if (msg.turn === 'over') {
+        itsTurns.get(msg.id)?.over();
+        itsTurns.delete(msg.id);
+      } else {
+        void turns(msg.asked).then((turn) => {
+          if (gone) return turn.over();
+          itsTurns.set(msg.id, turn);
+          const yours: YourTurn = { turn: 'yours', id: msg.id, othersWrite: turn.othersWrite };
+          // A run that is on its way out hears nothing any more: its exit ends the turn.
+          child.send(yours, () => undefined);
+        });
+      }
+    });
+    child.on('exit', () => {
+      gone = true;
+      for (const turn of itsTurns.values()) turn.over();
+      itsTurns.clear();
     });
     child.on('error', (err) => {
       spawnError ??= err;

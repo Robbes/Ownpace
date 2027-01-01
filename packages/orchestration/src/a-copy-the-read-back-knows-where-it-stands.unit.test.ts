@@ -14,7 +14,7 @@
  * (`whose-copy-is-it.ts`). On the real schema, through the read-back as both editions run it.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { ConfirmationStore, createPgliteDb, PgLedger, runMigrations, withTenant, type LedgerDriver } from '@openmig/ledger';
+import { ConfirmationStore, createPgliteDb, PgLedger, runMigrations, withTenant, type LedgerDriver, type OthersInto } from '@openmig/ledger';
 import {
   asMappingId,
   asTenantId,
@@ -26,12 +26,14 @@ import {
   type TargetEntry,
   type TargetReindexer,
 } from '@openmig/shared';
-import { runConfirmationOver } from './run-confirmation-pass.ts';
+import { readEverythingBack, runConfirmationOver } from './run-confirmation-pass.ts';
 
 // UUID family 01170020-…, unused elsewhere in the repo.
 const id = (n: number) => `01170020-e29b-41d4-a716-4466554400${String(n).padStart(2, '0')}`;
 const TENANT = asTenantId(id(1));
 const MAPPING = asMappingId(id(2));
+/** Of another old account, into the same new one: an appliance knows that from its operator's files. */
+const BESIDE = asMappingId(id(6));
 
 let driver: LedgerDriver;
 const q = async (sql: string, params: unknown[] = []): Promise<Array<Record<string, unknown>>> => {
@@ -51,13 +53,14 @@ beforeAll(async () => {
   for (const box of [id(4), id(5)]) {
     await q(`INSERT INTO mailbox (id, tenant_id, connection_id, external_id, kind, primary_address, display_name, status) VALUES ($1,$2,$3,$4,'user',$4,$4,'active')`, [box, TENANT, id(3), `${box}@example.test`]);
   }
+  await q(`INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, mode, status) VALUES ($1,$2,$3,'mirror','active')`, [BESIDE, TENANT, id(4)]);
   await q(`INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, target_mailbox_id, mode, status) VALUES ($1,$2,$3,$4,'mirror','active')`, [MAPPING, TENANT, id(4), id(5)]);
 }, 120_000);
 afterAll(async () => {
   await driver?.end();
 });
 beforeEach(async () => {
-  await q('DELETE FROM item WHERE mapping_id = $1', [MAPPING]);
+  await q('DELETE FROM item WHERE tenant_id = $1', [TENANT]);
   await q('DELETE FROM run WHERE mapping_id = $1', [MAPPING]);
 });
 
@@ -81,19 +84,17 @@ const copied = (itemType: DiscoveryDomain, naturalKeyHash: string, more: Partial
   );
 
 /** One read-back of a data type, over an account that lists these. What the confirmed list then says, by name. */
-async function readBack(domain: DiscoveryDomain, listed: ReadonlyArray<TargetEntry & { readonly bytes?: string }>) {
+async function readBack(domain: DiscoveryDomain, listed: ReadonlyArray<TargetEntry & { readonly bytes?: string }>, onAnAppliance?: { readonly othersInto: OthersInto }) {
   const target = {
     async *listEntries(): AsyncIterable<TargetEntry> {
       yield* listed;
     },
     contentHashFor: async (entry: TargetEntry) => bytesOf((entry as { bytes?: string }).bytes ?? 'x'),
   } as TargetReindexer;
-  await runConfirmationOver({
-    source: driver,
-    tenantId: TENANT,
-    mappingId: MAPPING,
-    open: () => Promise.resolve({ target, close: () => Promise.resolve() }),
-    wanted: [domain],
+  const what = { source: driver, tenantId: TENANT, mappingId: MAPPING, open: () => Promise.resolve({ target, close: () => Promise.resolve() }), wanted: [domain] };
+  if (onAnAppliance) await readEverythingBack({ ...what, ...onAnAppliance });
+  else await runConfirmationOver({
+    ...what,
     readBackId: id(9),
     deadline: Number.POSITIVE_INFINITY,
     carryOn: () => Promise.reject(new Error('nothing here runs out of time')),
@@ -136,6 +137,20 @@ describe('what the confirmed list says of a copy', () => {
     await copied('email', key, { naturalKey: LETTER, collection: 'Inbox', targetId: 'M7' });
     await copied('email', `${key}-sent`, { naturalKey: LETTER, collection: 'Sent', targetId: 'M7', placeOf: key });
     expect(await readBack('email', [{ naturalKey: LETTER, targetId: 'M7', mailboxId: 'a' }])).toEqual([`${LETTER} in Inbox: verified`, `${LETTER} in Sent: verified`]);
+  });
+
+  it('a mail that came to two old accounts of an appliance: each is its own, whichever is listed last (0092 T41)', async () => {
+    const key = naturalKeyHash(LETTER);
+    await copied('email', key, { naturalKey: LETTER, collection: 'Inbox', targetId: 'E1' });
+    await copied('email', key, { mappingId: BESIDE, naturalKey: LETTER, collection: 'Sent', targetId: 'E2', contentHash: bytesOf('as the other account has it') });
+    const both = [
+      { naturalKey: LETTER, targetId: 'E1', mailboxId: 'a' },
+      { naturalKey: LETTER, targetId: 'E2', mailboxId: 'b', bytes: 'as the other account has it' },
+    ];
+    for (const listed of [both, [...both].reverse()]) {
+      const othersInto: OthersInto = (mine) => ({ mine: { id: mine }, others: [{ id: BESIDE }] });
+      expect(await readBack('email', listed, { othersInto })).toEqual([`${LETTER} in Inbox: verified`]);
+    }
   });
 
   it('an event in two calendars: both are there', async () => {
