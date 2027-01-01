@@ -2,7 +2,46 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-12-31 (update this block at the end of every session)
+## Status — 2027-01-01 (update this block at the end of every session)
+
+**2027-01-01: alpha.59 folded (T2), its nights waived in the owner's standing words (T4).**
+alpha.58 was tagged on 2026-12-31 at 14:03 UTC on its fold (`efe70f36c`, #2714) and published at
+14:04 (Release run #113; all four images carry their signature). Live runs it since the same day
+(0132's Status). `[Unreleased]` is folded into `0.2.0-alpha.59`, dated 2027-01-01, and
+`package.json`, the API description's `info.version` and `scripts/release-line.json` name it. It
+carries what merged since: Google and Cirrux without *Experimental*, and the site in the app's
+words (0126 T8, 0160 T2, 0189 T8, #2715); a draft that rests a day before a pass that came by
+itself copies it, on the owner's word *"Yes, so this is for drafts."* (0092 T19, #2716); a task
+that moved to another list is still followed, and each data type of a migration is asked about its
+old moves (0092 T18 and T13, #2717); a change that can no longer be written is a failure no more
+(0168, #2718); a folder of Outlook or OneDrive that takes another one's name (0092 T20, 0058 T16,
+#2719); calendars, lists of tasks and address books of one name that stay apart, and a new file
+under the name of one that moved away (0092 T21, 0058 T17, #2722); a OneNote notebook in OneDrive
+that is no file, and neither is a shortcut (0058 T18, #2723); a name that is the same one to the
+new account is still that file (0058 T19 and T17, #2724); a file from Dropbox that goes into the
+folder it is in, whatever capitals it says (0055 T4, #2725); a folder with the name of a file that
+no longer stops the rest, a file and a folder of one name from Google Drive that both arrive, and a
+failure that is over once its file is gone or has another name (0058 T20 and T21, 0042 T13, #2726);
+a file that only moved in a Dropbox and is told once (0055 T5, #2727); a contact in two address
+books that is in both, and one that was put in another and is still followed (0092 T22, #2728);
+after the switch nobody is asked about a move in the old account (0092 T23, #2729), a file that
+moved by then is not copied once more, and a folder is made for what is new in it (0058 T22,
+#2731); the confirmed list finds a copy where it stands (0117 T2, #2730), and is asked at real
+servers now (#2732); a copy that two old accounts share is not removed for one of them (0092 T24,
+#2733); what changed, moved or went in between is told as what it is: after a way back, while its
+first folder could not be read, and over IMAP after it had moved, and what was thrown away leaves
+the list of what could not be copied (0092 T25 to T28), and a write that landed though nobody heard
+it is ours (0149 T8, all in #2734); an invoice address with a character nobody sees is refused with
+a clear message (0111, #2721); and a test of the box's duties that says what still runs when one
+does not stop (0132, #2720). This release adds no migration of the ledger and no managed one, and
+no job schema version (49), pg-boss version or identity provider version moved. A deploy of it over
+alpha.58 is reversible. **A deploy over any release before alpha.58 is one-way**, by the migrations
+of the releases between: the way back is the copy the deploy takes before it. The nights are waived
+in the owner's words of 2026-12-21, *"For what it matters, ik waive all nights for alpha
+releases."*: `v0.2.0-alpha.59` joins `WAIVER_VERSIONS`; both list guards name it, `v0.2.0-alpha.60`
+is now the version a waiver is refused for, and `docs/release.md` lists it. A waiver waives the
+wait, not the proof: C, this fold's merge commit, owes one green run of E2E (managed) and one of
+E2E (self-hosted), the Windows payload and the image scan.
 
 **2026-12-31: alpha.58 folded (T2), its nights waived in the owner's standing words (T4).**
 alpha.57 was tagged on 2026-12-31 at 10:16 UTC on its second fold (`c0dc59f71`, #2707) and
