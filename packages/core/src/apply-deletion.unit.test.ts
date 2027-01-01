@@ -304,7 +304,9 @@ describe('gate 4: only an item this tool wrote', () => {
     const { status: _dropped, ...withoutStatus } = baseRow({
       deletionReportedAt: new Date().toISOString(),
     });
-    await ledger.recordIfAbsent(withoutStatus as LedgerRecord);
+    // The books give a row a status where its writer named none, so one without is made by hand.
+    const made = await ledger.recordIfAbsent(withoutStatus as LedgerRecord);
+    delete (made as { status?: string }).status;
     const target = fakeRemover({ kind: 'deleted' });
 
     const outcome = await applyDeletion(

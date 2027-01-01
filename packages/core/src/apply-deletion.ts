@@ -1162,13 +1162,9 @@ async function relocationCheck(
 
 /**
  * WHETHER WHAT ARRIVED VOUCHES FOR THE OLD COPY OF AN ITEM THAT MOVED, and why not where it does not.
- *
- * One rule for two readers, so that they cannot drift: the press that removes the old copy
- * (`relocationCheck`), and the pass, which tells a file as moved and not as deleted only where that
- * press can be of use (`onlyRenamed` in `domain-sync.ts`; 0055 T5). `howManyShare` is asked only when the
- * pair was made by its bytes: how many items of this migration hold them.
+ * `howManyShare` is asked only when the pair was made by its bytes: how many items of this migration hold them.
  */
-export async function refusalOfTheArrival(
+async function refusalOfTheArrival(
   row: { readonly targetId?: string; readonly contentHash?: string; readonly movedByIdentity?: boolean; readonly sourceRef?: string },
   arrival: LedgerRecord | undefined,
   howManyShare: () => Promise<number>,
@@ -1209,28 +1205,27 @@ export async function refusalOfTheArrival(
         'one would remove both. Nothing was removed.',
     };
   }
-  // A RENAMED GOOGLE DOCUMENT, PAIRED BY ITS OWN ID (ADR-0030, amended; 0042
-  // T10, the owner's decision of 2026-09-23: "Apply may remove the old copy of
-  // a renamed Google document"). Its two copies are two exports that differ
-  // byte for byte (a pair whose bytes matched was recorded as a bytes pair), so
-  // the bytes gates below could never pass. What stands in for them is the
-  // same line held another way: the new copy is the SAME DRIVE DOCUMENT (same
-  // id), WRITTEN BY THIS MIGRATION (the status check above), and — asked of the
-  // target itself before anything is removed — PRESENT THERE. The ambiguity
-  // gate has nothing to count either: an id names one document, where a hash
-  // can name any number of files.
+  // A FILE THAT MOVED, PAIRED BY THE NUMBER THAT ITS PROVIDER GAVE IT (ADR-0030, amended;
+  // the owner's decisions of 2026-09-23 for a Google document, and of 2027-01-01 for every file).
+  // Its two copies can differ: two exports of one document do, and so do a file's copies when it was
+  // changed as it moved. Or several files hold the same bytes, and those say nothing of which one
+  // moved. So the bytes gates below could never pass. What stands in for them is the
+  // same line held another way: the new copy is of the SAME FILE (same number), WRITTEN BY THIS
+  // MIGRATION (the status check above), and, asked of the target itself before anything is
+  // removed, PRESENT THERE. The ambiguity gate has nothing to count either: a number names one
+  // file, where a hash can name any number of them.
   //
-  // The id must be the one the pair was made by. A row whose move was paired
-  // by bytes goes through the bytes gates, whatever ids it carries.
+  // The number must be the one the pair was made by. A row whose move was paired
+  // by bytes goes through the bytes gates, whatever number it carries.
   if (row.movedByIdentity === true) {
     if (!row.sourceRef || arrival.sourceRef !== row.sourceRef) {
       return {
         ok: false,
         code: 'relocation_unconfirmed',
         reason:
-          'This rename was recognised by the document’s own id, and the new copy no longer ' +
-          'carries that id, so there is no way to tell it is the same document. Nothing was ' +
-          'removed.',
+          'This move was recognised by the file’s own number in the old account, and the new copy ' +
+          'no longer carries that number, so there is no way to tell it is the same file. Nothing ' +
+          'was removed.',
       };
     }
     return undefined;
@@ -1618,17 +1613,17 @@ export async function autoApplyRelocations(
     // a hash with every other, so under auto-apply they are simply never
     // eligible; a human can still apply one, looking.
     const row = await ledger.find(tenantId, mappingId, domain, move.naturalKeyHash);
-    // A RENAMED GOOGLE DOCUMENT, paired by its own id and not by bytes (0042
-    // T10). A person may apply it, looking at both names; unattended apply
-    // acts only on a pair whose bytes are the whole proof, so this one waits in
-    // the queue. Said as what it is, rather than as a hash count of one.
+    // A FILE PAIRED BY ITS OWN NUMBER and not by bytes alone (0042 T10; ADR-0030). A person
+    // may apply it, looking at both names; unattended apply acts only on a pair whose bytes
+    // are the whole proof, so this one waits in the queue. Said as what it is, rather than as
+    // a hash count of one.
     if (row?.movedByIdentity === true) {
       leftForReview.push({
         naturalKeyHash: move.naturalKeyHash,
         code: 'paired_by_identity',
         reason:
-          'This rename was recognised by the Google document’s own id, not by equal bytes, ' +
-          'and unattended apply removes only byte-for-byte pairs. Review it in the Moves queue.',
+          'This move was recognised by the file’s own number in the old account, not by equal bytes ' +
+          'alone, and unattended apply removes only byte-for-byte pairs. Review it in the Moves queue.',
       });
       continue;
     }

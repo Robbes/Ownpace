@@ -778,6 +778,12 @@ export interface TrashListing {
   readonly unnameable: number;
   /** Why, in the source's own terms. Shown verbatim; set only when `unnameable > 0`. */
   readonly reason?: string;
+  /**
+   * The entries are names that nothing has any more, and a file that MOVED leaves one behind as well: Dropbox's tombstones
+   * (0058 T25, 2027-01-01). One that moves while a pass runs, into a folder that was listed already, is nowhere then, and its old
+   * name is among these. So such an entry counts for a copy once the pass before has missed its file too.
+   */
+  readonly ofNames?: true;
 }
 
 /**
@@ -794,6 +800,7 @@ export interface DiscardedListing {
    * which is cut off before that leaves it to the next one (0092 T44).
    */
   readonly keepPlace?: () => Promise<void>;
+  readonly ofNames?: true;
 }
 
 /**
@@ -2044,6 +2051,8 @@ export interface Ledger {
       naturalKeyHash: string;
       contentHash: string;
       collection: string;
+      /** Whether this migration made the copy (`copied`, `updated`), or it was there, or it is gone. */
+      status?: LedgerRecord['status'];
       /** A move already recorded against this row, if any. See `recordMove`. */
       movedToCollection?: string;
       /**
@@ -2053,6 +2062,8 @@ export interface Ledger {
        * left to correlate against.
        */
       movedToNaturalKeyHash?: string;
+      /** And whether it was paired with that one by the file's own number, and not by its bytes. */
+      movedByIdentity?: boolean;
       /** When the move was recorded; re-stamped when the destination changes. */
       movedRecordedAt?: string;
       /** Set once the owner has decided about that move. */

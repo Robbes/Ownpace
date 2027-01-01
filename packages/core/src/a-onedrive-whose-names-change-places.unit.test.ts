@@ -141,7 +141,7 @@ describe('a file of OneDrive', () => {
     expect(Object.keys(m.held())).toEqual(['/Home/plan.txt', '/Work/notes.txt', '/Work/plan.txt']);
   });
 
-  it('that moved, and was then deleted, is told on sight where it went to', async () => {
+  it('that moved, and was then deleted, is told on sight, under each name that it has a copy of', async () => {
     const m = onedrive();
     m.folder('d', 'Work');
     m.folder('e', 'Home');
@@ -152,9 +152,9 @@ describe('a file of OneDrive', () => {
     await m.pass();
     m.remove('a');
     await m.pass();
-    // Microsoft names it by its number, which both names had. The one that has the copy is the one that is gone.
-    expect(await m.deleted()).toEqual(['/Home/plan.txt (reported)']);
-    expect(await m.moves()).toEqual(['/Work/plan.txt to /Home/plan.txt']);
+    // Microsoft names it by its number, which both names had. So both copies are of what is gone (0058 T25).
+    expect(await m.deleted()).toEqual(['/Home/plan.txt (reported)', '/Work/plan.txt (reported)']);
+    expect(await m.moves()).toEqual([]);
   });
 
   it('that is deleted is told on sight, as Microsoft names it', async () => {

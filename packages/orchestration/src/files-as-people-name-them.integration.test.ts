@@ -16,13 +16,17 @@
  * And a file that its owner throws away for a folder of the same name, whose copy is in the way
  * there (0058 T20): what the server says of that is what this test is for.
  *
+ * And the same photo in two folders, both of which got another name (0058 T25): each old copy is
+ * told as moved to its own new place, and goes there when somebody asks for it.
+ *
  * UUID family: `00580014-e29b-41d4-a716-44665544XXXX`, built from two prefixes.
  */
 
 import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { asMappingId, asTenantId, type FileFolder, type FileItem, type FileSource, type RawFileItem } from '@openmig/shared';
+import { asMappingId, asTenantId, fileNaturalKeyHash, type FileFolder, type FileItem, type FileSource, type RawFileItem } from '@openmig/shared';
 import { WebdavFileSource } from '../../connectors/src/webdav-source.ts';
+import { applyRelocation } from '../../core/src/apply-deletion.ts';
 import { runFileSync } from '../../core/src/dav-sync.ts';
 import { runVerification } from '../../core/src/verification.ts';
 import { createRealVerificationDeps } from '../../core/src/verification-implementations.ts';
@@ -62,6 +66,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
   const FROM_A_MAC = migration('00580014-e29b-41d4-a716-4466554401');
   const OF_ONE_NAME = migration('00580014-e29b-41d4-a716-4466554402');
   const TAKEN_AWAY = migration('00580014-e29b-41d4-a716-4466554403');
+  const IN_TWO_FOLDERS = migration('00580014-e29b-41d4-a716-4466554404');
   const DAV = NEXTCLOUD_WEBDAV_URL.replace(/\/$/, '');
 
   const RUN = randomUUID().slice(0, 8);
@@ -220,7 +225,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
     };
 
     beforeAll(async () => {
-      for (const { prefix } of [FROM_NEXTCLOUD, FROM_A_MAC, OF_ONE_NAME, TAKEN_AWAY]) {
+      for (const { prefix } of [FROM_NEXTCLOUD, FROM_A_MAC, OF_ONE_NAME, TAKEN_AWAY, IN_TWO_FOLDERS]) {
         await seedMigration(db.$pool, prefix, { source: { kind: 'webdav' }, target: { kind: 'nextcloud' } });
       }
       for (const user of [OLD, NEW]) {
@@ -247,7 +252,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
     }, 180_000);
 
     afterAll(async () => {
-      for (const { tenantId } of [FROM_NEXTCLOUD, FROM_A_MAC, OF_ONE_NAME, TAKEN_AWAY]) await db.$pool.query('DELETE FROM tenant WHERE id = $1', [tenantId]);
+      for (const { tenantId } of [FROM_NEXTCLOUD, FROM_A_MAC, OF_ONE_NAME, TAKEN_AWAY, IN_TWO_FOLDERS]) await db.$pool.query('DELETE FROM tenant WHERE id = $1', [tenantId]);
       await db.close();
       for (const user of [OLD, NEW]) await asAdmin('DELETE', `/${encodeURIComponent(user)}`);
     }, 120_000);
@@ -347,6 +352,55 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       expect(await run(OF_ONE_NAME, source, IN)).toMatchObject({ created: 0, failed: 1 });
       expect(await refusals(OF_ONE_NAME)).toEqual([expect.stringContaining('Zoo cannot be copied: a folder has that name in the new account.')]);
       expect(await compared(zoo, `${IN}/`)).toEqual(allTheSame(zoo));
+    }, 240_000);
+
+    it('and the same photo in two folders, both of which got another name: each old copy is told with its own new one, and goes when it is asked to (0058 T25)', async () => {
+      /** Each file by the number that its provider gave it. Enough others, or so many moves at once look like something that went wrong. */
+      const files = new Map<string, { path: string; text: string }>([
+        ['n1', { path: 'baby/a.jpg', text: 'the photo' }],
+        ['n2', { path: 'book/a.jpg', text: 'the photo' }],
+        ['n3', { path: 'baby/list.txt', text: 'the first list' }],
+        ...Array.from({ length: 20 }, (_, n) => [`o${n}`, { path: `others/${n}.txt`, text: `other ${n}` }] as const),
+      ]);
+      const folderOf = (path: string) => path.split('/').slice(0, -1).join('/');
+      const own = (folder: FileFolder) => [...files].filter(([, { path }]) => folderOf(path) === folder.path);
+      const source: FileSource = {
+        refStaysWithFile: true,
+        listFolders: async () => [...new Set(['', ...[...files.values()].map(({ path }) => folderOf(path))])].sort().map((path) => ({ path })),
+        listSince: async (folder) => ({
+          items: own(folder).map(([number, { path, text }]): RawFileItem => ({
+            item: { path, name: path.split('/').at(-1)!, isDirectory: false, size: text.length, etag: `v-${text}`, modifiedAt: WRITTEN, sourceRef: number },
+          })),
+          nextCursor: { value: 'end' } as never,
+        }),
+        listKeys: async (folder) => own(folder).map(([, { path }]) => path),
+        fetch: async (item: FileItem): Promise<RawFileItem> => ({ item, content: new Uint8Array(Buffer.from(files.get(item.sourceRef!)!.text)) }),
+      };
+      const IN = 'Two folders';
+      const { tenantId, mappingId } = IN_TWO_FOLDERS;
+      expect(await pass(IN_TWO_FOLDERS, source, IN)).toMatchObject({ created: 23, failed: 0 });
+      for (const file of files.values()) file.path = file.path.replace(/^ba/, 'Ba').replace(/^bo/, 'Bo');
+      files.get('n3')!.text = 'another list';
+      for (const created of [3, 0]) {
+        expect(await pass(IN_TWO_FOLDERS, source, IN)).toMatchObject({ created, failed: 0 });
+        const moves = await Promise.all(
+          (await ledger.listMoves(tenantId, mappingId, 'file')).map(async ({ naturalKeyHash, toNaturalKeyHash }) => {
+            const [from, to] = await Promise.all([naturalKeyHash, toNaturalKeyHash!].map((key) => ledger.find(tenantId, mappingId, 'file', key)));
+            return `${from?.naturalKey} to ${to?.naturalKey}`;
+          }),
+        );
+        expect(moves.sort()).toEqual(['baby/a.jpg to Baby/a.jpg', 'baby/list.txt to Baby/list.txt', 'book/a.jpg to Book/a.jpg']);
+        expect(await ledger.listDeletions(tenantId, mappingId, 'file')).toEqual([]);
+      }
+      const old = ['baby/a.jpg', 'baby/list.txt', 'book/a.jpg'];
+      for (const path of old) {
+        const asked = { tenantId, mappingId, domain: 'file' as const, ledger, target: writer(IN_TWO_FOLDERS, IN), stillTheAuthority: async () => true };
+        expect(await applyRelocation(asked, fileNaturalKeyHash(path)), path).toMatchObject({ ok: true });
+      }
+      for (const path of old) expect((await dav(NEW, 'GET', `${IN}/${path}`)).status, path).toBe(404);
+      const now = Object.fromEntries([...files.values()].map(({ path, text }) => [path, Buffer.from(text)]));
+      expect(await compared(now, `${IN}/`)).toEqual(allTheSame(now));
+      expect(await pass(IN_TWO_FOLDERS, source, IN)).toMatchObject({ created: 0, updated: 0, failed: 0 });
     }, 240_000);
 
     it('and one that its owner threw away in the new account is fetched once for a change, and not made again (0092 T29)', async () => {

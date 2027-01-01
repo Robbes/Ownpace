@@ -1,6 +1,6 @@
 # ADR-0030: A correlated relocation is positive evidence, and may be applied
 
-- **Status:** Accepted 2026-08-15 (owner) and built the same day; amended six times and corrected once (latest 2026-09-28); consolidated 2026-10-03 (ADR-0051); one line amended 2026-11-25 (ADR-0024's gate 1 removed)
+- **Status:** Accepted 2026-08-15 (owner) and built the same day; amended seven times and corrected once (latest 2027-01-01); consolidated 2026-10-03 (ADR-0051); one line amended 2026-11-25 (ADR-0024's gate 1 removed)
 - **Date:** 2026-08-15; consolidated 2026-10-03
 - **Deciders:** owner
 - **Relates to:** [ADR-0024](./0024-explicit-owner-deletion-apply.md) (`apply` and its gates, six since 2026-11-25), [ADR-0031](./0031-auto-apply-relocations.md) (unattended apply), [ADR-0005](./0005-idempotency-ledger-nondestructive.md), [ADR-0020](./0020-ledger-rebuildable-cache-recovery.md); arch doc §11.1; workplans [0042](../workplans/0042-google-drive-source.md) T2 and T10, [0150](../workplans/0150-dropbox-native-formats-and-the-downloads-that-will-not-hand-themselves-over.md) D8
@@ -12,11 +12,11 @@
      Amend in place when a later decision changes it, then regenerate OPERATIVE.md:
      node scripts/adr-operative.mjs --write -->
 
-- A **relocation** (a disappeared item paired, by **content hash**, with an arrival of the same pass under a new key) is **positive evidence**: `apply` may remove the **old** copy. Recorded by key (`movedToNaturalKeyHash`), so a move and a rename are one event, never a phantom deletion; the old copy is copied again if its key returns (`relocated-away`; `move-detection.unit.test.ts`).
+- A **relocation** (a disappeared item paired with the copy of the same file under its new key) is **positive evidence**: `apply` may remove the **old** copy. Recorded by key (`movedToNaturalKeyHash`), so a move and a rename are one event, never a phantom deletion; the old copy is copied again if its key returns (`relocated-away`; `move-detection.unit.test.ts`).
 - **ADR-0024's gates stand**, with no switch in front of them since 2026-11-25 (ADR-0024); gate 3 admits the relocation through `relocationCheck`: the arrival is **ours** (`copied`/`updated`, never `adopted`), holds the **same `contentHash`** under another key and in another target object, and **no third item shares the hash**; else `relocation_unconfirmed` (`apply-relocation.unit.test.ts`).
 - **The target is asked** (`hasItem`, for the arrival) immediately before removal. An error is not absence; a target that cannot be asked refuses (`target_cannot_confirm`). The port: `TargetPresenceCheck` (`ports.ts`).
 - **Gate 6 has two halves** on one threshold and floor: pending deletions, and open relocations (`mass_relocation_suspected`). **Gate 7's** `UPDATE` re-checks the arrival and `keep` in the same statement; `keep` and `apply` exclude each other (`already_kept`). Held by `apply-relocation.unit.test.ts` and `ledger.integration.test.ts`.
-- A renamed or moved **exported document** (Google Doc, Sheet, Slides deck or Drawing; Dropbox Paper doc) is paired by its **Drive or Dropbox id**: a bytes pair where both copies' bytes match, else `moved_by_identity`, whose `apply` asks for the **same id** (`source_ref`) in place of the bytes checks (owner, 2026-09-23; 0150 D8; `a-rename-the-bytes-could-not-pair`, `a-paper-doc-exported-once`).
+- **Paired by the file's own number** where its provider gives one (Dropbox, OneDrive, Google Drive, Box; `refStaysWithFile`), whenever the new copy was made; else by **content hash**, with an arrival of the same pass. Where equal bytes are no proof: `moved_by_identity`, whose `apply` asks for that number (`source_ref`) instead (owner, 2026-09-23 and 2027-01-01; `a-dropbox-file-that-only-moved`).
 - Both editions serve manual apply: the appliance answers once the old copy is gone; the managed edition queues `run-apply-relocation` and answers on a `relocation` receipt. Unattended apply is ADR-0031's and leaves identity pairs for a person (`paired_by_identity`). Held by `apply-routes.integration.test.ts`.
 
 ## Context
@@ -49,7 +49,7 @@ safer than applying a deletion, which destroys the last copy under this product'
 old copy is redundant **once the new one is confirmed on the target, at the moment of acting**.
 Detection may be optimistic, because it only reports. The gates in front of a removal may not.
 
-### 1. Recorded by key, paired by bytes
+### 1. Recorded by key, and paired by bytes where nothing better is known
 
 - **Recorded by natural key** (`item.moved_to_natural_key_hash`, migration 0009;
   `ItemMove.toNaturalKeyHash`), so a cross-folder move and a rename in place are one event. A
@@ -61,9 +61,37 @@ Detection may be optimistic, because it only reports. The gates in front of a re
   copy was removed takes no part, and a recorded move is remembered, not paired again.
 - **A relocated row is not counted absent**: one relocation is reported, on the pass it happened.
 
-### 2. Paired by id: a document a provider exports
+### 2. Paired by the number that the provider gave the file
 
-A Google document (a Doc, Sheet, Slides deck or Drawing, copied as a Drive export) carries its
+**Every file of a provider that gives it a number of its own** (Dropbox, OneDrive, Google Drive, Box;
+`FileSource.refStaysWithFile`). It keeps that under another name, in another folder and with other bytes, and no other
+file ever gets it. The row holds it as `source_ref`: that of the file which lies at its name now. Another file can take that
+place. Where it holds the same nothing is written over, and the row takes its number all the same, at the end of the pass. Not while
+the file before it is somewhere without a copy of its own, or can be: then this is the only one that it has. Where it holds something
+else the row takes the number with the bytes, and not before: until then the copy is of the file that was there.
+
+- **The number pairs first.** A disappeared row goes to the copy that this migration made of the same file under the name
+  that is listed now, in whatever pass that was made. So a file that moved and changed is one that moved, and of two files with
+  one photo each old copy goes to its own new one.
+- **It corrects what was paired before**: a pair with a twin, a name that the file has left again, and a deletion that was
+  concluded while the file is there. What its owner answered stands, whichever list it stood on.
+- **Only a copy that is as new as the file pairs.** A file that was worked on elsewhere and put back has the copy at its first name
+  that it had before it went. Until that is written over, the newer one is not offered.
+- **Under another name without a copy of ours** (it could not be written yet, or its owner has a file of their own there) it pairs
+  nothing, and is not counted absent either: it is there. Nor is a file counted so by a pass that stopped before it had listed every
+  folder, for the next one goes on from there. A folder that refuses on every pass holds nothing up.
+- **A number that is nowhere any more ends its pair**, unless the new place still holds the same bytes: the file moved, and was
+  thrown away since. Its old copy is told as deleted then, by the word that the old account gave of its new one: Google and OneDrive
+  name the last place of a file alone.
+- **A file that is put back takes that word back**, under whatever name it comes: each claim that it is gone goes, whoever made it.
+- **A tombstone of Dropbox says that a name is gone, and not its file.** So it counts once the pass before has missed the file too
+  (`TrashListing.ofNames`). One that moves while a pass runs, into a folder that was listed by then, is nowhere in that pass.
+- **Bytes stay the proof of a pair that they can prove**: where both copies hold the same ones and no third item does, it is
+  recorded as a bytes pair, as before. Otherwise `moved_by_identity` is.
+- An arrival whose number says which file it is explains no other disappearance. Only a file whose number is nowhere any more is
+  still paired by its bytes: thrown away, and put back from a copy.
+
+**And a document that a provider exports.** A Google document (a Doc, Sheet, Slides deck or Drawing, copied as a Drive export) carries its
 **Drive file id** as `FileItem.sourceIdentity`; a Dropbox Paper doc, copied as a Markdown or HTML
 export, carries its **Dropbox id**. A rename changes neither.
 
@@ -146,7 +174,7 @@ export, carries its **Dropbox id**. A rename changes neither.
 - **A duplicate may be reported as a relocation.** Copying a file and deleting the original in
   one pass looks like a rename, with the same outcome. The report must not claim to know which
   happened.
-- **One item can sit in both queues.** If an arrival is missed once (a listing not fully
+- **One item can sit in both queues**, at a provider without numbers. If an arrival is missed once (a listing not fully
   enumerated), the old row can bank an absence before it is paired by bytes. Left so: the
   deletion is `inferred` and refuses, the relocation is gated, and the worst case is one question
   asked twice. An identity pair clears that absence (§2); an applied relocation closes the
@@ -174,7 +202,7 @@ export, carries its **Dropbox id**. A rename changes neither.
   source told us".
 - **Key files by an opaque source id.** Moves and renames would become invisible. Rejected under
   ADR-0020 and in workplan 0042 T2: a content hash is recoverable from the target, a Drive
-  `fileId` never is. The id in §2 only pairs; the key stays the path.
+  `fileId` never is. The number in §2 only pairs; the key stays the path.
 - **Have the sync loop move the target copy.** Most writers have no move or rename (a JMAP
   `Email/set` move is not a file rename; plain DAV servers vary on `MOVE`), and the loop would
   become destructive, which hard rule 2 forbids.
@@ -246,6 +274,10 @@ export, carries its **Dropbox id**. A rename changes neither.
 - **2026-11-25** — ADR-0024 removed gate 1 (workplan 0173): a relocation applied by hand, like a
   deletion, needs no switch. *Gate 1, opt-in* in the gates above is history from that day. Record:
   ADR-0024's *Amendment, 2026-11-25: deleting by hand needs no switch*.
+- **2027-01-01** — The owner had a large Dropbox with the same photos in two folders, and read that one had moved to the other.
+  They asked for this: *"Moves: yes, build recognising moved and renamed files in Dropbox, OneDrive and Google Drive by the
+  provider's own file number"*. §2 holds for every file of such a provider since, and not for exported documents alone. Box gives
+  the same kind of number, so it goes along. Unattended apply takes what it took: unique pairs of equal bytes (workplan 0058 T25).
 
 The full record, word for word as it read before this consolidation:
 [history/0030-relocation-is-positive-evidence.md](./history/0030-relocation-is-positive-evidence.md).
