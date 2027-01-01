@@ -80,7 +80,7 @@ import type {
   FileNodeRef,
   WhatStandsThere,
 } from '@openmig/shared';
-import { asItWasMadeForUs, parseRetryAfterMs, log, containerContentHash, dateForTheCopy, fileContentHash, hashOfFile, hashedOnTheWay, isAnotherFile, streamingFileContentHash, reconstructFileNodePath, fileNodeIndex, markNeedsDecision, STREAMED_REQUEST_INIT, withFailureCategory, withoutEither, loggableWords, aboutThese, aFileHasTheNameOf, aFolderHasTheNameOf, wouldNotMakeIt } from '@openmig/shared';
+import { parseRetryAfterMs, log, fileContentHash, hashOfFile, hashedOnTheWay, whoHasTheName, streamingFileContentHash, reconstructFileNodePath, fileNodeIndex, markNeedsDecision, STREAMED_REQUEST_INIT, withFailureCategory, withoutEither, loggableWords, aboutThese, aFileHasTheNameOf, aFolderHasTheNameOf, wouldNotMakeIt } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import { createHash } from 'node:crypto';
 
@@ -832,17 +832,8 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
   /** What stands there under the name of this file: the same file, or another one that has its name (0058 T23). */
   private async adopt(there: FileNode, naturalKey: string, raw: RawFileItem): Promise<UpsertResult> {
     const contentHash = await hashOfFile(raw);
-    const stands = this.asItStandsThere(there, naturalKey);
-    const another = await isAnotherFile(
-      {
-        sizeBytes: raw.content?.byteLength ?? raw.body?.sizeBytes,
-        date: dateForTheCopy(raw.item),
-        madeForUs: asItWasMadeForUs(raw),
-        hash: async () => contentHash,
-      },
-      stands,
-    );
-    return { targetId: there.id, created: false, adopted: true, contentHash, nameTaken: another && stands.is };
+    const nameTaken = await whoHasTheName(raw, naturalKey, async () => contentHash, async () => this.asItStandsThere(there, naturalKey));
+    return { targetId: there.id, created: false, adopted: true, contentHash, ...nameTaken };
   }
 
   /** And which file has a name here (`FileTargetWriter.whatStandsAt`, 0058 T23). */
@@ -857,14 +848,11 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
     return {
       is: `${there.id}, ${there.blobId ?? '?'}, ${there.size ?? '?'} bytes`,
       sizeBytes: there.size ?? undefined,
-      hash: async (scheme) => {
+      read: async () => {
         const bytes = await this.bytesOf({ naturalKey, targetId: there.id });
-        if (bytes === 'no blob') return undefined;
-        if (typeof bytes === 'number') {
-          if (bytes >= 500 || bytes === 429) throw new Error(`the file that stands there under this name could not be read: HTTP ${bytes}`);
-          return undefined;
-        }
-        return scheme === 'bytes' ? fileContentHash(bytes) : (containerContentHash(bytes) ?? undefined);
+        if (typeof bytes === 'object') return bytes;
+        if (typeof bytes === 'number' && (bytes >= 500 || bytes === 429 || bytes === 401)) throw new Error(`the file that stands there under this name could not be read: HTTP ${bytes}`);
+        return undefined;
       },
     };
   }

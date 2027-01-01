@@ -92,13 +92,15 @@ describe('a file that is not in the new account, and nothing says so', () => {
     expect(await one.list()).toEqual({ 'budget.xls': 'name-taken' });
   });
 
-  it('the new account did not hand over what stands there, for a whole pass', async () => {
+  // Busy, or the password was taken back just then. Neither says anything of this file.
+  it.each([503, 401])('the new account did not hand over what stands there, for a whole pass (HTTP %i)', async (status) => {
     const [from, to] = [oldAccount(), newAccount()];
     from.put('budget.xls', 'rent 900');
     to.put('budget.xls', 'rent 950');
-    to.instead.answer = (method) => (method === 'GET' ? 503 : undefined);
+    to.instead.answer = (method) => (method === 'GET' ? status : undefined);
     const one = migration(from, to);
-    expect(await one.pass()).toMatchObject({ failed: 1 });
+    // No failure: it is adopted, as it always was. Nobody has looked yet, so the next pass does.
+    expect(await one.pass()).toMatchObject({ failed: 0, adopted: 1 });
     delete to.instead.answer;
     await one.pass();
     expect(to.says('budget.xls')).toBe('rent 950');
@@ -761,4 +763,57 @@ describe('folders that will not say what stands in them, for as long as it lasts
     for (let passes = 0; passes < 6; passes += 1) await one.pass();
     expect(await one.list()).toMatchObject({ 'Work/cv.pdf': 'name-taken' });
   });
+});
+
+/** Of these folders alone, as the release before this one wrote its rows: the id alone. */
+const asBeforeIn = (folder: string) =>
+  q(`UPDATE item SET target_ref = jsonb_build_object('id', target_ref->>'id') WHERE tenant_id = $1 AND collection = $2`, [TENANT, folder]);
+
+const disks = ['Disk/2019', 'Disk/2020', 'Disk/2021', 'Work'];
+describe('folders that do not say, each with a file that is told as taken', () => {
+  it.each([2, 3])('%i of them: what an earlier release found in another folder is told', async (many) => {
+    const [from, to] = [oldAccount({ tells: 'what changed' }), newAccount()];
+    for (const folder of ['Disk', ...disks]) to.folders.add(folder);
+    for (const folder of disks) {
+      from.put(`${folder}/cv.pdf`, OURS);
+      to.put(`${folder}/cv.pdf`, THEIRS);
+    }
+    const one = migration(from, to);
+    await one.pass();
+    await asBeforeIn('Work');
+    const closed = disks.slice(0, many);
+    to.instead.answer = (_method, path) => (closed.some((folder) => path === folder || path.startsWith(`${folder}/`)) ? 403 : undefined);
+    for (let passes = 0; passes < 8; passes += 1) await one.pass();
+    expect(await one.list()).toMatchObject({ 'Work/cv.pdf': 'name-taken' });
+  });
+});
+
+describe('a file that is the very same in both accounts', () => {
+  it('is no failure where the server was busy for one look at it', async () => {
+    const [from, to] = [oldAccount(), newAccount()];
+    from.put('notes.txt', 'notes', SPRING);
+    to.put('notes.txt', 'notes', new Date(SPRING));
+    let n = 0;
+    to.instead.answer = (method) => (method === 'PROPFIND' && (n += 1) % 2 === 1 ? 500 : undefined);
+    const one = migration(from, to);
+    const said = await one.pass();
+    expect({ failures: said.failures.length, status: (await one.row('notes.txt'))?.status }).toEqual({ failures: 0, status: 'adopted' });
+  });
+});
+
+/** In the words of an error the name of a file can read as a refused sign-in. */
+const names = ['cv.pdf', '401k plan.pdf', 'status 401.pdf', 'quota 2026.xlsx', 'rate limit.txt', 'invalid_grant.txt', 'Unauthorized.pdf', 'too many requests.txt', 'token expired.txt'];
+it.each(names)('one closed folder, with %s in it, does not keep the next folder from being asked about', async (name) => {
+  const [from, to] = [oldAccount({ tells: 'what changed' }), newAccount()];
+  for (const folder of ['Disk', 'Work']) to.folders.add(folder);
+  from.put(`Disk/${name}`, OURS);
+  to.put(`Disk/${name}`, THEIRS);
+  from.put('Work/cv.pdf', OURS);
+  to.put('Work/cv.pdf', THEIRS);
+  const one = migration(from, to);
+  await one.pass();
+  to.rename('Work/cv.pdf', 'Work/mine.pdf');
+  to.instead.answer = (_method, path) => (path === 'Disk' || path.startsWith('Disk/') ? 403 : undefined);
+  for (let passes = 0; passes < 4; passes += 1) await one.pass();
+  expect(to.says('Work/cv.pdf')).toBe(OURS);
 });

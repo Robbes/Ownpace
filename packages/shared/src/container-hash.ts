@@ -102,6 +102,16 @@ export function containerContentHash(bytes: Uint8Array): string | null {
   }
 }
 
+/** Each part of a container by its name, as the sha256 of its content, or `null` where that cannot be had. Never throws. */
+export function containerParts(bytes: Uint8Array): ReadonlyMap<string, string> | null {
+  try {
+    const members = readMembers(bytes);
+    return members && new Map(members.map(({ nameBytes, content }) => [Buffer.from(nameBytes).toString('latin1'), createHash('sha256').update(content).digest('hex')]));
+  } catch {
+    return null;
+  }
+}
+
 interface Member {
   readonly nameBytes: Uint8Array;
   readonly content: Uint8Array;

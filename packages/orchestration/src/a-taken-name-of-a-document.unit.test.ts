@@ -202,3 +202,20 @@ describe('a Google document of some kilobytes, where a file of eleven megabytes 
     expect(await one.list()).toEqual({ [name]: 'name-taken' });
   });
 });
+
+describe('a deck of Google Slides with a small edit', () => {
+  it('its owner brought it by hand, and then changed the price in the old account: the new one has an older version, and that is told', async () => {
+    let [draw, slide] = [0, 'The price is 900 euro.'];
+    const [from, to] = [oldAccount({ renders: () => deck(slide, (draw += 1)) }), newAccount()];
+    from.put('Offer.pptx', slide, SPRING);
+    to.put('Offer.pptx', deck(slide, 99), new Date('2026-09-22T10:00:00Z'));
+    const one = migration(from, to);
+    await one.pass();
+    expect(await one.list()).toEqual({ 'Offer.pptx': 'yours' });
+    slide = 'The price is 950 euro.';
+    from.put('Offer.pptx', slide, '2026-10-01T09:00:00.000Z');
+    for (let passes = 0; passes < 3; passes += 1) await one.pass();
+    expect(new TextDecoder().decode(to.files.get('Offer.pptx')!.bytes)).toContain('900');
+    expect(await one.list()).toEqual({ 'Offer.pptx': 'name-taken' });
+  });
+});

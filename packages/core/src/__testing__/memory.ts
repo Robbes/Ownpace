@@ -974,7 +974,8 @@ export class MemoryLedger implements Ledger {
     const inOrder = (one: LedgerRecord, other: LedgerRecord): number => (place(one) < place(other) ? -1 : 1);
     const rows = [...this.rows.values()].filter((r) => r.tenantId === tenantId && r.mappingId === mappingId && r.itemType === domain).sort(inOrder);
     const notLookedAt = rows.filter((r) => r.status === 'adopted' && r.nameTaken === undefined && r.targetVersion === undefined && !!r.naturalKey && isStillThere(r));
-    return Promise.resolve([...rows.filter(isMissedForItsName), ...notLookedAt.slice(0, most)]);
+    const some = new Set(notLookedAt.slice(0, most));
+    return Promise.resolve(rows.filter((r) => isMissedForItsName(r) || some.has(r)));
   }
 
   /** Mirrors `PgLedger.recordNameTaken`. */

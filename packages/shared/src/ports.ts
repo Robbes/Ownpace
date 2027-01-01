@@ -1136,8 +1136,11 @@ export interface WhatStandsThere {
   readonly sizeBytes?: number | undefined;
   /** When it last changed, where the new account says so. Our own copies have the date of their file (0058 T12). */
   readonly date?: Date | undefined;
-  /** Its fingerprint, or undefined where it cannot be had of this file. Throws where the server does not answer now. */
-  readonly hash: (scheme: TargetHashScheme) => Promise<string | undefined>;
+  /**
+   * What it says. Asked of a small one alone, for it is read whole (`READ_TO_COMPARE_UP_TO_BYTES`). Undefined where it cannot be
+   * read at all. Throws where the server does not hand it over right now.
+   */
+  readonly read: () => Promise<Uint8Array | undefined>;
 }
 
 /**

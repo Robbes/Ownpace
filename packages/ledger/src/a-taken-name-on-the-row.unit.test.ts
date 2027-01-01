@@ -103,11 +103,13 @@ describe('a file whose name is taken, on its row', () => {
     }
     const inTurn = (most: number, after?: string) =>
       both(async (ledger) => (await ledger.namesToAskAbout(TENANT, MAPPING, 'file', most, after)).map(({ naturalKey }) => naturalKey));
-    const [cv, before] = [(f: string) => `${f}/cv.pdf`, (f: string) => `${f}/from before.txt`];
-    expect(await inTurn(10)).toEqual([...['A', 'B', 'C'].map(cv), ...['A', 'B', 'C'].map(before)]);
-    expect(await inTurn(10, 'A')).toEqual([...['B', 'C', 'A'].map(cv), ...['B', 'C', 'A'].map(before)]);
-    expect(await inTurn(1, 'C')).toEqual([...['A', 'B', 'C'].map(cv), before('A')]);
-    expect(await inTurn(1, 'B')).toEqual([...['C', 'A', 'B'].map(cv), before('C')]);
+    // One list, folder by folder. Were the taken ones all of them first, then three closed folders would keep the rest waiting.
+    const of = (...letters: string[]) => letters.flatMap((f) => [`${f}/cv.pdf`, `${f}/from before.txt`]);
+    expect(await inTurn(10)).toEqual(of('A', 'B', 'C'));
+    expect(await inTurn(10, 'A')).toEqual(of('B', 'C', 'A'));
+    // Of those that nobody looked at so many, and no more.
+    expect(await inTurn(1, 'C')).toEqual([...of('A'), 'B/cv.pdf', 'C/cv.pdf']);
+    expect(await inTurn(1, 'B')).toEqual([...of('C'), 'A/cv.pdf', 'B/cv.pdf']);
   });
 
   it('is expected by nobody, and what stands there is no copy of ours (2)', async () => {

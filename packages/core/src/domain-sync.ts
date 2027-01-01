@@ -2751,8 +2751,12 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       try {
         there = await timed(phases, 'collectionSetupMs', () => whatStandsAt(name));
       } catch (err) {
-        // The connection itself is refused, for this folder as for any other: the pass will meet that, and say it.
-        if (isTheConnections(err, classifyFailure((err as Error)?.message ?? String(err), 'target', categoryOfAnAccountsFailure(err)))) break;
+        // The connection itself is refused, for this folder as for any other: the pass will meet that, and say it. The next
+        // one begins after this folder all the same, for the words of an error can hold the name of a file.
+        if (isTheConnections(err, classifyFailure((err as Error)?.message ?? String(err), 'target', categoryOfAnAccountsFailure(err)))) {
+          until = at;
+          break;
+        }
         // No answer is no free name. Nothing of this pass hangs on it, and the next one asks again.
         didNotSay.add(at);
         log.warn(`[sync] ${domain}: could not ask what stands under a name in the new account: ${loggableWords(aboutThese(err, [name]))}`);
@@ -2765,16 +2769,16 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         continue;
       }
       if (there.is === then) continue;
-      const { is, hash } = there;
+      const { is, read } = there;
       let tooMany = false;
       try {
         const another = await isAnotherFile(asItsRowHasIt(row), {
           ...there,
-          hash: async (scheme) => {
+          read: async () => {
             tooMany = toRead === 0;
             if (tooMany) return undefined;
             toRead -= 1;
-            return hash(scheme);
+            return read();
           },
         });
         if (tooMany) continue;

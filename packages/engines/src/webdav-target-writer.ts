@@ -23,7 +23,7 @@ import type {
   TargetHashScheme,
   RemovalResult,
 } from '@openmig/shared';
-import { aNameForAWriter, asItWasMadeForUs, bySizeAndDate, dateForTheCopy, hashOfFile, isAnotherFile, type WhatStandsThere, fileNaturalKeyHash, containerContentHash, fileContentHash, streamingFileContentHash, isOnTarget, applyTargetFolderPrefix, TargetFolderMissingError, bodyOfBytes, markNeedsDecision, type FileBody, withoutEither } from '@openmig/shared';
+import { aNameForAWriter, bySizeAndDate, dateForTheCopy, hashOfFile, whoHasTheName, type WhatStandsThere, fileNaturalKeyHash, containerContentHash, fileContentHash, streamingFileContentHash, isOnTarget, applyTargetFolderPrefix, TargetFolderMissingError, bodyOfBytes, markNeedsDecision, type FileBody, withoutEither } from '@openmig/shared';
 import { aboutOneFolder, aFileHasTheNameOf, aFolderHasTheNameOf, davRefusalBody, isAwayStatus, mayHaveLanded, STREAMED_REQUEST_INIT, withFailureCategory } from '@openmig/shared';
 import { capacityFromDavQuota, DAV_QUOTA_PROPFIND, type DestinationCapacity } from '@openmig/shared';
 import { dateOf, firstElementText, parseMultiStatus, isCollection, hrefRelativeTo, sizeOf, unescapeXml } from './dav-multistatus.ts';
@@ -501,7 +501,8 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     // to be recorded the same way or the two paths disagree about what the
     // row means.
     const adopt = async (targetId: string): Promise<UpsertResult> => {
-      const nameTaken = await this.whoHasItsName(targetId, raw, sizeBytes, hashOfContent);
+      // The same file, or another one that has its name (0058 T23).
+      const nameTaken = await whoHasTheName(raw, targetId, hashOfContent, () => this.theFileAt(targetId));
       // Record in ledger if not present (adopt existing)
       await this.ledger.recordIfAbsent({
         tenantId: this.tenantId,
@@ -541,9 +542,9 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
         // The root-relative path, unhashed, so the confirmed list can name this
         // file. Recorded here as well as by the loop for the same race as above.
         naturalKey,
-        ...(nameTaken !== undefined ? { nameTaken } : {}),
+        ...nameTaken,
       });
-      return { targetId, created: false, adopted: true, ...(raw.body ? { contentHash: await hashOfContent() } : {}), ...(nameTaken !== undefined ? { nameTaken } : {}) };
+      return { targetId, created: false, adopted: true, ...(raw.body ? { contentHash: await hashOfContent() } : {}), ...nameTaken };
     };
 
     // Check if file already exists on target. Unless an earlier try to write it got no clear answer, and what
@@ -844,11 +845,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     entry: TargetEntry,
     scheme: TargetHashScheme = 'bytes',
   ): Promise<string | undefined> {
-    return (await this.hashOfWhatIsAt(this.normalizeRelativePath(entry.naturalKey), scheme)).hash;
-  }
-
-  /** The fingerprint of the file at a path, and whether it is for the moment alone that there is none (`isTransientDavStatus`). */
-  private async hashOfWhatIsAt(filePath: string, scheme: TargetHashScheme): Promise<{ readonly hash?: string; readonly away?: true }> {
+    const filePath = this.normalizeRelativePath(entry.naturalKey);
     /**
      * A WHOLE-FILE HASH IS TAKEN AS THE FILE ARRIVES (workplan 0150 T1).
      *
@@ -879,13 +876,13 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
         `[webdav] GET ${filePath} failed: ${err instanceof Error ? err.message : String(err)}; ` +
           'content not sampled',
       );
-      return { away: true };
+      return undefined;
     }
 
     if (response.status !== 200) {
       // Nothing to read, and a stream left open would hold its connection.
       await response.bodyStream?.cancel().catch(() => undefined);
-      return isTransientDavStatus(response.status) ? { away: true } : {};
+      return undefined;
     }
     if (streamed && response.bodyStream) {
       const hasher = streamingFileContentHash();
@@ -898,13 +895,13 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
           `[webdav] GET ${filePath} broke off while it was read: ` +
             `${err instanceof Error ? err.message : String(err)}; content not sampled`,
         );
-        return { away: true };
+        return undefined;
       }
-      return { hash: hasher.digest() };
+      return hasher.digest();
     }
     // Bytes only. Hashing the UTF-8 decoded `body` would differ from the source
     // hash for every non-ASCII binary file — reporting healthy files as corrupt.
-    if (!response.bodyBytes) return {};
+    if (!response.bodyBytes) return undefined;
     if (scheme === 'container-parts') {
       // THE SAME QUESTION THE LEDGER'S ROW ANSWERED (ADR-0046, 0042 T7). This
       // row holds a rendering we asked Drive to export; it was stored as a hash
@@ -913,15 +910,14 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
       // document would read as changed on the page somebody deletes their
       // originals from.
       //
-      // None when the bytes will not canonicalise, which is this
+      // `undefined` when the bytes will not canonicalise, which is this
       // method's existing answer for anything it cannot read. NEVER a
       // whole-file hash as a consolation: the caller would compare two
       // different questions, and `sameFingerprintVersion` would then have to
       // rescue a mistake this line could simply not make.
-      const hash = containerContentHash(response.bodyBytes);
-      return hash === null || hash === undefined ? {} : { hash };
+      return containerContentHash(response.bodyBytes) ?? undefined;
     }
-    return { hash: fileContentHash(response.bodyBytes) };
+    return fileContentHash(response.bodyBytes);
   }
 
   // Private helper methods
@@ -1607,20 +1603,6 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     }
   }
 
-  /**
-   * Whether the file that stands there is another one than the file it was found for, and which (`isAnotherFile`, 0058 T23).
-   * Undefined where it is gone again by now.
-   */
-  private async whoHasItsName(path: string, raw: RawFileItem, sizeBytes: number, hash: () => Promise<string>): Promise<string | false | undefined> {
-    const there = await this.theFileAt(path);
-    if (!there) return undefined;
-    const another = await isAnotherFile(
-      { sizeBytes, date: dateForTheCopy(raw.item), madeForUs: asItWasMadeForUs(raw), hash },
-      there,
-    );
-    return another && there.is;
-  }
-
   /** What stands where a file of this path goes (`FileTargetWriter.whatStandsAt`), from the listing that this pass keeps. */
   async whatStandsAt(naturalKey: string): Promise<WhatStandsThere | undefined> {
     const at = await this.standsAt(naturalKey);
@@ -1637,17 +1619,28 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
       there && {
         ...there,
         is: bySizeAndDate(there),
-        hash: async (scheme) => {
-          const said = await this.hashOfWhatIsAt(path, scheme);
-          if (!said.away) return said.hash;
-          // Once more after a moment, for a server that was busy. What it does not say then, the next pass asks.
-          await new Promise((resolve) => setTimeout(resolve, 500));
-          const again = await this.hashOfWhatIsAt(path, scheme);
-          if (again.away) throw new Error('the new account did not hand over the file that stands there under this name, so nobody can say whether it is the same one');
-          return again.hash;
-        },
+        read: () => this.readWhatIsAt(path),
       }
     );
+  }
+
+  /** The bytes of a small file that stands there (`WhatStandsThere.read`). A server that is busy is asked once more after a moment. */
+  private async readWhatIsAt(path: string): Promise<Uint8Array | undefined> {
+    for (let tries = 1; ; tries += 1) {
+      const said = await this.httpClient
+        .request({
+          method: 'GET',
+          url: this.buildUrl(path),
+          headers: { Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}` },
+        })
+        .catch(() => undefined);
+      if (said?.status === 200) return said.bodyBytes;
+      const busy = !said || isTransientDavStatus(said.status);
+      // A refused sign-in says nothing of this file, and asking once more would be guessing.
+      if (!busy && said.status !== 401) return undefined;
+      if (!busy || tries === 2) throw new Error('the new account did not hand over the file that stands there under this name, so nobody can say whether it is the same one');
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
   }
 
   /** The size, the date and the version of the file at a path, or undefined where the server does not say. */
