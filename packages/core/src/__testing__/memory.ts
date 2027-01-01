@@ -37,7 +37,7 @@ import type {
 import {
   beforeItStartedOverKey,
   isACollectionsCursor,
-  MESSAGE_IDS_OF_SEVERAL_KEY,
+  STAYS_WHEN_ALL_STARTS_OVER,
   isOnTarget,
   readMessageId,
   normalizeMessageId,
@@ -2198,7 +2198,7 @@ export class MemoryCursorStore implements CursorStore {
     for (const [k, cursor] of [...this.m]) {
       if (!k.startsWith(prefix)) continue;
       const key = k.slice(prefix.length);
-      if (key.startsWith(beforeItStartedOverKey('')) || key === MESSAGE_IDS_OF_SEVERAL_KEY) continue;
+      if (key.startsWith(beforeItStartedOverKey('')) || STAYS_WHEN_ALL_STARTS_OVER.includes(key)) continue;
       this.m.delete(k);
       const beside = prefix + beforeItStartedOverKey(key);
       if (isACollectionsCursor(key) && !this.m.has(beside)) this.m.set(beside, cursor);

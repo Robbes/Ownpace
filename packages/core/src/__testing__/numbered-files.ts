@@ -5,7 +5,8 @@
  * thrown away; and OneDrive, which says once what left. The version of a file is the fingerprint of what it holds, as all readers
  * give it (`fileVersion`): so two files that hold the same are told apart by their number alone.
  *
- * Without `numbers` the made one is like a Nextcloud: a file is its path, and there is a bin.
+ * Without `numbers` the made one is like a Nextcloud: a file is its path, and the bin says when each was thrown away. What was put in the place
+ * of one leaves that one in the bin.
  *
  * The test hands over Dropbox's reader: this file is none, and loads no package that `core` does not ship with.
  */
@@ -27,6 +28,14 @@ export function numberedFiles(kind: Numbered, Dropbox: typeof DropboxFileSource,
   /** The names that a file had, or under which it was thrown away. */
   const left = new Set<string>();
   const removed: string[] = [];
+  /** What lies in the bin, by the number of each: the name that it had, and when it was thrown away. */
+  const bin = new Map<string, { path: string; at: number }>();
+  let moment = 0;
+  const whatIsInTheBin = () => ({
+    paths: [...bin.values()].map(({ path }) => path),
+    thrownAwayAt: new Map([...bin.values()].sort((a, b) => a.at - b.at).map(({ path, at }) => [path, at])),
+    unnameable: 0,
+  });
   /** The time of a pass is up once this folder was listed, before any of its files is looked at. */
   let upAfter: string | undefined;
   let isLate = false;
@@ -95,7 +104,7 @@ export function numberedFiles(kind: Numbered, Dropbox: typeof DropboxFileSource,
       if (folder.path === upAfter) isLate = true;
       return live().filter((path) => dirOf(path) === folder.path);
     },
-    ...(kind === 'google' ? { listTrashedPaths: async () => ({ paths: [...left].filter(isGone), unnameable: 0 }) } : {}),
+    ...(kind === 'google' ? { listTrashedPaths: async () => (numbers ? { paths: [...left].filter(isGone), unnameable: 0 } : whatIsInTheBin()) } : {}),
     fetch: async (item: RawFileItem['item']) => ({ item, content: new TextEncoder().encode([...files].find(([id, { path }]) => (numbers ? id === item.sourceRef : path === item.path))![1].text) }),
   } as unknown as FileSource;
   const source = (): FileSource => {
@@ -130,6 +139,7 @@ export function numberedFiles(kind: Numbered, Dropbox: typeof DropboxFileSource,
   };
   return {
     ledger,
+    cursors,
     holds,
     refuses,
     closed,
@@ -137,7 +147,10 @@ export function numberedFiles(kind: Numbered, Dropbox: typeof DropboxFileSource,
     meanwhile,
     pass,
     passes,
-    put: (id: string, path: string, text: string): void => void files.set(id, { path, text }),
+    put(id: string, path: string, text: string): void {
+      files.set(id, { path, text });
+      bin.delete(id);
+    },
     edit: (id: string, text: string): void => void (files.get(id)!.text = text),
     move(id: string, path: string): void {
       if (kind === 'dropbox') left.add(files.get(id)!.path);
@@ -145,6 +158,7 @@ export function numberedFiles(kind: Numbered, Dropbox: typeof DropboxFileSource,
     },
     throwAway(id: string): void {
       left.add(files.get(id)!.path);
+      bin.set(id, { path: files.get(id)!.path, at: (moment += 1) });
       removed.push(id);
       files.delete(id);
     },

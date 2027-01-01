@@ -1,7 +1,7 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
-import { beforeItStartedOverKey, isACollectionsCursor, MESSAGE_IDS_OF_SEVERAL_KEY, type CursorStore, type SyncCursor, type TenantId, type MappingId } from '@openmig/shared';
+import { beforeItStartedOverKey, isACollectionsCursor, STAYS_WHEN_ALL_STARTS_OVER, type CursorStore, type SyncCursor, type TenantId, type MappingId } from '@openmig/shared';
 import type { PgDatabase } from './db.ts';
-import { eq, and, ne, sql } from 'drizzle-orm';
+import { eq, and, notInArray, sql } from 'drizzle-orm';
 import * as schemaPg from './schema-pg.ts';
 
 /**
@@ -54,8 +54,8 @@ export class PgCursorStore implements CursorStore {
   }
 
   /**
-   * What *Try again* does (`CursorStore.startOver`): each collection's cursor goes beside its own, where the next pass finds it, which
-   * emails share a Message-ID stays, and the rest is dropped. Of one that starts over already, the cursor that stands there is from
+   * What *Try again* does (`CursorStore.startOver`): each collection's cursor goes beside its own, where the next pass finds it, what is
+   * no cursor at all stays (`STAYS_WHEN_ALL_STARTS_OVER`), and the rest is dropped. Of one that starts over already, the cursor that stands there is from
    * before this one, and stays.
    */
   async startOver(tenantId: TenantId, mappingId: MappingId): Promise<void> {
@@ -71,7 +71,7 @@ export class PgCursorStore implements CursorStore {
     }
     await this.db
       .delete(cursor)
-      .where(and(ofThisOne, sql`NOT starts_with(${cursor.folderPath}, ${beforeItStartedOverKey('')})`, ne(cursor.folderPath, MESSAGE_IDS_OF_SEVERAL_KEY)));
+      .where(and(ofThisOne, sql`NOT starts_with(${cursor.folderPath}, ${beforeItStartedOverKey('')})`, notInArray(cursor.folderPath, [...STAYS_WHEN_ALL_STARTS_OVER])));
   }
 
   /** One folder's cursor, and no other's (`CursorStore.forget`). */

@@ -765,6 +765,9 @@ export async function runFileSync(deps: FileSyncDeps): Promise<DomainSyncResult>
               unnameable: listing.unnameable,
               ...(listing.reason ? { reason: listing.reason } : {}),
               ...(listing.ofNames ? { ofNames: true as const } : {}),
+              ...(listing.thrownAwayAt
+                ? { thrownAwayAt: new Map([...listing.thrownAwayAt].map(([path, moment]) => [fileNaturalKeyHash(path), moment])) }
+                : {}),
             };
           },
         }

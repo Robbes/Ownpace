@@ -42,9 +42,9 @@ export interface CursorStore {
   /**
    * Has the next pass list every collection in full, as `clear` does, and tells it how far each was read until now (0092 T45,
    * 2027-01-01). Outlook, Google Calendar and a Nextcloud name what left a collection, and they name it once. So without that, what
-   * somebody threw away between the last pass and a press on *Try again* was never asked about. And which emails share a Message-ID
-   * (`MESSAGE_IDS_OF_SEVERAL_KEY`) is no place that was reached, so it stays. `clear` is for an account that has become another one:
-   * its old cursors say nothing any more.
+   * somebody threw away between the last pass and a press on *Try again* was never asked about. And what is no place that was reached
+   * stays (`STAYS_WHEN_ALL_STARTS_OVER`): which emails share a Message-ID, and which files in the bin are earlier ones. `clear` is for an
+   * account that has become another one: its old cursors say nothing any more.
    */
   startOver?(tenantId: TenantId, mappingId: MappingId): Promise<void>;
   /**
@@ -117,6 +117,15 @@ export function oldMovesAskedKey(domain: string): string {
  * say when each was sent.
  */
 export const MESSAGE_IDS_OF_SEVERAL_KEY = '\u0001message-ids-of-several';
+
+/**
+ * Under which a migration of files keeps what was in the bin already while the old account had a file of that name: by the key of the
+ * name, when the last of them was thrown away (0058 T27). Of an earlier file, so it says nothing of the one that had the name after it.
+ */
+export const EARLIER_IN_THE_BIN_KEY = '\u0001earlier-in-the-bin';
+
+/** What stands with the cursors and is no place that was reached, so it stays when all is listed from the beginning (`CursorStore.startOver`). */
+export const STAYS_WHEN_ALL_STARTS_OVER: ReadonlyArray<string> = [MESSAGE_IDS_OF_SEVERAL_KEY, EARLIER_IN_THE_BIN_KEY];
 
 /**
  * At which folder a pass stopped asking what stands under the names that are taken (0058 T23): the new account did not say
@@ -771,6 +780,11 @@ export interface TrashListing {
   /** Root-relative original paths, in `FileItem.path` form. */
   readonly paths: ReadonlyArray<string>;
   /**
+   * When the last one of each path was thrown away, in the source's own time. Said where a file has no number of its own, as at a
+   * Nextcloud: an entry that was in the bin already while there was a file of that name is of an earlier file (0058 T27).
+   */
+  readonly thrownAwayAt?: ReadonlyMap<string, number>;
+  /**
    * Entries that WERE possibly in scope and could not be named. Required, not
    * optional: a connector that has thought about its bin should state zero
    * rather than leave the question unanswered.
@@ -793,6 +807,8 @@ export interface TrashListing {
  */
 export interface DiscardedListing {
   readonly keys: ReadonlyArray<string>;
+  /** When the last one of each key was thrown away (`TrashListing.thrownAwayAt`). */
+  readonly thrownAwayAt?: ReadonlyMap<string, number>;
   readonly unnameable: number;
   readonly reason?: string;
   /**
