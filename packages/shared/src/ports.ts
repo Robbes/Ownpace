@@ -114,6 +114,15 @@ export function sinceTheSwitchKey(domain: string): string {
 }
 
 /**
+ * Under which a migration keeps the place that a collection of the old account has in the new one, where the new account
+ * can have one place for several (0092 T37, 2027-01-01). A second address book of which everybody is in the first as well
+ * has no row that says so.
+ */
+export function sharedPlaceKey(domain: string, collection: string): string {
+  return `\u0001shared-place\u0001${domain}\u0001${collection}`;
+}
+
+/**
  * What a listing may be asked to leave out (workplan 0170 §3.5), and the one
  * thing it may be asked to carry (`titles`).
  *
