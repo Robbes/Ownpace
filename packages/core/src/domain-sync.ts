@@ -1827,6 +1827,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
    * a folder.
    */
   const listedFileRefs = new Map<string, string>();
+  /** Files that changed since their copy was made, and the version they have now. Of a source that numbers files. */
+  const changedSince = new Map<string, string>();
   const gathersFileRefs = domain === 'file';
   /**
    * And those of the files a listing found and could not read: still at the
@@ -3040,6 +3042,12 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     }
     if (listing.alsoHere) alsoHere.set(collectionPath, new KeysSeenAlive(listing.alsoHere));
     if (gathersFileRefs) for (const { ref } of listing.unreadableItems ?? []) unreadFileRefs.add(ref);
+    // And of every file that is listed, whatever becomes of it below. One that fails is there, and so is one that this pass stops before.
+    for (const item of gathersFileRefs ? items : []) {
+      const ref = sourceRef?.(item);
+      const key = ref ? naturalKey(item) : undefined;
+      if (ref && key !== undefined) listedFileRefs.set(ref, key);
+    }
 
     // Seed the seen-set with everything the collection holds, so a
     // cursor-limited pass still knows what is THERE and not only what changed.
@@ -3362,10 +3370,6 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         // Readable now, if a listing before could not read it.
         if (stoodFailed.size > 0) await closeKeyless(sourceRef?.(item), naturalKeyHash);
       }
-      // The kept files' handles too, whatever becomes of each below: a file
-      // listed and then failed is still at the source.
-      const fileRef = gathersFileRefs && naturalKeyHash !== undefined ? sourceRef?.(item) : undefined;
-      if (fileRef) listedFileRefs.set(fileRef, naturalKeyHash!);
       // Where this pass first listed the key, before this sighting counts.
       let firstHere: string | undefined;
       if (severalPlacesAtOnce && naturalKeyHash !== undefined) {
@@ -3467,7 +3471,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         const readAhead = ahead ? await timed(phases, 'ledgerReadMs', () => ahead.get(index, itemKey)) : undefined;
         // The address table's word on this item, from its listing (ADR-0055).
         const digestNow = addressDigestNow?.(item);
-        const handleNow = keepsHandles ? sourceRef?.(item) : undefined;
+        const handleNow = keepsHandles || (refStaysWithItem && sourceIsAuthorityOnExistence) ? sourceRef?.(item) : undefined;
         if (
           readAhead &&
           quietSkip(readAhead, version, collectionPath, digestNow) &&
@@ -3490,7 +3494,12 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         if (at === false) return;
         const known = at?.row;
         const key = at?.key ?? itemKey;
-        if (known && handleNow !== undefined && known.collection === collectionPath && known.sourceRef !== handleNow) {
+        if (refStaysWithItem && known && version !== undefined && hasACopy(known) && known.sourceVersion !== version) changedSince.set(key, version);
+        // ANOTHER FILE CAN HAVE THE PLACE OF ONE THAT WAS COPIED, AND HOLD THE SAME (0058 T25): a photo in two folders, of which the one
+        // went and the other got its name. The copy is as much of this one. But with the number of the one that went, its row would say
+        // that this one is not there. Where it holds something else the copy is still of the one before, until it is written over.
+        const isOfThisOne = !refStaysWithItem || known?.status === 'adopted' || (known !== undefined && hasACopy(known) && known.sourceVersion === version);
+        if (known && handleNow !== undefined && known.collection === collectionPath && known.sourceRef !== handleNow && isOfThisOne) {
           await timed(phases, 'ledgerWriteMs', () =>
             ledger.recordSourceRef?.(tenantId, mappingId, domain, key, handleNow) ?? Promise.resolve(),
           );
@@ -4460,8 +4469,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
               //
               // Not on a row under that handle itself: a removal report is
               // matched by it (`findBySourceRef`), and must find the item's own
-              // row, not this one.
-              ...(naturalKeyHash !== undefined && sourceRef?.(item) !== undefined && !standsElsewhere
+              // row, not this one. Nor on the copy of a file whose place another
+              // one has: it is that one's until it is written over (0058 T25).
+              ...(naturalKeyHash !== undefined && sourceRef?.(item) !== undefined && !standsElsewhere && !(refStaysWithItem && rewriteOf !== undefined)
                 ? { sourceRef: sourceRef(item) }
                 : {}),
               contentHash: ch,
@@ -5365,6 +5375,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       listedByIdentity,
       refStaysWithItem: refStaysWithItem === true,
       onlyRenamed,
+      changedSince,
+      sawEveryFolder: closed.length === 0 && [...listedNow].every((at) => seenByCollection.has(at)),
       notLookedFor,
       unreadFileRefs,
       markedOnly,
@@ -6126,6 +6138,10 @@ async function detectPathKeyedMoves(args: {
   refStaysWithItem: boolean;
   /** Of a row that is not listed: whether its file is, under another name, whatever became of it there. */
   onlyRenamed: (row: { readonly sourceRef?: string }) => boolean;
+  /** Files that changed since their copy was made, and the version they have now. */
+  changedSince: ReadonlyMap<string, string>;
+  /** Whether every folder there is was listed. In one that was not, a file can be that is missing elsewhere. */
+  sawEveryFolder: boolean;
   /** Collections the pass did not finish, or could not come to: nothing in them is concluded. */
   notLookedFor: (collection: string) => boolean;
   /** The source's handles of files it listed and could not read: there, whatever they are called. */
@@ -6135,7 +6151,7 @@ async function detectPathKeyedMoves(args: {
 }): Promise<{ moves: ItemMove[]; deletions: ItemDeletion[]; drift: number }> {
   const { tenantId, mappingId, domain, ledger, seenByCollection, createdThisPass, listedByIdentity } =
     args;
-  const { refStaysWithItem, onlyRenamed, notLookedFor, unreadFileRefs, movedByTheLoop, markedOnly } = args;
+  const { refStaysWithItem, onlyRenamed, changedSince, sawEveryFolder, notLookedFor, unreadFileRefs, movedByTheLoop, markedOnly } = args;
 
   const placed = await ledger.placedItems(tenantId, mappingId, domain);
   type Placed = (typeof placed)[number];
@@ -6161,9 +6177,17 @@ async function detectPathKeyedMoves(args: {
       else its.push(row);
     }
   }
-  /** The copy of this very file under the name that it has now, where this migration made one (and not one that its owner had there). */
-  const asItIsNow = (row: Placed): Placed | undefined =>
-    row.sourceRef === undefined ? undefined : byNumber.get(row.sourceRef)?.find((one) => one !== row && isOurs(one.status) && isListed(one));
+  /**
+   * The copy of this very file under the name that it has now, where this migration made one (and not one that its owner had there), and
+   * that one is as new as the file is. A file that was put back where it was has the copy there that it had before it went.
+   */
+  const asItIsNow = async (row: Placed): Promise<Placed | undefined> => {
+    const now = row.sourceRef === undefined ? undefined : byNumber.get(row.sourceRef)?.find((one) => one !== row && isOurs(one.status) && isListed(one));
+    if (now === undefined || notLookedFor(now.collection)) return undefined;
+    const version = changedSince.get(now.naturalKeyHash);
+    if (version === undefined) return now;
+    return (await ledger.find(tenantId, mappingId, domain, now.naturalKeyHash))?.sourceVersion === version ? now : undefined;
+  };
   /** How many rows hold the same bytes, counted as the press that removes an old copy counts them (`relocationCheck`). */
   const holdersOf = new Map<string, number>();
   for (const { contentHash } of placed) holdersOf.set(contentHash, (holdersOf.get(contentHash) ?? 0) + 1);
@@ -6211,7 +6235,8 @@ async function detectPathKeyedMoves(args: {
   /** Told as moved to the name that its file has now. It is there, so whatever was concluded from its absence goes. */
   const movedTo = async (row: Placed, now: { readonly naturalKeyHash: string; readonly collection: string }, how: 'content' | 'identity'): Promise<void> => {
     await ledger.recordMove(tenantId, mappingId, domain, row.naturalKeyHash, now.collection, now.naturalKeyHash, how);
-    await ledger.clearAbsent(tenantId, mappingId, domain, row.naturalKeyHash);
+    // But for the answer of its owner, who said to keep it when it was told as deleted.
+    if (row.deletionAcknowledgedAt === undefined) await ledger.clearAbsent(tenantId, mappingId, domain, row.naturalKeyHash);
     moves.push({ domain, naturalKeyHash: row.naturalKeyHash, from: row.collection, to: now.collection, toNaturalKeyHash: now.naturalKeyHash });
   };
   for (const row of placed) {
@@ -6312,11 +6337,17 @@ async function detectPathKeyedMoves(args: {
     // A row's own disappearance needs explaining exactly once: it cannot move
     // again under this key, and if it comes BACK the branch above clears the
     // move and correlation applies again from scratch.
-    if (row.movedToCollection !== undefined) {
+    // AND NOT WHERE ITS FILE IS NOWHERE ANY MORE: it moved, and was thrown away since. The place that it went to has nothing either, so
+    // nobody could ever remove this copy for having another one there. It is gone, and told as what is gone.
+    const wentTo = row.movedToNaturalKeyHash === undefined ? undefined : placedByKey.get(row.movedToNaturalKeyHash);
+    const isNowhere =
+      refStaysWithItem && sawEveryFolder && row.sourceRef !== undefined && row.moveAcknowledgedAt === undefined && wentTo !== undefined && !isListed(wentTo) && !notLookedFor(wentTo.collection) && !onlyRenamed(row);
+    if (row.movedToCollection !== undefined && isNowhere) await ledger.clearMove(tenantId, mappingId, domain, row.naturalKeyHash);
+    else if (row.movedToCollection !== undefined) {
       // BUT FOR WHERE IT WENT, IF ITS NUMBER SAYS ANOTHER PLACE: the bytes had paired it with a twin, or it was renamed
       // once more. And if its copy there changed since, or a third one holds the same bytes, the bytes vouch for nothing
       // any more, and the number does. What its owner answered stands.
-      const now = row.moveAcknowledgedAt === undefined ? asItIsNow(row) : undefined;
+      const now = row.moveAcknowledgedAt === undefined ? await asItIsNow(row) : undefined;
       if (now !== undefined) {
         const how = pairedBy(row, now);
         if (now.naturalKeyHash !== row.movedToNaturalKeyHash || (how === 'identity' && row.movedByIdentity !== true)) {
@@ -6378,7 +6409,7 @@ async function detectPathKeyedMoves(args: {
 
     // AND ANY FILE THAT KEEPS ITS NUMBER (see `byNumber`). One whose owner already said to keep the old copy, when it
     // was told as deleted, is not asked about once more.
-    const now = asItIsNow(row);
+    const now = await asItIsNow(row);
     if (now !== undefined) {
       if (row.deletionAcknowledgedAt === undefined) await movedTo(row, now, pairedBy(row, now));
       continue;
@@ -6461,6 +6492,9 @@ async function detectPathKeyedMoves(args: {
     // every migration; and a rename between two marked names was paired with
     // its arrival just above.
     if (markedOnly) continue;
+
+    // NOR WHERE A FOLDER WAS NOT SEEN, and the source numbers its files: this one may be in there, and then it says so itself.
+    if (refStaysWithItem && row.sourceRef !== undefined && !sawEveryFolder) continue;
 
     // GONE, and nothing explains it as a move. Counted rather than concluded:
     // we never observe a deletion, only an absence, and absence has innocent
