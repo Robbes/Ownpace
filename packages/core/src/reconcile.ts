@@ -83,21 +83,23 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     isOfDrafts: (path) => draftFolders.has(path),
     ...(target.sentAtOfCopies
       ? {
-          // A number holds inside one mailbox alone for some, and a row from before alpha.57 does not say which.
-          askTheCopies: sided('target', async (rows: ReadonlyArray<LedgerRecord>) => {
-            const there = rows.filter(({ targetCollection }) => !target.idsWithinMailbox || targetCollection !== undefined);
-            const sent = await target.sentAtOfCopies!(
-              there.map(({ targetId, targetCollection = '', targetVersion }) => ({ mailboxId: targetCollection, targetId, ...(targetVersion !== undefined ? { expectedTargetVersion: targetVersion } : {}) })),
-            );
-            const says = new Map(there.map((row, n) => [row, sent[n]]));
-            return rows.map((row) => says.get(row));
-          }),
+          askTheCopies: sided('target', (rows: ReadonlyArray<LedgerRecord>) =>
+            target.sentAtOfCopies!(
+              rows.map(({ targetId, targetCollection, targetVersion, naturalKey }) => ({
+                targetId,
+                ...(targetCollection !== undefined ? { mailboxId: targetCollection } : {}),
+                ...(targetVersion !== undefined ? { expectedTargetVersion: targetVersion } : {}),
+                ...(naturalKey !== undefined ? { naturalKey } : {}),
+              })),
+            ),
+          ),
         }
       : {}),
     read: async (item) => (await source.fetch(item)).rfc822,
+    isReadNext: cursors?.forget !== undefined && deps.sourceIsAuthorityOnExistence,
   });
-  const lookAt = (...listing: Parameters<LettersUnderOneId['lookAt']>): Promise<void> =>
-    letters.lookAt(...listing).catch((err: unknown) => {
+  const byOurBooks = (looked: Promise<void>): Promise<void> =>
+    looked.catch((err: unknown) => {
       throw failureSideOf(err) === undefined ? new OurBooksRefused(err) : err;
     });
 
@@ -197,9 +199,8 @@ export const runShadowPass: RunShadowPass = async (deps) => {
       const { alsoHere, alsoHereSentAt, ...listed } = await (options
         ? source.listSince(folder, cursor, options)
         : source.listSince(folder, cursor));
-      // With those whose marks are compared: a scan that somebody read, and a new one that came in since, are two. And with
-      // those that a test migration or a window sets aside: one of them is no sign of life of another.
-      await lookAt(folder.path, [...listed.items, ...(listed.keywordChanges ?? []), ...(listed.unmarked ?? [])], cursor === undefined || listed.startedOver === true);
+      // With those that a test migration or a window sets aside: one of them is no sign of life of another.
+      await byOurBooks(letters.lookAt(folder.path, [...listed.items, ...(listed.unmarked ?? [])], cursor === undefined || listed.startedOver === true));
       return {
         ...listed,
         ...(alsoHere ? { alsoHere: letters.keysIn(folder.path, alsoHere, alsoHereSentAt) } : {}),
@@ -259,11 +260,14 @@ export const runShadowPass: RunShadowPass = async (deps) => {
       const places: Array<[key: string, place: SyncCursor]> = [];
       for (const bin of bins) {
         const scanKey = discardedScanCursorKey(bin.path);
-        // From its beginning once more after an earlier release. Of two scans with one Message-ID it was the one that was thrown away
-        // that nobody was asked about, for the other was still there (0092 T17).
-        const prev = letters.metAnEarlierRelease ? undefined : await cursors?.get(tenantId, mappingId, scanKey);
-        const { items, nextCursor } = await source.listSince(bin, prev);
-        await lookAt(bin.path, items);
+        const prev = await cursors?.get(tenantId, mappingId, scanKey);
+        const { items: isNew, nextCursor } = await source.listSince(bin, prev);
+        await byOurBooks(letters.lookInTheBin(bin.path, isNew));
+        // From its beginning once more for the ids that turned out to be of several emails. An earlier release heard them as one: of two
+        // scans nobody was asked about the one that was thrown away, for the other was still there (0092 T17). And for these ids alone,
+        // or of an ordinary email in two folders the wrong copy is asked about.
+        const before = prev !== undefined && letters.hearsTheBin ? (await source.listSince(bin)).items.filter(({ messageId }) => letters.isOfSeveral(messageId)) : [];
+        const items = [...before, ...isNew];
         // A message with no Message-ID cannot be matched to anything we copied,
         // so there is nothing to report. Nothing is lost by skipping it: those
         // items are counted as `unkeyable` wherever they are listed in scope.
@@ -287,6 +291,7 @@ export const runShadowPass: RunShadowPass = async (deps) => {
       // already, and nobody was ever asked about what was thrown away (0092 T44).
       const keepPlace = async (): Promise<void> => {
         for (const [key, place] of places) await cursors?.set(tenantId, mappingId, key, place);
+        await letters.heardTheBin();
       };
       return { keys, unnameable: 0, keepPlace };
     },

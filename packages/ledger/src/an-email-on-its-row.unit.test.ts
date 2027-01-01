@@ -157,6 +157,25 @@ it('a row can lose the number that its email has in the old account, where that 
   expect(await both(async (ledger) => ledger.findBySourceRef(TENANT, MAPPING, 'email', 'INBOX:3'))).toBeUndefined();
 });
 
+it('the row of an email that nobody can tell from the others ends, with what was said of it, and the check does not miss its copy', async () => {
+  const other = letterKeyHash(SCAN, 200);
+  for (const one of [row(), row({ naturalKeyHash: other, sentAt: 200, targetId: '42' }), row({ naturalKeyHash: PLACE, placeOf: KEY, collection: 'Scans', targetId: '43' })]) {
+    await both(async (ledger) => void (await ledger.recordIfAbsent(one)));
+  }
+  for (const key of [KEY, PLACE]) await both(async (ledger) => void (await ledger.recordReportedDeletion(TENANT, MAPPING, 'email', key)));
+  await both(async (ledger) => void (await ledger.applyDeletion(TENANT, MAPPING, 'email', PLACE)));
+  for (const key of [KEY, PLACE]) await both((ledger) => ledger.endRowOfNobody(TENANT, MAPPING, key));
+  const is = async (key: string) =>
+    both(async (ledger) => {
+      const { status, deletionReportedAt, targetId, sourceRef } = (await ledger.find(TENANT, MAPPING, 'email', key))!;
+      return [status, deletionReportedAt, targetId, sourceRef];
+    });
+  expect(await is(KEY)).toEqual(['superseded', undefined, '41', undefined]);
+  expect(await both(async (ledger) => (await ledger.find(TENANT, MAPPING, 'email', PLACE))!.status), 'and one that was removed on its owner’s word stays so').toBe('tombstoned');
+  const counted = await withTenant(driver, TENANT, (db) => createLedgerVerificationReader({ db }).getAllNaturalKeyHashes(TENANT, MAPPING, 'email'));
+  expect([counted, await verificationReaderOf(memory).getAllNaturalKeyHashes(TENANT, MAPPING, 'email')]).toEqual([[other], [other]]);
+});
+
 it('the check hears of each email whose Message-ID another one has, and of no other', async () => {
   await writes(
     row(),

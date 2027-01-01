@@ -637,6 +637,16 @@ export class MemoryLedger implements Ledger {
     return Promise.resolve(true);
   }
 
+  /** Mirrors `PgLedger.endRowOfNobody`. */
+  endRowOfNobody(tenantId: LedgerRecord['tenantId'], mappingId: LedgerRecord['mappingId'], naturalKeyHash: string): Promise<void> {
+    const k = this.key({ tenantId, mappingId, itemType: 'email', naturalKeyHash });
+    const row = this.rows.get(k);
+    if (row === undefined || ['tombstoned', 'left_behind', 'superseded'].includes(row.status ?? '')) return Promise.resolve();
+    const { absentPasses: _run, deletionReportedAt: _said, deletionTrashedAt: _binned, sourceRef: _number, ...ended } = row;
+    this.rows.set(k, { ...ended, status: 'superseded' });
+    return Promise.resolve();
+  }
+
   /** Mirrors `PgLedger.endFailure`: only a `failed` row that has no copy. */
   endFailure(tenantId: LedgerRecord['tenantId'], mappingId: LedgerRecord['mappingId'], domain: LedgerRecord['itemType'], naturalKeyHash: string, by?: string): Promise<boolean> {
     const k = this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash });

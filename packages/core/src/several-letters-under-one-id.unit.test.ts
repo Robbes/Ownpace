@@ -336,6 +336,7 @@ describe.each(mailboxes)('an update from a release that knew an email by its Mes
     source.folder('Trash');
     const idOf = (text: string) => `<${text.replace(' ', '-')}@example.org>`;
     const was = new Map(['kept', 'removed', 'waits', 'is there'].map((text) => [text, source.put('INBOX', idOf(text), text)]));
+    for (const page of ['one', 'two']) source.put('INBOX', SCAN, page);
     const m = journey(source);
     m.byIdAlone();
     await passes(m, 2);
@@ -349,7 +350,7 @@ describe.each(mailboxes)('an update from a release that knew an email by its Mes
     await applyDeletion({ tenantId: TENANT, mappingId: MAPPING, domain: 'email', ledger: m.ledger, target: m.target, stillTheAuthority: () => Promise.resolve(true) }, rowOf('removed')[1].naturalKeyHash);
     await m.update();
     await passes(m, 3);
-    expect([await askedAbout(m), m.target.holds(), source.fromTheBeginning.includes('Trash')]).toEqual([['waits'], ['is there', 'kept', 'waits'], true]);
+    expect([await askedAbout(m), m.target.holds(), source.fromTheBeginning.includes('Trash')]).toEqual([['waits'], ['is there', 'kept', 'one', 'two', 'waits'], true]);
   });
 
   it('reads nothing once more after the switch, and brings what is new', async () => {
@@ -476,16 +477,12 @@ describe.each(mailboxes)('an update from a release that knew an email by its Mes
     }
   });
 
-  it('puts no marks of a scan that was passed by on the copy of another one, which is gone in the old account', async () => {
+  it('brings each with its own marks', async () => {
     const { m, source, scans } = await before();
-    source.drop(scans[0]!);
-    source.drop(scans[2]!);
     source.mark(scans[1]!, ['$flagged']);
     await m.update();
-    await m.pass();
-    expect(m.target.marksOf('one')).toEqual([[]]);
-    await passes(m, 2);
-    expect([m.target.marksOf('one'), m.target.marksOf('two')]).toEqual([[[]], [['$flagged']]]);
+    await passes(m, 3);
+    expect(['one', 'two', 'three'].map((page) => m.target.marksOf(page))).toEqual([[[]], [['$flagged']], [[]]]);
   });
 
   it('ends the pass where our own books refuse, and blames no folder for it', async () => {
@@ -511,10 +508,10 @@ describe.each(mailboxes)('an update from a release that knew an email by its Mes
     const gone = source.put('INBOX', '<gone@example.org>', 'gone');
     source.put('INBOX', '<here@example.org>', 'here');
     source.folder('Trash');
-    for (let n = 0; n < 1100; n += 1) source.put('Trash', `<${n}@example.org>`, String(n));
     const m = journey(source);
     m.byIdAlone();
     await m.pass();
+    for (let n = 0; n < 1100; n += 1) source.put('Trash', `<${n}@example.org>`, String(n));
     await m.update();
     source.move(gone, 'Trash');
     const asked = vi.spyOn(m.ledger, 'findMany');
@@ -547,6 +544,25 @@ describe.each(mailboxes)('an update from a release that knew an email by its Mes
     await passes(m, 2);
     expect(m.target.holds()).toEqual(['four', 'one', 'three', 'to myself, in INBOX', 'to myself, in Sent', 'two']);
   });
+});
+
+it('over IMAP the bin is heard again for the scans alone: nobody is asked about the sent one of a letter to oneself, for the received one is in it', async () => {
+  const source = new Imap();
+  for (const box of ['INBOX', 'Sent', 'Trash']) source.folder(box);
+  for (const page of ['one', 'two']) source.put('INBOX', SCAN, page);
+  const [received, sent] = ['INBOX', 'Sent'].map((box) => source.put(box, '<to-myself@example.org>', box === 'INBOX' ? 'received' : 'sent'));
+  const m = journey(source);
+  m.byIdAlone();
+  await passes(m, 2);
+  source.move(received!, 'Trash');
+  await passes(m, 2);
+  source.move(sent!, 'In 2026');
+  await m.update();
+  for (let n = 0; n < 4; n += 1) {
+    await m.pass();
+    expect(await askedAbout(m)).not.toContain('sent');
+  }
+  expect([m.target.holds(), source.fromTheBeginning.includes('Trash')]).toEqual([['one', 'received', 'sent', 'two'], true]);
 });
 
 describe('an update, where the folders show each other\u2019s mail', () => {

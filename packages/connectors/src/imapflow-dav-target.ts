@@ -128,6 +128,8 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
   private readonly config: ImapDavTargetConfig;
   private client: ImapFlow | null = null;
   private connectPromise: Promise<void> | null = null;
+  /** The mailboxes by their UIDVALIDITY (`mailboxesByNumbering`). */
+  private numbering: ReadonlyMap<string, ReadonlyArray<string>> | undefined;
   /**
    * Per mailbox, whether it keeps a keyword (`$Forwarded`, `$Junk`,
    * `$NotJunk`), from its PERMANENTFLAGS, asked once per connection. The
@@ -982,10 +984,19 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
   /**
    * When these copies were sent, each by its own `Date:` line (`TargetWriter.sentAtOfCopies`, 0092 T17). Undefined where its number
    * names nothing there any more, or another message: its owner filed it elsewhere, or the mailbox was made anew.
+   *
+   * A row from before alpha.57 does not say in which mailbox its copy is. That one is looked for in each mailbox with the numbering that
+   * the row does say, and is the message there with its number and its Message-ID.
    */
   async sentAtOfCopies(copies: ReadonlyArray<CopyThere>): Promise<ReadonlyArray<number | undefined>> {
     const byMailbox = new Map<string, CopyThere[]>();
-    for (const copy of copies) byMailbox.set(copy.mailboxId, [...(byMailbox.get(copy.mailboxId) ?? []), copy]);
+    const isIn = (mailboxId: string, copy: CopyThere): void => void byMailbox.set(mailboxId, [...(byMailbox.get(mailboxId) ?? []), copy]);
+    for (const copy of copies) {
+      if (copy.mailboxId !== undefined) isIn(copy.mailboxId, copy);
+      else if (copy.naturalKey !== undefined && copy.expectedTargetVersion !== undefined) {
+        for (const mailboxId of (await this.mailboxesByNumbering()).get(copy.expectedTargetVersion) ?? []) isIn(mailboxId, copy);
+      }
+    }
     const sent = new Map<CopyThere, number | undefined>();
     for (const [mailboxId, its] of byMailbox) {
       const client = await this.live();
@@ -1004,14 +1015,37 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
         for (let from = 0; from < numbered.length; from += ASKED_AT_ONCE) {
           const some = numbered.slice(from, from + ASKED_AT_ONCE);
           const found = await client.fetchAll(some.map(({ targetId }) => targetId).join(','), { uid: true, envelope: true }, { uid: true });
-          const says = new Map(found.map((msg) => [String(msg.uid), inSeconds(msg.envelope?.date)]));
-          for (const copy of some) sent.set(copy, says.get(copy.targetId));
+          const says = new Map(found.map((msg) => [String(msg.uid), msg.envelope]));
+          for (const copy of some) {
+            const envelope = says.get(copy.targetId);
+            if (envelope === undefined) continue;
+            if (copy.mailboxId === undefined && normaliseKey(envelope.messageId ?? '') !== normaliseKey(copy.naturalKey!)) continue;
+            const sentAt = inSeconds(envelope.date);
+            // Two scans with one number, in two mailboxes that are numbered alike: nobody can say which of them it is.
+            sent.set(copy, sent.has(copy) && sent.get(copy) !== sentAt ? undefined : sentAt);
+          }
         }
+      } catch (err) {
+        if (!saysNoToThisOne(err)) throw inTheServersWords(err);
       } finally {
         lock.release();
       }
     }
     return copies.map((copy) => sent.get(copy));
+  }
+
+  /** The mailboxes by their UIDVALIDITY, asked once: several made in one second can have the same. */
+  private async mailboxesByNumbering(): Promise<ReadonlyMap<string, ReadonlyArray<string>>> {
+    if (this.numbering === undefined) {
+      const numbering = new Map<string, string[]>();
+      for (const { path, status } of await (await this.live()).list({ statusQuery: { uidValidity: true } })) {
+        if (status?.uidValidity === undefined) continue;
+        const its = String(status.uidValidity);
+        numbering.set(its, [...(numbering.get(its) ?? []), path]);
+      }
+      this.numbering = numbering;
+    }
+    return this.numbering;
   }
 
   /**
@@ -1254,10 +1288,13 @@ function normaliseKey(value: string): string {
   return value.replace(/[<>]/g, '').trim();
 }
 
-/** A server that answered, and does not open this mailbox. Not one that is busy, by its own word (RFC 5530): that one is asked again by the next pass. */
+/**
+ * A server that answered, and not with what was asked for, of this mailbox. Not one that is busy, by its own word (RFC 5530): that one is
+ * asked again by the next pass. Any other can go on saying it until somebody mends the mailbox, and no mail is to wait for that.
+ */
 function saysNoToThisOne(err: unknown): boolean {
   const { responseStatus, serverResponseCode } = err as { responseStatus?: unknown; serverResponseCode?: unknown };
-  return (responseStatus === 'NO' || responseStatus === 'BAD') && !['UNAVAILABLE', 'INUSE', 'LIMIT', 'SERVERBUG'].includes(String(serverResponseCode));
+  return (responseStatus === 'NO' || responseStatus === 'BAD') && serverResponseCode !== 'UNAVAILABLE' && serverResponseCode !== 'INUSE';
 }
 
 /** Of how many copies one request asks when they were sent (`sentAtOfCopies`): their numbers stand in the line of the command. */

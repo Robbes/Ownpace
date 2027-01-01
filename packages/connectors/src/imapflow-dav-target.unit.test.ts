@@ -45,6 +45,8 @@ let capabilities: Set<string>;
 let calls: string[];
 /** Mailboxes that the server will not open, by the code of its answer. */
 const notOpened = new Map<string, string>();
+/** Mailboxes with a numbering of their own, where a test says so. */
+const numberedOtherwise = new Map<string, number>();
 let nextUid: number;
 /** APPENDUID support: when false, `append` returns no uid. */
 let appendReturnsUid: boolean;
@@ -107,13 +109,14 @@ vi.mock('imapflow', () => {
     close(): void {
       calls.push('close');
     }
-    async list() {
+    async list(options?: { statusQuery?: { uidValidity?: boolean } }) {
       calls.push('list');
       maybeFail();
       return [...boxes.keys()].map((path) => ({
         path,
         name: path.split('/').pop(),
         flags: mailboxFlags.get(path) ?? new Set<string>(),
+        ...(options?.statusQuery?.uidValidity && !notOpened.has(path) ? { status: { path, uidValidity: BigInt(numberedOtherwise.get(path) ?? uidValidity) } } : {}),
       }));
     }
     async mailboxCreate(path: string) {
@@ -139,7 +142,7 @@ vi.mock('imapflow', () => {
       if (!selectedExists.has(path)) selectedExists.set(path, boxes.get(path)!.length);
       this.mailbox = {
         path,
-        uidValidity,
+        uidValidity: numberedOtherwise.get(path) ?? uidValidity,
         uidNext: nextUid,
         exists: selectedExists.get(path),
         ...(permanentFlags.has(path) ? { permanentFlags: permanentFlags.get(path) } : {}),
@@ -637,7 +640,7 @@ describe('upsertEmail', () => {
     const ask = () => t.sentAtOfCopies([{ mailboxId: 'Closed', targetId: '1', expectedTargetVersion: String(uidValidity) }]);
     expect(await ask()).toEqual([1]);
     try {
-      for (const code of ['NOPERM', '']) {
+      for (const code of ['NOPERM', '', 'SERVERBUG', 'LIMIT']) {
         notOpened.set('Closed', code);
         expect(await ask(), code).toEqual([undefined]);
       }
@@ -645,8 +648,33 @@ describe('upsertEmail', () => {
         notOpened.set('Closed', code);
         await expect(ask(), code).rejects.toThrow('not now');
       }
+      // One that opens, and does not give what is in it.
+      notOpened.clear();
+      failFetch = Object.assign(new Error('Command failed'), { responseStatus: 'NO', responseText: 'Input/output error' });
+      expect(await ask()).toEqual([undefined]);
+      failFetch = Object.assign(new Error('Command failed'), { responseStatus: 'NO', serverResponseCode: 'UNAVAILABLE', responseText: 'not now' });
+      await expect(ask()).rejects.toThrow('not now');
     } finally {
       notOpened.clear();
+      failFetch = null;
+    }
+  });
+
+  it('a copy of which the row does not say the mailbox, as none did before alpha.57, is the one with its number and its Message-ID where they are numbered so', async () => {
+    try {
+      boxes.set('INBOX', [{ uid: 1, messageId: 'hello@home', date: new Date(1000) }, { uid: 2, messageId: 'scan@printer', date: new Date(2000) }]);
+      boxes.set('Sent', [{ uid: 1, messageId: 'answer@home', date: new Date(3000) }, { uid: 2, messageId: 'scan@printer', date: new Date(4000) }]);
+      boxes.set('Anew', [{ uid: 1, messageId: 'hello@home', date: new Date(5000) }]);
+      numberedOtherwise.set('Anew', 7);
+      const t = await target();
+      const copy = (targetId: string, naturalKey?: string, its = String(uidValidity)) => ({ targetId, expectedTargetVersion: its, ...(naturalKey ? { naturalKey } : {}) });
+      calls = [];
+      const sent = await t.sentAtOfCopies([copy('1', '<hello@home>'), copy('1', 'answer@home'), copy('1', 'gone@home'), copy('1', 'hello@home', '7'), copy('1', 'hello@home', '8'), copy('1'), copy('2', 'scan@printer')]);
+      expect(sent, 'the last one is there twice, and nobody can say which of them it is').toEqual([1, 3, undefined, 5, undefined, undefined, undefined]);
+      await t.sentAtOfCopies([copy('1', 'hello@home')]);
+      expect(calls.filter((call) => call === 'list'), 'the mailboxes are asked for once').toHaveLength(1);
+    } finally {
+      numberedOtherwise.clear();
     }
   });
 

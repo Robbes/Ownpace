@@ -501,6 +501,31 @@ export class PgLedger implements Ledger {
     return true;
   }
 
+  /** The email of this row is none of those that are there (`Ledger.endRowOfNobody`, 0092 T17). */
+  async endRowOfNobody(tenantId: TenantId, mappingId: MappingId, naturalKeyHash: string): Promise<void> {
+    await this.db
+      .update(schemaPg.item)
+      .set({
+        status: 'superseded',
+        supersededAt: sql`now()`,
+        // Its number can be that of another one of them, which has it on its own row.
+        sourceRefHref: null,
+        absentPasses: 0,
+        deletionReportedAt: null,
+        deletionTrashedAt: null,
+        updatedAt: sql`now()`,
+      })
+      .where(
+        and(
+          eq(schemaPg.item.tenantId, tenantId),
+          eq(schemaPg.item.mappingId, mappingId),
+          eq(schemaPg.item.domain, 'email'),
+          eq(schemaPg.item.naturalKeyHash, naturalKeyHash),
+          notInArray(schemaPg.item.status, ['tombstoned', 'left_behind', 'superseded']),
+        ),
+      );
+  }
+
   async endFailure(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, naturalKeyHash: string, by?: string): Promise<boolean> {
     const ended = await this.db
       .update(schemaPg.item)

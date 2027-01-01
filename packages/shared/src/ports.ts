@@ -1096,9 +1096,12 @@ export interface TargetWriter {
 
 /** Where a copy of an email is, as its row has it (`TargetWriter.sentAtOfCopies`). */
 export interface CopyThere {
-  readonly mailboxId: string;
+  /** Undefined where the row does not say it, as none did before alpha.57. An id that holds in the whole account needs none. */
+  readonly mailboxId?: string;
   readonly targetId: string;
   readonly expectedTargetVersion?: string;
+  /** Its Message-ID, which says with its number which one it is where its mailbox is not known. */
+  readonly naturalKey?: string;
 }
 
 /** What came of patching a copy's keywords (`TargetWriter.updateKeywords`): nothing to say, or that the copy is out of reach. */
@@ -2636,6 +2639,14 @@ export interface Ledger {
     domain: DiscoveryDomain,
     formerNames: ReadonlyArray<FormerName>,
   ): Promise<ReadonlyArray<{ readonly naturalKeyHash: string; readonly supersededBy: string }>>;
+  /**
+   * End the row of an email that nobody can tell from the others with its Message-ID any more (0092 T17, 2027-01-01). Each of those has a row
+   * of its own by now, so this one is of none of them, and the check before the switch would miss its copy for good. It ends as
+   * `superseded`. What stands in the new account is left alone.
+   *
+   * Optional, as `findMany` is: a ledger without it keeps the row.
+   */
+  endRowOfNobody?(tenantId: TenantId, mappingId: MappingId, naturalKeyHash: string): Promise<void>;
   /**
    * End a failure whose item is not in the old account any more (0058 T21, 0092 T28; 2026-12-31). It was never
    * copied, so there is nothing to tell: the row ends as `superseded`, by the name the same file is
