@@ -199,6 +199,14 @@ describe('a second migration into the same new account', () => {
       expect(await told()).toEqual(['Work/a.txt']);
       await into(other, null);
       expect(await told()).toEqual(['a.txt']);
+      // Outside the folder of this one it is left out, also where the other's name begins like it.
+      await into(MINE, 'Work');
+      await into(other, 'Work 2');
+      try {
+        expect(await told()).toEqual([]);
+      } finally {
+        await into(MINE, null);
+      }
     });
   });
 
