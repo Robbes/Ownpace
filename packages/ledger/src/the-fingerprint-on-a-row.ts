@@ -13,10 +13,8 @@
  */
 
 import { sql } from 'drizzle-orm';
+import { FINGERPRINT_OF_NOTHING } from '@openmig/shared';
 import { item } from './schema-pg.ts';
 
-/** The sha256 of no bytes at all. */
-const OF_NOTHING = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
-
 /** The fingerprint of the item as it was read, or the empty text where the row has none of it. */
-export const ITS_FINGERPRINT = sql<string>`CASE WHEN ${item.contentHash} = ${OF_NOTHING} AND ${item.sizeBytes} > 0 THEN '' ELSE coalesce(${item.contentHash}, '') END`;
+export const ITS_FINGERPRINT = sql<string>`CASE WHEN ${item.contentHash} = ${FINGERPRINT_OF_NOTHING} AND ${item.sizeBytes} > 0 THEN '' ELSE coalesce(${item.contentHash}, '') END`;

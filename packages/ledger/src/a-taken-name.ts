@@ -9,7 +9,7 @@
  * what stands there and is the same file, and a row without the word was found by an earlier release, which did not look.
  */
 
-import { and, eq, isNull, lt, sql } from 'drizzle-orm';
+import { and, eq, isNull, lt, ne, sql } from 'drizzle-orm';
 import { DELETION_CONFIRMATIONS } from '@openmig/shared';
 import { item } from './schema-pg.ts';
 
@@ -42,5 +42,7 @@ export const NOBODY_LOOKED_AT_IT = and(
   eq(item.status, 'adopted'),
   sql`${item.targetRef}->'taken' IS NULL`,
   isNull(item.targetVersion),
+  // Of a row without a name, from before they were written down, nobody can ask. A thousand of those, and no other had its turn.
+  ne(item.naturalKey, ''),
   IS_STILL_THERE,
 )!;

@@ -831,8 +831,9 @@ export class PgLedger implements Ledger {
         // Conditional for the same reason `collection` is below: a caller may
         // legitimately have nothing to say (a server that returns no ETag on
         // PUT), and blanking what we already knew would quietly retire the
-        // item's overwrite protection.
-        ...(record.targetVersion !== undefined ? { targetVersion: record.targetVersion } : {}),
+        // item's overwrite protection. But not the version of a copy that was
+        // removed: what is written down here is another file's (0058 T23).
+        targetVersion: record.targetVersion ?? anew(schemaPg.item.targetVersion),
         // Conditional, unlike `sourceVersion` above, because the column is NOT
         // NULL: the fallback is `''`, which the ledger reads as "never
         // recorded". Writing that whenever a caller happened not to supply one

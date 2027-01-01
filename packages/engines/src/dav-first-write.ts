@@ -24,7 +24,14 @@ export function firstWriteTo<T>(address: string, writer: string, write: () => Pr
 
 /**
  * A Nextcloud has somebody's files at two addresses, `/remote.php/webdav/` and `/remote.php/dav/files/` with their name, and
- * two connections can each have been given another one.
+ * two connections can each have been given another one. In the address somebody typed, their name can have a sign in it that
+ * we would write as a number, as the `@`.
  */
-const oneAddress = (address: string, user: string): string =>
-  address.replace('/remote.php/webdav/', () => `/remote.php/dav/files/${encodeURIComponent(user)}/`);
+const oneAddress = (address: string, user: string): string => {
+  const one = address.replace('/remote.php/webdav/', () => `/remote.php/dav/files/${encodeURIComponent(user)}/`);
+  try {
+    return decodeURIComponent(one);
+  } catch {
+    return one;
+  }
+};

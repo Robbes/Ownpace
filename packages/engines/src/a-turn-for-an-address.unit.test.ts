@@ -66,3 +66,20 @@ describe('one place, written in two ways', () => {
     expect(said).toEqual([201, 412]);
   });
 });
+
+it('the two addresses of one file take turns also for a name with an @, as it is mostly typed in an address', async () => {
+  const files = new Set<string>();
+  const put = async (): Promise<number> => {
+    const there = files.has('cv.pdf');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    if (there) return 412;
+    files.add('cv.pdf');
+    return 201;
+  };
+  const user = 'noor@home.example';
+  const said = await Promise.all([
+    firstWriteTo(`https://cloud.example/remote.php/dav/files/${user}/cv.pdf`, 'a', put, user),
+    firstWriteTo('https://cloud.example/remote.php/webdav/cv.pdf', 'b', put, user),
+  ]);
+  expect(said).toEqual([201, 412]);
+});

@@ -4,6 +4,8 @@
  *
  * Its owner threw it away there, so it stays away (arch §11.1). The first version of T23 took any copy that could not be
  * written over for one whose name another file has, and made this one again once that name was free, which it was.
+ *
+ * And an upload that was cut off: Cirrux lists it for a day, and it is no file of anybody's.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { asMappingId, asTenantId, fileNaturalKeyHash, type FileSource, type FileTargetWriter } from '@openmig/shared';
@@ -64,4 +66,34 @@ describe('a copy of ours that its owner threw in the trash at Cirrux Drive', () 
     expect(live()).toEqual({});
     expect(await row('letter.txt')).not.toHaveProperty('nameTaken', true);
   });
+});
+
+it('a large file whose upload was cut off is no other file while Cirrux still lists the half of it, and it comes after that', async () => {
+  const fake = new FakeCirrux({ refreshToken: 'rt-0', chunkSize: 64 });
+  const sleep = async () => undefined;
+  const tokens = new CirruxTokenProvider({ clientId: 'test-client', store: new MemoryRotatingGrantStore('rt-0'), fetchImpl: fake.fetch, sleep });
+  const api = new CirruxDriveApi({ tokens, fetchImpl: fake.fetch, partFetch: fake.partFetch, sleep });
+  const film = 'the film of the old account, '.repeat(60);
+  const source = {
+    listFolders: async () => [{ path: '' }],
+    listSince: async () => ({ items: [{ item: { path: 'film.mov', name: 'film.mov', isDirectory: false, size: film.length, modifiedAt: '2026-04-01T09:00:00Z', sourceRef: '1', etag: 'v1', mimeType: 'video/quicktime' } }], nextCursor: { value: 'x' } }),
+    listKeys: async () => ['film.mov'],
+    fetch: async (item: object) => ({ item, content: new TextEncoder().encode(film) }),
+  } as unknown as FileSource;
+  const [ledger, cursors] = [new MemoryLedger(), new MemoryCursorStore()];
+  const pass = () =>
+    runFileSync({ tenantId: TENANT, mappingId: MAPPING, source, target: new CirruxDriveTarget({ api, simpleUploadMaxBytes: 1000 }) as unknown as FileTargetWriter, ledger, cursors, sourceIsAuthorityOnExistence: true, stillTheAuthority: async () => true });
+  const row = () => ledger.find(TENANT, MAPPING, 'file', fileNaturalKeyHash('film.mov'));
+  const theirs = fake.addFile('film.mov', new TextEncoder().encode('theirs'));
+  await pass();
+  expect((await row())?.nameTaken).toEqual(expect.any(String));
+  theirs.name = 'mine.mov';
+  const begun = (await api.uploadInit({ name: 'film.mov', contentType: 'video/quicktime', folderUuid: null, plaintextSizeBytes: film.length })) as { file_uuid: string };
+  await pass();
+  // Not the half of ours, and nothing is said of it: the row has the word that it had.
+  expect(await row()).toMatchObject({ status: 'adopted', nameTaken: expect.stringContaining(theirs.uuid) });
+  // After a day Cirrux throws the unfinished upload away.
+  fake.files.delete(begun.file_uuid);
+  await pass();
+  expect(await row()).toMatchObject({ status: 'copied' });
 });

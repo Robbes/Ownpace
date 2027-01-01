@@ -158,6 +158,8 @@ export function oldAccount(kind: Kind = {}) {
       const { fetched, readInFull } = this;
       return {
         ...(numbers ? { refStaysWithFile: true } : {}),
+        ...(saysWhatLeft ? { saysOnceWhatLeft: true } : {}),
+        ...(renders ? { rendersDocuments: true } : {}),
         async listFolders() {
           return [...new Set(['', ...more, ...[...files.keys()].map(folderOf)])].map((path) => ({ path, name: path }));
         },

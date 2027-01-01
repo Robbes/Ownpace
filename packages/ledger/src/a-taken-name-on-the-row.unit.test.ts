@@ -80,6 +80,8 @@ describe('a file whose name is taken, on its row', () => {
     await put('from before.txt');
     await put('from before too.txt');
     await put('ours, and edited there.txt', { targetVersion: 'v1' });
+    // From before names were written down: nobody can ask about it, and it takes nobody's turn.
+    await put('a row without its name.txt', { naturalKey: '' });
     await put('ours.txt', { status: 'copied' });
     const missed = [`Documents: Documents/a letter.odt, ${THEIRS}`, `Documents: Documents/cv.pdf, ${THEIRS}`];
     expect(await asked()).toEqual(missed);
@@ -116,6 +118,17 @@ describe('a file whose name is taken, on its row', () => {
     await both(async (ledger) => void (await ledger.recordUpdate(row('cv.pdf', { status: 'copied', targetVersion: 'v9' }))));
     expect(await find('cv.pdf')).toMatchObject({ status: 'copied', nameTaken: null, targetVersion: 'v9' });
     expect(await asked(10)).toEqual([]);
+  });
+
+  it('has not the version of a copy of ours that was under that name before (3)', async () => {
+    await put('cv.pdf', { status: 'tombstoned', targetVersion: 'v1' });
+    await both(async (ledger) => void (await ledger.recordUpdate(row('cv.pdf', { nameTaken: THEIRS }))));
+    expect(await find('cv.pdf')).toMatchObject({ status: 'adopted', nameTaken: THEIRS, targetVersion: null });
+    expect(await asked()).toEqual([`/: cv.pdf, ${THEIRS}`]);
+    // While one that is written again without a word of its version keeps it.
+    await put('notes.txt', { status: 'copied', targetVersion: 'v1' });
+    await both(async (ledger) => void (await ledger.recordUpdate(row('notes.txt', { status: 'updated' }))));
+    expect(await find('notes.txt')).toMatchObject({ targetVersion: 'v1' });
   });
 
   it.each(['deletion_reported_at', 'deletion_trashed_at'])('is missed no more once the old account threw it away: %s (4)', async (column) => {

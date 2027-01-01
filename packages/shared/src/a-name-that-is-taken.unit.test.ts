@@ -7,7 +7,9 @@
  * by its owner, is told by its size and its date.
  */
 import { describe, expect, it } from 'vitest';
-import { asItsRowHasIt, bySizeAndDate, isAnotherFile, READ_TO_COMPARE_UP_TO_BYTES, type FileToPlace } from './a-name-that-is-taken.ts';
+import { docx } from './__testing__/a-rendered-document.ts';
+import { FINGERPRINT_OF_NOTHING } from './fingerprint-scheme.ts';
+import { asItsRowHasIt, byItsParts, bySizeAndDate, isAnotherFile, READ_TO_COMPARE_UP_TO_BYTES, type FileToPlace } from './a-name-that-is-taken.ts';
 import type { WhatStandsThere } from './ports.ts';
 
 const MORNING = new Date('2026-04-01T09:00:00.400Z');
@@ -60,9 +62,12 @@ describe('another file, or the same one', () => {
     expect(await isAnotherFile(asItsRowHasIt(row), there('aa'))).toBe(false);
     expect(await isAnotherFile(asItsRowHasIt(row), there('bb'))).toBe(true);
     expect(await isAnotherFile(asItsRowHasIt(row), there('aa', 101))).toBe(true);
-    // One of a document that was exported is held to its parts, and one that never had the bytes to nothing (0058 T24).
-    expect(await isAnotherFile(asItsRowHasIt({ sizeBytes: 100, contentHash: 'zip1:aa' }), { ...there('zip1:aa', 104) })).toBe(false);
+    // One that never had the bytes says nothing of them. One of a stream that was not counted has its size alone (0058 T24).
     expect(await isAnotherFile(asItsRowHasIt({ sizeBytes: 100, contentHash: '' }), there('bb', 101))).toBe(false);
+    const ofAStream = { sizeBytes: 100, contentHash: FINGERPRINT_OF_NOTHING };
+    expect(await isAnotherFile(asItsRowHasIt(ofAStream), there('bb'))).toBe(false);
+    expect(await isAnotherFile(asItsRowHasIt(ofAStream), there('bb', 101))).toBe(true);
+    expect(await isAnotherFile(asItsRowHasIt({ sizeBytes: 0, contentHash: FINGERPRINT_OF_NOTHING }), there('bb', 0))).toBe(true);
   });
 
   it('is called by its size and its date, where the server has no better word', () => {
@@ -75,10 +80,35 @@ describe('another file, or the same one', () => {
     expect((await ask({ sizeBytes: READ_TO_COMPARE_UP_TO_BYTES }, { sizeBytes: READ_TO_COMPARE_UP_TO_BYTES, says: 'bb' })).another).toBe(true);
   });
 
-  it('a document that is exported for us is told by its parts, for it has another size each time', async () => {
-    const exported = { rendering: true, hash: async () => 'zip1:aa' };
-    expect(await ask(exported, { sizeBytes: 104, says: 'zip1:aa' })).toEqual({ another: false, read: ['theirs by container-parts'] });
-    expect((await ask(exported, { sizeBytes: 104, says: 'zip1:bb' })).another).toBe(true);
-    expect((await ask(exported, { sizeBytes: 104, says: undefined })).another).toBe(false);
+  it('a document that was made for us is told by its parts, for it has another size each time', async () => {
+    const exported = { byItsParts: () => 'zip1:aa' };
+    const theirs = (parts: string | undefined, says: string | undefined, more: Partial<WhatStandsThere> = {}) => {
+      const read: string[] = [];
+      return { read, sizeBytes: 104, date: LATER, hash: async (scheme: string) => (read.push(scheme), scheme === 'bytes' ? says : parts), ...more };
+    };
+    const asked = async (...[parts, says, more]: Parameters<typeof theirs>) => {
+      const there = theirs(parts, says, more);
+      return { another: await isAnotherFile({ sizeBytes: 100, date: MORNING, hash: async () => 'aa', ...exported }, there as never), read: there.read };
+    };
+    expect(await asked('zip1:aa', 'cc')).toEqual({ another: false, read: ['container-parts'] });
+    expect(await asked('zip1:bb', 'cc')).toEqual({ another: true, read: ['container-parts'] });
+    // What somebody made there by hand can be no such document at all, or an empty file, or one that nobody can read.
+    expect(await asked(undefined, 'cc')).toEqual({ another: true, read: ['container-parts', 'bytes'] });
+    expect((await asked(undefined, undefined)).another).toBe(false);
+    expect(await asked('zip1:bb', 'cc', { date: SAME_SECOND })).toEqual({ another: false, read: [] });
+  });
+
+  it('and one that has no parts, as a PDF, by its date or its bytes', async () => {
+    const pdf = { byItsParts: () => undefined };
+    expect(await ask(pdf, { sizeBytes: 104, says: 'bb' })).toEqual({ another: true, read: ['theirs by bytes', 'ours'] });
+    expect((await ask(pdf, { sizeBytes: 104, says: 'aa' })).another).toBe(false);
+    expect(await ask(pdf, { sizeBytes: 104, says: 'bb', date: SAME_SECOND })).toEqual({ another: false, read: [] });
+  });
+
+  it('is asked that way of what was made for us alone', () => {
+    const content = new TextEncoder().encode('no container');
+    expect(byItsParts({ content })).toBeUndefined();
+    expect(byItsParts({ content, madeForUs: true })?.()).toBeUndefined();
+    expect(byItsParts({ content: docx('the plan', 1), madeForUs: true })?.()).toBe(byItsParts({ content: docx('the plan', 2), madeForUs: true })?.());
   });
 });

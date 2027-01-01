@@ -237,7 +237,7 @@ describe('a file handed over as a stream', () => {
     // As large as ours, and too large to read for this.
     expect(same).toMatchObject({ nameTaken: false });
     nodes.set('f1', { ...nodes.get('f1'), size: SIZE - 1 });
-    expect(await target().upsertFile('', streamed('holiday.mov', streamedBody().body))).toMatchObject({ adopted: true, nameTaken: expect.stringMatching(/^f1, \d+ bytes$/) });
+    expect(await target().upsertFile('', streamed('holiday.mov', streamedBody().body))).toMatchObject({ adopted: true, nameTaken: 'f1, stored-f1, 33554431 bytes' });
     expect(uploads).toHaveLength(0);
   });
 
@@ -248,7 +248,7 @@ describe('a file handed over as a stream', () => {
     download = () => new Response('rent 900');
     expect(await target().upsertFile('', bill)).toMatchObject({ adopted: true, nameTaken: false });
     download = () => new Response('rent 950');
-    expect(await target().upsertFile('', bill)).toMatchObject({ adopted: true, nameTaken: 'f1, 8 bytes' });
+    expect(await target().upsertFile('', bill)).toMatchObject({ adopted: true, nameTaken: 'f1, stored-f1, 8 bytes' });
     download = () => new Response('not now', { status: 503 });
     await expect(target().upsertFile('', bill)).rejects.toThrow('could not be read: HTTP 503');
     expect(await (await target().whatStandsAt('bill.txt'))!.hash('bytes').catch(() => 'nobody can say')).toBe('nobody can say');
@@ -258,7 +258,7 @@ describe('a file handed over as a stream', () => {
     const plan = (text: string, time: number): RawFileItem => ({
       item: { path: 'Plan.docx', isDirectory: false, size: 0, modifiedAt: '2026-09-29T01:00:00.000Z', sourceRef: 'p' },
       content: docx(text, time),
-      rendering: true,
+      madeForUs: true,
     });
     nodes.set('f1', { id: 'f1', name: 'Plan.docx', parentId: null, nodeType: 'file', blobId: 'stored-f1', size: docx('the plan', 1).byteLength });
     download = () => new Response(Buffer.from(docx('the plan', 1)));

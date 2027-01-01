@@ -23,12 +23,12 @@ import type {
   TargetHashScheme,
   RemovalResult,
 } from '@openmig/shared';
-import { aNameForAWriter, bySizeAndDate, dateForTheCopy, hashOfFile, isAnotherFile, type WhatStandsThere, fileNaturalKeyHash, containerContentHash, fileContentHash, streamingFileContentHash, isOnTarget, applyTargetFolderPrefix, TargetFolderMissingError, bodyOfBytes, markNeedsDecision, type FileBody, withoutEither } from '@openmig/shared';
+import { aNameForAWriter, byItsParts, bySizeAndDate, dateForTheCopy, hashOfFile, isAnotherFile, type WhatStandsThere, fileNaturalKeyHash, containerContentHash, fileContentHash, streamingFileContentHash, isOnTarget, applyTargetFolderPrefix, TargetFolderMissingError, bodyOfBytes, markNeedsDecision, type FileBody, withoutEither } from '@openmig/shared';
 import { aboutOneFolder, aFileHasTheNameOf, aFolderHasTheNameOf, davRefusalBody, isAwayStatus, mayHaveLanded, STREAMED_REQUEST_INIT, withFailureCategory } from '@openmig/shared';
 import { capacityFromDavQuota, DAV_QUOTA_PROPFIND, type DestinationCapacity } from '@openmig/shared';
 import { dateOf, firstElementText, parseMultiStatus, isCollection, hrefRelativeTo, sizeOf, unescapeXml } from './dav-multistatus.ts';
 import { firstWriteTo } from './dav-first-write.ts';
-import { collectionRefused, requestWithDavRetry } from './dav-retry.ts';
+import { collectionRefused, requestWithDavRetry, isTransientDavStatus } from './dav-retry.ts';
 import { heardBy, noneYet, orWhatLanded, type Tries } from './landed-unheard.ts';
 import { readEtag, readVersion, ifMatchFor, goneOrEdited, ownershipOf, rewritePrecondition, type RewritePrecondition } from './dav-target-version.ts';
 import { removeDavResource, assertRemovableTargetId } from './dav-remove.ts';
@@ -847,7 +847,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     return (await this.hashOfWhatIsAt(this.normalizeRelativePath(entry.naturalKey), scheme)).hash;
   }
 
-  /** The fingerprint of the file at a path, and whether it is for the moment alone that there is none (`isAwayStatus`). */
+  /** The fingerprint of the file at a path, and whether it is for the moment alone that there is none (`isTransientDavStatus`). */
   private async hashOfWhatIsAt(filePath: string, scheme: TargetHashScheme): Promise<{ readonly hash?: string; readonly away?: true }> {
     /**
      * A WHOLE-FILE HASH IS TAKEN AS THE FILE ARRIVES (workplan 0150 T1).
@@ -885,7 +885,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     if (response.status !== 200) {
       // Nothing to read, and a stream left open would hold its connection.
       await response.bodyStream?.cancel().catch(() => undefined);
-      return isAwayStatus(response.status) || response.status === 429 ? { away: true } : {};
+      return isTransientDavStatus(response.status) ? { away: true } : {};
     }
     if (streamed && response.bodyStream) {
       const hasher = streamingFileContentHash();
@@ -1615,7 +1615,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     const there = await this.theFileAt(path);
     if (!there) return undefined;
     const another = await isAnotherFile(
-      { sizeBytes, date: dateForTheCopy(raw.item), rendering: raw.rendering, hash: raw.rendering === true ? async () => containerContentHash(raw.content ?? new Uint8Array(0)) ?? '' : hash },
+      { sizeBytes, date: dateForTheCopy(raw.item), byItsParts: byItsParts(raw), hash },
       there,
     );
     return another && there.is;

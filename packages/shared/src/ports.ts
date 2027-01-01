@@ -641,6 +641,17 @@ export interface FileSource {
    */
   readonly refStaysWithFile?: true;
   /**
+   * It names what was deleted since a cursor, and names it once (`listSince().removed`), as OneDrive does. So where a folder is
+   * read from its beginning, what left it until then is asked first (`WhatLeftMeanwhile`). One that says on every pass what
+   * it holds, or keeps a bin, does not say this.
+   */
+  readonly saysOnceWhatLeft?: true;
+  /**
+   * Some of what it hands over was made for us by its provider (`RawFileItem.rendering`), and has other bytes each time. So the
+   * fingerprint on a row cannot say by itself that a file in the new account is another one (0058 T23).
+   */
+  readonly rendersDocuments?: true;
+  /**
    * Every file path currently in this collection, ignoring any cursor.
    *
    * Optional, and it exists for exactly one purpose: telling a file that MOVED

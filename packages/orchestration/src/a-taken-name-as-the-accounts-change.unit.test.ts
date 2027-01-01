@@ -9,11 +9,13 @@
  * were found by a second reading.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRealVerificationDeps, runVerification } from '@openmig/core';
+import { applyRelocation, createRealVerificationDeps, runVerification } from '@openmig/core';
 import { createLedgerVerificationReader, PgLedger, readFirstCopyCounts } from '@openmig/ledger';
-import { bodyOfBytes, containerContentHash, fileContentHash, naturalKeyHash } from '@openmig/shared';
-import { docx } from '../../shared/src/__testing__/a-rendered-document.ts';
-import { bytes, clean, down, inDb, migration, newAccount, oldAccount, ONE, OTHER, OURS, q, SPRING, TENANT, THEIRS, up } from './__testing__/accounts-with-files.ts';
+import { bodyOfBytes, fileContentHash, fileNaturalKeyHash, naturalKeyHash } from '@openmig/shared';
+import { bytes, clean, down, inDb, migration, newAccount, oldAccount, ONE, OURS, q, SPRING, TENANT, THEIRS, up } from './__testing__/accounts-with-files.ts';
+
+/** As the release before this one wrote its rows: the id alone. */
+const asBefore = () => q(`UPDATE item SET target_ref = jsonb_build_object('id', target_ref->>'id') WHERE tenant_id = $1`, [TENANT]);
 
 beforeAll(up, 120_000);
 afterAll(down);
@@ -411,7 +413,7 @@ describe('what a pass asks for it', () => {
     }
     const one = migration(from, to);
     await one.pass();
-    await q(`UPDATE item SET target_ref = target_ref - 'taken' WHERE tenant_id = $1`, [TENANT]);
+    await asBefore();
     const passes: number[] = [];
     for (let n = 0; n < 3; n += 1) {
       readThere(to);
@@ -428,7 +430,7 @@ describe('what a pass asks for it', () => {
     to.put('cv.pdf', THEIRS);
     const one = migration(from, to);
     await one.pass();
-    await q(`UPDATE item SET target_ref = target_ref - 'taken' WHERE tenant_id = $1`, [TENANT]);
+    await asBefore();
     to.files.delete('cv.pdf');
     from.readInFull.length = 0;
     for (let passes = 0; passes < 3; passes += 1) await one.pass();
@@ -473,22 +475,189 @@ describe('at the data ceiling', () => {
   });
 });
 
-it('the same document twice is other bytes, as large, and the same parts', () => {
-  const [one, two] = [docx('the plan', 1), docx('the plan', 2)];
-  expect(one.byteLength).toBe(two.byteLength);
-  expect(fileContentHash(one)).not.toBe(fileContentHash(two));
-  expect(containerContentHash(one)).toBe(containerContentHash(two));
+describe('a server with a word of its own for busy', () => {
+  it('a Nextcloud whose database was locked for one question (a 500, and not a 503)', async () => {
+    const [from, to] = [oldAccount(), newAccount()];
+    from.put('budget.xls', 'rent 900');
+    to.put('budget.xls', 'rent 950');
+    let once = true;
+    to.instead.answer = (method) => (method === 'GET' && once ? ((once = false), 500) : undefined);
+    const one = migration(from, to);
+    for (let passes = 0; passes < 4; passes += 1) await one.pass();
+    expect(to.says('budget.xls')).toBe('rent 950');
+    expect(await one.list()).toEqual({ 'budget.xls': 'name-taken' });
+  });
+
+  it('and one that was told as taken until then, when its owner touched theirs', async () => {
+    const [from, to] = [oldAccount(), newAccount()];
+    from.put('budget.xls', 'rent 900');
+    to.put('budget.xls', 'rent 950');
+    const one = migration(from, to);
+    await one.pass();
+    expect(await one.list()).toEqual({ 'budget.xls': 'name-taken' });
+    to.put('budget.xls', 'rent 975', new Date('2026-07-01T10:00:00Z'));
+    let once = true;
+    to.instead.answer = (method) => (method === 'GET' && once ? ((once = false), 500) : undefined);
+    for (let passes = 0; passes < 3; passes += 1) await one.pass();
+    expect((await one.report()).notCopied).toMatchObject([{ category: 'name_taken', count: 1 }]);
+  });
 });
 
-describe('a migration made anew, over the copies of Google Docs that the one before it made', () => {
-  it('a copy from before copies got the date of their file is that very document still', async () => {
-    let time = 0;
-    const [from, to] = [oldAccount({ renders: () => docx('the plan', (time += 1)) }), newAccount()];
-    from.put('Plan.docx', 'the plan', SPRING);
-    // What an earlier release wrote, dated the day it was made (0058 T12 is of 2026-12-31).
-    to.put('Plan.docx', docx('the plan', 99), new Date('2026-09-22T10:00:00Z'));
-    const anew = migration(from, to, OTHER);
-    await anew.pass();
-    expect(await anew.list()).toEqual({ 'Plan.docx': 'yours' });
+describe('a folder that will not say what is in it', () => {
+  it.each(['all', 'what changed'] as const)('a folder above its own would not say what is in it, for one pass (%s)', async (tells) => {
+    const [from, to] = [oldAccount({ tells }), newAccount()];
+    from.folders.add('Work');
+    from.put('Work/2024/cv.pdf', OURS);
+    from.put('notes.txt', 'notes');
+    for (const folder of ['Work', 'Work/2024']) to.folders.add(folder);
+    to.put('Work/2024/cv.pdf', THEIRS);
+    const one = migration(from, to);
+    await one.pass();
+    // A source that walks its tree never comes to what is in a folder that it may not read. It names the folder, and not those in it.
+    const source = from.source.bind(from);
+    let closed = true;
+    from.source = (() => {
+      const made = source();
+      return {
+        ...made,
+        async listFolders() { return closed ? [{ path: '', name: '' }, { path: 'Work', name: 'Work' }] : made.listFolders(); },
+        async listSince(folder: { path: string }, cursor?: never) {
+          if (closed && folder.path === 'Work') throw new Error('PROPFIND failed: HTTP 403');
+          return made.listSince(folder, cursor);
+        },
+      };
+    }) as never;
+    await one.pass();
+    const atOnce = (await one.report()).notCopied;
+    closed = false;
+    for (let passes = 0; passes < 3; passes += 1) await one.pass();
+    expect({ atOnce: atOnce?.length ?? 0, later: (await one.report()).notCopied?.length ?? 0 }).toEqual({ atOnce: 1, later: 1 });
   });
+});
+
+describe('what an earlier release found there', () => {
+  it('found by the release before, in a folder with one file that the new account cannot hand over', async () => {
+    const [from, to] = [oldAccount(), newAccount()];
+    from.put('a broken one.xls', 'rent 900');
+    from.put('cv.pdf', OURS);
+    to.put('a broken one.xls', 'rent 900');
+    to.put('cv.pdf', THEIRS);
+    const one = migration(from, to);
+    await one.pass();
+    await asBefore();
+    to.instead.answer = (method, path) => (method === 'GET' && path === 'a broken one.xls' ? 503 : undefined);
+    for (let passes = 0; passes < 3; passes += 1) await one.pass();
+    expect(await one.list()).toMatchObject({ 'cv.pdf': 'name-taken' });
+  });
+
+  it('found there before names were written down on rows, and changed in the old account since', async () => {
+    const [from, to] = [oldAccount(), newAccount()];
+    from.put('letter.txt', 'dear');
+    to.put('letter.txt', 'dear');
+    const one = migration(from, to);
+    await one.pass();
+    await q(`UPDATE item SET natural_key = '' WHERE tenant_id = $1`, [TENANT]);
+    from.put('letter.txt', 'dear Noor');
+    for (let passes = 0; passes < 3; passes += 1) await one.pass();
+    expect((await one.row('letter.txt'))?.nameTaken).toEqual(expect.any(String));
+  });
+
+  it('a large one that the release before found there, and whose row has the fingerprint of an empty file (0058 T24)', async () => {
+    const [from, to] = [oldAccount(), newAccount()];
+    from.put('film.mov', 'the film');
+    to.put('film.mov', 'the film');
+    const one = migration(from, to);
+    await one.pass();
+    await asBefore();
+    await q(`UPDATE item SET content_hash = encode(sha256(''::bytea), 'hex') WHERE tenant_id = $1`, [TENANT]);
+    for (let passes = 0; passes < 3; passes += 1) await one.pass();
+    expect(await one.list()).toEqual({ 'film.mov': 'yours' });
+  });
+});
+
+describe('a new account whose password is not taken any more', () => {
+  it('is not tried with it again for every folder that has a taken name', async () => {
+    const [from, to] = [oldAccount(), newAccount()];
+    for (let n = 10; n < 40; n += 1) {
+      from.put(`folder ${n}/cv.pdf`, OURS);
+      to.folders.add(`folder ${n}`);
+      to.put(`folder ${n}/cv.pdf`, THEIRS);
+    }
+    const one = migration(from, to);
+    await one.pass();
+    to.instead.answer = () => 401;
+    to.asked.length = 0;
+    await one.pass().catch(() => undefined);
+    // The pass itself stops at the first folder that says so.
+    expect(to.asked.length).toBeLessThan(10);
+  });
+});
+
+describe('ordinary files, with no name taken at all', () => {
+  it('a folder is asked for once in a pass, also while something in the account could not be copied yet', async () => {
+    const [from, to] = [oldAccount(), newAccount()];
+    for (const path of ['bad.txt', 'Photos/a.jpg', 'Work/b.odt']) from.put(path, path);
+    const source = from.source.bind(from);
+    const listed: string[] = [];
+    from.source = (() => {
+      const made = source();
+      return {
+        ...made,
+        async listSince(folder: { path: string }, cursor?: never) { listed.push(folder.path); return made.listSince(folder, cursor); },
+        async fetch(item: { path: string }) { if (item.path === 'bad.txt') throw new Error('this one cannot be read'); return made.fetch(item); },
+      };
+    }) as never;
+    const one = migration(from, to);
+    await one.pass();
+    expect([...listed].sort()).toEqual(['', 'Photos', 'Work']);
+    listed.length = 0;
+    await one.pass();
+    expect([...listed].sort()).toEqual(['', 'Photos', 'Work']);
+  });
+});
+
+it('a pass that is stopped before it lists anything, or anywhere on the way, calls no taken file gone', async () => {
+  const [from, to] = [oldAccount(), newAccount()];
+  from.put('a.txt', 'a');
+  from.put('Work/b.txt', 'b');
+  from.put('Zoo/cv.pdf', OURS);
+  to.folders.add('Zoo');
+  to.put('Zoo/cv.pdf', THEIRS);
+  const one = migration(from, to);
+  await one.pass();
+  for (const phase of ['before the switch', 'after the switch'] as const) {
+    for (let stopsAfter = 0; stopsAfter < 12; stopsAfter += 1) {
+      let read = 0;
+      await one.pass(phase, { deadline: 100, now: () => ((read += 1) > stopsAfter ? 200 : 1) });
+      expect(await one.list(), `${phase}, stopped after ${stopsAfter}`).toMatchObject({ 'Zoo/cv.pdf': 'name-taken' });
+    }
+  }
+});
+
+it.each(['all', 'what changed'] as const)('a name that we had a copy under, which moved away, then a file of theirs, and is free now: the new file with that name comes, and its folder is not read on every pass (%s)', async (tells) => {
+  const [from, to] = [oldAccount({ tells }), newAccount()];
+  from.put('cv.pdf', 'the cv of 2024');
+  from.put('notes.txt', 'notes');
+  const one = migration(from, to);
+  await one.pass();
+  from.rename('cv.pdf', 'cv 2024.pdf');
+  await one.pass();
+  // Its owner has the old copy removed, with the press on Moves.
+  to.instead.answer = (method, path) => (method === 'DELETE' ? (to.files.delete(path) ? 204 : 404) : undefined);
+  const removed = await inDb((db) => {
+    const ledger = new PgLedger(db);
+    return applyRelocation({ tenantId: TENANT, mappingId: ONE, domain: 'file', ledger, target: one.writer(ledger), stillTheAuthority: async () => true } as never, fileNaturalKeyHash('cv.pdf'));
+  });
+  expect(removed).toMatchObject({ ok: true });
+  expect(to.says('cv.pdf')).toBeUndefined();
+  // Both accounts get a new cv.pdf, each another one.
+  to.put('cv.pdf', THEIRS);
+  from.put('cv.pdf', OURS);
+  await one.pass();
+  expect(await one.list()).toMatchObject({ 'cv.pdf': 'name-taken' });
+  to.rename('cv.pdf', 'mine.pdf');
+  for (let passes = 0; passes < 2; passes += 1) await one.pass();
+  from.readInFull.length = 0;
+  for (let passes = 0; passes < 3; passes += 1) await one.pass();
+  expect({ cv: to.says('cv.pdf'), readInFull: from.readInFull.length }).toEqual({ cv: OURS, readInFull: 0 });
 });

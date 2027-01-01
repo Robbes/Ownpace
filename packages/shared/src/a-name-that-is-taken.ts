@@ -19,7 +19,9 @@
  */
 
 import type { WhatStandsThere } from './ports.ts';
-import { CONTAINER_FINGERPRINT_VERSION, sameFingerprintVersion, versionOf } from './fingerprint-scheme.ts';
+import { containerContentHash } from './container-hash.ts';
+import { FINGERPRINT_OF_NOTHING, sameFingerprintVersion } from './fingerprint-scheme.ts';
+import type { RawFileItem } from './file.ts';
 
 /**
  * Up to this size a file that stands there is read, where its size and its date do not tell. An old *.doc* or *.xls* has a
@@ -33,11 +35,18 @@ export interface FileToPlace {
   readonly sizeBytes: number | undefined;
   /** The date that a copy of it gets (`dateForTheCopy`). */
   readonly date?: Date | undefined;
-  /** An export that was made for us (`RawFileItem.rendering`): other bytes each time, so it is told by its parts. */
-  readonly rendering?: boolean | undefined;
-  /** Its fingerprint, as its row keeps it. */
-  readonly hash: () => Promise<string>;
+  /**
+   * Of an export that was made for us (`RawFileItem.madeForUs`), which has other bytes each time: its fingerprint by its parts,
+   * or undefined where it has none, as a PDF.
+   */
+  readonly byItsParts?: (() => string | undefined) | undefined;
+  /** Its fingerprint, as its row keeps it. Undefined where nobody has it. */
+  readonly hash: () => Promise<string | undefined>;
 }
+
+/** The export that was made for us, by its parts (`FileToPlace.byItsParts`). Of a file of its owner's there is no such thing. */
+export const byItsParts = (raw: Pick<RawFileItem, 'madeForUs' | 'content'>): FileToPlace['byItsParts'] =>
+  raw.madeForUs ? () => containerContentHash(raw.content ?? new Uint8Array(0)) ?? undefined : undefined;
 
 const inSeconds = (date: Date): number => Math.floor(date.getTime() / 1000);
 
@@ -48,26 +57,31 @@ const inSeconds = (date: Date): number => Math.floor(date.getTime() / 1000);
  */
 export async function isAnotherFile(toPlace: FileToPlace, there: Pick<WhatStandsThere, 'sizeBytes' | 'date' | 'hash'>): Promise<boolean> {
   const sizeThere = there.sizeBytes !== undefined && there.sizeBytes >= 0 ? there.sizeBytes : undefined;
-  if (toPlace.rendering !== true) {
+  // The size of an export says nothing, for the next one of the same document can have another.
+  if (!toPlace.byItsParts) {
     if (toPlace.sizeBytes === undefined || sizeThere === undefined) return false;
     if (toPlace.sizeBytes !== sizeThere) return true;
   }
   // As large, and of the same second: a copy that an earlier migration made, or that its owner brought with its date.
   if (toPlace.date && there.date && inSeconds(toPlace.date) === inSeconds(there.date)) return false;
   if (sizeThere === undefined || sizeThere > READ_TO_COMPARE_UP_TO_BYTES) return false;
-  const hashThere = await there.hash(toPlace.rendering === true ? 'container-parts' : 'bytes');
-  if (hashThere === undefined) return false;
-  const hash = await toPlace.hash();
-  return sameFingerprintVersion(hash, hashThere) && hash !== hashThere;
+  const parts = toPlace.byItsParts?.();
+  const partsThere = parts === undefined ? undefined : await there.hash('container-parts');
+  if (partsThere !== undefined) return partsThere !== parts;
+  // By the bytes, then. So is an export that has no parts, or that is held against something that has none: what somebody
+  // made there, or an empty file.
+  const hashThere = await there.hash('bytes');
+  const hash = hashThere === undefined ? undefined : await toPlace.hash();
+  return hash !== undefined && hashThere !== undefined && sameFingerprintVersion(hash, hashThere) && hash !== hashThere;
 }
 
 /** A file as its row in the ledger has it: how large it was, and its fingerprint. Its date is not on the row. */
-export const asItsRowHasIt = (row: { readonly sizeBytes?: number | undefined; readonly contentHash: string }): FileToPlace => ({
-  // A row that never had the file's own bytes says nothing of them (0058 T24).
-  sizeBytes: row.contentHash === '' ? undefined : row.sizeBytes,
-  rendering: versionOf(row.contentHash) === CONTAINER_FINGERPRINT_VERSION,
-  hash: () => Promise.resolve(row.contentHash),
-});
+export function asItsRowHasIt(row: { readonly sizeBytes?: number | undefined; readonly contentHash: string }): FileToPlace {
+  // A large file that went by as a stream has the fingerprint of nothing on its row, and its own size (0058 T24). A row without
+  // any fingerprint never had the file's bytes, and then its size is not theirs either.
+  const unknown = row.contentHash === '' || (row.contentHash === FINGERPRINT_OF_NOTHING && (row.sizeBytes ?? 0) > 0);
+  return { sizeBytes: row.contentHash === '' ? undefined : row.sizeBytes, hash: () => Promise.resolve(unknown ? undefined : row.contentHash) };
+}
 
 /** What to call a file by, and the version of it, where the server has no word of its own for that (an ETag). */
 export const bySizeAndDate = (there: { readonly sizeBytes?: number | undefined; readonly date?: Date | undefined }): string =>

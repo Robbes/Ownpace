@@ -1000,6 +1000,10 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
   readonly sourceRef?: (item: Item) => string | undefined;
   /** `sourceRef` is a number of the item's own, which it keeps under another name (`FileSource.refStaysWithFile`). */
   readonly refStaysWithItem?: boolean;
+  /** The source names what left a collection once, and not by what each of them holds (`FileSource.saysOnceWhatLeft`). */
+  readonly saysOnceWhatLeft?: boolean;
+  /** Some of its items have other bytes each time (`FileSource.rendersDocuments`). */
+  readonly rendersSome?: boolean;
   /**
    * WHAT PAIRS THIS ITEM ACROSS A RENAME WHEN ITS BYTES MAY NOT (workplan 0042
    * T10): the source's own id, for an item whose content hash is no reliable
@@ -1659,6 +1663,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     identity,
     formerNaturalKeys,
     refStaysWithItem,
+    saysOnceWhatLeft = false,
+    rendersSome = false,
     listCollectionKeys,
     listDiscardedKeys,
     leftOutCollection,
@@ -2686,7 +2692,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   const stillNotKnown = new Set<string>();
   /** The collections that start over, and what left them until now, of a source that names it (0092 T30). */
   const meanwhile = cursors?.forget
-    ? new WhatLeftMeanwhile(cursors as CursorStore & Required<Pick<CursorStore, 'forget'>>, tenantId, mappingId, keepsHandles || domain === 'file', keepsHandles)
+    ? new WhatLeftMeanwhile(cursors as CursorStore & Required<Pick<CursorStore, 'forget'>>, tenantId, mappingId, keepsHandles || saysOnceWhatLeft, keepsHandles)
     : undefined;
   /** The collections whose cursor this pass kept, by its key. */
   const keptItsCursor = new Set<string>();
@@ -2717,42 +2723,59 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // again, so its folder is read from the beginning. And where something else stands there than then, it is held against
   // the row once more (`a-name-that-is-taken.ts`). So is what an earlier release found there without a look at it.
   const askedAbout: LedgerRecord[] = [];
+  /** What the row alone cannot tell, for its bytes were made for us: this pass holds the file itself against what stands there. */
+  const heldAgainstTheFile = new Set<string>();
   if (whatStandsAt && ledger.namesToAskAbout && ledger.recordNameTaken && cursors?.forget) {
     const readAnew = new Set<string>();
+    const readFromTheBeginning = async (at: string): Promise<void> => {
+      if (!readAnew.has(at)) await startOver(cursorKeyFor(domain, at, window));
+      readAnew.add(at);
+    };
+    /** Folders of which the new account did not say what stands there. Three of them, and it is the account that does not answer. */
     const didNotSay = new Set<string>();
     let toRead = NAMES_READ_IN_A_PASS;
     for (const row of await timed(phases, 'ledgerReadMs', () => ledger.namesToAskAbout!(tenantId, mappingId, domain, NAMES_LOOKED_AT_IN_A_PASS))) {
       const { naturalKey: name, collection: at = '', nameTaken: then } = row;
       if (name === undefined || didNotSay.has(at)) continue;
-      if (await stopTakingNewWork()) break;
+      if (didNotSay.size === 3 || (await stopTakingNewWork())) break;
       if (then !== undefined) askedAbout.push(row);
+      let there: WhatStandsThere | undefined;
       try {
-        const there = await timed(phases, 'collectionSetupMs', () => whatStandsAt(name));
-        if (there === undefined) {
-          if (then !== undefined && !readAnew.has(at)) {
-            readAnew.add(at);
-            await startOver(cursorKeyFor(domain, at, window));
-          }
-          // What its owner threw away there since is not missed for its name.
-          if (then === undefined) await ledger.recordNameTaken(tenantId, mappingId, domain, row.naturalKeyHash, false);
-          continue;
-        }
-        if (there.is === then) continue;
-        let tooMany = false;
+        there = await timed(phases, 'collectionSetupMs', () => whatStandsAt(name));
+      } catch (err) {
+        // No answer is no free name. Nothing of this pass hangs on it, and the next one asks again.
+        didNotSay.add(at);
+        log.warn(`[sync] ${domain}: could not ask what stands under a name in the new account: ${loggableWords(aboutThese(err, [name]))}`);
+        continue;
+      }
+      if (there === undefined) {
+        if (then !== undefined) await readFromTheBeginning(at);
+        // What its owner threw away there since is not missed for its name.
+        else await ledger.recordNameTaken(tenantId, mappingId, domain, row.naturalKeyHash, false);
+        continue;
+      }
+      if (there.is === then) continue;
+      const { is, hash } = there;
+      let tooMany = false;
+      try {
         const another = await isAnotherFile(asItsRowHasIt(row), {
           ...there,
           hash: async (scheme) => {
             tooMany = toRead === 0;
             if (tooMany) return undefined;
             toRead -= 1;
-            return there.hash(scheme);
+            return hash(scheme);
           },
         });
-        if (!tooMany) await ledger.recordNameTaken(tenantId, mappingId, domain, row.naturalKeyHash, another && there.is);
+        if (tooMany) continue;
+        if (another && rendersSome) {
+          heldAgainstTheFile.add(row.naturalKeyHash);
+          if (then === undefined) askedAbout.push(row);
+          await readFromTheBeginning(at);
+        } else await ledger.recordNameTaken(tenantId, mappingId, domain, row.naturalKeyHash, another && is);
       } catch (err) {
-        // No answer is no free name, and no other file. Nothing of this pass hangs on it, and the next one asks again.
-        didNotSay.add(at);
-        log.warn(`[sync] ${domain}: could not ask which file has a name in the new account: ${loggableWords(aboutThese(err, [name]))}`);
+        // This one file could not be read there, so nobody can say. Its row stays as it is, and the next pass asks again.
+        log.warn(`[sync] ${domain}: could not read a file in the new account, to see which one has the name: ${loggableWords(aboutThese(err, [name]))}`);
       }
     }
   }
@@ -3222,19 +3245,20 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
      * read as *Yours already*. So is one that came back under that name. Nothing is written over what stands there, and where
      * its owner threw that away nothing is made in its place.
      */
-    const isTriedAgain = async (known: LedgerRecord, action: KnownItemAction): Promise<'free' | 'changed' | false> => {
+    const isTriedAgain = async (known: LedgerRecord, action: KnownItemAction, name: string | undefined): Promise<'free' | 'changed' | false> => {
       // Not a copy of ours that its owner edited (hard rule 2): it has the version on its row that we wrote, and was theirs to
       // throw away. Made again, it came back.
-      if (known.status !== 'adopted' || known.targetVersion !== undefined || whatStandsAt === undefined || known.naturalKey === undefined) return false;
+      if (known.status !== 'adopted' || known.targetVersion !== undefined || whatStandsAt === undefined || name === undefined) return false;
       const taken = typeof known.nameTaken === 'string';
-      const changed = known.nameTaken === '' || (action === 'leave-adopted' && sourceIsAuthorityOnExistence);
+      const changed =
+        known.nameTaken === '' || heldAgainstTheFile.has(known.naturalKeyHash) || (action === 'leave-adopted' && sourceIsAuthorityOnExistence);
       if (!taken && !changed) return false;
       try {
-        const there = await timed(phases, 'upsertMs', () => whatStandsAt(known.naturalKey!));
+        const there = await timed(phases, 'upsertMs', () => whatStandsAt(name));
         return there === undefined ? (taken ? 'free' : false) : changed && 'changed';
       } catch (err) {
         // No answer is no free name, and the row stays what it was.
-        log.warn(`[sync] ${domain}: could not ask what stands in the place of item ${known.naturalKeyHash.slice(0, 12)}: ${loggableWords(aboutThese(err, [known.naturalKey]))}`);
+        log.warn(`[sync] ${domain}: could not ask what stands in the place of item ${known.naturalKeyHash.slice(0, 12)}: ${loggableWords(aboutThese(err, [name]))}`);
         return false;
       }
     };
@@ -3484,7 +3508,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             return;
           }
           const asItIs = classifyKnownItem(known, version, collectionPath, digestNow);
-          triedOnceMore = await isTriedAgain(known, asItIs);
+          triedOnceMore = await isTriedAgain(known, asItIs, naturalKeyText?.(item));
           // By the way of one that failed: fetched, and written where nothing stands.
           const action = triedOnceMore ? 'retry-failed' : asItIs;
           // WHAT THIS COPY WAITS FOR (workplan 0168 S3). A copy we wrote whose
@@ -5386,7 +5410,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
 
   // WHAT THE OLD ACCOUNT HAS NO MORE UNDER A NAME THAT ANOTHER FILE HAS (0058 T23). Before the switch its deletion is on record
   // as well. After it nobody writes down what is gone, and it was called missing for good, in the report and on the list.
-  for (const row of askedAbout) if (holdsNow(row.collection ?? '', row.naturalKeyHash) === false) await notMissedAnyMore(row);
+  for (const row of askedAbout) {
+    const at = row.collection ?? '';
+    if (holdsNow(at, row.naturalKeyHash) === false && !notLookedFor(at)) await notMissedAnyMore(row);
+  }
 
   // And for what is read from its beginning by the next pass, from where to ask what left it (0092 T30).
   await meanwhile?.settle((cursorKey) => keptItsCursor.has(cursorKey));

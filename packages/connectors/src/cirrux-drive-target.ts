@@ -55,7 +55,7 @@
  * reaches the file and not whatever now sits at the old path.
  */
 
-import { CIRRUX_LARGEST_FILE_BYTES, CIRRUX_SIMPLE_UPLOAD_MAX_BYTES, applyTargetFolderPrefix, bodyOfBytes, bySizeAndDate, containerContentHash, dateForTheCopy, fileContentHash, hashOfFile, hashedOnTheWay, isAnotherFile, log, markNeedsDecision, streamingFileContentHash, withFailureCategory, type FileFolder, type FileItem, type FileTargetWriter, type RawFileItem, type RemovalResult, type TargetEntry, type TargetHashScheme, type TargetPresenceCheck, type TargetReindexer, type TargetRemover, type UpsertOptions, type UpsertResult, type WhatStandsThere, withoutEither, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
+import { CIRRUX_LARGEST_FILE_BYTES, CIRRUX_SIMPLE_UPLOAD_MAX_BYTES, applyTargetFolderPrefix, bodyOfBytes, byItsParts, bySizeAndDate, containerContentHash, dateForTheCopy, fileContentHash, hashOfFile, hashedOnTheWay, isAnotherFile, log, markNeedsDecision, streamingFileContentHash, withFailureCategory, type FileFolder, type FileItem, type FileTargetWriter, type RawFileItem, type RemovalResult, type TargetEntry, type TargetHashScheme, type TargetPresenceCheck, type TargetReindexer, type TargetRemover, type UpsertOptions, type UpsertResult, type WhatStandsThere, withoutEither, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
 import {
   CirruxApiError,
   CirruxPartRefused,
@@ -444,24 +444,15 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
         ),
       );
     }
-    if (there.upload_status === 'uploading') {
-      // Cirrux lists a file whose chunked upload is still under way, and it is
-      // not downloadable yet: not a copy to take as this one. Asked again next
-      // pass; the upload completes within 24 hours or is discarded.
-      throw new Error(
-        `${DRIVE} holds “${there.name}” where ${naturalKey} goes, still being uploaded, so it was not ` +
-          'taken as the copy and nothing was written. The next pass looks again.',
-      );
-    }
+    const stands = this.asItStandsThere(there, naturalKey);
     const contentHash = await hashOfFile(raw);
     // The same file, or another one that has its name (0058 T23).
-    const stands = this.asItStandsThere(there);
     const another = await isAnotherFile(
       {
         sizeBytes: raw.content?.byteLength ?? raw.body?.sizeBytes,
         date: dateForTheCopy(raw.item),
-        rendering: raw.rendering,
-        hash: async () => (raw.rendering === true ? containerContentHash(raw.content ?? new Uint8Array(0)) ?? '' : contentHash),
+        byItsParts: byItsParts(raw),
+        hash: async () => contentHash,
       },
       stands,
     );
@@ -673,10 +664,19 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
   /** And which file it is (`FileTargetWriter.whatStandsAt`, 0058 T23). */
   async whatStandsAt(naturalKey: string): Promise<WhatStandsThere | undefined> {
     const there = await this.theFileAt(naturalKey);
-    return there && this.asItStandsThere(there);
+    return there && this.asItStandsThere(there, naturalKey);
   }
 
-  private asItStandsThere(there: CirruxDriveFile): WhatStandsThere {
+  private asItStandsThere(there: CirruxDriveFile, naturalKey: string): WhatStandsThere {
+    if (there.upload_status === 'uploading') {
+      // Cirrux lists a file whose chunked upload is still under way, and it is
+      // not downloadable yet: not a copy to take as this one. Asked again next
+      // pass; the upload completes within 24 hours or is discarded.
+      throw new Error(
+        `${DRIVE} holds “${there.name}” where ${naturalKey} goes, still being uploaded, so it was not ` +
+          'taken as the copy and nothing was written. The next pass looks again.',
+      );
+    }
     const date = dateForTheCopy({ modifiedAt: there.content_modified_at ?? '' });
     return {
       is: `${there.uuid}, ${bySizeAndDate({ sizeBytes: there.file_size_bytes, date })}`,

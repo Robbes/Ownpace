@@ -712,8 +712,7 @@ export async function runFileSync(deps: FileSyncDeps): Promise<DomainSyncResult>
           item: item.item,
           ...(content ? { content } : {}),
           ...(body ? { body } : {}),
-          // Told by its parts where it is held against what stands in its place (0058 T23).
-          ...('rendering' in fetched && fetched.rendering === true ? { rendering: true as const } : {}),
+          ...('rendering' in fetched && fetched.rendering === true ? { madeForUs: true as const } : {}),
         } as RawFileItem,
         // Prefer what we actually hold over the listing's advertised size —
         // same reasoning as mail, where a missing `size` silently zeroed the
@@ -784,6 +783,8 @@ export async function runFileSync(deps: FileSyncDeps): Promise<DomainSyncResult>
     // own, so a blank is never recorded as if it meant something.
     sourceRef: (item) => item.item.sourceRef || item.item.path,
     ...(source.refStaysWithFile ? { refStaysWithItem: true } : {}),
+    ...(source.saysOnceWhatLeft ? { saysOnceWhatLeft: true } : {}),
+    ...(source.rendersDocuments ? { rendersSome: true } : {}),
     // WHAT PAIRS A RENAMED GOOGLE DOCUMENT (0042 T10): the id the source says
     // survives a rename, for the items whose bytes may not pair them. The Drive
     // source sets it to the same id it records as `sourceRef`, which is what a

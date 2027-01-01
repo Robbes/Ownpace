@@ -80,7 +80,7 @@ import type {
   FileNodeRef,
   WhatStandsThere,
 } from '@openmig/shared';
-import { parseRetryAfterMs, log, isAwayStatus, containerContentHash, dateForTheCopy, fileContentHash, hashOfFile, hashedOnTheWay, isAnotherFile, streamingFileContentHash, reconstructFileNodePath, fileNodeIndex, markNeedsDecision, STREAMED_REQUEST_INIT, withFailureCategory, withoutEither, loggableWords, aboutThese, aFileHasTheNameOf, aFolderHasTheNameOf, wouldNotMakeIt } from '@openmig/shared';
+import { byItsParts, parseRetryAfterMs, log, containerContentHash, dateForTheCopy, fileContentHash, hashOfFile, hashedOnTheWay, isAnotherFile, streamingFileContentHash, reconstructFileNodePath, fileNodeIndex, markNeedsDecision, STREAMED_REQUEST_INIT, withFailureCategory, withoutEither, loggableWords, aboutThese, aFileHasTheNameOf, aFolderHasTheNameOf, wouldNotMakeIt } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import { createHash } from 'node:crypto';
 
@@ -837,8 +837,8 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
       {
         sizeBytes: raw.content?.byteLength ?? raw.body?.sizeBytes,
         date: dateForTheCopy(raw.item),
-        rendering: raw.rendering,
-        hash: async () => (raw.rendering === true ? containerContentHash(raw.content ?? new Uint8Array(0)) ?? '' : contentHash),
+        byItsParts: byItsParts(raw),
+        hash: async () => contentHash,
       },
       stands,
     );
@@ -852,16 +852,16 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
     return there && this.asItStandsThere(there, naturalKey);
   }
 
-  /** A node has no date of its file here, and a server may give its blob another id, so its own id and its size say which it is. */
+  /** A node has no date of its file here. Where its server gives the blob another id, the two are held against each other once more. */
   private asItStandsThere(there: FileNode, naturalKey: string): WhatStandsThere {
     return {
-      is: `${there.id}, ${there.size ?? '?'} bytes`,
+      is: `${there.id}, ${there.blobId ?? '?'}, ${there.size ?? '?'} bytes`,
       sizeBytes: there.size ?? undefined,
       hash: async (scheme) => {
         const bytes = await this.bytesOf({ naturalKey, targetId: there.id });
         if (bytes === 'no blob') return undefined;
         if (typeof bytes === 'number') {
-          if (isAwayStatus(bytes) || bytes === 429) throw new Error(`the file that stands there under this name could not be read: HTTP ${bytes}`);
+          if (bytes >= 500 || bytes === 429) throw new Error(`the file that stands there under this name could not be read: HTTP ${bytes}`);
           return undefined;
         }
         return scheme === 'bytes' ? fileContentHash(bytes) : (containerContentHash(bytes) ?? undefined);

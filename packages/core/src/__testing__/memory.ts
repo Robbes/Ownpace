@@ -758,7 +758,7 @@ export class MemoryLedger implements Ledger {
       sourceVersion: record.sourceVersion,
       // Conditional exactly as the SQL is: a caller with nothing to say must
       // not blank what we already knew.
-      ...(record.targetVersion !== undefined ? { targetVersion: record.targetVersion } : {}),
+      targetVersion: record.targetVersion ?? (existing.status === 'tombstoned' ? undefined : existing.targetVersion),
       ...(record.collection !== undefined ? { collection: record.collection } : {}),
       ...(record.sourceRef !== undefined ? { sourceRef: record.sourceRef } : {}),
       // Said, null included, as PgLedger's SET is (ADR-0055); a null digest
@@ -971,7 +971,7 @@ export class MemoryLedger implements Ledger {
   ): Promise<ReadonlyArray<LedgerRecord>> {
     const byName = (one: LedgerRecord, other: LedgerRecord): number => ((one.naturalKey ?? '') < (other.naturalKey ?? '') ? -1 : 1);
     const rows = [...this.rows.values()].filter((r) => r.tenantId === tenantId && r.mappingId === mappingId && r.itemType === domain).sort(byName);
-    const notLookedAt = rows.filter((r) => r.status === 'adopted' && r.nameTaken === undefined && r.targetVersion === undefined && isStillThere(r));
+    const notLookedAt = rows.filter((r) => r.status === 'adopted' && r.nameTaken === undefined && r.targetVersion === undefined && !!r.naturalKey && isStillThere(r));
     return Promise.resolve([...rows.filter(isMissedForItsName), ...notLookedAt.slice(0, most)]);
   }
 
