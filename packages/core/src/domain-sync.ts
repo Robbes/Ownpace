@@ -32,7 +32,6 @@ import {
   isAlsoElsewhere,
   isGeneratedMessageId,
   isOnTarget,
-  beforeItStartedOverKey,
   oldMovesAskedKey,
   ownCursorKey,
   sinceTheSwitchKey,
@@ -2699,9 +2698,6 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       prev === undefined &&
       cursorKey !== undefined &&
       (await meanwhile?.startsOver(cursorKey, cursorKeyOfAll(collectionPath, window))) === true;
-    // After the switch, and by an update alone: nobody had it start over, and what it had read up to is in the old place.
-    const isReadOnceMoreByAnUpdate =
-      startsOver && !sourceIsAuthorityOnExistence && (await cursors?.get(tenantId, mappingId, beforeItStartedOverKey(cursorKey))) === undefined;
     // Mail's keyword cursor (workplan 0171 §5.3) is kept beside the content
     // cursor, under that cursor's own key: a 90-day migration's window keeps
     // its own, so a pass of everything never starts from a cursor whose pass
@@ -3052,11 +3048,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       const toldInVain = rows
         .filter((row) => row !== moved && row.movedToCollection === collectionPath && isAtHome(row) === true)
         .map((row) => row.naturalKeyHash);
-      // In one place more, and that gets its copy. Unless that is where its copy was removed on its owner's word. Or
-      // after the switch, when an update has all that is here read once more (T35). Then that it is here is no news, and
-      // its owner lives in the new account by now, and may have thrown its one copy away.
-      const isNoNews = isReadOnceMoreByAnUpdate && !wasSent;
-      const oneMore = removedAt ? { ...removedAt, toldInVain } : isNoNews ? theItems : { key: here, toldInVain };
+      // In one place more, and that gets its copy. Unless that is where its copy was removed on its owner's word.
+      const oneMore = removedAt ? { ...removedAt, toldInVain } : { key: here, toldInVain };
       if (!moved) return oneMore;
       if (!sure) {
         // At the end, a collection that was not read keeps its secret, and the next pass asks again.
@@ -5183,7 +5176,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // So where anything was read before this pass, the next one reads all of it from the beginning, sees what
   // lies where, and makes the copies that are not there. All of it, and not one folder now and another later:
   // which one an item left is told by reading both. A migration that begins with this pass has just done so.
-  // And one that is past its switch gets no such copies any more (T35).
+  // Nor does one that is past its switch: its owner may have thrown that one copy away in the new account (T35).
   if (placesOf && cursors?.forget && reachedEveryCollection && stillDecides) {
     const asked = oldMovesAskedKey(domain);
     if ((await cursors.get(tenantId, mappingId, asked)) === undefined) {

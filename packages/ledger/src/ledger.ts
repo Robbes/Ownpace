@@ -982,9 +982,7 @@ export class PgLedger implements Ledger {
           targetRef: anew(schemaPg.item.targetRef, sql`'{"id": ""}'::jsonb`),
           targetVersion: anew(schemaPg.item.targetVersion),
           sourceVersion: anew(schemaPg.item.sourceVersion),
-          // And of a row without a copy, what the last try was to write: nothing when the old account would not hand it
-          // over (`mayHaveLanded`, 0149 T8). A row with one says what its copy holds, as below.
-          contentHash: sql<string>`CASE WHEN ${schemaPg.item.status} = 'tombstoned' OR coalesce(${schemaPg.item.targetRef}->>'id', '') = '' THEN ${record.contentHash} ELSE ${schemaPg.item.contentHash} END`,
+          contentHash: anew(schemaPg.item.contentHash, sql`''`),
           sizeBytes: anew(schemaPg.item.sizeBytes, sql`0`),
           status: 'failed',
           attemptCount: attempts,

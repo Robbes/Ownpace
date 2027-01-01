@@ -227,22 +227,6 @@ describe('a file that keeps its number under every name it has had (0058 T22)', 
     expect(await as((ledger) => ledger.findBySourceRef(TENANT, MAPPING, 'file', 'number 7'))).toMatchObject({ naturalKey: 'a.txt', status: 'tombstoned' });
   });
 
-  it('and the row of something without a copy is of its last try, while one with a copy says what that holds', async () => {
-    const hash = async (path: string) => (await find(path))?.contentHash;
-    const tried = (path: string, contentHash: string) => as((ledger) => ledger.recordFailure(row(path, { status: 'failed', targetId: '', contentHash }), 'it broke off'));
-    await tried('a.txt', 'what it says');
-    expect(await hash('a.txt')).toBe('what it says');
-    // The old account would not hand it over this time (0149 T8).
-    await tried('a.txt', '');
-    expect(await hash('a.txt')).toBe('');
-    await tried('a.txt', 'what it says now');
-    expect(await hash('a.txt')).toBe('what it says now');
-
-    await copied('b.txt', { contentHash: 'what its copy holds' });
-    await tried('b.txt', 'what it says now');
-    expect(await find('b.txt')).toMatchObject({ status: 'failed', contentHash: 'what its copy holds', targetId: 'id of b.txt' });
-  });
-
   it('is found by the try that is under way, before one that is over', async () => {
     await failed('a?.txt');
     await as((ledger) => ledger.endFailure(TENANT, MAPPING, 'file', key('a?.txt')));

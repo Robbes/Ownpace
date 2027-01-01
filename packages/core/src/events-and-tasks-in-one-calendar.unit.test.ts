@@ -41,17 +41,18 @@ function migration() {
     return source;
   };
   const [target, ledger, cursors] = [new NewAccount(), new MemoryLedger(), new MemoryCursorStore()];
-  const said = {
+  let switched = false;
+  const said = () => ({
     tenantId: TENANT,
     mappingId: MAPPING,
     target,
     ledger,
     cursors,
-    sourceIsAuthorityOnExistence: true,
-    stillTheAuthority: async () => true,
-  };
-  const events = () => runCalendarSync({ ...said, source: of('VEVENT') });
-  const tasks = () => runTaskSync({ ...said, source: of('VTODO') });
+    sourceIsAuthorityOnExistence: !switched,
+    stillTheAuthority: async () => !switched,
+  });
+  const events = () => runCalendarSync({ ...said(), source: of('VEVENT') });
+  const tasks = () => runTaskSync({ ...said(), source: of('VTODO') });
   return {
     cursors,
     target,
@@ -63,11 +64,15 @@ function migration() {
       between?.();
       return { events: first, tasks: await tasks() };
     },
-    event: (uid: string) => void old.add(personal, uid, uid, 'VEVENT'),
-    task: (uid: string) => void old.add(personal, uid, uid, 'VTODO'),
+    switches: () => void (switched = true),
+    /** One more calendar, by its path. */
+    calendar: (name: string) => old.addCalendar(name.toLowerCase(), name),
+    event: (uid: string, at = personal) => void old.add(at, uid, uid, 'VEVENT'),
+    task: (uid: string, at = personal) => void old.add(at, uid, uid, 'VTODO'),
     change: (uid: string, title: string) => old.change(personal, uid, title),
     remove: (uid: string) => void old.remove(personal, uid),
     holds: () => [...target.copies].map(([at, { title }]) => `${at.split('/')[1]}: ${title}`).sort(),
+    stands: () => [...target.copies.keys()].sort(),
     offered: async () => [
       (await ledger.listDeletions(TENANT, MAPPING, 'calendar')).length,
       (await ledger.listDeletions(TENANT, MAPPING, 'task')).length,
@@ -125,6 +130,20 @@ describe('a calendar that holds events and tasks', () => {
     m.remove('buy milk');
     await m.pass();
     expect(await m.offered()).toEqual([1, 1]);
+  });
+
+  it('has a task that is in another list too, also when that calendar is made after the switch', async () => {
+    const m = migration();
+    m.task('buy milk');
+    await m.pass();
+    m.switches();
+    await m.pass();
+    const club = m.calendar('Club');
+    m.event('party', club);
+    for (const task of ['buy milk', 'bake a cake']) m.task(task, club);
+    m.task('bake a cake');
+    for (let time = 0; time < 3; time += 1) await m.pass();
+    expect(m.stands()).toEqual(['Club/bake a cake', 'Club/buy milk', 'Club/party', 'Personal/bake a cake', 'Personal/buy milk']);
   });
 
   it('with no task in it is not read from its beginning on every pass', async () => {

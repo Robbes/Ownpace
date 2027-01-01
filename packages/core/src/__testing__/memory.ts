@@ -826,9 +826,7 @@ export class MemoryLedger implements Ledger {
       ? {
           ...ofAnotherFile(existing),
           // The first try of another file under this name: the copy the row speaks of was removed.
-          ...(existing.status === 'tombstoned' ? { targetId: '', targetVersion: undefined, sourceVersion: undefined, sizeBytes: 0 } : {}),
-          // Of a row without a copy, what the last try was to write (0149 T8).
-          ...(existing.status === 'tombstoned' || (existing.targetId ?? '') === '' ? { contentHash: record.contentHash } : {}),
+          ...(existing.status === 'tombstoned' ? { targetId: '', targetVersion: undefined, sourceVersion: undefined, contentHash: '', sizeBytes: 0 } : {}),
           status: 'failed',
           attemptCount: attempts,
           ...(parkedAt !== undefined ? { parkedAt } : {}),

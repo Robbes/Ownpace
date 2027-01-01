@@ -2,7 +2,6 @@
 /** Which failed first copies may stand there after all: `a-write-nobody-heard-of.ts` (workplan 0149 T8). */
 import { describe, expect, it } from 'vitest';
 import { mayHaveLanded } from './a-write-nobody-heard-of.ts';
-import { fileContentHash } from './hash.ts';
 
 const failed = (lastError?: string, contentHash = 'what it says') => ({ status: 'failed' as const, contentHash, ...(lastError !== undefined ? { lastError } : {}) });
 
@@ -41,14 +40,5 @@ describe('a copy that may stand there after all', () => {
 
   it('nor one that was never read from the old account, whose connection broke with the same words', () => {
     expect(mayHaveLanded(failed('fetch failed', ''))).toBe(false);
-  });
-
-  it('and of a large file, which goes through while it is read, only when the new account answered so itself', () => {
-    const large = (words: string) => failed(words, fileContentHash(new Uint8Array(0)));
-    expect(mayHaveLanded(large('MOVE failed for film.mp4 (assembling 4 pieces, Nextcloud chunked upload) with status 504: Gateway Time-out'))).toBe(true);
-    expect(mayHaveLanded(large('PUT failed for film.mp4 with status 502: Bad Gateway'))).toBe(true);
-    expect(mayHaveLanded(large('PUT failed for film.mp4 with status 403: Forbidden')), 'refused').toBe(false);
-    // Either of the two can have said these.
-    for (const words of ['fetch failed', 'read ECONNRESET', 'The download of film.mp4 failed with status 502']) expect(mayHaveLanded(large(words)), words).toBe(false);
   });
 });

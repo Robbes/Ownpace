@@ -8,7 +8,7 @@
  *
  * All that is new after the switch is copied to each of its places, as before, also where that takes more than one pass.
  * And an old account that says on every pass all that it holds does not say what is news. There the missing copies are made
- * in the first pass after the update, as before.
+ * in the first pass after the update, as before. Tasks at a Nextcloud are read from their beginning once as well (T31).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { type LedgerRecord, oldMovesAskedKey, ownCursorKey } from '@openmig/shared';
@@ -63,10 +63,11 @@ function refusing({ target }: Account): { refuses: boolean } {
   return now;
 }
 
-const SAYS_ALL_EVERY_TIME = [
+const SAYS_ALL_AFTER_AN_UPDATE = [
   'mail at an IMAP server',
   'a calendar server that lists the whole calendar every time',
   'Microsoft',
+  'a Nextcloud, which names what changed and what left',
   'a server that lists the whole list every time',
   'Google Tasks',
   'people: a server that lists the whole address book every time',
@@ -78,7 +79,7 @@ describe.each(ACCOUNTS)('%s', (kind, make) => {
     const { cursors, of: [tenantId, mappingId, domain] } = account;
     await asBefore(account);
     await passes(account, 4, AFTER);
-    expect(inASecondPlace(account)).toBe(SAYS_ALL_EVERY_TIME.includes(kind) ? 1 : 0);
+    expect(inASecondPlace(account)).toBe(SAYS_ALL_AFTER_AN_UPDATE.includes(kind) ? 1 : 0);
     expect(await cursors.get(tenantId, mappingId, oldMovesAskedKey(domain)), 'nor is everything read once more for it').toBeUndefined();
     await passes(account, 4);
     expect(inASecondPlace(account)).toBe(1);
