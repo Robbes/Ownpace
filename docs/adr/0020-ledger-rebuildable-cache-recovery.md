@@ -208,7 +208,8 @@ item of its own from there on. Which ids are of several is kept with the cursors
 not authoritative: lost, a pass finds it out again where a folder shows two of them, or where an email
 meets the row of another moment. Each row says when its email was sent, and both writers look for a copy
 by both. A row of an earlier release does not. Its copy is asked, and where nobody can ask that one, the row
-is of the email that lies where it was copied from. Two emails are two only where that is sure.
+is of the email that lies where it was copied from. Where several lie there and nobody can tell which it was,
+each gets a key of its own and the old row ends. Two emails are two only where that is sure.
 
 Two builds before this one told them apart by the number in the folder, by the moment of arrival and by
 what the email says. Each of those changes for one and the same email, and a scan that was still there
