@@ -36,6 +36,19 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   So an email that was there already came in a second time: one that your old account had forwarded, or all of them when you
   removed a migration and made it again. Now we look at the days around its arrival. Where the server cannot say, the email
   waits for the next round, for a second copy would stay.
+- **You hear of a file that was not copied because its name was taken** (0058 T23). You have a *cv.pdf* in your old account, and
+  another *cv.pdf* in the new one. We leave yours alone, so the old one does not come along. All you read of it was *Yours
+  already*, and whoever then emptied the old account had lost it. Now *What can the new provider confirm?* calls it *Name taken*,
+  the report names it, and the check before the switch tells you. Give the file in the new account another name, and the one
+  from your old account comes in the next round. The same goes for a file that you had copied over yourself and that changed
+  in the old account since, and for one that you changed in both.
+- **Two old accounts that each have a file, an event or a contact of the same name no longer write over each other** (0092
+  T43). At a Nextcloud, when both were copied at the very same moment, the second could go over the first. Where the two were
+  not the same, one of them was gone, and nobody said so. Now the first one stays, and of a file you read that its name was
+  taken.
+- **The check before the switch no longer calls a whole large file a different one** (0058 T24). It happened to files of more
+  than 8 MB that were copied at a second try, or again after a change, and over JMAP to every one of them. With one of those
+  among the samples you could not switch over.
 
 ## [0.2.0-alpha.59] - 2027-01-01
 

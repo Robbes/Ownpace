@@ -2044,6 +2044,7 @@ COPY (
          CASE WHEN NOT w.the_persons THEN regexp_replace(i.collection, '^([=+@\t\r-])', '''\1') END AS collection,
          CASE WHEN NOT w.the_persons THEN regexp_replace(i.natural_key, '^([=+@\t\r-])', '''\1') END AS item,
          CASE WHEN NOT w.the_persons THEN regexp_replace(i.display_name, '^([=+@\t\r-])', '''\1') END AS name,
+         CASE WHEN i.status = 'adopted' AND i.target_ref->>'taken' = 'true' THEN 'not copied: another file has its name there' ELSE
          CASE i.status
            WHEN 'copied'         THEN 'copied'
            WHEN 'updated'        THEN 'updated'
@@ -2056,7 +2057,7 @@ COPY (
            WHEN 'tombstoned'     THEN 'removed on your decision'
            WHEN 'deleted_source' THEN 'deleted at the source'
            ELSE i.status
-         END AS outcome,
+         END END AS outcome,
          CASE
            WHEN i.status IN ('copied', 'updated', 'adopted', 'tombstoned', 'deleted_source') THEN NULL
            WHEN i.last_error_category = 'auth_expired'   THEN 'the connection to the account had expired'
@@ -2086,6 +2087,8 @@ COPY (
          CASE
            WHEN i.confirmed_answer = 'unreachable' AND a.about_it THEN 'unchecked'
            WHEN i.status IN ('pending', 'skipped', 'failed', 'left_behind', 'superseded') THEN 'never-placed'
+           WHEN i.status = 'adopted' AND i.target_ref->>'taken' = 'true'
+            AND i.deletion_reported_at IS NULL AND i.deletion_trashed_at IS NULL AND i.moved_to_collection IS NULL THEN 'name-taken'
            WHEN i.status = 'adopted'    THEN 'yours'
            WHEN i.status = 'tombstoned' THEN 'removed'
            WHEN i.confirmed_answer IS NULL OR NOT a.about_it THEN 'unchecked'
@@ -2229,7 +2232,7 @@ delete `$D` and start step 2 again. The files, and their columns:
   item's bytes (migration 0052): it names a line, a property and a parameter,
   never a value.
 - `state` and `checked_at` are the confirmed list's: `verified`, `differs`,
-  `present`, `yours`, `missing`, `never-placed`, `removed` or `unchecked`, and
+  `present`, `yours`, `name-taken`, `missing`, `never-placed`, `removed` or `unchecked`, and
   when the target was asked. `unchecked` with no `checked_at` is an item no
   confirmation pass has reached, or one that was copied again since it was
   checked.
