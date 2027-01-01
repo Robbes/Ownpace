@@ -6342,7 +6342,14 @@ async function detectPathKeyedMoves(args: {
     const wentTo = row.movedToNaturalKeyHash === undefined ? undefined : placedByKey.get(row.movedToNaturalKeyHash);
     const holdsTheSame = wentTo !== undefined && isListed(wentTo) && wentTo.contentHash !== '' && wentTo.contentHash === row.contentHash;
     const isNowhere =
-      refStaysWithItem && sawEveryFolder && row.sourceRef !== undefined && row.moveAcknowledgedAt === undefined && wentTo !== undefined && !holdsTheSame && !notLookedFor(wentTo.collection) && !onlyRenamed(row);
+      refStaysWithItem &&
+      sawEveryFolder &&
+      row.sourceRef !== undefined &&
+      !onlyRenamed(row) &&
+      row.movedToNaturalKeyHash !== undefined &&
+      row.moveAcknowledgedAt === undefined &&
+      !holdsTheSame &&
+      !(wentTo !== undefined && notLookedFor(wentTo.collection));
     if (row.movedToCollection !== undefined && isNowhere) await ledger.clearMove(tenantId, mappingId, domain, row.naturalKeyHash);
     else if (row.movedToCollection !== undefined) {
       // BUT FOR WHERE IT WENT, IF ITS NUMBER SAYS ANOTHER PLACE: the bytes had paired it with a twin, or it was renamed
