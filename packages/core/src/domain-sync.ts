@@ -2669,11 +2669,13 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   /** The letters that the listing of a whole collection saw, by their key and number. */
   const lettersSeen = new Map<string, LettersSeen>();
   /** The Message-IDs of which it was asked on this pass whether a letter is another one than its row's (`ASKED_IN_A_PASS`). */
-  const idsAskedAbout = new Set<string>();
+  const idsAskedAbout = { another: new Set<string>(), inDoubt: new Set<string>() };
   /** Collections in which every letter has another number now. */
   const numberedAgain = new Set<string>();
   /** The rows of the letters that this pass told apart, copied or found there: each of them is in its place. */
   const metNow = new Set<string>();
+  /** Numbers that left their place before this pass, by a row: also where that was taken back since, as the letter is there again under another one. */
+  const hadLeft = new Set<string>();
   /** Whether a release before this one ran here since this one read it all, or never did. */
   const ranBefore = tellsLetters !== undefined && (await cursors?.get(tenantId, mappingId, askedByAnEarlierReleaseKey(domain))) !== undefined;
   /** Whether this release read everything from its beginning since the one before it ran, and put the rows of that one right. */
@@ -2742,15 +2744,17 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // One that could not be copied, and was met in another folder, says both: that it moved there, and that this is its folder.
     const wentTo = row.movedToCollection === collection ? undefined : row.movedToCollection;
     const isSaidToHaveLeft = collection === row.collection && (wentTo ?? row.deletionReportedAt ?? row.deletionTrashedAt) !== undefined;
-    if (metNow.has(row.naturalKeyHash) && !isSaidToHaveLeft) return 'in its place';
     // A source that names what left does so once. One that shows all of a folder is asked again, for it can be back there.
-    if (keepsHandles && isSaidToHaveLeft) return 'not there';
+    if (keepsHandles && isSaidToHaveLeft) hadLeft.add(number);
+    if (hadLeft.has(number)) return 'not there';
     if (!wasRead(collection)) return 'not read yet';
     const seen = lettersSeen.get(collection);
     if (seen && !seen.has(row.placeOf ?? row.naturalKeyHash, number, row.arrivedAt)) return 'not there';
     if (!numberHolds(row, collection)) return 'nobody says';
     if (seen) return 'in its place';
-    return refsThatLeft.has(number) ? 'not there' : saidWhatLeft.has(collection) ? 'in its place' : 'nobody says';
+    if (refsThatLeft.has(number)) return 'not there';
+    // And only of a row with a copy it is put down that its letter left.
+    return saidWhatLeft.has(collection) && hasACopy(row) ? 'in its place' : 'nobody says';
   };
   const whereIsItsLetter = (row: LedgerRecord): WhereItIs => {
     const places = new Set([row.collection ?? '', row.movedToCollection ?? row.collection ?? '']);
@@ -3269,8 +3273,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     /** And whether it is asked of this one, where no row says yet that others have its Message-ID (`ASKED_IN_A_PASS`). */
     const looksLikeAnother = (row: LedgerRecord, item: Item, isKnown = false): boolean => {
       if (!isSaidToBeAnother(row, item)) return false;
+      return isKnown || isAskedOf(idsAskedAbout.another, row);
+    };
+    const isAskedOf = (asked: Set<string>, row: LedgerRecord): boolean => {
       const itemKey = row.placeOf ?? row.naturalKeyHash;
-      return isKnown || idsAskedAbout.has(itemKey) || (idsAskedAbout.size < ASKED_IN_A_PASS && idsAskedAbout.add(itemKey).has(itemKey));
+      return asked.has(itemKey) || (asked.size < ASKED_IN_A_PASS && asked.add(itemKey).has(itemKey));
     };
     /** And once the bytes said that it is the same one, its row has the date of now, so that nobody reads it for that again. */
     const keepItsArrival = async (row: LedgerRecord, item: Item): Promise<void> => {
@@ -3313,6 +3320,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         amongOthers,
         numberHolds: (row) => numberHolds(row, collectionPath),
         looksLikeAnother: (row) => looksLikeAnother(row, item, amongOthers || rows.some(isOneOfSeveral)),
+        isInDoubt: (row) => row.arrivedAt === undefined && !numberHolds(row, collectionPath) && isAskedOf(idsAskedAbout.inDoubt, row),
         whereIsItsLetter,
         isHere: (row) => isStillIn(row, collectionPath) === 'in its place',
         saysTheSame: async (row) => {

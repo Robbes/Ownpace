@@ -73,7 +73,7 @@ export function severalUnderOneKey<Item>(
 
 /**
  * OF HOW MANY MESSAGE-IDS IT IS ASKED IN ONE PASS WHETHER A LETTER IS ANOTHER ONE than its row's, where nothing says it but the
- * moment, the length or the number. A scanner has one Message-ID, and nobody has many scanners. Where more letters look so, it is
+ * moment, the length or the number, and of how many more where a row of an earlier release is in doubt. A scanner has one Message-ID, and nobody has many scanners. Where more letters look so, it is
  * their server: it was moved to another one and gave all of them a new date, or it guesses how long a letter is. Then that
  * says nothing, and they go the way of ordinary mail. Without this a whole mailbox would be read for it, or copied once more.
  */
@@ -141,6 +141,8 @@ export interface AskAboutALetter {
    * moment, mostly. That raises the question, and the bytes answer it. Some programs give a letter a new date where they file it.
    */
   readonly looksLikeAnother: (row: LedgerRecord) => boolean;
+  /** Whether the number that this row has can be that of another letter: a release before this one wrote it, and nothing else says whose it is. */
+  readonly isInDoubt: (row: LedgerRecord) => boolean;
   readonly whereIsItsLetter: (row: LedgerRecord) => WhereItIs;
   /** Whether that one is in this very folder, by its number. */
   readonly isHere: (row: LedgerRecord) => boolean;
@@ -170,10 +172,9 @@ export async function whoseRowItIs(rows: ReadonlyArray<LedgerRecord>, ask: AskAb
   // where nothing speaks against it. Of a row that never had any bytes nobody can tell.
   const looksTheSame = (row: LedgerRecord): boolean => (row.arrivedAt !== undefined || numbered.has(row)) && !ask.looksLikeAnother(row);
   const noneOfThese = left.some(ask.looksLikeAnother) && !left.some((row) => looksTheSame(row) || row.contentHash === '');
-  // And where the copies say different things, it is asked of which of them this one is. Not where its number says it, be it
-  // one that an earlier release wrote, and nothing speaks against that one.
+  // And where the copies say different things, it is asked of which of them this one is. Not where its number says it.
   const theyDiffer = sayDifferentThings(rows);
-  const isOneOfThem = left.length > 0 && theyDiffer && [...numbered].every(ask.looksLikeAnother);
+  const isOneOfThem = left.length > 0 && theyDiffer && [...numbered].every((row) => ask.looksLikeAnother(row) || ask.isInDoubt(row));
   if (!ofSeveral && !noneOfThese && !isOneOfThem) return { is: 'ordinary' };
   // One that is in its folder still, which is read later in this pass, is another place of this letter, or says nothing of it.
   if (!ofSeveral && noneOfThese && left.some((row) => hasACopy(row) && where.get(row) === 'not read yet')) return { is: 'not known yet' };

@@ -39,6 +39,8 @@ async function whose(
     /** Than the letters of all these rows, or of those whose copies say this. */
     readonly atAnotherTime?: boolean | string[];
     readonly numbersHold?: (row: LedgerRecord) => boolean;
+    /** The numbers are of an earlier release. */
+    readonly inDoubt?: boolean;
   } = {},
 ) {
   const held: string[] = [];
@@ -48,6 +50,7 @@ async function whose(
     amongOthers: how.amongOthers === true,
     numberHolds: how.numbersHold ?? (() => true),
     looksLikeAnother: (one) => how.atAnotherTime === true || (Array.isArray(how.atAnotherTime) && how.atAnotherTime.includes(one.contentHash)),
+    isInDoubt: () => how.inDoubt === true,
     whereIsItsLetter: (one) => how.where?.[one.contentHash] ?? 'not there',
     isHere: (one) => how.where?.[one.contentHash] === 'in its place' && !how.elsewhere && handleIn(one, 'INBOX') !== undefined,
     saysTheSame: (one) => {
@@ -247,6 +250,13 @@ describe('a folder that is called Drafts', () => {
     for (const path of ['Drafts', 'INBOX.Concepten', 'Mail/Entwürfe', 'DRAFTS', 'Archive\\Brouillons']) expect(isCalledDrafts(path), path).toBe(true);
     for (const path of ['INBOX', 'Drafts of 2019', 'My drafts', '']) expect(isCalledDrafts(path), path).toBe(false);
   });
+});
+
+it('the number that an earlier release wrote is not believed where the copies say different things', async () => {
+  const rows = [row('one', { sourceRef: 'INBOX:4' }), place('Sent', 'two', { sourceRef: 'Sent:2' })];
+  expect(await whose(rows, { at: 'INBOX:4', says: 'two' }, { numbersHold: () => false, inDoubt: true })).toEqual({ is: 'copy of two', held: ['one', 'two'] });
+  expect(await whose(rows, { at: 'INBOX:4', says: 'one' }, { numbersHold: () => false, inDoubt: true })).toEqual({ is: 'copy of one', held: ['one'] });
+  expect(await whose(rows, { at: 'INBOX:4', says: 'two' }, { numbersHold: () => false }), 'and it is where that is asked no more').toEqual({ is: 'ordinary', held: [] });
 });
 
 it('one moment is one moment, whichever way a server writes it, and a second makes another one', () => {

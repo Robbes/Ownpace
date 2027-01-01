@@ -274,23 +274,6 @@ describe.each(mailboxes.flatMap(([name, mailbox]) => [
     expect(target.written).toEqual(['INBOX yesterday', 'INBOX today']);
   });
 
-  it('the one that is left of them comes over too where all of them came in before the first copy was made', async () => {
-    const source = mailbox();
-    const handles = ['one', 'the second'].map((page) => source.put('INBOX', SCAN, page));
-    const later = source.drop.bind(source);
-    // That release copied the first one alone.
-    source.drop(handles[1]!);
-    const { target, ledger, cursors, pass } = journey(source);
-    await pass();
-    source.put('INBOX', SCAN, 'the second', [], new Date(Date.now() - 86_400_000).toISOString());
-    await readBefore(source, cursors);
-    for (const [key, row] of ledger.rows) ledger.rows.set(key, { ...row, ...(saysWhenItCame ? {} : { arrivedAt: undefined }), sizeBytes: bytes(SCAN, 'one').byteLength });
-    await cursors.forget(TENANT, MAPPING, oldMovesAskedKey('email'));
-    later(handles[0]!);
-    for (let i = 0; i < 4; i += 1) await pass();
-    expect(target.holds()).toEqual(['one', 'the second']);
-  });
-
   it('come over as well where the row has the bytes of one that was not copied', async () => {
     const { target, ledger, rows, pass } = await asItWasLeft(mailbox(), ['one', 'two']);
     const row = (await ledger.find(TENANT, MAPPING, 'email', KEY))!;
@@ -328,6 +311,68 @@ describe.each(mailboxes.flatMap(([name, mailbox]) => [
     for (let i = 0; i < 3; i += 1) await pass();
     expect(target.written).toEqual(['INBOX one', 'INBOX two', 'INBOX three']);
   });
+});
+
+/** As alpha.59 left the books: how long each letter is, and not when it came in, and that it had asked of everything. */
+async function asAlpha59LeftIt({ ledger, cursors, target }: ReturnType<typeof journey>, source: Imap | Graph): Promise<void> {
+  for (const [key, row] of ledger.rows) ledger.rows.set(key, { ...row, arrivedAt: undefined, sizeBytes: bytes(SCAN, target.text.get(row.targetId) ?? '').byteLength });
+  for (const path of source.boxes.keys()) await cursors.set(TENANT, MAPPING, path, (await source.listSince({ path, specialUse: 'normal' })).nextCursor);
+  await cursors.set(TENANT, MAPPING, askedByAnEarlierReleaseKey('email'), { value: 'asked' });
+  await cursors.forget(TENANT, MAPPING, oldMovesAskedKey('email'));
+}
+
+describe('of two scans that were there before the first copy, the one that an earlier release did not copy', () => {
+  it.each([
+    ['over IMAP, by how long it is, for its row has the number of the other one', () => new Imap(), true],
+    ['at Microsoft, by its number', () => new Graph(), false],
+  ] as const)('comes over after the update, also where it is the only one left: %s', async (_how, mailbox, hasItsNumber) => {
+    const source = mailbox();
+    const long = new Date(Date.now() - 86_400_000).toISOString();
+    const one = source.put('INBOX', SCAN, 'one', [], long);
+    const m = journey(source);
+    await m.pass();
+    const other = source.put('INBOX', SCAN, 'the other', [], long);
+    await asAlpha59LeftIt(m, source);
+    if (hasItsNumber) await m.ledger.recordSourceRef(TENANT, MAPPING, 'email', KEY, other);
+    source.drop(one);
+    for (let i = 0; i < 4; i += 1) await m.pass();
+    expect(m.target.holds()).toEqual(['one', 'the other']);
+  });
+});
+
+it.each(mailboxes)('a copy that an earlier release offered for removal by mistake is offered no more after the update, in %s', async (_name, mailbox) => {
+  const source = mailbox();
+  source.folder('Trash');
+  const one = source.put('INBOX', SCAN, 'one');
+  const two = source.put('Sent', SCAN, 'two');
+  const m = journey(source);
+  await m.pass();
+  source.move(one, 'Trash');
+  const now = source.move(two, 'INBOX');
+  await asAlpha59LeftIt(m, source);
+  // It took the second scan for the first, and so the copy of the second for one whose letter is gone.
+  const ofTheSecond = m.rows().find(({ targetId }) => m.target.text.get(targetId) === 'two')!;
+  await m.ledger.recordSourceRef(TENANT, MAPPING, 'email', KEY, now);
+  await m.ledger.recordTrashedDeletion(TENANT, MAPPING, 'email', ofTheSecond.naturalKeyHash);
+  expect(await m.open()).toHaveLength(1);
+  for (let i = 0; i < 3; i += 1) await m.pass();
+  expect(await m.open()).toEqual([]);
+  expect(m.target.holds()).toEqual(['one', 'two']);
+});
+
+it('after the update a folder of ordinary mail that is numbered again is not read for it', async () => {
+  const source = new Imap();
+  for (let n = 1; n <= 5; n += 1) source.put('INBOX', `<${n}@example.org>`, `letter ${n}`);
+  const m = journey(source);
+  await m.pass();
+  await asAlpha59LeftIt(m, source);
+  for (let i = 0; i < 2; i += 1) await m.pass();
+  source.drop('INBOX:1');
+  source.numberAgain('INBOX');
+  source.fetched = [];
+  for (let i = 0; i < 2; i += 1) await m.pass();
+  expect(source.fetched).toEqual([]);
+  expect(m.target.size()).toBe(5);
 });
 
 it('a letter in many folders, each put back where it was: nothing is read, and nothing is copied', async () => {

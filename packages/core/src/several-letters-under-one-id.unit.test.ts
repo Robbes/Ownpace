@@ -590,6 +590,43 @@ describe('at Microsoft, a scan that is deleted between two passes, while another
   });
 });
 
+describe.each(mailboxes)('an ordinary letter is no one of several, %s', (_how, mailbox) => {
+  const LETTER = '<ordinary@example.org>';
+  it('where it could not be copied, was thrown away, and is put back', async () => {
+    const source = mailbox();
+    source.folder('Trash');
+    const at = new Date().toISOString();
+    const letter = source.put('Sent', LETTER, 'hello', [], at);
+    const { target, ledger, rows, pass } = journey(source);
+    const upsert = target.upsertEmail.bind(target);
+    target.upsertEmail = () => Promise.reject(new Error('NO [TOOBIG]'));
+    await pass();
+    target.upsertEmail = upsert;
+    source.move(letter, 'Trash');
+    for (let n = 0; n < 3; n += 1) await pass();
+    source.put('Sent', LETTER, 'hello', [], at);
+    for (let n = 0; n < 2; n += 1) await pass();
+    expect(target.holds()).toEqual(['hello']);
+    expect(rows(LETTER).some(isOneOfSeveral)).toBe(false);
+    expect(await ledger.listFailures(TENANT, MAPPING)).toEqual([]);
+  });
+
+  it('where it was filed, and is copied back with a new date', async () => {
+    const source = mailbox();
+    for (const path of ['INBOX', 'Projects']) source.folder(path);
+    const letter = source.put('INBOX', LETTER, 'hello');
+    const { target, rows, pass } = journey(source);
+    await pass();
+    const filed = source.move(letter, 'Projects');
+    await pass();
+    source.put('INBOX', LETTER, 'hello', []);
+    source.mark(filed, ['$seen']);
+    for (let n = 0; n < 3; n += 1) await pass();
+    expect(target.holds(), 'one in each of its two folders').toEqual(['hello', 'hello']);
+    expect(rows(LETTER).some(isOneOfSeveral)).toBe(false);
+  });
+});
+
 describe('an ordinary letter to oneself, which says something else in *Sent* than where it came in', () => {
   const OWN = '<to-myself@example.org>';
   it('has a copy in each, as it always had, and is read for nothing else, also where *Sent* is read first', async () => {
@@ -952,6 +989,20 @@ describe.each(mailboxes)('a scan that comes in after the copy of another one was
     for (let n = 0; n < 3; n += 1) await pass();
     expect(target.holds(), 'and the one that its owner had removed stays away').toEqual(['two']);
   });
+});
+
+it('the scans of thirty scanners in one folder are told apart, each of them', async () => {
+  const source = new Imap();
+  const ids = Array.from({ length: 30 }, (_, n) => `<always@scanner-${n}.example>`);
+  const first = ids.map((id) => source.put('INBOX', id, `one of ${id}`));
+  for (const id of ids) source.put('INBOX', id, `two of ${id}`);
+  const { target, pass } = journey(source);
+  await pass();
+  for (const handle of first) source.drop(handle);
+  source.numberAgain('INBOX');
+  for (const id of ids) source.put('INBOX', id, `three of ${id}`);
+  for (let n = 0; n < 2; n += 1) await pass();
+  expect(target.size()).toBe(90);
 });
 
 describe('a mail server whose letters are all others now: each has a new number, a new date and other bytes', () => {
