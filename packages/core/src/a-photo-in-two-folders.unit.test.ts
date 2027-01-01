@@ -93,6 +93,40 @@ describe.each(PROVIDERS)('at a provider that numbers its files: %s', (provider) 
     expect(files.holds.get('report.pdf')).toBe('words');
   });
 
+  it('a file whose next name takes nothing keeps its only copy, also when a copy of it was put back in its place and thrown away', async () => {
+    const files = withOthers(numberedFiles(provider));
+    files.put('id:1', 'plan.txt', 'the plan');
+    await files.pass();
+    files.move('id:1', 'no/plan.txt');
+    files.refuses.add('no/plan.txt');
+    files.put('id:2', 'plan.txt', 'the plan');
+    await files.pass();
+    files.throwAway('id:2');
+    await files.passes(3);
+    await pressAll(files);
+    expect(files.holds.get('plan.txt')).toBe('the plan');
+    // And once it has one under its next name, the old one is that of the copy that went.
+    files.refuses.clear();
+    await files.passes(2);
+    expect([await files.moved(), await files.deleted()]).toEqual([['plan.txt to no/plan.txt'], []]);
+  });
+
+  it('a photo that was copied back keeps its only copy, also where the pass that lists it there has no time for it', async () => {
+    const files = withOthers(numberedFiles(provider));
+    files.put('id:1', 'Camera/x.jpg', 'the photo');
+    await files.pass();
+    files.move('id:1', 'Album/x.jpg');
+    await files.pass();
+    files.put('id:2', 'Camera/x.jpg', 'the photo');
+    files.edit('id:1', 'the photo, cut to size');
+    await files.passCutOffIn('Camera');
+    files.move('id:2', 'Holiday/x.jpg');
+    files.refuses.add('Holiday/x.jpg');
+    await files.passes(3);
+    await pressAll(files);
+    expect([...files.holds.values()]).toContain('the photo');
+  });
+
   it('a place whose next file could not be written is that of the file before it, and its only copy stays', async () => {
     const files = withOthers(numberedFiles(provider));
     files.put('id:1', 'offer.pdf', 'the offer of May');
@@ -153,7 +187,7 @@ describe.each(PROVIDERS)('a file that went, and what is told of it meanwhile: %s
     expect([await files.moved(), await files.deleted()]).toEqual([[1, 2, 3].map((n) => `old name/${n}.jpg to the new name/${n}.jpg`), []]);
   });
 
-  it('it is in a folder that cannot be read: nobody knows that it is gone, and it is not counted as such until all folders can be', async () => {
+  it('it is in a folder that cannot be read: it is missed, as far as anybody can tell, but its copy cannot go, and it is told as moved once that one can be read', async () => {
     const files = withOthers(numberedFiles(provider));
     files.put('id:0', 'Shared/there.txt', 'there');
     files.put('id:1', 'report.pdf', 'words');
@@ -161,10 +195,41 @@ describe.each(PROVIDERS)('a file that went, and what is told of it meanwhile: %s
     files.move('id:1', 'Shared/report.pdf');
     files.closed.add('Shared');
     await files.passes(3);
-    expect([await files.moved(), await files.deleted()]).toEqual([[], []]);
+    expect(await files.moved()).toEqual([]);
+    await pressAll(files);
+    expect(files.holds.get('report.pdf')).toBe('words');
     files.closed.clear();
     await files.pass();
     expect([await files.moved(), await files.deleted()]).toEqual([['report.pdf to Shared/report.pdf'], []]);
+  });
+
+  it('it was thrown away after it had moved: both copies can go, whichever of them is pressed first', async () => {
+    for (const first of ['Draft/plan.txt', 'Work/plan.txt']) {
+      const files = withOthers(numberedFiles(provider));
+      files.put('id:1', 'Draft/plan.txt', 'words');
+      await files.pass();
+      files.move('id:1', 'Work/plan.txt');
+      await files.pass();
+      files.throwAway('id:1');
+      await files.passes(2);
+      expect([await files.moved(), await files.deleted()], first).toEqual([[], ['Draft/plan.txt', 'Work/plan.txt']]);
+      for (const one of first.startsWith('Draft') ? ['Draft/plan.txt', 'Work/plan.txt'] : ['Work/plan.txt', 'Draft/plan.txt']) {
+        expect(await files.deleteItHereToo(one), `${one}, beginning with ${first}`).toMatchObject({ ok: true });
+        await files.pass();
+      }
+      expect([...files.holds.keys()].filter((path) => path.endsWith('plan.txt'))).toEqual([]);
+    }
+  });
+
+  it('and one folder that refuses on every pass keeps nothing else from being told as gone', async () => {
+    const files = withOthers(numberedFiles(provider));
+    files.put('id:0', 'Shared/there.txt', 'there');
+    files.put('id:1', 'report.pdf', 'words');
+    await files.pass();
+    files.closed.add('Shared');
+    files.throwAway('id:1');
+    await files.passes(3);
+    expect(await files.deleted()).toEqual(['report.pdf']);
   });
 });
 
