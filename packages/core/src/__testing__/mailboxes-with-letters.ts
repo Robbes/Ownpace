@@ -2,8 +2,8 @@
 /**
  * MAILBOXES IN WHICH SEVERAL LETTERS HAVE ONE MESSAGE-ID (0092 T17), for whole passes.
  *
- * Each letter says in its `Date:` line when it was sent, and another one says another moment, as the scans of a scanner do. The same letter
- * put in a second folder says the same. The clock of these tests is a made one, and between two passes some time goes by (`later`).
+ * Each letter says in its `Date:` line when it was sent. Each scan of a scanner says another moment. Of any other Message-ID there is one
+ * letter, and whatever words are put down for it, they are a version of it with its one date, as a mail to oneself has two. The clock of these tests is a made one, and between two passes some time goes by (`later`).
  * Two kinds of old account: IMAP, whose listing sees the whole folder and whose numbers begin again with one where a server gives
  * them out anew, and Microsoft's, which names what changed and what left, and gives a letter another number in another folder.
  */
@@ -24,7 +24,10 @@ import { runShadowPass } from '../reconcile.ts';
 import { MemoryCursorStore, MemoryLedger, MemoryTarget } from './memory.ts';
 
 /** Called before each test. */
-export const atNine = (): void => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-01T09:00:00Z') });
+export function atNine(): void {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-01T09:00:00Z') });
+  dates.clear();
+}
 /** Some time goes by. */
 export const later = (minutes = 20): void => void vi.setSystemTime(Date.now() + minutes * 60_000);
 
@@ -40,23 +43,21 @@ interface Letter {
   /** In seconds since 1970. Undefined for one without a `Date:` line. */
   readonly sent: number | undefined;
 }
-/** When each letter of a mailbox was sent, seven seconds after the one before. The same letter says the same again. */
-class Dates {
-  private readonly said = new Map<string, number>();
-  of(id: string, text: string): number {
-    const letter = `${id} ${text}`;
-    const sent = this.said.get(letter) ?? Math.floor(Date.now() / 1000) + 7 * this.said.size;
-    this.said.set(letter, sent);
-    return sent;
-  }
+/** When each letter of a test was sent, seven seconds after the one before. */
+const dates = new Map<string, number>();
+function dateOf(id: string, text: string): number {
+  const letter = id.startsWith('<scan') ? `${id} ${text}` : id;
+  const sent = dates.get(letter) ?? Math.floor(Date.now() / 1000) + 7 * dates.size;
+  dates.set(letter, sent);
+  return sent;
 }
-/** What a listing says of when a letter was sent. */
-const sentAt = (sent: number | undefined): { sentAt?: number } => (sent === undefined ? {} : { sentAt: sent });
+/** What a listing says of when a letter was sent: nothing of a draft, as both sources do. */
+const sentAt = ({ sent, keywords }: { sent: number | undefined; keywords: ReadonlyArray<MailKeyword> }): { sentAt?: number } =>
+  sent === undefined || keywords.includes('$draft') ? {} : { sentAt: sent };
 
 /** IMAP as it is: a number for each message, which begins again with one when the server numbers a folder again. */
 export class Imap implements SourceConnector {
   readonly boxes = new Map<string, { use: Use; validity: number; next: number; list: Array<Letter & { uid: number; keywords: MailKeyword[]; at: string }> }>();
-  private readonly dates = new Dates();
   fetched: string[] = [];
   /** Throws for a fetch, when a test says so. */
   refuses: (handle: string, times: number) => boolean = () => false;
@@ -69,7 +70,7 @@ export class Imap implements SourceConnector {
   put(path: string, id: string, text: string, keywords: MailKeyword[] = [], at = new Date().toISOString(), sent: number | undefined | 'its own' = 'its own'): string {
     const box = this.folder(path);
     const uid = box.next++;
-    box.list.push({ uid, id, text, sent: sent === 'its own' ? this.dates.of(id, text) : sent, keywords, at });
+    box.list.push({ uid, id, text, sent: sent === 'its own' ? dateOf(id, text) : sent, keywords, at });
     return `${path}:${uid}`;
   }
   private at(handle: string) {
@@ -110,7 +111,7 @@ export class Imap implements SourceConnector {
       folder,
       keywords: [...m.keywords],
       receivedAt: m.at,
-      ...sentAt(m.sent),
+      ...sentAt(m),
       ...(this.sizes ? { size: bytes(m).byteLength } : {}),
       sourceRef: `${folder.path}:${m.uid}`,
     }));
@@ -140,7 +141,6 @@ export class Graph implements SourceConnector {
   readonly namesWhatLeft = true as const;
   private seq = 0;
   readonly boxes = new Map<string, { use: Use; list: Array<Letter & { ref: string; seq: number; keywords: MailKeyword[]; at: string }>; gone: Array<{ ref: string; seq: number }> }>();
-  private readonly dates = new Dates();
   fetched: string[] = [];
   folder(path: string, use: Use = path === 'INBOX' ? 'inbox' : path === 'Trash' ? 'trash' : 'normal') {
     const box = this.boxes.get(path) ?? { use, list: [], gone: [] };
@@ -149,7 +149,7 @@ export class Graph implements SourceConnector {
   }
   put(path: string, id: string, text: string, keywords: MailKeyword[] = [], at = new Date().toISOString(), sent: number | undefined | 'its own' = 'its own'): string {
     this.seq += 1;
-    this.folder(path).list.push({ ref: `id-${this.seq}`, id, text, sent: sent === 'its own' ? this.dates.of(id, text) : sent, seq: this.seq, keywords, at });
+    this.folder(path).list.push({ ref: `id-${this.seq}`, id, text, sent: sent === 'its own' ? dateOf(id, text) : sent, seq: this.seq, keywords, at });
     return `id-${this.seq}`;
   }
   private at(ref: string) {
@@ -182,7 +182,7 @@ export class Graph implements SourceConnector {
     const box = this.folder(folder.path);
     const items = box.list
       .filter((m) => m.seq > from)
-      .map((m): MailItem => ({ messageId: m.id, folder, keywords: [...m.keywords], receivedAt: m.at, ...sentAt(m.sent), sourceRef: m.ref }));
+      .map((m): MailItem => ({ messageId: m.id, folder, keywords: [...m.keywords], receivedAt: m.at, ...sentAt(m), sourceRef: m.ref }));
     const removed = cursor ? box.gone.filter((m) => m.seq > from).map((m) => m.ref) : [];
     return Promise.resolve({ items, nextCursor: { value: String(this.seq) }, ...(removed.length > 0 ? { removed } : {}) });
   }

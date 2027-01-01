@@ -49,7 +49,7 @@ export function isCalledDrafts(path: string): boolean {
   return NAMES_OF_DRAFTS.has(name);
 }
 const NAMES_OF_DRAFTS: ReadonlySet<string> = new Set([
-  ...['drafts', 'draft', 'concepten', 'entwürfe', 'brouillons', 'borradores', 'bozze', 'rascunhos', 'utkast', 'kladder', 'luonnokset'],
+  ...['drafts', 'draft', 'concepten', 'entwürfe', 'entwurf', 'brouillons', 'borradores', 'bozze', 'rascunhos', 'utkast', 'kladder', 'luonnokset'],
   ...['templates', 'template', 'sjablonen', 'vorlagen', 'modèles', 'plantillas', 'modelli', 'modelos', 'mallar', 'maler', 'skabeloner', 'mallit'],
 ]);
 
@@ -81,6 +81,11 @@ interface Shared {
   readonly first: number | null;
   /** Whether the rows were put right since (`#putRight`). */
   readonly rowsAreRight: boolean;
+  /**
+   * Whether every email is read from the beginning once more. Found in the books of an earlier release, whose rows do not say
+   * when theirs were sent: until it was known that there are several, each of them passed for the one of that row.
+   */
+  readonly readAllAgain?: true;
 }
 
 export class LettersUnderOneId {
@@ -141,11 +146,28 @@ export class LettersUnderOneId {
       if (this.#shared.has(key)) continue;
       const { tenantId, mappingId, ledger } = this.#of;
       const row = await ledger.find(tenantId, mappingId, 'email', key);
-      const ofTheRow = row && (row.sentAt ?? (await this.#ask(row)));
-      // Nobody can say which of them that row is of. Then it is the one with its number, or else the first.
-      const itsNumber = row && items.find((item) => item.messageId === messageId && item.sourceRef === row.sourceRef);
-      await this.#areSeveral(messageId, ofTheRow ?? (itsNumber && this.sentAt(itsNumber)) ?? first.get(messageId)!);
+      const ofTheRow = row && (row.sentAt ?? (await this.#ask(row)) ?? (await this.#byItsNumber(row, items)));
+      await this.#areSeveral(messageId, ofTheRow === undefined ? first.get(messageId)! : ofTheRow, row !== undefined && row.sentAt === undefined);
     }
+  }
+
+  /**
+   * When the email was sent that a row of an earlier release is of, where its copy cannot be asked: its owner had it removed, say.
+   * The one in this folder with the number of the row, if it says the same. That release gave its one row the number of the last one
+   * that it saw, so often it is another one's. Null then: taken for that of the row, it would stay away with the removed one.
+   */
+  async #byItsNumber(row: LedgerRecord, items: ReadonlyArray<MailItem>): Promise<number | null | undefined> {
+    const item = items.find((one) => one.sourceRef === row.sourceRef && naturalKeyHash(one.messageId) === row.naturalKeyHash);
+    // One that failed has no words on its row. It is tried again under its number.
+    if (row.contentHash === '') return item && this.sentAt(item);
+    return item ? this.#byItsWords(row, item) : null;
+  }
+
+  /** The moment at which this email was sent, where it says what the row's copy does, and null where it says something else. */
+  async #byItsWords(row: LedgerRecord, item: MailItem): Promise<number | null | undefined> {
+    const says = contentHash(await this.#of.read(item));
+    if (!sameFingerprintVersion(says, row.contentHash)) return undefined;
+    return says === row.contentHash ? this.sentAt(item) : null;
   }
 
   /**
@@ -162,13 +184,25 @@ export class LettersUnderOneId {
     if (first === undefined) {
       first = await this.#whoseIsIt(row, item, sentAt, startedOver);
       if (first !== undefined && first !== null) await this.#putDown(row.naturalKeyHash, first);
+      if (first === sentAt) await this.#holdAgainstWhatIsHere(row, item, sentAt);
       if (first === undefined || first === sentAt) return false;
     }
-    await this.#areSeveral(item.messageId, first);
-    const { tenantId, mappingId, ledger } = this.#of;
-    // An earlier release gave its one row the number of the last one that it saw.
-    if (row.sourceRef === item.sourceRef) await ledger.recordSourceRef?.(tenantId, mappingId, 'email', row.naturalKeyHash, null);
+    await this.#areSeveral(item.messageId, first, row.sentAt === undefined);
     return true;
+  }
+
+  /**
+   * An email that came to this folder from that of its row. An earlier release can have a copy of another one on record here, as
+   * if this one had been in both, and the row of this one as thrown away. Then there are several after all.
+   */
+  async #holdAgainstWhatIsHere(row: LedgerRecord, item: MailItem, sentAt: number): Promise<void> {
+    if (row.collection === item.folder.path) return;
+    const { tenantId, mappingId, ledger } = this.#of;
+    const here = await ledger.find(tenantId, mappingId, 'email', placeKeyHash(row.naturalKeyHash, item.folder.path));
+    if (!here || here.sentAt !== undefined || !hasACopy(here)) return;
+    const says = await this.#ask(here);
+    if (says === sentAt) await this.#putDown(here.naturalKeyHash, sentAt);
+    else if (says !== undefined) await this.#areSeveral(item.messageId, sentAt, true);
   }
 
   /**
@@ -182,12 +216,8 @@ export class LettersUnderOneId {
     this.#asked[doubt] += 1;
     const says = await this.#ask(row);
     if (says === sentAt) return sentAt;
-    if (says === undefined && doubt !== 'cameInLater') return undefined;
-    const bytes = await this.#of.read(item);
-    if (says !== undefined) return says === readSentAt(bytes) ? sentAt : says;
-    const fingerprint = contentHash(bytes);
-    if (!sameFingerprintVersion(fingerprint, row.contentHash)) return undefined;
-    return fingerprint === row.contentHash ? sentAt : null;
+    if (says === undefined) return doubt === 'cameInLater' ? this.#byItsWords(row, item) : undefined;
+    return says === readSentAt(await this.#of.read(item)) ? sentAt : says;
   }
 
   /** What there is to doubt whether a row of an earlier release is of this email: it came in after the copy was made, or is not where the row has it. */
@@ -216,6 +246,17 @@ export class LettersUnderOneId {
     return keys;
   }
 
+  /** Whether all mail is to be read from its beginning by the next pass, for what was found in this one (`Shared.readAllAgain`). */
+  get readAllAgain(): boolean {
+    return [...this.#shared.values()].some((one) => one.readAllAgain);
+  }
+
+  /** And now it is going to be. */
+  async willBeReadAgain(): Promise<void> {
+    for (const [key, { readAllAgain: _done, ...shared }] of this.#shared) this.#shared.set(key, shared);
+    await this.#keep();
+  }
+
   async #ask(row: LedgerRecord): Promise<number | undefined> {
     return row.targetId === '' ? undefined : this.#of.askTheCopy?.(row);
   }
@@ -224,12 +265,17 @@ export class LettersUnderOneId {
     await this.#of.ledger.recordSentAt?.(this.#of.tenantId, this.#of.mappingId, 'email', key, sentAt);
   }
 
-  async #areSeveral(messageId: string, first: number | null): Promise<void> {
-    const shared: Shared = { messageId, first, rowsAreRight: false };
+  async #areSeveral(messageId: string, first: number | null, readAllAgain: boolean): Promise<void> {
+    const shared: Shared = { messageId, first, rowsAreRight: false, ...(readAllAgain ? { readAllAgain } : {}) };
     this.#shared.set(naturalKeyHash(messageId), shared);
     // Before any row goes by it, and again once they all do: a pass can be cut off in between.
     await this.#keep();
     await this.#putRight(shared);
+  }
+
+  /** An earlier release gave its one row the number of the last one that it saw. So none of these numbers is believed, and each is put down as its own is met. */
+  async #forgetItsNumber(key: string): Promise<void> {
+    await this.#of.ledger.recordSourceRef?.(this.#of.tenantId, this.#of.mappingId, 'email', key, null);
   }
 
   /**
@@ -240,6 +286,7 @@ export class LettersUnderOneId {
   async #putRight(shared: Shared): Promise<void> {
     const { tenantId, mappingId, ledger } = this.#of;
     const key = naturalKeyHash(shared.messageId);
+    if (shared.readAllAgain) await this.#forgetItsNumber(key);
     for (const row of (await ledger.placesOf?.(tenantId, mappingId, 'email', [key])) ?? []) {
       const sentAt = row.sentAt ?? (await this.#ask(row));
       if (sentAt === undefined || sentAt === shared.first) continue;
@@ -247,7 +294,9 @@ export class LettersUnderOneId {
       // In three folders, it can be there twice.
       const taken = await ledger.find(tenantId, mappingId, 'email', own);
       const now = taken && hasACopy(taken) ? { naturalKeyHash: placeKeyHash(own, row.collection ?? ''), placeOf: own } : { naturalKeyHash: own, placeOf: null };
-      if (await ledger.renameItem?.(tenantId, mappingId, 'email', row.naturalKeyHash, now)) await this.#putDown(now.naturalKeyHash, sentAt);
+      if (!(await ledger.renameItem?.(tenantId, mappingId, 'email', row.naturalKeyHash, now))) continue;
+      await this.#putDown(now.naturalKeyHash, sentAt);
+      await this.#forgetItsNumber(now.naturalKeyHash);
     }
     this.#shared.set(key, { ...shared, rowsAreRight: true });
     await this.#keep();

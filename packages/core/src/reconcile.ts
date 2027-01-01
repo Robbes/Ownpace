@@ -326,6 +326,8 @@ export const runShadowPass: RunShadowPass = async (deps) => {
       isOfAnother: (row, item, startedOver) => letters.isOfAnother(row, item, startedOver),
       // Of one that says no time zone, the moment is that of this machine, and not to be written down.
       sentAt: (item, raw) => (raw === undefined || saysItsTimeZone((raw as RawMessage).rfc822) ? letters.sentAt(item) : undefined),
+      readAllAgain: () => letters.readAllAgain,
+      willBeReadAgain: () => letters.willBeReadAgain(),
     },
     naturalKeyFromRaw: (_item, raw) =>
       naturalKeyHash(ensureMessageId((raw as RawMessage).rfc822).messageId),
