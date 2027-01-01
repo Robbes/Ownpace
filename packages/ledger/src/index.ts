@@ -3,6 +3,7 @@
 export const packageName = '@openmig/ledger';
 
 export * from './ledger.ts';
+export { type IntoAFolder, type OthersInto } from './a-copy-of-two-migrations.ts';
 export * from './cursor-store.ts';
 export * from './app-event-store.ts';
 export * from './audit-export-sink.ts';

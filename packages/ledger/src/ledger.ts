@@ -29,8 +29,9 @@ import {
   type FailureSide,
   type FormerName,
 } from '@openmig/shared';
+import { idsAtAnother, type IntoAFolder, type OthersInto } from './a-copy-of-two-migrations.ts';
 import type { PgDatabase } from './db.ts';
-import { eq, and, ne, gt, gte, lte, inArray, notInArray, isNull, isNotNull, or, asc, desc, sql, getTableColumns, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { eq, and, ne, gt, gte, lte, inArray, notInArray, isNull, isNotNull, or, asc, desc, sql, getTableColumns, type AnyColumn, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import * as schemaPg from './schema-pg.ts';
 import { afterCommit } from './after-commit.ts';
@@ -187,9 +188,11 @@ export class ShareListWithoutMigration extends Error {
 
 export class PgLedger implements Ledger {
   private readonly db: PgDatabase;
+  private readonly othersInto: OthersInto | undefined;
 
-  constructor(db: PgDatabase) {
+  constructor(db: PgDatabase, othersInto?: OthersInto) {
     this.db = db;
+    this.othersInto = othersInto;
   }
 
   async find(
@@ -282,12 +285,13 @@ export class PgLedger implements Ledger {
       )
       // Under the handle its copy was made from, before one that moved to that handle since. A file keeps its
       // number at each name it has had (0058 T22). Of those, the row that is not over, nor told as moved
-      // from there, and that has a copy.
+      // from there, and that has a copy; and a copy of ours before a file that its owner had there.
       .orderBy(
         sql`(${schemaPg.item.sourceRefHref} = ${sourceRef}) DESC NULLS LAST`,
         sql`(${schemaPg.item.status} = 'superseded')`,
         sql`(${schemaPg.item.movedToCollection} IS NOT NULL)`,
         sql`(coalesce(${schemaPg.item.targetRef}->>'id', '') = '')`,
+        sql`(${schemaPg.item.status} = 'adopted')`,
       )
       .limit(1);
     return result.length === 0 ? undefined : this.mapRowToRecord(result[0]!);
@@ -323,14 +327,39 @@ export class PgLedger implements Ledger {
     domain: DiscoveryDomain,
     of: { readonly itemKey: string; readonly targetId?: string },
   ): Promise<ReadonlyArray<LedgerRecord>> {
+    const { mine, others } = this.othersInto?.(mappingId, domain) ?? (await this.othersIntoTheSameAccount(tenantId, mappingId));
+    if (others.length === 0) return [];
+    // A file goes by its path inside the folder that its migration brings everything into.
+    const idsAt = (id: string, from: IntoAFolder, to: IntoAFolder) => (domain === 'file' ? idsAtAnother(id, from.intoFolder, to.intoFolder) : [id]);
+    const standsThere = of.targetId
+      ? others.flatMap((other) => idsAt(of.targetId!, mine, other).map((id) => and(eq(schemaPg.item.mappingId, other.id), sql`${schemaPg.item.targetRef}->>'id' = ${id}`)))
+      : [];
+    const rows = await this.db
+      .select()
+      .from(schemaPg.item)
+      .where(
+        and(
+          eq(schemaPg.item.tenantId, tenantId),
+          inArray(schemaPg.item.mappingId, others.map(({ id }) => id)),
+          eq(schemaPg.item.domain, domain),
+          or(eq(schemaPg.item.naturalKeyHash, of.itemKey), eq(schemaPg.item.placeOf, of.itemKey), ...standsThere),
+        ),
+      )
+      .orderBy(asc(schemaPg.item.mappingId), asc(schemaPg.item.naturalKeyHash));
+    return rows.map((row) => this.mapRowToRecord(row)).flatMap((row) => idsAt(row.targetId, others.find(({ id }) => id === row.mappingId)!, mine).map((targetId) => ({ ...row, targetId })));
+  }
+
+  private async othersIntoTheSameAccount(tenantId: TenantId, mappingId: MappingId): Promise<ReturnType<OthersInto>> {
     // One account is one mailbox, or two of one address where somebody connected it twice. An old one can have
-    // the address of another at another provider, so there the kind has to be the same as well.
+    // the address of another at another provider, so there the kind has to be the same as well. And one whose
+    // address nobody wrote down has none (an empty one counted as one, until 2027-01-01): two of those are two.
+    const written = (address: AnyColumn) => sql`nullif(lower(trim(${address})), '')`;
     const [one, other] = [alias(schemaPg.mailboxMapping, 'one'), alias(schemaPg.mailboxMapping, 'other')];
     const [to, otherTo] = [alias(schemaPg.mailbox, 'to_account'), alias(schemaPg.mailbox, 'other_to_account')];
     const [from, otherFrom] = [alias(schemaPg.mailbox, 'from_account'), alias(schemaPg.mailbox, 'other_from_account')];
     const [at, otherAt] = [alias(schemaPg.connection, 'at_provider'), alias(schemaPg.connection, 'other_at_provider')];
-    const others = await this.db
-      .select({ id: other.id })
+    const found = await this.db
+      .select({ id: other.id, intoFolder: other.targetFolderPrefix, mine: one.targetFolderPrefix })
       .from(one)
       .innerJoin(other, and(eq(other.tenantId, one.tenantId), ne(other.id, one.id)))
       .innerJoin(to, eq(to.id, one.targetMailboxId))
@@ -344,27 +373,11 @@ export class PgLedger implements Ledger {
           eq(one.tenantId, tenantId),
           eq(one.id, mappingId),
           or(eq(otherTo.id, to.id), sql`lower(${otherTo.primaryAddress}) = lower(${to.primaryAddress})`),
-          sql`(${otherFrom.id} = ${from.id} OR (lower(${otherFrom.primaryAddress}) = lower(${from.primaryAddress}) AND ${otherAt.kind} = ${at.kind})) IS NOT TRUE`,
+          sql`(${otherFrom.id} = ${from.id} OR (${written(otherFrom.primaryAddress)} = ${written(from.primaryAddress)} AND ${otherAt.kind} = ${at.kind})) IS NOT TRUE`,
         ),
       );
-    if (others.length === 0) return [];
-    const rows = await this.db
-      .select()
-      .from(schemaPg.item)
-      .where(
-        and(
-          eq(schemaPg.item.tenantId, tenantId),
-          inArray(schemaPg.item.mappingId, others.map(({ id }) => id)),
-          eq(schemaPg.item.domain, domain),
-          or(
-            eq(schemaPg.item.naturalKeyHash, of.itemKey),
-            eq(schemaPg.item.placeOf, of.itemKey),
-            ...(of.targetId ? [sql`${schemaPg.item.targetRef}->>'id' = ${of.targetId}`] : []),
-          ),
-        ),
-      )
-      .orderBy(asc(schemaPg.item.mappingId), asc(schemaPg.item.naturalKeyHash));
-    return rows.map((row) => this.mapRowToRecord(row));
+    const others = found.map(({ id, intoFolder }) => ({ id, intoFolder: intoFolder ?? undefined }));
+    return { mine: { id: mappingId, intoFolder: found[0]?.mine ?? undefined }, others };
   }
 
   /** Where the copies of each source collection were put, most of them first (`Ledger.collectionHomes`). */

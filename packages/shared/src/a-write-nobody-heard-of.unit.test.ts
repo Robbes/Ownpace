@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { mayHaveLanded } from './a-write-nobody-heard-of.ts';
 
-const failed = (lastError?: string) => ({ status: 'failed' as const, ...(lastError !== undefined ? { lastError } : {}) });
+const failed = (lastError?: string, contentHash = 'what it says') => ({ status: 'failed' as const, contentHash, ...(lastError !== undefined ? { lastError } : {}) });
 
 describe('a copy that may stand there after all', () => {
   it.each([
@@ -34,7 +34,11 @@ describe('a copy that may stand there after all', () => {
 
   it('nor a row that failed with no word of why, that did not fail, or that is not there', () => {
     expect(mayHaveLanded(failed())).toBe(false);
-    expect(mayHaveLanded({ status: 'copied', lastError: 'fetch failed' })).toBe(false);
+    expect(mayHaveLanded({ status: 'copied', lastError: 'fetch failed', contentHash: 'what it says' })).toBe(false);
     expect(mayHaveLanded(undefined)).toBe(false);
+  });
+
+  it('nor one that was never read from the old account, whose connection broke with the same words', () => {
+    expect(mayHaveLanded(failed('fetch failed', ''))).toBe(false);
   });
 });

@@ -2384,7 +2384,9 @@ export interface Ledger {
    * The rows of an item in the organisation's migrations of its other old accounts into the same new one,
    * whatever became of each (0092 T24): by the item's own key (`placeOf`, else the row's), or by where its
    * copy is. Two old accounts can hold one mail, and then there is one copy for both. A second migration of
-   * the same old account is not among them: what is gone there is gone for both.
+   * the same old account is not among them: what is gone there is gone for both. Each has the `targetId` that
+   * this migration would have for that copy, since a file's is its path in the folder its migration brings
+   * everything into. What stands outside this one's folder is left out.
    */
   copiesOfOtherMigrations?(
     tenantId: TenantId,

@@ -1832,6 +1832,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     readonly collectionPath: string;
     readonly cursor: { readonly value: string };
   }> = [];
+  /** And those of collections that an item came back to, until that is put down (0092 T34). */
+  const cursorsHeldForMoves: Array<{ readonly cursorKey: string; readonly cursor: { readonly value: string } }> = [];
+  /** Collections that were not there when an item of theirs turned up elsewhere (0092 T34). */
+  const awayWhenItMoved = new Set<string>();
 
   /**
    * Every natural key this pass actually SAW, per source collection.
@@ -2973,8 +2977,12 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       /** Whether its first collection is still to be listed by this pass, and may have the item again. */
       const firstStillToCome = ({ collection: at = '' }: LedgerRecord): boolean =>
         !now.last && collectionsThereAre.has(at) && !seenByCollection.has(at);
-      if (!askForPlaces || catchAllHere || !liesElsewhere(first, collectionPath)) return theItems;
-      if (furtherPlaces?.oneCopyInOnePlace) {
+      // ITS COPY HERE WAS REMOVED ON ITS OWNER'S WORD, and stays so. But what lay in another place as well, and has a
+      // copy for that one, can have been put back here from there (0092 T34). Then that copy is the item's, wherever it
+      // is, and goes on being followed.
+      const removedHere = first.status === 'tombstoned' && !liesElsewhere(first, collectionPath);
+      if (!askForPlaces || catchAllHere || (!liesElsewhere(first, collectionPath) && !removedHere)) return theItems;
+      if (furtherPlaces?.oneCopyInOnePlace && !removedHere) {
         // Where this one goes is known once it was asked for.
         await collectionIdOf();
         if (standTogether(first.collection!, collectionPath)) {
@@ -3037,7 +3045,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       const toldInVain = rows
         .filter((row) => row !== moved && row.movedToCollection === collectionPath && isAtHome(row) === true)
         .map((row) => row.naturalKeyHash);
-      if (!moved) return { key: here, toldInVain };
+      // In one place more, and that gets its copy. Unless that is where its copy was removed on its owner's word.
+      const oneMore = removedHere ? { ...theItems, toldInVain } : { key: here, toldInVain };
+      if (!moved) return oneMore;
       if (!sure) {
         // At the end, a collection that was not read keeps its secret, and the next pass asks again.
         const unread = [moved.collection, moved.movedToCollection].some((at) => at && unfinishedCollections.has(at));
@@ -3045,7 +3055,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         // Of one that was, no pass will ever hear more: where a mail went that moved before is
         // nowhere on record. Told as moved here, as it always was, unless it surely lies in another
         // of its folders too. Then it gets its copy: one too many is better than one nobody misses.
-        if (rows.some((row) => isAtHome(row) === true)) return { key: here, toldInVain };
+        if (rows.some((row) => isAtHome(row) === true)) return oneMore;
       }
       // A move told by an earlier build may be none, so its word alone does not make this one sure. That it
       // left its place after the switch is the source's own.
@@ -3408,6 +3418,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             // reading the container output at that moment never learned — and
             // had no way to say "dealt with, stop telling me".
             movedByTheLoop.add(key);
+            if (known.collection && !collectionsThereAre.has(known.collection)) awayWhenItMoved.add(known.collection);
             // Left where it is, so whatever its table says is not on it either,
             // and a copy left after the switch stays said as left.
             await settleAddressDue(known.addressLeft === true);
@@ -3464,7 +3475,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
               known.movedRef === undefined &&
               (handle === undefined || known.sourceRef === undefined || handle === known.sourceRef);
             // Where a further place gets a copy, one that came back can have left another behind it.
-            if (isAlsoElsewhere(known) && (sameItem || placesOf)) {
+            // That it left here while the old account decided nothing (`LEFT_ITS_PLACE`) is over at this sight of it.
+            if (isAlsoElsewhere(known) && known.movedToCollection !== LEFT_ITS_PLACE && (sameItem || placesOf)) {
               changedInPlace.set(key, { home: collectionPath, second: known.movedToCollection, cameBack: !sameItem, itemKey, row: known });
             } else {
               await timed(phases, 'ledgerWriteMs', () =>
@@ -4539,6 +4551,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         ))
       ) {
         cursorsHeldForRemovals.push({ collectionPath: cursorKey, cursor: nextCursor });
+      } else if ([...changedInPlace.values()].some(({ home }) => home === collectionPath)) {
+        // What came back here is put down at the end of the pass (`changedInPlace`), and until then nothing says so
+        // but this listing. A worker that was restarted in between lost it (0092 T34): the next pass heard no more
+        // than that the item had left the place where it was, and offered its copy.
+        cursorsHeldForMoves.push({ cursorKey, cursor: nextCursor });
       } else {
         await cursors.set(tenantId, mappingId, cursorKey, nextCursor);
         keptItsCursor.add(cursorKey);
@@ -4647,6 +4664,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       await timed(phases, 'ledgerWriteMs', () => ledger.clearMove(tenantId, mappingId, domain, key));
     }
   }
+  for (const { cursorKey, cursor } of cursorsHeldForMoves) {
+    if (startsOverNext.has(cursorKey)) continue;
+    await cursors?.set(tenantId, mappingId, cursorKey, cursor);
+    keptItsCursor.add(cursorKey);
+  }
 
   // MOVES TOLD THAT ARE NONE (0092 T13), where every pass sees what a folder holds. The item is in
   // its first folder, so it did not move, or it came back. And where the second one holds it too, that
@@ -4750,7 +4772,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // or stopped inside what it listed), and each conclusion below that needs
   // the answer (removals, the bin, former names) reads this one.
   const reachedEveryCollection = !listedNothing && unfinishedCollections.size === 0;
-  /** The pass after the first one of a way back, which read all there is, from its beginning (0092 T25). */
+  /**
+   * The pass after the first one of a way back, by which all there is was read from its beginning (0092 T25). One
+   * folder can have been read so in the pass before, and another not before this one. What came to a folder since is
+   * named from its cursor, and that it is there is put down at once (T34).
+   */
   const readAllAgain = sinceTheSwitch === 'back' && stillDecides && reachedEveryCollection;
   /**
    * A FILE LISTED UNDER ANOTHER NAME NOW IS RENAMED, NOT DELETED (2026-12-23). Dropbox
@@ -4760,7 +4786,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
    * is: a new name that failed its first copy has none yet, and deleting the old copy left
    * nothing here until the new one went through. A test migration reads a renamed file as
    * renamed either way (0162): its new name may be outside the marker. And so is one that
-   * is listed and could not be read, under whatever name it has.
+   * is listed and could not be read, under whatever name it has. And so is one whose new name its owner had a
+   * file of their own under, in the new account (2027-01-01): that one is not a copy of it, whatever it holds.
    *
    * WITH ITS COPY THERE, it is told as moved, and there the old copy is offered for removal
    * (0055 T5, 2026-12-31). Until then each file that somebody renamed or moved in a Dropbox
@@ -4775,7 +4802,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     if (nameNow === undefined || nameNow === row.naturalKeyHash) return false;
     if (markedOnly) return true;
     const copy = await ledger.find(tenantId, mappingId, domain, nameNow);
-    if (copy === undefined || !isOnTarget(copy.status)) return true;
+    if (copy === undefined || !isOnTarget(copy.status) || copy.status === 'adopted') return true;
     const madeNow = createdThisPass.find((made) => made.naturalKeyHash === nameNow);
     const wentTo = row.movedToNaturalKeyHash ?? madeNow?.naturalKeyHash;
     if (wentTo === undefined) return false;
@@ -4955,6 +4982,15 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         })),
       );
     }
+  }
+
+  // WHAT WAS CONCLUDED OF A FOLDER THAT IS NOT ON THE LIST (0092 T34, 2027-01-01). Mostly it was thrown away, with all
+  // that was in it. But a list can leave one out for once, and what is in it has not changed when it is back. Read on
+  // from its cursor it would not say so: an item that turned up elsewhere stayed one that had left it, and a copy that
+  // was offered stayed so. Files are listed in full on every pass, or as one whole drive.
+  if (domain !== 'file') {
+    const away = [...awayWhenItMoved, ...deletions.map(({ collection }) => collection)].filter((at) => at !== '' && !collectionsThereAre.has(at));
+    for (const at of new Set(away)) await listInFullNext(at);
   }
 
   // AND NOTHING BELOW A FOLDER THAT WOULD NOT SAY WHAT IS IN IT (2026-12-30). A

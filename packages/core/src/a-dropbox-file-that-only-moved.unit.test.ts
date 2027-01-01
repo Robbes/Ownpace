@@ -133,6 +133,39 @@ describe('a file that was renamed in Dropbox', () => {
   });
 });
 
+describe('a file that was given a name under which its owner has a file of their own in the new account', () => {
+  // Until 2027-01-01 the copy under its old name was offered as one that was found in the bin. Nobody can say whether
+  // the other one holds the same, and where it does not, that copy is the only one there is.
+  it.each([
+    ['another one', 'a budget of their own'],
+    ['the same one, as it happens', 'text of budget.xlsx'],
+  ])('cannot lose the copy under its old name here, as long as it is there: %s', async (_which, theirs) => {
+    const m = await copied('budget.xlsx');
+    m.holds.set('Budget 2027.xlsx', theirs);
+    m.rename('id:budget.xlsx', 'Budget 2027.xlsx');
+    for (let i = 0; i < 3; i += 1) {
+      await m.pass();
+      // It is not seen under its old name any more, and that is all that is said of it, as at every other provider.
+      expect([await m.moved(), await m.deleted()], `pass ${i + 1}`).toEqual([[], ['budget.xlsx, inferred']]);
+      expect(await m.deleteItHereToo('budget.xlsx')).toMatchObject({ ok: false });
+    }
+    expect(Object.fromEntries(m.holds)).toEqual({ 'budget.xlsx': 'text of budget.xlsx', 'Budget 2027.xlsx': theirs });
+  });
+
+  it('and once it is gone its copy can go, and their own one stays', async () => {
+    const m = await copied('budget.xlsx');
+    m.holds.set('Budget 2027.xlsx', 'a budget of their own');
+    m.rename('id:budget.xlsx', 'Budget 2027.xlsx');
+    await m.pass();
+    m.throwAway('id:budget.xlsx');
+    await m.pass();
+    expect(await m.deleted()).toContain('budget.xlsx, trashed');
+    expect(await m.deleteItHereToo('budget.xlsx')).toMatchObject({ ok: true });
+    expect(await m.deleteItHereToo('Budget 2027.xlsx')).toMatchObject({ ok: false });
+    expect(Object.fromEntries(m.holds)).toEqual({ 'Budget 2027.xlsx': 'a budget of their own' });
+  });
+});
+
 describe('a file whose move was seen late, since its first try under the new name failed', () => {
   async function seenLate(between: (m: Awaited<ReturnType<typeof copied>>) => Promise<unknown> = async () => undefined) {
     const m = await copied('report.pdf');
@@ -261,14 +294,6 @@ describe('where the old copy cannot go as one that moved, it is told as deleted 
     // Whichever of the two is told as moved, each old copy is somewhere with a button of its own.
     const told = [...(await m.moved()).map((one) => one.split(' to ')[0]!), ...(await m.deleted()).filter((one) => one.endsWith('trashed')).map((one) => one.split(',')[0]!)];
     expect([...new Set(told)].sort()).toEqual(['a.pdf', 'b.pdf']);
-  });
-
-  it('when a file of its own stood under the new name in the new account', async () => {
-    const m = await copied('report.pdf');
-    m.holds.set('summary.pdf', 'text of report.pdf');
-    m.rename('id:report.pdf', 'summary.pdf');
-    await m.pass();
-    expect(await m.deleted()).toEqual(['report.pdf, trashed']);
   });
 
   it('and not while the new name has no copy: that old copy is the only one', async () => {

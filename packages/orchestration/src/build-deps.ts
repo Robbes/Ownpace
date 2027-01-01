@@ -38,7 +38,7 @@ import {
 } from '@openmig/connectors';
 import { PgLedger } from '@openmig/ledger';
 import { PgCursorStore } from '@openmig/ledger';
-import type { PgDatabase } from '@openmig/ledger';
+import type { OthersInto, PgDatabase } from '@openmig/ledger';
 import { HANDED_BY_THE_CALLER } from './deps-lifecycle.ts';
 import {
   type CalendarSourceOptions,
@@ -141,6 +141,11 @@ export interface LedgerOptions {
    * more reader of it beside the one every pass already makes.
    */
   readonly testMarker?: string;
+  /**
+   * Which other migrations bring another old account to the same new one, where the database does not know (0092 T24).
+   * Only the appliance hands it over: its accounts are in the operator's files.
+   */
+  readonly othersInto?: OthersInto;
 }
 
 /**
@@ -177,7 +182,7 @@ function openLedger(options: LedgerOptions): {
   }
   return {
     db: provided,
-    ledger: new PgLedger(provided),
+    ledger: new PgLedger(provided, options.othersInto),
     cursors: new PgCursorStore(provided),
     // The caller's, not ours. See LedgerOptions.
     closable: HANDED_BY_THE_CALLER,

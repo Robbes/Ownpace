@@ -142,6 +142,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **After a calendar got another name, changes reach all of its copies** (0092 T33). Its copies could stand in two
   calendars of the new account, and only one of the two was kept up to date. The same for lists of tasks and address
   books.
+- **What is back in the old account is not offered for removal** (0092 T34). *Deleted in the old account* could offer
+  the copy of an email, event, task or contact that you had moved and then put back, when a pass was broken off at that very
+  moment. It could be the only copy. The same went for the copy that was left after you had another one removed. Nothing
+  was ever removed without your press.
+- **A file that you rename to a name that is taken in the new account keeps its copy** (0055 T5). When you renamed
+  one in Dropbox, and the new account already had a file of your own by that name, the copy under the old name was offered
+  for removal. That was the only one. Now there is no button for it while the file is there.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 
