@@ -476,8 +476,10 @@ describe.each(mailboxes)('an update from a release that knew an email by its Mes
     }
   });
 
-  it('puts no marks of a scan that was passed by on the copy of the one before it', async () => {
+  it('puts no marks of a scan that was passed by on the copy of another one, which is gone in the old account', async () => {
     const { m, source, scans } = await before();
+    source.drop(scans[0]!);
+    source.drop(scans[2]!);
     source.mark(scans[1]!, ['$flagged']);
     await m.update();
     await m.pass();

@@ -335,7 +335,7 @@ export class LettersUnderOneId {
       const sentAt = moments.get(row.naturalKeyHash);
       const own = this.keyOf(messageId, sentAt);
       let now = row.naturalKeyHash;
-      if (row.naturalKeyHash !== key && own !== key) {
+      if (own !== key) {
         // In three folders, it can be there twice.
         const taken = await ledger.find(tenantId, mappingId, 'email', own);
         const apart = taken && hasACopy(taken) ? { naturalKeyHash: placeKeyHash(own, row.collection ?? ''), placeOf: own } : { naturalKeyHash: own, placeOf: null };

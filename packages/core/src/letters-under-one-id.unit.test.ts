@@ -340,6 +340,12 @@ describe('and whose copy cannot be asked: its owner filed it elsewhere, or threw
     expect([letters.keyOf(SCAN, 100), letters.keyOf(SCAN, 300)]).toEqual([letterKeyHash(SCAN, 100), letterKeyHash(SCAN, 300)]);
   });
 
+  it('and a copy in a further folder stays one of the first, also where the first itself could not be copied', async () => {
+    const { letters, row } = await given([{ status: 'failed', targetId: '', contentHash: '', sentAt: 100 }, place('Scans', 'in Scans')], { 'in Scans': 100 });
+    await letters.lookAt('Scans', [letter(100, { at: 'Scans:1' }), letter(200, { at: 'Scans:2' })], WHOLE);
+    expect([(await row())!.status, await row(placeKeyHash(KEY, 'Scans'))]).toEqual(['failed', expect.objectContaining({ targetId: 'in Scans', placeOf: KEY, sentAt: 100 })]);
+  });
+
   it('and of the next one in a folder nobody thinks that it is there already, for the copy there says another date', async () => {
     const { letters, several, row, pass } = await given([{}, place('Scans', 'in Scans')], { 'in Scans': 100 });
     await letters.lookAt('Scans', [letter(100, { at: 'Scans:1' })], WHOLE);
@@ -360,10 +366,13 @@ describe('and whose copy cannot be asked: its owner filed it elsewhere, or threw
   });
 
   it('is what was kept, where a pass was cut off before it stood on the row', async () => {
-    const { letters, several, row, pass, ledger } = await given([{}], { copy: 100 });
+    const says: Record<string, number | undefined> = { copy: 100 };
+    const { letters, several, row, pass, ledger } = await given([{}], says);
     ledger.recordSentAts = () => Promise.reject(new Error('cut off'));
     await expect(letters.lookAt('INBOX', [letter(100), letter(200, { at: 'INBOX:2' })], WHOLE)).rejects.toThrow('cut off');
     delete (ledger as Partial<MemoryLedger>).recordSentAts;
+    // And its owner throws the copy away in between.
+    delete says['copy'];
     const next = await pass();
     await next.lookAt('INBOX', [letter(200, { at: 'INBOX:2' }), letter(TEN, { at: 'INBOX:3', receivedAt: new Date(TEN * 1000).toISOString() })], WHOLE);
     expect([await several(), (await row())!.sentAt]).toEqual([[{ messageId: SCAN, first: 100 }], 100]);
