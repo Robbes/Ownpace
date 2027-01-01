@@ -178,7 +178,7 @@ Proton's E2E/zero-access encryption is exactly what blocks openness — no CalDA
 ## 10. Data domains & idempotency
 | Domain | Natural key | Change detection | Engine |
 |---|---|---|---|
-| Email | `Message-ID` (fallback: SHA-256 of the message normalised, written into the copy as a generated `Message-ID`; Graph leaves such mail unmigrated — ADR-0020) | hash + size | mail connector (IMAP/JMAP) |
+| Email | `Message-ID` (fallback: SHA-256 of the message normalised, written into the copy as a generated `Message-ID`; Graph leaves such mail unmigrated — ADR-0020). Several emails can have one, as a scanner's do: their `Date:` line tells them apart, and each has a row and a copy of its own (0092 T17) | hash + size | mail connector (IMAP/JMAP) |
 | Calendar/Tasks | iCal `UID` (+ `RECURRENCE-ID`) | ETag/hash | CalDAV connector |
 | Contacts | vCard `UID` | ETag/hash | CardDAV connector |
 | Files | normalised path | size + mtime + checksum | file connector (WebDAV/Graph, checksum) |

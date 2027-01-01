@@ -10,13 +10,20 @@
  * second one counts on. That account still had the mail, and the new one had it no more.
  */
 
-import type { Ledger, LedgerRecord } from '@openmig/shared';
+import { letterKeyHash, naturalKeyHash, type Ledger, type LedgerRecord } from '@openmig/shared';
 import { hasACopy } from './further-places.ts';
 import { onePlace } from './two-names-in-one.ts';
 
 /** Whether an old account has said that the item is gone there, and nobody chose to keep its copy. */
 const goneThereToo = (row: LedgerRecord): boolean =>
   (row.deletionReportedAt !== undefined || row.deletionTrashedAt !== undefined) && row.deletionAcknowledgedAt === undefined;
+
+/**
+ * The keys that an email can have in the books of another migration. Of several with one Message-ID each of them calls the one that
+ * it met first by that id alone, and the others by their date as well (0092 T17).
+ */
+export const keysThere = ({ naturalKey, sentAt }: LedgerRecord): string[] =>
+  naturalKey === undefined ? [] : [naturalKeyHash(naturalKey), ...(sentAt === undefined ? [] : [letterKeyHash(naturalKey, sentAt)])];
 
 /**
  * Whether this row's copy is another old account's as well, which still has the item. A migration that is past
@@ -32,7 +39,7 @@ export async function copyIsAnotherMigrationsToo(ledger: Pick<Ledger, 'copiesOfO
   const isMail = row.itemType === 'email';
   const others = await ledger.copiesOfOtherMigrations(row.tenantId, row.mappingId, row.itemType, {
     itemKey: row.placeOf ?? row.naturalKeyHash,
-    ...(isMail ? {} : { targetId: row.targetId }),
+    ...(isMail ? { orKeys: keysThere(row) } : { targetId: row.targetId }),
   });
   return others.some(
     (other) =>

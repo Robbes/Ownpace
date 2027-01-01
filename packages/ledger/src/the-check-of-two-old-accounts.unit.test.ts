@@ -18,6 +18,7 @@ import {
   calendarNaturalKeyHash,
   contactNaturalKeyHash,
   fileNaturalKeyHash,
+  letterKeyHash,
   naturalKeyHash,
   placeKeyHash,
   taskNaturalKeyHash,
@@ -246,6 +247,35 @@ describe('a copy that is not the same as what this old account has', () => {
     await row(FIRST, 'email', THERE, 'copied');
     await row(SECOND, 'email', OURS, 'copied');
     expect(await check(SECOND, 'email', targetWith([THERE]))).toMatchObject({ checksumMismatches: 1, canProceedToCutover: false });
+  });
+});
+
+describe('a scan that came to both old accounts, from a scanner that gives each of its scans one Message-ID (0092 T17)', () => {
+  const SCAN = '<scan@printer.example>';
+  const email = (mappingId: typeof FIRST, sentAt: number, more: Partial<LedgerRecord>) =>
+    db((handle) =>
+      new PgLedger(handle).recordIfAbsent({
+        tenantId: TENANT, mappingId, itemType: 'email', naturalKeyHash: naturalKeyHash(SCAN), naturalKey: 'scan@printer.example', collection: 'INBOX', targetCollection: 'INBOX',
+        contentHash: `scan of ${sentAt}, as it came to ${mappingId === FIRST ? 'the first' : 'the second'}`, targetId: `${sentAt}`, createdAt: '2027-01-01T00:00:00Z', status: 'copied', sentAt, ...more,
+      }),
+    );
+  const copies = [100, 200].map((sentAt) => ({ naturalKey: SCAN, targetId: `${sentAt}`, mailboxId: 'INBOX', sentAt }) as TargetEntry);
+  const target: TargetReindexer = {
+    async *listEntries() {
+      yield* copies;
+    },
+    contentHashFor: async ({ targetId }) => `scan of ${targetId}, as it came to the first`,
+  };
+
+  it('is the same copy in the books of both, though it is the first of them in the one and the second in the other', async () => {
+    await email(FIRST, 100, {});
+    await email(FIRST, 200, { naturalKeyHash: letterKeyHash(SCAN, 200) });
+    // The second old account never had the first scan. It found the other one there.
+    await email(SECOND, 200, { status: 'adopted' });
+    expect(await check(FIRST, 'email', target)).toMatchObject({ missingOnTarget: 0, checksumMismatches: 0, canProceedToCutover: true });
+    expect(await check(SECOND, 'email', target)).toMatchObject({ missingOnTarget: 0, checksumMismatches: 0, canProceedToCutover: true });
+    const asked = await db((handle) => createLedgerVerificationReader({ db: handle }).copiesOfTwoAccounts(TENANT, SECOND, 'email'));
+    expect(asked).toEqual([{ naturalKeyHash: naturalKeyHash(SCAN), targetId: '200', targetCollection: 'INBOX', theirs: 'scan of 200, as it came to the first' }]);
   });
 });
 

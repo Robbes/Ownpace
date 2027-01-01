@@ -97,3 +97,14 @@ export function sided<A extends unknown[], R>(
     return result;
   };
 }
+
+/**
+ * OUR OWN BOOKS REFUSED, while an account was being listed (0092 T17). Neither account is to blame for that, so no folder is left
+ * out for it: the pass ends, as it does for any other refusal of the ledger.
+ */
+export class OurBooksRefused extends Error {
+  constructor(cause: unknown) {
+    super('the ledger refused while a folder was listed', { cause });
+    this.name = 'OurBooksRefused';
+  }
+}

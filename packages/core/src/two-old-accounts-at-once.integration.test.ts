@@ -95,6 +95,7 @@ if (!IMAP_HOST || !JMAP_URL) {
         let now!: () => void;
         return { at: new Promise<void>((resolve) => (now = resolve)), now: () => now() };
       });
+      let waited = 0;
       const passes = OLD.map(async (mappingId, n) => {
         const source = new MemorySource();
         const add = (folderPath: string, id: string, gap = ' '): void => {
@@ -111,7 +112,10 @@ if (!IMAP_HOST || !JMAP_URL) {
         const { target, done } = write();
         const upsertEmail = target.upsertEmail.bind(target);
         target.upsertEmail = async (...args) => {
-          if (/^Message-ID:\s+<from-one-to-the-other-/.test(new TextDecoder().decode(args[1].rfc822))) await begun[1 - n]!.at;
+          if (/^Message-ID:\s+<from-one-to-the-other-/m.test(new TextDecoder().decode(args[1].rfc822))) {
+            waited += 1;
+            await begun[1 - n]!.at;
+          }
           const landed = await upsertEmail(...args);
           begun[n]!.now();
           return landed;
@@ -123,6 +127,8 @@ if (!IMAP_HOST || !JMAP_URL) {
         }
       });
       const [one, other] = await Promise.all(passes);
+      // Once none of them did, for the letters had got a line above their Message-ID.
+      expect(waited, 'letters that waited for the other pass').toBe(16);
       expect(await held(at())).toEqual([...all].sort());
       // Each letter of both was brought by one of the two, and the other found it there.
       expect(one!.created + other!.created).toBe(all.size);

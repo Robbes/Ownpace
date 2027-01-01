@@ -445,3 +445,83 @@ describe('an account that is listed and one that is not', () => {
     vi.useRealTimers();
   });
 });
+
+/** A scanner can give every scan one Message-ID (0092 T17), and each came in on a day of its own. */
+describe('several emails with one Message-ID, in an account that is listed and in one that is not', () => {
+  const scan = (n: number): RawMessage => letter('always-the-same', `2026-0${n * 2}-10T10:00:00Z`, `Tue, 0${n} Sep 2026 10:00:00 +0000`);
+  /** Each scan in the order they came, and of each whether it was written now. */
+  const passOver = async (by: JmapTargetWriter, upTo = 3) => {
+    const answers = [];
+    for (let n = 1; n <= upTo; n += 1) answers.push(await by.upsertEmail('inbox', scan(n), []));
+    return { ids: answers.map(({ targetId }) => targetId), created: answers.map(({ created }) => created) };
+  };
+
+  const ACCOUNTS = [
+    ['listed', { holdsBesides: 0 }],
+    ['not listed', { holdsBesides: 50_001 }],
+    ['not listed, at a server that finds a letter by its header', { holdsBesides: 50_001, findsByHeader: true }],
+  ] as const;
+
+  it.each(ACCOUNTS)('%s: each is found by a migration that was made anew, and one that comes later is copied', async (_which, how) => {
+    const server = account(how);
+    const first = await passOver(writer(), 2);
+    expect(first.created).toEqual([true, true]);
+    const anew = await passOver(writer());
+    expect(anew.created).toEqual([false, false, true]);
+    expect(anew.ids.slice(0, 2)).toEqual(first.ids);
+    expect(server.holds()).toHaveLength(3);
+  });
+
+  it.each(ACCOUNTS)('%s: one that comes later is copied too where the server gave those before it another id', async (_which, how) => {
+    const server = account(how);
+    const { ids } = await passOver(writer(), 2);
+    for (const id of ids) server.renumber(id);
+    expect(await writer().upsertEmail('inbox', scan(3), [])).toMatchObject({ created: true });
+    expect(server.holds()).toHaveLength(3);
+  });
+
+  it('not listed, and two of one day: the second is copied, and each is found again', async () => {
+    const server = account({ holdsBesides: 50_001 });
+    const ofOneDay = (n: number) => letter('always-the-same', `2026-03-10T1${n}:00:00Z`, `Tue, 10 Mar 2026 1${n}:00:00 +0000`);
+    const overAgain = async () => {
+      const by = writer();
+      const answers = [];
+      for (const n of [1, 2]) answers.push(await by.upsertEmail('inbox', ofOneDay(n), []));
+      return { ids: answers.map(({ targetId }) => targetId), created: answers.map(({ created }) => created) };
+    };
+    const first = await overAgain();
+    expect([first.created, await overAgain()]).toEqual([[true, true], { ids: first.ids, created: [false, false] }]);
+    expect(server.holds()).toHaveLength(2);
+  });
+
+  it('not listed, at a server that finds a letter by its header: one is copied to a second folder that has another one', async () => {
+    const server = account({ holdsBesides: 50_001, findsByHeader: true });
+    const by = writer();
+    await by.upsertEmail('sent', scan(1), []);
+    await by.upsertEmail('inbox', scan(2), []);
+    expect(await by.upsertEmail('sent', scan(2), [], { ownCopyHere: true })).toMatchObject({ created: true });
+    expect([server.holds('sent').length, server.holds('inbox').length]).toEqual([2, 1]);
+  });
+
+  it('one that comes in while another is thrown away is a new one, and not that one under another id', async () => {
+    const server = account({ holdsBesides: 0 });
+    const [one, other] = [writer(), writer()];
+    const { targetId } = await one.upsertEmail('inbox', scan(1), []);
+    await other.upsertEmail('inbox', letter('begins'), []);
+    server.destroy(targetId);
+    await one.upsertEmail('sent', scan(2), []);
+    // It is in the folder of one old account, and another one brings it to another folder.
+    expect(await other.upsertEmail('inbox', scan(2), [])).toMatchObject({ created: true });
+    expect([server.holds('sent').length, server.holds('inbox').length]).toEqual([1, 2]);
+  });
+
+  it('one that came in during the pass is that one and no other', async () => {
+    const server = account({ holdsBesides: 0 });
+    const [one, other] = [writer(), writer()];
+    await other.upsertEmail('inbox', letter('begins'), []);
+    await one.upsertEmail('inbox', scan(1), []);
+    expect(await other.upsertEmail('inbox', scan(2), [])).toMatchObject({ created: true });
+    expect(await other.upsertEmail('inbox', scan(1), [])).toMatchObject({ created: false, adopted: true });
+    expect(server.holds()).toHaveLength(3);
+  });
+});

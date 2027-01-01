@@ -58,7 +58,9 @@ two-factor account's own password is refused by IMAP, CalDAV and CardDAV by desi
 What migrates: messages as **verbatim RFC822 bytes**, the folder tree, and the seven marks the
 engines map (`$seen`, `$flagged`, `$draft`, `$answered`, `$forwarded`, `$junk`, `$notjunk`; the
 Graph source gives the first three, and the others are omitted rather than guessed). Idempotent
-on Message-ID: a re-run copies nothing twice, even after a wiped ledger. Each folder is made
+on Message-ID: a re-run copies nothing twice, even after a wiped ledger. Several emails with one
+Message-ID, as some scanners make them, are told apart by their date, and each arrives (2027-01-01,
+0092 T17); those that say no date, or the same one, are taken for one. Each folder is made
 at its own place in the tree, whatever either server puts between folders, and sent mail,
 drafts and the archive go to the new account's own folder for them (by role on JMAP, by its
 RFC 6154 mark on IMAP), whatever each side calls it, with the folders that lie in them

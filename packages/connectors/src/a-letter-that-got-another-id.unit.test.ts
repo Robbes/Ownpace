@@ -9,6 +9,7 @@
  * its place. Held to the real server in `a-letter-that-got-another-id.integration.test.ts`.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { RawMessage } from '@openmig/shared';
 import { mailAccountOverJmap, type Refusal } from './__testing__/mail-account-over-jmap.ts';
 import { JmapTargetWriter } from './jmap-target.ts';
 
@@ -120,5 +121,85 @@ describe('the removal of a copy', () => {
     expect(await writer.removeItem(ids[1]!, { ...OURS, otherCopies: [ids[0]!], goneCounts: true })).toEqual({ kind: 'deleted' });
     await expect(writer.removeItem(ids[1]!, { ...OURS, otherCopies: [ids[0]!] })).rejects.toThrow('notFound');
     expect(server.holds()).toEqual(['<another@mail.org>', AS_LONG, PLANS]);
+  });
+});
+
+/** SCANS: a scanner can give every scan one Message-ID, and each was sent at another moment (0092 T17). */
+describe('several emails with one Message-ID', () => {
+  const ID = '<always-the-same@scanner.example>';
+  const ONE = Date.UTC(2026, 8, 1, 10, 0, 1) / 1000;
+  const scan = (n: number) =>
+    ({ rfc822: new TextEncoder().encode(`Message-ID: ${ID}\r\nDate: Tue, 01 Sep 2026 10:00:0${n} +0000\r\n\r\nthis is scan ${n}\r\n`) }) as RawMessage;
+  const sizeBytes = scan(1).rfc822.byteLength;
+  const scanner = () => {
+    const server = mailAccountOverJmap({ login: 'noor@new.example.com' });
+    vi.stubGlobal('fetch', server.fetch);
+    return { server, writer: () => new JmapTargetWriter({ baseUrl: 'https://mail.example.com', username: 'noor@new.example.com', password: 'p' }) };
+  };
+
+  it('one that comes in after the others got another id is copied, and each of those is found', async () => {
+    const { server, writer } = scanner();
+    const both = [];
+    for (const n of [1, 2]) both.push(await writer().upsertEmail('inbox', scan(n), []));
+    expect(both.map(({ created }) => created)).toEqual([true, true]);
+    const now = both.map(({ targetId }) => server.renumber(targetId));
+    expect(await writer().upsertEmail('inbox', scan(3), [])).toMatchObject({ created: true });
+    for (const n of [1, 2]) expect(await writer().upsertEmail('inbox', scan(n), [])).toEqual({ targetId: now[n - 1], created: false, adopted: true });
+    expect(server.holds('inbox')).toEqual([ID, ID, ID]);
+  });
+
+  it('whether one was read goes to that one, where it has another id and another is as long', async () => {
+    const { server, writer } = scanner();
+    const first = await writer().upsertEmail('inbox', scan(1), []);
+    await writer().upsertEmail('inbox', scan(2), []);
+    const now = server.renumber(first.targetId);
+    expect(await writer().updateKeywords('inbox', first.targetId, READ, { naturalKey: ID.slice(1, -1), sizeBytes, sentAt: ONE })).toBeUndefined();
+    expect(server.read(ID)).toEqual([now]);
+    // Without its date, either can be it, and nobody gets the mark.
+    const other = server.renumber(now);
+    expect(await writer().updateKeywords('inbox', now, { add: ['$flagged'], remove: [] }, { naturalKey: ID.slice(1, -1), sizeBytes })).toEqual({ outOfReach: true });
+    expect(server.read(ID)).toEqual([other]);
+  });
+
+  it('the copy of one that is gone is called gone, though another one is there that is as long', async () => {
+    const { server, writer } = scanner();
+    const first = await writer().upsertEmail('inbox', scan(1), []);
+    await writer().upsertEmail('inbox', scan(2), []);
+    server.destroy(first.targetId);
+    expect(await writer().removeItem(first.targetId, { naturalKey: ID.slice(1, -1), sizeBytes, sentAt: ONE, otherCopies: [], goneCounts: true })).toEqual({ kind: 'deleted' });
+    expect(server.holds('inbox')).toEqual([ID]);
+  });
+
+  it('a copy says when it was sent, and one that is not there says nothing', async () => {
+    const { server, writer } = scanner();
+    const { targetId } = await writer().upsertEmail('inbox', scan(1), []);
+    const entries = [];
+    for await (const { naturalKey, sentAt } of writer().listEntries()) entries.push([naturalKey, sentAt]);
+    expect(entries).toEqual([[ID, ONE]]);
+    const noDate = server.put('<no-date@mail.org>', 'inbox');
+    const ask = (...ids: string[]) => writer().sentAtOfCopies(ids.map((id) => ({ mailboxId: 'inbox', targetId: id })));
+    expect(await ask(noDate, targetId, 'nobody', targetId), 'in the order they are asked in').toEqual([undefined, ONE, undefined, ONE]);
+    server.destroy(targetId);
+    expect(await ask(targetId)).toEqual([undefined]);
+    expect(await ask()).toEqual([]);
+  });
+
+  it('a server that does not say what it has of a copy has not said that it says no date', async () => {
+    const { server, writer } = scanner();
+    const { targetId } = await writer().upsertEmail('inbox', scan(1), []);
+    const ask = server.fetch;
+    vi.stubGlobal('fetch', (async (url, init) => {
+      const answer = await ask(url, init);
+      return String(init?.body).includes('Email/get') ? ({ ...answer, json: async () => ({ methodResponses: [['Email/get', {}, 'c1']] }) } as Response) : answer;
+    }) as typeof fetch);
+    await expect(writer().sentAtOfCopies([{ mailboxId: 'inbox', targetId }])).rejects.toThrow('did not show the messages');
+  });
+
+  it('a whole mailbox of them is asked a hundred at a time', async () => {
+    const { server, writer } = scanner();
+    const ids = Array.from({ length: 250 }, (_, n) => server.put(`<${n}@mail.org>`, 'inbox'));
+    const before = server.times('Email/get');
+    expect(await writer().sentAtOfCopies(ids.map((targetId) => ({ mailboxId: 'inbox', targetId })))).toHaveLength(250);
+    expect(server.times('Email/get') - before).toBe(3);
   });
 });

@@ -73,7 +73,7 @@ import { allowanceUnderWay } from '@openmig/shared/what-an-answer-may-take';
 import { tlsBelowTheFloor, tlsFloorFor } from '@openmig/shared';
 import type { ListOptions, SourceConnector, SyncCursor, TokenProvider } from '@openmig/shared';
 import type { MailFolder, MailItem, RawMessage, SpecialUse } from '@openmig/shared';
-import { headerLinesOf, onlyTheLinesRead } from '@openmig/shared';
+import { headerLinesOf, inSeconds, onlyTheLinesRead } from '@openmig/shared';
 import type { HeaderLineReadOptions, HeaderLineReader, HeaderLineReading, MessageRead } from '@openmig/shared';
 import {
   encodeImapCursor,
@@ -463,6 +463,7 @@ export class ImapFlowSource implements SourceConnector, HeaderLineReader {
       const items: MailItem[] = [];
       const keywordChanges: MailItem[] = [];
       const alsoHere: string[] = [];
+      const alsoHereSentAt: Array<number | undefined> = [];
       let maxUidNext = uidNext;
       let unkeyable = 0;
       // CONDSTORE (workplan 0171 §5.3): the MODSEQ the last pass compared up
@@ -493,7 +494,10 @@ export class ImapFlowSource implements SourceConnector, HeaderLineReader {
           // not even compared. One with no Message-ID has no key to compare
           // under without reading its bytes, and is passed over.
           const knownId = messageIdFromEnvelopeValue(msg.envelope?.messageId);
-          if (knownId && !flaggedDeleted(msg)) alsoHere.push(knownId);
+          if (knownId && !flaggedDeleted(msg)) {
+            alsoHere.push(knownId);
+            alsoHereSentAt.push(sentAtOf(msg));
+          }
           if (changedSince !== undefined && typeof msg.modseq === 'bigint' && msg.modseq <= changedSince) continue;
           if (knownId) keywordChanges.push(this.itemOf(msg, folder, knownId));
           continue;
@@ -526,7 +530,7 @@ export class ImapFlowSource implements SourceConnector, HeaderLineReader {
         },
         ...(unkeyable > 0 ? { unkeyable } : {}),
         ...(keywordChanges.length > 0 ? { keywordChanges } : {}),
-        ...(since === undefined ? { alsoHere } : {}),
+        ...(since === undefined ? { alsoHere, alsoHereSentAt } : {}),
         ...(highestModseq !== undefined
           ? { nextKeywordCursor: { value: encodeKeywordCursor(uidValidity, highestModseq) } }
           : {}),
@@ -538,6 +542,7 @@ export class ImapFlowSource implements SourceConnector, HeaderLineReader {
 
   /** One listed message as a `MailItem`, from the attributes the listing fetched. */
   private itemOf(msg: ListedMessage, folder: MailFolder, messageId: string): MailItem {
+    const sentAt = sentAtOf(msg);
     return {
       messageId,
       folder,
@@ -545,6 +550,7 @@ export class ImapFlowSource implements SourceConnector, HeaderLineReader {
       // always known: no `\Seen` is a message the person has not read.
       keywords: mapImapFlagsToKeywords([...(msg.flags ?? [])]),
       receivedAt: toIsoDate(msg.internalDate),
+      ...(sentAt !== undefined ? { sentAt } : {}),
       size: msg.size as number,
       sourceRef: `${folder.path}:${msg.uid}`,
       // The Subject from the envelope this listing already fetches, as
@@ -1281,6 +1287,15 @@ function flaggedDeleted(msg: ListedMessage): boolean {
   return [...(msg.flags ?? [])].some((flag) => flag.toLowerCase() === '\\deleted');
 }
 
+/**
+ * When it was sent, by the date in its envelope, which every listing fetches (`MailItem.sentAt`). Not of a draft: that is the
+ * moment it was saved.
+ */
+function sentAtOf(msg: ListedMessage): number | undefined {
+  const isDraft = [...(msg.flags ?? [])].some((flag) => flag.toLowerCase() === '\\draft');
+  return isDraft ? undefined : inSeconds(msg.envelope?.date);
+}
+
 /** What the IMAP source's listing answers (`SourceConnector.listSince`). */
 type ImapListing = Awaited<ReturnType<SourceConnector['listSince']>>;
 
@@ -1288,7 +1303,7 @@ type ImapListing = Awaited<ReturnType<SourceConnector['listSince']>>;
 interface ListedMessage {
   readonly uid: number;
   readonly flags?: Set<string>;
-  readonly envelope?: { readonly messageId?: string; readonly subject?: string };
+  readonly envelope?: { readonly messageId?: string; readonly subject?: string; readonly date?: Date | string };
   readonly internalDate?: Date | string;
   readonly size?: number;
   readonly modseq?: bigint;

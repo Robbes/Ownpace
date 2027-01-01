@@ -23,6 +23,7 @@ export * from './dav-canonical.ts';
 export * from './carddav-query.ts';
 export * from './caldav-query.ts';
 export * from './generated-message-id.ts';
+export * from './sent-at.ts';
 export * from './mail-headers.ts';
 export * from './mail-subject.ts';
 export * from './mail-arrival.ts';

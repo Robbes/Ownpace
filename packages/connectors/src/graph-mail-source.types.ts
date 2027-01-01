@@ -31,6 +31,8 @@ export interface GraphMessage {
   /** RFC 5322 Message-ID incl. angle brackets — the natural key. May be null. */
   readonly internetMessageId?: string | null;
   readonly receivedDateTime?: string;
+  /** When it was sent, by its own date. Not in the answers to a link that a release before alpha.61 stored. */
+  readonly sentDateTime?: string;
   readonly lastModifiedDateTime?: string;
   readonly isRead?: boolean;
   readonly isDraft?: boolean;

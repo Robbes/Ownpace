@@ -1,5 +1,6 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 import type {
+  CopyThere,
   CopyOfTwoAccounts,
   CursorStore,
   DiscoveryDomain,
@@ -36,8 +37,12 @@ import type {
 import {
   beforeItStartedOverKey,
   isACollectionsCursor,
+  MESSAGE_IDS_OF_SEVERAL_KEY,
   isOnTarget,
   readMessageId,
+  normalizeMessageId,
+  sentAtAnotherMoment,
+  readSentAt,
   MAX_ITEM_ATTEMPTS,
   DELETION_CONFIRMATIONS,
   classifyFailure,
@@ -117,17 +122,21 @@ export class MemorySource implements SourceConnector {
     // second would silently overwrite the first's bytes — the double would then
     // "prove" a deduplication that the real source never performs.
     const sourceRef = `${seed.folderPath}:${this.nextSeq++}`;
+    const rfc822 = new TextEncoder().encode(seed.rfc822);
+    // As both real sources say it, of its own `Date:` line, and not of a draft.
+    const sentAt = seed.keywords?.includes('$draft') ? undefined : readSentAt(rfc822);
     const item: MailItem = {
       messageId: seed.messageId,
       folder,
       keywords: seed.keywords ?? [],
       receivedAt: seed.receivedAt ?? new Date(0).toISOString(),
+      ...(sentAt !== undefined ? { sentAt } : {}),
       sourceRef,
     };
     const list = this.byFolder.get(seed.folderPath) ?? [];
     list.push(item);
     this.byFolder.set(seed.folderPath, list);
-    this.raw.set(sourceRef, new TextEncoder().encode(seed.rfc822));
+    this.raw.set(sourceRef, rfc822);
   }
 
   /**
@@ -267,6 +276,8 @@ interface StoredEmail {
   readonly mailboxId: string;
   readonly messageId: string;
   readonly keywords: ReadonlyArray<MailKeyword>;
+  /** When it was sent, by its own `Date:` line. */
+  readonly sentAt: number | undefined;
 }
 
 /** In-memory create-if-absent target, keyed by (mailboxId, messageId). Also a reindexer. */
@@ -305,20 +316,32 @@ export class MemoryTarget implements TargetWriter, TargetReindexer {
     // empty string — and this double would "prove" an idempotency the real
     // targets do not have.
     const messageId = readMessageId(raw.rfc822) ?? raw.item.messageId;
+    const sentAt = readSentAt(raw.rfc822);
     const k = this.key(mailboxId, messageId);
-    const existing = this.store.get(k);
+    // Of several with one Message-ID, the one that was sent when this one was (0092 T17), as the real writers look.
+    const existing = [...this.store.values()].find(
+      (one) => one.mailboxId === mailboxId && one.messageId === messageId && !sentAtAnotherMoment(one.sentAt, sentAt),
+    );
     // `adopted: true`, as every real writer reports for this branch. Without it
     // the double could not tell "the target already had it" from "our ledger
     // already had it" — the very distinction under test — and would silently
     // prove that adoptions are counted when they are not.
     if (existing) return Promise.resolve({ targetId: existing.targetId, created: false, adopted: true });
     const targetId = nextId('email');
-    this.store.set(k, { targetId, mailboxId, messageId, keywords });
+    this.store.set(this.store.has(k) ? `${k}\u0000${targetId}` : k, { targetId, mailboxId, messageId, keywords, sentAt });
     return Promise.resolve({ targetId, created: true });
   }
 
   findByNaturalKey(mailboxId: string, naturalKey: string): Promise<string | undefined> {
     return Promise.resolve(this.store.get(this.key(mailboxId, naturalKey))?.targetId);
+  }
+
+  /** Test window: the copies whose date was asked for (0092 T17). */
+  readonly datesAsked: string[] = [];
+  sentAtOfCopies(copies: ReadonlyArray<CopyThere>): Promise<ReadonlyArray<number | undefined>> {
+    this.datesAsked.push(...copies.map(({ targetId }) => targetId));
+    const sent = new Map([...this.store.values()].map((one) => [one.targetId, one.sentAt]));
+    return Promise.resolve(copies.map(({ targetId }) => sent.get(targetId)));
   }
 
   /** Test window: every copy a keyword patch was asked of, those that are not there too (0092 T29). */
@@ -359,7 +382,7 @@ export class MemoryTarget implements TargetWriter, TargetReindexer {
 
   async *listEntries(_mailboxId?: string): AsyncIterable<TargetEntry> {
     for (const v of this.store.values()) {
-      const entry: TargetEntry = { naturalKey: v.messageId, targetId: v.targetId, mailboxId: v.mailboxId };
+      const entry: TargetEntry = { naturalKey: v.messageId, targetId: v.targetId, mailboxId: v.mailboxId, ...(v.sentAt !== undefined ? { sentAt: v.sentAt } : {}) };
       yield entry;
     }
   }
@@ -514,8 +537,9 @@ export class MemoryLedger implements Ledger {
     tenantId: LedgerRecord['tenantId'],
     mappingId: LedgerRecord['mappingId'],
     domain: LedgerRecord['itemType'],
-    of: { readonly itemKey: string; readonly targetId?: string },
+    of: { readonly itemKey: string; readonly orKeys?: ReadonlyArray<string>; readonly targetId?: string },
   ): Promise<ReadonlyArray<LedgerRecord>> {
+    const keys = [of.itemKey, ...(of.orKeys ?? [])];
     const mine = this.accountsOf.get(mappingId);
     const sharesTheNewOne = (id: string): boolean =>
       mine !== undefined && this.accountsOf.get(id)?.to === mine.to && this.accountsOf.get(id)?.from !== mine.from;
@@ -525,7 +549,7 @@ export class MemoryLedger implements Ledger {
         r.mappingId !== mappingId &&
         r.itemType === domain &&
         sharesTheNewOne(r.mappingId) &&
-        (r.naturalKeyHash === of.itemKey || r.placeOf === of.itemKey || (of.targetId !== undefined && r.targetId === of.targetId)),
+        (keys.includes(r.naturalKeyHash) || keys.includes(r.placeOf ?? '') || (of.targetId !== undefined && r.targetId === of.targetId)),
     );
     return Promise.resolve(found.map((r) => ({ absentPasses: 0, ...r })));
   }
@@ -572,7 +596,7 @@ export class MemoryLedger implements Ledger {
     mappingId: LedgerRecord['mappingId'],
     domain: LedgerRecord['itemType'],
     naturalKeyHash: string,
-    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'>,
+    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'> & { readonly placeOf?: string | null },
   ): Promise<boolean> {
     const keyOf = (key: string) => this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash: key });
     const taken = this.rows.get(keyOf(now.naturalKeyHash));
@@ -582,7 +606,7 @@ export class MemoryLedger implements Ledger {
       this.rows.set(keyOf(aside), { ...taken, naturalKeyHash: aside, status: 'superseded', supersededByNaturalKeyHash: now.naturalKeyHash });
     }
     const row = this.rows.get(keyOf(naturalKeyHash));
-    const none: ReadonlyArray<LedgerRecord['status']> = ['left_behind', 'tombstoned', 'superseded'];
+    const none: ReadonlyArray<LedgerRecord['status']> = now.placeOf !== undefined ? ['superseded'] : ['left_behind', 'tombstoned', 'superseded'];
     if (!row || none.includes(row.status) || (now.naturalKeyHash !== naturalKeyHash && this.rows.has(keyOf(now.naturalKeyHash)))) return Promise.resolve(false);
     const {
       movedToCollection: _to,
@@ -599,8 +623,7 @@ export class MemoryLedger implements Ledger {
     } = row;
     this.rows.delete(keyOf(naturalKeyHash));
     this.rows.set(keyOf(now.naturalKeyHash), {
-      ...kept,
-      absentPasses: 0,
+      ...(now.placeOf !== undefined ? { ...row, placeOf: now.placeOf ?? undefined } : { ...kept, absentPasses: 0 }),
       naturalKeyHash: now.naturalKeyHash,
       ...(now.naturalKey !== undefined && now.naturalKey !== '' ? { naturalKey: now.naturalKey } : {}),
       ...(now.collection !== undefined ? { collection: now.collection } : {}),
@@ -613,6 +636,16 @@ export class MemoryLedger implements Ledger {
       this.rows.set(key, { ...other, ...moved, ...gaveWay });
     }
     return Promise.resolve(true);
+  }
+
+  /** Mirrors `PgLedger.endRowOfNobody`. */
+  endRowOfNobody(tenantId: LedgerRecord['tenantId'], mappingId: LedgerRecord['mappingId'], naturalKeyHash: string): Promise<void> {
+    const k = this.key({ tenantId, mappingId, itemType: 'email', naturalKeyHash });
+    const row = this.rows.get(k);
+    if (row === undefined || ['tombstoned', 'left_behind', 'superseded'].includes(row.status ?? '')) return Promise.resolve();
+    const { absentPasses: _run, deletionReportedAt: _said, deletionTrashedAt: _binned, sourceRef: _number, ...ended } = row;
+    this.rows.set(k, { ...ended, status: 'superseded' });
+    return Promise.resolve();
   }
 
   /** Mirrors `PgLedger.endFailure`: only a `failed` row that has no copy. */
@@ -757,6 +790,7 @@ export class MemoryLedger implements Ledger {
       targetId: record.targetId,
       // Beside the id in `target_ref`, so it goes with the id it was about.
       nameTaken: record.nameTaken,
+      sentAt: record.sentAt,
       sourceVersion: record.sourceVersion,
       // Conditional exactly as the SQL is: a caller with nothing to say must
       // not blank what we already knew.
@@ -995,6 +1029,21 @@ export class MemoryLedger implements Ledger {
     return Promise.resolve();
   }
 
+  /** Mirrors `PgLedger.recordSentAts`: that field alone. */
+  recordSentAts(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+    domain: LedgerRecord['itemType'],
+    sent: ReadonlyArray<{ readonly naturalKeyHash: string; readonly sentAt: number }>,
+  ): Promise<void> {
+    for (const { naturalKeyHash, sentAt } of sent) {
+      const key = this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash });
+      const row = this.rows.get(key);
+      if (row) this.rows.set(key, { ...row, sentAt });
+    }
+    return Promise.resolve();
+  }
+
   /** Mirrors `PgLedger.countLeftBehindByDomain`, the absence included. */
   countLeftBehindByDomain(
     tenantId: LedgerRecord['tenantId'],
@@ -1145,11 +1194,11 @@ export class MemoryLedger implements Ledger {
     mappingId: LedgerRecord['mappingId'],
     domain: LedgerRecord['itemType'],
     naturalKeyHash: string,
-    sourceRef: string,
+    sourceRef: string | null,
   ): Promise<void> {
     const k = this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash });
     const existing = this.rows.get(k);
-    if (existing) this.rows.set(k, { ...existing, sourceRef });
+    if (existing) this.rows.set(k, { ...existing, sourceRef: sourceRef ?? undefined });
     return Promise.resolve();
   }
 
@@ -2044,7 +2093,9 @@ export function verificationReaderOf(ledger: MemoryLedger): LedgerVerificationRe
     copiesOfTwoAccounts: async (tenantId: LedgerRecord['tenantId'], mappingId: LedgerRecord['mappingId'], domain: LedgerRecord['itemType']) => {
       const shared: CopyOfTwoAccounts[] = [];
       for (const { naturalKeyHash, placeOf, targetId, targetCollection, status } of domain === 'file' ? [] : belongsThere(tenantId, mappingId, domain)) {
-        const others = (await ledger.copiesOfOtherMigrations(tenantId, mappingId, domain, { itemKey: placeOf ?? naturalKeyHash })) ?? [];
+        // An email can have another key in the other account's books, and is known by its copy then.
+        const byItsCopy = domain === 'email' && status === 'adopted' && targetId !== '' ? { targetId } : {};
+        const others = (await ledger.copiesOfOtherMigrations(tenantId, mappingId, domain, { itemKey: placeOf ?? naturalKeyHash, ...byItsCopy })) ?? [];
         if (others.length === 0 || targetId === '') continue;
         const wroteIt = (one: LedgerRecord): boolean => (one.status === 'copied' || one.status === 'updated') && one.targetId === targetId && one.targetCollection === targetCollection;
         const theirs = status === 'adopted' ? others.find(wroteIt)?.contentHash : undefined;
@@ -2062,6 +2113,21 @@ export function verificationReaderOf(ledger: MemoryLedger): LedgerVerificationRe
           naturalKeyHash,
           targetId,
           ...(targetCollection !== undefined ? { targetCollection } : {}),
+        }));
+    },
+    emailsUnderOneId: async (tenantId: string, mappingId: string) => {
+      const emails = [...ledger.rows.values()].filter(
+        (row) => row.tenantId === tenantId && row.mappingId === mappingId && row.itemType === 'email' && row.placeOf === undefined && row.status !== 'superseded' && row.naturalKey !== undefined,
+      );
+      const messageIdOf = ({ naturalKey }: LedgerRecord): string => normalizeMessageId(naturalKey!);
+      return emails
+        .filter((one) => emails.some((other) => other !== one && messageIdOf(other) === messageIdOf(one)))
+        .map((one) => ({
+          messageId: messageIdOf(one),
+          naturalKeyHash: one.naturalKeyHash,
+          targetId: one.targetId,
+          ...(one.sentAt !== undefined ? { sentAt: one.sentAt } : {}),
+          ...(one.targetCollection !== undefined ? { targetCollection: one.targetCollection } : {}),
         }));
     },
   } as unknown as LedgerVerificationReader;
@@ -2116,7 +2182,7 @@ export class MemoryCursorStore implements CursorStore {
     for (const [k, cursor] of [...this.m]) {
       if (!k.startsWith(prefix)) continue;
       const key = k.slice(prefix.length);
-      if (key.startsWith(beforeItStartedOverKey(''))) continue;
+      if (key.startsWith(beforeItStartedOverKey('')) || key === MESSAGE_IDS_OF_SEVERAL_KEY) continue;
       this.m.delete(k);
       const beside = prefix + beforeItStartedOverKey(key);
       if (isACollectionsCursor(key) && !this.m.has(beside)) this.m.set(beside, cursor);

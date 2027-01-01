@@ -35,6 +35,24 @@ describe('reindexFromTarget (lost-ledger recovery)', () => {
     expect(r2).toMatchObject({ adopted: 0, alreadyKnown: 2 });
   });
 
+  it('of several emails with one Message-ID makes a row for each, and the next pass finds all of them (0092 T17)', async () => {
+    const scan = (page: number) => ({ folderPath: 'INBOX', messageId: '<scan@printer>', rfc822: `Message-ID: <scan@printer>\r\nDate: Fri, 01 Jan 2027 09:00:0${page} GMT\r\n\r\npage ${page}` });
+    const source = new MemorySource();
+    for (const page of [1, 2, 3]) source.add(scan(page));
+    const target = new MemoryTarget();
+    const ledger = new MemoryLedger();
+    const id = { tenantId: asTenantId('t1'), mappingId: asMappingId('m1') };
+    const pass = () => runShadowPass({ sourceIsAuthorityOnExistence: true, stillTheAuthority: async () => true, ...id, source, target, ledger });
+    await pass();
+    expect(target.size()).toBe(3);
+    ledger.clear();
+    expect(await reindexFromTarget({ ...id, reindexer: target, ledger })).toMatchObject({ scanned: 3, adopted: 3, alreadyKnown: 0 });
+    expect([...ledger.rows.values()].map(({ sentAt }) => sentAt).sort()).toEqual([1, 2, 3].map((page) => Date.parse('2027-01-01T09:00:00Z') / 1000 + page));
+    expect((await reindexFromTarget({ ...id, reindexer: target, ledger })).adopted).toBe(0);
+    source.add(scan(4));
+    expect([(await pass()).created, target.size()]).toEqual([1, 4]);
+  });
+
   it('adopts into the domain it was given, not always email (the CLI doorway needs this)', async () => {
     // The reindexer was mail-only by hard-coded 'email' until the doorway
     // existed (0026 T1 item 5); the CLI runs one reindex per domain whose
