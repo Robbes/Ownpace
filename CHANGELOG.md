@@ -4,6 +4,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **The type of an item stands on one line** in the list of what the new account can confirm (0117 T2). In a narrow
+  window *Calendar* and *Contacts* were broken in two, for the long folder names beside them took the room.
+
 ## [0.2.0-alpha.60] - 2027-01-01
 
 This release is about two old accounts that go to one new one, and about what is in the new account
