@@ -89,6 +89,8 @@ export * from './keywords.ts';
 export * from './specialUse.ts';
 export * from './cursor.ts';
 export * from './concurrency.ts';
+// 0092 T38: one writer at a time for one letter, across every pass of an installation.
+export * from './turns.ts';
 export * from './config.ts';
 // Workplan 0170: the last 90 days first, and a migration of only them.
 export * from './recent-window.ts';
