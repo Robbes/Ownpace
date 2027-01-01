@@ -60,6 +60,7 @@ import {
   type SourceConnector,
   type SyncCursor,
   type UpsertResult,
+  ownCursorKey,
 } from '@openmig/shared';
 import { MemoryCursorStore, MemoryLedger, MemoryTarget } from '../../core/src/__testing__/memory.ts';
 import { markedOnlyCalendar, markedOnlyContacts, markedOnlyFiles, markedOnlyMail } from './marked-only.ts';
@@ -423,7 +424,7 @@ const WORLDS: ReadonlyArray<readonly [string, (marker: string | null) => World]>
 
 // ---------------------------------------------------------------------------
 
-describe.each(WORLDS)('%s, in a test migration', (_name, make) => {
+describe.each(WORLDS)('%s, in a test migration', (name, make) => {
   it('copies the marked items, the marker in any case, and not the unmarked one', async () => {
     const w = make(MARKER);
     w.account.add('Work', 'a', '[Ownpace-test] Plan');
@@ -448,7 +449,8 @@ describe.each(WORLDS)('%s, in a test migration', (_name, make) => {
     // The marker emptied this read, and the read still counts as one.
     expect(r.created).toBe(0);
     expect(w.ledger.size()).toBe(0);
-    expect(await w.cursors.get(TENANT, MAPPING, 'Private')).toBeDefined();
+    const domain = name === 'files' ? 'file' : name === 'tasks' ? 'task' : name;
+    expect(await w.cursors.get(TENANT, MAPPING, ownCursorKey(domain, 'Private'))).toBeDefined();
   });
 
   it('makes only the collections that hold a marked item, when that item is written', async () => {

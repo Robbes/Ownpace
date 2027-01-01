@@ -10,6 +10,10 @@
  * So the cursor that it had, or that the reading before gave, is kept beside its own
  * (`beforeItStartedOverKey`). The next pass reads the folder from its beginning all the same, and asks what
  * left it since then as well. Once the folder has a cursor of its own again, that one hears the rest.
+ *
+ * It says one thing more, and that of every old account: this folder was read before (`startsOver`). One that is
+ * read for the first time is made in the new account, also when it is empty. Of one that starts over its owner may
+ * have thrown away the calendar or the folder there by now, and it would come back with nothing in it.
  */
 import { beforeItStartedOverKey, type CursorStore, type MappingId, type SyncCursor, type TenantId } from '@openmig/shared';
 
@@ -18,58 +22,83 @@ type Store = Pick<CursorStore, 'get' | 'set'> & Required<Pick<CursorStore, 'forg
 interface Reading {
   /** The cursor it was asked from, when it was read from its beginning before this pass as well. */
   readonly before?: SyncCursor;
-  /** The cursor that this reading gave. None, where there was nothing in it. */
+  /** The cursor that this reading gave. */
   readonly next?: SyncCursor;
   /** How many it named that left since. */
   readonly named: number;
+  /** There was nothing in it, and nothing had left it. */
+  readonly empty?: true;
 }
 
 export class WhatLeftMeanwhile {
   readonly #store: Store;
   readonly #tenantId: TenantId;
   readonly #mappingId: MappingId;
+  /** Whether the old account names what left a collection. One that does not is asked nothing. */
+  readonly #isNamed: boolean;
   /** What this pass read from its beginning, by the key of the collection's own cursor. */
   readonly #read = new Map<string, Reading>();
 
-  constructor(store: Store, tenantId: TenantId, mappingId: MappingId) {
+  constructor(store: Store, tenantId: TenantId, mappingId: MappingId, whatLeftIsNamed: boolean) {
     this.#store = store;
     this.#tenantId = tenantId;
     this.#mappingId = mappingId;
+    this.#isNamed = whatLeftIsNamed;
   }
 
-  /** What left a collection that this pass reads from its beginning, since the cursor that is kept beside its own. */
+  /**
+   * Of a collection without a cursor of its own: whether it was read before, and starts over. `ofAll` is where
+   * its cursor was while the data types shared one place (0092 T31): what is there says that it was read.
+   */
+  async startsOver(cursorKey: string, ofAll?: string): Promise<boolean> {
+    const kept = (key: string) => this.#store.get(this.#tenantId, this.#mappingId, key);
+    const before = (await kept(beforeItStartedOverKey(cursorKey))) ?? (ofAll === undefined || ofAll === cursorKey ? undefined : await kept(ofAll)) ?? undefined;
+    if (before !== undefined) this.#read.set(cursorKey, { before, named: 0 });
+    return before !== undefined;
+  }
+
+  /** What left such a collection since the cursor that is kept beside its own, and the cursor that it gives now. */
   async of(cursorKey: string, next: SyncCursor, since: (before: SyncCursor) => Promise<ReadonlyArray<string>>): Promise<ReadonlyArray<string>> {
-    const before = (await this.#store.get(this.#tenantId, this.#mappingId, beforeItStartedOverKey(cursorKey))) ?? undefined;
+    const before = this.#read.get(cursorKey)?.before;
+    if (!this.#isNamed) return [];
     const left = before === undefined ? [] : await since(before);
     this.#read.set(cursorKey, { ...(before ? { before } : {}), next, named: left.length });
     return left;
   }
 
-  /** There was nothing in it, and nothing had left it: then nothing of it has a copy to ask about. */
+  /** There was nothing in it, and nothing had left it. */
   nothingIn(cursorKey: string): void {
     const reading = this.#read.get(cursorKey);
-    if (reading) this.#read.set(cursorKey, { ...(reading.before ? { before: reading.before } : {}), named: 0 });
+    if (reading) this.#read.set(cursorKey, { ...reading, empty: true });
   }
 
-  /** The next pass reads it from its beginning, and it had this cursor until then. */
-  async startsOver(cursorKey: string, had: SyncCursor | undefined): Promise<void> {
+  /** Has the next pass know that it starts over, and the cursor it had until then. */
+  async tellTheNext(cursorKey: string, had: SyncCursor | undefined): Promise<void> {
     if (had === undefined) return;
     this.#read.delete(cursorKey);
     await this.#store.set(this.#tenantId, this.#mappingId, beforeItStartedOverKey(cursorKey), had);
   }
 
   /**
-   * At the end of the pass. `hasItsOwn` says whether a collection has a cursor of its own by now. Where it has none,
-   * and something left it, the next pass hears that again: this one may not have reached every collection, and then
-   * it judged nothing. To hear a removal twice is no harm, for the ledger keeps the first.
+   * At the end of the pass. `hasItsOwn` says whether a collection has a cursor of its own by now.
+   *
+   * ONE THAT TURNED OUT TO BE EMPTY has the cursor back that it had. A first reading that gives nothing keeps none, for
+   * it may be a folder that could not be read. But this one was read before, and without a cursor it would be read
+   * from its beginning on every pass, and made anew where its owner had thrown it away.
+   *
+   * WHERE SOMETHING LEFT IT and it has no cursor yet, the next pass hears that again: this one may not have reached
+   * every collection, and then it judged nothing. To hear a removal twice is no harm, for the ledger keeps the first.
    */
   async settle(hasItsOwn: (cursorKey: string) => boolean): Promise<void> {
-    for (const [cursorKey, { before, next, named }] of this.#read) {
-      const key = beforeItStartedOverKey(cursorKey);
-      if (hasItsOwn(cursorKey) || next === undefined) {
-        if (before !== undefined) await this.#store.forget(this.#tenantId, this.#mappingId, key);
-      } else if (named === 0) {
-        await this.#store.set(this.#tenantId, this.#mappingId, key, next);
+    const [tenantId, mappingId] = [this.#tenantId, this.#mappingId];
+    for (const [cursorKey, { before, next, named, empty }] of this.#read) {
+      const beside = beforeItStartedOverKey(cursorKey);
+      if (hasItsOwn(cursorKey) || empty) {
+        if (before === undefined) continue;
+        if (!hasItsOwn(cursorKey)) await this.#store.set(tenantId, mappingId, cursorKey, before);
+        await this.#store.forget(tenantId, mappingId, beside);
+      } else if (next !== undefined && named === 0) {
+        await this.#store.set(tenantId, mappingId, beside, next);
       }
     }
   }

@@ -104,9 +104,10 @@ export class DavAccount implements HttpClient {
     const held = inside?.objects.get(path);
     switch (options.method) {
       case 'PUT': {
+        // What has to be so is looked at first, as SabreDAV does.
+        if (header('if-match') !== undefined && held?.etag !== header('if-match')) return answer(412);
         if (!inside) return refused(409, 'Parent node does not exist');
         if (header('if-none-match') === '*' && held) return answer(412);
-        if (header('if-match') !== undefined && held?.etag !== header('if-match')) return answer(412);
         const kind = /BEGIN:(VEVENT|VTODO|VCARD)/.exec(body)?.[1] ?? '';
         if (!inside.book && inside.kinds.length > 0 && !inside.kinds.includes(kind)) {
           return refused(403, `This calendar only supports ${inside.kinds.join(', ')}. We found a ${kind}`);

@@ -324,6 +324,13 @@ export class MemoryTarget implements TargetWriter, TargetReindexer {
     for (const [k, v] of [...this.store]) if (v.messageId === messageId) this.store.delete(k);
   }
 
+  /** Test helper: its owner throws a mailbox away, with all that is in it. */
+  loseMailbox(path: string): void {
+    const id = this.mailboxes.get(path);
+    this.mailboxes.delete(path);
+    for (const [k, v] of [...this.store]) if (v.mailboxId === id) this.store.delete(k);
+  }
+
   /** Test window: every keyword patch asked of this target, in order (0171 §5.3). */
   readonly keywordPatches: Array<{ readonly targetId: string; readonly add: string[]; readonly remove: string[] }> = [];
 
@@ -602,6 +609,14 @@ export class MemoryLedger implements Ledger {
     const { absentPasses: _run, supersededByNaturalKeyHash: _by, ...ended } = row;
     this.rows.set(k, { ...ended, status: 'superseded', ...(by !== undefined ? { supersededByNaturalKeyHash: by } : {}) });
     return Promise.resolve(true);
+  }
+
+  /** Mirrors `PgLedger.recordFailurePlace`: only a `failed` row that has no copy. */
+  recordFailurePlace(tenantId: LedgerRecord['tenantId'], mappingId: LedgerRecord['mappingId'], domain: LedgerRecord['itemType'], naturalKeyHash: string, place: { readonly collection: string; readonly sourceRef?: string }): Promise<void> {
+    const k = this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash });
+    const row = this.rows.get(k);
+    if (row?.status === 'failed' && row.targetId === '') this.rows.set(k, { ...row, ...place });
+    return Promise.resolve();
   }
 
   /**

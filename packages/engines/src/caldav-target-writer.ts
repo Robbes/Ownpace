@@ -1350,7 +1350,7 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
     uid: string,
     overwrite = false,
     expectedTargetVersion?: string,
-    /** A copy that stands in another calendar than this one (`UpsertOptions.copyAt`). */
+    /** Where the copy stands that is written over (`UpsertOptions.copyAt`). */
     copyAt?: string,
   ): Promise<{
     path: string;
@@ -1543,7 +1543,7 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
         // branched on why — see stated-failure-category.ts. The 400 that
         // carried Rob's four events matched no rule and read `unknown`, whose
         // remedy is "send it to us and we will look".
-        new Error(await this.refusalDetail(calendarId, eventPath, raw.icalendar, response)),
+        new Error(await this.refusalDetail(copyAt === undefined ? calendarId : copyAt.slice(0, copyAt.lastIndexOf('/') + 1), eventPath, raw.icalendar, response)),
       );
     }
 

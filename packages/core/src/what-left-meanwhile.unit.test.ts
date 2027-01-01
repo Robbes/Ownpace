@@ -35,6 +35,9 @@ interface Account {
   readonly pass: (more?: { readonly deadline: number; readonly now: () => number }) => Promise<{ readonly created: number; readonly failed?: number }>;
   /** What *Deleted in the old account* asks about. */
   readonly offered: () => Promise<number>;
+  /** Whether the new account has the first folder, and its owner throwing it away there with all that is in it. */
+  readonly hasThePlace: () => boolean;
+  readonly throwsAwayThePlace: () => void;
   /** Its second folder, which cannot be read for now. */
   closed: boolean;
   /** What the cursor store keeps for folders, by its own keys. */
@@ -88,6 +91,8 @@ function outlook(): Account {
       return { created: done.created, failed: (await ledger.listFailures(TENANT, MAPPING, 'email')).length };
     },
     offered: async () => (await ledger.listDeletions(TENANT, MAPPING, 'email')).length,
+    hasThePlace: () => target.mailboxNames().includes('Inbox'),
+    throwsAwayThePlace: () => target.loseMailbox('Inbox'),
     kept: () => keysOf(cursors),
     startsOver: again(cursors, TENANT, MAPPING, 'email'),
     listings,
@@ -117,6 +122,8 @@ function calendars(make: () => ReturnType<(typeof KINDS)[number][1]>): Account {
     remove: (id) => old.remove('Mine', id),
     pass: () => m.pass(),
     offered: async () => (await m.offered()).length,
+    hasThePlace: () => m.target.calendars.has('Mine'),
+    throwsAwayThePlace: () => m.target.loseCalendar('Mine'),
     kept: () => keysOf(m.cursors),
     startsOver: again(m.cursors, CALENDAR_TENANT, CALENDAR_MAPPING, old.tasks ? 'task' : 'calendar'),
     listings,
@@ -133,6 +140,7 @@ function addressBooks(): Account {
   const old = BOOK_KINDS[0]![1]();
   const m = ofBooks(old);
   const listings = watched(m.source as never, (path) => account.closed && path === old.pathOf('Work'));
+  const itsPlace = () => [...m.account.collections].find(([, { name }]) => name === 'Contacts')?.[0];
   const account: Account = {
     cursors: m.cursors,
     refuses: undefined,
@@ -141,6 +149,8 @@ function addressBooks(): Account {
     remove: (id) => old.remove('Contacts', id),
     pass: () => m.pass(),
     offered: async () => (await m.offered()).length,
+    hasThePlace: () => itsPlace() !== undefined,
+    throwsAwayThePlace: () => void m.account.collections.delete(itsPlace()!),
     kept: () => keysOf(m.cursors),
     startsOver: again(m.cursors, BOOK_TENANT, BOOK_MAPPING, 'contact'),
     listings,
@@ -216,6 +226,38 @@ describe.each<[string, () => Account]>([
     expect(await account.offered()).toBe(1);
   });
 
+  it('a folder that was emptied since is read as any other, once it has started over', async () => {
+    const account = make();
+    account.put('goes');
+    await account.pass();
+    account.remove('goes');
+    await account.pass();
+    await account.pass();
+    const before = account.listings();
+    await account.pass();
+    const each = account.listings() - before;
+    await account.startsOver();
+    for (let time = 0; time < 3; time += 1) await account.pass();
+    expect(account.kept().filter(beside)).toEqual([]);
+
+    account.put('new');
+    const then = account.listings();
+    expect(await account.pass()).toMatchObject({ created: 1 });
+    expect(account.listings() - then).toBe(each);
+    expect(await account.offered()).toBe(1);
+  });
+
+  it('what its owner threw away of it in the new account does not come back empty, when it starts over', async () => {
+    const account = make();
+    account.put('one');
+    await account.pass();
+    expect(account.hasThePlace(), 'or this says nothing').toBe(true);
+    account.throwsAwayThePlace();
+    await account.startsOver();
+    for (let time = 0; time < 3; time += 1) expect(await account.pass()).toMatchObject({ created: 0 });
+    expect(account.hasThePlace()).toBe(false);
+  });
+
   it('a folder that starts over and lost nothing asks nothing, and one that is empty is not asked about twice', async () => {
     const account = make();
     account.put('stays');
@@ -238,18 +280,23 @@ describe('a folder that starts over twice', () => {
   it('is asked what left it since the last time', async () => {
     const store = new MemoryCursorStore();
     const [TENANT, MAPPING] = [asTenantId('00920030-e29b-41d4-a716-446655440011'), asMappingId('00920030-e29b-41d4-a716-446655440012')];
-    const ofPass = () => new WhatLeftMeanwhile(store, TENANT, MAPPING);
+    const ofPass = () => new WhatLeftMeanwhile(store, TENANT, MAPPING, true);
     const asked: string[] = [];
     const since = async (before: { readonly value: string }) => (asked.push(before.value), []);
-    await ofPass().startsOver('INBOX', { value: '1' });
+    await ofPass().tellTheNext('INBOX', { value: '1' });
 
     // Read from its beginning with a cursor of its own again, and then told to start over once more.
     const second = ofPass();
+    expect(await second.startsOver('INBOX')).toBe(true);
     await second.of('INBOX', { value: '2' }, since);
-    await second.startsOver('INBOX', { value: '2' });
+    await second.tellTheNext('INBOX', { value: '2' });
     await second.settle(() => true);
-    await ofPass().of('INBOX', { value: '3' }, since);
+    const third = ofPass();
+    expect(await third.startsOver('INBOX')).toBe(true);
+    await third.of('INBOX', { value: '3' }, since);
+    await third.settle(() => true);
     expect(asked).toEqual(['1', '2']);
+    expect(await ofPass().startsOver('INBOX')).toBe(false);
   });
 });
 

@@ -496,6 +496,28 @@ export class PgLedger implements Ledger {
     return ended.length > 0;
   }
 
+  async recordFailurePlace(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    naturalKeyHash: string,
+    place: { readonly collection: string; readonly sourceRef?: string },
+  ): Promise<void> {
+    await this.db
+      .update(schemaPg.item)
+      .set({ collection: place.collection, ...(place.sourceRef !== undefined ? { sourceRefHref: place.sourceRef } : {}), updatedAt: sql`now()` })
+      .where(
+        and(
+          eq(schemaPg.item.tenantId, tenantId),
+          eq(schemaPg.item.mappingId, mappingId),
+          eq(schemaPg.item.domain, domain),
+          eq(schemaPg.item.naturalKeyHash, naturalKeyHash),
+          eq(schemaPg.item.status, 'failed'),
+          sql`coalesce(${schemaPg.item.targetRef}->>'id', '') = ''`,
+        ),
+      );
+  }
+
   /**
    * Close the failures a document left under names it no longer has (0042 T8 (b)).
    *

@@ -41,6 +41,7 @@ import {
   DELETION_CONFIRMATIONS,
   type DiscardedListing,
   type UpsertResult,
+  ownCursorKey,
 } from '@openmig/shared';
 
 const TENANT = asTenantId('01620000-e29b-41d4-a716-4466554401c1');
@@ -153,7 +154,7 @@ describe('1. a first read the marker emptied stores its cursor', () => {
     const r = await w.pass();
 
     expect(r.created).toBe(0);
-    expect(await w.cursors.get(TENANT, MAPPING, 'Holiday')).toEqual({ value: 'listed:Holiday' });
+    expect(await w.cursors.get(TENANT, MAPPING, ownCursorKey('file', 'Holiday'))).toEqual({ value: 'listed:Holiday' });
   });
 
   it('still stores none for a first read that saw nothing at all, with a marker or without', async () => {
@@ -161,7 +162,7 @@ describe('1. a first read the marker emptied stores its cursor', () => {
       const w = world({ marker });
       w.folders.set('Empty', []);
       await w.pass();
-      expect(await w.cursors.get(TENANT, MAPPING, 'Empty'), `marker: ${marker}`).toBeUndefined();
+      expect(await w.cursors.get(TENANT, MAPPING, ownCursorKey('file', 'Empty')), `marker: ${marker}`).toBeUndefined();
     }
   });
 });
