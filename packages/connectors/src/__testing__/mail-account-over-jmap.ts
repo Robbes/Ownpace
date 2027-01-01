@@ -50,17 +50,19 @@ export function mailAccountOverJmap(how: {
   /** A refusal instead of an answer, by the method, the how manieth time it is asked, and what is asked. */
   readonly refuses?: (method: string, times: number, args: Record<string, unknown>) => Refusal | undefined;
   /** How long a request is on its way, and its answer on the way back. */
-  readonly onTheWay?: () => Promise<unknown>;
+  readonly onTheWay?: (method?: string) => Promise<unknown>;
   /** Its search by header finds what it has. */
   readonly findsByHeader?: boolean;
-  /** How many more messages each folder says it holds than it does, for an account that is too large to list. */
-  readonly saysItHolds?: number;
+  /** How many more messages it says it holds than it has here, for an account that is too large to list. */
+  readonly holdsBesides?: number;
+  /** In how many of its folders each of those is. Without this: in one. */
+  readonly inFolders?: number;
 }): MailAccountOverJmap {
   const kept: Kept[] = [];
   const log: Array<{ readonly created?: string; readonly destroyed?: string }> = [];
   const asked: Array<{ readonly method: string; readonly args: Record<string, unknown> }> = [];
   const blobs = new Map<string, Uint8Array>();
-  const onTheWay = how.onTheWay ?? (() => Promise.resolve());
+  const onTheWay = how.onTheWay ?? ((_method?: string) => Promise.resolve());
 
   const keep = (bytes: Uint8Array): string => {
     const blobId = `b${blobs.size + 1}`;
@@ -89,7 +91,7 @@ export function mailAccountOverJmap(how: {
   const answer = (method: string, args: Record<string, unknown>): unknown => {
     switch (method) {
       case 'Mailbox/get':
-        return { list: FOLDERS.map((role) => ({ id: role, name: role, parentId: null, role, totalEmails: (how.saysItHolds ?? 0) + kept.filter(({ mailboxIds }) => mailboxIds[role]).length })) };
+        return { list: FOLDERS.map((role, n) => ({ id: role, name: role, parentId: null, role, totalEmails: (n < (how.inFolders ?? 1) ? (how.holdsBesides ?? 0) : 0) + kept.filter(({ mailboxIds }) => mailboxIds[role]).length })) };
       case 'Email/query': {
         const { header, inMailbox, minSize = 0, maxSize = Infinity, after, before } = (args.filter ?? {}) as {
           header?: readonly [string, string];
@@ -99,21 +101,22 @@ export function mailAccountOverJmap(how: {
           after?: string;
           before?: string;
         };
+        const [from0, to0] = [after === undefined ? -Infinity : Date.parse(after), before === undefined ? Infinity : Date.parse(before)];
         const found = kept.filter((one) => {
           const size = blobs.get(one.blobId)!.byteLength;
           if (inMailbox !== undefined && !one.mailboxIds[inMailbox]) return false;
-          if (after !== undefined && one.receivedAt < Date.parse(after)) return false;
-          return size >= minSize && size < maxSize && (before === undefined || one.receivedAt < Date.parse(before));
+          return size >= minSize && size < maxSize && one.receivedAt >= from0 && one.receivedAt < to0;
         });
         const from = Number(args.position ?? 0);
         const ids = found.filter((one) => header === undefined || (how.findsByHeader && one.messageId.includes(header[1]))).map((one) => one.id);
-        return { ids: ids.slice(from, from + Number(args.limit ?? 100)) };
+        return { ids: ids.slice(from, from + Number(args.limit ?? 100)), ...(args.calculateTotal ? { total: ids.length + (how.holdsBesides ?? 0) } : {}) };
       }
-      case 'Email/get':
+      case 'Email/get': {
+        const wanted = new Set(args.ids as string[]);
         return {
           state: `s${log.length}`,
           list: kept
-            .filter((one) => (args.ids as string[]).includes(one.id))
+            .filter((one) => wanted.has(one.id))
             .map((one) => ({
               id: one.id,
               blobId: one.blobId,
@@ -122,6 +125,7 @@ export function mailAccountOverJmap(how: {
               size: blobs.get(one.blobId)!.byteLength,
             })),
         };
+      }
       case 'Email/changes': {
         const from = Number(String(args.sinceState).slice(1));
         const some = log.slice(from, from + 3);
@@ -213,9 +217,10 @@ export function mailAccountOverJmap(how: {
     times: (method) => asked.filter((one) => one.method === method).length,
     asked: (method) => asked.filter((one) => one.method === method).map(({ args }) => args),
     fetch: (async (url: unknown, init?: RequestInit) => {
-      await onTheWay();
+      const method = /"methodCalls":\[\["([^"]+)"/.exec(String(init?.body))?.[1];
+      await onTheWay(method);
       const answered = await server(url, init);
-      await onTheWay();
+      await onTheWay(method);
       return answered;
     }) as unknown as typeof fetch,
   };

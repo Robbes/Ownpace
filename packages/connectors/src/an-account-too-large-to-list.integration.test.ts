@@ -5,8 +5,8 @@
  *
  * `an-account-too-large-to-list.unit.test.ts` says what is asked of such an account. Whether a real server answers it is its own
  * affair: out of the box a Stalwart does not index the headers, and a search for one gives an empty list, without a word. So
- * letters of several days are put there, over JMAP and by somebody else over IMAP, and another writer, for which any account is too
- * large, finds every one of them.
+ * letters of several days are put there, over JMAP and by somebody else over IMAP, and another writer, for which six letters are too
+ * many to list, finds every one of them.
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -28,7 +28,7 @@ if (!IMAP_HOST || !JMAP_URL) {
 } else {
   const AT: ImapTestClientConfig = { host: IMAP_HOST, port: IMAP_PORT, user: 'target@dev.local', password: 'target_password' };
   const RUN = `${process.pid}-${Date.now()}`;
-  const writer = () => new JmapTargetWriter({ baseUrl: JMAP_URL, username: AT.user, password: AT.password, listsUpTo: 0 });
+  const writer = () => new JmapTargetWriter({ baseUrl: JMAP_URL, username: AT.user, password: AT.password, listsUpTo: 5 });
   const id = (name: string): string => `<${name}.${RUN}@too-large.test>`;
   const bytes = (name: string): string => `Message-ID: ${id(name)}\r\nFrom: Noor <noor@dev.local>\r\nSubject: ${name}\r\n\r\n${name}\r\n`;
   const letter = (name: string, receivedAt: string): RawMessage => ({ rfc822: new TextEncoder().encode(bytes(name)), item: { receivedAt } }) as RawMessage;

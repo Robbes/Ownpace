@@ -13,26 +13,42 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RawMessage } from '@openmig/shared';
-import { mailAccountOverJmap, type MailAccountOverJmap, type Refusal } from './__testing__/mail-account-over-jmap.ts';
+import { mailAccountOverJmap, type MailAccountOverJmap } from './__testing__/mail-account-over-jmap.ts';
 import { JmapTargetWriter } from './jmap-target.ts';
 
 const ARRIVED = '2026-03-10T23:59:30Z';
 let login = 0;
 let said: string[];
 
-function account(refuses?: (method: string, times: number, args: Record<string, unknown>) => Refusal | undefined, saysItHolds = 50_001): MailAccountOverJmap {
+function account(how: Partial<Parameters<typeof mailAccountOverJmap>[0]> = {}): MailAccountOverJmap {
   login += 1;
-  const server = mailAccountOverJmap({ login: `large${login}@example.com`, saysItHolds, ...(refuses ? { refuses } : {}) });
+  const server = mailAccountOverJmap({ login: `large${login}@example.com`, holdsBesides: 50_001, ...how });
   vi.stubGlobal('fetch', server.fetch);
   return server;
 }
-const writer = () => new JmapTargetWriter({ baseUrl: 'https://mail.example.com', username: `large${login}@example.com`, password: 'pw' });
-const letter = (name: string, receivedAt: string | undefined = ARRIVED): RawMessage =>
+/** What the search asks for: the days, or the header. */
+const searches = (server: MailAccountOverJmap, by: 'after' | 'header'): ReadonlyArray<Record<string, unknown>> =>
+  server.asked('Email/query').flatMap(({ filter }) => (filter && by in (filter as object) ? [filter as Record<string, unknown>] : []));
+/** The clock goes on by itself, for what waits. */
+async function inTime<X>(work: () => Promise<X>): Promise<X> {
+  vi.useFakeTimers({ now: new Date('2027-01-01T10:00:00Z') });
+  try {
+    let ended = false;
+    const done = work().finally(() => (ended = true));
+    done.catch(() => undefined);
+    for (let seconds = 0; !ended && seconds < 600; seconds += 1) await vi.advanceTimersByTimeAsync(1_000);
+    return await done;
+  } finally {
+    vi.useRealTimers();
+  }
+}
+const writer = (how: { listsUpTo?: number } = {}) => new JmapTargetWriter({ baseUrl: 'https://mail.example.com', username: `large${login}@example.com`, password: 'pw', ...how });
+const letter = (name: string, receivedAt: string | undefined = ARRIVED, date?: string): RawMessage =>
   ({
-    rfc822: new TextEncoder().encode(`Message-ID: <${name}@mail.org>\r\nSubject: x\r\n\r\nbody\r\n`),
+    rfc822: new TextEncoder().encode(`Message-ID: <${name}@mail.org>\r\n${date ? `Date: ${date}\r\n` : ''}Subject: x\r\n\r\nbody\r\n`),
     ...(receivedAt ? { item: { receivedAt } } : {}),
   }) as RawMessage;
-const wholeLists = (server: MailAccountOverJmap): number => server.asked('Email/query').filter(({ filter }) => filter === undefined).length;
+const wholeLists = (server: MailAccountOverJmap): number => server.asked('Email/query').filter(({ filter, calculateTotal }) => filter === undefined && !calculateTotal).length;
 
 beforeEach(() => {
   said = [];
@@ -107,6 +123,58 @@ describe('a letter that is in an account with more than 50,000 messages', () => 
   });
 });
 
+describe('a letter that comes in while the pass runs', () => {
+  it('and that the server puts in its junk does not count for the inbox, though its day is read after that', async () => {
+    const server = account();
+    const target = writer();
+    await target.upsertEmail('inbox', letter('begins', '2026-01-01T10:00:00Z'), []);
+    // The old account forwards it, and the pass comes to it a second later.
+    server.arrived(server.put('<forwarded@mail.org>', 'junk'), ARRIVED);
+    expect(await target.upsertEmail('inbox', letter('forwarded'), [])).toMatchObject({ created: true });
+    expect(server.holds('inbox')).toContain('<forwarded@mail.org>');
+  });
+
+  it('nor for a letter that is written beside the first one of that day', async () => {
+    let answers: () => void = () => undefined;
+    const server = account({ onTheWay: (method) => (method === 'Email/changes' ? new Promise<void>((resolve) => (answers = resolve)) : Promise.resolve()) });
+    const target = writer();
+    const upsert = (name: string, at: string) => target.upsertEmail('inbox', letter(name, at), []);
+    const untilDone = async <X>(work: Promise<X>): Promise<X> => {
+      let done = false;
+      void work.finally(() => (done = true));
+      while (!done) {
+        answers();
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+      return work;
+    };
+    await untilDone(upsert('begins', '2026-01-01T10:00:00Z'));
+    server.arrived(server.put('<forwarded@mail.org>', 'junk'), ARRIVED);
+    const first = upsert('first', ARRIVED);
+    // Its days are read, and the answer to what came in is still on its way.
+    await vi.waitUntil(() => searches(server, 'after').length === 6);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const beside = upsert('forwarded', ARRIVED);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(await untilDone(Promise.all([first, beside]))).toMatchObject([{ created: true }, { created: true }]);
+    expect(server.holds('inbox')).toContain('<forwarded@mail.org>');
+  });
+
+  it('is found where the server lost count of what changed: the days are read again', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-01T10:00:00Z') });
+    let lost = false;
+    const server = account({ refuses: (method) => (method === 'Email/changes' && lost ? ((lost = false), { refused: 'cannotCalculateChanges' }) : undefined) });
+    const target = writer();
+    await target.upsertEmail('inbox', letter('begins'), []);
+    const came = server.put('<came@mail.org>', 'inbox');
+    server.arrived(came, ARRIVED);
+    lost = true;
+    vi.setSystemTime(Date.now() + 11_000);
+    expect(await target.upsertEmail('inbox', letter('came'), [])).toMatchObject({ targetId: came, adopted: true });
+    vi.useRealTimers();
+  });
+});
+
 describe('the days that are read', () => {
   it('are read once for all the letters that arrived on them', async () => {
     const server = account();
@@ -114,45 +182,159 @@ describe('the days that are read', () => {
     for (let day = 1; day <= 5; day += 1) {
       for (let n = 0; n < 20; n += 1) await target.upsertEmail('inbox', letter(`${day}-${n}`, `2026-03-0${day}T10:${10 + n}:00Z`), []);
     }
-    const days = server.asked('Email/query').filter(({ filter }) => (filter as { after?: string } | undefined)?.after);
-    expect(days.map(({ filter }) => filter)).toContainEqual({ after: '2026-03-01T00:00:00Z', before: '2026-03-02T00:00:00Z' });
+    const days = searches(server, 'after');
+    // From a second before it: a server can take *after* for later than.
+    expect(days).toContainEqual({ after: '2026-02-28T23:59:59Z', before: '2026-03-02T00:00:00Z' });
     expect(days).toHaveLength(7);
     expect(server.holds()).toHaveLength(100);
   });
 
-  it('are asked for again where the server did not answer: that is not "not there"', async () => {
-    const server = account((method, _times, args) => {
-      if (method !== 'Email/query' || !(args.filter as { after?: string } | undefined)?.after) return undefined;
-      refused += 1;
-      return refused <= 3 ? { status: 500 } : undefined;
-    });
-    let refused = 0;
-    server.arrived(server.put('<there@mail.org>', 'inbox'), ARRIVED);
+  it('are kept while they hold no more than a list would, whatever the order of the letters', async () => {
+    const server = account();
     const target = writer();
-    await expect(target.upsertEmail('inbox', letter('there'), [])).rejects.toThrow('HTTP 500');
-    expect(await target.upsertEmail('inbox', letter('there'), [])).toMatchObject({ adopted: true });
+    for (let round = 0; round < 3; round += 1) {
+      for (let day = 0; day < 120; day += 1) await target.upsertEmail('inbox', letter(`${round}-${day}`, new Date(Date.UTC(2020, 0, 1 + day * 9)).toISOString()), []);
+    }
+    expect(searches(server, 'after')).toHaveLength(3 * 120);
+  });
+
+  it('are those of its own date as well, for a copy that an early version made of a letter that was brought in once', async () => {
+    const server = account();
+    const there = server.put('<brought-in@mail.org>', 'inbox');
+    server.arrived(there, '2009-05-04T10:00:00Z');
+    expect(await writer().upsertEmail('inbox', letter('brought-in', ARRIVED, 'Mon, 04 May 2009 12:00:00 +0200'), [])).toMatchObject({ targetId: there, adopted: true });
+  });
+
+  it('are not read to the end where somebody filled the account on one of them', async () => {
+    const server = account();
+    for (let n = 0; n < 900; n += 1) server.arrived(server.put(`<${n}@mail.org>`, 'inbox'), ARRIVED);
+    expect(await writer({ listsUpTo: 200 }).upsertEmail('inbox', letter('7'), [])).toMatchObject({ adopted: true });
+    // Two hundred of that day, by the hundred, and the days beside it.
+    expect(searches(server, 'after')).toHaveLength(2 + 2);
+  });
+
+  it('are not read again for the next letter, where they hold more together than a list would; other days make them go', async () => {
+    const server = account();
+    const [one, next] = [ARRIVED, '2026-03-11T10:00:00Z'];
+    for (let n = 0; n < 300; n += 1) server.arrived(server.put(`<${n}@mail.org>`, 'inbox'), n % 2 === 0 ? one : next);
+    const target = writer({ listsUpTo: 200 });
+    expect(await target.upsertEmail('inbox', letter('8', one), [])).toMatchObject({ adopted: true });
+    const read = searches(server, 'after').length;
+    expect(await target.upsertEmail('inbox', letter('10', one), [])).toMatchObject({ adopted: true });
+    expect(searches(server, 'after')).toHaveLength(read);
+    await target.upsertEmail('inbox', letter('far', '2020-01-01T10:00:00Z'), []);
+    expect(searches(server, 'after')).toHaveLength(read + 3);
+    expect(await target.upsertEmail('inbox', letter('12', one), [])).toMatchObject({ adopted: true });
+    expect(searches(server, 'after').length).toBeGreaterThan(read + 3);
   });
 });
 
-describe('the search for its header', () => {
-  it('is asked where the server does not search by time', async () => {
-    const server = mailAccountOverJmap({
-      login: `large${(login += 1)}@example.com`,
-      saysItHolds: 50_001,
-      findsByHeader: true,
-      refuses: (method, _times, args) => (method === 'Email/query' && !(args.filter as { header?: unknown } | undefined)?.header ? { refused: 'unsupportedFilter' } : undefined),
-    });
-    vi.stubGlobal('fetch', server.fetch);
-    const there = server.put('<there@mail.org>', 'junk');
-    const target = writer();
-    expect(await target.upsertEmail('inbox', letter('there'), [])).toMatchObject({ targetId: there, adopted: true });
-    expect(await target.upsertEmail('inbox', letter('new'), [])).toMatchObject({ created: true });
+describe('a server that does not say what arrived on a day', () => {
+  const days = (method: string, args: Record<string, unknown>): boolean => method === 'Email/query' && (args.filter as { after?: string } | undefined)?.after !== undefined;
+
+  it.each([{ status: 500 }, { refused: 'serverFail' }])('for a moment (%o) is waited for: that is not "not there"', async (refusal) => {
+    let refused = 0;
+    const server = account({ refuses: (method, _times, args) => (days(method, args) && (refused += 1) <= 3 ? refusal : undefined) });
+    server.arrived(server.put('<there@mail.org>', 'inbox'), ARRIVED);
+    expect(await inTime(() => writer().upsertEmail('inbox', letter('there'), []))).toMatchObject({ adopted: true });
+    expect(said.filter((line) => line.includes('does not say what arrived'))).toEqual([]);
   });
 
-  it('is asked for a letter that says no time of its arrival', async () => {
+  it.each([{ status: 500 }, { refused: 'serverFail' }, { refused: 'unsupportedFilter' }])('at all (%o) is asked for each header, and the log says so once', async (refusal) => {
+    const server = account({ findsByHeader: true, refuses: (method, _times, args) => (days(method, args) ? refusal : undefined) });
+    const there = server.put('<there@mail.org>', 'junk');
+    const target = writer();
+    await inTime(async () => {
+      const began = Date.now();
+      expect(await target.upsertEmail('inbox', letter('there'), [])).toMatchObject({ targetId: there, adopted: true });
+      for (let n = 0; n < 30; n += 1) expect(await target.upsertEmail('inbox', letter(`new-${n}`, `2026-04-${10 + (n % 20)}T10:00:00Z`), [])).toMatchObject({ created: true });
+      expect(Date.now() - began).toBeLessThan(70_000);
+    });
+    expect(server.holds()).toHaveLength(31);
+    expect(said.filter((line) => line.includes('does not say what arrived on a day'))).toHaveLength(1);
+  });
+
+  it('is asked again once a minute, and no more', async () => {
+    const server = account({ findsByHeader: true, refuses: (method, _times, args) => (days(method, args) ? { status: 500 } : undefined) });
+    server.put('<there@mail.org>', 'inbox');
+    const target = writer();
+    await inTime(async () => {
+      await target.upsertEmail('inbox', letter('there'), []);
+      const asked = searches(server, 'after').length;
+      for (let n = 0; n < 60; n += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 5_000));
+        await target.upsertEmail('inbox', letter(`new-${n}`, new Date(Date.UTC(2021, 0, 1 + n * 9)).toISOString()), []);
+      }
+      // Five minutes, and the days of one letter in each.
+      expect(searches(server, 'after').length - asked).toBeLessThanOrEqual(5 * 3);
+      expect(searches(server, 'after').length - asked).toBeGreaterThan(0);
+    });
+  });
+
+  it('of one day alone costs the letters of that day a minute, once, and the others nothing', async () => {
+    const thatDay = (args: Record<string, unknown>): boolean => (args.filter as { after?: string } | undefined)?.after === '2026-03-09T23:59:59Z';
+    for (const findsByHeader of [true, false]) {
+      const server = account({ findsByHeader, refuses: (method, _times, args) => (method === 'Email/query' && thatDay(args) ? { status: 500 } : undefined) });
+      const there = ['a', 'b'].map((name) => server.put(`<${name}@mail.org>`, 'inbox'));
+      for (const id of there) server.arrived(id, '2026-03-10T12:00:00Z');
+      const others = Array.from({ length: 20 }, (_, n) => `2026-05-${10 + n}T12:00:00Z`);
+      others.forEach((at, n) => server.arrived(server.put(`<other-${n}@mail.org>`, 'inbox'), at));
+      const target = writer();
+      await inTime(async () => {
+        const began = Date.now();
+        for (const name of ['a', 'b', 'not-there']) {
+          const landed = target.upsertEmail('inbox', letter(name, '2026-03-10T12:00:00Z'), []);
+          // Where the search for a header finds nothing that is there, nobody knows. Then it is not written, and comes with the next pass.
+          if (!findsByHeader) await expect(landed).rejects.toThrow('refusing to treat that as "not present"');
+          else expect(await landed).toMatchObject(name === 'not-there' ? { created: true } : { adopted: true });
+        }
+        for (const [n, at] of others.entries()) expect(await target.upsertEmail('inbox', letter(`other-${n}`, at), [])).toMatchObject({ adopted: true });
+        expect(Date.now() - began).toBeLessThan(70_000);
+      });
+      expect(server.holds()).toHaveLength(findsByHeader ? 23 : 22);
+    }
+  });
+
+  it('while it is down for three minutes writes nothing twice, and what failed then is found by the next pass', async () => {
+    let downUntil = 0;
+    const server = account({ refuses: () => (Date.now() >= downUntil - 180_000 && Date.now() < downUntil ? { status: 500 } : undefined) });
+    const letters = Array.from({ length: 40 }, (_, n) => [`there-${n}`, new Date(Date.UTC(2024, 0, 1 + n * 5, 12)).toISOString()] as const);
+    for (const [name, at] of letters) server.arrived(server.put(`<${name}@mail.org>`, 'inbox'), at);
+    const pass = async (): Promise<string[]> => {
+      const [target, failed] = [writer(), [] as string[]];
+      for (const [n, [name, at]] of letters.entries()) {
+        if (n === 10 && downUntil === 0) downUntil = Date.now() + 180_000;
+        await target.upsertEmail('inbox', letter(name, at), []).then(
+          (landed) => expect(landed).toMatchObject({ adopted: true }),
+          () => void failed.push(name),
+        );
+      }
+      return failed;
+    };
+    await inTime(async () => {
+      const failed = await pass();
+      expect(failed.length).toBeGreaterThan(0);
+      expect(await pass()).toEqual([]);
+    });
+    expect(server.holds()).toHaveLength(40);
+  });
+});
+
+describe('a letter that says no time of its arrival', () => {
+  it('is looked for by its header, as before', async () => {
     const server = account();
     await writer().upsertEmail('inbox', letter('no-time', ''), []);
-    expect(server.asked('Email/query').map(({ filter }) => filter)).toEqual([{ header: ['Message-ID', '<no-time@mail.org>'] }]);
+    expect([searches(server, 'after'), searches(server, 'header')]).toEqual([[], [{ header: ['Message-ID', '<no-time@mail.org>'] }]]);
+  });
+});
+
+describe('an account whose letters are in several mailboxes each', () => {
+  it('is listed where the server says that they are no more than that', async () => {
+    const server = account({ holdsBesides: 20_000, inFolders: 3 });
+    const there = server.put('<there@mail.org>', 'inbox');
+    server.arrived(there, '2011-01-01T00:00:00Z');
+    expect(await writer().upsertEmail('inbox', letter('there'), [])).toMatchObject({ targetId: there, adopted: true });
+    expect(wholeLists(server)).toBeGreaterThan(0);
   });
 });
 
@@ -163,9 +345,9 @@ describe('an account that is listed and one that is not', () => {
     const random = (below: number): number => (at = (at * 48271) % 2147483647) % below;
     for (let run = 0; run < 100; run += 1) {
       const [seed, outcomes] = [at, [] as unknown[]];
-      for (const saysItHolds of [0, 50_001]) {
+      for (const holdsBesides of [0, 50_001]) {
         at = seed;
-        const server = account(undefined, saysItHolds);
+        const server = account({ holdsBesides });
         const names = ['a', 'b', 'c', 'd', 'e', 'f'];
         const arrivedAt = names.map(() => Date.parse(ARRIVED) + random(40) * 3_600_000);
         // What is there: a letter of another account, hours off, or none, in any folder.

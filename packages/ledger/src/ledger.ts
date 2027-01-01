@@ -32,8 +32,7 @@ import {
 import { idsAtAnother, type IntoAFolder, type OthersInto } from './a-copy-of-two-migrations.ts';
 import { othersIntoTheSameAccount } from './others-into-the-same-account.ts';
 import type { PgDatabase } from './db.ts';
-import { eq, and, ne, gt, gte, lte, inArray, notInArray, isNull, isNotNull, or, asc, desc, sql, getTableColumns, type AnyColumn, type SQL, type SQLWrapper } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
+import { eq, and, ne, gt, gte, lte, inArray, notInArray, isNull, isNotNull, or, asc, desc, sql, getTableColumns, type SQL, type SQLWrapper } from 'drizzle-orm';
 import * as schemaPg from './schema-pg.ts';
 import { afterCommit } from './after-commit.ts';
 import { whereCopiesStand } from './where-copies-stand.ts';
