@@ -294,6 +294,12 @@ export interface SourceConnector {
      */
     alsoHere?: ReadonlyArray<string>;
     /**
+     * The messages of this folder whose Message-ID another one in it has too, all of them, whichever
+     * pass listed them first (0092 T17). Two letters can share one, and each of them has a copy.
+     * From a listing that saw the whole folder.
+     */
+    sameIdHere?: ReadonlyArray<MailItem>;
+    /**
      * Asked from a cursor, the folder was read from its beginning all the same (Graph refused the
      * link). So it is all the folder holds, and what left it since is not named (0092 T13).
      */
@@ -930,6 +936,11 @@ export interface UpsertOptions {
    */
   readonly ownCopyHere?: boolean;
   /**
+   * Copies in this collection, by their own ids, that are of other items under the same key
+   * (0092 T17): none of them says that this item is there already.
+   */
+  readonly besides?: ReadonlyArray<string>;
+  /**
    * With `overwrite`: where the copy stands, by its own id. The item can have moved to another collection of the
    * source after it was copied (0092 T15), and its collection can have another place in the new account since (T33).
    * Its copy stays where it is, and what the item says now is written there. Given for appointments, tasks and
@@ -954,6 +965,12 @@ export interface UpsertOptions {
 export type DestinationCapacity =
   | { readonly known: true; readonly freeBytes: number; readonly totalBytes?: number; readonly pool: string }
   | { readonly known: false; readonly why: 'not_offered' | 'unlimited' | 'not_answered' };
+
+/** What a mail writer is told of the other copies of a message (`TargetWriter.upsertEmail`). */
+export interface MailCopyOptions {
+  readonly ownCopyHere?: boolean;
+  readonly besides?: ReadonlyArray<string>;
+}
 
 /** A target mailbox store the engine writes to. NEVER deletes or overwrites (non-destructive). */
 export interface TargetWriter {
@@ -981,12 +998,15 @@ export interface TargetWriter {
    * `ownCopyHere`: another folder of the old account holds this message too, and has its
    * copy (0092 T13). So only what THIS mailbox holds says that it is there already, for a
    * writer that otherwise asks the whole account.
+   *
+   * `besides`: the copies in this mailbox that are of other letters with the same
+   * Message-ID (0092 T17), by their target ids. None of them is this one's.
    */
   upsertEmail(
     mailboxId: string,
     raw: RawMessage,
     keywords: ReadonlyArray<MailKeyword>,
-    options?: { readonly ownCopyHere?: boolean },
+    options?: MailCopyOptions,
   ): Promise<UpsertResult>;
   /**
    * Existence check for create-if-absent (ADR-0020): return the target id of an item already

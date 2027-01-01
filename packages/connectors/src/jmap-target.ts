@@ -10,6 +10,7 @@ import type {
   TargetWriter,
   TargetReindexer,
   TargetEntry,
+  MailCopyOptions,
   MailFolder,
   RawMessage,
   MailKeyword,
@@ -909,6 +910,16 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
   }
 
   /**
+   * How many of these messages are not there by this id any more. None of them is in the list. Of a whole one that says it.
+   * Of an account that is not listed it says only that they arrived on other days than were read, so the server is asked.
+   */
+  private async notThereByTheirId(unseen: ReadonlyArray<string>): Promise<number> {
+    if (unseen.length === 0 || (await this.keptMail()).all) return unseen.length;
+    const { list } = await this.apiRequest<EmailGetResponse>('Email/get', { accountId: this.accountId, ids: [...unseen], properties: ['id'] });
+    return unseen.filter((id) => !(list ?? []).some((one) => one.id === id)).length;
+  }
+
+  /**
    * Whether the account holds more messages than this, known beforehand: reading fifty thousand entries to throw them away took
    * a minute of every pass. Its mailboxes say it, and a message that is in three of them counts three times there. So
    * where they say more, the server is asked for the number itself.
@@ -1177,7 +1188,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
   async findByNaturalKey(
     mailboxId: string,
     naturalKey: string,
-    options?: { readonly inThisMailbox?: boolean },
+    options?: { readonly inThisMailbox?: boolean; readonly besides?: ReadonlySet<string> },
   ): Promise<string | undefined> {
     await this.ensureConnected();
 
@@ -1217,7 +1228,9 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
           ids,
           properties: ['id', 'headers'],
         });
-        const same = (found.list ?? []).find((email) => normalizeMessageId(messageIdOf(email.headers)) === wanted);
+        const same = (found.list ?? []).find(
+          (email) => normalizeMessageId(messageIdOf(email.headers)) === wanted && options?.besides?.has(email.id) !== true,
+        );
         if (same) return same.id;
         if (found.list === undefined || found.list.some((email) => messageIdOf(email.headers) === '')) {
           throw new Error('the server found a letter and did not say its Message-ID');
@@ -1471,7 +1484,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     mailboxId: string,
     raw: RawMessage,
     keywords: ReadonlyArray<MailKeyword>,
-    options?: { readonly ownCopyHere?: boolean },
+    options?: MailCopyOptions,
   ): Promise<UpsertResult> {
     const messageId = messageIdServersGoBy(raw.rfc822);
     if (!messageId) return this.upsertInItsTurn(mailboxId, raw, keywords, options, undefined, false);
@@ -1484,7 +1497,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     mailboxId: string,
     raw: RawMessage,
     keywords: ReadonlyArray<MailKeyword>,
-    options: { readonly ownCopyHere?: boolean } | undefined,
+    options: MailCopyOptions | undefined,
     messageId: string | undefined,
     othersWrite: boolean,
   ): Promise<UpsertResult> {
@@ -1504,7 +1517,18 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     // is the copy of another old account, from another folder of that one: a mail that somebody wrote
     // to their own second address is in *Sent* of the first and in *Inbox* of the second. Or the
     // server put a forwarded one in its junk.
-    const ownCopyHere = options?.ownCopyHere === true;
+    //
+    // AND A SECOND LETTER UNDER ONE ID (0092 T17): the copies here that are of the others are not this one's (`besides`).
+    // One of those that is not there by its id is there under another one (T39), so for each of them one of the rest
+    // is taken as well. Otherwise a scan that came in later was taken for one of them, and was not copied.
+    const besides = new Set(options?.besides);
+    const ownCopyHere = options?.ownCopyHere === true || besides.size > 0;
+    const notOfTheOthers = async (kept: ReadonlyArray<KeptAs>, here: ReadonlyArray<KeptAs>): Promise<ReadonlyArray<KeptAs>> => {
+      const rest = here.filter(({ id }) => !besides.has(id));
+      if (rest.length === 0 || besides.size === 0) return rest;
+      const unseen = [...besides].filter((id) => !kept.some((one) => one.id === id));
+      return rest.length > (await this.notThereByTheirId(unseen)) ? rest : NONE;
+    };
     if (messageId) {
       let unsure = false;
       const keptNow = async (): Promise<ReadonlyArray<KeptAs>> => {
@@ -1516,10 +1540,10 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
         return others.length > 0 ? [...kept, ...others] : kept;
       };
       const whereItIs = async (kept: ReadonlyArray<KeptAs>): Promise<string | undefined> => {
-        const here = kept.find((one) => one.mailboxId === mailboxId)?.id;
+        const here = (await notOfTheOthers(kept, kept.filter((one) => one.mailboxId === mailboxId)))[0]?.id;
         if (here !== undefined) return here;
         const anywhere = ownCopyHere ? undefined : kept.find((one) => one.cameIn !== true)?.id;
-        return anywhere ?? (await this.whichIsIn(mailboxId, kept));
+        return anywhere ?? (await this.whichIsIn(mailboxId, await notOfTheOthers(kept, kept)));
       };
       await this.lookAgain(false);
       let kept = await keptNow();
@@ -1533,7 +1557,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       if (!existingId && !(await this.keptMail()).all) {
         const anywhere = ownCopyHere ? undefined : await this.findByNaturalKey(mailboxId, messageId);
         const here = ownCopyHere || kept.some(({ id, cameIn }) => id === anywhere && cameIn === true);
-        existingId = here ? await this.findByNaturalKey(mailboxId, messageId, { inThisMailbox: true }) : anywhere;
+        existingId = here ? await this.findByNaturalKey(mailboxId, messageId, { inThisMailbox: true, besides }) : anywhere;
         if (!existingId && unsure && !(await this.findsByHeader())) {
           const nobodyKnows = new Error(
             'the target did not say what arrived on the days of this message, and its search for a header does not find what is there; ' +
@@ -1615,6 +1639,9 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
         const existingId =
           error.existingId ??
           (messageId ? await this.findByNaturalKey(mailboxId, messageId) : undefined);
+        // The other letter's, by a server that keeps one of each: the caller, who knows both, says
+        // whether they are the same (0092 T17).
+        if (existingId && besides.has(existingId)) return { targetId: existingId, created: false, adopted: true };
         if (existingId && ownCopyHere) {
           // This server keeps a message once (RFC 8621 §4.8 lets it), and shows it in
           // every mailbox it is put in: then that is what two folders are here.

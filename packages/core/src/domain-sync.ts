@@ -12,6 +12,7 @@ import { sided, failureSideOf } from './failure-side.ts';
 import { categoryOfAnAccountsFailure, networkIfAway } from './an-accounts-failure.ts';
 import { categoryOfWhatThrew } from './our-database-fault.ts';
 import { copyIsAnothersToo, furtherCopies, hasACopy, LEFT_ITS_PLACE, liesElsewhere, whichOneMoved } from './further-places.ts';
+import { LETTERS_READ_TO_TELL, handleIn, isIn, severalUnderOneKey, whoseRowsTheseAre } from './letters-under-one-id.ts';
 import { endFailuresOfWhatIsGone, endFailuresOfWhatLeft } from './failures-that-are-over.ts';
 import { refusalOfTheArrival } from './apply-deletion.ts';
 import { KeysSeenAlive } from './keys-seen-alive.ts';
@@ -33,6 +34,7 @@ import {
   isAlsoElsewhere,
   isGeneratedMessageId,
   isOnTarget,
+  letterKeyHash,
   oldMovesAskedKey,
   ownCursorKey,
   sharedPlaceKey,
@@ -780,6 +782,11 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
      */
     readonly leftAlone?: (collection: string) => boolean;
     /**
+     * Two items of one collection can share a key, and each has a copy (0092 T17): mail, whose
+     * Message-ID a scanner can give to every scan. `sizeOf` is how large the listing says one is.
+     */
+    readonly letters?: { readonly sizeOf: (item: Item) => number | undefined };
+    /**
      * A collection of what is still being written (0092 T16). An item copied from it that is elsewhere
      * now was sent since, and says something else than its copy: it did not move, and gets a copy of
      * its own there. Asked of every account, also of one whose items are in several places at once.
@@ -887,6 +894,8 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
      * whether an item is alive, and nothing else.
      */
     alsoHere?: ReadonlyArray<string>;
+    /** The items of this collection that share a key with another one in it. See `SourceConnector.listSince`. */
+    sameIdHere?: ReadonlyArray<Item>;
     /** The collection was read from its beginning though a cursor was given. See `SourceConnector.listSince`. */
     startedOver?: true;
   }>;
@@ -2593,6 +2602,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   /** The rows of an item's further places, where a further place gets a copy at all (0092 T13). */
   const placesOf = furtherPlaces?.apart() ? ledger.placesOf?.bind(ledger) : undefined;
   const collectionsThereAre = new Set(folders.map(collectionPathOf));
+  /** Whether the sizes this source lists are those of the bytes: until one is seen that is not. */
+  let sizesAreExact = true;
+  let lettersToReadAgain = LETTERS_READ_TO_TELL;
   /** Where this migration's copies stand, for a target that counts some names as one (0058 T19). */
   const copiesByPlace =
     standsAt && ledger.whereCopiesStand && ledger.renameItem
@@ -2871,6 +2883,19 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // flag on alternate passes, so neither is compared: the copy keeps what it
     // was written with.
     const listedTwice = versionIsKeywords ? keysListedTwice([...items, ...keywordChanges], naturalKey) : new Set<string>();
+    // SEVERAL LETTERS UNDER ONE MESSAGE-ID (0092 T17): each has a copy, and a row of its own. Where
+    // the listing says all that is here. A window's later pass does not, and asks the one row. Not
+    // among drafts: there each save is another message under the one id, and it is one letter.
+    const letters =
+      placesOf &&
+      !catchAllHere &&
+      !furtherPlaces?.drafts?.(collectionPath) &&
+      (prev === undefined || listing.startedOver || listing.alsoHere || keepsHandles)
+        ? furtherPlaces?.letters
+        : undefined;
+    const several = letters
+      ? severalUnderOneKey([...items, ...(listing.sameIdHere ?? [])], naturalKey, (item) => sourceRef?.(item))
+      : new Map<string, ReadonlyArray<Item>>();
     const seenHere = seenByCollection.get(collectionPath) ?? new Set<string>();
     seenByCollection.set(collectionPath, seenHere);
     // Whether an item of this collection waits, at the data ceiling or for its
@@ -2954,6 +2979,53 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       ? ledgerReadAhead(items, naturalKey, (keys) => findMany(tenantId, mappingId, domain, keys), domain)
       : undefined;
 
+    const rowsUnder = async (first: LedgerRecord, itemKey: string): Promise<ReadonlyArray<LedgerRecord>> => [
+      first,
+      ...(await timed(phases, 'ledgerReadMs', () => placesOf!(tenantId, mappingId, domain, [itemKey]))),
+    ];
+    /** Whether a row's copy was made of this very letter: by the bytes, and by the size past a number of them. */
+    const isItsLetter = async (row: LedgerRecord, item: Item, oneOfSeveral = false): Promise<boolean> => {
+      // Of a row that never had any bytes nobody can tell.
+      if (row.contentHash === '') return true;
+      const size = letters?.sizeOf(item);
+      if (!oneOfSeveral && (size === undefined || !sizesAreExact || size === row.sizeBytes)) {
+        if (lettersToReadAgain === 0) return true;
+        lettersToReadAgain -= 1;
+      }
+      let hash: string;
+      try {
+        hash = contentHash((await timed(phases, 'fetchMs', () => fetchRaw(item))).raw);
+      } catch (err) {
+        // Not an answer. It goes on as a letter of its own, whose copy meets the same and is on record for it.
+        log.warn(`[sync] ${domain}: an item could not be read to see whether it was copied before: ${loggableWords(err)}`);
+        return false;
+      }
+      if (hash !== row.contentHash) return false;
+      if (size !== undefined && size !== row.sizeBytes) sizesAreExact = false;
+      return true;
+    };
+    /** Whose row each of this collection's letters under one key is, asked once. */
+    const whoseRows = new Map<string, Promise<ReadonlyMap<string, LedgerRecord>>>();
+    const rowsOfTheLetters = (rows: ReadonlyArray<LedgerRecord>, itemKey: string, item: Item) => {
+      const here = several.get(itemKey);
+      const asked =
+        whoseRows.get(itemKey) ??
+        whoseRowsTheseAre(rows, here ?? [item], collectionPath, {
+          handleOf: (one) => sourceRef?.(one),
+          numberedAgain: listing.startedOver === true && !keepsHandles,
+          // By the row's own handle: that the key is here says nothing, for this very letter has it.
+          stillHere: (row) => {
+            const its = handleIn(row, collectionPath);
+            if (!saidWhatLeft.has(collectionPath) || its === undefined || refsThatLeft.has(its)) return false;
+            const toldBefore = row.movedToCollection ?? row.deletionReportedAt ?? row.deletionTrashedAt;
+            return row.collection !== collectionPath || toldBefore === undefined;
+          },
+          isItsLetter: (row, one) => isItsLetter(row, one, here !== undefined),
+        });
+      whoseRows.set(itemKey, asked);
+      return asked;
+    };
+
     /**
      * WHICH ROW THIS SIGHTING IS OF (0092 T13), for an item the ledger has from another
      * collection: that row, the row of the copy in this one, or none yet, when this is a
@@ -2963,6 +3035,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       first: LedgerRecord,
       itemKey: string,
       now: {
+        /** The item, where its letter is told apart from others under the key (0092 T17). */
+        readonly letter?: Item | undefined;
         readonly version?: string | undefined;
         readonly digest?: string | null | undefined;
         readonly handle?: string | undefined;
@@ -2975,6 +3049,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           readonly toldInVain?: ReadonlyArray<string>;
           /** The row's item left the collection its copy was made from, and this is it (0092 T15). */
           readonly surelyMoved?: boolean;
+          /** The handle the row's letter has now, where the row says another (0092 T17). */
+          readonly handle?: string;
+          /** Other letters under the key are in this collection too (0092 T17). */
+          readonly amongOthers?: boolean;
         }
       | 'later'
     > => {
@@ -2989,12 +3067,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       /** Whether its first collection is still to be listed by this pass, and may have the item again. */
       const firstStillToCome = ({ collection: at = '' }: LedgerRecord): boolean =>
         !now.last && collectionsThereAre.has(at) && !seenByCollection.has(at);
-      // ITS COPY HERE WAS REMOVED ON ITS OWNER'S WORD, and stays so. But what lay in another place as well, and has a
-      // copy for that one, can have been put back here from there (0092 T34). Then that copy is the item's, wherever it
-      // is, and goes on being followed.
-      const removedHere = first.status === 'tombstoned' && !liesElsewhere(first, collectionPath);
-      if (!askForPlaces || catchAllHere || (!liesElsewhere(first, collectionPath) && !removedHere)) return theItems;
-      if (furtherPlaces?.oneCopyInOnePlace && !removedHere) {
+      const elsewhere = liesElsewhere(first, collectionPath);
+      if (!askForPlaces || catchAllHere) return theItems;
+      if (elsewhere && furtherPlaces?.oneCopyInOnePlace) {
         // Where this one goes is known once it was asked for. It is written down before this one's cursor can move on.
         await collectionIdOf();
         const place = placesOfThisPass.get(collectionPath);
@@ -3029,8 +3104,50 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           return row ? { row, key: itemKey } : theItems;
         }
       }
-      const here = placeKeyHash(itemKey, collectionPath);
-      const own = await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, here));
+      // ITS COPY HERE WAS REMOVED ON ITS OWNER'S WORD, and stays so. But what lay in another place as well, and has a
+      // copy for that one, can have been put back here from there (0092 T34). Then that copy is the item's, wherever it
+      // is, and goes on being followed.
+      const firstRemovedHere = first.status === 'tombstoned' && !elsewhere;
+      let here = placeKeyHash(itemKey, collectionPath);
+      let own = elsewhere || firstRemovedHere ? await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, here)) : undefined;
+      // ANOTHER LETTER UNDER THE KEY (0092 T17): more than one is here, or the one row of this
+      // collection is of a letter that had another handle.
+      const { letter, handle } = now;
+      const all =
+        letters && letter !== undefined && handle !== undefined && own?.sourceRef !== handle ? await rowsUnder(first, itemKey) : [];
+      let others: ReadonlyArray<LedgerRecord> = [];
+      const ofAnother = (row: LedgerRecord): boolean => {
+        const its = isIn(row, collectionPath) ? handleIn(row, collectionPath) : undefined;
+        return its !== undefined && its !== handle;
+      };
+      if (
+        letter !== undefined &&
+        handle !== undefined &&
+        all.length > 0 &&
+        (several.has(itemKey) || (!listing.startedOver && all.some(ofAnother)))
+      ) {
+        const mine = (await rowsOfTheLetters(all, itemKey, letter)).get(handle);
+        // As it is now: the letter before this one may have written since.
+        const row = mine && all.find((one) => one.naturalKeyHash === mine.naturalKeyHash);
+        const isHere = row !== undefined && row.collection === collectionPath;
+        if (isHere && row.status !== 'tombstoned') {
+          return { row, key: row.naturalKeyHash, amongOthers: all.length > 1, ...(row.sourceRef !== handle ? { handle } : {}) };
+        }
+        others = all.filter((one) => one !== row && isIn(one, collectionPath));
+        // This very letter, whose copy was removed: it stays away, and another of its copies can go along (T34, T35).
+        if (isHere) {
+          own = row.naturalKeyHash === first.naturalKeyHash ? undefined : row;
+          here = own?.naturalKeyHash ?? here;
+        } else if (others.length > 0) {
+          own = undefined;
+          const taken = new Set(all.map((one) => one.naturalKeyHash));
+          for (let nth = 2; nth === 2 || taken.has(here); nth += 1) here = letterKeyHash(itemKey, collectionPath, nth);
+        }
+      }
+      const amongOthers = others.length > 0;
+      const firstIsAnothers = others.includes(first) || others.some((one) => one.naturalKeyHash === first.naturalKeyHash);
+      const removedHere = firstRemovedHere && !firstIsAnothers;
+      if (!elsewhere && !removedHere && !firstIsAnothers) return theItems;
       // With a copy here of its own, a move of the first one to here was none, when that has the item too.
       const inVain = first.movedToCollection === collectionPath && (wasSent || (own && isAtHome(first) === true));
       if (own && own.status !== 'tombstoned') return { row: own, key: here, ...(inVain ? { toldInVain: [first.naturalKeyHash] } : {}) };
@@ -3040,7 +3157,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       // Only of an item that has its copy: one that never got one, or that its owner left behind,
       // is that here too. And a move its owner looked at and left is not asked about again.
       const removed = first.status === 'tombstoned';
-      if (!wasSent) {
+      if (!wasSent && !firstIsAnothers) {
         if (!hasACopy(first) && !removed) return theItems;
         // Unless it is back in its first collection: then it is in both, and this one gets its copy.
         if (decided(first, collectionPath) && isAtHome(first) !== true) {
@@ -3051,13 +3168,20 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         (row) => hasACopy(row) && !(wasSent && isADraft(row)),
       );
       // Sent, and this is where it is found first.
-      if (wasSent && further.length === 0) return { ...(removedAt ?? { key: here }), toldInVain: inVain ? [first.naturalKeyHash] : [] };
+      if (wasSent && further.length === 0) return { ...(removedAt ?? { key: here }), toldInVain: inVain ? [first.naturalKeyHash] : [], amongOthers };
       // In an account whose items are in several places at once, one copy of what was sent is enough.
       if (wasSent && !placesOf) return { row: further[0]!, key: further[0]!.naturalKeyHash };
       // The first copy removed on its owner's word, and one in another folder still there: it is
       // that one the item is here beside. With none left, the item stays removed, as it always did.
-      if (removed && further.length === 0) return theItems;
-      const rows = removed || wasSent ? further : [first, ...further];
+      if (removed && !firstIsAnothers && !wasSent && further.length === 0) return theItems;
+      const anothers = new Set(others.map((one) => one.naturalKeyHash));
+      const rows: LedgerRecord[] = [];
+      for (const row of removed || wasSent || firstIsAnothers ? further : [first, ...further]) {
+        if (anothers.has(row.naturalKeyHash)) continue;
+        // One whose letter left its folder, and that this is not: a scan of yesterday under the same id.
+        const left = letters !== undefined && letter !== undefined && row.movedRef !== handle && isAtHome(row) === false;
+        if (!left || (await isItsLetter(row, letter))) rows.push(row);
+      }
       // One of them moved to this very handle, and is where it went: this is that one, whatever
       // became of the others since (0092 T15). Unless its first collection has it again, which
       // one that is still to be listed may say.
@@ -3069,8 +3193,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       const toldInVain = rows
         .filter((row) => row !== moved && row.movedToCollection === collectionPath && isAtHome(row) === true)
         .map((row) => row.naturalKeyHash);
+      if (wasSent && inVain) toldInVain.push(first.naturalKeyHash);
       // In one place more, and that gets its copy. Unless that is where its copy was removed on its owner's word.
-      const oneMore = removedAt ? { ...removedAt, toldInVain } : { key: here, toldInVain };
+      const oneMore = removedAt ? { ...removedAt, toldInVain } : { key: here, toldInVain, amongOthers };
       if (!moved) return oneMore;
       if (!sure) {
         // At the end, a collection that was not read keeps its secret, and the next pass asks again.
@@ -3086,6 +3211,24 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       const proven =
         sure && (moved.movedToCollection === undefined || moved.movedToCollection === LEFT_ITS_PLACE || moved.movedRef !== undefined);
       return { row: moved, key: moved.naturalKeyHash, toldInVain, surelyMoved: proven || isTheRows(moved) };
+    };
+    /** Whether a row that says all is well may be another letter's than this one. */
+    const isAnotherLetterPerhaps = (row: LedgerRecord, itemKey: string, item: Item): boolean =>
+      several.has(itemKey) || (row.sourceRef !== undefined && row.sourceRef !== sourceRef?.(item) && !listing.startedOver);
+    /** The rows of the other letters under a key whose copies are in the new collection. */
+    const copiesOfTheOthers = async (sharedKey: string, ownKey: string): Promise<ReadonlyArray<LedgerRecord>> => {
+      const first = await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, sharedKey));
+      const rows = first ? await rowsUnder(first, sharedKey) : [];
+      return rows.filter((row) => row.naturalKeyHash !== ownKey && row.collection === collectionPath && hasACopy(row));
+    };
+    /** Letters under one key go one after another: the second is told from what the first wrote. */
+    const turns = new Map<string, Promise<void>>();
+    const copyInTurn = (item: Item, index: number, last = false): Promise<void> => {
+      const key = several.size > 0 ? naturalKey(item) : undefined;
+      if (key === undefined || !several.has(key)) return copyOne(item, index, last);
+      const turn = (turns.get(key) ?? Promise.resolve()).then(() => copyOne(item, index, last));
+      turns.set(key, turn);
+      return turn;
     };
     /** Whether a file's number says something of its own: after the switch, where the source numbers files (0058 T22). */
     const goesByNumber = refStaysWithItem === true && !sourceIsAuthorityOnExistence;
@@ -3184,6 +3327,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       if (leftOutFor !== undefined) return;
       scanned += 1;
       let naturalKeyHash = naturalKey(item);
+      /** The key this letter shares with others in the collection, or may share (0092 T17). */
+      let sharedKey = naturalKeyHash !== undefined && several.has(naturalKeyHash) ? naturalKeyHash : undefined;
       // Beside the hash, never derived from it: a sha256 cannot be turned back
       // into the UID it was made of, which is why an existing migration's blank
       // `natural_key` column can only be repaired by a pass that reads the item
@@ -3259,16 +3404,20 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       const settleThePlace = async (
         first: LedgerRecord,
         itemKey: string,
-        now: { readonly version?: string | undefined; readonly digest?: string | null | undefined },
-      ): Promise<{ readonly row?: LedgerRecord; readonly key: string; readonly surelyMoved?: boolean } | false> => {
+        now: { readonly version?: string | undefined; readonly digest?: string | null | undefined; readonly letter?: Item },
+      ): Promise<
+        { readonly row?: LedgerRecord; readonly key: string; readonly surelyMoved?: boolean; readonly handle?: string } | false
+      > => {
         const at = await rowOfThisPlace(first, itemKey, { ...now, handle: sourceRef?.(item), last });
         if (at === 'later') {
           // Still nobody can say: the collection's cursor stays, and the next pass asks.
           if (last) stillNotKnown.add(collectionPath);
-          else again.push(() => copyOne(item, index, true));
+          else again.push(() => copyInTurn(item, index, true));
           scanned -= 1;
           return false;
         }
+        // From here on its copy may stand beside another letter's, also where that one has left since.
+        if (letters && (at.amongOthers || at.row?.collection === collectionPath || at.row === undefined)) sharedKey = itemKey;
         const toldInVain = at.toldInVain ?? [];
         if (toldInVain.length > 0) {
           takeBackTheMoves = async () => {
@@ -3307,7 +3456,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         if (
           readAhead &&
           quietSkip(readAhead, version, collectionPath, digestNow) &&
-          (handleNow === undefined || readAhead.sourceRef === handleNow)
+          (handleNow === undefined || readAhead.sourceRef === handleNow) &&
+          !(letters && isAnotherLetterPerhaps(readAhead, itemKey, item))
         ) {
           skipped += 1;
           return;
@@ -3321,13 +3471,14 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           return;
         }
         const first = found && found.status !== 'superseded' ? found : ((await rowFromBeforeTheSwitch(item, itemKey)) ?? found);
-        const at = first && (await settleThePlace(first, itemKey, { version, digest: digestNow }));
+        const at = first && (await settleThePlace(first, itemKey, { version, digest: digestNow, letter: item }));
         if (at === false) return;
         const known = at?.row;
         const key = at?.key ?? itemKey;
-        if (known && handleNow !== undefined && known.collection === collectionPath && known.sourceRef !== handleNow) {
+        const itsHandle = handleNow ?? at?.handle;
+        if (known && itsHandle !== undefined && known.collection === collectionPath && known.sourceRef !== itsHandle) {
           await timed(phases, 'ledgerWriteMs', () =>
-            ledger.recordSourceRef?.(tenantId, mappingId, domain, key, handleNow) ?? Promise.resolve(),
+            ledger.recordSourceRef?.(tenantId, mappingId, domain, key, itsHandle) ?? Promise.resolve(),
           );
         }
         if (known) {
@@ -3533,7 +3684,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             // Mail: the version is its keywords, so a change is patched, never
             // rewritten (workplan 0171 §5.3). Graph's delta lists a changed
             // message here again. A key listed twice here: neither compared.
-            if (listedTwice.has(key)) {
+            // Of letters with a row each, every one says its own (0092 T17).
+            if (listedTwice.has(key) && !several.has(itemKey)) {
               skipped += 1;
               return;
             }
@@ -3964,6 +4116,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         // Not in an account that has one card in all of its books: there the writer finds it, and says its book.
         const standsAlone = rewriteOf !== undefined && placesOf !== undefined && !versionIsKeywords;
         const collectionId = standsAlone ? '' : await collectionIdOf();
+        const besides = sharedKey !== undefined && !rewriteOf ? await copiesOfTheOthers(sharedKey, naturalKeyHash) : [];
         const result = await timed(phases, 'upsertMs', () =>
           upsert(collectionId, raw, item, {
             ...(rewriteOf ? { overwrite: true } : {}),
@@ -3980,8 +4133,17 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             // its own row on a create (ADR-0055).
             ...(fetched.addressDigest !== undefined ? { addressDigest: fetched.addressDigest } : {}),
             ...(placeOf !== undefined ? { ownCopyHere: true } : {}),
+            ...(besides.length > 0 ? { besides: besides.map((row) => row.targetId) } : {}),
           }),
         );
+        // A server may keep one message for each Message-ID (RFC 8621 §4.8), and then it answers with
+        // the other letter's copy. Of the very same letter that is this one's too. Of another it is not.
+        if (besides.some((row) => row.targetId === result.targetId && row.contentHash !== ch)) {
+          throw new Error(
+            'the new account keeps one message for each Message-ID, and it has another letter with this one’s. ' +
+              'So this letter could not be put there.',
+          );
+        }
 
         if (mendsOnly && rewriteOf && (result.goneFromTarget || result.keptForGuests || result.conflicted)) {
           // NOTHING TO MEND HERE (0058 T15). Its owner made the copy theirs or deleted it, or
@@ -4373,7 +4535,24 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       }
     };
     const atOnce = (await oneAtATime?.(items)) ? 1 : concurrency;
-    await mapWithConcurrency(items, atOnce, (item, index) => copyOne(item, index));
+    await mapWithConcurrency(items, atOnce, (item, index) => copyInTurn(item, index));
+
+    // AND THE LETTERS AN EARLIER PASS TOOK FOR ONE (0092 T17): listed before, and on no row. Asked of
+    // the ledger a window at a time. Of a key without any row an earlier pass left them out on purpose.
+    const listed = new Set(items.map((item) => sourceRef?.(item)));
+    const listedBefore = several.size === 0 ? [] : (listing.sameIdHere ?? []).filter((item) => !listed.has(sourceRef?.(item)));
+    for (let from = 0; from < listedBefore.length; from += LEDGER_READ_AHEAD) {
+      const some = listedBefore.slice(from, from + LEDGER_READ_AHEAD);
+      const keys = [...new Set(some.map(naturalKey))].filter((key) => key !== undefined);
+      const rows = await timed(phases, 'ledgerReadMs', async () => [
+        ...(await Promise.all(keys.map((key) => ledger.find(tenantId, mappingId, domain, key)))).filter((row) => row !== undefined),
+        ...(await placesOf!(tenantId, mappingId, domain, keys)),
+      ]);
+      const known = new Set(rows.map((row) => row.placeOf ?? row.naturalKeyHash));
+      const told = new Set(rows.flatMap((row) => [row.sourceRef, row.movedRef]));
+      const passedBy = some.filter((item) => known.has(naturalKey(item)!) && !told.has(sourceRef?.(item)));
+      await mapWithConcurrency(passedBy, concurrency, (item) => copyInTurn(item, -1));
+    }
 
     // WHAT THIS LISTING FOUND AND COULD NOT READ, after what it could.
     await mapWithConcurrency(listing.unreadableItems ?? [], concurrency, async (item) => {
@@ -4404,18 +4583,28 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         }
         const key = naturalKey(item);
         const version = sourceVersion!(item);
-        if (key === undefined || version === undefined || listedTwice.has(key)) return;
+        const shared = key !== undefined && several.has(key);
+        if (key === undefined || version === undefined || (listedTwice.has(key) && !shared)) return;
         try {
           const readAhead = aheadOfChanges
             ? await timed(phases, 'ledgerReadMs', () => aheadOfChanges.get(index, key))
             : undefined;
-          if (readAhead && quietSkip(readAhead, version, collectionPath)) return;
+          if (readAhead && !shared && quietSkip(readAhead, version, collectionPath)) return;
           const first =
             readAhead ?? (await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, key)));
+          // This letter's own, of several under one key (0092 T17): by its handle, or nobody's.
+          const itsOwn =
+            shared && first
+              ? (await rowsUnder(first, key)).find((row) => row.collection === collectionPath && row.sourceRef === sourceRef?.(item))
+              : undefined;
+          if (shared && !itsOwn) return;
           // This folder's own copy of a message that lies in another one too (0092 T13).
-          const here = first && placesOf && liesElsewhere(first, collectionPath) ? placeKeyHash(key, collectionPath) : key;
+          const here =
+            itsOwn?.naturalKeyHash ??
+            (first && placesOf && liesElsewhere(first, collectionPath) ? placeKeyHash(key, collectionPath) : key);
           const known =
-            here === key ? first : await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, here));
+            itsOwn ??
+            (here === key ? first : await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, here)));
           // A row that names another collection: the listing of that one decides
           // (Gmail's second label); a message moved since keeps the keywords its
           // copy has (0171's Status). A row that names none (written before
