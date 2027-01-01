@@ -2288,7 +2288,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       }
       return;
     }
-    let outOfReach = false;
+    let outOfReach: boolean;
     try {
       // Where the copy went, as written down with it (0092 T7), or where its folder goes now.
       const collectionId = known.targetCollection ?? (await collectionIdOf());
