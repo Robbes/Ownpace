@@ -4785,9 +4785,12 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // or stopped inside what it listed), and each conclusion below that needs
   // the answer (removals, the bin, former names) reads this one.
   const reachedEveryCollection = !listedNothing && unfinishedCollections.size === 0;
-  /** The pass after the first one of a way back (0092 T25): whether it read all there is, from its beginning. */
-  const isAfterAWayBack = sinceTheSwitch === 'back' && stillDecides && reachedEveryCollection;
-  const readAllAgain = isAfterAWayBack && [...collectionsThereAre].every((at) => readFromItsBeginning.has(at) || alsoHere.has(at));
+  /**
+   * The pass after the first one of a way back, by which all there is was read from its beginning (0092 T25). One
+   * folder can have been read so in the pass before, and another not before this one. What came to a folder since is
+   * named from its cursor, and that it is there is put down at once (T34).
+   */
+  const readAllAgain = sinceTheSwitch === 'back' && stillDecides && reachedEveryCollection;
   /**
    * A FILE LISTED UNDER ANOTHER NAME NOW IS RENAMED, NOT DELETED (2026-12-23). Dropbox
    * answers a rename with a tombstone at the old path, which its bin read lists.
@@ -5197,13 +5200,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     }
     await cursors.set(tenantId, mappingId, switchedKey, { value: 'back' });
     log.info(`[sync] ${domain}: the old account decides again. The next pass reads everything in it from the beginning, for what changed meanwhile.`);
-  } else if (readAllAgain) {
-    await cursors?.forget?.(tenantId, mappingId, switchedKey);
-  } else if (isAfterAWayBack) {
-    // A folder could not be read the last time, and the others were, and have gone on since. What was not seen is
-    // gone only for a pass that looked everywhere at once (0092 T34).
-    for (const at of collectionsThereAre) await listInFullNext(at);
-  }
+  } else if (readAllAgain) await cursors?.forget?.(tenantId, mappingId, switchedKey);
 
   // And for what is read from its beginning by the next pass, from where to ask what left it (0092 T30).
   await meanwhile?.settle((cursorKey) => keptItsCursor.has(cursorKey));
