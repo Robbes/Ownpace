@@ -40,8 +40,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   another *cv.pdf* in the new one. We leave yours alone, so the old one does not come along. All you read of it was *Yours
   already*, and whoever then emptied the old account had lost it. Now *What can the new provider confirm?* calls it *Name taken*,
   the report names it, and the check before the switch tells you. Give the file in the new account another name, and the one
-  from your old account comes in the next round. The same goes for a file that you had copied over yourself and that changed
-  in the old account since, and for one that you changed in both.
+  from your old account comes in the next round. Or copy it over by hand, and it is no longer missed. The same goes for a file
+  that you had copied over yourself, and that changed in the old account since.
 - **Two old accounts that each have a file, an event or a contact of the same name no longer write over each other** (0092
   T43). At a Nextcloud, when both were copied at the very same moment, the second could go over the first. Where the two were
   not the same, one of them was gone, and nobody said so. Now the first one stays, and of a file you read that its name was

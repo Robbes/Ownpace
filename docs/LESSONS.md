@@ -3175,6 +3175,7 @@ reading a file drops off its entry by itself.
 ### `packages/connectors/src/jmap-file-target.ts`
 
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
+- [a-hash-that-was-never-sha256](../scripts/a-hash-that-was-never-sha256.unit.test.ts) — `FileItem.contentHash` WAS DECLARED SHA-256 AND HOLDS FOUR OTHER ALGORITHMS (found 2026-09-09).
 - [a-warning-the-check-keeps](../scripts/a-warning-the-check-keeps.unit.test.ts) — A WARNING THAT PROMISED A CHECK MAIL NEVER HAD (workplan 0144 T4, 0149 T6).
 
 ### `packages/connectors/src/jmap-session.ts`
@@ -6158,6 +6159,7 @@ Reads:
 - `packages/connectors/src/dropbox-file-source.ts`
 - `packages/connectors/src/google-drive-source.ts`
 - `packages/connectors/src/graph-drive-source.ts`
+- `packages/connectors/src/jmap-file-target.ts`
 - `packages/core/src/domain-sync.ts`
 - `packages/shared/src/file.ts`
 

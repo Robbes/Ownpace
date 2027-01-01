@@ -2044,7 +2044,7 @@ COPY (
          CASE WHEN NOT w.the_persons THEN regexp_replace(i.collection, '^([=+@\t\r-])', '''\1') END AS collection,
          CASE WHEN NOT w.the_persons THEN regexp_replace(i.natural_key, '^([=+@\t\r-])', '''\1') END AS item,
          CASE WHEN NOT w.the_persons THEN regexp_replace(i.display_name, '^([=+@\t\r-])', '''\1') END AS name,
-         CASE WHEN i.status = 'adopted' AND i.target_ref->>'taken' = 'true' THEN 'not copied: another file has its name there' ELSE
+         CASE WHEN i.status = 'adopted' AND jsonb_typeof(i.target_ref->'taken') = 'string' THEN 'not copied: another file has its name there' ELSE
          CASE i.status
            WHEN 'copied'         THEN 'copied'
            WHEN 'updated'        THEN 'updated'
@@ -2087,8 +2087,9 @@ COPY (
          CASE
            WHEN i.confirmed_answer = 'unreachable' AND a.about_it THEN 'unchecked'
            WHEN i.status IN ('pending', 'skipped', 'failed', 'left_behind', 'superseded') THEN 'never-placed'
-           WHEN i.status = 'adopted' AND i.target_ref->>'taken' = 'true'
-            AND i.deletion_reported_at IS NULL AND i.deletion_trashed_at IS NULL AND i.moved_to_collection IS NULL THEN 'name-taken'
+           WHEN i.status = 'adopted' AND jsonb_typeof(i.target_ref->'taken') = 'string' AND i.target_ref->>'taken' <> ''
+            AND i.deletion_reported_at IS NULL AND i.deletion_trashed_at IS NULL AND i.moved_to_collection IS NULL
+            AND i.absent_passes < 2 THEN 'name-taken'
            WHEN i.status = 'adopted'    THEN 'yours'
            WHEN i.status = 'tombstoned' THEN 'removed'
            WHEN i.confirmed_answer IS NULL OR NOT a.about_it THEN 'unchecked'
