@@ -636,16 +636,18 @@ it('the last ninety days at Microsoft, which names what is older as well: that o
 
 it('at Microsoft, a scan whose folder is gone is where it was put, and its new folder is not read from the beginning on every pass', async () => {
   const source = new Graph();
-  source.put('INBOX', SCAN, 'one');
-  const two = source.put('Old', SCAN, 'two');
+  const [one] = ['one', 'two'].map((page) => source.put('INBOX', SCAN, page));
   const m = journey(source);
   m.byIdAlone();
   await passes(m, 2);
-  source.move(two, 'New');
-  source.boxes.delete('Old');
+  const inOld = source.move(one!, 'Old');
+  await passes(m, 2);
   await m.update();
+  await passes(m, 3);
+  source.move(inOld, 'New');
+  source.boxes.delete('Old');
   await passes(m, 6);
-  expect([m.target.holds(), source.fromTheBeginning.filter((path) => path === 'New').length]).toEqual([['one', 'two'], 1]);
+  expect([m.target.holds(), await askedAbout(m), source.fromTheBeginning.filter((path) => path === 'New').length]).toEqual([['one', 'two'], [], 1]);
 });
 
 describe('over IMAP, a server that numbers its folders again', () => {

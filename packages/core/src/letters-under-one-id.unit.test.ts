@@ -351,6 +351,9 @@ describe('and whose copy cannot be asked: its owner filed it elsewhere, or threw
     const { letters, row } = await given([{ contentHash: contentHash(text(7)) }, place('Scans', 'in Scans')], { 'in Scans': 300 });
     await letters.lookAt('INBOX', [letter(100), letter(200, { at: 'INBOX:2' })], WHOLE);
     expect(await row(letterKeyHash(SCAN, 300))).toMatchObject({ targetId: 'in Scans', status: 'copied' });
+    const beside = await given([{ contentHash: contentHash(text(7)) }, place('INBOX', 'beside it', { movedToCollection: 'INBOX' })], { 'beside it': 200 });
+    await beside.letters.lookAt('INBOX', [letter(100), letter(200, { at: 'INBOX:2' })], WHOLE);
+    expect(await beside.row(letterKeyHash(SCAN, 200))).toMatchObject({ targetId: 'beside it', status: 'copied' });
     const later = await given([{}, place('INBOX', 'in INBOX')], { 'in INBOX': TEN });
     await later.letters.lookAt('INBOX', [letter(100, { messageId: '<hello@home.example>' })], WHOLE);
     await later.letters.lookAt('INBOX', [letter(TEN, { at: 'INBOX:3', receivedAt: new Date(TEN * 1000).toISOString() })]);
