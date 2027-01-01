@@ -9,11 +9,14 @@
  * Driven through the real mail pass over two kinds of mailbox: IMAP's, whose listing sees the whole
  * folder, and one that lists only what changed and names what left, as Microsoft Graph's does.
  */
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   asMappingId,
   asTenantId,
+  askedByAnEarlierReleaseKey,
+  contentHash,
   naturalKeyHash,
+  oldMovesAskedKey,
   type MailFolder,
   type MailItem,
   type MailKeyword,
@@ -24,6 +27,12 @@ import {
 import { LETTERS_READ_TO_TELL } from './letters-under-one-id.ts';
 import { runShadowPass } from './reconcile.ts';
 import { MemoryCursorStore, MemoryLedger, MemoryTarget } from './__testing__/memory.ts';
+
+// The letters below say when they came in, and a pass holds that to when a copy was made.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-01T09:00:00Z') });
+});
+afterEach(() => vi.useRealTimers());
 
 const TENANT = asTenantId('00920016-e29b-41d4-a716-446655440001');
 const MAPPING = asMappingId('00920016-e29b-41d4-a716-446655440002');
@@ -147,6 +156,14 @@ class GraphMailbox implements OldMailbox {
 /** A new account that can say what is in it, page by page. */
 class NewMailbox extends MemoryTarget {
   readonly written: string[] = [];
+  /** What each copy says, by its id, and how often that was asked. */
+  readonly says = new Map<string, Uint8Array>();
+  read = 0;
+  contentHashFor({ targetId }: { targetId: string }): Promise<string | undefined> {
+    this.read += 1;
+    const bytes = this.says.get(targetId);
+    return Promise.resolve(bytes && contentHash(bytes));
+  }
   /** What the press does to a copy. */
   loses(targetId: string): void {
     const { store } = this as unknown as { store: Map<string, { targetId: string }> };
@@ -154,6 +171,7 @@ class NewMailbox extends MemoryTarget {
   }
   override upsertEmail(...asked: Parameters<MemoryTarget['upsertEmail']>): ReturnType<MemoryTarget['upsertEmail']> {
     return super.upsertEmail(...asked).then((answer) => {
+      if (answer.created) this.says.set(answer.targetId, asked[1].rfc822);
       if (answer.created) this.written.push(`${asked[1].item.folder.path} ${new TextDecoder().decode(asked[1].rfc822).split('page ')[1]}`);
       return answer;
     });
@@ -427,4 +445,83 @@ describe('two letters under one Message-ID, in an IMAP mailbox that was copied b
     expect(target.written).toEqual(['INBOX two', 'INBOX one']);
     expect(new Set((await rows()).map(([, , copy]) => copy)).size).toBe(2);
   });
+});
+
+/**
+ * An account whose copying began with alpha.59 or before. There one row was all that such letters had: the first was copied,
+ * the others were counted as there, and the row was given the handle of the last one that was seen.
+ */
+describe.each([
+  ['an IMAP mailbox', () => new ImapMailbox()],
+  ['a Microsoft mailbox', () => new GraphMailbox()],
+])('the scans that an earlier release left behind, in %s', (_name, mailbox) => {
+  const KEY = naturalKeyHash(ID);
+  /** Each of these in the inbox in turn: the first copied, the others passed by, and the folder read to its end. */
+  async function asItWasLeft(source: OldMailbox, pages: string[]) {
+    const handles = [source.put('INBOX', pages[0]!)];
+    const one = journey(source);
+    await one.pass();
+    for (const page of pages.slice(1)) handles.push(source.put('INBOX', page));
+    const readTo = (await source.listSince({ path: 'INBOX', specialUse: 'inbox' })).nextCursor;
+    await one.cursors.set(TENANT, MAPPING, 'INBOX', readTo);
+    await one.ledger.recordSourceRef!(TENANT, MAPPING, 'email', KEY, handles.at(-1)!);
+    await one.cursors.set(TENANT, MAPPING, askedByAnEarlierReleaseKey('email'), { value: 'asked' });
+    await one.cursors.forget(TENANT, MAPPING, oldMovesAskedKey('email'));
+    // The update comes later than that.
+    vi.setSystemTime(Date.now() + 3_600_000);
+    return { ...one, handles };
+  }
+
+  it('each come over after the update, and none of them twice', async () => {
+    const { target, pass } = await asItWasLeft(mailbox(), ['one', 'two', 'three']);
+    for (let i = 0; i < 4; i += 1) await pass();
+    expect(target.written).toEqual(['INBOX one', 'INBOX two', 'INBOX three']);
+  });
+
+  it('the one that is left of them comes over, where those before it were thrown away', async () => {
+    const source = mailbox();
+    vi.setSystemTime(new Date('2026-12-30T09:00:00Z'));
+    const { target, handles, pass } = await asItWasLeft(source, ['yesterday', 'today']);
+    vi.setSystemTime(new Date('2027-01-01T09:00:00Z'));
+    source.drop('INBOX', handles[0]!);
+    for (let i = 0; i < 4; i += 1) await pass();
+    expect(target.written).toEqual(['INBOX yesterday', 'INBOX today']);
+  });
+
+  it('come over as well where the row has the bytes of one that was not copied', async () => {
+    const { target, ledger, rows, pass } = await asItWasLeft(mailbox(), ['one', 'two']);
+    const row = (await ledger.find(TENANT, MAPPING, 'email', KEY))!;
+    await ledger.recordUpdate({ ...row, contentHash: contentHash(new TextEncoder().encode(scan('two'))) });
+    for (let i = 0; i < 4; i += 1) await pass();
+    expect(target.written).toEqual(['INBOX one', 'INBOX two']);
+    expect((await rows()).map(([, , copy]) => copy), 'each row with a copy of its own').toHaveLength(2);
+    const before = target.read;
+    await pass();
+    expect(target.read, 'and the new account is not asked again on a quiet day').toBe(before);
+  });
+
+  it('are asked about once more where that release ran again in between', async () => {
+    const source = mailbox();
+    const { cursors, target, pass } = await asItWasLeft(source, ['one', 'two']);
+    for (let i = 0; i < 3; i += 1) await pass();
+    expect(await cursors.get(TENANT, MAPPING, askedByAnEarlierReleaseKey('email'))).toBeUndefined();
+    // Back to alpha.59 for a day, which passes a third one by, and up again.
+    source.put('INBOX', 'three');
+    await cursors.set(TENANT, MAPPING, 'INBOX', (await source.listSince({ path: 'INBOX', specialUse: 'inbox' })).nextCursor);
+    await cursors.set(TENANT, MAPPING, askedByAnEarlierReleaseKey('email'), { value: 'asked' });
+    for (let i = 0; i < 3; i += 1) await pass();
+    expect(target.written).toEqual(['INBOX one', 'INBOX two', 'INBOX three']);
+  });
+});
+
+it('reads each of many scans once to tell whose row it is, where the server numbers the folder again', async () => {
+  const source = new ImapMailbox();
+  for (let n = 1; n <= 40; n += 1) source.put('INBOX', `scan ${n}`);
+  const { target, pass } = journey(source);
+  await pass();
+  source.numberAgain();
+  const before = source.fetched;
+  expect(await pass()).toMatchObject({ created: 0 });
+  expect(source.fetched - before).toBeLessThanOrEqual(40);
+  expect(target.written).toHaveLength(40);
 });

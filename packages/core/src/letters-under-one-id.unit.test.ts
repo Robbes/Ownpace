@@ -29,13 +29,26 @@ const row = (says: string, more: Partial<LedgerRecord> = {}): LedgerRecord => ({
 async function whose(
   rows: LedgerRecord[],
   letters: Letter[],
-  how: { readonly numberedAgain?: boolean; readonly stillHere?: ReadonlyArray<string> } = {},
+  how: {
+    readonly numberedAgain?: boolean;
+    readonly fromItsBeginning?: boolean;
+    readonly stillHere?: ReadonlyArray<string>;
+    /** What these letters say came in after any copy was made. */
+    readonly cameLater?: ReadonlyArray<string>;
+    /** Every question about a letter's bytes, as "the row's, the letter's". */
+    readonly asked?: string[];
+  } = {},
 ): Promise<Record<string, string>> {
   const asked = await whoseRowsTheseAre(rows, letters, 'INBOX', {
     handleOf: (letter) => letter.at,
     numberedAgain: how.numberedAgain === true,
+    fromItsBeginning: how.fromItsBeginning === true,
+    cameLater: (_one, letter) => how.cameLater?.includes(letter.says) === true,
     stillHere: (one) => how.stillHere?.includes(one.contentHash) === true,
-    isItsLetter: (one, letter) => Promise.resolve(one.contentHash === letter.says),
+    isItsLetter: (one, letter) => {
+      how.asked?.push(`${one.contentHash}, ${letter.says}`);
+      return Promise.resolve(one.contentHash === letter.says);
+    },
   });
   return Object.fromEntries([...asked].map(([handle, one]) => [handle, one.contentHash]));
 }
@@ -70,6 +83,30 @@ describe('whose row a letter is', () => {
       { at: 'INBOX:2', says: 'one' },
     ];
     expect(await whose(rows, here, { numberedAgain: true })).toEqual({ 'INBOX:1': 'two', 'INBOX:2': 'one' });
+  });
+
+  it('is said by its bytes before its handle where the folder is read from its beginning (until alpha.59 a row got the handle of the last one)', async () => {
+    const rows = [row('one', { sourceRef: 'INBOX:3' })];
+    const here = [
+      { at: 'INBOX:1', says: 'one' },
+      { at: 'INBOX:2', says: 'two' },
+      { at: 'INBOX:3', says: 'three' },
+    ];
+    expect(await whose(rows, here, { fromItsBeginning: true })).toEqual({ 'INBOX:1': 'one' });
+    expect(await whose(rows, here), 'and on any other day by its handle').toEqual({ 'INBOX:3': 'one' });
+    // Its own letter is asked first, and where that is the one, no other is read for it.
+    const asked: string[] = [];
+    await whose([row('two', { sourceRef: 'INBOX:2' })], here, { fromItsBeginning: true, asked });
+    expect(asked).toEqual(['two, two']);
+    // Where no letter has its bytes, the handle stands: a server can give the same letter in other words.
+    expect(await whose([row('of old', { sourceRef: 'INBOX:2' })], here, { fromItsBeginning: true })).toEqual({ 'INBOX:2': 'of old' });
+  });
+
+  it('is never a row whose copy was made before the letter came, unless it says the same', async () => {
+    const rows = [row('one', { sourceRef: 'INBOX:3' })];
+    const here = [{ at: 'INBOX:3', says: 'three' }];
+    expect(await whose(rows, here, { cameLater: ['three'] })).toEqual({});
+    expect(await whose(rows, [{ at: 'INBOX:3', says: 'one' }], { cameLater: ['one'] }), 'filed by a program that gave it a new date').toEqual({ 'INBOX:3': 'one' });
   });
 
   it('is the first that is left, for a row that never said whose it is, or whose letters all read otherwise now', async () => {
