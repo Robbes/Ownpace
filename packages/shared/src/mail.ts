@@ -104,6 +104,11 @@ export interface MailItem {
   /** Original delivery/receipt time (IMAP INTERNALDATE), ISO 8601. */
   readonly receivedAt: string;
   /**
+   * When it was sent, by its own `Date:` line, in seconds since 1970 (`sent-at.ts`). With the Message-ID it says which email this
+   * is, where several have the same one (0092 T17). Absent where the listing does not say it, or the line says no date.
+   */
+  readonly sentAt?: number;
+  /**
    * When it was last written to, ISO 8601, from a server that keeps a draft one message through
    * every save (Microsoft, whose `receivedAt` is then the moment it was begun). Elsewhere each save
    * is a new message, and `receivedAt` says it. Read of a draft only (`wasJustWrittenTo`).

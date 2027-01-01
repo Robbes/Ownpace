@@ -42,8 +42,9 @@ export interface CursorStore {
   /**
    * Has the next pass list every collection in full, as `clear` does, and tells it how far each was read until now (0092 T45,
    * 2027-01-01). Outlook, Google Calendar and a Nextcloud name what left a collection, and they name it once. So without that, what
-   * somebody threw away between the last pass and a press on *Try again* was never asked about. `clear` is for an account that has
-   * become another one: its old cursors say nothing any more.
+   * somebody threw away between the last pass and a press on *Try again* was never asked about. And which emails share a Message-ID
+   * (`MESSAGE_IDS_OF_SEVERAL_KEY`) is no place that was reached, so it stays. `clear` is for an account that has become another one:
+   * its old cursors say nothing any more.
    */
   startOver?(tenantId: TenantId, mappingId: MappingId): Promise<void>;
   /**
@@ -109,6 +110,13 @@ export function ownCursorKey(domain: string, collectionPath: string): string {
 export function oldMovesAskedKey(domain: string): string {
   return `\u0001old-moves-asked\u0001${domain}`;
 }
+
+/**
+ * Under which a migration keeps the Message-IDs that several emails have, and when the one was sent that has the key of the
+ * Message-ID alone (0092 T17). Lost with the cursors, it is found again: then all mail is read from its beginning, and the rows
+ * say when each was sent.
+ */
+export const MESSAGE_IDS_OF_SEVERAL_KEY = '\u0001message-ids-of-several';
 
 /**
  * At which folder a pass stopped asking what stands under the names that are taken (0058 T23): the new account did not say
@@ -316,6 +324,8 @@ export interface SourceConnector {
      * (Graph's delta, a window's), which is "not known", never "not here".
      */
     alsoHere?: ReadonlyArray<string>;
+    /** And when each of those was sent (`MailItem.sentAt`), in the same order (0092 T17). */
+    alsoHereSentAt?: ReadonlyArray<number | undefined>;
     /**
      * Asked from a cursor, the folder was read from its beginning all the same (Graph refused the
      * link). So it is all the folder holds, and what left it since is not named (0092 T13).
@@ -779,6 +789,11 @@ export interface DiscardedListing {
   readonly keys: ReadonlyArray<string>;
   readonly unnameable: number;
   readonly reason?: string;
+  /**
+   * Where a listing goes on from the one before: keep this place. Called once all of it is on the rows, so that a pass
+   * which is cut off before that leaves it to the next one (0092 T44).
+   */
+  readonly keepPlace?: () => Promise<void>;
 }
 
 /**
@@ -1068,8 +1083,26 @@ export interface TargetWriter {
        */
       readonly naturalKey?: string;
       readonly sizeBytes?: number;
+      /** And when it was sent, where another one has that id as well (0092 T17). */
+      readonly sentAt?: number;
     },
   ): Promise<KeywordsPatched>;
+  /**
+   * When each of these copies was sent, by the email's own `Date:` line in seconds since 1970, in the order that they are asked in
+   * (0092 T17). Asked about the copies of a release before alpha.61, which did not put it down: after an update about those of a whole
+   * mailbox. Undefined for one that is not there any more, or that says no date.
+   */
+  sentAtOfCopies?(copies: ReadonlyArray<CopyThere>): Promise<ReadonlyArray<number | undefined>>;
+}
+
+/** Where a copy of an email is, as its row has it (`TargetWriter.sentAtOfCopies`). */
+export interface CopyThere {
+  /** Undefined where the row does not say it, as none did before alpha.57. An id that holds in the whole account needs none. */
+  readonly mailboxId?: string;
+  readonly targetId: string;
+  readonly expectedTargetVersion?: string;
+  /** Its Message-ID, which says with its number which one it is where its mailbox is not known. */
+  readonly naturalKey?: string;
 }
 
 /** What came of patching a copy's keywords (`TargetWriter.updateKeywords`): nothing to say, or that the copy is out of reach. */
@@ -1316,6 +1349,8 @@ export interface TargetRemover {
       readonly naturalKey?: string;
       readonly sizeBytes?: number;
       readonly otherCopies?: ReadonlyArray<string>;
+      /** And when it was sent, where another one has that id as well (0092 T17). */
+      readonly sentAt?: number;
     },
   ): Promise<RemovalResult>;
 }
@@ -1394,6 +1429,8 @@ export interface TargetEntry {
    * the field is that it was measured.
    */
   readonly sizeBytes?: number;
+  /** Of an email, when it was sent, by its own `Date:` line (`MailItem.sentAt`): which one it is, where several have one Message-ID (0092 T17). */
+  readonly sentAt?: number;
 }
 
 /**
@@ -1544,6 +1581,12 @@ export interface LedgerRecord {
    * Absent: nobody looked, for an earlier release found it.
    */
   readonly nameTaken?: string | false;
+  /**
+   * Of an email, when the one was sent that this copy was made of (`MailItem.sentAt`), kept beside the id in `item.target_ref`
+   * (0092 T17). Several emails can have one Message-ID, and this says which of them it is. Absent on a row of a release before
+   * alpha.61, of a draft, and where the email does not say it with a time zone.
+   */
+  readonly sentAt?: number;
   /** ISO 8601 timestamp the row was first recorded. */
   readonly createdAt: string;
   /** Size in bytes of the item (optional for backward compatibility). */
@@ -2333,14 +2376,22 @@ export interface Ledger {
   /**
    * Record the handle the source gives a copy's item now (0092 T13): a message put back from
    * the bin has a new one at Microsoft, and what is said of it later is said by that one. That
-   * column alone, as `recordSourceVersion` writes its own. Optional, as that one is.
+   * column alone, as `recordSourceVersion` writes its own. Optional, as that one is. Null where the
+   * handle turned out to be that of another email with the same Message-ID (0092 T17).
    */
   recordSourceRef?(
     tenantId: TenantId,
     mappingId: MappingId,
     domain: DiscoveryDomain,
     naturalKeyHash: string,
-    sourceRef: string,
+    sourceRef: string | null,
+  ): Promise<void>;
+  /** When the emails were sent that these copies were made of (`LedgerRecord.sentAt`), once a pass asked the copies themselves, and nothing else (0092 T17). */
+  recordSentAts?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    sent: ReadonlyArray<{ readonly naturalKeyHash: string; readonly sentAt: number }>,
   ): Promise<void>;
   /**
    * Record the change one copy waits for, or clear it with null (workplan
@@ -2477,13 +2528,13 @@ export interface Ledger {
    * copy is. Two old accounts can hold one mail, and then there is one copy for both. A second migration of
    * the same old account is not among them: what is gone there is gone for both. Each has the `targetId` that
    * this migration would have for that copy, since a file's is its path in the folder its migration brings
-   * everything into. What stands outside this one's folder is left out.
+   * everything into. What stands outside this one's folder is left out. `orKeys`: others that it can have there.
    */
   copiesOfOtherMigrations?(
     tenantId: TenantId,
     mappingId: MappingId,
     domain: DiscoveryDomain,
-    of: { readonly itemKey: string; readonly targetId?: string },
+    of: { readonly itemKey: string; readonly orKeys?: ReadonlyArray<string>; readonly targetId?: string },
   ): Promise<ReadonlyArray<LedgerRecord>>;
   /**
    * Where the copies of each source collection were put, by its path at the source, the
@@ -2530,13 +2581,17 @@ export interface Ledger {
    *
    * Under its own key it goes to another collection of the old account, for which the new account has the
    * same place: a contact that was put in another address book, where there is one book for all (0092 T22).
+   *
+   * With `placeOf`, it is a further place of that item from then on, or with null of none: what an earlier release
+   * took for one email in two folders turned out to be two (0092 T17). Then what was said of it was said of this very
+   * one, and stays, and so does that its owner had its copy removed.
    */
   renameItem?(
     tenantId: TenantId,
     mappingId: MappingId,
     domain: DiscoveryDomain,
     naturalKeyHash: string,
-    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'>,
+    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'> & { readonly placeOf?: string | null },
   ): Promise<boolean>;
   /**
    * The row a source href belongs to, or undefined.
@@ -2585,6 +2640,14 @@ export interface Ledger {
     domain: DiscoveryDomain,
     formerNames: ReadonlyArray<FormerName>,
   ): Promise<ReadonlyArray<{ readonly naturalKeyHash: string; readonly supersededBy: string }>>;
+  /**
+   * End the row of an email that nobody can tell from the others with its Message-ID any more (0092 T17, 2027-01-01). Each of those has a row
+   * of its own by now, so this one is of none of them, and the check before the switch would miss its copy for good. It ends as
+   * `superseded`. What stands in the new account is left alone.
+   *
+   * Optional, as `findMany` is: a ledger without it keeps the row.
+   */
+  endRowOfNobody?(tenantId: TenantId, mappingId: MappingId, naturalKeyHash: string): Promise<void>;
   /**
    * End a failure whose item is not in the old account any more (0058 T21, 0092 T28; 2026-12-31). It was never
    * copied, so there is nothing to tell: the row ends as `superseded`, by the name the same file is
@@ -3712,6 +3775,18 @@ export interface CopyOfTwoAccounts {
   readonly theirs?: string;
 }
 
+/** One of several emails that have one Message-ID (`emailsUnderOneId`). */
+export interface EmailUnderOneId {
+  /** As the ledger has it, without the brackets. */
+  readonly messageId: string;
+  /** The key of its row. */
+  readonly naturalKeyHash: string;
+  /** When it was sent (`LedgerRecord.sentAt`), where its row says that. */
+  readonly sentAt?: number;
+  readonly targetId: string;
+  readonly targetCollection?: string;
+}
+
 /**
  * Port for reading verification data from the ledger.
  * Used by the verification orchestrator to compare source vs target state.
@@ -3787,6 +3862,13 @@ export interface LedgerVerificationReader {
       readonly targetCollection?: string;
     }>
   >;
+
+  /**
+   * The emails of each Message-ID that several have (0092 T17), which is all that the target lists them by. Every row of them but
+   * those of further folders, also one whose copy was removed: then what is listed is that one's, and not another's. Optional: a
+   * reader without it has one email for each Message-ID.
+   */
+  emailsUnderOneId?(tenantId: TenantId, mappingId: MappingId): Promise<ReadonlyArray<EmailUnderOneId>>;
 
   /**
    * The address table's part of one data type (ADR-0055; workplan 0168 T5):

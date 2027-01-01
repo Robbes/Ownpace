@@ -33,6 +33,14 @@ export function naturalKeyForItem(item: MailItem): string {
 }
 
 /**
+ * The key of an email whose Message-ID another one has as well, sent at another moment (0092 T17, 2027-01-01). The first of
+ * them keeps the key of the Message-ID alone, which every email had until then. Each of the others has its date in it.
+ */
+export function letterKeyHash(messageId: string, sentAt: number): string {
+  return sha256Hex(`mid:${normalizeMessageId(messageId)}\nsent:${sentAt}`);
+}
+
+/**
  * The key of an item's copy in a FURTHER folder (0092 T13, 2026-12-31): made of the item's
  * own key and the folder's path, as the source writes it. A message in *Inbox* and in
  * *Sent* has one Message-ID, and the first folder's row has that key. The second folder's
