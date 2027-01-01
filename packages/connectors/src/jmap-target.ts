@@ -1424,16 +1424,19 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
         const anywhere = ownCopyHere ? undefined : kept.find((one) => one.cameIn !== true)?.id;
         return anywhere ?? (await this.whichIsIn(mailboxId, kept));
       };
-      await this.lookAgain(false);
+      // The list of an account is of before this message's turn. The days of one that is not listed are read now, and what came in a
+      // moment ago is among them (0092 T42). So there it is asked first what came in.
+      const { all } = await this.keptMail();
+      await this.lookAgain(othersWrite && !all);
       let kept = await keptNow();
       let existingId = await whereItIs(kept);
-      if (!existingId && othersWrite) {
+      if (!existingId && othersWrite && all) {
         await this.lookAgain(true);
         const before = kept;
         kept = await keptNow();
         if (kept !== before) existingId = await whereItIs(kept);
       }
-      if (!existingId && !(await this.keptMail()).all) {
+      if (!existingId && !all) {
         const anywhere = ownCopyHere ? undefined : await this.findByNaturalKey(mailboxId, messageId);
         const here = ownCopyHere || kept.some(({ id, cameIn }) => id === anywhere && cameIn === true);
         existingId = here ? await this.findByNaturalKey(mailboxId, messageId, { inThisMailbox: true }) : anywhere;

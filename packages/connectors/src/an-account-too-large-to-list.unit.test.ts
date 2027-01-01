@@ -74,6 +74,20 @@ describe('a letter that is in an account with more than 50,000 messages', () => 
     expect([server.holds('inbox'), server.holds('sent')]).toEqual([['<to-myself@mail.org>'], ['<to-myself@mail.org>']]);
   });
 
+  it('that came in during the pass counts for its own folder alone, though its day is read after that', async () => {
+    const server = account();
+    const [one, other] = [writer(), writer()];
+    await other.upsertEmail('inbox', letter('begins', '2026-01-01T10:00:00Z'), []);
+    for (const name of ['of-both', 'of-both-too']) {
+      await one.upsertEmail('sent', letter(name), []);
+      expect(await other.upsertEmail('inbox', letter(name), [])).toMatchObject({ created: true });
+      // And there it is now, for whoever asks.
+      expect(await one.upsertEmail('inbox', letter(name), [], { ownCopyHere: true })).toMatchObject({ adopted: true });
+    }
+    expect(server.holds('inbox')).toEqual(['<begins@mail.org>', '<of-both-too@mail.org>', '<of-both@mail.org>']);
+    expect(server.holds('sent')).toEqual(['<of-both-too@mail.org>', '<of-both@mail.org>']);
+  });
+
   it('is there under the id it got since, and is there no more once it is gone', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-01T10:00:00Z') });
     try {
@@ -144,9 +158,10 @@ describe('the search for its header', () => {
 
 describe('an account that is listed and one that is not', () => {
   it('come out the same, whatever is there and whatever comes', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-01T10:00:00Z') });
     let at = 20270101;
     const random = (below: number): number => (at = (at * 48271) % 2147483647) % below;
-    for (let run = 0; run < 40; run += 1) {
+    for (let run = 0; run < 100; run += 1) {
       const [seed, outcomes] = [at, [] as unknown[]];
       for (const saysItHolds of [0, 50_001]) {
         at = seed;
@@ -158,12 +173,16 @@ describe('an account that is listed and one that is not', () => {
           if (random(2) === 0) server.arrived(server.put(`<${name}@mail.org>`, ['inbox', 'sent', 'junk'][random(3)]!), new Date(arrivedAt[n]! + (random(40) - 20) * 3_600_000).toISOString());
         });
         const results: unknown[] = [];
-        for (let pass = 0; pass < 2; pass += 1) {
-          const target = writer();
-          for (let step = 0; step < 8; step += 1) {
+        for (let pass = 0; pass < 3; pass += 1) {
+          // Two passes at once: each step is of one of the two. And now and then somebody else puts a letter there.
+          const targets = [writer(), writer()];
+          for (let step = 0; step < 12; step += 1) {
             const n = random(names.length);
             const folder = ['inbox', 'sent'][random(2)]!;
             const ownCopyHere = random(4) === 0;
+            const target = targets[random(2)]!;
+            if (random(4) === 0) server.arrived(server.put(`<${names[n]!}@mail.org>`, ['inbox', 'junk'][random(2)]!), new Date(arrivedAt[n]! + 60_000).toISOString());
+            vi.setSystemTime(Date.now() + 10_000);
             const { created, adopted } = await target.upsertEmail(folder, letter(names[n]!, new Date(arrivedAt[n]!).toISOString()), [], ownCopyHere ? { ownCopyHere } : undefined);
             results.push({ created, adopted });
           }
@@ -172,5 +191,6 @@ describe('an account that is listed and one that is not', () => {
       }
       expect(outcomes[1], `run ${run}`).toEqual(outcomes[0]);
     }
+    vi.useRealTimers();
   });
 });
