@@ -477,6 +477,22 @@ describe.each(mailboxes)('an update from a release that knew an email by its Mes
     }
   });
 
+  it('makes the second copy of a scan that was put in a new folder as well right before it', async () => {
+    const source = mailbox();
+    source.folder('Trash');
+    const first = source.put('INBOX', SCAN, 'one');
+    const m = journey(source);
+    m.byIdAlone();
+    await m.pass();
+    source.put('Sent', SCAN, 'two');
+    await passes(m, 2);
+    source.put('New', SCAN, 'two');
+    source.drop(first);
+    await m.update();
+    await passes(m, 3);
+    expect([m.target.holds(), await askedAbout(m)]).toEqual([['one', 'two', 'two'], m.target.holds().length === 3 && source instanceof Graph ? ['one'] : []]);
+  });
+
   it('brings each with its own marks', async () => {
     const { m, source, scans } = await before();
     source.mark(scans[1]!, ['$flagged']);

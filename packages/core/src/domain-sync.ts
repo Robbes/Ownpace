@@ -3098,6 +3098,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       ? ledgerReadAhead(items, naturalKey, (keys) => findMany(tenantId, mappingId, domain, keys), domain)
       : undefined;
 
+    /** Whether the next pass reads a collection from its beginning, for the emails that share a Message-ID (0092 T17). */
+    const isReadWholeNext = (at: string): boolean =>
+      letters !== undefined && cursors?.forget !== undefined && sourceIsAuthorityOnExistence && collectionsThereAre.has(at) && !letters.wasRead(at);
+
     /**
      * WHICH ROW THIS SIGHTING IS OF (0092 T13), for an item the ledger has from another
      * collection: that row, the row of the copy in this one, or none yet, when this is a
@@ -3217,8 +3221,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       const oneMore = removedAt ? { ...removedAt, toldInVain } : { key: here, toldInVain };
       if (!moved) return oneMore;
       if (!sure) {
-        // At the end, a collection that was not read keeps its secret, and the next pass asks again.
-        const unread = [moved.collection, moved.movedToCollection].some((at) => at && unfinishedCollections.has(at));
+        // At the end, a collection that was not read keeps its secret, and the next pass asks again. So it does of one that the next pass
+        // reads from its beginning after an update (0092 T17): what left it is told by numbers, and this row had that of another email.
+        const unread = [moved.collection, moved.movedToCollection].some((at) => at && (unfinishedCollections.has(at) || isReadWholeNext(at)));
         if (!now.last || unread) return 'later';
         // Of one that was, no pass will ever hear more: where a mail went that moved before is
         // nowhere on record. Told as moved here, as it always was, unless it surely lies in another
