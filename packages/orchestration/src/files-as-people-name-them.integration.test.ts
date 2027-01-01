@@ -22,6 +22,9 @@
  * And a new file under the name of one whose copy was removed there on a press (0058 T26): it is copied, and the
  * one that was removed is not when it comes back.
  *
+ * And a file that was saved anew in an old account at Nextcloud and then moved, while the one before it lies in the real bin
+ * there (0058 T27): it is told as moved, and not as thrown away.
+ *
  * UUID family: `00580014-e29b-41d4-a716-44665544XXXX`, built from two prefixes.
  */
 
@@ -71,6 +74,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
   const TAKEN_AWAY = migration('00580014-e29b-41d4-a716-4466554403');
   const IN_TWO_FOLDERS = migration('00580014-e29b-41d4-a716-4466554404');
   const REMOVED = migration('00580014-e29b-41d4-a716-4466554405');
+  const SAVED_ANEW = migration('00580014-e29b-41d4-a716-4466554406');
   const DAV = NEXTCLOUD_WEBDAV_URL.replace(/\/$/, '');
 
   const RUN = randomUUID().slice(0, 8);
@@ -229,7 +233,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
     };
 
     beforeAll(async () => {
-      for (const { prefix } of [FROM_NEXTCLOUD, FROM_A_MAC, OF_ONE_NAME, TAKEN_AWAY, IN_TWO_FOLDERS, REMOVED]) {
+      for (const { prefix } of [FROM_NEXTCLOUD, FROM_A_MAC, OF_ONE_NAME, TAKEN_AWAY, IN_TWO_FOLDERS, REMOVED, SAVED_ANEW]) {
         await seedMigration(db.$pool, prefix, { source: { kind: 'webdav' }, target: { kind: 'nextcloud' } });
       }
       for (const user of [OLD, NEW]) {
@@ -256,7 +260,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
     }, 180_000);
 
     afterAll(async () => {
-      for (const { tenantId } of [FROM_NEXTCLOUD, FROM_A_MAC, OF_ONE_NAME, TAKEN_AWAY, IN_TWO_FOLDERS, REMOVED]) await db.$pool.query('DELETE FROM tenant WHERE id = $1', [tenantId]);
+      for (const { tenantId } of [FROM_NEXTCLOUD, FROM_A_MAC, OF_ONE_NAME, TAKEN_AWAY, IN_TWO_FOLDERS, REMOVED, SAVED_ANEW]) await db.$pool.query('DELETE FROM tenant WHERE id = $1', [tenantId]);
       await db.close();
       for (const user of [OLD, NEW]) await asAdmin('DELETE', `/${encodeURIComponent(user)}`);
     }, 120_000);
@@ -446,6 +450,37 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       expect(await pass(REMOVED, source, IN)).toMatchObject({ created: 1, failed: 0 });
       expect(await there()).toBe('the report of June');
       expect(await pass(REMOVED, source, IN)).toMatchObject({ created: 0, updated: 0, failed: 0 });
+    }, 240_000);
+
+    it('and one that was saved anew in the old account and then moved is told as moved, while the one before it lies in the bin there (0058 T27)', async () => {
+      const IN = 'Agenda';
+      const source = () => new WebdavFileSource({ url: `${DAV}/files/${OLD}/${IN}/`, username: OLD, password: PASSWORD } as never);
+      const { tenantId, mappingId } = SAVED_ANEW;
+      const [WORK, ARCHIVE] = ['Werk/agenda.txt', 'Archief/agenda.txt'] as const;
+      const asked = async (method: string, path: string, more: { body?: Buffer; headers?: Record<string, string> } = {}) => (await dav(OLD, method, path === '' ? IN : `${IN}/${path}`, more)).status;
+      const told = async () => ({
+        moved: (await ledger.listMoves(tenantId, mappingId, 'file')).map((one) => one.naturalKeyHash),
+        deleted: (await ledger.listDeletions(tenantId, mappingId, 'file')).map((one) => [one.naturalKeyHash, one.evidence]),
+      });
+      for (const folder of ['', 'Werk', 'Archief']) expect(await asked('MKCOL', folder), folder).toBe(201);
+      expect(await asked('PUT', WORK, { body: Buffer.from('May') })).toBe(201);
+      for (let n = 0; n < 8; n += 1) expect(await asked('PUT', `Werk/${n}.txt`, { body: Buffer.from(`other ${n}`) })).toBe(201);
+      expect(await pass(SAVED_ANEW, source(), IN)).toMatchObject({ created: 9, failed: 0 });
+      // As many programs save a file: the old one goes to the bin, and a new one gets its name.
+      expect(await asked('DELETE', WORK)).toBe(204);
+      expect(await asked('PUT', WORK, { body: Buffer.from('June, and longer') })).toBe(201);
+      expect(await pass(SAVED_ANEW, source(), IN)).toMatchObject({ created: 0, updated: 1, failed: 0 });
+      expect(await told()).toEqual({ moved: [], deleted: [] });
+
+      expect(await asked('MOVE', WORK, { headers: { Destination: `${DAV}/files/${encodeURIComponent(OLD)}/${IN}/${ARCHIVE}` } })).toBe(201);
+      for (const created of [1, 0]) {
+        expect(await pass(SAVED_ANEW, source(), IN)).toMatchObject({ created, failed: 0 });
+        expect(await told()).toEqual({ moved: [fileNaturalKeyHash(WORK)], deleted: [] });
+      }
+      // And thrown away, it lies there itself.
+      expect(await asked('DELETE', ARCHIVE)).toBe(204);
+      await pass(SAVED_ANEW, source(), IN);
+      expect((await told()).deleted).toContainEqual([fileNaturalKeyHash(ARCHIVE), 'trashed']);
     }, 240_000);
 
     it('and one that its owner threw away in the new account is fetched once for a change, and not made again (0092 T29)', async () => {

@@ -7,11 +7,12 @@
  * what somebody threw away after the last pass, and before they pressed, was never asked about.
  *
  * And which emails share a Message-ID stays where it is (0092 T17). Without it a scan that was alone in its folder by then was taken
- * for the first one that had been copied, and its own copy looked like one whose email had gone.
+ * for the first one that had been copied, and its own copy looked like one whose email had gone. So does which files in the bin are
+ * earlier ones of their name (0058 T27).
  */
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import {
-  asMappingId, asTenantId, beforeItStartedOverKey, discardedScanCursorKey, isACollectionsCursor, keywordCursorKey, MESSAGE_IDS_OF_SEVERAL_KEY, oldMovesAskedKey, ownCursorKey, sharedPlaceKey, sinceTheSwitchKey, windowCursorKey, windowRecordKey,
+  asMappingId, asTenantId, beforeItStartedOverKey, discardedScanCursorKey, isACollectionsCursor, EARLIER_IN_THE_BIN_KEY, keywordCursorKey, MESSAGE_IDS_OF_SEVERAL_KEY, oldMovesAskedKey, ownCursorKey, sharedPlaceKey, sinceTheSwitchKey, windowCursorKey, windowRecordKey,
 } from '@openmig/shared';
 import { MemoryCursorStore } from '../../core/src/__testing__/memory.ts';
 import { PgCursorStore, pgliteDriver, runMigrations, withTenant, type LedgerDriver } from './index.ts';
@@ -45,6 +46,8 @@ beforeEach(async () => void (await sql('DELETE FROM cursor WHERE tenant_id = $1'
 const OWN = ['Inbox', ownCursorKey('calendar', '/calendars/team/'), ownCursorKey('task', '/calendars/team/'), ownCursorKey('file', 'Documents'), windowCursorKey('Sent')];
 /** And the other things that stand there. */
 const REST = [keywordCursorKey('Inbox'), discardedScanCursorKey('Trash'), oldMovesAskedKey('email'), sinceTheSwitchKey('email'), sharedPlaceKey('contact', '/books/one/'), windowRecordKey('email')];
+/** What is no place that was reached. */
+const STAYS = [MESSAGE_IDS_OF_SEVERAL_KEY, EARLIER_IN_THE_BIN_KEY];
 
 it('each collection starts over, and how far it was read stands beside it; the rest is dropped, and another migration keeps all of its own', async () => {
   const memory = new MemoryCursorStore();
@@ -58,19 +61,19 @@ it('each collection starts over, and how far it was read stands beside it; the r
     for (const [key, value] of real) expect(await memory.get(TENANT, mapping, key)).toEqual({ value });
     return Object.fromEntries(real);
   };
-  expect([...OWN, ...REST, MESSAGE_IDS_OF_SEVERAL_KEY].filter(isACollectionsCursor)).toEqual(OWN);
+  expect([...OWN, ...REST, ...STAYS].filter(isACollectionsCursor)).toEqual(OWN);
   await both(async (cursors) => {
-    for (const mapping of [MINE, OTHER]) for (const key of [...OWN, ...REST, MESSAGE_IDS_OF_SEVERAL_KEY]) await cursors.set(TENANT, mapping, key, { value: `${key} until nine` });
+    for (const mapping of [MINE, OTHER]) for (const key of [...OWN, ...REST, ...STAYS]) await cursors.set(TENANT, mapping, key, { value: `${key} until nine` });
     // Started over once before, and not read since.
     await cursors.set(TENANT, MINE, beforeItStartedOverKey('Inbox'), { value: 'Inbox until eight' });
     await cursors.startOver(TENANT, MINE);
   });
   const now = Object.fromEntries([
     ...OWN.map((key) => [beforeItStartedOverKey(key), key === 'Inbox' ? 'Inbox until eight' : `${key} until nine`]),
-    [MESSAGE_IDS_OF_SEVERAL_KEY, `${MESSAGE_IDS_OF_SEVERAL_KEY} until nine`],
+    ...STAYS.map((key) => [key, `${key} until nine`]),
   ]);
   expect(await keys(MINE)).toEqual(now);
-  expect(Object.keys(await keys(OTHER)).sort()).toEqual([...OWN, ...REST, MESSAGE_IDS_OF_SEVERAL_KEY].sort());
+  expect(Object.keys(await keys(OTHER)).sort()).toEqual([...OWN, ...REST, ...STAYS].sort());
   // Pressed again: nothing was read since.
   await both((cursors) => cursors.startOver(TENANT, MINE));
   expect(await keys(MINE)).toEqual(now);
