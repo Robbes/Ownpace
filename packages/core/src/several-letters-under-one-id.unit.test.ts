@@ -372,7 +372,7 @@ describe.each(mailboxes)('an update from a release that knew an email by its Mes
     expect([m.target.marksOf('one'), m.target.written.length, await m.open()]).toEqual([[['$seen']], 6, []]);
   });
 
-  it('brings one that passed for another as soon as a third shows that there are several, and reads everything once more for it, one time', async () => {
+  it('takes the one that is left for the one that was copied, where nobody can tell: that is one, and what comes after it is brought', async () => {
     const source = mailbox();
     source.folder('Trash');
     const one = source.put('INBOX', SCAN, 'one');
@@ -381,17 +381,14 @@ describe.each(mailboxes)('an update from a release that knew an email by its Mes
     m.byIdAlone();
     await passes(m, 2);
     source.drop(one);
-    // Nobody can say any more which of them was copied: the first is gone in the old account, and the new one does not say it.
+    // The first is gone in the old account, and the new one does not say any more which one its copy is of.
     m.target.sentAtOfCopies = (copies) => Promise.resolve(copies.map(() => undefined));
     await m.update();
     await passes(m, 3);
     expect(m.target.holds()).toEqual(['one']);
-    source.put('INBOX', SCAN, 'three');
+    for (const page of ['three', 'four']) source.put('INBOX', SCAN, page);
     await passes(m, 3);
-    expect(m.target.holds()).toEqual(['one', 'three', 'two']);
-    source.fromTheBeginning = [];
-    await passes(m, 3);
-    expect(source.fromTheBeginning).toEqual([]);
+    expect(m.target.holds()).toEqual(['four', 'one', 'three']);
   });
 
   it('leaves out a folder whose copies the new account would not speak of for a moment, and says that it is that one which refused', async () => {
@@ -608,20 +605,6 @@ describe.each([
 });
 
 describe('what is one email, as it always was', () => {
-  it('one that does not say of which time zone its date is: two servers can read two moments in it, so its row says none', async () => {
-    const source = new Imap();
-    source.put('INBOX', '<here@example.org>', 'hello');
-    source.put('INBOX', '<there@example.org>', 'hello');
-    const fetch = source.fetch.bind(source);
-    source.fetch = async (item) => {
-      const raw = await fetch(item);
-      return item.messageId === '<here@example.org>' ? { ...raw, rfc822: new TextEncoder().encode(new TextDecoder().decode(raw.rfc822).replace(' GMT', '')) } : raw;
-    };
-    const m = journey(source);
-    await passes(m, 2);
-    expect(['<here@example.org>', '<there@example.org>'].map((id) => m.rows(id).map(({ sentAt }) => sentAt !== undefined))).toEqual([[false], [true]]);
-  });
-
   it('one in two folders with other words in each, as a letter to oneself has: a copy in each, and it is read for nothing else', async () => {
     const source = new Imap();
     source.put('INBOX', '<me@example.org>', 'as it came in');
@@ -633,7 +616,7 @@ describe('what is one email, as it always was', () => {
     source.move(sent, 'Archive');
     await passes(m, 2);
     expect([m.target.holds(), source.fetched, await askedAbout(m)]).toEqual([['as it came in', 'as it was sent'], [], []]);
-    expect(await m.cursors.get(TENANT, MAPPING, MESSAGE_IDS_OF_SEVERAL_KEY)).toBeUndefined();
+    expect(JSON.parse((await m.cursors.get(TENANT, MAPPING, MESSAGE_IDS_OF_SEVERAL_KEY))!.value)).toMatchObject({ several: [] });
   });
 
   it.each([

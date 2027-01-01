@@ -8,7 +8,7 @@
  * Message-ID. So it found one of three scans, called the other two missing, and nobody could have switched over.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { asMappingId, asTenantId, oldMovesAskedKey, readMessageId } from '@openmig/shared';
+import { asMappingId, asTenantId, MESSAGE_IDS_OF_SEVERAL_KEY, oldMovesAskedKey, readMessageId } from '@openmig/shared';
 import { runShadowPass } from '../../core/src/reconcile.ts';
 import { applyDeletion } from '../../core/src/apply-deletion.ts';
 import { MemoryCursorStore, MemoryLedger, verificationReaderOf } from '../../core/src/__testing__/memory.ts';
@@ -212,6 +212,7 @@ function journey() {
   const update = async () => {
     asksForDates = true;
     await cursors.set(TENANT, MAPPING, oldMovesAskedKey('email'), { value: 'asked' });
+    await cursors.forget(TENANT, MAPPING, MESSAGE_IDS_OF_SEVERAL_KEY);
   };
   return { pass, open, press, check, update, ledger };
 }

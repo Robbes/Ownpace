@@ -993,8 +993,8 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       try {
         lock = await client.getMailboxLock(mailboxId);
       } catch (err) {
-        // Gone, or not for this account to look into: then nobody can say it. Anything else is asked again by the next pass.
-        if (isNoSuchMailbox(err) || (err as { serverResponseCode?: unknown }).serverResponseCode === 'NOPERM') continue;
+        // Gone, not for this account to look into, or it does not open any more: then nobody can say it, and no other mailbox waits for that.
+        if (isNoSuchMailbox(err) || saysNoToThisOne(err)) continue;
         throw inTheServersWords(err);
       }
       try {
@@ -1252,6 +1252,12 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
  */
 function normaliseKey(value: string): string {
   return value.replace(/[<>]/g, '').trim();
+}
+
+/** A server that answered, and does not open this mailbox. Not one that is busy, by its own word (RFC 5530): that one is asked again by the next pass. */
+function saysNoToThisOne(err: unknown): boolean {
+  const { responseStatus, serverResponseCode } = err as { responseStatus?: unknown; serverResponseCode?: unknown };
+  return (responseStatus === 'NO' || responseStatus === 'BAD') && !['UNAVAILABLE', 'INUSE', 'LIMIT', 'SERVERBUG'].includes(String(serverResponseCode));
 }
 
 /** Of how many copies one request asks when they were sent (`sentAtOfCopies`): their numbers stand in the line of the command. */

@@ -8,7 +8,7 @@
  * domain-specific injected functions.
  */
 
-import { sided, failureSideOf } from './failure-side.ts';
+import { sided, failureSideOf, OurBooksRefused } from './failure-side.ts';
 import { categoryOfAnAccountsFailure, networkIfAway } from './an-accounts-failure.ts';
 import { categoryOfWhatThrew } from './our-database-fault.ts';
 import { copyIsAnothersToo, furtherCopies, hasACopy, LEFT_ITS_PLACE, liesElsewhere, whichOneMoved } from './further-places.ts';
@@ -1102,22 +1102,13 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
    */
   readonly listDiscardedKeys?: () => Promise<DiscardedListing>;
   /**
-   * OF SEVERAL EMAILS THAT HAVE ONE MESSAGE-ID, which one a row is of (0092 T17; `letters-under-one-id.ts`).
-   *
-   * `isOfAnother` is asked of the row that was found under an email's key. Where it is of another one, `naturalKey` gives this
-   * one a key of its own from there on, and the pass goes on with that. `sentAt` is what its row keeps of it, to be told
-   * apart from others later.
-   *
-   * `readAllAgain`: what was found in the books of an earlier release makes it ask for all mail to be read from its beginning
-   * by the next pass, and it hears of that once it is sure to be (`willBeReadAgain`). After an update the bin is read from its
-   * beginning too (`readTheBinAgain`): of two, the one that was thrown away was not told, for the other was there.
+   * OF SEVERAL EMAILS THAT HAVE ONE MESSAGE-ID, which one a row is of (0092 T17; `letters-under-one-id.ts`). `sentAt` is what a row
+   * keeps of its email, to tell it from others later. A folder that an earlier release read is read from its beginning once
+   * (`wasRead`), for of several such emails that release copied one and passed the others by.
    */
   readonly letters?: {
-    readonly isOfAnother: (row: LedgerRecord, item: Item) => Promise<boolean>;
-    readonly sentAt: (item: Item, raw?: unknown) => number | undefined;
-    readonly readAllAgain: () => boolean;
-    readonly willBeReadAgain: () => Promise<void>;
-    readonly readTheBinAgain: () => Promise<void>;
+    readonly sentAt: (item: Item) => number | undefined;
+    readonly wasRead: (collection: string) => boolean;
   };
   /**
    * Whether a collection is out of scope now, asked of where a copy in the bin
@@ -2979,6 +2970,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         options ? listSince(folder, prev, options) : listSince(folder, prev),
       );
     } catch (err) {
+      if (err instanceof OurBooksRefused) throw err.cause;
       // While an email is listed, its copy can be asked when it was sent (0092 T17).
       await leaveOut(folder, failureSideOf(err) ?? 'source', err);
       continue;
@@ -3369,11 +3361,6 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       if (leftOutFor !== undefined) return;
       scanned += 1;
       let naturalKeyHash = naturalKey(item);
-      if (letters && ahead && naturalKeyHash !== undefined) {
-        const under = naturalKeyHash;
-        const row = await timed(phases, 'ledgerReadMs', () => ahead.get(index, under));
-        if (row && (await letters.isOfAnother(row, item))) naturalKeyHash = naturalKey(item);
-      }
       // Beside the hash, never derived from it: a sha256 cannot be turned back
       // into the UID it was made of, which is why an existing migration's blank
       // `natural_key` column can only be repaired by a pass that reads the item
@@ -3386,8 +3373,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       let itemName = displayName?.(item);
       const version = sourceVersion?.(item);
       /** When it was sent, for its row. */
-      const itsDate = (raw?: unknown): Pick<LedgerRecord, 'sentAt'> => {
-        const sentAt = letters?.sentAt(item, raw);
+      const itsDate = (): Pick<LedgerRecord, 'sentAt'> => {
+        const sentAt = letters?.sentAt(item);
         return sentAt === undefined ? {} : { sentAt };
       };
       if (naturalKeyHash !== undefined) {
@@ -4282,7 +4269,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           targetId: result.targetId,
           ...(idsWithinCollection ? { targetCollection: collectionId } : {}),
           ...(result.nameTaken !== undefined ? { nameTaken: result.nameTaken } : {}),
-          ...itsDate(raw),
+          ...itsDate(),
           createdAt: new Date().toISOString(),
           sizeBytes,
           // What was found there is ours only once it was made by us.
@@ -5200,6 +5187,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     try {
       discarded = await bin();
     } catch (err) {
+      if (err instanceof OurBooksRefused) throw err.cause;
       // Degrade the DETECTOR, not the pass. This listing moves no data; failing
       // a whole migration because a scan of Deleted Items hiccuped would trade a
       // real copy for a report. Said out loud rather than swallowed (hard rule 9).
@@ -5445,22 +5433,19 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // lies where, and makes the copies that are not there. All of it, and not one folder now and another later:
   // which one an item left is told by reading both. A migration that begins with this pass has just done so.
   // Nor does one that is past its switch: its owner may have thrown that one copy away in the new account (T35).
-  // Mail is read so once more for the emails that share a Message-ID, which every release before alpha.61 passed by (T17).
   if (placesOf && cursors?.forget && reachedEveryCollection && stillDecides) {
     const asked = oldMovesAskedKey(domain);
-    const before = (await cursors.get(tenantId, mappingId, asked))?.value;
-    if (before === undefined || (letters && before === 'asked')) {
+    if ((await cursors.get(tenantId, mappingId, asked)) === undefined) {
       const all = folders.map(collectionPathOf);
-      if (all.some((at) => !readFromItsBeginning.has(at))) {
-        for (const at of all) await listInFullNext(at);
-        await letters?.readTheBinAgain();
-      }
-      await cursors.set(tenantId, mappingId, asked, { value: letters ? 'asked, and by their dates' : 'asked' });
+      if (all.some((at) => !readFromItsBeginning.has(at))) for (const at of all) await listInFullNext(at);
+      await cursors.set(tenantId, mappingId, asked, { value: 'asked' });
     }
-    if (letters?.readAllAgain()) {
-      for (const at of folders.map(collectionPathOf)) await listInFullNext(at);
-      await letters.willBeReadAgain();
-    }
+  }
+
+  // AND EACH FOLDER OF MAIL THAT AN EARLIER RELEASE READ, for the emails that share a Message-ID, which it passed by (0092 T17). Each by
+  // itself, at every mail server: one that refuses, or that is not on the list for a while, keeps no other one waiting.
+  if (letters && cursors?.forget && stillDecides) {
+    for (const at of folders.map(collectionPathOf)) if (!letters.wasRead(at)) await listInFullNext(at);
   }
 
   // A WAY BACK READS EVERYTHING AGAIN, ONCE (ADR-0047, 2026-12-31). After the switch a change in the old

@@ -14,6 +14,7 @@ import {
   asTenantId,
   contentHash,
   normalizeMessageId,
+  MESSAGE_IDS_OF_SEVERAL_KEY,
   oldMovesAskedKey,
   readMessageId,
   type MailFolder,
@@ -260,6 +261,7 @@ export function journey(source: SourceConnector, target = new NewAccount(), ledg
     Object.assign(source, { says: true, fromTheBeginning: [] });
     target.byIdAlone = false;
     await cursors.set(TENANT, MAPPING, oldMovesAskedKey('email'), { value: 'asked' });
+    await cursors.forget(TENANT, MAPPING, MESSAGE_IDS_OF_SEVERAL_KEY);
   };
   const pass = async (how: { decides?: boolean } = {}) => {
     const done = await runShadowPass({

@@ -24,12 +24,11 @@ import { applyTargetFolderPrefix,
   keywordVersion,
   mailFolderLeftOut,
   passClock,
-  saysItsTimeZone,
   wasJustWrittenTo,
   type SyncCursor,
 } from '@openmig/shared';
 import { runDomainSync, type DomainSyncDeps as _DomainSyncDeps } from './domain-sync.ts';
-import { sided } from './failure-side.ts';
+import { failureSideOf, OurBooksRefused, sided } from './failure-side.ts';
 import { LettersUnderOneId } from './letters-under-one-id.ts';
 import { mailInWindow } from '@openmig/shared';
 
@@ -97,6 +96,10 @@ export const runShadowPass: RunShadowPass = async (deps) => {
       : {}),
     read: async (item) => (await source.fetch(item)).rfc822,
   });
+  const lookAt = (...listing: Parameters<LettersUnderOneId['lookAt']>): Promise<void> =>
+    letters.lookAt(...listing).catch((err: unknown) => {
+      throw failureSideOf(err) === undefined ? new OurBooksRefused(err) : err;
+    });
 
   // Delegate to generalized runDomainSync with mail-specific injections
   const result = await runDomainSync<SourceConnector, TargetWriter, MailItem, MailFolder>({
@@ -195,8 +198,8 @@ export const runShadowPass: RunShadowPass = async (deps) => {
         ? source.listSince(folder, cursor, options)
         : source.listSince(folder, cursor));
       // With those whose marks are compared: a scan that somebody read, and a new one that came in since, are two. And with
-      // those that a test migration sets aside: one of them is no sign of life of another.
-      await letters.lookAt(listed.items, [...(listed.keywordChanges ?? []), ...(listed.unmarked ?? [])]);
+      // those that a test migration or a window sets aside: one of them is no sign of life of another.
+      await lookAt(folder.path, [...listed.items, ...(listed.keywordChanges ?? []), ...(listed.unmarked ?? [])], cursor === undefined || listed.startedOver === true);
       return {
         ...listed,
         ...(alsoHere ? { alsoHere: letters.keysIn(folder.path, alsoHere, alsoHereSentAt) } : {}),
@@ -256,14 +259,17 @@ export const runShadowPass: RunShadowPass = async (deps) => {
       const places: Array<[key: string, place: SyncCursor]> = [];
       for (const bin of bins) {
         const scanKey = discardedScanCursorKey(bin.path);
-        const prev = cursors ? await cursors.get(tenantId, mappingId, scanKey) : undefined;
+        // From its beginning once more after an earlier release. Of two scans with one Message-ID it was the one that was thrown away
+        // that nobody was asked about, for the other was still there (0092 T17).
+        const prev = letters.metAnEarlierRelease ? undefined : await cursors?.get(tenantId, mappingId, scanKey);
         const { items, nextCursor } = await source.listSince(bin, prev);
+        await lookAt(bin.path, items);
         // A message with no Message-ID cannot be matched to anything we copied,
         // so there is nothing to report. Nothing is lost by skipping it: those
         // items are counted as `unkeyable` wherever they are listed in scope.
         // `<>` is none either (RSK-01 F23): its key was the one key every such
         // message shared, and reporting it would name another message's copy.
-        keys.push(...(await letters.keysOfTheBin(items)));
+        for (const item of items) if (isUsableMessageId(item.messageId)) keys.push(letters.keyOf(item.messageId, letters.sentAt(item)));
         places.push([scanKey, nextCursor]);
       }
       // `unnameable: 0` is a claim, not a default, and mail can make it: a
@@ -335,16 +341,7 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     //
     // And where several emails have one Message-ID, each of the others has a key of its own (0092 T17).
     naturalKey: (item) => (isUsableMessageId((item as MailItem).messageId) ? letters.keyOf(item.messageId, letters.sentAt(item)) : undefined),
-    letters: {
-      isOfAnother: (row, item) => letters.isOfAnother(row, item),
-      // Of one that says no time zone, the moment is that of this machine, and not to be written down.
-      sentAt: (item, raw) => (raw === undefined || saysItsTimeZone((raw as RawMessage).rfc822) ? letters.sentAt(item) : undefined),
-      readAllAgain: () => letters.readAllAgain,
-      willBeReadAgain: () => letters.willBeReadAgain(),
-      readTheBinAgain: async () => {
-        for (const { path } of bins) await cursors?.forget?.(tenantId, mappingId, discardedScanCursorKey(path));
-      },
-    },
+    letters: { sentAt: (item) => letters.sentAt(item), wasRead: (folder) => letters.wasRead(folder) },
     naturalKeyFromRaw: (_item, raw) =>
       naturalKeyHash(ensureMessageId((raw as RawMessage).rfc822).messageId),
     // What such a message was keyed and written as before 2026-10-03, a hash
