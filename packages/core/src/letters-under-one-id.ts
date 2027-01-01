@@ -142,8 +142,9 @@ export async function whoseRowItIs(rows: ReadonlyArray<LedgerRecord>, ask: AskAb
   // One that came in at the same moment is the letter that the copy was made of, in another place or back in the first. So it
   // is as it always was, and nothing is read. Of a row that never had any bytes nobody can tell.
   const noneOfThese = left.length > 0 && left.every((row) => ask.cameAtAnotherTime(row) && row.contentHash !== '');
-  // But where the copies say different things, it is asked of which of them this one is.
-  const isOneOfThem = !ofSeveral && !noneOfThese && numbered.size === 0 && left.length > 0 && sayDifferentThings(rows);
+  // But where the copies say different things, it is asked of which of them this one is. Not where its number says it, be it
+  // one that an earlier release wrote, and it came in at the moment of that one.
+  const isOneOfThem = !ofSeveral && !noneOfThese && left.length > 0 && sayDifferentThings(rows) && [...numbered].every(ask.cameAtAnotherTime);
   if (!ofSeveral && !noneOfThese && !isOneOfThem) return { is: 'ordinary' };
   // One that is in its folder still, which is read later in this pass, is another place of this letter, or says nothing of it.
   if (!ofSeveral && noneOfThese && left.some((row) => hasACopy(row) && where.get(row) === 'not read yet')) return { is: 'not known yet' };

@@ -15,6 +15,11 @@ import { applyDeletion } from './apply-deletion.ts';
 import { runShadowPass } from './reconcile.ts';
 import { atNine, bytes, Graph, Imap, journey, later, MAPPING, SCAN, TENANT } from './__testing__/mailboxes-with-letters.ts';
 
+const mailboxes: ReadonlyArray<readonly [string, () => Imap | Graph]> = [
+  ['over IMAP', () => new Imap()],
+  ['over Graph', () => new Graph()],
+];
+
 beforeEach(atNine);
 afterEach(() => vi.useRealTimers());
 
@@ -552,4 +557,157 @@ describe('at Microsoft, a scan that is deleted between two passes, while another
     const asked = await Promise.all((await open()).map(async ({ naturalKeyHash: key }) => target.text.get((await ledger.find(TENANT, MAPPING, 'email', key))!.targetId)));
     expect(asked.sort()).toEqual(['one', 'three', 'two']);
   });
+});
+
+describe('a mail server that gives the number of one scan to another', () => {
+  const given = async () => {
+    const source = new Imap();
+    const [, , three] = ['one', 'two', 'three'].map((page) => source.put('INBOX', SCAN, page));
+    const m = journey(source);
+    await m.pass();
+    source.drop(three!);
+    await m.pass();
+    source.numberAgain('INBOX');
+    await m.pass();
+    return { source, ...m, four: source.put('INBOX', SCAN, 'four') };
+  };
+  it('has the new one copied, and once', async () => {
+    const { target, pass, four } = await given();
+    expect(four, 'the number that the third one had').toBe('INBOX:3');
+    for (let n = 0; n < 3; n += 1) await pass();
+    expect(target.written).toEqual(['INBOX one', 'INBOX two', 'INBOX three', 'INBOX four']);
+  });
+  it('has its mark on its own copy', async () => {
+    const { source, target, pass, four } = await given();
+    await pass();
+    source.mark(four, ['$seen']);
+    await pass();
+    expect([target.marksOf('three'), target.marksOf('four')]).toEqual([[[]], [['$seen']]]);
+  });
+  it('and one that is put in a folder where another one had its number is told as moved there, with its own copy', async () => {
+    const source = new Imap();
+    source.put('Sent', SCAN, 'two');
+    const one = source.put('Scans', SCAN, 'one');
+    later(1);
+    const three = source.put('Projects', SCAN, 'three');
+    const { target, rows, pass } = journey(source);
+    await pass();
+    source.drop(one);
+    source.numberAgain('Scans');
+    await pass();
+    expect(source.move(three, 'Scans')).toBe(one);
+    source.mark(one, ['$seen']);
+    for (let n = 0; n < 2; n += 1) await pass();
+    expect(target.written).toHaveLength(3);
+    expect(rows().filter(({ movedToCollection }) => movedToCollection === 'Scans').map(({ targetId }) => target.text.get(targetId))).toEqual(['three']);
+  });
+  it('and a letter that is alone by now keeps its own copy, also where it has the number of one that is gone', async () => {
+    const source = new Imap();
+    const one = source.put('INBOX', SCAN, 'one');
+    source.put('INBOX', SCAN, 'two');
+    const { target, pass } = journey(source);
+    await pass();
+    source.drop(one);
+    source.numberAgain('INBOX');
+    await pass();
+    source.mark('INBOX:1', ['$seen']);
+    await pass();
+    expect([target.marksOf('one'), target.marksOf('two')]).toEqual([[[]], [['$seen']]]);
+  });
+});
+
+describe.each(mailboxes)('scans that lie one in each folder, %s', (_how, mailbox) => {
+  it('one is thrown away, and another put in its folder: nobody is asked about the only copy of that one', async () => {
+    const source = mailbox();
+    const three = source.put('Sent', SCAN, 'three');
+    const six = source.put('Scans', SCAN, 'six');
+    const { target, pass, open, ledger } = journey(source);
+    await pass();
+    source.drop(three);
+    source.move(six, 'Sent');
+    for (let n = 0; n < 3; n += 1) await pass();
+    const asked = await Promise.all((await open()).map(async ({ naturalKeyHash: key }) => target.text.get((await ledger.find(TENANT, MAPPING, 'email', key))!.targetId)));
+    expect(asked).not.toContain('six');
+    expect(target.holds()).toEqual(['six', 'three']);
+  });
+
+  it('one goes to another folder, and a new one comes into its own: it is copied', async () => {
+    const source = mailbox();
+    source.folder('INBOX');
+    const one = source.put('Projects', SCAN, 'one');
+    const { target, pass } = journey(source);
+    await pass();
+    source.move(one, 'INBOX');
+    await pass();
+    source.put('Projects', SCAN, 'two');
+    for (let n = 0; n < 2; n += 1) await pass();
+    expect(target.holds()).toEqual(['one', 'two']);
+  });
+
+  it('one that came in long ago is met only after the other is gone: it is copied, and not told as the other one that moved', async () => {
+    const source = mailbox();
+    const long = new Date(Date.now() - 86_400_000).toISOString();
+    source.folder('Projects');
+    const one = source.put('Scans', SCAN, 'one');
+    const { target, rows, pass } = journey(source);
+    await pass();
+    // Its folder could not be opened until now, or its owner put it there from a file.
+    source.drop(one);
+    source.put('Projects', SCAN, 'two', [], long);
+    for (let n = 0; n < 2; n += 1) await pass();
+    expect(target.holds()).toEqual(['one', 'two']);
+    expect(rows().map(({ movedToCollection }) => movedToCollection).filter((to) => to === 'Projects')).toEqual([]);
+  });
+});
+
+describe.each(mailboxes)('what is read for it, %s', (_how, mailbox) => {
+  it('nothing on a quiet day, also where some of them moved', async () => {
+    const source = mailbox();
+    source.folder('Scans');
+    const [, two, three] = ['one', 'two', 'three'].map((page) => source.put('INBOX', SCAN, page));
+    const { target, pass } = journey(source);
+    await pass();
+    source.move(two!, 'Scans');
+    await pass();
+    source.move(three!, 'Scans');
+    await pass();
+    source.fetched = [];
+    for (let n = 0; n < 3; n += 1) expect(await pass()).toMatchObject({ created: 0, moved: 0 });
+    expect(source.fetched).toEqual([]);
+    expect(target.holds()).toEqual(['one', 'three', 'two']);
+  });
+
+  it('an ordinary letter that a mail program gave a new date where it filed it is read once, and told as moved', async () => {
+    const source = mailbox();
+    source.folder('Archive');
+    const letter = source.put('INBOX', '<ordinary@example.org>', 'hello');
+    const { target, rows, pass } = journey(source);
+    await pass();
+    source.drop(letter);
+    const filed = source.put('Archive', '<ordinary@example.org>', 'hello');
+    source.fetched = [];
+    await pass();
+    source.mark(filed, ['$seen']);
+    for (let n = 0; n < 3; n += 1) await pass();
+    expect(source.fetched).toEqual([filed]);
+    expect(target.holds()).toEqual(['hello']);
+    expect(rows('<ordinary@example.org>')).toMatchObject([{ movedToCollection: 'Archive' }]);
+  });
+});
+
+it('a letter with a new date that cannot be read at first is told as moved once it can, and its failure is over', async () => {
+  const source = new Imap();
+  source.folder('Archive');
+  const letter = source.put('INBOX', '<ordinary@example.org>', 'hello');
+  const { target, ledger, rows, pass } = journey(source);
+  await pass();
+  source.drop(letter);
+  source.put('Archive', '<ordinary@example.org>', 'hello');
+  source.refuses = () => true;
+  await pass();
+  source.refuses = () => false;
+  for (let n = 0; n < 2; n += 1) await pass();
+  expect(target.holds()).toEqual(['hello']);
+  expect(await ledger.listFailures(TENANT, MAPPING)).toEqual([]);
+  expect(rows('<ordinary@example.org>').filter(({ status }) => status === 'copied')).toMatchObject([{ movedToCollection: 'Archive' }]);
 });

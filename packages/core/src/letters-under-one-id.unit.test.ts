@@ -36,7 +36,8 @@ async function whose(
     readonly where?: Readonly<Record<string, WhereItIs>>;
     /** And that is another folder than the one this letter is in. */
     readonly elsewhere?: boolean;
-    readonly atAnotherTime?: boolean;
+    /** Than the letters of all these rows, or of those whose copies say this. */
+    readonly atAnotherTime?: boolean | string[];
     readonly numbersHold?: (row: LedgerRecord) => boolean;
   } = {},
 ) {
@@ -46,7 +47,7 @@ async function whose(
     handle: letter.at,
     amongOthers: how.amongOthers === true,
     numberHolds: how.numbersHold ?? (() => true),
-    cameAtAnotherTime: () => how.atAnotherTime === true,
+    cameAtAnotherTime: (one) => how.atAnotherTime === true || (Array.isArray(how.atAnotherTime) && how.atAnotherTime.includes(one.contentHash)),
     whereIsItsLetter: (one) => how.where?.[one.contentHash] ?? 'not there',
     isHere: (one) => how.where?.[one.contentHash] === 'in its place' && !how.elsewhere && handleIn(one, 'INBOX') !== undefined,
     saysTheSame: (one) => {
@@ -183,6 +184,10 @@ describe('copies that say different things, one in each folder', () => {
     const [inSent, , inScans] = inThree;
     expect(await whose([inSent!, inScans!], { at: 'INBOX:2', says: 'one' }, { where: { one: 'in its place', three: 'in its place' } })).toEqual({ is: 'ordinary', held: [] });
     expect(await whose(inThree, { at: 'INBOX:1', says: 'two' }, { numbersHold: () => false })).toEqual({ is: 'ordinary', held: [] });
+  });
+
+  it('is not the one whose number it has, where that one came in at another moment: the server gave the number out again', async () => {
+    expect((await whose(inThree, { at: 'INBOX:1', says: 'three' }, { where: { one: 'in its place' }, elsewhere: true, atAnotherTime: ['one', 'two'] })).is).toBe('copy of three');
   });
 
   it('but the same words in two folders are one letter, and nothing is read for it', async () => {
