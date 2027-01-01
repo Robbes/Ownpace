@@ -275,6 +275,24 @@ const DAYS: ReadonlyArray<readonly [string, (account: Account) => Promise<Readon
   ],
 ];
 
+it.each(['IMAP', 'Microsoft'] as const)('a mail in two folders, one of them missing from the list while the other’s went to the bin, is offered until that one is back: %s', async (server) => {
+  const m = ofMail(server);
+  const ID = '<one@example.org>';
+  const offered = async () => {
+    const claims = (await m.ledger.listDeletions(TENANT, MAPPING, 'email')).filter((claim) => claim.evidence !== 'inferred');
+    return (await Promise.all(claims.map((claim) => m.ledger.find(TENANT, MAPPING, 'email', claim.naturalKeyHash)))).map((row) => row?.collection).sort();
+  };
+  m.put('INBOX', ID);
+  m.put('Work', ID);
+  await m.pass();
+  m.move('INBOX', 'Trash', ID);
+  m.state.away = 'Work';
+  await m.pass();
+  m.state.away = undefined;
+  await m.pass();
+  expect(await offered()).toEqual(['INBOX']);
+});
+
 describe.each(ACCOUNTS)('%s', (_kind, make) => {
   it.each(DAYS)('%s: its copy is not offered, wherever a pass is cut off', async (_what, day) => {
     for (let at = 0; ; at += 1) {

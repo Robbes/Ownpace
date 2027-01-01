@@ -4664,10 +4664,6 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       await timed(phases, 'ledgerWriteMs', () => ledger.clearMove(tenantId, mappingId, domain, key));
     }
   }
-  // One that was missing from the list this once can be there the next time, and what is in it has not changed. Read on
-  // from its cursor it would not say so, and its item was taken for one that had left it: once that left the other
-  // place as well, the copy was offered (0092 T34).
-  for (const at of awayWhenItMoved) await listInFullNext(at);
   for (const { cursorKey, cursor } of cursorsHeldForMoves) {
     if (startsOverNext.has(cursorKey)) continue;
     await cursors?.set(tenantId, mappingId, cursorKey, cursor);
@@ -4986,6 +4982,15 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         })),
       );
     }
+  }
+
+  // WHAT WAS CONCLUDED OF A FOLDER THAT IS NOT ON THE LIST (0092 T34, 2027-01-01). Mostly it was thrown away, with all
+  // that was in it. But a list can leave one out for once, and what is in it has not changed when it is back. Read on
+  // from its cursor it would not say so: an item that turned up elsewhere stayed one that had left it, and a copy that
+  // was offered stayed so. Files are listed in full on every pass, or as one whole drive.
+  if (domain !== 'file') {
+    const away = [...awayWhenItMoved, ...deletions.map(({ collection }) => collection)].filter((at) => at !== '' && !collectionsThereAre.has(at));
+    for (const at of new Set(away)) await listInFullNext(at);
   }
 
   // AND NOTHING BELOW A FOLDER THAT WOULD NOT SAY WHAT IS IN IT (2026-12-30). A
