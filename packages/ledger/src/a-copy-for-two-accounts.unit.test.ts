@@ -186,7 +186,7 @@ describe('a second migration into the same new account', () => {
       ['and a name that looks like a number is taken for both', [null, 'Work'], 'Work/Makefile', 'Makefile', ['Makefile', 'Work/Makefile']],
       ['two files of one name stand apart', [null, 'Work'], 'a.txt', 'a.txt', []],
       ['in two folders', ['Home', 'Work'], 'a.txt', 'a.txt', []],
-      ['whose names begin alike', ['Work', 'Work 2'], 'a.txt', 'a.txt', []],
+      ['whose names begin alike', ['Work 2', 'Work'], 'a.txt', '2/a.txt', []],
     ] as const)('%s', async (_what, folders, mine, theirs, expected) => {
       expect(await two(folders, mine, theirs)).toEqual(expected);
     });

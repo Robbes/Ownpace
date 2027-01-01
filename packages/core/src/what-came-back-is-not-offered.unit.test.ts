@@ -35,8 +35,8 @@ interface Account {
   readonly ledger: MemoryLedger;
   readonly cursors: object;
   readonly target: object;
-  readonly put: (place: string) => void;
-  readonly remove: (place: string) => void;
+  readonly put: (place: string, what?: string) => void;
+  readonly remove: (place: string, what?: string) => void;
   readonly pass: (how: How) => Promise<unknown>;
   readonly copies: () => number;
   /** The place a row's copy was made from. */
@@ -58,7 +58,7 @@ const ACCOUNTS: ReadonlyArray<readonly [string, () => Account]> = [
   ...(['IMAP', 'Microsoft'] as const).map((server) => {
     const account = (): Account => {
       const m = ofMail(server);
-      const ID = '<one@example.org>';
+      const mail = (what: string) => `<${what}@example.org>`;
       const target = m.target as unknown as { store: Map<string, { targetId: string }>; removeItem: (id: string) => Promise<{ kind: string }> };
       target.removeItem = async (id) => {
         for (const [at, { targetId }] of [...target.store]) if (targetId === id) target.store.delete(at);
@@ -70,8 +70,8 @@ const ACCOUNTS: ReadonlyArray<readonly [string, () => Account]> = [
         ledger: m.ledger,
         cursors: m.cursors,
         target: m.target,
-        put: (place) => m.put(place, ID),
-        remove: (place) => m.throwAway(place, ID),
+        put: (place, what = 'one') => m.put(place, mail(what)),
+        remove: (place, what = 'one') => m.throwAway(place, mail(what)),
         pass: async ({ switched, closed, away }) => {
           Object.assign(m.state, { closed, away });
           await m.pass(switched ? { sourceIsAuthorityOnExistence: false, stillTheAuthority: async () => false } : {});
@@ -96,8 +96,8 @@ const ACCOUNTS: ReadonlyArray<readonly [string, () => Account]> = [
         ledger: m.ledger,
         cursors: m.cursors,
         target: m.target,
-        put: (place) => old.put(place, 'one', 'lunch'),
-        remove: (place) => old.remove(place, 'one'),
+        put: (place, what = 'one') => old.put(place, what, 'lunch'),
+        remove: (place, what = 'one') => old.remove(place, what),
         pass: (how) => ((now.how = how), m.pass(undefined, how.switched === true)),
         copies: () => m.target.copies.size,
         nameOf,
@@ -119,8 +119,8 @@ const ACCOUNTS: ReadonlyArray<readonly [string, () => Account]> = [
         ledger: m.ledger,
         cursors: m.cursors,
         target: m.target,
-        put: (place) => old.put(place as (typeof places)[number], 'one', '06 1'),
-        remove: (place) => old.remove(place as (typeof places)[number], 'one'),
+        put: (place, what = 'one') => old.put(place as (typeof places)[number], what, '06 1'),
+        remove: (place, what = 'one') => old.remove(place as (typeof places)[number], what),
         pass: (how) => ((now.how = how), m.pass(how.switched === true)),
         copies: () => [...m.account.collections.values()].reduce((sum, { objects }) => sum + objects.size, 0),
         nameOf,
@@ -216,6 +216,38 @@ const DAYS: ReadonlyArray<readonly [string, (account: Account) => Promise<Readon
     },
   ],
   [
+    'put back in that one, while the other will not be read',
+    async (account) => {
+      const { put, remove, pass, places: [home, other] } = account;
+      put(home);
+      put(other);
+      await pass({});
+      remove(home);
+      await pass({});
+      await pressAll(account);
+      remove(other);
+      put(home);
+      await pass({ closed: other });
+      return [home];
+    },
+  ],
+  [
+    'put back in the first of three places, whose copy was removed, out of both others at once',
+    async (account) => {
+      const { put, remove, pass, places } = account;
+      const there = new Set(places);
+      for (const place of there) put(place);
+      await pass({});
+      const [home, ...others] = [...there];
+      remove(home!);
+      await pass({});
+      await pressAll(account);
+      for (const place of others) remove(place);
+      put(home!);
+      return [home!];
+    },
+  ],
+  [
     'gone from one of two places after the switch, and put back after a way back',
     async ({ put, remove, pass, places: [home, other, third] }) => {
       put(other);
@@ -257,8 +289,31 @@ describe.each(ACCOUNTS)('%s', (_kind, make) => {
         await account.pass({});
         expect(await wrongOffers(account, isIn), `cut off at write ${at}, pass ${time + 1} after it`).toEqual([]);
       }
+      // Whoever has all that is offered removed, and that is allowed, has a copy left.
+      await pressAll(account);
+      for (let time = 0; time < 2; time += 1) await account.pass({});
+      await pressAll(account);
       expect(account.copies(), `cut off at write ${at}`).toBeGreaterThan(0);
       if (!wasCut) break;
     }
+  });
+
+  it('a folder that has to be read again for one item is, though another came back to it in the same pass', async () => {
+    const { put, remove, pass, copies, places: [home, other] } = make();
+    put(home, 'one');
+    put(other, 'two');
+    await pass({});
+    for (const [what, from, to] of [['one', home, other], ['two', other, home]] as const) {
+      remove(from, what);
+      put(to, what);
+    }
+    await pass({});
+    expect(copies(), 'each was moved, and has the copy that it had').toBe(2);
+    // The one is back and stays where it was, too. The other is back, and no more than that.
+    put(home, 'one');
+    remove(home, 'two');
+    put(other, 'two');
+    for (let time = 0; time < 3; time += 1) await pass({});
+    expect(copies(), 'so the one has a copy in each').toBe(3);
   });
 });

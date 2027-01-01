@@ -2977,17 +2977,12 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       /** Whether its first collection is still to be listed by this pass, and may have the item again. */
       const firstStillToCome = ({ collection: at = '' }: LedgerRecord): boolean =>
         !now.last && collectionsThereAre.has(at) && !seenByCollection.has(at);
-      // ITS COPY HERE WAS REMOVED ON ITS OWNER'S WORD, and stays so. But one that was copied from another place, and has
-      // a copy of its own, can have been put here since (0092 T34). Then that copy is its copy, and goes on being followed.
-      if (askForPlaces && !catchAllHere && first.status === 'tombstoned' && !liesElsewhere(first, collectionPath)) {
-        const others = (await timed(phases, 'ledgerReadMs', () => askForPlaces(tenantId, mappingId, domain, [itemKey]))).filter(hasACopy);
-        const { row: moved, sure } = whichOneMoved(others, collectionPath, { home: isAtHome, later: (row) => isWhereItWent(row) });
-        if (!moved) return theItems;
-        if (!sure && !now.last) return 'later';
-        return sure ? { row: moved, key: moved.naturalKeyHash, surelyMoved: true } : theItems;
-      }
-      if (!askForPlaces || catchAllHere || !liesElsewhere(first, collectionPath)) return theItems;
-      if (furtherPlaces?.oneCopyInOnePlace) {
+      // ITS COPY HERE WAS REMOVED ON ITS OWNER'S WORD, and stays so. But what lay in another place as well, and has a
+      // copy for that one, can have been put back here from there (0092 T34). Then that copy is the item's, wherever it
+      // is, and goes on being followed.
+      const removedHere = first.status === 'tombstoned' && !liesElsewhere(first, collectionPath);
+      if (!askForPlaces || catchAllHere || (!liesElsewhere(first, collectionPath) && !removedHere)) return theItems;
+      if (furtherPlaces?.oneCopyInOnePlace && !removedHere) {
         // Where this one goes is known once it was asked for.
         await collectionIdOf();
         if (standTogether(first.collection!, collectionPath)) {
@@ -3050,7 +3045,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       const toldInVain = rows
         .filter((row) => row !== moved && row.movedToCollection === collectionPath && isAtHome(row) === true)
         .map((row) => row.naturalKeyHash);
-      if (!moved) return { key: here, toldInVain };
+      // In one place more, and that gets its copy. Unless that is where its copy was removed on its owner's word.
+      const oneMore = removedHere ? { ...theItems, toldInVain } : { key: here, toldInVain };
+      if (!moved) return oneMore;
       if (!sure) {
         // At the end, a collection that was not read keeps its secret, and the next pass asks again.
         const unread = [moved.collection, moved.movedToCollection].some((at) => at && unfinishedCollections.has(at));
@@ -3058,7 +3055,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         // Of one that was, no pass will ever hear more: where a mail went that moved before is
         // nowhere on record. Told as moved here, as it always was, unless it surely lies in another
         // of its folders too. Then it gets its copy: one too many is better than one nobody misses.
-        if (rows.some((row) => isAtHome(row) === true)) return { key: here, toldInVain };
+        if (rows.some((row) => isAtHome(row) === true)) return oneMore;
       }
       // A move told by an earlier build may be none, so its word alone does not make this one sure. That it
       // left its place after the switch is the source's own.
@@ -4631,16 +4628,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
    * an item with one copy: that copy is all there is of it. One with a copy in each of its
    * collections is alive for a row where the row's own collection holds it: thrown away in *Inbox*, a
    * mail to oneself goes from *Inbox*, and the one in *Sent* stays, there and here.
-   *
-   * ONE WHOSE OTHER COPY WAS REMOVED HAS ONE COPY AGAIN (0092 T34, 2027-01-01), whichever of the two it is. An
-   * appointment in two calendars was deleted from the first, and its copy there removed. Later the second one was put
-   * back in the first. The copy that was left was offered, and it was all there was.
    */
   const isAliveFor = async (row: LedgerRecord): Promise<boolean> => {
     const itemKey = row.placeOf ?? row.naturalKeyHash;
-    const first = row.placeOf === undefined ? row : await ledger.find(tenantId, mappingId, domain, itemKey);
-    const copies = [...(first && hasACopy(first) ? [first] : []), ...((await furtherCopiesOf([itemKey])).get(itemKey) ?? [])];
-    if (!copies.some((copy) => copy.naturalKeyHash !== row.naturalKeyHash)) return isAlive(itemKey);
+    if (row.placeOf === undefined && !(await furtherCopiesOf([itemKey])).has(itemKey)) return isAlive(itemKey);
     return setAsideKeys.has(itemKey) || isAtHome(row) === true;
   };
 

@@ -199,6 +199,14 @@ describe('a file that keeps its number under every name it has had (0058 T22)', 
     expect(await found()).toBe('a.txt');
   });
 
+  it.each([['before'], ['after']])('is found by the copy we made, and not by a file of their own that was there %s it', async (when) => {
+    // It was given a name under which its owner had one in the new account (0055 T5).
+    if (when === 'before') await copied('Work/a.txt', { ...N, status: 'adopted' });
+    await copied('a.txt', N);
+    if (when === 'after') await copied('Work/a.txt', { ...N, status: 'adopted' });
+    expect(await found()).toBe('a.txt');
+  });
+
   it('is found by the try that is under way, before one that is over', async () => {
     await failed('a?.txt');
     await as((ledger) => ledger.endFailure(TENANT, MAPPING, 'file', key('a?.txt')));
