@@ -105,7 +105,8 @@ if (!IMAP_HOST || !JMAP_URL) {
       }
       // Without the letter's own id there is nothing to go by.
       expect(await next.updateKeywords(inbox, before, { add: ['$seen'], remove: [] })).toEqual({ outOfReach: true });
-      expect(await next.updateKeywords(inbox, before, { add: ['$seen'], remove: [] }, { naturalKey: id(n) })).toBeUndefined();
+      const itsLength = (n === 1 ? letter(1) : letter(3, 2)).rfc822.byteLength;
+      expect(await next.updateKeywords(inbox, before, { add: ['$seen'], remove: [] }, { naturalKey: id(n), sizeBytes: itsLength })).toBeUndefined();
       const answer = (await seen()).find((one) => one.includes(' 2'))!;
       expect(await seen()).toEqual([`INBOX ${n} read`, `INBOX ${other}`, answer].sort());
       // A removal is by the id alone. An earlier press that was sent does not make it gone, and it is not removed either.

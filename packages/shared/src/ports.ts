@@ -1022,8 +1022,12 @@ export interface TargetWriter {
     change: KeywordChange,
     options?: {
       readonly expectedTargetVersion?: string;
-      /** The message's own id (Message-ID), for a writer whose server can give a copy another one than it had (0092 T39). */
+      /**
+       * The message's own id (Message-ID), and how long the one is that we wrote. For a writer whose server can give a
+       * copy another id than it had (0092 T39).
+       */
       readonly naturalKey?: string;
+      readonly sizeBytes?: number;
     },
   ): Promise<KeywordsPatched>;
 }

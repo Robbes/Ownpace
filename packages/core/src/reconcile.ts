@@ -186,6 +186,7 @@ export const runShadowPass: RunShadowPass = async (deps) => {
             target.updateKeywords!(where.collectionId, targetId, change, {
               ...(where.targetVersion !== undefined ? { expectedTargetVersion: where.targetVersion } : {}),
               ...(isUsableMessageId(messageId) ? { naturalKey: messageId } : {}),
+              ...(where.sizeBytes !== undefined ? { sizeBytes: where.sizeBytes } : {}),
             }),
         }
       : {}),

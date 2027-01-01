@@ -26,9 +26,11 @@ export const onePlace = (targetId: string): string => targetId.normalize('NFC');
 /**
  * Whether two of a folder's files may be one in the new account: then they go one at a time, so that
  * the second finds the first. Wider than any account's own rule, and it refuses nothing by itself.
+ * Cirrux leaves off the spaces around a name as well.
  */
 export function someMayBeOne(paths: ReadonlyArray<string>): boolean {
-  return new Set(paths.map((path) => path.normalize('NFC').toLowerCase())).size < paths.length;
+  const asOne = (path: string): string => path.normalize('NFC').toLowerCase().split('/').map((name) => name.trim()).join('/');
+  return new Set(paths.map(asOne)).size < paths.length;
 }
 
 /**

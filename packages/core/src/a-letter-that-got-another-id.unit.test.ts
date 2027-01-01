@@ -52,6 +52,7 @@ async function copied() {
   };
   return {
     server,
+    ledger,
     source,
     pass,
     idOf,
@@ -90,6 +91,33 @@ describe('a mail in two folders, one copy of which got another id', () => {
     for (const sent of [false, true]) expect(await press(key!, sent)).toMatchObject({ ok: false, code: 'target_cannot_remove' });
     expect([server.holds('inbox'), server.holds('sent'), server.holds('trash')]).toEqual([[TO_MYSELF], [TO_MYSELF], []]);
     expect(await offered()).toEqual([key]);
+  });
+
+  it('is removed once its owner put it in the bin there by hand', async () => {
+    const { server, pass, idOf, throwAway, press, offered } = await copied();
+    const now = server.renumber(await idOf('INBOX'));
+    throwAway('INBOX');
+    await pass();
+    await pass();
+    const [key] = await offered();
+    expect(await press(key!)).toMatchObject({ ok: false });
+    server.file(now, 'trash');
+    expect(await press(key!, true)).toMatchObject({ ok: true, kind: 'binned' });
+    expect([server.holds('sent'), server.holds('trash'), await offered()]).toEqual([[TO_MYSELF], [TO_MYSELF], []]);
+  });
+
+  it('is not called gone where another old account found it there under the id it has now', async () => {
+    const { server, ledger, pass, idOf, throwAway, press, offered } = await copied();
+    const now = server.renumber(await idOf('INBOX'));
+    const other = asMappingId('00920039-e29b-41d4-a716-446655440003');
+    for (const [mapping, from] of [[M, 'one'], [other, 'two']] as const) ledger.accountsOf.set(mapping, { from, to: 'new' });
+    const mine = (await ledger.find(T, M, 'email', KEY))!;
+    await ledger.recordIfAbsent({ ...mine, mappingId: other, naturalKeyHash: KEY, collection: 'INBOX', targetId: now, status: 'adopted' });
+    throwAway('INBOX');
+    await pass();
+    await pass();
+    for (const key of await offered()) for (const sent of [false, true]) expect(await press(key, sent)).toMatchObject({ ok: false });
+    expect(server.holds('inbox')).toEqual([TO_MYSELF]);
   });
 
   it.each(['INBOX', 'Sent'] as const)('is gone where it was thrown away there, whatever the other folder still holds: %s', async (folder) => {

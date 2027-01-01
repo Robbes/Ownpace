@@ -280,6 +280,19 @@ describe('at Cirrux Drive, two files of the old account that are one there', () 
     expect(there.holds()).toEqual({ 'Report.txt': 'one' });
   });
 
+  it('that differ by a space at the end of a name alone, which Cirrux leaves off', async () => {
+    const old = oldAccount();
+    const there = cirruxDrive();
+    old.put('plan.txt', 'one');
+    old.put('plan.txt ', 'another');
+    old.put('Plans/a.txt', 'a first');
+    old.put('Plans /a.txt', 'a second');
+    const m = migration(old, there.target);
+    expect(await m.pass()).toMatchObject({ created: 2, adopted: 0, failed: 2 });
+    expect(await m.told()).toEqual([expect.stringContaining('not copied: “Plans /a.txt” was not copied.'), expect.stringContaining('not copied: “plan.txt ” was not copied.')]);
+    expect(there.holds()).toEqual({ 'Plans/a.txt': 'a first', 'plan.txt': 'one' });
+  });
+
   it('are both copied once their owner gave one another name, and tried again', async () => {
     const old = oldAccount();
     const there = cirruxDrive();
@@ -388,6 +401,20 @@ describe('a name whose accent is written in another way', () => {
     expect(Object.values(there.holds())).toEqual(['one']);
   });
 
+  it('is one of two at a Nextcloud, where the folder could not be listed for a moment either (finding of 2027-01-01)', async () => {
+    const old = oldAccount();
+    const ledger = new MemoryLedger();
+    const there = webdavFiles({ ledger, tenantId: TENANT, mappingId: MAPPING }, { keepsAccents: 'in one way' });
+    old.put(`${DECOMPOSED}.txt`, 'one');
+    const m = migration(old, there.target, ledger);
+    await m.pass();
+    old.put(`${COMPOSED}.txt`, 'another');
+    there.cannotList.add('');
+    expect(await m.pass()).toMatchObject({ created: 0, adopted: 0, failed: 1 });
+    expect(await m.told()).toHaveLength(1);
+    expect(Object.values(there.holds())).toEqual(['one']);
+  });
+
   it('is a file of its own at a server that keeps the two apart, and costs a question only there', async () => {
     const old = oldAccount();
     const ledger = new MemoryLedger();
@@ -418,6 +445,8 @@ describe('files that may be one go one at a time', () => {
     [['a.txt', 'b.txt'], false],
     [['a.txt', 'A.txt'], true],
     [[`${DECOMPOSED}.txt`, `${COMPOSED}.txt`], true],
+    [['Plans/a.txt', ' Plans /a.txt '], true],
+    [['a b.txt', 'ab.txt'], false],
     [[], false],
   ])('%j: %s', (paths, together) => {
     expect(someMayBeOne(paths)).toBe(together);

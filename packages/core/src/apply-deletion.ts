@@ -1053,7 +1053,8 @@ async function anotherMigrationsCheck(
 
 /**
  * The ids of the copies that the books have of a mail beside this one (0092 T39): of its other folders (T13), and of
- * another old account that goes to the same new one (T24).
+ * another old account that goes to the same new one (T24). Only what was written for them. A row that found its
+ * letter there (`adopted`) can have found this very copy, under the id that it has by now.
  */
 async function otherCopiesOf(ledger: ApplyDeletionDeps['ledger'], row: LedgerRecord): Promise<string[]> {
   const { tenantId, mappingId, naturalKeyHash, placeOf } = row;
@@ -1064,7 +1065,8 @@ async function otherCopiesOf(ledger: ApplyDeletionDeps['ledger'], row: LedgerRec
     ledger.copiesOfOtherMigrations?.(tenantId, mappingId, 'email', { itemKey }) ?? [],
   ]);
   const others = [...(first ? [first] : []), ...places.filter((one) => one.naturalKeyHash !== naturalKeyHash), ...theirs];
-  return [...new Set(others.filter(hasACopy).map(({ targetId }) => targetId))].filter((id) => id !== row.targetId);
+  const written = others.filter((one) => hasACopy(one) && one.status !== 'adopted');
+  return [...new Set(written.map(({ targetId }) => targetId))].filter((id) => id !== row.targetId);
 }
 
 /**
