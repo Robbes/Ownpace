@@ -365,6 +365,47 @@ it.each(mailboxes)('a copy that an earlier release offered for removal by mistak
   expect(m.target.holds()).toEqual(['one', 'two']);
 });
 
+it('two scans that an earlier release took for one another are told apart after the update', async () => {
+  const source = new Imap();
+  const one = source.put('Sent', SCAN, 'one');
+  later();
+  const two = source.put('Projects', SCAN, 'two');
+  const m = journey(source);
+  await m.pass();
+  // The first was filed, and the second came to lie where that one was, with its very number.
+  const filed = source.move(one, 'Scans');
+  source.numberAgain('Sent');
+  const there = source.move(two, 'Sent');
+  expect(there).toBe(one);
+  await asAlpha59LeftIt(m, source);
+  const ofTheSecond = m.rows().find(({ targetId }) => m.target.text.get(targetId) === 'two')!;
+  await m.ledger.recordMove(TENANT, MAPPING, 'email', ofTheSecond.naturalKeyHash, 'Scans', undefined, undefined, false);
+  await m.ledger.recordMovedRef(TENANT, MAPPING, 'email', ofTheSecond.naturalKeyHash, filed);
+  for (let i = 0; i < 3; i += 1) await m.pass();
+  const isNow = Object.fromEntries(m.rows().map((row) => [m.target.text.get(row.targetId), [row.movedToCollection ?? row.collection, row.movedRef ?? row.sourceRef]]));
+  expect(isNow).toEqual({ one: ['Scans', filed], two: ['Sent', there] });
+  // A copy keeps the marks it has once its letter was filed (0171). And those of the other one are not its own.
+  source.mark(there, ['$seen']);
+  await m.pass();
+  expect({ one: m.target.marksOf('one'), two: m.target.marksOf('two') }).toEqual({ one: [[]], two: [[]] });
+});
+
+it.each(mailboxes)('a mark goes to no copy of a letter that was filed from there, in %s', async (_name, mailbox) => {
+  const source = mailbox();
+  source.folder('Scans');
+  const one = source.put('Sent', SCAN, 'one');
+  later();
+  const two = source.put('Projects', SCAN, 'two');
+  const { target, pass } = journey(source);
+  await pass();
+  source.move(one, 'Scans');
+  const there = source.move(two, 'Sent');
+  for (let i = 0; i < 2; i += 1) await pass();
+  source.mark(there, ['$seen']);
+  for (let i = 0; i < 2; i += 1) await pass();
+  expect({ one: target.marksOf('one'), two: target.marksOf('two') }).toEqual({ one: [[]], two: [[]] });
+});
+
 it('the scan that an earlier release left behind comes over after the update, also where the server numbered a full folder again that day', async () => {
   const source = new Imap();
   for (let n = 1; n <= 25; n += 1) source.put('INBOX', `<${n}@example.org>`, `letter ${n}`);

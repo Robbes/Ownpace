@@ -2672,8 +2672,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   const idsAskedAbout = { another: new Set<string>(), inDoubt: new Set<string>() };
   /** Collections in which every letter has another number now. */
   const numberedAgain = new Set<string>();
-  /** The rows of the letters that this pass told apart, copied or found there: each of them is in its place. */
-  const metNow = new Set<string>();
+  /** The rows of the letters that this pass told apart, copied or found there, and the collection in which each of them is. */
+  const metIn = new Map<string, string>();
   /** Numbers that left their place before this pass, by a row: also where that was taken back since, as the letter is there again under another one. */
   const hadLeft = new Set<string>();
   /** Whether a release before this one ran here since this one read it all, or never did. */
@@ -2736,7 +2736,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
    * number of the last letter that it saw, and such a row does not say when its letter came in.
    */
   const numberHolds = (row: LedgerRecord, collection: string): boolean =>
-    metNow.has(row.naturalKeyHash) || (!numberedAgain.has(collection) && (row.arrivedAt !== undefined || (readItAllSince && !readFromItsBeginning.has(collection))));
+    metIn.get(row.naturalKeyHash) === collection || (!numberedAgain.has(collection) && (row.arrivedAt !== undefined || (readItAllSince && !readFromItsBeginning.has(collection))));
   /** Whether the letter that a row's copy was made of is in this one of its places, by the number it has there (0092 T17). */
   const isStillIn = (row: LedgerRecord, collection: string): WhereItIs => {
     const number = handleIn(row, collection);
@@ -2746,7 +2746,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     const isSaidToHaveLeft = collection === row.collection && (wentTo ?? row.deletionReportedAt ?? row.deletionTrashedAt) !== undefined;
     // A source that names what left does so once. One that shows all of a folder is asked again, for it can be back there.
     // This pass saw it there. Its number can be new, and is not on the row then.
-    if (metNow.has(row.naturalKeyHash) && !isSaidToHaveLeft) return 'in its place';
+    if (metIn.get(row.naturalKeyHash) === collection && !isSaidToHaveLeft) return 'in its place';
     if (keepsHandles && isSaidToHaveLeft) hadLeft.add(number);
     if (hadLeft.has(number)) return 'not there';
     if (!wasRead(collection)) return 'not read yet';
@@ -3338,7 +3338,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       if (whose.is === 'not known yet') return 'later';
       if (whose.is === 'the letter of') {
         const { row } = whose;
-        metNow.add(row.naturalKeyHash);
+        metIn.set(row.naturalKeyHash, collectionPath);
         itsTurn(itemKey, row.naturalKeyHash);
         await keepItsArrival(row, item);
         await takeTheNumberFrom(rows, handle, row.naturalKeyHash);
@@ -3362,7 +3362,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         rowsKept.delete(itemKey);
         return rowOfThisLetter(first, itemKey, item);
       }
-      metNow.add(key);
+      metIn.set(key, collectionPath);
       itsTurn(itemKey, key);
       await takeTheNumberFrom(rows, handle, key);
       return { key, unread: whose.is === 'another letter' && whose.unread };
@@ -3810,7 +3810,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           !(await isInDoubt(readAhead, index))
         ) {
           // Where the server numbered the folder again, the row does not have the number of now.
-          if (hasNewNumbers) metNow.add(itemKey);
+          if (hasNewNumbers) metIn.set(itemKey, collectionPath);
           skipped += 1;
           return;
         }
@@ -4260,7 +4260,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         // Now it can be read, and may turn out to be one of the letters that were copied before (0092 T17).
         if (isUnread && letters) {
           whatItSays.set(sourceRef?.(item) ?? '', Promise.resolve(letters.fingerprints(fetched.raw)));
-          if (naturalKeyHash !== undefined) metNow.delete(naturalKeyHash);
+          if (naturalKeyHash !== undefined) metIn.delete(naturalKeyHash);
           scanned -= 1;
           return copyOne(item, index, last);
         }
@@ -4643,7 +4643,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         await timed(phases, 'ledgerWriteMs', () =>
           hasExistingRow ? ledger.recordUpdate(row) : ledger.recordIfAbsent(row),
         );
-        if (tellsLetters) metNow.add(naturalKeyHash);
+        if (tellsLetters) metIn.set(naturalKeyHash, collectionPath);
         await takeBackTheMoves?.();
         // What stands there can be another file, and is no copy of ours then.
         if (!result.nameTaken) await copiesByPlace?.stands(row.targetId, naturalKeyHash);
@@ -4969,7 +4969,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             : undefined;
           // One of several letters with this key has marks of its own (0092 T17): by its number, or they are nobody's.
           const number = letters ? sourceRef?.(item) : undefined;
-          const isOneOfThem = shared || (number !== undefined && readAhead?.sourceRef !== number && (await rowsBesideThese(index)).get(key)?.some(isOneOfSeveral) === true);
+          const areSeveral = (rows: ReadonlyArray<LedgerRecord>): boolean => rows.some(isOneOfSeveral) || sayDifferentThings(readAhead ? [readAhead, ...rows] : rows);
+          const isOneOfThem = shared || (number !== undefined && readAhead?.sourceRef !== number && areSeveral((await rowsBesideThese(index)).get(key) ?? []));
           if (readAhead && !isOneOfThem && quietSkip(readAhead, version, collectionPath)) return;
           const first =
             readAhead ?? (await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, key)));
