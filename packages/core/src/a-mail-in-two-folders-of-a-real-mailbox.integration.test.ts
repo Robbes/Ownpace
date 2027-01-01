@@ -354,5 +354,37 @@ if (!IMAP_HOST || !JMAP_URL) {
       expect(await notCopied()).toEqual([]);
       expect((await offered()).filter((copy) => refused.includes(copy)), 'nor is anybody asked about a copy that never was').toEqual([]);
     }, 120_000);
+
+    it('one that its owner filed elsewhere in the new account is asked for once, when it is flagged in the old one (0092 T29)', async () => {
+      const [stays, filed, gone] = [mail('stays-there'), mail('filed-there'), mail('gone-there')];
+      const three = [stays, filed, gone].map((one) => one.subject);
+      await withImapTestClient(OLD, (client) => seedMailbox(client, [stays, filed, gone]));
+      expect(await pass()).toMatchObject({ created: 3 });
+      await put(filed, 'INBOX', 'messageMove', sentThere, NEW);
+      await put(gone, 'INBOX', 'messageDelete', '', NEW);
+      /** The mails of this case in a folder, with a star before those that are flagged. */
+      const flagged = (at: ImapTestClientConfig, folder: string, flag = false): Promise<string[]> =>
+        withImapTestClient(at, async (client) => {
+          const lock = await client.getMailboxLock(folder);
+          try {
+            const ours = (await client.fetchAll('1:*', { uid: true, envelope: true, flags: true }, { uid: true })).filter((m) => three.includes(m.envelope?.subject ?? ''));
+            if (flag) for (const { uid } of ours) await client.messageFlagsAdd(String(uid), ['\\Flagged'], { uid: true });
+            return ours.map((m) => `${m.flags?.has('\\Flagged') ? '* ' : ''}${m.envelope?.subject}`).sort();
+          } finally {
+            lock.release();
+          }
+        });
+      expect(await flagged(OLD, 'INBOX', true)).toEqual(['filed-there', 'gone-there', 'stays-there']);
+
+      // Over JMAP a mail has one id, wherever it is filed. Over IMAP it has another number in each folder.
+      const { keywordsUpdated, keywordsLeft } = await pass();
+      expect({ keywordsUpdated, keywordsLeft }).toEqual(protocol === 'JMAP' ? { keywordsUpdated: 2, keywordsLeft: 1 } : { keywordsUpdated: 1, keywordsLeft: 2 });
+      expect(await flagged(NEW, 'INBOX')).toEqual(['* stays-there']);
+      expect(await flagged(NEW, sentThere)).toEqual([protocol === 'JMAP' ? '* filed-there' : 'filed-there']);
+
+      const quiet = await pass();
+      expect(quiet).toMatchObject({ created: 0 });
+      expect([quiet.keywordsUpdated, quiet.keywordsLeft], 'and it is not asked for again').toEqual([undefined, undefined]);
+    }, 120_000);
   });
 }

@@ -124,6 +124,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **Files that take each other's names after the switch are both found** (0058 T22). *Report* became *Report old*, and then
   *Report new* became *Report*. The page *What can the new provider confirm?* called one of the two *Missing*, though both
   are there. It looks for a copy by the place it has now, and by its name after that.
+- **What you took away in the new account is asked for once, and not on every pass** (0092 T29). Throw a copy away
+  there, or file an email in another folder, and Ownpace does not put it back. But when that file, event or contact
+  then changed in your old account, every pass fetched it and sent it again, to be refused again. With a large file
+  that was a lot of traffic. And every pass asked about an email that you read in the old account after you had filed
+  its copy elsewhere. Now each change is tried once.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 

@@ -972,9 +972,14 @@ export interface TargetWriter {
    *
    * `targetId` is what `upsertEmail` returned for the copy. A writer whose ids
    * hold only under a version (an IMAP UID, under its mailbox's UIDVALIDITY)
-   * refuses when `expectedTargetVersion` is missing or no longer matches.
-   * Throws when the copy is no longer there, or the change was refused: the
-   * caller then leaves the copy and its record as they were.
+   * refuses when `expectedTargetVersion` is missing. Throws when the change was
+   * refused: the caller then leaves the copy and its record as they were, and
+   * the change is still owed.
+   *
+   * OUT OF REACH is an answer, not a refusal (0092 T29): the copy is not where it
+   * was written any more. Its owner filed it elsewhere in the new account, or threw
+   * it away, or the folder went or was made anew. Nothing was changed, and under
+   * this id nothing ever can be, so the caller does not ask again.
    *
    * Optional: a writer without it leaves its copies' keywords as written, and
    * the sync says so once per pass.
@@ -984,8 +989,11 @@ export interface TargetWriter {
     targetId: string,
     change: KeywordChange,
     options?: { readonly expectedTargetVersion?: string },
-  ): Promise<void>;
+  ): Promise<KeywordsPatched>;
 }
+
+/** What came of patching a copy's keywords (`TargetWriter.updateKeywords`): nothing to say, or that the copy is out of reach. */
+export type KeywordsPatched = void | { readonly outOfReach: true };
 
 /**
  * Where a calendar, a list of tasks or an address book goes in the new account (0092 T21): by what

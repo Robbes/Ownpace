@@ -14,6 +14,7 @@ import type {
   RawMessage,
   MailKeyword,
   KeywordChange,
+  KeywordsPatched,
   UpsertResult,
   RemovalResult,
 } from "@openmig/shared";
@@ -1271,9 +1272,12 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    *
    * Throws when the server refuses or does not confirm the change (it answers
    * 200 either way, RFC 8620 §3.6.2: a refusal comes back in `notUpdated`), so
-   * the sync leaves the copy and its record as they were.
+   * the sync leaves the copy and its record as they were. But for `notFound`:
+   * an id is never given twice, so a message that was thrown away for good is
+   * out of reach from then on (0092 T29). One that was filed elsewhere keeps its
+   * id, and is patched where it is.
    */
-  async updateKeywords(_mailboxId: string, targetId: string, change: KeywordChange): Promise<void> {
+  async updateKeywords(_mailboxId: string, targetId: string, change: KeywordChange): Promise<KeywordsPatched> {
     const patch: Record<string, true | null> = {};
     for (const keyword of change.add) patch[`keywords/${kindToJmapKeyword(keyword)}`] = true;
     for (const keyword of change.remove) patch[`keywords/${kindToJmapKeyword(keyword)}`] = null;
@@ -1288,6 +1292,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       update: { [targetId]: patch },
     });
     const failure = response.notUpdated?.[targetId];
+    if (failure?.type === 'notFound') return { outOfReach: true };
     if (failure) {
       throw new Error(
         `JMAP Email/set refused to change the keywords of ${targetId}: ${failure.type}` +

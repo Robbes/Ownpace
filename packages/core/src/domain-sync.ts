@@ -69,6 +69,7 @@ import {
   keywordsOfVersion,
   wholeKeywordSet,
   type KeywordChange,
+  type KeywordsPatched,
 } from '@openmig/shared';
 
 export type { PassMetrics, UnreadCollection };
@@ -950,16 +951,17 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
    * The source's keywords for a known item changed: patch them at the
    * destination (0171). `targetId` is the copy's, `where` the collection it
    * was written to and the target version recorded with it. Throws when the
-   * destination refused or no longer holds the copy; the copy and its record
-   * are then left as they were. Absent with `versionIsKeywords`, the
-   * destination cannot change a keyword, and the pass says so once.
+   * destination refused; the copy and its record are then left as they were.
+   * Answers `outOfReach` when the copy is not where it was written any more
+   * (0092 T29). Absent with `versionIsKeywords`, the destination cannot change
+   * a keyword, and the pass says so once.
    */
   readonly updateKeywords?: (
     targetId: string,
     item: Item,
     change: KeywordChange,
     where: { readonly collectionId: string; readonly targetVersion?: string },
-  ) => Promise<void>;
+  ) => Promise<KeywordsPatched>;
   /**
    * The source's OWN handle for the item — a DAV href.
    *
@@ -1393,8 +1395,9 @@ export interface DomainSyncResult {
    * (`UpsertResult.goneFromTarget`; workplan 0168 B2). Not re-created, by
    * arch §11.1 ("Target-side deletions are deliberately not repaired"), and
    * never a failure that a retry would create again: verification reports
-   * the copy missing on the target, and the row is left as it was. One whose
-   * rewrite had failed before says so no more: nobody can mend that.
+   * the copy missing on the target, and the row goes on saying where it was. One
+   * whose rewrite had failed before says so no more: nobody can mend that.
+   * Counted once for each change of its item (0092 T29), not once a pass.
    */
   readonly goneFromTarget?: number;
   /**
@@ -1704,6 +1707,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // Not one the destination cannot make at all, which no retry would help.
   let keywordRefusals = 0;
   let firstKeywordRefusal: string | undefined;
+  // Of those left, the copies that are not where they were written any more
+  // (0092 T29): recorded, so that no later pass asks for them again.
+  let keywordsOutOfReach = 0;
   // Of those left, the ones whose keywords this pass could not read or record
   // because the ledger failed: counted as left, and each holds its collection's
   // keyword cursor as a refusal does, so the next pass compares them again.
@@ -2212,6 +2218,12 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
    *   keyword cursor (below), so the next pass is listed the change again and
    *   tries it. A source that keeps no keyword cursor and lists only what
    *   changed (Graph's delta) lists the message again when it next changes.
+   * - A copy that is not where it was written any more (0092 T29) is asked for
+   *   once for each change: its owner filed it elsewhere in the new account, or
+   *   threw it away. The source's keywords are recorded as if written, since
+   *   nothing can be written under that id again. Until then every pass asked
+   *   the new account for each such email anew, and was listed every change of
+   *   its folder since.
    * - A row that names no collection (written before collections were
    *   recorded) is left as it was before 0171: where its copy is cannot be
    *   told, and a patch by UID in the mailbox of the folder that lists it now
@@ -2276,15 +2288,17 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       }
       return;
     }
+    let outOfReach: boolean;
     try {
       // Where the copy went, as written down with it (0092 T7), or where its folder goes now.
       const collectionId = known.targetCollection ?? (await collectionIdOf());
-      await timed(phases, 'upsertMs', () =>
+      const patched = await timed(phases, 'upsertMs', () =>
         updateKeywords(known.targetId, item, change, {
           collectionId,
           ...(known.targetVersion !== undefined ? { targetVersion: known.targetVersion } : {}),
         }),
       );
+      outOfReach = patched?.outOfReach === true;
     } catch (err) {
       if (refusedTheConnection(err)) throw err;
       // Away: its folder is left out of this pass, and the next one compares again.
@@ -2295,6 +2309,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       return;
     }
     await record();
+    if (outOfReach) {
+      keywordsLeft += 1;
+      keywordsOutOfReach += 1;
+      return;
+    }
     keywordsUpdated += 1;
   };
   /** A read or record of one message's keywords that failed (`keywordUpkeepFailures`). */
@@ -3910,11 +3929,16 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           // rewrite found nothing to rewrite, so somebody deleted it there.
           // Not re-created, by arch §11.1 ("Target-side deletions are
           // deliberately not repaired"), and not a failure either, whose
-          // retry would take the create path and make it again. The row is
-          // left as it was, but for a rewrite that failed before; verification
-          // reports the copy missing.
+          // retry would take the create path and make it again. Verification
+          // reports the copy missing, whatever the row says of its source.
+          //
+          // ASKED ONCE FOR EACH CHANGE (0092 T29). The version this rewrite was
+          // for is written down, as for a copy that is only read better, above. An
+          // old account that lists everything on every pass showed the change again
+          // each time, and then a whole file was fetched there and sent here on
+          // every pass, to be refused again.
           goneFromTarget += 1;
-          await timed(phases, 'ledgerWriteMs', () => noLongerFailed(ledger, rewriteOf));
+          await timed(phases, 'ledgerWriteMs', () => settledAsGone(ledger, rewriteOf, version));
           log.warn(
             `[sync] ${domain}: item ${naturalKeyHash.slice(0, 12)} was to be rewritten, but its copy is ` +
               'no longer on the target: somebody deleted it there. Not re-created; it counts as missing ' +
@@ -5184,6 +5208,14 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         `First refusal: ${firstKeywordRefusal}`,
     );
   }
+  if (keywordsOutOfReach > 0) {
+    // Nothing is wrong: somebody is at home in the new account already.
+    log.info(
+      `[sync] ${domain}: ${keywordsOutOfReach} cop${keywordsOutOfReach === 1 ? 'y is' : 'ies are'} not where ` +
+        `this product put ${keywordsOutOfReach === 1 ? 'it' : 'them'} any more (filed elsewhere or thrown away in the new account), ` +
+        `so the source's change of read, flagged or other keywords was not carried there. It is not tried again.`,
+    );
+  }
   if (keywordUpkeepFailures > 0) {
     // Once per pass as well: the ledger failed, not the destination, and the
     // copying went on. Their collections' keyword cursors were held.
@@ -5349,6 +5381,21 @@ export function aRemovalCanBeReported(
  */
 async function noLongerFailed(ledger: Ledger, row: LedgerRecord): Promise<void> {
   if (row.status === 'failed') await ledger.recordUpdate({ ...row, status: 'updated' });
+}
+
+/**
+ * The same for one whose copy is gone, and with the version its rewrite was for, so that it is not
+ * asked for again (0092 T29). The version alone: nothing was copied, and the usage meter reads a
+ * whole row written again as a copy.
+ */
+async function settledAsGone(ledger: Ledger, row: LedgerRecord, version: string | undefined): Promise<void> {
+  await noLongerFailed(ledger, row);
+  if (version === undefined || version === row.sourceVersion) return;
+  if (ledger.recordSourceVersion) {
+    await ledger.recordSourceVersion(row.tenantId, row.mappingId, row.itemType, row.naturalKeyHash, version);
+  } else {
+    await ledger.recordUpdate({ ...row, status: row.status === 'failed' ? 'updated' : row.status, sourceVersion: version });
+  }
 }
 
 /** Whether any of a collection's reported removals passes `aRemovalCanBeReported`, asked until one does. */

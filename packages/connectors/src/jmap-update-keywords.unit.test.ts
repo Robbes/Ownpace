@@ -92,12 +92,20 @@ describe('JmapTargetWriter.updateKeywords', () => {
 
   it('throws when the server refuses the change, so the copy and its record stay as they were', async () => {
     mockJmap({
-      'Email/set': () => ({ accountId: 'a1', notUpdated: { 'email-1': { type: 'notFound' } } }),
+      'Email/set': () => ({ accountId: 'a1', notUpdated: { 'email-1': { type: 'tooManyKeywords' } } }),
     });
     const writer = new JmapTargetWriter(CONFIG as never);
     await expect(writer.updateKeywords('mb-inbox', 'email-1', { add: ['$seen'], remove: [] })).rejects.toThrow(
-      /refused to change the keywords of email-1: notFound/,
+      /refused to change the keywords of email-1: tooManyKeywords/,
     );
+  });
+
+  it('answers that the copy is out of reach when its owner threw it away for good (0092 T29)', async () => {
+    mockJmap({
+      'Email/set': () => ({ accountId: 'a1', notUpdated: { 'email-1': { type: 'notFound' } } }),
+    });
+    const writer = new JmapTargetWriter(CONFIG as never);
+    expect(await writer.updateKeywords('mb-inbox', 'email-1', { add: ['$seen'], remove: [] })).toEqual({ outOfReach: true });
   });
 
   it('throws when the server does not confirm the change', async () => {

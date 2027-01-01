@@ -122,7 +122,9 @@ export class DavAccount implements HttpClient {
       case 'HEAD':
         return held ? answer(200, options.method === 'GET' ? held.data : '', { etag: held.etag }) : answer(404);
       case 'DELETE':
-        inside?.objects.delete(path);
+        if (!held) return answer(404);
+        if (header('if-match') !== undefined && header('if-match') !== held.etag) return answer(412);
+        inside!.objects.delete(path);
         return answer(204);
     }
     return answer(501);

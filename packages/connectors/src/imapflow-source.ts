@@ -972,7 +972,7 @@ function headerLinesRead(
 }
 
 /** Did the server say the mailbox is not there (`NO [NONEXISTENT]`, or its plain NO to an EXAMINE)? */
-function isNoSuchMailbox(error: unknown): boolean {
+export function isNoSuchMailbox(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   const code = (error as { serverResponseCode?: unknown }).serverResponseCode;
   return code === 'NONEXISTENT' || (error as { mailboxMissing?: unknown }).mailboxMissing === true;

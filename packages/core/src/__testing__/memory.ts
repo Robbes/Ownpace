@@ -16,6 +16,7 @@ import type {
   MailItem,
   MailKeyword,
   KeywordChange,
+  KeywordsPatched,
   NotCopied,
   NotCopiedStatus,
   RawMessage,
@@ -316,13 +317,21 @@ export class MemoryTarget implements TargetWriter, TargetReindexer {
     return Promise.resolve(this.store.get(this.key(mailboxId, naturalKey))?.targetId);
   }
 
+  /** Test window: every copy a keyword patch was asked of, those that are not there too (0092 T29). */
+  readonly keywordsAsked: string[] = [];
+  /** Test helper: its owner takes a copy out of the mailbox it was written to, as a mail program does. */
+  takeOut(messageId: string): void {
+    for (const [k, v] of [...this.store]) if (v.messageId === messageId) this.store.delete(k);
+  }
+
   /** Test window: every keyword patch asked of this target, in order (0171 §5.3). */
   readonly keywordPatches: Array<{ readonly targetId: string; readonly add: string[]; readonly remove: string[] }> = [];
 
   /** Patches one copy's keywords: what is added set, what is removed taken off, the rest kept. */
-  updateKeywords(mailboxId: string, targetId: string, change: KeywordChange): Promise<void> {
+  updateKeywords(mailboxId: string, targetId: string, change: KeywordChange): Promise<KeywordsPatched> {
     const entry = [...this.store.entries()].find(([, v]) => v.targetId === targetId && v.mailboxId === mailboxId);
-    if (!entry) return Promise.reject(new Error(`MemoryTarget: no copy ${targetId} in ${mailboxId}`));
+    this.keywordsAsked.push(targetId);
+    if (!entry) return Promise.resolve({ outOfReach: true });
     const [k, v] = entry;
     const kept = new Set<MailKeyword>(v.keywords);
     for (const keyword of change.add) kept.add(keyword);

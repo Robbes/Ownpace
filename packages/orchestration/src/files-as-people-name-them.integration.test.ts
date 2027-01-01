@@ -61,6 +61,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
   const FROM_NEXTCLOUD = migration('00580014-e29b-41d4-a716-4466554400');
   const FROM_A_MAC = migration('00580014-e29b-41d4-a716-4466554401');
   const OF_ONE_NAME = migration('00580014-e29b-41d4-a716-4466554402');
+  const TAKEN_AWAY = migration('00580014-e29b-41d4-a716-4466554403');
   const DAV = NEXTCLOUD_WEBDAV_URL.replace(/\/$/, '');
 
   const RUN = randomUUID().slice(0, 8);
@@ -219,7 +220,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
     };
 
     beforeAll(async () => {
-      for (const { prefix } of [FROM_NEXTCLOUD, FROM_A_MAC, OF_ONE_NAME]) {
+      for (const { prefix } of [FROM_NEXTCLOUD, FROM_A_MAC, OF_ONE_NAME, TAKEN_AWAY]) {
         await seedMigration(db.$pool, prefix, { source: { kind: 'webdav' }, target: { kind: 'nextcloud' } });
       }
       for (const user of [OLD, NEW]) {
@@ -246,7 +247,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
     }, 180_000);
 
     afterAll(async () => {
-      for (const { tenantId } of [FROM_NEXTCLOUD, FROM_A_MAC, OF_ONE_NAME]) await db.$pool.query('DELETE FROM tenant WHERE id = $1', [tenantId]);
+      for (const { tenantId } of [FROM_NEXTCLOUD, FROM_A_MAC, OF_ONE_NAME, TAKEN_AWAY]) await db.$pool.query('DELETE FROM tenant WHERE id = $1', [tenantId]);
       await db.close();
       for (const user of [OLD, NEW]) await asAdmin('DELETE', `/${encodeURIComponent(user)}`);
     }, 120_000);
@@ -346,6 +347,38 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       expect(await run(OF_ONE_NAME, source, IN)).toMatchObject({ created: 0, failed: 1 });
       expect(await refusals(OF_ONE_NAME)).toEqual([expect.stringContaining('Zoo cannot be copied: a folder has that name in the new account.')]);
       expect(await compared(zoo, `${IN}/`)).toEqual(allTheSame(zoo));
+    }, 240_000);
+
+    it('and one that its owner threw away in the new account is fetched once for a change, and not made again (0092 T29)', async () => {
+      const files: Record<string, { text: string; version: number }> = { 'report.txt': { text: 'May', version: 1 }, 'photo.txt': { text: 'a photo', version: 1 } };
+      const fetched: string[] = [];
+      /** An old account with no cursor of its own: it lists everything each time. */
+      const source: FileSource = {
+        listFolders: async () => [{ path: '' }],
+        listSince: async () => ({
+          items: Object.entries(files).map(([path, { text, version }]): RawFileItem => ({
+            item: { path, name: path, isDirectory: false, size: text.length, etag: `v-${version}`, modifiedAt: WRITTEN, sourceRef: path },
+          })),
+          nextCursor: { value: 'end' } as never,
+        }),
+        listKeys: async () => Object.keys(files),
+        fetch: async (item: FileItem): Promise<RawFileItem> => (fetched.push(item.path), { item, content: new Uint8Array(Buffer.from(files[item.path]!.text)) }),
+      };
+      const IN = 'Taken away';
+      expect(await pass(TAKEN_AWAY, source, IN)).toMatchObject({ created: 2, failed: 0 });
+      expect((await dav(NEW, 'DELETE', `${IN}/report.txt`)).status).toBe(204);
+
+      for (const [version, text] of ['June', 'July'].entries()) {
+        files['report.txt'] = { text, version: version + 2 };
+        fetched.length = 0;
+        expect(await pass(TAKEN_AWAY, source, IN)).toMatchObject({ created: 0, updated: 0, goneFromTarget: 1 });
+        const quiet = await pass(TAKEN_AWAY, source, IN);
+        expect(quiet).toMatchObject({ created: 0, updated: 0, failed: 0 });
+        expect(quiet.goneFromTarget).toBeUndefined();
+        expect(fetched).toEqual(['report.txt']);
+      }
+      expect((await dav(NEW, 'GET', `${IN}/report.txt`)).status).toBe(404);
+      expect(await compared({ 'photo.txt': Buffer.from('a photo') }, `${IN}/`)).toEqual({ 'photo.txt': 'the same' });
     }, 240_000);
   });
 }
