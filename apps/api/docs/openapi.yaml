@@ -6883,7 +6883,7 @@ paths:
       description: |
         The second destructive endpoint (ADR-0030), admissible only for a
         RELOCATION — a file whose move or rename changed its path-shaped
-        natural key, so the same bytes are already on the target under the new
+        natural key, so the same file is already on the target under the new
         one. An ordinary move (mail, calendar) is refused as `not_relocated`,
         and a move the owner already answered with keep as `already_kept`.
         Needs no switch, like a deletion applied by hand (ADR-0024, amended

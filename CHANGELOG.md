@@ -20,6 +20,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   what left a folder. *Try again* has every folder read from its beginning, and it forgot how far we had come. So nobody asked you
   about what you had thrown away since the last round, and its copy stayed. Now the next round asks that as well. The same goes for
   a first copy that was cut off, because the computer was switched off for instance.
+- **A file that you moved or renamed is told with its own new place** (0058 T25). Dropbox, OneDrive and Google Drive give each file a
+  number that it keeps. Until now we knew a moved file by what is in it, and only when its new copy came in the same round. So with the
+  same photo in two folders we could tell you that the one had moved to the place of the other. And a file that moved and changed
+  stood on *Deleted in the old account* while it was there. Now we go by that number. What was told wrongly before is put right by the
+  next round, and what you answered stays. What you throw away in Dropbox you read one round later than before, for a file can also
+  have moved while a round ran.
 
 ## [0.2.0-alpha.60] - 2027-01-01
 
