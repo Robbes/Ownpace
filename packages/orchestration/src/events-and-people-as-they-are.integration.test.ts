@@ -22,7 +22,7 @@
 
 import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { asMappingId, asTenantId } from '@openmig/shared';
+import { asMappingId, asTenantId, oldMovesAskedKey } from '@openmig/shared';
 import { CalDAVSource } from '../../connectors/src/caldav-source.ts';
 import { runCalendarSync, runContactSync, runTaskSync } from '../../core/src/dav-sync.ts';
 import { runVerification } from '../../core/src/verification.ts';
@@ -517,9 +517,60 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       expect(await notCopied()).toEqual(['calendar', 'contact', 'task']);
 
       for (const [path] of things) expect((await dav(OLD, 'DELETE', path)).status, path).toBe(204);
+      await pass();
+      expect(await notCopied(), 'it left its calendar, and may be in another: that is looked for first (T32)').toEqual(['calendar', 'contact', 'task']);
       const after = await pass();
-      expect(await notCopied(), 'a Nextcloud names what left a calendar').toEqual([]);
+      expect(await notCopied()).toEqual([]);
       for (const { created, deletions } of [after.calendar, after.tasks, after.contacts]) expect({ created, deletions }).toEqual({ created: 0, deletions: [] });
+    }, 240_000);
+
+    it('events and tasks of one calendar both arrive, and so do the ones that come later (0092 T31)', async () => {
+      // Made without a word of what it is for, a calendar takes both. Nextcloud's first one takes no tasks (above).
+      const both = `<?xml version="1.0"?><c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:set><d:prop><d:displayname>Samen</d:displayname></d:prop></d:set></c:mkcalendar>`;
+      expect((await dav(OLD, 'MKCALENDAR', `calendars/${OLD}/samen/`, 'application/xml', both)).status).toBe(201);
+      const put = async (one: Item) => expect((await dav(OLD, 'PUT', `calendars/${OLD}/samen/${one.uid}.ics`, 'text/calendar', one.text)).status, one.what).toBe(201);
+      const some = [
+        event('an event there', (u) => vevent(u, 'SUMMARY:Tandarts', ...HOUR)),
+        event('a task there', (u) => vtodo(u, 'SUMMARY:Melk halen')),
+        event('an event that came later', (u) => vevent(u, 'SUMMARY:Eten bij Noor', ...HOUR)),
+        event('a task that came later', (u) => vtodo(u, 'SUMMARY:Bank bellen')),
+      ];
+      for (const one of some.slice(0, 2)) await put(one);
+      const first = await pass();
+      expect([first.calendar.created, first.tasks.created]).toEqual([1, 1]);
+      for (const one of some.slice(2)) await put(one);
+      const second = await pass();
+      expect([second.calendar.created, second.tasks.created]).toEqual([1, 1]);
+      expect(compared(some, await held(OLD, `calendars/${OLD}`), await held(NEW, `calendars/${NEW}`))).toEqual(allTheSame(some));
+
+      for (const one of some.slice(0, 2)) expect((await dav(OLD, 'DELETE', `calendars/${OLD}/samen/${one.uid}.ics`)).status, one.what).toBe(204);
+      const third = await pass();
+      expect([third.calendar.deletions.length, third.tasks.deletions.length]).toEqual([1, 1]);
+      const quiet = await pass();
+      for (const { scanned, created } of [quiet.calendar, quiet.tasks]) expect({ scanned, created }).toEqual({ scanned: 0, created: 0 });
+    }, 240_000);
+
+    it('what was thrown away before a calendar is read from its beginning again is asked about (0092 T30)', async () => {
+      const uid = uidOf();
+      const things = [
+        ['calendar', `calendars/${OLD}/personal/${uid}.ics`, 'text/calendar', event('an event', (u) => vevent(u, 'SUMMARY:Vervalt', ...HOUR), { uid }).text],
+        ['task', `calendars/${OLD}/taken/${uid}.ics`, 'text/calendar', event('a task', (u) => vtodo(u, 'SUMMARY:Vervalt'), { uid }).text],
+        ['contact', `addressbooks/users/${OLD}/contacts/${uid}.vcf`, 'text/vcard', card('somebody', ['FN:Sam Voorbeeld', 'N:Voorbeeld;Sam;;;'], '3.0', uid).text],
+      ] as const;
+      for (const [, path, type, text] of things) expect((await dav(OLD, 'PUT', path, type, text)).status, path).toBe(201);
+      const first = await pass();
+      expect([first.calendar.created, first.tasks.created, first.contacts.created]).toEqual([1, 1, 1]);
+      // As the first pass after an upgrade does it: everything is read once more by the next one.
+      for (const [domain] of things) await cursors.forget(TENANT, MAPPING, oldMovesAskedKey(domain));
+      await pass();
+
+      for (const [, path] of things) expect((await dav(OLD, 'DELETE', path)).status, path).toBe(204);
+      const after = await pass();
+      for (const [domain, { deletions }] of [['calendar', after.calendar], ['task', after.tasks], ['contact', after.contacts]] as const) {
+        expect(deletions.map(({ evidence }) => evidence), domain).toEqual(['reported']);
+      }
+      const quiet = await pass();
+      for (const { scanned, created } of [quiet.calendar, quiet.tasks, quiet.contacts]) expect({ scanned, created }).toEqual({ scanned: 0, created: 0 });
     }, 240_000);
 
     it('calendars of one name, or of a name in another script, stay apart, and a list of tasks with that name has its own (0092 T21)', async () => {

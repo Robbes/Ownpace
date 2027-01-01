@@ -60,6 +60,8 @@ interface FakeEvent {
   readonly uid: string;
   readonly etag: string;
   readonly summary: string;
+  /** Of a calendar that holds both kinds: which of them this is. */
+  readonly kind?: 'VEVENT' | 'VTODO';
 }
 
 interface Entry {
@@ -130,8 +132,8 @@ export function icalendarOf(uid: string, summary: string, component: 'VEVENT' | 
 }
 
 export class GoogleLikeCalDav {
-  /** What its collections hold: appointments, or tasks as a Nextcloud keeps them. */
-  holds: 'VEVENT' | 'VTODO' = 'VEVENT';
+  /** What its collections hold: appointments, or tasks as a Nextcloud keeps them, or both as its calendar with a task list does. */
+  holds: 'VEVENT' | 'VTODO' | 'both' = 'VEVENT';
   /** Entries per page; Google's held about 250. */
   pageSize = 250;
   shape: MemberShape = 'calendar-data-404';
@@ -182,10 +184,10 @@ export class GoogleLikeCalDav {
     return `${calendarPath}${uid}.ics`;
   }
 
-  add(calendarPath: string, uid: string, summary = `Event ${uid}`): string {
+  add(calendarPath: string, uid: string, summary = `Event ${uid}`, kind?: 'VEVENT' | 'VTODO'): string {
     const calendar = this.calendarAt(calendarPath);
     const href = this.hrefOf(calendarPath, uid);
-    calendar.events.set(href, { uid, etag: this.nextEtag(), summary });
+    calendar.events.set(href, { uid, etag: this.nextEtag(), summary, ...(kind ? { kind } : {}) });
     calendar.log.push(href);
     return href;
   }
@@ -193,8 +195,9 @@ export class GoogleLikeCalDav {
   change(calendarPath: string, uid: string, summary: string): void {
     const calendar = this.calendarAt(calendarPath);
     const href = this.hrefOf(calendarPath, uid);
-    if (!calendar.events.has(href)) throw new Error(`no event ${uid} to change`);
-    calendar.events.set(href, { uid, etag: this.nextEtag(), summary });
+    const was = calendar.events.get(href);
+    if (!was) throw new Error(`no event ${uid} to change`);
+    calendar.events.set(href, { ...was, etag: this.nextEtag(), summary });
     calendar.log.push(href);
   }
 
@@ -218,7 +221,7 @@ export class GoogleLikeCalDav {
     const event = this.calendarAt(from).events.get(this.hrefOf(from, uid));
     if (event === undefined) throw new Error(`no event ${uid} to move`);
     this.remove(from, uid);
-    this.add(to, uid, event.summary);
+    this.add(to, uid, event.summary, event.kind);
   }
 
   /** What was asked of one kind, in order. */
@@ -268,7 +271,9 @@ export class GoogleLikeCalDav {
         `<D:response><D:href>${c.path}</D:href><D:propstat><D:prop>` +
         `<D:displayname>${escapeXml(c.name)}</D:displayname>` +
         '<D:resourcetype><D:collection/><caldav:calendar/></D:resourcetype>' +
-        `<caldav:supported-calendar-component-set><caldav:comp name="${this.holds}"/></caldav:supported-calendar-component-set>` +
+        `<caldav:supported-calendar-component-set>${(this.holds === 'both' ? ['VEVENT', 'VTODO'] : [this.holds])
+          .map((kind) => `<caldav:comp name="${kind}"/>`)
+          .join('')}</caldav:supported-calendar-component-set>` +
         '</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>',
     );
     return multistatus([home, ...calendars]);
@@ -363,7 +368,7 @@ export class GoogleLikeCalDav {
     return (
       `<D:response><D:href>${escapeXml(href)}</D:href><D:propstat><D:prop>` +
       `<D:getetag>${event.etag}</D:getetag>` +
-      `<caldav:calendar-data>${escapeXml(icalendarOf(event.uid, event.summary, this.holds))}</caldav:calendar-data>` +
+      `<caldav:calendar-data>${escapeXml(icalendarOf(event.uid, event.summary, event.kind ?? (this.holds === 'both' ? 'VEVENT' : this.holds)))}</caldav:calendar-data>` +
       '</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>'
     );
   }

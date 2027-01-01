@@ -129,6 +129,19 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   then changed in your old account, every pass fetched it and sent it again, to be refused again. With a large file
   that was a lot of traffic. And every pass asked about an email that you read in the old account after you had filed
   its copy elsewhere. Now each change is tried once.
+- **An email in three folders gets all three copies, in a migration that runs already too** (0092 T30). Until alpha.58
+  it arrived once, and that version added the copy for the last folder it had been seen in. The one in between never
+  came, and nobody was told. The same went for an event in three calendars, and until now for a task or a contact in
+  three lists. Each migration reads your old account once more from the beginning, and what is missing comes by itself.
+- **What you throw away during the first copy is asked about** (0092 T30). Outlook, Google Calendar and Nextcloud say
+  once what left a folder. While the first copy was still going on, or something in that folder could not be copied
+  yet, we did not hear it. The copy stayed in the new account, and nobody asked you about it.
+- **Tasks in a calendar that also holds events arrive** (0092 T31). In Nextcloud that is a *New calendar with task list*.
+  With both *Calendars* and *Tasks* ticked its events came over and its tasks did not, and nothing said so. They come
+  with the first pass after this update.
+- **After a calendar got another name, changes reach all of its copies** (0092 T33). Its copies could stand in two
+  calendars of the new account, and only one of the two was kept up to date. The same for lists of tasks and address
+  books.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 

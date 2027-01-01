@@ -70,15 +70,39 @@ export function discardedScanCursorKey(collectionPath: string): string {
 }
 
 /**
- * Under which a migration keeps that the moves it had told before 0092 T13 were asked about
- * again, once for each data type (2026-12-31). No collection has this name, for the reason given
- * above. Lost with the cursors, it is asked once more, which costs a listing and nothing else.
+ * Under which a data type keeps what it has read of a collection (0092 T31, 2027-01-01).
+ *
+ * A collection's path alone does not say whose it is. A calendar of a Nextcloud can hold events and tasks, and is
+ * read for each. A folder of files can have the name of a folder of mail. Two data types then took turns in one
+ * place, and the second read on from where the first had come: no task of such a calendar was ever copied.
+ *
+ * Mail, calendars and address books have it under the path, as they always had. No two of them can have one path.
+ */
+export function ownCursorKey(domain: string, collectionPath: string): string {
+  return domain === 'task' || domain === 'file' ? `\u0001read\u0001${domain}\u0001${collectionPath}` : collectionPath;
+}
+
+/**
+ * Under which a migration keeps that the items it had told as moved before 0092 T13 were looked at
+ * again, once for each data type (2026-12-31), and with them what lies in a third collection (T30). No
+ * collection has this name, for the reason given above. Lost with the cursors, it is looked at once
+ * more, which costs a listing and nothing else.
  *
  * Of alpha.58 it was one for all of them, and the first data type that asked took the turn of the
  * others: of an account's mail and calendars, the calendars were never asked (0092 T18).
  */
 export function oldMovesAskedKey(domain: string): string {
   return `\u0001old-moves-asked\u0001${domain}`;
+}
+
+/**
+ * Under which a collection that is to be read from its beginning keeps the cursor it had (0092 T30,
+ * 2027-01-01). A source that names what left a collection says so once, and says it since a cursor: read
+ * from the beginning it no longer does. What was thrown away between the two passes was never asked
+ * about. So the pass that reads it all asks what left it since this cursor as well.
+ */
+export function beforeItStartedOverKey(cursorKey: string): string {
+  return `\u0001before-it-started-over\u0001${cursorKey}`;
 }
 
 /**
@@ -897,11 +921,10 @@ export interface UpsertOptions {
    */
   readonly ownCopyHere?: boolean;
   /**
-   * With `overwrite`: where the copy stands, by its own id, when that is not in the collection
-   * given (0092 T15). The item moved to another collection of the source after it was copied. Its
-   * copy stays where it is, and what the item says now is written there. Given for the data
-   * types whose items get a copy in each of their collections alone: appointments, tasks and
-   * contacts. And for a file, always: one that moved while the new account decided kept its copy
+   * With `overwrite`: where the copy stands, by its own id. The item can have moved to another collection of the
+   * source after it was copied (0092 T15), and its collection can have another place in the new account since (T33).
+   * Its copy stays where it is, and what the item says now is written there. Given for appointments, tasks and
+   * contacts, and then no collection is. And for a file: one that moved while the new account decided kept its copy
    * under the name it had (0058 T22), and after a way back what changes in it is written there.
    */
   readonly copyAt?: string;
@@ -2476,6 +2499,20 @@ export interface Ledger {
     naturalKeyHash: string,
     by?: string,
   ): Promise<boolean>;
+  /**
+   * Record where an item is now that could not be copied, with the handle it has there (0092 T32, 2027-01-01). Out of
+   * tries it is not asked for again, so no failure of a new try says where it went. Only of a row that is `failed`
+   * and has no copy: a row with one keeps the place that its copy was made from.
+   *
+   * Optional, as `findMany` is: a ledger without it keeps the place of the last try.
+   */
+  recordFailurePlace?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    naturalKeyHash: string,
+    place: { readonly collection: string; readonly sourceRef?: string },
+  ): Promise<void>;
   /**
    * Mark the copies a document left ON THE TARGET under names it no longer has
    * (workplan 0042 T8 (b), second half; the owner's decision of 2026-09-23).

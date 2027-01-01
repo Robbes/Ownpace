@@ -13,7 +13,7 @@
  * Driven through the real reader, the real writer and the real pass.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { contactNaturalKeyHash, placeKeyHash, type ContactTargetWriter, type RawContact } from '@openmig/shared';
+import { contactNaturalKeyHash, placeKeyHash, type ContactTargetWriter, type RawContact, type UpsertOptions, type UpsertResult } from '@openmig/shared';
 import { JmapContactTarget } from '../../connectors/src/jmap-contact-target.ts';
 import { BOOK_KINDS, MAPPING, migration, OldBooks, OneBook, TENANT } from './__testing__/address-books.ts';
 import { MemoryLedger } from './__testing__/memory.ts';
@@ -278,11 +278,17 @@ it('one that was seen in a second book does not go along with the third: the old
 class OneCard implements ContactTargetWriter {
   readonly oneCardInAllBooks = true as const;
   readonly cards = new Map<string, string>();
+  /** The book that each change of a card was sent with: none, and the server refuses it. */
+  readonly changedIn: string[] = [];
   asked = 0;
   ensureContactFolder = ({ name = '' }: { name?: string }) => Promise.resolve(name);
   findContactByNaturalKey = () => Promise.resolve(undefined);
-  upsertContact(book: string, raw: RawContact) {
+  upsertContact(book: string, raw: RawContact, options?: UpsertOptions): Promise<UpsertResult> {
     this.asked += 1;
+    if (options?.overwrite) {
+      this.changedIn.push(book);
+      return Promise.resolve({ targetId: raw.item.uid, created: false, updated: true });
+    }
     const adopted = this.cards.has(raw.item.uid);
     if (!adopted) this.cards.set(raw.item.uid, book);
     return Promise.resolve({ targetId: raw.item.uid, created: !adopted, ...(adopted ? { adopted } : {}) });
@@ -300,4 +306,15 @@ it('over JMAP a contact in two books keeps its one card, and is not tried again 
   await m.pass();
   expect([...writer.cards]).toEqual([[NOOR, 'Contacts']]);
   expect(writer.asked).toBe(1);
+});
+
+it('and a change of it is written with the book it is in, which such a server has to be told (0092 T33)', async () => {
+  const old = new OldBooks(true);
+  old.put('Contacts', NOOR, '06 1');
+  const writer = new OneCard();
+  const m = migration(old, { writer });
+  await m.pass();
+  old.put('Contacts', NOOR, '06 2');
+  expect(await m.pass()).toMatchObject({ created: 0, updated: 1 });
+  expect(writer.changedIn).toEqual(['Contacts']);
 });

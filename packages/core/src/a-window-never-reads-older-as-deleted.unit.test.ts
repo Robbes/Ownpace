@@ -30,6 +30,7 @@ import {
   type DiscardedListing,
   type ListOptions,
   type UpsertResult,
+  ownCursorKey,
 } from '@openmig/shared';
 
 const TENANT = asTenantId('01700000-e29b-41d4-a716-4466554401c1');
@@ -189,13 +190,13 @@ describe('3. the cursor', () => {
   it('phase A reads none and writes none, so phase B lists in full', async () => {
     const w = world();
     w.folders.set('Docs', { items: [recent('Docs/new.txt'), older('Docs/old.txt')] });
-    await w.cursors.set(TENANT, MAPPING, 'Docs', { value: 'from-before' });
+    await w.cursors.set(TENANT, MAPPING, ownCursorKey('file', 'Docs'), { value: 'from-before' });
 
     await w.pass({ only: false });
 
     expect(w.asked[0]).toEqual({ path: 'Docs', since: SINCE.toISOString() });
-    expect(await w.cursors.get(TENANT, MAPPING, 'Docs')).toEqual({ value: 'from-before' });
-    expect(await w.cursors.get(TENANT, MAPPING, windowCursorKey('Docs'))).toBeUndefined();
+    expect(await w.cursors.get(TENANT, MAPPING, ownCursorKey('file', 'Docs'))).toEqual({ value: 'from-before' });
+    expect(await w.cursors.get(TENANT, MAPPING, windowCursorKey(ownCursorKey('file', 'Docs')))).toBeUndefined();
   });
 
   it('a 90-day migration keeps its own, apart from the content cursor, and reads it next time', async () => {
@@ -205,8 +206,8 @@ describe('3. the cursor', () => {
     await w.pass({ only: true });
     await w.pass({ only: true });
 
-    expect(await w.cursors.get(TENANT, MAPPING, 'Docs')).toBeUndefined();
-    expect(await w.cursors.get(TENANT, MAPPING, windowCursorKey('Docs'))).toEqual({ value: 'listed:Docs' });
+    expect(await w.cursors.get(TENANT, MAPPING, ownCursorKey('file', 'Docs'))).toBeUndefined();
+    expect(await w.cursors.get(TENANT, MAPPING, windowCursorKey(ownCursorKey('file', 'Docs')))).toEqual({ value: 'listed:Docs' });
     expect(w.asked[1]).toEqual({ path: 'Docs', cursor: 'listed:Docs', since: SINCE.toISOString() });
   });
 
@@ -226,7 +227,7 @@ describe('3. the cursor', () => {
     const w = world();
     w.folders.set('Old', { items: [older('Old/a.txt')] });
     await w.pass({ only: true });
-    expect(await w.cursors.get(TENANT, MAPPING, windowCursorKey('Old'))).toEqual({ value: 'listed:Old' });
+    expect(await w.cursors.get(TENANT, MAPPING, windowCursorKey(ownCursorKey('file', 'Old')))).toEqual({ value: 'listed:Old' });
   });
 });
 

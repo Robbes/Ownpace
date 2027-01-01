@@ -31,7 +31,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { asMappingId, asTenantId, naturalKeyHash, placeKeyHash, type ReconcileDeps, type TargetWriter } from '@openmig/shared';
+import { asMappingId, asTenantId, naturalKeyHash, oldMovesAskedKey, placeKeyHash, type ReconcileDeps, type TargetWriter } from '@openmig/shared';
 import { createPgDb } from '../../ledger/src/db.ts';
 import { PgLedger } from '../../ledger/src/ledger.ts';
 import { PgCursorStore } from '../../ledger/src/cursor-store.ts';
@@ -385,6 +385,24 @@ if (!IMAP_HOST || !JMAP_URL) {
       const quiet = await pass();
       expect(quiet).toMatchObject({ created: 0 });
       expect([quiet.keywordsUpdated, quiet.keywordsLeft], 'and it is not asked for again').toEqual([undefined, undefined]);
+    }, 120_000);
+
+    it('of one in three folders, in a migration that an earlier version began, the one in between gets its copy too (0092 T30)', async () => {
+      const three = mail('in-three');
+      await withImapTestClient(OLD, async (client) => {
+        for (const folder of ['INBOX', sent, 'Werk']) await seedMailbox(client, [three], folder);
+      });
+      // The versions before knew one row for a mail, and told the other folders as where it had moved to.
+      const own = Object.assign(ledger, { placesOf: undefined }) as { placesOf?: unknown };
+      await pass();
+      delete own.placesOf;
+      expect(await held(NEW, 'INBOX')).toContain('in-three');
+      await cursors.forget(TENANT, MAPPING, oldMovesAskedKey('email'));
+
+      await pass();
+      await pass();
+      for (const folder of ['INBOX', sentThere, 'Werk']) expect((await held(NEW, folder)).filter((subject) => subject === 'in-three'), folder).toEqual(['in-three']);
+      expect(await pass()).toMatchObject({ scanned: 0, created: 0 });
     }, 120_000);
   });
 }

@@ -36,6 +36,7 @@ import {
   type AppEvent,
   type FailureCategory,
   type UpsertResult,
+  ownCursorKey,
 } from '@openmig/shared';
 
 const TENANT = asTenantId('02a00000-e29b-41d4-a716-4466554402aa');
@@ -127,7 +128,7 @@ function files(initial: Record<string, ReadonlyArray<string>>, { walked = false 
     ledger,
     asked,
     run,
-    cursorOf: async (path: string) => (await cursors.get(TENANT, MAPPING, path))?.value,
+    cursorOf: async (path: string) => (await cursors.get(TENANT, MAPPING, ownCursorKey('file', path)))?.value,
     absences: async (key: string) => (await ledger.find(TENANT, MAPPING, 'file', key))?.absentPasses ?? 0,
   };
 }

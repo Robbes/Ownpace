@@ -386,7 +386,7 @@ describe('a move that a pass told before, and that was none', () => {
     expect(await m.pass()).toMatchObject({ scanned: 0, created: 0 });
   });
 
-  it('at Microsoft, where a listing shows only what changed, the folders of such moves are read once more', async () => {
+  it('at Microsoft, where a listing shows only what changed, every folder is read once more', async () => {
     const source = new GraphMailbox('INBOX', 'Sent', 'Work', 'Other');
     for (const folder of ['INBOX', 'Sent']) source.put(folder, M);
     source.put('Work', '<moved@example.org>');
@@ -400,7 +400,7 @@ describe('a move that a pass told before, and that was none', () => {
 
     now();
     expect(await m.pass(), 'one pass as any other').toMatchObject({ scanned: 0, created: 0 });
-    expect(await m.pass(), 'then those three folders, and not the fourth').toMatchObject({ scanned: 3, created: 1 });
+    expect(await m.pass(), 'then all four, for what may lie in one that no move names').toMatchObject({ scanned: 4, created: 1 });
     expect(await m.holds(M)).toEqual(['INBOX', 'Sent']);
     expect(await m.moves(), 'the one that did move stays').toEqual(['Work to Sent']);
     source.move('<moved@example.org>', 'Sent', 'INBOX');
@@ -430,7 +430,7 @@ describe('a move that a pass told before, and that was none', () => {
     expect(await m.moves()).toEqual([]);
   });
 
-  it('is left as its owner left it, once they said so', async () => {
+  it('gets its second copy also where its owner had said to leave it: they were asked about a move that was none (T30)', async () => {
     const source = new ImapMailbox('INBOX', 'Sent');
     for (const folder of ['INBOX', 'Sent']) source.put(folder, M);
     const m = migration(source);
@@ -439,8 +439,29 @@ describe('a move that a pass told before, and that was none', () => {
     expect(await m.ledger.resolveMove(TENANT, MAPPING, naturalKeyHash(M), 'keep')).toBe(true);
     now();
     await m.pass();
+    expect(await m.pass()).toMatchObject({ created: 1 });
     expect(await m.pass()).toMatchObject({ scanned: 0, created: 0 });
-    expect(await m.holds(M)).toEqual(['INBOX']);
+    expect(await m.holds(M)).toEqual(['INBOX', 'Sent']);
+    expect(await m.moves(), 'and nobody is asked once more').toEqual([]);
+  });
+
+  it('of a mail in three folders, the one in between gets its copy as well (T30)', async () => {
+    for (const Mailbox of [ImapMailbox, GraphMailbox]) {
+      const source = new Mailbox('INBOX', 'Sent', 'Work', 'Other');
+      for (const folder of ['INBOX', 'Sent', 'Work']) source.put(folder, M);
+      source.put('Other', '<nothing-happened@example.org>');
+      const m = migration(source);
+      const now = before(m.ledger);
+      await m.pass();
+      expect(await m.moves(), 'only the last one is on record').toEqual(['INBOX to Work']);
+
+      now();
+      await m.pass();
+      expect(await m.pass()).toMatchObject({ created: 2 });
+      expect(await m.holds(M)).toEqual(['INBOX', 'Sent', 'Work']);
+      expect(await m.moves()).toEqual([]);
+      for (let time = 0; time < 2; time += 1) expect(await m.pass(), 'and never again').toMatchObject({ scanned: 0, created: 0 });
+    }
   });
 });
 

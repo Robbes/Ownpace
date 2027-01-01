@@ -912,7 +912,7 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
     uid: string,
     overwrite = false,
     expectedTargetVersion?: string,
-    /** A copy that stands in another address book than this one (`UpsertOptions.copyAt`). */
+    /** Where the copy stands that is written over (`UpsertOptions.copyAt`). */
     copyAt?: string,
   ): Promise<{ path: string; etag?: string; conflicted?: boolean; gone?: boolean; alreadyHeld?: boolean }> {
     const contactPath = copyAt ?? `${folderId}${davObjectName(uid, 'vcf')}`;

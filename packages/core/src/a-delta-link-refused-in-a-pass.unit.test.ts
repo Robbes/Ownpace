@@ -33,6 +33,7 @@ import {
   type ItemDeletion,
   type TokenProvider,
   type UpsertResult,
+  ownCursorKey,
 } from '@openmig/shared';
 import { FAKE_GRAPH_BASE, FakeGraphDelta, tokenGone } from '../../connectors/src/__testing__/graph-delta-fake.ts';
 import { GraphContactsSource } from '../../connectors/src/graph-contacts-source.ts';
@@ -218,7 +219,7 @@ describe.each(KINDS)('a refused delta link, in a pass over $domain', (kind) => {
     const graph = new FakeGraphDelta();
     const ledger = new MemoryLedger();
     const cursors = new MemoryCursorStore();
-    const stored = async () => (await cursors.get(TENANT, MAPPING, kind.cursorKey))?.value;
+    const stored = async () => (await cursors.get(TENANT, MAPPING, ownCursorKey(kind.domain, kind.cursorKey)))?.value;
     kind.prepare(graph);
     kind.put(graph, 'one');
     await kind.pass(graph, ledger, cursors);

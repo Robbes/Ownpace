@@ -57,6 +57,7 @@ import {
   type DiscardedListing,
   type PassStopReason,
   type UpsertResult,
+  ownCursorKey,
 } from '@openmig/shared';
 
 const TENANT = asTenantId('0e290000-e29b-41d4-a716-4466554409aa');
@@ -271,7 +272,7 @@ describe('a pass nobody can tell to stop', () => {
 
     expect(w.seen.written.sort()).toEqual(['A', 'B', 'C']);
     expect(result.haltPause).toBeUndefined();
-    expect(w.cursorsSet).toEqual(['f1']);
+    expect(w.cursorsSet).toEqual([ownCursorKey('file', 'f1')]);
     // Once: the pass's start. No deadline, so no gate reads it either.
     expect(clock.reads()).toBe(1);
   });
@@ -419,7 +420,7 @@ describe('gate 2 — whether to open the next collection', () => {
     });
 
     expect(w.seen.listed).toEqual(['f1']);
-    expect(w.cursorsSet).toEqual(['f1']);
+    expect(w.cursorsSet).toEqual([ownCursorKey('file', 'f1')]);
     expect(result.haltPause?.collectionsNotReached).toBe(2);
   });
 });
@@ -522,7 +523,7 @@ describe('gate 5 — whether the pass may conclude that something is gone', () =
       // next read hears the stop itself.
       expect(result.haltPause, reason).toBeUndefined();
       expect(result.failed, reason).toBe(0);
-      expect(w.cursorsSet, reason).toEqual(['f1']);
+      expect(w.cursorsSet, reason).toEqual([ownCursorKey('file', 'f1')]);
     }
 
     // And with nobody saying stop, the same asking lets the bin be read.

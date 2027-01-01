@@ -51,6 +51,7 @@ import {
   PASS_HARD_LIMIT_MS,
   passDeadlineFrom,
   type UpsertResult,
+  ownCursorKey,
 } from '@openmig/shared';
 
 const TENANT = asTenantId('dead1e00-e29b-41d4-a716-4466554403aa');
@@ -172,7 +173,7 @@ describe('a pass with no deadline', () => {
     expect(result.created).toBe(3);
     expect(result.deadlinePause).toBeUndefined();
     // …and the cursor advances, because nothing was left behind.
-    expect(p.cursorsSet).toEqual(['f1']);
+    expect(p.cursorsSet).toEqual([ownCursorKey('file', 'f1')]);
   });
 });
 
@@ -241,7 +242,7 @@ describe('gate 4 — whether the cursor may advance', () => {
     const p = pass(new MemoryLedger(), ITEMS, { deadline: DEADLINE, now, folders: ['f1', 'f2'] });
     const result = await p.run();
 
-    expect(p.cursorsSet).toEqual(['f1']);
+    expect(p.cursorsSet).toEqual([ownCursorKey('file', 'f1')]);
     expect(p.listed).toEqual(['f1']);
     expect(result.created).toBe(3);
     expect(result.deadlinePause).toBeDefined();
