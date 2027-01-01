@@ -756,6 +756,7 @@ jobs:
           test/e2e/selfhost-apply-deletion-file.e2e.test.ts
           test/e2e/selfhost-apply-deletion-mail.e2e.test.ts
           test/e2e/selfhost-apply-deletion-calendar.e2e.test.ts
+          test/e2e/selfhost-scans.e2e.test.ts
 
       # §22.1's backup/restore drill (0025 T5). Placed HERE, and the position is
       # load-bearing in both directions: the ledger is at its richest after the

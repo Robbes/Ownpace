@@ -95,6 +95,8 @@ export interface DeletionEntry {
   reportedAt?: string;
   trashedAt?: string;
   acknowledgedAt?: string;
+  /** What the page calls it: of an email its subject. */
+  displayName?: string;
   /** What a decided row did on the new system (workplan 0159 §6 item 6). */
   decided?: 'kept' | 'applied' | 'relocated';
 }
@@ -194,7 +196,7 @@ export async function runPassNow(mappingId: string): Promise<void> {
  * on the cron — and it is also more honest about what is being tested, which is
  * that a sync pass detects the change, not that a scheduler fires.
  */
-async function driveUntil<T>(
+export async function driveUntil<T>(
   mappingId: string,
   check: () => Promise<T | undefined>,
   maxMs: number,
