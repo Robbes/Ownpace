@@ -3012,7 +3012,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       const own = await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, here));
       // With a copy here of its own, a move of the first one to here was none, when that has the item too.
       const inVain = first.movedToCollection === collectionPath && (wasSent || (own && isAtHome(first) === true));
-      if (own) return { row: own, key: here, ...(inVain ? { toldInVain: [first.naturalKeyHash] } : {}) };
+      if (own && own.status !== 'tombstoned') return { row: own, key: here, ...(inVain ? { toldInVain: [first.naturalKeyHash] } : {}) };
+      // The copy for this place was removed on its owner's word, and stays away, whichever of the two it was. But the
+      // item can have come back here from where it has its copy, and then that copy goes along (0092 T34, T35).
+      const removedAt = own ? { row: own, key: here } : removedHere ? theItems : undefined;
       // Only of an item that has its copy: one that never got one, or that its owner left behind,
       // is that here too. And a move its owner looked at and left is not asked about again.
       const removed = first.status === 'tombstoned';
@@ -3027,7 +3030,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         (row) => hasACopy(row) && !(wasSent && isADraft(row)),
       );
       // Sent, and this is where it is found first.
-      if (wasSent && further.length === 0) return { key: here, toldInVain: inVain ? [first.naturalKeyHash] : [] };
+      if (wasSent && further.length === 0) return { ...(removedAt ?? { key: here }), toldInVain: inVain ? [first.naturalKeyHash] : [] };
       // In an account whose items are in several places at once, one copy of what was sent is enough.
       if (wasSent && !placesOf) return { row: further[0]!, key: further[0]!.naturalKeyHash };
       // The first copy removed on its owner's word, and one in another folder still there: it is
@@ -3046,7 +3049,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         .filter((row) => row !== moved && row.movedToCollection === collectionPath && isAtHome(row) === true)
         .map((row) => row.naturalKeyHash);
       // In one place more, and that gets its copy. Unless that is where its copy was removed on its owner's word.
-      const oneMore = removedHere ? { ...theItems, toldInVain } : { key: here, toldInVain };
+      const oneMore = removedAt ? { ...removedAt, toldInVain } : { key: here, toldInVain };
       if (!moved) return oneMore;
       if (!sure) {
         // At the end, a collection that was not read keeps its secret, and the next pass asks again.
@@ -5173,7 +5176,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // So where anything was read before this pass, the next one reads all of it from the beginning, sees what
   // lies where, and makes the copies that are not there. All of it, and not one folder now and another later:
   // which one an item left is told by reading both. A migration that begins with this pass has just done so.
-  if (placesOf && cursors?.forget && reachedEveryCollection) {
+  // Nor does one that is past its switch: its owner may have thrown that one copy away in the new account (T35).
+  if (placesOf && cursors?.forget && reachedEveryCollection && stillDecides) {
     const asked = oldMovesAskedKey(domain);
     if ((await cursors.get(tenantId, mappingId, asked)) === undefined) {
       const all = folders.map(collectionPathOf);
@@ -5808,7 +5812,8 @@ async function takeBackClaims(args: {
     if (row === undefined) continue;
     if ((row.placeOf !== undefined || inSeveral.has(naturalKeyHash)) && (await isAliveFor(row))) wrong.push(naturalKeyHash);
     else if (acknowledgedAt !== undefined) continue;
-    else if (isAlsoElsewhere(row) || (evidence === 'trashed' && (await onlyRenamed(row)))) wrong.push(naturalKeyHash);
+    // What could not be written is counted here as well, until it is over (0092 T32): that is no claim to take back.
+    else if ((isAlsoElsewhere(row) && row.status !== 'failed') || (evidence === 'trashed' && (await onlyRenamed(row)))) wrong.push(naturalKeyHash);
   }
 
   for (const naturalKeyHash of wrong) {

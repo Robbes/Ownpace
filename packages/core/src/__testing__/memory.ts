@@ -454,8 +454,9 @@ export class MemoryLedger implements Ledger {
     sourceRef: string,
   ): Promise<LedgerRecord | undefined> {
     if (sourceRef === '') return Promise.resolve(undefined);
-    // In the order of the real one: by its own handle, not over, not moved from there, with a copy, and ours.
+    // In the order of the real one: with its copy, by its own handle, not over, not moved from there, with one once, and ours.
     const last = (r: LedgerRecord): ReadonlyArray<boolean> => [
+      r.status === 'tombstoned' || r.status === 'superseded' || (r.targetId ?? '') === '',
       r.sourceRef !== sourceRef,
       r.status === 'superseded',
       r.movedToCollection !== undefined,

@@ -286,7 +286,11 @@ export class PgLedger implements Ledger {
       // Under the handle its copy was made from, before one that moved to that handle since. A file keeps its
       // number at each name it has had (0058 T22). Of those, the row that is not over, nor told as moved
       // from there, and that has a copy; and a copy of ours before a file that its owner had there.
+      // And before all of that one that has its copy: what was put back where a copy was removed goes by that one's
+      // handle, and its own copy went along with it (0092 T34). Of those without one the removed one comes before a
+      // try that is over, as it did: what was removed stays so under another name (0058 T22).
       .orderBy(
+        sql`(${schemaPg.item.status} IN ('tombstoned', 'superseded') OR coalesce(${schemaPg.item.targetRef}->>'id', '') = '')`,
         sql`(${schemaPg.item.sourceRefHref} = ${sourceRef}) DESC NULLS LAST`,
         sql`(${schemaPg.item.status} = 'superseded')`,
         sql`(${schemaPg.item.movedToCollection} IS NOT NULL)`,

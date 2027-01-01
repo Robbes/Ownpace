@@ -129,10 +129,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   then changed in your old account, every pass fetched it and sent it again, to be refused again. With a large file
   that was a lot of traffic. And every pass asked about an email that you read in the old account after you had filed
   its copy elsewhere. Now each change is tried once.
-- **An email in three folders gets all three copies, in a migration that runs already too** (0092 T30). Until alpha.58
+- **An email in three folders gets all three copies, in a migration that runs already too** (0092 T30, T35). Until alpha.58
   it arrived once, and that version added the copy for the last folder it had been seen in. The one in between never
   came, and nobody was told. The same went for an event in three calendars, and until now for a task or a contact in
   three lists. Each migration reads your old account once more from the beginning, and what is missing comes by itself.
+  One that has switched does not, for you may have thrown something away in the new account since.
 - **What you throw away during the first copy is asked about** (0092 T30). Outlook, Google Calendar and Nextcloud say
   once what left a folder. While the first copy was still going on, or something in that folder could not be copied
   yet, we did not hear it. The copy stayed in the new account, and nobody asked you about it.

@@ -210,6 +210,15 @@ describe('a file of which the pass before heard nothing', () => {
     expect(cloud.asked.filter((said) => said.startsWith('PUT'))).toEqual([]);
   });
 
+  it('also when the old account was away at the try in between', async () => {
+    const cloud = nextcloud();
+    const ledger = new MemoryLedger();
+    await failed(ledger, GAVE_UP);
+    await failed(ledger, 'fetch failed', 'source');
+    cloud.putsThere('film.mp4', 'a film', Date.parse(OWN_DATE));
+    expect(await cloud.writer(ledger).upsertFile('', file('a film'))).toMatchObject({ created: true, targetVersion: 'v1' });
+  });
+
   it.each([
     ['with other words in it', 'a flim', Date.parse('2025-04-11T00:00:00Z'), GAVE_UP],
     ['of another size', 'a film of another size', Date.parse(OWN_DATE), GAVE_UP],

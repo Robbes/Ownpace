@@ -207,6 +207,26 @@ describe('a file that keeps its number under every name it has had (0058 T22)', 
     expect(await found()).toBe('a.txt');
   });
 
+  it('is found by the one that has a copy, before one whose copy was removed, whatever number each was copied under', async () => {
+    // What was put back where a copy was removed goes by that place's number, and its own copy went along (0092 T34, T35).
+    await copied('a.txt', N);
+    await sql(`UPDATE item SET status = 'tombstoned' WHERE mapping_id = $1`, [MAPPING]);
+    expect(await found(), 'the only one there is').toBe('a.txt');
+    await copied('b.txt', { sourceRef: 'number 6' });
+    await as((ledger) => ledger.recordMove(TENANT, MAPPING, 'file', key('b.txt'), 'Old'));
+    await as((ledger) => ledger.recordMovedRef(TENANT, MAPPING, 'file', key('b.txt'), 'number 7'));
+    expect(await found()).toBe('b.txt');
+  });
+
+  it('and where none has one, by the one whose copy was removed, before a try that is over', async () => {
+    // So that it stays removed. The app's own advice is to give a file another name when its first one is refused.
+    await failed('a?.txt');
+    await copied('a.txt', N);
+    await as((ledger) => ledger.endFailure(TENANT, MAPPING, 'file', key('a?.txt'), key('a.txt')));
+    await sql(`UPDATE item SET status = 'tombstoned' WHERE mapping_id = $1 AND status = 'copied'`, [MAPPING]);
+    expect(await as((ledger) => ledger.findBySourceRef(TENANT, MAPPING, 'file', 'number 7'))).toMatchObject({ naturalKey: 'a.txt', status: 'tombstoned' });
+  });
+
   it('is found by the try that is under way, before one that is over', async () => {
     await failed('a?.txt');
     await as((ledger) => ledger.endFailure(TENANT, MAPPING, 'file', key('a?.txt')));
