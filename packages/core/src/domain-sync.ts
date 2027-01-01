@@ -2745,6 +2745,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     const wentTo = row.movedToCollection === collection ? undefined : row.movedToCollection;
     const isSaidToHaveLeft = collection === row.collection && (wentTo ?? row.deletionReportedAt ?? row.deletionTrashedAt) !== undefined;
     // A source that names what left does so once. One that shows all of a folder is asked again, for it can be back there.
+    // This pass saw it there. Its number can be new, and is not on the row then.
+    if (metNow.has(row.naturalKeyHash) && !isSaidToHaveLeft) return 'in its place';
     if (keepsHandles && isSaidToHaveLeft) hadLeft.add(number);
     if (hadLeft.has(number)) return 'not there';
     if (!wasRead(collection)) return 'not read yet';
@@ -3807,6 +3809,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             (hasNewNumbers ? !(await rowsBeside(index)).get(itemKey)?.some(isOneOfSeveral) : readAhead.sourceRef === handleNow)) &&
           !(await isInDoubt(readAhead, index))
         ) {
+          // Where the server numbered the folder again, the row does not have the number of now.
+          if (hasNewNumbers) metNow.add(itemKey);
           skipped += 1;
           return;
         }

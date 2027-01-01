@@ -911,6 +911,22 @@ it('a scan that lies in two folders, and that an earlier release told as moved f
   expect(rows().map(({ movedToCollection }) => movedToCollection)).toEqual([undefined, undefined, undefined]);
 });
 
+it('a scan that is copied to another folder on the day that its own was numbered again has a copy in each', async () => {
+  const source = new Imap();
+  const before = source.put('INBOX', '<another@example.org>', 'another');
+  const at = new Date().toISOString();
+  source.put('INBOX', SCAN, 'two', [], at);
+  source.put('Projects', SCAN, 'one');
+  const { target, pass, rows } = journey(source);
+  await pass();
+  source.drop(before);
+  source.numberAgain('INBOX');
+  source.put('Projects', SCAN, 'two', [], at);
+  for (let n = 0; n < 2; n += 1) await pass();
+  expect(target.holds()).toEqual(['another', 'one', 'two', 'two']);
+  expect(rows().map(({ movedToCollection }) => movedToCollection)).toEqual(rows().map(() => undefined));
+});
+
 describe('whether a scan was read', () => {
   it('goes to no other, where it was put in the folder of that one', async () => {
     const source = new Imap();
