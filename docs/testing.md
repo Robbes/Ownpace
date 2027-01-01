@@ -678,8 +678,8 @@ What they teach, for any test against a database or a clock:
   the same volumes, and checks that the migrations apply on top and end at this build's newest,
   that the ledger's counts per data type and state are the ones read before, and that a pass
   after the upgrade completes and changes none of them, but for three scans under one Message-ID
-  that it put in the source: a release before alpha.61 brings one of them, and the upgrade the
-  other two (workplan 0092 T17). Every status is read through
+  that it put in the source: a release before alpha.61 has one row for them, and the upgrade
+  brings each (workplan 0092 T17). Every status is read through
   `statusAfterAPass`. It says when the two sides carry the same migrations: the upgrade is then
   of the code only. On the PGlite night the database is a directory the appliance holds open, so
   the gate stops the appliance and reads the directory in a one-off container of its project with

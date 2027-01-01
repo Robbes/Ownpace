@@ -30,10 +30,11 @@
  *     pass after the upgrade completes and changes none of them, but for:
  *
  * THREE SCANS UNDER ONE MESSAGE-ID (workplan 0092 T17) lie in the source before the
- * released appliance starts. A release before alpha.61 brings one of them and passes the
- * others by in silence. This build reads all mail from its beginning once after such an
- * upgrade, and brings those too. From alpha.61 on the release before brings all three, and
- * then none of the counts changes.
+ * released appliance starts. A release before alpha.61 has one row for the three, whatever it
+ * wrote: alpha.60 brings one of them and passes the others by in silence, alpha.27 writes all
+ * three and knows of one. This build reads all mail from its beginning once after such an
+ * upgrade. It brings what was passed by, and finds what stands there already. From alpha.61 on
+ * the release before has a row for each, and then none of the counts changes.
  *
  * THE SECOND LEG (workplan 0181 T9; the owner's "7 yes" of 2026-12-06), with
  * UPGRADE_LEG=postgresql-18, on the PGlite night only. Since alpha.28 the
@@ -331,7 +332,7 @@ describe('the upgrade gate: the previous release, with data, upgraded in place t
       expect(rows.length, `the released appliance's ledger has no ${domain} row`).toBeGreaterThan(0);
     }
     console.log(`[upgrade] of three scans with one Message-ID the release brought ${broughtByTheRelease.join(', ') || 'none'}`);
-    expect([1, 3], 'one of the scans, or all of them from alpha.61 on').toContain(broughtByTheRelease.length);
+    expect([1, 3], 'one of the scans, or all of them').toContain(broughtByTheRelease.length);
   });
 
   it("this build starts on the released appliance's database, and its migrations apply on top", () => {
@@ -377,10 +378,13 @@ describe('the upgrade gate: the previous release, with data, upgraded in place t
     // And once more: what came over comes over once.
     await passEveryDomain();
     expect(scans.in('new')).toEqual([1, 2, 3]);
-    const passedBy = 3 - broughtByTheRelease.length;
+    const brought = broughtByTheRelease.length;
+    // One row for the three until alpha.61 (see above): the others are copied now, or found where that release put them.
+    const [copied, found] = CARRY || brought < 3 ? [3 - brought, brought - 1] : [0, 0];
     expect((await readTheDatabase(TO_IMAGE, 'leave it stopped')).ledger).toEqual({
       ...before.ledger,
-      ...(passedBy > 0 ? { 'email copied': (before.ledger['email copied'] ?? 0) + passedBy } : {}),
+      ...(copied > 0 ? { 'email copied': (before.ledger['email copied'] ?? 0) + copied } : {}),
+      ...(found > 0 ? { 'email adopted': (before.ledger['email adopted'] ?? 0) + found } : {}),
     });
   }, 600_000);
 
