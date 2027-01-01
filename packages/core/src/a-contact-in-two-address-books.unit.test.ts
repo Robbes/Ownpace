@@ -245,6 +245,132 @@ it('one that changed books while the first could not be read is followed from th
   expect(m.holds(NOOR)).toEqual(['Contacts: 06 2']);
 });
 
+describe.each(BOOK_KINDS)('a contact in two books, where the new account has one, and contacts from %s (T37)', (_kind, account) => {
+  const inBoth = async () => {
+    const old = account();
+    for (const book of ['Contacts', 'Work'] as const) old.put(book, NOOR, '06 1');
+    old.put('Work', 'bas-1', '06 9');
+    const m = migration(old, { account: new OneBook() });
+    for (const _again of [1, 2]) await m.pass();
+    expect(m.holds(NOOR)).toEqual(['Contacts: 06 1']);
+    return { old, m };
+  };
+
+  it('is followed in the second one, once it is out of the first', async () => {
+    const { old, m } = await inBoth();
+    old.remove('Contacts', NOOR);
+    for (const _again of [1, 2]) await m.pass();
+    old.put('Work', NOOR, '06 2');
+    for (const _again of [1, 2]) await m.pass();
+    expect(m.holds(NOOR)).toEqual(['Contacts: 06 2']);
+    expect([await m.offered(), await m.moves()], 'nobody is asked about somebody who is there').toEqual([[], []]);
+    // Put in a third one, and out of the second: there too.
+    old.put('Club', NOOR, '06 2');
+    await m.pass();
+    old.remove('Work', NOOR);
+    for (const _again of [1, 2]) await m.pass();
+    old.put('Club', NOOR, '06 3');
+    for (const _again of [1, 2]) await m.pass();
+    expect(m.holds(NOOR)).toEqual(['Contacts: 06 3']);
+  });
+
+  it('is followed there also when that book holds nobody else', async () => {
+    const { old, m } = await inBoth();
+    old.remove('Work', 'bas-1');
+    await m.pass();
+    old.remove('Contacts', NOOR);
+    for (const _again of [1, 2]) await m.pass();
+    old.put('Work', NOOR, '06 2');
+    for (const _again of [1, 2]) await m.pass();
+    expect(m.holds(NOOR)).toEqual(['Contacts: 06 2']);
+  });
+
+  it('is not offered for removal by any pass in between, also when she is in three, or when a book will not be read', async () => {
+    const { old, m } = await inBoth();
+    old.put('Club', NOOR, '06 1');
+    await m.pass();
+    const { listSince } = m.source;
+    for (const book of ['Contacts', 'Work'] as const) {
+      old.remove(book, NOOR);
+      m.source.listSince = (folder, cursor) =>
+        folder.path === old.pathOf('Club') ? Promise.reject(new Error('503 Service Unavailable')) : listSince.call(m.source, folder, cursor);
+      for (const isClosed of [true, true, false, false, false]) {
+        if (!isClosed) m.source.listSince = listSince;
+        await m.pass();
+        expect(await m.offered(), `out of ${book}`).toEqual([]);
+      }
+    }
+    old.put('Club', NOOR, '06 2');
+    for (const _again of [1, 2]) await m.pass();
+    expect(m.holds(NOOR)).toEqual(['Contacts: 06 2']);
+  });
+
+  it('is changed and out of the first in one go: the same', async () => {
+    const { old, m } = await inBoth();
+    old.remove('Contacts', NOOR);
+    old.put('Work', NOOR, '06 2');
+    for (const _again of [1, 2, 3]) await m.pass();
+    expect(m.holds(NOOR)).toEqual(['Contacts: 06 2']);
+  });
+
+  it('stays as the first has it, while it is in both', async () => {
+    const { old, m } = await inBoth();
+    old.put('Work', NOOR, '06 2');
+    for (const _again of [1, 2]) await m.pass();
+    expect(m.holds(NOOR)).toEqual(['Contacts: 06 1']);
+    old.put('Contacts', NOOR, '06 3');
+    for (const _again of [1, 2]) await m.pass();
+    expect(m.holds(NOOR)).toEqual(['Contacts: 06 3']);
+  });
+});
+
+it.each([
+  ['the first and then the second', ['Contacts', 'Work']],
+  ['the second and then the first', ['Work', 'Contacts']],
+] as const)('a contact that is thrown out of two books, %s, is asked about, where the new account has one book (T37)', async (_what, books) => {
+  const old = new OldBooks(true);
+  for (const book of ['Contacts', 'Work'] as const) old.put(book, NOOR, '06 1');
+  old.put('Work', 'bas-1', '06 9');
+  const m = migration(old, { account: new OneBook() });
+  for (const _again of [1, 2]) await m.pass();
+  old.remove(books[0], NOOR);
+  for (const _again of [1, 2, 3]) await m.pass();
+  expect(await m.offered(), 'Noor is in the other').toEqual([]);
+  old.remove(books[1], NOOR);
+  for (const _again of [1, 2, 3]) await m.pass();
+  expect(await m.offered()).toHaveLength(1);
+  expect(await m.press(contactNaturalKeyHash(NOOR))).toMatchObject({ ok: true });
+  expect(m.holds(NOOR)).toEqual([]);
+  for (const _again of [1, 2]) expect(await m.pass()).toMatchObject({ created: 0 });
+});
+
+it('everything is read once for somebody who left the first of two books, and not over and over, when one book is empty and one will not be read (T37)', async () => {
+  const old = new OldBooks(true);
+  for (const book of ['Contacts', 'Club'] as const) old.put(book, NOOR, '06 1');
+  old.put('Work', 'bas-1', '06 9');
+  const m = migration(old, { account: new OneBook() });
+  await m.pass();
+  old.move(NOOR, 'Club', 'Work');
+  old.remove('Contacts', NOOR);
+  await m.pass();
+  old.remove('Work', NOOR);
+  const { listSince } = m.source;
+  let fromTheBeginning = 0;
+  let isClosed = true;
+  m.source.listSince = (folder, cursor) => {
+    if (isClosed && folder.path === old.pathOf('Club')) return Promise.reject(new Error('503 Service Unavailable'));
+    if (cursor === undefined) fromTheBeginning += 1;
+    return listSince.call(m.source, folder, cursor);
+  };
+  await m.pass();
+  isClosed = false;
+  for (const _again of [1, 2, 3, 4]) await m.pass();
+  expect(await m.offered()).toHaveLength(1);
+  fromTheBeginning = 0;
+  for (const _again of [1, 2, 3]) await m.pass();
+  expect(fromTheBeginning).toBe(0);
+});
+
 it('one whose first book was missing from the list for a pass is not taken for gone once it is out of the second one', async () => {
   const old = new OldBooks(true);
   old.put('Contacts', NOOR, '06 1');
