@@ -1627,9 +1627,9 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     return at === undefined ? undefined : this.theFileAt(at);
   }
 
-  /** By the listing of its folder, or asked of the file itself where it came after that. Throws where the server does not say. */
+  /** By the listing of its folder, or asked of the file itself where it came after that. */
   private async theFileAt(path: string): Promise<WhatStandsThere | undefined> {
-    const there = (await this.listingOf(this.parentOf(path)))?.about.get(path) ?? (await this.lookAt(path, 'or throw'));
+    const there = (await this.listingOf(this.parentOf(path)))?.about.get(path) ?? (await this.lookAt(path));
     return (
       there && {
         ...there,
@@ -1648,7 +1648,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
   }
 
   /** The size, the date and the version of the file at a path, or undefined where the server does not say. */
-  private async lookAt(path: string, orThrow?: 'or throw'): Promise<{ sizeBytes?: number; date?: Date; etag?: string } | undefined> {
+  private async lookAt(path: string): Promise<{ sizeBytes?: number; date?: Date; etag?: string } | undefined> {
     try {
       const response = await this.httpClient.request({
         method: 'PROPFIND',
@@ -1661,15 +1661,11 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
           Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
         },
       });
-      if (orThrow && response.status !== 207 && response.status !== 404 && response.status !== 410) {
-        throw new Error(`the new account did not say what stands there under this name: HTTP ${response.status}`);
-      }
       const [there] = response.status === 207 ? parseMultiStatus(response.body as string) : [];
       if (!there || isCollection(there.xml)) return undefined;
       const etag = readVersion({ status: 207, headers: { etag: unescapeXml(firstElementText(there.xml, 'getetag') ?? '') } });
       return { ...sizeOf(there.xml), ...dateOf(there.xml), ...(etag !== undefined ? { etag } : {}) };
-    } catch (err) {
-      if (orThrow) throw err;
+    } catch {
       // It cannot say what is there, so nothing is proven by it.
       return undefined;
     }

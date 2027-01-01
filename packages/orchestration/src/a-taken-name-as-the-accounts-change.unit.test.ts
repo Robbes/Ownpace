@@ -110,10 +110,12 @@ describe('a file that is not in the new account, and nothing says so', () => {
     to.put('cv.pdf', THEIRS);
     const one = migration(from, to);
     await one.pass();
+    // As out of a bin: the very same file, with the version that it had.
+    const kept = from.files.get('cv.pdf')!;
     from.throwAway('cv.pdf');
     await one.pass();
     expect((await one.report()).notCopied).toBeUndefined();
-    from.put('cv.pdf', OURS);
+    from.files.set('cv.pdf', kept);
     await one.pass();
     expect(to.says('cv.pdf')).toBe(THEIRS);
     expect(await one.list()).toMatchObject({ 'cv.pdf': 'name-taken' });
