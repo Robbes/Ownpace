@@ -298,6 +298,23 @@ describe.each(ACCOUNTS)('%s', (_kind, make) => {
     }
   });
 
+  it('a copy that was removed on its owner’s word stays away when the item is put back there, beside the one it has', async () => {
+    const account = make();
+    const { put, remove, pass, copies, places: [home, other] } = account;
+    put(home);
+    put(other);
+    await pass({});
+    expect(copies()).toBe(2);
+    remove(home);
+    for (let time = 0; time < 3; time += 1) await pass({});
+    await pressAll(account);
+    const left = copies();
+    put(home);
+    for (let time = 0; time < 3; time += 1) await pass({});
+    expect(copies()).toBe(left);
+    expect(await wrongOffers(account, [home, other])).toEqual([]);
+  });
+
   it('a folder that has to be read again for one item is, though another came back to it in the same pass', async () => {
     const { put, remove, pass, copies, places: [home, other] } = make();
     put(home, 'one');
