@@ -274,6 +274,23 @@ describe.each(mailboxes.flatMap(([name, mailbox]) => [
     expect(target.written).toEqual(['INBOX yesterday', 'INBOX today']);
   });
 
+  it('the one that is left of them comes over too where all of them came in before the first copy was made', async () => {
+    const source = mailbox();
+    const handles = ['one', 'the second'].map((page) => source.put('INBOX', SCAN, page));
+    const later = source.drop.bind(source);
+    // That release copied the first one alone.
+    source.drop(handles[1]!);
+    const { target, ledger, cursors, pass } = journey(source);
+    await pass();
+    source.put('INBOX', SCAN, 'the second', [], new Date(Date.now() - 86_400_000).toISOString());
+    await readBefore(source, cursors);
+    for (const [key, row] of ledger.rows) ledger.rows.set(key, { ...row, ...(saysWhenItCame ? {} : { arrivedAt: undefined }), sizeBytes: bytes(SCAN, 'one').byteLength });
+    await cursors.forget(TENANT, MAPPING, oldMovesAskedKey('email'));
+    later(handles[0]!);
+    for (let i = 0; i < 4; i += 1) await pass();
+    expect(target.holds()).toEqual(['one', 'the second']);
+  });
+
   it('come over as well where the row has the bytes of one that was not copied', async () => {
     const { target, ledger, rows, pass } = await asItWasLeft(mailbox(), ['one', 'two']);
     const row = (await ledger.find(TENANT, MAPPING, 'email', KEY))!;

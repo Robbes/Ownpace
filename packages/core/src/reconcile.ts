@@ -108,6 +108,7 @@ export const runShadowPass: RunShadowPass = async (deps) => {
       // And two letters of one folder can have one Message-ID (0092 T17).
       letters: {
         arrivedAt: (item) => (item as MailItem).receivedAt,
+        sizeBytes: (item) => (item as MailItem).size,
         isStillWritten: (item) => (item as MailItem).keywords.includes('$draft'),
         // Until 2026-12-31 a letter had the plain one, whatever a server makes of its lines (T11).
         fingerprints: (raw) => [contentHash((raw as RawMessage).rfc822), fileContentHash((raw as RawMessage).rfc822)],

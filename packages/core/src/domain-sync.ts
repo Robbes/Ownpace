@@ -12,7 +12,7 @@ import { sided, failureSideOf } from './failure-side.ts';
 import { categoryOfAnAccountsFailure, networkIfAway } from './an-accounts-failure.ts';
 import { categoryOfWhatThrew } from './our-database-fault.ts';
 import { copyIsAnothersToo, furtherCopies, hasACopy, LEFT_ITS_PLACE, liesElsewhere, whichOneMoved } from './further-places.ts';
-import { atAnotherMoment, handleIn, isCalledDrafts, isOneOfSeveral, LettersSeen, sayDifferentThings, severalUnderOneKey, whoseRowItIs, type WhereItIs } from './letters-under-one-id.ts';
+import { ASKED_IN_A_PASS, atAnotherMoment, handleIn, isCalledDrafts, isOneOfSeveral, LettersSeen, sayDifferentThings, severalUnderOneKey, whoseRowItIs, type WhereItIs } from './letters-under-one-id.ts';
 import { endFailuresOfWhatIsGone, endFailuresOfWhatLeft } from './failures-that-are-over.ts';
 import { refusalOfTheArrival } from './apply-deletion.ts';
 import { KeysSeenAlive } from './keys-seen-alive.ts';
@@ -807,6 +807,8 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
     readonly letters?: {
       /** When it came in, by its server. */
       readonly arrivedAt: (item: Item) => string | undefined;
+      /** How long it is, by its server. Some guess. */
+      readonly sizeBytes: (item: Item) => number | undefined;
       /** Whether its writer is still at it. Each save is another message then, and all of them are one letter. */
       readonly isStillWritten: (item: Item) => boolean;
       /** The fingerprints it can have on a row: the one of now, and that of earlier releases. */
@@ -2666,6 +2668,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   const isOfDrafts = (collection: string): boolean => furtherPlaces?.drafts?.(collection) === true || isCalledDrafts(collection);
   /** The letters that the listing of a whole collection saw, by their key and number. */
   const lettersSeen = new Map<string, LettersSeen>();
+  /** The Message-IDs of which it was asked on this pass whether a letter is another one than its row's (`ASKED_IN_A_PASS`). */
+  const idsAskedAbout = new Set<string>();
   /** Collections in which every letter has another number now. */
   const numberedAgain = new Set<string>();
   /** The rows of the letters that this pass told apart, copied or found there: each of them is in its place. */
@@ -2735,8 +2739,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   const isStillIn = (row: LedgerRecord, collection: string): WhereItIs => {
     const number = handleIn(row, collection);
     if (number === undefined || !collectionsThereAre.has(collection)) return 'not there';
-    const { movedToCollection, deletionReportedAt, deletionTrashedAt } = row;
-    const isSaidToHaveLeft = collection === row.collection && (movedToCollection ?? deletionReportedAt ?? deletionTrashedAt) !== undefined;
+    // One that could not be copied, and was met in another folder, says both: that it moved there, and that this is its folder.
+    const wentTo = row.movedToCollection === collection ? undefined : row.movedToCollection;
+    const isSaidToHaveLeft = collection === row.collection && (wentTo ?? row.deletionReportedAt ?? row.deletionTrashedAt) !== undefined;
+    if (metNow.has(row.naturalKeyHash) && !isSaidToHaveLeft) return 'in its place';
     // A source that names what left does so once. One that shows all of a folder is asked again, for it can be back there.
     if (keepsHandles && isSaidToHaveLeft) return 'not there';
     if (!wasRead(collection)) return 'not read yet';
@@ -3245,14 +3251,26 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       return asked;
     };
     /**
-     * Whether a letter came in at another moment than the one that a row's copy was made of. Some mail programs give a letter a
-     * new date where they file it. So this raises the question, and the bytes answer it. A row of an earlier release does
-     * not say when. Then it is asked of one that came in after the copy was made: clocks can differ by some minutes.
+     * Whether something says that a letter is another one than that of which a row's copy was made: it came in at another moment.
+     * A row of an earlier release does not say when that one came in. Then it is asked whether this one came in after the
+     * copy was made (clocks can differ by some minutes), how long each of them is, and where the row's own was in this
+     * very folder, whether it had another number there.
      */
-    const cameAtAnotherTime = (row: LedgerRecord, item: Item): boolean => {
-      const at = Date.parse(letters?.arrivedAt(item) ?? '');
-      if (Number.isNaN(at)) return false;
-      return row.arrivedAt !== undefined ? atAnotherMoment(row.arrivedAt, letters!.arrivedAt(item)!) : at > Date.parse(row.createdAt) + 10 * 60_000;
+    const isSaidToBeAnother = (row: LedgerRecord, item: Item): boolean => {
+      const at = letters?.arrivedAt(item) ?? '';
+      if (row.arrivedAt !== undefined) return atAnotherMoment(row.arrivedAt, at);
+      const [isLong, wasLong] = [letters?.sizeBytes(item), row.sizeBytes];
+      return (
+        Date.parse(at) > Date.parse(row.createdAt) + 10 * 60_000 ||
+        (!!isLong && !!wasLong && isLong !== wasLong) ||
+        (row.collection === collectionPath && !!row.sourceRef && row.sourceRef !== sourceRef?.(item) && !numberedAgain.has(collectionPath))
+      );
+    };
+    /** And whether it is asked of this one, where no row says yet that others have its Message-ID (`ASKED_IN_A_PASS`). */
+    const looksLikeAnother = (row: LedgerRecord, item: Item, isKnown = false): boolean => {
+      if (!isSaidToBeAnother(row, item)) return false;
+      const itemKey = row.placeOf ?? row.naturalKeyHash;
+      return isKnown || idsAskedAbout.has(itemKey) || (idsAskedAbout.size < ASKED_IN_A_PASS && idsAskedAbout.add(itemKey).has(itemKey));
     };
     /** And once the bytes said that it is the same one, its row has the date of now, so that nobody reads it for that again. */
     const keepItsArrival = async (row: LedgerRecord, item: Item): Promise<void> => {
@@ -3287,14 +3305,14 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       const handle = sourceRef?.(item);
       if (!letters || handle === undefined || letters.isStillWritten(item)) return undefined;
       const amongOthers = several.has(itemKey);
-      if (!amongOthers && first.sourceRef === handle && numberHolds(first, collectionPath) && hasACopy(first) && !cameAtAnotherTime(first, item)) return undefined;
+      if (!amongOthers && first.sourceRef === handle && numberHolds(first, collectionPath) && hasACopy(first) && !looksLikeAnother(first, item)) return undefined;
       const rows = await rowsUnder(first, itemKey);
       const whose = await whoseRowItIs(rows.filter((row) => !isOfDrafts(row.collection ?? '')), {
         collection: collectionPath,
         handle,
         amongOthers,
         numberHolds: (row) => numberHolds(row, collectionPath),
-        cameAtAnotherTime: (row) => cameAtAnotherTime(row, item),
+        looksLikeAnother: (row) => looksLikeAnother(row, item, amongOthers || rows.some(isOneOfSeveral)),
         whereIsItsLetter,
         isHere: (row) => isStillIn(row, collectionPath) === 'in its place',
         saysTheSame: async (row) => {
@@ -3766,7 +3784,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           readAhead &&
           quietSkip(readAhead, version, collectionPath, digestNow) &&
           !heldAgainstTheFile.has(readAhead.naturalKeyHash) &&
-          !(letters && (several.has(itemKey) || cameAtAnotherTime(readAhead, item))) &&
+          !(letters && (several.has(itemKey) || looksLikeAnother(readAhead, item))) &&
           (handleNow === undefined || (hasNewNumbers ? !(await toldApart(index)).has(itemKey) : readAhead.sourceRef === handleNow))
         ) {
           skipped += 1;

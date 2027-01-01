@@ -916,6 +916,49 @@ describe('two scans that say the very same', () => {
   });
 });
 
+describe.each(mailboxes)('a scan that comes in after the copy of another one was removed on its owner’s word, %s', (_how, mailbox) => {
+  it('is copied, also where that other one is back in another folder', async () => {
+    const source = mailbox();
+    for (const path of ['Sent', 'Scans', 'Projects', 'Trash']) source.folder(path);
+    const one = source.put('Scans', SCAN, 'one');
+    const { target, ledger, pass, open } = journey(source);
+    await pass();
+    const inBin = source.move(one, 'Trash');
+    await pass();
+    const [line] = await open();
+    const remover = Object.assign(target, { removeItem: async (id: string) => (target.loses(id), { kind: 'deleted' as const }) });
+    expect(await applyDeletion({ tenantId: TENANT, mappingId: MAPPING, domain: 'email', ledger, target: remover, stillTheAuthority: async () => true }, line!.naturalKeyHash)).toMatchObject({ ok: true });
+    source.move(inBin, 'Sent');
+    source.put('Projects', SCAN, 'two');
+    for (let n = 0; n < 3; n += 1) await pass();
+    expect(target.holds(), 'and the one that its owner had removed stays away').toEqual(['two']);
+  });
+});
+
+describe('a mail server whose letters are all others now: each has a new number, a new date and other bytes', () => {
+  // As where an old provider moved its accounts to another program, which writes each letter anew.
+  const moved = async (many: number) => {
+    const source = new Imap();
+    for (let n = 1; n <= many; n += 1) source.put('INBOX', `<${n}@example.org>`, `letter ${n}`);
+    const m = journey(source);
+    await m.pass();
+    later(600);
+    source.numberAgain('INBOX');
+    for (const one of source.folder('INBOX').list) Object.assign(one, { at: new Date().toISOString(), text: `${one.text}, written anew` });
+    source.fetched = [];
+    await m.pass();
+    return { source, ...m };
+  };
+  it('is asked about a few of them, and the rest is ordinary mail', async () => {
+    const { source, target, pass } = await moved(60);
+    // Each of those is read to see whether it is the same one, and once more to copy it.
+    expect([new Set(source.fetched).size, target.size()]).toEqual([20, 80]);
+    source.fetched = [];
+    for (let n = 0; n < 2; n += 1) await pass();
+    expect([source.fetched.length, target.size()], 'and not a few more on each pass').toEqual([0, 80]);
+  });
+});
+
 describe('a folder of scans on the first day', () => {
   it('has each of them read once, and its books too', async () => {
     const source = new Imap();
@@ -948,6 +991,28 @@ describe.each(mailboxes)('a scan that the new account refuses, %s', (_how, mailb
     source.move(two!, 'Scans');
     for (let n = 0; n < 2; n += 1) await pass();
     expect(target.holds()).toEqual(['one', 'two']);
+    expect(await ledger.listFailures(TENANT, MAPPING)).toEqual([]);
+  });
+
+  it('has a copy in each folder once it can be copied, where it was put in two others meanwhile', async () => {
+    const source = mailbox();
+    for (const path of ['INBOX', 'Scans', 'Projects']) source.folder(path);
+    const at = new Date().toISOString();
+    source.put('Scans', SCAN, 'one');
+    const two = source.put('Projects', SCAN, 'two', [], at);
+    const { target, ledger, pass } = journey(source);
+    const upsert = target.upsertEmail.bind(target);
+    target.upsertEmail = async (...asked) => {
+      if (new TextDecoder().decode(asked[1].rfc822).endsWith('two')) throw new Error('NO [TOOBIG]');
+      return upsert(...asked);
+    };
+    await pass();
+    target.upsertEmail = upsert;
+    source.drop(two);
+    for (const path of ['INBOX', 'Scans']) source.put(path, SCAN, 'two', [], at);
+    source.put('INBOX', SCAN, 'three');
+    for (let n = 0; n < 4; n += 1) await pass();
+    expect(target.holds()).toEqual(['one', 'three', 'two', 'two']);
     expect(await ledger.listFailures(TENANT, MAPPING)).toEqual([]);
   });
 

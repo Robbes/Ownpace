@@ -10,8 +10,9 @@
  * broke both, and a second reading found it:
  *
  *  1. ORDINARY MAIL GOES THE WAY IT WENT. Nothing below is asked of a letter until there is proof that others have its id: two
- *     of them lie in one folder, a row was made for one of several, or it came in at another moment than the letter of
- *     each copy and has other bytes.
+ *     of them lie in one folder, a row was made for one of several, or something says that it is not the letter of any copy, as
+ *     the moment at which it came in does, and it has other bytes. That last is asked of a few in one pass, and no more
+ *     (`ASKED_IN_A_PASS`).
  *  2. NOBODY IS ASKED ABOUT A REMOVAL while any folder has a letter under that id (`isOneOfSeveral`). A bin says an id, and not
  *     which letter of it. What somebody was asked to delete could be the only copy of one that is still there.
  *
@@ -70,6 +71,14 @@ export function severalUnderOneKey<Item>(
   return new Map([...all].filter(([, under]) => under.size > 1).map(([key, under]) => [key, [...under.values()]]));
 }
 
+/**
+ * OF HOW MANY MESSAGE-IDS IT IS ASKED IN ONE PASS WHETHER A LETTER IS ANOTHER ONE than its row's, where nothing says it but the
+ * moment, the length or the number. A scanner has one Message-ID, and nobody has many scanners. Where more letters look so, it is
+ * their server: it was moved to another one and gave all of them a new date, or it guesses how long a letter is. Then that
+ * says nothing, and they go the way of ordinary mail. Without this a whole mailbox would be read for it, or copied once more.
+ */
+export const ASKED_IN_A_PASS = 20;
+
 /** Two moments that a server says of one letter, in its own words each time: it says them in whole seconds. */
 export const atAnotherMoment = (one: string, other: string): boolean => Math.abs(Date.parse(one) - Date.parse(other)) >= 1000;
 
@@ -127,8 +136,11 @@ export interface AskAboutALetter {
   readonly amongOthers: boolean;
   /** Whether the number on this row is its own letter's. Not where the server numbered the folder again, for one. */
   readonly numberHolds: (row: LedgerRecord) => boolean;
-  /** Whether it came in at another moment than the letter that this row's copy was made of. Some programs give one a new date where they file it. */
-  readonly cameAtAnotherTime: (row: LedgerRecord) => boolean;
+  /**
+   * Whether something says that it is another letter than the one that this row's copy was made of: it came in at another
+   * moment, mostly. That raises the question, and the bytes answer it. Some programs give a letter a new date where they file it.
+   */
+  readonly looksLikeAnother: (row: LedgerRecord) => boolean;
   readonly whereIsItsLetter: (row: LedgerRecord) => WhereItIs;
   /** Whether that one is in this very folder, by its number. */
   readonly isHere: (row: LedgerRecord) => boolean;
@@ -144,20 +156,24 @@ export async function whoseRowItIs(rows: ReadonlyArray<LedgerRecord>, ask: AskAb
   // A listing can name what is new alone. Then it is a row that says that another one lies in this very folder.
   const anotherIsHere = rows.some((row) => !numbered.has(row) && ask.isHere(row));
   const ofSeveral = ask.amongOthers || anotherIsHere || rows.some(isOneOfSeveral);
-  const itsOwn = [...numbered].filter((row) => ask.numberHolds(row) && !ask.cameAtAnotherTime(row));
+  const itsOwn = [...numbered].filter((row) => ask.numberHolds(row) && !ask.looksLikeAnother(row));
   // One that could not be read until now has a row too. It may yet turn out to be a letter that was copied before.
   const wasRead = itsOwn.find((row) => row.contentHash !== '');
   if (wasRead) return ofSeveral || sayDifferentThings(rows) ? { is: 'the letter of', row: wasRead } : { is: 'ordinary' };
 
   // A row whose letter is where the row has it is that one's. This can be the letter of any other row. And it would be
-  // taken for the one whose copy this folder has, also where that one went elsewhere since.
-  const left = rows.filter((row) => where.get(row) !== 'in its place' || (!ofSeveral && row.collection === ask.collection));
+  // taken for the one whose copy this folder has, also where that one went elsewhere since, and for one whose copy was
+  // removed on its owner's word: then it would stay away with that one, and nobody would know.
+  const left = rows.filter((row) => where.get(row) !== 'in its place' || row.status === 'tombstoned' || (!ofSeveral && row.collection === ask.collection));
   // One that came in at the same moment is the letter that the copy was made of, in another place or back in the first. So it
-  // is as it always was, and nothing is read. Of a row that never had any bytes nobody can tell.
-  const noneOfThese = left.length > 0 && left.every((row) => ask.cameAtAnotherTime(row) && row.contentHash !== '');
-  // But where the copies say different things, it is asked of which of them this one is. Not where its number says it, be it
-  // one that an earlier release wrote, and it came in at the moment of that one.
-  const isOneOfThem = !ofSeveral && !noneOfThese && left.length > 0 && sayDifferentThings(rows) && [...numbered].every(ask.cameAtAnotherTime);
+  // is as it always was, and nothing is read. A row of an earlier release does not say when. There it is the one with that number,
+  // where nothing speaks against it. Of a row that never had any bytes nobody can tell.
+  const looksTheSame = (row: LedgerRecord): boolean => (row.arrivedAt !== undefined || numbered.has(row)) && !ask.looksLikeAnother(row);
+  const noneOfThese = left.some(ask.looksLikeAnother) && !left.some((row) => looksTheSame(row) || row.contentHash === '');
+  // And where the copies say different things, it is asked of which of them this one is. Not where its number says it, be it
+  // one that an earlier release wrote, and nothing speaks against that one.
+  const theyDiffer = sayDifferentThings(rows);
+  const isOneOfThem = left.length > 0 && theyDiffer && [...numbered].every(ask.looksLikeAnother);
   if (!ofSeveral && !noneOfThese && !isOneOfThem) return { is: 'ordinary' };
   // One that is in its folder still, which is read later in this pass, is another place of this letter, or says nothing of it.
   if (!ofSeveral && noneOfThese && left.some((row) => hasACopy(row) && where.get(row) === 'not read yet')) return { is: 'not known yet' };
@@ -172,11 +188,12 @@ export async function whoseRowItIs(rows: ReadonlyArray<LedgerRecord>, ask: AskAb
     const same = await ask.saysTheSame(row);
     if (same === undefined) unread = true;
     if (!same) continue;
-    // The very same letter, in one more place or with a new date, which some mail programs give one that they file.
-    if (!ofSeveral && (!isOneOfThem || where.get(row) === 'in its place')) return { is: 'ordinary', with: row };
+    // The very same letter, in one more place or with a new date, which some mail programs give one that they file. Where the
+    // copies say one thing, the id alone says which row it is.
+    if (!ofSeveral && (!theyDiffer || where.get(row) === 'in its place')) return { is: 'ordinary', with: row };
     // It can be in that folder as well, and then this is the very same one a second time.
     return where.get(row) === 'not read yet' ? { is: 'not known yet' } : { is: 'the letter of', row };
   }
-  if (isOneOfThem) return { is: unread ? 'ordinary' : 'one more place' };
+  if (!ofSeveral && !noneOfThese) return { is: unread ? 'ordinary' : 'one more place' };
   return itsOwn[0] ? { is: 'the letter of', row: itsOwn[0] } : { is: 'another letter', unread };
 }

@@ -47,7 +47,7 @@ async function whose(
     handle: letter.at,
     amongOthers: how.amongOthers === true,
     numberHolds: how.numbersHold ?? (() => true),
-    cameAtAnotherTime: (one) => how.atAnotherTime === true || (Array.isArray(how.atAnotherTime) && how.atAnotherTime.includes(one.contentHash)),
+    looksLikeAnother: (one) => how.atAnotherTime === true || (Array.isArray(how.atAnotherTime) && how.atAnotherTime.includes(one.contentHash)),
     whereIsItsLetter: (one) => how.where?.[one.contentHash] ?? 'not there',
     isHere: (one) => how.where?.[one.contentHash] === 'in its place' && !how.elsewhere && handleIn(one, 'INBOX') !== undefined,
     saysTheSame: (one) => {
