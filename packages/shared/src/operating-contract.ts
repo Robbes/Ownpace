@@ -198,7 +198,7 @@ export interface FailuresQueue extends QueueEnvelope {
  * a move that kept the item's natural key — every mail and calendar move — is
  * report-only, because making the target follow it would mean deleting the copy
  * where it sits, which hard rule 2 forbids. A RELOCATION, where the key changed
- * and the same bytes are already on the target under the new one, can be
+ * and the same file is already on the target under the new one, can be
  * applied (ADR-0030): removing the old copy there loses nothing.
  */
 export interface MovesQueue extends QueueEnvelope {
@@ -1289,7 +1289,7 @@ export const MOVES_MEANING =
   'The item is on the target under "from". The source now lists it under "to". ' +
   'Nothing was written, copied or deleted on either side. Where `toNaturalKeyHash` ' +
   'is present the item was RELOCATED — a file moved or renamed, so its key changed ' +
-  'and the same bytes have already been copied to the target under the new one; ' +
+  'and it has already been copied to the target under the new one; ' +
   'those are the rows an `apply` can finish.';
 
 export const MOVE_GUIDANCE: MoveGuidance = {
@@ -1310,9 +1310,9 @@ export const MOVE_GUIDANCE: MoveGuidance = {
     `REMOVES the target's old copy. Allowed where the same operation on a ` +
     `deletion would not be, for one reason: the same bytes are already on the ` +
     `target under the key the source moved the item to, written by this migration, ` +
-    `and that is re-checked at the moment of removal. For a renamed Google document ` +
-    `whose new export differs byte for byte, it is the same document instead, ` +
-    `recognised by its Drive id. Refused for a copy somebody has edited on the ` +
+    `and that is re-checked at the moment of removal. Where the bytes do not say it, ` +
+    `because the file changed since or its export differs, it is the same file instead, ` +
+    `recognised by the number its provider gave it. Refused for a copy somebody has edited on the ` +
     `target, for one this migration did not write, while the mass-deletion breaker is up (ADR-0030), and ` +
     `for a data type past its cutover, whose old account no longer decides what ` +
     `exists (until a rollback). ` +
