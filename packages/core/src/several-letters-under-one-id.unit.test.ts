@@ -1013,6 +1013,28 @@ describe.each(mailboxes)('a scan that the new account refuses, %s', (_how, mailb
     expect(await ledger.listFailures(TENANT, MAPPING)).toEqual([]);
   });
 
+  it.each([0, 3])('and is thrown away with the one before it: the next one is copied, also %i passes later', async (passes) => {
+    const source = mailbox();
+    for (const path of ['INBOX', 'Scans', 'Projects']) source.folder(path);
+    const one = source.put('INBOX', SCAN, 'one');
+    const { target, ledger, pass } = journey(source);
+    const upsert = target.upsertEmail.bind(target);
+    target.upsertEmail = async (...asked) => {
+      if (new TextDecoder().decode(asked[1].rfc822).endsWith('two')) throw new Error('NO [TOOBIG]');
+      return upsert(...asked);
+    };
+    await pass();
+    const two = source.put('Scans', SCAN, 'two');
+    await pass();
+    expect(await ledger.listFailures(TENANT, MAPPING)).toHaveLength(1);
+    for (const gone of [one, two]) source.drop(gone);
+    for (let n = 0; n < passes; n += 1) await pass();
+    source.put('Projects', SCAN, 'three');
+    for (let n = 0; n < 3; n += 1) await pass();
+    expect(target.holds()).toEqual(['one', 'three']);
+    expect(await ledger.listFailures(TENANT, MAPPING)).toEqual([]);
+  });
+
   it('has a copy in each folder once it can be copied, where it was put in two others meanwhile', async () => {
     const source = mailbox();
     for (const path of ['INBOX', 'Scans', 'Projects']) source.folder(path);
