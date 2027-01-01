@@ -64,7 +64,7 @@ describe('a letter that came into the new account during the pass', () => {
   ])('has an id %s, which the server gives as it stands', async (_how, asItStands, messageId) => {
     const server = account();
     const there = server.put(asItStands, 'inbox');
-    const raw = { rfc822: new TextEncoder().encode(`Message-ID: ${asItStands}\r\nSubject: x\r\n\r\nbody\r\n`) } as RawMessage;
+    const raw = { rfc822: new TextEncoder().encode(`Message-ID : ${asItStands}\r\nSubject: x\r\n\r\nbody\r\n`) } as RawMessage;
     const target = writer();
     expect(await target.upsertEmail('inbox', raw, [])).toMatchObject({ targetId: there, adopted: true });
     // And the check before the switch reads the same number there.

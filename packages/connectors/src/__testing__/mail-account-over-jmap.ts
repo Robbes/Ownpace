@@ -3,7 +3,7 @@
 /**
  * A MAIL ACCOUNT OVER JMAP, FOR TESTS (0092 T38). It says what changed (`Email/changes`, RFC 8620 §5.2), a few at a time as a
  * server may. It takes another copy of a message without a word, as a real Stalwart does, and its search by header misses
- * what came in, as Stalwart's can for a moment.
+ * what came in, as Stalwart's can for a moment. And it gives a header as it stands in the letter, a space before the colon included.
  */
 
 interface Kept {
@@ -75,7 +75,7 @@ export function mailAccountOverJmap(how: {
           state: `s${log.length}`,
           list: kept
             .filter((one) => (args.ids as string[]).includes(one.id))
-            .map((one) => ({ id: one.id, mailboxIds: one.mailboxIds, headers: [{ name: 'Message-ID', value: one.messageId }], size: 1 })),
+            .map((one) => ({ id: one.id, mailboxIds: one.mailboxIds, headers: [{ name: 'Message-ID ', value: one.messageId }], size: 1 })),
         };
       case 'Email/changes': {
         const from = Number(String(args.sinceState).slice(1));

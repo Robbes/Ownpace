@@ -1770,7 +1770,7 @@ function targetSegments(folder: MailFolder): ReadonlyArray<string> {
  */
 function messageIdOf(headers: unknown): string {
   if (Array.isArray(headers)) {
-    const ids = (headers as Array<{ name: string; value: string }>).filter((h) => h.name.toLowerCase() === 'message-id' && isUsableMessageId(h.value));
+    const ids = (headers as Array<{ name: string; value: string }>).filter((h) => h.name.trim().toLowerCase() === 'message-id' && isUsableMessageId(h.value));
     return unfolded(ids[ids.length - 1]?.value ?? '').trim();
   }
   const record = (headers ?? {}) as Record<string, string>;
