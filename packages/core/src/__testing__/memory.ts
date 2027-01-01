@@ -593,7 +593,12 @@ export class MemoryLedger implements Ledger {
   /** Mirrors `PgLedger.removedKeys`. */
   removedKeys(tenantId: LedgerRecord['tenantId'], mappingId: LedgerRecord['mappingId'], domain: LedgerRecord['itemType']): Promise<ReadonlyArray<string>> {
     const removed = [...this.rows.values()].filter(
-      (r) => r.tenantId === tenantId && r.mappingId === mappingId && r.itemType === domain && r.status === 'tombstoned' && r.movedToNaturalKeyHash === undefined,
+      (r) =>
+        r.tenantId === tenantId &&
+        r.mappingId === mappingId &&
+        r.itemType === domain &&
+        r.status === 'tombstoned' &&
+        (r.movedToNaturalKeyHash === undefined || r.moveAcknowledgedAt !== r.deletionAppliedAt),
     );
     return Promise.resolve(removed.map((r) => r.naturalKeyHash));
   }

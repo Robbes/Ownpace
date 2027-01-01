@@ -2622,7 +2622,7 @@ export interface Ledger {
     now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'> & { readonly placeOf?: string | null },
   ): Promise<boolean>;
   /**
-   * The keys of the rows whose copy was removed here on its owner's word, and not because the item moved (0058 T26). Once in a pass
+   * The keys of the rows whose copy was removed here by *Delete it here too*, and not by *Remove the old copy* (0058 T26). Asked once in a pass
    * over files, which knows by them a removed file whose name another one has had since. OPTIONAL: without it, a name stays closed.
    */
   removedKeys?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<ReadonlyArray<string>>;

@@ -202,13 +202,43 @@ describe.each(['dropbox', 'google', 'onedrive'] as const satisfies ReadonlyArray
     });
   });
 
-  it('a row of an early release that has the path where the number belongs says nothing of it, and the name stays empty', async () => {
+  it.each([['the path where the number belongs', REPORT], ['no number', undefined]])('a row of an early release that has %s says nothing of it, and the name stays closed', async (_what, ref) => {
     const files = await given();
-    for (const row of files.ledger.rows.values()) if (row.status === 'tombstoned') (row as { sourceRef?: string }).sourceRef = REPORT;
+    for (const row of files.ledger.rows.values()) if (row.status === 'tombstoned') (row as { sourceRef?: string | undefined }).sourceRef = ref;
+    files.put('id:2', REPORT, 'the report of June');
+    await files.passes(2);
+    expect([files.holds.has(REPORT), (await rowOf(files)).sourceRef], 'nor does it get the number of whoever lies there').toEqual([false, ref]);
+    files.throwAway('id:2');
     files.put('id:1', REPORT, 'the report of May');
     await files.passes(2);
     expect(files.holds.has(REPORT)).toBe(false);
   });
+});
+
+/** Many people move a file so: a copy somewhere else, and the first one thrown away. Google names it in its bin, so it stands on *Moved* and on *Deleted*, and either press removes it. */
+it('thrown away after it was copied elsewhere, and removed with *Delete it here too*: it stays away when it is back, and another file comes', async () => {
+  const files = withOthers(numberedFiles('google', DropboxFileSource));
+  files.put('id:1', REPORT, 'the report of May');
+  await files.pass();
+  files.put('id:2', 'Archive/report.pdf', 'the report of May');
+  files.throwAway('id:1');
+  await files.passes(2);
+  expect([await files.moved(), await files.deleted()]).toEqual([[`${REPORT} to Archive/report.pdf`], [REPORT]]);
+  expect(await files.deleteItHereToo(REPORT)).toMatchObject({ ok: true });
+  files.put('id:1', REPORT, 'the report of May');
+  await files.passes(2);
+  expect(files.holds.has(REPORT)).toBe(false);
+  files.throwAway('id:1');
+  files.put('id:3', REPORT, 'the report of June');
+  await files.pass();
+  expect(files.holds.get(REPORT)).toBe('the report of June');
+  // And by *Remove the old copy* nothing was said of the file, only of its old place.
+  files.move('id:3', 'Archive/report of June.pdf');
+  await files.passes(2);
+  expect(await files.removeTheOldCopyOf(REPORT)).toMatchObject({ ok: true });
+  files.move('id:3', REPORT);
+  await files.pass();
+  expect(files.holds.get(REPORT)).toBe('the report of June');
 });
 
 /** Google Drive can hold two files of one name in a folder, and the reader gives the plain name to the oldest (`google-drive-source.ts`). */

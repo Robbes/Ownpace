@@ -29,8 +29,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A new file under the name of one that you had removed is copied again** (0058 T26, ADR-0024). Say you throw *report.pdf* away in
   your old account, and press *Delete it here too*. Later you make a new *report.pdf* in the same folder. That one never came over, and
   nobody told you. Now it is copied as any new file, and what stayed behind this way comes over by itself. The file that you had removed
-  still stays away when it comes back from the bin. We tell the two apart by the number that Dropbox, OneDrive, Google Drive and Box give
-  each file. A Nextcloud gives us none, so there nothing changes.
+  still stays away when it comes back under its own name. We tell the two apart by the number that Dropbox, OneDrive, Google Drive and Box
+  give each file. A Nextcloud gives us none, so there nothing changes.
 - **At a Nextcloud, a file that you saved and then moved is no longer told as thrown away** (0058 T27). Many programs save a file by
   throwing the old one away and making a new one. The old one then lies in the bin under the same name. When the new one moved to another
   folder, we read that name in the bin. So it stood on *Deleted in the old account*, with a press that removes its copy. Now it is told as
