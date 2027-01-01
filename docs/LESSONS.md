@@ -2291,6 +2291,7 @@ reading a file drops off its entry by itself.
 - [the-mail-nobody-should-get](../scripts/the-mail-nobody-should-get.unit.test.ts) — THE MAIL NOBODY SHOULD GET (workplan 0103 T2, ADR-0043).
 - [the-mail-the-issuer-could-not-send](../scripts/the-mail-the-issuer-could-not-send.unit.test.ts) — THE MAIL THE ISSUER COULD NOT SEND.
 - [the-moment-pressed](../scripts/the-moment-pressed.unit.test.ts) — THE MOMENT, PRESSED (workplan 0104 T2, final stage).
+- [three-scans-the-gate-walks](../scripts/three-scans-the-gate-walks.unit.test.ts) — THREE SCANS UNDER ONE MESSAGE-ID, AS THE MANAGED GATE WALKS THEM (workplan 0092 T17; 2027-01-01).
 - [two-readings-of-one-env-file](../scripts/two-readings-of-one-env-file.unit.test.ts) — ONE .env, READ THREE DIFFERENT WAYS, AND THE THIRD WAS NOBODY'S JOB.
 
 ### `deploy/compose/stack-kind.sh`
@@ -9838,6 +9839,14 @@ Reads:
 
 - `deploy/compose/bootstrap-managed.sh`
 - `deploy/compose/setup-zitadel.sh`
+
+### [three-scans-the-gate-walks](../scripts/three-scans-the-gate-walks.unit.test.ts)
+
+THREE SCANS UNDER ONE MESSAGE-ID, AS THE MANAGED GATE WALKS THEM (workplan 0092 T17; 2027-01-01).
+
+Reads:
+
+- `deploy/compose/smoke-managed.sh`
 
 ### [toolchain-split](../scripts/toolchain-split.unit.test.ts)
 

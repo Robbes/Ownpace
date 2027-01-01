@@ -6,6 +6,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 - **The type of an item stands on one line** in the list of what the new account can confirm (0117 T2). In a narrow
   window *Calendar* and *Contacts* were broken in two, for the long folder names beside them took the room.
+- **Every scan arrives, also when the scanner gives them all the same number** (0092 T17). Each email has a number of its own, its
+  Message-ID, and that is how we know which one we copied. But some scanners and printers give the same one to every email they
+  send. Then only the first scan of a folder was copied, and nobody was told. Now we go by the date in the email as well, as
+  Exchange does when it looks for doubles. So each scan is copied, filed, marked, and asked about when you throw it away. After
+  the update your mail is read from its beginning once, and the scans that stayed behind come over, unless you have switched over
+  already. Scans that say no date, or all the same one, stay as they were. And where the new account itself keeps one email for
+  each number, the others are on *Could not be copied*, with that reason.
+- **What you threw away is asked about, also when we were stopped just then** (0092 T44). Over IMAP we read your bin to know what you
+  threw away. Were we stopped right after that, for an update for instance, nobody asked you about those emails any more, and
+  their copies stayed. Now the next pass reads them again.
 - **What you threw away right before you pressed *Try again* is asked about** (0092 T45). Outlook, Google and a Nextcloud tell us once
   what left a folder. *Try again* has every folder read from its beginning, and it forgot how far we had come. So nobody asked you
   about what you had thrown away since the last round, and its copy stayed. Now the next round asks that as well. The same goes for
