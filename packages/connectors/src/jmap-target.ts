@@ -19,7 +19,7 @@ import type {
   RemovalResult,
 } from "@openmig/shared";
 import { contentHash } from "@openmig/shared";
-import { aNameForAWriter, inTurn, LOOK_AGAIN_AFTER_MS } from '@openmig/shared';
+import { aNameForAWriter, inTurn, LOOK_AGAIN_AFTER_MS, messageIdServersGoBy } from '@openmig/shared';
 import { arrivalTimeOf, inTheLog, isAboutOneFolder, isUsableMessageId, log, normalizeMessageId, withoutNames, wouldNotMakeIt } from '@openmig/shared';
 import type { DestinationCapacity } from '@openmig/shared';
 import { listAll, mostInOneGet } from './jmap-list-all.ts';
@@ -46,6 +46,8 @@ const SNAPSHOT_MAX_ENTRIES = 50_000;
 interface KeptAs {
   readonly id: string;
   readonly mailboxId: string;
+  /** Somebody else put it there during this pass. So it is there for that mailbox alone (`whereItIs`). */
+  readonly cameIn?: true;
 }
 
 /** What the writer knows of the account's messages. */
@@ -56,11 +58,21 @@ interface KeptMail {
   readonly all: boolean;
 }
 
+/** What `keys` knows a message by: its Message-ID without the brackets, however the server writes them. */
+const keyOf = normalizeMessageId;
+const NONE: ReadonlyArray<KeptAs> = [];
+
 /** Keep `one` among the messages under this Message-ID, once. The first stays the first. */
 function remember({ keys }: KeptMail, messageId: string, one: KeptAs): void {
-  const kept = keys.get(messageId) ?? [];
-  if (!kept.some(({ id, mailboxId }) => id === one.id && mailboxId === one.mailboxId)) keys.set(messageId, [...kept, one]);
+  const kept = keys.get(keyOf(messageId)) ?? [];
+  if (!kept.some(({ id, mailboxId }) => id === one.id && mailboxId === one.mailboxId)) keys.set(keyOf(messageId), [...kept, one]);
 }
+
+/** A refusal that passes: the server is out of order, or asked too much. */
+const passes = (err: JmapMethodError): boolean => /^(?:server|rateLimit)/.test(err.type);
+
+/** Where the questions about what came in fail for this long on end, this server does not answer them. */
+const LOOKS_FAIL_FOR_MS = 60_000;
 
 /** A refusal of the method itself (RFC 8620 §3.6.2), as against a request that did not come through. */
 class JmapMethodError extends Error {
@@ -258,8 +270,10 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
   private mailState: string | undefined;
   /** The messages this writer put there since: the server names them too, and they are known. */
   private readonly ours = new Set<string>();
-  /** When the server was last asked what came in, and the asking itself (`lookAgain`). */
+  /** When the server was last asked what came in, and said it. And since when it has not, where it does not. */
   private lookedAt = 0;
+  private looksFailSince: number | undefined;
+  /** The asking itself (`lookAgain`). */
   private look: Promise<void> = Promise.resolve();
   private nextLook: Promise<void> | null = null;
   private listReadTwice = false;
@@ -805,7 +819,14 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    * caller falls back to the per-item probe instead — slower, still correct.
    */
   private async keptMail(): Promise<KeptMail> {
-    this.keySnapshot ??= this.buildKeySnapshot();
+    if (!this.keySnapshot) {
+      const reading = this.buildKeySnapshot();
+      this.keySnapshot = reading;
+      // A server that is out of order for a moment: the next message asks again.
+      reading.catch(() => {
+        if (this.keySnapshot === reading) this.keySnapshot = null;
+      });
+    }
     return this.keySnapshot;
   }
 
@@ -816,8 +837,9 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       return { keys, all: false };
     };
     // Asked before the list is read: what comes in between the two has changed since.
-    this.lookedAt = Date.now();
+    const asked = Date.now();
     this.mailState = await this.stateOfTheMail();
+    this.lookedAt = asked;
     this.ours.clear();
     try {
       for await (const entry of this.listEntries()) {
@@ -843,15 +865,18 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     }
   }
 
-  /** The state of the account's messages now, or undefined where the server does not say one. */
+  /** The state of the account's messages now, or undefined where this server does not say one. */
   private async stateOfTheMail(): Promise<string | undefined> {
     try {
       const said = await this.apiRequest<EmailGetResponse>('Email/get', { accountId: this.accountId, ids: [], properties: ['id'] });
-      return typeof said.state === 'string' ? said.state : undefined;
+      if (typeof said.state === 'string') return said.state;
+      this.cannotSayWhatCameIn('it gives no state');
     } catch (err) {
-      this.cannotSayWhatCameIn(err instanceof Error ? err.message : String(err));
-      return undefined;
+      // No answer is not "it cannot say": a pass would go on for an hour without looking.
+      if (!(err instanceof JmapMethodError) || passes(err)) throw err;
+      this.cannotSayWhatCameIn(err.type);
     }
+    return undefined;
   }
 
   private cannotSayWhatCameIn(why: string): void {
@@ -868,31 +893,44 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    * message is written the server is asked what was created since (`Email/changes`): every time while
    * somebody else of ours writes here, and now and then while nobody does.
    *
-   * Says whether it asked. Whoever comes while an asking is still to go out shares it. One that is
-   * under way may have been answered before this message's turn came.
+   * Whoever comes while an asking is still to go out shares it. One that is under way may have been
+   * answered before this message's turn came.
+   *
+   * Where the server does not answer for a moment, the message waits for the next pass if somebody
+   * else of ours writes here: no answer is not "nothing came in". A pass that is alone goes on.
    */
-  private async lookAgain(othersWrite: boolean): Promise<boolean> {
-    if (this.mailState === undefined) return false;
-    if (!othersWrite && Date.now() - this.lookedAt < LOOK_AGAIN_AFTER_MS) return false;
+  private async lookAgain(othersWrite: boolean): Promise<void> {
+    if (this.mailState === undefined) return;
+    if (!othersWrite && Date.now() - this.lookedAt < LOOK_AGAIN_AFTER_MS) return;
     this.nextLook ??= this.look.then(() => {
       this.nextLook = null;
       return this.readWhatCameIn();
     });
     const asked = this.nextLook;
     this.look = asked.catch(() => undefined);
-    await asked;
-    return true;
+    await asked.catch((err: unknown) => {
+      if (othersWrite) throw err;
+    });
   }
 
   private async readWhatCameIn(): Promise<void> {
     const mail = await this.keptMail();
-    this.lookedAt = Date.now();
-    for (let since = this.mailState; since !== undefined; ) {
-      let said: EmailChangesResponse;
-      try {
-        said = await this.apiRequest<EmailChangesResponse>('Email/changes', { accountId: this.accountId, sinceState: since });
-      } catch (err) {
-        if (!(err instanceof JmapMethodError)) throw err;
+    const asked = Date.now();
+    const created: string[] = [];
+    const destroyed = new Set<string>();
+    let state = this.mailState;
+    try {
+      for (let more = state !== undefined; more; ) {
+        const said = await this.apiRequest<EmailChangesResponse>('Email/changes', { accountId: this.accountId, sinceState: state });
+        if (typeof said.newState !== 'string' || !Array.isArray(said.created)) return this.cannotSayWhatCameIn('it gave no answer');
+        created.push(...said.created);
+        for (const id of said.destroyed ?? []) destroyed.add(id);
+        more = said.hasMoreChanges === true && said.newState !== state;
+        state = said.newState;
+      }
+      await this.rememberWhatCameIn(mail, created, destroyed);
+    } catch (err) {
+      if (err instanceof JmapMethodError && !passes(err)) {
         // The server no longer knows that state (RFC 8620 §5.2). Then the list is read anew, with a state of now.
         if (err.type !== 'cannotCalculateChanges' || this.listReadTwice) return this.cannotSayWhatCameIn(err.type);
         this.listReadTwice = true;
@@ -900,38 +938,45 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
         await this.keptMail();
         return;
       }
-      const { newState, created, destroyed = [] } = said;
-      if (typeof newState !== 'string' || !Array.isArray(created)) return this.cannotSayWhatCameIn('it gave no answer');
-
-      const news = created.filter((id) => !this.ours.has(id));
-      const AT_ONCE = 100;
-      for (let from = 0; from < news.length; from += AT_ONCE) {
-        const found = await this.apiRequest<EmailGetResponse>('Email/get', {
-          accountId: this.accountId,
-          ids: news.slice(from, from + AT_ONCE),
-          properties: ['id', 'mailboxIds', 'headers'],
-        });
-        // No answer is not "nothing came in" (hard rule 9).
-        if (found.list === undefined) throw new Error('the server did not show what came into the account');
-        for (const email of found.list) {
-          const messageId = messageIdOf(email.headers);
-          const mailboxId = Object.keys(email.mailboxIds ?? {})[0];
-          if (messageId && mailboxId) remember(mail, messageId, { id: email.id, mailboxId });
-        }
-      }
-      // What is gone is there no more, and no copy of it is ours to point at.
-      if (destroyed.length > 0) {
-        const gone = new Set(destroyed);
-        for (const [messageId, kept] of mail.keys) {
-          const left = kept.filter(({ id }) => !gone.has(id));
-          if (left.length === 0) mail.keys.delete(messageId);
-          else if (left.length < kept.length) mail.keys.set(messageId, left);
-        }
-      }
-      for (const id of created) this.ours.delete(id);
-      this.mailState = newState;
-      since = said.hasMoreChanges === true && newState !== since ? newState : undefined;
+      this.looksFailSince ??= asked;
+      if (asked - this.looksFailSince >= LOOKS_FAIL_FOR_MS) return this.cannotSayWhatCameIn('it has not answered for a minute');
+      throw err;
     }
+    this.looksFailSince = undefined;
+    this.mailState = state;
+    this.lookedAt = asked;
+  }
+
+  private async rememberWhatCameIn(mail: KeptMail, created: ReadonlyArray<string>, destroyed: ReadonlySet<string>): Promise<void> {
+    const news = created.filter((id) => !this.ours.has(id) && !destroyed.has(id));
+    const AT_ONCE = 100;
+    for (let from = 0; from < news.length; from += AT_ONCE) {
+      const found = await this.apiRequest<EmailGetResponse>('Email/get', {
+        accountId: this.accountId,
+        ids: news.slice(from, from + AT_ONCE),
+        properties: ['id', 'mailboxIds', 'headers'],
+      });
+      // No answer is not "nothing came in" (hard rule 9).
+      if (found.list === undefined) throw new Error('the server did not show what came into the account');
+      for (const email of found.list) {
+        const messageId = messageIdOf(email.headers);
+        const mailboxId = Object.keys(email.mailboxIds ?? {})[0];
+        if (!messageId || !mailboxId) continue;
+        // A message can get another id, as a real Stalwart gives one when two conversations turn out to be one. Then it
+        // did not come in: it stands for what it stood for.
+        const before = mail.keys.get(keyOf(messageId))?.find(({ id }) => destroyed.has(id));
+        remember(mail, messageId, { id: email.id, mailboxId, ...(before && !before.cameIn ? {} : { cameIn: true }) });
+      }
+    }
+    // What is gone is there no more, and no copy of it is ours to point at.
+    if (destroyed.size > 0) {
+      for (const [messageId, kept] of mail.keys) {
+        const left = kept.filter(({ id }) => !destroyed.has(id));
+        if (left.length === 0) mail.keys.delete(messageId);
+        else if (left.length < kept.length) mail.keys.set(messageId, left);
+      }
+    }
+    for (const id of created) this.ours.delete(id);
   }
 
   /**
@@ -1238,10 +1283,10 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     keywords: ReadonlyArray<MailKeyword>,
     options?: { readonly ownCopyHere?: boolean },
   ): Promise<UpsertResult> {
-    const letter = this.extractMessageIdFromRfc822(raw.rfc822);
-    if (!letter) return this.upsertInItsTurn(mailboxId, raw, keywords, options, false);
-    return inTurn({ account: this.config.username.toLowerCase(), letter, writer: this.itsName }, ({ othersWrite }) =>
-      this.upsertInItsTurn(mailboxId, raw, keywords, options, othersWrite),
+    const messageId = messageIdServersGoBy(raw.rfc822);
+    if (!messageId) return this.upsertInItsTurn(mailboxId, raw, keywords, options, undefined, false);
+    return inTurn({ account: this.config.username.toLowerCase(), letter: keyOf(messageId), writer: this.itsName }, ({ othersWrite }) =>
+      this.upsertInItsTurn(mailboxId, raw, keywords, options, messageId, othersWrite),
     );
   }
 
@@ -1250,12 +1295,10 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     raw: RawMessage,
     keywords: ReadonlyArray<MailKeyword>,
     options: { readonly ownCopyHere?: boolean } | undefined,
+    messageId: string | undefined,
     othersWrite: boolean,
   ): Promise<UpsertResult> {
     await this.ensureConnected();
-
-    // Extract Message-ID from raw RFC822
-    const messageId = this.extractMessageIdFromRfc822(raw.rfc822);
 
     // Check if email already exists — against the account snapshot when we
     // could build one, otherwise by asking about this message specifically.
@@ -1265,25 +1308,42 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     // snapshot says one mailbox of each message, and a message can be in more, so of those
     // with this Message-ID the mailboxes are read. Not a search for its header, which can
     // miss what a server took in a moment ago (a real Stalwart, 2026-12-31).
+    //
+    // WHAT CAME IN DURING THIS PASS IS THERE FOR ITS OWN MAILBOX ALONE (0092 T38). That a message may
+    // be anywhere is for one that its owner filed elsewhere since it was copied. One that came in now
+    // is the copy of another old account, from another folder of that one: a mail that somebody wrote
+    // to their own second address is in *Sent* of the first and in *Inbox* of the second. Or the
+    // server put a forwarded one in its junk.
     const ownCopyHere = options?.ownCopyHere === true;
     if (messageId) {
+      let elsewhere = false;
+      const keptNow = async (): Promise<ReadonlyArray<KeptAs>> => (await this.keptMail()).keys.get(keyOf(messageId)) ?? NONE;
       const whereItIs = async (kept: ReadonlyArray<KeptAs>): Promise<string | undefined> => {
         const here = kept.find((one) => one.mailboxId === mailboxId)?.id;
-        return here ?? (ownCopyHere ? await this.whichIsIn(mailboxId, kept) : kept[0]?.id);
+        if (here !== undefined) return here;
+        const anywhere = ownCopyHere ? undefined : kept.find((one) => one.cameIn !== true)?.id;
+        elsewhere = anywhere !== undefined;
+        return anywhere ?? (await this.whichIsIn(mailboxId, kept));
       };
-      const kept = (await this.keptMail()).keys.get(messageId) ?? [];
+      await this.lookAgain(false);
+      let kept = await keptNow();
       let existingId = await whereItIs(kept);
-      if (!existingId && (await this.lookAgain(othersWrite))) {
-        const now = (await this.keptMail()).keys.get(messageId) ?? [];
-        if (now.some((one) => !kept.includes(one))) existingId = await whereItIs(now);
+      if (!existingId && othersWrite) {
+        await this.lookAgain(true);
+        const before = kept;
+        kept = await keptNow();
+        if (kept !== before) existingId = await whereItIs(kept);
       }
       if (!existingId && !(await this.keptMail()).all) {
-        existingId = await this.findByNaturalKey(mailboxId, messageId, ownCopyHere ? { inThisMailbox: true } : undefined);
+        const anywhere = ownCopyHere ? undefined : await this.findByNaturalKey(mailboxId, messageId);
+        const here = ownCopyHere || kept.some(({ id, cameIn }) => id === anywhere && cameIn === true);
+        existingId = here ? await this.findByNaturalKey(mailboxId, messageId, { inThisMailbox: true }) : anywhere;
+        elsewhere = existingId !== undefined && !here;
       }
       if (existingId) {
         // Already on the target under our natural key: not written, ADOPTED.
         // Distinct from a ledger fast-path skip — see UpsertResult.adopted.
-        return { targetId: existingId, created: false, adopted: true };
+        return { targetId: existingId, created: false, adopted: true, ...(elsewhere ? { elsewhere } : {}) };
       }
     }
 
@@ -1480,46 +1540,6 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       result[kindToJmapKeyword(keyword)] = true;
     }
     return result;
-  }
-
-  /**
-   * Extract Message-ID from raw RFC822 message.
-   */
-  private extractMessageIdFromRfc822(rfc822: Uint8Array): string | null {
-    const headers = this.parseRfc822Headers(rfc822);
-    const messageId = headers["message-id"] || null;
-    return messageId;
-  }
-
-  /**
-   * Parse RFC822 headers from raw message.
-   */
-  private parseRfc822Headers(rfc822: Uint8Array): Record<string, string> {
-    const headers: Record<string, string> = {};
-    const headerText = new TextDecoder().decode(rfc822);
-    
-    // Find the end of headers (blank line separates headers from body)
-    // Handle both \r\n\r\n and \n\n line endings
-    let headerEnd = headerText.indexOf("\r\n\r\n");
-    if (headerEnd === -1) {
-      headerEnd = headerText.indexOf("\n\n");
-    }
-    
-    const headerSection = headerEnd > 0 ? headerText.slice(0, headerEnd) : headerText;
-
-    // Split by either \r\n or \n
-    const lines = headerSection.split(/\r?\n/);
-    
-    for (const line of lines) {
-      const colonIndex = line.indexOf(":");
-      if (colonIndex > 0) {
-        const key = line.slice(0, colonIndex).toLowerCase().trim();
-        const value = line.slice(colonIndex + 1).trim();
-        headers[key] = value;
-      }
-    }
-
-    return headers;
   }
 
   /**

@@ -7,10 +7,13 @@
  */
 
 interface Kept {
-  readonly id: string;
+  id: string;
   readonly messageId: string;
-  readonly mailboxIds: Record<string, true>;
+  mailboxIds: Record<string, true>;
 }
+
+/** The folders it has, each by its role, which is its id as well. */
+const FOLDERS = ['inbox', 'sent', 'trash', 'junk'];
 
 /** A refusal of the method itself, or of the whole request. */
 export type Refusal = { readonly refused: string } | { readonly status: number };
@@ -19,8 +22,12 @@ export interface MailAccountOverJmap {
   /** Somebody else puts a message there. Gives the server's id for it. */
   readonly put: (messageId: string, ...mailboxes: string[]) => string;
   readonly destroy: (id: string) => void;
-  /** The Message-IDs it holds, in the order of the alphabet. */
-  readonly holds: () => string[];
+  /** Its owner files a message elsewhere. */
+  readonly file: (id: string, mailbox: string) => void;
+  /** A message gets another id, as a real Stalwart gives one when two conversations turn out to be one. */
+  readonly renumber: (id: string) => string;
+  /** The Message-IDs it holds, of one mailbox or of all, in the order of the alphabet. */
+  readonly holds: (mailbox?: string) => string[];
   /** How often it was asked for this method. */
   readonly times: (method: string) => number;
   /** What a program that talks to it gets for `fetch`. */
@@ -34,10 +41,11 @@ export function mailAccountOverJmap(how: {
   readonly refuses?: (method: string, times: number) => Refusal | undefined;
   /** How long a request is on its way, and its answer on the way back. */
   readonly onTheWay?: () => Promise<unknown>;
+  /** Its search by header finds what it has. */
+  readonly findsByHeader?: boolean;
 }): MailAccountOverJmap {
   const kept: Kept[] = [];
   const log: Array<{ readonly created?: string; readonly destroyed?: string }> = [];
-  const folders = new Map<string, string>([['Inbox', 'inbox']]);
   const asked: string[] = [];
   const uploads = new Map<string, string>();
   const onTheWay = how.onTheWay ?? (() => Promise.resolve());
@@ -52,9 +60,13 @@ export function mailAccountOverJmap(how: {
   const answer = (method: string, args: Record<string, unknown>): unknown => {
     switch (method) {
       case 'Mailbox/get':
-        return { list: [...folders].map(([name, id]) => ({ id, name, parentId: null, role: id === 'inbox' ? 'inbox' : null, totalEmails: 0 })) };
+        return { list: FOLDERS.map((role) => ({ id: role, name: role, parentId: null, role, totalEmails: 0 })) };
       case 'Email/query': {
-        if ((args.filter as { header?: unknown } | undefined)?.header) return { ids: [] };
+        const { header, inMailbox } = (args.filter ?? {}) as { header?: readonly [string, string]; inMailbox?: string };
+        if (header) {
+          const found = kept.filter((one) => one.messageId.includes(header[1]) && (inMailbox === undefined || one.mailboxIds[inMailbox]));
+          return { ids: how.findsByHeader && !args.position ? found.map((one) => one.id) : [] };
+        }
         const from = Number(args.position ?? 0);
         return { ids: kept.map((one) => one.id).slice(from, from + 100) };
       }
@@ -116,7 +128,16 @@ export function mailAccountOverJmap(how: {
       kept.splice(kept.findIndex((one) => one.id === id), 1);
       log.push({ destroyed: id });
     },
-    holds: () => kept.map(({ messageId }) => messageId).sort(),
+    file: (id, mailbox) => {
+      kept.find((one) => one.id === id)!.mailboxIds = { [mailbox]: true };
+    },
+    renumber: (id) => {
+      const now = `${id}-again`;
+      kept.find((one) => one.id === id)!.id = now;
+      log.push({ destroyed: id, created: now });
+      return now;
+    },
+    holds: (mailbox) => kept.filter(({ mailboxIds }) => mailbox === undefined || mailboxIds[mailbox]).map(({ messageId }) => messageId).sort(),
     times: (method) => asked.filter((one) => one === method).length,
     fetch: (async (url: unknown, init?: RequestInit) => {
       await onTheWay();

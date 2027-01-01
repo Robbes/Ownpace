@@ -9,6 +9,9 @@
  * So the writer asks what was created since (`Email/changes`, RFC 8620 §5.2): before every letter while somebody else
  * of ours writes there, and every ten seconds while nobody does. And each letter is written in its own turn, so two
  * passes that come to it at the same moment do not both hear that it is not there.
+ *
+ * What came in is there for its own folder alone. A mail from one's first account to one's second is in *Sent* of the one
+ * and in *Inbox* of the other, and each of the two goes along.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { RawMessage } from '@openmig/shared';
@@ -17,8 +20,8 @@ import { JmapTargetWriter } from './jmap-target.ts';
 
 /** The new account. Each case has one of its own: who writes to one is remembered for a minute. */
 let login = 0;
-const account = (refuses?: (method: string, times: number) => Refusal | undefined): MailAccountOverJmap => {
-  const made = mailAccountOverJmap({ login: `new${login}@example.com`, ...(refuses ? { refuses } : {}) });
+const account = (refuses?: (method: string, times: number) => Refusal | undefined, findsByHeader = false): MailAccountOverJmap => {
+  const made = mailAccountOverJmap({ login: `new${login}@example.com`, findsByHeader, ...(refuses ? { refuses } : {}) });
   vi.stubGlobal('fetch', made.fetch);
   return made;
 };
@@ -53,6 +56,15 @@ describe('a letter that came into the new account during the pass', () => {
       expect(await other.upsertEmail('inbox', letter(name), [])).toMatchObject({ created: false, adopted: true });
     }
     expect(server.holds()).toEqual(names('a', 'b', 'c', 'd', 'e', 'of-the-one', 'of-the-other'));
+  });
+
+  it('from a second old account is the same one without the brackets around its id', async () => {
+    const server = account();
+    const [one, other] = [writer(), writer()];
+    await one.upsertEmail('inbox', letter('first'), []);
+    await other.upsertEmail('inbox', { rfc822: new TextEncoder().encode('Message-ID: a@mail.org\r\n\r\nbody\r\n') } as RawMessage, []);
+    expect(await one.upsertEmail('inbox', letter('a'), [])).toMatchObject({ adopted: true });
+    expect(server.times('Email/import')).toBe(2);
   });
 
   it('is written once when two passes come to it at the same moment, four letters at a time', async () => {
@@ -122,6 +134,52 @@ describe('a letter that came into the new account during the pass', () => {
   });
 });
 
+describe('a letter that came in and lies in another folder', () => {
+  it.each([
+    ['Sent of the first old account, for the inbox of the second', 'sent', 'inbox', undefined],
+    ['the bin of the first, for the inbox of the second', 'trash', 'inbox', undefined],
+    ['the inbox of the first, for Sent of the second, where the second has it in its inbox as well', 'inbox', 'sent', { ownCopyHere: true }],
+  ] as const)('from %s, is written there too', async (_what, its, mine, options) => {
+    const server = account();
+    const [one, other] = [writer(), writer()];
+    await other.upsertEmail('inbox', letter('begins'), []);
+    await one.upsertEmail(its, letter('of-both'), []);
+    expect(await other.upsertEmail(mine, letter('of-both'), [], options)).toMatchObject({ created: true });
+    expect(server.holds(its)).toContain('<of-both@mail.org>');
+    expect(server.holds(mine)).toContain('<of-both@mail.org>');
+    // And each is there now, for either of them.
+    expect(await one.upsertEmail(mine, letter('of-both'), [], { ownCopyHere: true })).toMatchObject({ adopted: true });
+    expect(await other.upsertEmail(its, letter('of-both'), [], { ownCopyHere: true })).toMatchObject({ adopted: true });
+  });
+
+  it('since the server put the one that the old account forwarded in its junk, is written to the inbox', async () => {
+    const server = account();
+    const target = writer();
+    await target.upsertEmail('inbox', letter('first'), []);
+    server.put('<forwarded@mail.org>', 'junk');
+    later(10);
+    expect(await target.upsertEmail('inbox', letter('forwarded'), [])).toMatchObject({ created: true });
+    expect(server.holds('inbox')).toEqual(names('first', 'forwarded'));
+  });
+
+  it('is not written where the account had it before, wherever its owner has it', async () => {
+    const server = account();
+    const there = server.put('<mine@mail.org>', 'sent');
+    expect(await writer().upsertEmail('inbox', letter('mine'), [])).toEqual({ targetId: there, created: false, adopted: true, elsewhere: true });
+  });
+
+  it('nor where it only got another id since, as a server gives one when conversations become one', async () => {
+    const server = account();
+    const there = server.put('<mine@mail.org>', 'sent');
+    const target = writer();
+    await target.upsertEmail('inbox', letter('first'), []);
+    const now = server.renumber(there);
+    later(10);
+    expect(await target.upsertEmail('inbox', letter('mine'), [])).toEqual({ targetId: now, created: false, adopted: true, elsewhere: true });
+    expect(server.holds()).toEqual(names('first', 'mine'));
+  });
+});
+
 describe('a server that cannot say what came in', () => {
   const withoutTheList = (method: string, times: number): Refusal | undefined => (method === 'Email/query' && times === 1 ? { refused: 'serverFail' } : undefined);
 
@@ -132,6 +190,18 @@ describe('a server that cannot say what came in', () => {
     await other.upsertEmail('inbox', letter('of-the-other'), []);
     expect(await one.upsertEmail('inbox', letter('of-the-other'), [])).toMatchObject({ created: false, adopted: true });
     expect(server.holds()).toEqual(names('first', 'of-the-other'));
+  });
+
+  it('whose list could not be read, and whose search finds what came in, has it written in the other folder too', async () => {
+    const server = account(withoutTheList, true);
+    const theirs = server.put('<theirs@mail.org>', 'sent');
+    const [one, other] = [writer(), writer()];
+    await one.upsertEmail('inbox', letter('first'), []);
+    await other.upsertEmail('sent', letter('of-both'), []);
+    expect(await one.upsertEmail('inbox', letter('of-both'), [])).toMatchObject({ created: true });
+    expect(await one.upsertEmail('inbox', letter('of-both'), [])).toMatchObject({ created: false, adopted: true });
+    // And one that the account had before is there wherever it is, as with a list.
+    expect(await one.upsertEmail('inbox', letter('theirs'), [])).toEqual({ targetId: theirs, created: false, adopted: true, elsewhere: true });
   });
 
   it('because the state is too old has its list read once more', async () => {
@@ -165,15 +235,44 @@ describe('a server that cannot say what came in', () => {
     expect(warned).toEqual([expect.stringContaining('does not say what came into the account during this pass')]);
   });
 
-  it('because it is out of order for a moment has the letter wait: no answer is not "nothing came in"', async () => {
-    const server = account((method, times) => (method === 'Email/changes' && times === 1 ? { status: 500 } : undefined));
+  it.each([{ status: 500 }, { refused: 'serverUnavailable' }, { refused: 'serverFail' }, { refused: 'rateLimit' }])(
+    'for a moment (%o) has the letter wait while others write: no answer is not "nothing came in"',
+    async (refusal) => {
+      // The first question is the second writer's, and the second the first one's.
+      const server = account((method, times) => (method === 'Email/changes' && times === 3 ? refusal : undefined));
+      const [one, other] = [writer(), writer()];
+      await one.upsertEmail('inbox', letter('first'), []);
+      await other.upsertEmail('inbox', letter('second'), []);
+      await one.upsertEmail('inbox', letter('of-both'), []);
+      await expect(other.upsertEmail('inbox', letter('of-both'), [])).rejects.toThrow('Email/changes failed');
+      // The next one asks again, and hears it.
+      expect(await other.upsertEmail('inbox', letter('of-both'), [])).toMatchObject({ adopted: true });
+      expect(server.holds()).toEqual(names('first', 'of-both', 'second'));
+      expect(warned).toEqual([]);
+    },
+  );
+
+  it('for a moment when the pass begins has its first letter wait', async () => {
+    const server = account((method, times) => (method === 'Email/get' && times === 1 ? { status: 500 } : undefined));
+    const [one, other] = [writer(), writer()];
+    await expect(one.upsertEmail('inbox', letter('first'), [])).rejects.toThrow('HTTP 500');
+    await one.upsertEmail('inbox', letter('first'), []);
+    await other.upsertEmail('inbox', letter('of-both'), []);
+    expect(await one.upsertEmail('inbox', letter('of-both'), [])).toMatchObject({ adopted: true });
+    expect(server.holds()).toEqual(names('first', 'of-both'));
+    expect(warned).toEqual([]);
+  });
+
+  it('for a minute on end is not asked again. A pass that is alone has no letter wait for it', async () => {
+    const server = account((method) => (method === 'Email/changes' ? { status: 502 } : undefined));
     const target = writer();
-    await target.upsertEmail('inbox', letter('first'), []);
-    server.put('<forwarded@mail.org>', 'inbox');
-    later(10);
-    await expect(target.upsertEmail('inbox', letter('forwarded'), [])).rejects.toThrow('Email/changes failed: HTTP 500');
-    later(10);
-    expect(await target.upsertEmail('inbox', letter('forwarded'), [])).toMatchObject({ adopted: true });
-    expect(server.holds()).toEqual(names('first', 'forwarded'));
+    for (let i = 0; i < 90; i += 1) {
+      await target.upsertEmail('inbox', letter(`alone-${i}`), []);
+      later(1);
+    }
+    expect(server.times('Email/import')).toBe(90);
+    // From the tenth second on, each letter asked, for a minute.
+    expect(server.times('Email/changes')).toBe(61);
+    expect(warned).toEqual([expect.stringContaining('it has not answered for a minute')]);
   });
 });

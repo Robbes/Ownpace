@@ -54,6 +54,28 @@ export function readMessageId(rfc822: Uint8Array): string | undefined {
 }
 
 /**
+ * The Message-ID that a mail server knows this message by, as it stands there, or undefined where it has none.
+ *
+ * THE LAST that names something, where it has two: a server goes by that one (its ENVELOPE, and RFC 8621 §4.1.3 of any
+ * header; 0092 T8), so an account's listing gives it, and our row has it. And from its own line alone, whatever that is
+ * folded into (0092 T38, 2027-01-01). Each mail writer had a reading of its own. One missed an id on a line of its own, as
+ * Microsoft 365 writes its long ones, and put such a message there without a look whether it was there. The other took a
+ * `Resent-Message-ID` for it, and looked for that.
+ */
+export function messageIdServersGoBy(rfc822: Uint8Array): string | undefined {
+  const unfolded = headerSection(rfc822).replace(/\r?\n[ \t]+/g, ' ');
+  let last: string | undefined;
+  for (const line of unfolded.split(/[\r\n]/)) {
+    const named = /^message-id[ \t]*:/i.exec(line);
+    if (named === null) continue;
+    // The section is read a byte a sign, and an id can have others than those of ASCII.
+    const value = Buffer.from(line.slice(named[0].length).trim(), 'latin1').toString('utf8');
+    if (isUsableMessageId(value)) last = value;
+  }
+  return last;
+}
+
+/**
  * Can this Message-ID key a message: is anything left of it once its angle
  * brackets and its spaces are off (`normalizeMessageId`)?
  *

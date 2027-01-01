@@ -8,7 +8,8 @@
  * put in a folder is seen by another that has the folder open is the server's own affair: it tells of new mail when it
  * sees fit (RFC 3501 §7.3.1). So two passes write here at the same time to Stalwart, over JMAP and over IMAP, and to
  * Dovecot, and every letter is there once. Some of them are in a folder that the new account has not got, and that both
- * passes come to make.
+ * passes come to make. Some have their Message-ID on a line of its own, as Microsoft 365 writes its long ones. And some lie
+ * in another folder in each, as a mail does that somebody wrote from their first address to their second: those are there twice.
  *
  * The old accounts are in memory: nothing here is about them.
  *
@@ -85,16 +86,18 @@ if (!IMAP_HOST || !JMAP_URL) {
       const SHARED = 40;
       const FOLDER = `${name.replace(/\W+/g, ' ')}/Administratie`;
       const ledger = new MemoryLedger();
+      for (const [n, id] of OLD.entries()) ledger.accountsOf.set(id, { from: `old-${n}`, to: 'new' });
       const all = new Set<string>();
       const passes = OLD.map(async (mappingId, n) => {
         const source = new MemorySource();
-        const add = (folderPath: string, id: string): void => {
+        const add = (folderPath: string, id: string, gap = ' '): void => {
           all.add(`${folderPath} <${id}@at-once.test>`);
-          source.add({ folderPath, messageId: `<${id}@at-once.test>`, rfc822: `Message-ID: <${id}@at-once.test>\r\nDate: Tue, 01 Dec 2026 10:00:00 +0000\r\nSubject: ${id}\r\n\r\n${id}\r\n` });
+          source.add({ folderPath, messageId: `<${id}@at-once.test>`, rfc822: `Message-ID:${gap}<${id}@at-once.test>\r\nDate: Tue, 01 Dec 2026 10:00:00 +0000\r\nSubject: ${id}\r\n\r\n${id}\r\n` });
         };
         for (let i = 0; i < SHARED; i += 1) {
-          add(i < 10 ? FOLDER : 'INBOX', `both-${i}`);
+          add(i < 10 ? FOLDER : 'INBOX', `both-${i}`, i % 4 === 0 ? '\r\n ' : ' ');
           if (i % 8 === n) add('INBOX', `own-${n}-${i}`);
+          if (i % 5 === 0) add(n === 0 ? `${FOLDER}/To my other address` : 'INBOX', `from-one-to-the-other-${i}`);
         }
         const { target, done } = write();
         try {

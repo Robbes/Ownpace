@@ -24,6 +24,7 @@ import {
   readMessageId,
   isGeneratedMessageId,
   isUsableMessageId,
+  messageIdServersGoBy,
   withoutGeneratedMessageId,
   GENERATED_MESSAGE_ID_DOMAIN,
 } from './generated-message-id.ts';
@@ -34,6 +35,25 @@ const dec = (b: Uint8Array) => new TextDecoder().decode(b);
 
 const WITH_ID = enc('Subject: hi\r\nMessage-ID: <real@example.com>\r\n\r\nbody');
 const WITHOUT_ID = enc('Subject: hi\r\nFrom: a@example.com\r\n\r\nbody');
+
+describe('the Message-ID that servers go by (0092 T38)', () => {
+  it.each([
+    ['as it usually is', ['Message-ID: <a@x>'], '<a@x>'],
+    ['in any case, and with a space before its colon', ['MESSAGE-id : <a@x>'], '<a@x>'],
+    ['on a line of its own, as Microsoft 365 writes its long ones', ['Message-ID:', ' <a@x>'], '<a@x>'],
+    ['on a line of its own after a tab', ['Message-ID:', '\t<a@x>'], '<a@x>'],
+    ['under that of a resending, which is another one', ['Resent-Message-ID: <b@x>', 'Message-ID: <a@x>'], '<a@x>'],
+    ['above one', ['Message-ID: <a@x>', 'X-Original-Message-ID: <b@x>'], '<a@x>'],
+    ['the last of two (T8)', ['Message-ID: <b@x>', 'Message-ID: <a@x>'], '<a@x>'],
+    ['but not an empty one', ['Message-ID: <a@x>', 'Message-ID: <>'], '<a@x>'],
+    ['without its brackets, where it has none', ['Message-ID: a@x'], 'a@x'],
+    ['with signs outside ASCII', ['Message-ID: <é@x>'], '<é@x>'],
+    ['not one that the letter speaks of', ['Subject: Message-ID: <b@x>', 'References: <b@x>'], undefined],
+    ['none', ['Subject: hi'], undefined],
+  ])('%s', (_how, headers, id) => {
+    for (const end of ['\r\n', '\n']) expect(messageIdServersGoBy(enc([...headers, '', 'Message-ID: <in-the-text@x>', ''].join(end)))).toBe(id);
+  });
+});
 
 describe('readMessageId', () => {
   it('finds the header regardless of case', () => {
