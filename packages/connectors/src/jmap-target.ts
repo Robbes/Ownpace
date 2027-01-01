@@ -314,8 +314,8 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
   /** How many of those came one after the other, and when it last did not say it. */
   private unknownInARow = 0;
   private dayFailedAt = 0;
-  /** Whether its search for a header finds what is there (`findsByHeader`). */
-  private headersAreFound: Promise<boolean> | null = null;
+  /** Whether its search for a header finds what is there, once that was asked (`findsByHeader`). */
+  private headersAreFound: boolean | undefined;
   /** The asking itself (`lookAgain`). */
   private look: Promise<void> = Promise.resolve();
   private nextLook: Promise<void> | null = null;
@@ -1020,17 +1020,13 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    * Whether the server's search for a header finds a message that is there. A Stalwart that does not index the headers gives an
    * empty list, and then that says nothing of any other. So its oldest message is looked for.
    */
-  private findsByHeader(): Promise<boolean> {
-    this.headersAreFound ??= (async () => {
-      const [oldest] = (await this.apiRequest<EmailQueryResponse>('Email/query', { accountId: this.accountId, sort: [{ property: 'receivedAt', isAscending: true }], limit: 1 })).ids ?? [];
-      if (oldest === undefined) return false;
-      const { list } = await this.apiRequest<EmailGetResponse>('Email/get', { accountId: this.accountId, ids: [oldest], properties: ['id', 'headers'] });
+  private async findsByHeader(): Promise<boolean> {
+    if (this.headersAreFound === undefined) {
+      const { ids } = await this.apiRequest<EmailQueryResponse>('Email/query', { accountId: this.accountId, sort: [{ property: 'receivedAt', isAscending: true }], limit: 1 });
+      const { list } = await this.apiRequest<EmailGetResponse>('Email/get', { accountId: this.accountId, ids: ids ?? [], properties: ['id', 'headers'] });
       const messageId = messageIdOf(list?.[0]?.headers);
-      return messageId !== undefined && (await this.findByNaturalKey('', messageId)) !== undefined;
-    })();
-    this.headersAreFound.catch(() => {
-      this.headersAreFound = null;
-    });
+      this.headersAreFound = messageId !== '' && (await this.findByNaturalKey('', messageId)) !== undefined;
+    }
     return this.headersAreFound;
   }
 

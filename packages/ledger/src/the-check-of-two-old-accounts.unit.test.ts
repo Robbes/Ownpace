@@ -196,6 +196,15 @@ describe('a copy that is not the same as what this old account has', () => {
     expect(await check(FIRST, 'email', targetWith([{ ...THERE, bytes: 'spoiled' }]))).toMatchObject({ checksumMismatches: 1, canProceedToCutover: false });
   });
 
+  it('is no fault either where this old account has the mail in two folders, and the other one brought both copies', async () => {
+    const [inbox, archive] = [{ ...THERE, id: 'x1', folder: 'Inbox' }, { ...THERE, id: 'x2', folder: 'Archive' }];
+    for (const [who, status, bytes] of [[FIRST, 'copied', THERE.bytes], [SECOND, 'adopted', OURS.bytes]] as const) {
+      await row(who, 'email', { ...inbox, bytes }, status, 'Inbox');
+      await row(who, 'email', { ...archive, bytes }, status, 'Archive', placeKeyHash(naturalKeyHash(THERE.of), 'Archive'));
+    }
+    expect(await check(SECOND, 'email', targetWith([inbox, archive]))).toMatchObject({ checksumMismatches: 0, cameAlong: 2, canProceedToCutover: true });
+  });
+
   it.each([
     ['nobody else of theirs has it: a migration that was made anew finds its own', async () => undefined],
     ['the other one found it there as well', async () => row(FIRST, 'email', THERE, 'adopted')],

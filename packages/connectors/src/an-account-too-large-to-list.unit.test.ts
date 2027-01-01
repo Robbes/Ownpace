@@ -252,6 +252,8 @@ describe('a server that does not say what arrived on a day', () => {
     });
     expect(server.holds()).toHaveLength(31);
     expect(said.filter((line) => line.includes('does not say what arrived on a day'))).toHaveLength(1);
+    // One that refuses it for good is not asked again.
+    if ('refused' in refusal && refusal.refused === 'unsupportedFilter') expect(searches(server, 'after')).toHaveLength(3);
   });
 
   it('is asked again once a minute, and no more', async () => {
@@ -272,26 +274,30 @@ describe('a server that does not say what arrived on a day', () => {
   });
 
   it('of one day alone costs the letters of that day a minute, once, and the others nothing', async () => {
-    const thatDay = (args: Record<string, unknown>): boolean => (args.filter as { after?: string } | undefined)?.after === '2026-03-09T23:59:59Z';
+    const BAD = ['2026-03-10', '2026-06-10', '2026-09-10'];
+    const from = (args: Record<string, unknown>): string => String((args.filter as { after?: string } | undefined)?.after);
     for (const findsByHeader of [true, false]) {
-      const server = account({ findsByHeader, refuses: (method, _times, args) => (method === 'Email/query' && thatDay(args) ? { status: 500 } : undefined) });
-      const there = ['a', 'b'].map((name) => server.put(`<${name}@mail.org>`, 'inbox'));
-      for (const id of there) server.arrived(id, '2026-03-10T12:00:00Z');
-      const others = Array.from({ length: 20 }, (_, n) => `2026-05-${10 + n}T12:00:00Z`);
-      others.forEach((at, n) => server.arrived(server.put(`<other-${n}@mail.org>`, 'inbox'), at));
+      const bad = new Set(BAD.map((day) => `${day.slice(0, 8)}09T23:59:59Z`));
+      const server = account({ findsByHeader, refuses: (method, _times, args) => (method === 'Email/query' && bad.has(from(args)) ? { status: 500 } : undefined) });
+      const put = (name: string, at: string): void => server.arrived(server.put(`<${name}@mail.org>`, 'inbox'), at);
+      for (const day of BAD) for (const name of ['a', 'b']) put(`${name}-${day}`, `${day}T12:00:00Z`);
+      const others = (month: number): ReadonlyArray<readonly [string, string]> => Array.from({ length: 9 }, (_, n) => [`other-${month}-${n}`, `2026-0${month}-2${n}T12:00:00Z`] as const);
+      for (const month of [4, 7, 8]) for (const [name, at] of others(month)) put(name, at);
       const target = writer();
       await inTime(async () => {
         const began = Date.now();
-        for (const name of ['a', 'b', 'not-there']) {
-          const landed = target.upsertEmail('inbox', letter(name, '2026-03-10T12:00:00Z'), []);
-          // Where the search for a header finds nothing that is there, nobody knows. Then it is not written, and comes with the next pass.
-          if (!findsByHeader) await expect(landed).rejects.toThrow('refusing to treat that as "not present"');
-          else expect(await landed).toMatchObject(name === 'not-there' ? { created: true } : { adopted: true });
+        for (const [n, day] of BAD.entries()) {
+          for (const name of ['a', 'b', 'not-there']) {
+            const landed = target.upsertEmail('inbox', letter(`${name}-${day}`, `${day}T12:00:00Z`), []);
+            // Where the search for a header finds nothing that is there, nobody knows. Then it is not written, and comes with the next pass.
+            if (!findsByHeader) await expect(landed).rejects.toThrow('refusing to treat that as "not present"');
+            else expect(await landed).toMatchObject(name === 'not-there' ? { created: true } : { adopted: true });
+          }
+          for (const [name, at] of others([4, 7, 8][n]!)) expect(await target.upsertEmail('inbox', letter(name, at), []), name).toMatchObject({ adopted: true });
         }
-        for (const [n, at] of others.entries()) expect(await target.upsertEmail('inbox', letter(`other-${n}`, at), [])).toMatchObject({ adopted: true });
-        expect(Date.now() - began).toBeLessThan(70_000);
+        expect(Date.now() - began).toBeLessThan(3 * 70_000);
       });
-      expect(server.holds()).toHaveLength(findsByHeader ? 23 : 22);
+      expect(server.holds()).toHaveLength(6 + 27 + (findsByHeader ? 3 : 0));
     }
   });
 
