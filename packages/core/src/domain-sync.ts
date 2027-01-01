@@ -3447,6 +3447,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         if (
           readAhead &&
           quietSkip(readAhead, version, collectionPath, digestNow) &&
+          !heldAgainstTheFile.has(readAhead.naturalKeyHash) &&
           (handleNow === undefined || readAhead.sourceRef === handleNow)
         ) {
           skipped += 1;
