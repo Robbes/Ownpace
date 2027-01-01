@@ -132,11 +132,12 @@ export interface VerificationDeps {
   getLeftBehindCount?(dataType: VerificationDomain): Promise<number>;
   getTargetCount(dataType: VerificationDomain): Promise<number>;
   
-  // Sample retrieval for checksum verification
+  // Sample retrieval for checksum verification. `theirs`: it was found there, and this is the fingerprint of what the
+  // migration of another old account of theirs wrote.
   getSourceSamples(
     dataType: VerificationDomain,
     count: number
-  ): Promise<Array<{ id: string; naturalKeyHash: string; content: Uint8Array | string }>>;
+  ): Promise<Array<{ id: string; naturalKeyHash: string; content: Uint8Array | string; theirs?: string }>>;
   
   /**
    * Target-side samples to compare against the source samples.
@@ -849,6 +850,19 @@ async function verifyDataType(
   // Samples the target answered with a hash, of whichever version: none, from
   // a target that can hash, holds the gate (0149 T4, below).
   let hashedByTarget = 0;
+  // A MAIL THAT CAME ALONG FROM ANOTHER OLD ACCOUNT OF THEIRS (0092 T41,
+  // 2027-01-01). It reached both accounts, and each of the two has other lines
+  // of the servers it passed. The second migration finds the first one's copy
+  // there, leaves it, and held it to its own bytes here, so nobody could switch
+  // the second account over. It is held to the bytes of the migration that
+  // wrote it now, and where it has those it is whole, and that is said.
+  //
+  // THAT COPY ALONE. What was there without another migration having written it
+  // is held to the bytes as before: a migration that was made anew finds its
+  // own earlier copies, and this is where a spoiled one shows. And MAIL ALONE:
+  // an event, a contact or a task that differs there is another version of it,
+  // and never rewritten, so this is where its owner hears of it.
+  let cameAlong = 0;
   // THE ADDRESS TABLE (ADR-0055; workplan 0168 T5, S3). A copy a change of
   // the table waits for is NEVER a match: its hash agreeing with the ledger
   // proves only that it is what we wrote then. Such a sample is never asked
@@ -905,6 +919,9 @@ async function verifyDataType(
           checksumUnavailable++;
         } else if (compareContent(sourceSample.content, targetSample.content)) {
           checksumMatches++;
+        } else if (dataType === 'mail' && sourceSample.theirs !== undefined && compareContent(sourceSample.theirs, targetSample.content)) {
+          cameAlong++;
+          checksumUnavailable++;
         } else {
           checksumMismatches++;
         }
@@ -1058,15 +1075,27 @@ async function verifyDataType(
     });
   }
 
-  if (checksumUnavailable > 0 && !contentHeld) {
+  const withoutHash = checksumUnavailable - cameAlong;
+  if (withoutHash > 0 && !contentHeld) {
     // Surface, never silently pass (hard rule 9): the operator must know the
     // checksum half of the gate did not actually run for these items.
     issues.push({
       id: `CHECKSUM_UNAVAILABLE_${dataType}`,
       severity: 'WARNING',
       message:
-        `${checksumUnavailable} of ${sourceSamples.length} sampled ${dataType} item(s) could not be ` +
+        `${withoutHash} of ${sourceSamples.length} sampled ${dataType} item(s) could not be ` +
         `content-verified: the target does not expose a content hash. Count parity still applies.`,
+    });
+  }
+
+  if (cameAlong > 0) {
+    issues.push({
+      id: `CAME_ALONG_${dataType}`,
+      severity: 'WARNING',
+      message:
+        `${cameAlong} of ${sourceSamples.length} sampled ${dataType} item(s) had come along from another old account ` +
+        'into this new one, and are there as that migration wrote them. They are not the same as here to the last ' +
+        'byte: a mail that came to two addresses has other server lines in each.',
     });
   }
 
@@ -1195,6 +1224,7 @@ async function verifyDataType(
     checksumMatches,
     checksumMismatches,
     checksumUnavailable,
+    ...(cameAlong > 0 ? { cameAlong } : {}),
     ...(address
       ? {
           addressChanges: {

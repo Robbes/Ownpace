@@ -21,6 +21,7 @@ import {
   mapWithConcurrency,
   MAX_ITEM_ATTEMPTS,
   isDecisionError,
+  isOnlyAboutSome,
   statedFailureCategoryOf,
   type FormerName,
   type Ledger,
@@ -964,7 +965,7 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
     targetId: string,
     item: Item,
     change: KeywordChange,
-    where: { readonly collectionId: string; readonly targetVersion?: string },
+    where: { readonly collectionId: string; readonly targetVersion?: string; readonly sizeBytes?: number },
   ) => Promise<KeywordsPatched>;
   /**
    * The source's OWN handle for the item — a DAV href.
@@ -2304,6 +2305,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         updateKeywords(known.targetId, item, change, {
           collectionId,
           ...(known.targetVersion !== undefined ? { targetVersion: known.targetVersion } : {}),
+          ...(known.sizeBytes !== undefined ? { sizeBytes: known.sizeBytes } : {}),
         }),
       );
       outOfReach = patched?.outOfReach === true;
@@ -4192,7 +4194,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         // resets nothing and trips nothing.
         const decision = isDecisionError(err);
         failed += 1;
-        if (!decision) consecutiveFailures += 1;
+        if (!decision && !isOnlyAboutSome(err)) consecutiveFailures += 1;
         const error = err as Error;
         const reason = error?.message ?? String(err);
 

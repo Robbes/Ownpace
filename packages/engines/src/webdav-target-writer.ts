@@ -185,6 +185,8 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
    * ask; cleared when it fails, so the next file asks again.
    */
   private prefixRootReady: Promise<void> | undefined;
+  /** How many times on end a wait for a folder that another pass might be making brought nothing (`anotherOneMadeIt`). */
+  private waitedInVain = 0;
   /**
    * The account's Nextcloud upload area, or `undefined` when the files URL is
    * not Nextcloud's shape (`nextcloudUploadsUrl`).
@@ -331,7 +333,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     for (let depth = 1; depth <= segments.length; depth++) {
       const at = segments.slice(0, depth).join('/');
       const url = this.buildUrlUnprefixed(at);
-      const response = await this.httpClient.request({
+      const response = await this.requestWithRetry({
         method: 'MKCOL',
         url,
         headers: {
@@ -340,7 +342,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
       });
       // 405 is "it is already there", which is the ordinary answer on every
       // pass after the first and is not a failure.
-      if (response.status !== 201 && response.status !== 405) {
+      if (response.status !== 201 && response.status !== 405 && !(await this.anotherOneMadeIt(response.status, at, url))) {
         throw new Error(
           `Could not create the target folder ${at} (targetFolderPrefix): ` +
             `MKCOL answered ${response.status}: ${davRefusalBody(response.body)}`,
@@ -955,13 +957,13 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
 
   /**
    * What stands at a path: a folder, a file, or nothing. An answer that something is there and not
-   * what (a server need not say) reads as a folder: the write into it says so when it is none.
+   * what (a server need not say) is `unsaid`.
    */
-  private async whatStandsAt(path: string): Promise<'folder' | 'file' | undefined> {
+  private async askWhatStandsAt(path: string, url: string): Promise<'folder' | 'file' | 'unsaid' | undefined> {
     try {
       const response = await this.httpClient.request({
         method: 'PROPFIND',
-        url: this.buildUrl(path),
+        url,
         headers: {
           Depth: '0',
           Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
@@ -969,7 +971,8 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
       });
       if (response.status !== 207 && response.status !== 200) return undefined;
       const [item] = parseMultiStatus(typeof response.body === 'string' ? response.body : '');
-      return item && /resourcetype/i.test(item.xml) && !isCollection(item.xml) ? 'file' : 'folder';
+      if (!item || !/resourcetype/i.test(item.xml)) return 'unsaid';
+      return isCollection(item.xml) ? 'folder' : 'file';
     } catch (err) {
       // "I could not check" returned as "it does not exist", which sends the
       // caller on to create it. Not destructive — MKCOL on an existing
@@ -984,7 +987,35 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     }
   }
 
-  /** `true` when this call made the directory (201), `false` when it was already there (405). */
+  /** The same, where what the server leaves unsaid reads as a folder: the write into it says so when it is none. */
+  private async whatStandsAt(path: string): Promise<'folder' | 'file' | undefined> {
+    const stands = await this.askWhatStandsAt(path, this.buildUrl(path));
+    return stands === 'unsaid' ? 'folder' : stands;
+  }
+
+  /**
+   * SOMEBODY ELSE MAKES THAT FOLDER AT THE VERY SAME MOMENT (0092 T38, 2027-01-01).
+   *
+   * Two old accounts go to one new one, and both passes come to the same folder. A Nextcloud looks whether it is there and
+   * then makes it. Where another request made it between the two, it answers 403, *Could not create directory*. The pass
+   * said that the destination would not make the folder, and left out everything in it. So what was refused like that is
+   * looked for first, and once more after a moment, for the other one may still be at it.
+   *
+   * It answers the same for a folder that nobody may make. So only a clear word that it is there counts, and where the
+   * moment brought nothing three times on end, this writer waits no more: a thousand of those cost eight minutes.
+   */
+  private async anotherOneMadeIt(status: number, path: string, url: string): Promise<boolean> {
+    if (status !== 403) return false;
+    const isThere = async (): Promise<boolean> => (await this.askWhatStandsAt(path, url)) === 'folder';
+    if (await isThere()) return true;
+    if (this.waitedInVain >= 3) return false;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const there = await isThere();
+    this.waitedInVain = there ? 0 : this.waitedInVain + 1;
+    return there;
+  }
+
+  /** `true` when this call made the directory (201), `false` when it was already there (405), or is by now. */
   private async createDirectory(path: string): Promise<boolean> {
     const response = await this.requestWithRetry({
       method: 'MKCOL',
@@ -1001,6 +1032,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     // PUT of every file underneath, as a 404 naming this path.
     if (response.status === 405) return false;
     if (response.status >= 200 && response.status < 300) return true;
+    if (await this.anotherOneMadeIt(response.status, path, this.buildUrl(path))) return false;
     throw collectionRefused(
       response.status,
       `MKCOL failed for ${path} with status ${response.status}: ${davRefusalBody(response.body)}`,

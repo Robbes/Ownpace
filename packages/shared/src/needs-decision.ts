@@ -54,6 +54,24 @@ export function markNeedsDecision<E extends Error>(error: E): E & NeedsDecision 
   return error as E & NeedsDecision;
 }
 
+/** `Symbol.for`, so two copies of this module still read each other's marks. */
+const SAYS_NOTHING_OF_THE_REST = Symbol.for('ownpace.saysNothingOfTheRest');
+
+/**
+ * A failure of some items that says nothing of the others, though nobody has anything to decide (0092 T42): it is tried
+ * again as any other, and is not one of those in a row that end the pass. The new account did not say what arrived on one
+ * day, say, and a busy day has more than 25 letters.
+ */
+export function saysNothingOfTheRest<E extends Error>(error: E): E {
+  Object.defineProperty(error, SAYS_NOTHING_OF_THE_REST, { value: true, enumerable: false });
+  return error;
+}
+
+/** Whether `saysNothingOfTheRest` marked this. */
+export function isOnlyAboutSome(thrown: unknown): boolean {
+  return thrown instanceof Error && SAYS_NOTHING_OF_THE_REST in thrown;
+}
+
 /** Whether a thrown value asks for a person rather than a retry. */
 export function isDecisionError(error: unknown): error is Error & NeedsDecision {
   return (

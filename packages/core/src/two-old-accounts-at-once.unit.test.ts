@@ -16,8 +16,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asMappingId, asTenantId, naturalKeyHash, type ReconcileResult } from '@openmig/shared';
 import { mailAccountOverJmap, type Refusal } from '../../connectors/src/__testing__/mail-account-over-jmap.ts';
 import { JmapTargetWriter } from '../../connectors/src/jmap-target.ts';
-import { MemoryCursorStore, MemoryLedger, MemorySource } from './__testing__/memory.ts';
+import { MemoryCursorStore, MemoryLedger, MemorySource, verificationReaderOf } from './__testing__/memory.ts';
 import { runShadowPass } from './reconcile.ts';
+import { createRealVerificationDeps } from './verification-implementations.ts';
+import { runVerification } from './verification.ts';
 
 const T = asTenantId('00920038-e29b-41d4-a716-446655440001');
 const OLD = [asMappingId('00920038-e29b-41d4-a716-446655440002'), asMappingId('00920038-e29b-41d4-a716-446655440003')];
@@ -46,7 +48,8 @@ function twoOldAccounts(login: string, random: () => number, refuses?: (method: 
   vi.stubGlobal('fetch', server.fetch);
   const ledger = new MemoryLedger();
   for (const [n, id] of OLD.entries()) ledger.accountsOf.set(id, { from: `old-${n}`, to: 'new' });
-  const accounts = OLD.map((mappingId) => {
+  const target = () => new JmapTargetWriter({ baseUrl: 'https://mail.example.com', username: login, password: 'pw' });
+  const accounts = OLD.map((mappingId, n) => {
     const source = new MemorySource();
     const fetchOne = source.fetch.bind(source);
     source.fetch = async (item) => {
@@ -58,7 +61,8 @@ function twoOldAccounts(login: string, random: () => number, refuses?: (method: 
         source.add({
           folderPath,
           messageId,
-          rfc822: `Message-ID: ${messageId}\r\nSubject: x\r\n\r\nbody\r\n`,
+          // Each account has the lines of the servers that the letter passed on its way there.
+          rfc822: `Received: from a by mx${n}.mail.org; Fri, 1 Jan 2027 09:00:00 +0000\r\nMessage-ID: ${messageId}\r\nSubject: x\r\n\r\nbody\r\n`,
           ...(folderPath === 'Trash' ? { specialUse: 'trash' as const } : {}),
           ...(/^(?:inbox|postvak in)$/i.test(folderPath) ? { specialUse: 'inbox' as const } : {}),
         }),
@@ -67,7 +71,7 @@ function twoOldAccounts(login: string, random: () => number, refuses?: (method: 
           tenantId: T,
           mappingId,
           source,
-          target: new JmapTargetWriter({ baseUrl: 'https://mail.example.com', username: login, password: 'pw' }),
+          target: target(),
           ledger,
           cursors: new MemoryCursorStore(),
           concurrency: 4,
@@ -75,6 +79,15 @@ function twoOldAccounts(login: string, random: () => number, refuses?: (method: 
           sourceIsAuthorityOnExistence: true,
           stillTheAuthority: () => Promise.resolve(true),
         }),
+      /** The check before the switch, which reads back every letter. */
+      check: async () => {
+        const config = { checksumSamplePercentage: 100, minSampleSize: 1, maxSampleSize: 1_000, requiredMatchPercentage: 0.99, maxDiscrepancyPercentage: 0.01 };
+        const types = { verifyMail: true, verifyCalendar: false, verifyContacts: false, verifyFiles: false, verifyTasks: false };
+        const { mail, canProceedToCutover } = await runVerification(
+          createRealVerificationDeps({ tenantId: T, mappingId, config: { ...config, ...types }, verificationReader: verificationReaderOf(ledger), targetReindexers: { mail: target() } }),
+        );
+        return { ...mail, canProceedToCutover };
+      },
     };
   });
   return { server, ledger, accounts };
@@ -152,6 +165,60 @@ describe('a letter that lies in another folder in each of the two old accounts',
     for (const [n] of LETTERS.entries()) server.file(`E${n + 1}`, n % 2 === 0 ? 'junk' : 'trash');
     expect(await untilDone(accounts[1]!.pass())).toMatchObject({ created: 0, adopted: LETTERS.length });
     expect(server.holds()).toEqual(LETTERS);
+  });
+});
+
+describe('the check before the switch, of each of the two', () => {
+  const LETTERS = Array.from({ length: 20 }, (_, i) => `<both-${i}@mail.org>`);
+  /** Twenty letters in both, in this folder of the first and in the inbox of the second, and eighty of each alone. */
+  const brought = async (folder: string, atOnce: boolean) => {
+    const made = twoOldAccounts(`check-${folder.toLowerCase()}-${atOnce}@example.com`, numbers(41));
+    const { accounts } = made;
+    for (const messageId of LETTERS) {
+      accounts[0]!.add(folder, messageId);
+      accounts[1]!.add('INBOX', messageId);
+    }
+    for (const [n, account] of accounts.entries()) for (let i = 0; i < 80; i += 1) account.add('INBOX', `<own-${n}-${i}@mail.org>`);
+    if (atOnce) await untilDone(Promise.all(accounts.map((account) => account.pass())));
+    else for (const account of accounts) await untilDone(account.pass());
+    return { ...made, checks: () => untilDone(Promise.all(accounts.map((account) => account.check()))) };
+  };
+
+  it('holds each to its own copy, where the new account has one of both', async () => {
+    const { checks } = await brought('Sent', true);
+    for (const check of await checks()) {
+      expect(check).toMatchObject({ sourceCount: 100, targetCount: 100, missingOnTarget: 0, extraOnTarget: 100, checksumMatches: 100, checksumMismatches: 0, canProceedToCutover: true });
+      expect(check.cameAlong).toBeUndefined();
+    }
+  });
+
+  it.each(['INBOX', 'Sent'])('calls it no fault of the second that the letters it found there are the first one’s (%s)', async (folder) => {
+    const { checks } = await brought(folder, false);
+    const [first, second] = await checks();
+    expect(first).toMatchObject({ checksumMatches: 100, checksumMismatches: 0, canProceedToCutover: true });
+    expect(second).toMatchObject({ targetCount: 100, missingOnTarget: 0, checksumMatches: 80, checksumMismatches: 0, checksumUnavailable: 20, cameAlong: 20, canProceedToCutover: true });
+    expect(second!.issues).toContainEqual(expect.objectContaining({ id: 'CAME_ALONG_mail', severity: 'WARNING' }));
+    expect(second!.issues.map(({ id }) => id)).not.toContain('CHECKSUM_UNAVAILABLE_mail');
+  });
+
+  it('still holds a copy that was spoiled against the one whose copy it is, and against the one that found it there', async () => {
+    const { server, ledger, checks } = await brought('INBOX', false);
+    const rows = await Promise.all(LETTERS.map((messageId) => ledger.find(T, OLD[0]!, 'email', naturalKeyHash(messageId))));
+    for (const row of rows) server.spoil(row!.targetId);
+    const [first, second] = await checks();
+    expect(first).toMatchObject({ status: 'FAIL', checksumMismatches: 20, canProceedToCutover: false });
+    expect(second).toMatchObject({ status: 'FAIL', checksumMismatches: 20, canProceedToCutover: false });
+    expect(second!.cameAlong).toBeUndefined();
+  });
+
+  it('holds a migration that was made anew to the bytes of the copies it finds, which were its own', async () => {
+    const { server, ledger, accounts } = twoOldAccounts('made-anew@example.com', numbers(43));
+    for (const messageId of LETTERS) accounts[0]!.add('INBOX', messageId);
+    await untilDone(accounts[0]!.pass());
+    for (const n of [5, 9]) server.spoil((await ledger.find(T, OLD[0]!, 'email', naturalKeyHash(LETTERS[n]!)))!.targetId);
+    ledger.clear();
+    expect(await untilDone(accounts[0]!.pass())).toMatchObject({ created: 0, adopted: 20 });
+    expect(await untilDone(accounts[0]!.check())).toMatchObject({ status: 'FAIL', checksumMatches: 18, checksumMismatches: 2, canProceedToCutover: false });
   });
 });
 
