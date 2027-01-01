@@ -116,7 +116,11 @@ Two legs, both real:
   that answered nothing for any sampled item, **fails** too
   (`CHECKSUM_NOT_COMPARED_<domain>`): check the connection to the new system
   and verify again. A target with no way to hash (JMAP contacts) is judged on
-  its counts, and the report says no content was compared.
+  its counts, and the report says no content was compared. What the new account
+  had before the migration came to it, and is not the same there to the last
+  byte (`THERE_ALREADY_<domain>`), is said and does not block: an email that
+  reached two addresses differs in the lines of the servers it passed. A file
+  does block, for under its name can stand another one.
 
 On a fully green run the CLI advances `PREPARING → READY_FOR_CUTOVER` itself
 (that is the verification's own outcome, not a `--yes` action). Exit code 0

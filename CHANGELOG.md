@@ -20,6 +20,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   when two conversations turn out to be one. After it, whether you had read or flagged the email in your old account did not
   come over any more. And *Delete it here too* could say that the copy was gone while it was still there. Now the first comes
   over again, and for the second you read that nothing changed there, so that you can delete it yourself.
+- **Two old accounts with the same mail can both switch over** (0092 T41). An email that reached both of your addresses differs a
+  little in each: every mail server adds lines on the way. The check before the switch called that a difference in the copy,
+  and with more than one in a hundred you could not switch over. Now it says that those emails were in the new account
+  already, and it does not hold you back. The same goes for an appointment, a contact or a task that both accounts have.
 
 ## [0.2.0-alpha.59] - 2027-01-01
 
