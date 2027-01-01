@@ -4,8 +4,9 @@
  *
  * The check and the confirmed list ask the books which copy is whose. `two-old-accounts-at-once.unit.test.ts` in core
  * holds them to it after real passes, on books in memory. Here the real ones answer, through the real migrations on
- * PGlite as `app_user`: where a copy stands, with the folder where its number holds in that one alone, as
- * over IMAP, and which items the new account had before we came to them.
+ * PGlite as `app_user` (`copiesOfTwoAccounts`): which items another old account into the same new one has as well,
+ * where the copy of each stands, with the folder where its number holds in that one alone, as over IMAP, and whether the
+ * other one wrote it.
  *
  * UUID family 00920041-e29b-41d4-a716-4466554438XX, unused elsewhere in the repo.
  */
@@ -27,7 +28,7 @@ import {
   type VerificationDomain,
 } from '@openmig/shared';
 import { createLedgerVerificationReader, pgliteDriver, PgLedger, runMigrations, withTenant } from './index.ts';
-import type { LedgerDriver } from './index.ts';
+import type { LedgerDriver, OthersInto } from './index.ts';
 import type { PgDatabase } from './db-types.ts';
 
 const P = '00920041-e29b-41d4-a716-4466554438';
@@ -50,16 +51,24 @@ beforeAll(async () => {
   driver = pgliteDriver({ role: 'app_user' });
   await runMigrations({ driver, logger: () => {} });
   await sql('INSERT INTO tenant (id, name) VALUES ($1,$2)', [TENANT, 'two old accounts']);
-  for (const [n, mapping] of [FIRST, SECOND].entries()) {
-    await sql(`INSERT INTO connection (id, tenant_id, role, kind, display_name, config, status) VALUES ($1,$2,'source','imap','m','{}'::jsonb,'connected')`, [`${P}1${n}`, TENANT]);
-    await sql(`INSERT INTO mailbox (id, tenant_id, connection_id, kind, primary_address) VALUES ($1,$2,$3,'user',$4)`, [`${P}2${n}`, TENANT, `${P}1${n}`, `m${n}@example.invalid`]);
-    await sql(`INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status) VALUES ($1,$2,$3,'active')`, [mapping, TENANT, `${P}2${n}`]);
+  // Two old accounts, a new one, and another new one.
+  const accounts = [['10', 'source', 'imap', 'anna@old.example'], ['11', 'source', 'imap', 'a.bakker@work.example'], ['12', 'target', 'jmap', 'anna@new.example'], ['13', 'target', 'jmap', 'bram@new.example']] as const;
+  for (const [id, role, kind, address] of accounts) {
+    await sql(`INSERT INTO connection (id, tenant_id, role, kind, display_name, config, status) VALUES ($1,$2,$3,$4,'m','{}'::jsonb,'connected')`, [P + id, TENANT, role, kind]);
+    await sql(`INSERT INTO mailbox (id, tenant_id, connection_id, kind, primary_address) VALUES ($1,$2,$3,'user',$4)`, [P + id, TENANT, P + id, address]);
+  }
+  for (const [mapping, from] of [[FIRST, '10'], [SECOND, '11']] as const) {
+    await sql(`INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, target_mailbox_id, status) VALUES ($1,$2,$3,$4,'active')`, [mapping, TENANT, P + from, `${P}12`]);
   }
 }, 120_000);
 afterAll(async () => {
   await driver.end?.();
 });
-beforeEach(() => sql('DELETE FROM item WHERE tenant_id = $1', [TENANT]));
+const intoAnotherAccount = (mapping: string): Promise<void> => sql('UPDATE mailbox_mapping SET target_mailbox_id = $2 WHERE id = $1', [mapping, `${P}13`]);
+beforeEach(async () => {
+  await sql('DELETE FROM item WHERE tenant_id = $1', [TENANT]);
+  await sql('UPDATE mailbox_mapping SET target_mailbox_id = $2 WHERE tenant_id = $1', [TENANT, `${P}12`]);
+});
 
 const DATA_TYPES: Record<DiscoveryDomain, { readonly type: VerificationDomain; readonly keyOf: (id: string) => string }> = {
   email: { type: 'mail', keyOf: naturalKeyHash },
@@ -158,6 +167,7 @@ describe('a letter that two old accounts have both, and the new account has a co
     await row(FIRST, 'email', mine[0], 'copied', 'INBOX');
     await row(FIRST, 'email', mine[1], 'copied', 'Sent', placeKeyHash(naturalKeyHash(SENT.of), 'Sent'));
     const theirs = { ...SENT, id: '3', folder: 'Archive', bytes: 'the other account’s' };
+    await row(SECOND, 'email', theirs, 'copied', 'Archive');
     for (const copies of [[...mine, theirs], [theirs, ...mine]]) {
       expect(await check(FIRST, 'email', targetWith(copies))).toMatchObject({ sourceCount: 2, targetCount: 2, extraOnTarget: 1, checksumMatches: 2, checksumMismatches: 0 });
     }
@@ -165,34 +175,70 @@ describe('a letter that two old accounts have both, and the new account has a co
 
   it('is found under another number where its own is not there, and one that is not there at all is missing', async () => {
     await row(FIRST, 'email', SENT, 'copied', 'Sent');
+    await row(SECOND, 'email', CAME, 'copied', 'INBOX');
     expect(await check(FIRST, 'email', targetWith([{ ...SENT, id: '9' }]))).toMatchObject({ targetCount: 1, missingOnTarget: 0, checksumMatches: 1 });
     expect(await check(FIRST, 'email', targetWith([]))).toMatchObject({ targetCount: 0, missingOnTarget: 1, canProceedToCutover: false });
   });
 });
 
-describe('what the new account had before we came to it, and is not the same there', () => {
+describe('a copy that is not the same as what this old account has', () => {
   const THERE = { of: 'one-number', id: 'x1', folder: 'here', bytes: 'the first account’s' };
   const OURS = { ...THERE, bytes: 'the second account’s' };
 
-  it.each(['email', 'calendar', 'contact', 'task'] as const)('is said, and is no fault of a copy: %s', async (domain) => {
-    await row(SECOND, domain, OURS, 'adopted');
-    const said = await check(SECOND, domain, targetWith([THERE]));
-    expect(said).toMatchObject({ checksumMismatches: 0, checksumUnavailable: 1, thereAlready: 1, canProceedToCutover: true });
-    expect(said.issues.map(({ id }) => id)).toEqual([`THERE_ALREADY_${DATA_TYPES[domain].type}`]);
+  it('is no fault where it is a mail that the other old account brought, and that is said', async () => {
+    await row(FIRST, 'email', THERE, 'copied');
+    await row(SECOND, 'email', OURS, 'adopted');
+    const said = await check(SECOND, 'email', targetWith([THERE]));
+    expect(said).toMatchObject({ checksumMismatches: 0, checksumUnavailable: 1, cameAlong: 1, canProceedToCutover: true });
+    expect(said.issues.map(({ id }) => id)).toEqual(['CAME_ALONG_mail']);
+    // And the one that wrote it holds it to its bytes.
+    expect(await check(FIRST, 'email', targetWith([THERE]))).toMatchObject({ status: 'PASS', checksumMatches: 1 });
+    expect(await check(FIRST, 'email', targetWith([{ ...THERE, bytes: 'spoiled' }]))).toMatchObject({ checksumMismatches: 1, canProceedToCutover: false });
   });
 
-  it('is a fault where it is a file, since under its name can stand another one', async () => {
-    await row(SECOND, 'file', OURS, 'adopted');
-    const said = await check(SECOND, 'file', targetWith([THERE]));
+  it.each([
+    ['nobody else of theirs has it: a migration that was made anew finds its own', async () => undefined],
+    ['the other one found it there as well', async () => row(FIRST, 'email', THERE, 'adopted')],
+    ['the other one wrote another copy of it', async () => row(FIRST, 'email', { ...THERE, id: 'x2' }, 'copied')],
+    ['the other one wrote it in another folder, under the same number', async () => row(FIRST, 'email', THERE, 'copied', 'elsewhere')],
+    [
+      'the other one goes to another new account, where the same number is another mail',
+      async () => {
+        await row(FIRST, 'email', THERE, 'copied');
+        await intoAnotherAccount(FIRST);
+      },
+    ],
+  ])('is a fault where %s', async (_why, given) => {
+    await given();
+    await row(SECOND, 'email', OURS, 'adopted');
+    const said = await check(SECOND, 'email', targetWith([THERE]));
     expect(said).toMatchObject({ checksumMismatches: 1, canProceedToCutover: false });
-    expect(said.thereAlready).toBeUndefined();
+    expect(said.cameAlong).toBeUndefined();
+  });
+
+  it.each(['calendar', 'contact', 'task', 'file'] as const)('is a fault where it is another version of a thing, which nobody writes over: %s', async (domain) => {
+    await row(FIRST, domain, THERE, 'copied');
+    await row(SECOND, domain, OURS, 'adopted');
+    expect(await check(SECOND, domain, targetWith([THERE]))).toMatchObject({ checksumMismatches: 1, canProceedToCutover: false });
   });
 
   it('is a fault where we wrote it, and no word is said where it is the same', async () => {
-    await row(FIRST, 'email', OURS, 'copied');
-    expect(await check(FIRST, 'email', targetWith([THERE]))).toMatchObject({ checksumMismatches: 1, canProceedToCutover: false });
-    await row(SECOND, 'email', THERE, 'adopted');
-    const same = await check(SECOND, 'email', targetWith([THERE]));
-    expect(same).toMatchObject({ status: 'PASS', checksumMatches: 1, issues: [] });
+    await row(SECOND, 'email', OURS, 'copied');
+    await row(FIRST, 'email', THERE, 'adopted');
+    expect(await check(SECOND, 'email', targetWith([THERE]))).toMatchObject({ checksumMismatches: 1, canProceedToCutover: false });
+    expect(await check(FIRST, 'email', targetWith([THERE]))).toMatchObject({ status: 'PASS', checksumMatches: 1, issues: [] });
+  });
+});
+
+describe('an appliance, whose accounts are in the operator’s files', () => {
+  it('says itself which migrations go together', async () => {
+    await row(FIRST, 'email', { of: 'm', id: '1', folder: 'INBOX', bytes: 'a' }, 'copied', 'INBOX');
+    await row(SECOND, 'email', { of: 'm', id: '1', folder: 'INBOX', bytes: 'b' }, 'adopted', 'INBOX');
+    await intoAnotherAccount(FIRST);
+    const asked = (othersInto?: OthersInto) => db((handle) => createLedgerVerificationReader({ db: handle, othersInto }).copiesOfTwoAccounts(TENANT, SECOND, 'email'));
+    expect(await asked()).toEqual([]);
+    expect(await asked((id) => ({ mine: { id }, others: [{ id: FIRST }] }))).toEqual([
+      { naturalKeyHash: naturalKeyHash('m'), targetId: '1', targetCollection: 'INBOX', theirs: true },
+    ]);
   });
 });

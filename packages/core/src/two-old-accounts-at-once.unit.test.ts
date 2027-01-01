@@ -188,7 +188,7 @@ describe('the check before the switch, of each of the two', () => {
     const { checks } = await brought('Sent', true);
     for (const check of await checks()) {
       expect(check).toMatchObject({ sourceCount: 100, targetCount: 100, missingOnTarget: 0, extraOnTarget: 100, checksumMatches: 100, checksumMismatches: 0, canProceedToCutover: true });
-      expect(check.thereAlready).toBeUndefined();
+      expect(check.cameAlong).toBeUndefined();
     }
   });
 
@@ -196,8 +196,8 @@ describe('the check before the switch, of each of the two', () => {
     const { checks } = await brought(folder, false);
     const [first, second] = await checks();
     expect(first).toMatchObject({ checksumMatches: 100, checksumMismatches: 0, canProceedToCutover: true });
-    expect(second).toMatchObject({ targetCount: 100, missingOnTarget: 0, checksumMatches: 80, checksumMismatches: 0, checksumUnavailable: 20, thereAlready: 20, canProceedToCutover: true });
-    expect(second!.issues).toContainEqual(expect.objectContaining({ id: 'THERE_ALREADY_mail', severity: 'WARNING' }));
+    expect(second).toMatchObject({ targetCount: 100, missingOnTarget: 0, checksumMatches: 80, checksumMismatches: 0, checksumUnavailable: 20, cameAlong: 20, canProceedToCutover: true });
+    expect(second!.issues).toContainEqual(expect.objectContaining({ id: 'CAME_ALONG_mail', severity: 'WARNING' }));
     expect(second!.issues.map(({ id }) => id)).not.toContain('CHECKSUM_UNAVAILABLE_mail');
   });
 
@@ -207,7 +207,17 @@ describe('the check before the switch, of each of the two', () => {
     for (const row of rows) server.spoil(row!.targetId);
     const [first, second] = await checks();
     expect(first).toMatchObject({ status: 'FAIL', checksumMismatches: 20, canProceedToCutover: false });
-    expect(second).toMatchObject({ checksumMismatches: 0, thereAlready: 20 });
+    expect(second).toMatchObject({ checksumMismatches: 0, cameAlong: 20 });
+  });
+
+  it('holds a migration that was made anew to the bytes of the copies it finds, which were its own', async () => {
+    const { server, ledger, accounts } = twoOldAccounts('made-anew@example.com', numbers(43));
+    for (const messageId of LETTERS) accounts[0]!.add('INBOX', messageId);
+    await untilDone(accounts[0]!.pass());
+    for (const n of [5, 9]) server.spoil((await ledger.find(T, OLD[0]!, 'email', naturalKeyHash(LETTERS[n]!)))!.targetId);
+    ledger.clear();
+    expect(await untilDone(accounts[0]!.pass())).toMatchObject({ created: 0, adopted: 20 });
+    expect(await untilDone(accounts[0]!.check())).toMatchObject({ status: 'FAIL', checksumMatches: 18, checksumMismatches: 2, canProceedToCutover: false });
   });
 });
 

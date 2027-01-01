@@ -132,11 +132,12 @@ export interface VerificationDeps {
   getLeftBehindCount?(dataType: VerificationDomain): Promise<number>;
   getTargetCount(dataType: VerificationDomain): Promise<number>;
   
-  // Sample retrieval for checksum verification. `wasThere`: the new account had it before we came to it.
+  // Sample retrieval for checksum verification. `theirs`: it was found there, and the migration of another old account
+  // of theirs wrote it.
   getSourceSamples(
     dataType: VerificationDomain,
     count: number
-  ): Promise<Array<{ id: string; naturalKeyHash: string; content: Uint8Array | string; wasThere?: true }>>;
+  ): Promise<Array<{ id: string; naturalKeyHash: string; content: Uint8Array | string; theirs?: true }>>;
   
   /**
    * Target-side samples to compare against the source samples.
@@ -849,16 +850,19 @@ async function verifyDataType(
   // Samples the target answered with a hash, of whichever version: none, from
   // a target that can hash, holds the gate (0149 T4, below).
   let hashedByTarget = 0;
-  // THERE BEFORE WE CAME, AND NOT THE SAME TO THE LAST BYTE (0092 T41,
-  // 2027-01-01). Somebody brings two old accounts, and a mail came to both:
-  // each of the two has other lines of the servers it passed. The second
-  // migration finds the first one's copy there, leaves it, and held it to its
-  // own bytes here, so nobody could switch the second account over. We did
-  // not write it, so that is no fault of a copy: it is not compared, and it is
-  // said. An event, a contact and a task have a number of their own as well.
-  // A FILE HAS NONE: under its name can stand another file, which is not in
-  // the new account then, so that stays a mismatch.
-  let thereAlready = 0;
+  // A MAIL THAT CAME ALONG FROM ANOTHER OLD ACCOUNT OF THEIRS (0092 T41,
+  // 2027-01-01). It reached both accounts, and each of the two has other lines
+  // of the servers it passed. The second migration finds the first one's copy
+  // there, leaves it, and held it to its own bytes here, so nobody could switch
+  // the second account over. The migration that wrote it holds it to its bytes,
+  // in its own check. So here it is not compared, and it is said.
+  //
+  // THAT COPY ALONE. What was there without any migration of theirs having
+  // written it is held to the bytes as before: a migration that was made anew
+  // finds its own earlier copies, and this is where a spoiled one shows. And
+  // MAIL ALONE: an event, a contact or a task that differs there is another
+  // version of it, and never rewritten, so this is where its owner hears of it.
+  let cameAlong = 0;
   // THE ADDRESS TABLE (ADR-0055; workplan 0168 T5, S3). A copy a change of
   // the table waits for is NEVER a match: its hash agreeing with the ledger
   // proves only that it is what we wrote then. Such a sample is never asked
@@ -915,8 +919,8 @@ async function verifyDataType(
           checksumUnavailable++;
         } else if (compareContent(sourceSample.content, targetSample.content)) {
           checksumMatches++;
-        } else if (sourceSample.wasThere && dataType !== 'files') {
-          thereAlready++;
+        } else if (sourceSample.theirs && dataType === 'mail') {
+          cameAlong++;
           checksumUnavailable++;
         } else {
           checksumMismatches++;
@@ -1071,7 +1075,7 @@ async function verifyDataType(
     });
   }
 
-  const withoutHash = checksumUnavailable - thereAlready;
+  const withoutHash = checksumUnavailable - cameAlong;
   if (withoutHash > 0 && !contentHeld) {
     // Surface, never silently pass (hard rule 9): the operator must know the
     // checksum half of the gate did not actually run for these items.
@@ -1084,14 +1088,14 @@ async function verifyDataType(
     });
   }
 
-  if (thereAlready > 0) {
+  if (cameAlong > 0) {
     issues.push({
-      id: `THERE_ALREADY_${dataType}`,
+      id: `CAME_ALONG_${dataType}`,
       severity: 'WARNING',
       message:
-        `${thereAlready} of ${sourceSamples.length} sampled ${dataType} item(s) were in the new account before ` +
-        'the migration came to them, and are not the same there to the last byte. They were not written by it, ' +
-        'so this is no fault of a copy. A mail that came to two addresses has other server lines in each.',
+        `${cameAlong} of ${sourceSamples.length} sampled ${dataType} item(s) had come along from another old account ` +
+        'into this new one, and that migration holds them to its own bytes. They are not the same as here to the last ' +
+        'byte: a mail that came to two addresses has other server lines in each.',
     });
   }
 
@@ -1220,7 +1224,7 @@ async function verifyDataType(
     checksumMatches,
     checksumMismatches,
     checksumUnavailable,
-    ...(thereAlready > 0 ? { thereAlready } : {}),
+    ...(cameAlong > 0 ? { cameAlong } : {}),
     ...(address
       ? {
           addressChanges: {

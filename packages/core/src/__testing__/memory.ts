@@ -1,6 +1,6 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 import type {
-  CopyStands,
+  CopyOfTwoAccounts,
   CursorStore,
   DiscoveryDomain,
   FailureAction,
@@ -547,12 +547,12 @@ export class MemoryLedger implements Ledger {
     tenantId: LedgerRecord['tenantId'],
     mappingId: LedgerRecord['mappingId'],
     domain: LedgerRecord['itemType'],
-  ): Promise<ReadonlyArray<CopyStands>> {
+  ): Promise<ReadonlyArray<{ readonly targetId: string; readonly naturalKeyHash: string }>> {
     const none: ReadonlyArray<LedgerRecord['status']> = ['left_behind', 'tombstoned', 'superseded'];
     return Promise.resolve(
       [...this.rows.values()]
         .filter((r) => r.tenantId === tenantId && r.mappingId === mappingId && r.itemType === domain && !none.includes(r.status) && r.targetId !== '')
-        .map(({ targetId, naturalKeyHash, targetCollection }) => ({ targetId, naturalKeyHash, ...(targetCollection !== undefined ? { targetCollection } : {}) })),
+        .map(({ targetId, naturalKeyHash }) => ({ targetId, naturalKeyHash })),
     );
   }
 
@@ -1989,8 +1989,19 @@ export function verificationReaderOf(ledger: MemoryLedger): LedgerVerificationRe
     getSamples: async (tenantId: string, mappingId: string, domain: string, count: number) =>
       belongsThere(tenantId, mappingId, domain)
         .slice(0, count)
-        .map(({ naturalKeyHash, contentHash, status }) => ({ id: naturalKeyHash, naturalKeyHash, contentHash, ...(status === 'adopted' ? { wasThere: true } : {}) })),
+        .map(({ naturalKeyHash, contentHash }) => ({ id: naturalKeyHash, naturalKeyHash, contentHash })),
     whereCopiesStand: ledger.whereCopiesStand.bind(ledger),
+    copiesOfTwoAccounts: async (tenantId: LedgerRecord['tenantId'], mappingId: LedgerRecord['mappingId'], domain: LedgerRecord['itemType']) => {
+      const shared: CopyOfTwoAccounts[] = [];
+      for (const { naturalKeyHash, placeOf, targetId, targetCollection, status } of domain === 'file' ? [] : belongsThere(tenantId, mappingId, domain)) {
+        const others = (await ledger.copiesOfOtherMigrations(tenantId, mappingId, domain, { itemKey: placeOf ?? naturalKeyHash })) ?? [];
+        if (others.length === 0 || targetId === '') continue;
+        const wroteIt = (one: LedgerRecord): boolean => (one.status === 'copied' || one.status === 'updated') && one.targetId === targetId && one.targetCollection === targetCollection;
+        const theirs = status === 'adopted' && others.some(wroteIt);
+        shared.push({ naturalKeyHash, targetId, ...(targetCollection !== undefined ? { targetCollection } : {}), ...(theirs ? { theirs } : {}) });
+      }
+      return shared;
+    },
     copiesInSeveralFolders: async (...of: [string, string, string]) => {
       const rows = belongsThere(...of);
       const several = new Set(rows.flatMap(({ placeOf }) => placeOf ?? []));

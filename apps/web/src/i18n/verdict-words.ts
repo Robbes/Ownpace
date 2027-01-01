@@ -49,7 +49,7 @@ export const ONE: Readonly<Partial<Record<StringKey, StringKey>>> = {
   'verify.issue.neverCopied': 'verify.issue.neverCopied.one',
   'verify.issue.checksum': 'verify.issue.checksum.one',
   'verify.issue.extra': 'verify.issue.extra.one',
-  'verify.issue.thereAlready': 'verify.issue.thereAlready.one',
+  'verify.issue.cameAlong': 'verify.issue.cameAlong.one',
   'verify.issue.contentUnavailable': 'verify.issue.contentUnavailable.one',
   'verify.issue.notSampled': 'verify.issue.notSampled.one',
   'verify.issue.notSampledHeld': 'verify.issue.notSampledHeld.one',
@@ -121,12 +121,12 @@ function sentenceForMany(
   // What is in the new account and not in the old: any account that was not
   // empty gives it, and so does a deletion nobody applied.
   if (is('EXTRA') && d.extraOnTarget > 0) return { key: 'verify.issue.extra', n: d.extraOnTarget };
-  // There before Ownpace came to them, and not the same to the last byte (0092 T41): no fault of a copy.
-  const thereAlready = d.thereAlready ?? 0;
-  if (is('THERE_ALREADY') && thereAlready > 0) return { key: 'verify.issue.thereAlready', n: thereAlready };
+  // Brought by another old account of theirs, and not the same to the last byte (0092 T41): no fault of a copy.
+  const cameAlong = d.cameAlong ?? 0;
+  if (is('CAME_ALONG') && cameAlong > 0) return { key: 'verify.issue.cameAlong', n: cameAlong };
   // No fingerprint to compare with, where the counts still decide.
-  if (is('CHECKSUM_UNAVAILABLE') && d.checksumUnavailable - thereAlready > 0) {
-    return { key: 'verify.issue.contentUnavailable', n: d.checksumUnavailable - thereAlready };
+  if (is('CHECKSUM_UNAVAILABLE') && d.checksumUnavailable - cameAlong > 0) {
+    return { key: 'verify.issue.contentUnavailable', n: d.checksumUnavailable - cameAlong };
   }
   // Nothing sampled: an error where the new account can be asked for content
   // and the switch is held, a warning where the counts still decide.

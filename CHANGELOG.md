@@ -26,8 +26,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   over again, and for the second you read that nothing changed there, so that you can delete it yourself.
 - **Two old accounts with the same mail can both switch over** (0092 T41). An email that reached both of your addresses differs a
   little in each: every mail server adds lines on the way. The check before the switch called that a difference in the copy,
-  and with more than one in a hundred you could not switch over. Now it says that those emails were in the new account
-  already, and it does not hold you back. The same goes for an appointment, a contact or a task that both accounts have.
+  and with more than one in a hundred you could not switch over. Now it says that those emails had come along from your other
+  account, and it does not hold you back. Everything else is checked as strictly as before.
 - **In a very large mailbox at Stalwart, no email is copied twice** (0092 T42). Over JMAP, with more than 50,000 emails in the new
   account, we asked the server for each email by its number, and a standard Stalwart never finds one that way. So an email that
   was there already came in a second time: one that your old account had forwarded, or all of them when you removed a migration

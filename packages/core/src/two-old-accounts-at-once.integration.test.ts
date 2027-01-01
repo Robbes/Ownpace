@@ -132,9 +132,9 @@ if (!IMAP_HOST || !JMAP_URL) {
               targetReindexers: { mail: target as unknown as TargetReindexer },
             }),
           );
-          expect(mail).toMatchObject({ missingOnTarget: 0, checksumMismatches: 0, checksumUnavailable: mail.thereAlready ?? 0 });
+          expect(mail).toMatchObject({ missingOnTarget: 0, checksumMismatches: 0, checksumUnavailable: mail.cameAlong ?? 0 });
           expect(canProceedToCutover).toBe(true);
-          found += mail.thereAlready ?? 0;
+          found += mail.cameAlong ?? 0;
         } finally {
           await done();
         }

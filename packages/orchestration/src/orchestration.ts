@@ -1486,7 +1486,7 @@ export async function verifyMapping(
   const closers: Array<() => Promise<void>> = [() => fanned.close()];
 
   // On the caller's handle, which its close() below leaves open.
-  const verificationReader = createLedgerVerificationReader({ db: ledger.ledgerDb });
+  const verificationReader = createLedgerVerificationReader({ db: ledger.ledgerDb, othersInto: ledger.othersInto });
 
   try {
     return await runVerification(

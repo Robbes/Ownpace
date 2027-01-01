@@ -17,7 +17,7 @@ import {
   fileNaturalKeyHash,
   naturalKeyHash,
   taskNaturalKeyHash,
-  type CopyStands,
+  type CopyOfTwoAccounts,
   type DiscoveryDomain,
   type LedgerVerificationReader,
   type MappingId,
@@ -52,7 +52,7 @@ const KEY_OF: Readonly<Record<DiscoveryDomain, (naturalKey: string) => string>> 
 /** What is asked of the ledger to know whose copy a listed thing is. */
 export type LedgerOfCopies = Pick<
   LedgerVerificationReader,
-  'getAllNaturalKeyHashes' | 'namesOutsideAscii' | 'whereCopiesStand' | 'copiesInSeveralFolders'
+  'getAllNaturalKeyHashes' | 'namesOutsideAscii' | 'whereCopiesStand' | 'copiesInSeveralFolders' | 'copiesOfTwoAccounts'
 >;
 
 /**
@@ -85,17 +85,17 @@ export async function recordedCopies(
   // A Message-ID and a UID are no names: the bytes are the key.
   const names = domain === 'file' ? ((await reader.namesOutsideAscii?.(tenantId, mappingId, domain)) ?? []) : [];
   const bySpelling = new Map(names.map(({ naturalKey, naturalKeyHash }) => [naturalKey.normalize('NFC'), naturalKeyHash]));
-  const copies = (await reader.whereCopiesStand?.(tenantId, mappingId, domain)) ?? [];
-  const files = domain === 'file' ? copies : [];
-  const byPlace = new Map(files.map(({ targetId, naturalKeyHash }) => [onePlace(targetId), naturalKeyHash]));
-  const placeOf = new Map(files.map(({ targetId, naturalKeyHash }) => [naturalKeyHash, onePlace(targetId)]));
+  const copies = domain === 'file' ? ((await reader.whereCopiesStand?.(tenantId, mappingId, domain)) ?? []) : [];
+  const byPlace = new Map(copies.map(({ targetId, naturalKeyHash }) => [onePlace(targetId), naturalKeyHash]));
+  const placeOf = new Map(copies.map(({ targetId, naturalKeyHash }) => [naturalKeyHash, onePlace(targetId)]));
+  const ofTwoAccounts = (await reader.copiesOfTwoAccounts?.(tenantId, mappingId, domain)) ?? [];
   const copiesOf = new Map<string, CopyOfSeveral[]>();
   for (const copy of (await reader.copiesInSeveralFolders?.(tenantId, mappingId, domain)) ?? []) {
     copiesOf.set(copy.itemKeyHash, [...(copiesOf.get(copy.itemKeyHash) ?? []), copy]);
   }
   return {
     hashes,
-    standsAt: new Map(copies.map((copy) => [copy.naturalKeyHash, copy])),
+    ofTwoAccounts: new Map(ofTwoAccounts.map((copy) => [copy.naturalKeyHash, copy])),
     copiesOf,
     hashOf: ({ naturalKey: listed, targetId }) => {
       const asListed = KEY_OF[domain](listed);
@@ -116,14 +116,14 @@ export interface RecordedCopies {
   readonly hashes: ReadonlySet<string>;
   /** The row a listed thing is the copy of, or the key it would have had. */
   readonly hashOf: (listed: Pick<TargetEntry, 'naturalKey' | 'targetId'>) => string;
-  /** Where the copy of a row stands. */
-  readonly standsAt: ReadonlyMap<string, CopyStands>;
+  /** Where the copy of a row stands whose item another old account into this new one has as well. */
+  readonly ofTwoAccounts: ReadonlyMap<string, CopyOfTwoAccounts>;
   /** The copies of an item that has one in more than one folder, by the key the target lists it by. */
   readonly copiesOf: ReadonlyMap<string, ReadonlyArray<CopyOfSeveral>>;
 }
 
 /** Whether what is listed is this very copy. Where its row does not say in which collection its id holds, it is the one it is listed in. */
-const isThisCopy = ({ targetId, targetCollection }: Pick<CopyStands, 'targetId' | 'targetCollection'>, entry: TargetEntry): boolean =>
+const isThisCopy = ({ targetId, targetCollection }: Pick<CopyOfTwoAccounts, 'targetId' | 'targetCollection'>, entry: TargetEntry): boolean =>
   targetId !== '' && targetId === entry.targetId && (targetCollection ?? entry.mailboxId) === entry.mailboxId;
 
 /**
@@ -153,9 +153,9 @@ export async function* entriesWithTheirRows(
   const underAnotherId: Array<{ readonly entry: TargetEntry; readonly key: string }> = [];
   for await (const entry of targetReindexer.listEntries(mailboxId)) {
     const key = recorded.hashOf(entry);
-    const stands = recorded.standsAt.get(key);
+    const ours = recorded.ofTwoAccounts.get(key);
     if (recorded.copiesOf.has(key)) ofSeveral.set(key, [...(ofSeveral.get(key) ?? []), entry]);
-    else if (stands !== undefined && !isThisCopy(stands, entry)) underAnotherId.push({ entry, key });
+    else if (ours !== undefined && !isThisCopy(ours, entry)) underAnotherId.push({ entry, key });
     else {
       found.add(key);
       yield { entry, rows: [key] };

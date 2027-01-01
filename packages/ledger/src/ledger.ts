@@ -30,6 +30,7 @@ import {
   type FormerName,
 } from '@openmig/shared';
 import { idsAtAnother, type IntoAFolder, type OthersInto } from './a-copy-of-two-migrations.ts';
+import { othersIntoTheSameAccount } from './others-into-the-same-account.ts';
 import type { PgDatabase } from './db.ts';
 import { eq, and, ne, gt, gte, lte, inArray, notInArray, isNull, isNotNull, or, asc, desc, sql, getTableColumns, type AnyColumn, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
@@ -331,7 +332,7 @@ export class PgLedger implements Ledger {
     domain: DiscoveryDomain,
     of: { readonly itemKey: string; readonly targetId?: string },
   ): Promise<ReadonlyArray<LedgerRecord>> {
-    const { mine, others } = this.othersInto?.(mappingId, domain) ?? (await this.othersIntoTheSameAccount(tenantId, mappingId));
+    const { mine, others } = this.othersInto?.(mappingId, domain) ?? (await othersIntoTheSameAccount(this.db, tenantId, mappingId));
     if (others.length === 0) return [];
     // A file goes by its path inside the folder that its migration brings everything into.
     const idsAt = (id: string, from: IntoAFolder, to: IntoAFolder) => (domain === 'file' ? idsAtAnother(id, from.intoFolder, to.intoFolder) : [id]);
@@ -351,37 +352,6 @@ export class PgLedger implements Ledger {
       )
       .orderBy(asc(schemaPg.item.mappingId), asc(schemaPg.item.naturalKeyHash));
     return rows.map((row) => this.mapRowToRecord(row)).flatMap((row) => idsAt(row.targetId, others.find(({ id }) => id === row.mappingId)!, mine).map((targetId) => ({ ...row, targetId })));
-  }
-
-  private async othersIntoTheSameAccount(tenantId: TenantId, mappingId: MappingId): Promise<ReturnType<OthersInto>> {
-    // One account is one mailbox, or two of one address where somebody connected it twice. An old one can have
-    // the address of another at another provider, so there the kind has to be the same as well. And one whose
-    // address nobody wrote down has none (an empty one counted as one, until 2027-01-01): two of those are two.
-    const written = (address: AnyColumn) => sql`nullif(lower(trim(${address})), '')`;
-    const [one, other] = [alias(schemaPg.mailboxMapping, 'one'), alias(schemaPg.mailboxMapping, 'other')];
-    const [to, otherTo] = [alias(schemaPg.mailbox, 'to_account'), alias(schemaPg.mailbox, 'other_to_account')];
-    const [from, otherFrom] = [alias(schemaPg.mailbox, 'from_account'), alias(schemaPg.mailbox, 'other_from_account')];
-    const [at, otherAt] = [alias(schemaPg.connection, 'at_provider'), alias(schemaPg.connection, 'other_at_provider')];
-    const found = await this.db
-      .select({ id: other.id, intoFolder: other.targetFolderPrefix, mine: one.targetFolderPrefix })
-      .from(one)
-      .innerJoin(other, and(eq(other.tenantId, one.tenantId), ne(other.id, one.id)))
-      .innerJoin(to, eq(to.id, one.targetMailboxId))
-      .innerJoin(otherTo, eq(otherTo.id, other.targetMailboxId))
-      .innerJoin(from, eq(from.id, one.sourceMailboxId))
-      .innerJoin(otherFrom, eq(otherFrom.id, other.sourceMailboxId))
-      .innerJoin(at, eq(at.id, from.connectionId))
-      .innerJoin(otherAt, eq(otherAt.id, otherFrom.connectionId))
-      .where(
-        and(
-          eq(one.tenantId, tenantId),
-          eq(one.id, mappingId),
-          or(eq(otherTo.id, to.id), sql`lower(${otherTo.primaryAddress}) = lower(${to.primaryAddress})`),
-          sql`(${otherFrom.id} = ${from.id} OR (${written(otherFrom.primaryAddress)} = ${written(from.primaryAddress)} AND ${otherAt.kind} = ${at.kind})) IS NOT TRUE`,
-        ),
-      );
-    const others = found.map(({ id, intoFolder }) => ({ id, intoFolder: intoFolder ?? undefined }));
-    return { mine: { id: mappingId, intoFolder: found[0]?.mine ?? undefined }, others };
   }
 
   /** Where the copies of each source collection were put, most of them first (`Ledger.collectionHomes`). */
