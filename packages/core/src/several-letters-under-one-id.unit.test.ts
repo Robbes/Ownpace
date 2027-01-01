@@ -510,24 +510,25 @@ describe('two passes at once', () => {
     const { target, ledger, rows, pass } = journey(source);
     await pass();
     source.drop(zero!);
+    // The other pass read this folder while the second scan was there, and this one after its owner threw it away.
+    const box = source.folder('INBOX');
     const two = source.put('INBOX', SCAN, 'two');
-    // The other pass read this folder before its owner threw that one away, and this one after that.
-    const other = journey(Object.assign(Object.create(source) as Imap, { fetched: [] }), target, ledger);
+    const then = [...box.list];
+    source.drop(two);
+    source.put('INBOX', SCAN, 'three');
+    const other = journey(source, target, ledger);
     const fetch = source.fetch.bind(source);
     source.fetch = async (item) => {
       source.fetch = fetch;
-      const [there, now] = [source.folder('INBOX').list, source.folder('INBOX')];
-      now.list = there.filter(({ text }) => text !== 'three');
+      const now = box.list;
+      box.list = then;
       await other.pass();
-      now.list = there;
-      source.drop(two);
+      box.list = now;
       return fetch(item);
     };
-    source.put('INBOX', SCAN, 'three');
     await pass();
-    const wordsOfRows = rows().map(({ targetId }) => target.text.get(targetId)).sort();
     expect(target.holds()).toEqual(['one', 'three', 'two', 'zero']);
-    expect(wordsOfRows).toEqual(target.holds());
+    expect(rows().map(({ targetId }) => target.text.get(targetId)).sort(), 'and each has a row').toEqual(target.holds());
   });
 });
 
@@ -769,7 +770,7 @@ it('a letter with a new date that cannot be read at first is told as moved once 
   source.refuses = () => true;
   await pass();
   source.refuses = () => false;
-  for (let n = 0; n < 2; n += 1) await pass();
+  await pass();
   expect(target.holds()).toEqual(['hello']);
   expect(await ledger.listFailures(TENANT, MAPPING)).toEqual([]);
   expect(rows('<ordinary@example.org>').filter(({ status }) => status === 'copied')).toMatchObject([{ movedToCollection: 'Archive' }]);
@@ -807,6 +808,33 @@ describe.each(mailboxes)('a scan that is copied into a second folder, %s', (_how
   });
 });
 
+describe.each(mailboxes)('a scan that is filed and then copied back, %s', (_how, mailbox) => {
+  it.each([
+    ['beside another one, and its folder is read first', 'INBOX', ['INBOX', 'Scans']],
+    ['beside another one, and its folder is read last', 'INBOX', ['Scans', 'INBOX']],
+    ['alone in its folder, which is read first', 'Sent', ['INBOX', 'Scans']],
+    ['alone in its folder, which is read last', 'Sent', ['Scans', 'INBOX']],
+  ])('has a copy in each: %s', async (_where, besides, order) => {
+    const source = mailbox();
+    source.folder('Sent');
+    for (const path of order) source.folder(path);
+    const at = new Date().toISOString();
+    source.put(besides, SCAN, 'two', [], at);
+    const one = source.put('INBOX', SCAN, 'one', [], at);
+    const { target, rows, pass } = journey(source);
+    await pass();
+    source.move(one, 'Scans');
+    for (let n = 0; n < 2; n += 1) await pass();
+    expect(rows().filter(({ movedToCollection }) => movedToCollection === 'Scans')).toHaveLength(1);
+    source.put('INBOX', SCAN, 'one', [], at);
+    for (let n = 0; n < 3; n += 1) await pass();
+    expect(target.holds()).toEqual(['one', 'one', 'two']);
+    source.fetched = [];
+    await pass();
+    expect(source.fetched, 'and nothing is read for it on a quiet day').toEqual([]);
+  });
+});
+
 describe('whether a scan was read', () => {
   it('goes to no other, where it was put in the folder of that one', async () => {
     const source = new Imap();
@@ -816,8 +844,10 @@ describe('whether a scan was read', () => {
     const { target, pass } = journey(source);
     await pass();
     source.move(three, 'Sent');
-    for (let n = 0; n < 3; n += 1) await pass();
-    expect([target.marksOf('one'), target.marksOf('two')]).toEqual([[['$seen']], [['$seen']]]);
+    for (let n = 0; n < 3; n += 1) {
+      await pass();
+      expect([target.marksOf('one'), target.marksOf('two')]).toEqual([[['$seen']], [['$seen']]]);
+    }
   });
 
   it('goes to it also where its folder was numbered again when it was still alone there', async () => {
@@ -834,6 +864,36 @@ describe('whether a scan was read', () => {
     source.mark('INBOX:1', ['$seen']);
     await pass();
     expect([target.marksOf('one'), target.marksOf('two')]).toEqual([[['$seen']], [[]]]);
+  });
+});
+
+describe('two scans that say the very same', () => {
+  it('each have a copy where they came in before the server numbered their folder again', async () => {
+    const source = new Imap();
+    source.put('INBOX', '<another@example.org>', 'another');
+    const { target, pass } = journey(source);
+    await pass();
+    source.numberAgain('INBOX');
+    for (let n = 0; n < 2; n += 1) source.put('INBOX', SCAN, 'the very same');
+    for (let n = 0; n < 2; n += 1) await pass();
+    expect(target.holds()).toEqual(['another', 'the very same', 'the very same']);
+  });
+
+  it.each([
+    ['its own folder is read first', ['Scans', 'INBOX', 'Projects']],
+    ['its own folder is read last', ['INBOX', 'Projects', 'Scans']],
+  ])('each have a copy where one of them was filed in two folders, and %s', async (_when, order) => {
+    const source = new Imap();
+    for (const path of order) source.folder(path);
+    const at = new Date().toISOString();
+    source.put('Scans', SCAN, 'another', [], at);
+    const same = source.put('Scans', SCAN, 'the very same', [], at);
+    const { target, pass } = journey(source);
+    await pass();
+    source.drop(same);
+    for (const path of ['INBOX', 'Projects']) source.put(path, SCAN, 'the very same', [], at);
+    for (let n = 0; n < 2; n += 1) await pass();
+    expect(target.holds()).toEqual(['another', 'the very same', 'the very same']);
   });
 });
 
@@ -872,9 +932,13 @@ describe.each(mailboxes)('a scan that the new account refuses, %s', (_how, mailb
     expect(await ledger.listFailures(TENANT, MAPPING)).toEqual([]);
   });
 
-  it('is a failure no more once it is thrown away, also while others are there', async () => {
+  it.each([
+    ['others are there', ['one', 'two', 'three'], []],
+    ['it was the only one, and another came into its folder', ['two'], ['three', 'four']],
+  ])('is a failure no more once it is thrown away, where %s', async (_where, there, later) => {
     const source = mailbox();
-    const [, two] = ['one', 'two', 'three'].map((page) => source.put('INBOX', SCAN, page));
+    source.folder('Scans');
+    const two = there.map((page) => source.put('INBOX', SCAN, page))[there.indexOf('two')];
     const { target, ledger, pass } = journey(source);
     const upsert = target.upsertEmail.bind(target);
     target.upsertEmail = async (...asked) => {
@@ -884,9 +948,10 @@ describe.each(mailboxes)('a scan that the new account refuses, %s', (_how, mailb
     await pass();
     expect(await ledger.listFailures(TENANT, MAPPING)).toHaveLength(1);
     source.drop(two!);
-    for (let n = 0; n < 3; n += 1) await pass();
+    for (const [n, page] of later.entries()) source.put(n === 0 ? 'INBOX' : 'Scans', SCAN, page);
+    for (let n = 0; n < 4; n += 1) await pass();
     expect(await ledger.listFailures(TENANT, MAPPING)).toEqual([]);
-    expect(target.holds()).toEqual(['one', 'three']);
+    expect(target.holds()).toEqual([...there, ...later].filter((page) => page !== 'two').sort());
   });
 });
 
@@ -898,12 +963,14 @@ describe('over IMAP, two scans of which one is thrown away', () => {
     const [one, two] = ['one', 'two'].map((page) => source.put('INBOX', SCAN, page));
     const { pass, open } = journey(source);
     await pass();
+    const nothingIsAsked = async () => {
+      for (let n = 0; n < 2; n += 1) expect((await pass()).deletions).toBeUndefined();
+      expect(await open()).toEqual([]);
+    };
     source.move(one!, 'Trash');
-    for (let n = 0; n < 2; n += 1) await pass();
-    expect(await open()).toEqual([]);
+    await nothingIsAsked();
     const filed = source.move(two!, 'Scans');
-    for (let n = 0; n < 2; n += 1) await pass();
-    expect(await open()).toEqual([]);
+    await nothingIsAsked();
     source.move(filed, 'Trash');
     await pass();
     expect(await open()).toHaveLength(2);
@@ -923,6 +990,9 @@ describe('two versions of one letter that is being written', () => {
       later(2);
     }
     const { target, rows, pass } = journey(source);
+    // One from before, and the pass that copied it was cut off right then.
+    const item = { messageId: SCAN, folder: { path, specialUse: use }, keywords: [...marks], receivedAt: new Date().toISOString(), sourceRef: 'none' };
+    await target.upsertEmail(await target.ensureMailbox(item.folder), { item, rfc822: bytes(SCAN, 'before') }, []);
     for (let n = 0; n < 3; n += 1) await pass();
     expect(target.size()).toBe(1);
     expect(rows().some(isOneOfSeveral)).toBe(false);

@@ -2737,7 +2737,6 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     if (number === undefined || !collectionsThereAre.has(collection)) return 'not there';
     const { movedToCollection, deletionReportedAt, deletionTrashedAt } = row;
     const isSaidToHaveLeft = collection === row.collection && (movedToCollection ?? deletionReportedAt ?? deletionTrashedAt) !== undefined;
-    if (metNow.has(row.naturalKeyHash) && !isSaidToHaveLeft) return 'in its place';
     // A source that names what left does so once. One that shows all of a folder is asked again, for it can be back there.
     if (keepsHandles && isSaidToHaveLeft) return 'not there';
     if (!wasRead(collection)) return 'not read yet';
@@ -2745,9 +2744,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     if (seen && !seen.has(row.placeOf ?? row.naturalKeyHash, number, row.arrivedAt)) return 'not there';
     if (!numberHolds(row, collection)) return 'nobody says';
     if (seen) return 'in its place';
-    if (refsThatLeft.has(number)) return 'not there';
-    // And only of a row with a copy it is put down that its letter left.
-    return saidWhatLeft.has(collection) && hasACopy(row) ? 'in its place' : 'nobody says';
+    return refsThatLeft.has(number) ? 'not there' : saidWhatLeft.has(collection) ? 'in its place' : 'nobody says';
   };
   const whereIsItsLetter = (row: LedgerRecord): WhereItIs => {
     const places = new Set([row.collection ?? '', row.movedToCollection ?? row.collection ?? '']);
@@ -5175,9 +5172,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
    */
   const isAliveFor = async (row: LedgerRecord): Promise<boolean> => {
     const itemKey = row.placeOf ?? row.naturalKeyHash;
+    // One of several letters that has no copy: nobody can be asked to remove it, so it goes by its own number alone.
+    const isOneThere = (await keysOfSeveral([itemKey])).get(itemKey);
+    if (isOneThere !== undefined) return hasACopy(row) ? isOneThere : whereIsItsLetter(row) !== 'not there';
     if (row.placeOf === undefined && !(await furtherCopiesOf([itemKey])).has(itemKey)) return isAlive(itemKey);
-    const ofSeveral = await keysOfSeveral([itemKey]);
-    if (ofSeveral.has(itemKey)) return ofSeveral.get(itemKey)!;
     return setAsideKeys.has(itemKey) || isAtHome(row) === true;
   };
   /**
@@ -5206,11 +5204,27 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // left: the move is over. Otherwise nobody knows, and the row keeps it: a move
   // its owner undid is then shown until a listing says so, which costs a line
   // on Moves, where forgetting the second place would cost the only copy.
+  /** Whether several letters have this one's Message-ID, so that a folder which holds that says nothing of this one (0092 T17). */
+  const goesByItsNumber = async (row: LedgerRecord): Promise<boolean> => {
+    const all = tellsLetters ? [row, ...(await copiesBeside(row))] : [];
+    return all.some(isOneOfSeveral) || sayDifferentThings(all);
+  };
+  /** Its item is where it was. And in a further place too, maybe: that one is listed in full by the next pass, which makes its copy. */
+  const takeBackTheMoveOf = async (key: string, further?: string): Promise<void> => {
+    if (further !== undefined) await listInFullNext(further);
+    await timed(phases, 'ledgerWriteMs', () => ledger.clearMove(tenantId, mappingId, domain, key));
+  };
   if (changedInPlace.size > 0) {
     const listedNow = new Set(folders.map(collectionPathOf));
     const holds = (collection: string, key: string): boolean =>
       seenByCollection.get(collection)?.has(key) === true || alsoHere.get(collection)?.has(key) === true;
     for (const [key, { home, second, cameBack, itemKey, row }] of changedInPlace) {
+      if (await goesByItsNumber(row)) {
+        if (isStillIn(row, second) === 'not there') await takeBackTheMoveOf(key);
+        // Copied back, and there as well: that folder is read in full by the next pass, which makes its copy.
+        else if (cameBack && isStillIn(row, second) === 'in its place') await takeBackTheMoveOf(key, second);
+        continue;
+      }
       // One that came back is over its move, unless the second place holds it too. Where that one was
       // not read, a source that says on every pass what is there says it on the next (below).
       const outside = cameBack
@@ -5257,13 +5271,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       }
       if (!placesOf || answered) continue;
       // Where several letters can have that key, the folder that holds it says nothing of this one. Its number does (T17).
-      if (tellsLetters) {
-        const row = await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, key));
-        const all = row && [row, ...(await copiesBeside(row))];
-        if (all && (all.some(isOneOfSeveral) || sayDifferentThings(all))) {
-          if (isStillIn(row, from) === 'in its place') await timed(phases, 'ledgerWriteMs', () => ledger.clearMove(tenantId, mappingId, domain, key));
-          continue;
-        }
+      const itself = tellsLetters && (await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, key)));
+      if (itself && (await goesByItsNumber(itself))) {
+        if (isStillIn(itself, from) === 'in its place') await takeBackTheMoveOf(key, isStillIn(itself, to) === 'not there' ? undefined : to);
+        continue;
       }
       const inTheSecond = holdsNow(to, itemKey);
       if (holdsNow(from, itemKey) !== true || inTheSecond === undefined) continue;
@@ -5686,12 +5697,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         ledger,
         // A calendar that is left to its owner is not looked into, so nothing is said of it.
         failed: [...stoodFailed].filter((key) => !metAgain.has(key)),
-        isAlive: async (row) => {
-          if (furtherPlaces?.leftAlone?.(row.collection ?? '') === true) return true;
-          // One of several letters with a Message-ID has its own number, and the others say nothing of it (0092 T17).
-          const itemKey = row.placeOf ?? row.naturalKeyHash;
-          return (await keysOfSeveral([itemKey])).has(itemKey) ? whereIsItsLetter(row) !== 'not there' : isAliveFor(row);
-        },
+        isAlive: async (row) => furtherPlaces?.leftAlone?.(row.collection ?? '') === true || (await isAliveFor(row)),
         // A folder says what it holds by Message-ID. Of a mail that has none, or that nobody could read, only a
         // listing from the beginning says that it is gone.
         lookedEverywhere: (row) => {
