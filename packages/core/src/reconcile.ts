@@ -188,7 +188,8 @@ export const runShadowPass: RunShadowPass = async (deps) => {
       const { alsoHere, alsoHereSentAt, ...listed } = await (options
         ? source.listSince(folder, cursor, options)
         : source.listSince(folder, cursor));
-      await letters.lookAt(listed.items);
+      // With those whose marks are compared: a scan that somebody read, and a new one that came in since, are two.
+      await letters.lookAt([...listed.items, ...(listed.keywordChanges ?? [])]);
       return {
         ...listed,
         ...(alsoHere ? { alsoHere: letters.keysIn(folder.path, alsoHere, alsoHereSentAt) } : {}),
@@ -208,6 +209,7 @@ export const runShadowPass: RunShadowPass = async (deps) => {
               ...(where.targetVersion !== undefined ? { expectedTargetVersion: where.targetVersion } : {}),
               ...(isUsableMessageId(messageId) ? { naturalKey: messageId } : {}),
               ...(where.sizeBytes !== undefined ? { sizeBytes: where.sizeBytes } : {}),
+              ...(where.sentAt !== undefined ? { sentAt: where.sentAt } : {}),
             }),
         }
       : {}),

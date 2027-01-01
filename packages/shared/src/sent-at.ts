@@ -25,7 +25,7 @@ export function dateLineOf(lines: Iterable<{ readonly name: string; readonly val
 }
 
 /** When this message says that it was sent, in seconds since 1970. */
-export function sentAtOf(rfc822: Uint8Array): number | undefined {
+export function readSentAt(rfc822: Uint8Array): number | undefined {
   return inSeconds(dateLineOf(unfoldedLines(headerSection(rfc822))));
 }
 

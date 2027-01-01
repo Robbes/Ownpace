@@ -30,7 +30,7 @@ import {
   naturalKeyHash,
   placeKeyHash,
   sameFingerprintVersion,
-  sentAtOf,
+  readSentAt,
   type CursorStore,
   type Ledger,
   type LedgerRecord,
@@ -125,7 +125,7 @@ export class LettersUnderOneId {
     return this.#of.isOfDrafts(path) || isCalledDrafts(path);
   }
 
-  /** Looks at what is new in a folder for two that have one Message-ID and were sent at different moments. Before any of them is asked for its key. */
+  /** Looks at what a folder's listing handed over for two that have one Message-ID and were sent at different moments. Before any of them is asked for its key. */
   async lookAt(items: ReadonlyArray<MailItem>): Promise<void> {
     const first = new Map<string, number>();
     const several = new Set<string>();
@@ -184,7 +184,7 @@ export class LettersUnderOneId {
     if (says === sentAt) return sentAt;
     if (says === undefined && doubt !== 'cameInLater') return undefined;
     const bytes = await this.#of.read(item);
-    if (says !== undefined) return says === sentAtOf(bytes) ? sentAt : says;
+    if (says !== undefined) return says === readSentAt(bytes) ? sentAt : says;
     const fingerprint = contentHash(bytes);
     if (!sameFingerprintVersion(fingerprint, row.contentHash)) return undefined;
     return fingerprint === row.contentHash ? sentAt : null;

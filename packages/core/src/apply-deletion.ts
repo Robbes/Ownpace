@@ -571,7 +571,7 @@ export async function applyDeletion(
       ...(row.targetCollection !== undefined ? { writtenIn: row.targetCollection } : {}),
       ...(deps.removalWasSent === true ? { goneCounts: true } : {}),
       ...(domain === 'email' && row.naturalKey !== undefined
-        ? { naturalKey: row.naturalKey, otherCopies, ...(row.sizeBytes !== undefined ? { sizeBytes: row.sizeBytes } : {}) }
+        ? { naturalKey: row.naturalKey, otherCopies, ...(row.sizeBytes !== undefined ? { sizeBytes: row.sizeBytes } : {}), ...(row.sentAt !== undefined ? { sentAt: row.sentAt } : {}) }
         : {}),
     }),
   );

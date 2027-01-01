@@ -37,7 +37,7 @@ import {
   isOnTarget,
   readMessageId,
   sentAtAnotherMoment,
-  sentAtOf,
+  readSentAt,
   MAX_ITEM_ATTEMPTS,
   DELETION_CONFIRMATIONS,
   classifyFailure,
@@ -307,7 +307,7 @@ export class MemoryTarget implements TargetWriter, TargetReindexer {
     // empty string — and this double would "prove" an idempotency the real
     // targets do not have.
     const messageId = readMessageId(raw.rfc822) ?? raw.item.messageId;
-    const sentAt = sentAtOf(raw.rfc822);
+    const sentAt = readSentAt(raw.rfc822);
     const k = this.key(mailboxId, messageId);
     // Of several with one Message-ID, the one that was sent when this one was (0092 T17), as the real writers look.
     const existing = [...this.store.values()].find(
@@ -329,9 +329,9 @@ export class MemoryTarget implements TargetWriter, TargetReindexer {
 
   /** Test window: the copies whose date was asked for (0092 T17). */
   readonly datesAsked: string[] = [];
-  sentAtOfCopy(mailboxId: string, targetId: string): Promise<number | undefined> {
+  sentAtOfCopy(_mailboxId: string, targetId: string): Promise<number | undefined> {
     this.datesAsked.push(targetId);
-    return Promise.resolve([...this.store.values()].find((one) => one.targetId === targetId && one.mailboxId === mailboxId)?.sentAt);
+    return Promise.resolve([...this.store.values()].find((one) => one.targetId === targetId)?.sentAt);
   }
 
   /** Test window: every copy a keyword patch was asked of, those that are not there too (0092 T29). */

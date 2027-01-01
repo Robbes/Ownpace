@@ -1317,6 +1317,8 @@ export interface TargetRemover {
       readonly naturalKey?: string;
       readonly sizeBytes?: number;
       readonly otherCopies?: ReadonlyArray<string>;
+      /** And when it was sent, where another one has that id as well (0092 T17). */
+      readonly sentAt?: number;
     },
   ): Promise<RemovalResult>;
 }
@@ -1395,6 +1397,8 @@ export interface TargetEntry {
    * the field is that it was measured.
    */
   readonly sizeBytes?: number;
+  /** Of an email, when it was sent, by its own `Date:` line (`MailItem.sentAt`): which one it is, where several have one Message-ID (0092 T17). */
+  readonly sentAt?: number;
 }
 
 /**

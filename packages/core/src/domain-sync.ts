@@ -983,7 +983,7 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
     targetId: string,
     item: Item,
     change: KeywordChange,
-    where: { readonly collectionId: string; readonly targetVersion?: string; readonly sizeBytes?: number },
+    where: { readonly collectionId: string; readonly targetVersion?: string; readonly sizeBytes?: number; readonly sentAt?: number },
   ) => Promise<KeywordsPatched>;
   /**
    * The source's OWN handle for the item — a DAV href.
@@ -2350,6 +2350,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           collectionId,
           ...(known.targetVersion !== undefined ? { targetVersion: known.targetVersion } : {}),
           ...(known.sizeBytes !== undefined ? { sizeBytes: known.sizeBytes } : {}),
+          ...(known.sentAt !== undefined ? { sentAt: known.sentAt } : {}),
         }),
       );
       outOfReach = patched?.outOfReach === true;
