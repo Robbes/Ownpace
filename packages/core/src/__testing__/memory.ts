@@ -454,12 +454,13 @@ export class MemoryLedger implements Ledger {
     sourceRef: string,
   ): Promise<LedgerRecord | undefined> {
     if (sourceRef === '') return Promise.resolve(undefined);
-    // In the order of the real one: by its own handle, not over, not moved from there, with a copy.
+    // In the order of the real one: by its own handle, not over, not moved from there, with a copy, and ours.
     const last = (r: LedgerRecord): ReadonlyArray<boolean> => [
       r.sourceRef !== sourceRef,
       r.status === 'superseded',
       r.movedToCollection !== undefined,
       (r.targetId ?? '') === '',
+      r.status === 'adopted',
     ];
     let first: LedgerRecord | undefined;
     for (const r of this.rows.values()) {

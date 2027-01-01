@@ -4796,7 +4796,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
    * is: a new name that failed its first copy has none yet, and deleting the old copy left
    * nothing here until the new one went through. A test migration reads a renamed file as
    * renamed either way (0162): its new name may be outside the marker. And so is one that
-   * is listed and could not be read, under whatever name it has.
+   * is listed and could not be read, under whatever name it has. And so is one whose new name its owner had a
+   * file of their own under, in the new account (2027-01-01): that one is not a copy of it, whatever it holds.
    *
    * WITH ITS COPY THERE, it is told as moved, and there the old copy is offered for removal
    * (0055 T5, 2026-12-31). Until then each file that somebody renamed or moved in a Dropbox
@@ -4811,7 +4812,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     if (nameNow === undefined || nameNow === row.naturalKeyHash) return false;
     if (markedOnly) return true;
     const copy = await ledger.find(tenantId, mappingId, domain, nameNow);
-    if (copy === undefined || !isOnTarget(copy.status)) return true;
+    if (copy === undefined || !isOnTarget(copy.status) || copy.status === 'adopted') return true;
     const madeNow = createdThisPass.find((made) => made.naturalKeyHash === nameNow);
     const wentTo = row.movedToNaturalKeyHash ?? madeNow?.naturalKeyHash;
     if (wentTo === undefined) return false;
