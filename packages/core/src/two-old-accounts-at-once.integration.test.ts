@@ -97,8 +97,9 @@ if (!IMAP_HOST || !JMAP_URL) {
         for (let i = 0; i < SHARED; i += 1) {
           add(i < 10 ? FOLDER : 'INBOX', `both-${i}`, i % 4 === 0 ? '\r\n ' : ' ');
           if (i % 8 === n) add('INBOX', `own-${n}-${i}`);
-          if (i % 5 === 0) add(n === 0 ? `${FOLDER}/To my other address` : 'INBOX', `from-one-to-the-other-${i}`);
         }
+        // Last, so that each comes in while the other pass writes.
+        for (let i = 0; i < 8; i += 1) add(n === 0 ? `${FOLDER}/To my other address` : 'INBOX', `from-one-to-the-other-${i}`);
         const { target, done } = write();
         try {
           return await runShadowPass({ tenantId: TENANT, mappingId, source, target, ledger, cursors: new MemoryCursorStore(), concurrency: 4, sourceIsAuthorityOnExistence: true, stillTheAuthority: () => Promise.resolve(true) });

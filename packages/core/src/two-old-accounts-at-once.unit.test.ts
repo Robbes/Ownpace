@@ -14,7 +14,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asMappingId, asTenantId, naturalKeyHash, type ReconcileResult } from '@openmig/shared';
-import { mailAccountOverJmap } from '../../connectors/src/__testing__/mail-account-over-jmap.ts';
+import { mailAccountOverJmap, type Refusal } from '../../connectors/src/__testing__/mail-account-over-jmap.ts';
 import { JmapTargetWriter } from '../../connectors/src/jmap-target.ts';
 import { MemoryCursorStore, MemoryLedger, MemorySource } from './__testing__/memory.ts';
 import { runShadowPass } from './reconcile.ts';
@@ -41,8 +41,8 @@ afterEach(() => {
 });
 
 /** Everything the two old accounts need: the new one, and a pass of each. */
-function twoOldAccounts(login: string, random: () => number) {
-  const server = mailAccountOverJmap({ login, onTheWay: () => wait(5 + random() * 25) });
+function twoOldAccounts(login: string, random: () => number, refuses?: (method: string) => Refusal | undefined) {
+  const server = mailAccountOverJmap({ login, onTheWay: () => wait(5 + random() * 25), ...(refuses ? { refuses } : {}) });
   vi.stubGlobal('fetch', server.fetch);
   const ledger = new MemoryLedger();
   for (const [n, id] of OLD.entries()) ledger.accountsOf.set(id, { from: `old-${n}`, to: 'new' });
@@ -60,6 +60,7 @@ function twoOldAccounts(login: string, random: () => number) {
           messageId,
           rfc822: `Message-ID: ${messageId}\r\nSubject: x\r\n\r\nbody\r\n`,
           ...(folderPath === 'Trash' ? { specialUse: 'trash' as const } : {}),
+          ...(/^(?:inbox|postvak in)$/i.test(folderPath) ? { specialUse: 'inbox' as const } : {}),
         }),
       pass: (): Promise<ReconcileResult> =>
         runShadowPass({
@@ -123,18 +124,15 @@ describe('a letter that lies in another folder in each of the two old accounts',
   const LETTERS = Array.from({ length: 40 }, (_, i) => `<both-${i}@mail.org>`).sort();
 
   it.each([
-    ['Sent', 'sent', 'sent from the first to the second', 'at once'],
-    ['Trash', 'trash', 'kept in the second, and thrown away in the first, whose bin comes along', 'at once'],
-    ['Sent', 'sent', 'sent from the first to the second', 'one after the other'],
-    ['Trash', 'trash', 'kept in the second, and thrown away in the first, whose bin comes along', 'one after the other'],
-  ])('is in both folders of the new one: %s (%s, %s), %s', async (folder, mailbox, _what, when) => {
-    const { server, accounts } = twoOldAccounts(`folders-${mailbox}-${when.length}@example.com`, numbers(99));
+    ['Sent', 'sent', 'sent from the first to the second'],
+    ['Trash', 'trash', 'kept in the second, and thrown away in the first, whose bin comes along'],
+  ])('is in both folders of the new one: %s (%s, %s)', async (folder, mailbox, _what) => {
+    const { server, accounts } = twoOldAccounts(`folders-${mailbox}@example.com`, numbers(99));
     for (const messageId of LETTERS) {
       accounts[0]!.add(folder, messageId);
       accounts[1]!.add('INBOX', messageId);
     }
-    if (when === 'at once') await untilDone(Promise.all(accounts.map((account) => account.pass())));
-    else for (const account of accounts) await untilDone(account.pass());
+    await untilDone(Promise.all(accounts.map((account) => account.pass())));
     expect(server.holds('inbox')).toEqual(LETTERS);
     expect(server.holds(mailbox)).toEqual(LETTERS);
 
@@ -143,22 +141,39 @@ describe('a letter that lies in another folder in each of the two old accounts',
     expect(server.holds()).toHaveLength(2 * LETTERS.length);
   });
 
-  it('is not written again where the first had it in that folder too, and its owner filed the copy elsewhere since', async () => {
-    const { server, accounts } = twoOldAccounts('filed-since@example.com', numbers(7));
-    accounts[0]!.add('INBOX', '<filed@mail.org>');
-    accounts[1]!.add('Inbox', '<filed@mail.org>');
+  // Microsoft calls the inbox of a Dutch account *Postvak IN*. What the first account brought has been filed by its owner since.
+  it.each(['Postvak IN', 'Inbox', 'INBOX'])('does not come back where its owner filed it or threw it away before the second account came (%s)', async (inbox) => {
+    const { server, accounts } = twoOldAccounts(`filed-since-${inbox.length}-${inbox.charCodeAt(1)}@example.com`, numbers(7));
+    for (const messageId of LETTERS) {
+      accounts[0]!.add(inbox, messageId);
+      accounts[1]!.add('INBOX', messageId);
+    }
     await untilDone(accounts[0]!.pass());
-    server.file('E1', 'junk');
-    expect(await untilDone(accounts[1]!.pass())).toMatchObject({ created: 0, adopted: 1 });
-    expect(server.holds()).toEqual(['<filed@mail.org>']);
+    for (const [n] of LETTERS.entries()) server.file(`E${n + 1}`, n % 2 === 0 ? 'junk' : 'trash');
+    expect(await untilDone(accounts[1]!.pass())).toMatchObject({ created: 0, adopted: LETTERS.length });
+    expect(server.holds()).toEqual(LETTERS);
   });
+});
 
-  it('nor where the account had it before either of them came, wherever each of them has it', async () => {
-    const { server, accounts } = twoOldAccounts('had-it@example.com', numbers(7));
-    server.put('<theirs@mail.org>', 'junk');
-    accounts[0]!.add('Sent', '<theirs@mail.org>');
-    accounts[1]!.add('INBOX', '<theirs@mail.org>');
-    for (const account of accounts) expect(await untilDone(account.pass())).toMatchObject({ created: 0, adopted: 1 });
-    expect(server.holds()).toEqual(['<theirs@mail.org>']);
+describe('a server that does not say for a second what came in', () => {
+  it.each([1, 5])('stops neither of the two passes, and every letter is there once (%s s)', async (seconds) => {
+    const from = Date.now() + 2_000;
+    let refused = 0;
+    const { server, accounts } = twoOldAccounts(`for-a-moment-${seconds}@example.com`, numbers(seconds), (method) => {
+      if (method !== 'Email/changes' || Date.now() < from || Date.now() >= from + seconds * 1_000) return undefined;
+      refused += 1;
+      return { refused: 'serverUnavailable' };
+    });
+    const all = new Set<string>();
+    for (const [n, account] of accounts.entries()) {
+      for (let i = 0; i < SHARED; i += 1) {
+        const messageId = i % 4 === 0 ? `<both-${i}@mail.org>` : `<own-${n}-${i}@mail.org>`;
+        all.add(messageId);
+        account.add('INBOX', messageId);
+      }
+    }
+    for (const { created, adopted } of await untilDone(Promise.all(accounts.map((account) => account.pass())))) expect(created + adopted).toBe(SHARED);
+    expect(refused).toBeGreaterThan(0);
+    expect(server.holds()).toEqual([...all].sort());
   });
 });

@@ -775,13 +775,6 @@ export interface UpsertResult {
    */
   readonly adopted?: boolean;
   /**
-   * With `adopted`, from a writer that looks through the whole account (JMAP): the copy it found is
-   * not known to be in the mailbox that it was asked to write to. Its owner can have filed it since. Or
-   * it is the copy of another old account, from another folder of that one (0092 T38), and the caller
-   * can know which (`Ledger.copiesOfOtherMigrations`).
-   */
-  readonly elsewhere?: true;
-  /**
    * The target's own version marker for what we just wrote — a DAV ETag.
    *
    * Persisted so a LATER pass can tell whether the copy is still the one we

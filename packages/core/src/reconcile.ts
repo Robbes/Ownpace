@@ -10,7 +10,6 @@ import { applyTargetFolderPrefix,
   readMessageId,
   mapWithConcurrency as _mapWithConcurrency,
   naturalKeyForItem,
-  type LedgerRecord,
   type RunShadowPass,
   type SourceConnector,
   type TargetWriter,
@@ -28,7 +27,6 @@ import { applyTargetFolderPrefix,
   wasJustWrittenTo,
 } from '@openmig/shared';
 import { runDomainSync, type DomainSyncDeps as _DomainSyncDeps } from './domain-sync.ts';
-import { hasACopy } from './further-places.ts';
 import { mailInWindow } from '@openmig/shared';
 
 /**
@@ -288,25 +286,10 @@ export const runShadowPass: RunShadowPass = async (deps) => {
         sizeBytes: ensured.rfc822.byteLength,
       };
     },
-    upsert: async (mailboxId, raw, item, options) => {
-      const { keywords, folder } = item as MailItem;
-      const write = (ownCopyHere: boolean) =>
-        ownCopyHere
-          ? target.upsertEmail(mailboxId, raw as RawMessage, keywords, { ownCopyHere: true })
-          : target.upsertEmail(mailboxId, raw as RawMessage, keywords);
-      const result = await write(options?.ownCopyHere === true);
-      // FOUND IN ANOTHER FOLDER OF THE NEW ACCOUNT, where another of its owner's old accounts put it (0092 T38). What
-      // somebody writes to their own second address is in *Sent* of the one account and in *Inbox* of the other. What
-      // they threw away in the one they can have kept in the other, and a server empties its bin. So this one is
-      // written too, as a mail in two folders of one account is (T13). Not where that account had it in this
-      // folder as well: then its copy was made here, and its owner filed it elsewhere.
-      if (result.elsewhere !== true || !ledger.copiesOfOtherMigrations) return result;
-      const { messageId } = item as MailItem;
-      const itemKey = naturalKeyHash(isUsableMessageId(messageId) ? messageId : ensureMessageId((raw as RawMessage).rfc822).messageId);
-      const theirs = (await ledger.copiesOfOtherMigrations(tenantId, mappingId, 'email', { itemKey })).filter((row) => hasACopy(row) && row.status !== 'adopted');
-      const inThisFolder = ({ collection }: LedgerRecord): boolean => collection?.toLowerCase() === folder.path.toLowerCase();
-      return theirs.length > 0 && !theirs.some(inThisFolder) ? write(true) : result;
-    },
+    upsert: async (mailboxId, raw, item, options) =>
+      options?.ownCopyHere
+        ? target.upsertEmail(mailboxId, raw as RawMessage, (item as MailItem).keywords, { ownCopyHere: true })
+        : target.upsertEmail(mailboxId, raw as RawMessage, (item as MailItem).keywords),
     // Undefined for a message the source could not key: its natural key is a
     // hash of its own bytes, which are not available until the fetch.
     //

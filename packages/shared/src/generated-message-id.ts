@@ -53,6 +53,11 @@ export function readMessageId(rfc822: Uint8Array): string | undefined {
   return headerValue(rfc822, 'Message-ID');
 }
 
+/** A header without the line ends that it was folded with (RFC 5322 §2.2.3). A server that gives one raw leaves them in. */
+export function unfolded(header: string): string {
+  return header.replace(/\r?\n[ \t]+/g, ' ');
+}
+
 /**
  * The Message-ID that a mail server knows this message by, as it stands there, or undefined where it has none.
  *
@@ -63,9 +68,8 @@ export function readMessageId(rfc822: Uint8Array): string | undefined {
  * `Resent-Message-ID` for it, and looked for that.
  */
 export function messageIdServersGoBy(rfc822: Uint8Array): string | undefined {
-  const unfolded = headerSection(rfc822).replace(/\r?\n[ \t]+/g, ' ');
   let last: string | undefined;
-  for (const line of unfolded.split(/[\r\n]/)) {
+  for (const line of unfolded(headerSection(rfc822)).split(/[\r\n]/)) {
     const named = /^message-id[ \t]*:/i.exec(line);
     if (named === null) continue;
     // The section is read a byte a sign, and an id can have others than those of ASCII.

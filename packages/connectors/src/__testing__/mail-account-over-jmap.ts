@@ -37,8 +37,8 @@ export interface MailAccountOverJmap {
 export function mailAccountOverJmap(how: {
   /** The name one signs in with there. */
   readonly login: string;
-  /** A refusal instead of an answer, by the method and the how manieth time it is asked. */
-  readonly refuses?: (method: string, times: number) => Refusal | undefined;
+  /** A refusal instead of an answer, by the method, the how manieth time it is asked, and what is asked. */
+  readonly refuses?: (method: string, times: number, args: Record<string, unknown>) => Refusal | undefined;
   /** How long a request is on its way, and its answer on the way back. */
   readonly onTheWay?: () => Promise<unknown>;
   /** Its search by header finds what it has. */
@@ -116,7 +116,7 @@ export function mailAccountOverJmap(how: {
     }
     const [method, args] = (JSON.parse(String(init?.body)) as { methodCalls: Array<[string, Record<string, unknown>, string]> }).methodCalls[0]!;
     asked.push(method);
-    const refusal = how.refuses?.(method, asked.filter((one) => one === method).length);
+    const refusal = how.refuses?.(method, asked.filter((one) => one === method).length, args);
     if (refusal && 'status' in refusal) return says({}, refusal.status);
     if (refusal) return says({ methodResponses: [['error', { type: refusal.refused }, 'c1']] });
     return says({ methodResponses: [[method, answer(method, args), 'c1']] });
