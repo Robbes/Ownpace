@@ -4,6 +4,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **Somebody in two of your address books is followed when you take them out of one** (0092 T37). Where the new account has
+  one address book, as Cirrux has, their card followed the first of the two. Once they were only in the second, what you
+  changed there did not come over, and nothing said so. Now it does. And when you throw them away altogether, you are asked
+  about the card in the new account.
+- **What could not be copied no longer has your old account read over and over** (0092 T36). It happened to an event, a task or
+  a contact that you had moved, and that is in a third calendar, list or address book as well.
+
 ## [0.2.0-alpha.59] - 2027-01-01
 
 This release is about things that share a name, about an email you are still writing, and about the
