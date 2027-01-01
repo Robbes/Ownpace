@@ -1592,6 +1592,12 @@ export interface LedgerRecord {
    * Absent: nobody looked, for an earlier release found it.
    */
   readonly nameTaken?: string | false;
+  /**
+   * Of an email: when it came in, as the old account said of the letter that this copy was made of (0092 T17). Several letters
+   * can have one Message-ID, and a mail server can give the number of one to another one. The moment tells them apart
+   * without a look at either. Absent on a row of an earlier release.
+   */
+  readonly arrivedAt?: string;
   /** ISO 8601 timestamp the row was first recorded. */
   readonly createdAt: string;
   /** Size in bytes of the item (optional for backward compatibility). */
@@ -2567,6 +2573,8 @@ export interface Ledger {
    */
   namesToAskAbout?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, most: number, after?: string): Promise<ReadonlyArray<LedgerRecord>>;
   recordNameTaken?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, naturalKeyHash: string, taken: string | false): Promise<void>;
+  /** When the letter of a copy came in (`LedgerRecord.arrivedAt`), once a pass found out which one it is of, and nothing else (0092 T17). */
+  recordArrival?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, naturalKeyHash: string, arrivedAt: string): Promise<void>;
   /**
    * The item of this row goes by another name in the old account, and to the new account that name is
    * the same (0058 T19): *photos* became *Photos*. The copy is the one there is, so the row stays the

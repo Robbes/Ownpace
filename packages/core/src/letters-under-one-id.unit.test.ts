@@ -36,7 +36,7 @@ async function whose(
     readonly where?: Readonly<Record<string, WhereItIs>>;
     /** And that is another folder than the one this letter is in. */
     readonly elsewhere?: boolean;
-    readonly cameAfter?: boolean;
+    readonly atAnotherTime?: boolean;
     readonly numbersHold?: (row: LedgerRecord) => boolean;
   } = {},
 ) {
@@ -46,7 +46,7 @@ async function whose(
     handle: letter.at,
     amongOthers: how.amongOthers === true,
     numberHolds: how.numbersHold ?? (() => true),
-    cameAfter: () => how.cameAfter === true,
+    cameAtAnotherTime: () => how.atAnotherTime === true,
     whereIsItsLetter: (one) => how.where?.[one.contentHash] ?? 'not there',
     isHere: (one) => how.where?.[one.contentHash] === 'in its place' && !how.elsewhere && handleIn(one, 'INBOX') !== undefined,
     saysTheSame: (one) => {
@@ -75,14 +75,14 @@ describe('ordinary mail', () => {
   });
 
   it('is read once where it came in after its copy was made, and is the same one: a program that files mail gave it a new date', async () => {
-    expect(await whose([row('hello', { sourceRef: 'Sent:4', collection: 'Sent' })], { at: 'INBOX:1', says: 'hello' }, { cameAfter: true })).toEqual({
+    expect(await whose([row('hello', { sourceRef: 'Sent:4', collection: 'Sent' })], { at: 'INBOX:1', says: 'hello' }, { atAnotherTime: true })).toEqual({
       is: 'ordinary',
       held: ['hello'],
     });
   });
 
   it('is asked nothing of a row that never had any bytes', async () => {
-    expect(await whose([row('', { status: 'failed' })], { at: 'INBOX:1', says: 'hello' }, { cameAfter: true })).toEqual({ is: 'ordinary', held: [] });
+    expect(await whose([row('', { status: 'failed' })], { at: 'INBOX:1', says: 'hello' }, { atAnotherTime: true })).toEqual({ is: 'ordinary', held: [] });
   });
 });
 
@@ -93,7 +93,7 @@ describe('that there are several', () => {
     expect((await whose([one], two)).is).toBe('ordinary');
     expect((await whose([one], two, { amongOthers: true })).is).toBe('another letter');
     expect((await whose([one], two, { where: { one: 'in its place' } })).is).toBe('another letter');
-    expect((await whose([one], two, { cameAfter: true })).is).toBe('another letter');
+    expect((await whose([one], two, { atAnotherTime: true })).is).toBe('another letter');
     expect((await whose([one, nth(2, 'three', { sourceRef: 'INBOX:3' })], two)).is).toBe('another letter');
   });
 
@@ -121,7 +121,7 @@ describe('whose row one of several is', () => {
   it('is not that of the letter whose copy this folder has, where that one went elsewhere', async () => {
     // Nothing else says that there are two: the first one is in another folder by now, and this one came in later.
     const went = row('one', { sourceRef: 'INBOX:1', movedToCollection: 'Scans', movedRef: 'Scans:1' });
-    const how = { where: { one: 'in its place' as const }, elsewhere: true, cameAfter: true };
+    const how = { where: { one: 'in its place' as const }, elsewhere: true, atAnotherTime: true };
     expect((await whose([went], { at: 'INBOX:2', says: 'two' }, how)).is).toBe('another letter');
     expect((await whose([went], { at: 'INBOX:2', says: 'one' }, how)).is, 'copied back from there').toBe('ordinary');
   });
@@ -148,8 +148,8 @@ describe('whose row one of several is', () => {
   });
 
   it('is no row whose copy was made before the letter came in, unless it says the same', async () => {
-    expect(await whose(rows, { at: 'INBOX:3', says: 'four' }, { cameAfter: true })).toEqual({ is: 'another letter', held: ['three', 'one', 'two'] });
-    expect((await whose(rows, { at: 'INBOX:3', says: 'three' }, { cameAfter: true })).is).toBe('copy of three');
+    expect(await whose(rows, { at: 'INBOX:3', says: 'four' }, { atAnotherTime: true })).toEqual({ is: 'another letter', held: ['three', 'one', 'two'] });
+    expect((await whose(rows, { at: 'INBOX:3', says: 'three' }, { atAnotherTime: true })).is).toBe('copy of three');
   });
 
   it('is asked of the copies that are there before those that were removed', async () => {

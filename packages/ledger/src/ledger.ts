@@ -83,18 +83,27 @@ const OF_ANOTHER_FILE = {
  * The target's handle for a copy: its id, and the collection it was put in where
  * the id holds inside that one alone (`LedgerRecord.targetCollection`, 0092 T7).
  */
-function targetRefOf(record: Pick<LedgerRecord, 'targetId' | 'targetCollection' | 'nameTaken'>): { id: string; in?: string; taken?: string | false } {
+function targetRefOf(
+  record: Pick<LedgerRecord, 'targetId' | 'targetCollection' | 'nameTaken' | 'arrivedAt'>,
+): { id: string; in?: string; taken?: string | false; arrived?: string } {
   return {
     id: record.targetId,
     ...(record.targetCollection !== undefined ? { in: record.targetCollection } : {}),
     // Whether what stands there is another file, and which one (`ITS_NAME_IS_TAKEN`).
     ...(record.nameTaken !== undefined ? { taken: record.nameTaken } : {}),
+    // And when the letter came in that it was made of (`LedgerRecord.arrivedAt`).
+    ...(record.arrivedAt !== undefined ? { arrived: record.arrivedAt } : {}),
   };
 }
 
 const nameTakenOf = (targetRef: unknown): Pick<LedgerRecord, 'nameTaken'> => {
   const taken = (targetRef as { taken?: unknown } | null)?.taken;
   return typeof taken === 'string' || taken === false ? { nameTaken: taken } : {};
+};
+
+const arrivedAtOf = (targetRef: unknown): Pick<LedgerRecord, 'arrivedAt'> => {
+  const arrived = (targetRef as { arrived?: unknown } | null)?.arrived;
+  return typeof arrived === 'string' ? { arrivedAt: arrived } : {};
 };
 
 /**
@@ -1215,6 +1224,14 @@ export class PgLedger implements Ledger {
           eq(item.status, 'adopted'),
         ),
       );
+  }
+
+  async recordArrival(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, naturalKeyHash: string, arrivedAt: string): Promise<void> {
+    const { item } = schemaPg;
+    await this.db
+      .update(schemaPg.item)
+      .set({ targetRef: sql`${item.targetRef} || ${JSON.stringify({ arrived: arrivedAt })}::jsonb`, updatedAt: sql`now()` })
+      .where(and(eq(item.tenantId, tenantId), eq(item.mappingId, mappingId), eq(item.domain, domain), eq(item.naturalKeyHash, naturalKeyHash)));
   }
 
   async countAdoptedByDomain(
@@ -2889,6 +2906,7 @@ export class PgLedger implements Ledger {
       contentHash: row.contentHash ?? '',
       targetId: (row.targetRef as { id?: string })?.id ?? '',
       ...nameTakenOf(row.targetRef),
+      ...arrivedAtOf(row.targetRef),
       ...((row.targetRef as { in?: string })?.in !== undefined
         ? { targetCollection: (row.targetRef as { in: string }).in }
         : {}),

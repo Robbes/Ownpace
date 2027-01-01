@@ -35,6 +35,7 @@ import type {
   UpsertResult,
 } from '@openmig/shared';
 import {
+  contentHash,
   isOnTarget,
   readMessageId,
   MAX_ITEM_ATTEMPTS,
@@ -275,7 +276,8 @@ interface StoredEmail {
   readonly mailboxId: string;
   readonly messageId: string;
   readonly keywords: ReadonlyArray<MailKeyword>;
-  readonly size: number;
+  /** What it says, as a fingerprint. */
+  readonly says: string;
 }
 
 /** In-memory create-if-absent target, keyed by (mailboxId, messageId). Also a reindexer. */
@@ -317,17 +319,16 @@ export class MemoryTarget implements TargetWriter, TargetReindexer {
     const under = this.key(mailboxId, messageId);
     // The copies of other letters with this Message-ID (0092 T17) are kept beside the first.
     const kept = [...this.store].filter(([key]) => key === under || key.startsWith(`${under}\u0000`));
-    const k = kept.length === 0 ? under : `${under}\u0000${kept.length + 1}`;
-    const size = raw.rfc822.byteLength;
+    const says = contentHash(raw.rfc822);
     const others = options?.ofOtherLetters;
-    const existing = kept.map(([, one]) => one).find((one) => !others || (one.size === size && !others.some(({ targetId }) => targetId === one.targetId)));
+    const existing = kept.map(([, one]) => one).find((one) => !others || (one.says === says && !others.some(({ targetId }) => targetId === one.targetId)));
     // `adopted: true`, as every real writer reports for this branch. Without it
     // the double could not tell "the target already had it" from "our ledger
     // already had it" — the very distinction under test — and would silently
     // prove that adoptions are counted when they are not.
     if (existing) return Promise.resolve({ targetId: existing.targetId, created: false, adopted: true });
     const targetId = nextId('email');
-    this.store.set(k, { targetId, mailboxId, messageId, keywords, size });
+    this.store.set(this.store.has(under) ? `${under}\u0000${targetId}` : under, { targetId, mailboxId, messageId, keywords, says });
     return Promise.resolve({ targetId, created: true });
   }
 
@@ -1006,6 +1007,20 @@ export class MemoryLedger implements Ledger {
       if (r.tenantId !== tenantId || r.mappingId !== mappingId || r.itemType !== domain || r.naturalKeyHash !== naturalKeyHash) continue;
       if (r.status === 'adopted') this.rows.set(k, { ...r, nameTaken: taken });
     }
+    return Promise.resolve();
+  }
+
+  /** Mirrors `PgLedger.recordArrival`: that field alone. */
+  recordArrival(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+    domain: LedgerRecord['itemType'],
+    naturalKeyHash: string,
+    arrivedAt: string,
+  ): Promise<void> {
+    const k = this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash });
+    const existing = this.rows.get(k);
+    if (existing) this.rows.set(k, { ...existing, arrivedAt });
     return Promise.resolve();
   }
 
