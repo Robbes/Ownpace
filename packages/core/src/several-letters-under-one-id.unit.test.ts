@@ -977,7 +977,12 @@ describe('two scans that say the very same', () => {
 });
 
 describe.each(mailboxes)('a scan that comes in after the copy of another one was removed on its owner’s word, %s', (_how, mailbox) => {
-  it('is copied, also where that other one is back in another folder', async () => {
+  it.each([
+    ['another folder', 'Sent', 0],
+    ['another folder', 'Sent', 1],
+    ['its own folder', 'Scans', 0],
+    ['its own folder', 'Scans', 1],
+  ])('is copied, also where that other one is back in %s (%s, %i passes before it)', async (_where, back, passes) => {
     const source = mailbox();
     for (const path of ['Sent', 'Scans', 'Projects', 'Trash']) source.folder(path);
     const one = source.put('Scans', SCAN, 'one');
@@ -988,7 +993,8 @@ describe.each(mailboxes)('a scan that comes in after the copy of another one was
     const [line] = await open();
     const remover = Object.assign(target, { removeItem: async (id: string) => (target.loses(id), { kind: 'deleted' as const }) });
     expect(await applyDeletion({ tenantId: TENANT, mappingId: MAPPING, domain: 'email', ledger, target: remover, stillTheAuthority: async () => true }, line!.naturalKeyHash)).toMatchObject({ ok: true });
-    source.move(inBin, 'Sent');
+    source.move(inBin, back);
+    for (let n = 0; n < passes; n += 1) await pass();
     source.put('Projects', SCAN, 'two');
     for (let n = 0; n < 3; n += 1) await pass();
     expect(target.holds(), 'and the one that its owner had removed stays away').toEqual(['two']);
