@@ -583,9 +583,10 @@ Stated here rather than discovered:
   performed, reported at once with positive evidence, and the Deletions queue may offer
   removing the target's copy on it. An emptied bin falls back to absence-counting.
 - **A moved or renamed file leaves the old copy on the target.** It is detected and reported;
-  making the target follow it is an action you approve per file, from the Moves queue. A Google
-  Doc, Sheet, Slides deck or Drawing is recognised by its Drive id, so renaming one is reported
-  as a move, never as a deletion, whatever format it is exported in.
+  making the target follow it is an action you approve per file, from the Moves queue. Every file
+  is recognised by its Drive id, so renaming one is reported as a move, never as a deletion, also
+  when it changed meanwhile, and a Google Doc, Sheet, Slides deck or Drawing whatever format it is
+  exported in.
 - **Two files with the same name in the same folder both come along, under two names.** The
   natural key is the path, so the oldest keeps the name and the next get a number before the
   ending: `scan.pdf`, `scan (2).pdf`. Two folders of one name are copied as one, and a slash in a

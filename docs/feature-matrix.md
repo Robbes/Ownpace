@@ -375,15 +375,16 @@ each file's own date (Nextcloud and Cirrux Drive; not over JMAP yet); the folder
 subfolder per source.
 
 The file domain is where **relocations** live, because its natural key is the path: a moved
-or renamed file is 🔁 detected by content-hash correlation and may be **applied** — the old
-copy removed only after the target itself confirms the bytes exist under the new key
+or renamed file is 🔁 detected by the number that Dropbox, OneDrive, Google Drive and Box give
+each file (0058 T25, 2027-01-01), elsewhere by content-hash correlation, and may be **applied** —
+the old copy removed only after the target itself confirms the new one under the new key
 (ADR-0030 and its amendments) — and, per mapping opt-in, applied **unattended** behind four
 extra gates (ADR-0031: unique pairing, survived-a-pass, breaker-decides-for-the-pass,
 per-pass cap, `system:auto-apply` audit rows, digest narration). A renamed or moved **Google
-document** exported as Office or OpenDocument has other bytes in every export, so it is paired
-by its **Drive id** instead (ADR-0030): its old copy is removed only when
-the new one is the same Drive document, written by this migration and confirmed on the target,
-and only by a person, never unattended. Deletions: a file in the
+document** exported as Office or OpenDocument has other bytes in every export, and a file can
+have changed since it moved, so there the **number** is the evidence (ADR-0030): the old copy is
+removed only when the new one is the same file, written by this migration and confirmed on the
+target, and only by a person, never unattended. Deletions: a file in the
 source's **bin** is positive evidence, reported at once; an emptied bin falls back to
 absence-counting (`inferred`, two clean passes, and gate 3 bars applying it).
 
