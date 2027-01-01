@@ -253,6 +253,22 @@ describe('at Cirrux Drive, two files of the old account that are one there', () 
     expect(there.holds()).toEqual({ 'photos/a.txt': 'one', 'photos/b.txt': 'the second', 'photos/c.txt': 'the first' });
   });
 
+  it('not when its owner gave a copy the name there, and then that is what it says', async () => {
+    const old = oldAccount();
+    const there = cirruxDrive();
+    old.put('minutes.txt', 'of Monday');
+    const m = migration(old, there.target);
+    await m.pass();
+    there.renames('minutes.txt', 'report.txt');
+    old.put('report.txt', 'of May');
+    expect(await m.pass()).toMatchObject({ created: 0, adopted: 0, failed: 1 });
+    expect((await m.told()).filter((line) => line.startsWith('not'))).toEqual([
+      'not copied: “report.txt” was not copied. In the new account the copy of “minutes.txt” has that name. Give this file another name in the old ' +
+        'account, or that copy another name in the new one, and try again. Or leave this one behind.',
+    ]);
+    expect(there.holds()).toEqual({ 'report.txt': 'of Monday' });
+  });
+
   it('in one folder, where the listing has both at once', async () => {
     const old = oldAccount();
     const there = cirruxDrive();

@@ -113,6 +113,7 @@ import {
   uuidFromString,
   type LoadedMapping,
 } from './config-dir.ts';
+import { othersIntoOneNewAccount } from './one-new-account.ts';
 import { anchorRecentOnly } from './recent-only-anchor.ts';
 import { BodyTooLarge, readJson, readJsonOrNone, unlessTooLarge } from './request-body.ts';
 import { clearServingRolePassword } from './serving-role-password.ts';
@@ -593,7 +594,8 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
   const statusStore = new PgMigrationStatusStore(db);
   const discoveryStore = new PgDiscoveryStore(db);
   // The failure queue's two reads and two writes (§11.2's "actions required").
-  const ledger = new PgLedger(db);
+  const othersInto = othersIntoOneNewAccount(mappings);
+  const ledger = new PgLedger(db, othersInto);
   const cursorStore = new PgCursorStore(db);
   /**
    * The appliance's own ledger, handed to every worker entry point it calls.
@@ -607,7 +609,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
    * the appliance that reads. Since workplan 0138 T1 part 2 there is no such
    * fallback: a caller without a handle does not compile.
    */
-  const ledgerOptions = { ledgerDb: db };
+  const ledgerOptions = { ledgerDb: db, othersInto };
   const scheduler = new InProcessScheduler();
   const handles: ScheduleHandle[] = [];
   // config mappingIds currently scheduled (only 'active' mappings run — 0013 T7).

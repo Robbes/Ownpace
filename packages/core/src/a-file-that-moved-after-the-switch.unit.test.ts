@@ -222,6 +222,35 @@ describe.each(Object.entries(READ_FROM))('after the switch, at %s', (_name, read
     expect(m.there.holds()).toEqual({ 'Photos/beach.jpg': 'a beach' });
   });
 
+  it('nor does one that its owner had removed, whose first name the new account had refused (0092 T35)', async () => {
+    const { old, m, copied } = await switched();
+    old.file('plan', 'wrong.txt', undefined, 'a plan');
+    m.refuses.add('wrong.txt');
+    expect(await m.pass()).toMatchObject({ created: 0, failed: 1 });
+    old.file('plan', 'right.txt', undefined, 'a plan');
+    expect(await m.pass()).toMatchObject({ created: 1, failed: 0 });
+    const { naturalKeyHash } = (await m.row('right.txt'))!;
+    expect(await m.ledger.recordReportedDeletion(TENANT, MAPPING, 'file', naturalKeyHash)).toBe(true);
+    expect(await m.ledger.applyDeletion(TENANT, MAPPING, 'file', naturalKeyHash)).toBe(true);
+    m.there.loses('right.txt');
+    old.file('plan', 'right.txt', 'photos', 'a plan');
+    for (const _again of [1, 2]) expect(await m.pass(true)).toMatchObject(NOTHING);
+    expect(m.there.holds()).toEqual(copied);
+  });
+
+  it('one that was not copied, for the new account had a file of that name, arrives once it gets another name', async () => {
+    const old = new Tree();
+    old.file('letter', 'letter.txt', undefined, 'Dear Jan');
+    const m = migration(() => readFrom(old));
+    m.there.has('letter.txt', 'a letter of their own');
+    expect(await m.pass()).toMatchObject({ created: 0, adopted: 1 });
+    await m.pass(true);
+    old.file('letter', 'letter to Jan.txt', undefined, 'Dear Jan');
+    expect(await m.pass(true)).toMatchObject({ created: 1, failed: 0 });
+    expect(await m.pass(true)).toMatchObject(NOTHING);
+    expect(m.there.holds()).toEqual({ 'letter.txt': 'a letter of their own', 'letter to Jan.txt': 'Dear Jan' });
+  });
+
   it('one that was left behind stays behind, and one that could not be copied yet arrives where it is now', async () => {
     const { old, m, copied } = await switched();
     old.file('plan', 'plan.txt', undefined, 'a plan');

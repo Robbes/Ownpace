@@ -114,7 +114,7 @@ describe.each(KINDS)('$what', ({ type, key, at, text, write }) => {
     ] as const) {
       const dav = server();
       const ledger = new MemoryLedger();
-      await ledger.recordFailure({ tenantId: TENANT, mappingId: MAPPING, itemType: type, naturalKeyHash: key, contentHash: '', targetId: '', createdAt: '2026-12-31T21:00:00Z' }, words, { side: 'target' });
+      await ledger.recordFailure({ tenantId: TENANT, mappingId: MAPPING, itemType: type, naturalKeyHash: key, contentHash: 'what it says', targetId: '', createdAt: '2026-12-31T21:00:00Z' }, words, { side: 'target' });
       dav.put(at, there);
       expect(await write(dav, ledger)('one')).toMatchObject(ours ? { created: true, targetVersion: 'v1' } : { created: false, adopted: true });
       expect(dav.asked).not.toContain('PUT');

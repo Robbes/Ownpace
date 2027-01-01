@@ -147,6 +147,11 @@ class GraphMailbox implements OldMailbox {
 /** A new account that can say what is in it, page by page. */
 class NewMailbox extends MemoryTarget {
   readonly written: string[] = [];
+  /** What the press does to a copy. */
+  loses(targetId: string): void {
+    const { store } = this as unknown as { store: Map<string, { targetId: string }> };
+    for (const [at, copy] of [...store]) if (copy.targetId === targetId) store.delete(at);
+  }
   override upsertEmail(...asked: Parameters<MemoryTarget['upsertEmail']>): ReturnType<MemoryTarget['upsertEmail']> {
     return super.upsertEmail(...asked).then((answer) => {
       if (answer.created) this.written.push(`${asked[1].item.folder.path} ${new TextDecoder().decode(asked[1].rfc822).split('page ')[1]}`);
@@ -250,6 +255,30 @@ describe.each([
     source.read('INBOX', second, false);
     await pass();
     expect(target.keywordPatches.slice(1)).toEqual([{ targetId: copyOfTheSecond, add: [], remove: ['$seen'] }]);
+  });
+
+  it('keeps away the one whose copy was removed, and follows its other copy when it is put back (0092 T34)', async () => {
+    const source = mailbox();
+    const first = source.put('INBOX', '1');
+    source.put('INBOX', '2');
+    const elsewhere = source.put('Archive', '1');
+    const { target, ledger, pass } = journey(source);
+    for (const _again of [1, 2]) await pass();
+    expect([...target.written].sort()).toEqual(['Archive 1', 'INBOX 1', 'INBOX 2']);
+
+    source.drop('INBOX', first);
+    await pass();
+    const row = (await ledger.findBySourceRef(TENANT, MAPPING, 'email', first))!;
+    await ledger.recordReportedDeletion(TENANT, MAPPING, 'email', row.naturalKeyHash);
+    expect(await ledger.applyDeletion(TENANT, MAPPING, 'email', row.naturalKeyHash)).toBe(true);
+    target.loses(row.targetId);
+
+    source.put('INBOX', '1');
+    source.drop('Archive', elsewhere);
+    for (const _again of [1, 2, 3]) await pass();
+    expect(target.written, 'nothing is copied once more').toHaveLength(3);
+    const asked = (await ledger.listDeletions(TENANT, MAPPING, 'email')).filter(({ decided }) => decided !== 'applied');
+    expect(asked, 'each of the two is in the old account').toEqual([]);
   });
 
   it('writes the second one again after a pass that stopped before it was on record, and only once', async () => {

@@ -120,7 +120,8 @@ vi.mock('imapflow', () => {
     async getMailboxLock(path: string) {
       calls.push(`lock(${path})`);
       maybeFail();
-      if (!boxes.has(path)) throw new Error(`NONEXISTENT ${path}`);
+      // As imapflow says it, after a LIST that does not name the folder either.
+      if (!boxes.has(path)) throw Object.assign(new Error(`NONEXISTENT ${path}`), { responseStatus: 'NO', mailboxMissing: true });
       // **`exists` IS A SNAPSHOT FROM SELECT TIME, and this fake now says so.**
       // imapflow does not re-SELECT a mailbox that is already open, so
       // `client.mailbox.exists` keeps the count from the FIRST select for the
@@ -672,18 +673,28 @@ describe('updateKeywords', () => {
     expect(calls.some((c) => c.startsWith('messageFlags'))).toBe(false);
   });
 
-  it('refuses when the mailbox was recreated since the copy was written', async () => {
-    await expect(
-      target().updateKeywords('INBOX', '5', { add: ['$flagged'], remove: [] }, { expectedTargetVersion: '41' }),
-    ).rejects.toThrow(/UIDVALIDITY 42 but the message was written under 41/);
+  // 0092 T29: the copy is not where it was written any more, and under this UID it never is again.
+  // Thrown, each pass asked for it anew.
+  it.each([
+    ['its owner filed it elsewhere, or threw it away', 'INBOX', '6', '42'],
+    ['its folder was made again since, so this UID names another message', 'INBOX', '5', '41'],
+    ['its folder is not there any more', 'Werk', '5', '42'],
+  ])('answers that the copy is out of reach, and changes nothing: %s', async (_why, mailbox, uid, version) => {
+    // `$forwarded` asks the folder first which keywords it keeps.
+    for (const add of [['$flagged'], ['$forwarded']] as const) {
+      expect(await target().updateKeywords(mailbox, uid, { add: [...add], remove: [] }, { expectedTargetVersion: version })).toEqual({
+        outOfReach: true,
+      });
+    }
     expect(calls.some((c) => c.startsWith('messageFlags'))).toBe(false);
+    expect(boxes.get('INBOX')![0]!.flags).toEqual(['\\Seen', '\\Answered']);
   });
 
-  it('refuses a UID that is no longer there', async () => {
+  it('throws when the folder cannot be opened for another reason: then the change is still owed', async () => {
+    failNext = { count: 1, error: Object.assign(new Error('Command failed'), { responseStatus: 'NO', serverResponseCode: 'INUSE' }) };
     await expect(
-      target().updateKeywords('INBOX', '6', { add: ['$flagged'], remove: [] }, { expectedTargetVersion: '42' }),
-    ).rejects.toThrow(/no longer in INBOX/);
-    expect(calls.some((c) => c.startsWith('messageFlags'))).toBe(false);
+      target().updateKeywords('INBOX', '5', { add: ['$flagged'], remove: [] }, { expectedTargetVersion: '42' }),
+    ).rejects.toThrow(/Command failed/);
   });
 
   it('refuses a target id that is not a UID', async () => {

@@ -23,7 +23,8 @@
  * AND OF THE OTHER DATA TYPES (0092 T28, 2026-12-31). An email that could not be copied, and that its owner
  * threw away since, stayed on the list too, and the check before the switch called it missing. No listing says
  * on every pass what is there, as one of files does. But the old account tells of a mail in its bin, and of what
- * left a folder or a calendar, and that was heard for copies alone. `endFailuresOfWhatLeft` hears it for these.
+ * left a folder or a calendar, and that was heard for copies alone. `endFailuresOfWhatLeft` hears it for these, and
+ * then looks for the item everywhere.
  */
 
 import { DELETION_CONFIRMATIONS, type DiscoveryDomain, type Ledger, type LedgerRecord, type MappingId, type TenantId } from '@openmig/shared';
@@ -74,8 +75,12 @@ export async function endFailuresOfWhatIsGone(args: {
 }
 
 /**
- * The same for email, events, tasks and contacts (0092 T28). What the old account says itself is enough. What a
- * listing leaves out is not: that is asked again, of the whole folder, so that nothing goes from the list in silence.
+ * The same for email, events, tasks and contacts (0092 T28), ONLY AFTER A LOOK THROUGH EVERYTHING (T32, 2027-01-01).
+ *
+ * Nobody else says a word about an item that has no copy. Most of these sources name what changed, and no more: one
+ * that waits for an answer is not in a listing, and is there all the same. Its own folder may have another name since,
+ * or it lies in a second one as well. So that it is missed (`isMissed`) is a reason to look, and everything is read
+ * from its beginning by the next pass. What that pass does not meet is gone, and one that it meets stays on the list.
  */
 export async function endFailuresOfWhatLeft(args: {
   readonly tenantId: TenantId;
@@ -86,19 +91,18 @@ export async function endFailuresOfWhatLeft(args: {
   readonly failed: ReadonlyArray<string>;
   /** Whether the pass saw the item, there or elsewhere. */
   readonly isAlive: (row: LedgerRecord) => Promise<boolean>;
-  /** Whether the old account said that it is gone from there, or has it in its bin. */
+  /** Whether the pass looked through everything there is, and so would have met it. */
+  readonly lookedEverywhere: (row: LedgerRecord) => boolean;
+  /** Whether the old account said that it is gone from where it was, or has it in its bin. */
   readonly isSaidToBeGone: (row: LedgerRecord) => boolean;
-  /**
-   * What this pass knows of the place it was in. *without it*: that is gone, or all of it was looked through.
-   * *not named*: what came since the item was found was listed, and it is not in that. Undefined: nothing.
-   */
-  readonly itsPlace: (row: LedgerRecord) => 'without it' | 'not named' | undefined;
+  /** Whether it was to be met where it was, and was not; or that place is gone. */
+  readonly isMissed: (row: LedgerRecord) => boolean;
   /** A change could not be written to its copy, and that is no failure any more. */
   readonly noLongerFailed: (row: LedgerRecord) => Promise<void>;
-  /** Has the next pass read the place it was in from its beginning, where no pass says what is there. */
-  readonly lookInAllOfIt: (row: LedgerRecord) => Promise<void>;
+  /** Has the next pass read everything from its beginning, and the place it was in once that is there again. */
+  readonly lookEverywhere: (row: LedgerRecord) => Promise<void>;
 }): Promise<number> {
-  const { tenantId, mappingId, domain, ledger, failed, isAlive, isSaidToBeGone, itsPlace, noLongerFailed, lookInAllOfIt } = args;
+  const { tenantId, mappingId, domain, ledger, failed, isAlive, lookedEverywhere, isSaidToBeGone, isMissed, noLongerFailed, lookEverywhere } = args;
   if (!ledger.endFailure) return 0;
   let over = 0;
   for (let from = 0; from < failed.length; from += AT_ONCE) {
@@ -106,12 +110,16 @@ export async function endFailuresOfWhatLeft(args: {
       const key = row.naturalKeyHash;
       // Copied since, or its owner decided about it. Or it is there, and that ends a run of absences (`takeBackClaims`).
       if (row.status !== 'failed' || (await isAlive(row))) continue;
-      if (!isSaidToBeGone(row)) {
-        const place = itsPlace(row);
-        if (place === undefined) continue;
+      const saidToBeGone = isSaidToBeGone(row);
+      const everywhere = lookedEverywhere(row);
+      if (!everywhere && !saidToBeGone && !isMissed(row)) continue;
+      // The old account says so, and it is nowhere else. Or it was not met twice in a row, the second time by a look at all there is.
+      if (!(everywhere && saidToBeGone)) {
         const listings = await ledger.recordAbsent(tenantId, mappingId, domain, key);
-        await lookInAllOfIt(row);
-        if (place !== 'without it' || listings < DELETION_CONFIRMATIONS) continue;
+        // Not for ever: an account that one pass cannot read through would start over each time, and never come to its
+        // end (0092 T35). Then the failure stays on the list, for its owner.
+        if (listings <= DELETION_CONFIRMATIONS) await lookEverywhere(row);
+        if (!everywhere || listings < DELETION_CONFIRMATIONS) continue;
       }
       if (hasACopy(row)) await noLongerFailed(row);
       else if (!(await ledger.endFailure(tenantId, mappingId, domain, key))) continue;

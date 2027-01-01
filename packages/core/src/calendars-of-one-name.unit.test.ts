@@ -36,6 +36,8 @@ const TASKS = ['VTODO' as const];
 /** A calendar, a list of tasks or an address book of the old account, and what is in it. */
 interface Old extends CalendarFolder {
   readonly holds: ReadonlyArray<string>;
+  /** What of that was changed since. */
+  readonly changed?: ReadonlyArray<string>;
 }
 const calendar = (path: string, name: string, holds: ReadonlyArray<string> = [], components = EVENTS): Old => ({ path, name, components, holds });
 const list = (path: string, name: string, holds: ReadonlyArray<string> = []): Old => ({ path, name, components: TASKS, holds });
@@ -45,9 +47,11 @@ beforeEach(() => {
 });
 afterEach(() => void vi.restoreAllMocks());
 
-const object = (kind: string, uid: string) =>
-  `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:${kind}\r\nUID:${uid}\r\nDTSTAMP:20261201T100000Z\r\nDTSTART:20261201T100000Z\r\nSUMMARY:${uid}\r\nEND:${kind}\r\nEND:VCALENDAR\r\n`;
-const card = (uid: string) => `BEGIN:VCARD\r\nVERSION:3.0\r\nUID:${uid}\r\nFN:${uid}\r\nN:${uid};;;;\r\nEND:VCARD\r\n`;
+const object = (kind: string, uid: string, title = uid) =>
+  `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:${kind}\r\nUID:${uid}\r\nDTSTAMP:20261201T100000Z\r\nDTSTART:20261201T100000Z\r\nSUMMARY:${title}\r\nEND:${kind}\r\nEND:VCALENDAR\r\n`;
+const card = (uid: string, name = uid) => `BEGIN:VCARD\r\nVERSION:3.0\r\nUID:${uid}\r\nFN:${name}\r\nN:${name};;;;\r\nEND:VCARD\r\n`;
+/** What an item says now, and its version there. */
+const now = ({ changed }: Old, uid: string) => (changed?.includes(uid) ? { says: `${uid} changed`, etag: '2' } : { says: uid, etag: '1' });
 
 /** An old account that says of each collection what it holds, whole on every pass. */
 function source<Item>(old: ReadonlyArray<Old>, itemOf: (folder: Old, uid: string) => Item) {
@@ -60,12 +64,17 @@ function source<Item>(old: ReadonlyArray<Old>, itemOf: (folder: Old, uid: string
   };
 }
 const objects = (old: ReadonlyArray<Old>, kind: 'VEVENT' | 'VTODO') =>
-  source(old, ({ path }, uid) => {
-    const icalendar = object(kind, uid);
-    return { item: { uid, type: kind === 'VTODO' ? 'todo' : 'event', icalendar, sourcePath: `${path}${uid}.ics`, etag: '1' }, icalendar } as unknown as RawCalendarEvent;
+  source(old, (folder, uid) => {
+    const { says, etag } = now(folder, uid);
+    const icalendar = object(kind, uid, says);
+    return { item: { uid, type: kind === 'VTODO' ? 'todo' : 'event', icalendar, sourcePath: `${folder.path}${uid}.ics`, etag }, icalendar } as unknown as RawCalendarEvent;
   }) as unknown as CalendarSource;
 const cards = (old: ReadonlyArray<Old>) =>
-  source(old, ({ path }, uid) => ({ item: { uid, vcard: card(uid), sourcePath: `${path}${uid}.vcf`, etag: '1' }, vcard: card(uid) }) as unknown as RawContact) as unknown as ContactSource;
+  source(old, (folder, uid) => {
+    const { says, etag } = now(folder, uid);
+    const vcard = card(uid, says);
+    return { item: { uid, vcard, sourcePath: `${folder.path}${uid}.vcf`, etag }, vcard } as unknown as RawContact;
+  }) as unknown as ContactSource;
 
 function migration(account = new DavAccount()) {
   let ledger = new MemoryLedger();
@@ -76,6 +85,14 @@ function migration(account = new DavAccount()) {
   return {
     account,
     holds: () => account.holds(),
+    /** As the versions before it, which looked for a place by the name alone; or as this one again. */
+    goesByTheName(yes: boolean): void {
+      const own = ledger as { collectionHomes?: unknown };
+      if (yes) own.collectionHomes = undefined;
+      else delete own.collectionHomes;
+    },
+    /** What its copies say, each with the address of the calendar it stands in. */
+    says: () => [...account.collections].flatMap(([at, { objects: held }]) => [...held.values()].map(({ data }) => `${at.split('/').at(-2)}: ${/(?:SUMMARY|FN):([^\r]*)/.exec(data)![1]}`)).sort(),
     /** Its tables are lost, and made again from what the new account holds (ADR-0020). */
     forget(): void {
       ledger = new MemoryLedger();
@@ -173,6 +190,39 @@ describe('a calendar that is renamed halfway', () => {
     m.account.collections.delete('/calendars/anna/work/');
     await m.events([calendar('/c/one/', 'Work 2025', ['a', 'b'])]);
     expect(m.holds()).toEqual({ 'Work 2025 (work-2025)': ['b'] });
+  });
+});
+
+describe.each([
+  ['a calendar', 'events', calendar],
+  ['a list of tasks', 'tasks', list],
+  ['an address book', 'people', calendar],
+] as const)('%s that an earlier version followed to its new name (0092 T33)', (_what, kind, make) => {
+  const renamed = async () => {
+    const m = migration();
+    m.goesByTheName(true);
+    await m[kind]([make('/c/one/', 'Work', ['a', 'b', 'c'])]);
+    await m[kind]([make('/c/one/', 'Work 2025', ['a', 'b', 'c', 'd'])]);
+    expect(m.says(), 'or this says nothing').toEqual(['work-2025: d', 'work: a', 'work: b', 'work: c']);
+    m.goesByTheName(false);
+    return m;
+  };
+
+  it('has copies in two places, and each of them is followed', async () => {
+    const m = await renamed();
+    const since = { ...make('/c/one/', 'Work 2025', ['a', 'b', 'c', 'd']), changed: ['b', 'd'] };
+    const pass = await m[kind]([since]);
+    expect(pass).toMatchObject({ created: 0, updated: 2, failed: 0 });
+    expect(pass).not.toHaveProperty('goneFromTarget');
+    expect(m.says()).toEqual(['work-2025: d changed', 'work: a', 'work: b changed', 'work: c']);
+  });
+
+  it('is not made again for a change of what its owner threw away with it', async () => {
+    const m = await renamed();
+    for (const at of [...m.account.collections.keys()].filter((path) => path.includes('/work'))) m.account.collections.delete(at);
+    const since = { ...make('/c/one/', 'Work 2025', ['a', 'b', 'c', 'd']), changed: ['b', 'd'] };
+    expect(await m[kind]([since])).toMatchObject({ created: 0, goneFromTarget: 2, failed: 0 });
+    expect([...m.account.collections.keys()].filter((path) => path.includes('/work'))).toEqual([]);
   });
 });
 

@@ -432,6 +432,44 @@ describe('the keyword cursor (0171 §5.3)', () => {
     expect(await cursors.get(TENANT, MAPPING, keywordCursorKey('INBOX'))).toEqual({ value: 'kw:42:1001' });
   });
 
+  it('moves on past a copy that is not where it was put any more: that is asked once for each change (0092 T29)', async () => {
+    const source = seeded({ id: 'a' }, { id: 'b' });
+    const { connector, setKeywords, given } = withCondstore(source);
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    await pass(connector, target, ledger, cursors);
+    // Its owner files one of the two elsewhere in the new account, and then reads both in the old one.
+    target.takeOut('<a@dev.local>');
+    setKeywords('a', 'INBOX', ['$seen']);
+    setKeywords('b', 'INBOX', ['$seen']);
+
+    setLogLevel('info');
+    const info = vi.spyOn(log, 'info');
+    const second = await pass(connector, target, ledger, cursors);
+    expect(second).toMatchObject({ keywordsUpdated: 1, keywordsLeft: 1, created: 0 });
+    expect(info.mock.calls.map(([line]) => String(line)).filter((line) => line.includes('not where'))).toEqual([
+      expect.stringContaining('1 copy is not where this product put it any more'),
+    ]);
+    expect((await rowOf(ledger, 'a'))?.sourceVersion).toBe('kw:$seen');
+    expect(await cursors.get(TENANT, MAPPING, keywordCursorKey('INBOX'))).toEqual({ value: 'kw:42:1002' });
+
+    // No pass after it asks again, from a server that lists every flag each time neither.
+    target.keywordsAsked.length = 0;
+    const third = await pass(connector, target, ledger, cursors);
+    const fourth = await pass(source, target, ledger, cursors);
+    for (const quiet of [third, fourth]) {
+      expect(quiet.keywordsLeft).toBeUndefined();
+      expect(quiet.keywordsUpdated).toBeUndefined();
+    }
+    expect(target.keywordsAsked).toEqual([]);
+    expect(given.slice(-1)).toEqual(['kw:42:1002']);
+    expect(target.size(), 'and it is not made again').toBe(1);
+
+    // The next change is a question of its own.
+    setKeywords('a', 'INBOX', ['$seen', '$flagged']);
+    expect((await pass(connector, target, ledger, cursors)).keywordsLeft).toBe(1);
+    expect((await pass(connector, target, ledger, cursors)).keywordsLeft).toBeUndefined();
+  });
+
   it('is held only in the collection where a patch was refused', async () => {
     const source = seeded({ id: 'a' });
     source.add({

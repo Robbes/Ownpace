@@ -54,7 +54,7 @@ class KeepingTarget implements CalendarTargetWriter {
   }
 
   upsertCalendarEvent(calendar: string, raw: RawCalendarEvent, options?: UpsertOptions): Promise<UpsertResult> {
-    const targetId = `${calendar}/${raw.item.uid}`;
+    const targetId = options?.copyAt ?? `${calendar}/${raw.item.uid}`;
     this.events.set(targetId, /SUMMARY:(.*)/.exec(raw.icalendar)?.[1]?.trim() ?? '');
     return Promise.resolve(
       options?.overwrite ? { targetId, created: false, updated: true } : { targetId, created: true },

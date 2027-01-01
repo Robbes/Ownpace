@@ -11,86 +11,15 @@
  * and address book.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { asMappingId, asTenantId, type MailFolder, type MailItem, naturalKeyHash, type SourceConnector } from '@openmig/shared';
-import { BOOK_KINDS, MAPPING as BOOK_MAPPING, migration as ofBooks, TENANT as BOOK_TENANT } from './__testing__/address-books.ts';
+import { naturalKeyHash } from '@openmig/shared';
+import { googleTaskUid } from '../../connectors/src/google-tasks-source.ts';
+import { BOOK_KINDS, MAPPING as BOOK_MAPPING, migration as ofBooks, OldBooks, TENANT as BOOK_TENANT } from './__testing__/address-books.ts';
 import { KINDS, MAPPING as CALENDAR_MAPPING, migration as ofCalendars, TASK_KINDS, TENANT as CALENDAR_TENANT } from './__testing__/calendars.ts';
-import { MemoryCursorStore, MemoryLedger, MemoryTarget } from './__testing__/memory.ts';
-import { runShadowPass } from './reconcile.ts';
-
-const TENANT = asTenantId('00920028-e29b-41d4-a716-446655440001');
-const MAPPING = asMappingId('00920028-e29b-41d4-a716-446655440002');
+import { MAPPING, migration, type Server, TENANT } from './__testing__/mailboxes.ts';
 
 beforeEach(() => {
   for (const said of ['log', 'info', 'warn', 'error'] as const) vi.spyOn(console, said).mockImplementation(() => undefined);
 });
-
-type Server = 'IMAP' | 'Microsoft';
-
-/**
- * A mailbox with a bin. An IMAP server says on every listing what a folder holds. Microsoft names what left since the
- * last one, and with `forgets` nothing of a mail that came and went since.
- */
-function migration(server: Server) {
-  const folders = new Map<string, MailFolder>(['INBOX', 'Work', 'Trash'].map((path) => [path, { path, specialUse: path === 'Trash' ? 'trash' : path === 'INBOX' ? 'inbox' : 'normal' }]));
-  const held = new Map<string, Array<{ id: string; ref: string; at: number }>>([...folders.keys()].map((path) => [path, []]));
-  const left: Array<{ from: string; ref: string; at: number }> = [];
-  const state = { forgets: false, closed: undefined as string | undefined, away: undefined as string | undefined, flagged: new Set<string>() };
-  let clock = 0;
-  const source: SourceConnector = {
-    ...(server === 'Microsoft' ? { namesWhatLeft: true as const } : {}),
-    listFolders: async () => [...folders.values()].filter(({ path }) => path !== state.away),
-    listSince: async (folder, cursor) => {
-      if (state.closed === folder.path) throw new Error('403 not this folder now');
-      const [there, since] = [held.get(folder.path)!, Number(cursor?.value ?? 0)];
-      const item = ({ id, ref }: { id: string; ref: string }): MailItem => ({ messageId: id, folder, keywords: [], receivedAt: '2026-12-31T09:00:00Z', sourceRef: ref });
-      return {
-        items: there.filter((mail) => mail.at > since).map(item),
-        nextCursor: { value: String(clock) },
-        ...(server === 'IMAP' ? { alsoHere: there.map((mail) => mail.id).filter((id) => id !== '' && !state.flagged.has(id)) } : {}),
-        ...(server === 'Microsoft' && cursor ? { removed: left.filter((gone) => gone.from === folder.path && gone.at > since).map((gone) => gone.ref) } : {}),
-      };
-    },
-    fetch: async (item) => {
-      if (item.messageId === '') throw new Error('it could not be read');
-      return { item, rfc822: new TextEncoder().encode(`Message-ID: ${item.messageId}\r\nSubject: x\r\n\r\nbody\r\n`) };
-    },
-  };
-  const [target, ledger, cursors, refuses] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore(), new Set<string>()];
-  const upsert = target.upsertEmail.bind(target);
-  target.upsertEmail = async (...sent) => {
-    if (refuses.has(sent[1].item.messageId)) throw new Error('APPEND refused: this message is not allowed here');
-    return upsert(...sent);
-  };
-  const put = (folder: string, id: string) => void held.get(folder)!.push({ id, ref: `ref-${(clock += 1)}`, at: clock });
-  const takeOut = (folder: string, id: string) => {
-    const [mail] = held.get(folder)!.splice(held.get(folder)!.findIndex((one) => one.id === id), 1);
-    clock += 1;
-    if (!state.forgets) left.push({ from: folder, ref: mail!.ref, at: clock });
-  };
-  const pass = (more: Partial<Parameters<typeof runShadowPass>[0]> = {}) =>
-    runShadowPass({ tenantId: TENANT, mappingId: MAPPING, source, target, ledger, cursors, sourceIsAuthorityOnExistence: true, stillTheAuthority: async () => true, ...more });
-  return {
-    ledger,
-    cursors,
-    refuses,
-    source,
-    state,
-    put,
-    pass,
-    passes: async (times: number) => {
-      for (let i = 0; i < times; i += 1) await pass();
-    },
-    throwAway: (folder: string, id: string) => takeOut(folder, id),
-    move: (folder: string, to: string, id: string) => (takeOut(folder, id), put(to, id)),
-    holds: async () => {
-      const found: string[] = [];
-      for await (const { naturalKey } of target.listEntries()) found.push(naturalKey);
-      return found.sort();
-    },
-    notCopied: async () => (await ledger.listFailures(TENANT, MAPPING, 'email')).length,
-    offered: async () => (await ledger.listDeletions(TENANT, MAPPING, 'email')).length,
-  };
-}
 
 const [KEPT, REFUSED] = ['<kept@example.org>', '<refused@example.org>'];
 
@@ -111,14 +40,19 @@ describe.each(['IMAP', 'Microsoft'] as const)('a mail that could not be copied, 
     const m = await withARefusedMail(server);
     m.move('INBOX', 'Trash', REFUSED);
     await m.pass();
+    // Microsoft names what changed and no more, so the next pass looks through everything first.
+    if (server === 'Microsoft') {
+      expect(await m.notCopied()).toBe(1);
+      await m.pass();
+    }
     expect([await m.notCopied(), await m.offered(), await m.holds()]).toEqual([0, 0, [KEPT]]);
   });
 
-  it('and is gone for good, is on it until the old account said so, by its name or in a second listing without it', async () => {
+  it('and is gone for good, is on it until a second look found it nowhere', async () => {
     const m = await withARefusedMail(server);
     m.throwAway('INBOX', REFUSED);
     await m.pass();
-    expect(await m.notCopied()).toBe(server === 'Microsoft' ? 0 : 1);
+    expect(await m.notCopied()).toBe(1);
     await m.pass();
     expect([await m.notCopied(), await m.offered()]).toEqual([0, 0]);
   });
@@ -224,6 +158,108 @@ describe.each(['IMAP', 'Microsoft'] as const)('a mail that could not be copied, 
   });
 });
 
+/** And while it is somewhere, it stays on the list (0092 T32, 2027-01-01). Out of tries, nobody asks for it again. */
+describe.each(['IMAP', 'Microsoft'] as const)('a mail that waits for an answer, at %s', (server) => {
+  const waiting = async () => {
+    const m = migration(server);
+    m.put('INBOX', KEPT);
+    m.put('Work', REFUSED);
+    m.refuses.add(REFUSED);
+    await m.passes(6);
+    expect(await m.ledger.listFailures(TENANT, MAPPING, 'email'), 'or this says nothing').toMatchObject([{ needsDecision: true }]);
+    return m;
+  };
+
+  it('is on the list when its folder has another name, and goes from it when that is thrown away', async () => {
+    const m = await waiting();
+    m.rename('Work', 'Work 2025');
+    await m.passes(6);
+    expect(await m.notCopied()).toBe(1);
+    m.throwAway('Work 2025', REFUSED);
+    await m.passes(3);
+    expect(await m.notCopied()).toBe(0);
+  });
+
+  it('is on it in another folder, when the first one is gone', async () => {
+    const m = await waiting();
+    m.move('Work', 'INBOX', REFUSED);
+    m.state.away = 'Work';
+    await m.passes(6);
+    expect(await m.notCopied()).toBe(1);
+  });
+
+  it('is on it while it lies in a second folder, when the first one is thrown away, or put in the bin', async () => {
+    for (const [from, other] of [['INBOX', 'Work'], ['Work', 'INBOX']] as const) {
+      for (const inTheBin of [false, true]) {
+        const m = migration(server);
+        m.put('INBOX', KEPT);
+        await m.pass();
+        m.put('INBOX', REFUSED);
+        m.put('Work', REFUSED);
+        m.refuses.add(REFUSED);
+        await m.passes(6);
+        if (inTheBin) m.move(from, 'Trash', REFUSED);
+        else m.throwAway(from, REFUSED);
+        await m.passes(6);
+        expect(await m.notCopied(), `${from}, ${inTheBin ? 'in the bin' : 'for good'}`).toBe(1);
+        // And when that one goes as well, it is over.
+        m.throwAway(other, REFUSED);
+        await m.passes(3);
+        expect(await m.notCopied()).toBe(0);
+      }
+    }
+  });
+
+  it('is looked for once, and not on every pass', async () => {
+    const m = await waiting();
+    m.put('INBOX', REFUSED);
+    m.move('Work', 'Trash', REFUSED);
+    await m.passes(3);
+    const before = m.state.readWhole;
+    await m.passes(5);
+    expect([m.state.readWhole - before, await m.notCopied()]).toEqual([0, 1]);
+  });
+});
+
+it.each(['IMAP', 'Microsoft'] as const)('in a migration of the last ninety days it stays on the list, and nothing is read over and over for it, at %s', async (server) => {
+  const m = migration(server);
+  const window = { since: new Date('2026-10-01T00:00:00Z'), only: true };
+  m.put('INBOX', KEPT);
+  m.put('Work', REFUSED);
+  m.refuses.add(REFUSED);
+  for (let n = 0; n < 6; n += 1) await m.pass({ window });
+  expect(await m.notCopied(), 'or this says nothing').toBe(1);
+  m.state.away = 'Work';
+  await m.pass({ window });
+  const before = m.state.readWhole;
+  for (let n = 0; n < 4; n += 1) await m.pass({ window });
+  expect([m.state.readWhole - before, await m.notCopied()]).toEqual([0, 1]);
+});
+
+it('a mail without a number of its own, that was read and refused, stays on the list while it is there', async () => {
+  const m = migration('IMAP');
+  m.source.fetch = async (item) => ({ item, rfc822: new TextEncoder().encode('From: scanner@example.org\r\nSubject: a scan\r\n\r\nbody\r\n') });
+  m.put('INBOX', '');
+  m.refuses.add('');
+  await m.passes(5);
+  // No folder names it, and that is no reason to read them all from their beginning, on this pass or on a later one.
+  const quiet = async () => {
+    const before = m.state.readWhole;
+    await m.passes(4);
+    return [m.state.readWhole - before, await m.notCopied()];
+  };
+  expect(await quiet()).toEqual([0, 1]);
+  // And in a folder that has another name since.
+  m.rename('INBOX', 'Scans');
+  await m.passes(3);
+  expect(await quiet()).toEqual([0, 1]);
+  // Gone, no folder says that it was this one. *Try again* reads everything from its beginning.
+  m.throwAway('Scans', '');
+  m.state.away = 'Scans';
+  await m.passes(3);
+  expect(await m.notCopied()).toBe(0);
+});
+
 it('two listings without it are two in a row: a mail that was seen in between is there', async () => {
   const m = await withARefusedMail('IMAP');
   await m.passes(5);
@@ -298,7 +334,7 @@ const OTHERS = [
         return upsert(...sent);
       };
       const domain = old.tasks ? ('task' as const) : ('calendar' as const);
-      return { ...m, refuses, places: ['Mine', 'Team'], old, copies: () => m.target.copies.size, failures: () => m.ledger.listFailures(CALENDAR_TENANT, CALENDAR_MAPPING, domain), pass: (switched = false) => m.pass(undefined, switched) };
+      return { ...m, refuses, places: ['Mine', 'Team', 'Club'], clear: () => m.cursors.clear(CALENDAR_TENANT, CALENDAR_MAPPING), retry: (key: string) => m.ledger.resolveFailure(CALENDAR_TENANT, CALENDAR_MAPPING, key, 'retry'), old, copies: () => m.target.copies.size, failures: () => m.ledger.listFailures(CALENDAR_TENANT, CALENDAR_MAPPING, domain), pass: (switched = false) => m.pass(undefined, switched) };
     };
     return [kind, account] as const;
   }),
@@ -312,13 +348,13 @@ const OTHERS = [
         if (refuses.now) throw new Error('PUT failed with status 403: not allowed here');
         return upsert(...sent);
       };
-      return { ...m, refuses, places: ['Contacts', 'Work'], old, copies: () => [...m.account.collections.values()].reduce((sum, { objects }) => sum + objects.size, 0), failures: () => m.ledger.listFailures(BOOK_TENANT, BOOK_MAPPING, 'contact'), pass: (switched = false) => m.pass(switched) };
+      return { ...m, refuses, places: ['Contacts', 'Work', 'Club'], clear: () => m.cursors.clear(BOOK_TENANT, BOOK_MAPPING), retry: (key: string) => m.ledger.resolveFailure(BOOK_TENANT, BOOK_MAPPING, key, 'retry'), old, copies: () => [...m.account.collections.values()].reduce((sum, { objects }) => sum + objects.size, 0), failures: () => m.ledger.listFailures(BOOK_TENANT, BOOK_MAPPING, 'contact'), pass: (switched = false) => m.pass(switched) };
     };
     return [`people: ${kind}`, account] as const;
   }),
 ];
 
-describe.each(OTHERS)('what could not be copied from %s', (_kind, account) => {
+describe.each(OTHERS)('what could not be copied from %s', (kind, account) => {
   type Put = (place: string, uid: string, text: string) => void;
   const there = async () => {
     const m = account();
@@ -366,6 +402,32 @@ describe.each(OTHERS)('what could not be copied from %s', (_kind, account) => {
     expect([await m.failures(), m.copies()]).toEqual([[], 3]);
   });
 
+  it('is on the list still where a change of it waits for an answer, when it goes to a third place', async () => {
+    const m = await there();
+    const [, , third] = m.places as [string, string, string];
+    m.put(m.other, 'one', 'lunch');
+    await m.pass();
+    // Once in each of two places, and a change of the one in the second is refused until nobody tries it any more.
+    m.refuses.now = true;
+    m.put(m.other, 'one', 'a later lunch');
+    for (let n = 0; n < 6; n += 1) await m.pass();
+    expect(await m.failures(), 'or this says nothing').toMatchObject([{ needsDecision: true }]);
+    m.refuses.now = false;
+    m.remove(m.other, 'one');
+    m.put(third, 'one', 'a later lunch');
+    for (let n = 0; n < 4; n += 1) await m.pass();
+    expect([(await m.failures()).length, await m.offered(), await m.moves()]).toEqual([1, [], [`${m.other} to ${third}`]]);
+
+    // *Try again*: it is written where its copy stands, and that is the one in the second place.
+    const [failure] = await m.failures();
+    expect(await m.retry(failure!.naturalKeyHash)).toBe(true);
+    await m.clear();
+    for (let n = 0; n < 3; n += 1) await m.pass();
+    // Google gives a task no more than a number of its own.
+    const uid = kind === 'Google Tasks' ? googleTaskUid('one') : 'one';
+    expect([await m.failures(), m.holds(uid)]).toEqual([[], [`${m.home}: lunch`, `${m.other}: a later lunch`]]);
+  });
+
   it('stays on the list after the switch', async () => {
     const m = await there();
     m.put(m.home, 'new', 'refused');
@@ -374,6 +436,32 @@ describe.each(OTHERS)('what could not be copied from %s', (_kind, account) => {
     m.remove(m.home, 'new');
     for (const _pass of [1, 2, 3]) await m.pass(true);
     expect(await m.failures()).toHaveLength(1);
+  });
+});
+
+describe.each([KINDS[0]!, TASK_KINDS[0]!])('a change that waits for an answer, of one that moved, at %s', (_kind, make) => {
+  it('is looked for where that went, when the calendar it came from is gone', async () => {
+    const old = make();
+    const m = ofCalendars(old);
+    for (const [at, uid] of [['Mine', 'one'], ['Team', 'two'], ['Club', 'three']] as const) old.put(at, uid, uid);
+    await m.pass();
+    const upsert = m.target.upsertCalendarEvent.bind(m.target);
+    m.target.upsertCalendarEvent = async (...sent) => {
+      if (sent[1].icalendar.includes('a later lunch')) throw new Error('PUT failed with status 403: not allowed here');
+      return upsert(...sent);
+    };
+    old.change('Mine', 'one', 'a later lunch');
+    for (let n = 0; n < 6; n += 1) await m.pass();
+    old.remove('Mine', 'one');
+    old.put('Team', 'one', 'a later lunch');
+    await m.pass();
+
+    const [listFolders, listSince] = [old.source.listFolders.bind(old.source), old.source.listSince.bind(old.source)];
+    const listedWhole: string[] = [];
+    old.source.listFolders = async () => (await listFolders()).filter(({ path }) => path !== old.pathOf('Mine'));
+    old.source.listSince = async (...asked) => (asked[1] === undefined && listedWhole.push(asked[0].path), listSince(...asked));
+    for (let n = 0; n < 5; n += 1) await m.pass();
+    expect([(await m.ledger.listFailures(CALENDAR_TENANT, CALENDAR_MAPPING, old.tasks ? 'task' : 'calendar')).length, listedWhole]).toEqual([1, []]);
   });
 });
 
@@ -397,6 +485,84 @@ describe.each([...KINDS, ...TASK_KINDS].filter(([kind]) => kind !== 'Google Task
     old.remove('Mine', 'bad');
     for (const _pass of [1, 2, 3]) await m.pass();
     expect(await failures()).toEqual([]);
+  });
+});
+
+describe('the look through everything that a failure asks for comes to an end (0092 T35)', () => {
+  it.each(['IMAP', 'Microsoft'] as const)('in an account that no pass can read to its end, at %s', async (server) => {
+    const m = migration(server);
+    let clock = 0;
+    const fromTheBeginning: string[] = [];
+    const listSince = m.source.listSince.bind(m.source);
+    m.source.listSince = async (folder, cursor, options) => {
+      const listed = await listSince(folder, cursor, options);
+      // Each mail that it hands over takes a while, and after seven of them the pass is over.
+      clock += listed.items.length;
+      if (cursor === undefined && listed.items.length > 0) fromTheBeginning.push(folder.path);
+      return listed;
+    };
+    const pass = () => m.pass({ now: () => clock, deadline: clock + 7 });
+    for (const n of [1, 2, 3, 4, 5]) for (const folder of ['INBOX', 'Work']) m.put(folder, `<${folder}-${n}@example.org>`);
+    m.put('Work', REFUSED);
+    m.refuses.add(REFUSED);
+    for (let time = 0; time < 6; time += 1) await pass();
+    expect(await m.notCopied(), 'or this says nothing').toBe(1);
+    m.throwAway('Work', REFUSED);
+    for (let time = 0; time < 12; time += 1) await pass();
+    fromTheBeginning.length = 0;
+    for (let time = 0; time < 6; time += 1) await pass();
+    expect(fromTheBeginning).toEqual([]);
+  });
+
+  it('and it is looked for a second time, when a folder could not be read at the first look', async () => {
+    const m = migration('Microsoft');
+    m.put('INBOX', KEPT);
+    m.put('Work', REFUSED);
+    m.refuses.add(REFUSED);
+    for (let time = 0; time < 2; time += 1) await m.pass();
+    m.throwAway('Work', REFUSED);
+    await m.pass();
+    m.state.closed = 'INBOX';
+    await m.pass();
+    m.state.closed = undefined;
+    expect(await m.notCopied(), 'it may be in the one that was closed').toBe(1);
+    for (let time = 0; time < 3; time += 1) await m.pass();
+    expect(await m.notCopied()).toBe(0);
+  });
+
+  it('of a change that was refused, where its contact was put back and taken out again', async () => {
+    const old = new OldBooks(true);
+    const m = ofBooks(old);
+    let isBusy = false;
+    const upsert = m.target.upsertContact.bind(m.target);
+    m.target.upsertContact = async (...sent) => {
+      if (isBusy) throw new Error('PUT failed with status 403: not allowed here');
+      return upsert(...sent);
+    };
+    let fromTheBeginning = 0;
+    const listSince = m.source.listSince.bind(m.source);
+    m.source.listSince = async (book, cursor) => {
+      const listed = await listSince(book, cursor);
+      if (cursor === undefined && listed.items.length > 0) fromTheBeginning += 1;
+      return listed;
+    };
+    const passes = async (times: number) => {
+      for (let time = 0; time < times; time += 1) await m.pass();
+    };
+    old.put('Work', 'noor', '1');
+    await passes(2);
+    old.move('noor', 'Work', 'Club');
+    await passes(2);
+    isBusy = true;
+    old.put('Work', 'noor', '2');
+    old.put('Club', 'noor', '2');
+    await passes(1);
+    old.remove('Work', 'noor');
+    isBusy = false;
+    await passes(8);
+    fromTheBeginning = 0;
+    await passes(5);
+    expect(fromTheBeginning).toBe(0);
   });
 });
 

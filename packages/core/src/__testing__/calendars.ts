@@ -152,6 +152,8 @@ export function microsoft(): OldAccount {
 /** A new account that keeps each copy in its calendar, and asks no more than that calendar for one. */
 export class NewAccount implements CalendarTargetWriter {
   readonly copies = new Map<string, { readonly title: string; readonly version: string }>();
+  /** The calendars that were made in it. */
+  readonly calendars = new Set<string>();
   /** The next write is refused, as by a server that is busy. */
   busy = false;
   private n = 0;
@@ -161,7 +163,14 @@ export class NewAccount implements CalendarTargetWriter {
     this.copies.set(at, { title, version: `"theirs-${(this.n += 1)}"` });
   }
 
+  /** Its owner throws a calendar away, with all that is in it. */
+  loseCalendar(name: string): void {
+    this.calendars.delete(name);
+    for (const at of this.copies.keys()) if (at.startsWith(`${name}/`)) this.copies.delete(at);
+  }
+
   ensureCalendar({ name = '' }: CalendarFolder): Promise<string> {
+    this.calendars.add(name);
     return Promise.resolve(name);
   }
 

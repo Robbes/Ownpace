@@ -70,15 +70,39 @@ export function discardedScanCursorKey(collectionPath: string): string {
 }
 
 /**
- * Under which a migration keeps that the moves it had told before 0092 T13 were asked about
- * again, once for each data type (2026-12-31). No collection has this name, for the reason given
- * above. Lost with the cursors, it is asked once more, which costs a listing and nothing else.
+ * Under which a data type keeps what it has read of a collection (0092 T31, 2027-01-01).
+ *
+ * A collection's path alone does not say whose it is. A calendar of a Nextcloud can hold events and tasks, and is
+ * read for each. A folder of files can have the name of a folder of mail. Two data types then took turns in one
+ * place, and the second read on from where the first had come: no task of such a calendar was ever copied.
+ *
+ * Mail, calendars and address books have it under the path, as they always had. No two of them can have one path.
+ */
+export function ownCursorKey(domain: string, collectionPath: string): string {
+  return domain === 'task' || domain === 'file' ? `\u0001read\u0001${domain}\u0001${collectionPath}` : collectionPath;
+}
+
+/**
+ * Under which a migration keeps that the items it had told as moved before 0092 T13 were looked at
+ * again, once for each data type (2026-12-31), and with them what lies in a third collection (T30). No
+ * collection has this name, for the reason given above. Lost with the cursors, it is looked at once
+ * more, which costs a listing and nothing else.
  *
  * Of alpha.58 it was one for all of them, and the first data type that asked took the turn of the
  * others: of an account's mail and calendars, the calendars were never asked (0092 T18).
  */
 export function oldMovesAskedKey(domain: string): string {
   return `\u0001old-moves-asked\u0001${domain}`;
+}
+
+/**
+ * Under which a collection that is to be read from its beginning keeps the cursor it had (0092 T30,
+ * 2027-01-01). A source that names what left a collection says so once, and says it since a cursor: read
+ * from the beginning it no longer does. What was thrown away between the two passes was never asked
+ * about. So the pass that reads it all asks what left it since this cursor as well.
+ */
+export function beforeItStartedOverKey(cursorKey: string): string {
+  return `\u0001before-it-started-over\u0001${cursorKey}`;
 }
 
 /**
@@ -908,11 +932,10 @@ export interface UpsertOptions {
    */
   readonly besides?: ReadonlyArray<string>;
   /**
-   * With `overwrite`: where the copy stands, by its own id, when that is not in the collection
-   * given (0092 T15). The item moved to another collection of the source after it was copied. Its
-   * copy stays where it is, and what the item says now is written there. Given for the data
-   * types whose items get a copy in each of their collections alone: appointments, tasks and
-   * contacts. And for a file, always: one that moved while the new account decided kept its copy
+   * With `overwrite`: where the copy stands, by its own id. The item can have moved to another collection of the
+   * source after it was copied (0092 T15), and its collection can have another place in the new account since (T33).
+   * Its copy stays where it is, and what the item says now is written there. Given for appointments, tasks and
+   * contacts, and then no collection is. And for a file: one that moved while the new account decided kept its copy
    * under the name it had (0058 T22), and after a way back what changes in it is written there.
    */
   readonly copyAt?: string;
@@ -992,9 +1015,14 @@ export interface TargetWriter {
    *
    * `targetId` is what `upsertEmail` returned for the copy. A writer whose ids
    * hold only under a version (an IMAP UID, under its mailbox's UIDVALIDITY)
-   * refuses when `expectedTargetVersion` is missing or no longer matches.
-   * Throws when the copy is no longer there, or the change was refused: the
-   * caller then leaves the copy and its record as they were.
+   * refuses when `expectedTargetVersion` is missing. Throws when the change was
+   * refused: the caller then leaves the copy and its record as they were, and
+   * the change is still owed.
+   *
+   * OUT OF REACH is an answer, not a refusal (0092 T29): the copy is not where it
+   * was written any more. Its owner filed it elsewhere in the new account, or threw
+   * it away, or the folder went or was made anew. Nothing was changed, and under
+   * this id nothing ever can be, so the caller does not ask again.
    *
    * Optional: a writer without it leaves its copies' keywords as written, and
    * the sync says so once per pass.
@@ -1004,8 +1032,11 @@ export interface TargetWriter {
     targetId: string,
     change: KeywordChange,
     options?: { readonly expectedTargetVersion?: string },
-  ): Promise<void>;
+  ): Promise<KeywordsPatched>;
 }
+
+/** What came of patching a copy's keywords (`TargetWriter.updateKeywords`): nothing to say, or that the copy is out of reach. */
+export type KeywordsPatched = void | { readonly outOfReach: true };
 
 /**
  * Where a calendar, a list of tasks or an address book goes in the new account (0092 T21): by what
@@ -2373,7 +2404,9 @@ export interface Ledger {
    * The rows of an item in the organisation's migrations of its other old accounts into the same new one,
    * whatever became of each (0092 T24): by the item's own key (`placeOf`, else the row's), or by where its
    * copy is. Two old accounts can hold one mail, and then there is one copy for both. A second migration of
-   * the same old account is not among them: what is gone there is gone for both.
+   * the same old account is not among them: what is gone there is gone for both. Each has the `targetId` that
+   * this migration would have for that copy, since a file's is its path in the folder its migration brings
+   * everything into. What stands outside this one's folder is left out.
    */
   copiesOfOtherMigrations?(
     tenantId: TenantId,
@@ -2488,6 +2521,20 @@ export interface Ledger {
     naturalKeyHash: string,
     by?: string,
   ): Promise<boolean>;
+  /**
+   * Record where an item is now that could not be copied, with the handle it has there (0092 T32, 2027-01-01). Out of
+   * tries it is not asked for again, so no failure of a new try says where it went. Only of a row that is `failed`
+   * and has no copy: a row with one keeps the place that its copy was made from.
+   *
+   * Optional, as `findMany` is: a ledger without it keeps the place of the last try.
+   */
+  recordFailurePlace?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    naturalKeyHash: string,
+    place: { readonly collection: string; readonly sourceRef?: string },
+  ): Promise<void>;
   /**
    * Mark the copies a document left ON THE TARGET under names it no longer has
    * (workplan 0042 T8 (b), second half; the owner's decision of 2026-09-23).

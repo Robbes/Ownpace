@@ -195,6 +195,19 @@ describe('any other copy that two old accounts share', () => {
     expect(await press()).toMatchObject({ ok: false, code: 'another_migrations_too' });
   });
 
+  it('is not removed: a contact that is one card in two address books, of another name in each old account', async () => {
+    const { press } = await shared('contact', { targetId: 'card-1', targetCollection: 'private' }, { targetId: 'card-1', targetCollection: 'work' });
+    expect(await press()).toMatchObject({ ok: false, code: 'another_migrations_too' });
+    expect(removed).toEqual([]);
+  });
+
+  it('is another one, where the file of that name stands in the folder of the other migration', async () => {
+    // As the ledger tells it: the other one's *a.txt*, in the folder that its files are brought into.
+    const { press } = await shared('file', { naturalKeyHash: 'a.txt', targetId: 'a.txt' }, { naturalKeyHash: 'a.txt', targetId: 'Work/a.txt', status: 'copied' });
+    expect(await press()).toMatchObject({ ok: true });
+    expect(removed).toEqual(['a.txt']);
+  });
+
   it('is another one, where each old account has a copy of its own', async () => {
     const { press } = await shared('calendar', {}, { targetId: '/new/2', status: 'copied' });
     expect(await press()).toMatchObject({ ok: true });

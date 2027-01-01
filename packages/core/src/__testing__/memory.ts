@@ -17,6 +17,7 @@ import type {
   MailItem,
   MailKeyword,
   KeywordChange,
+  KeywordsPatched,
   NotCopied,
   NotCopiedStatus,
   RawMessage,
@@ -326,13 +327,28 @@ export class MemoryTarget implements TargetWriter, TargetReindexer {
     return Promise.resolve(this.store.get(this.key(mailboxId, naturalKey))?.targetId);
   }
 
+  /** Test window: every copy a keyword patch was asked of, those that are not there too (0092 T29). */
+  readonly keywordsAsked: string[] = [];
+  /** Test helper: its owner takes a copy out of the mailbox it was written to, as a mail program does. */
+  takeOut(messageId: string): void {
+    for (const [k, v] of [...this.store]) if (v.messageId === messageId) this.store.delete(k);
+  }
+
+  /** Test helper: its owner throws a mailbox away, with all that is in it. */
+  loseMailbox(path: string): void {
+    const id = this.mailboxes.get(path);
+    this.mailboxes.delete(path);
+    for (const [k, v] of [...this.store]) if (v.mailboxId === id) this.store.delete(k);
+  }
+
   /** Test window: every keyword patch asked of this target, in order (0171 §5.3). */
   readonly keywordPatches: Array<{ readonly targetId: string; readonly add: string[]; readonly remove: string[] }> = [];
 
   /** Patches one copy's keywords: what is added set, what is removed taken off, the rest kept. */
-  updateKeywords(mailboxId: string, targetId: string, change: KeywordChange): Promise<void> {
+  updateKeywords(mailboxId: string, targetId: string, change: KeywordChange): Promise<KeywordsPatched> {
     const entry = [...this.store.entries()].find(([, v]) => v.targetId === targetId && v.mailboxId === mailboxId);
-    if (!entry) return Promise.reject(new Error(`MemoryTarget: no copy ${targetId} in ${mailboxId}`));
+    this.keywordsAsked.push(targetId);
+    if (!entry) return Promise.resolve({ outOfReach: true });
     const [k, v] = entry;
     const kept = new Set<MailKeyword>(v.keywords);
     for (const keyword of change.add) kept.add(keyword);
@@ -448,12 +464,14 @@ export class MemoryLedger implements Ledger {
     sourceRef: string,
   ): Promise<LedgerRecord | undefined> {
     if (sourceRef === '') return Promise.resolve(undefined);
-    // In the order of the real one: by its own handle, not over, not moved from there, with a copy.
+    // In the order of the real one: with its copy, by its own handle, not over, not moved from there, with one once, and ours.
     const last = (r: LedgerRecord): ReadonlyArray<boolean> => [
+      r.status === 'tombstoned' || r.status === 'superseded' || (r.targetId ?? '') === '',
       r.sourceRef !== sourceRef,
       r.status === 'superseded',
       r.movedToCollection !== undefined,
       (r.targetId ?? '') === '',
+      r.status === 'adopted',
     ];
     let first: LedgerRecord | undefined;
     for (const r of this.rows.values()) {
@@ -603,6 +621,14 @@ export class MemoryLedger implements Ledger {
     const { absentPasses: _run, supersededByNaturalKeyHash: _by, ...ended } = row;
     this.rows.set(k, { ...ended, status: 'superseded', ...(by !== undefined ? { supersededByNaturalKeyHash: by } : {}) });
     return Promise.resolve(true);
+  }
+
+  /** Mirrors `PgLedger.recordFailurePlace`: only a `failed` row that has no copy. */
+  recordFailurePlace(tenantId: LedgerRecord['tenantId'], mappingId: LedgerRecord['mappingId'], domain: LedgerRecord['itemType'], naturalKeyHash: string, place: { readonly collection: string; readonly sourceRef?: string }): Promise<void> {
+    const k = this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash });
+    const row = this.rows.get(k);
+    if (row?.status === 'failed' && row.targetId === '') this.rows.set(k, { ...row, ...place });
+    return Promise.resolve();
   }
 
   /**

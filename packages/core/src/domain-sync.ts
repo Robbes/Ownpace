@@ -17,6 +17,7 @@ import { endFailuresOfWhatIsGone, endFailuresOfWhatLeft } from './failures-that-
 import { refusalOfTheArrival } from './apply-deletion.ts';
 import { KeysSeenAlive } from './keys-seen-alive.ts';
 import { anotherHasItsPlace, CopiesByPlace } from './two-names-in-one.ts';
+import { WhatLeftMeanwhile } from './what-left-meanwhile.ts';
 import {
   mapWithConcurrency,
   MAX_ITEM_ATTEMPTS,
@@ -30,9 +31,11 @@ import {
   type ItemDeletion,
   DELETION_CONFIRMATIONS,
   isAlsoElsewhere,
+  isGeneratedMessageId,
   isOnTarget,
   letterKeyHash,
   oldMovesAskedKey,
+  ownCursorKey,
   sinceTheSwitchKey,
   placeKeyHash,
   type CursorStore,
@@ -71,6 +74,7 @@ import {
   keywordsOfVersion,
   wholeKeywordSet,
   type KeywordChange,
+  type KeywordsPatched,
 } from '@openmig/shared';
 
 export type { PassMetrics, UnreadCollection };
@@ -959,16 +963,17 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
    * The source's keywords for a known item changed: patch them at the
    * destination (0171). `targetId` is the copy's, `where` the collection it
    * was written to and the target version recorded with it. Throws when the
-   * destination refused or no longer holds the copy; the copy and its record
-   * are then left as they were. Absent with `versionIsKeywords`, the
-   * destination cannot change a keyword, and the pass says so once.
+   * destination refused; the copy and its record are then left as they were.
+   * Answers `outOfReach` when the copy is not where it was written any more
+   * (0092 T29). Absent with `versionIsKeywords`, the destination cannot change
+   * a keyword, and the pass says so once.
    */
   readonly updateKeywords?: (
     targetId: string,
     item: Item,
     change: KeywordChange,
     where: { readonly collectionId: string; readonly targetVersion?: string },
-  ) => Promise<void>;
+  ) => Promise<KeywordsPatched>;
   /**
    * The source's OWN handle for the item — a DAV href.
    *
@@ -1402,8 +1407,9 @@ export interface DomainSyncResult {
    * (`UpsertResult.goneFromTarget`; workplan 0168 B2). Not re-created, by
    * arch §11.1 ("Target-side deletions are deliberately not repaired"), and
    * never a failure that a retry would create again: verification reports
-   * the copy missing on the target, and the row is left as it was. One whose
-   * rewrite had failed before says so no more: nobody can mend that.
+   * the copy missing on the target, and the row goes on saying where it was. One
+   * whose rewrite had failed before says so no more: nobody can mend that.
+   * Counted once for each change of its item (0092 T29), not once a pass.
    */
   readonly goneFromTarget?: number;
   /**
@@ -1713,6 +1719,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // Not one the destination cannot make at all, which no retry would help.
   let keywordRefusals = 0;
   let firstKeywordRefusal: string | undefined;
+  // Of those left, the copies that are not where they were written any more
+  // (0092 T29): recorded, so that no later pass asks for them again.
+  let keywordsOutOfReach = 0;
   // Of those left, the ones whose keywords this pass could not read or record
   // because the ledger failed: counted as left, and each holds its collection's
   // keyword cursor as a refusal does, so the next pass compares them again.
@@ -1832,6 +1841,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     readonly collectionPath: string;
     readonly cursor: { readonly value: string };
   }> = [];
+  /** And those of collections that an item came back to, until that is put down (0092 T34). */
+  const cursorsHeldForMoves: Array<{ readonly cursorKey: string; readonly cursor: { readonly value: string } }> = [];
+  /** Collections that were not there when an item of theirs turned up elsewhere (0092 T34). */
+  const awayWhenItMoved = new Set<string>();
 
   /**
    * Every natural key this pass actually SAW, per source collection.
@@ -2221,6 +2234,12 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
    *   keyword cursor (below), so the next pass is listed the change again and
    *   tries it. A source that keeps no keyword cursor and lists only what
    *   changed (Graph's delta) lists the message again when it next changes.
+   * - A copy that is not where it was written any more (0092 T29) is asked for
+   *   once for each change: its owner filed it elsewhere in the new account, or
+   *   threw it away. The source's keywords are recorded as if written, since
+   *   nothing can be written under that id again. Until then every pass asked
+   *   the new account for each such email anew, and was listed every change of
+   *   its folder since.
    * - A row that names no collection (written before collections were
    *   recorded) is left as it was before 0171: where its copy is cannot be
    *   told, and a patch by UID in the mailbox of the folder that lists it now
@@ -2285,15 +2304,17 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       }
       return;
     }
+    let outOfReach: boolean;
     try {
       // Where the copy went, as written down with it (0092 T7), or where its folder goes now.
       const collectionId = known.targetCollection ?? (await collectionIdOf());
-      await timed(phases, 'upsertMs', () =>
+      const patched = await timed(phases, 'upsertMs', () =>
         updateKeywords(known.targetId, item, change, {
           collectionId,
           ...(known.targetVersion !== undefined ? { targetVersion: known.targetVersion } : {}),
         }),
       );
+      outOfReach = patched?.outOfReach === true;
     } catch (err) {
       if (refusedTheConnection(err)) throw err;
       // Away: its folder is left out of this pass, and the next one compares again.
@@ -2304,6 +2325,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       return;
     }
     await record();
+    if (outOfReach) {
+      keywordsLeft += 1;
+      keywordsOutOfReach += 1;
+      return;
+    }
     keywordsUpdated += 1;
   };
   /** A read or record of one message's keywords that failed (`keywordUpkeepFailures`). */
@@ -2391,6 +2417,18 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       (f) => f.naturalKeyHash,
     ),
   );
+  /**
+   * WHERE THIS PASS MET WHAT WAITS FOR AN ANSWER and has no copy (0092 T32, 2027-01-01). Out of tries it is not asked
+   * for again, so its row kept the folder of the last one. Once that had another name, or was gone, the failure was
+   * taken for over, with the item in the next folder.
+   */
+  const metWaiting = new Map<string, { readonly row: LedgerRecord; readonly at: Array<{ readonly collection: string; readonly sourceRef?: string }> }>();
+  const metWhileItWaits = (row: LedgerRecord, collection: string, handle: string | undefined): void => {
+    if (domain === 'file' || hasACopy(row)) return;
+    const met = metWaiting.get(row.naturalKeyHash) ?? { row, at: [] };
+    met.at.push({ collection, ...(handle !== undefined ? { sourceRef: handle } : {}) });
+    metWaiting.set(row.naturalKeyHash, met);
+  };
   /**
    * A FAILURE RECORDED BEFORE ITS ITEM HAD A KEY IS OVER once it has one: from
    * here it is copied under that key, or fails under it. Its attempts go back
@@ -2621,6 +2659,12 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   }> = [];
   /** Collections with a sighting that could not be judged at the end either. */
   const stillNotKnown = new Set<string>();
+  /** The collections that start over, and what left them until now, of a source that names it (0092 T30). */
+  const meanwhile = cursors?.forget
+    ? new WhatLeftMeanwhile(cursors as CursorStore & Required<Pick<CursorStore, 'forget'>>, tenantId, mappingId, keepsHandles)
+    : undefined;
+  /** The collections whose cursor this pass kept, by its key. */
+  const keptItsCursor = new Set<string>();
 
   // PAST ITS SWITCH, put down for the passes that come after a way back (below).
   const switchedKey = sinceTheSwitchKey(domain);
@@ -2658,8 +2702,14 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // Where this collection's cursor lives: its content cursor, or for a
     // window a 90-day migration's own (`windowCursorKey`), or for phase A
     // nowhere at all (workplan 0170 §3.2 3).
-    const cursorKey = cursorKeyFor(collectionPath, window);
+    const cursorKey = cursorKeyFor(domain, collectionPath, window);
     const prev = cursors && cursorKey !== undefined ? await cursors.get(tenantId, mappingId, cursorKey) : undefined;
+    // Read before, and told to start over: its place in the new account was made then (0092 T30). So is one whose
+    // cursor was kept for all data types alike until now (T31).
+    const startsOver =
+      prev === undefined &&
+      cursorKey !== undefined &&
+      (await meanwhile?.startsOver(cursorKey, cursorKeyOfAll(collectionPath, window))) === true;
     // Mail's keyword cursor (workplan 0171 §5.3) is kept beside the content
     // cursor, under that cursor's own key: a 90-day migration's window keeps
     // its own, so a pass of everything never starts from a cursor whose pass
@@ -2686,7 +2736,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // side is only asked again once an item in it needs writing. A collection
     // without one, new or never read through, is made ready first, as before:
     // an empty folder the source holds is still made on the target the first
-    // time a pass sees it.
+    // time a pass sees it. Not one that starts over (0092 T30): its owner may
+    // have thrown it away on the target since, and it would come back empty.
     //
     // One promise per collection, so items written at once share one call. A
     // refusal of that one folder fails those items, each recorded, where it
@@ -2735,7 +2786,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // inside the one that was refused. Mail's folders are each asked for, since
     // nothing here knows a source's separator, and a mail server can make a
     // folder whose parent it holds none of.
-    if (prev === undefined && !markedOnly && sourceIsAuthorityOnExistence) {
+    if (prev === undefined && !startsOver && !markedOnly && sourceIsAuthorityOnExistence) {
       const around =
         domain === 'file'
           ? unreadCollections.find((u) => u.side === 'target' && collectionPath.startsWith(`${u.collection}/`))
@@ -2783,7 +2834,23 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     failedInARow.source = 0;
     listedOne = true;
     collectionsRead += 1;
-    const { nextCursor, removed, listedElsewhere } = listing;
+    const { nextCursor, listedElsewhere } = listing;
+    const leftMeanwhile =
+      prev === undefined && cursorKey !== undefined
+        ? await meanwhile?.of(cursorKey, nextCursor, async (before) => {
+            try {
+              return (await timed(phases, 'collectionListingMs', () => listSince(folder, before))).removed ?? [];
+            } catch (err) {
+              // Too old a cursor, perhaps. Then nothing is heard, as it was before, and the reading itself goes on.
+              log.warn(
+                `[sync] ${domain}: a collection that is read from its beginning could not say what left it until now: ` +
+                  loggableWords(aboutThese(err, [collectionPath, folder.name])),
+              );
+              return [];
+            }
+          })
+        : undefined;
+    const removed = leftMeanwhile?.length ? [...(listing.removed ?? []), ...leftMeanwhile] : listing.removed;
     // A WINDOW SETS ASIDE WHAT IS OLDER THAN IT, as a marker sets aside what
     // does not carry it (workplan 0170 §3.2 1). A source may ignore `since`;
     // this check is the one that decides.
@@ -2988,8 +3055,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       /** Whether its first collection is still to be listed by this pass, and may have the item again. */
       const firstStillToCome = ({ collection: at = '' }: LedgerRecord): boolean =>
         !now.last && collectionsThereAre.has(at) && !seenByCollection.has(at);
-      if (!askForPlaces || catchAllHere) return theItems;
       const elsewhere = liesElsewhere(first, collectionPath);
+      if (!askForPlaces || catchAllHere) return theItems;
       if (elsewhere && furtherPlaces?.oneCopyInOnePlace) {
         // Where this one goes is known once it was asked for.
         await collectionIdOf();
@@ -3012,12 +3079,18 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             left &&
             hasACopy(first) &&
             (await timed(phases, 'ledgerWriteMs', async () => ledger.renameItem?.(tenantId, mappingId, domain, itemKey, { naturalKeyHash: itemKey, collection: collectionPath })));
+          // The one it was in may only be missing from the list. Once that is back it is read from its beginning (T34).
+          if (goesAlong && !collectionsThereAre.has(first.collection!)) awayWhenItMoved.add(first.collection!);
           const row = goesAlong ? await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, itemKey)) : undefined;
           return row ? { row, key: itemKey } : theItems;
         }
       }
+      // ITS COPY HERE WAS REMOVED ON ITS OWNER'S WORD, and stays so. But what lay in another place as well, and has a
+      // copy for that one, can have been put back here from there (0092 T34). Then that copy is the item's, wherever it
+      // is, and goes on being followed.
+      const firstRemovedHere = first.status === 'tombstoned' && !elsewhere;
       let here = placeKeyHash(itemKey, collectionPath);
-      let own = elsewhere ? await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, here)) : undefined;
+      let own = elsewhere || firstRemovedHere ? await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, here)) : undefined;
       // ANOTHER LETTER UNDER THE KEY (0092 T17): more than one is here, or the one row of this
       // collection is of a letter that had another handle.
       const { letter, handle } = now;
@@ -3037,11 +3110,16 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         const mine = (await rowsOfTheLetters(all, itemKey, letter)).get(handle);
         // As it is now: the letter before this one may have written since.
         const row = mine && all.find((one) => one.naturalKeyHash === mine.naturalKeyHash);
-        if (row && row.collection === collectionPath) {
+        const isHere = row !== undefined && row.collection === collectionPath;
+        if (isHere && row.status !== 'tombstoned') {
           return { row, key: row.naturalKeyHash, amongOthers: all.length > 1, ...(row.sourceRef !== handle ? { handle } : {}) };
         }
         others = all.filter((one) => one !== row && isIn(one, collectionPath));
-        if (others.length > 0) {
+        // This very letter, whose copy was removed: it stays away, and another of its copies can go along (T34, T35).
+        if (isHere) {
+          own = row.naturalKeyHash === first.naturalKeyHash ? undefined : row;
+          here = own?.naturalKeyHash ?? here;
+        } else if (others.length > 0) {
           own = undefined;
           const taken = new Set(all.map((one) => one.naturalKeyHash));
           for (let nth = 2; nth === 2 || taken.has(here); nth += 1) here = letterKeyHash(itemKey, collectionPath, nth);
@@ -3049,10 +3127,14 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       }
       const amongOthers = others.length > 0;
       const firstIsAnothers = others.includes(first) || others.some((one) => one.naturalKeyHash === first.naturalKeyHash);
-      if (!elsewhere && !firstIsAnothers) return theItems;
+      const removedHere = firstRemovedHere && !firstIsAnothers;
+      if (!elsewhere && !removedHere && !firstIsAnothers) return theItems;
       // With a copy here of its own, a move of the first one to here was none, when that has the item too.
       const inVain = first.movedToCollection === collectionPath && (wasSent || (own && isAtHome(first) === true));
-      if (own) return { row: own, key: here, ...(inVain ? { toldInVain: [first.naturalKeyHash] } : {}) };
+      if (own && own.status !== 'tombstoned') return { row: own, key: here, ...(inVain ? { toldInVain: [first.naturalKeyHash] } : {}) };
+      // The copy for this place was removed on its owner's word, and stays away, whichever of the two it was. But the
+      // item can have come back here from where it has its copy, and then that copy goes along (0092 T34, T35).
+      const removedAt = own ? { row: own, key: here } : removedHere ? theItems : undefined;
       // Only of an item that has its copy: one that never got one, or that its owner left behind,
       // is that here too. And a move its owner looked at and left is not asked about again.
       const removed = first.status === 'tombstoned';
@@ -3067,7 +3149,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         (row) => hasACopy(row) && !(wasSent && isADraft(row)),
       );
       // Sent, and this is where it is found first.
-      if (wasSent && further.length === 0) return { key: here, toldInVain: inVain ? [first.naturalKeyHash] : [], amongOthers };
+      if (wasSent && further.length === 0) return { ...(removedAt ?? { key: here }), toldInVain: inVain ? [first.naturalKeyHash] : [], amongOthers };
       // In an account whose items are in several places at once, one copy of what was sent is enough.
       if (wasSent && !placesOf) return { row: further[0]!, key: further[0]!.naturalKeyHash };
       // The first copy removed on its owner's word, and one in another folder still there: it is
@@ -3093,7 +3175,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         .filter((row) => row !== moved && row.movedToCollection === collectionPath && isAtHome(row) === true)
         .map((row) => row.naturalKeyHash);
       if (wasSent && inVain) toldInVain.push(first.naturalKeyHash);
-      if (!moved) return { key: here, toldInVain, amongOthers };
+      // In one place more, and that gets its copy. Unless that is where its copy was removed on its owner's word.
+      const oneMore = removedAt ? { ...removedAt, toldInVain } : { key: here, toldInVain, amongOthers };
+      if (!moved) return oneMore;
       if (!sure) {
         // At the end, a collection that was not read keeps its secret, and the next pass asks again.
         const unread = [moved.collection, moved.movedToCollection].some((at) => at && unfinishedCollections.has(at));
@@ -3101,7 +3185,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         // Of one that was, no pass will ever hear more: where a mail went that moved before is
         // nowhere on record. Told as moved here, as it always was, unless it surely lies in another
         // of its folders too. Then it gets its copy: one too many is better than one nobody misses.
-        if (rows.some((row) => isAtHome(row) === true)) return { key: here, toldInVain, amongOthers };
+        if (rows.some((row) => isAtHome(row) === true)) return oneMore;
       }
       // A move told by an earlier build may be none, so its word alone does not make this one sure. That it
       // left its place after the switch is the source's own.
@@ -3145,6 +3229,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       // The same document in another format was asked for, by whoever chose that format (0042 T10).
       if (!row || formerNaturalKeys?.(item).includes(row.naturalKeyHash)) return undefined;
       if (row.status === 'left_behind' || (row.status === 'tombstoned' && row.movedToNaturalKeyHash === undefined)) return row;
+      // One whose name the new account had taken was never copied. Under the name it has now it can come over.
+      if (row.status === 'adopted') return undefined;
       if (!hasACopy(row)) {
         // A try under the old name made no copy, and is over (0058 T21): the file is tried under this one.
         await timed(phases, 'ledgerWriteMs', async () => ledger.endFailure?.(tenantId, mappingId, domain, row.naturalKeyHash, itemKey));
@@ -3470,8 +3556,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             return;
           }
           // One whose copy could not be written over the last time can have moved since. Its move is
-          // told like any other's, and the write is tried again below, where the copy stands.
-          const triedAgain = action === 'retry-failed' && at?.surelyMoved === true;
+          // told like any other's, and the write is tried again below, where the copy stands. Out of tries it is
+          // told too (0092 T32): with no word of it, the copy read as one whose item was thrown away.
+          const waits = action === 'needs-decision' && hasACopy(known);
+          const triedAgain = (action === 'retry-failed' || waits) && at?.surelyMoved === true;
           if (action === 'moved' || triedAgain) {
             // The source shows this item somewhere else. Do NOTHING to the
             // target: writing it into the new collection would leave the old
@@ -3488,6 +3576,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             // reading the container output at that moment never learned — and
             // had no way to say "dealt with, stop telling me".
             movedByTheLoop.add(key);
+            if (known.collection && !collectionsThereAre.has(known.collection)) awayWhenItMoved.add(known.collection);
             // Left where it is, so whatever its table says is not on it either,
             // and a copy left after the switch stays said as left.
             await settleAddressDue(known.addressLeft === true);
@@ -3544,7 +3633,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
               known.movedRef === undefined &&
               (handle === undefined || known.sourceRef === undefined || handle === known.sourceRef);
             // Where a further place gets a copy, one that came back can have left another behind it.
-            if (isAlsoElsewhere(known) && (sameItem || placesOf)) {
+            // That it left here while the old account decided nothing (`LEFT_ITS_PLACE`) is over at this sight of it.
+            if (isAlsoElsewhere(known) && known.movedToCollection !== LEFT_ITS_PLACE && (sameItem || placesOf)) {
               changedInPlace.set(key, { home: collectionPath, second: known.movedToCollection, cameBack: !sameItem, itemKey, row: known });
             } else {
               await timed(phases, 'ledgerWriteMs', () =>
@@ -3684,6 +3774,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             // Out of automatic attempts. Do NOT fetch it again: that is the
             // whole point of parking, and re-reading a file that has failed
             // five times costs a real download every pass.
+            metWhileItWaits(known, collectionPath, sourceRef?.(item));
             needsDecision += 1;
             failures.push({
               domain,
@@ -3953,6 +4044,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             if (action === 'needs-decision') {
               // Out of automatic attempts. The fetch has already been paid on
               // this path (the key required it), but the write is not retried.
+              metWhileItWaits(knownAfterFetch, collectionPath, sourceRef?.(item));
               needsDecision += 1;
               failures.push({
                 domain,
@@ -3998,12 +4090,18 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         // The version travels WITH the write. The writers record the ledger
         // row themselves and win the race (`recordIfAbsent` no-ops on
         // conflict), so a version recorded only here never reached the row.
-        const collectionId = standsElsewhere ? '' : await collectionIdOf();
+        // A COPY IS WRITTEN OVER WHERE IT STANDS (0092 T33, 2027-01-01), by the id it has there, and not where its
+        // collection is looked for now. Under an earlier version a calendar that had got another name has copies in
+        // two calendars of the new account. Looked for in the one that is chosen now, the others were called
+        // deleted by their owner, and no change reached them. Nor is a calendar asked for that may be thrown away.
+        // Not in an account that has one card in all of its books: there the writer finds it, and says its book.
+        const standsAlone = rewriteOf !== undefined && placesOf !== undefined && !versionIsKeywords;
+        const collectionId = standsAlone ? '' : await collectionIdOf();
         const besides = sharedKey !== undefined && !rewriteOf ? await copiesOfTheOthers(sharedKey, naturalKeyHash) : [];
         const result = await timed(phases, 'upsertMs', () =>
           upsert(collectionId, raw, item, {
             ...(rewriteOf ? { overwrite: true } : {}),
-            ...(standsElsewhere ? { copyAt: standsElsewhere.targetId } : domain === 'file' && rewriteOf ? { copyAt: rewriteOf.targetId } : {}),
+            ...(rewriteOf && (standsAlone || domain === 'file') ? { copyAt: rewriteOf.targetId } : {}),
             // Only on a rewrite, and only when we know what we left there. The
             // writer refuses if the target reports anything else.
             ...(rewriteOf?.targetVersion !== undefined
@@ -4066,11 +4164,16 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           // rewrite found nothing to rewrite, so somebody deleted it there.
           // Not re-created, by arch §11.1 ("Target-side deletions are
           // deliberately not repaired"), and not a failure either, whose
-          // retry would take the create path and make it again. The row is
-          // left as it was, but for a rewrite that failed before; verification
-          // reports the copy missing.
+          // retry would take the create path and make it again. Verification
+          // reports the copy missing, whatever the row says of its source.
+          //
+          // ASKED ONCE FOR EACH CHANGE (0092 T29). The version this rewrite was
+          // for is written down, as for a copy that is only read better, above. An
+          // old account that lists everything on every pass showed the change again
+          // each time, and then a whole file was fetched there and sent here on
+          // every pass, to be refused again.
           goneFromTarget += 1;
-          await timed(phases, 'ledgerWriteMs', () => noLongerFailed(ledger, rewriteOf));
+          await timed(phases, 'ledgerWriteMs', () => settledAsGone(ledger, rewriteOf, version));
           log.warn(
             `[sync] ${domain}: item ${naturalKeyHash.slice(0, 12)} was to be rewritten, but its copy is ` +
               'no longer on the target: somebody deleted it there. Not re-created; it counts as missing ' +
@@ -4606,6 +4709,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       (unmarked?.length ?? 0) === 0 &&
       (listing.unreadable ?? 0) === 0;
     const firstReadSawNothing = prev === undefined && sawNothing;
+    if (firstReadSawNothing && cursorKey !== undefined) meanwhile?.nothingIn(cursorKey);
     // Counted for the pass's line in the run log (`scannedNothing`): the same
     // nothing, and which of the two reads gave it.
     if (firstReadSawNothing) sawNothingAtFirstRead += 1;
@@ -4643,8 +4747,14 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         ))
       ) {
         cursorsHeldForRemovals.push({ collectionPath: cursorKey, cursor: nextCursor });
+      } else if ([...changedInPlace.values()].some(({ home }) => home === collectionPath)) {
+        // What came back here is put down at the end of the pass (`changedInPlace`), and until then nothing says so
+        // but this listing. A worker that was restarted in between lost it (0092 T34): the next pass heard no more
+        // than that the item had left the place where it was, and offered its copy.
+        cursorsHeldForMoves.push({ cursorKey, cursor: nextCursor });
       } else {
         await cursors.set(tenantId, mappingId, cursorKey, nextCursor);
+        keptItsCursor.add(cursorKey);
       }
     };
     if (again.length > 0) {
@@ -4698,10 +4808,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     seenKeys.has(key) || [...alsoHere.values()].some((held) => held.has(key));
   /** The cursors forgotten for that, which nothing later in this pass writes down after all. */
   const startsOverNext = new Set<string>();
-  /** Has the next pass read a collection from its beginning. */
+  /** Has the next pass read a collection from its beginning, and ask as well what left it until then. */
   const listInFullNext = async (collection: string): Promise<void> => {
-    const cursorKey = cursorKeyFor(collection, window);
-    if (cursorKey === undefined || !cursors?.forget) return;
+    const cursorKey = cursorKeyFor(domain, collection, window);
+    if (cursorKey === undefined || !cursors?.forget || startsOverNext.has(cursorKey)) return;
+    await meanwhile?.tellTheNext(cursorKey, (await cursors.get(tenantId, mappingId, cursorKey)) ?? undefined);
     startsOverNext.add(cursorKey);
     await cursors.forget(tenantId, mappingId, cursorKey);
   };
@@ -4748,6 +4859,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       if (cameBack && placesOf && mayBeThereToo) await listInFullNext(second);
       await timed(phases, 'ledgerWriteMs', () => ledger.clearMove(tenantId, mappingId, domain, key));
     }
+  }
+  for (const { cursorKey, cursor } of cursorsHeldForMoves) {
+    if (startsOverNext.has(cursorKey)) continue;
+    await cursors?.set(tenantId, mappingId, cursorKey, cursor);
+    keptItsCursor.add(cursorKey);
   }
 
   // MOVES TOLD THAT ARE NONE (0092 T13), where every pass sees what a folder holds. The item is in
@@ -4852,7 +4968,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // or stopped inside what it listed), and each conclusion below that needs
   // the answer (removals, the bin, former names) reads this one.
   const reachedEveryCollection = !listedNothing && unfinishedCollections.size === 0;
-  /** The pass after the first one of a way back, which read all there is, from its beginning (0092 T25). */
+  /**
+   * The pass after the first one of a way back, by which all there is was read from its beginning (0092 T25). One
+   * folder can have been read so in the pass before, and another not before this one. What came to a folder since is
+   * named from its cursor, and that it is there is put down at once (T34).
+   */
   const readAllAgain = sinceTheSwitch === 'back' && stillDecides && reachedEveryCollection;
   /**
    * A FILE LISTED UNDER ANOTHER NAME NOW IS RENAMED, NOT DELETED (2026-12-23). Dropbox
@@ -4862,7 +4982,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
    * is: a new name that failed its first copy has none yet, and deleting the old copy left
    * nothing here until the new one went through. A test migration reads a renamed file as
    * renamed either way (0162): its new name may be outside the marker. And so is one that
-   * is listed and could not be read, under whatever name it has.
+   * is listed and could not be read, under whatever name it has. And so is one whose new name its owner had a
+   * file of their own under, in the new account (2027-01-01): that one is not a copy of it, whatever it holds.
    *
    * WITH ITS COPY THERE, it is told as moved, and there the old copy is offered for removal
    * (0055 T5, 2026-12-31). Until then each file that somebody renamed or moved in a Dropbox
@@ -4877,7 +4998,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     if (nameNow === undefined || nameNow === row.naturalKeyHash) return false;
     if (markedOnly) return true;
     const copy = await ledger.find(tenantId, mappingId, domain, nameNow);
-    if (copy === undefined || !isOnTarget(copy.status)) return true;
+    if (copy === undefined || !isOnTarget(copy.status) || copy.status === 'adopted') return true;
     const madeNow = createdThisPass.find((made) => made.naturalKeyHash === nameNow);
     const wentTo = row.movedToNaturalKeyHash ?? madeNow?.naturalKeyHash;
     if (wentTo === undefined) return false;
@@ -4934,6 +5055,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       for (const held of cursorsHeldForRemovals) {
         if (startsOverNext.has(held.collectionPath)) continue;
         await cursors.set(tenantId, mappingId, held.collectionPath, held.cursor);
+        keptItsCursor.add(held.collectionPath);
       }
     }
   }
@@ -5058,6 +5180,15 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     }
   }
 
+  // WHAT WAS CONCLUDED OF A FOLDER THAT IS NOT ON THE LIST (0092 T34, 2027-01-01). Mostly it was thrown away, with all
+  // that was in it. But a list can leave one out for once, and what is in it has not changed when it is back. Read on
+  // from its cursor it would not say so: an item that turned up elsewhere stayed one that had left it, and a copy that
+  // was offered stayed so. Files are listed in full on every pass, or as one whole drive.
+  if (domain !== 'file') {
+    const away = [...awayWhenItMoved, ...deletions.map(({ collection }) => collection)].filter((at) => at !== '' && !collectionsThereAre.has(at));
+    for (const at of new Set(away)) await listInFullNext(at);
+  }
+
   // AND NOTHING BELOW A FOLDER THAT WOULD NOT SAY WHAT IS IN IT (2026-12-30). A
   // source that walks its tree a folder at a time never comes to the folders in
   // that one, so it cannot name them, and one it does not name reads as gone.
@@ -5093,36 +5224,55 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     if (over > 0) log.info(`[sync] ${domain}: ${over} failure(s) are over: the old account has nothing under those names any more.`);
   }
 
+  // Where what waits for an answer is now (0092 T32). Met in two places, it is in the one that is on record.
+  for (const [key, { row, at }] of metWaiting) {
+    const same = at.find(({ collection }) => collection === row.collection);
+    if (same && (same.sourceRef === undefined || same.sourceRef === row.sourceRef)) continue;
+    await timed(phases, 'ledgerWriteMs', async () => ledger.recordFailurePlace?.(tenantId, mappingId, domain, key, same ?? at[0]!));
+  }
+
   // AND OF THE OTHER DATA TYPES (0092 T28, 2026-12-31), by what the old account says of its own: this is in the
   // bin, that left this calendar. Heard until then for what has a copy, and what has none stayed on the list.
-  if (domain !== 'file' && reachedEveryCollection && stillDecides && !markedOnly && stoodFailed.size > 0) {
+  // Nothing of the kind in a pass over the last ninety days: no reading of it is a look at all there is (T32).
+  if (domain !== 'file' && window === undefined && reachedEveryCollection && stillDecides && !markedOnly && stoodFailed.size > 0) {
     const metAgain = new Set(failures.map((failure) => failure.naturalKeyHash));
+    const everyOne = [...collectionsThereAre];
+    /** Where its item is now: a change can be refused, and the item can move while that waits for an answer. */
+    const itsPlace = (row: LedgerRecord): { readonly at: string; readonly handle?: string | undefined } =>
+      row.movedToCollection !== undefined && row.movedToCollection !== LEFT_ITS_PLACE
+        ? { at: row.movedToCollection, handle: row.movedRef }
+        : // One that could not be read is on record under its reference, and has no other (`recordUnreadable`).
+          { at: row.collection ?? '', handle: row.sourceRef ?? row.naturalKey };
     const over = await timed(phases, 'ledgerWriteMs', () =>
       endFailuresOfWhatLeft({
         tenantId,
         mappingId,
         domain,
         ledger,
+        // A calendar that is left to its owner is not looked into, so nothing is said of it.
         failed: [...stoodFailed].filter((key) => !metAgain.has(key)),
-        isAlive: isAliveFor,
-        isSaidToBeGone: (row) => {
-          // One that could not be read is on record under its reference, and has no other (`recordUnreadable`).
-          const ref = row.sourceRef ?? row.naturalKey;
-          return (ref !== undefined && saidToHaveLeft.has(ref)) || (isAtHome(row) !== true && inTheBin.has(row.placeOf ?? row.naturalKeyHash));
+        isAlive: async (row) => furtherPlaces?.leftAlone?.(row.collection ?? '') === true || (await isAliveFor(row)),
+        // A folder says what it holds by Message-ID. Of a mail that has none, or that nobody could read, only a
+        // listing from the beginning says that it is gone.
+        lookedEverywhere: (row) => {
+          const hasAName = row.sourceRef !== undefined && !(domain === 'email' && isGeneratedMessageId(row.naturalKey ?? ''));
+          return everyOne.every((at) => (hasAName ? seenWhole.has(at) : readFromItsBeginning.has(at)));
         },
-        itsPlace: (row) => {
-          const at = row.collection ?? '';
-          if (at === '' || furtherPlaces?.leftAlone?.(at)) return undefined;
-          if (!collectionsThereAre.has(at)) return 'without it';
-          // A folder says what it holds by Message-ID. A mail that has none is on record without a handle, as nobody
-          // can tell it from another, and of that only a listing from the beginning says that it is gone.
-          if (row.sourceRef !== undefined ? seenWhole.has(at) : readFromItsBeginning.has(at) && window === undefined) return 'without it';
-          // One that is still tried keeps the cursor from before it, so this listing began there.
-          return window === undefined && (row.attemptCount ?? 0) < MAX_ITEM_ATTEMPTS ? 'not named' : undefined;
+        isSaidToBeGone: (row) => {
+          const { handle } = itsPlace(row);
+          return (handle !== undefined && saidToHaveLeft.has(handle)) || (isAtHome(row) !== true && inTheBin.has(row.placeOf ?? row.naturalKeyHash));
+        },
+        isMissed: (row) => {
+          const { at } = itsPlace(row);
+          if (at === '') return false;
+          if (!collectionsThereAre.has(at)) return true;
+          // One that is still tried keeps the cursor from before it, so the listing began there.
+          return (row.attemptCount ?? 0) < MAX_ITEM_ATTEMPTS;
         },
         noLongerFailed: (row) => noLongerFailed(ledger, row),
-        lookInAllOfIt: async (row) => {
-          if (row.collection && !(row.sourceRef !== undefined && alsoHere.has(row.collection))) await listInFullNext(row.collection);
+        // A place that is gone as well: were it to come back, nothing in it would be new.
+        lookEverywhere: async (row) => {
+          for (const at of new Set([...everyOne, itsPlace(row).at, row.collection ?? ''])) if (at !== '') await listInFullNext(at);
         },
       }),
     );
@@ -5212,17 +5362,19 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     drift += found.drift;
   }
 
-  // THE MOVES TOLD BEFORE, ASKED ABOUT ONCE (0092 T13), where a listing shows only what changed. Until
-  // 2026-12-31 a mail in two folders was told as moved to the second, and nothing here says any more
-  // whether the first one holds it. So the next pass reads the folders of the moves that are open from
-  // their beginning, sees which mails lie in both, and makes their copies. Here, after the removals
-  // were resolved: a folder read from its beginning no longer names what left it.
-  if (placesOf && keepsHandles && cursors?.forget && reachedEveryCollection) {
+  // WHAT EARLIER VERSIONS LEFT IN A SECOND OR THIRD PLACE, LOOKED AT ONCE (0092 T13, T30). Until 2026-12-31 a
+  // mail in two folders was told as moved to the second, and nothing here says any more whether the first one
+  // holds it. Of one in three folders only the last is on record, and after T13 not even that one: the two that
+  // were known have their copies, and the one in between was seen once, by a version that made nothing of it.
+  // So where anything was read before this pass, the next one reads all of it from the beginning, sees what
+  // lies where, and makes the copies that are not there. All of it, and not one folder now and another later:
+  // which one an item left is told by reading both. A migration that begins with this pass has just done so.
+  // Nor does one that is past its switch: its owner may have thrown that one copy away in the new account (T35).
+  if (placesOf && cursors?.forget && reachedEveryCollection && stillDecides) {
     const asked = oldMovesAskedKey(domain);
     if ((await cursors.get(tenantId, mappingId, asked)) === undefined) {
-      const told = await timed(phases, 'ledgerReadMs', async () => (await ledger.openMoves?.(tenantId, mappingId, domain, true)) ?? []);
-      const open = told.filter((move) => (!move.decided || drafts?.(move.from)) && !standTogether(move.from, move.to));
-      for (const collection of new Set(open.flatMap(({ from, to }) => [from, to]))) await listInFullNext(collection);
+      const all = folders.map(collectionPathOf);
+      if (all.some((at) => !readFromItsBeginning.has(at))) for (const at of all) await listInFullNext(at);
       await cursors.set(tenantId, mappingId, asked, { value: 'asked' });
     }
   }
@@ -5236,12 +5388,15 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     for (const at of folders.map(collectionPathOf)) {
       if (readFromItsBeginning.has(at)) continue;
       await listInFullNext(at);
-      const cursorKey = cursorKeyFor(at, window);
+      const cursorKey = cursorKeyFor(domain, at, window);
       if (cursorKey !== undefined) await cursors.forget(tenantId, mappingId, keywordCursorKey(cursorKey));
     }
     await cursors.set(tenantId, mappingId, switchedKey, { value: 'back' });
     log.info(`[sync] ${domain}: the old account decides again. The next pass reads everything in it from the beginning, for what changed meanwhile.`);
   } else if (readAllAgain) await cursors?.forget?.(tenantId, mappingId, switchedKey);
+
+  // And for what is read from its beginning by the next pass, from where to ask what left it (0092 T30).
+  await meanwhile?.settle((cursorKey) => keptItsCursor.has(cursorKey));
 
   // CLAIMS OF DELETION THAT TURNED OUT WRONG GO (`takeBackClaims`), whatever
   // made them and whichever version did. Not a conclusion about what exists, so
@@ -5365,6 +5520,14 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         `written, because the destination would not take the source's change; it is tried again ` +
         `on the next pass (from a source that lists only what changed, when the message next changes). ` +
         `First refusal: ${firstKeywordRefusal}`,
+    );
+  }
+  if (keywordsOutOfReach > 0) {
+    // Nothing is wrong: somebody is at home in the new account already.
+    log.info(
+      `[sync] ${domain}: ${keywordsOutOfReach} cop${keywordsOutOfReach === 1 ? 'y is' : 'ies are'} not where ` +
+        `this product put ${keywordsOutOfReach === 1 ? 'it' : 'them'} any more (filed elsewhere or thrown away in the new account), ` +
+        `so the source's change of read, flagged or other keywords was not carried there. It is not tried again.`,
     );
   }
   if (keywordUpkeepFailures > 0) {
@@ -5532,6 +5695,21 @@ export function aRemovalCanBeReported(
  */
 async function noLongerFailed(ledger: Ledger, row: LedgerRecord): Promise<void> {
   if (row.status === 'failed') await ledger.recordUpdate({ ...row, status: 'updated' });
+}
+
+/**
+ * The same for one whose copy is gone, and with the version its rewrite was for, so that it is not
+ * asked for again (0092 T29). The version alone: nothing was copied, and the usage meter reads a
+ * whole row written again as a copy.
+ */
+async function settledAsGone(ledger: Ledger, row: LedgerRecord, version: string | undefined): Promise<void> {
+  await noLongerFailed(ledger, row);
+  if (version === undefined || version === row.sourceVersion) return;
+  if (ledger.recordSourceVersion) {
+    await ledger.recordSourceVersion(row.tenantId, row.mappingId, row.itemType, row.naturalKeyHash, version);
+  } else {
+    await ledger.recordUpdate({ ...row, status: row.status === 'failed' ? 'updated' : row.status, sourceVersion: version });
+  }
 }
 
 /** Whether any of a collection's reported removals passes `aRemovalCanBeReported`, asked until one does. */
@@ -5827,7 +6005,8 @@ async function takeBackClaims(args: {
     if (row === undefined) continue;
     if ((row.placeOf !== undefined || inSeveral.has(naturalKeyHash)) && (await isAliveFor(row))) wrong.push(naturalKeyHash);
     else if (acknowledgedAt !== undefined) continue;
-    else if (isAlsoElsewhere(row) || (evidence === 'trashed' && (await onlyRenamed(row)))) wrong.push(naturalKeyHash);
+    // What could not be written is counted here as well, until it is over (0092 T32): that is no claim to take back.
+    else if ((isAlsoElsewhere(row) && row.status !== 'failed') || (evidence === 'trashed' && (await onlyRenamed(row)))) wrong.push(naturalKeyHash);
   }
 
   for (const naturalKeyHash of wrong) {
@@ -6251,7 +6430,16 @@ function keysListedTwice<Item>(
  * content cursor for an ordinary pass, a 90-day migration's own for its
  * window, and nowhere for phase A, which reads none and writes none.
  */
-function cursorKeyFor(collectionPath: string, window: { readonly only: boolean } | undefined): string | undefined {
+function cursorKeyFor(
+  domain: DiscoveryDomain,
+  collectionPath: string,
+  window: { readonly only: boolean } | undefined,
+): string | undefined {
+  return cursorKeyOfAll(ownCursorKey(domain, collectionPath), window);
+}
+
+/** The same, as every data type had it until each got a place of its own (0092 T31). */
+function cursorKeyOfAll(collectionPath: string, window: { readonly only: boolean } | undefined): string | undefined {
   if (!window) return collectionPath;
   return window.only ? windowCursorKey(collectionPath) : undefined;
 }
