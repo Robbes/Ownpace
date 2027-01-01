@@ -5042,18 +5042,19 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     await timed(phases, 'ledgerWriteMs', async () => ledger.recordFailurePlace?.(tenantId, mappingId, domain, key, same ?? at[0]!));
   }
 
+  /** Where the item of what could not be written is now: a change can be refused, and the item can move while that waits for an answer. */
+  const itsPlace = (row: LedgerRecord): { readonly at: string; readonly handle?: string | undefined } =>
+    row.movedToCollection !== undefined && row.movedToCollection !== LEFT_ITS_PLACE
+      ? { at: row.movedToCollection, handle: row.movedRef }
+      : // One that could not be read is on record under its reference, and has no other (`recordUnreadable`).
+        { at: row.collection ?? '', handle: row.sourceRef ?? row.naturalKey };
+
   // AND OF THE OTHER DATA TYPES (0092 T28, 2026-12-31), by what the old account says of its own: this is in the
   // bin, that left this calendar. Heard until then for what has a copy, and what has none stayed on the list.
   // Nothing of the kind in a pass over the last ninety days: no reading of it is a look at all there is (T32).
   if (domain !== 'file' && window === undefined && reachedEveryCollection && stillDecides && !markedOnly && stoodFailed.size > 0) {
     const metAgain = new Set(failures.map((failure) => failure.naturalKeyHash));
     const everyOne = [...collectionsThereAre];
-    /** Where its item is now: a change can be refused, and the item can move while that waits for an answer. */
-    const itsPlace = (row: LedgerRecord): { readonly at: string; readonly handle?: string | undefined } =>
-      row.movedToCollection !== undefined && row.movedToCollection !== LEFT_ITS_PLACE
-        ? { at: row.movedToCollection, handle: row.movedRef }
-        : // One that could not be read is on record under its reference, and has no other (`recordUnreadable`).
-          { at: row.collection ?? '', handle: row.sourceRef ?? row.naturalKey };
     const over = await timed(phases, 'ledgerWriteMs', () =>
       endFailuresOfWhatLeft({
         tenantId,
@@ -5222,6 +5223,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         isAlive,
         onlyRenamed,
         isAliveFor,
+        waits: (key) => stoodFailed.has(key),
+        isWhereItIsLookedFor: (row) => setAsideKeys.has(row.placeOf ?? row.naturalKeyHash) || holdsNow(itsPlace(row).at, row.placeOf ?? row.naturalKeyHash) === true,
         furtherCopiesOf,
         namesWhatLeft: keepsHandles,
       }),
@@ -5789,23 +5792,28 @@ async function takeBackClaims(args: {
   onlyRenamed: (row: LedgerRecord) => Promise<boolean>;
   /** For an item with a copy in each of its collections: alive in the row's own (0092 T13). */
   isAliveFor: (row: LedgerRecord) => Promise<boolean>;
+  /** Whether it could not be written, and was on the list for that when the pass began. */
+  waits: (naturalKeyHash: string) => boolean;
+  /** Whether the place where such a one is looked for has it. */
+  isWhereItIsLookedFor: (row: LedgerRecord) => boolean;
   furtherCopiesOf: (naturalKeyHashes: ReadonlyArray<string>) => Promise<ReadonlyMap<string, unknown>>;
   /** Whether a claim here stands on the source's own word that the item left its collection, which it gives once. */
   namesWhatLeft: boolean;
 }): Promise<number> {
-  const { tenantId, mappingId, domain, ledger, isAlive, onlyRenamed, isAliveFor, furtherCopiesOf, namesWhatLeft } = args;
+  const { tenantId, mappingId, domain, ledger, isAlive, onlyRenamed, isAliveFor, waits, isWhereItIsLookedFor, furtherCopiesOf, namesWhatLeft } = args;
   const claims = (await ledger.listDeletions(tenantId, mappingId, domain, { everyClaim: true })).filter(
     (claim) => claim.decided !== 'applied' && claim.decided !== 'relocated',
   );
   const seen = claims.filter((claim) => isAlive(claim.naturalKeyHash));
   // Seen, and with a copy in more than one collection: this claim is about one of them.
   const inSeveral = seen.length > 0 ? await furtherCopiesOf(seen.map((claim) => claim.naturalKeyHash)) : new Map();
-  const wrong = seen.filter((claim) => !inSeveral.has(claim.naturalKeyHash)).map((claim) => claim.naturalKeyHash);
+  const wrong = seen.filter((claim) => !inSeveral.has(claim.naturalKeyHash) && !waits(claim.naturalKeyHash)).map((claim) => claim.naturalKeyHash);
 
   // The rest that somebody could still act on, read at once where the ledger can.
   const open = claims.filter(
     (claim) =>
       inSeveral.has(claim.naturalKeyHash) ||
+      (waits(claim.naturalKeyHash) && isAlive(claim.naturalKeyHash)) ||
       (!isAlive(claim.naturalKeyHash) && claim.evidence !== 'inferred' && claim.acknowledgedAt === undefined),
   );
   const keys = open.map((claim) => claim.naturalKeyHash);
@@ -5814,6 +5822,13 @@ async function takeBackClaims(args: {
   for (const { naturalKeyHash, evidence, acknowledgedAt } of open) {
     const row = rows ? rows.get(naturalKeyHash) : await ledger.find(tenantId, mappingId, domain, naturalKeyHash);
     if (row === undefined) continue;
+    // WHAT COULD NOT BE WRITTEN is missed in the place where it is looked for, and that it was met in another one says
+    // nothing of that (0092 T36). With the count back at none it was missed again by the next pass, which had everything
+    // read from its beginning to find it, and so on, for as long as it was on the list.
+    if (row.status === 'failed' && waits(naturalKeyHash) && isAlive(naturalKeyHash)) {
+      if (isWhereItIsLookedFor(row) && (await isAliveFor(row))) wrong.push(naturalKeyHash);
+      continue;
+    }
     if ((row.placeOf !== undefined || inSeveral.has(naturalKeyHash)) && (await isAliveFor(row))) wrong.push(naturalKeyHash);
     else if (acknowledgedAt !== undefined) continue;
     // What could not be written is counted here as well, until it is over (0092 T32): that is no claim to take back.

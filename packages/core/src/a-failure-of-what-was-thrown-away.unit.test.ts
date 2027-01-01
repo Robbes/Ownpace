@@ -13,6 +13,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { naturalKeyHash } from '@openmig/shared';
 import { googleTaskUid } from '../../connectors/src/google-tasks-source.ts';
+import { ACCOUNTS } from './__testing__/any-account.ts';
 import { BOOK_KINDS, MAPPING as BOOK_MAPPING, migration as ofBooks, OldBooks, TENANT as BOOK_TENANT } from './__testing__/address-books.ts';
 import { KINDS, MAPPING as CALENDAR_MAPPING, migration as ofCalendars, TASK_KINDS, TENANT as CALENDAR_TENANT } from './__testing__/calendars.ts';
 import { MAPPING, migration, type Server, TENANT } from './__testing__/mailboxes.ts';
@@ -528,6 +529,34 @@ describe('the look through everything that a failure asks for comes to an end (0
     expect(await m.notCopied(), 'it may be in the one that was closed').toBe(1);
     for (let time = 0; time < 3; time += 1) await m.pass();
     expect(await m.notCopied()).toBe(0);
+  });
+
+  // It is missed in the place where it went, for which everything is read, and that meets it in a third place.
+  it.each(ACCOUNTS.filter(([, make]) => new Set(make().places).size === 3))('for what lies in a third place as well, at %s (T36)', async (_kind, make) => {
+    const { put, remove, pass, target, readWhole, ledger, of: [tenantId, mappingId, domain], places: [home, other, third] } = make();
+    const passes = async (times: number) => {
+      for (let time = 0; time < times; time += 1) await pass({});
+    };
+    put(home);
+    put(home, 'two');
+    await passes(1);
+    const writers = target as Record<string, unknown>;
+    for (const name of ['upsertCalendarEvent', 'upsertContact']) {
+      if (typeof writers[name] === 'function') writers[name] = async () => Promise.reject(new Error('PUT failed with status 403: not allowed here'));
+    }
+    remove(home);
+    put(other);
+    put(third);
+    await passes(1);
+    remove(other);
+    await passes(8);
+    const before = readWhole();
+    await passes(8);
+    expect(readWhole() - before).toBe(0);
+    // And once it is out of that one too, what waited for it is over.
+    remove(third);
+    await passes(4);
+    expect(await ledger.listFailures(tenantId, mappingId, domain)).toEqual([]);
   });
 
   it('of a change that was refused, where its contact was put back and taken out again', async () => {
