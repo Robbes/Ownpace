@@ -49,6 +49,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **The check before the switch no longer calls a whole large file a different one** (0058 T24). It happened to files of more
   than 8 MB that were copied at a second try, or again after a change, and over JMAP to every one of them. With one of those
   among the samples you could not switch over.
+- **Of several emails under one number each one arrives** (0092 T17). Every email has a number of its own, its Message-ID. But
+  some scanners and printers give all their emails the same one. Of three such scans in one folder only the first was copied, and
+  nobody was told of the others. Now each of them is. What you do with one of them in your old account happens to its own copy:
+  you read it, or you throw it away. Is one of them thrown away while another is still in that folder? Then we do not ask you
+  about it yet, for a bin does not say which of the two it holds. Emails that an earlier version left behind in this way come over
+  after the update, unless you have switched over already.
 
 ## [0.2.0-alpha.59] - 2027-01-01
 

@@ -12,6 +12,7 @@ import { applyTargetFolderPrefix,
   naturalKeyForItem,
   type RunShadowPass,
   type SourceConnector,
+  type TargetReindexer,
   type TargetWriter,
   type ReconcileResult as _ReconcileResult,
   type MailItem,
@@ -103,6 +104,17 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     furtherPlaces: {
       apart: () => !source.severalPlacesAtOnce && !anyFolderShowsOthersMail,
       namesWhatLeft: () => source.namesWhatLeft === true,
+      // And two letters of one folder can have one Message-ID (0092 T17).
+      letters: {
+        sizeOf: (item) => (item as MailItem).size,
+        arrivedAt: (item) => (item as MailItem).receivedAt,
+        ...('contentHashFor' in target && typeof target.contentHashFor === 'function'
+          ? {
+              bytesOfTheCopy: (row, mailboxId) =>
+                (target as unknown as Required<TargetReindexer>).contentHashFor({ naturalKey: row.naturalKey ?? '', targetId: row.targetId, mailboxId }),
+            }
+          : {}),
+      },
       // A mail keeps its Message-ID when it is sent, and a pass that came while it was being
       // written has its draft (0092 T16).
       drafts: (folder) => draftFolders.has(folder),
@@ -286,8 +298,11 @@ export const runShadowPass: RunShadowPass = async (deps) => {
       };
     },
     upsert: async (mailboxId, raw, item, options) =>
-      options?.ownCopyHere
-        ? target.upsertEmail(mailboxId, raw as RawMessage, (item as MailItem).keywords, { ownCopyHere: true })
+      options?.ownCopyHere || options?.besides
+        ? target.upsertEmail(mailboxId, raw as RawMessage, (item as MailItem).keywords, {
+            ...(options.ownCopyHere ? { ownCopyHere: true } : {}),
+            ...(options.besides ? { besides: options.besides } : {}),
+          })
         : target.upsertEmail(mailboxId, raw as RawMessage, (item as MailItem).keywords),
     // Undefined for a message the source could not key: its natural key is a
     // hash of its own bytes, which are not available until the fetch.

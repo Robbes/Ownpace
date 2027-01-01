@@ -43,6 +43,15 @@ export function placeKeyHash(itemKeyHash: string, collection: string): string {
 }
 
 /**
+ * The key of a further letter in ONE folder, where another one there has the same Message-ID
+ * (0092 T17, 2026-12-31): a scanner that gives every scan one id, a list's copy beside a direct
+ * one. `nth` counts the letters of that folder from the second on.
+ */
+export function letterKeyHash(itemKeyHash: string, collection: string, nth: number): string {
+  return sha256Hex(`letter:${nth}:${itemKeyHash}:${collection}`);
+}
+
+/**
  * Calendar natural key hash from UID.
  * Calendar UIDs are case-insensitive per RFC 5545, so we normalize to lowercase.
  */

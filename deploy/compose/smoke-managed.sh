@@ -3484,6 +3484,153 @@ if [ -n "${ADDR_MAIL_OLD:-}" ]; then
   address_change_delete "$VERIFY_TOKEN" mail "$ADDR_MAIL_OLD"
 fi
 
+# ---------- MAIL, THREE SCANS UNDER ONE MESSAGE-ID (workplan 0092 T17) ----------
+#
+# A scanner can give every scan the same Message-ID. Of three scans in one folder
+# the first arrived, and nobody was told of the others. Here somebody gets three of
+# them in tenant A's old inbox, and does with them what people do:
+#
+#  1. they come in, and were read. After a pass each is in the new inbox, once;
+#  2. one is marked unread. That one alone is unread there;
+#  3. all three are thrown away. The page with what was deleted in the old account
+#     asks about each, on a line of its own, by its own name;
+#  4. *Delete it here too* on one: the worker takes that one out of the new inbox,
+#     and the other two stay. Their owner keeps those, and nothing is asked any more.
+#
+# What the two accounts hold is read over IMAP, never by the app's own word. The
+# Message-ID is this run's own. The letters go out of both accounts again and their
+# rows out of the ledger, and an earlier run's too.
+note "mail, three scans under one Message-ID (0092 T17)"
+SC_RUN="scans-$(date -u +%Y%m%d-%H%M%S)-$$"
+SC_ROWS="i.tenant_id = '${VERIFY_TENANT}' AND i.mapping_id = '${VERIFY_MAPPING}' AND i.domain = 'email' AND i.display_name LIKE 'Scan % (scans-%'"
+
+# sc_hand <old|new> <what> [scans] — what a person does in that account, or sees
+# there: one line (test/e2e/letters-under-one-id.mjs).
+sc_hand() {
+  local user=source@dev.local password="${STALWART_SOURCE_PASSWORD:-source_password}"
+  [ "$1" = old ] || { user=target@dev.local; password=target_password; }
+  shift
+  IMAP_HOST="${SMOKE_STALWART_IMAP_HOST:-127.0.0.1}" IMAP_PORT="${SMOKE_STALWART_IMAPS_PORT:-1994}" IMAP_TLS=true \
+    IMAP_USER="$user" IMAP_PASSWORD="$password" MESSAGE_ID="<${SC_RUN}@scans.example>" \
+    node "${REPO_ROOT}/test/e2e/letters-under-one-id.mjs" "$@" || echo "no answer"
+}
+
+# sc_lines — the lines about this run's scans on the page with what was deleted in
+# the old account, each as its number, how that is known, and the handle it is pressed by.
+sc_lines() {
+  local code body
+  read -r code body <<<"$(http GET "$API/api/migrations/$VERIFY_MAPPING/deletions" "$VERIFY_TOKEN")"
+  [ "$code" = "200" ] || { echo "? ? ?"; return 0; }
+  jq -r --arg m "$VERIFY_MAPPING" --arg run "(${SC_RUN})" \
+    '[.[$m].confirmed[] | select((.displayName // "") | endswith($run)) | "\(.displayName | split(" ")[1]) \(.evidence) \(.naturalKeyHash)"] | sort | .[]' \
+    <<<"$body" 2>/dev/null || echo "? ? ?"
+}
+sc_asked() { sc_lines | awk '{ printf "%s%s %s", (NR > 1 ? ", " : ""), $1, $2 }'; }
+
+# sc_answer <number> <apply|keep> — what the owner's answer about that scan came to:
+# for a removal what its receipt says in the end, and otherwise the code.
+sc_answer() {
+  local code body hash i=0 state=""
+  hash="$(sc_lines | awk -v n="$1" '$1 == n { print $3 }')"
+  [ -n "$hash" ] || { echo "nothing: the page asks about no such scan"; return 0; }
+  read -r code body <<<"$(http POST "$API/api/migrations/$VERIFY_MAPPING/deletions/$hash/$2" "$VERIFY_TOKEN" '{}')"
+  if [ "$2" = "keep" ] || [ "$code" != "202" ]; then
+    echo "$code"
+    return 0
+  fi
+  while [ "$i" -lt "$POLLS" ]; do
+    sleep "$POLL_SLEEP"
+    i=$((i + 1))
+    read -r code body <<<"$(http GET "$API/api/migrations/$VERIFY_MAPPING/deletions/$hash/receipt" "$VERIFY_TOKEN")"
+    state="$(jq -r '.state // empty' <<<"$body" 2>/dev/null)"
+    case "$state" in
+      applied | refused | failed)
+        jq -r '"\(.state) \(.kind // .code // "-")"' <<<"$body"
+        return 0
+        ;;
+    esac
+  done
+  echo "a removal that was not over after $((i * POLL_SLEEP))s (${state:-unread})"
+}
+
+# sc_take_back — every scan of every run out of both accounts, and their rows.
+sc_take_back() {
+  local out
+  out="$(sc_hand old remove) $(sc_hand new remove)"
+  case "$out" in *"no answer"*) echo "taking the scans out of the two accounts answered '${out}'"; return 1 ;; esac
+  q "DELETE FROM apply_receipt r USING item i WHERE r.tenant_id = i.tenant_id AND r.mapping_id = i.mapping_id AND r.natural_key_hash = i.natural_key_hash AND ${SC_ROWS}" >/dev/null &&
+    q "DELETE FROM item i WHERE ${SC_ROWS}" >/dev/null
+}
+
+if ! sc_take_back; then
+  fail_at "an earlier run's scans could not be taken back"
+fi
+
+# 1 AND 2. EACH ARRIVES, AND THE ONE MARKED UNREAD IS THE ONE THAT IS UNREAD.
+SC_CAME=""
+did="$(sc_hand old put 1 2 3)"
+sync_and_wait "$VERIFY_TENANT" "$VERIFY_MAPPING" "$VERIFY_TOKEN" "mail, three scans"
+came="$(sc_hand new list)"
+did="${did}; $(sc_hand old unread 2)"
+sync_and_wait "$VERIFY_TENANT" "$VERIFY_MAPPING" "$VERIFY_TOKEN" "mail, one of them unread"
+marked="$(sc_hand new list)"
+if [ "$came" != "1 read, 2 read, 3 read; in the bin: none" ]; then
+  echo "the old account: '${did}'. The new account then holds of the three scans: '${came}' (expected '1 read, 2 read, 3 read; in the bin: none')"
+  fail_at "of three letters under one Message-ID not each arrived once"
+elif [ "$marked" != "1 read, 2 unread, 3 read; in the bin: none" ]; then
+  echo "the old account: '${did}'. With one marked unread the new account holds: '${marked}' (expected '1 read, 2 unread, 3 read; in the bin: none')"
+  fail_at "a mark on one of three letters under one Message-ID did not come to that one alone"
+else
+  SC_CAME=1
+  echo "three scans under one Message-ID: each is in the new inbox once, and the one that was marked unread is the one that is unread there"
+fi
+
+# 3. ALL THREE ARE THROWN AWAY, AND EACH IS ASKED ABOUT BY ITS OWN NAME.
+SC_ASKED=""
+if [ -n "$SC_CAME" ]; then
+  did="$(sc_hand old throw-away 1 2 3)"
+  asked=""
+  for i in 1 2 3 4; do
+    sync_and_wait "$VERIFY_TENANT" "$VERIFY_MAPPING" "$VERIFY_TOKEN" "mail, the three thrown away (${i})"
+    asked="$(sc_asked)"
+    [ "$asked" != "1 trashed, 2 trashed, 3 trashed" ] || break
+  done
+  held="$(sc_hand new list)"
+  if [ "$asked" != "1 trashed, 2 trashed, 3 trashed" ]; then
+    echo "the old account: '${did}'. The owner is asked about '${asked}' after ${i} passes (expected '1 trashed, 2 trashed, 3 trashed')"
+    fail_at "three letters under one Message-ID that were thrown away were not each asked about"
+  elif [ "$held" != "$marked" ]; then
+    echo "the new account holds '${held}' before anybody answered (expected '${marked}')"
+    fail_at "a letter was removed that nobody pressed"
+  else
+    SC_ASKED=1
+    echo "the three were thrown away: the owner is asked about each, by its own name, and nothing is removed yet"
+  fi
+fi
+
+# 4. ONE IS REMOVED HERE TOO, AND THE OTHER TWO ARE KEPT.
+if [ -n "$SC_ASKED" ]; then
+  answered="$(sc_answer 2 apply), $(sc_answer 1 keep), $(sc_answer 3 keep)"
+  sync_and_wait "$VERIFY_TENANT" "$VERIFY_MAPPING" "$VERIFY_TOKEN" "mail, after the answers"
+  held="$(sc_hand new list)"
+  asked="$(sc_asked)"
+  if [ "$answered" != "applied binned, 200, 200" ]; then
+    echo "deleting one here too, and keeping the other two, came to '${answered}' (expected 'applied binned, 200, 200'). The worker's log says why, at '[apply]'"
+    fail_at "what the owner answered about one of three letters under one Message-ID was not carried out"
+  elif [ "$held" != "1 read, 3 read; in the bin: 2 unread" ] || [ -n "$asked" ]; then
+    echo "the new account then holds '${held}' (expected '1 read, 3 read; in the bin: 2 unread'), and the owner is still asked about '${asked}'"
+    fail_at "a removal of one of three letters under one Message-ID did not take that one alone"
+  else
+    echo "one was deleted here too: that one is in the new account's bin, the other two are in its inbox, and nothing is asked any more"
+  fi
+fi
+
+if sc_take_back; then
+  echo "the scans are taken out of both accounts, and their rows too"
+else
+  fail_at "the section of the three scans could not take back what it added"
+fi
+
 # Tenant B — calendar, contacts, files and tasks, against the demo Nextcloud.
 # The same mapping the apply half then acts on.
 #
