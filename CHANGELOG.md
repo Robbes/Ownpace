@@ -36,6 +36,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   So an email that was there already came in a second time: one that your old account had forwarded, or all of them when you
   removed a migration and made it again. Now we look at the days around its arrival. Where the server cannot say, the email
   waits for the next round, for a second copy would stay.
+- **Of several emails under one number each one arrives** (0092 T17). Every email has a number of its own, its Message-ID. But
+  some scanners and printers give all their emails the same one. Of three such scans in one folder only the first was copied, and
+  nobody was told of the others. Now each of them is. What you do with one of them in your old account happens to its own copy:
+  you read it, or you throw it away. Is one of them thrown away while another is still in that folder? Then we do not ask you
+  about it yet, for a bin does not say which of the two it holds.
 
 ## [0.2.0-alpha.59] - 2027-01-01
 
