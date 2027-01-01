@@ -588,8 +588,8 @@ describe('a new account whose password is not taken any more', () => {
     to.instead.answer = () => 401;
     to.asked.length = 0;
     await one.pass().catch(() => undefined);
-    // The pass itself stops at the first folder that says so.
-    expect(to.asked.length).toBeLessThan(10);
+    // At the first folder that says so, as the pass itself stops. Some servers shut out who goes on guessing.
+    expect(new Set(to.asked.map((one) => one.replace('/cv.pdf', '')))).toEqual(new Set(['PROPFIND folder 10', 'PROPFIND ']));
   });
 });
 
