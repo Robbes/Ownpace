@@ -660,7 +660,7 @@ describe('an ordinary letter to oneself, which says something else in *Sent* tha
   });
 });
 
-it('after the update a letter to oneself is not read for it, though each of its two versions has another length', async () => {
+it('after the update a letter to oneself is read once for it, and told as what it was', async () => {
   const source = new Imap();
   const own = '<to-myself@example.org>';
   source.put('Sent', own, 'sent');
@@ -674,8 +674,12 @@ it('after the update a letter to oneself is not read for it, though each of its 
   }
   await cursors.set(TENANT, MAPPING, askedByAnEarlierReleaseKey('email'), { value: 'asked' });
   source.fetched = [];
-  for (let n = 0; n < 3; n += 1) await pass();
-  expect(source.fetched).toEqual([]);
+  for (let n = 0; n < 3; n += 1) expect(await pass()).toMatchObject({ created: 0, moved: 0 });
+  expect(source.fetched).toEqual(['Sent:1', 'INBOX:1']);
+  source.fetched = [];
+  await cursors.clear(TENANT, MAPPING);
+  for (let n = 0; n < 2; n += 1) await pass();
+  expect(source.fetched, 'and not again where all of it is read once more').toEqual([]);
   expect(rows(own)).toHaveLength(2);
 });
 

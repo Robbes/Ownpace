@@ -3505,20 +3505,30 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     };
     /** Whether the server gave every letter of this collection another number. Mostly that is all there is to it, and nothing is written for it. */
     const hasNewNumbers = letters !== undefined && numberedAgain.has(collectionPath);
-    /** Of a listing, some hundreds at a time, the keys that several letters have: those are told apart by what they say. */
-    const toldApartAmong = (list: ReadonlyArray<Item>): ((index: number) => Promise<ReadonlySet<string>>) => {
-      const ahead = new Map<number, Promise<ReadonlySet<string>>>();
+    /** Of a listing, some hundreds at a time, the rows beside the first one of each key: of its further places, or of other letters with that key. */
+    const rowsBesideThose = (list: ReadonlyArray<Item>): ((index: number) => Promise<ReadonlyMap<string, ReadonlyArray<LedgerRecord>>>) => {
+      const ahead = new Map<number, Promise<ReadonlyMap<string, ReadonlyArray<LedgerRecord>>>>();
+      const read = async (keys: ReadonlyArray<string>): Promise<ReadonlyMap<string, ReadonlyArray<LedgerRecord>>> => {
+        const besides = new Map<string, LedgerRecord[]>();
+        for (const row of await placesOf!(tenantId, mappingId, domain, keys)) besides.set(row.placeOf!, [...(besides.get(row.placeOf!) ?? []), row]);
+        return besides;
+      };
       return (index) => {
         const from = index - (index % LEDGER_READ_AHEAD);
         const keys = (): string[] => [...new Set(list.slice(from, from + LEDGER_READ_AHEAD).map(naturalKey))].filter((key) => key !== undefined);
-        const asked =
-          ahead.get(from) ??
-          timed(phases, 'ledgerReadMs', async () => new Set((await placesOf!(tenantId, mappingId, domain, keys())).filter(isOneOfSeveral).map(({ placeOf }) => placeOf!)));
+        const asked = ahead.get(from) ?? timed(phases, 'ledgerReadMs', () => read(keys()));
         ahead.set(from, asked);
         return asked;
       };
     };
-    const toldApart = toldApartAmong(items);
+    const rowsBeside = rowsBesideThose(items);
+    /** Whether the number that an earlier release wrote on the first row of a key can be another letter's: the copies under that key say different things. */
+    const isInDoubt = async (first: LedgerRecord, index: number): Promise<boolean> =>
+      letters !== undefined &&
+      first.arrivedAt === undefined &&
+      !numberHolds(first, collectionPath) &&
+      sayDifferentThings([first, ...((await rowsBeside(index)).get(first.naturalKeyHash) ?? [])]) &&
+      isAskedOf(idsAskedAbout.inDoubt, first);
     /** Letters under one key go one after another: the second is told from what the first wrote. */
     const turns = new Map<string, Promise<void>>();
     const copyInTurn = (item: Item, index: number, last = false): Promise<void> => {
@@ -3793,7 +3803,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           quietSkip(readAhead, version, collectionPath, digestNow) &&
           !heldAgainstTheFile.has(readAhead.naturalKeyHash) &&
           !(letters && (several.has(itemKey) || looksLikeAnother(readAhead, item))) &&
-          (handleNow === undefined || (hasNewNumbers ? !(await toldApart(index)).has(itemKey) : readAhead.sourceRef === handleNow))
+          (handleNow === undefined ||
+            (hasNewNumbers ? !(await rowsBeside(index)).get(itemKey)?.some(isOneOfSeveral) : readAhead.sourceRef === handleNow)) &&
+          !(await isInDoubt(readAhead, index))
         ) {
           skipped += 1;
           return;
@@ -4936,7 +4948,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       const aheadOfChanges = findMany
         ? ledgerReadAhead(keywordChanges, naturalKey, (keys) => findMany(tenantId, mappingId, domain, keys), domain)
         : undefined;
-      const toldApartOfThese = toldApartAmong(keywordChanges);
+      const rowsBesideThese = rowsBesideThose(keywordChanges);
       await mapWithConcurrency(keywordChanges, concurrency, async (item, index) => {
         if (await stopTakingNewWork()) {
           keywordsSeenToTheEnd = false;
@@ -4953,7 +4965,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             : undefined;
           // One of several letters with this key has marks of its own (0092 T17): by its number, or they are nobody's.
           const number = letters ? sourceRef?.(item) : undefined;
-          const isOneOfThem = shared || (number !== undefined && readAhead?.sourceRef !== number && (await toldApartOfThese(index)).has(key));
+          const isOneOfThem = shared || (number !== undefined && readAhead?.sourceRef !== number && (await rowsBesideThese(index)).get(key)?.some(isOneOfSeveral) === true);
           if (readAhead && !isOneOfThem && quietSkip(readAhead, version, collectionPath)) return;
           const first =
             readAhead ?? (await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, key)));
