@@ -2,11 +2,31 @@
 
 > **In one line:** `ownpace-live`, a second compose stack at the production names beside the OTA `ownpace-managed` stack and nightly gate: project-derived container and network names, own `.env`, database passwords, Trigger.dev plane and Zitadel, loopback ports, tag deploys.
 
-## Status — 2026-12-31 (update this block at the end of every session)
+## Status — 2027-01-01 (update this block at the end of every session)
+
+**2026-12-31, records: live runs alpha.58 (T6), one-way from alpha.57.** Read from what the owner
+pasted and said; times are UTC.
+- **alpha.58 took on 2026-12-31, at 14:30**, within half an hour of the publishing of its release
+  (Release run #113), and three hours after alpha.57.
+- **It is one-way over alpha.57**, by two migrations of the ledger (0082 and 0083), applied under
+  the hold. The way back is the copy that the deploy took right before them, for alpha.57 was proven
+  an hour before. The box checks proved this one the same afternoon.
+- **What stands between the hold and the runner went in one command again** (`deploy-day.sh`, 0187
+  T8). `after` said ok to all twenty-one checks.
+- **The outside probe ended green at 15:04** (run 52986854621), started on the owner's word (*"Go
+  probe"*). The hold was lifted after it, and the runner is back.
+- **With it on live:** a mail arrives as it was sent and not as it was being written, a mail in two
+  folders and an appointment in two calendars arrive in both, one that moved to another calendar is
+  still followed, an Outlook folder with a slash in its name is a folder of its own, and *About
+  Ownpace* is in the menu of the site.
+- **What this version leaves out:** in a migration that ran before it, with both Outlook mail and
+  calendars, an appointment in two calendars does not get its second copy. Mended for alpha.59
+  (0092's Status), after which it comes by itself.
+- **Open:** `afternoon`, after the daily duties of 1 January, 13:17.
 
 **2026-12-31, records: live runs alpha.57 (T6), one-way from alpha.55.** Read from what the owner
 pasted and said; times are UTC.
-- **alpha.57 took on 2026-12-31, before 11:45**, within an hour and a half of the publishing of its
+- **alpha.57 took on 2026-12-31 at 11:28**, within an hour and a quarter of the publishing of its
   release (Release run #112). It carries two releases: alpha.56 was tagged, and the owner skipped
   its deploy.
 - **It is one-way over alpha.55**, by one migration of the ledger (0081) and one managed one (0083),
@@ -25,7 +45,8 @@ pasted and said; times are UTC.
   Message-ID. Found within an hour of the deploy, and mended for alpha.58 (0092 T16). Also mended
   there: an email in two folders arrives in one of them, and an event that moved to another calendar
   and was then changed keeps its old time (T13 to T15).
-- **Open:** `afternoon`, after the daily duties of 13:17.
+- **`afternoon` said ok to all nine checks** after the daily duties of 13:17. The update was proven by
+  the box checks, and the copy from before it is gone.
 
 **2026-12-30, T1g: the test stack's site goes with its app.** The gate brought the app there to `main`
 every night, and nothing did so for the site beside it. A person rebuilt it, out of the operator's

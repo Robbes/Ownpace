@@ -4,6 +4,113 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.59] - 2027-01-01
+
+This release is about things that share a name, about an email you are still writing, and about the
+time after the switch.
+
+Of two things with one name, one could be missing in the new account, or both could be one there.
+Rename a mail folder in Outlook and make a new one under its old name, and no mail in the new one
+was ever copied (0092 T20). Two calendars of one name became one, and so did all calendars with a
+name in another script. A list of tasks with the name of a calendar failed task by task at a
+Nextcloud (0092 T21). In OneDrive, a folder that took the name of one you deleted could miss its
+files, and a file you moved was not told as moved (0058 T16), nor as deleted from its new place
+when you threw it away (T22). Now each is followed as itself, and what stayed away comes by itself.
+Only a task that had failed five times waits for your *Try again*.
+
+One name in other capitals is one name to some accounts, and two to others. To Cirrux Drive
+*photos* and *Photos* are one folder. After such a change in the old account every file in it was
+listed as deleted, and later changes to it no longer came over. Now it is still the same file (0058
+T19). To a Nextcloud they are two. Dropbox goes on showing the files of a renamed folder under its
+old name, so they stood in a second folder there, beside an empty one. Now they go into the right
+one (0055 T4). And a file that you rename or move in Dropbox is told once, as moved. It was among
+what was deleted as well (0055 T5).
+
+A folder that got the name of a file you threw away could not be made in a Nextcloud, because the
+copy of that file was in its place. We went on trying each file in it, and with a full folder
+nothing after it was copied. Now only that folder waits, and you read what to do (0058 T20). From
+Google Drive, where both can lie beside each other, both arrive (0042 T13). And a file that could
+not be copied leaves the list once you gave it another name in the old account, as we advise there,
+or threw it away (0058 T21).
+
+Ownpace looks by itself, in the middle of a sentence as easily as after the last one, and it copied
+the email you were writing. That copy kept those first words until you sent it. A draft waits now
+until nothing in it has changed for a day (0092 T19). The migration's page says how many wait.
+*Sync now* takes them along at once, as they are, and so does the last pass before you switch.
+
+A task that you move to another list is still followed (0092 T18). Its copy stays in the list it
+was copied to, and what you change after the move is written there. Until now a task you ticked off
+after moving it stood open in the new account. The same goes for somebody you put in another
+address book: their new number comes over. And one who is in two of your address books is in both,
+where they arrived in one (0092 T22).
+
+After the switch you can tidy up your old account as you like. Whatever you moved there was still
+asked about here, and each file of it was copied once more. Nobody asks any more (0092 T23), and a
+file from Google Drive, OneDrive, Dropbox or Box keeps its one copy, where it is (0058 T22).
+Folders that you make there to put things away no longer come along empty. What is new still
+arrives.
+
+A change that could not be written to the new account, for an item you then deleted, stayed among
+what failed for good, and a deletion in the old account was not told (0168). It leaves the list
+now, and what you deleted in the old account is offered for removal like anything else.
+
+An event in two calendars gets its second copy also in a migration that ran before alpha.58 and
+copies Outlook mail as well (0092 T13). There alpha.58 passed over it. The missing copies come by
+themselves.
+
+The confirmed list, which you read before you delete your originals, called copies missing that
+were there: since alpha.58 one of the two copies of a mail in two folders, and the second one of an
+event in two calendars (0117 T2). Press *Read everything back* once more, and it says what is so.
+
+Two old accounts can go to one new one. An email that was sent to both your addresses is in both,
+and has one copy in the new account. When you threw it away in one old account and chose *Delete it
+here too*, it was gone from the new one, though your other old account still had it. Now it stays,
+and you read why (0092 T24).
+
+A large file goes to a Nextcloud in pieces, and putting it together can take longer than the server
+in front of it waits. We then took our own copy for one that you had already, and what you changed
+in that file later no longer came over. Now we know it again, as we do an event or a contact whose
+answer got lost (0149 T8). A copy that was taken for yours before stays so.
+
+What could not be copied leaves the list once you throw it away, for email, events, tasks and
+contacts as for files (0092 T28). The check before the switch called it missing until now. An email
+that you filed in another folder, and deleted there later, is offered for removal over IMAP too
+(T27). An event that you deleted, and put back in another calendar while its first one could not be
+read, gets no second copy (T26). And when a switch is taken back, what you read, moved, changed or
+threw away in the old account meanwhile comes along (T25).
+
+What you throw away in the new account before the switch is not put back. But when it then changed
+in your old account, every pass fetched it and sent it again, to be refused again, a large file as
+well. And every pass asked about an email that you read in the old account after you had filed its
+copy elsewhere. Now each change is tried once (0092 T29).
+
+A calendar can hold tasks as well as events. In Nextcloud that is a *New calendar with task list*.
+With both *Calendars* and *Tasks* ticked, its events came over and its tasks did not, and nothing
+said so. They come with the first pass after this update (0092 T31). An email in three folders gets
+all three copies, in a migration that runs already too, and so do a task and a contact in three
+lists (T30). One that has switched stays as it is, for you may have thrown something away in the
+new account since (T35). What you throw away while the first copy is still going on is asked about.
+And where a calendar got another name in your old account, changes reach all of its copies (T33).
+
+*Deleted in the old account* offers to remove a copy, and could offer the copy of something that is
+there. You had moved an email, event, task or contact and put it back, and the pass that saw it was
+broken off at that very moment. Or you had renamed a file in Dropbox to a name that is taken in
+your new account. That copy can be the only one. It is no longer offered (0092 T34, 0055 T5).
+Nothing was ever removed without your press.
+
+A OneNote notebook in OneDrive is said to be one, and so is a shortcut to a folder that somebody
+else shares with you (0058 T18). We took both for files, tried five times, and then showed
+Microsoft's own words. Now you read at once what it is, and what you can do.
+
+Google and Cirrux are no longer called *Experimental*, but for photos through an export from Google
+(0141 T5, 0160 T2). And the site calls things what the app calls them (0189 T8).
+
+This release adds no migration of the ledger and no managed one, and no job schema version (49),
+pg-boss version or identity provider version moved. A deploy of it over alpha.58 is reversible. **A
+deploy over any release before alpha.58 is one-way**, by the migrations of the releases between:
+the way back is the copy the deploy takes before it.
+
+### Changed
 - **Google and Cirrux are no longer called *Experimental*** (0141 T5, 0160 T2). Both have been tested in full
   with real accounts. The tag is gone from Google's mail and tasks, in the app and on the site, and the page
   of known limitations no longer names Cirrux. Photos through an export from Google keep it for now.
@@ -15,6 +122,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   of a sentence as easily as after the last one, and what it copied then stayed in the new account until the
   email was sent. Now a draft waits until nothing in it has changed for a day. The migration's page says how many
   wait. *Sync now* takes them along at once, as they are, and so does the last pass before you switch.
+- **A test that failed once now says why, should it do so again** (0132). After Ctrl-C the daily duties of the
+  server's own checks stop within a moment. On 31 December one test saw them still running after fifteen seconds,
+  and could not say what they waited for. It lists what still runs now.
+- **After the switch nobody asks about what you move in the old account** (0092 T23). Tidy it up as you like: each email,
+  event, task or contact that you put in another folder there stood on *Moved in the old account*, as a question that no
+  longer had a use. What was there before the switch stays, until you answer it.
+- **The confirmed list is asked at real servers before anything new goes in** (0117 T2). At a Nextcloud and at mail
+  servers, right after the check. Until now it was asked there for tasks alone, once a night.
+
+### Fixed
 - **A task you moved to another list is still followed** (0092 T18). Its copy stays in the list it was copied to,
   and what you change after the move is written there: ticked off in the old account, it is ticked off in the new
   one too. Until now it stood open there, under its old name. One that is in two lists arrives in both.
@@ -31,9 +148,6 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A file you move in OneDrive is told as moved** (0058 T16). It stands at its new place, and is listed under *Moved in
   the old account*, where you can remove the old copy. Until now nothing was said about it. And when a folder takes the
   name of one that you deleted, all its files arrive.
-- **A test that failed once now says why, should it do so again** (0132). After Ctrl-C the daily duties of the
-  server's own checks stop within a moment. On 31 December one test saw them still running after fifteen seconds,
-  and could not say what they waited for. It lists what still runs now.
 - **An invoice address with an invisible character in it is refused with a clear message** (0111). A copied address
   can bring along a character that nobody sees. For one of them the app answered with a fault of ours, and the
   others were stored, with no mailbox behind them. Now it says that it must be an e-mail address.
@@ -79,9 +193,6 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A contact you put in another address book is still followed** (0092 T22). Give them a new number there, and until now
   the new account kept the old one for good, with nothing said. Where the new account has one address book, as Cirrux
   has, such a contact did not move there, and you are no longer asked about it.
-- **After the switch nobody asks about what you move in the old account** (0092 T23). Tidy it up as you like: each email,
-  event, task or contact that you put in another folder there stood on *Moved in the old account*, as a question that no
-  longer had a use. What was there before the switch stays, until you answer it.
 - **What you throw away after the switch and put back in another folder is not copied twice** (0092 T23). It happened with
   email from Outlook, and with events and contacts.
 - **The confirmed list finds both copies of a mail in two folders** (0117 T2). Since alpha.58 there is a copy in each, and
@@ -93,8 +204,6 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   is not copied, and says why.
 - **Folders that you make in the old account after the switch no longer come along empty** (0058 T22). One comes along once
   something new is in it.
-- **The confirmed list is asked at real servers before anything new goes in** (0117 T2). At a Nextcloud and at mail
-  servers, right after the check. Until now it was asked there for tasks alone, once a night.
 - **Two old accounts in one new one: a copy that they share is not deleted for one of them** (0092 T24). An email that was
   sent to both your addresses is in both, and there is one copy of it in the new account. You threw it away in one old
   account and chose *Delete it here too*. The copy was gone, though your other old account still had the email. Now it stays,
@@ -121,9 +230,6 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   you threw it away in the old one. It stayed under *Could not be copied*, and the check before the switch called it
   missing. The same went for an event, a task and a contact. Now such a line goes by itself, as it already did for a
   file. After the switch the list stays as it is, so tidying your old account does not hide what was never copied.
-- **Files that take each other's names after the switch are both found** (0058 T22). *Report* became *Report old*, and then
-  *Report new* became *Report*. The page *What can the new provider confirm?* called one of the two *Missing*, though both
-  are there. It looks for a copy by the place it has now, and by its name after that.
 - **What you took away in the new account is asked for once, and not on every pass** (0092 T29). Throw a copy away
   there, or file an email in another folder, and Ownpace does not put it back. But when that file, event or contact
   then changed in your old account, every pass fetched it and sent it again, to be refused again. With a large file

@@ -2,10 +2,16 @@
 
 > **In one line:** Live's deploy ran from a sheet of some 37 pasted blocks whose expected output was written out by hand; `deploy-check.sh before`, `after` and `afternoon` work out every expectation from the tag, deploys.log, the copy's note and the stack, and print one short line per check, `ok` or `STOP`.
 
-## Status — 2026-12-31 (update this block at the end of every session)
+## Status — 2027-01-01 (update this block at the end of every session)
+
+**2026-12-31, records: the ninth deploy with it, of alpha.58, the second in one command (T6, T8).**
+Live took alpha.58 at 14:30 UTC, one-way over alpha.57 (0132's Status), three hours after that one.
+`deploy-day.sh` ended with *DONE*: `before` without a refusal, the visits counted, the deploy, and
+`after` with ok on all twenty-one checks. The probe from outside was green before the hold went off,
+which it was not the time before.
 
 **2026-12-31, records: the eighth deploy with it, of alpha.57, and the first in one command (T6,
-T8).** Live took alpha.57 before 11:45 UTC, one-way over alpha.55 (0132's Status). `deploy-day.sh`
+T8).** Live took alpha.57 at 11:28 UTC, one-way over alpha.55 (0132's Status). `deploy-day.sh`
 was run out of git's objects, because live's checkout had no copy of it yet, and ended with *DONE*:
 `before` without a refusal, the visits counted, the deploy, and `after` with ok on all twenty-one
 checks. The owner pasted it once. By hand stayed the runner, the hold on and off, the look in the
