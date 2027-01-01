@@ -623,6 +623,25 @@ describe('an ordinary letter to oneself, which says something else in *Sent* tha
   });
 });
 
+it('after the update a letter to oneself is not read for it, though each of its two versions has another length', async () => {
+  const source = new Imap();
+  const own = '<to-myself@example.org>';
+  source.put('Sent', own, 'sent');
+  source.put('INBOX', own, 'and as it came in');
+  const { ledger, cursors, rows, pass } = journey(source);
+  await pass();
+  // As alpha.59 wrote it: how long each was, and not when it came in.
+  for (const [key, row] of ledger.rows) {
+    const text = row.collection === 'Sent' ? 'sent' : 'and as it came in';
+    ledger.rows.set(key, { ...row, arrivedAt: undefined, sizeBytes: bytes(own, text).byteLength });
+  }
+  await cursors.set(TENANT, MAPPING, askedByAnEarlierReleaseKey('email'), { value: 'asked' });
+  source.fetched = [];
+  for (let n = 0; n < 3; n += 1) await pass();
+  expect(source.fetched).toEqual([]);
+  expect(rows(own)).toHaveLength(2);
+});
+
 describe('a mail server that gives the number of one scan to another', () => {
   const given = async () => {
     const source = new Imap();
