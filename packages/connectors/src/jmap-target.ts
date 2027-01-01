@@ -988,51 +988,9 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     naturalKey: string,
     options?: { readonly inThisMailbox?: boolean },
   ): Promise<string | undefined> {
-    await this.ensureConnected();
-
     try {
-      // Query emails by Message-ID header
-      // JMAP header filter format: [headerName, headerValue]
-      //
-      // No `properties`: RFC 8621 §4.4 does not define it for Email/query (it
-      // belongs to Email/get), and RFC 8620 §3.2 says a server MUST answer an
-      // unknown argument with `invalidArguments`. This is the same defect that
-      // was fixed in `listEntries` and left here — Stalwart tolerates it, a
-      // stricter server would reject every existence check in the migration.
-      //
-      // THE WHOLE ID, NOT A PART OF IT (2026-12-31). The filter's second element is
-      // *"the text to look for in the header field value"* (§4.4.1), and the first
-      // answer was taken for the letter itself. An id without brackets (`12@host`)
-      // is a part of another (`112@host`), so the letter it belongs to was left out
-      // as already there. What was found is read, and its id compared whole. One that
-      // is found and does not say its id is no answer: neither there nor absent.
-      const wanted = normalizeMessageId(naturalKey);
-      const LIMIT = 100;
-      for (let position = 0; ; position += LIMIT) {
-        const response = await this.apiRequest<EmailQueryResponse>('Email/query', {
-          accountId: this.accountId,
-          filter: {
-            header: ["Message-ID", naturalKey],
-            // Conditions in one filter all hold (RFC 8621 §4.4.1).
-            ...(options?.inThisMailbox ? { inMailbox: mailboxId } : {}),
-          },
-          limit: LIMIT,
-          position,
-        });
-        const ids = (response as { ids?: string[] }).ids || [];
-        if (ids.length === 0) return undefined;
-        const found = await this.apiRequest<EmailGetResponse>('Email/get', {
-          accountId: this.accountId!,
-          ids,
-          properties: ['id', 'headers'],
-        });
-        const same = (found.list ?? []).find((email) => normalizeMessageId(messageIdOf(email.headers)) === wanted);
-        if (same) return same.id;
-        if (found.list === undefined || found.list.some((email) => messageIdOf(email.headers) === '')) {
-          throw new Error('the server found a letter and did not say its Message-ID');
-        }
-        if (ids.length < LIMIT) return undefined;
-      }
+      for await (const id of this.lettersWith(naturalKey, options?.inThisMailbox ? mailboxId : undefined)) return id;
+      return undefined;
     } catch (err) {
       // A failed lookup is NOT "not found". upsertEmail reads `undefined` as
       // "this message isn't on the target yet" and APPENDs — so swallowing a
@@ -1049,6 +1007,54 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
           `Cause: ${message}`,
         { cause: err },
       );
+    }
+  }
+
+  /** The ids of the messages with this very Message-ID, as they are now: of the whole account, or of one mailbox. */
+  private async *lettersWith(naturalKey: string, mailboxId?: string): AsyncIterable<string> {
+    await this.ensureConnected();
+
+    // Query emails by Message-ID header
+    // JMAP header filter format: [headerName, headerValue]
+    //
+    // No `properties`: RFC 8621 §4.4 does not define it for Email/query (it
+    // belongs to Email/get), and RFC 8620 §3.2 says a server MUST answer an
+    // unknown argument with `invalidArguments`. This is the same defect that
+    // was fixed in `listEntries` and left here — Stalwart tolerates it, a
+    // stricter server would reject every existence check in the migration.
+    //
+    // THE WHOLE ID, NOT A PART OF IT (2026-12-31). The filter's second element is
+    // *"the text to look for in the header field value"* (§4.4.1), and the first
+    // answer was taken for the letter itself. An id without brackets (`12@host`)
+    // is a part of another (`112@host`), so the letter it belongs to was left out
+    // as already there. What was found is read, and its id compared whole. One that
+    // is found and does not say its id is no answer: neither there nor absent.
+    const wanted = normalizeMessageId(naturalKey);
+    const LIMIT = 100;
+    for (let position = 0; ; position += LIMIT) {
+      const response = await this.apiRequest<EmailQueryResponse>('Email/query', {
+        accountId: this.accountId,
+        filter: {
+          header: ["Message-ID", naturalKey],
+          // Conditions in one filter all hold (RFC 8621 §4.4.1).
+          ...(mailboxId !== undefined ? { inMailbox: mailboxId } : {}),
+        },
+        limit: LIMIT,
+        position,
+      });
+      const ids = (response as { ids?: string[] }).ids || [];
+      if (ids.length === 0) return;
+      const found = await this.apiRequest<EmailGetResponse>('Email/get', {
+        accountId: this.accountId!,
+        ids,
+        properties: ['id', 'headers'],
+      });
+      const said = (found.list ?? []).map((email) => ({ id: email.id, messageId: normalizeMessageId(messageIdOf(email.headers)) }));
+      for (const { id, messageId } of said) if (messageId === wanted) yield id;
+      if (found.list === undefined || said.some(({ messageId }) => messageId === '')) {
+        throw new Error('the server found a letter and did not say its Message-ID');
+      }
+      if (ids.length < LIMIT) return;
     }
   }
 
@@ -1500,13 +1506,40 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    * an id is never given twice, so a message that was thrown away for good is
    * out of reach from then on (0092 T29). One that was filed elsewhere keeps its
    * id, and is patched where it is.
+   *
+   * ONE THAT GOT ANOTHER ID IS THE SAME MESSAGE (0092 T39, 2027-01-01). By the
+   * standard an id is for good. Stalwart makes it of the conversation and the
+   * message, and when two conversations turn out to be one, the messages of one
+   * of them get another: the one written down is nobody's then. That happens
+   * when a mailbox is copied folder by folder, and the answer that ties two
+   * messages of the inbox together comes later, from *Sent*. So what is not
+   * found is looked for by its Message-ID in the mailbox it was put in, and is
+   * it where there is one.
    */
-  async updateKeywords(_mailboxId: string, targetId: string, change: KeywordChange): Promise<KeywordsPatched> {
+  async updateKeywords(
+    mailboxId: string,
+    targetId: string,
+    change: KeywordChange,
+    options?: { readonly naturalKey?: string },
+  ): Promise<KeywordsPatched> {
     const patch: Record<string, true | null> = {};
     for (const keyword of change.add) patch[`keywords/${kindToJmapKeyword(keyword)}`] = true;
     for (const keyword of change.remove) patch[`keywords/${kindToJmapKeyword(keyword)}`] = null;
     if (Object.keys(patch).length === 0) return;
     await this.ensureConnected();
+    if (await this.patchKeywords(targetId, patch)) return;
+    const now = options?.naturalKey === undefined ? [] : await this.idsNow(options.naturalKey, mailboxId);
+    if (now.length !== 1 || !(await this.patchKeywords(now[0]!, patch))) return { outOfReach: true };
+  }
+
+  private async idsNow(naturalKey: string, mailboxId?: string): Promise<string[]> {
+    const ids: string[] = [];
+    for await (const id of this.lettersWith(naturalKey, mailboxId)) ids.push(id);
+    return ids;
+  }
+
+  /** Whether the message was there to be patched. */
+  private async patchKeywords(targetId: string, patch: Readonly<Record<string, true | null>>): Promise<boolean> {
     interface EmailSetUpdateResponse {
       updated?: Record<string, unknown> | null;
       notUpdated?: Record<string, { type: string; description?: string }> | null;
@@ -1516,7 +1549,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       update: { [targetId]: patch },
     });
     const failure = response.notUpdated?.[targetId];
-    if (failure?.type === 'notFound') return { outOfReach: true };
+    if (failure?.type === 'notFound') return false;
     if (failure) {
       throw new Error(
         `JMAP Email/set refused to change the keywords of ${targetId}: ${failure.type}` +
@@ -1527,6 +1560,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     if (!response.updated || !(targetId in response.updated)) {
       throw new Error(`JMAP Email/set did not confirm the keyword change of ${targetId}.`);
     }
+    return true;
   }
 
   /**
@@ -1565,10 +1599,35 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    * *Not found* is passed on as the refusal it is, since an id that was wrong
    * from the start gets it too, unless the caller says that a copy which is gone
    * counts (`goneCounts`): an earlier try of this removal was sent.
+   *
+   * NOT FOUND AND STILL THERE (0092 T39, 2027-01-01). A server can give a message
+   * another id (`updateKeywords`), and then the second press on a removal said
+   * that the copy was gone, with the copy in its place. So it is looked for by its
+   * Message-ID first. The messages that the books have for other copies of it are
+   * not it. Where each of those is there and one more, that one is. Where it
+   * cannot be told, nothing is removed, and that is what is answered.
    */
-  async removeItem(targetId: string, options?: { readonly goneCounts?: boolean }): Promise<RemovalResult> {
+  async removeItem(
+    targetId: string,
+    options?: { readonly goneCounts?: boolean; readonly naturalKey?: string; readonly otherCopies?: ReadonlyArray<string> },
+  ): Promise<RemovalResult> {
     await this.ensureConnected();
+    const removed = await this.removeById(targetId);
+    if (removed) return removed;
 
+    const others = options?.otherCopies ?? [];
+    const there = options?.naturalKey === undefined ? [] : await this.idsNow(options.naturalKey);
+    const left = there.filter((id) => !others.includes(id));
+    if (left.length === 0) {
+      if (options?.goneCounts === true) return { kind: 'deleted' };
+      throw new Error(`JMAP Email/set could not remove ${targetId}: notFound`);
+    }
+    const now = left.length === 1 && others.every((id) => there.includes(id)) ? await this.removeById(left[0]!) : undefined;
+    return now ?? {};
+  }
+
+  /** What came of removing the message with this id, or undefined where the server knows none. */
+  private async removeById(targetId: string): Promise<RemovalResult | undefined> {
     const trashId = await this.trashMailboxId();
     if (trashId) {
       // `mailboxIds` PATCHED per-key (`mailboxIds/<id>`: true|null) rather than
@@ -1617,7 +1676,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       // mask errors).
       const failure = response.notUpdated?.[targetId];
       if (failure) {
-        if (failure.type === 'notFound' && options?.goneCounts === true) return { kind: 'deleted' };
+        if (failure.type === 'notFound') return undefined;
         throw new Error(
           `JMAP Email/set could not move ${targetId} to the trash mailbox: ${failure.type}` +
             (failure.description ? ` - ${failure.description}` : ''),
@@ -1660,7 +1719,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     });
     const failure = response.notDestroyed?.[targetId];
     if (failure) {
-      if (failure.type === 'notFound' && options?.goneCounts === true) return { kind: 'deleted' };
+      if (failure.type === 'notFound') return undefined;
       throw new Error(
         `JMAP Email/set could not destroy ${targetId}: ${failure.type}` +
           (failure.description ? ` - ${failure.description}` : ''),

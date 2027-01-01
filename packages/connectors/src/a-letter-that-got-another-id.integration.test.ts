@@ -7,6 +7,9 @@
  * letter. Two letters of the inbox can be two conversations to it until the answer between them comes in, from *Sent*, a folder
  * that is copied later. Then the two become one, and the letters of one of them get another id. The one that we wrote down
  * is nobody's from then on.
+ *
+ * So three letters of one conversation are written in that order here, the server is given the time to tie them together, and
+ * the one that got another id is marked as read and then removed, under the id it had.
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -94,12 +97,20 @@ if (!IMAP_HOST || !JMAP_URL) {
       expect(changed).toHaveLength(1);
 
       const [n, before] = changed[0]!;
+      const other = n === 1 ? 3 : 1;
       const next = writer();
-      const marked = await next.updateKeywords(inbox, before, { add: ['$seen'], remove: [] });
-      process.stderr.write(`[another-id] marked as read under its older id: ${JSON.stringify(marked ?? 'done')}; the client sees ${JSON.stringify(await seen())}\n`);
-      const removed = await next.removeItem(before, { goneCounts: true }).catch((err: unknown) => String(err));
-      process.stderr.write(`[another-id] removed under its older id: ${JSON.stringify(removed)}; the client sees ${JSON.stringify(await seen())}\n`);
-      expect(await seen()).toContain(`bin ${n} read`);
+      // Its search by header can miss what came in a moment ago. A letter of a mailbox that was copied is there for longer.
+      for (let i = 0; i < 60 && (await next.findByNaturalKey(inbox, id(n), { inThisMailbox: true })) === undefined; i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+      // Without the letter's own id there is nothing to go by.
+      expect(await next.updateKeywords(inbox, before, { add: ['$seen'], remove: [] })).toEqual({ outOfReach: true });
+      expect(await next.updateKeywords(inbox, before, { add: ['$seen'], remove: [] }, { naturalKey: id(n) })).toBeUndefined();
+      const answer = (await seen()).find((one) => one.includes(' 2'))!;
+      expect(await seen()).toEqual([`INBOX ${n} read`, `INBOX ${other}`, answer].sort());
+      // And an earlier press that was sent does not make it gone.
+      expect(await next.removeItem(before, { naturalKey: id(n), otherCopies: [], goneCounts: true })).toEqual({ kind: 'binned' });
+      expect(await seen()).toEqual([`INBOX ${other}`, answer, `bin ${n} read`].sort());
     });
   });
 }

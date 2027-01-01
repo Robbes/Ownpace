@@ -10,6 +10,7 @@ interface Kept {
   id: string;
   readonly messageId: string;
   mailboxIds: Record<string, true>;
+  keywords: Record<string, true>;
 }
 
 /** The folders it has, each by its role, which is its id as well. */
@@ -28,6 +29,8 @@ export interface MailAccountOverJmap {
   readonly renumber: (id: string) => string;
   /** The Message-IDs it holds, of one mailbox or of all, in the order of the alphabet. */
   readonly holds: (mailbox?: string) => string[];
+  /** The ids of the messages with this Message-ID that somebody has read. */
+  readonly read: (messageId: string) => string[];
   /** How often it was asked for this method. */
   readonly times: (method: string) => number;
   /** What a program that talks to it gets for `fetch`. */
@@ -50,11 +53,23 @@ export function mailAccountOverJmap(how: {
   const uploads = new Map<string, string>();
   const onTheWay = how.onTheWay ?? (() => Promise.resolve());
 
-  const put = (messageId: string, ...mailboxes: string[]): string => {
+  const create = (messageId: string, mailboxes: string[], keywords: Record<string, true>): string => {
     const id = `E${log.length + 1}`;
-    kept.push({ id, messageId, mailboxIds: Object.fromEntries(mailboxes.map((box) => [box, true])) as Record<string, true> });
+    kept.push({ id, messageId, mailboxIds: Object.fromEntries(mailboxes.map((box) => [box, true])) as Record<string, true>, keywords });
     log.push({ created: id });
     return id;
+  };
+  const destroy = (id: string): void => {
+    kept.splice(kept.findIndex((one) => one.id === id), 1);
+    log.push({ destroyed: id });
+  };
+  /** What one patch says (RFC 8620 §5.3): `mailboxIds/<id>` and `keywords/<name>`, set or taken off. */
+  const patch = (one: Kept, changes: Record<string, true | null>): void => {
+    for (const [path, value] of Object.entries(changes)) {
+      const [what, name] = path.split('/') as ['mailboxIds' | 'keywords', string];
+      if (value === null) delete one[what][name];
+      else one[what][name] = true;
+    }
   };
 
   const answer = (method: string, args: Record<string, unknown>): unknown => {
@@ -75,7 +90,7 @@ export function mailAccountOverJmap(how: {
           state: `s${log.length}`,
           list: kept
             .filter((one) => (args.ids as string[]).includes(one.id))
-            .map((one) => ({ id: one.id, mailboxIds: one.mailboxIds, headers: [{ name: 'Message-ID', value: one.messageId }], size: 1 })),
+            .map((one) => ({ id: one.id, mailboxIds: { ...one.mailboxIds }, headers: [{ name: 'Message-ID', value: one.messageId }], size: 1 })),
         };
       case 'Email/changes': {
         const from = Number(String(args.sinceState).slice(1));
@@ -90,8 +105,25 @@ export function mailAccountOverJmap(how: {
         };
       }
       case 'Email/import': {
-        const { blobId, mailboxIds } = (args.emails as Record<string, { blobId: string; mailboxIds: Record<string, true> }>)['0']!;
-        return { created: { '0': { id: put(uploads.get(blobId)!, ...Object.keys(mailboxIds)) } } };
+        const { blobId, mailboxIds, keywords } = (args.emails as Record<string, { blobId: string; mailboxIds: Record<string, true>; keywords?: Record<string, true> }>)['0']!;
+        return { created: { '0': { id: create(uploads.get(blobId)!, Object.keys(mailboxIds), { ...keywords }) } } };
+      }
+      case 'Email/set': {
+        // An id that is nobody's is not found, whoever had it before.
+        const updated: Record<string, null> = {};
+        const notUpdated: Record<string, { type: string }> = {};
+        for (const [id, changes] of Object.entries((args.update ?? {}) as Record<string, Record<string, true | null>>)) {
+          const one = kept.find((message) => message.id === id);
+          if (one) patch(one, changes);
+          if (one) updated[id] = null;
+          else notUpdated[id] = { type: 'notFound' };
+        }
+        const notDestroyed: Record<string, { type: string }> = {};
+        for (const id of (args.destroy ?? []) as string[]) {
+          if (kept.some((message) => message.id === id)) destroy(id);
+          else notDestroyed[id] = { type: 'notFound' };
+        }
+        return { updated, notUpdated, notDestroyed };
       }
       default:
         return {};
@@ -123,11 +155,8 @@ export function mailAccountOverJmap(how: {
   };
 
   return {
-    put,
-    destroy: (id) => {
-      kept.splice(kept.findIndex((one) => one.id === id), 1);
-      log.push({ destroyed: id });
-    },
+    put: (messageId, ...mailboxes) => create(messageId, mailboxes, {}),
+    destroy,
     file: (id, mailbox) => {
       kept.find((one) => one.id === id)!.mailboxIds = { [mailbox]: true };
     },
@@ -138,6 +167,7 @@ export function mailAccountOverJmap(how: {
       return now;
     },
     holds: (mailbox) => kept.filter(({ mailboxIds }) => mailbox === undefined || mailboxIds[mailbox]).map(({ messageId }) => messageId).sort(),
+    read: (messageId) => kept.filter((one) => one.messageId === messageId && one.keywords['$seen']).map(({ id }) => id),
     times: (method) => asked.filter((one) => one === method).length,
     fetch: (async (url: unknown, init?: RequestInit) => {
       await onTheWay();

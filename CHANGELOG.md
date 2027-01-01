@@ -19,6 +19,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   account and kept in the other could end up in the bin of the new account alone.
 - **Emails from Microsoft 365 are recognised by a mail server over JMAP** (0092 T38). Many carry their number on a line of its
   own, and we read that as none. So a migration that you removed and made again copied them a second time.
+- **An email that your new mail server gives another number is still recognised** (0092 T39). Stalwart, over JMAP, does that
+  when two conversations turn out to be one. After it, whether you had read or flagged the email in your old account did not
+  come over any more. And *Delete it here too* could say that the copy was gone while it was still there. Now it is found
+  again. Where we cannot tell which of two copies it is, nothing is removed, and you read that.
 
 ## [0.2.0-alpha.59] - 2027-01-01
 

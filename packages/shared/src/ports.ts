@@ -1027,7 +1027,11 @@ export interface TargetWriter {
     mailboxId: string,
     targetId: string,
     change: KeywordChange,
-    options?: { readonly expectedTargetVersion?: string },
+    options?: {
+      readonly expectedTargetVersion?: string;
+      /** The message's own id (Message-ID), for a writer whose server can give a copy another one than it had (0092 T39). */
+      readonly naturalKey?: string;
+    },
   ): Promise<KeywordsPatched>;
 }
 
@@ -1240,6 +1244,10 @@ export interface TargetRemover {
    * mailbox may have been moved by its owner, and a JMAP one passes on the
    * server's *not found*, which a wrong id gets as well. The DAV writers and
    * Cirrux count it always.
+   *
+   * `naturalKey` and `otherCopies`, of mail alone (0092 T39): the message's own id, and the ids of the
+   * copies that the books have of it beside this one. A mail server can give a copy another id than it had
+   * when it was made. Then these say which one it is, and where they do not, nothing is removed.
    */
   removeItem(
     targetId: string,
@@ -1248,6 +1256,8 @@ export interface TargetRemover {
       readonly collection?: string;
       readonly writtenIn?: string;
       readonly goneCounts?: boolean;
+      readonly naturalKey?: string;
+      readonly otherCopies?: ReadonlyArray<string>;
     },
   ): Promise<RemovalResult>;
 }

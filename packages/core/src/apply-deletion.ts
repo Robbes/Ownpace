@@ -113,7 +113,7 @@ import {
 } from '@openmig/shared';
 import type { DiscoveryDomain } from '@openmig/shared';
 import { copyIsAnotherMigrationsToo } from './a-copy-for-two-accounts.ts';
-import { copyIsAnothersToo } from './further-places.ts';
+import { copyIsAnothersToo, hasACopy } from './further-places.ts';
 
 /**
  * Share of a domain's migrated items that may be pending deletion before every
@@ -560,6 +560,7 @@ export async function applyDeletion(
   // `collection` goes down with it because an IMAP UID is only meaningful
   // inside the mailbox it was issued in — see `TargetRemover.removeItem`. Every
   // other writer's id stands on its own and ignores it.
+  const otherCopies = domain === 'email' ? await otherCopiesOf(ledger, row) : [];
   await deps.beforeTheRemoval?.();
   const removal = await askingAbout(namesOf(row), () =>
     target.removeItem(row.targetId, {
@@ -569,6 +570,7 @@ export async function applyDeletion(
         : {}),
       ...(row.targetCollection !== undefined ? { writtenIn: row.targetCollection } : {}),
       ...(deps.removalWasSent === true ? { goneCounts: true } : {}),
+      ...(domain === 'email' && row.naturalKey !== undefined ? { naturalKey: row.naturalKey, otherCopies } : {}),
     }),
   );
 
@@ -1047,6 +1049,22 @@ async function anotherMigrationsCheck(
       'This item is in another of your old accounts too, which goes to the same new account. The new account ' +
       'holds one copy for both, so nothing was removed. If it may go for both, delete it there yourself.',
   };
+}
+
+/**
+ * The ids of the copies that the books have of a mail beside this one (0092 T39): of its other folders (T13), and of
+ * another old account that goes to the same new one (T24).
+ */
+async function otherCopiesOf(ledger: ApplyDeletionDeps['ledger'], row: LedgerRecord): Promise<string[]> {
+  const { tenantId, mappingId, naturalKeyHash, placeOf } = row;
+  const itemKey = placeOf ?? naturalKeyHash;
+  const [first, places, theirs] = await Promise.all([
+    placeOf === undefined ? undefined : ledger.find(tenantId, mappingId, 'email', placeOf),
+    ledger.placesOf?.(tenantId, mappingId, 'email', [itemKey]) ?? [],
+    ledger.copiesOfOtherMigrations?.(tenantId, mappingId, 'email', { itemKey }) ?? [],
+  ]);
+  const others = [...(first ? [first] : []), ...places.filter((one) => one.naturalKeyHash !== naturalKeyHash), ...theirs];
+  return [...new Set(others.filter(hasACopy).map(({ targetId }) => targetId))].filter((id) => id !== row.targetId);
 }
 
 /**
