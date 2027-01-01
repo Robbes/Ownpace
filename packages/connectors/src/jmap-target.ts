@@ -1602,10 +1602,11 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    *
    * NOT FOUND AND STILL THERE (0092 T39, 2027-01-01). A server can give a message
    * another id (`updateKeywords`), and then the second press on a removal said
-   * that the copy was gone, with the copy in its place. So it is looked for by its
-   * Message-ID first. The messages that the books have for other copies of it are
-   * not it. Where each of those is there and one more, that one is. Where it
-   * cannot be told, nothing is removed, and that is what is answered.
+   * that the copy was gone, with the copy in its place. So before it counts as
+   * gone it is looked for by its Message-ID. What the books have as another copy
+   * of it is not it (`otherCopies`). Anything beside those can be our copy, or one
+   * that its owner made there. That cannot be told, so it stays, and the answer is
+   * that nothing was removed.
    */
   async removeItem(
     targetId: string,
@@ -1617,13 +1618,15 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
 
     const others = options?.otherCopies ?? [];
     const there = options?.naturalKey === undefined ? [] : await this.idsNow(options.naturalKey);
-    const left = there.filter((id) => !others.includes(id));
-    if (left.length === 0) {
-      if (options?.goneCounts === true) return { kind: 'deleted' };
-      throw new Error(`JMAP Email/set could not remove ${targetId}: notFound`);
+    if (there.some((id) => !others.includes(id))) {
+      log.warn(
+        `[jmap-target] the server no longer knows message ${targetId}, and holds one with the same Message-ID ` +
+          'that may be it, so nothing was removed. Its owner can delete it there by hand.',
+      );
+      return {};
     }
-    const now = left.length === 1 && others.every((id) => there.includes(id)) ? await this.removeById(left[0]!) : undefined;
-    return now ?? {};
+    if (options?.goneCounts === true) return { kind: 'deleted' };
+    throw new Error(`JMAP Email/set could not remove ${targetId}: notFound`);
   }
 
   /** What came of removing the message with this id, or undefined where the server knows none. */

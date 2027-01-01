@@ -9,7 +9,7 @@
  * is nobody's from then on.
  *
  * So three letters of one conversation are written in that order here, the server is given the time to tie them together, and
- * the one that got another id is marked as read and then removed, under the id it had.
+ * the one that got another id is marked as read under the id it had, and asked to be removed under it.
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -72,7 +72,7 @@ if (!IMAP_HOST || !JMAP_URL) {
   afterAll(async () => withImapTestClient(AT, purgeAllMailboxes), 60_000);
 
   describe('a letter that got another id since it was copied', () => {
-    it('is still the one that is marked as read, and the one that is removed', { timeout: 120_000 }, async () => {
+    it('is still the one that is marked as read, and is not called gone', { timeout: 120_000 }, async () => {
       const first = writer();
       const inbox = await first.ensureMailbox({ path: 'INBOX', specialUse: 'inbox' });
       const sent = await first.ensureMailbox({ path: 'Sent', specialUse: 'sent' });
@@ -108,8 +108,11 @@ if (!IMAP_HOST || !JMAP_URL) {
       expect(await next.updateKeywords(inbox, before, { add: ['$seen'], remove: [] }, { naturalKey: id(n) })).toBeUndefined();
       const answer = (await seen()).find((one) => one.includes(' 2'))!;
       expect(await seen()).toEqual([`INBOX ${n} read`, `INBOX ${other}`, answer].sort());
-      // And an earlier press that was sent does not make it gone.
-      expect(await next.removeItem(before, { naturalKey: id(n), otherCopies: [], goneCounts: true })).toEqual({ kind: 'binned' });
+      // A removal is by the id alone. An earlier press that was sent does not make it gone, and it is not removed either.
+      expect(await next.removeItem(before, { naturalKey: id(n), otherCopies: [], goneCounts: true })).toEqual({});
+      expect(await seen()).toEqual([`INBOX ${n} read`, `INBOX ${other}`, answer].sort());
+      // Under the id it has now it goes to the bin, as any other.
+      expect(await next.removeItem(now.get(n)!, { naturalKey: id(n), otherCopies: [] })).toEqual({ kind: 'binned' });
       expect(await seen()).toEqual([`INBOX ${other}`, answer, `bin ${n} read`].sort());
     });
   });

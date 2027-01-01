@@ -45,37 +45,26 @@ describe('whether a letter was read', () => {
 });
 
 describe('the removal of a copy', () => {
-  it.each([false, true])('is of the letter under the id it has now (an earlier press: %s)', async (goneCounts) => {
+  it.each([false, true])('is not done where the letter is there under another id, and it is not called gone (an earlier press: %s)', async (goneCounts) => {
     const { server, ids, writer } = newAccount('inbox');
     server.renumber(ids[0]!);
-    expect(await writer.removeItem(ids[0]!, { naturalKey: PLANS, otherCopies: [], goneCounts })).toEqual({ kind: 'binned' });
-    expect([server.holds('inbox'), server.holds('trash')]).toEqual([['<another@mail.org>'], [PLANS]]);
+    expect(await writer.removeItem(ids[0]!, { naturalKey: 'plans@mail.org', otherCopies: [], goneCounts })).toEqual({});
+    expect(server.holds('inbox')).toEqual(['<another@mail.org>', PLANS]);
   });
 
-  it('is of the one that is left, beside the copies that the books have of it', async () => {
+  it('is not done either where the one that is there beside the copies of the books can be its owner’s own', async () => {
     const { server, ids, writer } = newAccount('sent', 'inbox');
-    server.renumber(ids[1]!);
-    expect(await writer.removeItem(ids[1]!, { naturalKey: PLANS, otherCopies: [ids[0]!] })).toEqual({ kind: 'binned' });
-    expect([server.holds('sent'), server.holds('trash')]).toEqual([[PLANS], [PLANS]]);
+    server.destroy(ids[1]!);
+    server.put(PLANS, 'projects');
+    expect(await writer.removeItem(ids[1]!, { naturalKey: PLANS, otherCopies: [ids[0]!], goneCounts: true })).toEqual({});
+    expect([server.holds('sent'), server.holds('projects')]).toEqual([[PLANS], [PLANS]]);
   });
 
-  it('counts as done where it is gone, and the other copies are all there is', async () => {
+  it('counts as done where it is gone, and the other copies of the books are all there is', async () => {
     const { server, ids, writer } = newAccount('sent', 'inbox');
     server.destroy(ids[1]!);
     expect(await writer.removeItem(ids[1]!, { naturalKey: PLANS, otherCopies: [ids[0]!], goneCounts: true })).toEqual({ kind: 'deleted' });
     await expect(writer.removeItem(ids[1]!, { naturalKey: PLANS, otherCopies: [ids[0]!] })).rejects.toThrow('notFound');
     expect(server.holds()).toEqual(['<another@mail.org>', PLANS]);
-  });
-
-  it('is not done, and is not said to be, where nobody can tell which one it is', async () => {
-    const { server, ids, writer } = newAccount('sent', 'inbox');
-    for (const id of ids) server.renumber(id);
-    for (const goneCounts of [false, true]) {
-      expect(await writer.removeItem(ids[1]!, { naturalKey: PLANS, otherCopies: [ids[0]!], goneCounts })).toEqual({});
-    }
-    // Nor where the other copy of the books is gone, and the one that is there can be either.
-    server.destroy(`${ids[0]!}-again`);
-    expect(await writer.removeItem(ids[1]!, { naturalKey: PLANS, otherCopies: [ids[0]!], goneCounts: true })).toEqual({});
-    expect(server.holds('inbox')).toContain(PLANS);
   });
 });

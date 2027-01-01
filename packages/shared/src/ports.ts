@@ -1247,7 +1247,8 @@ export interface TargetRemover {
    *
    * `naturalKey` and `otherCopies`, of mail alone (0092 T39): the message's own id, and the ids of the
    * copies that the books have of it beside this one. A mail server can give a copy another id than it had
-   * when it was made. Then these say which one it is, and where they do not, nothing is removed.
+   * when it was made, so what is not found is not gone yet. Where another one is there that can be it,
+   * nothing is removed, and nothing is called gone.
    */
   removeItem(
     targetId: string,
