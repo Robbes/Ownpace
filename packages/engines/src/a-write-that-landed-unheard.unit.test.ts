@@ -10,8 +10,9 @@
  * Now what stands there is looked at: as many bytes, and the date that we gave it, and no version that was there before.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { asMappingId, asTenantId, fileNaturalKeyHash, type RawFileItem } from '@openmig/shared';
+import { asMappingId, asTenantId, fileNaturalKeyHash, type FileSource, type FileTargetWriter, type RawFileItem } from '@openmig/shared';
 import { MemoryLedger } from '../../core/src/__testing__/memory.ts';
+import { runFileSync } from '../../core/src/dav-sync.ts';
 import { WebDAVTargetWriter } from './webdav-target-writer.ts';
 
 const TENANT = asTenantId('01490008-e29b-41d4-a716-446655440001');
@@ -240,6 +241,47 @@ it('a file that we never got from the old account, and that somebody copied over
   await failed(ledger, 'fetch failed', 'source');
   cloud.putsThere('film.mp4', 'short', Date.parse(OWN_DATE));
   expect(await cloud.writer(ledger).upsertFile('', file('short'), { sourceVersion: 's1' })).toMatchObject({ created: false, adopted: true });
+});
+
+describe('and the last of several tries is the one that counts', () => {
+  it('what landed unheard at a later one is ours, though the first could not read it', async () => {
+    const cloud = nextcloud();
+    const ledger = new MemoryLedger();
+    await failed(ledger, 'fetch failed', 'source');
+    await failed(ledger, 'PUT failed for film.mp4 with status 504');
+    cloud.putsThere('film.mp4', 'short', Date.parse(OWN_DATE));
+    expect(await cloud.writer(ledger).upsertFile('', file('short'), { sourceVersion: 's1' })).toMatchObject({ created: true });
+  });
+
+  it('what was refused first, and could not be read at the next, is theirs when somebody copied it over', async () => {
+    const cloud = nextcloud();
+    const ledger = new MemoryLedger();
+    await failed(ledger, 'PUT failed for film.mp4 with status 403');
+    await failed(ledger, 'fetch failed', 'source');
+    cloud.putsThere('film.mp4', 'short', Date.parse(OWN_DATE));
+    expect(await cloud.writer(ledger).upsertFile('', file('short'), { sourceVersion: 's1' })).toMatchObject({ created: false, adopted: true });
+  });
+});
+
+it('a large file whose reading broke off on the way, and that somebody copied over by hand, is theirs', async () => {
+  // Over the real pass: a large one is sent while it is read, and the old account’s connection breaks.
+  const cloud = nextcloud();
+  const ledger = new MemoryLedger();
+  const text = 'a film that takes a while';
+  let breaks = true;
+  const stream = () => (breaks ? new ReadableStream<Uint8Array>({ pull: (to) => to.error(new TypeError('fetch failed')) }) : new Blob([text]).stream());
+  const source = {
+    listFolders: async () => [{ path: '', name: '' }],
+    listSince: async () => ({ items: [{ item: file(text).item }], nextCursor: { value: 'x' } }),
+    fetch: async (raw: RawFileItem) => ({ ...raw, body: { sizeBytes: text.length, open: async () => stream() } }),
+  } as unknown as FileSource;
+  const pass = () => runFileSync({ tenantId: TENANT, mappingId: MAPPING, source, target: cloud.writer(ledger) as unknown as FileTargetWriter, ledger, sourceIsAuthorityOnExistence: true, stillTheAuthority: async () => true });
+  await pass();
+  expect(await row(ledger)).toMatchObject({ status: 'failed' });
+  cloud.putsThere('film.mp4', text, Date.parse(OWN_DATE));
+  breaks = false;
+  await pass();
+  expect(await row(ledger)).toMatchObject({ status: 'adopted' });
 });
 
 it('at a server that keeps no dates nothing is proven, and the copy counts as theirs, as it always did', async () => {

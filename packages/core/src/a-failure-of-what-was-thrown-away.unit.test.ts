@@ -13,7 +13,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { naturalKeyHash } from '@openmig/shared';
 import { googleTaskUid } from '../../connectors/src/google-tasks-source.ts';
-import { BOOK_KINDS, MAPPING as BOOK_MAPPING, migration as ofBooks, TENANT as BOOK_TENANT } from './__testing__/address-books.ts';
+import { BOOK_KINDS, MAPPING as BOOK_MAPPING, migration as ofBooks, OldBooks, TENANT as BOOK_TENANT } from './__testing__/address-books.ts';
 import { KINDS, MAPPING as CALENDAR_MAPPING, migration as ofCalendars, TASK_KINDS, TENANT as CALENDAR_TENANT } from './__testing__/calendars.ts';
 import { MAPPING, migration, type Server, TENANT } from './__testing__/mailboxes.ts';
 
@@ -485,6 +485,68 @@ describe.each([...KINDS, ...TASK_KINDS].filter(([kind]) => kind !== 'Google Task
     old.remove('Mine', 'bad');
     for (const _pass of [1, 2, 3]) await m.pass();
     expect(await failures()).toEqual([]);
+  });
+});
+
+describe('the look through everything that a failure asks for comes to an end (0092 T35)', () => {
+  it.each(['IMAP', 'Microsoft'] as const)('in an account that no pass can read to its end, at %s', async (server) => {
+    const m = migration(server);
+    let clock = 0;
+    const fromTheBeginning: string[] = [];
+    const listSince = m.source.listSince.bind(m.source);
+    m.source.listSince = async (folder, cursor, options) => {
+      const listed = await listSince(folder, cursor, options);
+      // Each mail that it hands over takes a while, and after seven of them the pass is over.
+      clock += listed.items.length;
+      if (cursor === undefined && listed.items.length > 0) fromTheBeginning.push(folder.path);
+      return listed;
+    };
+    const pass = () => m.pass({ now: () => clock, deadline: clock + 7 });
+    for (const n of [1, 2, 3, 4, 5]) for (const folder of ['INBOX', 'Work']) m.put(folder, `<${folder}-${n}@example.org>`);
+    m.put('Work', REFUSED);
+    m.refuses.add(REFUSED);
+    for (let time = 0; time < 6; time += 1) await pass();
+    expect(await m.notCopied(), 'or this says nothing').toBe(1);
+    m.throwAway('Work', REFUSED);
+    for (let time = 0; time < 12; time += 1) await pass();
+    fromTheBeginning.length = 0;
+    for (let time = 0; time < 6; time += 1) await pass();
+    expect(fromTheBeginning).toEqual([]);
+  });
+
+  it('of a change that was refused, where its contact was put back and taken out again', async () => {
+    const old = new OldBooks(true);
+    const m = ofBooks(old);
+    let isBusy = false;
+    const upsert = m.target.upsertContact.bind(m.target);
+    m.target.upsertContact = async (...sent) => {
+      if (isBusy) throw new Error('PUT failed with status 403: not allowed here');
+      return upsert(...sent);
+    };
+    let fromTheBeginning = 0;
+    const listSince = m.source.listSince.bind(m.source);
+    m.source.listSince = async (book, cursor) => {
+      const listed = await listSince(book, cursor);
+      if (cursor === undefined && listed.items.length > 0) fromTheBeginning += 1;
+      return listed;
+    };
+    const passes = async (times: number) => {
+      for (let time = 0; time < times; time += 1) await m.pass();
+    };
+    old.put('Work', 'noor', '1');
+    await passes(2);
+    old.move('noor', 'Work', 'Club');
+    await passes(2);
+    isBusy = true;
+    old.put('Work', 'noor', '2');
+    old.put('Club', 'noor', '2');
+    await passes(1);
+    old.remove('Work', 'noor');
+    isBusy = false;
+    await passes(8);
+    fromTheBeginning = 0;
+    await passes(5);
+    expect(fromTheBeginning).toBe(0);
   });
 });
 

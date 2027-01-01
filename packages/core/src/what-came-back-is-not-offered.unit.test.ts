@@ -11,124 +11,13 @@
  * every kind of account.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DiscoveryDomain, MappingId, TenantId } from '@openmig/shared';
 import { applyDeletion } from './apply-deletion.ts';
-import { BOOK_KINDS, MAPPING as BOOK_MAPPING, migration as ofBooks, TENANT as BOOK_TENANT } from './__testing__/address-books.ts';
-import { KINDS, MAPPING as CALENDAR_MAPPING, migration as ofCalendars, TASK_KINDS, TENANT as CALENDAR_TENANT } from './__testing__/calendars.ts';
+import { type Account, ACCOUNTS } from './__testing__/any-account.ts';
 import { MAPPING, migration as ofMail, TENANT } from './__testing__/mailboxes.ts';
-import type { MemoryLedger } from './__testing__/memory.ts';
 
 beforeEach(() => {
   for (const said of ['log', 'info', 'warn', 'error'] as const) vi.spyOn(console, said).mockImplementation(() => undefined);
 });
-
-/** One pass can be after the switch, and one folder can refuse to be read in it, or be missing from the list. */
-interface How {
-  readonly switched?: boolean;
-  readonly closed?: string;
-  readonly away?: string;
-}
-interface Account {
-  readonly of: readonly [TenantId, MappingId, DiscoveryDomain];
-  /** Three places in the old account, in the order that they are listed. Mail has two, and its first is the third one too. */
-  readonly places: readonly [string, string, string];
-  readonly ledger: MemoryLedger;
-  readonly cursors: object;
-  readonly target: object;
-  readonly put: (place: string, what?: string) => void;
-  readonly remove: (place: string, what?: string) => void;
-  readonly pass: (how: How) => Promise<unknown>;
-  readonly copies: () => number;
-  /** The place a row's copy was made from. */
-  readonly nameOf: (path: string) => string | undefined;
-}
-
-/** What a folder source answers, with one folder that cannot be read, or that is not on the list. */
-function disturbed(source: { listFolders: unknown; listSince: unknown }, now: { how: How }, nameOf: (path: string) => string | undefined): void {
-  const listFolders = (source.listFolders as () => Promise<Array<{ path: string }>>).bind(source);
-  const listSince = (source.listSince as (...asked: unknown[]) => Promise<unknown>).bind(source);
-  source.listFolders = async () => (await listFolders()).filter(({ path }) => now.how.away === undefined || nameOf(path) !== now.how.away);
-  source.listSince = async (...asked: unknown[]) => {
-    if (now.how.closed !== undefined && nameOf((asked[0] as { path: string }).path) === now.how.closed) throw new Error('503 not now');
-    return listSince(...asked);
-  };
-}
-
-const ACCOUNTS: ReadonlyArray<readonly [string, () => Account]> = [
-  ...(['IMAP', 'Microsoft'] as const).map((server) => {
-    const account = (): Account => {
-      const m = ofMail(server);
-      const mail = (what: string) => `<${what}@example.org>`;
-      const target = m.target as unknown as { store: Map<string, { targetId: string }>; removeItem: (id: string) => Promise<{ kind: string }> };
-      target.removeItem = async (id) => {
-        for (const [at, { targetId }] of [...target.store]) if (targetId === id) target.store.delete(at);
-        return { kind: 'binned' };
-      };
-      return {
-        of: [TENANT, MAPPING, 'email'],
-        places: ['INBOX', 'Work', 'INBOX'],
-        ledger: m.ledger,
-        cursors: m.cursors,
-        target: m.target,
-        put: (place, what = 'one') => m.put(place, mail(what)),
-        remove: (place, what = 'one') => m.throwAway(place, mail(what)),
-        pass: async ({ switched, closed, away }) => {
-          Object.assign(m.state, { closed, away });
-          await m.pass(switched ? { sourceIsAuthorityOnExistence: false, stillTheAuthority: async () => false } : {});
-        },
-        copies: () => target.store.size,
-        nameOf: (path) => path,
-      };
-    };
-    return [`mail at ${server === 'IMAP' ? 'an IMAP server' : 'Microsoft'}`, account] as const;
-  }),
-  ...[...KINDS, ...TASK_KINDS].map(([kind, make]) => {
-    const account = (): Account => {
-      const old = make();
-      const m = ofCalendars(old);
-      const now = { how: {} as How };
-      const places = ['Mine', 'Team', 'Club'] as const;
-      const nameOf = (path: string) => places.find((place) => old.pathOf(place) === path);
-      disturbed(old.source, now, nameOf);
-      return {
-        of: [CALENDAR_TENANT, CALENDAR_MAPPING, old.tasks ? 'task' : 'calendar'],
-        places,
-        ledger: m.ledger,
-        cursors: m.cursors,
-        target: m.target,
-        put: (place, what = 'one') => old.put(place, what, 'lunch'),
-        remove: (place, what = 'one') => old.remove(place, what),
-        pass: (how) => ((now.how = how), m.pass(undefined, how.switched === true)),
-        copies: () => m.target.copies.size,
-        nameOf,
-      };
-    };
-    return [kind, account] as const;
-  }),
-  ...BOOK_KINDS.map(([kind, make]) => {
-    const account = (): Account => {
-      const old = make();
-      const m = ofBooks(old);
-      const now = { how: {} as How };
-      const places = ['Contacts', 'Work', 'Club'] as const;
-      const nameOf = (path: string) => places.find((place) => old.pathOf(place) === path);
-      disturbed(m.source, now, nameOf);
-      return {
-        of: [BOOK_TENANT, BOOK_MAPPING, 'contact'],
-        places,
-        ledger: m.ledger,
-        cursors: m.cursors,
-        target: m.target,
-        put: (place, what = 'one') => old.put(place as (typeof places)[number], what, '06 1'),
-        remove: (place, what = 'one') => old.remove(place as (typeof places)[number], what),
-        pass: (how) => ((now.how = how), m.pass(how.switched === true)),
-        copies: () => [...m.account.collections.values()].reduce((sum, { objects }) => sum + objects.size, 0),
-        nameOf,
-      };
-    };
-    return [`people: ${kind}`, account] as const;
-  }),
-];
 
 /** What its owner sees on *Deleted in the old account*, and can have removed. */
 async function offers({ ledger, of }: Account): Promise<ReadonlyArray<string>> {
@@ -248,6 +137,37 @@ const DAYS: ReadonlyArray<readonly [string, (account: Account) => Promise<Readon
     },
   ],
   [
+    'put back in the second of two places, whose copy was removed',
+    async (account) => {
+      const { put, remove, pass, places: [home, other] } = account;
+      put(home);
+      put(other);
+      await pass({});
+      remove(other);
+      await pass({});
+      await pressAll(account);
+      remove(home);
+      put(other);
+      return [other];
+    },
+  ],
+  [
+    'put back in the second one, while the first will not be read',
+    async (account) => {
+      const { put, remove, pass, places: [home, other] } = account;
+      put(home);
+      put(other);
+      await pass({});
+      remove(other);
+      await pass({});
+      await pressAll(account);
+      remove(home);
+      put(other);
+      await pass({ closed: home });
+      return [other];
+    },
+  ],
+  [
     'gone from one of two places after the switch, and put back after a way back',
     async ({ put, remove, pass, places: [home, other, third] }) => {
       put(other);
@@ -316,21 +236,45 @@ describe.each(ACCOUNTS)('%s', (_kind, make) => {
     }
   });
 
-  it('a copy that was removed on its owner’s word stays away when the item is put back there, beside the one it has', async () => {
+  it.each([['first', 0], ['second', 1]] as const)('a copy that was removed on its owner’s word stays away when the item is put back there, beside the one it has: in the %s', async (_which, at) => {
     const account = make();
-    const { put, remove, pass, copies, places: [home, other] } = account;
+    const { put, remove, pass, copies, places } = account;
+    const [home, other] = places;
     put(home);
     put(other);
     await pass({});
     expect(copies()).toBe(2);
-    remove(home);
+    remove(places[at]);
     for (let time = 0; time < 3; time += 1) await pass({});
     await pressAll(account);
     const left = copies();
-    put(home);
+    put(places[at]);
     for (let time = 0; time < 3; time += 1) await pass({});
     expect(copies()).toBe(left);
     expect(await wrongOffers(account, [home, other])).toEqual([]);
+  });
+
+  it.each([['first', 0], ['second', 1]] as const)('and what went along with the item is asked about once that is thrown away: back in the %s', async (_which, at) => {
+    const account = make();
+    const { put, remove, pass, copies, places } = account;
+    const [there, elsewhere] = [places[at], places[1 - at]!];
+    put(places[0]);
+    put(places[1]);
+    await pass({});
+    remove(there);
+    for (let time = 0; time < 3; time += 1) await pass({});
+    await pressAll(account);
+    // A server that lists everything, and names nothing that left, is not asked about a deletion: then there was no press.
+    if (copies() !== 1) return;
+    remove(elsewhere);
+    put(there);
+    for (let time = 0; time < 2; time += 1) await pass({});
+    expect(await offers(account)).toEqual([]);
+    remove(there);
+    for (let time = 0; time < 3; time += 1) await pass({});
+    expect(await offers(account)).toHaveLength(1);
+    await pressAll(account);
+    expect(copies()).toBe(0);
   });
 
   it('a folder that has to be read again for one item is, though another came back to it in the same pass', async () => {

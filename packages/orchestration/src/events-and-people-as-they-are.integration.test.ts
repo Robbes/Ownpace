@@ -24,6 +24,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { asMappingId, asTenantId, oldMovesAskedKey } from '@openmig/shared';
 import { CalDAVSource } from '../../connectors/src/caldav-source.ts';
+import { applyDeletion } from '../../core/src/apply-deletion.ts';
 import { runCalendarSync, runContactSync, runTaskSync } from '../../core/src/dav-sync.ts';
 import { runVerification } from '../../core/src/verification.ts';
 import { createRealVerificationDeps } from '../../core/src/verification-implementations.ts';
@@ -571,6 +572,44 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       }
       const quiet = await pass();
       for (const { scanned, created } of [quiet.calendar, quiet.tasks, quiet.contacts]) expect({ scanned, created }).toEqual({ scanned: 0, created: 0 });
+    }, 240_000);
+
+    it('what is put back where its copy was removed is not offered, and the copy that is left goes along with it (0092 T34)', async () => {
+      // In the calendar *Club* of the cases above: this server takes ten new calendars an hour from one account.
+      const uid = uidOf();
+      const at = (calendar: string) => `calendars/${OLD}/${calendar}/${uid}.ics`;
+      const put = async (calendar: string, title: string, status = 201) =>
+        expect((await dav(OLD, 'PUT', at(calendar), 'text/calendar', event(title, (u) => vevent(u, `SUMMARY:${title}`, ...HOUR), { uid }).text)).status, calendar).toBe(status);
+      const takeOut = async (calendar: string) => expect((await dav(OLD, 'DELETE', at(calendar))).status, calendar).toBe(204);
+      const titles = async () => ((await held(NEW, `calendars/${NEW}`)).get(uid) ?? []).map((text) => said(text).find((line) => line.startsWith('SUMMARY:'))).sort();
+      /** The copies of it that its owner can have removed on *Deleted in the old account*. */
+      const offered = async () => {
+        const open = (await ledger.listDeletions(TENANT, MAPPING, 'calendar')).filter((claim) => claim.decided === undefined && claim.acknowledgedAt === undefined && claim.evidence !== 'inferred');
+        const rows = await Promise.all(open.map((claim) => ledger.find(TENANT, MAPPING, 'calendar', claim.naturalKeyHash)));
+        return rows.filter((row) => row?.naturalKey?.includes(uid)).map((row) => row!.naturalKeyHash);
+      };
+
+      await put('personal', 'Repetitie');
+      await put('club', 'Repetitie');
+      expect((await pass()).calendar).toMatchObject({ created: 2, failed: 0 });
+      await takeOut('personal');
+      await pass();
+      const [first, ...more] = await offered();
+      expect([first === undefined, more.length]).toEqual([false, 0]);
+      const removed = await applyDeletion({ tenantId: TENANT, mappingId: MAPPING, domain: 'calendar', ledger, target: ends().calendar, stillTheAuthority: async () => true }, first!);
+      expect(removed).toMatchObject({ ok: true });
+      expect(await titles()).toEqual(['SUMMARY:Repetitie']);
+
+      // Out of the other one, and back into the first. Nextcloud names what left a calendar once.
+      await takeOut('club');
+      await put('personal', 'Repetitie');
+      expect((await pass()).calendar).toMatchObject({ created: 0, failed: 0 });
+      expect(await offered()).toEqual([]);
+      await put('personal', 'Repetitie om acht uur', 204);
+      expect((await pass()).calendar).toMatchObject({ created: 0, updated: 1, failed: 0 });
+      expect(await titles(), 'one copy, which says what the event says now').toEqual(['SUMMARY:Repetitie om acht uur']);
+      await pass();
+      expect(await offered()).toEqual([]);
     }, 240_000);
 
     it('calendars of one name, or of a name in another script, stay apart, and a list of tasks with that name has its own (0092 T21)', async () => {

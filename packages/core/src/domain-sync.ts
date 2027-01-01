@@ -92,6 +92,9 @@ export type { PassMetrics, UnreadCollection };
  */
 const ABORT_AFTER_CONSECUTIVE_FAILURES = 25;
 
+/** What a pass after the switch keeps of it (`sinceTheSwitchKey`), before the time. */
+const SWITCHED = 'switched since ';
+
 /**
  * How many of a collection's items the ledger is asked about at once, ahead of
  * the pass reaching them (2026-09-29; `ledgerReadAhead` below says why).
@@ -2657,7 +2660,12 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // PAST ITS SWITCH, put down for the passes that come after a way back (below).
   const switchedKey = sinceTheSwitchKey(domain);
   const sinceTheSwitch = (await cursors?.get(tenantId, mappingId, switchedKey))?.value;
-  if (cursors && !sourceIsAuthorityOnExistence && sinceTheSwitch !== 'switched') await cursors.set(tenantId, mappingId, switchedKey, { value: 'switched' });
+  const wasSwitched = sinceTheSwitch?.startsWith(SWITCHED) === true;
+  /** When the first pass after the switch began, or the first one that wrote this down. What was copied before it is no news. */
+  const switchedAt = wasSwitched ? sinceTheSwitch.slice(SWITCHED.length) : new Date().toISOString();
+  if (cursors && !sourceIsAuthorityOnExistence && !wasSwitched) await cursors.set(tenantId, mappingId, switchedKey, { value: `${SWITCHED}${switchedAt}` });
+  /** What this pass copied first, by the item's key. */
+  const copiedByThisPass = new Set<string>();
 
   for (const folder of folders) {
     // Set mid-pass by the pre-fetch gate below: stop LISTING new folders too.
@@ -3012,12 +3020,15 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       const own = await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, here));
       // With a copy here of its own, a move of the first one to here was none, when that has the item too.
       const inVain = first.movedToCollection === collectionPath && (wasSent || (own && isAtHome(first) === true));
-      if (own) return { row: own, key: here, ...(inVain ? { toldInVain: [first.naturalKeyHash] } : {}) };
+      if (own && own.status !== 'tombstoned') return { row: own, key: here, ...(inVain ? { toldInVain: [first.naturalKeyHash] } : {}) };
+      // The copy for this place was removed on its owner's word, and stays away, whichever of the two it was. But the
+      // item can have come back here from where it has its copy, and then that copy goes along (0092 T34, T35).
+      const removedAt = own ? { row: own, key: here } : removedHere ? theItems : undefined;
       // Only of an item that has its copy: one that never got one, or that its owner left behind,
       // is that here too. And a move its owner looked at and left is not asked about again.
       const removed = first.status === 'tombstoned';
       if (!wasSent) {
-        if (!hasACopy(first) && !removed) return theItems;
+        if (!hasACopy(first) && !removed) return removedAt ?? theItems;
         // Unless it is back in its first collection: then it is in both, and this one gets its copy.
         if (decided(first, collectionPath) && isAtHome(first) !== true) {
           return firstStillToCome(first) ? 'later' : { ...theItems, surelyMoved: isTheRows(first) };
@@ -3032,7 +3043,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       if (wasSent && !placesOf) return { row: further[0]!, key: further[0]!.naturalKeyHash };
       // The first copy removed on its owner's word, and one in another folder still there: it is
       // that one the item is here beside. With none left, the item stays removed, as it always did.
-      if (removed && further.length === 0) return theItems;
+      if (removed && further.length === 0) return removedAt ?? theItems;
       const rows = removed || wasSent ? further : [first, ...further];
       // One of them moved to this very handle, and is where it went: this is that one, whatever
       // became of the others since (0092 T15). Unless its first collection has it again, which
@@ -3045,8 +3056,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       const toldInVain = rows
         .filter((row) => row !== moved && row.movedToCollection === collectionPath && isAtHome(row) === true)
         .map((row) => row.naturalKeyHash);
-      // In one place more, and that gets its copy. Unless that is where its copy was removed on its owner's word.
-      const oneMore = removedHere ? { ...theItems, toldInVain } : { key: here, toldInVain };
+      // In one place more, and that gets its copy. Unless that is where its copy was removed on its owner's word. Or
+      // after the switch, when only what is new is copied (ADR-0048): of what was copied before it, that it lies in one
+      // more place is no news, and its owner may have thrown that copy away since (T35).
+      const isNew = sourceIsAuthorityOnExistence || copiedByThisPass.has(itemKey) || Date.parse(first.createdAt) > Date.parse(switchedAt);
+      const oneMore = removedAt ? { ...removedAt, toldInVain } : isNew ? { key: here, toldInVain } : theItems;
       if (!moved) return oneMore;
       if (!sure) {
         // At the end, a collection that was not read keeps its secret, and the next pass asks again.
@@ -4093,6 +4107,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         await timed(phases, 'ledgerWriteMs', () =>
           hasExistingRow ? ledger.recordUpdate(row) : ledger.recordIfAbsent(row),
         );
+        if (!rewriteOf) copiedByThisPass.add(placeOf ?? row.naturalKeyHash);
         await takeBackTheMoves?.();
         await copiesByPlace?.stands(row.targetId, naturalKeyHash);
 
@@ -5173,7 +5188,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // So where anything was read before this pass, the next one reads all of it from the beginning, sees what
   // lies where, and makes the copies that are not there. All of it, and not one folder now and another later:
   // which one an item left is told by reading both. A migration that begins with this pass has just done so.
-  if (placesOf && cursors?.forget && reachedEveryCollection) {
+  // And one that is past its switch makes no such copies any more (T35).
+  if (placesOf && cursors?.forget && reachedEveryCollection && stillDecides) {
     const asked = oldMovesAskedKey(domain);
     if ((await cursors.get(tenantId, mappingId, asked)) === undefined) {
       const all = folders.map(collectionPathOf);
@@ -5187,7 +5203,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // account in its place again, nobody names what changed meanwhile, and its copy stayed old for good. The next
   // pass reads it all, and not this one: here each collection has just said what left it, and read from its
   // beginning it no longer does. One that could not be read is no reason to wait, or it might be for ever.
-  if (sinceTheSwitch === 'switched' && stillDecides && cursors?.forget && !listedNothing && collectionsNotReached === 0 && !paused()) {
+  if (wasSwitched && stillDecides && cursors?.forget && !listedNothing && collectionsNotReached === 0 && !paused()) {
     for (const at of folders.map(collectionPathOf)) {
       if (readFromItsBeginning.has(at)) continue;
       await listInFullNext(at);
@@ -5808,7 +5824,8 @@ async function takeBackClaims(args: {
     if (row === undefined) continue;
     if ((row.placeOf !== undefined || inSeveral.has(naturalKeyHash)) && (await isAliveFor(row))) wrong.push(naturalKeyHash);
     else if (acknowledgedAt !== undefined) continue;
-    else if (isAlsoElsewhere(row) || (evidence === 'trashed' && (await onlyRenamed(row)))) wrong.push(naturalKeyHash);
+    // What could not be written is counted here as well, until it is over (0092 T32): that is no claim to take back.
+    else if ((isAlsoElsewhere(row) && row.status !== 'failed') || (evidence === 'trashed' && (await onlyRenamed(row)))) wrong.push(naturalKeyHash);
   }
 
   for (const naturalKeyHash of wrong) {

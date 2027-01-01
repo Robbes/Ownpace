@@ -116,7 +116,9 @@ export async function endFailuresOfWhatLeft(args: {
       // The old account says so, and it is nowhere else. Or it was not met twice in a row, the second time by a look at all there is.
       if (!(everywhere && saidToBeGone)) {
         const listings = await ledger.recordAbsent(tenantId, mappingId, domain, key);
-        await lookEverywhere(row);
+        // Not for ever: an account that one pass cannot read through would start over each time, and never come to its
+        // end (0092 T35). Then the failure stays on the list, for its owner.
+        if (listings <= DELETION_CONFIRMATIONS) await lookEverywhere(row);
         if (!everywhere || listings < DELETION_CONFIRMATIONS) continue;
       }
       if (hasACopy(row)) await noLongerFailed(row);

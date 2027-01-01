@@ -286,7 +286,10 @@ export class PgLedger implements Ledger {
       // Under the handle its copy was made from, before one that moved to that handle since. A file keeps its
       // number at each name it has had (0058 T22). Of those, the row that is not over, nor told as moved
       // from there, and that has a copy; and a copy of ours before a file that its owner had there.
+      // And one whose copy was removed comes after all that have one: what was put back where that one was goes by its
+      // handle, and its own copy went along with it (0092 T34).
       .orderBy(
+        sql`(${schemaPg.item.status} = 'tombstoned')`,
         sql`(${schemaPg.item.sourceRefHref} = ${sourceRef}) DESC NULLS LAST`,
         sql`(${schemaPg.item.status} = 'superseded')`,
         sql`(${schemaPg.item.movedToCollection} IS NOT NULL)`,
@@ -978,7 +981,9 @@ export class PgLedger implements Ledger {
           targetRef: anew(schemaPg.item.targetRef, sql`'{"id": ""}'::jsonb`),
           targetVersion: anew(schemaPg.item.targetVersion),
           sourceVersion: anew(schemaPg.item.sourceVersion),
-          contentHash: anew(schemaPg.item.contentHash, sql`''`),
+          // And of a row without a copy, what the last try was to write: nothing when the old account would not hand it
+          // over (`mayHaveLanded`, 0149 T8). A row with one says what its copy holds, as below.
+          contentHash: sql<string>`CASE WHEN ${schemaPg.item.status} = 'tombstoned' OR coalesce(${schemaPg.item.targetRef}->>'id', '') = '' THEN ${record.contentHash} ELSE ${schemaPg.item.contentHash} END`,
           sizeBytes: anew(schemaPg.item.sizeBytes, sql`0`),
           status: 'failed',
           attemptCount: attempts,
