@@ -368,6 +368,7 @@ describe('the pass streams, and the tally speaks for the headline', () => {
     expect(Object.keys(t.byState).sort()).toEqual([
       'differs',
       'missing',
+      'name-taken',
       'never-placed',
       'present',
       'removed',
