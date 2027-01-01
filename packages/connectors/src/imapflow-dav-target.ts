@@ -63,6 +63,7 @@
 
 import { ImapFlow } from 'imapflow';
 import type {
+  CopyThere,
   TargetWriter,
   TargetReindexer,
   TargetRemover,
@@ -979,27 +980,37 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
   }
 
   /**
-   * When this copy was sent, by its own `Date:` line (`TargetWriter.sentAtOfCopy`, 0092 T17). Undefined where its number
+   * When these copies were sent, each by its own `Date:` line (`TargetWriter.sentAtOfCopies`, 0092 T17). Undefined where its number
    * names nothing there any more, or another message: its owner filed it elsewhere, or the mailbox was made anew.
    */
-  async sentAtOfCopy(mailboxId: string, targetId: string, options?: { readonly expectedTargetVersion?: string }): Promise<number | undefined> {
-    const client = await this.live();
-    let lock;
-    try {
-      lock = await client.getMailboxLock(mailboxId);
-    } catch (err) {
-      if (isNoSuchMailbox(err)) return undefined;
-      throw inTheServersWords(err);
+  async sentAtOfCopies(copies: ReadonlyArray<CopyThere>): Promise<ReadonlyArray<number | undefined>> {
+    const byMailbox = new Map<string, CopyThere[]>();
+    for (const copy of copies) byMailbox.set(copy.mailboxId, [...(byMailbox.get(copy.mailboxId) ?? []), copy]);
+    const sent = new Map<CopyThere, number | undefined>();
+    for (const [mailboxId, its] of byMailbox) {
+      const client = await this.live();
+      let lock;
+      try {
+        lock = await client.getMailboxLock(mailboxId);
+      } catch (err) {
+        if (isNoSuchMailbox(err)) continue;
+        throw inTheServersWords(err);
+      }
+      try {
+        const box = client.mailbox;
+        if (!box || typeof box === 'boolean') throw new Error('No mailbox opened');
+        const numbered = its.filter(({ expectedTargetVersion }) => expectedTargetVersion === String(box.uidValidity));
+        for (let from = 0; from < numbered.length; from += ASKED_AT_ONCE) {
+          const some = numbered.slice(from, from + ASKED_AT_ONCE);
+          const found = await client.fetchAll(some.map(({ targetId }) => targetId).join(','), { uid: true, envelope: true }, { uid: true });
+          const says = new Map(found.map((msg) => [String(msg.uid), inSeconds(msg.envelope?.date)]));
+          for (const copy of some) sent.set(copy, says.get(copy.targetId));
+        }
+      } finally {
+        lock.release();
+      }
     }
-    try {
-      const box = client.mailbox;
-      if (!box || typeof box === 'boolean') throw new Error('No mailbox opened');
-      if (options?.expectedTargetVersion !== String(box.uidValidity)) return undefined;
-      const found = await client.fetchOne(targetId, { uid: true, envelope: true }, { uid: true });
-      return found ? inSeconds(found.envelope?.date) : undefined;
-    } finally {
-      lock.release();
-    }
+    return copies.map((copy) => sent.get(copy));
   }
 
   /**
@@ -1241,6 +1252,9 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
 function normaliseKey(value: string): string {
   return value.replace(/[<>]/g, '').trim();
 }
+
+/** Of how many copies one request asks when they were sent (`sentAtOfCopies`): their numbers stand in the line of the command. */
+const ASKED_AT_ONCE = 200;
 
 /** One message of a mailbox under a Message-ID. */
 interface Held {

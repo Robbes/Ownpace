@@ -106,6 +106,9 @@ const sentAtOfRow = (targetRef: unknown): Pick<LedgerRecord, 'sentAt'> => {
   return typeof sent === 'number' ? { sentAt: sent } : {};
 };
 
+/** Of how many rows one statement writes down when their emails were sent: after an update those of a whole mailbox are. */
+const WRITTEN_AT_ONCE = 200;
+
 /**
  * What a row keeps through a failure, unless it is of something that the new account had already. Its own first try failed
  * then, and nothing on the row is of a copy that we made. Kept, its id made the next try write over what stands there.
@@ -1231,12 +1234,29 @@ export class PgLedger implements Ledger {
       );
   }
 
-  async recordSentAt(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, naturalKeyHash: string, sentAt: number): Promise<void> {
+  /** Not `updated_at`: nothing came of it, in the old account or in the new one. */
+  async recordSentAts(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    sent: ReadonlyArray<{ readonly naturalKeyHash: string; readonly sentAt: number }>,
+  ): Promise<void> {
     const { item } = schemaPg;
-    await this.db
-      .update(schemaPg.item)
-      .set({ targetRef: sql`${item.targetRef} || ${JSON.stringify({ sent: sentAt })}::jsonb`, updatedAt: sql`now()` })
-      .where(and(eq(item.tenantId, tenantId), eq(item.mappingId, mappingId), eq(item.domain, domain), eq(item.naturalKeyHash, naturalKeyHash)));
+    for (let from = 0; from < sent.length; from += WRITTEN_AT_ONCE) {
+      const some = sent.slice(from, from + WRITTEN_AT_ONCE);
+      const said = sql.join(some.map(({ naturalKeyHash, sentAt }) => sql`(${naturalKeyHash}::text, ${sentAt}::bigint)`), sql`, `);
+      await this.db
+        .update(schemaPg.item)
+        .set({ targetRef: sql`${item.targetRef} || (SELECT jsonb_build_object('sent', said.sent) FROM (VALUES ${said}) AS said(key, sent) WHERE said.key = ${item.naturalKeyHash} LIMIT 1)` })
+        .where(
+          and(
+            eq(item.tenantId, tenantId),
+            eq(item.mappingId, mappingId),
+            eq(item.domain, domain),
+            inArray(item.naturalKeyHash, some.map(({ naturalKeyHash }) => naturalKeyHash)),
+          ),
+        );
+    }
   }
 
   async countAdoptedByDomain(

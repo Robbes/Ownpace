@@ -1072,10 +1072,18 @@ export interface TargetWriter {
     },
   ): Promise<KeywordsPatched>;
   /**
-   * When the email was sent that this copy is of, by its own `Date:` line, in seconds since 1970 (0092 T17). Asked about a
-   * copy of a release before alpha.61, which did not put it down. Undefined where the copy is not there any more, or says no date.
+   * When each of these copies was sent, by the email's own `Date:` line in seconds since 1970, in the order that they are asked in
+   * (0092 T17). Asked about the copies of a release before alpha.61, which did not put it down: after an update about those of a whole
+   * mailbox. Undefined for one that is not there any more, or that says no date.
    */
-  sentAtOfCopy?(mailboxId: string, targetId: string, options?: { readonly expectedTargetVersion?: string }): Promise<number | undefined>;
+  sentAtOfCopies?(copies: ReadonlyArray<CopyThere>): Promise<ReadonlyArray<number | undefined>>;
+}
+
+/** Where a copy of an email is, as its row has it (`TargetWriter.sentAtOfCopies`). */
+export interface CopyThere {
+  readonly mailboxId: string;
+  readonly targetId: string;
+  readonly expectedTargetVersion?: string;
 }
 
 /** What came of patching a copy's keywords (`TargetWriter.updateKeywords`): nothing to say, or that the copy is out of reach. */
@@ -2359,8 +2367,13 @@ export interface Ledger {
     naturalKeyHash: string,
     sourceRef: string | null,
   ): Promise<void>;
-  /** When the email was sent that a copy was made of (`LedgerRecord.sentAt`), once a pass asked the copy itself, and nothing else (0092 T17). */
-  recordSentAt?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, naturalKeyHash: string, sentAt: number): Promise<void>;
+  /** When the emails were sent that these copies were made of (`LedgerRecord.sentAt`), once a pass asked the copies themselves, and nothing else (0092 T17). */
+  recordSentAts?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    sent: ReadonlyArray<{ readonly naturalKeyHash: string; readonly sentAt: number }>,
+  ): Promise<void>;
   /**
    * Record the change one copy waits for, or clear it with null (workplan
    * 0168 S3; `LedgerRecord.addressDigestDue`). That column alone: no other

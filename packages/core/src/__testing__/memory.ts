@@ -1,5 +1,6 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 import type {
+  CopyThere,
   CopyOfTwoAccounts,
   CursorStore,
   DiscoveryDomain,
@@ -330,9 +331,10 @@ export class MemoryTarget implements TargetWriter, TargetReindexer {
 
   /** Test window: the copies whose date was asked for (0092 T17). */
   readonly datesAsked: string[] = [];
-  sentAtOfCopy(_mailboxId: string, targetId: string): Promise<number | undefined> {
-    this.datesAsked.push(targetId);
-    return Promise.resolve([...this.store.values()].find((one) => one.targetId === targetId)?.sentAt);
+  sentAtOfCopies(copies: ReadonlyArray<CopyThere>): Promise<ReadonlyArray<number | undefined>> {
+    this.datesAsked.push(...copies.map(({ targetId }) => targetId));
+    const sent = new Map([...this.store.values()].map((one) => [one.targetId, one.sentAt]));
+    return Promise.resolve(copies.map(({ targetId }) => sent.get(targetId)));
   }
 
   /** Test window: every copy a keyword patch was asked of, those that are not there too (0092 T29). */
@@ -1010,17 +1012,18 @@ export class MemoryLedger implements Ledger {
     return Promise.resolve();
   }
 
-  /** Mirrors `PgLedger.recordSentAt`: that field alone. */
-  recordSentAt(
+  /** Mirrors `PgLedger.recordSentAts`: that field alone. */
+  recordSentAts(
     tenantId: LedgerRecord['tenantId'],
     mappingId: LedgerRecord['mappingId'],
     domain: LedgerRecord['itemType'],
-    naturalKeyHash: string,
-    sentAt: number,
+    sent: ReadonlyArray<{ readonly naturalKeyHash: string; readonly sentAt: number }>,
   ): Promise<void> {
-    const k = this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash });
-    const existing = this.rows.get(k);
-    if (existing) this.rows.set(k, { ...existing, sentAt });
+    for (const { naturalKeyHash, sentAt } of sent) {
+      const key = this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash });
+      const row = this.rows.get(key);
+      if (row) this.rows.set(key, { ...row, sentAt });
+    }
     return Promise.resolve();
   }
 

@@ -84,11 +84,25 @@ describe('when an email was sent, on the row of its copy', () => {
   });
 
   it('is put down once it is known of a row of an earlier release, and nothing else changes', async () => {
-    await writes(row({ sentAt: undefined }));
+    await writes(row({ sentAt: undefined }), row({ naturalKeyHash: OWN, targetId: '42', sentAt: undefined }));
     const before = await of();
     expect(before).toMatchObject({ sentAt: undefined });
-    await both(async (ledger) => ledger.recordSentAt(TENANT, MAPPING, 'email', KEY, 100));
-    expect(await of()).toEqual({ ...before, sentAt: 100 });
+    const [was] = await sql('SELECT updated_at FROM item WHERE natural_key_hash = $1 AND domain = $2', [KEY, 'email']);
+    await both(async (ledger) => ledger.recordSentAts(TENANT, MAPPING, 'email', [{ naturalKeyHash: KEY, sentAt: 100 }, { naturalKeyHash: 'nobody’s', sentAt: 1 }, { naturalKeyHash: OWN, sentAt: 200 }]));
+    expect([await of(), (await of(OWN))?.sentAt]).toEqual([{ ...before, sentAt: 100 }, 200]);
+    expect(await sql('SELECT updated_at FROM item WHERE natural_key_hash = $1 AND domain = $2', [KEY, 'email'])).toEqual([was]);
+    await both(async (ledger) => ledger.recordSentAts(TENANT, MAPPING, 'email', []));
+  });
+
+  it('is put down of a whole mailbox in a few statements', async () => {
+    const keys = Array.from({ length: 450 }, (_, n) => `key ${n}`);
+    await withTenant(driver, TENANT, async (db) => {
+      const ledger = new PgLedger(db);
+      for (const naturalKeyHash of keys) await ledger.recordIfAbsent(row({ naturalKeyHash, sentAt: undefined }));
+      await ledger.recordSentAts(TENANT, MAPPING, 'email', keys.map((naturalKeyHash, n) => ({ naturalKeyHash, sentAt: n })));
+      const rows = await ledger.findMany(TENANT, MAPPING, 'email', keys);
+      expect(keys.map((key) => rows.get(key)?.sentAt)).toEqual(keys.map((_, n) => n));
+    });
   });
 
   it('goes with the id that it stands beside, where a release that does not know of it writes the row anew', async () => {

@@ -17,7 +17,7 @@
  */
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { asMappingId, asTenantId, type TargetReindexer, type TargetRemover, type TargetWriter } from '@openmig/shared';
+import { asMappingId, asTenantId, type CopyThere, type TargetReindexer, type TargetRemover, type TargetWriter } from '@openmig/shared';
 import { ImapFlowDavMailTarget } from '../../connectors/src/imapflow-dav-target.ts';
 import { ImapFlowSource } from '../../connectors/src/imapflow-source.ts';
 import { JmapTargetWriter } from '../../connectors/src/jmap-target.ts';
@@ -295,15 +295,13 @@ if (!IMAP_HOST || !JMAP_URL) {
 
         // And asked about one copy, as a pass does for a row of an earlier release.
         const { rows } = await db.$pool.query<{ natural_key_hash: string }>('SELECT natural_key_hash FROM item WHERE tenant_id = $1', [TENANT]);
-        const asked = await using(async (target) => {
-          const all: Array<number | undefined> = [];
-          for (const { natural_key_hash: key } of rows) {
-            const row = (await ledger.find(TENANT, MAPPING, 'email', key))!;
-            expect(row.sentAt, 'the row says it too').toBeDefined();
-            all.push(await target.sentAtOfCopy!(row.targetCollection ?? row.collection!, row.targetId, row.targetVersion === undefined ? undefined : { expectedTargetVersion: row.targetVersion }));
-          }
-          return all.sort();
-        });
+        const copies: CopyThere[] = [];
+        for (const { natural_key_hash: key } of rows) {
+          const row = (await ledger.find(TENANT, MAPPING, 'email', key))!;
+          expect(row.sentAt, 'the row says it too').toBeDefined();
+          copies.push({ mailboxId: row.targetCollection ?? '', targetId: row.targetId, ...(row.targetVersion === undefined ? {} : { expectedTargetVersion: row.targetVersion }) });
+        }
+        const asked = [...(await using((target) => target.sentAtOfCopies!(copies)))].sort();
         expect(asked).toEqual([at + 1, at + 2]);
       }, 180_000);
     });

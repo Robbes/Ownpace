@@ -54,11 +54,13 @@ const NAMES_OF_DRAFTS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * OF HOW MANY COPIES OF AN EARLIER RELEASE ONE PASS ASKS WHEN THEY WERE SENT, for each of the reasons to doubt one (`asked`).
- * Their rows do not say it. To ask takes one look at the header of the copy, and then the row says it. Where a pass meets
- * more of them, their server numbered its folders again, or gave all its mail a new date of arrival. Then that says nothing.
+ * HOW MANY EMAILS ONE PASS READS TO BE SURE, where the new account says another date of the copy than the old account does of its email.
+ * An id that several emails have takes one of them. So where a pass meets more, the two accounts do not read a date the
+ * same way, and that says nothing.
  */
-const COPIES_ASKED_IN_A_PASS = 300;
+const READ_IN_A_PASS = 300;
+/** Of how many emails the rows are asked for at once. */
+const AT_ONCE = 500;
 
 /** What the class needs of a pass. */
 export interface LettersOfAPass {
@@ -68,8 +70,8 @@ export interface LettersOfAPass {
   readonly cursors?: CursorStore;
   /** Whether a folder holds what is still being written, by the role that its server gives it. */
   readonly isOfDrafts: (path: string) => boolean;
-  /** When the email was sent that a row's copy is of, by the copy. Undefined where the new account does not say it. */
-  readonly askTheCopy?: (row: LedgerRecord) => Promise<number | undefined>;
+  /** When the emails were sent that these rows' copies are of, by the copies, in this order. Undefined where the new account does not say it. */
+  readonly askTheCopies?: (rows: ReadonlyArray<LedgerRecord>) => Promise<ReadonlyArray<number | undefined>>;
   /** The email as the old account has it. */
   readonly read: (item: MailItem) => Promise<Uint8Array>;
 }
@@ -87,16 +89,20 @@ interface Shared {
    */
   readonly readAllAgain?: true;
 }
-
 type Found = Omit<Shared, 'rowsAreRight'>;
+/** The rows of one id that an earlier release wrote, its first folder's and the others', and the emails with that id that a folder shows. */
+interface InTheBooks {
+  readonly key: string;
+  readonly items: MailItem[];
+  readonly rows: LedgerRecord[];
+}
 
-/** Of an earlier release, whose rows do not say when theirs were sent. */
-const ofWhichRelease = (row: LedgerRecord | undefined): Pick<Shared, 'readAllAgain'> => (row !== undefined && row.sentAt === undefined ? { readAllAgain: true } : {});
+type WhoseTheyAre = { readonly sentAt: number; readonly rows: ReadonlyArray<LedgerRecord> } | { readonly another: number | null };
 
 export class LettersUnderOneId {
   readonly #of: LettersOfAPass;
   readonly #shared = new Map<string, Shared>();
-  readonly #asked = { cameInLater: 0, standsElsewhere: 0, inSeveralFolders: 0 };
+  #wereRead = 0;
   /** What is being written down, and the one write that waits for it. */
   #kept: Promise<void> = Promise.resolve();
   #next: Promise<void> | undefined;
@@ -136,35 +142,125 @@ export class LettersUnderOneId {
     return this.#of.isOfDrafts(path) || isCalledDrafts(path);
   }
 
-  /** Looks at what a folder's listing handed over for two that have one Message-ID and were sent at different moments. Before any of them is asked for its key. */
-  async lookAt(items: ReadonlyArray<MailItem>): Promise<void> {
+  /**
+   * Looks at what a folder's listing handed over, before any of it is asked for its key: each email is held against the row of an
+   * earlier release that it has, and the folder is looked through for two with one Message-ID and different dates. `alsoSeen`:
+   * what the listing saw and did not hand over, as far as it says more of it than the id.
+   */
+  async lookAt(handedOver: ReadonlyArray<MailItem>, alsoSeen: ReadonlyArray<MailItem> = []): Promise<void> {
+    await this.#holdAgainstTheBooks(handedOver);
     const first = new Map<string, number>();
     const several = new Set<string>();
-    for (const item of items) {
+    const seen = [...handedOver, ...alsoSeen];
+    for (const item of seen) {
       const sentAt = this.sentAt(item);
       if (sentAt === undefined || !isUsableMessageId(item.messageId)) continue;
       const before = first.get(item.messageId);
       if (before === undefined) first.set(item.messageId, sentAt);
       else if (before !== sentAt) several.add(item.messageId);
     }
-    const unknown = [...several].filter((messageId) => !this.#shared.has(naturalKeyHash(messageId)));
-    if (unknown.length === 0) return;
+    if (several.size === 0) return;
+    await this.#holdAgainstTheBooks(seen.filter(({ messageId }) => several.has(messageId)));
     const { tenantId, mappingId, ledger } = this.#of;
     const found: Found[] = [];
-    for (const messageId of unknown) {
+    for (const messageId of several) {
       const key = naturalKeyHash(messageId);
+      if (this.#shared.has(key)) continue;
       const row = await ledger.find(tenantId, mappingId, 'email', key);
-      const ofTheRow = row && (row.sentAt ?? (await this.#ask(row)) ?? (await this.#byItsNumber(row, items)));
-      if (row && row.sentAt === undefined && typeof ofTheRow === 'number') await this.#putDown(key, ofTheRow);
+      const ofTheRow = row && (row.sentAt ?? (await this.#byItsNumber(row, seen)));
       found.push({ messageId, first: ofTheRow === undefined ? first.get(messageId)! : ofTheRow, ...ofWhichRelease(row) });
     }
     await this.#areSeveral(found);
   }
 
   /**
-   * When the email was sent that a row of an earlier release is of, where its copy cannot be asked: its owner had it removed, say.
+   * WHAT AN EARLIER RELEASE HAS IN THE BOOKS says an id, and not when the email was sent. And it took every email with that id for the one
+   * that it had copied. So the copy is asked when it was sent, once for each row: of a whole mailbox after an update, and a hundred or
+   * more at a time. Where the copy says what its email does, that is put down, and from then on the row says it by itself.
+   *
+   * An email is not called another one on the word of the new account alone. Then it is read, and its own line is held against that of the copy.
+   */
+  async #holdAgainstTheBooks(items: ReadonlyArray<MailItem>): Promise<void> {
+    const byKey = new Map<string, MailItem[]>();
+    for (const item of items) {
+      if (this.sentAt(item) === undefined || !isUsableMessageId(item.messageId)) continue;
+      const key = naturalKeyHash(item.messageId);
+      if (!this.#shared.has(key)) byKey.set(key, [...(byKey.get(key) ?? []), item]);
+    }
+    const keys = [...byKey.keys()];
+    for (let from = 0; from < keys.length; from += AT_ONCE) {
+      const undated = await this.#undatedRowsOf(keys.slice(from, from + AT_ONCE));
+      const ofOneId = [...undated].map(([key, rows]): InTheBooks => ({ key, rows, items: byKey.get(key)! }));
+      const rows = ofOneId.flatMap((one) => one.rows).filter(hasACopy);
+      const said = rows.length === 0 ? [] : ((await this.#of.askTheCopies?.(rows)) ?? []);
+      const says = new Map(rows.map(({ naturalKeyHash: key }, n) => [key, said[n]]));
+      const found: Found[] = [];
+      const sent: Array<{ readonly naturalKeyHash: string; readonly sentAt: number }> = [];
+      for (const one of ofOneId) {
+        const answer = await this.#whoseAre(one, says);
+        if (answer === undefined) continue;
+        if ('another' in answer) found.push({ messageId: one.items[0]!.messageId, first: answer.another, readAllAgain: true });
+        else for (const { naturalKeyHash, sentAt } of answer.rows) if (sentAt === undefined) sent.push({ naturalKeyHash, sentAt: answer.sentAt });
+      }
+      await this.#of.ledger.recordSentAts?.(this.#of.tenantId, this.#of.mappingId, 'email', sent);
+      await this.#areSeveral(found);
+    }
+  }
+
+  /** The rows of these ids, where one of them does not say when its email was sent: then all of that id. Not those of drafts. */
+  async #undatedRowsOf(keys: ReadonlyArray<string>): Promise<Map<string, LedgerRecord[]>> {
+    const { tenantId, mappingId, ledger } = this.#of;
+    const rows = new Map<string, LedgerRecord[]>();
+    for (const row of ((await ledger.findMany?.(tenantId, mappingId, 'email', keys)) ?? new Map<string, LedgerRecord>()).values()) rows.set(row.naturalKeyHash, [row]);
+    if (rows.size === 0) return rows;
+    for (const place of (await ledger.placesOf?.(tenantId, mappingId, 'email', [...rows.keys()])) ?? []) rows.get(place.placeOf!)?.push(place);
+    const isUndated = (row: LedgerRecord): boolean => row.sentAt === undefined && (hasACopy(row) || row.status === 'tombstoned') && !this.#isOfDrafts(row.collection ?? '');
+    return new Map([...rows].filter(([, its]) => its.some(isUndated)).map(([key, its]) => [key, its.filter((row) => hasACopy(row) || row.status === 'tombstoned')]));
+  }
+
+  /**
+   * Whose rows these are: when the one email was sent that they are of, as the old account says it. Or that there are several, and when
+   * the one was sent that has the key of the id alone. Undefined where nobody can tell: then it is as it was.
+   */
+  async #whoseAre({ key, items, rows }: InTheBooks, says: ReadonlyMap<string, number | undefined>): Promise<WhoseTheyAre | undefined> {
+    const first = rows.find((row) => row.naturalKeyHash === key);
+    const itsMoment = first?.sentAt ?? says.get(key);
+    const moments = new Set(rows.flatMap((row) => says.get(row.naturalKeyHash) ?? []));
+    // It was taken for one email in two folders, and the copies there are of two.
+    if (moments.size > 1) return { another: itsMoment ?? null };
+    const [moment] = moments;
+    if (moment === undefined) return first && this.#byWords(first, items);
+    const ofThisMoment = rows.filter((row) => says.get(row.naturalKeyHash) === moment);
+    if (items.some((item) => this.sentAt(item) === moment)) return { sentAt: moment, rows: ofThisMoment };
+    if (this.#wereRead >= READ_IN_A_PASS) return undefined;
+    this.#wereRead += 1;
+    const [item] = items;
+    return readSentAt(await this.#of.read(item!)) === moment ? { sentAt: this.sentAt(item!)!, rows: ofThisMoment } : { another: itsMoment ?? null };
+  }
+
+  /**
+   * Where the copy cannot be asked: its owner had it removed, say, and then another email with that id would stay away with it. What an
+   * email says is held against the fingerprint on the row. Only of one that was removed, or that came in after the copy was made.
+   */
+  async #byWords(row: LedgerRecord, items: ReadonlyArray<MailItem>): Promise<WhoseTheyAre | undefined> {
+    // The clocks of two servers can differ by some minutes.
+    const cameInLater = (item: MailItem): boolean => Date.parse(item.receivedAt) > Date.parse(row.createdAt) + 10 * 60_000;
+    let isAnother = false;
+    for (const item of row.contentHash === '' ? [] : items.filter((one) => row.status === 'tombstoned' || cameInLater(one))) {
+      if (this.#wereRead >= READ_IN_A_PASS) return undefined;
+      this.#wereRead += 1;
+      const sentAt = await this.#byItsWords(row, item);
+      if (sentAt === undefined) return undefined;
+      if (sentAt !== null) return { sentAt, rows: [row] };
+      isAnother = true;
+    }
+    return isAnother ? { another: null } : undefined;
+  }
+
+  /**
+   * When the email was sent that a row of an earlier release is of, where its copy cannot be asked and a folder shows two with its id.
    * The one in this folder with the number of the row, if it says the same. That release gave its one row the number of the last one
-   * that it saw, so often it is another one's. Null then: taken for that of the row, it would stay away with the removed one.
+   * that it saw, so often it is another one's. Null then: taken for that of the row, it would stay away with a removed one.
    */
   async #byItsNumber(row: LedgerRecord, items: ReadonlyArray<MailItem>): Promise<number | null | undefined> {
     const item = items.find((one) => one.sourceRef === row.sourceRef && naturalKeyHash(one.messageId) === row.naturalKeyHash);
@@ -180,102 +276,24 @@ export class LettersUnderOneId {
     return says === row.contentHash ? this.sentAt(item) : null;
   }
 
-  /**
-   * Whether the row of this email's key is of another one. Then `keyOf` gives this one a key of its own from here on.
-   *
-   * A row that says when its email was sent, tells it at once. One of an earlier release does not. Mostly its email is where
-   * it was, with the number that it had, and nobody asks. Where something else is so, its copy is asked. And an email is not
-   * called another one on the word of the new account alone: then it is read, and its own line is held against that of the copy.
-   */
-  async isOfAnother(row: LedgerRecord, item: MailItem, startedOver: boolean): Promise<boolean> {
+  /** Whether the row of this email's key is of another one, by what the row says. Then `keyOf` gives this one a key of its own from here on. */
+  async isOfAnother(row: LedgerRecord, item: MailItem): Promise<boolean> {
     const sentAt = this.sentAt(item);
-    if (sentAt === undefined || sentAt === row.sentAt || this.#isOfDrafts(row.collection ?? '')) return false;
-    let first: number | null | undefined = row.sentAt;
-    if (first === undefined) {
-      first = await this.#whoseIsIt(row, item, sentAt, startedOver);
-      if (first !== undefined && first !== null) await this.#putDown(row.naturalKeyHash, first);
-      if (first === sentAt) await this.#lookAtPlacesOf([row.naturalKeyHash]);
-      if (first === undefined || first === sentAt) return false;
-    }
-    await this.#areSeveral([{ messageId: item.messageId, first, ...ofWhichRelease(row) }]);
+    if (sentAt === undefined || row.sentAt === undefined || sentAt === row.sentAt || this.#isOfDrafts(row.collection ?? '')) return false;
+    await this.#areSeveral([{ messageId: item.messageId, first: row.sentAt }]);
     return true;
-  }
-
-  /**
-   * What an earlier release has in the books as one email in several folders, and can be two emails: of a scan that somebody puts
-   * elsewhere it could not say which of the two it was. So their copies are asked, and where they do not say the same, there
-   * are several after all. They are held against each other, and not against what the old account says of the date.
-   */
-  async #lookAtPlacesOf(keys: ReadonlyArray<string>): Promise<void> {
-    const { tenantId, mappingId, ledger } = this.#of;
-    const unknown = [...new Set(keys)].filter((key) => !this.#shared.has(key));
-    const places = unknown.length === 0 ? [] : ((await ledger.placesOf?.(tenantId, mappingId, 'email', unknown)) ?? []);
-    const found: Found[] = [];
-    for (const key of new Set(places.flatMap(({ placeOf }) => placeOf ?? []))) {
-      const row = await ledger.find(tenantId, mappingId, 'email', key);
-      const all = places.filter((place) => place.placeOf === key && hasACopy(place));
-      if (row?.naturalKey === undefined || all.every(({ sentAt }) => sentAt !== undefined)) continue;
-      if (this.#asked.inSeveralFolders >= COPIES_ASKED_IN_A_PASS) break;
-      this.#asked.inSeveralFolders += 1;
-      const itsOwn = await this.#ask(row);
-      for (const place of all) {
-        const says = await this.#ask(place);
-        if (says === undefined || itsOwn === undefined || says === itsOwn) continue;
-        found.push({ messageId: row.naturalKey, first: row.sentAt ?? itsOwn, readAllAgain: true });
-        break;
-      }
-    }
-    await this.#areSeveral(found);
-  }
-
-  /**
-   * WHAT AN EARLIER RELEASE ASKS ABOUT, of an email that it has in several folders, looked at once. Where it took two emails for one, it
-   * can have mixed them up since. Then somebody is asked to remove the only copy of an email that they still have.
-   */
-  async lookAtOldClaims(): Promise<void> {
-    const { tenantId, mappingId, ledger } = this.#of;
-    const claims = (await ledger.listDeletions(tenantId, mappingId, 'email')).filter(({ acknowledgedAt }) => acknowledgedAt === undefined).map(({ naturalKeyHash: key }) => key);
-    const rows = claims.length === 0 ? [] : [...((await ledger.findMany?.(tenantId, mappingId, 'email', claims)) ?? new Map<string, LedgerRecord>()).values()];
-    await this.#lookAtPlacesOf(rows.map((row) => row.placeOf ?? row.naturalKeyHash));
-  }
-
-  /**
-   * When the email was sent that a row of an earlier release is of: this one's moment where it is this one's. Undefined where there is
-   * nothing to doubt, or nobody can tell, and null where it is another one's and nobody knows when that was sent: its
-   * owner had the copy removed, say, and from then on every other scan stayed away with it.
-   */
-  async #whoseIsIt(row: LedgerRecord, item: MailItem, sentAt: number, startedOver: boolean): Promise<number | null | undefined> {
-    const doubt = this.#isInDoubt(row, item, startedOver);
-    if (doubt === undefined || this.#asked[doubt] >= COPIES_ASKED_IN_A_PASS) return undefined;
-    this.#asked[doubt] += 1;
-    const says = await this.#ask(row);
-    if (says === sentAt) return sentAt;
-    if (says === undefined) return doubt === 'cameInLater' ? this.#byItsWords(row, item) : undefined;
-    return says === readSentAt(await this.#of.read(item)) ? sentAt : says;
-  }
-
-  /** What there is to doubt whether a row of an earlier release is of this email: it came in after the copy was made, or is not where the row has it. */
-  #isInDoubt(row: LedgerRecord, item: MailItem, startedOver: boolean): 'cameInLater' | 'standsElsewhere' | undefined {
-    if ((!hasACopy(row) && row.status !== 'tombstoned') || row.contentHash === '') return undefined;
-    // The clocks of two servers can differ by some minutes.
-    if (Date.parse(item.receivedAt) > Date.parse(row.createdAt) + 10 * 60_000) return 'cameInLater';
-    return row.collection === item.folder.path && (startedOver || row.sourceRef === item.sourceRef) ? undefined : 'standsElsewhere';
-  }
-
-  /** How many copies were asked when they were sent, for each reason. */
-  get asked(): { readonly cameInLater: number; readonly standsElsewhere: number; readonly inSeveralFolders: number } {
-    return this.#asked;
   }
 
   /** Of what lies in the bin, the keys: each is that of the very email that was thrown away. */
   async keysOfTheBin(items: ReadonlyArray<MailItem>): Promise<string[]> {
+    await this.#holdAgainstTheBooks(items);
     const { tenantId, mappingId, ledger } = this.#of;
     const keyed = items.filter((item) => isUsableMessageId(item.messageId)).map((item) => ({ item, key: this.keyOf(item.messageId, this.sentAt(item)) }));
     const rows = (await ledger.findMany?.(tenantId, mappingId, 'email', keyed.map(({ key }) => key))) ?? new Map<string, LedgerRecord>();
     const keys: string[] = [];
     for (const { item, key } of keyed) {
       const row = rows.get(key);
-      keys.push(row && (await this.isOfAnother(row, item, false)) ? this.keyOf(item.messageId, this.sentAt(item)) : key);
+      keys.push(row && (await this.isOfAnother(row, item)) ? this.keyOf(item.messageId, this.sentAt(item)) : key);
     }
     return keys;
   }
@@ -289,14 +307,6 @@ export class LettersUnderOneId {
   async willBeReadAgain(): Promise<void> {
     for (const [key, { readAllAgain: _done, ...shared }] of this.#shared) this.#shared.set(key, shared);
     await this.#keep();
-  }
-
-  async #ask(row: LedgerRecord): Promise<number | undefined> {
-    return row.targetId === '' ? undefined : this.#of.askTheCopy?.(row);
-  }
-
-  async #putDown(key: string, sentAt: number): Promise<void> {
-    await this.#of.ledger.recordSentAt?.(this.#of.tenantId, this.#of.mappingId, 'email', key, sentAt);
   }
 
   /** Of these ids there are several. Mostly all rows are right, and then it is written down once. */
@@ -336,15 +346,18 @@ export class LettersUnderOneId {
     for (const shared of wrong) {
       const key = naturalKeyHash(shared.messageId);
       if (shared.readAllAgain) await this.#forgetItsNumber(key);
-      for (const row of places.filter(({ placeOf }) => placeOf === key)) {
-        const sentAt = row.sentAt ?? (await this.#ask(row));
+      const its = places.filter(({ placeOf }) => placeOf === key);
+      const undated = its.filter((row) => row.sentAt === undefined && hasACopy(row));
+      const said = undated.length === 0 ? [] : ((await this.#of.askTheCopies?.(undated)) ?? []);
+      for (const row of its) {
+        const sentAt = row.sentAt ?? said[undated.indexOf(row)];
         if (sentAt === undefined || sentAt === shared.first) continue;
         const own = letterKeyHash(shared.messageId, sentAt);
         // In three folders, it can be there twice.
         const taken = await ledger.find(tenantId, mappingId, 'email', own);
         const now = taken && hasACopy(taken) ? { naturalKeyHash: placeKeyHash(own, row.collection ?? ''), placeOf: own } : { naturalKeyHash: own, placeOf: null };
         if (!(await ledger.renameItem?.(tenantId, mappingId, 'email', row.naturalKeyHash, now))) continue;
-        await this.#putDown(now.naturalKeyHash, sentAt);
+        await ledger.recordSentAts?.(tenantId, mappingId, 'email', [{ naturalKeyHash: now.naturalKeyHash, sentAt }]);
         await this.#forgetItsNumber(now.naturalKeyHash);
       }
       this.#shared.set(key, { ...shared, rowsAreRight: true });
@@ -363,3 +376,6 @@ export class LettersUnderOneId {
     return this.#next;
   }
 }
+
+/** Of an earlier release, whose rows do not say when theirs were sent. */
+const ofWhichRelease = (row: LedgerRecord | undefined): Pick<Shared, 'readAllAgain'> => (row !== undefined && row.sentAt === undefined ? { readAllAgain: true } : {});

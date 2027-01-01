@@ -29,6 +29,7 @@ import { applyTargetFolderPrefix,
   type SyncCursor,
 } from '@openmig/shared';
 import { runDomainSync, type DomainSyncDeps as _DomainSyncDeps } from './domain-sync.ts';
+import { sided } from './failure-side.ts';
 import { LettersUnderOneId } from './letters-under-one-id.ts';
 import { mailInWindow } from '@openmig/shared';
 
@@ -81,13 +82,17 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     ledger,
     ...(cursors ? { cursors } : {}),
     isOfDrafts: (path) => draftFolders.has(path),
-    ...(target.sentAtOfCopy
+    ...(target.sentAtOfCopies
       ? {
           // A number holds inside one mailbox alone for some, and a row from before alpha.57 does not say which.
-          askTheCopy: ({ targetId, targetCollection, targetVersion }: LedgerRecord) =>
-            target.idsWithinMailbox && targetCollection === undefined
-              ? Promise.resolve(undefined)
-              : target.sentAtOfCopy!(targetCollection ?? '', targetId, targetVersion === undefined ? undefined : { expectedTargetVersion: targetVersion }),
+          askTheCopies: sided('target', async (rows: ReadonlyArray<LedgerRecord>) => {
+            const there = rows.filter(({ targetCollection }) => !target.idsWithinMailbox || targetCollection !== undefined);
+            const sent = await target.sentAtOfCopies!(
+              there.map(({ targetId, targetCollection = '', targetVersion }) => ({ mailboxId: targetCollection, targetId, ...(targetVersion !== undefined ? { expectedTargetVersion: targetVersion } : {}) })),
+            );
+            const says = new Map(there.map((row, n) => [row, sent[n]]));
+            return rows.map((row) => says.get(row));
+          }),
         }
       : {}),
     read: async (item) => (await source.fetch(item)).rfc822,
@@ -191,7 +196,7 @@ export const runShadowPass: RunShadowPass = async (deps) => {
         : source.listSince(folder, cursor));
       // With those whose marks are compared: a scan that somebody read, and a new one that came in since, are two. And with
       // those that a test migration sets aside: one of them is no sign of life of another.
-      await letters.lookAt([...listed.items, ...(listed.keywordChanges ?? []), ...(listed.unmarked ?? [])]);
+      await letters.lookAt(listed.items, [...(listed.keywordChanges ?? []), ...(listed.unmarked ?? [])]);
       return {
         ...listed,
         ...(alsoHere ? { alsoHere: letters.keysIn(folder.path, alsoHere, alsoHereSentAt) } : {}),
@@ -331,10 +336,9 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     // And where several emails have one Message-ID, each of the others has a key of its own (0092 T17).
     naturalKey: (item) => (isUsableMessageId((item as MailItem).messageId) ? letters.keyOf(item.messageId, letters.sentAt(item)) : undefined),
     letters: {
-      isOfAnother: (row, item, startedOver) => letters.isOfAnother(row, item, startedOver),
+      isOfAnother: (row, item) => letters.isOfAnother(row, item),
       // Of one that says no time zone, the moment is that of this machine, and not to be written down.
       sentAt: (item, raw) => (raw === undefined || saysItsTimeZone((raw as RawMessage).rfc822) ? letters.sentAt(item) : undefined),
-      lookAtOldClaims: () => letters.lookAtOldClaims(),
       readAllAgain: () => letters.readAllAgain,
       willBeReadAgain: () => letters.willBeReadAgain(),
     },

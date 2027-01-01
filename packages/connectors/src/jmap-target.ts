@@ -7,6 +7,7 @@ import JamClient from "jmap-jam";
 import { loadJmapSession } from './jmap-session.ts';
 import { fetchWithRateLimitRetry } from './http-rate-limit.ts';
 import type {
+  CopyThere,
   TargetWriter,
   TargetReindexer,
   TargetEntry,
@@ -1628,7 +1629,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
           error.existingId ??
           (messageId ? await this.findByNaturalKey(mailboxId, messageId, { sentAt }) : undefined);
         // A server that keeps one message for each Message-ID has another one under it, and takes no second (0092 T17).
-        if (existingId !== undefined && sentAtAnotherMoment(await this.sentAtOfCopy(mailboxId, existingId), sentAt)) {
+        if (existingId !== undefined && sentAtAnotherMoment((await this.sentAtOfCopies([{ mailboxId, targetId: existingId }]))[0], sentAt)) {
           throw new Error('The new account keeps one email for each Message-ID, and has another email under the one of this. So it did not take this one.');
         }
         if (existingId && ownCopyHere) {
@@ -1686,13 +1687,19 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     return found.list.find((email) => email.mailboxIds?.[mailboxId])?.id;
   }
 
-  /** When this copy was sent, by its own `Date:` line (`TargetWriter.sentAtOfCopy`, 0092 T17). */
-  async sentAtOfCopy(_mailboxId: string, targetId: string): Promise<number | undefined> {
+  /** When these copies were sent, each by its own `Date:` line (`TargetWriter.sentAtOfCopies`, 0092 T17). An id counts in the whole account. */
+  async sentAtOfCopies(copies: ReadonlyArray<CopyThere>): Promise<ReadonlyArray<number | undefined>> {
     await this.ensureConnected();
-    const { list } = await this.apiRequest<EmailGetResponse>('Email/get', { accountId: this.accountId!, ids: [targetId], properties: ['id', 'headers'] });
-    // No answer is not "it is not there" (hard rule 9).
-    if (list === undefined) throw new Error('the server did not show a message that was asked for');
-    return sentAtOf(list[0]?.headers);
+    const AT_ONCE = 100;
+    const ids = [...new Set(copies.map(({ targetId }) => targetId))];
+    const sent = new Map<string, number | undefined>();
+    for (let from = 0; from < ids.length; from += AT_ONCE) {
+      const { list } = await this.apiRequest<EmailGetResponse>('Email/get', { accountId: this.accountId!, ids: ids.slice(from, from + AT_ONCE), properties: ['id', 'headers'] });
+      // No answer is not "it is not there" (hard rule 9).
+      if (list === undefined) throw new Error('the server did not show the messages that were asked for');
+      for (const { id, headers } of list) sent.set(id, sentAtOf(headers));
+    }
+    return copies.map(({ targetId }) => sent.get(targetId));
   }
 
   /** Put a message in this mailbox too, and leave it in every other it is in (0092 T13). */

@@ -604,17 +604,32 @@ describe('upsertEmail', () => {
 
     it('a copy says when it was sent, and nothing where its number names nothing there any more, or another one', async () => {
       const t = await target();
+      boxes.set('Scans', []);
       await t.upsertEmail('INBOX', scan(4), []);
+      await t.upsertEmail('Scans', scan(5), []);
       const at = { expectedTargetVersion: String(uidValidity) };
-      expect(await t.sentAtOfCopy('INBOX', '1', at)).toBe(SENT + 4);
-      expect(await t.sentAtOfCopy('INBOX', '9', at)).toBeUndefined();
-      expect(await t.sentAtOfCopy('INBOX', '1', { expectedTargetVersion: '41' }), 'the mailbox was made anew').toBeUndefined();
-      expect(await t.sentAtOfCopy('INBOX', '1'), 'the row does not say of which mailbox the number is').toBeUndefined();
-      expect(await t.sentAtOfCopy('Gone', '1', at)).toBeUndefined();
+      const copies = [
+        { mailboxId: 'Scans', targetId: '2', ...at },
+        { mailboxId: 'INBOX', targetId: '9', ...at },
+        { mailboxId: 'INBOX', targetId: '1', expectedTargetVersion: '41' }, // The mailbox was made anew.
+        { mailboxId: 'INBOX', targetId: '1' }, // The row does not say of which mailbox the number is.
+        { mailboxId: 'Gone', targetId: '1', ...at },
+        { mailboxId: 'INBOX', targetId: '1', ...at },
+      ];
+      expect(await t.sentAtOfCopies(copies), 'in the order they are asked in').toEqual([SENT + 5, undefined, undefined, undefined, undefined, SENT + 4]);
       const entries: Array<number | undefined> = [];
       for await (const { sentAt } of t.listEntries()) entries.push(sentAt);
-      expect(entries).toEqual([SENT + 4]);
+      expect(entries).toEqual([SENT + 4, SENT + 5]);
     });
+  });
+
+  it('a whole mailbox is asked when its emails were sent in lines that a server takes', async () => {
+    boxes.set('INBOX', Array.from({ length: 450 }, (_, n) => ({ uid: n + 1, messageId: `${n}@home`, date: new Date(n * 1000) })));
+    const t = await target();
+    calls = [];
+    const sent = await t.sentAtOfCopies(Array.from({ length: 450 }, (_, n) => ({ mailboxId: 'INBOX', targetId: String(n + 1), expectedTargetVersion: String(uidValidity) })));
+    expect(sent).toEqual(Array.from({ length: 450 }, (_, n) => n));
+    expect(calls.filter((call) => call.startsWith('fetchAll')).map((call) => call.split(',').length - 3)).toEqual([200, 200, 50]);
   });
 
   it('falls back to a COMPLETE rescan when the server gives no APPENDUID', async () => {

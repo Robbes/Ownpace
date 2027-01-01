@@ -175,10 +175,13 @@ describe('several emails with one Message-ID', () => {
     const { targetId } = await writer().upsertEmail('inbox', scan(1), []);
     const entries = [];
     for await (const { naturalKey, sentAt } of writer().listEntries()) entries.push([naturalKey, sentAt]);
-    expect([await writer().sentAtOfCopy('inbox', targetId), entries]).toEqual([ONE, [[ID, ONE]]]);
-    expect(await writer().sentAtOfCopy('inbox', server.put('<no-date@mail.org>', 'inbox'))).toBeUndefined();
+    expect(entries).toEqual([[ID, ONE]]);
+    const noDate = server.put('<no-date@mail.org>', 'inbox');
+    const ask = (...ids: string[]) => writer().sentAtOfCopies(ids.map((id) => ({ mailboxId: 'inbox', targetId: id })));
+    expect(await ask(noDate, targetId, 'nobody', targetId), 'in the order they are asked in').toEqual([undefined, ONE, undefined, ONE]);
     server.destroy(targetId);
-    expect(await writer().sentAtOfCopy('inbox', targetId)).toBeUndefined();
+    expect(await ask(targetId)).toEqual([undefined]);
+    expect(await ask()).toEqual([]);
   });
 
   it('a server that does not say what it has of a copy has not said that it says no date', async () => {
@@ -189,6 +192,14 @@ describe('several emails with one Message-ID', () => {
       const answer = await ask(url, init);
       return String(init?.body).includes('Email/get') ? ({ ...answer, json: async () => ({ methodResponses: [['Email/get', {}, 'c1']] }) } as Response) : answer;
     }) as typeof fetch);
-    await expect(writer().sentAtOfCopy('inbox', targetId)).rejects.toThrow('did not show a message');
+    await expect(writer().sentAtOfCopies([{ mailboxId: 'inbox', targetId }])).rejects.toThrow('did not show the messages');
+  });
+
+  it('a whole mailbox of them is asked a hundred at a time', async () => {
+    const { server, writer } = scanner();
+    const ids = Array.from({ length: 250 }, (_, n) => server.put(`<${n}@mail.org>`, 'inbox'));
+    const before = server.times('Email/get');
+    expect(await writer().sentAtOfCopies(ids.map((targetId) => ({ mailboxId: 'inbox', targetId })))).toHaveLength(250);
+    expect(server.times('Email/get') - before).toBe(3);
   });
 });

@@ -1106,16 +1106,14 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
    *
    * `isOfAnother` is asked of the row that was found under an email's key. Where it is of another one, `naturalKey` gives this
    * one a key of its own from there on, and the pass goes on with that. `sentAt` is what its row keeps of it, to be told
-   * apart from others later. `startedOver`: every email of this folder has another number than it had before.
+   * apart from others later.
    *
-   * `lookAtOldClaims`, once after an update: what an earlier release asks about. `readAllAgain`: what was found in its books makes
-   * it ask for all mail to be read from its beginning by the next pass, and it hears of that once it is sure to be
-   * (`willBeReadAgain`).
+   * `readAllAgain`: what was found in the books of an earlier release makes it ask for all mail to be read from its beginning
+   * by the next pass, and it hears of that once it is sure to be (`willBeReadAgain`).
    */
   readonly letters?: {
-    readonly isOfAnother: (row: LedgerRecord, item: Item, startedOver: boolean) => Promise<boolean>;
+    readonly isOfAnother: (row: LedgerRecord, item: Item) => Promise<boolean>;
     readonly sentAt: (item: Item, raw?: unknown) => number | undefined;
-    readonly lookAtOldClaims: () => Promise<void>;
     readonly readAllAgain: () => boolean;
     readonly willBeReadAgain: () => Promise<void>;
   };
@@ -3371,7 +3369,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       if (letters && ahead && naturalKeyHash !== undefined) {
         const under = naturalKeyHash;
         const row = await timed(phases, 'ledgerReadMs', () => ahead.get(index, under));
-        if (row && (await letters.isOfAnother(row, item, listing.startedOver === true))) naturalKeyHash = naturalKey(item);
+        if (row && (await letters.isOfAnother(row, item))) naturalKeyHash = naturalKey(item);
       }
       // Beside the hash, never derived from it: a sha256 cannot be turned back
       // into the UID it was made of, which is why an existing migration's blank
@@ -5451,7 +5449,6 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     if (before === undefined || (letters && before === 'asked')) {
       const all = folders.map(collectionPathOf);
       if (all.some((at) => !readFromItsBeginning.has(at))) for (const at of all) await listInFullNext(at);
-      await letters?.lookAtOldClaims();
       await cursors.set(tenantId, mappingId, asked, { value: letters ? 'asked, and by their dates' : 'asked' });
     }
     if (letters?.readAllAgain()) {
