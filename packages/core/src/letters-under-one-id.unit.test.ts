@@ -242,11 +242,11 @@ describe('what an earlier release took for one email in two folders', () => {
 
   it('is put right by the next pass where this one was cut off before it was', async () => {
     const { letters, ledger, pass, row, kept } = await given([{}, place('Scans', 'copy of 200')], { copy: 100, 'copy of 200': 200 });
-    const places = ledger.placesOf.bind(ledger);
-    ledger.placesOf = () => Promise.reject(new Error('killed'));
+    const rename = ledger.renameItem.bind(ledger);
+    ledger.renameItem = () => Promise.reject(new Error('killed'));
     await expect(letters.lookAt([letter(100), letter(200)])).rejects.toThrow('killed');
     expect(await kept()).toMatchObject([{ first: 100, rowsAreRight: false }]);
-    ledger.placesOf = places;
+    ledger.renameItem = rename;
     await pass();
     expect(await row(letterKeyHash(SCAN, 200))).toMatchObject({ targetId: 'copy of 200' });
     expect(await kept()).toMatchObject([{ first: 100, rowsAreRight: true }]);
@@ -276,9 +276,38 @@ it('the bin gives the key of the very one that is in it, and asks for all rows a
   expect(findMany).toHaveBeenCalledTimes(1);
 });
 
-it('two folders that find out at the same time each keep what they found', async () => {
-  const { letters, kept } = await given();
-  const other = '<fax@office.example>';
-  await Promise.all([letters.lookAt([letter(100), letter(200)]), letters.lookAt([letter(300, { messageId: other }), letter(400, { messageId: other })])]);
-  expect(await kept()).toMatchObject([{ messageId: SCAN, first: 100 }, { messageId: other, first: 300 }]);
+describe('how it is written down', () => {
+  const pair = (n: number) => [letter(100, { messageId: `<${n}@home.example>` }), letter(200, { messageId: `<${n}@home.example>` })];
+
+  it('once for all that a folder shows, and nothing on a pass that finds nothing new', async () => {
+    const { letters, cursors, pass, kept } = await given();
+    const set = vi.spyOn(cursors, 'set');
+    await letters.lookAt(Array.from({ length: 500 }, (_, n) => pair(n)).flat());
+    expect([set.mock.calls.length, ((await kept()) as unknown[]).length]).toEqual([1, 500]);
+    await (await pass()).lookAt(Array.from({ length: 500 }, (_, n) => pair(n)).flat());
+    expect(set).toHaveBeenCalledTimes(1);
+  });
+
+  it('with all that was found while the one before was on its way, and nobody goes on before theirs is', async () => {
+    const { letters, cursors, kept } = await given();
+    const real = cursors.set.bind(cursors);
+    const onTheWay: Array<() => void> = [];
+    cursors.set = async (...asked) => {
+      await new Promise<void>((resolve) => onTheWay.push(resolve));
+      return real(...asked);
+    };
+    const goesOn: number[] = [];
+    const found = [0, 1, 2, 3].map((n) => letters.lookAt(pair(n)).then(() => goesOn.push(n)));
+    const aWhile = () => new Promise((resolve) => setImmediate(resolve));
+    await aWhile();
+    const inTheFirst = onTheWay.length;
+    onTheWay.shift()!();
+    await aWhile();
+    const written = ((await kept()) as unknown[]).length;
+    expect([inTheFirst, goesOn.length]).toEqual([1, written]);
+    onTheWay.shift()?.();
+    await Promise.all(found);
+    expect(((await kept()) as unknown[]).length).toBe(4);
+    expect(onTheWay).toEqual([]);
+  });
 });

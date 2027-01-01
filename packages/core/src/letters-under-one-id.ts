@@ -88,12 +88,18 @@ interface Shared {
   readonly readAllAgain?: true;
 }
 
+type Found = Omit<Shared, 'rowsAreRight'>;
+
+/** Of an earlier release, whose rows do not say when theirs were sent. */
+const ofWhichRelease = (row: LedgerRecord | undefined): Pick<Shared, 'readAllAgain'> => (row !== undefined && row.sentAt === undefined ? { readAllAgain: true } : {});
+
 export class LettersUnderOneId {
   readonly #of: LettersOfAPass;
   readonly #shared = new Map<string, Shared>();
   readonly #asked = { cameInLater: 0, standsElsewhere: 0 };
-  /** What is written down, one after the other: the last one has them all. */
+  /** What is being written down, and the one write that waits for it. */
   #kept: Promise<void> = Promise.resolve();
+  #next: Promise<void> | undefined;
 
   private constructor(of: LettersOfAPass) {
     this.#of = of;
@@ -104,7 +110,7 @@ export class LettersUnderOneId {
     const kept = (await pass.cursors?.get(pass.tenantId, pass.mappingId, MESSAGE_IDS_OF_SEVERAL_KEY))?.value;
     for (const shared of kept === undefined ? [] : (JSON.parse(kept) as Shared[])) letters.#shared.set(naturalKeyHash(shared.messageId), shared);
     // A pass that was cut off between the two.
-    for (const shared of [...letters.#shared.values()]) if (!shared.rowsAreRight) await letters.#putRight(shared);
+    await letters.#putRight([...letters.#shared.values()]);
     return letters;
   }
 
@@ -141,14 +147,16 @@ export class LettersUnderOneId {
       if (before === undefined) first.set(item.messageId, sentAt);
       else if (before !== sentAt) several.add(item.messageId);
     }
-    for (const messageId of several) {
-      const key = naturalKeyHash(messageId);
-      if (this.#shared.has(key)) continue;
-      const { tenantId, mappingId, ledger } = this.#of;
-      const row = await ledger.find(tenantId, mappingId, 'email', key);
+    const unknown = [...several].filter((messageId) => !this.#shared.has(naturalKeyHash(messageId)));
+    if (unknown.length === 0) return;
+    const { tenantId, mappingId, ledger } = this.#of;
+    const found: Found[] = [];
+    for (const messageId of unknown) {
+      const row = await ledger.find(tenantId, mappingId, 'email', naturalKeyHash(messageId));
       const ofTheRow = row && (row.sentAt ?? (await this.#ask(row)) ?? (await this.#byItsNumber(row, items)));
-      await this.#areSeveral(messageId, ofTheRow === undefined ? first.get(messageId)! : ofTheRow, row !== undefined && row.sentAt === undefined);
+      found.push({ messageId, first: ofTheRow === undefined ? first.get(messageId)! : ofTheRow, ...ofWhichRelease(row) });
     }
+    await this.#areSeveral(found);
   }
 
   /**
@@ -187,7 +195,7 @@ export class LettersUnderOneId {
       if (first === sentAt) await this.#holdAgainstItsFurtherPlaces(row, item, sentAt);
       if (first === undefined || first === sentAt) return false;
     }
-    await this.#areSeveral(item.messageId, first, row.sentAt === undefined);
+    await this.#areSeveral([{ messageId: item.messageId, first, ...ofWhichRelease(row) }]);
     return true;
   }
 
@@ -202,7 +210,7 @@ export class LettersUnderOneId {
       if (place.sentAt !== undefined || !hasACopy(place)) continue;
       const says = await this.#ask(place);
       if (says === sentAt) await this.#putDown(place.naturalKeyHash, sentAt);
-      else if (says !== undefined) return this.#areSeveral(item.messageId, sentAt, true);
+      else if (says !== undefined) return this.#areSeveral([{ messageId: item.messageId, first: sentAt, readAllAgain: true }]);
     }
   }
 
@@ -266,12 +274,22 @@ export class LettersUnderOneId {
     await this.#of.ledger.recordSentAt?.(this.#of.tenantId, this.#of.mappingId, 'email', key, sentAt);
   }
 
-  async #areSeveral(messageId: string, first: number | null, readAllAgain: boolean): Promise<void> {
-    const shared: Shared = { messageId, first, rowsAreRight: false, ...(readAllAgain ? { readAllAgain } : {}) };
-    this.#shared.set(naturalKeyHash(messageId), shared);
+  /** Of these ids there are several. Mostly all rows are right, and then it is written down once. */
+  async #areSeveral(found: ReadonlyArray<Found>): Promise<void> {
+    const places = await this.#furtherPlacesOf(found);
+    const now = found.map((one): Shared => {
+      const undated = places.some(({ placeOf, sentAt }) => sentAt === undefined && placeOf === naturalKeyHash(one.messageId));
+      return { ...one, rowsAreRight: one.readAllAgain === undefined && !undated };
+    });
+    for (const shared of now) this.#shared.set(naturalKeyHash(shared.messageId), shared);
     // Before any row goes by it, and again once they all do: a pass can be cut off in between.
     await this.#keep();
-    await this.#putRight(shared);
+    await this.#putRight(now);
+  }
+
+  async #furtherPlacesOf(of: ReadonlyArray<Found>): Promise<ReadonlyArray<LedgerRecord>> {
+    const { tenantId, mappingId, ledger } = this.#of;
+    return (await ledger.placesOf?.(tenantId, mappingId, 'email', of.map(({ messageId }) => naturalKeyHash(messageId)))) ?? [];
   }
 
   /** An earlier release gave its one row the number of the last one that it saw. So none of these numbers is believed, and each is put down as its own is met. */
@@ -284,28 +302,38 @@ export class LettersUnderOneId {
    * email has from here on. It has its copy, and without this it would be copied once more, and the first copy would be
    * nobody's.
    */
-  async #putRight(shared: Shared): Promise<void> {
+  async #putRight(all: ReadonlyArray<Shared>): Promise<void> {
     const { tenantId, mappingId, ledger } = this.#of;
-    const key = naturalKeyHash(shared.messageId);
-    if (shared.readAllAgain) await this.#forgetItsNumber(key);
-    for (const row of (await ledger.placesOf?.(tenantId, mappingId, 'email', [key])) ?? []) {
-      const sentAt = row.sentAt ?? (await this.#ask(row));
-      if (sentAt === undefined || sentAt === shared.first) continue;
-      const own = letterKeyHash(shared.messageId, sentAt);
-      // In three folders, it can be there twice.
-      const taken = await ledger.find(tenantId, mappingId, 'email', own);
-      const now = taken && hasACopy(taken) ? { naturalKeyHash: placeKeyHash(own, row.collection ?? ''), placeOf: own } : { naturalKeyHash: own, placeOf: null };
-      if (!(await ledger.renameItem?.(tenantId, mappingId, 'email', row.naturalKeyHash, now))) continue;
-      await this.#putDown(now.naturalKeyHash, sentAt);
-      await this.#forgetItsNumber(now.naturalKeyHash);
+    const wrong = all.filter(({ rowsAreRight }) => !rowsAreRight);
+    if (wrong.length === 0) return;
+    const places = await this.#furtherPlacesOf(wrong);
+    for (const shared of wrong) {
+      const key = naturalKeyHash(shared.messageId);
+      if (shared.readAllAgain) await this.#forgetItsNumber(key);
+      for (const row of places.filter(({ placeOf }) => placeOf === key)) {
+        const sentAt = row.sentAt ?? (await this.#ask(row));
+        if (sentAt === undefined || sentAt === shared.first) continue;
+        const own = letterKeyHash(shared.messageId, sentAt);
+        // In three folders, it can be there twice.
+        const taken = await ledger.find(tenantId, mappingId, 'email', own);
+        const now = taken && hasACopy(taken) ? { naturalKeyHash: placeKeyHash(own, row.collection ?? ''), placeOf: own } : { naturalKeyHash: own, placeOf: null };
+        if (!(await ledger.renameItem?.(tenantId, mappingId, 'email', row.naturalKeyHash, now))) continue;
+        await this.#putDown(now.naturalKeyHash, sentAt);
+        await this.#forgetItsNumber(now.naturalKeyHash);
+      }
+      this.#shared.set(key, { ...shared, rowsAreRight: true });
     }
-    this.#shared.set(key, { ...shared, rowsAreRight: true });
     await this.#keep();
   }
 
+  /** One write at a time. What is found while one is on its way goes along with the next, all of it in one. */
   #keep(): Promise<void> {
     const { tenantId, mappingId, cursors } = this.#of;
-    this.#kept = this.#kept.then(() => cursors?.set(tenantId, mappingId, MESSAGE_IDS_OF_SEVERAL_KEY, { value: JSON.stringify([...this.#shared.values()]) }));
-    return this.#kept;
+    this.#next ??= this.#kept.then(() => {
+      this.#next = undefined;
+      return cursors?.set(tenantId, mappingId, MESSAGE_IDS_OF_SEVERAL_KEY, { value: JSON.stringify([...this.#shared.values()]) });
+    });
+    this.#kept = this.#next;
+    return this.#next;
   }
 }
