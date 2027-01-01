@@ -63,6 +63,7 @@
 
 import { ImapFlow } from 'imapflow';
 import type {
+  CopyThere,
   TargetWriter,
   TargetReindexer,
   TargetRemover,
@@ -78,7 +79,7 @@ import type {
 } from '@openmig/shared';
 import { arrivalTimeOf, capacityFromImapQuota, contentHash, imapAnnouncesQuota, isAboutOneFolder, log, RemoteRefusal, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
 import type { DestinationCapacity } from '@openmig/shared';
-import { aNameForAWriter, inTurn, LOOK_AGAIN_AFTER_MS } from '@openmig/shared';
+import { aNameForAWriter, inSeconds, inTurn, LOOK_AGAIN_AFTER_MS, readSentAt, sentAtAnotherMoment } from '@openmig/shared';
 import { reachableHost } from '@openmig/shared/reachable-host';
 import { noteTlsVersion } from '@openmig/shared/tls-versions-seen';
 import { tlsBelowTheFloor, tlsFloorFor } from '@openmig/shared';
@@ -127,6 +128,8 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
   private readonly config: ImapDavTargetConfig;
   private client: ImapFlow | null = null;
   private connectPromise: Promise<void> | null = null;
+  /** The mailboxes by their UIDVALIDITY (`mailboxesByNumbering`). */
+  private numbering: ReadonlyMap<string, ReadonlyArray<string>> | undefined;
   /**
    * Per mailbox, whether it keeps a keyword (`$Forwarded`, `$Junk`,
    * `$NotJunk`), from its PERMANENTFLAGS, asked once per connection. The
@@ -501,7 +504,11 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
    * server: workplan 0032 saw Stalwart's search miss a message that was there,
    * and a miss here is a duplicate.
    */
-  async findByNaturalKey(mailboxId: string, naturalKey: string, options?: { readonly othersWrite?: boolean }): Promise<string | undefined> {
+  async findByNaturalKey(
+    mailboxId: string,
+    naturalKey: string,
+    options?: { readonly othersWrite?: boolean; readonly sentAt?: number | undefined },
+  ): Promise<string | undefined> {
     const client = await this.live();
     // Both sides stripped identically. `extractMessageIdFromRfc822` already
     // strips, but the caller is not always that function — a ledger row carries
@@ -519,7 +526,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
 
     try {
       await this.hearWhatCameIn(client, options?.othersWrite === true);
-      return await this.lookUp(client, mailboxId, wanted);
+      return await this.lookUp(client, mailboxId, wanted, options?.sentAt);
     } catch (err) {
       // Nothing read before a failure is kept: the next lookup reads the
       // mailbox again from the start.
@@ -547,7 +554,8 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
 
   /**
    * The lowest UID in `mailbox` whose Message-ID is `wanted`, or undefined,
-   * asked under the mailbox's lock. imapflow's lock is a queue, so no two of
+   * asked under the mailbox's lock. Of several with that id, one that was sent
+   * when this one was (`sentAt`, 0092 T17). imapflow's lock is a queue, so no two of
    * these run at once on one connection.
    *
    * - **Not read yet on this connection, or its UIDVALIDITY changed**: the
@@ -562,7 +570,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
    *   order (RFC 9051 §2.3.1.1), and below that every message was read; so a
    *   key still absent is absent from the whole mailbox.
    */
-  private async lookUp(client: ImapFlow, mailbox: string, wanted: string): Promise<string | undefined> {
+  private async lookUp(client: ImapFlow, mailbox: string, wanted: string, sentAt: number | undefined): Promise<string | undefined> {
     const box = client.mailbox;
     if (!box || typeof box === 'boolean') throw new Error('No mailbox opened');
     const uidValidity = String(box.uidValidity);
@@ -573,15 +581,16 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       await readNewer(client, keys);
       this.mailboxKeys.set(mailbox, keys);
       // Read from the whole mailbox just now: nothing to confirm.
-      return lowestUid(keys, wanted);
+      return lowestUid(keys, wanted, sentAt);
     }
 
-    if (known.uids.has(wanted)) {
-      const still = await confirmHeld(client, known, wanted);
-      if (still !== undefined) return String(still);
+    if (lowestUid(known, wanted, sentAt) !== undefined) {
+      await confirmHeld(client, known, wanted);
+      const still = lowestUid(known, wanted, sentAt);
+      if (still !== undefined) return still;
     }
     await readNewer(client, known);
-    return lowestUid(known, wanted);
+    return lowestUid(known, wanted, sentAt);
   }
 
   /**
@@ -591,7 +600,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
    * mailbox's last sequence number and leaves `uidValidity` unset; such a
    * UID is not filed, and the next read finds the message itself.
    */
-  private noteAppended(mailbox: string, messageId: string, uid: number, uidValidity: bigint | undefined): void {
+  private noteAppended(mailbox: string, messageId: string, held: Held, uidValidity: bigint | undefined): void {
     const keys = this.mailboxKeys.get(mailbox);
     if (keys === undefined || uidValidity === undefined) return;
     if (String(uidValidity) !== keys.uidValidity) {
@@ -599,7 +608,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       this.mailboxKeys.delete(mailbox);
       return;
     }
-    file(keys, normaliseKey(messageId), uid);
+    file(keys, normaliseKey(messageId), held);
   }
 
   // ---------------------------------------------------------------------
@@ -633,7 +642,8 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
   ): Promise<UpsertResult> {
     const client = await this.live();
 
-    const existingUid = await this.findByNaturalKey(mailboxId, messageId, { othersWrite });
+    const sentAt = readSentAt(raw.rfc822);
+    const existingUid = await this.findByNaturalKey(mailboxId, messageId, { othersWrite, sentAt });
     if (existingUid) {
       // Already on the target under our natural key: not written, ADOPTED.
       // Distinct from a ledger fast-path skip — see `UpsertResult.adopted`.
@@ -679,7 +689,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     // and this is the ONLY way to know for certain which message we just wrote.
     // `ImapDavMailTarget` had to search afterwards and fall back to a rescan.
     if (typeof appended.uid === 'number') {
-      this.noteAppended(mailboxId, messageId, appended.uid, appended.uidValidity);
+      this.noteAppended(mailboxId, messageId, { uid: appended.uid, sentAt }, appended.uidValidity);
       return { targetId: String(appended.uid), created: true, targetVersion };
     }
 
@@ -692,7 +702,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     // the ledger row it produced pointed our natural key at somebody else's
     // mail. `removeItem` acts on that id, so the guess was one `apply` away
     // from deleting the wrong message.
-    const rescanned = await this.findByNaturalKey(mailboxId, messageId);
+    const rescanned = await this.findByNaturalKey(mailboxId, messageId, { sentAt });
     if (rescanned) {
       return { targetId: rescanned, created: true, targetVersion };
     }
@@ -842,6 +852,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
               `match and the message would be duplicated.`,
           );
         }
+        const sentAt = inSeconds(msg.envelope?.date);
         entries.push({
           // Stripped, matching what `upsertEmail` records — the two must agree
           // or a reindexed row never matches the message it describes.
@@ -851,6 +862,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
           // Free from the same fetch, and what lets verification report
           // `totalBytesTarget` as a measurement rather than null.
           ...(typeof msg.size === 'number' ? { sizeBytes: msg.size } : {}),
+          ...(sentAt !== undefined ? { sentAt } : {}),
         });
       }
       return entries;
@@ -967,6 +979,73 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     } finally {
       lock.release();
     }
+  }
+
+  /**
+   * When these copies were sent, each by its own `Date:` line (`TargetWriter.sentAtOfCopies`, 0092 T17). Undefined where its number
+   * names nothing there any more, or another message: its owner filed it elsewhere, or the mailbox was made anew.
+   *
+   * A row from before alpha.57 does not say in which mailbox its copy is. That one is looked for in each mailbox with the numbering that
+   * the row does say, and is the message there with its number and its Message-ID.
+   */
+  async sentAtOfCopies(copies: ReadonlyArray<CopyThere>): Promise<ReadonlyArray<number | undefined>> {
+    const byMailbox = new Map<string, CopyThere[]>();
+    const isIn = (mailboxId: string, copy: CopyThere): void => void byMailbox.set(mailboxId, [...(byMailbox.get(mailboxId) ?? []), copy]);
+    for (const copy of copies) {
+      if (copy.mailboxId !== undefined) isIn(copy.mailboxId, copy);
+      else if (copy.naturalKey !== undefined && copy.expectedTargetVersion !== undefined) {
+        for (const mailboxId of (await this.mailboxesByNumbering()).get(copy.expectedTargetVersion) ?? []) isIn(mailboxId, copy);
+      }
+    }
+    const sent = new Map<CopyThere, number | undefined>();
+    for (const [mailboxId, its] of byMailbox) {
+      const client = await this.live();
+      let lock;
+      try {
+        lock = await client.getMailboxLock(mailboxId);
+      } catch (err) {
+        // Gone, not for this account to look into, or it does not open any more: then nobody can say it, and no other mailbox waits for that.
+        if (isNoSuchMailbox(err) || saysNoToThisOne(err)) continue;
+        throw inTheServersWords(err);
+      }
+      try {
+        const box = client.mailbox;
+        if (!box || typeof box === 'boolean') throw new Error('No mailbox opened');
+        const numbered = its.filter(({ expectedTargetVersion }) => expectedTargetVersion === String(box.uidValidity));
+        for (let from = 0; from < numbered.length; from += ASKED_AT_ONCE) {
+          const some = numbered.slice(from, from + ASKED_AT_ONCE);
+          const found = await client.fetchAll(some.map(({ targetId }) => targetId).join(','), { uid: true, envelope: true }, { uid: true });
+          const says = new Map(found.map((msg) => [String(msg.uid), msg.envelope]));
+          for (const copy of some) {
+            const envelope = says.get(copy.targetId);
+            if (envelope === undefined) continue;
+            if (copy.mailboxId === undefined && normaliseKey(envelope.messageId ?? '') !== normaliseKey(copy.naturalKey!)) continue;
+            const sentAt = inSeconds(envelope.date);
+            // Two scans with one number, in two mailboxes that are numbered alike: nobody can say which of them it is.
+            sent.set(copy, sent.has(copy) && sent.get(copy) !== sentAt ? undefined : sentAt);
+          }
+        }
+      } catch (err) {
+        if (!saysNoToThisOne(err)) throw inTheServersWords(err);
+      } finally {
+        lock.release();
+      }
+    }
+    return copies.map((copy) => sent.get(copy));
+  }
+
+  /** The mailboxes by their UIDVALIDITY, asked once: several made in one second can have the same. */
+  private async mailboxesByNumbering(): Promise<ReadonlyMap<string, ReadonlyArray<string>>> {
+    if (this.numbering === undefined) {
+      const numbering = new Map<string, string[]>();
+      for (const { path, status } of await (await this.live()).list({ statusQuery: { uidValidity: true } })) {
+        if (status?.uidValidity === undefined) continue;
+        const its = String(status.uidValidity);
+        numbering.set(its, [...(numbering.get(its) ?? []), path]);
+      }
+      this.numbering = numbering;
+    }
+    return this.numbering;
   }
 
   /**
@@ -1210,6 +1289,25 @@ function normaliseKey(value: string): string {
 }
 
 /**
+ * A server that answered, and not with what was asked for, of this mailbox. Not one that is busy, by its own word (RFC 5530): that one is
+ * asked again by the next pass. Any other can go on saying it until somebody mends the mailbox, and no mail is to wait for that.
+ */
+function saysNoToThisOne(err: unknown): boolean {
+  const { responseStatus, serverResponseCode } = err as { responseStatus?: unknown; serverResponseCode?: unknown };
+  return (responseStatus === 'NO' || responseStatus === 'BAD') && serverResponseCode !== 'UNAVAILABLE' && serverResponseCode !== 'INUSE';
+}
+
+/** Of how many copies one request asks when they were sent (`sentAtOfCopies`): their numbers stand in the line of the command. */
+const ASKED_AT_ONCE = 200;
+
+/** One message of a mailbox under a Message-ID. */
+interface Held {
+  readonly uid: number;
+  /** When it was sent, by the date in its envelope: which one it is, where several have one Message-ID (0092 T17). */
+  readonly sentAt: number | undefined;
+}
+
+/**
  * One mailbox's messages by Message-ID, as `findByNaturalKey` has read them
  * (workplan 0006 §AD): the whole mailbox once, then only what is newer.
  *
@@ -1220,8 +1318,8 @@ function normaliseKey(value: string): string {
 interface MailboxKeys {
   /** The UIDVALIDITY the UIDs were read under. Under another, they name other messages. */
   readonly uidValidity: string;
-  /** Message-ID, normalised, to every UID that carries it, lowest first. */
-  readonly uids: Map<string, number[]>;
+  /** Message-ID, normalised, to every UID that carries it, lowest first, and when each was sent. */
+  readonly uids: Map<string, Held[]>;
   /**
    * Every message up to this UID has been read. One that arrives later gets a
    * higher UID (RFC 9051 §2.3.1.1), so `readThrough + 1:*` is all not yet read.
@@ -1255,44 +1353,41 @@ async function readNewer(client: ImapFlow, keys: MailboxKeys): Promise<void> {
   const messages = await client.fetchAll(`${keys.readThrough + 1}:*`, { uid: true, envelope: true }, { uid: true });
   for (const msg of messages) {
     const found = msg.envelope?.messageId;
-    if (typeof found === 'string') file(keys, normaliseKey(found), msg.uid);
+    if (typeof found === 'string') file(keys, normaliseKey(found), { uid: msg.uid, sentAt: inSeconds(msg.envelope?.date) });
     if (msg.uid > keys.readThrough) keys.readThrough = msg.uid;
   }
 }
 
 /**
- * The lowest of the UIDs `keys` holds for `wanted` that still carries it, read
- * by those UIDs' own envelopes, or undefined. A UID that is gone, or carries
+ * Read the UIDs that `keys` holds for `wanted` once more, by their own envelopes. One that is gone, or carries
  * another Message-ID, is taken off `wanted`.
  */
-async function confirmHeld(client: ImapFlow, keys: MailboxKeys, wanted: string): Promise<number | undefined> {
+async function confirmHeld(client: ImapFlow, keys: MailboxKeys, wanted: string): Promise<void> {
   const held = keys.uids.get(wanted) ?? [];
-  if (held.length === 0) return undefined;
-  const messages = await client.fetchAll(held.join(','), { uid: true, envelope: true }, { uid: true });
-  const still = messages
-    .filter((msg) => held.includes(msg.uid))
-    .filter((msg) => typeof msg.envelope?.messageId === 'string' && normaliseKey(msg.envelope.messageId) === wanted)
-    .map((msg) => msg.uid)
-    .sort((a, b) => a - b);
+  if (held.length === 0) return;
+  const messages = await client.fetchAll(held.map(({ uid }) => uid).join(','), { uid: true, envelope: true }, { uid: true });
+  const carry = new Set(
+    messages.filter((msg) => typeof msg.envelope?.messageId === 'string' && normaliseKey(msg.envelope.messageId) === wanted).map((msg) => msg.uid),
+  );
+  const still = held.filter(({ uid }) => carry.has(uid));
   if (still.length > 0) keys.uids.set(wanted, still);
   else keys.uids.delete(wanted);
-  return still[0];
 }
 
-/** The lowest UID `keys` holds for `wanted`, as the ledger records it, or undefined. */
-function lowestUid(keys: MailboxKeys, wanted: string): string | undefined {
-  const uid = keys.uids.get(wanted)?.[0];
-  return uid === undefined ? undefined : String(uid);
+/** The lowest UID `keys` holds for `wanted`, of one that was sent at that moment, as the ledger records it, or undefined. */
+function lowestUid(keys: MailboxKeys, wanted: string, sentAt: number | undefined): string | undefined {
+  const one = keys.uids.get(wanted)?.find((held) => !sentAtAnotherMoment(held.sentAt, sentAt));
+  return one === undefined ? undefined : String(one.uid);
 }
 
-/** File `uid` among the UIDs that carry `key`, once, lowest first. */
-function file(keys: MailboxKeys, key: string, uid: number): void {
-  const uids = keys.uids.get(key);
-  if (uids === undefined) {
-    keys.uids.set(key, [uid]);
-  } else if (!uids.includes(uid)) {
-    uids.push(uid);
-    uids.sort((a, b) => a - b);
+/** File a UID among those that carry `key`, once, lowest first. */
+function file(keys: MailboxKeys, key: string, one: Held): void {
+  const held = keys.uids.get(key);
+  if (held === undefined) {
+    keys.uids.set(key, [one]);
+  } else if (!held.some(({ uid }) => uid === one.uid)) {
+    held.push(one);
+    held.sort((a, b) => a.uid - b.uid);
   }
 }
 

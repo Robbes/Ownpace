@@ -31,6 +31,8 @@ import {
 interface FakeMsg {
   uid: number;
   messageId?: string;
+  /** Of its `Date:` line, as imapflow reads it in the envelope. */
+  date?: Date;
   size?: number;
   source?: Buffer;
   flags?: string[];
@@ -41,6 +43,10 @@ let mailboxFlags: Map<string, Set<string>>;
 let uidValidity: bigint;
 let capabilities: Set<string>;
 let calls: string[];
+/** Mailboxes that the server will not open, by the code of its answer. */
+const notOpened = new Map<string, string>();
+/** Mailboxes with a numbering of their own, where a test says so. */
+const numberedOtherwise = new Map<string, number>();
 let nextUid: number;
 /** APPENDUID support: when false, `append` returns no uid. */
 let appendReturnsUid: boolean;
@@ -103,13 +109,14 @@ vi.mock('imapflow', () => {
     close(): void {
       calls.push('close');
     }
-    async list() {
+    async list(options?: { statusQuery?: { uidValidity?: boolean } }) {
       calls.push('list');
       maybeFail();
       return [...boxes.keys()].map((path) => ({
         path,
         name: path.split('/').pop(),
         flags: mailboxFlags.get(path) ?? new Set<string>(),
+        ...(options?.statusQuery?.uidValidity && !notOpened.has(path) ? { status: { path, uidValidity: BigInt(numberedOtherwise.get(path) ?? uidValidity) } } : {}),
       }));
     }
     async mailboxCreate(path: string) {
@@ -123,6 +130,7 @@ vi.mock('imapflow', () => {
       maybeFail();
       // As imapflow says it, after a LIST that does not name the folder either.
       if (!boxes.has(path)) throw Object.assign(new Error(`NONEXISTENT ${path}`), { responseStatus: 'NO', mailboxMissing: true });
+      if (notOpened.has(path)) throw Object.assign(new Error('Command failed'), { responseStatus: 'NO', serverResponseCode: notOpened.get(path), responseText: 'not now' });
       // **`exists` IS A SNAPSHOT FROM SELECT TIME, and this fake now says so.**
       // imapflow does not re-SELECT a mailbox that is already open, so
       // `client.mailbox.exists` keeps the count from the FIRST select for the
@@ -134,7 +142,7 @@ vi.mock('imapflow', () => {
       if (!selectedExists.has(path)) selectedExists.set(path, boxes.get(path)!.length);
       this.mailbox = {
         path,
-        uidValidity,
+        uidValidity: numberedOtherwise.get(path) ?? uidValidity,
         uidNext: nextUid,
         exists: selectedExists.get(path),
         ...(permanentFlags.has(path) ? { permanentFlags: permanentFlags.get(path) } : {}),
@@ -147,7 +155,7 @@ vi.mock('imapflow', () => {
       if (failFetch) throw failFetch;
       return (boxes.get(box) ?? []).map((m) => ({
         uid: m.uid,
-        ...(query.envelope ? { envelope: { messageId: m.messageId } } : {}),
+        ...(query.envelope ? { envelope: { messageId: m.messageId, ...(m.date ? { date: m.date } : {}) } } : {}),
         ...(query.size ? { size: m.size } : {}),
       }));
     }
@@ -156,7 +164,7 @@ vi.mock('imapflow', () => {
       calls.push(`fetchOne(${box},${seq})`);
       const m = (boxes.get(box) ?? []).find((x) => String(x.uid) === seq);
       if (!m) return false;
-      return { uid: m.uid, ...(query.source ? { source: m.source } : {}) };
+      return { uid: m.uid, ...(query.source ? { source: m.source } : {}), ...(query.envelope ? { envelope: { messageId: m.messageId, ...(m.date ? { date: m.date } : {}) } } : {}) };
     }
     async append(path: string, content: Buffer, flags?: string[], idate?: Date | string) {
       calls.push(`append(${path},[${(flags ?? []).join(',')}])`);
@@ -164,11 +172,13 @@ vi.mock('imapflow', () => {
       const uid = nextUid++;
       const text = content.toString('utf8');
       const messageId = /Message-ID:\s*([^\r\n]+)/i.exec(text)?.[1]?.trim().replace(/[<>]/g, '');
+      const date = /^Date:\s*([^\r\n]+)/im.exec(text)?.[1];
       const box = boxes.get(path) ?? [];
       boxes.set(path, box);
       box.push({
         uid,
         ...(messageId ? { messageId } : {}),
+        ...(date ? { date: new Date(date) } : {}),
         size: content.byteLength,
         source: content,
         flags,
@@ -560,6 +570,122 @@ describe('upsertEmail', () => {
     expect(again.created).toBe(false);
     expect(again.adopted).toBe(true);
     expect(boxes.get('INBOX')).toHaveLength(1);
+  });
+
+  /** SEVERAL EMAILS WITH ONE MESSAGE-ID, as a scanner makes them: each was sent at another moment (0092 T17). */
+  describe('of several with one Message-ID', () => {
+    const scan = (n: number): RawMessage => ({ rfc822: new TextEncoder().encode(`Message-ID: <scan@printer>\r\nDate: Tue, 01 Sep 2026 10:00:0${n} +0000\r\n\r\npage ${n}`) }) as RawMessage;
+    const SENT = Date.UTC(2026, 8, 1, 10, 0, 0) / 1000;
+
+    it('writes each beside the others, and finds each again: by this connection, and by one that read nothing yet', async () => {
+      const t = await target();
+      const made = [];
+      for (const n of [1, 2, 3]) made.push(await t.upsertEmail('INBOX', scan(n), []));
+      expect(made.map(({ targetId, created }) => [targetId, created])).toEqual([['1', true], ['2', true], ['3', true]]);
+      for (const again of [t, await target()]) {
+        for (const n of [3, 1, 2]) expect(await again.upsertEmail('INBOX', scan(n), [])).toMatchObject({ targetId: String(n), created: false, adopted: true });
+      }
+      expect(boxes.get('INBOX')).toHaveLength(3);
+    });
+
+    it('finds the one that it wrote where the server gives no number for it', async () => {
+      const t = await target();
+      await t.upsertEmail('INBOX', scan(1), []);
+      appendReturnsUid = false;
+      expect(await t.upsertEmail('INBOX', scan(2), [])).toMatchObject({ targetId: '2', created: true });
+    });
+
+    it('writes one that somebody took away once more, though another is there', async () => {
+      const t = await target();
+      for (const n of [1, 2]) await t.upsertEmail('INBOX', scan(n), []);
+      boxes.get('INBOX')!.shift();
+      expect(await t.upsertEmail('INBOX', scan(1), [])).toMatchObject({ targetId: '3', created: true });
+    });
+
+    it('takes one that says no date for the one that is there, which is all that can be known', async () => {
+      const t = await target();
+      await t.upsertEmail('INBOX', scan(1), []);
+      expect(await t.upsertEmail('INBOX', rawMessage('<scan@printer>'), [])).toMatchObject({ targetId: '1', adopted: true });
+    });
+
+    it('a copy says when it was sent, and nothing where its number names nothing there any more, or another one', async () => {
+      const t = await target();
+      boxes.set('Scans', []);
+      await t.upsertEmail('INBOX', scan(4), []);
+      await t.upsertEmail('Scans', scan(5), []);
+      const at = { expectedTargetVersion: String(uidValidity) };
+      const copies = [
+        { mailboxId: 'Scans', targetId: '2', ...at },
+        { mailboxId: 'INBOX', targetId: '9', ...at },
+        { mailboxId: 'INBOX', targetId: '1', expectedTargetVersion: '41' }, // The mailbox was made anew.
+        { mailboxId: 'INBOX', targetId: '1' }, // The row does not say of which mailbox the number is.
+        { mailboxId: 'Gone', targetId: '1', ...at },
+        { mailboxId: 'INBOX', targetId: '1', ...at },
+      ];
+      expect(await t.sentAtOfCopies(copies), 'in the order they are asked in').toEqual([SENT + 5, undefined, undefined, undefined, undefined, SENT + 4]);
+      const entries: Array<number | undefined> = [];
+      for await (const { sentAt } of t.listEntries()) entries.push(sentAt);
+      expect(entries).toEqual([SENT + 4, SENT + 5]);
+    });
+  });
+
+  it('of two copies of one email the one with the lowest number is found, in whatever order they are listed', async () => {
+    boxes.set('INBOX', [5, 2, 9].map((uid) => ({ uid, messageId: 'twice@home', date: new Date(1000) })));
+    expect(await (await target()).findByNaturalKey('INBOX', '<twice@home>')).toBe('2');
+  });
+
+  it('a mailbox that is not for this account to look into, or does not open any more, says nothing of its copies, and one that is busy is asked again', async () => {
+    boxes.set('Closed', [{ uid: 1, messageId: 'scan@printer', date: new Date(1000) }]);
+    const t = await target();
+    const ask = () => t.sentAtOfCopies([{ mailboxId: 'Closed', targetId: '1', expectedTargetVersion: String(uidValidity) }]);
+    expect(await ask()).toEqual([1]);
+    try {
+      for (const code of ['NOPERM', '', 'SERVERBUG', 'LIMIT']) {
+        notOpened.set('Closed', code);
+        expect(await ask(), code).toEqual([undefined]);
+      }
+      for (const code of ['UNAVAILABLE', 'INUSE']) {
+        notOpened.set('Closed', code);
+        await expect(ask(), code).rejects.toThrow('not now');
+      }
+      // One that opens, and does not give what is in it.
+      notOpened.clear();
+      failFetch = Object.assign(new Error('Command failed'), { responseStatus: 'NO', responseText: 'Input/output error' });
+      expect(await ask()).toEqual([undefined]);
+      failFetch = Object.assign(new Error('Command failed'), { responseStatus: 'NO', serverResponseCode: 'UNAVAILABLE', responseText: 'not now' });
+      await expect(ask()).rejects.toThrow('not now');
+    } finally {
+      notOpened.clear();
+      failFetch = null;
+    }
+  });
+
+  it('a copy of which the row does not say the mailbox, as none did before alpha.57, is the one with its number and its Message-ID where they are numbered so', async () => {
+    try {
+      boxes.set('INBOX', [{ uid: 1, messageId: 'hello@home', date: new Date(1000) }, { uid: 2, messageId: 'scan@printer', date: new Date(2000) }]);
+      boxes.set('Sent', [{ uid: 1, messageId: 'answer@home', date: new Date(3000) }, { uid: 2, messageId: 'scan@printer', date: new Date(4000) }]);
+      boxes.set('Anew', [{ uid: 1, messageId: 'hello@home', date: new Date(5000) }]);
+      numberedOtherwise.set('Anew', 7);
+      const t = await target();
+      const copy = (targetId: string, naturalKey?: string, its = String(uidValidity)) => ({ targetId, expectedTargetVersion: its, ...(naturalKey ? { naturalKey } : {}) });
+      calls = [];
+      const sent = await t.sentAtOfCopies([copy('1', '<hello@home>'), copy('1', 'answer@home'), copy('1', 'gone@home'), copy('1', 'hello@home', '7'), copy('1', 'hello@home', '8'), copy('1'), copy('2', 'scan@printer')]);
+      expect(sent, 'the last one is there twice, and nobody can say which of them it is').toEqual([1, 3, undefined, 5, undefined, undefined, undefined]);
+      await t.sentAtOfCopies([copy('1', 'hello@home')]);
+      expect(calls.filter((call) => call === 'list'), 'the mailboxes are asked for once').toHaveLength(1);
+    } finally {
+      numberedOtherwise.clear();
+    }
+  });
+
+  it('a whole mailbox is asked when its emails were sent in lines that a server takes', async () => {
+    boxes.set('INBOX', Array.from({ length: 450 }, (_, n) => ({ uid: n + 1, messageId: `${n}@home`, date: new Date(n * 1000) })));
+    const t = await target();
+    calls = [];
+    const sent = await t.sentAtOfCopies(Array.from({ length: 450 }, (_, n) => ({ mailboxId: 'INBOX', targetId: String(n + 1), expectedTargetVersion: String(uidValidity) })));
+    expect(sent).toEqual(Array.from({ length: 450 }, (_, n) => n));
+    expect(calls.filter((call) => call.startsWith('fetchAll')).map((call) => call.split(',').length - 3)).toEqual([200, 200, 50]);
+    expect(calls.at(-1), 'and the mailbox is free again').toBe('release(INBOX)');
   });
 
   it('falls back to a COMPLETE rescan when the server gives no APPENDUID', async () => {

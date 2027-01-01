@@ -44,7 +44,7 @@ import type {
   ThrottleLimiter,
   SpecialUse,
 } from '@openmig/shared';
-import { inTheLog, specialUseFromName, log } from '@openmig/shared';
+import { inSeconds, inTheLog, specialUseFromName, log } from '@openmig/shared';
 import { textBodyOf } from '@openmig/shared';
 import type { GraphMailFolder, GraphMessage, GraphMessageHeaders, GraphPage } from './graph-mail-source.types.ts';
 import { MailReadRefused, onlyTheLinesRead } from '@openmig/shared';
@@ -68,7 +68,7 @@ const WELL_KNOWN_TO_SPECIAL_USE: ReadonlyArray<readonly [string, SpecialUse]> = 
   ['deleteditems', 'trash'],
 ];
 
-const DELTA_SELECT = 'id,internetMessageId,receivedDateTime,lastModifiedDateTime,isRead,isDraft,flag';
+const DELTA_SELECT = 'id,internetMessageId,receivedDateTime,sentDateTime,lastModifiedDateTime,isRead,isDraft,flag';
 
 /**
  * The same, and each message's subject: for a caller that picks what it copies
@@ -459,6 +459,8 @@ export class GraphMailSource implements SourceConnector, HeaderLineReader {
           keywords: keywordsFrom(m),
           ...(typeof m.isRead === 'boolean' ? {} : { readStateUnknown: true as const }),
           receivedAt: m.receivedDateTime ?? new Date(0).toISOString(),
+          // By its own date (0092 T17). That of a draft is the one of its last save, and says nothing of which one it is.
+          ...sentAtOf(m),
           // A draft is one message here through every save, and was received when it was begun. A
           // link stored before this was asked for does not say it, and then that moment counts.
           ...(m.isDraft === true && m.lastModifiedDateTime ? { changedAt: m.lastModifiedDateTime } : {}),
@@ -768,6 +770,12 @@ function hostnameOf(baseUrl: string): string {
   } catch {
     return 'unknown';
   }
+}
+
+/** When it was sent (`MailItem.sentAt`), where the listing says it: a link stored by a release before alpha.61 did not ask for it. */
+function sentAtOf({ isDraft, sentDateTime }: GraphMessage): Pick<MailItem, 'sentAt'> {
+  const sentAt = isDraft === true ? undefined : inSeconds(sentDateTime);
+  return sentAt === undefined ? {} : { sentAt };
 }
 
 /**
