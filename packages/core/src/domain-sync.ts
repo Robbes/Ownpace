@@ -6157,7 +6157,7 @@ async function detectPathKeyedMoves(args: {
   const byNumber = new Map<string, Placed[]>();
   if (refStaysWithItem) {
     for (const row of placed) {
-      if (row.sourceRef === undefined || row.deletionAppliedAt !== undefined) continue;
+      if (row.sourceRef === undefined) continue;
       const its = byNumber.get(row.sourceRef);
       if (its === undefined) byNumber.set(row.sourceRef, [row]);
       else its.push(row);

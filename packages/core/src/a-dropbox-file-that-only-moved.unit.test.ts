@@ -26,14 +26,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** The same files under their paths, which is all that is known of them, and with no bin. */
-function withoutNumbers(real: DropboxFileSource): FileSource {
+/** The same files under their paths, which is all that is known of them, and with no bin. Or by what they hold, as an export gives them. */
+function withoutNumbers(real: DropboxFileSource, by: 'path' | 'contentHash'): FileSource {
   return {
     listFolders: () => real.listFolders(),
     listKeys: (folder: FileFolder) => real.listKeys(folder),
     listSince: async (folder: FileFolder) => {
       const { items, nextCursor } = await real.listSince(folder);
-      return { items: items.map((raw) => ({ ...raw, item: { ...raw.item, sourceRef: raw.item.path, theNumber: raw.item.sourceRef } })), nextCursor };
+      return { items: items.map((raw) => ({ ...raw, item: { ...raw.item, sourceRef: raw.item[by]!, theNumber: raw.item.sourceRef } })), nextCursor };
     },
     fetch: (item: RawFileItem['item'] & { theNumber?: string }) => real.fetch({ ...item, sourceRef: item.theNumber! }),
   } as unknown as FileSource;
@@ -43,7 +43,7 @@ function withoutNumbers(real: DropboxFileSource): FileSource {
  * A Dropbox with one folder of files, and a migration of it into an account that keeps what it is given. Without numbers it is
  * like a provider that gives a file another handle with each name, as WebDAV does.
  */
-function migration({ numbers = true } = {}) {
+function migration({ numbers = true, by = 'path' as 'path' | 'contentHash' } = {}) {
   const files = new Map<string, { name: string; text: string }>();
   const left = new Set<string>();
   const isPaper = (name: string) => name.endsWith('.paper');
@@ -79,7 +79,7 @@ function migration({ numbers = true } = {}) {
   const cursors = new MemoryCursorStore();
   const source = (): FileSource => {
     const real = new DropboxFileSource(transport, { apiBaseUrl: 'https://api.test/2', contentBaseUrl: 'https://content.test/2', nativeFilePolicies: { paper: 'markdown' } });
-    return numbers ? real : withoutNumbers(real);
+    return numbers ? real : withoutNumbers(real, by);
   };
   const pass = () => runFileSync({ tenantId: TENANT, mappingId: MAPPING, source: source(), target, ledger, cursors, sourceIsAuthorityOnExistence: true, stillTheAuthority: async () => true });
   const nameOf = async (key: string | undefined) => (key === undefined ? '?' : ((await ledger.find(TENANT, MAPPING, 'file', key))?.naturalKey ?? '?'));
@@ -354,6 +354,34 @@ describe('by its number a file is known whatever its bytes say, and its old copy
     await m.ledger.clearMove(TENANT, MAPPING, 'file', fileNaturalKeyHash('report.pdf'));
     await m.pass();
     expect([await m.moved(), await m.deleted()]).toEqual([['report.pdf to summary.pdf'], []]);
+  });
+
+  it('also where nobody has a fingerprint of the two copies, as of large ones from before 0058 T24', async () => {
+    const m = await copied('report.pdf');
+    m.rename('id:report.pdf', 'summary.pdf');
+    await m.pass();
+    for (const name of ['report.pdf', 'summary.pdf']) Object.assign((await m.ledger.find(TENANT, MAPPING, 'file', fileNaturalKeyHash(name)))!, { contentHash: '' });
+    await m.pass();
+    expect(await m.removeTheOldCopyOf('report.pdf')).toMatchObject({ ok: true });
+  });
+
+  it('and it is put down once, and not by every pass again', async () => {
+    const m = await copied('report.pdf');
+    m.rename('id:report.pdf', 'summary.pdf');
+    m.put('id:report.pdf', 'summary.pdf', 'other words');
+    const put = vi.spyOn(m.ledger, 'recordMove');
+    for (let i = 0; i < 3; i += 1) await m.pass();
+    expect([await m.moved(), put.mock.calls.length]).toEqual([['report.pdf to summary.pdf'], 1]);
+  });
+
+  it('but a handle that says what a file holds is no number: two that hold the same are two', async () => {
+    const m = migration({ numbers: false, by: 'contentHash' });
+    m.put('id:a', 'a.pdf', 'the same words');
+    m.put('id:b', 'b.pdf', 'the same words');
+    await m.pass();
+    m.throwAway('id:a');
+    for (let i = 0; i < DELETION_CONFIRMATIONS; i += 1) await m.pass();
+    expect([await m.moved(), await m.deleted()]).toEqual([[], ['a.pdf, inferred']]);
   });
 
   it('and a copy that holds the same words but is of another file does not vouch for it', async () => {
