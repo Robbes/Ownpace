@@ -517,8 +517,10 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       expect(await notCopied()).toEqual(['calendar', 'contact', 'task']);
 
       for (const [path] of things) expect((await dav(OLD, 'DELETE', path)).status, path).toBe(204);
+      await pass();
+      expect(await notCopied(), 'it left its calendar, and may be in another: that is looked for first (T32)').toEqual(['calendar', 'contact', 'task']);
       const after = await pass();
-      expect(await notCopied(), 'a Nextcloud names what left a calendar').toEqual([]);
+      expect(await notCopied()).toEqual([]);
       for (const { created, deletions } of [after.calendar, after.tasks, after.contacts]) expect({ created, deletions }).toEqual({ created: 0, deletions: [] });
     }, 240_000);
 
