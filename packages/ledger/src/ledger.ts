@@ -83,18 +83,27 @@ const OF_ANOTHER_FILE = {
  * The target's handle for a copy: its id, and the collection it was put in where
  * the id holds inside that one alone (`LedgerRecord.targetCollection`, 0092 T7).
  */
-function targetRefOf(record: Pick<LedgerRecord, 'targetId' | 'targetCollection' | 'nameTaken'>): { id: string; in?: string; taken?: string | false } {
+function targetRefOf(
+  record: Pick<LedgerRecord, 'targetId' | 'targetCollection' | 'nameTaken' | 'sentAt'>,
+): { id: string; in?: string; taken?: string | false; sent?: number } {
   return {
     id: record.targetId,
     ...(record.targetCollection !== undefined ? { in: record.targetCollection } : {}),
     // Whether what stands there is another file, and which one (`ITS_NAME_IS_TAKEN`).
     ...(record.nameTaken !== undefined ? { taken: record.nameTaken } : {}),
+    // And when the email was sent that it was made of (`LedgerRecord.sentAt`).
+    ...(record.sentAt !== undefined ? { sent: record.sentAt } : {}),
   };
 }
 
 const nameTakenOf = (targetRef: unknown): Pick<LedgerRecord, 'nameTaken'> => {
   const taken = (targetRef as { taken?: unknown } | null)?.taken;
   return typeof taken === 'string' || taken === false ? { nameTaken: taken } : {};
+};
+
+const sentAtOfRow = (targetRef: unknown): Pick<LedgerRecord, 'sentAt'> => {
+  const sent = (targetRef as { sent?: unknown } | null)?.sent;
+  return typeof sent === 'number' ? { sentAt: sent } : {};
 };
 
 /**
@@ -417,7 +426,7 @@ export class PgLedger implements Ledger {
     mappingId: MappingId,
     domain: DiscoveryDomain,
     naturalKeyHash: string,
-    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'>,
+    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'> & { readonly placeOf?: string | null },
   ): Promise<boolean> {
     const under = (key: string) =>
       and(
@@ -446,22 +455,26 @@ export class PgLedger implements Ledger {
         ...(now.collection !== undefined ? { collection: now.collection } : {}),
         ...(now.sourceRef !== undefined ? { sourceRefHref: now.sourceRef } : {}),
         // Said of the old name, that it moved or was gone. The item is here, so none of it is so.
-        movedToCollection: null,
-        movedToNaturalKeyHash: null,
-        movedRef: null,
-        movedByIdentity: false,
-        movedRecordedAt: null,
-        moveAcknowledgedAt: null,
-        deletionReportedAt: null,
-        deletionTrashedAt: null,
-        deletionAcknowledgedAt: null,
-        absentPasses: 0,
+        ...(now.placeOf !== undefined
+          ? { placeOf: now.placeOf }
+          : {
+              movedToCollection: null,
+              movedToNaturalKeyHash: null,
+              movedRef: null,
+              movedByIdentity: false,
+              movedRecordedAt: null,
+              moveAcknowledgedAt: null,
+              deletionReportedAt: null,
+              deletionTrashedAt: null,
+              deletionAcknowledgedAt: null,
+              absentPasses: 0,
+            }),
         updatedAt: sql`now()`,
       })
       .where(
         and(
           under(naturalKeyHash),
-          notInArray(schemaPg.item.status, ['left_behind', 'tombstoned', 'superseded']),
+          notInArray(schemaPg.item.status, now.placeOf !== undefined ? ['superseded'] : ['left_behind', 'tombstoned', 'superseded']),
           sql`NOT EXISTS (SELECT 1 FROM ${schemaPg.item} AS taken WHERE taken.tenant_id = ${tenantId} AND taken.mapping_id = ${mappingId} AND taken.natural_key_hash = ${now.naturalKeyHash} AND taken.id <> ${schemaPg.item.id})`,
         ),
       )
@@ -1217,6 +1230,14 @@ export class PgLedger implements Ledger {
       );
   }
 
+  async recordSentAt(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, naturalKeyHash: string, sentAt: number): Promise<void> {
+    const { item } = schemaPg;
+    await this.db
+      .update(schemaPg.item)
+      .set({ targetRef: sql`${item.targetRef} || ${JSON.stringify({ sent: sentAt })}::jsonb`, updatedAt: sql`now()` })
+      .where(and(eq(item.tenantId, tenantId), eq(item.mappingId, mappingId), eq(item.domain, domain), eq(item.naturalKeyHash, naturalKeyHash)));
+  }
+
   async countAdoptedByDomain(
     tenantId: TenantId,
     mappingId: MappingId,
@@ -1775,7 +1796,7 @@ export class PgLedger implements Ledger {
     mappingId: MappingId,
     domain: DiscoveryDomain,
     naturalKeyHash: string,
-    sourceRef: string,
+    sourceRef: string | null,
   ): Promise<void> {
     await this.db
       .update(schemaPg.item)
@@ -2889,6 +2910,7 @@ export class PgLedger implements Ledger {
       contentHash: row.contentHash ?? '',
       targetId: (row.targetRef as { id?: string })?.id ?? '',
       ...nameTakenOf(row.targetRef),
+      ...sentAtOfRow(row.targetRef),
       ...((row.targetRef as { in?: string })?.in !== undefined
         ? { targetCollection: (row.targetRef as { in: string }).in }
         : {}),

@@ -36,6 +36,8 @@ import type {
 import {
   isOnTarget,
   readMessageId,
+  sentAtAnotherMoment,
+  sentAtOf,
   MAX_ITEM_ATTEMPTS,
   DELETION_CONFIRMATIONS,
   classifyFailure,
@@ -265,6 +267,8 @@ interface StoredEmail {
   readonly mailboxId: string;
   readonly messageId: string;
   readonly keywords: ReadonlyArray<MailKeyword>;
+  /** When it was sent, by its own `Date:` line. */
+  readonly sentAt: number | undefined;
 }
 
 /** In-memory create-if-absent target, keyed by (mailboxId, messageId). Also a reindexer. */
@@ -303,20 +307,31 @@ export class MemoryTarget implements TargetWriter, TargetReindexer {
     // empty string — and this double would "prove" an idempotency the real
     // targets do not have.
     const messageId = readMessageId(raw.rfc822) ?? raw.item.messageId;
+    const sentAt = sentAtOf(raw.rfc822);
     const k = this.key(mailboxId, messageId);
-    const existing = this.store.get(k);
+    // Of several with one Message-ID, the one that was sent when this one was (0092 T17), as the real writers look.
+    const existing = [...this.store.values()].find(
+      (one) => one.mailboxId === mailboxId && one.messageId === messageId && !sentAtAnotherMoment(one.sentAt, sentAt),
+    );
     // `adopted: true`, as every real writer reports for this branch. Without it
     // the double could not tell "the target already had it" from "our ledger
     // already had it" — the very distinction under test — and would silently
     // prove that adoptions are counted when they are not.
     if (existing) return Promise.resolve({ targetId: existing.targetId, created: false, adopted: true });
     const targetId = nextId('email');
-    this.store.set(k, { targetId, mailboxId, messageId, keywords });
+    this.store.set(this.store.has(k) ? `${k}\u0000${targetId}` : k, { targetId, mailboxId, messageId, keywords, sentAt });
     return Promise.resolve({ targetId, created: true });
   }
 
   findByNaturalKey(mailboxId: string, naturalKey: string): Promise<string | undefined> {
     return Promise.resolve(this.store.get(this.key(mailboxId, naturalKey))?.targetId);
+  }
+
+  /** Test window: the copies whose date was asked for (0092 T17). */
+  readonly datesAsked: string[] = [];
+  sentAtOfCopy(mailboxId: string, targetId: string): Promise<number | undefined> {
+    this.datesAsked.push(targetId);
+    return Promise.resolve([...this.store.values()].find((one) => one.targetId === targetId && one.mailboxId === mailboxId)?.sentAt);
   }
 
   /** Test window: every copy a keyword patch was asked of, those that are not there too (0092 T29). */
@@ -570,7 +585,7 @@ export class MemoryLedger implements Ledger {
     mappingId: LedgerRecord['mappingId'],
     domain: LedgerRecord['itemType'],
     naturalKeyHash: string,
-    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'>,
+    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'> & { readonly placeOf?: string | null },
   ): Promise<boolean> {
     const keyOf = (key: string) => this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash: key });
     const taken = this.rows.get(keyOf(now.naturalKeyHash));
@@ -580,7 +595,7 @@ export class MemoryLedger implements Ledger {
       this.rows.set(keyOf(aside), { ...taken, naturalKeyHash: aside, status: 'superseded', supersededByNaturalKeyHash: now.naturalKeyHash });
     }
     const row = this.rows.get(keyOf(naturalKeyHash));
-    const none: ReadonlyArray<LedgerRecord['status']> = ['left_behind', 'tombstoned', 'superseded'];
+    const none: ReadonlyArray<LedgerRecord['status']> = now.placeOf !== undefined ? ['superseded'] : ['left_behind', 'tombstoned', 'superseded'];
     if (!row || none.includes(row.status) || (now.naturalKeyHash !== naturalKeyHash && this.rows.has(keyOf(now.naturalKeyHash)))) return Promise.resolve(false);
     const {
       movedToCollection: _to,
@@ -597,8 +612,7 @@ export class MemoryLedger implements Ledger {
     } = row;
     this.rows.delete(keyOf(naturalKeyHash));
     this.rows.set(keyOf(now.naturalKeyHash), {
-      ...kept,
-      absentPasses: 0,
+      ...(now.placeOf !== undefined ? { ...row, placeOf: now.placeOf ?? undefined } : { ...kept, absentPasses: 0 }),
       naturalKeyHash: now.naturalKeyHash,
       ...(now.naturalKey !== undefined && now.naturalKey !== '' ? { naturalKey: now.naturalKey } : {}),
       ...(now.collection !== undefined ? { collection: now.collection } : {}),
@@ -755,6 +769,7 @@ export class MemoryLedger implements Ledger {
       targetId: record.targetId,
       // Beside the id in `target_ref`, so it goes with the id it was about.
       nameTaken: record.nameTaken,
+      sentAt: record.sentAt,
       sourceVersion: record.sourceVersion,
       // Conditional exactly as the SQL is: a caller with nothing to say must
       // not blank what we already knew.
@@ -993,6 +1008,20 @@ export class MemoryLedger implements Ledger {
     return Promise.resolve();
   }
 
+  /** Mirrors `PgLedger.recordSentAt`: that field alone. */
+  recordSentAt(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+    domain: LedgerRecord['itemType'],
+    naturalKeyHash: string,
+    sentAt: number,
+  ): Promise<void> {
+    const k = this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash });
+    const existing = this.rows.get(k);
+    if (existing) this.rows.set(k, { ...existing, sentAt });
+    return Promise.resolve();
+  }
+
   /** Mirrors `PgLedger.countLeftBehindByDomain`, the absence included. */
   countLeftBehindByDomain(
     tenantId: LedgerRecord['tenantId'],
@@ -1143,11 +1172,11 @@ export class MemoryLedger implements Ledger {
     mappingId: LedgerRecord['mappingId'],
     domain: LedgerRecord['itemType'],
     naturalKeyHash: string,
-    sourceRef: string,
+    sourceRef: string | null,
   ): Promise<void> {
     const k = this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash });
     const existing = this.rows.get(k);
-    if (existing) this.rows.set(k, { ...existing, sourceRef });
+    if (existing) this.rows.set(k, { ...existing, sourceRef: sourceRef ?? undefined });
     return Promise.resolve();
   }
 

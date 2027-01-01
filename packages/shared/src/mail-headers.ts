@@ -75,6 +75,14 @@ export function headerValueIn(section: string, name: string): string | undefined
   return undefined;
 }
 
+/** Every line of a section already decoded, by its name and its value, each without the line ends that it was folded with. */
+export function* unfoldedLines(section: string): Generator<{ readonly name: string; readonly value: string }> {
+  for (const line of section.replace(/\r?\n[ \t]+/g, ' ').split(/[\r\n]/)) {
+    const colon = line.indexOf(':');
+    if (colon > 0) yield { name: line.slice(0, colon), value: line.slice(colon + 1) };
+  }
+}
+
 /**
  * Offset of the blank line separating headers from body, or the whole length.
  *

@@ -1102,6 +1102,17 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
    */
   readonly listDiscardedKeys?: () => Promise<DiscardedListing>;
   /**
+   * OF SEVERAL EMAILS THAT HAVE ONE MESSAGE-ID, which one a row is of (0092 T17; `letters-under-one-id.ts`).
+   *
+   * `isOfAnother` is asked of the row that was found under an email's key. Where it is of another one, `naturalKey` gives this
+   * one a key of its own from there on, and the pass goes on with that. `sentAt` is what its row keeps of it, to be told
+   * apart from others later. `startedOver`: every email of this folder has another number than it had before.
+   */
+  readonly letters?: {
+    readonly isOfAnother: (row: LedgerRecord, item: Item, startedOver: boolean) => Promise<boolean>;
+    readonly sentAt: (item: Item, raw?: unknown) => number | undefined;
+  };
+  /**
    * Whether a collection is out of scope now, asked of where a copy in the bin
    * was made from (2026-12-23). An item copied out of the bin itself, before
    * its folder was left out, was deleted already when it was copied, so its
@@ -1668,6 +1679,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     rendersSome = false,
     listCollectionKeys,
     listDiscardedKeys,
+    letters,
     leftOutCollection,
     sourceIsAuthorityOnExistence,
     stillTheAuthority,
@@ -3348,6 +3360,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       if (leftOutFor !== undefined) return;
       scanned += 1;
       let naturalKeyHash = naturalKey(item);
+      if (letters && ahead && naturalKeyHash !== undefined) {
+        const under = naturalKeyHash;
+        const row = await timed(phases, 'ledgerReadMs', () => ahead.get(index, under));
+        if (row && (await letters.isOfAnother(row, item, listing.startedOver === true))) naturalKeyHash = naturalKey(item);
+      }
       // Beside the hash, never derived from it: a sha256 cannot be turned back
       // into the UID it was made of, which is why an existing migration's blank
       // `natural_key` column can only be repaired by a pass that reads the item
@@ -3359,6 +3376,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       // item again.
       let itemName = displayName?.(item);
       const version = sourceVersion?.(item);
+      /** When it was sent, for its row. */
+      const itsDate = (raw?: unknown): Pick<LedgerRecord, 'sentAt'> => {
+        const sentAt = letters?.sentAt(item, raw);
+        return sentAt === undefined ? {} : { sentAt };
+      };
       if (naturalKeyHash !== undefined) {
         seenHere.add(naturalKeyHash);
         // Readable now, if a listing before could not read it.
@@ -4251,6 +4273,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           targetId: result.targetId,
           ...(idsWithinCollection ? { targetCollection: collectionId } : {}),
           ...(result.nameTaken !== undefined ? { nameTaken: result.nameTaken } : {}),
+          ...itsDate(raw),
           createdAt: new Date().toISOString(),
           sizeBytes,
           // What was found there is ours only once it was made by us.
@@ -4468,6 +4491,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
                 : {}),
               contentHash: ch,
               targetId: '',
+              ...itsDate(),
               createdAt: new Date().toISOString(),
               sizeBytes: 0,
               status: 'failed',
@@ -5411,12 +5435,14 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // lies where, and makes the copies that are not there. All of it, and not one folder now and another later:
   // which one an item left is told by reading both. A migration that begins with this pass has just done so.
   // Nor does one that is past its switch: its owner may have thrown that one copy away in the new account (T35).
+  // Mail is read so once more for the emails that share a Message-ID, which every release before alpha.61 passed by (T17).
   if (placesOf && cursors?.forget && reachedEveryCollection && stillDecides) {
     const asked = oldMovesAskedKey(domain);
-    if ((await cursors.get(tenantId, mappingId, asked)) === undefined) {
+    const before = (await cursors.get(tenantId, mappingId, asked))?.value;
+    if (before === undefined || (letters && before === 'asked')) {
       const all = folders.map(collectionPathOf);
       if (all.some((at) => !readFromItsBeginning.has(at))) for (const at of all) await listInFullNext(at);
-      await cursors.set(tenantId, mappingId, asked, { value: 'asked' });
+      await cursors.set(tenantId, mappingId, asked, { value: letters ? 'asked, and by their dates' : 'asked' });
     }
   }
 

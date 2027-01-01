@@ -9,7 +9,7 @@ import { applyTargetFolderPrefix,
   normalizeMessageId,
   readMessageId,
   mapWithConcurrency as _mapWithConcurrency,
-  naturalKeyForItem,
+  type LedgerRecord,
   type RunShadowPass,
   type SourceConnector,
   type TargetWriter,
@@ -24,9 +24,11 @@ import { applyTargetFolderPrefix,
   keywordVersion,
   mailFolderLeftOut,
   passClock,
+  saysItsTimeZone,
   wasJustWrittenTo,
 } from '@openmig/shared';
 import { runDomainSync, type DomainSyncDeps as _DomainSyncDeps } from './domain-sync.ts';
+import { LettersUnderOneId } from './letters-under-one-id.ts';
 import { mailInWindow } from '@openmig/shared';
 
 /**
@@ -71,6 +73,24 @@ export const runShadowPass: RunShadowPass = async (deps) => {
   /** Of those, the ones this pass reads. */
   let draftFoldersRead: ReadonlySet<string> = new Set();
   const began = (deps.now ?? Date.now)();
+  /** Which emails share a Message-ID with another one, and the key that each of them has (0092 T17). */
+  const letters = await LettersUnderOneId.of({
+    tenantId,
+    mappingId,
+    ledger,
+    ...(cursors ? { cursors } : {}),
+    isOfDrafts: (path) => draftFolders.has(path),
+    ...(target.sentAtOfCopy
+      ? {
+          // A number holds inside one mailbox alone for some, and a row from before alpha.57 does not say which.
+          askTheCopy: ({ targetId, targetCollection, targetVersion }: LedgerRecord) =>
+            target.idsWithinMailbox && targetCollection === undefined
+              ? Promise.resolve(undefined)
+              : target.sentAtOfCopy!(targetCollection ?? '', targetId, targetVersion === undefined ? undefined : { expectedTargetVersion: targetVersion }),
+        }
+      : {}),
+    read: async (item) => (await source.fetch(item)).rfc822,
+  });
 
   // Delegate to generalized runDomainSync with mail-specific injections
   const result = await runDomainSync<SourceConnector, TargetWriter, MailItem, MailFolder>({
@@ -165,12 +185,13 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     // ledger, so the loop can tell a message that is still there from one that
     // is gone (`alsoHere`).
     listSince: async (folder, cursor, options) => {
-      const { alsoHere, ...listed } = await (options
+      const { alsoHere, alsoHereSentAt, ...listed } = await (options
         ? source.listSince(folder, cursor, options)
         : source.listSince(folder, cursor));
+      await letters.lookAt(listed.items);
       return {
         ...listed,
-        ...(alsoHere ? { alsoHere: alsoHere.filter(isUsableMessageId).map(naturalKeyHash) } : {}),
+        ...(alsoHere ? { alsoHere: letters.keysIn(folder.path, alsoHere, alsoHereSentAt) } : {}),
       };
     },
     // KEPT IN STEP (workplan 0171 §5.3). A message's version is its keywords,
@@ -227,14 +248,12 @@ export const runShadowPass: RunShadowPass = async (deps) => {
         const scanKey = discardedScanCursorKey(bin.path);
         const prev = cursors ? await cursors.get(tenantId, mappingId, scanKey) : undefined;
         const { items, nextCursor } = await source.listSince(bin, prev);
-        for (const item of items) {
-          // A message with no Message-ID cannot be matched to anything we copied,
-          // so there is nothing to report. Nothing is lost by skipping it: those
-          // items are counted as `unkeyable` wherever they are listed in scope.
-          // `<>` is none either (RSK-01 F23): its key was the one key every such
-          // message shared, and reporting it would name another message's copy.
-          if (isUsableMessageId(item.messageId)) keys.push(naturalKeyForItem(item));
-        }
+        // A message with no Message-ID cannot be matched to anything we copied,
+        // so there is nothing to report. Nothing is lost by skipping it: those
+        // items are counted as `unkeyable` wherever they are listed in scope.
+        // `<>` is none either (RSK-01 F23): its key was the one key every such
+        // message shared, and reporting it would name another message's copy.
+        keys.push(...(await letters.keysOfTheBin(items)));
         // Advanced only after the whole bin was listed, for the same reason the
         // content cursors are: recording progress through a partial listing would
         // retire messages nobody had looked at.
@@ -298,7 +317,14 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     // the first was copied and every other skipped as already there. A
     // listing that passes such an id on as it is, as Graph's
     // `internetMessageId` does, now reaches the same id from the bytes.
-    naturalKey: (item) => (isUsableMessageId((item as MailItem).messageId) ? naturalKeyForItem(item) : undefined),
+    //
+    // And where several emails have one Message-ID, each of the others has a key of its own (0092 T17).
+    naturalKey: (item) => (isUsableMessageId((item as MailItem).messageId) ? letters.keyOf(item.messageId, letters.sentAt(item)) : undefined),
+    letters: {
+      isOfAnother: (row, item, startedOver) => letters.isOfAnother(row, item, startedOver),
+      // Of one that says no time zone, the moment is that of this machine, and not to be written down.
+      sentAt: (item, raw) => (raw === undefined || saysItsTimeZone((raw as RawMessage).rfc822) ? letters.sentAt(item) : undefined),
+    },
     naturalKeyFromRaw: (_item, raw) =>
       naturalKeyHash(ensureMessageId((raw as RawMessage).rfc822).messageId),
     // What such a message was keyed and written as before 2026-10-03, a hash

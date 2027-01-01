@@ -96,6 +96,13 @@ export function oldMovesAskedKey(domain: string): string {
 }
 
 /**
+ * Under which a migration keeps the Message-IDs that several emails have, and when the one was sent that has the key of the
+ * Message-ID alone (0092 T17). Lost with the cursors, it is found again: then all mail is read from its beginning, and the rows
+ * say when each was sent.
+ */
+export const MESSAGE_IDS_OF_SEVERAL_KEY = '\u0001message-ids-of-several';
+
+/**
  * At which folder a pass stopped asking what stands under the names that are taken (0058 T23): the new account did not say
  * it of some, or there were too many. The next pass begins after that one, so that every folder has its turn.
  */
@@ -301,6 +308,8 @@ export interface SourceConnector {
      * (Graph's delta, a window's), which is "not known", never "not here".
      */
     alsoHere?: ReadonlyArray<string>;
+    /** And when each of those was sent (`MailItem.sentAt`), in the same order (0092 T17). */
+    alsoHereSentAt?: ReadonlyArray<number | undefined>;
     /**
      * Asked from a cursor, the folder was read from its beginning all the same (Graph refused the
      * link). So it is all the folder holds, and what left it since is not named (0092 T13).
@@ -1053,8 +1062,15 @@ export interface TargetWriter {
        */
       readonly naturalKey?: string;
       readonly sizeBytes?: number;
+      /** And when it was sent, where another one has that id as well (0092 T17). */
+      readonly sentAt?: number;
     },
   ): Promise<KeywordsPatched>;
+  /**
+   * When the email was sent that this copy is of, by its own `Date:` line, in seconds since 1970 (0092 T17). Asked about a
+   * copy of a release before alpha.61, which did not put it down. Undefined where the copy is not there any more, or says no date.
+   */
+  sentAtOfCopy?(mailboxId: string, targetId: string, options?: { readonly expectedTargetVersion?: string }): Promise<number | undefined>;
 }
 
 /** What came of patching a copy's keywords (`TargetWriter.updateKeywords`): nothing to say, or that the copy is out of reach. */
@@ -1529,6 +1545,12 @@ export interface LedgerRecord {
    * Absent: nobody looked, for an earlier release found it.
    */
   readonly nameTaken?: string | false;
+  /**
+   * Of an email, when the one was sent that this copy was made of (`MailItem.sentAt`), kept beside the id in `item.target_ref`
+   * (0092 T17). Several emails can have one Message-ID, and this says which of them it is. Absent on a row of a release before
+   * alpha.61, of a draft, and where the email does not say it with a time zone.
+   */
+  readonly sentAt?: number;
   /** ISO 8601 timestamp the row was first recorded. */
   readonly createdAt: string;
   /** Size in bytes of the item (optional for backward compatibility). */
@@ -2318,15 +2340,18 @@ export interface Ledger {
   /**
    * Record the handle the source gives a copy's item now (0092 T13): a message put back from
    * the bin has a new one at Microsoft, and what is said of it later is said by that one. That
-   * column alone, as `recordSourceVersion` writes its own. Optional, as that one is.
+   * column alone, as `recordSourceVersion` writes its own. Optional, as that one is. Null where the
+   * handle turned out to be that of another email with the same Message-ID (0092 T17).
    */
   recordSourceRef?(
     tenantId: TenantId,
     mappingId: MappingId,
     domain: DiscoveryDomain,
     naturalKeyHash: string,
-    sourceRef: string,
+    sourceRef: string | null,
   ): Promise<void>;
+  /** When the email was sent that a copy was made of (`LedgerRecord.sentAt`), once a pass asked the copy itself, and nothing else (0092 T17). */
+  recordSentAt?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, naturalKeyHash: string, sentAt: number): Promise<void>;
   /**
    * Record the change one copy waits for, or clear it with null (workplan
    * 0168 S3; `LedgerRecord.addressDigestDue`). That column alone: no other
@@ -2515,13 +2540,17 @@ export interface Ledger {
    *
    * Under its own key it goes to another collection of the old account, for which the new account has the
    * same place: a contact that was put in another address book, where there is one book for all (0092 T22).
+   *
+   * With `placeOf`, it is a further place of that item from then on, or with null of none: what an earlier release
+   * took for one email in two folders turned out to be two (0092 T17). Then what was said of it was said of this very
+   * one, and stays, and so does that its owner had its copy removed.
    */
   renameItem?(
     tenantId: TenantId,
     mappingId: MappingId,
     domain: DiscoveryDomain,
     naturalKeyHash: string,
-    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'>,
+    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'> & { readonly placeOf?: string | null },
   ): Promise<boolean>;
   /**
    * The row a source href belongs to, or undefined.
