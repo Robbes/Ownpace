@@ -768,6 +768,12 @@ export interface TrashListing {
   readonly unnameable: number;
   /** Why, in the source's own terms. Shown verbatim; set only when `unnameable > 0`. */
   readonly reason?: string;
+  /**
+   * The entries are names that nothing has any more, and a file that MOVED leaves one behind as well: Dropbox's tombstones
+   * (0058 T25, 2027-01-01). One that moves while a pass runs, into a folder that was listed already, is nowhere then, and its old
+   * name is among these. So such an entry counts for a copy once the pass before has missed its file too.
+   */
+  readonly ofNames?: true;
 }
 
 /**
@@ -779,6 +785,7 @@ export interface DiscardedListing {
   readonly keys: ReadonlyArray<string>;
   readonly unnameable: number;
   readonly reason?: string;
+  readonly ofNames?: true;
 }
 
 /**

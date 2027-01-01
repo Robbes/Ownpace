@@ -660,6 +660,8 @@ export class DropboxFileSource implements FileSource {
     return {
       paths: [...out],
       unnameable,
+      // A file that moved leaves one behind as well.
+      ofNames: true,
       ...(unnameable > 0
         ? {
             reason:

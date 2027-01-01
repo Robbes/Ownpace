@@ -5202,6 +5202,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           domain,
           ledger,
           discarded: discarded.keys,
+          // A pass that sees marked files alone counts none as missed.
+          ofNames: discarded.ofNames === true && !markedOnly,
           isAlive,
           onlyRenamed,
           ...(leftOutCollection ? { leftOutCollection } : {}),
@@ -5942,6 +5944,8 @@ async function resolveDiscardedItems(args: {
   domain: DiscoveryDomain;
   ledger: Ledger;
   discarded: ReadonlyArray<string>;
+  /** Whether these are names that nothing has any more, which one that moved leaves behind as well (`TrashListing.ofNames`). */
+  ofNames: boolean;
   /** Whether the pass saw the item anywhere, set aside or behind a cursor included. */
   isAlive: (naturalKeyHash: string) => boolean;
   onlyRenamed: (row: LedgerRecord) => boolean;
@@ -5952,7 +5956,7 @@ async function resolveDiscardedItems(args: {
   /** And whether one that moved is still where it went. */
   isWhereItWent: (row: LedgerRecord) => boolean | undefined;
 }): Promise<ItemDeletion[]> {
-  const { tenantId, mappingId, domain, ledger, discarded, isAlive, onlyRenamed, leftOutCollection } = args;
+  const { tenantId, mappingId, domain, ledger, discarded, ofNames, isAlive, onlyRenamed, leftOutCollection } = args;
   const { furtherCopiesOf, isAtHome, isWhereItWent } = args;
 
   const out: ItemDeletion[] = [];
@@ -5974,6 +5978,8 @@ async function resolveDiscardedItems(args: {
       // Refusals 1, 2 and 5, in the one rule the other channel reads too.
       if (!aRemovalCanBeReported(copy, undefined, isWhereItWent)) continue;
       if (onlyRenamed(copy)) continue;
+      // It can have moved while this pass ran, into a folder that was listed by then. The next one says so.
+      if (ofNames && copy.deletionTrashedAt === undefined && (copy.absentPasses ?? 0) === 0) continue;
       if (copy.collection !== undefined && leftOutCollection?.(copy.collection)) continue;
       if (await copyIsAnothersToo(ledger, copy)) continue;
 

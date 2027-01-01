@@ -8,6 +8,9 @@
  *
  * It is on *Moved* alone now, and since 2027-01-01 that holds for each of them: it is known by the number that Dropbox
  * gave it, and no more by its bytes alone (ADR-0030). Over the real reader and the real pass.
+ *
+ * And a tombstone counts once the pass before has missed the file too. One that is moved while a pass runs, into a folder that was
+ * listed by then, is nowhere in that pass, and its tombstone is there: its only copy was offered for removal until the next one.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asMappingId, asTenantId, DELETION_CONFIRMATIONS, fileNaturalKeyHash, type FileFolder, type FileSource, type FileTargetWriter, type RawFileItem } from '@openmig/shared';
@@ -86,6 +89,9 @@ function migration({ numbers = true, by = 'path' as 'path' | 'contentHash' } = {
   const deps = { tenantId: TENANT, mappingId: MAPPING, domain: 'file', ledger, target, stillTheAuthority: async () => true } as const;
   return {
     ledger, holds, refuses, pass, nameOf,
+    passes: async (many: number) => {
+      for (let n = 0; n < many; n += 1) await pass();
+    },
     put: (id: string, name: string, text: string) => files.set(id, { name, text }),
     rename(id: string, name: string): void {
       left.add(files.get(id)!.name);
@@ -142,7 +148,7 @@ describe('a file that was renamed in Dropbox', () => {
     m.rename('id:report.pdf', 'summary.pdf');
     await m.pass();
     m.throwAway('id:report.pdf');
-    await m.pass();
+    await m.passes(2);
     expect((await m.deleted()).sort()).toEqual(['report.pdf, trashed', 'summary.pdf, trashed']);
   });
 
@@ -179,7 +185,7 @@ describe('a file that was given a name under which its owner has a file of their
     m.rename('id:budget.xlsx', 'Budget 2027.xlsx');
     await m.pass();
     m.throwAway('id:budget.xlsx');
-    await m.pass();
+    await m.passes(2);
     expect(await m.deleted()).toContain('budget.xlsx, trashed');
     expect(await m.deleteItHereToo('budget.xlsx')).toMatchObject({ ok: true });
     expect(await m.deleteItHereToo('Budget 2027.xlsx')).toMatchObject({ ok: false });
@@ -239,7 +245,7 @@ describe('a file that was thrown away', () => {
   it('nor does it take back what the bin said of a file, when another one with the same words comes', async () => {
     const m = await copied('report.pdf');
     m.throwAway('id:report.pdf');
-    await m.pass();
+    await m.passes(2);
     expect(await m.deleted()).toEqual(['report.pdf, trashed']);
     m.put('id:another', 'another.pdf', 'text of report.pdf');
     await m.pass();

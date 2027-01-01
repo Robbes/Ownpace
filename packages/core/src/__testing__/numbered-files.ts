@@ -28,6 +28,13 @@ export function numberedFiles(kind: Numbered) {
   let isLate = false;
   /** Folders that the old account does not open. */
   const closed = new Set<string>();
+  /** What somebody does there right after the pass listed a folder, once. */
+  const meanwhile = new Map<string, () => void>();
+  const wasListed = (folder: string): void => {
+    const act = meanwhile.get(folder);
+    meanwhile.delete(folder);
+    act?.();
+  };
   const live = (): string[] => [...files.values()].map(({ path }) => path);
   const folders = (): string[] => {
     const all = new Set<string>();
@@ -78,7 +85,12 @@ export function numberedFiles(kind: Numbered) {
     ...(kind === 'google' ? { listTrashedPaths: async () => ({ paths: [...left].filter(isGone), unnameable: 0 }) } : {}),
     fetch: async (item: RawFileItem['item']) => ({ item, content: new TextEncoder().encode(files.get(item.sourceRef!)!.text) }),
   } as unknown as FileSource;
-  const source = (): FileSource => (kind === 'dropbox' ? new DropboxFileSource(transport, { apiBaseUrl: 'https://api.test/2', contentBaseUrl: 'https://content.test/2' }) : made);
+  const source = (): FileSource => {
+    const itself = kind === 'dropbox' ? new DropboxFileSource(transport, { apiBaseUrl: 'https://api.test/2', contentBaseUrl: 'https://content.test/2' }) : made;
+    if (meanwhile.size === 0) return itself;
+    const listSince = itself.listSince.bind(itself);
+    return Object.assign(itself, { listSince: (folder: FileFolder) => listSince(folder).finally(() => wasListed(folder.path)) });
+  };
 
   /** What the new account holds, by its name there, and the names that it takes nothing under. */
   const holds = new Map<string, string>();
@@ -108,6 +120,7 @@ export function numberedFiles(kind: Numbered) {
     holds,
     refuses,
     closed,
+    meanwhile,
     pass,
     passes,
     put: (id: string, path: string, text: string): void => void files.set(id, { path, text }),

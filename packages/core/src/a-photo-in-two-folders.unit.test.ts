@@ -221,6 +221,21 @@ describe.each(PROVIDERS)('a file that went, and what is told of it meanwhile: %s
     }
   });
 
+  it('it moved while the pass ran, into a folder that was listed by then: its only copy cannot go, and the next pass tells where it is', async () => {
+    const files = withOthers(numberedFiles(provider));
+    files.put('id:0', 'Archive/there.txt', 'there');
+    files.put('id:1', 'Work/plan.txt', 'the plan');
+    files.put('id:2', 'Work/other.txt', 'something else');
+    await files.pass();
+    files.meanwhile.set('Archive', () => files.move('id:1', 'Archive/plan.txt'));
+    await files.pass();
+    expect([files.meanwhile.size, await files.moved(), await files.deleted()]).toEqual([0, [], []]);
+    await pressAll(files);
+    expect(files.holds.get('Work/plan.txt')).toBe('the plan');
+    await files.pass();
+    expect([await files.moved(), await files.deleted()]).toEqual([['Work/plan.txt to Archive/plan.txt'], []]);
+  });
+
   it('and one folder that refuses on every pass keeps nothing else from being told as gone', async () => {
     const files = withOthers(numberedFiles(provider));
     files.put('id:0', 'Shared/there.txt', 'there');

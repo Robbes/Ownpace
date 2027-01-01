@@ -66,8 +66,9 @@ Detection may be optimistic, because it only reports. The gates in front of a re
 **Every file of a provider that gives it a number of its own** (Dropbox, OneDrive, Google Drive, Box;
 `FileSource.refStaysWithFile`). It keeps that under another name, in another folder and with other bytes, and no other
 file ever gets it. The row holds it as `source_ref`: that of the file which lies at its name now. Another file can take that
-place. Where it holds the same nothing is written over, and the row takes its number all the same. Where it holds something else
-the row takes it with the bytes, and not before: until then the copy is of the file that was there.
+place. Where it holds the same nothing is written over, and the row takes its number all the same, at the end of the pass. Not while
+the file before it is somewhere without a copy of its own, or can be: then this is the only one that it has. Where it holds something
+else the row takes the number with the bytes, and not before: until then the copy is of the file that was there.
 
 - **The number pairs first.** A disappeared row goes to the copy that this migration made of the same file under the name
   that is listed now, in whatever pass that was made. So a file that moved and changed is one that moved, and of two files with
@@ -77,10 +78,13 @@ the row takes it with the bytes, and not before: until then the copy is of the f
 - **Only a copy that is as new as the file pairs.** A file that was worked on elsewhere and put back has the copy at its first name
   that it had before it went. Until that is written over, the newer one is not offered.
 - **Under another name without a copy of ours** (it could not be written yet, or its owner has a file of their own there) it pairs
-  nothing, and is not counted absent either: it is there. Nor is a file counted so by a pass that did not see every folder, for it
-  can be in the one that was not seen.
+  nothing, and is not counted absent either: it is there. Nor is a file counted so by a pass that stopped before it had listed every
+  folder, for the next one goes on from there. A folder that refuses on every pass holds nothing up.
 - **A number that is nowhere any more ends its pair**, unless the new place still holds the same bytes: the file moved, and was
-  thrown away since. Its old copy is told as deleted then.
+  thrown away since. Its old copy is told as deleted then, by the word that the old account gave of its new one: Google and OneDrive
+  name the last place of a file alone.
+- **A tombstone of Dropbox says that a name is gone, and not its file.** So it counts once the pass before has missed the file too
+  (`TrashListing.ofNames`). One that moves while a pass runs, into a folder that was listed by then, is nowhere in that pass.
 - **Bytes stay the proof of a pair that they can prove**: where both copies hold the same ones and no third item does, it is
   recorded as a bytes pair, as before. Otherwise `moved_by_identity` is.
 - An arrival whose number says which file it is explains no other disappearance. Only a file whose number is nowhere any more is

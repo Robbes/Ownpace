@@ -764,6 +764,7 @@ export async function runFileSync(deps: FileSyncDeps): Promise<DomainSyncResult>
               // costs the owner the apply action (`TrashListing`).
               unnameable: listing.unnameable,
               ...(listing.reason ? { reason: listing.reason } : {}),
+              ...(listing.ofNames ? { ofNames: true as const } : {}),
             };
           },
         }
