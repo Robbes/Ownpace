@@ -424,6 +424,23 @@ export class PgLedger implements Ledger {
     return whereCopiesStand(this.db, tenantId, mappingId, domain);
   }
 
+  /** The keys of what was removed here on its owner's word (`Ledger.removedKeys`, 0058 T26). */
+  async removedKeys(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<ReadonlyArray<string>> {
+    const rows = await this.db
+      .select({ key: schemaPg.item.naturalKeyHash })
+      .from(schemaPg.item)
+      .where(
+        and(
+          eq(schemaPg.item.tenantId, tenantId),
+          eq(schemaPg.item.mappingId, mappingId),
+          eq(schemaPg.item.domain, domain),
+          eq(schemaPg.item.status, 'tombstoned'),
+          isNull(schemaPg.item.movedToNaturalKeyHash),
+        ),
+      );
+    return rows.map(({ key }) => key);
+  }
+
   /** The item goes by another name, and its copy is still this one (`Ledger.renameItem`, 0058 T19). */
   async renameItem(
     tenantId: TenantId,

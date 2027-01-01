@@ -2595,7 +2595,8 @@ export interface Ledger {
    *
    * With `placeOf`, it is a further place of that item from then on, or with null of none: what an earlier release
    * took for one email in two folders turned out to be two (0092 T17). Then what was said of it was said of this very
-   * one, and stays, and so does that its owner had its copy removed.
+   * one, and stays, and so does that its owner had its copy removed. And so it is with a file that was removed, when
+   * another one has its name (0058 T26, `removedFileKeyHash`).
    */
   renameItem?(
     tenantId: TenantId,
@@ -2604,6 +2605,11 @@ export interface Ledger {
     naturalKeyHash: string,
     now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'> & { readonly placeOf?: string | null },
   ): Promise<boolean>;
+  /**
+   * The keys of the rows whose copy was removed here on its owner's word, and not because the item moved (0058 T26). Once in a pass
+   * over files, which knows by them a removed file whose name another one has had since. OPTIONAL: without it, a name stays closed.
+   */
+  removedKeys?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<ReadonlyArray<string>>;
   /**
    * The row a source href belongs to, or undefined.
    *

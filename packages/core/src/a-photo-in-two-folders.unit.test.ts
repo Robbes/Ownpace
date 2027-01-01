@@ -226,18 +226,6 @@ describe.each(PROVIDERS)('whose copy it is, where another file has its name: %s'
     expect(files.holds.get('Work/plan.txt')).toBe('the plan');
   });
 
-  it('a copy that was removed on a press: its row keeps the number of what it was of', async () => {
-    const files = withOthers(numberedFiles(provider));
-    files.put('id:1', 'Draft/plan.txt', 'words');
-    await files.pass();
-    files.throwAway('id:1');
-    await files.passes(2);
-    expect(await files.deleteItHereToo('Draft/plan.txt')).toMatchObject({ ok: true });
-    files.put('id:2', 'Draft/plan.txt', 'words');
-    await files.passes(2);
-    expect((await files.ledger.find(TENANT, MAPPING, 'file', fileNaturalKeyHash('Draft/plan.txt')))!.sourceRef).toBe('id:1');
-  });
-
   it('a row of which nobody wrote down the number gets that of the file at its name', async () => {
     const files = withOthers(numberedFiles(provider));
     files.put('id:1', 'Draft/plan.txt', 'first words');

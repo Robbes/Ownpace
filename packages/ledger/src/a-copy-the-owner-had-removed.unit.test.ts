@@ -28,7 +28,7 @@
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { createRealVerificationDeps, runVerification } from '@openmig/core';
-import { fileNaturalKeyHash, isOnTarget } from '@openmig/shared';
+import { fileNaturalKeyHash, isOnTarget, removedFileKeyHash } from '@openmig/shared';
 import type { LedgerRecord, MappingId, TargetReindexer, TenantId } from '@openmig/shared';
 import { createLedgerVerificationReader, pgliteDriver, PgLedger, runMigrations, withTenant } from './index.ts';
 import type { LedgerDriver } from './index.ts';
@@ -208,6 +208,46 @@ describe('a new file under the name of one that moved away (0058 T17)', () => {
     // A copy that is written over keeps the move that its owner has still to answer.
     await ledger((l) => l.recordUpdate({ ...now, contentHash: 'newer bytes', status: 'updated' }));
     expect(await row(name!)).toMatchObject({ status: 'updated', movedToNaturalKeyHash: elsewhere });
+  });
+
+  it('has a row of its own where the one of that name was removed on its owner’s word, and that one stays on record as what it is (0058 T26)', async () => {
+    const name = fileNaturalKeyHash('post/d.txt');
+    const aside = removedFileKeyHash(name, 'id:1');
+    const at = async (key: string) => ledger((l) => l.find(TENANT, MAPPING, 'file', key));
+    const removedKeys = () => ledger((l) => l.removedKeys(TENANT, MAPPING, 'file'));
+    await put('post/d.txt');
+    await ledger((l) => l.recordSourceRef(TENANT, MAPPING, 'file', name, 'id:1'));
+    await ledger((l) => l.recordTrashedDeletion(TENANT, MAPPING, 'file', name));
+    expect(await removedKeys(), 'nothing was removed yet').not.toContain(name);
+    expect(await ledger((l) => l.applyDeletion(TENANT, MAPPING, 'file', name))).toBe(true);
+    expect(await removedKeys()).toContain(name);
+
+    // Another file has the name.
+    expect(await ledger((l) => l.renameItem(TENANT, MAPPING, 'file', name, { naturalKeyHash: aside, placeOf: null }))).toBe(true);
+    expect(await at(name)).toBeUndefined();
+    const was = { status: 'tombstoned', sourceRef: 'id:1', deletionTrashedAt: expect.anything(), deletionAppliedAt: expect.anything(), deletionAcknowledgedAt: expect.anything() };
+    expect(await at(aside)).toMatchObject(was);
+    expect(await removedKeys()).toContain(aside);
+    expect(await ledger((l) => l.findBySourceRef(TENANT, MAPPING, 'file', 'id:1'))).toMatchObject({ naturalKeyHash: aside });
+
+    // And that one can be thrown away, and asked about by itself.
+    await put('post/d.txt');
+    await ledger((l) => l.recordSourceRef(TENANT, MAPPING, 'file', name, 'id:2'));
+    await ledger((l) => l.recordTrashedDeletion(TENANT, MAPPING, 'file', name));
+    const asked = (await ledger((l) => l.listDeletions(TENANT, MAPPING, 'file'))).filter((one) => one.acknowledgedAt === undefined);
+    expect(asked).toMatchObject([{ naturalKeyHash: name, evidence: 'trashed' }]);
+    expect(await ledger((l) => l.applyDeletion(TENANT, MAPPING, 'file', name))).toBe(true);
+    expect(await at(aside)).toMatchObject(was);
+    expect(await removedKeys()).toEqual(expect.arrayContaining([name, aside]));
+  });
+
+  it('and what was removed because it moved is not among what was removed on its owner’s word', async () => {
+    const [name, went] = ['post/e.txt', 'archief/e.txt'].map((path) => fileNaturalKeyHash(path));
+    for (const path of ['post/e.txt', 'archief/e.txt']) await put(path);
+    await ledger((l) => l.recordMove(TENANT, MAPPING, 'file', name!, 'archief', went!));
+    await ledger((l) => l.applyRelocation(TENANT, MAPPING, 'file', name!));
+    expect(await ledger((l) => l.find(TENANT, MAPPING, 'file', name!))).toMatchObject({ status: 'tombstoned', movedToNaturalKeyHash: went });
+    expect(await ledger((l) => l.removedKeys(TENANT, MAPPING, 'file'))).not.toContain(name);
   });
 
   it('has no copy when its first try failed, and any other row that failed keeps the one it has', async () => {
