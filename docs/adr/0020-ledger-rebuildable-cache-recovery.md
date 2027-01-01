@@ -2,9 +2,9 @@
 
 - **Status:** Accepted — amended four times: 2026-09-27 (the reindex is run by hand, workplan 0134
   T3), 2026-10-03 (the key of mail without a Message-ID is a hash of the message normalised,
-  with a lookup by its old key), 2026-12-31 (a mail that lies in two folders has a copy, and a
-  row, for each) and 2027-01-01 (several emails with one Message-ID are told apart by their
-  date). See the amendments at the end.
+  with a lookup by its old key), 2026-12-31 (a mail that lies in two folders has a copy and a
+  row for each) and 2027-01-01 (emails with one Message-ID are told apart by date). See the
+  amendments at the end.
 - **Date:** 2026-06-21
 - **Relates to:** ADR-0005 (idempotency via ledger, non-destructive), ADR-0015 (backup scope), ADR-0016 (ledger schema), ADR-0018 (JMAP/DAV targets).
 
