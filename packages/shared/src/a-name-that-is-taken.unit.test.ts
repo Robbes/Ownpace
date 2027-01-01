@@ -7,13 +7,14 @@
  * by its owner, is told by its size and its date.
  */
 import { describe, expect, it } from 'vitest';
-import { isAnotherFile, READ_TO_COMPARE_UP_TO_BYTES, type FileThatIsThere, type FileToPlace } from './a-name-that-is-taken.ts';
+import { asItsRowHasIt, bySizeAndDate, isAnotherFile, READ_TO_COMPARE_UP_TO_BYTES, type FileToPlace } from './a-name-that-is-taken.ts';
+import type { WhatStandsThere } from './ports.ts';
 
 const MORNING = new Date('2026-04-01T09:00:00.400Z');
 const SAME_SECOND = new Date('2026-04-01T09:00:00Z');
 const LATER = new Date('2026-04-01T09:00:01Z');
 
-async function ask(ours: Partial<FileToPlace>, theirs: Partial<FileThatIsThere> & { readonly says?: string | undefined }) {
+async function ask(ours: Partial<FileToPlace>, theirs: Partial<WhatStandsThere> & { readonly says?: string | undefined }) {
   const read: string[] = [];
   const another = await isAnotherFile(
     { sizeBytes: 100, date: MORNING, hash: async () => { read.push('ours'); return 'aa'; }, ...ours },
@@ -44,10 +45,29 @@ describe('another file, or the same one', () => {
     ['it says so with a number that is none', { sizeBytes: -1, says: 'bb' }, {}],
     ['nobody knows how large ours is', { says: 'bb' }, { sizeBytes: undefined }],
     ['it cannot be read', { says: undefined }, {}],
-    ['reading it fails', { hash: () => Promise.reject(new Error('503')) }, {}],
     ['the two are fingerprints of another kind', { says: 'zip1:bb' }, {}],
   ])('is taken for the same one where %s', async (_when, theirs, ours) => {
     expect((await ask(ours, theirs)).another).toBe(false);
+  });
+
+  it('is not said where the server does not answer right now: that is thrown, and the next pass asks again', async () => {
+    await expect(ask({}, { hash: () => Promise.reject(new Error('503')) })).rejects.toThrow('503');
+  });
+
+  it('is asked of a row that has the file on record, without the file', async () => {
+    const there = (says: string | undefined, sizeBytes = 100) => ({ sizeBytes, date: LATER, hash: async () => says });
+    const row = { sizeBytes: 100, contentHash: 'aa' };
+    expect(await isAnotherFile(asItsRowHasIt(row), there('aa'))).toBe(false);
+    expect(await isAnotherFile(asItsRowHasIt(row), there('bb'))).toBe(true);
+    expect(await isAnotherFile(asItsRowHasIt(row), there('aa', 101))).toBe(true);
+    // One of a document that was exported is held to its parts, and one that never had the bytes to nothing (0058 T24).
+    expect(await isAnotherFile(asItsRowHasIt({ sizeBytes: 100, contentHash: 'zip1:aa' }), { ...there('zip1:aa', 104) })).toBe(false);
+    expect(await isAnotherFile(asItsRowHasIt({ sizeBytes: 100, contentHash: '' }), there('bb', 101))).toBe(false);
+  });
+
+  it('is called by its size and its date, where the server has no better word', () => {
+    expect(bySizeAndDate({ sizeBytes: 100, date: LATER })).toBe('100 bytes, 2026-04-01T09:00:01.000Z');
+    expect(bySizeAndDate({})).toBe('? bytes, no date');
   });
 
   it('is not read where it is large', async () => {

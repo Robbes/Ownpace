@@ -215,7 +215,7 @@ describe('a new file: the simple upload', () => {
     expect(new TextDecoder().decode(cirrux.files.get(theirs.uuid)!.bytes)).toBe('theirs');
     expect(posts(cirrux, '/drive/files')).toHaveLength(0);
     // And says that it is another file (0058 T23).
-    expect(result.nameTaken).toBe(true);
+    expect(result.nameTaken).toContain(result.targetId);
   });
 
   it('tells the same file from another one that is as large, and keeps the fingerprint of ours', async () => {
@@ -223,9 +223,9 @@ describe('a new file: the simple upload', () => {
     for (const name of ['same.txt', 'other.txt']) cirrux.addFile(name, bytes('the same words'));
     const same = await target.upsertFile('', raw('same.txt', bytes('the same words')));
     expect(same).toMatchObject({ adopted: true, contentHash: sha(bytes('the same words')) });
-    expect(same).not.toHaveProperty('nameTaken');
-    expect(await target.upsertFile('', raw('other.txt', bytes('some other word')))).toMatchObject({ adopted: true, nameTaken: true });
-    expect(await target.upsertFile('', raw('other.txt', bytes('the sane words')))).toMatchObject({ adopted: true, nameTaken: true });
+    expect(same).toMatchObject({ nameTaken: false });
+    expect(await target.upsertFile('', raw('other.txt', bytes('some other word')))).toMatchObject({ adopted: true, nameTaken: expect.stringMatching(/, \d+ bytes, /) });
+    expect(await target.upsertFile('', raw('other.txt', bytes('the sane words')))).toMatchObject({ adopted: true, nameTaken: expect.stringMatching(/, \d+ bytes, /) });
   });
 
   it('does not take a file still being uploaded in Cirrux as the copy, and writes nothing', async () => {

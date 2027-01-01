@@ -107,6 +107,7 @@ function newAccount() {
       files.set(to, files.get(from)!);
       files.delete(from);
     },
+    throwAway: (path: string) => void files.delete(path),
   };
 }
 
@@ -354,21 +355,19 @@ describe('a file that the new account had already', () => {
     expect(await one.list()).toEqual({ 'letter.txt': 'yours' });
   });
 
-  it('that we had copied, and that changed on both sides since, is another version at once; the same change on both is not', async () => {
+  it('that we had copied, and that changed on both sides since, is theirs from then on, and does not come back once they throw it away', async () => {
     const [from, to] = [oldAccount('what changed'), newAccount()];
-    for (const path of ['letter.txt', 'list.txt']) from.put(path, 'dear');
+    from.put('letter.txt', 'dear');
     const one = migration(from, to);
     await one.pass();
     to.put('letter.txt', 'dear you');
-    to.put('list.txt', 'milk, eggs');
     from.put('letter.txt', 'dear Noor');
-    from.put('list.txt', 'milk, eggs');
-    expect(await one.pass()).toMatchObject({ conflicted: 2, updated: 0 });
+    expect(await one.pass()).toMatchObject({ conflicted: 1, updated: 0 });
     expect(to.says('letter.txt')).toBe('dear you');
-    expect(await one.list()).toEqual({ 'letter.txt': 'name-taken', 'list.txt': 'yours' });
-    to.rename('letter.txt', 'my letter.txt');
-    await one.pass();
-    expect([to.says('letter.txt'), to.says('my letter.txt')]).toEqual(['dear Noor', 'dear you']);
+    expect(await one.list()).toEqual({ 'letter.txt': 'yours' });
+    to.throwAway('letter.txt');
+    for (const phase of ['before the switch', 'before the switch', 'after the switch'] as const) await one.pass(phase);
+    expect(to.says('letter.txt')).toBeUndefined();
   });
 
   it('is not made again where its owner threw it away, however it changes in the old account', async () => {

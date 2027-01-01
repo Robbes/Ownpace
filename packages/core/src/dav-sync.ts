@@ -644,8 +644,9 @@ export async function runFileSync(deps: FileSyncDeps): Promise<DomainSyncResult>
       (target.standsAt !== undefined && someMayBeOne(items.map((item) => item.item.path))) ||
       (await slow.slowTogether(items, (item) => fileNaturalKeyHash(item.item.path))),
     ...(target.standsAt
-      ? { standsAt: (item: RawFileItem) => target.standsAt!(item.item.path), standsAtName: (path: string) => target.standsAt!(path) }
+      ? { standsAt: (item: RawFileItem) => target.standsAt!(item.item.path) }
       : {}),
+    ...(target.whatStandsAt ? { whatStandsAt: (path: string) => target.whatStandsAt!(path) } : {}),
     listFolders: () => source.listFolders(),
     listSince: (folder, cursor, options) =>
       source.listSince(folder, cursor, {
@@ -711,6 +712,8 @@ export async function runFileSync(deps: FileSyncDeps): Promise<DomainSyncResult>
           item: item.item,
           ...(content ? { content } : {}),
           ...(body ? { body } : {}),
+          // Told by its parts where it is held against what stands in its place (0058 T23).
+          ...('rendering' in fetched && fetched.rendering === true ? { rendering: true as const } : {}),
         } as RawFileItem,
         // Prefer what we actually hold over the listing's advertised size —
         // same reasoning as mail, where a missing `size` silently zeroed the

@@ -489,7 +489,7 @@ describe('the same answers as the single PUT', () => {
     );
 
     expect(nc.of('MOVE')[0]!.status).toBe(412);
-    expect(result).toEqual({ targetId: 'clip.mp4', created: false, adopted: true, contentHash: fileContentHash(bytesOf(PIECE * 2)) });
+    expect(result).toEqual({ targetId: 'clip.mp4', created: false, adopted: true, contentHash: fileContentHash(bytesOf(PIECE * 2)), nameTaken: false });
     expect(rows[0]!.status).toBe('adopted');
     const held = nc.files.get('clip.mp4');
     expect(held !== 'dir' && held?.etag, 'the file already there was replaced').toBe('theirs');

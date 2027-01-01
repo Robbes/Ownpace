@@ -209,7 +209,7 @@ describe('at Cirrux Drive, two files of the old account that are one there', () 
     await passes(m);
     expect(there.holds()).toEqual({ 'photos/a.txt': 'theirs' });
     expect(await m.told()).toEqual([]);
-    expect((await m.ledger.namesTaken(TENANT, MAPPING, 'file')).map(({ naturalKey }) => naturalKey).sort()).toEqual(['Photos/a.txt', 'photos/a.txt']);
+    expect((await m.ledger.namesToAskAbout(TENANT, MAPPING, 'file', 0)).map(({ naturalKey }) => naturalKey).sort()).toEqual(['Photos/a.txt', 'photos/a.txt']);
   });
 
   it('in two folders beside each other: the second is not copied, and says so, and the others in it are', async () => {

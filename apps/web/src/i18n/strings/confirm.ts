@@ -235,7 +235,7 @@ export const en = {
   // where it lived only in a tooltip; the longer reassurance stays there.
   'confirm.progress.leftAsIs': '{count} left as they are: already in the new account, or changed there since',
   'confirm.progress.leftAsIs.why':
-    'These were already in the new account, or have been changed there since, so they were left as they are. Nothing was copied over them and nothing was lost: this tool never overwrites what it did not write. They are counted here rather than among the copies because nothing happened to them.',
+    'These were already in the new account, or have been changed there since, so they were left as they are. Nothing was copied over them: this tool never overwrites what it did not write. They are counted here rather than among the copies because nothing happened to them. A file whose name another file has there is counted here too. It was not copied, and the report names it.',
   // When a pass last touched this data type — NOT when it last finished.
   // A first copy that runs for two days used to show no time at all, because
   // every time on these screens came from a completion. A migration that is
@@ -518,7 +518,7 @@ export const nl: Record<keyof typeof en, string> = {
   'confirm.progress.leftAsIs':
     '{count} ongemoeid gelaten: deze stonden al in het nieuwe account, of waren sindsdien gewijzigd',
   'confirm.progress.leftAsIs.why':
-    'Deze stonden al in het nieuwe account, of waren sindsdien gewijzigd, en zijn daarom met rust gelaten. Ze zijn niet overschreven en er is niets verloren gegaan.',
+    'Deze stonden al in het nieuwe account, of waren sindsdien gewijzigd, en zijn daarom met rust gelaten. Ze zijn niet overschreven. Ook een bestand waarvan een ander bestand daar de naam heeft, telt hier mee. Dat is niet gekopieerd, en het rapport noemt het.',
   'confirm.progress.lastActive': 'laatst actief',
   'confirm.progress.stopped':
     'Uitgeschakeld: deze kopieën blijven, maar blijven niet langer in sync met het oude account.',

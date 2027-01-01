@@ -16,7 +16,7 @@
  * family 00580231-…, unused elsewhere.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { asMappingId, asTenantId, fileNaturalKeyHash, type LedgerRecord } from '@openmig/shared';
+import { DELETION_CONFIRMATIONS, asMappingId, asTenantId, fileNaturalKeyHash, type LedgerRecord } from '@openmig/shared';
 import { verificationReaderOf, MemoryLedger } from '../../core/src/__testing__/memory.ts';
 import { createLedgerVerificationReader, pgliteDriver, PgLedger, runMigrations, withTenant, type LedgerDriver } from './index.ts';
 
@@ -64,17 +64,27 @@ const put = (path: string, more: Partial<LedgerRecord> = {}) => both(async (ledg
 const find = (path: string) =>
   both(async (ledger) => {
     const { status, targetId, nameTaken, contentHash, sizeBytes, sourceVersion, targetVersion } = (await ledger.find(TENANT, MAPPING, 'file', fileNaturalKeyHash(path)))!;
-    return { status, targetId, nameTaken: nameTaken === true, contentHash, sizeBytes: Number(sizeBytes), sourceVersion, targetVersion: targetVersion ?? null };
+    return { status, targetId, nameTaken: nameTaken ?? null, contentHash, sizeBytes: Number(sizeBytes), sourceVersion, targetVersion: targetVersion ?? null };
   });
-const taken = () => both((ledger) => ledger.namesTaken(TENANT, MAPPING, 'file'));
+/** The names that a pass asks about: those that are missed, and as many as this of those that nobody looked at. */
+const asked = (most = 0) =>
+  both(async (ledger) => (await ledger.namesToAskAbout(TENANT, MAPPING, 'file', most)).map(({ naturalKey, collection, nameTaken }) => `${collection}: ${naturalKey}, ${nameTaken ?? 'not looked at'}`).sort());
+/** What a writer calls the file that stands there. */
+const THEIRS = '31 bytes, 2025-02-01T12:00:00.000Z';
 
 describe('a file whose name is taken, on its row', () => {
   it('is not copied, by name, and a pass can ask for those names (1)', async () => {
-    await put('Documents/cv.pdf', { nameTaken: true });
-    await put('Documents/a letter.odt', { nameTaken: true });
-    await put('yours.txt');
+    await put('Documents/cv.pdf', { nameTaken: THEIRS });
+    await put('Documents/a letter.odt', { nameTaken: THEIRS });
+    await put('yours.txt', { nameTaken: false });
+    await put('from before.txt');
+    await put('from before too.txt');
+    await put('ours, and edited there.txt', { targetVersion: 'v1' });
     await put('ours.txt', { status: 'copied' });
-    expect(await taken()).toEqual(expect.arrayContaining([{ naturalKey: 'Documents/cv.pdf', collection: 'Documents' }, { naturalKey: 'Documents/a letter.odt', collection: 'Documents' }]));
+    const missed = [`Documents: Documents/a letter.odt, ${THEIRS}`, `Documents: Documents/cv.pdf, ${THEIRS}`];
+    expect(await asked()).toEqual(missed);
+    expect(await asked(10)).toEqual(['/: from before too.txt, not looked at', '/: from before.txt, not looked at', ...missed]);
+    expect(await asked(1)).toHaveLength(3);
     const named = (statuses: Parameters<PgLedger['listNotCopied']>[2]['statuses'], perReason = 10) =>
       both(async (ledger) => (await ledger.listNotCopied(TENANT, MAPPING, { statuses, perReason })).map(({ category, count, items }) => [category, count, items.map(({ displayName }) => displayName)]));
     expect(await named(['left_behind', 'name_taken'])).toEqual([['name_taken', 2, ['a letter.odt', 'cv.pdf']]]);
@@ -83,7 +93,7 @@ describe('a file whose name is taken, on its row', () => {
   });
 
   it('is expected by nobody, and what stands there is no copy of ours (2)', async () => {
-    await put('cv.pdf', { nameTaken: true });
+    await put('cv.pdf', { nameTaken: THEIRS });
     await put('yours.txt');
     expect(await both(async (ledger) => (await ledger.whereCopiesStand(TENANT, MAPPING, 'file')).map(({ targetId }) => targetId))).toEqual(['yours.txt']);
     const check = async (reader: ReturnType<typeof createLedgerVerificationReader>) => ({
@@ -99,33 +109,59 @@ describe('a file whose name is taken, on its row', () => {
   });
 
   it('loses that word with the id it was about (3)', async () => {
-    await put('cv.pdf', { nameTaken: true });
-    expect(await find('cv.pdf')).toMatchObject({ status: 'adopted', nameTaken: true });
+    await put('cv.pdf', { nameTaken: THEIRS });
+    expect(await find('cv.pdf')).toMatchObject({ status: 'adopted', nameTaken: THEIRS });
     await both(async (ledger) => void (await ledger.recordUpdate(row('cv.pdf', { status: 'copied', targetVersion: 'v9' }))));
-    expect(await find('cv.pdf')).toMatchObject({ status: 'copied', nameTaken: false, targetVersion: 'v9' });
-    expect(await taken()).toEqual([]);
+    expect(await find('cv.pdf')).toMatchObject({ status: 'copied', nameTaken: null, targetVersion: 'v9' });
+    expect(await asked(10)).toEqual([]);
   });
 
   it.each(['deletion_reported_at', 'deletion_trashed_at'])('is missed no more once the old account threw it away: %s (4)', async (column) => {
-    await put('cv.pdf', { nameTaken: true });
+    await put('cv.pdf', { nameTaken: THEIRS });
     await sql(`UPDATE item SET ${column} = now() WHERE tenant_id = $1`, [TENANT]);
-    const asked = await withTenant(driver, TENANT, async (db) => [
-      await new PgLedger(db).namesTaken(TENANT, MAPPING, 'file'),
+    const said = await withTenant(driver, TENANT, async (db) => [
+      await new PgLedger(db).namesToAskAbout(TENANT, MAPPING, 'file', 10),
       await createLedgerVerificationReader({ db }).countNamesTaken(TENANT, MAPPING, 'file'),
       await createLedgerVerificationReader({ db }).countItems(TENANT, MAPPING, 'file'),
     ]);
-    expect(asked).toEqual([[], 0, 0]);
+    expect(said).toEqual([[], 0, 0]);
+  });
+
+  it('is missed no more where as many passes did not see it as it takes to call it gone, or where a pass says that the old account has it no more (6)', async () => {
+    await put('cv.pdf', { nameTaken: THEIRS });
+    await put('plan.odt', { nameTaken: THEIRS });
+    await sql(`UPDATE item SET absent_passes = ${DELETION_CONFIRMATIONS - 1} WHERE tenant_id = $1 AND natural_key = 'cv.pdf'`, [TENANT]);
+    const missed = () => withTenant(driver, TENANT, (db) => createLedgerVerificationReader({ db }).countNamesTaken(TENANT, MAPPING, 'file'));
+    expect(await missed()).toBe(2);
+    await sql(`UPDATE item SET absent_passes = ${DELETION_CONFIRMATIONS} WHERE tenant_id = $1 AND natural_key = 'cv.pdf'`, [TENANT]);
+    expect(await missed()).toBe(1);
+    await both((ledger) => ledger.recordNameTaken(TENANT, MAPPING, 'file', fileNaturalKeyHash('plan.odt'), ''));
+    expect(await missed()).toBe(0);
+    // And it is still no copy of ours, nor one that is expected there.
+    expect(await find('plan.odt')).toMatchObject({ status: 'adopted', nameTaken: '', targetId: 'plan.odt' });
+    expect(await both(async (ledger) => (await ledger.whereCopiesStand(TENANT, MAPPING, 'file')).length)).toBe(0);
+  });
+
+  it('is written down of what was found there alone, beside all that the row says of it (7)', async () => {
+    await put('from before.txt', { targetCollection: 'box 1' });
+    await put('ours.txt', { status: 'copied' });
+    for (const path of ['from before.txt', 'ours.txt']) await both((ledger) => ledger.recordNameTaken(TENANT, MAPPING, 'file', fileNaturalKeyHash(path), THEIRS));
+    expect((await find('from before.txt')).nameTaken).toBe(THEIRS);
+    expect((await find('ours.txt')).nameTaken).toBeNull();
+    expect((await sql(`SELECT target_ref FROM item WHERE natural_key = 'from before.txt'`))[0]).toEqual({ target_ref: { id: 'from before.txt', in: 'box 1', taken: THEIRS } });
+    await both((ledger) => ledger.recordNameTaken(TENANT, MAPPING, 'file', fileNaturalKeyHash('from before.txt'), false));
+    expect(await asked(10)).toEqual([]);
   });
 
   it('keeps nothing of theirs through a try that fails, where a copy of ours keeps all (5)', async () => {
-    await put('cv.pdf', { nameTaken: true, targetVersion: 'theirs' });
+    await put('cv.pdf', { nameTaken: THEIRS, targetVersion: 'theirs' });
     await put('yours.txt');
     await put('ours.txt', { status: 'copied', targetVersion: 'v9' });
     const next = { contentHash: 'bb', sizeBytes: 20, sourceVersion: 'v2', targetId: '', status: 'failed' as const };
     for (const path of ['cv.pdf', 'yours.txt', 'ours.txt']) await both(async (ledger) => void (await ledger.recordFailure(row(path, next), 'PUT failed with status 503')));
-    const ofThisTry = { status: 'failed', targetId: '', nameTaken: false, contentHash: 'bb', sizeBytes: 20, sourceVersion: 'v2', targetVersion: null };
+    const ofThisTry = { status: 'failed', targetId: '', nameTaken: null, contentHash: 'bb', sizeBytes: 20, sourceVersion: 'v2', targetVersion: null };
     expect([await find('cv.pdf'), await find('yours.txt')]).toEqual([ofThisTry, ofThisTry]);
-    expect(await find('ours.txt')).toEqual({ status: 'failed', targetId: 'ours.txt', nameTaken: false, contentHash: 'aa', sizeBytes: 10, sourceVersion: 'v1', targetVersion: 'v9' });
+    expect(await find('ours.txt')).toEqual({ status: 'failed', targetId: 'ours.txt', nameTaken: null, contentHash: 'aa', sizeBytes: 10, sourceVersion: 'v1', targetVersion: 'v9' });
     // And the next try that fails is of that first one.
     await both(async (ledger) => void (await ledger.recordFailure(row('cv.pdf', { ...next, contentHash: 'cc' }), 'PUT failed with status 503')));
     expect(await find('cv.pdf')).toEqual(ofThisTry);

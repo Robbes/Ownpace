@@ -363,7 +363,7 @@ describe('the pass streams, and the tally speaks for the headline', () => {
     const t = tally([]);
     expect(t.total).toBe(0);
     expect(Object.values(t.byState).every((n) => n === 0)).toBe(true);
-    // Eight states, all present. A template reading `byState.removed` on an
+    // Nine states, all present. A template reading `byState.removed` on an
     // empty pass gets 0 rather than undefined.
     expect(Object.keys(t.byState).sort()).toEqual([
       'differs',

@@ -625,6 +625,12 @@ export async function runVerification(
         );
       }
       if (!(side.held !== undefined && side.held > 0)) {
+        // Of each file that there is, another one has the name (0058 T23). There is no copy to look at, and that is what to say.
+        const namesTaken = await howManyNamesAreTaken(deps, dataType);
+        if (namesTaken > 0) {
+          const nothingCopied = notMeasured(dataType, 'SKIPPED', `No ${dataType} item was copied.`);
+          return { ...nothingCopied, status: 'WARN', namesTaken, issues: [nameTakenIssue(dataType, namesTaken)] };
+        }
         const skipped = notMeasured(
           dataType,
           'SKIPPED',
@@ -774,6 +780,21 @@ export async function runVerification(
     ...(testMarker !== undefined ? { testMarker } : {}),
   };
 }
+
+/**
+ * ANOTHER FILE HAS ITS NAME THERE (0058 T23; the owner, 2027-01-01). Left alone, and so was ours. It asks for no answer and
+ * holds nothing up, but it is not in the new account, and this is read right before the switch.
+ */
+const howManyNamesAreTaken = async (deps: VerificationDeps, dataType: VerificationDomain): Promise<number> =>
+  dataType === 'files' && deps.getNamesTakenCount ? deps.getNamesTakenCount(dataType) : 0;
+
+const nameTakenIssue = (dataType: VerificationDomain, namesTaken: number): DataTypeVerification['issues'][number] => ({
+  id: `NAME_TAKEN_${dataType}`,
+  severity: 'WARNING',
+  message:
+    `${namesTaken} ${dataType} item(s) were not copied, because the new account has another file with the same ` +
+    'name, or another version of it, which was left alone. The list of what the new provider can confirm names them.',
+});
 
 /**
  * Verify a single data type.
@@ -1107,18 +1128,8 @@ async function verifyDataType(
     });
   }
 
-  // ANOTHER FILE HAS ITS NAME THERE (0058 T23; the owner, 2027-01-01). Left alone, and so was ours. It asks for no answer
-  // and holds nothing up, but it is not in the new account, and this is read right before the switch.
-  const namesTaken = dataType === 'files' && deps.getNamesTakenCount ? await deps.getNamesTakenCount(dataType) : 0;
-  if (namesTaken > 0) {
-    issues.push({
-      id: `NAME_TAKEN_${dataType}`,
-      severity: 'WARNING',
-      message:
-        `${namesTaken} ${dataType} item(s) were not copied, because the new account has another file with the same ` +
-        'name, or another version of it, which was left alone. The list of what the new provider can confirm names them.',
-    });
-  }
+  const namesTaken = await howManyNamesAreTaken(deps, dataType);
+  if (namesTaken > 0) issues.push(nameTakenIssue(dataType, namesTaken));
 
   if (neverCopied > 0) {
     issues.push({

@@ -84,6 +84,7 @@ const WRITERS: ReadonlyMap<string, string> = new Map([
  */
 const SENT_HASH_TARGETS: ReadonlyMap<string, string> = new Map([
   ['packages/connectors/src/cirrux-drive-target.ts', 'our own SHA-256 of the bytes an upload or replace sent (UpsertResult.contentHash)'],
+  ['packages/connectors/src/jmap-file-target.ts', 'our own SHA-256 of a stream, counted as its bytes went by (0058 T24), or of the file that it found there'],
 ]);
 
 /** Files that set `contentHash:` on something, found rather than listed. */

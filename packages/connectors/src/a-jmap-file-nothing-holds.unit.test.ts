@@ -229,9 +229,9 @@ describe('a file handed over as a stream', () => {
     const same = await target().upsertFile('', streamed('holiday.mov', streamedBody().body));
     expect(same).toMatchObject({ targetId: 'f1', adopted: true, contentHash: EXPECTED });
     // As large as ours, and too large to read for this.
-    expect(same).not.toHaveProperty('nameTaken');
+    expect(same).toMatchObject({ nameTaken: false });
     nodes.set('f1', { ...nodes.get('f1'), size: SIZE - 1 });
-    expect(await target().upsertFile('', streamed('holiday.mov', streamedBody().body))).toMatchObject({ adopted: true, nameTaken: true });
+    expect(await target().upsertFile('', streamed('holiday.mov', streamedBody().body))).toMatchObject({ adopted: true, nameTaken: expect.stringMatching(/^f1, \d+ bytes$/) });
     expect(uploads).toHaveLength(0);
   });
 

@@ -775,11 +775,11 @@ export interface UpsertResult {
    */
   readonly adopted?: boolean;
   /**
-   * Only beside `adopted` or `conflicted`, and only of a file: what stands there is ANOTHER FILE, which has this one's
-   * name, or another version of it (`isAnotherFile`, 0058 T23). It was left alone, so this one is not in the new account.
-   * Beside `conflicted`, a writer that does not look says nothing, and then it is taken to be one: both sides changed.
+   * Only beside `adopted`, and only of a file (`isAnotherFile`, 0058 T23). A text: what stands there is ANOTHER FILE, which
+   * has this one's name. It was left alone, so this one is not in the new account. The text is which one it is
+   * (`WhatStandsThere.is`). False: it is this very file.
    */
-  readonly nameTaken?: boolean;
+  readonly nameTaken?: string | false;
   /**
    * The target's own version marker for what we just wrote — a DAV ETag.
    *
@@ -1110,6 +1110,17 @@ export interface ContactTargetWriter {
   findContactByNaturalKey(folderId: string, naturalKey: string): Promise<string | undefined>;
 }
 
+/** A file in the new account, as `FileTargetWriter.whatStandsAt` finds it under a name. */
+export interface WhatStandsThere {
+  /** Which file it is, and which version of it, in the server's words. Another text is another file, or an edited one. */
+  readonly is: string;
+  readonly sizeBytes?: number | undefined;
+  /** When it last changed, where the new account says so. Our own copies have the date of their file (0058 T12). */
+  readonly date?: Date | undefined;
+  /** Its fingerprint, or undefined where it cannot be had of this file. Throws where the server does not answer now. */
+  readonly hash: (scheme: TargetHashScheme) => Promise<string | undefined>;
+}
+
 /**
  * File target writer for WebDAV sync.
  */
@@ -1140,6 +1151,11 @@ export interface FileTargetWriter {
    * at most a request for a name with an accent. OPTIONAL: without it a name is only itself.
    */
   standsAt?(naturalKey: string): Promise<string | undefined>;
+  /**
+   * And which file it is (0058 T23): undefined where nothing stands there. Throws where the server does not say, for that is
+   * neither.
+   */
+  whatStandsAt?(naturalKey: string): Promise<WhatStandsThere | undefined>;
   /**
    * A file this target will refuse, refused BEFORE the source is asked for a
    * byte (workplan 0160 T5). OPTIONAL: a writer whose limit is a property of
@@ -1485,10 +1501,12 @@ export interface LedgerRecord {
    */
   readonly targetCollection?: string;
   /**
-   * On an `adopted` row of a file: what stands at `targetId` is ANOTHER FILE, which has this one's name (0058 T23). This
-   * one is not in the new account. Once that name is free there, a pass copies it after all.
+   * On an `adopted` row of a file, what its writer found at `targetId` (0058 T23). A text: ANOTHER FILE, which has this
+   * one's name, and which one (`WhatStandsThere.is`). This one is not in the new account. Once that name is free there, a
+   * pass copies it after all. The empty text: and the old account has no such file any more. False: it was this very file.
+   * Absent: nobody looked, for an earlier release found it.
    */
-  readonly nameTaken?: boolean;
+  readonly nameTaken?: string | false;
   /** ISO 8601 timestamp the row was first recorded. */
   readonly createdAt: string;
   /** Size in bytes of the item (optional for backward compatibility). */
@@ -2456,15 +2474,12 @@ export interface Ledger {
     domain: DiscoveryDomain,
   ): Promise<ReadonlyArray<{ readonly targetId: string; readonly naturalKeyHash: string }>>;
   /**
-   * The files that were not copied because another file has their name in the new account (`LedgerRecord.nameTaken`,
-   * 0058 T23), as far as the old account still has them. A pass asks at its beginning whether one of those names is free
-   * by now. OPTIONAL: without it such a file is copied once the old account lists it again.
+   * The files whose name another file has in the new account (`LedgerRecord.nameTaken`, 0058 T23), as far as the old account
+   * still has them, and up to `most` of those that an earlier release found there, of which nobody looked. A pass asks at
+   * its beginning what stands at those names now. OPTIONAL, and `recordNameTaken` with it, which writes down what it found.
    */
-  namesTaken?(
-    tenantId: TenantId,
-    mappingId: MappingId,
-    domain: DiscoveryDomain,
-  ): Promise<ReadonlyArray<{ readonly naturalKey: string; readonly collection: string }>>;
+  namesToAskAbout?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, most: number): Promise<ReadonlyArray<LedgerRecord>>;
+  recordNameTaken?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, naturalKeyHash: string, taken: string | false): Promise<void>;
   /**
    * The item of this row goes by another name in the old account, and to the new account that name is
    * the same (0058 T19): *photos* became *Photos*. The copy is the one there is, so the row stays the

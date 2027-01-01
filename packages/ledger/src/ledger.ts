@@ -37,7 +37,7 @@ import { eq, and, ne, gt, gte, lte, inArray, notInArray, isNull, isNotNull, or, 
 import * as schemaPg from './schema-pg.ts';
 import { afterCommit } from './after-commit.ts';
 import { whereCopiesStand } from './where-copies-stand.ts';
-import { IS_MISSED_FOR_ITS_NAME } from './a-taken-name.ts';
+import { IS_MISSED_FOR_ITS_NAME, NOBODY_LOOKED_AT_IT } from './a-taken-name.ts';
 import { ITS_FINGERPRINT } from './the-fingerprint-on-a-row.ts';
 
 /**
@@ -83,14 +83,19 @@ const OF_ANOTHER_FILE = {
  * The target's handle for a copy: its id, and the collection it was put in where
  * the id holds inside that one alone (`LedgerRecord.targetCollection`, 0092 T7).
  */
-function targetRefOf(record: Pick<LedgerRecord, 'targetId' | 'targetCollection' | 'nameTaken'>): { id: string; in?: string; taken?: true } {
+function targetRefOf(record: Pick<LedgerRecord, 'targetId' | 'targetCollection' | 'nameTaken'>): { id: string; in?: string; taken?: string | false } {
   return {
     id: record.targetId,
     ...(record.targetCollection !== undefined ? { in: record.targetCollection } : {}),
-    // What stands there is another file (`ITS_NAME_IS_TAKEN`).
-    ...(record.nameTaken === true ? { taken: true as const } : {}),
+    // Whether what stands there is another file, and which one (`ITS_NAME_IS_TAKEN`).
+    ...(record.nameTaken !== undefined ? { taken: record.nameTaken } : {}),
   };
 }
+
+const nameTakenOf = (targetRef: unknown): Pick<LedgerRecord, 'nameTaken'> => {
+  const taken = (targetRef as { taken?: unknown } | null)?.taken;
+  return typeof taken === 'string' || taken === false ? { nameTaken: taken } : {};
+};
 
 /**
  * What a row keeps through a failure, unless it is of something that the new account had already. Its own first try failed
@@ -966,7 +971,7 @@ export class PgLedger implements Ledger {
           targetRef: notOfTheirs(anew(schemaPg.item.targetRef, sql`'{"id": ""}'::jsonb`), sql`'{"id": ""}'::jsonb`),
           targetVersion: notOfTheirs(anew(schemaPg.item.targetVersion), sql`NULL`),
           sourceVersion: notOfTheirs(anew(schemaPg.item.sourceVersion), sql`${record.sourceVersion ?? null}::text`),
-          contentHash: notOfTheirs(anew(schemaPg.item.contentHash, sql`''`), sql`${record.contentHash}::text`),
+          contentHash: notOfTheirs(anew(schemaPg.item.contentHash, sql`''`), sql`${record.contentHash ?? ''}::text`),
           sizeBytes: notOfTheirs(anew(schemaPg.item.sizeBytes, sql`0`), sql`${record.sizeBytes ?? null}::bigint`),
           status: 'failed',
           attemptCount: attempts,
@@ -1175,17 +1180,44 @@ export class PgLedger implements Ledger {
     }));
   }
 
-  async namesTaken(
+  async namesToAskAbout(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, most: number): Promise<ReadonlyArray<LedgerRecord>> {
+    const { item } = schemaPg;
+    const of = and(eq(item.tenantId, tenantId), eq(item.mappingId, mappingId), eq(item.domain, domain));
+    const inOrder = [asc(item.collection), asc(item.naturalKey)];
+    const missed = await this.db.select().from(item).where(and(of, IS_MISSED_FOR_ITS_NAME)).orderBy(...inOrder);
+    const notLookedAt =
+      most === 0
+        ? []
+        : await this.db
+            .select()
+            .from(item)
+            .where(and(of, NOBODY_LOOKED_AT_IT))
+            .orderBy(...inOrder)
+            .limit(most);
+    return [...missed, ...notLookedAt].map((row) => this.mapRowToRecord(row));
+  }
+
+  async recordNameTaken(
     tenantId: TenantId,
     mappingId: MappingId,
     domain: DiscoveryDomain,
-  ): Promise<ReadonlyArray<{ readonly naturalKey: string; readonly collection: string }>> {
+    naturalKeyHash: string,
+    taken: string | false,
+  ): Promise<void> {
     const { item } = schemaPg;
-    return this.db
-      .select({ naturalKey: item.naturalKey, collection: item.collection })
-      .from(item)
-      .where(and(eq(item.tenantId, tenantId), eq(item.mappingId, mappingId), eq(item.domain, domain), IS_MISSED_FOR_ITS_NAME))
-      .orderBy(asc(item.collection), asc(item.naturalKey));
+    await this.db
+      .update(item)
+      .set({ targetRef: sql`${item.targetRef} || ${JSON.stringify({ taken })}::jsonb`, updatedAt: sql`now()` })
+      .where(
+        and(
+          eq(item.tenantId, tenantId),
+          eq(item.mappingId, mappingId),
+          eq(item.domain, domain),
+          eq(item.naturalKeyHash, naturalKeyHash),
+          // Of a copy of ours there is nothing of the kind to say.
+          eq(item.status, 'adopted'),
+        ),
+      );
   }
 
   async countAdoptedByDomain(
@@ -2859,7 +2891,7 @@ export class PgLedger implements Ledger {
       naturalKeyHash: row.naturalKeyHash,
       contentHash: row.contentHash ?? '',
       targetId: (row.targetRef as { id?: string })?.id ?? '',
-      ...((row.targetRef as { taken?: boolean })?.taken === true ? { nameTaken: true } : {}),
+      ...nameTakenOf(row.targetRef),
       ...((row.targetRef as { in?: string })?.in !== undefined
         ? { targetCollection: (row.targetRef as { in: string }).in }
         : {}),

@@ -86,8 +86,8 @@ describe('two old accounts that write one thing at the same moment', () => {
     const { httpClient } = nextcloud();
     const write = WRITES[0]![1];
     const [, second] = await Promise.all([write(httpClient, '02', 'the one at home'), write(httpClient, '03', 'the one at the office')]);
-    expect(second).toMatchObject({ adopted: true, nameTaken: true });
+    expect(second).toMatchObject({ adopted: true, nameTaken: expect.stringMatching(/ bytes, /) });
     const [, same] = await Promise.all([write(nextcloud().httpClient, '02', 'one cv'), write(httpClient, '03', 'the one at home')]);
-    expect(same).not.toHaveProperty('nameTaken');
+    expect(same).toMatchObject({ nameTaken: false });
   });
 });

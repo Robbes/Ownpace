@@ -55,7 +55,7 @@
  * reaches the file and not whatever now sits at the old path.
  */
 
-import { CIRRUX_LARGEST_FILE_BYTES, CIRRUX_SIMPLE_UPLOAD_MAX_BYTES, applyTargetFolderPrefix, bodyOfBytes, containerContentHash, dateForTheCopy, fileContentHash, hashOfFile, hashedOnTheWay, isAnotherFile, log, markNeedsDecision, streamingFileContentHash, withFailureCategory, type FileBody, type FileFolder, type FileItem, type FileTargetWriter, type RawFileItem, type RemovalResult, type TargetEntry, type TargetHashScheme, type TargetPresenceCheck, type TargetReindexer, type TargetRemover, type UpsertOptions, type UpsertResult, withoutEither, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
+import { CIRRUX_LARGEST_FILE_BYTES, CIRRUX_SIMPLE_UPLOAD_MAX_BYTES, applyTargetFolderPrefix, bodyOfBytes, bySizeAndDate, containerContentHash, dateForTheCopy, fileContentHash, hashOfFile, hashedOnTheWay, isAnotherFile, log, markNeedsDecision, streamingFileContentHash, withFailureCategory, type FileFolder, type FileItem, type FileTargetWriter, type RawFileItem, type RemovalResult, type TargetEntry, type TargetHashScheme, type TargetPresenceCheck, type TargetReindexer, type TargetRemover, type UpsertOptions, type UpsertResult, type WhatStandsThere, withoutEither, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
 import {
   CirruxApiError,
   CirruxPartRefused,
@@ -455,23 +455,17 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
     }
     const contentHash = await hashOfFile(raw);
     // The same file, or another one that has its name (0058 T23).
-    const nameTaken = await isAnotherFile(
+    const stands = this.asItStandsThere(there);
+    const another = await isAnotherFile(
       {
         sizeBytes: raw.content?.byteLength ?? raw.body?.sizeBytes,
         date: dateForTheCopy(raw.item),
         rendering: raw.rendering,
         hash: async () => (raw.rendering === true ? containerContentHash(raw.content ?? new Uint8Array(0)) ?? '' : contentHash),
       },
-      {
-        sizeBytes: there.file_size_bytes,
-        date: dateForTheCopy({ modifiedAt: there.content_modified_at ?? '' }),
-        hash: async (scheme) => {
-          const bytes = await this.api.download(there.uuid);
-          return scheme === 'bytes' ? fileContentHash(bytes) : (containerContentHash(bytes) ?? undefined);
-        },
-      },
+      stands,
     );
-    return { targetId: there.uuid, created: false, adopted: true, contentHash, ...(nameTaken ? { nameTaken } : {}) };
+    return { targetId: there.uuid, created: false, adopted: true, contentHash, nameTaken: another && stands.is };
   }
 
   /**
@@ -676,16 +670,39 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
     return (await this.fileAtPath(segments.join('/'), name))?.uuid;
   }
 
+  /** And which file it is (`FileTargetWriter.whatStandsAt`, 0058 T23). */
+  async whatStandsAt(naturalKey: string): Promise<WhatStandsThere | undefined> {
+    const there = await this.theFileAt(naturalKey);
+    return there && this.asItStandsThere(there);
+  }
+
+  private asItStandsThere(there: CirruxDriveFile): WhatStandsThere {
+    const date = dateForTheCopy({ modifiedAt: there.content_modified_at ?? '' });
+    return {
+      is: `${there.uuid}, ${bySizeAndDate({ sizeBytes: there.file_size_bytes, date })}`,
+      sizeBytes: there.file_size_bytes,
+      date,
+      hash: async (scheme) => {
+        const bytes = await this.api.download(there.uuid);
+        return scheme === 'bytes' ? fileContentHash(bytes) : (containerContentHash(bytes) ?? undefined);
+      },
+    };
+  }
+
   /**
    * What stands where a file of this path goes, by Cirrux's own rule: capitals and the way an accent is
    * written do not count (`FileTargetWriter.standsAt`, 0058 T19). From the listings this pass keeps.
    */
   async standsAt(naturalKey: string): Promise<string | undefined> {
+    return (await this.theFileAt(naturalKey))?.uuid;
+  }
+
+  private async theFileAt(naturalKey: string): Promise<CirruxDriveFile | undefined> {
     const segments = splitPath(this.prefixed(normalizeRelativePath(naturalKey)));
     const name = segments.pop();
     const folder = name === undefined ? undefined : await this.existingFolderAt(segments.join('/'));
     if (name === undefined || folder === undefined) return undefined;
-    return (await this.children(folder)).files.get(cirruxNameKey(name))?.uuid;
+    return (await this.children(folder)).files.get(cirruxNameKey(name));
   }
 
   // ---------------------------------------------------------------------

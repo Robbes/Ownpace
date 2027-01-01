@@ -17,7 +17,14 @@
 
 import { inTurn } from '@openmig/shared';
 
-export function firstWriteTo<T>(address: string, writer: string, write: () => Promise<T>): Promise<T> {
+export function firstWriteTo<T>(address: string, writer: string, write: () => Promise<T>, user = ''): Promise<T> {
   // By a name of its own, for a mail writer asks by the account's name whether others write to it.
-  return inTurn({ account: `dav ${new URL(address).host}`, letter: address, writer }, write);
+  return inTurn({ account: `dav ${new URL(address).host}`, letter: oneAddress(address, user), writer }, write);
 }
+
+/**
+ * A Nextcloud has somebody's files at two addresses, `/remote.php/webdav/` and `/remote.php/dav/files/` with their name, and
+ * two connections can each have been given another one.
+ */
+const oneAddress = (address: string, user: string): string =>
+  address.replace('/remote.php/webdav/', () => `/remote.php/dav/files/${encodeURIComponent(user)}/`);

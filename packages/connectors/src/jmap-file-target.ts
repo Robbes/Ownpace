@@ -78,8 +78,9 @@ import type {
   TargetEntry,
   RemovalResult,
   FileNodeRef,
+  WhatStandsThere,
 } from '@openmig/shared';
-import { parseRetryAfterMs, log, containerContentHash, dateForTheCopy, fileContentHash, hashOfFile, hashedOnTheWay, isAnotherFile, streamingFileContentHash, reconstructFileNodePath, fileNodeIndex, markNeedsDecision, STREAMED_REQUEST_INIT, withFailureCategory, withoutEither, loggableWords, aboutThese, aFileHasTheNameOf, aFolderHasTheNameOf, wouldNotMakeIt } from '@openmig/shared';
+import { parseRetryAfterMs, log, isAwayStatus, containerContentHash, dateForTheCopy, fileContentHash, hashOfFile, hashedOnTheWay, isAnotherFile, streamingFileContentHash, reconstructFileNodePath, fileNodeIndex, markNeedsDecision, STREAMED_REQUEST_INIT, withFailureCategory, withoutEither, loggableWords, aboutThese, aFileHasTheNameOf, aFolderHasTheNameOf, wouldNotMakeIt } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import { createHash } from 'node:crypto';
 
@@ -831,19 +832,41 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
   /** What stands there under the name of this file: the same file, or another one that has its name (0058 T23). */
   private async adopt(there: FileNode, naturalKey: string, raw: RawFileItem): Promise<UpsertResult> {
     const contentHash = await hashOfFile(raw);
-    const nameTaken = await isAnotherFile(
+    const stands = this.asItStandsThere(there, naturalKey);
+    const another = await isAnotherFile(
       {
         sizeBytes: raw.content?.byteLength ?? raw.body?.sizeBytes,
         date: dateForTheCopy(raw.item),
         rendering: raw.rendering,
         hash: async () => (raw.rendering === true ? containerContentHash(raw.content ?? new Uint8Array(0)) ?? '' : contentHash),
       },
-      {
-        sizeBytes: there.size ?? undefined,
-        hash: async (scheme) => (scheme === 'bytes' ? this.contentHashFor({ naturalKey, targetId: there.id, mailboxId: '' }) : undefined),
-      },
+      stands,
     );
-    return { targetId: there.id, created: false, adopted: true, contentHash, ...(nameTaken ? { nameTaken } : {}) };
+    return { targetId: there.id, created: false, adopted: true, contentHash, nameTaken: another && stands.is };
+  }
+
+  /** And which file has a name here (`FileTargetWriter.whatStandsAt`, 0058 T23). */
+  async whatStandsAt(naturalKey: string): Promise<WhatStandsThere | undefined> {
+    await this.ensureConnected();
+    const there = ((await this.tree()) ?? (await this.readTree())).files.get(normalizeRelativePath(naturalKey));
+    return there && this.asItStandsThere(there, naturalKey);
+  }
+
+  /** A node has no date of its file here, and a server may give its blob another id, so its own id and its size say which it is. */
+  private asItStandsThere(there: FileNode, naturalKey: string): WhatStandsThere {
+    return {
+      is: `${there.id}, ${there.size ?? '?'} bytes`,
+      sizeBytes: there.size ?? undefined,
+      hash: async (scheme) => {
+        const bytes = await this.bytesOf({ naturalKey, targetId: there.id });
+        if (bytes === 'no blob') return undefined;
+        if (typeof bytes === 'number') {
+          if (isAwayStatus(bytes) || bytes === 429) throw new Error(`the file that stands there under this name could not be read: HTTP ${bytes}`);
+          return undefined;
+        }
+        return scheme === 'bytes' ? fileContentHash(bytes) : (containerContentHash(bytes) ?? undefined);
+      },
+    };
   }
 
   /**
@@ -1105,8 +1128,14 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
    * as a mismatch — absence of evidence is not evidence of corruption.
    */
   async contentHashFor(entry: TargetEntry): Promise<string | undefined> {
+    const bytes = await this.bytesOf(entry);
+    return typeof bytes === 'object' ? fileContentHash(bytes) : undefined;
+  }
+
+  /** The bytes of a node's file, or why they are not to be had: the status of the download, or that it has no blob. */
+  private async bytesOf(entry: Pick<TargetEntry, 'naturalKey' | 'targetId'>): Promise<Uint8Array | number | 'no blob'> {
     await this.ensureConnected();
-    if (!this.apiUrl || !this.authHeader || !this.accountId) return undefined;
+    if (!this.apiUrl || !this.authHeader || !this.accountId) return 'no blob';
 
     const response = await this.apiRequest<NodeGetResponse>('FileNode/get', {
       accountId: this.accountId,
@@ -1120,7 +1149,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
       // content leg was reported as "not exercised" run after run and nothing
       // said the download was failing (hard rule 9).
       log.warn(`[jmap-files] no blobId on node ${entry.targetId}; cannot content-verify it`);
-      return undefined;
+      return 'no blob';
     }
 
     const url = this.blobDownloadUrl(blobId, lastSegment(entry.naturalKey));
@@ -1130,9 +1159,9 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
     if (!downloaded.ok) {
       // Never the URL: it ends with the file's name.
       log.warn(`[jmap-files] blob download failed for node ${entry.targetId}: HTTP ${downloaded.status}`);
-      return undefined;
+      return downloaded.status;
     }
-    return fileContentHash(new Uint8Array(await downloaded.arrayBuffer()));
+    return new Uint8Array(await downloaded.arrayBuffer());
   }
 
   /**
