@@ -435,7 +435,8 @@ export class PgLedger implements Ledger {
           eq(schemaPg.item.mappingId, mappingId),
           eq(schemaPg.item.domain, domain),
           eq(schemaPg.item.status, 'tombstoned'),
-          isNull(schemaPg.item.movedToNaturalKeyHash),
+          // Not by *Remove the old copy*, which answers the move in the same statement (`listDeletions`, `removedByRelocation`).
+          sql`(${schemaPg.item.movedToNaturalKeyHash} IS NULL OR ${schemaPg.item.moveAcknowledgedAt} IS DISTINCT FROM ${schemaPg.item.deletionAppliedAt})`,
         ),
       );
     return rows.map(({ key }) => key);

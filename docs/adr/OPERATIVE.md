@@ -217,8 +217,8 @@ live in [README.md](./README.md), the register.
   `a-name-the-document-outgrew`, `apply-relocation`).
 - Order is **remove-then-record**; a missing record is the next try's to write
   (`packages/core/src/a-removal-that-was-not-written-down.unit.test.ts`); rows are tombstoned,
-  never deleted; a removed item that reappears is **never re-copied**, another file under its
-  name is (ADR-0030; core: `tombstone-not-restored`, `a-new-file-under-a-removed-name`);
+  never deleted; a removed item that reappears is **never re-copied**; another numbered file
+  under its name is (core: `tombstone-not-restored`, `a-new-file-under-a-removed-name`);
   outcomes state `kind: binned|deleted`, understating recoverability.
 
 ## [ADR-0025: Proton Drive as a files target — deferred on authentication, not on effort](./0025-proton-drive-target-deferred.md)

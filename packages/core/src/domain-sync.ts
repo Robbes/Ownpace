@@ -1843,7 +1843,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   /** Files that were listed, and that this pass did not come to, by their name: the number and the version that each has. */
   const notComeTo = new Map<string, { readonly number: string; readonly version: string }>();
   const gathersFileRefs = domain === 'file';
-  /** What was removed here on its owner's word (0058 T26). Asked once, by the first file that is not the one that the books know by its name. */
+  /** What was removed here on its owner's word (0058 T26). Asked once, and only where the source gives each file a number. */
   let askedRemovedKeys: Promise<Set<string>> | undefined;
   const removedKeys = (): Promise<Set<string>> =>
     (askedRemovedKeys ??= timed(phases, 'ledgerReadMs', async () => new Set((await ledger.removedKeys?.(tenantId, mappingId, domain)) ?? [])));
@@ -3065,10 +3065,15 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     if (listing.alsoHere) alsoHere.set(collectionPath, new KeysSeenAlive(listing.alsoHere));
     if (gathersFileRefs) for (const { ref } of listing.unreadableItems ?? []) unreadFileRefs.add(ref);
     // And of every file that is listed, whatever becomes of it below. One that fails is there, and so is one that this pass stops before.
+    /** Names of files whose copy was removed here on its owner's word, and that are back. The row under the name can be another file's by now. */
+    const backAfterRemoval = new Set<string>();
+    const wereRemoved = refStaysWithItem && items.length > 0 ? await removedKeys() : undefined;
     for (const item of gathersFileRefs ? items : []) {
       const ref = sourceRef?.(item);
       const key = ref ? naturalKey(item) : undefined;
-      if (ref && key !== undefined) listedFileRefs.set(ref, key);
+      if (!ref || key === undefined) continue;
+      listedFileRefs.set(ref, key);
+      if (wereRemoved && wereRemoved.size > 0 && wereRemoved.has(removedFileKeyHash(key, ref))) backAfterRemoval.add(key);
     }
 
     // Seed the seen-set with everything the collection holds, so a
@@ -3076,7 +3081,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     if (listCollectionKeys) {
       try {
         for (const k of await timed(phases, 'collectionListingMs', () => listCollectionKeys(folder))) {
-          seenHere.add(k);
+          if (!backAfterRemoval.has(k)) seenHere.add(k);
         }
         seenWhole.add(collectionPath);
       } catch (err) {
@@ -3293,21 +3298,18 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
      * *report.pdf* removed, and makes a new *report.pdf* later. That name was never copied again, whatever file had it, and nobody was
      * told. Now the row of the removed one steps aside, under a key with its number in it, and the new file has a row of its own.
      *
-     * 'removed' is the removed file itself, listed under that name again, whatever file has had it since. Only where the source gives each
-     * file a number. Anywhere else nobody can tell a new file from one that was put back and worked on, and the name stays closed.
+     * 'removed' where it is the removed file itself, or nobody can tell. Only a source that gives each file a number can. Anywhere else a new
+     * file cannot be told from one that was put back and worked on, and the name stays closed (`classifyKnownItem`).
      */
     const rowUnderThisName = async (row: LedgerRecord | undefined, item: Item, itemKey: string): Promise<LedgerRecord | 'removed' | undefined> => {
       const number = refStaysWithItem ? sourceRef?.(item) : undefined;
-      if (number === undefined || row?.sourceRef === number) return row;
-      const removed = await removedKeys();
-      if (removed.size === 0) return row;
-      if (removed.has(removedFileKeyHash(itemKey, number))) return 'removed';
-      // A row of an early release can have the path where the number belongs, and that says nothing.
-      if (!removed.has(itemKey) || row?.sourceRef === undefined || row.sourceRef === naturalKeyText?.(item)) return row;
+      if (row === undefined || number === undefined || !(await removedKeys()).has(itemKey)) return row;
+      // (A row of an early release has no number, or the path in its place.)
+      if (row.sourceRef === undefined || row.sourceRef === naturalKeyText?.(item) || row.sourceRef === number) return 'removed';
       const aside = removedFileKeyHash(itemKey, row.sourceRef);
       const isFree = await timed(phases, 'ledgerWriteMs', async () => ledger.renameItem?.(tenantId, mappingId, domain, itemKey, { naturalKeyHash: aside, placeOf: null }));
-      if (!isFree) return row;
-      removed.add(aside);
+      if (!isFree) return 'removed';
+      (await removedKeys()).add(aside);
       return undefined;
     };
     /** Its copy was removed here on its owner's word, and it is listed again (`DomainSyncResult.reappearedAfterRemoval`). */
@@ -3434,6 +3436,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         const sentAt = letters?.sentAt(item);
         return sentAt === undefined ? {} : { sentAt };
       };
+      // Not seen here, for what has the row under this name is another file.
+      if (naturalKeyHash !== undefined && backAfterRemoval.has(naturalKeyHash)) {
+        staysAway(naturalKeyHash);
+        return;
+      }
       if (naturalKeyHash !== undefined) {
         seenHere.add(naturalKeyHash);
         // Readable now, if a listing before could not read it.
@@ -3552,8 +3559,6 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         }
         const found = await rowUnderThisName(await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, itemKey)), item, itemKey);
         if (found === 'removed') {
-          // Whoever has the row under this name is not here any more.
-          seenHere.delete(itemKey);
           staysAway(itemKey);
           return;
         }

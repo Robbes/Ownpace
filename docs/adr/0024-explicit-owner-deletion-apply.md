@@ -37,8 +37,8 @@
   `a-name-the-document-outgrew`, `apply-relocation`).
 - Order is **remove-then-record**; a missing record is the next try's to write
   (`packages/core/src/a-removal-that-was-not-written-down.unit.test.ts`); rows are tombstoned,
-  never deleted; a removed item that reappears is **never re-copied**, another file under its
-  name is (ADR-0030; core: `tombstone-not-restored`, `a-new-file-under-a-removed-name`);
+  never deleted; a removed item that reappears is **never re-copied**; another numbered file
+  under its name is (core: `tombstone-not-restored`, `a-new-file-under-a-removed-name`);
   outcomes state `kind: binned|deleted`, understating recoverability.
 
 ## Context
@@ -390,13 +390,14 @@ owner said *"Yes"*.
 
 - **Another file is a new file.** It is copied as any other is, and has a row of its own. The row of the one that was removed
   steps aside, under a key that its number is part of, so what was removed, and when, stays on record.
-- **The file that was removed stays away when it comes back under that name**, also when it is worked on after that, and whatever
-  file has had the name since.
+- **The file that was removed stays away when it comes back under that name**, also when it is worked on after that, whatever
+  file has had the name since, and also where it had been told as moved as well. *Remove the old copy* says nothing of a file, only of
+  its old place, so a file that goes back there gets its copy.
 - **Only where the provider gives each file a number that no other one gets**: Dropbox, OneDrive, Google Drive and Box. Elsewhere, as
   at a Nextcloud, there is only its path. Nobody can tell a new file there from the one that was put back and worked on, so the
   name stays closed.
 - Left as it was: under another name a removed file is copied when it comes back, as any file with a new name is, and after the
-  switch it is not (0058 T22).
+  switch it is not (0058 T22). A Google Drive that holds two files of one name has our reader give the later one another name.
 - Nothing changes for mail, calendars, tasks and contacts: their keys belong to the item, and no other one gets them.
 
 ## Amendment, 2026-12-31: a copy that two old accounts share
