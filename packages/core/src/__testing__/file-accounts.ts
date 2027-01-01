@@ -51,6 +51,8 @@ export function webdavFiles(
   const folders = new Set<string>([ROOT]);
   const files = new Map<string, { readonly text: string; readonly etag: string }>();
   const asked: string[] = [];
+  /** Folders that the server does not list, by their paths. What it is asked about one file it says. */
+  const cannotList = new Set<string>();
   let n = 0;
   const say = (status: number, headers: Record<string, string> = {}, body = '') => ({ status, headers, body, bodyBytes: new Uint8Array() }) as HttpResponse;
   const entry = (at: string, collection: boolean) =>
@@ -75,11 +77,13 @@ export function webdavFiles(
     if (method !== 'PROPFIND') return say(405);
     if (there) return say(207, {}, `<d:multistatus xmlns:d="DAV:">${entry(at, false)}</d:multistatus>`);
     if (!folders.has(at)) return say(404);
+    if (cannotList.has(at.slice(ROOT.length + 1))) return say(403);
     const inIt = (path: string) => path.slice(0, path.lastIndexOf('/')) === at;
     return say(207, {}, `<d:multistatus xmlns:d="DAV:">${entry(at, true)}${[...folders].filter(inIt).map((one) => entry(one, true)).join('')}${[...files.keys()].filter(inIt).map((one) => entry(one, false)).join('')}</d:multistatus>`);
   };
   return {
     asked,
+    cannotList,
     has: (path: string, text: string) => files.set(`${ROOT}/${path}`, { text, etag: `"${(n += 1)}"` }),
     /** Its owner takes a file away there, or gives it another name. */
     loses: (path: string) => files.delete(`${ROOT}/${path}`),
