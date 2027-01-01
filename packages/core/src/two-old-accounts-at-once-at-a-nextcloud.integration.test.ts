@@ -176,7 +176,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       const there = await whose('file', (name) => fileNaturalKeyHash(`${NAME}/Below/${name}.txt`));
       for (const { name, words, other } of there) {
         expect(await read(name)).toEqual([200, words]);
-        expect(other.nameTaken, `${name} was not copied for one of the two, and its row says so`).toBe(true);
+        expect(other.nameTaken, `${name} was not copied for one of the two, and its row says which file has its name`).toMatch(/^\d+ bytes, 20\d\d-/);
       }
       // Its owner gives the one that is there another name, and the next pass of the other old account brings its own.
       const { name, words, other } = there[0]!;

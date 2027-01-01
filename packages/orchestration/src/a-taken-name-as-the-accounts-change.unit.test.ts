@@ -841,3 +841,48 @@ it.each(names)('one closed folder, with %s in it, does not keep the next folder 
   for (let passes = 0; passes < 4; passes += 1) await one.pass();
   expect(to.says('Work/cv.pdf')).toBe(OURS);
 });
+
+describe('an old account that names a change once, and a new one that did not answer just then', () => {
+  it.each([0, 1, 3])('files that were the same in both, and changed in the old account since: each is told, also where nobody could ask of %i of them', async (many) => {
+    const names = ['a.txt', 'b.txt', 'c.txt', 'd.txt', 'e.txt'];
+    const [from, to] = [oldAccount({ tells: 'what changed' }), newAccount()];
+    for (const name of names) {
+      from.put(name, 'the first text', SPRING);
+      to.put(name, 'the first text', new Date(SPRING));
+    }
+    const one = migration(from, to);
+    await one.pass();
+    for (const name of names) from.put(name, 'the second text, which is longer', '2026-10-01T09:00:00.000Z');
+    const shut = names.slice(0, many);
+    to.instead.answer = (method, path, asked) =>
+      method === 'PROPFIND' && ((path === '' && (asked.headers as Record<string, string>).Depth === '1') || shut.includes(path)) ? 403 : undefined;
+    // What is new there is copied all the same, for as long as it takes.
+    from.put('new.txt', 'something new');
+    for (let passes = 0; passes < 2; passes += 1) await one.pass();
+    expect(to.says('new.txt')).toBe('something new');
+    delete to.instead.answer;
+    await one.pass();
+    const list = await one.list();
+    expect(names.map((name) => list[name])).toEqual(names.map(() => 'name-taken'));
+  });
+});
+
+it('a closed folder with a thousand that nobody looked at does not keep the one after it waiting, also where a later folder has a taken name', async () => {
+  const [from, to] = [oldAccount({ tells: 'what changed' }), newAccount()];
+  for (const folder of ['Archive', 'Middle', 'Zoo']) to.folders.add(folder);
+  for (let n = 0; n < 1000; n += 1) {
+    from.put(`Archive/${n}.txt`, OURS);
+    to.put(`Archive/${n}.txt`, THEIRS);
+  }
+  for (const folder of ['Middle', 'Zoo']) {
+    from.put(`${folder}/cv.pdf`, OURS);
+    to.put(`${folder}/cv.pdf`, THEIRS);
+  }
+  const one = migration(from, to);
+  await one.pass();
+  await asBeforeIn('Archive');
+  await asBeforeIn('Middle');
+  to.instead.answer = (_method, path) => (path === 'Archive' || path.startsWith('Archive/') ? 403 : undefined);
+  for (let passes = 0; passes < 2; passes += 1) await one.pass();
+  expect((await one.list())['Middle/cv.pdf']).toBe('name-taken');
+}, 90_000);

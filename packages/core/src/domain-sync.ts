@@ -2816,7 +2816,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     const untilKey = namesAskedUntilKey(domain);
     const before = (await cursors.get(tenantId, mappingId, untilKey))?.value;
     const names = await timed(phases, 'ledgerReadMs', () => ledger.namesToAskAbout!(tenantId, mappingId, domain, NAMES_LOOKED_AT_IN_A_PASS, before));
-    let until = names.filter(({ nameTaken }) => nameTaken === undefined).length === NAMES_LOOKED_AT_IN_A_PASS ? names.at(-1)?.collection : undefined;
+    // Of those that nobody looked at there can be more. Their last folder here, for the taken ones are all in this list.
+    const notLookedAt = names.filter(({ nameTaken }) => nameTaken === undefined);
+    let until = notLookedAt.length === NAMES_LOOKED_AT_IN_A_PASS ? notLookedAt.at(-1)?.collection : undefined;
     for (const row of names) {
       const { naturalKey: name, collection: at = '', nameTaken: then } = row;
       if (name === undefined || didNotSay.has(at)) continue;
@@ -3547,6 +3549,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
      * its owner threw that away nothing is made in its place.
      */
     let unanswered = 0;
+    /** A change that nobody could hold against what stands there. Its source may name it this once, so the cursor stays. */
+    let aChangeWaits = false;
     const isTriedAgain = async (known: LedgerRecord, action: KnownItemAction, name: string | undefined): Promise<'free' | 'changed' | false> => {
       // Not a copy of ours that its owner edited (hard rule 2): it has the version on its row that we wrote, and was theirs to
       // throw away. Made again, it came back.
@@ -3554,17 +3558,20 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       const taken = typeof known.nameTaken === 'string';
       const changed =
         known.nameTaken === '' || heldAgainstTheFile.has(known.naturalKeyHash) || (action === 'leave-adopted' && sourceIsAuthorityOnExistence);
+      if (!taken && !changed) return false;
       // A folder that did not say three times is asked no more on this pass: the next one does.
-      if ((!taken && !changed) || unanswered >= 3) return false;
-      try {
-        const there = await timed(phases, 'upsertMs', () => whatStandsAt(name));
-        return there === undefined ? (taken ? 'free' : false) : changed && 'changed';
-      } catch (err) {
-        // No answer is no free name, and the row stays what it was.
-        unanswered += 1;
-        log.warn(`[sync] ${domain}: could not ask what stands in the place of item ${known.naturalKeyHash.slice(0, 12)}: ${loggableWords(aboutThese(err, [name]))}`);
-        return false;
+      if (unanswered < 3) {
+        try {
+          const there = await timed(phases, 'upsertMs', () => whatStandsAt(name));
+          return there === undefined ? (taken ? 'free' : false) : changed && 'changed';
+        } catch (err) {
+          // No answer is no free name, and the row stays what it was.
+          unanswered += 1;
+          log.warn(`[sync] ${domain}: could not ask what stands in the place of item ${known.naturalKeyHash.slice(0, 12)}: ${loggableWords(aboutThese(err, [name]))}`);
+        }
       }
+      aChangeWaits ||= changed;
+      return false;
     };
     /**
      * Whether the item has a copy after all, made under a name that is the same to the new account
@@ -5068,7 +5075,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // And a collection one of whose items waits, at the data ceiling or for
     // its writer, keeps its cursor for the same reason a retrying one does:
     // advancing it would retire that item, and no pass would ever ask again.
-    const oneWaitsHere = waiting() > waitedBeforeThisCollection;
+    // So does one with a change that nobody could hold against what has its name there (0058 T23).
+    const oneWaitsHere = waiting() > waitedBeforeThisCollection || aChangeWaits;
     const cursorMayMove = !retryablePending && !paused() && !firstReadSawNothing && !oneWaitsHere;
     const keepCursor = async (): Promise<void> => {
       if (!cursors || cursorKey === undefined) return;
