@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { askedByAnEarlierReleaseKey, contentHash, naturalKeyHash, type MailItem } from '@openmig/shared';
 import { applyDeletion } from './apply-deletion.ts';
+import { isOneOfSeveral } from './letters-under-one-id.ts';
 import { runShadowPass } from './reconcile.ts';
 import { atNine, bytes, Graph, Imap, journey, later, MAPPING, SCAN, TENANT } from './__testing__/mailboxes-with-letters.ts';
 
@@ -76,9 +77,10 @@ describe('a folder that the server numbers again, from one', () => {
 });
 
 describe('a scan whose copy was removed, and that was put back beside another', () => {
-  it('is not read again on every pass for ever', async () => {
+  it.each(['INBOX', 'Scans'])('is not read again on every pass for ever, also where that is in another folder (%s)', async (where) => {
     const source = new Imap();
     source.folder('Trash');
+    source.folder('Scans');
     const one = source.put('INBOX', SCAN, 'one');
     const two = source.put('INBOX', SCAN, 'two');
     const { target, ledger, pass, open } = journey(source);
@@ -90,12 +92,13 @@ describe('a scan whose copy was removed, and that was put back beside another', 
     const first = (await ledger.find(TENANT, MAPPING, 'email', naturalKeyHash(SCAN)))!;
     expect(await ledger.applyDeletion(TENANT, MAPPING, 'email', first.naturalKeyHash)).toBe(true);
     target.loses(first.targetId);
-    for (const handle of inBin) source.move(handle, 'INBOX');
+    for (const handle of inBin) source.move(handle, where);
     await pass();
     await pass();
     source.fetched = [];
     for (let n = 0; n < 5; n += 1) await pass();
     expect(source.fetched).toEqual([]);
+    expect(target.holds(), 'and the one that its owner had removed stays away').toEqual(['two']);
   });
 });
 
@@ -500,6 +503,32 @@ describe('two passes at once', () => {
     }
     expect(worst).toBe(3);
   });
+
+  it('and one that the other pass counted meanwhile keeps its row', async () => {
+    const source = new Imap();
+    const [zero] = ['zero', 'one'].map((page) => source.put('INBOX', SCAN, page));
+    const { target, ledger, rows, pass } = journey(source);
+    await pass();
+    source.drop(zero!);
+    const two = source.put('INBOX', SCAN, 'two');
+    // The other pass read this folder before its owner threw that one away, and this one after that.
+    const other = journey(Object.assign(Object.create(source) as Imap, { fetched: [] }), target, ledger);
+    const fetch = source.fetch.bind(source);
+    source.fetch = async (item) => {
+      source.fetch = fetch;
+      const [there, now] = [source.folder('INBOX').list, source.folder('INBOX')];
+      now.list = there.filter(({ text }) => text !== 'three');
+      await other.pass();
+      now.list = there;
+      source.drop(two);
+      return fetch(item);
+    };
+    source.put('INBOX', SCAN, 'three');
+    await pass();
+    const wordsOfRows = rows().map(({ targetId }) => target.text.get(targetId)).sort();
+    expect(target.holds()).toEqual(['one', 'three', 'two', 'zero']);
+    expect(wordsOfRows).toEqual(target.holds());
+  });
 });
 
 describe('an ordinary letter whose copy was removed on its owner’s word, and that is put back in the old account', () => {
@@ -557,6 +586,39 @@ describe('at Microsoft, a scan that is deleted between two passes, while another
     for (let n = 0; n < 3; n += 1) await pass();
     const asked = await Promise.all((await open()).map(async ({ naturalKeyHash: key }) => target.text.get((await ledger.find(TENANT, MAPPING, 'email', key))!.targetId)));
     expect(asked.sort()).toEqual(['one', 'three', 'two']);
+  });
+});
+
+describe('an ordinary letter to oneself, which says something else in *Sent* than where it came in', () => {
+  const OWN = '<to-myself@example.org>';
+  it('has a copy in each, as it always had, and is read for nothing else, also where *Sent* is read first', async () => {
+    const source = new Imap();
+    source.folder('Sent');
+    source.put('INBOX', OWN, 'as it came in');
+    const { target, rows, pass } = journey(source);
+    await pass();
+    const sent = source.put('Sent', OWN, 'as it was sent');
+    source.fetched = [];
+    await pass();
+    expect(source.fetched).toEqual([sent]);
+    expect(target.holds()).toEqual(['as it came in', 'as it was sent']);
+    expect(rows(OWN).some(isOneOfSeveral)).toBe(false);
+  });
+
+  it('and where somebody files the one that came in as well, after they threw the sent one away, it has a copy there', async () => {
+    const source = new Imap();
+    source.folder('Archive');
+    const at = new Date().toISOString();
+    const sent = source.put('Sent', OWN, 'as it was sent', [], at);
+    source.put('INBOX', OWN, 'as it came in', [], at);
+    const { target, rows, pass } = journey(source);
+    await pass();
+    source.drop(sent);
+    source.put('Archive', OWN, 'as it came in', [], at);
+    for (let n = 0; n < 2; n += 1) await pass();
+    expect(target.holds()).toEqual(['as it came in', 'as it came in', 'as it was sent']);
+    expect(rows(OWN).map(({ collection, movedToCollection }) => [collection, movedToCollection]).sort()).toEqual([['Archive', undefined], ['INBOX', undefined], ['Sent', undefined]]);
+    expect(rows(OWN).some(isOneOfSeveral)).toBe(false);
   });
 });
 
@@ -711,4 +773,18 @@ it('a letter with a new date that cannot be read at first is told as moved once 
   expect(target.holds()).toEqual(['hello']);
   expect(await ledger.listFailures(TENANT, MAPPING)).toEqual([]);
   expect(rows('<ordinary@example.org>').filter(({ status }) => status === 'copied')).toMatchObject([{ movedToCollection: 'Archive' }]);
+});
+
+it('and one that can be read right after is told as moved on the same pass', async () => {
+  const source = new Imap();
+  source.folder('Archive');
+  const letter = source.put('INBOX', '<ordinary@example.org>', 'hello');
+  const { target, rows, pass } = journey(source);
+  await pass();
+  source.drop(letter);
+  source.put('Archive', '<ordinary@example.org>', 'hello');
+  source.refuses = (_handle, times) => times === 1;
+  await pass();
+  expect(target.holds()).toEqual(['hello']);
+  expect(rows('<ordinary@example.org>')).toMatchObject([{ movedToCollection: 'Archive' }]);
 });
