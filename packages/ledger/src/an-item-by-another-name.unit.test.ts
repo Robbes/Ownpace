@@ -207,6 +207,33 @@ describe('a file that keeps its number under every name it has had (0058 T22)', 
     expect(await found()).toBe('a.txt');
   });
 
+  it('is found by the one that has a copy, before one whose copy was removed, whatever number each was copied under', async () => {
+    // What was put back where a copy was removed goes by that place's number, and its own copy went along (0092 T34, T35).
+    await copied('a.txt', N);
+    await sql(`UPDATE item SET status = 'tombstoned' WHERE mapping_id = $1`, [MAPPING]);
+    expect(await found(), 'the only one there is').toBe('a.txt');
+    await copied('b.txt', { sourceRef: 'number 6' });
+    await as((ledger) => ledger.recordMove(TENANT, MAPPING, 'file', key('b.txt'), 'Old'));
+    await as((ledger) => ledger.recordMovedRef(TENANT, MAPPING, 'file', key('b.txt'), 'number 7'));
+    expect(await found()).toBe('b.txt');
+  });
+
+  it('and the row of something without a copy is of its last try, while one with a copy says what that holds', async () => {
+    const hash = async (path: string) => (await find(path))?.contentHash;
+    const tried = (path: string, contentHash: string) => as((ledger) => ledger.recordFailure(row(path, { status: 'failed', targetId: '', contentHash }), 'it broke off'));
+    await tried('a.txt', 'what it says');
+    expect(await hash('a.txt')).toBe('what it says');
+    // The old account would not hand it over this time (0149 T8).
+    await tried('a.txt', '');
+    expect(await hash('a.txt')).toBe('');
+    await tried('a.txt', 'what it says now');
+    expect(await hash('a.txt')).toBe('what it says now');
+
+    await copied('b.txt', { contentHash: 'what its copy holds' });
+    await tried('b.txt', 'what it says now');
+    expect(await find('b.txt')).toMatchObject({ status: 'failed', contentHash: 'what its copy holds', targetId: 'id of b.txt' });
+  });
+
   it('is found by the try that is under way, before one that is over', async () => {
     await failed('a?.txt');
     await as((ledger) => ledger.endFailure(TENANT, MAPPING, 'file', key('a?.txt')));

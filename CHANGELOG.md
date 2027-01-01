@@ -149,6 +149,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A file that you rename to a name that is taken in the new account keeps its copy** (0055 T5). When you renamed
   one in Dropbox, and the new account already had a file of your own by that name, the copy under the old name was offered
   for removal. That was the only one. Now there is no button for it while the file is there.
+- **What you threw away in the new account after the switch does not come back** (0092 T35). After the switch only new
+  items are copied. But an email, event, task or contact that lies in two places in the old account, with one copy in the
+  new one, could still get its second copy, also when you had thrown the first one away. What arrives in the old account
+  after the switch still goes to each of its places.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 
