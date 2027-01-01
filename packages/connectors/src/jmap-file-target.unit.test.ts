@@ -233,6 +233,17 @@ function treeResponder(nodes: Array<Record<string, unknown>>): Responder {
 // 1. The natural key
 // =======================================================================
 
+it('says what has a path, by every sign of its name, and reads the account once for it (0058 T22)', async () => {
+  responders['FileNode/get'] = treeResponder([node('d1', 'Old', null), fileNode('f1', 'letter.txt', 'd1'), fileNode('f2', 'Letter.txt', null)]);
+  const there = target();
+  for (let time = 0; time < 2; time += 1) {
+    expect(await Promise.all(['Old/letter.txt', '/Old/letter.txt', 'Letter.txt', 'letter.txt', 'Old'].map((path) => there.standsAt(path)))).toEqual(['f1', 'f1', 'f2', undefined, undefined]);
+  }
+  const read = calls.length;
+  await there.standsAt('Letter.txt');
+  expect(calls.length).toBe(read);
+});
+
 describe('the natural key is the reconstructed path', () => {
   it('keys a nested file exactly as the WebDAV source would', async () => {
     // The shape `WebdavFileSource.toRelativePath` produces for the same file:

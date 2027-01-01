@@ -1028,6 +1028,16 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
   }
 
   /**
+   * What has this very path here (`FileTargetWriter.standsAt`), for a name is only itself to this kind of account. After the
+   * switch a copy of ours can have the name of a new file (0058 T22), and that is told, and not taken for the person's own.
+   */
+  async standsAt(naturalKey: string): Promise<string | undefined> {
+    await this.ensureConnected();
+    const tree = await this.tree();
+    return tree ? tree.files.get(normalizeRelativePath(naturalKey))?.id : this.findFileByNaturalKey('', naturalKey);
+  }
+
+  /**
    * Every file on this target, keyed the way the ledger keys them.
    *
    * `naturalKey` is the root-relative path reconstructed from the parent
