@@ -47,6 +47,7 @@ describe('a copy that may stand there after all', () => {
     const large = (words: string) => failed(words, fileContentHash(new Uint8Array(0)));
     expect(mayHaveLanded(large('MOVE failed for film.mp4 (assembling 4 pieces, Nextcloud chunked upload) with status 504: Gateway Time-out'))).toBe(true);
     expect(mayHaveLanded(large('PUT failed for film.mp4 with status 502: Bad Gateway'))).toBe(true);
+    expect(mayHaveLanded(large('PUT failed for film.mp4 with status 403: Forbidden')), 'refused').toBe(false);
     // Either of the two can have said these.
     for (const words of ['fetch failed', 'read ECONNRESET', 'The download of film.mp4 failed with status 502']) expect(mayHaveLanded(large(words)), words).toBe(false);
   });

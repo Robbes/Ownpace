@@ -514,6 +514,22 @@ describe('the look through everything that a failure asks for comes to an end (0
     expect(fromTheBeginning).toEqual([]);
   });
 
+  it('and it is looked for a second time, when a folder could not be read at the first look', async () => {
+    const m = migration('Microsoft');
+    m.put('INBOX', KEPT);
+    m.put('Work', REFUSED);
+    m.refuses.add(REFUSED);
+    for (let time = 0; time < 2; time += 1) await m.pass();
+    m.throwAway('Work', REFUSED);
+    await m.pass();
+    m.state.closed = 'INBOX';
+    await m.pass();
+    m.state.closed = undefined;
+    expect(await m.notCopied(), 'it may be in the one that was closed').toBe(1);
+    for (let time = 0; time < 3; time += 1) await m.pass();
+    expect(await m.notCopied()).toBe(0);
+  });
+
   it('of a change that was refused, where its contact was put back and taken out again', async () => {
     const old = new OldBooks(true);
     const m = ofBooks(old);

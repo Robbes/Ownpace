@@ -3028,7 +3028,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       // is that here too. And a move its owner looked at and left is not asked about again.
       const removed = first.status === 'tombstoned';
       if (!wasSent) {
-        if (!hasACopy(first) && !removed) return removedAt ?? theItems;
+        if (!hasACopy(first) && !removed) return theItems;
         // Unless it is back in its first collection: then it is in both, and this one gets its copy.
         if (decided(first, collectionPath) && isAtHome(first) !== true) {
           return firstStillToCome(first) ? 'later' : { ...theItems, surelyMoved: isTheRows(first) };
@@ -3043,7 +3043,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       if (wasSent && !placesOf) return { row: further[0]!, key: further[0]!.naturalKeyHash };
       // The first copy removed on its owner's word, and one in another folder still there: it is
       // that one the item is here beside. With none left, the item stays removed, as it always did.
-      if (removed && further.length === 0) return removedAt ?? theItems;
+      if (removed && further.length === 0) return theItems;
       const rows = removed || wasSent ? further : [first, ...further];
       // One of them moved to this very handle, and is where it went: this is that one, whatever
       // became of the others since (0092 T15). Unless its first collection has it again, which

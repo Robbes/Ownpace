@@ -56,9 +56,9 @@ describe.each(ACCOUNTS)('%s', (_kind, make) => {
     // As alpha.58 left it: one copy, and no word of what was asked.
     await theSwitch(account);
     await cursors.clear(tenantId, mappingId);
-    await cursors.forget(tenantId, mappingId, oldMovesAskedKey(domain));
     await passesAfterIt(account);
     expect(copies()).toBe(1);
+    expect(await cursors.get(tenantId, mappingId, oldMovesAskedKey(domain)), 'nor is everything read once more for it').toBeUndefined();
   });
 
   it('what arrives after the switch in two places is copied to both, at once or one after the other', async () => {
