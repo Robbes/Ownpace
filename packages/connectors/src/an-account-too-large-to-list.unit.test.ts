@@ -256,6 +256,11 @@ describe('a server that does not say what arrived on a day', () => {
     if ('refused' in refusal && refusal.refused === 'unsupportedFilter') expect(searches(server, 'after')).toHaveLength(3);
   });
 
+  it('and refuses to, for good, gets its mail as before there was this, though it finds no header either', async () => {
+    const server = account({ refuses: (method, _times, args) => (days(method, args) ? { refused: 'unsupportedFilter' } : undefined) });
+    expect(await inTime(() => writer().upsertEmail('inbox', letter('new'), []))).toMatchObject({ created: true });
+  });
+
   it('is asked again once a minute, and no more', async () => {
     const server = account({ findsByHeader: true, refuses: (method, _times, args) => (days(method, args) ? { status: 500 } : undefined) });
     server.put('<there@mail.org>', 'inbox');
@@ -270,6 +275,23 @@ describe('a server that does not say what arrived on a day', () => {
       // Five minutes, and the days of one letter in each.
       expect(searches(server, 'after').length - asked).toBeLessThanOrEqual(5 * 3);
       expect(searches(server, 'after').length - asked).toBeGreaterThan(0);
+    });
+  });
+
+  it('finds a letter whose day was passed over meanwhile, once it says it again', async () => {
+    let until = Infinity;
+    const server = account({ refuses: (method, _times, args) => (days(method, args) && Date.now() < until ? { status: 500 } : undefined) });
+    server.arrived(server.put('<first@mail.org>', 'inbox'), ARRIVED);
+    server.arrived(server.put('<passed-over@mail.org>', 'inbox'), '2026-06-10T12:00:00Z');
+    const target = writer();
+    await inTime(async () => {
+      until = Date.now() + 120_000;
+      await expect(target.upsertEmail('inbox', letter('first'), [])).rejects.toThrow();
+      const asked = searches(server, 'after').length;
+      await expect(target.upsertEmail('inbox', letter('passed-over', '2026-06-10T12:00:00Z'), [])).rejects.toThrow();
+      expect(searches(server, 'after')).toHaveLength(asked);
+      await new Promise((resolve) => setTimeout(resolve, 150_000));
+      expect(await target.upsertEmail('inbox', letter('passed-over', '2026-06-10T12:00:00Z'), [])).toMatchObject({ adopted: true });
     });
   });
 

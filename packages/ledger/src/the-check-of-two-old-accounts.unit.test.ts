@@ -185,8 +185,8 @@ describe('a copy that is not the same as what this old account has', () => {
   const THERE = { of: 'one-number', id: 'x1', folder: 'here', bytes: 'the first account’s' };
   const OURS = { ...THERE, bytes: 'the second account’s' };
 
-  it('is no fault where it is a mail that the other old account brought, and that is said', async () => {
-    await row(FIRST, 'email', THERE, 'copied');
+  it.each(['copied', 'updated'] as const)('is no fault where it is a mail that the other old account brought, and that is said (%s)', async (status) => {
+    await row(FIRST, 'email', THERE, status);
     await row(SECOND, 'email', OURS, 'adopted');
     const said = await check(SECOND, 'email', targetWith([THERE]));
     expect(said).toMatchObject({ checksumMismatches: 0, checksumUnavailable: 1, cameAlong: 1, canProceedToCutover: true });
@@ -196,13 +196,12 @@ describe('a copy that is not the same as what this old account has', () => {
     expect(await check(FIRST, 'email', targetWith([{ ...THERE, bytes: 'spoiled' }]))).toMatchObject({ checksumMismatches: 1, canProceedToCutover: false });
   });
 
-  it('is no fault either where this old account has the mail in two folders, and the other one brought both copies', async () => {
-    const [inbox, archive] = [{ ...THERE, id: 'x1', folder: 'Inbox' }, { ...THERE, id: 'x2', folder: 'Archive' }];
-    for (const [who, status, bytes] of [[FIRST, 'copied', THERE.bytes], [SECOND, 'adopted', OURS.bytes]] as const) {
-      await row(who, 'email', { ...inbox, bytes }, status, 'Inbox');
-      await row(who, 'email', { ...archive, bytes }, status, 'Archive', placeKeyHash(naturalKeyHash(THERE.of), 'Archive'));
-    }
-    expect(await check(SECOND, 'email', targetWith([inbox, archive]))).toMatchObject({ checksumMismatches: 0, cameAlong: 2, canProceedToCutover: true });
+  it('is no fault either where this old account has the mail in two folders, and the other one brought one of the two', async () => {
+    const [theirs, mine] = [{ ...THERE, id: 'x2', folder: 'Sent' }, { ...OURS, id: 'x1', folder: 'Inbox' }];
+    await row(FIRST, 'email', theirs, 'copied', 'Sent');
+    await row(SECOND, 'email', mine, 'copied', 'Inbox');
+    await row(SECOND, 'email', { ...theirs, bytes: OURS.bytes }, 'adopted', 'Sent', placeKeyHash(naturalKeyHash(THERE.of), 'Sent'));
+    expect(await check(SECOND, 'email', targetWith([mine, theirs]))).toMatchObject({ checksumMismatches: 0, checksumMatches: 1, cameAlong: 1, canProceedToCutover: true });
   });
 
   it.each([
@@ -236,6 +235,12 @@ describe('a copy that is not the same as what this old account has', () => {
     await row(FIRST, 'email', THERE, 'adopted');
     expect(await check(SECOND, 'email', targetWith([THERE]))).toMatchObject({ checksumMismatches: 1, canProceedToCutover: false });
     expect(await check(FIRST, 'email', targetWith([THERE]))).toMatchObject({ status: 'PASS', checksumMatches: 1, issues: [] });
+  });
+
+  it('is a fault of each of the two whose books say that they wrote it', async () => {
+    await row(FIRST, 'email', THERE, 'copied');
+    await row(SECOND, 'email', OURS, 'copied');
+    expect(await check(SECOND, 'email', targetWith([THERE]))).toMatchObject({ checksumMismatches: 1, canProceedToCutover: false });
   });
 });
 
