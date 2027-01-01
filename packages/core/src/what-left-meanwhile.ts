@@ -57,10 +57,16 @@ export class WhatLeftMeanwhile {
     return before !== undefined;
   }
 
-  /** What left such a collection since the cursor that is kept beside its own, and the cursor that it gives now. */
+  /**
+   * What left such a collection since the cursor that is kept beside its own, and the cursor that it gives now.
+   *
+   * Read for the first time, it keeps that one at once. A pass that is cut off while it copies, for the computer was switched off,
+   * never comes to its end (`settle`), and the next one would know nothing of what left the collection in between (0092 T45).
+   */
   async of(cursorKey: string, next: SyncCursor, since: (before: SyncCursor) => Promise<ReadonlyArray<string>>): Promise<ReadonlyArray<string>> {
     const before = this.#read.get(cursorKey)?.before;
     if (!this.#isNamed) return [];
+    if (before === undefined) await this.#store.set(this.#tenantId, this.#mappingId, beforeItStartedOverKey(cursorKey), next);
     const left = before === undefined ? [] : await since(before);
     this.#read.set(cursorKey, { ...(before ? { before } : {}), next, named: left.length });
     return left;
@@ -98,9 +104,8 @@ export class WhatLeftMeanwhile {
     for (const [cursorKey, { before, next, named, empty }] of this.#read) {
       const beside = beforeItStartedOverKey(cursorKey);
       if (hasItsOwn(cursorKey) || empty) {
-        if (before === undefined) continue;
-        if (!hasItsOwn(cursorKey)) await this.#store.set(tenantId, mappingId, cursorKey, before);
-        await this.#store.forget(tenantId, mappingId, beside);
+        if (!hasItsOwn(cursorKey) && before !== undefined) await this.#store.set(tenantId, mappingId, cursorKey, before);
+        if (before !== undefined || next !== undefined) await this.#store.forget(tenantId, mappingId, beside);
       } else if (next !== undefined && named === 0) {
         await this.#store.set(tenantId, mappingId, beside, next);
       }

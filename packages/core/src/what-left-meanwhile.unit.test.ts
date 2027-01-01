@@ -11,7 +11,7 @@
  * Over the real passes, with the real readers of each of them.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { asMappingId, asTenantId, oldMovesAskedKey, type DiscoveryDomain, type MappingId, type TenantId, type TokenProvider } from '@openmig/shared';
+import { asMappingId, asTenantId, isACollectionsCursor, oldMovesAskedKey, type DiscoveryDomain, type MappingId, type TenantId, type TokenProvider } from '@openmig/shared';
 import { FAKE_GRAPH_BASE, FakeGraphDelta, graphErrorAnswer, tokenGone } from '../../connectors/src/__testing__/graph-delta-fake.ts';
 import { GraphMailSource } from '../../connectors/src/graph-mail-source.ts';
 import { BOOK_KINDS, MAPPING as BOOK_MAPPING, migration as ofBooks, TENANT as BOOK_TENANT } from './__testing__/address-books.ts';
@@ -238,6 +238,23 @@ describe.each<[string, () => Account]>([
     account.remove('goes');
     // Pressed twice, for two that could not be copied.
     for (let time = 0; time < 2; time += 1) await account.triesAgain();
+    expect(await account.pass()).toMatchObject({ created: 0 });
+    expect(await account.offered()).toBe(1);
+    for (let time = 0; time < 2; time += 1) await account.pass();
+    expect([await account.offered(), account.kept().filter(beside)]).toEqual([1, []]);
+  });
+
+  it('thrown away after a first copy that was cut off, for the computer was switched off, it is asked about (0092 T45)', async () => {
+    const account = make();
+    account.put('goes');
+    account.put('stays');
+    // Everything is copied, and before the pass puts down how far it read the folder it is gone.
+    const set = account.cursors.set.bind(account.cursors);
+    account.cursors.set = (...asked) => (isACollectionsCursor(asked[2]) ? new Promise(() => undefined) : set(...asked));
+    const isCutOff = new Promise((resolve) => setTimeout(resolve, 60, 'cut off'));
+    expect(await Promise.race([account.pass(), isCutOff])).toBe('cut off');
+    account.cursors.set = set;
+    account.remove('goes');
     expect(await account.pass()).toMatchObject({ created: 0 });
     expect(await account.offered()).toBe(1);
     for (let time = 0; time < 2; time += 1) await account.pass();
