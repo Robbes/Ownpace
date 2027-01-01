@@ -3004,6 +3004,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             left &&
             hasACopy(first) &&
             (await timed(phases, 'ledgerWriteMs', async () => ledger.renameItem?.(tenantId, mappingId, domain, itemKey, { naturalKeyHash: itemKey, collection: collectionPath })));
+          // The one it was in may only be missing from the list. Once that is back it is read from its beginning (T34).
+          if (goesAlong && !collectionsThereAre.has(first.collection!)) awayWhenItMoved.add(first.collection!);
           const row = goesAlong ? await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, itemKey)) : undefined;
           return row ? { row, key: itemKey } : theItems;
         }
@@ -3084,6 +3086,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       // The same document in another format was asked for, by whoever chose that format (0042 T10).
       if (!row || formerNaturalKeys?.(item).includes(row.naturalKeyHash)) return undefined;
       if (row.status === 'left_behind' || (row.status === 'tombstoned' && row.movedToNaturalKeyHash === undefined)) return row;
+      // One whose name the new account had taken was never copied. Under the name it has now it can come over.
+      if (row.status === 'adopted') return undefined;
       if (!hasACopy(row)) {
         // A try under the old name made no copy, and is over (0058 T21): the file is tried under this one.
         await timed(phases, 'ledgerWriteMs', async () => ledger.endFailure?.(tenantId, mappingId, domain, row.naturalKeyHash, itemKey));

@@ -245,6 +245,23 @@ it('one that changed books while the first could not be read is followed from th
   expect(m.holds(NOOR)).toEqual(['Contacts: 06 2']);
 });
 
+it('one whose first book was missing from the list for a pass is not taken for gone once it is out of the second one', async () => {
+  const old = new OldBooks(true);
+  old.put('Contacts', NOOR, '06 1');
+  const m = migration(old, { account: new OneBook() });
+  await m.pass();
+  old.put('Work', NOOR, '06 1');
+  const { listFolders } = m.source;
+  m.source.listFolders = async () => (await listFolders.call(m.source)).filter(({ path }) => path !== old.pathOf('Contacts'));
+  await m.pass();
+  m.source.listFolders = listFolders;
+  await m.pass();
+  old.remove('Work', NOOR);
+  for (const _again of [1, 2, 3]) await m.pass();
+  expect(await m.offered(), 'Noor is in Contacts').toEqual([]);
+  expect(m.holds(NOOR)).toEqual(['Contacts: 06 1']);
+});
+
 it('and a contact in two books there does not have the next pass miss what was thrown away', async () => {
   // Such a pair is told as a move. The one question about the moves of an earlier version has each of the
   // books read from its beginning, and then nobody names what left it. There is no second copy to make here.
