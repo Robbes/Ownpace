@@ -223,6 +223,24 @@ describe('what an earlier release took for one email in two folders', () => {
     expect(ledger.rows.size).toBe(2);
   });
 
+  it.each([
+    ['the draft was copied first', 'Mine', 'Sent'],
+    ['the draft was copied later', 'Sent', 'Mine'],
+  ])('and was a draft and what was sent of it: the two are one email, with two dates, and %s', async (_which, first, second) => {
+    const says = (folder: string) => (folder === 'Mine' ? 100 : 200);
+    const { letters, row, asked, read, kept } = await given([{ collection: first }, place(second, 'second')], { copy: says(first), second: says(second) });
+    await letters.lookAt([letter(200, { at: 'Sent:1' })], [letter(100, { at: 'Mine:1' })]);
+    const dates = [(await row())!.sentAt, (await row(placeKeyHash(KEY, second)))!.sentAt];
+    expect(dates, 'the row of a draft says none').toEqual(first === 'Mine' ? [undefined, 200] : [200, undefined]);
+    expect([await kept(), asked, read, letters.readAllAgain]).toEqual([[], [first === 'Mine' ? 'second' : 'copy'], [], false]);
+  });
+
+  it('and a draft lies beside two that were sent: it keeps its row, and each of the others has its own key', async () => {
+    const { letters, row, ledger } = await given([{}, place('Mine', 'the draft'), place('Scans', 'copy of 200')], { copy: 100, 'the draft': 300, 'copy of 200': 200 });
+    await letters.lookAt([letter(100)]);
+    expect([(await row(placeKeyHash(KEY, 'Mine')))!.targetId, (await row(letterKeyHash(SCAN, 200)))!.targetId, ledger.rows.size]).toEqual(['the draft', 'copy of 200', 3]);
+  });
+
   it('and was one of them in two others: one has the key, and the other is its further folder', async () => {
     const { letters, row } = await given([{}, place('Scans', 'a'), place('Sent', 'b')], { copy: 100, a: 200, b: 200 });
     await letters.lookAt([letter(100), letter(200)]);

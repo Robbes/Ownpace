@@ -142,6 +142,11 @@ export class LettersUnderOneId {
     return this.#of.isOfDrafts(path) || isCalledDrafts(path);
   }
 
+  /** The row of a draft. Once it is sent, the sent one has a copy and a row beside it, and the two have two dates (0092 T16). They are of one email. */
+  #isDraft({ collection }: LedgerRecord): boolean {
+    return collection !== undefined && this.#isOfDrafts(collection);
+  }
+
   /**
    * Looks at what a folder's listing handed over, before any of it is asked for its key: each email is held against the row of an
    * earlier release that it has, and the folder is looked through for two with one Message-ID and different dates. `alsoSeen`:
@@ -207,15 +212,15 @@ export class LettersUnderOneId {
     }
   }
 
-  /** The rows of these ids, where one of them does not say when its email was sent: then all of that id. Not those of drafts. */
+  /** The rows of these ids, where one of them does not say when its email was sent: then all of that id. Never those of drafts. */
   async #undatedRowsOf(keys: ReadonlyArray<string>): Promise<Map<string, LedgerRecord[]>> {
     const { tenantId, mappingId, ledger } = this.#of;
     const rows = new Map<string, LedgerRecord[]>();
     for (const row of ((await ledger.findMany?.(tenantId, mappingId, 'email', keys)) ?? new Map<string, LedgerRecord>()).values()) rows.set(row.naturalKeyHash, [row]);
     if (rows.size === 0) return rows;
     for (const place of (await ledger.placesOf?.(tenantId, mappingId, 'email', [...rows.keys()])) ?? []) rows.get(place.placeOf!)?.push(place);
-    const isUndated = (row: LedgerRecord): boolean => row.sentAt === undefined && (hasACopy(row) || row.status === 'tombstoned') && !this.#isOfDrafts(row.collection ?? '');
-    return new Map([...rows].filter(([, its]) => its.some(isUndated)).map(([key, its]) => [key, its.filter((row) => hasACopy(row) || row.status === 'tombstoned')]));
+    const written = [...rows].map(([key, its]) => [key, its.filter((row) => (hasACopy(row) || row.status === 'tombstoned') && !this.#isDraft(row))] as const);
+    return new Map(written.filter(([, its]) => its.some(({ sentAt }) => sentAt === undefined)));
   }
 
   /**
@@ -279,7 +284,7 @@ export class LettersUnderOneId {
   /** Whether the row of this email's key is of another one, by what the row says. Then `keyOf` gives this one a key of its own from here on. */
   async isOfAnother(row: LedgerRecord, item: MailItem): Promise<boolean> {
     const sentAt = this.sentAt(item);
-    if (sentAt === undefined || row.sentAt === undefined || sentAt === row.sentAt || this.#isOfDrafts(row.collection ?? '')) return false;
+    if (sentAt === undefined || row.sentAt === undefined || sentAt === row.sentAt || this.#isDraft(row)) return false;
     await this.#areSeveral([{ messageId: item.messageId, first: row.sentAt }]);
     return true;
   }
@@ -323,9 +328,11 @@ export class LettersUnderOneId {
     await this.#putRight(now);
   }
 
+  /** The rows of these in other folders than their first. One of a draft stays what it is. */
   async #furtherPlacesOf(of: ReadonlyArray<Found>): Promise<ReadonlyArray<LedgerRecord>> {
     const { tenantId, mappingId, ledger } = this.#of;
-    return (await ledger.placesOf?.(tenantId, mappingId, 'email', of.map(({ messageId }) => naturalKeyHash(messageId)))) ?? [];
+    const places = (await ledger.placesOf?.(tenantId, mappingId, 'email', of.map(({ messageId }) => naturalKeyHash(messageId)))) ?? [];
+    return places.filter((row) => !this.#isDraft(row));
   }
 
   /** An earlier release gave its one row the number of the last one that it saw. So none of these numbers is believed, and each is put down as its own is met. */

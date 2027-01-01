@@ -277,6 +277,8 @@ const WHERE_ITS_SUBJECTS_ARE_PROVEN: Readonly<Record<string, string>> = {
   SeededMailbox:
     'a mailbox in memory for the tests of the list of who writes (0188), which lists no mail at all; a test ' +
     "migration's marker on that list is MarkedOnlyMail's: a-wrapper-that-forgot-the-header-lines.unit.test.ts",
+  Imap: 'a mailbox made for the tests of several emails with one Message-ID (0092 T17), which are never of a test migration',
+  Graph: 'the same, which lists as Microsoft does',
 };
 
 const PACKAGES = join(dirname(fileURLToPath(import.meta.url)), '..', '..');

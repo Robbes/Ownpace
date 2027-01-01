@@ -1,9 +1,10 @@
 # ADR-0020: The ledger is a rebuildable cache — recovery via target reindex (natural-key adoption)
 
-- **Status:** Accepted — amended three times: 2026-09-27 (the reindex is run by hand, workplan 0134
+- **Status:** Accepted — amended four times: 2026-09-27 (the reindex is run by hand, workplan 0134
   T3), 2026-10-03 (the key of mail without a Message-ID is a hash of the message normalised,
-  with a lookup by its old key) and 2026-12-31 (a mail that lies in two folders has a copy, and a
-  row, for each). See the amendments at the end.
+  with a lookup by its old key), 2026-12-31 (a mail that lies in two folders has a copy, and a
+  row, for each) and 2027-01-01 (several emails with one Message-ID are told apart by their
+  date). See the amendments at the end.
 - **Date:** 2026-06-21
 - **Relates to:** ADR-0005 (idempotency via ledger, non-destructive), ADR-0015 (backup scope), ADR-0016 (ledger schema), ADR-0018 (JMAP/DAV targets).
 
@@ -31,6 +32,9 @@
   calendars** (owner, 2026-12-31): the first row keeps the item's key, a further one's is made of
   that key and the place (`placeKeyHash`, `item.place_of`), and the writer asks there alone. Not from
   Gmail, whose labels are one message (`a-mail-in-two-folders.unit.test.ts`).
+- **Several emails with one Message-ID**, as a scanner makes them, are told apart by their `Date:`
+  line (2027-01-01): the first keeps the id's own key, another one's has its moment in it
+  (`letterKeyHash`). Drafts, and mail that says no date, go by the id alone.
 - **Cursors are non-authoritative**; **backups are the fast path, not the safety net** (decisions
   5–6 below).
 
