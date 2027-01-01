@@ -12,7 +12,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { containerContentHash, fileContentHash } from '@openmig/shared';
-import { docx } from '../../connectors/src/__testing__/a-rendered-document.ts';
+import { docx, storedZip } from '../../connectors/src/__testing__/a-rendered-document.ts';
 import { bytes, clean, down, migration, newAccount, oldAccount, OTHER, q, SPRING, TENANT, up } from './__testing__/accounts-with-files.ts';
 
 beforeAll(up, 120_000);
@@ -149,5 +149,56 @@ describe('ordinary documents of a Google Drive, with no name taken at all', () =
     expect(await one.pass()).toMatchObject({ updated: 3 });
     const said = await one.check();
     expect({ compared: said.files!.checksumMatches, without: said.files!.checksumUnavailable, evidence: said.contentEvidence }).toEqual({ compared: 3, without: 0, evidence: 'checked' });
+  });
+});
+
+/**
+ * ADR-0046, measured 2026-09-16: of one deck that nobody touched, five draws of the .pptx differ in
+ * ppt/_rels/presentation.xml.rels, two more .rels, ppt/theme/theme1.xml and theme2.xml. No slide ever does.
+ */
+const deck = (slides: string, draw: number) =>
+  storedZip({ 'ppt/slides/slide1.xml': slides, 'ppt/_rels/presentation.xml.rels': `rel ${draw}`, 'ppt/theme/theme1.xml': `theme ${draw}` });
+
+it('a deck of Google Slides has other parts on each export', () => {
+  expect(containerContentHash(deck('the talk', 1))).toMatch(/^zip1:/);
+  expect(containerContentHash(deck('the talk', 1))).not.toBe(containerContentHash(deck('the talk', 2)));
+});
+
+describe('a deck of Google Slides that is in the new account, whole', () => {
+  it('copied by an earlier migration, from before copies got the date of their file', async () => {
+    let draw = 0;
+    const [from, to] = [oldAccount({ renders: () => deck('the talk', (draw += 1)) }), newAccount()];
+    from.put('Talk.pptx', 'the talk', SPRING);
+    to.put('Talk.pptx', deck('the talk', 99), new Date('2026-09-22T10:00:00Z'));
+    const anew = migration(from, to, OTHER);
+    await anew.pass();
+    expect(await anew.list()).toEqual({ 'Talk.pptx': 'yours' });
+  });
+
+  it('put there by its owner, as the report asks them to: it is missed no more', async () => {
+    let draw = 0;
+    const [from, to] = [oldAccount({ renders: () => deck('the talk', (draw += 1)) }), newAccount()];
+    from.put('Talk.pptx', 'the talk', SPRING);
+    to.put('Talk.pptx', bytes('another talk of theirs'));
+    const one = migration(from, to);
+    await one.pass();
+    expect(await one.list()).toEqual({ 'Talk.pptx': 'name-taken' });
+    // File, Download, Microsoft PowerPoint. And then put over the one that stands there.
+    to.put('Talk.pptx', deck('the talk', 77), new Date('2026-12-30T10:00:00Z'));
+    for (let passes = 0; passes < 3; passes += 1) await one.pass();
+    expect((await one.report()).notCopied).toBeUndefined();
+    expect(await one.list()).toEqual({ 'Talk.pptx': 'yours' });
+  });
+});
+
+describe('a Google document of some kilobytes, where a file of eleven megabytes has its name', () => {
+  it.each(['Talk.pptx', 'Plan.pdf'])('%s is not in the new account, and that is told', async (name) => {
+    const [from, to] = [oldAccount({ renders: () => docx('the talk as it is now, in Google Slides', 1) }), newAccount()];
+    from.put(name, 'the talk', SPRING);
+    // The PowerPoint that it was once made from, with its pictures.
+    to.put(name, new Uint8Array(11 * 1024 * 1024).fill(7), new Date('2024-03-01T10:00:00Z'));
+    const one = migration(from, to);
+    for (let passes = 0; passes < 3; passes += 1) await one.pass();
+    expect(await one.list()).toEqual({ [name]: 'name-taken' });
   });
 });

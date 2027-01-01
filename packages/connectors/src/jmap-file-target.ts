@@ -80,7 +80,7 @@ import type {
   FileNodeRef,
   WhatStandsThere,
 } from '@openmig/shared';
-import { byItsParts, parseRetryAfterMs, log, containerContentHash, dateForTheCopy, fileContentHash, hashOfFile, hashedOnTheWay, isAnotherFile, streamingFileContentHash, reconstructFileNodePath, fileNodeIndex, markNeedsDecision, STREAMED_REQUEST_INIT, withFailureCategory, withoutEither, loggableWords, aboutThese, aFileHasTheNameOf, aFolderHasTheNameOf, wouldNotMakeIt } from '@openmig/shared';
+import { asItWasMadeForUs, parseRetryAfterMs, log, containerContentHash, dateForTheCopy, fileContentHash, hashOfFile, hashedOnTheWay, isAnotherFile, streamingFileContentHash, reconstructFileNodePath, fileNodeIndex, markNeedsDecision, STREAMED_REQUEST_INIT, withFailureCategory, withoutEither, loggableWords, aboutThese, aFileHasTheNameOf, aFolderHasTheNameOf, wouldNotMakeIt } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import { createHash } from 'node:crypto';
 
@@ -837,7 +837,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
       {
         sizeBytes: raw.content?.byteLength ?? raw.body?.sizeBytes,
         date: dateForTheCopy(raw.item),
-        byItsParts: byItsParts(raw),
+        madeForUs: asItWasMadeForUs(raw),
         hash: async () => contentHash,
       },
       stands,

@@ -1181,10 +1181,10 @@ export class PgLedger implements Ledger {
     }));
   }
 
-  async namesToAskAbout(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, most: number): Promise<ReadonlyArray<LedgerRecord>> {
+  async namesToAskAbout(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, most: number, after?: string): Promise<ReadonlyArray<LedgerRecord>> {
     const { item } = schemaPg;
     const of = and(eq(item.tenantId, tenantId), eq(item.mappingId, mappingId), eq(item.domain, domain));
-    const inOrder = [asc(item.collection), asc(item.naturalKey)];
+    const inOrder = [...(after === undefined ? [] : [sql`${item.collection} <= ${after}`]), asc(item.collection), asc(item.naturalKey)];
     const missed = await this.db.select().from(item).where(and(of, IS_MISSED_FOR_ITS_NAME)).orderBy(...inOrder);
     const notLookedAt = await this.db
       .select()

@@ -36,6 +36,7 @@ import {
   isAlsoElsewhere,
   isGeneratedMessageId,
   isOnTarget,
+  namesAskedUntilKey,
   oldMovesAskedKey,
   ownCursorKey,
   sharedPlaceKey,
@@ -2731,18 +2732,27 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       if (!readAnew.has(at)) await startOver(cursorKeyFor(domain, at, window));
       readAnew.add(at);
     };
-    /** Folders of which the new account did not say what stands there. Three of them, and it is the account that does not answer. */
+    /** Folders of which the new account did not say what stands there. After three of them the next pass goes on from here. */
     const didNotSay = new Set<string>();
     let toRead = NAMES_READ_IN_A_PASS;
-    for (const row of await timed(phases, 'ledgerReadMs', () => ledger.namesToAskAbout!(tenantId, mappingId, domain, NAMES_LOOKED_AT_IN_A_PASS))) {
+    const untilKey = namesAskedUntilKey(domain);
+    const before = (await cursors.get(tenantId, mappingId, untilKey))?.value;
+    const names = await timed(phases, 'ledgerReadMs', () => ledger.namesToAskAbout!(tenantId, mappingId, domain, NAMES_LOOKED_AT_IN_A_PASS, before));
+    let until = names.filter(({ nameTaken }) => nameTaken === undefined).length === NAMES_LOOKED_AT_IN_A_PASS ? names.at(-1)?.collection : undefined;
+    for (const row of names) {
       const { naturalKey: name, collection: at = '', nameTaken: then } = row;
       if (name === undefined || didNotSay.has(at)) continue;
-      if (didNotSay.size === 3 || (await stopTakingNewWork())) break;
+      if (didNotSay.size === 3 || (await stopTakingNewWork())) {
+        until = [...didNotSay].at(-1) ?? at;
+        break;
+      }
       if (then !== undefined) askedAbout.push(row);
       let there: WhatStandsThere | undefined;
       try {
         there = await timed(phases, 'collectionSetupMs', () => whatStandsAt(name));
       } catch (err) {
+        // The connection itself is refused, for this folder as for any other: the pass will meet that, and say it.
+        if (refusedTheConnection(err)) break;
         // No answer is no free name. Nothing of this pass hangs on it, and the next one asks again.
         didNotSay.add(at);
         log.warn(`[sync] ${domain}: could not ask what stands under a name in the new account: ${loggableWords(aboutThese(err, [name]))}`);
@@ -2778,6 +2788,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         log.warn(`[sync] ${domain}: could not read a file in the new account, to see which one has the name: ${loggableWords(aboutThese(err, [name]))}`);
       }
     }
+    if (until !== undefined) await cursors.set(tenantId, mappingId, untilKey, { value: until });
+    else if (before !== undefined) await cursors.forget(tenantId, mappingId, untilKey);
   }
   /** What the old account has no more under a name that another file has is not missed for it, and is not asked about (T23). */
   const notMissedAnyMore = async (row: LedgerRecord): Promise<void> => {

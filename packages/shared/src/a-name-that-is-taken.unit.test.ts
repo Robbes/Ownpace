@@ -9,7 +9,8 @@
 import { describe, expect, it } from 'vitest';
 import { docx } from '../../connectors/src/__testing__/a-rendered-document.ts';
 import { FINGERPRINT_OF_NOTHING } from './fingerprint-scheme.ts';
-import { asItsRowHasIt, byItsParts, bySizeAndDate, isAnotherFile, READ_TO_COMPARE_UP_TO_BYTES, type FileToPlace } from './a-name-that-is-taken.ts';
+import { asItsRowHasIt, asItWasMadeForUs, bySizeAndDate, isAnotherFile, READ_TO_COMPARE_UP_TO_BYTES, type FileToPlace, type MadeForUs } from './a-name-that-is-taken.ts';
+import type { RawFileItem } from './file.ts';
 import type { WhatStandsThere } from './ports.ts';
 
 const MORNING = new Date('2026-04-01T09:00:00.400Z');
@@ -80,35 +81,57 @@ describe('another file, or the same one', () => {
     expect((await ask({ sizeBytes: READ_TO_COMPARE_UP_TO_BYTES }, { sizeBytes: READ_TO_COMPARE_UP_TO_BYTES, says: 'bb' })).another).toBe(true);
   });
 
-  it('a document that was made for us is told by its parts, for it has another size each time', async () => {
-    const exported = { byItsParts: () => 'zip1:aa' };
-    const theirs = (parts: string | undefined, says: string | undefined, more: Partial<WhatStandsThere> = {}) => {
+  describe('a document that was made for us', () => {
+    type Theirs = Partial<WhatStandsThere> & { readonly parts?: string; readonly says?: string };
+    const asked = async (theirs: Theirs, ours: Partial<MadeForUs> = {}) => {
       const read: string[] = [];
-      return { read, sizeBytes: 104, date: LATER, hash: async (scheme: string) => (read.push(scheme), scheme === 'bytes' ? says : parts), ...more };
+      const another = await isAnotherFile(
+        { sizeBytes: 1000, date: MORNING, hash: async () => 'aa', madeForUs: { byItsParts: () => 'zip1:aa', partsMove: false, ...ours } },
+        { sizeBytes: 1000, date: LATER, hash: async (scheme) => (read.push(scheme), scheme === 'bytes' ? theirs.says : theirs.parts), ...theirs },
+      );
+      return { another, read };
     };
-    const asked = async (...[parts, says, more]: Parameters<typeof theirs>) => {
-      const there = theirs(parts, says, more);
-      return { another: await isAnotherFile({ sizeBytes: 100, date: MORNING, hash: async () => 'aa', ...exported }, there as never), read: there.read };
-    };
-    expect(await asked('zip1:aa', 'cc')).toEqual({ another: false, read: ['container-parts'] });
-    expect(await asked('zip1:bb', 'cc')).toEqual({ another: true, read: ['container-parts'] });
-    // What somebody made there by hand can be no such document at all, or an empty file, or one that nobody can read.
-    expect(await asked(undefined, 'cc')).toEqual({ another: true, read: ['container-parts', 'bytes'] });
-    expect((await asked(undefined, undefined)).another).toBe(false);
-    expect(await asked('zip1:bb', 'cc', { date: SAME_SECOND })).toEqual({ another: false, read: [] });
-  });
 
-  it('and one that has no parts, as a PDF, by its date or its bytes', async () => {
-    const pdf = { byItsParts: () => undefined };
-    expect(await ask(pdf, { sizeBytes: 104, says: 'bb' })).toEqual({ another: true, read: ['theirs by bytes', 'ours'] });
-    expect((await ask(pdf, { sizeBytes: 104, says: 'aa' })).another).toBe(false);
-    expect(await ask(pdf, { sizeBytes: 104, says: 'bb', date: SAME_SECOND })).toEqual({ another: false, read: [] });
-  });
+    it('is told by its parts, for it has other bytes each time', async () => {
+      expect(await asked({ parts: 'zip1:aa', says: 'cc' })).toEqual({ another: false, read: ['container-parts'] });
+      expect(await asked({ parts: 'zip1:bb', says: 'cc' })).toEqual({ another: true, read: ['container-parts'] });
+      expect(await asked({ parts: 'zip1:aa', sizeBytes: 9000 })).toMatchObject({ another: false });
+      expect(await asked({ parts: 'zip1:bb', date: SAME_SECOND })).toEqual({ another: false, read: [] });
+    });
 
-  it('is asked that way of what was made for us alone', () => {
-    const content = new TextEncoder().encode('no container');
-    expect(byItsParts({ content })).toBeUndefined();
-    expect(byItsParts({ content, madeForUs: true })?.()).toBeUndefined();
-    expect(byItsParts({ content: docx('the plan', 1), madeForUs: true })?.()).toBe(byItsParts({ content: docx('the plan', 2), madeForUs: true })?.());
+    it('is told by its size where its parts are others each time as well (ADR-0046)', async () => {
+      const deck = { partsMove: true };
+      expect(await asked({ parts: 'zip1:bb', sizeBytes: 1004 }, deck)).toMatchObject({ another: false });
+      expect(await asked({ parts: 'zip1:bb', sizeBytes: 1400 }, deck)).toMatchObject({ another: true });
+      expect(await asked({ parts: 'zip1:aa', sizeBytes: 1400 }, deck)).toMatchObject({ another: false });
+    });
+
+    it('is another one than what has no parts at all: an empty file, or one with a password on it', async () => {
+      expect(await asked({ says: 'cc' })).toEqual({ another: true, read: ['container-parts', 'bytes'] });
+      // Unless nobody can read that.
+      expect(await asked({})).toMatchObject({ another: false });
+    });
+
+    it('is told by its bytes where it has no parts itself, as a PDF', async () => {
+      const pdf = { byItsParts: () => undefined };
+      expect(await asked({ says: 'bb' }, pdf)).toEqual({ another: true, read: ['bytes'] });
+      expect(await asked({ says: 'aa' }, pdf)).toEqual({ another: false, read: ['bytes'] });
+    });
+
+    it('is another one than a file that is too large to read, unless they are as long', async () => {
+      const large = READ_TO_COMPARE_UP_TO_BYTES + 1;
+      expect(await asked({ parts: 'zip1:aa', sizeBytes: large })).toEqual({ another: true, read: [] });
+    });
+
+    it('is asked that way of what was made for us alone', () => {
+      const raw = (path: string, text: string, time: number) => ({ item: { path } as RawFileItem['item'], content: docx(text, time) });
+      expect(asItWasMadeForUs(raw('Plan.docx', 'the plan', 1))).toBeUndefined();
+      const [one, two] = [1, 2].map((time) => asItWasMadeForUs({ ...raw('Plan.docx', 'the plan', time), madeForUs: true })!);
+      expect(one!.byItsParts()).toBe(two!.byItsParts());
+      expect(one!.byItsParts()).toMatch(/^zip1:/);
+      const moves = (path: string) => asItWasMadeForUs({ ...raw(path, 'x', 1), madeForUs: true })!.partsMove;
+      expect(['Plan.docx', 'Budget.xlsx', 'Plan.ods', 'Talk.odp', 'Plan.pdf', 'Talk.pptx', 'Plan.ODT'].filter(moves)).toEqual(['Talk.pptx', 'Plan.ODT']);
+      expect(asItWasMadeForUs({ item: { path: 'Plan.pdf' } as RawFileItem['item'], content: new TextEncoder().encode('%PDF'), madeForUs: true })!.byItsParts()).toBeUndefined();
+    });
   });
 });

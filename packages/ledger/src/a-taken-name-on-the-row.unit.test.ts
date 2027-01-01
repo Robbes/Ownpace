@@ -96,6 +96,20 @@ describe('a file whose name is taken, on its row', () => {
     expect(await named(['left_behind', 'failed'])).toEqual([]);
   });
 
+  it('has its turn: the folders after the one where a pass stopped come first', async () => {
+    for (const folder of ['A', 'B', 'C']) {
+      await put(`${folder}/cv.pdf`, { nameTaken: THEIRS });
+      await put(`${folder}/from before.txt`);
+    }
+    const inTurn = (most: number, after?: string) =>
+      both(async (ledger) => (await ledger.namesToAskAbout(TENANT, MAPPING, 'file', most, after)).map(({ naturalKey }) => naturalKey));
+    const [cv, before] = [(f: string) => `${f}/cv.pdf`, (f: string) => `${f}/from before.txt`];
+    expect(await inTurn(10)).toEqual([...['A', 'B', 'C'].map(cv), ...['A', 'B', 'C'].map(before)]);
+    expect(await inTurn(10, 'A')).toEqual([...['B', 'C', 'A'].map(cv), ...['B', 'C', 'A'].map(before)]);
+    expect(await inTurn(1, 'C')).toEqual([...['A', 'B', 'C'].map(cv), before('A')]);
+    expect(await inTurn(1, 'B')).toEqual([...['C', 'A', 'B'].map(cv), before('C')]);
+  });
+
   it('is expected by nobody, and what stands there is no copy of ours (2)', async () => {
     await put('cv.pdf', { nameTaken: THEIRS });
     await put('yours.txt');

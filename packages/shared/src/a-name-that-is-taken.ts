@@ -35,18 +35,31 @@ export interface FileToPlace {
   readonly sizeBytes: number | undefined;
   /** The date that a copy of it gets (`dateForTheCopy`). */
   readonly date?: Date | undefined;
-  /**
-   * Of an export that was made for us (`RawFileItem.madeForUs`), which has other bytes each time: its fingerprint by its parts,
-   * or undefined where it has none, as a PDF.
-   */
-  readonly byItsParts?: (() => string | undefined) | undefined;
+  /** What is known of an export that was made for us (`asItWasMadeForUs`). Of a file of its owner's there is no such thing. */
+  readonly madeForUs?: MadeForUs | undefined;
   /** Its fingerprint, as its row keeps it. Undefined where nobody has it. */
   readonly hash: () => Promise<string | undefined>;
 }
 
-/** The export that was made for us, by its parts (`FileToPlace.byItsParts`). Of a file of its owner's there is no such thing. */
-export const byItsParts = (raw: Pick<RawFileItem, 'madeForUs' | 'content'>): FileToPlace['byItsParts'] =>
-  raw.madeForUs ? () => containerContentHash(raw.content ?? new Uint8Array(0)) ?? undefined : undefined;
+/**
+ * AN EXPORT THAT WAS MADE FOR US has other bytes each time, and it is told by its parts (ADR-0046). Two kinds have other parts
+ * each time as well: a deck of Google Slides as *.pptx*, and a Doc as *.odt*. No part of those is called unimportant here.
+ * But their size was measured too, and it moves by four bytes at the most.
+ */
+export interface MadeForUs {
+  /** Its fingerprint by its parts, or undefined where it has none, as a PDF. */
+  readonly byItsParts: () => string | undefined;
+  /** Of a kind whose parts are others on each export. */
+  readonly partsMove: boolean;
+}
+
+export const asItWasMadeForUs = (raw: Pick<RawFileItem, 'madeForUs' | 'content' | 'item'>): MadeForUs | undefined =>
+  raw.madeForUs
+    ? { byItsParts: () => containerContentHash(raw.content ?? new Uint8Array(0)) ?? undefined, partsMove: /\.(pptx|odt)$/i.test(raw.item.path) }
+    : undefined;
+
+/** Two exports of one document are as long as each other to within this many bytes. Four were measured. */
+const AN_EXPORT_MOVES_BY = 64;
 
 const inSeconds = (date: Date): number => Math.floor(date.getTime() / 1000);
 
@@ -57,17 +70,16 @@ const inSeconds = (date: Date): number => Math.floor(date.getTime() / 1000);
  */
 export async function isAnotherFile(toPlace: FileToPlace, there: Pick<WhatStandsThere, 'sizeBytes' | 'date' | 'hash'>): Promise<boolean> {
   const sizeThere = there.sizeBytes !== undefined && there.sizeBytes >= 0 ? there.sizeBytes : undefined;
-  // The size of an export says nothing, for the next one of the same document can have another.
-  if (!toPlace.byItsParts) {
-    if (toPlace.sizeBytes === undefined || sizeThere === undefined) return false;
-    if (toPlace.sizeBytes !== sizeThere) return true;
-  }
+  const { madeForUs, sizeBytes } = toPlace;
+  if (sizeBytes === undefined || sizeThere === undefined) return false;
+  const asLong = madeForUs ? Math.abs(sizeBytes - sizeThere) <= AN_EXPORT_MOVES_BY : sizeBytes === sizeThere;
+  if (!madeForUs && !asLong) return true;
   // As large, and of the same second: a copy that an earlier migration made, or that its owner brought with its date.
   if (toPlace.date && there.date && inSeconds(toPlace.date) === inSeconds(there.date)) return false;
-  if (sizeThere === undefined || sizeThere > READ_TO_COMPARE_UP_TO_BYTES) return false;
-  const parts = toPlace.byItsParts?.();
+  if (sizeThere > READ_TO_COMPARE_UP_TO_BYTES) return !asLong;
+  const parts = madeForUs?.byItsParts();
   const partsThere = parts === undefined ? undefined : await there.hash('container-parts');
-  if (partsThere !== undefined) return partsThere !== parts;
+  if (partsThere !== undefined) return partsThere !== parts && !(madeForUs?.partsMove && asLong);
   // By the bytes, then. So is an export that has no parts, or that is held against something that has none: what somebody
   // made there, or an empty file.
   const hashThere = await there.hash('bytes');
