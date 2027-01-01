@@ -5970,24 +5970,30 @@ async function resolveReportedRemovals(args: {
  * making a new one, and people do so too. The old one stays in the bin under the name that the new one has. When that one only moved to
  * another folder, its old name was gone and the bin had it, so it was told as thrown away, with a press that removes its copy.
  *
- * An entry that was there already while the old account had a file of that name is of an earlier one. So for each such name it is
- * kept when the last one was thrown away, and only what is thrown away after that says something of the file that had the name.
+ * An entry that was there when the bin was read last is of an earlier file, if the old account has one of that name since. One that came into
+ * the bin after that can be the very file, thrown away while this pass was under way and after its folder was listed. The next pass can tell.
+ * So of each such name two moments are kept: of the last entry there is, and of the last one that is surely of an earlier file.
  */
 async function withoutEarlierFiles(
   { keys, thrownAwayAt }: DiscardedListing,
   { tenantId, mappingId, cursors, isAlive }: { tenantId: TenantId; mappingId: MappingId; cursors: CursorStore | undefined; isAlive: (key: string) => boolean },
 ): Promise<ReadonlyArray<string>> {
   if (thrownAwayAt === undefined || cursors === undefined) return keys;
+  type Moments = readonly [last: number, ofAnEarlierFile: number | null];
   const kept = (await cursors.get(tenantId, mappingId, EARLIER_IN_THE_BIN_KEY))?.value;
-  const before = new Map(Object.entries(kept === undefined ? {} : (JSON.parse(kept) as Record<string, number>)));
-  const now = new Map<string, number>();
+  const before = new Map(Object.entries(kept === undefined ? {} : (JSON.parse(kept) as Record<string, Moments>)));
+  const now = new Map<string, Moments>();
   for (const [key, moment] of thrownAwayAt) {
-    const earlier = isAlive(key) ? moment : before.get(key);
-    if (earlier !== undefined) now.set(key, earlier);
+    const was = before.get(key);
+    const isThere = isAlive(key);
+    if (isThere || was !== undefined) now.set(key, [moment, (isThere ? was?.[0] : was?.[1]) ?? null]);
   }
   const value = JSON.stringify(Object.fromEntries([...now].sort(([a], [b]) => (a < b ? -1 : 1))));
   if (value !== (kept ?? '{}')) await cursors.set(tenantId, mappingId, EARLIER_IN_THE_BIN_KEY, { value });
-  return keys.filter((key) => !((thrownAwayAt.get(key) ?? Infinity) <= (now.get(key) ?? -Infinity)));
+  return keys.filter((key) => {
+    const [last, ofAnEarlierFile] = now.get(key) ?? [0, null];
+    return ofAnEarlierFile === null || last > ofAnEarlierFile;
+  });
 }
 
 /**

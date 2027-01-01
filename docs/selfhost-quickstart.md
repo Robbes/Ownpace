@@ -567,7 +567,7 @@ entry, so the files that were inside it are not named individually. They are sti
 caught, two passes later, as `inferred` — they have vanished from a complete
 listing. And many programs save a file by throwing the old one away and making a new
 one. The old one then lies in the bin under the name that the new one has. That says
-nothing of the new one, so it is not counted.
+nothing of the new one, so it is not counted once two passes have seen them side by side.
 
 "Keep" — the new system holds on to its copy — is the usual and expected answer.
 A migration target that is a slightly fuller archive than the shrinking source is

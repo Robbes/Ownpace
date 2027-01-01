@@ -469,7 +469,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       // As many programs save a file: the old one goes to the bin, and a new one gets its name.
       expect(await asked('DELETE', WORK)).toBe(204);
       expect(await asked('PUT', WORK, { body: Buffer.from('June, and longer') })).toBe(201);
-      expect(await pass(SAVED_ANEW, source(), IN)).toMatchObject({ created: 0, updated: 1, failed: 0 });
+      for (const updated of [1, 0]) expect(await pass(SAVED_ANEW, source(), IN)).toMatchObject({ created: 0, updated, failed: 0 });
       expect(await told()).toEqual({ moved: [], deleted: [] });
 
       expect(await asked('MOVE', WORK, { headers: { Destination: `${DAV}/files/${encodeURIComponent(OLD)}/${IN}/${ARCHIVE}` } })).toBe(201);

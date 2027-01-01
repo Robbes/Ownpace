@@ -162,6 +162,7 @@ export function numberedFiles(kind: Numbered, Dropbox: typeof DropboxFileSource,
       removed.push(id);
       files.delete(id);
     },
+    emptyTheBin: (): void => bin.clear(),
     /** A pass whose time is up right after it listed this folder: what is in it is known by name, and no file there was looked at. */
     async passCutOffIn(folder: string): Promise<void> {
       upAfter = folder;

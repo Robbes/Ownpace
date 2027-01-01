@@ -520,8 +520,13 @@ export class MarkedOnlyFiles implements FileSource {
       Object.defineProperty(this, 'listTrashedPaths', {
         value: async (): Promise<TrashListing> => {
           const bin = await binOf();
-          // Entries it could not name, and why, are carried as they came.
-          return { ...bin, paths: bin.paths.filter((path) => carriesMarker(lastSegment(path), this.marker)) };
+          const isMarked = (path: string): boolean => carriesMarker(lastSegment(path), this.marker);
+          // Entries it could not name, and why, are carried as they came. And nothing is kept of a file without the marker.
+          return {
+            ...bin,
+            paths: bin.paths.filter(isMarked),
+            ...(bin.thrownAwayAt ? { thrownAwayAt: new Map([...bin.thrownAwayAt].filter(([path]) => isMarked(path))) } : {}),
+          };
         },
         enumerable: true,
       });

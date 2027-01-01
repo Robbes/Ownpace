@@ -119,8 +119,9 @@ export function oldMovesAskedKey(domain: string): string {
 export const MESSAGE_IDS_OF_SEVERAL_KEY = '\u0001message-ids-of-several';
 
 /**
- * Under which a migration of files keeps what was in the bin already while the old account had a file of that name: by the key of the
- * name, when the last of them was thrown away (0058 T27). Of an earlier file, so it says nothing of the one that had the name after it.
+ * Under which a migration of files keeps what lies in the bin under the name of a file that is there, or was when this began: by the key of
+ * the name, when the last of them was thrown away, and when the last one was that is surely an earlier file (0058 T27). That one says
+ * nothing of the file that had the name after it.
  */
 export const EARLIER_IN_THE_BIN_KEY = '\u0001earlier-in-the-bin';
 
@@ -781,7 +782,7 @@ export interface TrashListing {
   readonly paths: ReadonlyArray<string>;
   /**
    * When the last one of each path was thrown away, in the source's own time. Said where a file has no number of its own, as at a
-   * Nextcloud: an entry that was in the bin already while there was a file of that name is of an earlier file (0058 T27).
+   * Nextcloud: an entry that was in the bin before there was a file of that name is of an earlier file (0058 T27).
    */
   readonly thrownAwayAt?: ReadonlyMap<string, number>;
   /**

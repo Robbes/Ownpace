@@ -6,9 +6,13 @@
  * one, and people do so too. Then the bin holds *agenda.docx* while *agenda.docx* is there. When that one only moved to another folder, its
  * old name was gone and the bin had it. So it was told as thrown away, with a press that removes its copy. Where its new place had refused
  * it, that was the only copy.
+ *
+ * Which of the two lies there, two passes tell. What was in the bin at the end of the one, while the next one finds a file of that name, is of an
+ * earlier file. One pass cannot: what somebody throws away while it is under way was listed, and lies in the bin at its end.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DropboxFileSource } from '@openmig/connectors';
+import { EARLIER_IN_THE_BIN_KEY, fileNaturalKeyHash } from '@openmig/shared';
 import { MAPPING, numberedFiles, TENANT, withOthers } from './__testing__/numbered-files.ts';
 
 beforeEach(() => {
@@ -28,7 +32,7 @@ async function savedAnew({ beforeTheFirstPass = false } = {}) {
   if (!beforeTheFirstPass) await files.pass();
   files.throwAway('id:1');
   files.put('id:2', AGENDA, 'the agenda of June');
-  await files.pass();
+  await files.passes(2);
   expect([files.holds.get(AGENDA), await files.deleted()]).toEqual(['the agenda of June', []]);
   return files;
 }
@@ -72,6 +76,48 @@ describe.each([
     expect([await files.deleted(), await files.evidenceOf(AGENDA)]).toEqual([[AGENDA], 'trashed']);
     expect(await files.deleteItHereToo(AGENDA)).toMatchObject({ ok: true });
   });
+});
+
+describe('a file that is thrown away while a pass is under way, after its folder was listed', () => {
+  it('is told as thrown away by the next pass, and its copy can go', async () => {
+    const files = withOthers(numberedFiles('google', DropboxFileSource, { numbers: false }));
+    files.put('id:1', AGENDA, 'the agenda of May');
+    await files.pass();
+    files.meanwhile.set('Work', () => files.throwAway('id:1'));
+    await files.pass();
+    expect(await files.deleted(), 'it was listed').toEqual([]);
+    await files.pass();
+    expect([await files.deleted(), await files.evidenceOf(AGENDA)]).toEqual([[AGENDA], 'trashed']);
+    expect(await files.deleteItHereToo(AGENDA)).toMatchObject({ ok: true });
+  });
+
+  it('also where an earlier one of that name lies in the bin', async () => {
+    const files = await savedAnew();
+    files.meanwhile.set('Work', () => files.throwAway('id:2'));
+    await files.passes(2);
+    expect([await files.deleted(), await files.evidenceOf(AGENDA)]).toEqual([[AGENDA], 'trashed']);
+  });
+});
+
+it('one that moves before two passes have seen it beside the one in the bin is told as it always was', async () => {
+  const files = withOthers(numberedFiles('google', DropboxFileSource, { numbers: false }));
+  files.put('id:1', AGENDA, 'the agenda of May');
+  await files.pass();
+  files.throwAway('id:1');
+  files.put('id:2', AGENDA, 'the agenda of June');
+  await files.pass();
+  files.move('id:2', THERE);
+  await files.pass();
+  expect(await files.evidenceOf(AGENDA)).toBe('trashed');
+});
+
+it('and what is kept of it goes with the bin', async () => {
+  const files = await savedAnew();
+  const kept = async () => JSON.parse((await files.cursors.get(TENANT, MAPPING, EARLIER_IN_THE_BIN_KEY))!.value) as Record<string, unknown>;
+  expect(Object.keys(await kept())).toEqual([fileNaturalKeyHash(AGENDA)]);
+  files.emptyTheBin();
+  await files.pass();
+  expect(await kept()).toEqual({});
 });
 
 it('a file that is thrown away, put back, and thrown away once more is told each time', async () => {

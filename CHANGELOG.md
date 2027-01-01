@@ -31,10 +31,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   nobody told you. Now it is copied as any new file, and what stayed behind this way comes over by itself. The file that you had removed
   still stays away when it comes back under its own name. We tell the two apart by the number that Dropbox, OneDrive, Google Drive and Box
   give each file. A Nextcloud gives us none, so there nothing changes.
-- **At a Nextcloud, a file that you saved and then moved is no longer told as thrown away** (0058 T27). Many programs save a file by
+- **At a Nextcloud, a file that you saved and later moved is no longer told as thrown away** (0058 T27). Many programs save a file by
   throwing the old one away and making a new one. The old one then lies in the bin under the same name. When the new one moved to another
-  folder, we read that name in the bin. So it stood on *Deleted in the old account*, with a press that removes its copy. Now it is told as
-  moved.
+  folder, we read that name in the bin. So it stood on *Deleted in the old account*, with a press that removes its copy. Now it stands on
+  *Moved in the old account*. Not yet where it moved within one or two rounds after you saved it.
 
 ## [0.2.0-alpha.60] - 2027-01-01
 
