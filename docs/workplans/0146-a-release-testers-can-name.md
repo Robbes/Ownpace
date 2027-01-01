@@ -4,6 +4,33 @@
 
 ## Status — 2027-01-01 (update this block at the end of every session)
 
+**2027-01-01: alpha.60 folded (T2), its nights waived in the owner's standing words (T4).**
+alpha.59 was tagged on 2027-01-01 on its fold (`6966fa030`, #2741) and published at 08:38 UTC
+(Release run #114; all four images carry their signature). Live runs it since the same day (0132's
+Status). `[Unreleased]` is folded into `0.2.0-alpha.60`, dated 2027-01-01, and `package.json`, the
+API description's `info.version` and `scripts/release-line.json` name it. It carries what merged
+since: somebody in two address books who is followed out of the first, and what could not be copied
+no longer has its old account read over and over (0092 T36 and T37, #2742); the carry-over gate
+that reads the rows by the columns they had (0181 T9, tests, #2743); two names that differ by a
+space alone, and two whose accents differ where the folder could not be listed (0058 T19, #2745);
+two old accounts with the same mail that bring each letter once, also where both are copied at the
+same time (0092 T38, #2744); a letter that got another number in the new account, the check before
+the switch for two accounts with the same mail, an account with more than 50,000 emails, and a
+folder that two passes make at the same moment (0092 T39, T41, T42 and T38, #2746); and a file that
+was not copied because another one has its name, of which somebody hears now, two writes of one
+name at the same moment, and a large file that the check called a different one (0058 T23 and T24,
+0092 T43, #2747). It does not carry that each of several letters under one Message-ID is copied
+(0092 T17): a reading before that landed found a case in which a scan that is still there would be
+offered for removal, and it is built anew. This release adds no migration of the ledger and no
+managed one, and no job schema version (49), pg-boss version or identity provider version moved. A
+deploy of it over alpha.59 or alpha.58 is reversible. **A deploy over any release before alpha.58
+is one-way**, by the migrations of the releases between: the way back is the copy the deploy takes
+before it. The nights are waived in the owner's words of 2026-12-21, *"For what it matters, ik
+waive all nights for alpha releases."*: `v0.2.0-alpha.60` joins `WAIVER_VERSIONS`; both list guards
+name it, `v0.2.0-alpha.61` is now the version a waiver is refused for, and `docs/release.md` lists
+it. A waiver waives the wait, not the proof: C, this fold's merge commit, owes one green run of E2E
+(managed) and one of E2E (self-hosted), the Windows payload and the image scan.
+
 **2027-01-01: alpha.59 folded (T2), its nights waived in the owner's standing words (T4).**
 alpha.58 was tagged on 2026-12-31 at 14:03 UTC on its fold (`efe70f36c`, #2714) and published at
 14:04 (Release run #113; all four images carry their signature). Live runs it since the same day
