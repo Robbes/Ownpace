@@ -122,3 +122,36 @@ describe('the removal of a copy', () => {
     expect(server.holds()).toEqual(['<another@mail.org>', AS_LONG, PLANS]);
   });
 });
+
+/** Scans: a scanner gives each of them the same Message-ID, and each says something else (0092 T17). */
+describe('several letters under one Message-ID', () => {
+  const ID = '<always-the-same@scanner.example>';
+  const scan = (n: number) => ({ rfc822: new TextEncoder().encode(`Message-ID: ${ID}\r\nSubject: scan ${n}\r\n\r\nthis is scan ${n}\r\n`) }) as never;
+
+  it('one that comes in after the others got another id is copied, and not taken for one of them', async () => {
+    const server = mailAccountOverJmap({ login: 'noor@new.example.com' });
+    vi.stubGlobal('fetch', server.fetch);
+    const writer = () => new JmapTargetWriter({ baseUrl: 'https://mail.example.com', username: 'noor@new.example.com', password: 'p' });
+    const first = await writer().upsertEmail('inbox', scan(1), []);
+    const second = await writer().upsertEmail('inbox', scan(2), [], { besides: [first.targetId] });
+    expect([first.created, second.created]).toEqual([true, true]);
+    for (const { targetId } of [first, second]) server.renumber(targetId);
+    // The books have the two by the ids that they had.
+    const besides = [first.targetId, second.targetId];
+    expect(await writer().upsertEmail('inbox', scan(3), [], { besides })).toMatchObject({ created: true });
+    expect(server.holds('inbox')).toEqual([ID, ID, ID]);
+  });
+
+  it('and one that is there beside them is found there, and not copied once more', async () => {
+    const server = mailAccountOverJmap({ login: 'noor@new.example.com' });
+    vi.stubGlobal('fetch', server.fetch);
+    const writer = () => new JmapTargetWriter({ baseUrl: 'https://mail.example.com', username: 'noor@new.example.com', password: 'p' });
+    const first = await writer().upsertEmail('inbox', scan(1), []);
+    const second = await writer().upsertEmail('inbox', scan(2), [], { besides: [first.targetId] });
+    server.renumber(first.targetId);
+    // Of this one nobody heard that it arrived, so the books do not have it.
+    expect(await writer().upsertEmail('inbox', scan(2), [], { besides: [first.targetId] })).toMatchObject({ created: false, adopted: true });
+    expect(server.holds('inbox')).toEqual([ID, ID]);
+    expect(second.created).toBe(true);
+  });
+});

@@ -445,3 +445,48 @@ describe('an account that is listed and one that is not', () => {
     vi.useRealTimers();
   });
 });
+
+/** A scanner gives every scan the same Message-ID (0092 T17), and each came in on a day of its own. */
+describe('several letters under one Message-ID, in an account that is listed and in one that is not', () => {
+  const DAYS = ['2026-03-10T10:00:00Z', '2026-06-10T10:00:00Z', '2026-09-10T10:00:00Z'];
+  const scan = (n: number): RawMessage =>
+    ({
+      rfc822: new TextEncoder().encode(`Message-ID: <always-the-same@scanner.org>\r\nSubject: scan ${n}\r\n\r\nthis is scan ${n}\r\n`),
+      item: { receivedAt: DAYS[n - 1] },
+    }) as RawMessage;
+  /** Each scan in the order they came, and of each whether it was written now. */
+  const passOver = async (by: JmapTargetWriter, upTo = 3) => {
+    const ids: string[] = [];
+    const created: boolean[] = [];
+    for (let n = 1; n <= upTo; n += 1) {
+      const answer = await by.upsertEmail('inbox', scan(n), [], ids.length > 0 ? { besides: [...ids] } : undefined);
+      ids.push(answer.targetId);
+      created.push(answer.created);
+    }
+    return { ids, created };
+  };
+
+  it.each([
+    ['listed', 0],
+    ['not listed', 50_001],
+  ])('%s: each is found by a migration that was made anew, and one that comes later is copied', async (_which, holdsBesides) => {
+    const server = account({ holdsBesides });
+    const first = await passOver(writer(), 2);
+    expect(first.created).toEqual([true, true]);
+    const anew = await passOver(writer());
+    expect(anew.created).toEqual([false, false, true]);
+    expect(anew.ids.slice(0, 2)).toEqual(first.ids);
+    expect(server.holds()).toHaveLength(3);
+  });
+
+  it.each([
+    ['listed', 0],
+    ['not listed', 50_001],
+  ])('%s: one that comes later is copied too where the server gave those before it another id', async (_which, holdsBesides) => {
+    const server = account({ holdsBesides });
+    const { ids } = await passOver(writer(), 2);
+    for (const id of ids) server.renumber(id);
+    expect(await writer().upsertEmail('inbox', scan(3), [], { besides: ids })).toMatchObject({ created: true });
+    expect(server.holds()).toHaveLength(3);
+  });
+});

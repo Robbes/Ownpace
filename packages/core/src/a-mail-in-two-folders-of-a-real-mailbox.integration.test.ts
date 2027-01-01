@@ -26,6 +26,7 @@
  *  5. One that somebody wrote to a moment ago waits, when nobody asked for the pass (0092 T19).
  *  6. One that a second old mailbox has as well has one copy for both, which stays until it is thrown away
  *     there too (0092 T24).
+ *  7. Three letters that share one Message-ID in one folder all arrive, once (0092 T17).
  *
  * UUID family: `01640000-e29b-41d4-a716-4466554400XX`, built from a prefix.
  */
@@ -353,6 +354,21 @@ if (!IMAP_HOST || !JMAP_URL) {
       expect(await pass()).toMatchObject({ created: 0 });
       expect(await notCopied()).toEqual([]);
       expect((await offered()).filter((copy) => refused.includes(copy)), 'nor is anybody asked about a copy that never was').toEqual([]);
+    }, 120_000);
+
+    it('letters that share one Message-ID in one folder all arrive, each once', async () => {
+      const scan = (page: string): SeedMessage => ({ ...mail('scan'), subject: `page ${page}`, body: `page ${page}` });
+      await withImapTestClient(OLD, (client) => seedMailbox(client, [scan('1'), scan('2')], sent));
+      expect(await pass()).toMatchObject({ created: 2, adopted: 0 });
+      expect(await held(NEW, sentThere)).toEqual(['all of it', 'page 1', 'page 2']);
+      await withImapTestClient(OLD, (client) => seedMailbox(client, [scan('3')], sent));
+      expect(await pass()).toMatchObject({ created: 1, adopted: 0 });
+      expect(await pass()).toMatchObject({ created: 0 });
+      // And a pass that knows nothing of the ones before it finds each of them.
+      await db.$pool.query('DELETE FROM item WHERE tenant_id = $1', [TENANT]);
+      await cursors.clear(TENANT, MAPPING);
+      expect(await pass()).toMatchObject({ created: 0 });
+      expect(await held(NEW, sentThere)).toEqual(['all of it', 'page 1', 'page 2', 'page 3']);
     }, 120_000);
 
     it('one that its owner filed elsewhere in the new account is asked for once, when it is flagged in the old one (0092 T29)', async () => {

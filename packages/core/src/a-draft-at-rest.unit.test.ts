@@ -219,6 +219,22 @@ describe.each<[string, Kind]>([
     expect(target.written).toHaveLength(1);
   });
 
+  it('that is written in again after its copy was made keeps that one copy, and arrives once it is sent', async () => {
+    const { old, target, byItself, after } = journey(kind);
+    old.writes('to-jan', 'Dear Jan, I');
+    after(25 * HOUR);
+    await byItself();
+    for (const words of ['Dear Jan, I wanted', 'Dear Jan, I wanted to say']) {
+      old.writes('to-jan', words);
+      after(25 * HOUR);
+      await byItself();
+    }
+    expect(target.written).toEqual(['Concepten: Dear Jan, I']);
+    old.sends('to-jan');
+    await byItself();
+    expect(target.written).toEqual(['Concepten: Dear Jan, I', 'Verzonden: Dear Jan, I wanted to say']);
+  });
+
   it('that somebody asked for and the new account refused is tried again by the next pass, rested or not', async () => {
     const { old, target, byItself, asked } = journey(kind);
     old.writes('to-jan', 'Dear Jan, I');
