@@ -11,9 +11,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **What could not be copied no longer has your old account read over and over** (0092 T36). It happened to an event, a task or
   a contact that you had moved, and that is in a third calendar, list or address book as well.
 - **Two old accounts with the same mail bring every email once** (0092 T38). Bring two old accounts to one new account, and much of
-  the mail can be in both: one was forwarded to the other for years. When both were copied at the same time, most of those emails arrived
+  the mail can be in both: one was forwarded to the other for years. When both were copied at the same time, those emails arrived
   twice. Now each arrives once. The same goes for an email that your old account forwards to the new one while the first copy
   runs, at a mail server of your own that is connected over JMAP.
+- **An email from your one address to your other is in both folders** (0092 T38). It is in *Sent* of the first account and in
+  *Inbox* of the second. Over JMAP it got one copy, in the folder that came first. And an email that you threw away in the one
+  account and kept in the other could end up in the bin of the new account alone.
+- **Emails from Microsoft 365 are recognised by a mail server over JMAP** (0092 T38). Many carry their number on a line of its
+  own, and we read that as none. So a migration that you removed and made again copied them a second time.
 
 ## [0.2.0-alpha.59] - 2027-01-01
 
