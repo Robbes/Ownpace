@@ -7247,6 +7247,54 @@ describe('What is confirmed, for an account its person connected, on a phone (AD
 });
 
 /**
+ * THE SAME LIST BY ITEM, AS WIDE AS A PHONE SHOWS IT THAT WAS ASKED FOR THE DESKTOP PAGE (the owner's screenshot, 2027-01-01). Each
+ * column there may break a long path anywhere, and the one that holds a single word may not: *Bestanden* stood as *Besta* and *nden*.
+ */
+describe('The list of what is confirmed, item by item, where its columns are narrow', () => {
+  it.each(['nl', 'en'] as const)('breaks a folder and a name where it must, and no type of item (%s)', async (locale) => {
+    const row = (domain: ConfirmedRowView['domain'], folder: string, name: string): ConfirmedRowView => ({
+      domain, state: 'unchecked', collection: folder, naturalKey: `${folder}/${name}`, claim: 'none', confirmedAt: null,
+    });
+    const long = 'Foto’s van de vakantie/Telefoon en camera van iedereen die mee was/nog uitzoeken en samenvoegen';
+    const account = [
+      row('file', long, 'IMG_20260206_135822_met_een_lange_naam_die_nergens_een_spatie_heeft.jpg'),
+      row('calendar', long, 'afspraak'),
+      row('email', long, 'bericht'),
+      row('contact', long, 'contact'),
+      row('task', long, 'taak'),
+    ];
+    const list = confirmedList(account, { limit: 50 });
+    const address = `GET /api/migrations/${MAPPING}/confirmed-list`;
+    FIXTURES[address] = {
+      [MAPPING]: { migrationStatus: 'active', verified: list.verified, total: list.total, byState: list.byState, rows: list.rows, lastPass: { state: 'never' } },
+    };
+    try {
+      const l = await open(`/mappings/${MAPPING}/confirmed`, { locale });
+      const { page } = l;
+      for (const width of [640, 768, 980]) {
+        await page.setViewportSize({ width, height: 900 });
+        const types = page.locator('tbody tr td:first-child');
+        await types.first().waitFor({ timeout: 15_000 });
+        const lines = await types.evaluateAll((cells) =>
+          cells.map((cell) => {
+            const range = document.createRange();
+            range.selectNodeContents(cell);
+            return [cell.textContent, new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size];
+          }),
+        );
+        expect(lines, `at ${width}`).toHaveLength(account.length);
+        expect(lines.filter(([, many]) => many !== 1), `a type of item on two lines at ${width}`).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `the page is wider than the screen at ${width}`).toBe(true);
+      }
+      expectClean(l, 'the confirmed list with long paths');
+      await page.close();
+    } finally {
+      delete FIXTURES[address];
+    }
+  });
+});
+
+/**
  * A count with two calendars somebody else shares with the account (workplan
  * 0171 T6), answered as the API answers it: the stored count stays, and each
  * read says what is copied by the choice the screen sent last. `personsOwn` is
