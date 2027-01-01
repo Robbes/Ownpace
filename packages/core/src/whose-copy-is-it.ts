@@ -95,7 +95,7 @@ export async function recordedCopies(
   }
   return {
     hashes,
-    standsAt: new Map(domain === 'file' ? [] : copies.map((copy) => [copy.naturalKeyHash, copy])),
+    standsAt: new Map(copies.map((copy) => [copy.naturalKeyHash, copy])),
     copiesOf,
     hashOf: ({ naturalKey: listed, targetId }) => {
       const asListed = KEY_OF[domain](listed);
@@ -116,7 +116,7 @@ export interface RecordedCopies {
   readonly hashes: ReadonlySet<string>;
   /** The row a listed thing is the copy of, or the key it would have had. */
   readonly hashOf: (listed: Pick<TargetEntry, 'naturalKey' | 'targetId'>) => string;
-  /** Where the copy of a row stands. Not of files: a name is there once, and `hashOf` goes by the place. */
+  /** Where the copy of a row stands. */
   readonly standsAt: ReadonlyMap<string, CopyStands>;
   /** The copies of an item that has one in more than one folder, by the key the target lists it by. */
   readonly copiesOf: ReadonlyMap<string, ReadonlyArray<CopyOfSeveral>>;

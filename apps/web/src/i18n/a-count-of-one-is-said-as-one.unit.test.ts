@@ -104,6 +104,7 @@ describe('a count of one is said as one (0189 T18, r)', () => {
     ['verify.issue.neverCopied', 'NEVER_COPIED', 'ERROR', (n) => ({ missingOnTarget: n, neverCopied: n })],
     ['verify.issue.checksum', 'CHECKSUM', 'ERROR', (n) => ({ checksumMismatches: n })],
     ['verify.issue.extra', 'EXTRA', 'WARNING', (n) => ({ extraOnTarget: n })],
+    ['verify.issue.thereAlready', 'THERE_ALREADY', 'WARNING', (n) => ({ checksumUnavailable: n, thereAlready: n })],
     ['verify.issue.contentUnavailable', 'CHECKSUM_UNAVAILABLE', 'WARNING', (n) => ({ checksumUnavailable: n })],
     ['verify.issue.notSampled', 'CHECKSUM_NOT_SAMPLED', 'WARNING', (n) => ({ sourceCount: n })],
     ['verify.issue.notSampledHeld', 'CHECKSUM_NOT_SAMPLED', 'ERROR', (n) => ({ sourceCount: n })],

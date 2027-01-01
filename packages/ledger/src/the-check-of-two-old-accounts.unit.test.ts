@@ -18,6 +18,7 @@ import {
   contactNaturalKeyHash,
   fileNaturalKeyHash,
   naturalKeyHash,
+  placeKeyHash,
   taskNaturalKeyHash,
   type DiscoveryDomain,
   type LedgerRecord,
@@ -83,13 +84,14 @@ const targetWith = (copies: ReadonlyArray<Copy>): TargetReindexer => ({
 });
 
 /** A row of the books: what this migration wrote, or found there. */
-const row = (mappingId: typeof FIRST, domain: DiscoveryDomain, copy: Copy, status: LedgerRecord['status'], targetCollection?: string) =>
+const row = (mappingId: typeof FIRST, domain: DiscoveryDomain, copy: Copy, status: LedgerRecord['status'], targetCollection?: string, inAFurtherFolder?: string) =>
   db((handle) =>
     new PgLedger(handle).recordIfAbsent({
       tenantId: TENANT,
       mappingId,
       itemType: domain,
-      naturalKeyHash: DATA_TYPES[domain].keyOf(copy.of),
+      naturalKeyHash: inAFurtherFolder ?? DATA_TYPES[domain].keyOf(copy.of),
+      ...(inAFurtherFolder !== undefined ? { placeOf: DATA_TYPES[domain].keyOf(copy.of) } : {}),
       collection: copy.folder,
       contentHash: copy.bytes,
       targetId: copy.id,
@@ -145,6 +147,19 @@ describe('a letter that two old accounts have both, and the new account has a co
         const reader = await readerOverTarget({ reindexer: target, recorded });
         expect(await reader.hashOnTarget!({ naturalKeyHash: naturalKeyHash(own.of), contentHash: own.bytes } as never)).toBe(own.bytes);
       });
+    }
+  });
+
+  it('is beside both copies of the one that has it in two folders', async () => {
+    const mine = [
+      { ...CAME, id: '1' },
+      { ...SENT, id: '2', bytes: 'the same, in Sent' },
+    ] as const;
+    await row(FIRST, 'email', mine[0], 'copied', 'INBOX');
+    await row(FIRST, 'email', mine[1], 'copied', 'Sent', placeKeyHash(naturalKeyHash(SENT.of), 'Sent'));
+    const theirs = { ...SENT, id: '3', folder: 'Archive', bytes: 'the other account’s' };
+    for (const copies of [[...mine, theirs], [theirs, ...mine]]) {
+      expect(await check(FIRST, 'email', targetWith(copies))).toMatchObject({ sourceCount: 2, targetCount: 2, extraOnTarget: 1, checksumMatches: 2, checksumMismatches: 0 });
     }
   });
 
