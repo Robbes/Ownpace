@@ -346,6 +346,36 @@ describe('and whose copy cannot be asked: its owner filed it elsewhere, or threw
     expect([(await row())!.status, await row(placeKeyHash(KEY, 'Scans'))]).toEqual(['failed', expect.objectContaining({ targetId: 'in Scans', placeOf: KEY, sentAt: 100 })]);
   });
 
+  it('and a copy in a further folder that cannot be asked either goes with the one that lies there', async () => {
+    const { letters, row } = await given([{}, place('Scans', 'in Scans')]);
+    await letters.lookAt('Projects', [letter(100, { at: 'Projects:1' }), letter(200, { at: 'Projects:2' })], WHOLE);
+    await letters.lookAt('Scans', [letter(100, { at: 'Scans:1' })], WHOLE);
+    expect(await row(letterKeyHash(SCAN, 100))).toMatchObject({ targetId: 'in Scans', sentAt: 100 });
+  });
+
+  it('and one in another folder waits for the folder of the first, which can say yet which one that is', async () => {
+    const { letters, several, row } = await given([{}, place('Scans', 'in Scans')], { 'in Scans': 100 });
+    await letters.lookAt('Projects', [letter(300, { at: 'Projects:1' })], WHOLE);
+    await letters.lookAt('INBOX', [letter(100)], WHOLE);
+    expect([await several(), (await row())!.sentAt]).toEqual([[], 100]);
+  });
+
+  it('and what could not be copied is none of those that are surely another one', async () => {
+    const { letters, row } = await given([{ status: 'failed', targetId: '', contentHash: '', sourceRef: 'INBOX:9' }]);
+    await letters.lookAt('Scans', [letter(100, { at: 'Scans:1' }), letter(200, { at: 'Scans:2' })], WHOLE);
+    await letters.lookAt('INBOX', [letter(100), letter(300, { at: 'INBOX:3' })], WHOLE);
+    expect((await row())!.sentAt).toBe(300);
+  });
+
+  it('is the one that the books say where those were made anew since, and not the one that was kept', async () => {
+    const { letters, pass, ledger } = await given([{ sentAt: 100 }]);
+    await letters.lookAt('INBOX', [letter(100), letter(200, { at: 'INBOX:2' })], WHOLE);
+    for (const [at, one] of ledger.rows) ledger.rows.set(at, { ...one, sentAt: 200 });
+    const next = await pass();
+    await next.lookAt('INBOX', [letter(100), letter(200, { at: 'INBOX:2' })]);
+    expect([next.keyOf(SCAN, 200), next.keyOf(SCAN, 100)]).toEqual([KEY, letterKeyHash(SCAN, 100)]);
+  });
+
   it('and of the next one in a folder nobody thinks that it is there already, for the copy there says another date', async () => {
     const { letters, several, row, pass } = await given([{}, place('Scans', 'in Scans')], { 'in Scans': 100 });
     await letters.lookAt('Scans', [letter(100, { at: 'Scans:1' })], WHOLE);
