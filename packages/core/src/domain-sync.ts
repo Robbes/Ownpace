@@ -34,7 +34,6 @@ import {
   DELETION_CONFIRMATIONS,
   isAlsoElsewhere,
   isGeneratedMessageId,
-  isOnTarget,
   namesAskedUntilKey,
   oldMovesAskedKey,
   ownCursorKey,
@@ -4985,12 +4984,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
    * copy under its old name is the only one there is: a new name that failed its first copy has none yet, one that is
    * outside a test migration's marker gets none (0162), and a file that its owner had under it in the new account is no copy
    * of it, whatever it holds. And one that is listed and could not be read is there, under whatever name it has.
+   *
+   * Asked of a row whose own name is not listed.
    */
-  const onlyRenamed = (row: { readonly naturalKeyHash: string; readonly sourceRef?: string }): boolean => {
-    if (row.sourceRef === undefined) return false;
-    const nameNow = listedFileRefs.get(row.sourceRef);
-    return unreadFileRefs.has(row.sourceRef) || (nameNow !== undefined && nameNow !== row.naturalKeyHash);
-  };
+  const onlyRenamed = ({ sourceRef: number }: { readonly sourceRef?: string }): boolean =>
+    number !== undefined && (unreadFileRefs.has(number) || listedFileRefs.has(number));
   const whatItDidNotReach = listedNothing
     ? 'this pass stopped before listing a single collection'
     : `this pass stopped before finishing ${unfinishedCollections.size} collection(s)`;
@@ -6126,8 +6124,8 @@ async function detectPathKeyedMoves(args: {
   >;
   /** Whether the handle on a row is a number that the provider gave the file itself (`FileSource.refStaysWithFile`). */
   refStaysWithItem: boolean;
-  /** Whether the file of a row is listed under another name by this pass, whatever became of it there. */
-  onlyRenamed: (row: { readonly naturalKeyHash: string; readonly sourceRef?: string }) => boolean;
+  /** Of a row that is not listed: whether its file is, under another name, whatever became of it there. */
+  onlyRenamed: (row: { readonly sourceRef?: string }) => boolean;
   /** Collections the pass did not finish, or could not come to: nothing in them is concluded. */
   notLookedFor: (collection: string) => boolean;
   /** The source's handles of files it listed and could not read: there, whatever they are called. */

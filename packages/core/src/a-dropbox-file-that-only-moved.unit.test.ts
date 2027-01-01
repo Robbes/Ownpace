@@ -360,9 +360,18 @@ describe('by its number a file is known whatever its bytes say, and its old copy
     const m = await copied('report.pdf');
     m.rename('id:report.pdf', 'summary.pdf');
     await m.pass();
-    for (const name of ['report.pdf', 'summary.pdf']) Object.assign((await m.ledger.find(TENANT, MAPPING, 'file', fileNaturalKeyHash(name)))!, { contentHash: '' });
+    for (const [key, row] of m.ledger.rows) m.ledger.rows.set(key, { ...row, contentHash: '' });
+    expect(await m.removeTheOldCopyOf('report.pdf'), 'or this says nothing').toMatchObject({ ok: false });
     await m.pass();
     expect(await m.removeTheOldCopyOf('report.pdf')).toMatchObject({ ok: true });
+  });
+
+  it('and one that is nowhere any more is known by its bytes as before: thrown away, and put back from a copy', async () => {
+    const m = await copied('report.pdf');
+    m.throwAway('id:report.pdf');
+    m.put('id:put back', 'report (1).pdf', 'text of report.pdf');
+    await m.pass();
+    expect(await m.moved()).toEqual(['report.pdf to report (1).pdf']);
   });
 
   it('and it is put down once, and not by every pass again', async () => {
