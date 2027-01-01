@@ -773,6 +773,11 @@ export interface DiscardedListing {
   readonly keys: ReadonlyArray<string>;
   readonly unnameable: number;
   readonly reason?: string;
+  /**
+   * Where a listing goes on from the one before: keep this place. Called once all of it is on the rows, so that a pass
+   * which is cut off before that leaves it to the next one (0092 T44).
+   */
+  readonly keepPlace?: () => Promise<void>;
 }
 
 /**

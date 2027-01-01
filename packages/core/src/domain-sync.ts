@@ -5248,6 +5248,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         })),
       );
     }
+    await discarded?.keepPlace?.();
   }
 
   // WHAT WAS CONCLUDED OF A FOLDER THAT IS NOT ON THE LIST (0092 T34, 2027-01-01). Mostly it was thrown away, with all

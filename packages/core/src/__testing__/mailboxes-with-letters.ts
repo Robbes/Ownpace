@@ -3,7 +3,8 @@
  * MAILBOXES IN WHICH SEVERAL LETTERS HAVE ONE MESSAGE-ID (0092 T17), for whole passes.
  *
  * Each letter says in its `Date:` line when it was sent. Each scan of a scanner says another moment. Of any other Message-ID there is one
- * letter, and whatever words are put down for it, they are a version of it with its one date, as a mail to oneself has two. The clock of these tests is a made one, and between two passes some time goes by (`later`).
+ * letter, and whatever words are put down for it, they are a version of it with its one date, as a mail to oneself has two. The clock of
+ * these tests is a made one, and between two passes some time goes by (`later`).
  * Two kinds of old account: IMAP, whose listing sees the whole folder and whose numbers begin again with one where a server gives
  * them out anew, and Microsoft's, which names what changed and what left, and gives a letter another number in another folder.
  */
@@ -17,8 +18,10 @@ import {
   type MailItem,
   type MailKeyword,
   type RawMessage,
+  type RemovalResult,
   type SourceConnector,
   type SyncCursor,
+  type TargetRemover,
 } from '@openmig/shared';
 import { runShadowPass } from '../reconcile.ts';
 import { MemoryCursorStore, MemoryLedger, MemoryTarget } from './memory.ts';
@@ -67,10 +70,10 @@ export class Imap implements SourceConnector {
     this.boxes.set(path, box);
     return box;
   }
-  put(path: string, id: string, text: string, keywords: MailKeyword[] = [], at = new Date().toISOString(), sent: number | undefined | 'its own' = 'its own'): string {
+  put(path: string, id: string, text: string, keywords: MailKeyword[] = [], at = new Date().toISOString(), sent: number | undefined | 'its own' | 'not said' = 'its own'): string {
     const box = this.folder(path);
     const uid = box.next++;
-    box.list.push({ uid, id, text, sent: sent === 'its own' ? dateOf(id, text) : sent, keywords, at });
+    box.list.push({ uid, id, text, sent: sent === 'its own' ? dateOf(id, text) : sent === 'not said' ? undefined : sent, keywords, at });
     return `${path}:${uid}`;
   }
   private at(handle: string) {
@@ -85,7 +88,7 @@ export class Imap implements SourceConnector {
   move(handle: string, to: string): string {
     const { one } = this.at(handle);
     this.drop(handle);
-    return this.put(to, one.id, one.text, one.keywords, one.at, one.sent);
+    return this.put(to, one.id, one.text, one.keywords, one.at, one.sent ?? 'not said');
   }
   mark(handle: string, keywords: MailKeyword[]): void {
     this.at(handle).one.keywords = keywords;
@@ -147,9 +150,9 @@ export class Graph implements SourceConnector {
     this.boxes.set(path, box);
     return box;
   }
-  put(path: string, id: string, text: string, keywords: MailKeyword[] = [], at = new Date().toISOString(), sent: number | undefined | 'its own' = 'its own'): string {
+  put(path: string, id: string, text: string, keywords: MailKeyword[] = [], at = new Date().toISOString(), sent: number | undefined | 'its own' | 'not said' = 'its own'): string {
     this.seq += 1;
-    this.folder(path).list.push({ ref: `id-${this.seq}`, id, text, sent: sent === 'its own' ? dateOf(id, text) : sent, seq: this.seq, keywords, at });
+    this.folder(path).list.push({ ref: `id-${this.seq}`, id, text, sent: sent === 'its own' ? dateOf(id, text) : sent === 'not said' ? undefined : sent, seq: this.seq, keywords, at });
     return `id-${this.seq}`;
   }
   private at(ref: string) {
@@ -168,7 +171,7 @@ export class Graph implements SourceConnector {
   move(ref: string, to: string): string {
     const { one } = this.at(ref);
     this.drop(ref);
-    return this.put(to, one.id, one.text, one.keywords, one.at, one.sent);
+    return this.put(to, one.id, one.text, one.keywords, one.at, one.sent ?? 'not said');
   }
   mark(ref: string, keywords: MailKeyword[]): void {
     this.seq += 1;
@@ -193,8 +196,8 @@ export class Graph implements SourceConnector {
   }
 }
 
-/** The new account, that can say of each copy what is in it and how it is marked. */
-export class NewAccount extends MemoryTarget {
+/** The new account, that can say of each copy what is in it and how it is marked, and take one away. */
+export class NewAccount extends MemoryTarget implements TargetRemover {
   readonly text = new Map<string, string>();
   readonly written: string[] = [];
   /** How often it was asked what a copy says. */
@@ -209,6 +212,10 @@ export class NewAccount extends MemoryTarget {
   }
   loses(targetId: string): void {
     for (const [at, copy] of [...this.copies]) if (copy.targetId === targetId) this.copies.delete(at);
+  }
+  removeItem(targetId: string): Promise<RemovalResult> {
+    this.loses(targetId);
+    return Promise.resolve({ kind: 'binned' });
   }
   marksOf(text: string): ReadonlyArray<MailKeyword>[] {
     return [...this.copies.values()].filter(({ targetId }) => this.text.get(targetId) === text).map(({ keywords }) => keywords);

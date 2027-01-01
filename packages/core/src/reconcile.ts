@@ -26,6 +26,7 @@ import { applyTargetFolderPrefix,
   passClock,
   saysItsTimeZone,
   wasJustWrittenTo,
+  type SyncCursor,
 } from '@openmig/shared';
 import { runDomainSync, type DomainSyncDeps as _DomainSyncDeps } from './domain-sync.ts';
 import { LettersUnderOneId } from './letters-under-one-id.ts';
@@ -246,6 +247,7 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     // that its contents are being migrated rather than interpreted.
     listDiscardedKeys: async () => {
       const keys: string[] = [];
+      const places: Array<[key: string, place: SyncCursor]> = [];
       for (const bin of bins) {
         const scanKey = discardedScanCursorKey(bin.path);
         const prev = cursors ? await cursors.get(tenantId, mappingId, scanKey) : undefined;
@@ -256,10 +258,7 @@ export const runShadowPass: RunShadowPass = async (deps) => {
         // `<>` is none either (RSK-01 F23): its key was the one key every such
         // message shared, and reporting it would name another message's copy.
         keys.push(...(await letters.keysOfTheBin(items)));
-        // Advanced only after the whole bin was listed, for the same reason the
-        // content cursors are: recording progress through a partial listing would
-        // retire messages nobody had looked at.
-        if (cursors) await cursors.set(tenantId, mappingId, scanKey, nextCursor);
+        places.push([scanKey, nextCursor]);
       }
       // `unnameable: 0` is a claim, not a default, and mail can make it: a
       // message with no Message-ID could never be KEYED, so it was never
@@ -269,7 +268,15 @@ export const runShadowPass: RunShadowPass = async (deps) => {
       // that passes it. The file sources cannot say the same: a binned file
       // had a perfectly good path when it was copied, so an entry they cannot
       // name is a capability lost, not an item that was never there.
-      return { keys, unnameable: 0 };
+      //
+      // Advanced only after the whole bin was listed, for the same reason the content
+      // cursors are, and after what it says is on the rows: a message in it is listed
+      // once. Until 2027-01-01 a pass that was cut off in between had advanced it
+      // already, and nobody was ever asked about what was thrown away (0092 T44).
+      const keepPlace = async (): Promise<void> => {
+        for (const [key, place] of places) await cursors?.set(tenantId, mappingId, key, place);
+      };
+      return { keys, unnameable: 0, keepPlace };
     },
     fetchRaw: async (item) => {
       const raw = await source.fetch(item);

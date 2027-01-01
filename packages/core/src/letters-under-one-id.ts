@@ -184,7 +184,7 @@ export class LettersUnderOneId {
     if (first === undefined) {
       first = await this.#whoseIsIt(row, item, sentAt, startedOver);
       if (first !== undefined && first !== null) await this.#putDown(row.naturalKeyHash, first);
-      if (first === sentAt) await this.#holdAgainstWhatIsHere(row, item, sentAt);
+      if (first === sentAt) await this.#holdAgainstItsFurtherPlaces(row, item, sentAt);
       if (first === undefined || first === sentAt) return false;
     }
     await this.#areSeveral(item.messageId, first, row.sentAt === undefined);
@@ -192,17 +192,18 @@ export class LettersUnderOneId {
   }
 
   /**
-   * An email that came to this folder from that of its row. An earlier release can have a copy of another one on record here, as
-   * if this one had been in both, and the row of this one as thrown away. Then there are several after all.
+   * An email that is in another folder than its row has it. An earlier release can have the copy of another one on record as this
+   * one's in a further folder. Of which of the two it then is that moved, nobody could tell. So there are several after all.
    */
-  async #holdAgainstWhatIsHere(row: LedgerRecord, item: MailItem, sentAt: number): Promise<void> {
+  async #holdAgainstItsFurtherPlaces(row: LedgerRecord, item: MailItem, sentAt: number): Promise<void> {
     if (row.collection === item.folder.path) return;
     const { tenantId, mappingId, ledger } = this.#of;
-    const here = await ledger.find(tenantId, mappingId, 'email', placeKeyHash(row.naturalKeyHash, item.folder.path));
-    if (!here || here.sentAt !== undefined || !hasACopy(here)) return;
-    const says = await this.#ask(here);
-    if (says === sentAt) await this.#putDown(here.naturalKeyHash, sentAt);
-    else if (says !== undefined) await this.#areSeveral(item.messageId, sentAt, true);
+    for (const place of (await ledger.placesOf?.(tenantId, mappingId, 'email', [row.naturalKeyHash])) ?? []) {
+      if (place.sentAt !== undefined || !hasACopy(place)) continue;
+      const says = await this.#ask(place);
+      if (says === sentAt) await this.#putDown(place.naturalKeyHash, sentAt);
+      else if (says !== undefined) return this.#areSeveral(item.messageId, sentAt, true);
+    }
   }
 
   /**
