@@ -12,7 +12,7 @@ import { sided, failureSideOf } from './failure-side.ts';
 import { categoryOfAnAccountsFailure, networkIfAway } from './an-accounts-failure.ts';
 import { categoryOfWhatThrew } from './our-database-fault.ts';
 import { copyIsAnothersToo, furtherCopies, hasACopy, LEFT_ITS_PLACE, liesElsewhere, whichOneMoved } from './further-places.ts';
-import { isCalledDrafts, isOneOfSeveral, LettersSeen, severalUnderOneKey, whoseRowItIs, type WhereItIs } from './letters-under-one-id.ts';
+import { handleIn, isCalledDrafts, isOneOfSeveral, LettersSeen, sayDifferentThings, severalUnderOneKey, whoseRowItIs, type WhereItIs } from './letters-under-one-id.ts';
 import { endFailuresOfWhatIsGone, endFailuresOfWhatLeft } from './failures-that-are-over.ts';
 import { refusalOfTheArrival } from './apply-deletion.ts';
 import { KeysSeenAlive } from './keys-seen-alive.ts';
@@ -2663,6 +2663,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   const collectionsThereAre = new Set(folders.map(collectionPathOf));
   /** What tells several letters under one Message-ID apart (0092 T17), in an account whose folders each hold their own. */
   const tellsLetters = placesOf ? furtherPlaces?.letters : undefined;
+  /** A folder of what is being written. Sent from there, a letter says something else than its copy, and is the same one (0092 T16). */
+  const isOfDrafts = (collection: string): boolean => furtherPlaces?.drafts?.(collection) === true || isCalledDrafts(collection);
   /** The letters that the listing of a whole collection saw, by their key and number. */
   const lettersSeen = new Map<string, LettersSeen>();
   /** Collections in which every letter has another number now. */
@@ -2738,22 +2740,28 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   const numberHolds = (row: LedgerRecord, collection: string): boolean =>
     madeByThisPass(row) ||
     (!numberedAgain.has(collection) && (Date.parse(row.createdAt) >= numbersHoldSince || (readItAllSince && !readFromItsBeginning.has(collection))));
-  /** Where the letter is that a row's copy was made of, by the number it has there (0092 T17). */
+  /** Whether the letter that a row's copy was made of is in this one of its places, by the number it has there (0092 T17). */
+  const isStillIn = (row: LedgerRecord, collection: string): WhereItIs => {
+    const number = handleIn(row, collection);
+    if (number === undefined || !collectionsThereAre.has(collection)) return 'not there';
+    const { movedToCollection, deletionReportedAt, deletionTrashedAt } = row;
+    const isSaidToHaveLeft = collection === row.collection && (movedToCollection ?? deletionReportedAt ?? deletionTrashedAt) !== undefined;
+    if (madeByThisPass(row) && !isSaidToHaveLeft) return 'in its place';
+    // A source that names what left does so once. One that shows all of a folder is asked again, for it can be back there.
+    if (keepsHandles && isSaidToHaveLeft) return 'not there';
+    if (!wasRead(collection)) return 'not read yet';
+    const seen = lettersSeen.get(collection);
+    if (seen && !seen.has(row.placeOf ?? row.naturalKeyHash, number)) return 'not there';
+    if (!numberHolds(row, collection)) return 'nobody says';
+    if (seen) return 'in its place';
+    // And only of a row with a copy it is put down that its letter left.
+    if (!saidWhatLeft.has(collection) || !hasACopy(row)) return 'nobody says';
+    return refsThatLeft.has(number) ? 'not there' : 'in its place';
+  };
   const whereIsItsLetter = (row: LedgerRecord): WhereItIs => {
-    if (madeByThisPass(row)) return 'in its place';
-    const at = (collection: string, number: string | undefined, leftBefore: boolean): WhereItIs => {
-      if (number === undefined || leftBefore || !collectionsThereAre.has(collection)) return 'not there';
-      if (!wasRead(collection)) return 'not read yet';
-      const seen = lettersSeen.get(collection);
-      if (seen && !seen.has(row.placeOf ?? row.naturalKeyHash, number)) return 'not there';
-      if (!numberHolds(row, collection)) return 'nobody says';
-      return seen ? 'in its place' : !saidWhatLeft.has(collection) ? 'nobody says' : refsThatLeft.has(number) ? 'not there' : 'in its place';
-    };
-    const { movedToCollection: to, deletionReportedAt, deletionTrashedAt } = row;
-    // A source that says on every pass what a folder holds is asked about its first one too, for it can be back there.
-    const leftHome = keepsHandles && (to ?? deletionReportedAt ?? deletionTrashedAt) !== undefined;
-    const both = [at(row.collection ?? '', row.sourceRef, leftHome), to === undefined || to === row.collection ? 'not there' : at(to, row.movedRef, false)];
-    return (['in its place', 'not read yet', 'nobody says'] as const).find((one) => both.includes(one)) ?? 'not there';
+    const places = new Set([row.collection ?? '', row.movedToCollection ?? row.collection ?? '']);
+    const said = [...places].map((collection) => isStillIn(row, collection));
+    return (['in its place', 'not read yet', 'nobody says'] as const).find((one) => said.includes(one)) ?? 'not there';
   };
   /**
    * SIGHTINGS NOBODY COULD JUDGE YET: the item was copied from a collection that this pass had
@@ -3086,8 +3094,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     const letters =
       tellsLetters &&
       !catchAllHere &&
-      !furtherPlaces?.drafts?.(collectionPath) &&
-      !isCalledDrafts(collectionPath)
+      !isOfDrafts(collectionPath)
         ? tellsLetters
         : undefined;
     const several = letters
@@ -3228,10 +3235,23 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     };
     /**
      * Whether a letter came in after a row's copy was made. Clocks can differ by some minutes, and a mail program can give a
-     * letter a new date where it files it. So this raises the question, and the bytes answer it.
+     * letter a new date where it files it. So this raises the question, and the bytes answer it. Not of the copy of a draft.
      */
     const cameAfter = (row: LedgerRecord, item: Item): boolean =>
-      Date.parse(letters?.arrivedAt(item) ?? '') > Date.parse(row.createdAt) + 10 * 60_000;
+      !isOfDrafts(row.collection ?? '') && Date.parse(letters?.arrivedAt(item) ?? '') > Date.parse(row.createdAt) + 10 * 60_000;
+    /** A number is of one letter. Another row that has it is from before the server gave its numbers out anew. */
+    const takeTheNumberFrom = async (rows: ReadonlyArray<LedgerRecord>, handle: string, but: string): Promise<void> => {
+      for (const row of rows) {
+        const key = row.naturalKeyHash;
+        if (key === but || handleIn(row, collectionPath) !== handle) continue;
+        await timed(phases, 'ledgerWriteMs', async () => {
+          // One that could not be read until now had a failure of its own, and that is over.
+          if (row.status === 'failed' && !hasACopy(row)) await ledger.endFailure?.(tenantId, mappingId, domain, key);
+          else if (row.collection === collectionPath) await ledger.recordSourceRef?.(tenantId, mappingId, domain, key, null);
+          else await ledger.recordMovedRef?.(tenantId, mappingId, domain, key, null);
+        });
+      }
+    };
     /**
      * THE ROW OF ONE OF SEVERAL LETTERS WITH ONE MESSAGE-ID (0092 T17; `letters-under-one-id.ts`), or the key of a new one where
      * it has none. Undefined for ordinary mail, which goes the way below.
@@ -3244,15 +3264,16 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       const handle = sourceRef?.(item);
       if (!letters || handle === undefined || letters.isStillWritten(item)) return undefined;
       const amongOthers = several.has(itemKey);
-      if (!amongOthers && first.sourceRef === handle && hasACopy(first) && !cameAfter(first, item)) return undefined;
+      if (!amongOthers && first.sourceRef === handle && numberHolds(first, collectionPath) && hasACopy(first) && !cameAfter(first, item)) return undefined;
       const rows = await rowsUnder(first, itemKey);
-      const whose = await whoseRowItIs(rows, {
+      const whose = await whoseRowItIs(rows.filter((row) => !isOfDrafts(row.collection ?? '')), {
         collection: collectionPath,
         handle,
         amongOthers,
         numberHolds: (row) => numberHolds(row, collectionPath),
         cameAfter: (row) => !madeByThisPass(row) && cameAfter(row, item),
         whereIsItsLetter,
+        isHere: (row) => isStillIn(row, collectionPath) === 'in its place',
         saysTheSame: async (row) => {
           if (row.contentHash === '') return false;
           const says = await fingerprintsOf(item, handle);
@@ -3264,6 +3285,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       if (whose.is === 'the letter of') {
         const { row } = whose;
         metNow.add(row.naturalKeyHash);
+        await takeTheNumberFrom(rows, handle, row.naturalKeyHash);
         if (row.collection === collectionPath) return { row, key: row.naturalKeyHash };
         // Its copy was removed on its owner's word, and stays away. Where it is now is put down, or it was read on every pass.
         if (row.status === 'tombstoned' && row.movedRef !== handle) {
@@ -3279,6 +3301,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       while (taken.has(letterKeyHash(itemKey, collectionPath, nth))) nth += 1;
       const key = letterKeyHash(itemKey, collectionPath, nth);
       metNow.add(key);
+      await takeTheNumberFrom(rows, handle, key);
       return { key, unread: whose.unread };
     };
     /**
@@ -3418,6 +3441,20 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     const copiesOfTheOthers = async (itemKey: string, ownKey: string | undefined): Promise<ReadonlyArray<LedgerRecord>> => {
       const first = await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, itemKey));
       return (first ? await rowsUnder(first, itemKey) : []).filter((row) => row.naturalKeyHash !== ownKey && hasACopy(row));
+    };
+    /** Whether the server gave every letter of this collection another number. Mostly that is all there is to it, and nothing is written for it. */
+    const hasNewNumbers = letters !== undefined && numberedAgain.has(collectionPath);
+    const toldApartAhead = new Map<number, Promise<ReadonlySet<string>>>();
+    /** Of the items around this one the keys that several letters have: those are told apart by what they say. */
+    const toldApart = (index: number): Promise<ReadonlySet<string>> => {
+      const from = index - (index % LEDGER_READ_AHEAD);
+      const asked =
+        toldApartAhead.get(from) ??
+        timed(phases, 'ledgerReadMs', () => placesOf!(tenantId, mappingId, domain, [...new Set(items.slice(from, from + LEDGER_READ_AHEAD).map(naturalKey))].filter((key) => key !== undefined))).then(
+          (rows) => new Set(rows.filter(isOneOfSeveral).map(({ placeOf }) => placeOf!)),
+        );
+      toldApartAhead.set(from, asked);
+      return asked;
     };
     /** Letters under one key go one after another: the second is told from what the first wrote. */
     const turns = new Map<string, Promise<void>>();
@@ -3686,7 +3723,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           readAhead &&
           quietSkip(readAhead, version, collectionPath, digestNow) &&
           !heldAgainstTheFile.has(readAhead.naturalKeyHash) &&
-          (handleNow === undefined || readAhead.sourceRef === handleNow) &&
+          (handleNow === undefined || (hasNewNumbers ? !(await toldApart(index)).has(itemKey) : readAhead.sourceRef === handleNow)) &&
           !(letters && (several.has(itemKey) || cameAfter(readAhead, item)))
         ) {
           skipped += 1;
@@ -4840,7 +4877,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             ? await timed(phases, 'ledgerReadMs', () => aheadOfChanges.get(index, key))
             : undefined;
           const number = letters ? sourceRef?.(item) : undefined;
-          const saysItsNumber = (row: LedgerRecord): boolean => number === undefined || row.sourceRef === undefined || row.sourceRef === number;
+          const saysItsNumber = (row: LedgerRecord): boolean => number === undefined || row.sourceRef === number;
           if (readAhead && !shared && saysItsNumber(readAhead) && quietSkip(readAhead, version, collectionPath)) return;
           const first =
             readAhead ?? (await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, key)));
@@ -5165,6 +5202,15 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         continue;
       }
       if (!placesOf || answered) continue;
+      // Where several letters can have that key, the folder that holds it says nothing of this one. Its number does (T17).
+      if (tellsLetters) {
+        const row = await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, key));
+        const all = row && [row, ...(await copiesBeside(row))];
+        if (all && (all.some(isOneOfSeveral) || sayDifferentThings(all))) {
+          if (isStillIn(row, from) === 'in its place') await timed(phases, 'ledgerWriteMs', () => ledger.clearMove(tenantId, mappingId, domain, key));
+          continue;
+        }
+      }
       const inTheSecond = holdsNow(to, itemKey);
       if (holdsNow(from, itemKey) !== true || inTheSecond === undefined) continue;
       if (!inTheSecond) {

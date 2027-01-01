@@ -566,7 +566,7 @@ describe('upsertEmail', () => {
   it('writes a second letter beside the first, and finds each of them again', async () => {
     const t = await target();
     const first = await t.upsertEmail('INBOX', rawMessage('<scan@printer>'), []);
-    const besides = { besides: [first.targetId] };
+    const besides = { ofOtherLetters: [{ targetId: first.targetId, here: true, same: true }] };
     const second = await t.upsertEmail('INBOX', rawMessage('<scan@printer>'), [], besides);
     expect(second).toMatchObject({ created: true });
     expect(second.targetId).not.toBe(first.targetId);

@@ -1159,11 +1159,11 @@ export class MemoryLedger implements Ledger {
     mappingId: LedgerRecord['mappingId'],
     domain: LedgerRecord['itemType'],
     naturalKeyHash: string,
-    sourceRef: string,
+    sourceRef: string | null,
   ): Promise<void> {
     const k = this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash });
     const existing = this.rows.get(k);
-    if (existing) this.rows.set(k, { ...existing, sourceRef });
+    if (existing) this.rows.set(k, { ...existing, sourceRef: sourceRef ?? undefined });
     return Promise.resolve();
   }
 
@@ -1455,11 +1455,11 @@ export class MemoryLedger implements Ledger {
     mappingId: LedgerRecord['mappingId'],
     domain: LedgerRecord['itemType'],
     naturalKeyHash: string,
-    movedRef: string,
+    movedRef: string | null,
   ): Promise<void> {
     const k = this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash });
     const existing = this.rows.get(k);
-    if (existing?.movedToCollection !== undefined) this.rows.set(k, { ...existing, movedRef });
+    if (existing?.movedToCollection !== undefined) this.rows.set(k, { ...existing, movedRef: movedRef ?? undefined });
     return Promise.resolve();
   }
 

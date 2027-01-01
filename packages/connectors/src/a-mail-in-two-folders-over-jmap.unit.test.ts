@@ -21,6 +21,7 @@ interface Kept {
   readonly id: string;
   readonly messageId: string;
   readonly mailboxIds: Record<string, true>;
+  readonly says: string;
 }
 
 /** A mail account over JMAP: its messages, and what was asked of it. */
@@ -29,7 +30,7 @@ function account(
 ) {
   const kept: Kept[] = [];
   const asked: string[] = [];
-  let uploaded = '';
+  let uploaded = { messageId: '', says: '' };
   const answer = (method: string, args: Record<string, unknown>): unknown => {
     switch (method) {
       case 'Email/query': {
@@ -45,14 +46,14 @@ function account(
         return {
           list: kept
             .filter((one) => (args.ids as string[]).includes(one.id))
-            .map((one) => ({ id: one.id, mailboxIds: one.mailboxIds, headers: [{ name: 'Message-ID', value: one.messageId }], size: 1 })),
+            .map((one) => ({ id: one.id, mailboxIds: one.mailboxIds, headers: [{ name: 'Message-ID', value: one.messageId }], size: 1, blobId: `blob of ${one.id}` })),
         };
       case 'Email/import': {
         const { mailboxIds } = (args.emails as Record<string, { mailboxIds: Record<string, true> }>)['0']!;
-        const there = kept.find((one) => one.messageId === uploaded);
+        const there = kept.find((one) => one.messageId === uploaded.messageId);
         if (how.keepsEachOnce && there) return { notCreated: { '0': { type: 'alreadyExists', existingId: there.id } } };
         const id = `E${kept.length + 1}`;
-        kept.push({ id, messageId: uploaded, mailboxIds });
+        kept.push({ id, ...uploaded, mailboxIds });
         return { created: { '0': { id } } };
       }
       case 'Email/set': {
@@ -79,8 +80,13 @@ function account(
         });
       }
       if (String(url).includes('/upload/')) {
-        uploaded = /^Message-ID:\s*(\S+)/im.exec(await (init?.body as Blob).text())![1]!;
+        const says = await (init?.body as Blob).text();
+        uploaded = { messageId: /^Message-ID:\s*(\S+)/im.exec(says)![1]!, says };
         return ok({ blobId: 'b1' });
+      }
+      if (String(url).includes('/download/')) {
+        const one = kept.find(({ id }) => decodeURIComponent(String(url)).includes(`blob of ${id}`))!;
+        return new Response(one.says);
       }
       const [method, args] = (JSON.parse(String(init?.body)) as { methodCalls: Array<[string, Record<string, unknown>, string]> }).methodCalls[0]!;
       asked.push(method);
@@ -143,7 +149,7 @@ describe('a mail in two folders, over JMAP', () => {
     const server = account();
     const target = writer();
     await target.upsertEmail('inbox', toMyself, []);
-    const besides = { besides: ['E1'] };
+    const besides = { ofOtherLetters: [{ targetId: 'E1', here: true, same: true }] };
     expect(await target.upsertEmail('inbox', toMyself, [], besides)).toEqual({ targetId: 'E2', created: true });
     for (const again of [target, writer()]) {
       expect(await again.upsertEmail('inbox', toMyself, [], besides)).toEqual({ targetId: 'E2', created: false, adopted: true });
@@ -152,11 +158,13 @@ describe('a mail in two folders, over JMAP', () => {
     expect(server.imports()).toBe(2);
   });
 
-  it('answers with the first one’s on a server that keeps one of each, and makes nothing of it', async () => {
+  it('has the one copy for the very same letter twice, on a server that keeps one of each, and no place for another one', async () => {
     const server = account({ keepsEachOnce: true });
     const target = writer();
     await target.upsertEmail('inbox', toMyself, []);
-    expect(await target.upsertEmail('inbox', toMyself, [], { besides: ['E1'] })).toEqual({ targetId: 'E1', created: false, adopted: true });
+    const beside = (same: boolean) => ({ ofOtherLetters: [{ targetId: 'E1', here: true, same }] });
+    expect(await target.upsertEmail('inbox', toMyself, [], beside(true))).toEqual({ targetId: 'E1', created: false, adopted: true });
+    await expect(target.upsertEmail('inbox', toMyself, [], beside(false))).rejects.toThrow('keeps one message for each Message-ID');
     expect(server.kept).toHaveLength(1);
   });
 

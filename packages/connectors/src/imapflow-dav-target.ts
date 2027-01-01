@@ -80,7 +80,7 @@ import type {
 } from '@openmig/shared';
 import { arrivalTimeOf, capacityFromImapQuota, contentHash, imapAnnouncesQuota, isAboutOneFolder, log, RemoteRefusal, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
 import type { DestinationCapacity } from '@openmig/shared';
-import { aNameForAWriter, inTurn, keepsOneOfEachMessageId, LOOK_AGAIN_AFTER_MS } from '@openmig/shared';
+import { aNameForAWriter, AS_LONG_AND_NOT_READ, inTurn, keepsOneOfEachMessageId, LOOK_AGAIN_AFTER_MS } from '@openmig/shared';
 import { reachableHost } from '@openmig/shared/reachable-host';
 import { noteTlsVersion } from '@openmig/shared/tls-versions-seen';
 import { tlsBelowTheFloor, tlsFloorFor } from '@openmig/shared';
@@ -593,22 +593,28 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
 
   /**
    * The copy of this very letter, where others have its Message-ID too (0092 T17), asked after `lookUp` under the same lock: one
-   * that is as long, and that is none of theirs. Its owner can have taken one of theirs out and put it back, and then it
-   * has another UID. So for each of theirs that is gone one of what is left is taken, or a new scan was taken for an
-   * older one, and was not copied.
+   * that is none of theirs and that says the same. Only what is as long is read for that, which mostly is nothing. Its
+   * owner can have taken the copy of a letter that says the very same out and put it back, and then it has another UID. So
+   * for each of those that is gone one of what was found is that one's.
    */
-  private async itsOwnAmongSeveral(client: ImapFlow, mailbox: string, wanted: string, { sizeBytes, others }: AmongSeveral): Promise<string | undefined> {
+  private async itsOwnAmongSeveral(client: ImapFlow, mailbox: string, wanted: string, { rfc822, others }: AmongSeveral): Promise<string | undefined> {
     const keys = this.mailboxKeys.get(mailbox);
     if (keys === undefined) return undefined;
     await confirmHeld(client, keys, wanted);
     await readNewer(client, keys);
     const held = keys.uids.get(wanted) ?? [];
-    const theirs = others.filter(({ here }) => here).map(({ targetId }) => Number(targetId));
-    const left = held.filter((uid) => !theirs.includes(uid));
-    if (left.length <= theirs.filter((uid) => !held.includes(uid)).length) return undefined;
+    const left = held.filter((uid) => !others.some(({ here, targetId }) => here && targetId === String(uid)));
+    if (left.length === 0) return undefined;
     const sizes = await client.fetchAll(left.join(','), { uid: true, size: true }, { uid: true });
-    const asLong = sizes.filter(({ uid, size }) => left.includes(uid) && size === sizeBytes).map(({ uid }) => uid);
-    return asLong.length > 0 ? String(Math.min(...asLong)) : undefined;
+    const [itself, found] = [contentHash(rfc822), [] as number[]];
+    for (const { uid, size } of sizes) {
+      if (!left.includes(uid) || size !== rfc822.byteLength) continue;
+      const one = await client.fetchOne(String(uid), { source: true }, { uid: true });
+      if (!one || !one.source) throw new Error(AS_LONG_AND_NOT_READ);
+      if (contentHash(new Uint8Array(one.source)) === itself) found.push(uid);
+    }
+    const gone = others.filter(({ here, same, targetId }) => here && same && !held.includes(Number(targetId)));
+    return found.length > gone.length ? String(Math.min(...found)) : undefined;
   }
 
   /**
@@ -663,7 +669,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
   ): Promise<UpsertResult> {
     const client = await this.live();
 
-    const amongSeveral = others && { others, sizeBytes: raw.rfc822.byteLength };
+    const amongSeveral = others && { others, rfc822: raw.rfc822 };
     const existingUid = await this.findByNaturalKey(mailboxId, messageId, { othersWrite, ...(amongSeveral ? { amongSeveral } : {}) });
     if (existingUid) {
       // Already on the target under our natural key: not written, ADOPTED.
@@ -1243,9 +1249,9 @@ function normaliseKey(value: string): string {
   return value.replace(/[<>]/g, '').trim();
 }
 
-/** A letter whose Message-ID others have too (0092 T17): how long it is, and the copies of the others. */
+/** A letter whose Message-ID others have too (0092 T17), and the copies of the others. */
 interface AmongSeveral {
-  readonly sizeBytes: number;
+  readonly rfc822: Uint8Array;
   readonly others: ReadonlyArray<CopyOfAnotherLetter>;
 }
 

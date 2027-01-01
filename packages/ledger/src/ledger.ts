@@ -1775,7 +1775,7 @@ export class PgLedger implements Ledger {
     mappingId: MappingId,
     domain: DiscoveryDomain,
     naturalKeyHash: string,
-    sourceRef: string,
+    sourceRef: string | null,
   ): Promise<void> {
     await this.db
       .update(schemaPg.item)
@@ -2064,7 +2064,7 @@ export class PgLedger implements Ledger {
     mappingId: MappingId,
     domain: DiscoveryDomain,
     naturalKeyHash: string,
-    movedRef: string,
+    movedRef: string | null,
   ): Promise<void> {
     await this.db
       .update(schemaPg.item)

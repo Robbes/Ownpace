@@ -1028,6 +1028,9 @@ export const keepsOneOfEachMessageId = (): Error =>
     'the new account keeps one message for each Message-ID, and it has another letter with this one’s. ' + 'So this letter could not be put there.',
   );
 
+/** Said where a copy is there that could be this letter's own, and the server did not hand it over. Written again it could be there twice. */
+export const AS_LONG_AND_NOT_READ = 'another message with this Message-ID and of the same size is there, and it could not be read to see whether it is this very letter';
+
 /** What a mail writer is told of the other copies of a message (`TargetWriter.upsertEmail`). */
 export interface MailCopyOptions {
   readonly ownCopyHere?: boolean;
@@ -1062,7 +1065,7 @@ export interface TargetWriter {
    * writer that otherwise asks the whole account.
    *
    * `ofOtherLetters`: other letters have the same Message-ID (0092 T17), and these are their copies, if any. So the id says
-   * nothing of what is there. A copy is this letter's own only where it is none of those and as long as this letter.
+   * nothing of what is there. A copy is this letter's own only where it is none of those, and says the same.
    * A server that keeps one message for each Message-ID has no place for this one, and that is an error in words.
    */
   upsertEmail(
@@ -2378,14 +2381,15 @@ export interface Ledger {
   /**
    * Record the handle the source gives a copy's item now (0092 T13): a message put back from
    * the bin has a new one at Microsoft, and what is said of it later is said by that one. That
-   * column alone, as `recordSourceVersion` writes its own. Optional, as that one is.
+   * column alone, as `recordSourceVersion` writes its own. Optional, as that one is. Null where that
+   * handle is another item's by now: a mail server gave its numbers out anew (T17).
    */
   recordSourceRef?(
     tenantId: TenantId,
     mappingId: MappingId,
     domain: DiscoveryDomain,
     naturalKeyHash: string,
-    sourceRef: string,
+    sourceRef: string | null,
   ): Promise<void>;
   /**
    * Record the change one copy waits for, or clear it with null (workplan
@@ -2464,7 +2468,7 @@ export interface Ledger {
     mappingId: MappingId,
     domain: DiscoveryDomain,
     naturalKeyHash: string,
-    movedRef: string,
+    movedRef: string | null,
   ): Promise<void>;
   /**
    * The open moves of items that kept their key, for a pass to ask about again (0092 T13): the

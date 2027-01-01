@@ -36,6 +36,14 @@ export function isOneOfSeveral(row: LedgerRecord): boolean {
 }
 
 /**
+ * Whether the copies under one key say different things. They are of different letters then, one in each folder. Or they
+ * are of one letter that was written down twice, as one that somebody sent to their own address is.
+ */
+export function sayDifferentThings(rows: ReadonlyArray<LedgerRecord>): boolean {
+  return new Set(rows.map(({ contentHash }) => contentHash).filter((says) => says !== '')).size > 1;
+}
+
+/**
  * A folder that holds what is being written, where its server gives it no role. Each save there is another message under the
  * one id, and it is one letter. Left out of all of this by its name too, which is the safe side: then it is as it always was.
  */
@@ -109,40 +117,50 @@ export interface AskAboutALetter {
   /** Whether it came in after the copy of this row was made, so that it cannot be the letter that the copy was made of. */
   readonly cameAfter: (row: LedgerRecord) => boolean;
   readonly whereIsItsLetter: (row: LedgerRecord) => WhereItIs;
+  /** Whether that one is in this very folder, by its number. */
+  readonly isHere: (row: LedgerRecord) => boolean;
   /** Whether this row's copy was made of this very letter, by the bytes. Undefined where the letter cannot be read. */
   readonly saysTheSame: (row: LedgerRecord) => Promise<boolean | undefined>;
 }
 
 /** Whose row this letter is, of all the rows under its id. */
 export async function whoseRowItIs(rows: ReadonlyArray<LedgerRecord>, ask: AskAboutALetter): Promise<WhoseRow> {
-  const numbered = rows.filter((row) => handleIn(row, ask.collection) === ask.handle);
-  const withItsNumber = numbered.find((row) => ask.numberHolds(row)) ?? numbered[0];
-  const where = new Map(rows.map((row) => [row, row === withItsNumber ? ('nobody says' as const) : ask.whereIsItsLetter(row)]));
+  // A number can be on more rows than one: a server gave it out again, or a release before this one wrote it on its one row.
+  const numbered = new Set(rows.filter((row) => handleIn(row, ask.collection) === ask.handle));
+  const where = new Map(rows.map((row) => [row, numbered.has(row) ? ('nobody says' as const) : ask.whereIsItsLetter(row)]));
   // A listing can name what is new alone. Then it is a row that says that another one lies in this very folder.
-  const anotherIsHere = rows.some((row) => where.get(row) === 'in its place' && handleIn(row, ask.collection) !== undefined);
+  const anotherIsHere = rows.some((row) => !numbered.has(row) && ask.isHere(row));
   const ofSeveral = ask.amongOthers || anotherIsHere || rows.some(isOneOfSeveral);
-  const isItsOwn = withItsNumber !== undefined && ask.numberHolds(withItsNumber) && !ask.cameAfter(withItsNumber);
-  if (isItsOwn) return ofSeveral ? { is: 'the letter of', row: withItsNumber } : { is: 'ordinary' };
+  const itsOwn = [...numbered].filter((row) => ask.numberHolds(row) && !ask.cameAfter(row));
+  // One that could not be read until now has a row too. It may yet turn out to be a letter that was copied before.
+  const wasRead = itsOwn.find((row) => row.contentHash !== '');
+  if (wasRead) return ofSeveral ? { is: 'the letter of', row: wasRead } : { is: 'ordinary' };
 
-  // A row whose letter is where the row has it is that one's. This can be the letter of any other row.
-  const left = rows.filter((row) => where.get(row) !== 'in its place');
-  if (!ofSeveral) {
-    // One that is older than a copy is most likely the letter that the copy was made of, in another place or back in
-    // the first. So it is as it always was, and nothing is read. Of a row that never had any bytes nobody can tell.
-    if (left.length === 0 || !left.every((row) => ask.cameAfter(row) && row.contentHash !== '')) return { is: 'ordinary' };
-  } else if (left.some((row) => where.get(row) === 'not read yet')) return { is: 'not known yet' };
+  // A row whose letter is where the row has it is that one's. This can be the letter of any other row. And it would be
+  // taken for the one whose copy this folder has, also where that one went elsewhere since.
+  const left = rows.filter((row) => where.get(row) !== 'in its place' || (!ofSeveral && row.collection === ask.collection));
+  // One that is older than a copy is most likely the letter that the copy was made of, in another place or back in the first.
+  // So it is as it always was, and nothing is read. Of a row that never had any bytes nobody can tell.
+  const cameLater = left.length > 0 && left.every((row) => ask.cameAfter(row) && row.contentHash !== '');
+  // But where the copies say different things, it is asked of which of them this one is.
+  const isOneOfThem = !ofSeveral && !cameLater && numbered.size === 0 && left.length > 0 && sayDifferentThings(rows);
+  if (!ofSeveral && !cameLater && !isOneOfThem) return { is: 'ordinary' };
 
-  // First the one with its number, which mostly is its own, and then those whose copy is there.
+  // First the one with its number, which mostly is its own, then those whose letter left, and those whose copy is there.
   const inOrder = [...left].sort((a, b) => rank(a) - rank(b));
   function rank(row: LedgerRecord): number {
-    return row === withItsNumber ? 0 : hasACopy(row) ? 1 : 2;
+    return numbered.has(row) ? 0 : (where.get(row) === 'not read yet' ? 2 : 0) + (hasACopy(row) ? 1 : 2);
   }
   let unread = false;
   for (const row of inOrder) {
     const same = await ask.saysTheSame(row);
     if (same === undefined) unread = true;
-    // The very same letter with a new date, which some mail programs give one that they file.
-    if (same) return ofSeveral ? { is: 'the letter of', row } : { is: 'ordinary' };
+    if (!same) continue;
+    // The very same letter, in one more place or with a new date, which some mail programs give one that they file.
+    if (!ofSeveral && (!isOneOfThem || where.get(row) === 'in its place')) return { is: 'ordinary' };
+    // It can be in that folder as well, and then this is the very same one a second time.
+    return where.get(row) === 'not read yet' ? { is: 'not known yet' } : { is: 'the letter of', row };
   }
-  return { is: 'another letter', unread };
+  if (isOneOfThem) return { is: 'ordinary' };
+  return itsOwn[0] ? { is: 'the letter of', row: itsOwn[0] } : { is: 'another letter', unread };
 }

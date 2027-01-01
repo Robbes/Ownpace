@@ -454,12 +454,14 @@ describe('several letters under one Message-ID, in an account that is listed and
       rfc822: new TextEncoder().encode(`Message-ID: <always-the-same@scanner.org>\r\nSubject: scan ${n}\r\n\r\nthis is scan ${n}\r\n`),
       item: { receivedAt: DAYS[n - 1] },
     }) as RawMessage;
+  /** As a pass says it of the letters that it copied before this one. */
+  const besides = (ids: ReadonlyArray<string>) => (ids.length > 0 ? { ofOtherLetters: ids.map((targetId) => ({ targetId, here: true, same: false })) } : undefined);
   /** Each scan in the order they came, and of each whether it was written now. */
   const passOver = async (by: JmapTargetWriter, upTo = 3) => {
     const ids: string[] = [];
     const created: boolean[] = [];
     for (let n = 1; n <= upTo; n += 1) {
-      const answer = await by.upsertEmail('inbox', scan(n), [], ids.length > 0 ? { besides: [...ids] } : undefined);
+      const answer = await by.upsertEmail('inbox', scan(n), [], besides(ids));
       ids.push(answer.targetId);
       created.push(answer.created);
     }
@@ -486,7 +488,7 @@ describe('several letters under one Message-ID, in an account that is listed and
     const server = account(how);
     const { ids } = await passOver(writer(), 2);
     for (const id of ids) server.renumber(id);
-    expect(await writer().upsertEmail('inbox', scan(3), [], { besides: ids })).toMatchObject({ created: true });
+    expect(await writer().upsertEmail('inbox', scan(3), [], besides(ids))).toMatchObject({ created: true });
     expect(server.holds()).toHaveLength(3);
   });
 });
