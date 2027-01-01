@@ -9,8 +9,8 @@
  * own affair: it may take it, refuse it, or answer a search for the ID with either of the two.
  *
  * So a person's weeks go from Dovecot to Stalwart, over JMAP and over IMAP, and from Stalwart to
- * Dovecot: scans in the inbox and filed, one of them in both, one read, one that comes later, the
- * inbox's thrown away, and one that is there twice. After each step the new account holds what the old one
+ * Dovecot: scans in the inbox and filed, one of them in both, one read, one that comes later, all of
+ * them thrown away, and one that is there twice. After each step the new account holds what the old one
  * does, folder by folder, a pass that knows nothing of the ones before it copies nothing again,
  * and the check that ends a migration finds each letter and nothing extra.
  *
@@ -232,17 +232,20 @@ if (!IMAP_HOST || !JMAP_URL) {
         // As copies of ours again, which is what a press may remove.
         await db.$pool.query(`UPDATE item SET status = 'copied' WHERE tenant_id = $1`, [TENANT]);
 
-        // The bin says a Message-ID and not which letter of it, so while another one lies in the folder
-        // nobody is asked to remove a copy. Once the folder has none of them, each copy is offered.
+        // The bin says a Message-ID and not which letter of it, so while another one lies in any folder nobody is
+        // asked to remove a copy. Once none of them is there any more, each copy is offered.
         const bin = await binOf(old);
-        const throwAway = (subject: string) => inFolder(old, 'INBOX', subject, (uid, client) => client.messageMove(uid, bin, { uid: true }));
-        await throwAway('scan 3');
+        const throwAway = (folder: string, subject: string) => inFolder(old, folder, subject, (uid, client) => client.messageMove(uid, bin, { uid: true }));
+        await throwAway('INBOX', 'scan 3');
         await pass();
         expect(await offered(), 'a copy was offered on a guess').toEqual([]);
-        for (const n of [1, 2, 5]) await throwAway(`scan ${n}`);
+        for (const n of [1, 2, 5]) await throwAway('INBOX', `scan ${n}`);
+        await pass();
+        expect(await offered(), 'while another folder has two of them').toEqual([]);
+        for (const n of [4, 1]) await throwAway(FILED, `scan ${n}`);
         await pass();
         const gone = await offered();
-        expect(gone).toHaveLength(4);
+        expect(gone).toHaveLength(6);
         for (const { naturalKeyHash } of gone) {
           expect(await using((target) => applyDeletion({ ...said, domain: 'email', target }, naturalKeyHash))).toMatchObject({ ok: true });
         }
@@ -272,9 +275,9 @@ if (!IMAP_HOST || !JMAP_URL) {
             }),
           ),
         );
-        // The four that were removed lie in the new account's bin, and the check lists that too: as what is
+        // The six that were removed lie in the new account's bin, and the check lists that too: as what is
         // there and not in the old account. That is a remark, and says nothing against the copies.
-        expect(mail).toMatchObject({ missingOnTarget: 0, checksumMismatches: 0, extraOnTarget: 4, status: 'WARN' });
+        expect(mail).toMatchObject({ missingOnTarget: 0, checksumMismatches: 0, extraOnTarget: 6, status: 'WARN' });
       }, 300_000);
 
       it('the very same letter twice in one folder costs no pass more than one copy each', async () => {
