@@ -106,8 +106,8 @@ export function beforeItStartedOverKey(cursorKey: string): string {
 }
 
 /**
- * Under which a migration keeps that a data type is past its switch, and since when, once for each (ADR-0047,
- * 2026-12-31). A pass that finds it, and whose old account decides again, reads everything from its beginning once.
+ * Under which a migration keeps that a data type is past its switch, once for each (ADR-0047, 2026-12-31).
+ * A pass that finds it, and whose old account decides again, reads everything from its beginning once.
  */
 export function sinceTheSwitchKey(domain: string): string {
   return `\u0001since-the-switch\u0001${domain}`;

@@ -218,6 +218,15 @@ describe('a file that keeps its number under every name it has had (0058 T22)', 
     expect(await found()).toBe('b.txt');
   });
 
+  it('and where none has one, by the one whose copy was removed, before a try that is over', async () => {
+    // So that it stays removed. The app's own advice is to give a file another name when its first one is refused.
+    await failed('a?.txt');
+    await copied('a.txt', N);
+    await as((ledger) => ledger.endFailure(TENANT, MAPPING, 'file', key('a?.txt'), key('a.txt')));
+    await sql(`UPDATE item SET status = 'tombstoned' WHERE mapping_id = $1 AND status = 'copied'`, [MAPPING]);
+    expect(await as((ledger) => ledger.findBySourceRef(TENANT, MAPPING, 'file', 'number 7'))).toMatchObject({ naturalKey: 'a.txt', status: 'tombstoned' });
+  });
+
   it('and the row of something without a copy is of its last try, while one with a copy says what that holds', async () => {
     const hash = async (path: string) => (await find(path))?.contentHash;
     const tried = (path: string, contentHash: string) => as((ledger) => ledger.recordFailure(row(path, { status: 'failed', targetId: '', contentHash }), 'it broke off'));

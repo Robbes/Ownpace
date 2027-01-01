@@ -32,6 +32,7 @@ import {
   isAlsoElsewhere,
   isGeneratedMessageId,
   isOnTarget,
+  beforeItStartedOverKey,
   oldMovesAskedKey,
   ownCursorKey,
   sinceTheSwitchKey,
@@ -91,9 +92,6 @@ export type { PassMetrics, UnreadCollection };
  * than the whole pass.
  */
 const ABORT_AFTER_CONSECUTIVE_FAILURES = 25;
-
-/** What a pass after the switch keeps of it (`sinceTheSwitchKey`), before the time. */
-const SWITCHED = 'switched since ';
 
 /**
  * How many of a collection's items the ledger is asked about at once, ahead of
@@ -2660,12 +2658,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // PAST ITS SWITCH, put down for the passes that come after a way back (below).
   const switchedKey = sinceTheSwitchKey(domain);
   const sinceTheSwitch = (await cursors?.get(tenantId, mappingId, switchedKey))?.value;
-  const wasSwitched = sinceTheSwitch?.startsWith(SWITCHED) === true;
-  /** When the first pass after the switch began, or the first one that wrote this down. What was copied before it is no news. */
-  const switchedAt = wasSwitched ? sinceTheSwitch.slice(SWITCHED.length) : new Date().toISOString();
-  if (cursors && !sourceIsAuthorityOnExistence && !wasSwitched) await cursors.set(tenantId, mappingId, switchedKey, { value: `${SWITCHED}${switchedAt}` });
-  /** What this pass copied first, by the item's key. */
-  const copiedByThisPass = new Set<string>();
+  if (cursors && !sourceIsAuthorityOnExistence && sinceTheSwitch !== 'switched') await cursors.set(tenantId, mappingId, switchedKey, { value: 'switched' });
 
   for (const folder of folders) {
     // Set mid-pass by the pre-fetch gate below: stop LISTING new folders too.
@@ -2706,6 +2699,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       prev === undefined &&
       cursorKey !== undefined &&
       (await meanwhile?.startsOver(cursorKey, cursorKeyOfAll(collectionPath, window))) === true;
+    // After the switch, and by an update alone: nobody had it start over, and what it had read up to is in the old place.
+    const isReadOnceMoreByAnUpdate =
+      startsOver && !sourceIsAuthorityOnExistence && (await cursors?.get(tenantId, mappingId, beforeItStartedOverKey(cursorKey))) === undefined;
     // Mail's keyword cursor (workplan 0171 §5.3) is kept beside the content
     // cursor, under that cursor's own key: a 90-day migration's window keeps
     // its own, so a pass of everything never starts from a cursor whose pass
@@ -3038,7 +3034,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         (row) => hasACopy(row) && !(wasSent && isADraft(row)),
       );
       // Sent, and this is where it is found first.
-      if (wasSent && further.length === 0) return { key: here, toldInVain: inVain ? [first.naturalKeyHash] : [] };
+      if (wasSent && further.length === 0) return { ...(removedAt ?? { key: here }), toldInVain: inVain ? [first.naturalKeyHash] : [] };
       // In an account whose items are in several places at once, one copy of what was sent is enough.
       if (wasSent && !placesOf) return { row: further[0]!, key: further[0]!.naturalKeyHash };
       // The first copy removed on its owner's word, and one in another folder still there: it is
@@ -3057,10 +3053,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         .filter((row) => row !== moved && row.movedToCollection === collectionPath && isAtHome(row) === true)
         .map((row) => row.naturalKeyHash);
       // In one place more, and that gets its copy. Unless that is where its copy was removed on its owner's word. Or
-      // after the switch, when only what is new is copied (ADR-0048): of what was copied before it, that it lies in one
-      // more place is no news, and its owner may have thrown that copy away since (T35).
-      const isNew = sourceIsAuthorityOnExistence || copiedByThisPass.has(itemKey) || Date.parse(first.createdAt) > Date.parse(switchedAt);
-      const oneMore = removedAt ? { ...removedAt, toldInVain } : isNew ? { key: here, toldInVain } : theItems;
+      // after the switch, when an update has all that is here read once more (T35). Then that it is here is no news, and
+      // its owner lives in the new account by now, and may have thrown its one copy away.
+      const isNoNews = isReadOnceMoreByAnUpdate && !wasSent;
+      const oneMore = removedAt ? { ...removedAt, toldInVain } : isNoNews ? theItems : { key: here, toldInVain };
       if (!moved) return oneMore;
       if (!sure) {
         // At the end, a collection that was not read keeps its secret, and the next pass asks again.
@@ -4107,7 +4103,6 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         await timed(phases, 'ledgerWriteMs', () =>
           hasExistingRow ? ledger.recordUpdate(row) : ledger.recordIfAbsent(row),
         );
-        if (!rewriteOf) copiedByThisPass.add(placeOf ?? row.naturalKeyHash);
         await takeBackTheMoves?.();
         await copiesByPlace?.stands(row.targetId, naturalKeyHash);
 
@@ -5188,7 +5183,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // So where anything was read before this pass, the next one reads all of it from the beginning, sees what
   // lies where, and makes the copies that are not there. All of it, and not one folder now and another later:
   // which one an item left is told by reading both. A migration that begins with this pass has just done so.
-  // And one that is past its switch makes no such copies any more (T35).
+  // And one that is past its switch gets no such copies any more (T35).
   if (placesOf && cursors?.forget && reachedEveryCollection && stillDecides) {
     const asked = oldMovesAskedKey(domain);
     if ((await cursors.get(tenantId, mappingId, asked)) === undefined) {
@@ -5203,7 +5198,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // account in its place again, nobody names what changed meanwhile, and its copy stayed old for good. The next
   // pass reads it all, and not this one: here each collection has just said what left it, and read from its
   // beginning it no longer does. One that could not be read is no reason to wait, or it might be for ever.
-  if (wasSwitched && stillDecides && cursors?.forget && !listedNothing && collectionsNotReached === 0 && !paused()) {
+  if (sinceTheSwitch === 'switched' && stillDecides && cursors?.forget && !listedNothing && collectionsNotReached === 0 && !paused()) {
     for (const at of folders.map(collectionPathOf)) {
       if (readFromItsBeginning.has(at)) continue;
       await listInFullNext(at);

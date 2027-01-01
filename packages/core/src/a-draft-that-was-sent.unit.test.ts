@@ -16,6 +16,7 @@ import {
   asTenantId,
   naturalKeyHash,
   oldMovesAskedKey,
+  placeKeyHash,
   type MailFolder,
   type MailItem,
   type RawMessage,
@@ -98,6 +99,11 @@ class OldMailbox implements SourceConnector {
 /** A new account that says what was written in it, and where. */
 class NewMailbox extends MemoryTarget {
   readonly written: string[] = [];
+  /** What the press does to a copy, or its owner. */
+  loses(targetId: string): void {
+    const { store } = this as unknown as { store: Map<string, { targetId: string }> };
+    for (const [at, copy] of [...store]) if (copy.targetId === targetId) store.delete(at);
+  }
   override async upsertEmail(...asked: Parameters<MemoryTarget['upsertEmail']>): ReturnType<MemoryTarget['upsertEmail']> {
     const answer = await super.upsertEmail(...asked);
     const [, raw] = asked;
@@ -111,7 +117,7 @@ function journey(kind: Kind) {
   const target = new NewMailbox();
   const ledger = new MemoryLedger();
   const cursors = new MemoryCursorStore();
-  const pass = () =>
+  const pass = (switched = false) =>
     runShadowPass({
       tenantId: TENANT,
       mappingId: MAPPING,
@@ -119,8 +125,8 @@ function journey(kind: Kind) {
       target,
       ledger,
       cursors,
-      sourceIsAuthorityOnExistence: true,
-      stillTheAuthority: async () => true,
+      sourceIsAuthorityOnExistence: !switched,
+      stillTheAuthority: async () => !switched,
     });
   const moves = async () => (await ledger.listMoves(TENANT, MAPPING, 'email')).map(({ from, to }) => [from, to]);
   return { source, target, ledger, cursors, pass, moves };
@@ -180,6 +186,38 @@ describe.each<[string, Kind]>([
     source.put('Verzonden', 'Dear Jan, thank you.');
     expect(await pass()).toMatchObject({ created: 1 });
     expect(target.written.at(-1)).toBe('Verzonden: Dear Jan, thank you.');
+  });
+
+  it('stays away when its own copy was removed on its owner’s word, and it is put back', async () => {
+    const { source, target, ledger, pass } = journey(kind);
+    source.put('Concepten', 'Dear');
+    await pass();
+    source.empty('Concepten');
+    source.put('Verzonden', 'Dear Jan, thank you.');
+    await pass();
+    expect(target.written).toHaveLength(2);
+    source.empty('Verzonden');
+    await pass();
+    const sent = (await ledger.find(TENANT, MAPPING, 'email', placeKeyHash(KEY, 'Verzonden')))!;
+    await ledger.recordUpdate({ ...sent, status: 'tombstoned' });
+    target.loses(sent.targetId);
+    source.put('Verzonden', 'Dear Jan, thank you.');
+    for (const _again of [1, 2]) expect(await pass()).toMatchObject({ created: 0 });
+    expect(target.written).toHaveLength(2);
+  });
+
+  it('is copied to each of its places when it was sent to oneself after the switch', async () => {
+    const { source, target, pass } = journey(kind);
+    source.put('Concepten', 'Dear me, I');
+    await pass();
+    await pass(true);
+    source.empty('Concepten');
+    source.put('Verzonden', 'Dear me, I am done.');
+    await pass(true);
+    source.put('INBOX', 'Dear me, I am done.');
+    for (const _again of [1, 2]) await pass(true);
+    // At Gmail one message has both, and one copy.
+    expect(target.written).toEqual(['Concepten: Dear me, I', 'Verzonden: Dear me, I am done.', ...(kind === 'gmail' ? [] : ['INBOX: Dear me, I am done.'])]);
   });
 
   it.each([false, true])('comes by itself, when an earlier build told it as moved (its owner had answered that: %s)', async (answered) => {
