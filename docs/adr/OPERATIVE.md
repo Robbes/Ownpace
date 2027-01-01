@@ -193,7 +193,7 @@ live in [README.md](./README.md), the register.
 - `apply` is the **only destructive code path**: each item decided by itself, owner-called,
   never automatic. Relocations go through `applyRelocation`, behind the same gates
   (ADR-0030/0031). `packages/core/src/apply-deletion.ts` holds the only calls to `removeItem`.
-- **Six gates** in `applyDeletion`; (1), a per-mapping switch, is gone since 2026-11-25
+- **Six gates** in `applyDeletion`; (1), a per-mapping switch, went 2026-11-25
   (`packages/shared/src/deleting-by-hand-needs-no-switch.unit.test.ts`). (2)
   `TargetRemover`; (3) **positive evidence only**, never `inferred`; (4) `copied`/`updated` only,
   never `adopted`, nor shared (`another_migrations_too`); (5) no edit since (DAV `If-Match`; JMAP contacts, files: a read; IMAP
@@ -215,11 +215,11 @@ live in [README.md](./README.md), the register.
   (unless already removing); the keep ends with its cause (seen again, earlier export
   current again); removing closes its relocation (core: `a-deletion-the-owner-kept`,
   `a-name-the-document-outgrew`, `apply-relocation`).
-- Order is **remove-then-record**; a missing record is the next try's to write, never *failed*
+- Order is **remove-then-record**; a missing record is the next try's to write
   (`packages/core/src/a-removal-that-was-not-written-down.unit.test.ts`); rows are tombstoned,
-  never deleted; a deleted item's reappearance is **never re-copied** (a relocated one's is:
-  ADR-0030) (`packages/core/src/tombstone-not-restored.unit.test.ts`); outcomes state
-  `kind: binned|deleted`, understating recoverability.
+  never deleted; a removed item that reappears is **never re-copied**, another file under its
+  name is (ADR-0030; core: `tombstone-not-restored`, `a-new-file-under-a-removed-name`);
+  outcomes state `kind: binned|deleted`, understating recoverability.
 
 ## [ADR-0025: Proton Drive as a files target — deferred on authentication, not on effort](./0025-proton-drive-target-deferred.md)
 

@@ -210,6 +210,23 @@ describe('a new file under the name of one that moved away (0058 T17)', () => {
     expect(await row(name!)).toMatchObject({ status: 'updated', movedToNaturalKeyHash: elsewhere });
   });
 
+  it('and so has one under the name of a file that was removed here on its owner’s word (0058 T26): it can be thrown away and asked about itself', async () => {
+    const name = fileNaturalKeyHash('post/d.txt');
+    await put('post/d.txt');
+    const row = async () => (await ledger((l) => l.find(TENANT, MAPPING, 'file', name)))!;
+    await ledger((l) => l.recordTrashedDeletion(TENANT, MAPPING, 'file', name));
+    expect(await ledger((l) => l.applyDeletion(TENANT, MAPPING, 'file', name))).toBe(true);
+    const before = await row();
+    expect(before).toMatchObject({ status: 'tombstoned', deletionTrashedAt: expect.anything(), deletionAppliedAt: expect.anything(), deletionAcknowledgedAt: expect.anything() });
+    await ledger((l) => l.recordUpdate({ ...before, contentHash: 'other bytes', status: 'copied', sourceRef: 'id:2' }));
+    const now = await row();
+    expect(now).toMatchObject({ status: 'copied', sourceRef: 'id:2' });
+    for (const said of ['deletionTrashedAt', 'deletionAppliedAt', 'deletionAcknowledgedAt'] as const) expect(now[said], said).toBeUndefined();
+    await ledger((l) => l.recordTrashedDeletion(TENANT, MAPPING, 'file', name));
+    expect(await ledger((l) => l.listDeletions(TENANT, MAPPING, 'file'))).toMatchObject([{ naturalKeyHash: name, evidence: 'trashed' }]);
+    expect(await ledger((l) => l.applyDeletion(TENANT, MAPPING, 'file', name))).toBe(true);
+  });
+
   it('has no copy when its first try failed, and any other row that failed keeps the one it has', async () => {
     const [name, went] = ['post/b.txt', 'archief/b.txt'].map((path) => fileNaturalKeyHash(path));
     for (const path of ['post/b.txt', 'archief/b.txt']) await put(path);

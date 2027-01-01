@@ -784,6 +784,13 @@ export async function runFileSync(deps: FileSyncDeps): Promise<DomainSyncResult>
     // own, so a blank is never recorded as if it meant something.
     sourceRef: (item) => item.item.sourceRef || item.item.path,
     ...(source.refStaysWithFile ? { refStaysWithItem: true } : {}),
+    // ANOTHER FILE UNDER THE NAME OF ONE THAT WAS REMOVED HERE (0058 T26). A provider that numbers its files says so by the number. A row of
+    // an early release can have the path in its place, and that says nothing. Elsewhere the path is all there is, and it is another file
+    // where it is not as large: one that came back from the bin is what it was.
+    isAnotherThanRemoved: (row, { item }) =>
+      source.refStaysWithFile
+        ? row.sourceRef !== undefined && row.sourceRef !== item.path && item.sourceRef !== undefined && item.sourceRef !== row.sourceRef
+        : row.sizeBytes !== undefined && item.size !== undefined && item.size !== row.sizeBytes,
     ...(source.saysOnceWhatLeft ? { saysOnceWhatLeft: true } : {}),
     ...(source.rendersDocuments ? { rendersSome: true } : {}),
     // WHAT PAIRS A RENAMED GOOGLE DOCUMENT (0042 T10): the id the source says

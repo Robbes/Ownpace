@@ -438,7 +438,8 @@ export type KnownItemAction =
   /**
    * The copy was removed because the item RELOCATED, and something is at the
    * old key again. Copy it: see `classifyKnownItem` for why this is not the
-   * same as a deletion tombstone.
+   * same as a deletion tombstone. So is ANOTHER FILE under the name of one that
+   * was removed here on its owner's word (`isAnotherThanRemoved`).
    */
   | 'relocated-away'
   /** The source changed but the target copy is the CUSTOMER'S: leave it. */
@@ -1100,6 +1101,11 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
    */
   readonly listDiscardedKeys?: () => Promise<DiscardedListing>;
   /**
+   * Whether what lies under the name of an item that was removed here on its owner's word is surely another one (ADR-0024; the owner,
+   * 2027-01-01). Then it is copied. Said of files alone: an email, an appointment and a contact have a key that no other one gets.
+   */
+  readonly isAnotherThanRemoved?: (row: LedgerRecord, item: Item) => boolean;
+  /**
    * OF SEVERAL EMAILS THAT HAVE ONE MESSAGE-ID, which one a row is of (0092 T17; `letters-under-one-id.ts`). `sentAt` is what a row
    * keeps of its email, to tell it from others later. A folder that an earlier release read is read from its beginning once
    * (`wasRead`), for of several such emails that release copied one and passed the others by.
@@ -1676,6 +1682,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     listCollectionKeys,
     listDiscardedKeys,
     letters,
+    isAnotherThanRemoved,
     leftOutCollection,
     sourceIsAuthorityOnExistence,
     stillTheAuthority,
@@ -3574,7 +3581,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             skipped += 1;
             return;
           }
-          const asItIs = classifyKnownItem(known, version, collectionPath, digestNow);
+          // A NEW FILE UNDER THE NAME OF ONE THAT WAS REMOVED HERE ON ITS OWNER'S WORD (0058 T26; the owner, 2027-01-01). That word was
+          // about the other one. So this one is copied as any new file is, and its row starts anew.
+          const judged = classifyKnownItem(known, version, collectionPath, digestNow);
+          const asItIs = judged === 'tombstoned' && isAnotherThanRemoved?.(known, item) === true ? 'relocated-away' : judged;
           triedOnceMore = await isTriedAgain(known, asItIs, naturalKeyText?.(item));
           // By the way of one that failed: fetched, and written where nothing stands.
           const action = triedOnceMore ? 'retry-failed' : asItIs;
