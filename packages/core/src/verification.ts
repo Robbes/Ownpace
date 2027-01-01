@@ -132,12 +132,12 @@ export interface VerificationDeps {
   getLeftBehindCount?(dataType: VerificationDomain): Promise<number>;
   getTargetCount(dataType: VerificationDomain): Promise<number>;
   
-  // Sample retrieval for checksum verification. `theirs`: it was found there, and the migration of another old account
-  // of theirs wrote it.
+  // Sample retrieval for checksum verification. `theirs`: it was found there, and this is the fingerprint of what the
+  // migration of another old account of theirs wrote.
   getSourceSamples(
     dataType: VerificationDomain,
     count: number
-  ): Promise<Array<{ id: string; naturalKeyHash: string; content: Uint8Array | string; theirs?: true }>>;
+  ): Promise<Array<{ id: string; naturalKeyHash: string; content: Uint8Array | string; theirs?: string }>>;
   
   /**
    * Target-side samples to compare against the source samples.
@@ -854,14 +854,14 @@ async function verifyDataType(
   // 2027-01-01). It reached both accounts, and each of the two has other lines
   // of the servers it passed. The second migration finds the first one's copy
   // there, leaves it, and held it to its own bytes here, so nobody could switch
-  // the second account over. The migration that wrote it holds it to its bytes,
-  // in its own check. So here it is not compared, and it is said.
+  // the second account over. It is held to the bytes of the migration that
+  // wrote it now, and where it has those it is whole, and that is said.
   //
-  // THAT COPY ALONE. What was there without any migration of theirs having
-  // written it is held to the bytes as before: a migration that was made anew
-  // finds its own earlier copies, and this is where a spoiled one shows. And
-  // MAIL ALONE: an event, a contact or a task that differs there is another
-  // version of it, and never rewritten, so this is where its owner hears of it.
+  // THAT COPY ALONE. What was there without another migration having written it
+  // is held to the bytes as before: a migration that was made anew finds its
+  // own earlier copies, and this is where a spoiled one shows. And MAIL ALONE:
+  // an event, a contact or a task that differs there is another version of it,
+  // and never rewritten, so this is where its owner hears of it.
   let cameAlong = 0;
   // THE ADDRESS TABLE (ADR-0055; workplan 0168 T5, S3). A copy a change of
   // the table waits for is NEVER a match: its hash agreeing with the ledger
@@ -919,7 +919,7 @@ async function verifyDataType(
           checksumUnavailable++;
         } else if (compareContent(sourceSample.content, targetSample.content)) {
           checksumMatches++;
-        } else if (sourceSample.theirs && dataType === 'mail') {
+        } else if (dataType === 'mail' && sourceSample.theirs !== undefined && compareContent(sourceSample.theirs, targetSample.content)) {
           cameAlong++;
           checksumUnavailable++;
         } else {
@@ -1094,7 +1094,7 @@ async function verifyDataType(
       severity: 'WARNING',
       message:
         `${cameAlong} of ${sourceSamples.length} sampled ${dataType} item(s) had come along from another old account ` +
-        'into this new one, and that migration holds them to its own bytes. They are not the same as here to the last ' +
+        'into this new one, and are there as that migration wrote them. They are not the same as here to the last ' +
         'byte: a mail that came to two addresses has other server lines in each.',
     });
   }

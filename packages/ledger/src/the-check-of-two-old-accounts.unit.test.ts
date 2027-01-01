@@ -65,12 +65,9 @@ afterAll(async () => {
   await driver.end?.();
 });
 const intoAnotherAccount = (mapping: string): Promise<void> => sql('UPDATE mailbox_mapping SET target_mailbox_id = $2 WHERE id = $1', [mapping, `${P}13`]);
-const isCalled = (account: string, address: string | null): Promise<void> => sql('UPDATE mailbox SET primary_address = $2 WHERE id = $1', [P + account, address]);
 beforeEach(async () => {
   await sql('DELETE FROM item WHERE tenant_id = $1', [TENANT]);
   await sql('UPDATE mailbox_mapping SET target_mailbox_id = $2 WHERE tenant_id = $1', [TENANT, `${P}12`]);
-  await isCalled('10', 'anna@old.example');
-  await isCalled('11', 'a.bakker@work.example');
 });
 
 const DATA_TYPES: Record<DiscoveryDomain, { readonly type: VerificationDomain; readonly keyOf: (id: string) => string }> = {
@@ -194,9 +191,8 @@ describe('a copy that is not the same as what this old account has', () => {
     const said = await check(SECOND, 'email', targetWith([THERE]));
     expect(said).toMatchObject({ checksumMismatches: 0, checksumUnavailable: 1, cameAlong: 1, canProceedToCutover: true });
     expect(said.issues.map(({ id }) => id)).toEqual(['CAME_ALONG_mail']);
-    // And the one that wrote it holds it to its bytes.
+    // And to the one that wrote it, it is its own.
     expect(await check(FIRST, 'email', targetWith([THERE]))).toMatchObject({ status: 'PASS', checksumMatches: 1 });
-    expect(await check(FIRST, 'email', targetWith([{ ...THERE, bytes: 'spoiled' }]))).toMatchObject({ checksumMismatches: 1, canProceedToCutover: false });
   });
 
   it('is no fault either where this old account has the mail in two folders, and the other one brought one of the two', async () => {
@@ -207,26 +203,17 @@ describe('a copy that is not the same as what this old account has', () => {
     expect(await check(SECOND, 'email', targetWith([mine, theirs]))).toMatchObject({ checksumMismatches: 0, checksumMatches: 1, cameAlong: 1, canProceedToCutover: true });
   });
 
+  it('is a fault of both where it is not what the other one wrote: then it is spoiled', async () => {
+    await row(FIRST, 'email', THERE, 'copied');
+    await row(SECOND, 'email', OURS, 'adopted');
+    for (const mapping of [FIRST, SECOND]) expect(await check(mapping, 'email', targetWith([{ ...THERE, bytes: 'a part of it' }]))).toMatchObject({ checksumMismatches: 1, canProceedToCutover: false });
+  });
+
   it.each([
     ['nobody else of theirs has it: a migration that was made anew finds its own', async () => undefined],
     ['the other one found it there as well', async () => row(FIRST, 'email', THERE, 'adopted')],
     ['the other one wrote another copy of it', async () => row(FIRST, 'email', { ...THERE, id: 'x2' }, 'copied')],
     ['the other one wrote it in another folder, under the same number', async () => row(FIRST, 'email', THERE, 'copied', 'elsewhere')],
-    [
-      'nobody wrote down whose accounts they are: one that was connected twice would vouch for its own copies',
-      async () => {
-        await row(FIRST, 'email', THERE, 'copied');
-        await isCalled('10', null);
-        await isCalled('11', '');
-      },
-    ],
-    [
-      'both go by one address',
-      async () => {
-        await row(FIRST, 'email', THERE, 'copied');
-        await isCalled('11', 'Anna@Old.example');
-      },
-    ],
     [
       'the other one goes to another new account, where the same number is another mail',
       async () => {
@@ -301,10 +288,8 @@ describe('an appliance, whose accounts are in the operator’s files', () => {
     await intoAnotherAccount(FIRST);
     const asked = (othersInto?: OthersInto) => db((handle) => createLedgerVerificationReader({ db: handle, othersInto }).copiesOfTwoAccounts(TENANT, SECOND, 'email'));
     expect(await asked()).toEqual([]);
-    expect(await asked((id) => ({ mine: { id }, others: [{ id: FIRST, surely: true }] }))).toEqual([
-      { naturalKeyHash: naturalKeyHash('m'), targetId: '1', targetCollection: 'INBOX', theirs: true },
+    expect(await asked((id) => ({ mine: { id }, others: [{ id: FIRST }] }))).toEqual([
+      { naturalKeyHash: naturalKeyHash('m'), targetId: '1', targetCollection: 'INBOX', theirs: 'a' },
     ]);
-    // And where its files do not say whose the other one is, nobody vouches.
-    expect(await asked((id) => ({ mine: { id }, others: [{ id: FIRST }] }))).toEqual([{ naturalKeyHash: naturalKeyHash('m'), targetId: '1', targetCollection: 'INBOX' }]);
   });
 });

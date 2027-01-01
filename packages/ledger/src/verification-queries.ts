@@ -280,10 +280,8 @@ export function createLedgerVerificationReader(
       const id = (of: typeof schema.item | typeof its) => sql<string>`coalesce(${of.targetRef}->>'id', '')`;
       const within = (of: typeof schema.item | typeof its) => sql<string>`coalesce(${of.targetRef}->>'in', '')`;
       const item = (of: typeof schema.item | typeof its) => sql`coalesce(${of.placeOf}, ${of.naturalKeyHash})`;
-      const another = others.filter(({ surely }) => surely).map((one) => one.id);
       const itsOwnCopy = and(
         eq(schema.item.status, 'adopted'),
-        another.length > 0 ? inArray(its.mappingId, another) : sql`false`,
         inArray(its.status, ['copied', 'updated']),
         eq(id(its), id(schema.item)),
         eq(within(its), within(schema.item)),
@@ -293,7 +291,7 @@ export function createLedgerVerificationReader(
           naturalKeyHash: schema.item.naturalKeyHash,
           targetId: id(schema.item),
           targetCollection: within(schema.item),
-          theirs: sql<boolean>`bool_or(coalesce(${itsOwnCopy}, false))`,
+          theirs: sql<string | null>`max(CASE WHEN ${itsOwnCopy} THEN ${its.contentHash} END)`,
         })
         .from(schema.item)
         .innerJoin(

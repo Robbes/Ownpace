@@ -36,7 +36,7 @@ function account(login: string, many: number, saysNothingOf: (after: string) => 
   let silent = true;
   const server = mailAccountOverJmap({
     login,
-    holdsBesides: 100_001,
+    holdsBesides: 50_001,
     refuses: (method, _times, args) => {
       const after = (args.filter as { after?: string } | undefined)?.after;
       return silent && method === 'Email/query' && after !== undefined && saysNothingOf(after) ? { status: 504 } : undefined;

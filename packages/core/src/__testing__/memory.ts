@@ -1997,7 +1997,7 @@ export function verificationReaderOf(ledger: MemoryLedger): LedgerVerificationRe
         const others = (await ledger.copiesOfOtherMigrations(tenantId, mappingId, domain, { itemKey: placeOf ?? naturalKeyHash })) ?? [];
         if (others.length === 0 || targetId === '') continue;
         const wroteIt = (one: LedgerRecord): boolean => (one.status === 'copied' || one.status === 'updated') && one.targetId === targetId && one.targetCollection === targetCollection;
-        const theirs = status === 'adopted' && others.some(wroteIt);
+        const theirs = status === 'adopted' ? others.find(wroteIt)?.contentHash : undefined;
         shared.push({ naturalKeyHash, targetId, ...(targetCollection !== undefined ? { targetCollection } : {}), ...(theirs ? { theirs } : {}) });
       }
       return shared;

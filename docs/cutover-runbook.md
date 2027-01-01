@@ -120,7 +120,7 @@ Two legs, both real:
   came along from another old account into the same new one, and is not the
   same there to the last byte (`CAME_ALONG_mail`), is said and does not block:
   one that reached two addresses differs in the lines of the servers it passed,
-  and the migration that wrote the copy holds it to its own bytes.
+  and it is held to the bytes of the migration that wrote it.
 
 On a fully green run the CLI advances `PREPARING → READY_FOR_CUTOVER` itself
 (that is the verification's own outcome, not a `--yes` action). Exit code 0

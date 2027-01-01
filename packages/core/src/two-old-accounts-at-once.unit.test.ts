@@ -201,13 +201,14 @@ describe('the check before the switch, of each of the two', () => {
     expect(second!.issues.map(({ id }) => id)).not.toContain('CHECKSUM_UNAVAILABLE_mail');
   });
 
-  it('still holds a copy that was spoiled against the one whose copy it is, and against that one alone', async () => {
+  it('still holds a copy that was spoiled against the one whose copy it is, and against the one that found it there', async () => {
     const { server, ledger, checks } = await brought('INBOX', false);
     const rows = await Promise.all(LETTERS.map((messageId) => ledger.find(T, OLD[0]!, 'email', naturalKeyHash(messageId))));
     for (const row of rows) server.spoil(row!.targetId);
     const [first, second] = await checks();
     expect(first).toMatchObject({ status: 'FAIL', checksumMismatches: 20, canProceedToCutover: false });
-    expect(second).toMatchObject({ checksumMismatches: 0, cameAlong: 20 });
+    expect(second).toMatchObject({ status: 'FAIL', checksumMismatches: 20, canProceedToCutover: false });
+    expect(second!.cameAlong).toBeUndefined();
   });
 
   it('holds a migration that was made anew to the bytes of the copies it finds, which were its own', async () => {

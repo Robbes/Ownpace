@@ -20,18 +20,7 @@ export interface IntoAFolder {
  * Which migrations bring another old account to the new account of this one, for a data type
  * (`Ledger.copiesOfOtherMigrations`), from a caller whose accounts are not in the database: an appliance's.
  */
-export type OthersInto = (mappingId: MappingId, domain: DiscoveryDomain) => { readonly mine: IntoAFolder; readonly others: ReadonlyArray<IntoAFolder & AnotherAccount> };
-
-/**
- * Whether its old account is another one FOR SURE: both have a name, and not the same (0092 T41).
- *
- * Where nobody wrote a name down, two migrations count as two old accounts. That is the safe side for the press, which then
- * removes nothing. For the check before the switch it is the other way round: one account that was connected twice would
- * vouch for its own copies.
- */
-export interface AnotherAccount {
-  readonly surely?: true;
-}
+export type OthersInto = (mappingId: MappingId, domain: DiscoveryDomain) => { readonly mine: IntoAFolder; readonly others: ReadonlyArray<IntoAFolder> };
 
 /**
  * What another migration has for the id of this file, by the folder of each: nothing where it stands outside the

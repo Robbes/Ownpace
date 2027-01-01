@@ -233,18 +233,16 @@ async function getSourceSamplesFromLedger(
   mappingId: MappingId,
   dataType: 'mail' | 'calendar' | 'contacts' | 'files' | 'tasks',
   count: number
-): Promise<Array<{ id: string; naturalKeyHash: string; content: Uint8Array | string; theirs?: true }>> {
+): Promise<Array<{ id: string; naturalKeyHash: string; content: Uint8Array | string; theirs?: string }>> {
   const domain = mapDataTypeToDomain(dataType) as DiscoveryDomain;
   const samples = await reader.getSamples(tenantId, mappingId, domain, count);
   const ofTwoAccounts = (await reader.copiesOfTwoAccounts?.(tenantId, mappingId, domain)) ?? [];
-  const theirs = new Set(ofTwoAccounts.filter((copy) => copy.theirs).map((copy) => copy.naturalKeyHash));
+  const theirs = new Map(ofTwoAccounts.map((copy) => [copy.naturalKeyHash, copy.theirs]));
   
-  return samples.map((s) => ({
-    id: s.id,
-    naturalKeyHash: s.naturalKeyHash,
-    content: s.contentHash ?? '',
-    ...(theirs.has(s.naturalKeyHash) ? { theirs: true as const } : {}),
-  }));
+  return samples.map((s) => {
+    const asTheyWroteIt = theirs.get(s.naturalKeyHash);
+    return { id: s.id, naturalKeyHash: s.naturalKeyHash, content: s.contentHash ?? '', ...(asTheyWroteIt ? { theirs: asTheyWroteIt } : {}) };
+  });
 }
 
 /**

@@ -43,8 +43,8 @@ import { jmapPool, jmapQuotaAnnounced, readJmapCapacity } from './jmap-quota.ts'
 const SNAPSHOT_MAX_ENTRIES = 50_000;
 
 const DAY_MS = 86_400_000;
-/** The days of a year with four signs, which is all that a UTCDate has (RFC 3339). Programs of 2000 wrote *19100*. */
-const LAST_DAY = Math.floor(Date.UTC(9999, 11, 30) / DAY_MS);
+/** The last one that is asked for with the day after it. A UTCDate has four signs for the year (RFC 3339), and programs of 2000 wrote *19100*. */
+const LAST_DAY = Math.floor(Date.UTC(9999, 11, 29) / DAY_MS);
 
 /** A message that `lettersLike` finds, and the mailboxes it is in. */
 interface FoundLetter {
@@ -890,8 +890,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     this.lookedAt = asked;
     this.ours.clear();
     try {
-      // It is the Message-IDs that are counted below, and an account can hold two letters of each.
-      if ((await this.holds(2 * most)) === 'more') return tooMany();
+      if ((await this.holds(most)) === 'more') return tooMany();
       for await (const entry of this.listEntries()) {
         remember({ keys }, entry.naturalKey, { id: entry.targetId, mailboxId: entry.mailboxId });
         if (keys.size > most) return tooMany();

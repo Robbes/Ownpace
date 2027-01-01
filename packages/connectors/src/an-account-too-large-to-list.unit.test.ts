@@ -22,7 +22,7 @@ let said: string[];
 
 function account(how: Partial<Parameters<typeof mailAccountOverJmap>[0]> = {}): MailAccountOverJmap {
   login += 1;
-  const server = mailAccountOverJmap({ login: `large${login}@example.com`, holdsBesides: 100_001, ...how });
+  const server = mailAccountOverJmap({ login: `large${login}@example.com`, holdsBesides: 50_001, ...how });
   vi.stubGlobal('fetch', server.fetch);
   return server;
 }
@@ -213,6 +213,9 @@ describe('the days that are read', () => {
     server.arrived(there, ARRIVED);
     const target = writer();
     expect(await target.upsertEmail('inbox', letter('y2k', '2000-01-01T12:00:00Z', 'Sat, 01 Jan 19100 12:00:00 GMT'), [])).toMatchObject({ created: true });
+    for (const date of ['Thu, 30 Dec 9999 12:00:00 GMT', 'Fri, 31 Dec 9999 12:00:00 GMT']) {
+      expect(await target.upsertEmail('inbox', letter(date.slice(5, 7), '2000-01-01T12:00:00Z', date), [])).toMatchObject({ created: true });
+    }
     expect(await target.upsertEmail('inbox', letter('there'), [])).toMatchObject({ targetId: there, adopted: true });
     expect(said.filter((line) => line.includes('does not say what arrived'))).toEqual([]);
   });
@@ -398,14 +401,6 @@ describe('an account whose letters are in several mailboxes each', () => {
     expect(await writer().upsertEmail('inbox', letter('there'), [])).toMatchObject({ targetId: there, adopted: true });
     expect(wholeLists(server)).toBeGreaterThan(0);
   });
-
-  it('is listed where it holds two letters of most Message-IDs, and no more of those than a list does', async () => {
-    const server = account({ holdsBesides: 0 });
-    for (let n = 0; n < 300; n += 1) server.put(`<${n % 150}@mail.org>`, 'inbox');
-    // Somebody put this one there by hand, and it stands on another day.
-    expect(await writer({ listsUpTo: 200 }).upsertEmail('inbox', letter('7', '2015-03-10T10:00:00Z'), [])).toMatchObject({ adopted: true });
-    expect(server.holds()).toHaveLength(300);
-  });
 });
 
 describe('an account that is listed and one that is not', () => {
@@ -415,7 +410,7 @@ describe('an account that is listed and one that is not', () => {
     const random = (below: number): number => (at = (at * 48271) % 2147483647) % below;
     for (let run = 0; run < 100; run += 1) {
       const [seed, outcomes] = [at, [] as unknown[]];
-      for (const holdsBesides of [0, 100_001]) {
+      for (const holdsBesides of [0, 50_001]) {
         at = seed;
         const server = account({ holdsBesides });
         const names = ['a', 'b', 'c', 'd', 'e', 'f'];
