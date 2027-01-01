@@ -303,6 +303,21 @@ describe.each(['IMAP', 'Microsoft'] as const)('a mail that waits for an answer, 
   });
 });
 
+it.each(['IMAP', 'Microsoft'] as const)('in a migration of the last ninety days it stays on the list, and nothing is read over and over for it, at %s', async (server) => {
+  const m = migration(server);
+  const window = { since: new Date('2026-10-01T00:00:00Z'), only: true };
+  m.put('INBOX', KEPT);
+  m.put('Work', REFUSED);
+  m.refuses.add(REFUSED);
+  for (let n = 0; n < 6; n += 1) await m.pass({ window });
+  expect(await m.notCopied(), 'or this says nothing').toBe(1);
+  m.state.away = 'Work';
+  await m.pass({ window });
+  const before = m.state.readWhole;
+  for (let n = 0; n < 4; n += 1) await m.pass({ window });
+  expect([m.state.readWhole - before, await m.notCopied()]).toEqual([0, 1]);
+});
+
 it('a mail without a number of its own, that was read and refused, stays on the list while it is there', async () => {
   const m = migration('IMAP');
   m.source.fetch = async (item) => ({ item, rfc822: new TextEncoder().encode('From: scanner@example.org\r\nSubject: a scan\r\n\r\nbody\r\n') });

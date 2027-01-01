@@ -5001,7 +5001,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
 
   // AND OF THE OTHER DATA TYPES (0092 T28, 2026-12-31), by what the old account says of its own: this is in the
   // bin, that left this calendar. Heard until then for what has a copy, and what has none stayed on the list.
-  if (domain !== 'file' && reachedEveryCollection && stillDecides && !markedOnly && stoodFailed.size > 0) {
+  // Nothing of the kind in a pass over the last ninety days: no reading of it is a look at all there is (T32).
+  if (domain !== 'file' && window === undefined && reachedEveryCollection && stillDecides && !markedOnly && stoodFailed.size > 0) {
     const metAgain = new Set(failures.map((failure) => failure.naturalKeyHash));
     const everyOne = [...collectionsThereAre];
     /** Where its item is now: a change can be refused, and the item can move while that waits for an answer. */
@@ -5023,7 +5024,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         // listing from the beginning says that it is gone.
         lookedEverywhere: (row) => {
           const hasAName = row.sourceRef !== undefined && !(domain === 'email' && isGeneratedMessageId(row.naturalKey ?? ''));
-          return window === undefined && everyOne.every((at) => (hasAName ? seenWhole.has(at) : readFromItsBeginning.has(at)));
+          return everyOne.every((at) => (hasAName ? seenWhole.has(at) : readFromItsBeginning.has(at)));
         },
         isSaidToBeGone: (row) => {
           const { handle } = itsPlace(row);
@@ -5034,7 +5035,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           if (at === '') return false;
           if (!collectionsThereAre.has(at)) return true;
           // One that is still tried keeps the cursor from before it, so the listing began there.
-          return window === undefined && (row.attemptCount ?? 0) < MAX_ITEM_ATTEMPTS;
+          return (row.attemptCount ?? 0) < MAX_ITEM_ATTEMPTS;
         },
         noLongerFailed: (row) => noLongerFailed(ledger, row),
         // A place that is gone as well: were it to come back, nothing in it would be new.
