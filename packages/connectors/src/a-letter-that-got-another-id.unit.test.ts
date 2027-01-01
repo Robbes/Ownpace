@@ -154,4 +154,42 @@ describe('several letters under one Message-ID', () => {
     expect(server.holds('inbox')).toEqual([ID, ID]);
     expect(second.created).toBe(true);
   });
+
+  it('one that says the very same as another is copied, also where that one has another id by now', async () => {
+    const server = mailAccountOverJmap({ login: 'noor@new.example.com' });
+    vi.stubGlobal('fetch', server.fetch);
+    const writer = () => new JmapTargetWriter({ baseUrl: 'https://mail.example.com', username: 'noor@new.example.com', password: 'p' });
+    const { targetId } = await writer().upsertEmail('inbox', scan(1), []);
+    server.renumber(targetId);
+    const beside = { ofOtherLetters: [{ targetId, here: true, same: true }] };
+    expect(await writer().upsertEmail('inbox', scan(1), [], beside)).toMatchObject({ created: true });
+    expect(await writer().upsertEmail('inbox', scan(1), [], beside), 'and asked once more it is that one').toMatchObject({ created: false, adopted: true });
+    expect(server.holds('inbox')).toEqual([ID, ID]);
+  });
+
+  it('one that cannot be read to see whether it is this one is not guessed at', async () => {
+    const server = mailAccountOverJmap({ login: 'noor@new.example.com' });
+    vi.stubGlobal('fetch', server.fetch);
+    const writer = () => new JmapTargetWriter({ baseUrl: 'https://mail.example.com', username: 'noor@new.example.com', password: 'p' });
+    const first = await writer().upsertEmail('inbox', scan(1), []);
+    await writer().upsertEmail('inbox', scan(2), [], besides(first));
+    const ask = server.fetch;
+    vi.stubGlobal('fetch', (async (url, init) =>
+      String(url).includes('/download/') ? ({ ok: false, status: 500, headers: new Map() } as unknown as Response) : ask(url, init)) as typeof fetch);
+    await expect(writer().upsertEmail('inbox', scan(2), [], besides(first))).rejects.toThrow('could not be read');
+    expect(server.holds('inbox')).toEqual([ID, ID]);
+  });
+
+  it('whether one was read goes to that one, where it has another id and another is as long', async () => {
+    const server = mailAccountOverJmap({ login: 'noor@new.example.com' });
+    vi.stubGlobal('fetch', server.fetch);
+    const writer = () => new JmapTargetWriter({ baseUrl: 'https://mail.example.com', username: 'noor@new.example.com', password: 'p' });
+    const first = await writer().upsertEmail('inbox', scan(1), []);
+    const second = await writer().upsertEmail('inbox', scan(2), [], besides(first));
+    const now = server.renumber(first.targetId);
+    const sizeBytes = (scan(1) as { rfc822: Uint8Array }).rfc822.byteLength;
+    const ofOtherLetters = async () => [second.targetId];
+    expect(await writer().updateKeywords('inbox', first.targetId, READ, { naturalKey: ID.slice(1, -1), sizeBytes, ofOtherLetters })).toBeUndefined();
+    expect(server.read(ID)).toEqual([now]);
+  });
 });

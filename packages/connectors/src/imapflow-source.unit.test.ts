@@ -571,6 +571,7 @@ describe('the known messages’ keywords (workplan 0171 §5.3)', () => {
     const listed = await source().listSince(INBOX, { value: '42:9' }, { keywordCursor: { value: 'kw:42:100' } });
     // Unchanged (a), changed (b), and the new one is handed over, not named.
     expect(listed.alsoHere).toEqual(['<a@dev.local>', '<b@dev.local>']);
+    expect(listed.alsoHereAs, 'and each by its number (0092 T17)').toEqual(['INBOX:4', 'INBOX:5']);
     expect(listed.items.map((i) => i.messageId)).toEqual(['<c@dev.local>']);
     expect(calls.filter((c) => c.startsWith('fetchAll')), 'from the one listing fetch').toHaveLength(1);
   });

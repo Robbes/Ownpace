@@ -581,6 +581,52 @@ describe('upsertEmail', () => {
     }
   });
 
+  describe('of several letters with one Message-ID (0092 T17)', () => {
+    const scan = (says: string): RawMessage => rawMessage('scan@printer', says);
+    const others = (same: boolean, ...copies: Array<{ readonly targetId: string }>) => ({
+      ofOtherLetters: copies.map(({ targetId }) => ({ targetId, here: true, same })),
+    });
+
+    it('one that is as long and says something else is not taken for this one', async () => {
+      // Of the first nobody heard that it arrived, so the books do not have it.
+      await target().upsertEmail('INBOX', scan('page 1'), []);
+      expect(await target().upsertEmail('INBOX', scan('page 2'), [], others(false))).toMatchObject({ created: true });
+      expect(await target().upsertEmail('INBOX', scan('page 1'), [], others(false))).toMatchObject({ targetId: '1', adopted: true });
+    });
+
+    it('one that is longer is not read for it', async () => {
+      await target().upsertEmail('INBOX', scan('page 1, and the back of it'), []);
+      calls = [];
+      expect(await target().upsertEmail('INBOX', scan('page 2'), [], others(false))).toMatchObject({ created: true });
+      expect(calls.filter((call) => call.startsWith('fetchOne'))).toEqual([]);
+    });
+
+    it('a copy that somebody took out and put back is still the other one’s, where the two say the very same', async () => {
+      const first = await target().upsertEmail('INBOX', scan('page 1'), []);
+      boxes.get('INBOX')![0]!.uid = 9;
+      nextUid = 10;
+      expect(await target().upsertEmail('INBOX', scan('page 1'), [], others(true, first))).toMatchObject({ created: true, targetId: '10' });
+      expect(await target().upsertEmail('INBOX', scan('page 1'), [], others(true, first))).toMatchObject({ adopted: true });
+      expect(boxes.get('INBOX')).toHaveLength(2);
+    });
+
+    it('a server that keeps one message for each Message-ID is heard, and it is said where that is another letter', async () => {
+      const first = await target().upsertEmail('INBOX', scan('page 1'), []);
+      // It answers with the one that it has.
+      nextUid = Number(first.targetId);
+      await expect(target().upsertEmail('INBOX', scan('page 2'), [], others(false, first))).rejects.toThrow('one message for each Message-ID');
+      nextUid = Number(first.targetId);
+      expect(await target().upsertEmail('INBOX', scan('page 1'), [], others(true, first))).toMatchObject({ targetId: first.targetId });
+    });
+
+    it('one that cannot be read is not guessed at', async () => {
+      await target().upsertEmail('INBOX', scan('page 1'), []);
+      delete boxes.get('INBOX')![0]!.source;
+      await expect(target().upsertEmail('INBOX', scan('page 2'), [], others(false))).rejects.toThrow('could not be read');
+      expect(boxes.get('INBOX')).toHaveLength(1);
+    });
+  });
+
   it('falls back to a COMPLETE rescan when the server gives no APPENDUID', async () => {
     appendReturnsUid = false;
     const result = await target().upsertEmail('INBOX', rawMessage(), []);

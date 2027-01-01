@@ -2745,9 +2745,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     if (seen && !seen.has(row.placeOf ?? row.naturalKeyHash, number, row.arrivedAt)) return 'not there';
     if (!numberHolds(row, collection)) return 'nobody says';
     if (seen) return 'in its place';
+    if (refsThatLeft.has(number)) return 'not there';
     // And only of a row with a copy it is put down that its letter left.
-    if (!saidWhatLeft.has(collection) || !hasACopy(row)) return 'nobody says';
-    return refsThatLeft.has(number) ? 'not there' : 'in its place';
+    return saidWhatLeft.has(collection) && hasACopy(row) ? 'in its place' : 'nobody says';
   };
   const whereIsItsLetter = (row: LedgerRecord): WhereItIs => {
     const places = new Set([row.collection ?? '', row.movedToCollection ?? row.collection ?? '']);
@@ -3254,7 +3254,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
      */
     const cameAtAnotherTime = (row: LedgerRecord, item: Item): boolean => {
       const at = Date.parse(letters?.arrivedAt(item) ?? '');
-      if (isOfDrafts(row.collection ?? '') || Number.isNaN(at)) return false;
+      if (Number.isNaN(at)) return false;
       return row.arrivedAt !== undefined ? atAnotherMoment(row.arrivedAt, letters!.arrivedAt(item)!) : at > Date.parse(row.createdAt) + 10 * 60_000;
     };
     /** And once the bytes said that it is the same one, its row has the date of now, so that nobody reads it for that again. */
@@ -5686,7 +5686,12 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         ledger,
         // A calendar that is left to its owner is not looked into, so nothing is said of it.
         failed: [...stoodFailed].filter((key) => !metAgain.has(key)),
-        isAlive: async (row) => furtherPlaces?.leftAlone?.(row.collection ?? '') === true || (await isAliveFor(row)),
+        isAlive: async (row) => {
+          if (furtherPlaces?.leftAlone?.(row.collection ?? '') === true) return true;
+          // One of several letters with a Message-ID has its own number, and the others say nothing of it (0092 T17).
+          const itemKey = row.placeOf ?? row.naturalKeyHash;
+          return (await keysOfSeveral([itemKey])).has(itemKey) ? whereIsItsLetter(row) !== 'not there' : isAliveFor(row);
+        },
         // A folder says what it holds by Message-ID. Of a mail that has none, or that nobody could read, only a
         // listing from the beginning says that it is gone.
         lookedEverywhere: (row) => {

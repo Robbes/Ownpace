@@ -287,6 +287,19 @@ describe.each(mailboxes.flatMap(([name, mailbox]) => [
     expect(target.asked, 'and the new account is not asked again on a quiet day').toBe(before);
   });
 
+  it('and the one that it had copied is read once for it, and not again when the next one comes', async () => {
+    const source = mailbox();
+    const { target, pass } = await asItWasLeft(source, ['one']);
+    for (let i = 0; i < 2; i += 1) await pass();
+    source.fetched = [];
+    const asked = target.asked;
+    const two = source.put('INBOX', SCAN, 'two');
+    await pass();
+    expect(source.fetched).toEqual([two]);
+    expect(target.asked, 'nor is its copy').toBe(asked);
+    expect(target.holds()).toEqual(['one', 'two']);
+  });
+
   it('are asked about once more where that release ran again in between', async () => {
     const source = mailbox();
     const { cursors, target, pass } = await asItWasLeft(source, ['one', 'two']);

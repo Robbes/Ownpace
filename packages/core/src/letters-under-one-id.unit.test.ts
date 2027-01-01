@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { asMappingId, asTenantId, letterKeyHash, naturalKeyHash, placeKeyHash, type LedgerRecord } from '@openmig/shared';
-import { handleIn, isCalledDrafts, isOneOfSeveral, LettersSeen, severalUnderOneKey, whoseRowItIs, type AskAboutALetter, type WhereItIs } from './letters-under-one-id.ts';
+import { atAnotherMoment, handleIn, isCalledDrafts, isOneOfSeveral, LettersSeen, severalUnderOneKey, whoseRowItIs, type AskAboutALetter, type WhereItIs } from './letters-under-one-id.ts';
 
 const KEY = naturalKeyHash('<scan@printer.example>');
 const row = (says: string, more: Partial<LedgerRecord> = {}): LedgerRecord => ({
@@ -247,4 +247,9 @@ describe('a folder that is called Drafts', () => {
     for (const path of ['Drafts', 'INBOX.Concepten', 'Mail/Entwürfe', 'DRAFTS', 'Archive\\Brouillons']) expect(isCalledDrafts(path), path).toBe(true);
     for (const path of ['INBOX', 'Drafts of 2019', 'My drafts', '']) expect(isCalledDrafts(path), path).toBe(false);
   });
+});
+
+it('one moment is one moment, whichever way a server writes it, and a second makes another one', () => {
+  expect(atAnotherMoment('2027-01-01T09:00:00Z', '2027-01-01T10:00:00.400+01:00')).toBe(false);
+  expect(atAnotherMoment('2027-01-01T09:00:00Z', '2027-01-01T09:00:01Z')).toBe(true);
 });
