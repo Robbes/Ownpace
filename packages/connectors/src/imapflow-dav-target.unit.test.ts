@@ -627,10 +627,10 @@ describe('upsertEmail', () => {
   });
 
   it('a mailbox that is not for this account to look into says nothing of its copies, and one that is out of order for a moment is asked again', async () => {
-    boxes.set('Closed', [{ uid: 1, messageId: 'scan@printer', date: new Date(SENT * 1000) }]);
+    boxes.set('Closed', [{ uid: 1, messageId: 'scan@printer', date: new Date(1000) }]);
     const t = await target();
     const ask = () => t.sentAtOfCopies([{ mailboxId: 'Closed', targetId: '1', expectedTargetVersion: String(uidValidity) }]);
-    expect(await ask()).toEqual([SENT]);
+    expect(await ask()).toEqual([1]);
     try {
       notOpened.set('Closed', 'NOPERM');
       expect(await ask()).toEqual([undefined]);
