@@ -50,10 +50,11 @@ import {
   sizeOf,
 } from './dav-multistatus.ts';
 import { collectionRefused, requestWithDavRetry } from './dav-retry.ts';
+import { heardBy, noneYet, orWhatLanded, theTextAt, type Tries } from './landed-unheard.ts';
 import { NOT_THIS_PLACE, discoverHomeSet, type CollectionAt } from './dav-home-set.ts';
 import { readVersion, goneOrEdited, rewritePrecondition, type RewritePrecondition } from './dav-target-version.ts';
 import { removeDavResource, assertRemovableTargetId } from './dav-remove.ts';
-import { aboutThese, isKeptByNextcloud, log } from '@openmig/shared';
+import { aboutThese, isKeptByNextcloud, log, mayHaveLanded } from '@openmig/shared';
 import { textBodyOf } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 
@@ -273,7 +274,7 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
     // branch in caldav-target-writer.ts for why this precedes the fast-path
     // and why it can never touch an item the destination already held.
     if (options?.overwrite) {
-      const written = await this.uploadContact(
+      let written = await this.uploadContact(
         folderId,
         raw,
         uid,
@@ -281,6 +282,8 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
         options.expectedTargetVersion,
         options.copyAt,
       );
+      // Changed there by a try of ours that nobody heard of, and so what it should say already (0149 T8).
+      if (written.conflicted) written = (await this.whatWeSentIsAt(written.path, raw)) ?? written;
       if (written.gone) return { targetId: written.path, created: false, goneFromTarget: true };
       if (written.conflicted) {
         return { targetId: written.path, created: false, conflicted: true };
@@ -377,10 +380,12 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
       return { targetId, created: false, adopted: true };
     };
 
-    if (existingId) return adopt(existingId);
+    // Unless an earlier try to write it got no clear answer, and this is that very card (0149 T8).
+    const landed = existingId && mayHaveLanded(known) ? await this.whatWeSentIsAt(existingId, raw) : undefined;
+    if (existingId && !landed) return adopt(existingId);
 
     // Upload the contact to the address book
-    const written = await this.uploadContact(folderId, raw, uid);
+    const written: Awaited<ReturnType<typeof this.uploadContact>> = landed ?? (await this.uploadContact(folderId, raw, uid));
     // The book held this UID after all. The server said so by refusing the
     // create, on the href (412) or on the UID, and named the card when asked.
     // Nothing was written, so none of the create-path recording below is true
@@ -853,11 +858,12 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
    */
   private async requestWithRetry(
     options: HttpRequestOptions,
+    tries?: Tries,
   ): Promise<HttpResponse> {
     // Shared with the other DAV writers and with the seed script's proven
     // parameters — see dav-retry.ts for why 5 attempts with jitter, and why
     // 423/429 count as transient alongside 5xx.
-    return requestWithDavRetry(() => this.httpClient.request(options));
+    return requestWithDavRetry(() => this.httpClient.request(options), heardBy(tries));
   }
 
   /**
@@ -924,7 +930,8 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
     if (precondition === 'changed') return { path: contactPath, conflicted: true };
     const ifMatch = precondition.ifMatch;
 
-    const response = await this.requestWithRetry({
+    const tries = noneYet();
+    const sent = this.requestWithRetry({
       method: 'PUT',
       url: this.buildUrl(contactPath),
       body: raw.vcard,
@@ -940,7 +947,9 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
         ...(overwrite ? (ifMatch !== undefined ? { 'If-Match': ifMatch } : {}) : { 'If-None-Match': '*' }),
         Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
       },
-    });
+    }, tries);
+    const response = await orWhatLanded(sent, tries, () => this.whatWeSentIsAt(contactPath, raw));
+    if ('path' in response) return response;
 
     // 412: SOMETHING IS ALREADY AT THIS HREF, AND IT IS NOT OURS (workplan
     // 0149 T1). See the same branch in caldav-target-writer.ts: this returned
@@ -1005,6 +1014,11 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
     // `readVersion`, not `readEtag`: a weak ETag is recorded as weak (0149 T3).
     const version = readVersion(response);
     return { path: contactPath, ...(version !== undefined ? { etag: version } : {}) };
+  }
+
+  /** Whether the card at this address is, word for word, the one we sent and never heard of (0149 T8). */
+  private async whatWeSentIsAt(contactPath: string, raw: RawContact): Promise<{ path: string; etag?: string } | undefined> {
+    return theTextAt(this.httpClient, this.buildUrl(contactPath), this.config, contactPath, raw.vcard);
   }
 
   private escapeXml(str: string): string {

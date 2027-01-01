@@ -26,7 +26,7 @@ import type {
 import { naturalKeyForCalendar, naturalKeyForTask, naturalKeyTextForCalendar, naturalKeyTextForTask, calendarContentHash, displayNameForCalendar, isOnTarget, neutraliseScheduling, namesGuests, withoutGuests, asciiLower, namesElement } from '@openmig/shared';
 import { createHash } from 'node:crypto';
 import { CALENDAR_COMPONENTS, collectionCarries, componentOfIcalendar } from '@openmig/shared';
-import { aboutThese, davRefusalBody, isKeptByNextcloud, withFailureCategory, wouldNotMakeIt } from '@openmig/shared';
+import { aboutThese, davRefusalBody, isKeptByNextcloud, mayHaveLanded, withFailureCategory, wouldNotMakeIt } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import { payloadDefectNote } from './dav-payload-defects.ts';
 import type { CalendarComponent } from '@openmig/shared';
@@ -46,6 +46,7 @@ import {
   sizeOf,
 } from './dav-multistatus.ts';
 import { collectionRefused, requestWithDavRetry } from './dav-retry.ts';
+import { heardBy, noneYet, orWhatLanded, theTextAt, type Tries } from './landed-unheard.ts';
 import { NOT_THIS_PLACE, isNamed, discoverHomeSet, type CollectionAt } from './dav-home-set.ts';
 import { readVersion, goneOrEdited, rewritePrecondition, type RewritePrecondition } from './dav-target-version.ts';
 import { removeDavResource, assertRemovableTargetId } from './dav-remove.ts';
@@ -573,7 +574,7 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
     // A CalDAV PUT to the same href replaces the object, so no delete is
     // involved and the UID — the natural key — does not move.
     if (options?.overwrite) {
-      const written = await this.uploadEvent(
+      let written = await this.uploadEvent(
         calendarId,
         raw,
         uid,
@@ -581,6 +582,8 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
         options.expectedTargetVersion,
         options.copyAt,
       );
+      // Changed there by a try of ours that nobody heard of, and so what it should say already (0149 T8).
+      if (written.conflicted) written = (await this.whatWeSentIsAt(written.path, raw)) ?? written;
       // The copy is gone from the target (`goneOrEdited`): counted as such,
       // never re-created and never marked as the owner's edit.
       if (written.gone) return { targetId: written.path, created: false, goneFromTarget: true };
@@ -691,10 +694,12 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
       return { targetId, created: false, adopted: true };
     };
 
-    if (existingId) return adopt(existingId);
+    // Unless an earlier try to write it got no clear answer, and this is that very event (0149 T8).
+    const landed = existingId && mayHaveLanded(known) ? await this.whatWeSentIsAt(existingId, raw) : undefined;
+    if (existingId && !landed) return adopt(existingId);
 
     // Upload the event to the calendar
-    const written = await this.uploadEvent(calendarId, raw, uid);
+    const written: Awaited<ReturnType<typeof this.uploadEvent>> = landed ?? (await this.uploadEvent(calendarId, raw, uid));
     // THE COLLECTION HELD THIS UID AFTER ALL — the check above missed it
     // because the listing was stale, or failed, or because a sibling source
     // handle carrying the same UID was written earlier in this very pass. The
@@ -1293,11 +1298,12 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
    */
   private async requestWithRetry(
     options: HttpRequestOptions,
+    tries?: Tries,
   ): Promise<HttpResponse> {
     // Shared with the other DAV writers and with the seed script's proven
     // parameters — see dav-retry.ts for why 5 attempts with jitter, and why
     // 423/429 count as transient alongside 5xx.
-    return requestWithDavRetry(() => this.httpClient.request(options));
+    return requestWithDavRetry(() => this.httpClient.request(options), heardBy(tries));
   }
 
   /**
@@ -1412,7 +1418,8 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
     if (precondition === 'changed') return { path: eventPath, conflicted: true };
     const ifMatch = precondition.ifMatch;
 
-    const response = await this.requestWithRetry({
+    const tries = noneYet();
+    const sent = this.requestWithRetry({
       method: 'PUT',
       url: this.buildUrl(eventPath),
       // NEUTERED, at the one choke point every calendar byte passes through
@@ -1427,7 +1434,7 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
       // 2026-11-20, workplan 0160) gets no guest at all: each ATTENDEE and
       // ORGANIZER becomes a COMMENT naming them, which is not fingerprinted
       // either.
-      body: neutraliseScheduling(this.config.mailsGuests ? withoutGuests(raw.icalendar) : raw.icalendar),
+      body: this.whatIsSentOf(raw),
       headers: {
         'Content-Type': 'text/calendar',
         // Create-only, atomically, UNLESS this is a deliberate rewrite.
@@ -1451,7 +1458,9 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
         ...(overwrite ? (ifMatch !== undefined ? { 'If-Match': ifMatch } : {}) : { 'If-None-Match': '*' }),
         Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
       },
-    });
+    }, tries);
+    const response = await orWhatLanded(sent, tries, () => this.whatWeSentIsAt(eventPath, raw));
+    if ('path' in response) return response;
 
     // 412: SOMETHING IS ALREADY AT THIS HREF, AND IT IS NOT OURS (workplan
     // 0149 T1).
@@ -1465,7 +1474,8 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
     //
     // So the collection is asked who holds this UID, as the refusal of the
     // UID below is. An object the server names is adopted: never rewritten
-    // and never removed as ours, including, at worst, our own landed copy.
+    // and never removed as ours. Our own landed copy is found above, where it
+    // can be proven (T8); where it cannot, it is adopted too.
     // With none named, the href holds something else, and the item fails.
     //
     // On the overwrite path it is `If-Match` refusing (workplan 0149 T3): the
@@ -1543,6 +1553,16 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
     // `readVersion`, not `readEtag`: a weak ETag is recorded as weak (0149 T3).
     const version = readVersion(response);
     return { path: eventPath, ...(version !== undefined ? { etag: version } : {}) };
+  }
+
+  /** The bytes of an event as they go out: see the PUT for why its guests are neutered, or left out. */
+  private whatIsSentOf(raw: RawCalendarEvent): string {
+    return neutraliseScheduling(this.config.mailsGuests ? withoutGuests(raw.icalendar) : raw.icalendar);
+  }
+
+  /** Whether the object at this address is, word for word, the one we sent and never heard of (0149 T8). */
+  private async whatWeSentIsAt(eventPath: string, raw: RawCalendarEvent): Promise<{ path: string; etag?: string } | undefined> {
+    return theTextAt(this.httpClient, this.buildUrl(eventPath), this.config, eventPath, this.whatIsSentOf(raw));
   }
 
   /**

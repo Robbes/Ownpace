@@ -102,6 +102,28 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A file in OneDrive that you moved and then deleted is offered where it went to** (0058 T22). It was on *Deleted in the old
   account* under the name it had left, and of the copy at its new place we only *assumed* it. Such a copy Ownpace does not
   delete. Now that is the one on the list, and the copy it left behind is on *Moved in the old account*, as it was.
+- **After a way back, what changed in the old account meanwhile comes along** (ADR-0047, 0092 T25). Somebody switches, goes
+  on in the old account all the same, and has us set the switch back. What they had read, moved or changed there in
+  between stayed as it was in the new account, and nothing said so. Nor were they asked about what they had thrown away.
+  Now everything is read once more after a way back, and it is all as if there had been no switch.
+- **What you threw away and put back somewhere else gets no second copy** (0092 T26). An event was deleted, and a day later
+  it was back in another calendar. If its first calendar could not be read at that moment, it came into the new account
+  twice. The same went for an email in Outlook. Now it is the one that moved.
+- **An email that you filed in another folder and then deleted is offered for removal** (0092 T27). For an old account over
+  IMAP it stayed on *Moved in the old account* for good, and nobody asked whether the copy may go. Now it is on *Deleted in
+  the old account*, as it already was for Outlook.
+- **A large file is no longer taken for one that you had already** (0149 T8). Nextcloud puts a large file together from
+  pieces, and that can take longer than the server in front of it waits. We then heard that it had failed, found the file
+  there on the next pass, and took it for yours: *Yours already*. When you changed it in your old account, the new one
+  kept the old version. Now we look: as large as ours, and with the date that we gave it, so ours. The same goes for an
+  event or a contact when the connection breaks right after we sent it.
+- **What could not be copied leaves the list when you throw it away** (0092 T28). Your new account refused an email, and
+  you threw it away in the old one. It stayed under *Could not be copied*, and the check before the switch called it
+  missing. The same went for an event, a task and a contact. Now such a line goes by itself, as it already did for a
+  file. After the switch the list stays as it is, so tidying your old account does not hide what was never copied.
+- **Files that take each other's names after the switch are both found** (0058 T22). *Report* became *Report old*, and then
+  *Report new* became *Report*. The page *What can the new provider confirm?* called one of the two *Missing*, though both
+  are there. It looks for a copy by the place it has now, and by its name after that.
 
 ## [0.2.0-alpha.58] - 2026-12-31
 

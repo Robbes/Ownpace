@@ -271,6 +271,14 @@ describe('the check of a file that the new account has under another name', () =
     expect(await checked([{ naturalKey: 'a.txt', targetId: 'id of a.txt' }])).toMatchObject({ sourceCount: 2, targetCount: 1, missingOnTarget: 1, checksumMatches: 1 });
   });
 
+  it('and of files that took each other’s names after the switch it finds each where its copy stayed (0058 T22)', async () => {
+    // *report* became *report-old*, and then *report-new* became *report*.
+    await copied('report-old.txt', { targetId: 'id of report.txt', contentHash: 'bytes of report.txt' });
+    await copied('report.txt', { targetId: 'id of report-new.txt', contentHash: 'bytes of report-new.txt' });
+    const files = await checked(['report.txt', 'report-new.txt'].map((name) => ({ naturalKey: name, targetId: `id of ${name}` })));
+    expect(files).toMatchObject({ status: 'PASS', targetCount: 2, missingOnTarget: 0, extraOnTarget: 0, checksumMatches: 2, checksumMismatches: 0 });
+  });
+
   it('and still says that one is missing', async () => {
     await copied('photos/a.txt');
     await copied('photos/b.txt');

@@ -44,6 +44,9 @@ Neither is reachable from the API or the web UI, on purpose: the API is prepare-
    mapping still `active` — a cutover executed before ADR-0048, or one the person never declared
    — or `paused` is left alone, and the output says so. The change is recorded in `audit_log` as
    `mapping.status` with `via: 'rollback'`, in the same transaction as the row.
+   What changed in the source while the target decided was seen and not written. So the first pass
+   after this has the next one read every data type from its beginning, once, and that one writes it
+   ([workplan 0092 T25](./workplans/0092-what-one-live-sync-said.md)). Give it two passes.
 4. **Transitions the cutover to `ROLLED_BACK`**, recording `rolledBackAt`, `rolledBackBy`, the
    reason, and whether the sync resumed, in the append-only event log. This is deliberately *after*
    step 3: `ROLLED_BACK` is terminal, so the write that can be retried comes first.

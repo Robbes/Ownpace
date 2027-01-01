@@ -60,8 +60,8 @@ export function whichOneMoved(
 }
 
 /**
- * Where an item is that left its collection after the switch, until somebody sees it again (0092 T23). No
- * collection has such a name.
+ * Where an item is that left its collection after the switch, until somebody sees it again (0092 T23), or
+ * the old account decides again and its owner is asked (T25). No collection has such a name.
  */
 export const LEFT_ITS_PLACE = '\u0001left\u0001';
 

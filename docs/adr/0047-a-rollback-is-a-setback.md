@@ -1,7 +1,8 @@
 # ADR-0047: A rollback is a setback
 
 - **Status:** **Accepted 2026-08-23** (the owner's definition); **built 2026-09-19**; amended
-  three times (2026-09-20, 2026-09-26, 2026-09-27). Dated history: the Amendment log below.
+  three times (2026-09-20, 2026-09-26, 2026-09-27), and made whole 2026-12-31. Dated history: the
+  Amendment log below.
 - **Date:** 2026-08-23 (decided); 2026-09-19 (recorded here, and built)
 - **Deciders:** owner
 - **Relates to:** [ADR-0005](./0005-idempotency-ledger-nondestructive.md) (non-destructive by
@@ -24,7 +25,8 @@
 - A rollback is a **setback**: the cutover ledger goes to `ROLLED_BACK` and the mapping back to
   `active` from `cutover` or `continuous`; nothing else. It never swaps source and target, writes
   the source or DNS, or removes or copies anything on the target; the MX record is the operator's
-  hand. Guard: `cutover-rollback.unit.test.ts`.
+  hand. Then everything is read anew, once. Guards:
+  `cutover-rollback.unit.test.ts`, `a-way-back-reads-everything-again.unit.test.ts`.
 - **A rollback of one data type** (`--kind`, workplan 0128 T5 slice 5b) sets back its own ledger
   and path alone; the migration's status is its paths' roll-up, and only mail has an MX record to
   point back. A whole rollback leaves a data type kept on its own in the lane (owner, 0128 D9;
@@ -171,6 +173,11 @@ and the code did not implement it once. Both are corrected here.
   the first operative bullet of [history/0047-a-rollback-is-a-setback.md](./history/0047-a-rollback-is-a-setback.md).
 - **2026-09-27** — The owner's 0128 D9 (a): a rollback of the whole migration leaves a data type
   kept on its own in the lane. Recorded in workplan 0128 and ADR-0048; stated here 2026-10-03.
+- **2026-12-31** — What this decided was not wholly so. While the new account decided, a change at
+  the source was seen and not written (ADR-0048), and the pass was past it. A source that names only
+  what changed since did not name it again, so after a rollback its copy stayed as old as the switch,
+  and nothing said so. Nor was anybody asked about what had been thrown away. The passes read
+  everything again once now, and ask (workplan 0092 T25). The rollback itself does what it did.
 - **2026-10-03** — Operative rules cut to the [ADR-0051](./0051-an-adr-reads-as-it-stands.md) budget; nothing was
   decided. Their earlier wording, with the reasons and examples the budget left out, is in the
   record: [history/0047-a-rollback-is-a-setback.md](./history/0047-a-rollback-is-a-setback.md).

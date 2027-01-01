@@ -39,10 +39,11 @@
  *   we recorded: somebody changed it, and it is theirs (T3).
  *
  * The two PUTs share one case this helper makes: a PUT that landed behind a
- * 5xx, whose retry is then refused with 412. That copy is ours, but it is
- * recorded as adopted, or the rewrite as a conflict, which errs on the safe
- * side: it is never rewritten and never removed. A DELETE that landed the same
- * way reads as already gone, because the HEAD after its 412 finds nothing.
+ * 5xx, whose retry is then refused with 412. That copy is ours, and
+ * `landed-unheard.ts` has it proven. Without a proof it is recorded as
+ * adopted, or the rewrite as a conflict, which errs on the safe side: it is
+ * never rewritten and never removed. A DELETE that landed the same way reads as
+ * already gone, because the HEAD after its 412 finds nothing.
  */
 
 import { aboutThese, wouldNotMakeIt } from '@openmig/shared';
@@ -57,6 +58,8 @@ export interface DavRetryOptions {
   readonly attempts?: number;
   /** First backoff step; each subsequent wait doubles it. */
   readonly baseBackoffMs?: number;
+  /** Told of every try that ended without a clear answer, the last one too (`landed-unheard.ts`). */
+  readonly unheard?: () => void;
 }
 
 const DEFAULT_ATTEMPTS = 5;
@@ -65,6 +68,14 @@ const DEFAULT_BASE_BACKOFF_MS = 200;
 /** True when the status says "busy, try again", as opposed to "no". */
 export function isTransientDavStatus(status: number): boolean {
   return (status >= 500 && status !== 501 && status !== 507) || status === 423 || status === 429;
+}
+
+/**
+ * True when the status does not say what became of the request: whoever answered gave up, and the server behind
+ * it may have gone on. A 423 or a 429 is no such answer: nothing was done.
+ */
+export function saysNeither(status: number): boolean {
+  return status >= 500 && isTransientDavStatus(status);
 }
 
 /**
@@ -94,14 +105,25 @@ export async function requestWithDavRetry<R extends RetryableResponse>(
   const attempts = options.attempts ?? DEFAULT_ATTEMPTS;
   const base = options.baseBackoffMs ?? DEFAULT_BASE_BACKOFF_MS;
 
-  let response = await send();
+  const heard = async (): Promise<R> => {
+    try {
+      const answer = await send();
+      if (saysNeither(answer.status)) options.unheard?.();
+      return answer;
+    } catch (err) {
+      options.unheard?.();
+      throw err;
+    }
+  };
+
+  let response = await heard();
   for (let attempt = 1; attempt < attempts; attempt++) {
     if (!isTransientDavStatus(response.status)) return response;
     // Jitter so writers that collided do not all wake in the same millisecond
     // and collide again — the difference between backing off and rescheduling
     // the same pile-up.
     await new Promise((resolve) => setTimeout(resolve, base * 2 ** (attempt - 1) + Math.random() * base));
-    response = await send();
+    response = await heard();
   }
   return response;
 }

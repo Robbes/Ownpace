@@ -740,7 +740,7 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
     // UPDATE PATH. Reached only for an item WE copied whose source has since
     // changed — `runDomainSync` decides that, never this writer.
     if (options?.overwrite) {
-      return this.rewriteFile(raw, naturalKey, options.expectedTargetVersion);
+      return this.rewriteFile(raw, naturalKey, options.expectedTargetVersion, options.copyAt);
     }
 
     const snapshot = await this.tree();
@@ -847,10 +847,11 @@ export class JmapFileTarget implements FileTargetWriter, TargetReindexer, Target
     raw: RawFileItem,
     naturalKey: string,
     expectedTargetVersion?: string,
+    copyAt?: string,
   ): Promise<UpsertResult> {
-    const snapshot = await this.tree();
-    const targetId = snapshot?.files.get(naturalKey)?.id
-      ?? (await this.findFileByNaturalKey('', naturalKey));
+    // By the node we wrote, whose name can be the one its file had (`UpsertOptions.copyAt`).
+    const targetId = copyAt
+      || ((await this.tree())?.files.get(naturalKey)?.id ?? (await this.findFileByNaturalKey('', naturalKey)));
     if (!targetId) {
       // Asked to rewrite something that is not there: somebody deleted the
       // copy on the target. Falling through to a create would be convenient
