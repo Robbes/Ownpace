@@ -34,6 +34,7 @@ import {
   MIGRATIONS_SQL,
   QUIET_CRON,
   PGLITE_OVERRIDE,
+  AS_OF_COLUMNS,
   PGLITE_READ,
   READ_MARK,
   UPGRADE_MAPPING_ID,
@@ -254,11 +255,11 @@ describe('the PGlite read, run against a real directory', () => {
   // packages/ledger is where the repository's PGlite resolves; the gate runs
   // the same module from /app, where the payload keeps its own.
   const LEDGER_PACKAGE = 'packages/ledger';
-  const node = (script: string, dir: string): string =>
+  const node = (script: string, dir: string, more: Record<string, string> = {}): string =>
     execFileSync(process.execPath, ['--input-type=module', '-e', script], {
       cwd: LEDGER_PACKAGE,
       encoding: 'utf8',
-      env: { ...process.env, SELFHOST_PGLITE_DIR: dir },
+      env: { ...process.env, SELFHOST_PGLITE_DIR: dir, ...more },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
 
@@ -293,11 +294,39 @@ describe('the PGlite read, run against a real directory', () => {
         engine: expect.stringMatching(/^19\./) as unknown as string,
         pgVersion: '19',
         kept: ['pglite.postgresql-18-20261202T081500Z'],
+        itemColumns: ['domain', 'status'],
         tables: {
           item: digest([...Array<string>(3).fill('(calendar,adopted)'), ...Array<string>(5).fill('(email,copied)')]),
           schema_migrations: digest(['(0001_baseline.sql)', '(0002_b.sql)']),
         },
       });
+
+      // A later release gives the table columns of its own, one with a value and one without. Its rows as text are other
+      // ones then, and by the columns they had they are the same.
+      node(
+        [
+          "import { PGlite } from '@electric-sql/pglite';",
+          'const db = new PGlite(process.env.SELFHOST_PGLITE_DIR);',
+          "await db.exec(`ALTER TABLE item ADD COLUMN place_of text; ALTER TABLE item ADD COLUMN seen boolean NOT NULL DEFAULT false;`);",
+          'await db.close();',
+        ].join('\n'),
+        dir,
+      );
+      const later = pgliteRead(node(PGLITE_READ, dir, { [AS_OF_COLUMNS]: JSON.stringify(read.pglite!.itemColumns) })).pglite!;
+      expect(later.itemColumns).toEqual(['domain', 'status', 'place_of', 'seen']);
+      expect(later.tables['item']).not.toBe(read.pglite!.tables['item']);
+      expect(later.itemAsBefore).toBe(read.pglite!.tables['item']);
+      // And a row that changed in one of them is seen.
+      node(
+        [
+          "import { PGlite } from '@electric-sql/pglite';",
+          'const db = new PGlite(process.env.SELFHOST_PGLITE_DIR);',
+          "await db.exec(`UPDATE item SET status = 'copied' WHERE ctid = (SELECT min(ctid) FROM item WHERE status = 'adopted');`);",
+          'await db.close();',
+        ].join('\n'),
+        dir,
+      );
+      expect(pgliteRead(node(PGLITE_READ, dir, { [AS_OF_COLUMNS]: '["domain","status"]' })).pglite!.itemAsBefore).not.toBe(read.pglite!.tables['item']);
       // PGlite keeps postmaster.pid while a directory is open: the read left it closed.
       expect(existsSync(join(dir, 'postmaster.pid'))).toBe(false);
     } finally {
@@ -335,11 +364,19 @@ describe('the carry-over leg (workplan 0181 T9)', () => {
   const read = (pglite: Partial<NonNullable<DatabaseRead['pglite']>>, more: Partial<DatabaseRead> = {}): DatabaseRead => ({
     ledger: { 'email copied': 5 },
     migrations: MIG,
-    pglite: { engine: '18.7', pgVersion: '18', kept: [], tables: T, ...pglite },
+    pglite: { engine: '18.7', pgVersion: '18', kept: [], tables: T, itemColumns: ['domain', 'status'], ...pglite },
     ...more,
   });
   const before = read({});
-  const after = read({ engine: '19.0', pgVersion: '19', kept: [KEPT], tables: { ...T, app_event: '6:eee' } });
+  // As of alpha.58 the item table has columns that the release before had not, so its rows are other ones as text.
+  const after = read({
+    engine: '19.0',
+    pgVersion: '19',
+    kept: [KEPT],
+    tables: { ...T, item: '8:fff', app_event: '6:eee' },
+    itemColumns: ['domain', 'status', 'place_of'],
+    itemAsBefore: T.item,
+  });
   const kept = read({});
 
   it('is the plain leg by default, and the 18 leg only on PGlite', () => {
@@ -372,7 +409,7 @@ describe('the carry-over leg (workplan 0181 T9)', () => {
   });
 
   it('refuses an item row changed by the carry-over', () => {
-    const changed = { ...after, pglite: { ...after.pglite!, tables: { ...after.pglite!.tables, item: '8:zzz' } } };
+    const changed = { ...after, pglite: { ...after.pglite!, itemAsBefore: '8:zzz' } };
     expect(() => carriedOver({ before, after: changed, kept })).toThrow(/item.*8:zzz.*8:aaa/);
   });
 
