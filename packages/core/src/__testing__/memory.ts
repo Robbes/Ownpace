@@ -772,6 +772,7 @@ export class MemoryLedger implements Ledger {
       targetId: record.targetId,
       // Beside the id in `target_ref`, so it goes with the id it was about.
       nameTaken: record.nameTaken,
+      arrivedAt: record.arrivedAt,
       sourceVersion: record.sourceVersion,
       // Conditional exactly as the SQL is: a caller with nothing to say must
       // not blank what we already knew.

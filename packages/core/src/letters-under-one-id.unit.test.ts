@@ -179,11 +179,23 @@ describe('copies that say different things, one in each folder', () => {
     expect((await whose(inThree, { at: 'INBOX:2', says: 'three' }, { where: { three: 'not read yet' } })).is).toBe('not known yet');
   });
 
-  it('and it goes the way it always went where it says none of it, where each is in its place, or by its number', async () => {
-    expect((await whose(inThree, { at: 'INBOX:2', says: 'four' })).is).toBe('ordinary');
+  it('and where it is none of those that left, it did not move here: it is one more place of another, and has a copy there', async () => {
+    const [inSent, , inScans] = inThree;
+    expect((await whose([inSent!, inScans!], { at: 'INBOX:2', says: 'one' }, { where: { one: 'in its place' } })).is).toBe('one more place');
+    expect((await whose(inThree, { at: 'INBOX:2', says: 'four' })).is).toBe('one more place');
+    expect((await whose(inThree, { at: 'INBOX:2' })).is, 'and it goes the way it went where it cannot be read').toBe('ordinary');
+  });
+
+  it('and it goes the way it always went where each is in its place, or by its number', async () => {
     const [inSent, , inScans] = inThree;
     expect(await whose([inSent!, inScans!], { at: 'INBOX:2', says: 'one' }, { where: { one: 'in its place', three: 'in its place' } })).toEqual({ is: 'ordinary', held: [] });
     expect(await whose(inThree, { at: 'INBOX:1', says: 'two' }, { numbersHold: () => false })).toEqual({ is: 'ordinary', held: [] });
+    expect(await whose(inThree, { at: 'INBOX:1', says: 'two' })).toEqual({ is: 'copy of two', held: [] });
+  });
+
+  it('have a letter told by its number and its moment, and nothing is read: the id alone would take it for the one of this folder', async () => {
+    const went = place('Scans', 'three', { sourceRef: 'Scans:1', movedToCollection: 'INBOX', movedRef: 'INBOX:2' });
+    expect(await whose([inThree[0]!, inThree[1]!, went], { at: 'INBOX:2', says: 'three' })).toEqual({ is: 'copy of three', held: [] });
   });
 
   it('is not the one whose number it has, where that one came in at another moment: the server gave the number out again', async () => {

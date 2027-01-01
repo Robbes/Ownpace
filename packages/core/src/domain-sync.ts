@@ -3328,7 +3328,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       const taken = new Set(rows.map((row) => row.naturalKeyHash));
       let nth = rows.length + 1;
       while (taken.has(letterKeyHash(itemKey, collectionPath, nth))) nth += 1;
-      const key = letterKeyHash(itemKey, collectionPath, nth);
+      const asAPlace = whose.is === 'one more place' && rows.every((row) => row.collection !== collectionPath);
+      const key = asAPlace ? placeKeyHash(itemKey, collectionPath) : letterKeyHash(itemKey, collectionPath, nth);
       if (rowsKept.has(itemKey) && (await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, key)))) {
         // Another pass over this account made that one meanwhile. So all of them are read anew, and asked about.
         rowsKept.delete(itemKey);
@@ -3337,7 +3338,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       metNow.add(key);
       itsTurn(itemKey, key);
       await takeTheNumberFrom(rows, handle, key);
-      return { key, unread: whose.unread };
+      return { key, unread: whose.is === 'another letter' && whose.unread };
     };
     /**
      * WHICH ROW THIS SIGHTING IS OF (0092 T13), for an item the ledger has from another

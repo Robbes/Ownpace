@@ -87,6 +87,12 @@ describe('a letter, on the row of its copy', () => {
     expect(await of()).toEqual({ ...before, arrivedAt: '2027-01-03T09:00:00.000Z' });
   });
 
+  it('goes with the id it stands beside, where a release that does not know of it writes the row anew', async () => {
+    await both(async (ledger) => void (await ledger.recordIfAbsent(row())));
+    await both(async (ledger) => void (await ledger.recordUpdate(row({ targetId: '43', arrivedAt: undefined }))));
+    expect(await of()).toMatchObject({ arrivedAt: undefined, targetId: '43' });
+  });
+
   it('that could not be copied says it as well, and goes on saying it', async () => {
     const { status: _status, ...failed } = row({ targetId: '', targetCollection: undefined, contentHash: '' });
     for (let tries = 0; tries < 2; tries += 1) await both(async (ledger) => void (await ledger.recordFailure(failed, 'the server is away', { side: 'target' })));

@@ -115,6 +115,8 @@ export type WhoseRow =
   /** A folder that can tell is still to be read. */
   | { readonly is: 'not known yet' }
   | { readonly is: 'the letter of'; readonly row: LedgerRecord }
+  /** In one more folder, and none of those that left theirs: so it did not move here, and has a copy of its own (0092 T13). */
+  | { readonly is: 'one more place' }
   /** Another letter than all of these rows'. `unread`: it could not be read to see whether it is one of them. */
   | { readonly is: 'another letter'; readonly unread: boolean };
 
@@ -145,7 +147,7 @@ export async function whoseRowItIs(rows: ReadonlyArray<LedgerRecord>, ask: AskAb
   const itsOwn = [...numbered].filter((row) => ask.numberHolds(row) && !ask.cameAtAnotherTime(row));
   // One that could not be read until now has a row too. It may yet turn out to be a letter that was copied before.
   const wasRead = itsOwn.find((row) => row.contentHash !== '');
-  if (wasRead) return ofSeveral ? { is: 'the letter of', row: wasRead } : { is: 'ordinary' };
+  if (wasRead) return ofSeveral || sayDifferentThings(rows) ? { is: 'the letter of', row: wasRead } : { is: 'ordinary' };
 
   // A row whose letter is where the row has it is that one's. This can be the letter of any other row. And it would be
   // taken for the one whose copy this folder has, also where that one went elsewhere since.
@@ -175,6 +177,6 @@ export async function whoseRowItIs(rows: ReadonlyArray<LedgerRecord>, ask: AskAb
     // It can be in that folder as well, and then this is the very same one a second time.
     return where.get(row) === 'not read yet' ? { is: 'not known yet' } : { is: 'the letter of', row };
   }
-  if (isOneOfThem) return { is: 'ordinary' };
+  if (isOneOfThem) return { is: unread ? 'ordinary' : 'one more place' };
   return itsOwn[0] ? { is: 'the letter of', row: itsOwn[0] } : { is: 'another letter', unread };
 }
