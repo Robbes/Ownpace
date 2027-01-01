@@ -26,6 +26,14 @@ export function cirruxDrive() {
   };
   return {
     target,
+    /** Its owner throws a file away there, and empties the trash as well. */
+    loses: (path: string): void => {
+      for (const [uuid, file] of fake.files) if (`${pathOf(file.folder_uuid)}${file.name}` === path) fake.files.delete(uuid);
+    },
+    /** Its owner gives a file another name there. It stays the file it is, with the number it has. */
+    renames: (path: string, name: string): void => {
+      for (const file of fake.files.values()) if (`${pathOf(file.folder_uuid)}${file.name}` === path) file.name = name;
+    },
     /** Each live file as Cirrux names it, with its text. */
     holds: () =>
       Object.fromEntries(

@@ -72,6 +72,7 @@ import type {
   RawMessage,
   MailKeyword,
   KeywordChange,
+  KeywordsPatched,
   RemovalResult,
   UpsertResult,
 } from '@openmig/shared';
@@ -87,7 +88,7 @@ import {
   extractMessageIdFromRfc822,
   type ImapDavTargetConfig,
 } from './imap-conventions.ts';
-import { imapRefusalParts, isCertificateError, isSelectableFolder } from './imapflow-source.ts';
+import { imapRefusalParts, isCertificateError, isNoSuchMailbox, isSelectableFolder } from './imapflow-source.ts';
 
 /**
  * The root collection that stands for the destination's own archive folder
@@ -871,15 +872,20 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
    *
    * The same handle rules as `removeItem`, for the same reason: a UID names a
    * message only within its mailbox and only under the UIDVALIDITY it was
-   * written under. A row that recorded none, a mailbox recreated since, or a
-   * UID no longer there is refused, and nothing is changed.
+   * written under. A row that recorded none is refused, and nothing is changed.
+   *
+   * OUT OF REACH (0092 T29): a message that is filed in another folder gets
+   * another UID there, and a folder that is made again another UIDVALIDITY. Then
+   * ours names nothing any more, and never will again. Nothing is changed, and
+   * that is the answer, rather than a refusal that each pass would meet anew. So
+   * it is for a folder that is not there, by this name.
    */
   async updateKeywords(
     mailboxId: string,
     targetId: string,
     change: KeywordChange,
     options?: { readonly expectedTargetVersion?: string },
-  ): Promise<void> {
+  ): Promise<KeywordsPatched> {
     const uid = Number(targetId);
     if (!Number.isInteger(uid) || uid <= 0) {
       throw new Error(`Cannot change the flags of IMAP message "${targetId}": it is not a UID. Nothing was changed.`);
@@ -891,6 +897,15 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
           'was written, so the UID cannot be trusted to name that message. Nothing was changed.',
       );
     }
+    try {
+      return await this.patchFlags(mailboxId, uid, change, expected);
+    } catch (err) {
+      if (isNoSuchMailbox(err)) return { outOfReach: true };
+      throw err;
+    }
+  }
+
+  private async patchFlags(mailboxId: string, uid: number, change: KeywordChange, uidValidity: string): Promise<KeywordsPatched> {
     const add = await this.flagsKeptIn(mailboxId, change.add);
     const remove = await this.flagsKeptIn(mailboxId, change.remove);
     if (add.length === 0 && remove.length === 0) return;
@@ -900,20 +915,13 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     try {
       const box = client.mailbox;
       if (!box || typeof box === 'boolean') throw new Error('No mailbox opened');
-      if (String(box.uidValidity) !== expected) {
-        throw new Error(
-          `Refusing to change the flags of UID ${uid} in ${mailboxId}: the mailbox reports ` +
-            `UIDVALIDITY ${String(box.uidValidity)} but the message was written under ${expected}, ` +
-            'so the UID now names another message. Nothing was changed.',
-        );
-      }
+      // Made again since: this UID would name another message there, and is not asked for.
+      if (String(box.uidValidity) !== uidValidity) return { outOfReach: true };
       const found = await client.search({ uid: String(uid) }, { uid: true });
       if (!Array.isArray(found)) {
         throw new Error(`UID search in ${mailboxId} was refused, so the message's flags were not changed.`);
       }
-      if (!found.includes(uid)) {
-        throw new Error(`UID ${uid} is no longer in ${mailboxId}; its flags were not changed.`);
-      }
+      if (!found.includes(uid)) return { outOfReach: true };
       if (add.length > 0 && !(await client.messageFlagsAdd(String(uid), add, { uid: true }))) {
         throw new Error(`The server refused to set ${add.join(' ')} on UID ${uid} in ${mailboxId}.`);
       }
