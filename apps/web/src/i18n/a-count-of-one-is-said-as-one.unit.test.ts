@@ -105,6 +105,7 @@ describe('a count of one is said as one (0189 T18, r)', () => {
     ['verify.issue.checksum', 'CHECKSUM', 'ERROR', (n) => ({ checksumMismatches: n })],
     ['verify.issue.extra', 'EXTRA', 'WARNING', (n) => ({ extraOnTarget: n })],
     ['verify.issue.cameAlong', 'CAME_ALONG', 'WARNING', (n) => ({ checksumUnavailable: n, cameAlong: n })],
+    ['verify.issue.nameTaken', 'NAME_TAKEN', 'WARNING', (n) => ({ namesTaken: n })],
     ['verify.issue.contentUnavailable', 'CHECKSUM_UNAVAILABLE', 'WARNING', (n) => ({ checksumUnavailable: n })],
     ['verify.issue.notSampled', 'CHECKSUM_NOT_SAMPLED', 'WARNING', (n) => ({ sourceCount: n })],
     ['verify.issue.notSampledHeld', 'CHECKSUM_NOT_SAMPLED', 'ERROR', (n) => ({ sourceCount: n })],

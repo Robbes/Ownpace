@@ -22,6 +22,9 @@
  *     byte is read or a folder is made, in a sentence that names the server's
  *     limit, stated as the target's answer and waiting for a person. A server
  *     that states no limit is not second-guessed.
+ *  5. The writer says the fingerprint of what it sent (2027-01-01). Nobody else
+ *     can take it, and the row of every large file said that the file is empty:
+ *     the check before the switch then called each one another file.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -192,6 +195,7 @@ describe('a file handed over as a stream', () => {
     const result = await target().upsertFile('', streamed('holiday.mov', body));
 
     expect(result.created).toBe(true);
+    expect(result.contentHash).toBe(EXPECTED);
     expect(opens()).toBe(1);
     expect(uploads).toEqual([
       {
@@ -220,13 +224,24 @@ describe('a file handed over as a stream', () => {
     expect(uploads[0]).toMatchObject({ bytes: SIZE, sha256: EXPECTED });
   });
 
+  it('has its own fingerprint where one of that name was there, and says whether that is another file (0058 T23)', async () => {
+    nodes.set('f1', { id: 'f1', name: 'holiday.mov', parentId: null, nodeType: 'file', blobId: 'stored-f1', size: SIZE });
+    const same = await target().upsertFile('', streamed('holiday.mov', streamedBody().body));
+    expect(same).toMatchObject({ targetId: 'f1', adopted: true, contentHash: EXPECTED });
+    // As large as ours, and too large to read for this.
+    expect(same).not.toHaveProperty('nameTaken');
+    nodes.set('f1', { ...nodes.get('f1'), size: SIZE - 1 });
+    expect(await target().upsertFile('', streamed('holiday.mov', streamedBody().body))).toMatchObject({ adopted: true, nameTaken: true });
+    expect(uploads).toHaveLength(0);
+  });
+
   it('rewrites a copy already there the same way', async () => {
     nodes.set('f1', { id: 'f1', name: 'holiday.mov', parentId: null, nodeType: 'file', blobId: 'stored-f1', size: 1 });
     const { body } = streamedBody();
 
     const result = await target().upsertFile('', streamed('holiday.mov', body), { overwrite: true });
 
-    expect(result).toMatchObject({ targetId: 'f1', updated: true });
+    expect(result).toMatchObject({ targetId: 'f1', updated: true, contentHash: EXPECTED });
     expect(uploads).toEqual([expect.objectContaining({ asStream: true, bytes: SIZE, sha256: EXPECTED })]);
     expect(nodes.get('f1')?.blobId).toBe('stored-again-f1');
   });

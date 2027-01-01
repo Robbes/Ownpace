@@ -234,6 +234,26 @@ describe('a migration’s report, as a page', () => {
       expect(under('unknown').getByText('Wij weten niet wat hier misging (1)')).toBeInTheDocument();
     });
 
+    it.each([
+      ['en', 'The new account has another file with this name, or another version of it (1)', 'Give the file in the new account another name, and this one is copied in the next pass.', 'Of these, 1 because the new account has another file with the same name.'],
+      ['nl', 'Het nieuwe account heeft een ander bestand met deze naam, of een andere versie ervan (1)', 'Geef het bestand in het nieuwe account een andere naam, dan komt dit in de volgende ronde alsnog mee.', 'Hiervan 1 omdat het nieuwe account een ander bestand met dezelfde naam heeft.'],
+    ])('names a file whose name another file has there, and what its owner can do while it runs, in %s (0058 T23)', async (locale, why, tip, counted) => {
+      window.localStorage.setItem('ownpace.locale', locale);
+      const taken = { domain: 'file' as const, category: 'name_taken' as const, why: WHY_NOT_COPIED.name_taken, count: 1, items: [{ name: 'cv.pdf', place: 'Documents' }] };
+      const domains = [{ domain: 'file' as const, state: 'completed' as const, itemsSynced: 7, itemsFailed: 0, bytesTransferred: 1, itemsNameTaken: 1 }];
+      const report = { ...REPORT, domains, notCopied: [taken] };
+      for (const lifecycle of ['active', 'done']) {
+        fetchReportMock.mockResolvedValue({ report: { ...report, lifecycle }, markdown: '# report' });
+        const { unmount } = renderAt();
+        expect(await screen.findByText(why)).toBeInTheDocument();
+        expect(under('name_taken').getAllByRole('listitem').map((li) => li.textContent)).toEqual(['cv.pdfDocuments']);
+        expect(screen.getByText(counted)).toBeInTheDocument();
+        // Once the migration is finished no pass comes for it any more.
+        expect(under('name_taken').queryAllByText(tip)).toHaveLength(lifecycle === 'done' ? 0 : 1);
+        unmount();
+      }
+    });
+
     it('goes on paper with the rest of the report', async () => {
       withThem(NOT_COPIED);
       renderAt();

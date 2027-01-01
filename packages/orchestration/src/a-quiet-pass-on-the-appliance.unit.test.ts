@@ -30,6 +30,7 @@ import {
 
 const next = vi.hoisted(() => ({
   scannedNothing: undefined as unknown,
+  namesTaken: undefined as number | undefined,
 }));
 
 vi.mock('@openmig/core', async (importOriginal) => {
@@ -46,6 +47,7 @@ vi.mock('@openmig/core', async (importOriginal) => {
     moved: 0,
     deletions: [],
     ...(next.scannedNothing ? { scannedNothing: next.scannedNothing } : {}),
+    ...(next.namesTaken ? { namesTaken: next.namesTaken } : {}),
   });
   return { ...actual, runShadowPass: quiet, runCalendarSync: quiet, runContactSync: quiet, runTaskSync: quiet, runFileSync: quiet };
 });
@@ -128,6 +130,7 @@ afterAll(async () => {
 });
 beforeEach(() => {
   next.scannedNothing = undefined;
+  next.namesTaken = undefined;
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -161,5 +164,20 @@ describe("the appliance's line for a data type whose pass scanned nothing", () =
     // An empty calendar beside one that is followed: one collection listed
     // here, no item scanned, and nothing to add. Before, this warned.
     expect(await lineOf('calendar')).toMatch(/scanned=0, created=0, updated=0, adopted=0, skipped=0$/);
+  });
+});
+
+describe('the line of a file whose name another file has in the new account (0058 T23)', () => {
+  const taken = async () => {
+    const said = vi.spyOn(log, 'info').mockImplementation(() => {});
+    vi.spyOn(log, 'warn').mockImplementation(() => {});
+    await runAllDomains(mapping('file'), store('file'), phasesOfTheMigration('active'), ACTIVE_NOW, { ledgerDb });
+    return said.mock.calls.map((c) => c.join(' ')).filter((line) => line.includes('has the name at the destination'));
+  };
+
+  it('says how many, and is not there where there are none', async () => {
+    expect(await taken()).toEqual([]);
+    next.namesTaken = 2;
+    expect(await taken()).toEqual([expect.stringContaining('[Worker] file: 2 file(s) not copied')]);
   });
 });

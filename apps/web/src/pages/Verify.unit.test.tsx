@@ -1141,6 +1141,16 @@ describe('every finding the check writes has a sentence (workplan 0189 T1)', () 
     expect(STRINGS.en['verify.issue.cameAlong']).toContain('already come along from another of your old accounts');
   });
 
+  it('tells of files whose name another file has in the new account, and sends their owner to the list of them (0058 T23)', () => {
+    const d = found('files', { namesTaken: 3 });
+    const said = (more: object = {}) => issueSentence(issue('NAME_TAKEN_files', 'WARNING', 'x') as never, { ...(d as object), ...more } as never);
+    expect(said()).toEqual({ key: 'verify.issue.nameTaken', n: 3 });
+    expect(said({ namesTaken: 1 })).toEqual({ key: 'verify.issue.nameTaken.one', n: 1 });
+    for (const locale of ['en', 'nl'] as const) {
+      for (const key of ['verify.issue.nameTaken', 'verify.issue.nameTaken.one'] as const) expect(STRINGS[locale][key]).toContain(`“${STRINGS[locale]['confirmed.title']}”`);
+    }
+  });
+
   it('has a sentence for every id the check writes, read from the check’s own source', () => {
     const core = readFileSync(join(__dirname, '../../../../packages/core/src/verification.ts'), 'utf8');
     // Every finding is written as `id: `PREFIX_${dataType}``, the prefix a word or a constant of the same name.
@@ -1157,6 +1167,7 @@ describe('every finding the check writes has a sentence (workplan 0189 T1)', () 
       checksumMismatches: 1,
       checksumUnavailable: 2,
       cameAlong: 1,
+      namesTaken: 1,
       addressChanges: { digest: null, changed: 9, older: 6, unguarded: 1, left: 1 },
     } as never;
     const without = [...new Set(prefixes)].filter(

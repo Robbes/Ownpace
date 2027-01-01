@@ -173,6 +173,17 @@ describe('a row that was never placed cannot read as verified, and cannot be hid
 });
 
 describe("the customer's own bytes are never reported as ours, verified or wrong", () => {
+  it('another file under the name of this one is no copy of it, on any answer, and is never left out (0058 T23)', () => {
+    for (const answer of [{ onTarget: false }, { onTarget: true, comparison: 'match' }, { onTarget: true, comparison: 'differ' }] as const) {
+      const row = rowFor({ domain: 'file', status: 'adopted', answer, contentHash: 'aa', nameTaken: true });
+      expect(row).toEqual({ state: 'name-taken', claim: 'none' });
+      expect(countsAsVerified(row)).toBe(false);
+      expect(mustAppearDespiteNoClaim(row)).toBe(true);
+    }
+    // Only what was found there can be that: a copy of ours is ours.
+    expect(rowFor({ domain: 'file', status: 'copied', answer: { onTarget: true, comparison: 'match' }, contentHash: 'aa', nameTaken: true }).state).toBe('verified');
+  });
+
   it('an adopted row says `yours` and claims nothing, on every answer', () => {
     // The load-bearing case is `differ`. An adopted-by-conflict row holds the
     // hash of what WE wrote and the target has since been edited by the

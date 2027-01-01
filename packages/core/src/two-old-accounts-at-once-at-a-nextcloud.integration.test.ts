@@ -9,9 +9,11 @@
  * same calendar, address book and folder. Here a real Nextcloud says whether that holds: each is made once, and everything
  * in it is there once, and whole. And the next passes write nothing and have nothing left to do.
  *
- * What does not hold is who brought what. Two writes of one event or file at the same moment both hear that nothing was
- * there, and the second goes over the first (2027-01-01: five events of 24). So both passes can count it as theirs, and a
- * file can be refused once. Neither is told here as more than it is.
+ * Two writes of one event or file at the same moment both heard that nothing was there, and the second went over the first
+ * (2027-01-01: five events of 24). With the same content that was nothing. Where the two said something else under one name,
+ * one of them was gone, and both passes had it on record as copied. Now they take turns for it (T43). So what the
+ * first put there stays, and the other one knows that it is not its own: of a file, that another one has its name (0058
+ * T23). And once that name is free, its own comes as well.
  *
  * The old accounts are in memory: nothing here is about them.
  *
@@ -19,7 +21,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { asMappingId, asTenantId, type CalendarSource, type ContactSource, type FileSource, type MappingId } from '@openmig/shared';
+import { asMappingId, asTenantId, calendarNaturalKeyHash, contactNaturalKeyHash, fileNaturalKeyHash, type CalendarSource, type ContactSource, type DiscoveryDomain, type FileSource, type LedgerRecord, type MappingId } from '@openmig/shared';
 import { CalDAVSource } from '../../connectors/src/caldav-source.ts';
 import { CarddavSource } from '../../connectors/src/carddav-source.ts';
 import { CalDAVTargetWriter } from '../../engines/src/caldav-target-writer.ts';
@@ -48,8 +50,12 @@ if (!NEXTCLOUD_WEBDAV_URL) {
   const at = { url: NEXTCLOUD_WEBDAV_URL, username: USER, password: PASSWORD };
   const Authorization = `Basic ${Buffer.from(`${USER}:${PASSWORD}`).toString('base64')}`;
 
-  const theirs = (n: number): string[] => Array.from({ length: SHARED }, (_, i) => `both-${i}`).concat([`own-${n}-1`, `own-${n}-2`]);
+  /** Under one name in both, and not the same in the two. */
+  const OTHERS = Array.from({ length: 12 }, (_, i) => `other-${i}`);
+  const theirs = (n: number): string[] => Array.from({ length: SHARED }, (_, i) => `both-${i}`).concat(OTHERS, [`own-${n}-1`, `own-${n}-2`]);
   const all = [...new Set([...theirs(0), ...theirs(1)])].sort();
+  /** What the thing of that name says in old account `n`. Of another length as well in the two. */
+  const says = (name: string, n: number): string => (OTHERS.includes(name) ? `${name} as ${n === 0 ? 'it is at home' : 'the office has it'}` : name);
   const always = { tenantId: TENANT, sourceIsAuthorityOnExistence: true, stillTheAuthority: () => Promise.resolve(true), concurrency: 4 } as const;
 
   /** An old account's one folder of something, with these in it. */
@@ -60,20 +66,20 @@ if (!NEXTCLOUD_WEBDAV_URL) {
   const events = (n: number): CalendarSource =>
     folderOf(
       theirs(n).map((uid) => {
-        const icalendar = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ownpace//Two at once//EN', 'BEGIN:VEVENT', `UID:${uid}`, 'DTSTAMP:20270101T000000Z', 'DTSTART:20270110T100000Z', 'DTEND:20270110T110000Z', `SUMMARY:${uid}`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+        const icalendar = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ownpace//Two at once//EN', 'BEGIN:VEVENT', `UID:${uid}`, 'DTSTAMP:20270101T000000Z', 'DTSTART:20270110T100000Z', 'DTEND:20270110T110000Z', `SUMMARY:${says(uid, n)}`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
         return { item: { uid, type: 'event', summary: uid, start: '2027-01-10T10:00:00Z', sourcePath: NAME, icalendar }, icalendar };
       }),
     ) as unknown as CalendarSource;
   const people = (n: number): ContactSource =>
     folderOf(
       theirs(n).map((uid) => {
-        const vcard = ['BEGIN:VCARD', 'VERSION:4.0', `UID:${uid}`, `FN:${uid}`, 'END:VCARD', ''].join('\r\n');
+        const vcard = ['BEGIN:VCARD', 'VERSION:4.0', `UID:${uid}`, `FN:${says(uid, n)}`, 'END:VCARD', ''].join('\r\n');
         return { item: { uid, type: 'person', name: uid, sourcePath: NAME, vcard, version: '4.0' }, vcard };
       }),
     ) as unknown as ContactSource;
   const files = (n: number): FileSource => {
     const held = theirs(n).map((name) => {
-      const content = new TextEncoder().encode(name);
+      const content = new TextEncoder().encode(says(name, n));
       return { item: { path: `${NAME}/Below/${name}.txt`, name: `${name}.txt`, isDirectory: false, size: content.length, modifiedAt: '2026-12-01T10:00:00Z', mimeType: 'text/plain', sourceRef: `id:${name}` }, content };
     });
     return {
@@ -109,8 +115,22 @@ if (!NEXTCLOUD_WEBDAV_URL) {
     const ledger = new MemoryLedger();
     const passes = await Promise.all(OLD.map((mappingId, n) => run(mappingId, n, ledger)));
     const sum = (what: keyof Result) => passes.reduce((total, pass) => total + pass[what], 0);
-    expect(sum('created') + sum('adopted') + sum('failed')).toBe(all.length + SHARED);
+    expect(sum('created') + sum('adopted') + sum('failed')).toBe(all.length + SHARED + OTHERS.length);
     return {
+      run: (n: number) => run(OLD[n]!, n, ledger),
+      /**
+       * Of what is not the same in the two, in whose words it is there. One of the two made it, and the other one has it on record
+       * as found there. Both had it as made by themselves, and then nobody knew that one of the two was gone.
+       */
+      whose: async (itemType: DiscoveryDomain, keyOf: (name: string) => string): Promise<ReadonlyArray<{ readonly name: string; readonly words: string; readonly other: LedgerRecord }>> =>
+        Promise.all(
+          OTHERS.map(async (name) => {
+            const rows = await Promise.all(OLD.map((mappingId) => ledger.find(TENANT, mappingId, itemType, keyOf(name))));
+            expect(rows.map((row) => row?.status === 'adopted').sort(), name).toEqual([false, true]);
+            const by = rows.findIndex((row) => row?.status !== 'adopted');
+            return { name, words: says(name, by), other: rows[1 - by]! };
+          }),
+        ),
       next: async (): Promise<void> => {
         for (const [n, mappingId] of OLD.entries()) expect(await run(mappingId, n, ledger)).toMatchObject({ created: 0, failed: 0 });
       },
@@ -118,8 +138,8 @@ if (!NEXTCLOUD_WEBDAV_URL) {
   };
 
   describe('two old accounts at once, into one Nextcloud', () => {
-    it('one calendar, and every event in it once', { timeout: 120_000 }, async () => {
-      const { next } = await both((mappingId, n, ledger) =>
+    it('one calendar, and every event in it once, as the first of the two has it', { timeout: 120_000 }, async () => {
+      const { next, whose } = await both((mappingId, n, ledger) =>
         runCalendarSync({ ...always, mappingId, source: events(n), target: new CalDAVTargetWriter(at, { domain: 'calendar', ledger, tenantId: TENANT, mappingId }), ledger, cursors: new MemoryCursorStore() }),
       );
       await next();
@@ -127,10 +147,11 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       expect(made).toHaveLength(1);
       const { items } = await readCalendars().listSince(made[0] as Parameters<CalDAVSource['listSince']>[0]);
       expect(items.map((one) => one.item.uid).sort()).toEqual(all);
+      for (const { name, words } of await whose('calendar', calendarNaturalKeyHash)) expect(items.find((one) => one.item.uid === name)?.icalendar).toContain(`SUMMARY:${words}`);
     });
 
-    it('one address book, and everybody in it once', { timeout: 120_000 }, async () => {
-      const { next } = await both((mappingId, n, ledger) =>
+    it('one address book, and everybody in it once, as the first of the two has them', { timeout: 120_000 }, async () => {
+      const { next, whose } = await both((mappingId, n, ledger) =>
         runContactSync({ ...always, mappingId, source: people(n), target: new CardDAVTargetWriter(at, { ledger, tenantId: TENANT, mappingId }), ledger, cursors: new MemoryCursorStore() }),
       );
       await next();
@@ -138,17 +159,32 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       expect(made).toHaveLength(1);
       const { items } = await readBooks().listSince(made[0] as Parameters<CarddavSource['listSince']>[0]);
       expect(items.map((one) => one.item.uid).sort()).toEqual(all);
+      for (const { name, words } of await whose('contact', contactNaturalKeyHash)) expect(items.find((one) => one.item.uid === name)?.vcard).toContain(`FN:${words}`);
     });
 
-    it('one folder in a folder, and every file in it once, whole', { timeout: 120_000 }, async () => {
-      const { next } = await both((mappingId, n, ledger) =>
+    it('one folder in a folder, every file in it once, whole, and the other one of that name once its name is free', { timeout: 120_000 }, async () => {
+      const { next, whose, run } = await both((mappingId, n, ledger) =>
         runFileSync({ ...always, mappingId, source: files(n), target: new WebDAVTargetWriter({ ...at, url: `${NEXTCLOUD_WEBDAV_URL.replace(/\/$/, '')}/files/${USER}` }, { ledger, tenantId: TENANT, mappingId }) as never, ledger, cursors: new MemoryCursorStore() }),
       );
       await next();
-      for (const name of all) {
-        const answer = await ask('GET', `files/${USER}/${encodeURIComponent(NAME)}/Below/${name}.txt`);
-        expect([answer.status, await answer.text()]).toEqual([200, name]);
+      const pathOf = (name: string) => `files/${USER}/${encodeURIComponent(NAME)}/Below/${name}.txt`;
+      const read = async (name: string) => {
+        const answer = await ask('GET', pathOf(name));
+        return [answer.status, await answer.text()];
+      };
+      for (const name of all.filter((one) => !OTHERS.includes(one))) expect(await read(name)).toEqual([200, name]);
+      const there = await whose('file', (name) => fileNaturalKeyHash(`${NAME}/Below/${name}.txt`));
+      for (const { name, words, other } of there) {
+        expect(await read(name)).toEqual([200, words]);
+        expect(other.nameTaken, `${name} was not copied for one of the two, and its row says so`).toBe(true);
       }
+      // Its owner gives the one that is there another name, and the next pass of the other old account brings its own.
+      const { name, words, other } = there[0]!;
+      const moved = await ask('MOVE', pathOf(name), { Destination: `${NEXTCLOUD_WEBDAV_URL.replace(/\/$/, '')}/${pathOf('the first one')}`.replaceAll(' ', '%20') });
+      expect(moved.status).toBe(201);
+      const n = OLD.indexOf(other.mappingId);
+      expect(await run(n)).toMatchObject({ created: 1, failed: 0 });
+      expect([await read(name), await read('the%20first%20one')]).toEqual([[200, says(name, n)], [200, words]]);
     });
   });
 }

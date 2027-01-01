@@ -1,0 +1,133 @@
+// Copyright 2026 The Ownpace authors (Apache-2.0)
+/**
+ * A FILE WHOSE NAME ANOTHER FILE HAS IN THE NEW ACCOUNT, AS ITS ROW SAYS IT (0058 T23; the owner, 2027-01-01).
+ *
+ * Its row is `adopted`, as that of any item that was found there, and says beside the id of what stands there that it is
+ * another one. What the rest of the product makes of a row has to follow from that:
+ *
+ *  1. it is not copied, by name, and a pass can ask for those names;
+ *  2. nobody expects it in the new account, and what stands there under that name is no copy of ours;
+ *  3. written again without that word, it has lost it, for it went with the id it was about;
+ *  4. once the old account has it no more under that name, it is missed no more;
+ *  5. and a try that fails keeps nothing of theirs. With the id of what stands there on it, the next try was a rewrite, and a
+ *     rewrite goes over what it finds.
+ *
+ * PGlite as `app_user`, and the in-memory ledger beside it, which other tests take for it: the two give one answer. UUID
+ * family 00580231-…, unused elsewhere.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { asMappingId, asTenantId, fileNaturalKeyHash, type LedgerRecord } from '@openmig/shared';
+import { verificationReaderOf, MemoryLedger } from '../../core/src/__testing__/memory.ts';
+import { createLedgerVerificationReader, pgliteDriver, PgLedger, runMigrations, withTenant, type LedgerDriver } from './index.ts';
+
+const P = '00580231-e29b-41d4-a716-4466554423';
+const TENANT = asTenantId(`${P}01`);
+const MAPPING = asMappingId(`${P}02`);
+
+let driver: LedgerDriver;
+let memory: MemoryLedger;
+const sql = async (text: string, params: unknown[] = []) => {
+  const conn = await driver.acquire();
+  try {
+    return (await conn.query(text, params)).rows as Array<Record<string, unknown>>;
+  } finally {
+    await conn.release();
+  }
+};
+beforeAll(async () => {
+  driver = pgliteDriver({ role: 'app_user' });
+  await runMigrations({ driver, logger: () => {} });
+  await sql('INSERT INTO tenant (id, name) VALUES ($1,$2)', [TENANT, 'a taken name']);
+  await sql(`INSERT INTO connection (id, tenant_id, role, kind, display_name, config, status) VALUES ($1,$2,'source','webdav','d','{}'::jsonb,'connected')`, [`${P}11`, TENANT]);
+  await sql(`INSERT INTO mailbox (id, tenant_id, connection_id, kind) VALUES ($1,$2,$3,'user')`, [`${P}21`, TENANT, `${P}11`]);
+  await sql(`INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status) VALUES ($1,$2,$3,'active')`, [MAPPING, TENANT, `${P}21`]);
+}, 120_000);
+afterAll(async () => {
+  await driver.end?.();
+});
+beforeEach(async () => {
+  memory = new MemoryLedger();
+  await sql('DELETE FROM item WHERE tenant_id = $1', [TENANT]);
+});
+
+/** Asks both ledgers, and holds them to one answer. */
+async function both<T>(ask: (ledger: PgLedger | MemoryLedger) => Promise<T>): Promise<T> {
+  const real = await withTenant(driver, TENANT, (db) => ask(new PgLedger(db)));
+  expect(await ask(memory)).toEqual(real);
+  return real;
+}
+const row = (path: string, more: Partial<LedgerRecord> = {}): LedgerRecord => ({
+  tenantId: TENANT, mappingId: MAPPING, itemType: 'file', naturalKeyHash: fileNaturalKeyHash(path), naturalKey: path, collection: path.split('/').slice(0, -1).join('/') || '/',
+  contentHash: 'aa', targetId: path, createdAt: '2027-01-01T00:00:00Z', sizeBytes: 10, sourceVersion: 'v1', status: 'adopted', ...more,
+});
+const put = (path: string, more: Partial<LedgerRecord> = {}) => both(async (ledger) => void (await ledger.recordIfAbsent(row(path, more))));
+const find = (path: string) =>
+  both(async (ledger) => {
+    const { status, targetId, nameTaken, contentHash, sizeBytes, sourceVersion, targetVersion } = (await ledger.find(TENANT, MAPPING, 'file', fileNaturalKeyHash(path)))!;
+    return { status, targetId, nameTaken: nameTaken === true, contentHash, sizeBytes: Number(sizeBytes), sourceVersion, targetVersion: targetVersion ?? null };
+  });
+const taken = () => both((ledger) => ledger.namesTaken(TENANT, MAPPING, 'file'));
+
+describe('a file whose name is taken, on its row', () => {
+  it('is not copied, by name, and a pass can ask for those names (1)', async () => {
+    await put('Documents/cv.pdf', { nameTaken: true });
+    await put('Documents/a letter.odt', { nameTaken: true });
+    await put('yours.txt');
+    await put('ours.txt', { status: 'copied' });
+    expect(await taken()).toEqual(expect.arrayContaining([{ naturalKey: 'Documents/cv.pdf', collection: 'Documents' }, { naturalKey: 'Documents/a letter.odt', collection: 'Documents' }]));
+    const named = (statuses: Parameters<PgLedger['listNotCopied']>[2]['statuses'], perReason = 10) =>
+      both(async (ledger) => (await ledger.listNotCopied(TENANT, MAPPING, { statuses, perReason })).map(({ category, count, items }) => [category, count, items.map(({ displayName }) => displayName)]));
+    expect(await named(['left_behind', 'name_taken'])).toEqual([['name_taken', 2, ['a letter.odt', 'cv.pdf']]]);
+    expect(await named(['name_taken'], 1)).toEqual([['name_taken', 2, ['a letter.odt']]]);
+    expect(await named(['left_behind', 'failed'])).toEqual([]);
+  });
+
+  it('is expected by nobody, and what stands there is no copy of ours (2)', async () => {
+    await put('cv.pdf', { nameTaken: true });
+    await put('yours.txt');
+    expect(await both(async (ledger) => (await ledger.whereCopiesStand(TENANT, MAPPING, 'file')).map(({ targetId }) => targetId))).toEqual(['yours.txt']);
+    const check = async (reader: ReturnType<typeof createLedgerVerificationReader>) => ({
+      count: await reader.countItems(TENANT, MAPPING, 'file'),
+      bytes: await reader.totalSizeBytes(TENANT, MAPPING, 'file'),
+      taken: await reader.countNamesTaken(TENANT, MAPPING, 'file'),
+      keys: await reader.getAllNaturalKeyHashes(TENANT, MAPPING, 'file'),
+      sampled: (await reader.getSamples(TENANT, MAPPING, 'file', 10)).length,
+    });
+    const real = await withTenant(driver, TENANT, (db) => check(createLedgerVerificationReader({ db })));
+    expect(real).toEqual({ count: 1, bytes: 10, taken: 1, keys: [fileNaturalKeyHash('yours.txt')], sampled: 1 });
+    expect(await check(verificationReaderOf(memory) as never)).toEqual(real);
+  });
+
+  it('loses that word with the id it was about (3)', async () => {
+    await put('cv.pdf', { nameTaken: true });
+    expect(await find('cv.pdf')).toMatchObject({ status: 'adopted', nameTaken: true });
+    await both(async (ledger) => void (await ledger.recordUpdate(row('cv.pdf', { status: 'copied', targetVersion: 'v9' }))));
+    expect(await find('cv.pdf')).toMatchObject({ status: 'copied', nameTaken: false, targetVersion: 'v9' });
+    expect(await taken()).toEqual([]);
+  });
+
+  it.each(['deletion_reported_at', 'deletion_trashed_at'])('is missed no more once the old account threw it away: %s (4)', async (column) => {
+    await put('cv.pdf', { nameTaken: true });
+    await sql(`UPDATE item SET ${column} = now() WHERE tenant_id = $1`, [TENANT]);
+    const asked = await withTenant(driver, TENANT, async (db) => [
+      await new PgLedger(db).namesTaken(TENANT, MAPPING, 'file'),
+      await createLedgerVerificationReader({ db }).countNamesTaken(TENANT, MAPPING, 'file'),
+      await createLedgerVerificationReader({ db }).countItems(TENANT, MAPPING, 'file'),
+    ]);
+    expect(asked).toEqual([[], 0, 0]);
+  });
+
+  it('keeps nothing of theirs through a try that fails, where a copy of ours keeps all (5)', async () => {
+    await put('cv.pdf', { nameTaken: true, targetVersion: 'theirs' });
+    await put('yours.txt');
+    await put('ours.txt', { status: 'copied', targetVersion: 'v9' });
+    const next = { contentHash: 'bb', sizeBytes: 20, sourceVersion: 'v2', targetId: '', status: 'failed' as const };
+    for (const path of ['cv.pdf', 'yours.txt', 'ours.txt']) await both(async (ledger) => void (await ledger.recordFailure(row(path, next), 'PUT failed with status 503')));
+    const ofThisTry = { status: 'failed', targetId: '', nameTaken: false, contentHash: 'bb', sizeBytes: 20, sourceVersion: 'v2', targetVersion: null };
+    expect([await find('cv.pdf'), await find('yours.txt')]).toEqual([ofThisTry, ofThisTry]);
+    expect(await find('ours.txt')).toEqual({ status: 'failed', targetId: 'ours.txt', nameTaken: false, contentHash: 'aa', sizeBytes: 10, sourceVersion: 'v1', targetVersion: 'v9' });
+    // And the next try that fails is of that first one.
+    await both(async (ledger) => void (await ledger.recordFailure(row('cv.pdf', { ...next, contentHash: 'cc' }), 'PUT failed with status 503')));
+    expect(await find('cv.pdf')).toEqual(ofThisTry);
+  });
+});
