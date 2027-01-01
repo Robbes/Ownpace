@@ -3923,7 +3923,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         // collection is looked for now. Under an earlier version a calendar that had got another name has copies in
         // two calendars of the new account. Looked for in the one that is chosen now, the others were called
         // deleted by their owner, and no change reached them. Nor is a calendar asked for that may be thrown away.
-        const standsAlone = rewriteOf !== undefined && furtherPlaces !== undefined && !versionIsKeywords;
+        // Not in an account that has one card in all of its books: there the writer finds it, and says its book.
+        const standsAlone = rewriteOf !== undefined && placesOf !== undefined && !versionIsKeywords;
         const collectionId = standsAlone ? '' : await collectionIdOf();
         const result = await timed(phases, 'upsertMs', () =>
           upsert(collectionId, raw, item, {
