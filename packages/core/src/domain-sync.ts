@@ -8,7 +8,7 @@
  * domain-specific injected functions.
  */
 
-import { sided, failureSideOf } from './failure-side.ts';
+import { sided, failureSideOf, OurBooksRefused } from './failure-side.ts';
 import { categoryOfAnAccountsFailure, networkIfAway } from './an-accounts-failure.ts';
 import { categoryOfWhatThrew } from './our-database-fault.ts';
 import { copyIsAnothersToo, furtherCopies, hasACopy, LEFT_ITS_PLACE, liesElsewhere, whichOneMoved } from './further-places.ts';
@@ -983,7 +983,7 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
     targetId: string,
     item: Item,
     change: KeywordChange,
-    where: { readonly collectionId: string; readonly targetVersion?: string; readonly sizeBytes?: number },
+    where: { readonly collectionId: string; readonly targetVersion?: string; readonly sizeBytes?: number; readonly sentAt?: number },
   ) => Promise<KeywordsPatched>;
   /**
    * The source's OWN handle for the item — a DAV href.
@@ -1101,6 +1101,15 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
    * never a "nothing was deleted".
    */
   readonly listDiscardedKeys?: () => Promise<DiscardedListing>;
+  /**
+   * OF SEVERAL EMAILS THAT HAVE ONE MESSAGE-ID, which one a row is of (0092 T17; `letters-under-one-id.ts`). `sentAt` is what a row
+   * keeps of its email, to tell it from others later. A folder that an earlier release read is read from its beginning once
+   * (`wasRead`), for of several such emails that release copied one and passed the others by.
+   */
+  readonly letters?: {
+    readonly sentAt: (item: Item) => number | undefined;
+    readonly wasRead: (collection: string) => boolean;
+  };
   /**
    * Whether a collection is out of scope now, asked of where a copy in the bin
    * was made from (2026-12-23). An item copied out of the bin itself, before
@@ -1668,6 +1677,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     rendersSome = false,
     listCollectionKeys,
     listDiscardedKeys,
+    letters,
     leftOutCollection,
     sourceIsAuthorityOnExistence,
     stillTheAuthority,
@@ -2338,6 +2348,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           collectionId,
           ...(known.targetVersion !== undefined ? { targetVersion: known.targetVersion } : {}),
           ...(known.sizeBytes !== undefined ? { sizeBytes: known.sizeBytes } : {}),
+          ...(known.sentAt !== undefined ? { sentAt: known.sentAt } : {}),
         }),
       );
       outOfReach = patched?.outOfReach === true;
@@ -2660,7 +2671,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     const at = row.collection ?? '';
     if (furtherPlaces?.leftAlone?.(at)) return true;
     const held = holdsNow(at, row.placeOf ?? row.naturalKeyHash);
-    if (held !== undefined || !wasRead(at) || !saidWhatLeft.has(at) || row.sourceRef === undefined) return held;
+    if (held !== undefined || !wasRead(at) || row.sourceRef === undefined) return held;
+    // Read from its beginning, one of the last ninety days does not show all that is in it. What left it since then is heard all the same (0092 T30).
+    if (!saidWhatLeft.has(at)) return keepsHandles && saidToHaveLeft.has(row.sourceRef) ? false : undefined;
     const toldBefore = row.movedToCollection ?? row.deletionReportedAt ?? row.deletionTrashedAt;
     return toldBefore === undefined && !refsThatLeft.has(row.sourceRef);
   };
@@ -2959,7 +2972,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         options ? listSince(folder, prev, options) : listSince(folder, prev),
       );
     } catch (err) {
-      await leaveOut(folder, 'source', err);
+      if (err instanceof OurBooksRefused) throw err.cause;
+      // While an email is listed, its copy can be asked when it was sent (0092 T17).
+      await leaveOut(folder, failureSideOf(err) ?? 'source', err);
       continue;
     }
     failedInARow.source = 0;
@@ -3085,6 +3100,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       ? ledgerReadAhead(items, naturalKey, (keys) => findMany(tenantId, mappingId, domain, keys), domain)
       : undefined;
 
+    /** Whether the next pass reads a collection from its beginning, for the emails that share a Message-ID (0092 T17). */
+    const isReadWholeNext = (at: string): boolean =>
+      letters !== undefined && cursors?.forget !== undefined && sourceIsAuthorityOnExistence && collectionsThereAre.has(at) && !letters.wasRead(at);
+
     /**
      * WHICH ROW THIS SIGHTING IS OF (0092 T13), for an item the ledger has from another
      * collection: that row, the row of the copy in this one, or none yet, when this is a
@@ -3204,8 +3223,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       const oneMore = removedAt ? { ...removedAt, toldInVain } : { key: here, toldInVain };
       if (!moved) return oneMore;
       if (!sure) {
-        // At the end, a collection that was not read keeps its secret, and the next pass asks again.
-        const unread = [moved.collection, moved.movedToCollection].some((at) => at && unfinishedCollections.has(at));
+        // At the end, a collection that was not read keeps its secret, and the next pass asks again. So it does of one that the next pass
+        // reads from its beginning after an update (0092 T17): what left it is told by numbers, and this row had that of another email.
+        const unread = [moved.collection, moved.movedToCollection].some((at) => at && (unfinishedCollections.has(at) || isReadWholeNext(at)));
         if (!now.last || unread) return 'later';
         // Of one that was, no pass will ever hear more: where a mail went that moved before is
         // nowhere on record. Told as moved here, as it always was, unless it surely lies in another
@@ -3359,6 +3379,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       // item again.
       let itemName = displayName?.(item);
       const version = sourceVersion?.(item);
+      /** When it was sent, for its row. */
+      const itsDate = (): Pick<LedgerRecord, 'sentAt'> => {
+        const sentAt = letters?.sentAt(item);
+        return sentAt === undefined ? {} : { sentAt };
+      };
       if (naturalKeyHash !== undefined) {
         seenHere.add(naturalKeyHash);
         // Readable now, if a listing before could not read it.
@@ -4251,6 +4276,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           targetId: result.targetId,
           ...(idsWithinCollection ? { targetCollection: collectionId } : {}),
           ...(result.nameTaken !== undefined ? { nameTaken: result.nameTaken } : {}),
+          ...itsDate(),
           createdAt: new Date().toISOString(),
           sizeBytes,
           // What was found there is ours only once it was made by us.
@@ -4468,6 +4494,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
                 : {}),
               contentHash: ch,
               targetId: '',
+              ...itsDate(),
               createdAt: new Date().toISOString(),
               sizeBytes: 0,
               status: 'failed',
@@ -5167,6 +5194,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     try {
       discarded = await bin();
     } catch (err) {
+      if (err instanceof OurBooksRefused) throw err.cause;
       // Degrade the DETECTOR, not the pass. This listing moves no data; failing
       // a whole migration because a scan of Deleted Items hiccuped would trade a
       // real copy for a report. Said out loud rather than swallowed (hard rule 9).
@@ -5218,6 +5246,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         })),
       );
     }
+    await discarded?.keepPlace?.();
   }
 
   // WHAT WAS CONCLUDED OF A FOLDER THAT IS NOT ON THE LIST (0092 T34, 2027-01-01). Mostly it was thrown away, with all
@@ -5418,6 +5447,12 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       if (all.some((at) => !readFromItsBeginning.has(at))) for (const at of all) await listInFullNext(at);
       await cursors.set(tenantId, mappingId, asked, { value: 'asked' });
     }
+  }
+
+  // AND EACH FOLDER OF MAIL THAT AN EARLIER RELEASE READ, for the emails that share a Message-ID, which it passed by (0092 T17). Each by
+  // itself, at every mail server: one that refuses, or that is not on the list for a while, keeps no other one waiting.
+  if (letters && cursors?.forget && stillDecides) {
+    for (const at of folders.map(collectionPathOf)) if (!letters.wasRead(at)) await listInFullNext(at);
   }
 
   // A WAY BACK READS EVERYTHING AGAIN, ONCE (ADR-0047, 2026-12-31). After the switch a change in the old

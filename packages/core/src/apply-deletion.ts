@@ -112,7 +112,7 @@ import {
   namesOf,
 } from '@openmig/shared';
 import type { DiscoveryDomain } from '@openmig/shared';
-import { copyIsAnotherMigrationsToo } from './a-copy-for-two-accounts.ts';
+import { copyIsAnotherMigrationsToo, keysThere } from './a-copy-for-two-accounts.ts';
 import { copyIsAnothersToo, hasACopy } from './further-places.ts';
 
 /**
@@ -571,7 +571,7 @@ export async function applyDeletion(
       ...(row.targetCollection !== undefined ? { writtenIn: row.targetCollection } : {}),
       ...(deps.removalWasSent === true ? { goneCounts: true } : {}),
       ...(domain === 'email' && row.naturalKey !== undefined
-        ? { naturalKey: row.naturalKey, otherCopies, ...(row.sizeBytes !== undefined ? { sizeBytes: row.sizeBytes } : {}) }
+        ? { naturalKey: row.naturalKey, otherCopies, ...(row.sizeBytes !== undefined ? { sizeBytes: row.sizeBytes } : {}), ...(row.sentAt !== undefined ? { sentAt: row.sentAt } : {}) }
         : {}),
     }),
   );
@@ -1064,7 +1064,7 @@ async function otherCopiesOf(ledger: ApplyDeletionDeps['ledger'], row: LedgerRec
   const [first, places, theirs] = await Promise.all([
     placeOf === undefined ? undefined : ledger.find(tenantId, mappingId, 'email', placeOf),
     ledger.placesOf?.(tenantId, mappingId, 'email', [itemKey]) ?? [],
-    ledger.copiesOfOtherMigrations?.(tenantId, mappingId, 'email', { itemKey }) ?? [],
+    ledger.copiesOfOtherMigrations?.(tenantId, mappingId, 'email', { itemKey, orKeys: keysThere(row) }) ?? [],
   ]);
   const others = [...(first ? [first] : []), ...places.filter((one) => one.naturalKeyHash !== naturalKeyHash), ...theirs];
   const written = others.filter((one) => hasACopy(one) && one.status !== 'adopted');

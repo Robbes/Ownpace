@@ -234,6 +234,12 @@ describe('mail', () => {
     expect(none.unmarked?.map((i) => i.sourceRef)).toEqual(['INBOX:2']);
   });
 
+  it('passes on what is still there, and when each was sent, which says what it is where several have one Message-ID (0092 T17)', async () => {
+    const behind = { alsoHere: ['<scan@printer>', '<scan@printer>'], alsoHereSentAt: [100, 200] };
+    const listed = await new MarkedOnlyMail(inner([{ ...message(1, '[Ownpace-test] a', '<scan@printer>'), sentAt: 300 }], behind), MARKER).listSince(INBOX);
+    expect(listed).toMatchObject({ ...behind, items: [{ sentAt: 300 }] });
+  });
+
   it('says nothing about setting aside when nothing was set aside', async () => {
     const listed = await new MarkedOnlyMail(inner([message(1, '[Ownpace-test] a')]), MARKER).listSince(INBOX);
     expect(listed).not.toHaveProperty('unmarked');

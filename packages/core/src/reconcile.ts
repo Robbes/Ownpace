@@ -9,7 +9,7 @@ import { applyTargetFolderPrefix,
   normalizeMessageId,
   readMessageId,
   mapWithConcurrency as _mapWithConcurrency,
-  naturalKeyForItem,
+  type LedgerRecord,
   type RunShadowPass,
   type SourceConnector,
   type TargetWriter,
@@ -25,8 +25,11 @@ import { applyTargetFolderPrefix,
   mailFolderLeftOut,
   passClock,
   wasJustWrittenTo,
+  type SyncCursor,
 } from '@openmig/shared';
 import { runDomainSync, type DomainSyncDeps as _DomainSyncDeps } from './domain-sync.ts';
+import { failureSideOf, OurBooksRefused, sided } from './failure-side.ts';
+import { LettersUnderOneId } from './letters-under-one-id.ts';
 import { mailInWindow } from '@openmig/shared';
 
 /**
@@ -71,6 +74,34 @@ export const runShadowPass: RunShadowPass = async (deps) => {
   /** Of those, the ones this pass reads. */
   let draftFoldersRead: ReadonlySet<string> = new Set();
   const began = (deps.now ?? Date.now)();
+  /** Which emails share a Message-ID with another one, and the key that each of them has (0092 T17). */
+  const letters = await LettersUnderOneId.of({
+    tenantId,
+    mappingId,
+    ledger,
+    ...(cursors ? { cursors } : {}),
+    isOfDrafts: (path) => draftFolders.has(path),
+    ...(target.sentAtOfCopies
+      ? {
+          askTheCopies: sided('target', (rows: ReadonlyArray<LedgerRecord>) =>
+            target.sentAtOfCopies!(
+              rows.map(({ targetId, targetCollection, targetVersion, naturalKey }) => ({
+                targetId,
+                ...(targetCollection !== undefined ? { mailboxId: targetCollection } : {}),
+                ...(targetVersion !== undefined ? { expectedTargetVersion: targetVersion } : {}),
+                ...(naturalKey !== undefined ? { naturalKey } : {}),
+              })),
+            ),
+          ),
+        }
+      : {}),
+    read: async (item) => (await source.fetch(item)).rfc822,
+    isReadNext: cursors?.forget !== undefined && deps.sourceIsAuthorityOnExistence,
+  });
+  const byOurBooks = (looked: Promise<void>): Promise<void> =>
+    looked.catch((err: unknown) => {
+      throw failureSideOf(err) === undefined ? new OurBooksRefused(err) : err;
+    });
 
   // Delegate to generalized runDomainSync with mail-specific injections
   const result = await runDomainSync<SourceConnector, TargetWriter, MailItem, MailFolder>({
@@ -165,12 +196,14 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     // ledger, so the loop can tell a message that is still there from one that
     // is gone (`alsoHere`).
     listSince: async (folder, cursor, options) => {
-      const { alsoHere, ...listed } = await (options
+      const { alsoHere, alsoHereSentAt, ...listed } = await (options
         ? source.listSince(folder, cursor, options)
         : source.listSince(folder, cursor));
+      // With those that a test migration or a window sets aside: one of them is no sign of life of another.
+      await byOurBooks(letters.lookAt(folder.path, [...listed.items, ...(listed.unmarked ?? [])], cursor === undefined || listed.startedOver === true));
       return {
         ...listed,
-        ...(alsoHere ? { alsoHere: alsoHere.filter(isUsableMessageId).map(naturalKeyHash) } : {}),
+        ...(alsoHere ? { alsoHere: letters.keysIn(folder.path, alsoHere, alsoHereSentAt) } : {}),
       };
     },
     // KEPT IN STEP (workplan 0171 §5.3). A message's version is its keywords,
@@ -187,6 +220,7 @@ export const runShadowPass: RunShadowPass = async (deps) => {
               ...(where.targetVersion !== undefined ? { expectedTargetVersion: where.targetVersion } : {}),
               ...(isUsableMessageId(messageId) ? { naturalKey: messageId } : {}),
               ...(where.sizeBytes !== undefined ? { sizeBytes: where.sizeBytes } : {}),
+              ...(where.sentAt !== undefined ? { sentAt: where.sentAt } : {}),
             }),
         }
       : {}),
@@ -223,22 +257,24 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     // that its contents are being migrated rather than interpreted.
     listDiscardedKeys: async () => {
       const keys: string[] = [];
+      const places: Array<[key: string, place: SyncCursor]> = [];
       for (const bin of bins) {
         const scanKey = discardedScanCursorKey(bin.path);
-        const prev = cursors ? await cursors.get(tenantId, mappingId, scanKey) : undefined;
-        const { items, nextCursor } = await source.listSince(bin, prev);
-        for (const item of items) {
-          // A message with no Message-ID cannot be matched to anything we copied,
-          // so there is nothing to report. Nothing is lost by skipping it: those
-          // items are counted as `unkeyable` wherever they are listed in scope.
-          // `<>` is none either (RSK-01 F23): its key was the one key every such
-          // message shared, and reporting it would name another message's copy.
-          if (isUsableMessageId(item.messageId)) keys.push(naturalKeyForItem(item));
-        }
-        // Advanced only after the whole bin was listed, for the same reason the
-        // content cursors are: recording progress through a partial listing would
-        // retire messages nobody had looked at.
-        if (cursors) await cursors.set(tenantId, mappingId, scanKey, nextCursor);
+        const prev = await cursors?.get(tenantId, mappingId, scanKey);
+        const { items: isNew, nextCursor } = await source.listSince(bin, prev);
+        await byOurBooks(letters.lookInTheBin(bin.path, isNew));
+        // From its beginning once more for the ids that turned out to be of several emails. An earlier release heard them as one: of two
+        // scans nobody was asked about the one that was thrown away, for the other was still there (0092 T17). And for these ids alone,
+        // or of an ordinary email in two folders the wrong copy is asked about.
+        const before = prev !== undefined && letters.hearsTheBin ? (await source.listSince(bin)).items.filter(({ messageId }) => letters.isOfSeveral(messageId)) : [];
+        const items = [...before, ...isNew];
+        // A message with no Message-ID cannot be matched to anything we copied,
+        // so there is nothing to report. Nothing is lost by skipping it: those
+        // items are counted as `unkeyable` wherever they are listed in scope.
+        // `<>` is none either (RSK-01 F23): its key was the one key every such
+        // message shared, and reporting it would name another message's copy.
+        for (const item of items) if (isUsableMessageId(item.messageId)) keys.push(letters.keyOf(item.messageId, letters.sentAt(item)));
+        places.push([scanKey, nextCursor]);
       }
       // `unnameable: 0` is a claim, not a default, and mail can make it: a
       // message with no Message-ID could never be KEYED, so it was never
@@ -248,7 +284,16 @@ export const runShadowPass: RunShadowPass = async (deps) => {
       // that passes it. The file sources cannot say the same: a binned file
       // had a perfectly good path when it was copied, so an entry they cannot
       // name is a capability lost, not an item that was never there.
-      return { keys, unnameable: 0 };
+      //
+      // Advanced only after the whole bin was listed, for the same reason the content
+      // cursors are, and after what it says is on the rows: a message in it is listed
+      // once. Until 2027-01-01 a pass that was cut off in between had advanced it
+      // already, and nobody was ever asked about what was thrown away (0092 T44).
+      const keepPlace = async (): Promise<void> => {
+        for (const [key, place] of places) await cursors?.set(tenantId, mappingId, key, place);
+        await letters.heardTheBin();
+      };
+      return { keys, unnameable: 0, keepPlace };
     },
     fetchRaw: async (item) => {
       const raw = await source.fetch(item);
@@ -298,7 +343,10 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     // the first was copied and every other skipped as already there. A
     // listing that passes such an id on as it is, as Graph's
     // `internetMessageId` does, now reaches the same id from the bytes.
-    naturalKey: (item) => (isUsableMessageId((item as MailItem).messageId) ? naturalKeyForItem(item) : undefined),
+    //
+    // And where several emails have one Message-ID, each of the others has a key of its own (0092 T17).
+    naturalKey: (item) => (isUsableMessageId((item as MailItem).messageId) ? letters.keyOf(item.messageId, letters.sentAt(item)) : undefined),
+    letters: { sentAt: (item) => letters.sentAt(item), wasRead: (folder) => letters.wasRead(folder) },
     naturalKeyFromRaw: (_item, raw) =>
       naturalKeyHash(ensureMessageId((raw as RawMessage).rfc822).messageId),
     // What such a message was keyed and written as before 2026-10-03, a hash
