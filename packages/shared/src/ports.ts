@@ -70,15 +70,26 @@ export function discardedScanCursorKey(collectionPath: string): string {
 }
 
 /**
- * Under which a migration keeps that the moves it had told before 0092 T13 were asked about
- * again, once for each data type (2026-12-31). No collection has this name, for the reason given
- * above. Lost with the cursors, it is asked once more, which costs a listing and nothing else.
+ * Under which a migration keeps that the items it had told as moved before 0092 T13 were looked at
+ * again, once for each data type (2026-12-31), and with them what lies in a third collection (T30). No
+ * collection has this name, for the reason given above. Lost with the cursors, it is looked at once
+ * more, which costs a listing and nothing else.
  *
  * Of alpha.58 it was one for all of them, and the first data type that asked took the turn of the
  * others: of an account's mail and calendars, the calendars were never asked (0092 T18).
  */
 export function oldMovesAskedKey(domain: string): string {
   return `\u0001old-moves-asked\u0001${domain}`;
+}
+
+/**
+ * Under which a collection that is to be read from its beginning keeps the cursor it had (0092 T30,
+ * 2027-01-01). A source that names what left a collection says so once, and says it since a cursor: read
+ * from the beginning it no longer does. What was thrown away between the two passes was never asked
+ * about. So the pass that reads it all asks what left it since this cursor as well.
+ */
+export function beforeItStartedOverKey(cursorKey: string): string {
+  return `\u0001before-it-started-over\u0001${cursorKey}`;
 }
 
 /**

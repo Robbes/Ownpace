@@ -16,6 +16,7 @@ import { endFailuresOfWhatIsGone, endFailuresOfWhatLeft } from './failures-that-
 import { refusalOfTheArrival } from './apply-deletion.ts';
 import { KeysSeenAlive } from './keys-seen-alive.ts';
 import { anotherHasItsPlace, CopiesByPlace } from './two-names-in-one.ts';
+import { WhatLeftMeanwhile } from './what-left-meanwhile.ts';
 import {
   mapWithConcurrency,
   MAX_ITEM_ATTEMPTS,
@@ -2628,6 +2629,13 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   }> = [];
   /** Collections with a sighting that could not be judged at the end either. */
   const stillNotKnown = new Set<string>();
+  /** What left a collection that is read from its beginning, for a source that names it once (0092 T30). */
+  const meanwhile =
+    keepsHandles && cursors?.forget
+      ? new WhatLeftMeanwhile(cursors as CursorStore & Required<Pick<CursorStore, 'forget'>>, tenantId, mappingId)
+      : undefined;
+  /** The collections whose cursor this pass kept, by its key. */
+  const keptItsCursor = new Set<string>();
 
   // PAST ITS SWITCH, put down for the passes that come after a way back (below).
   const switchedKey = sinceTheSwitchKey(domain);
@@ -2790,7 +2798,23 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     failedInARow.source = 0;
     listedOne = true;
     collectionsRead += 1;
-    const { nextCursor, removed, listedElsewhere } = listing;
+    const { nextCursor, listedElsewhere } = listing;
+    const leftMeanwhile =
+      prev === undefined && cursorKey !== undefined
+        ? await meanwhile?.of(cursorKey, nextCursor, async (before) => {
+            try {
+              return (await timed(phases, 'collectionListingMs', () => listSince(folder, before))).removed ?? [];
+            } catch (err) {
+              // Too old a cursor, perhaps. Then nothing is heard, as it was before, and the reading itself goes on.
+              log.warn(
+                `[sync] ${domain}: a collection that is read from its beginning could not say what left it until now: ` +
+                  loggableWords(aboutThese(err, [collectionPath, folder.name])),
+              );
+              return [];
+            }
+          })
+        : undefined;
+    const removed = leftMeanwhile?.length ? [...(listing.removed ?? []), ...leftMeanwhile] : listing.removed;
     // A WINDOW SETS ASIDE WHAT IS OLDER THAN IT, as a marker sets aside what
     // does not carry it (workplan 0170 §3.2 1). A source may ignore `since`;
     // this check is the one that decides.
@@ -4447,6 +4471,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       (unmarked?.length ?? 0) === 0 &&
       (listing.unreadable ?? 0) === 0;
     const firstReadSawNothing = prev === undefined && sawNothing;
+    if (firstReadSawNothing && cursorKey !== undefined) meanwhile?.nothingIn(cursorKey);
     // Counted for the pass's line in the run log (`scannedNothing`): the same
     // nothing, and which of the two reads gave it.
     if (firstReadSawNothing) sawNothingAtFirstRead += 1;
@@ -4486,6 +4511,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         cursorsHeldForRemovals.push({ collectionPath: cursorKey, cursor: nextCursor });
       } else {
         await cursors.set(tenantId, mappingId, cursorKey, nextCursor);
+        keptItsCursor.add(cursorKey);
       }
     };
     if (again.length > 0) {
@@ -4539,10 +4565,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     seenKeys.has(key) || [...alsoHere.values()].some((held) => held.has(key));
   /** The cursors forgotten for that, which nothing later in this pass writes down after all. */
   const startsOverNext = new Set<string>();
-  /** Has the next pass read a collection from its beginning. */
+  /** Has the next pass read a collection from its beginning, and ask as well what left it until then. */
   const listInFullNext = async (collection: string): Promise<void> => {
     const cursorKey = cursorKeyFor(collection, window);
-    if (cursorKey === undefined || !cursors?.forget) return;
+    if (cursorKey === undefined || !cursors?.forget || startsOverNext.has(cursorKey)) return;
+    if (meanwhile) await meanwhile.startsOver(cursorKey, (await cursors.get(tenantId, mappingId, cursorKey)) ?? undefined);
     startsOverNext.add(cursorKey);
     await cursors.forget(tenantId, mappingId, cursorKey);
   };
@@ -4775,6 +4802,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       for (const held of cursorsHeldForRemovals) {
         if (startsOverNext.has(held.collectionPath)) continue;
         await cursors.set(tenantId, mappingId, held.collectionPath, held.cursor);
+        keptItsCursor.add(held.collectionPath);
       }
     }
   }
@@ -5053,17 +5081,18 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     drift += found.drift;
   }
 
-  // THE MOVES TOLD BEFORE, ASKED ABOUT ONCE (0092 T13), where a listing shows only what changed. Until
-  // 2026-12-31 a mail in two folders was told as moved to the second, and nothing here says any more
-  // whether the first one holds it. So the next pass reads the folders of the moves that are open from
-  // their beginning, sees which mails lie in both, and makes their copies. Here, after the removals
-  // were resolved: a folder read from its beginning no longer names what left it.
-  if (placesOf && keepsHandles && cursors?.forget && reachedEveryCollection) {
+  // WHAT EARLIER VERSIONS LEFT IN A SECOND OR THIRD PLACE, LOOKED AT ONCE (0092 T13, T30). Until 2026-12-31 a
+  // mail in two folders was told as moved to the second, and nothing here says any more whether the first one
+  // holds it. Of one in three folders only the last is on record, and after T13 not even that one: the two that
+  // were known have their copies, and the one in between was seen once, by a version that made nothing of it.
+  // So where anything was read before this pass, the next one reads all of it from the beginning, sees what
+  // lies where, and makes the copies that are not there. All of it, and not one folder now and another later:
+  // which one an item left is told by reading both. A migration that begins with this pass has just done so.
+  if (placesOf && cursors?.forget && reachedEveryCollection) {
     const asked = oldMovesAskedKey(domain);
     if ((await cursors.get(tenantId, mappingId, asked)) === undefined) {
-      const told = await timed(phases, 'ledgerReadMs', async () => (await ledger.openMoves?.(tenantId, mappingId, domain, true)) ?? []);
-      const open = told.filter((move) => (!move.decided || drafts?.(move.from)) && !standTogether(move.from, move.to));
-      for (const collection of new Set(open.flatMap(({ from, to }) => [from, to]))) await listInFullNext(collection);
+      const all = folders.map(collectionPathOf);
+      if (all.some((at) => !readFromItsBeginning.has(at))) for (const at of all) await listInFullNext(at);
       await cursors.set(tenantId, mappingId, asked, { value: 'asked' });
     }
   }
@@ -5083,6 +5112,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     await cursors.set(tenantId, mappingId, switchedKey, { value: 'back' });
     log.info(`[sync] ${domain}: the old account decides again. The next pass reads everything in it from the beginning, for what changed meanwhile.`);
   } else if (readAllAgain) await cursors?.forget?.(tenantId, mappingId, switchedKey);
+
+  // And for what is read from its beginning by the next pass, from where to ask what left it (0092 T30).
+  await meanwhile?.settle((cursorKey) => keptItsCursor.has(cursorKey));
 
   // CLAIMS OF DELETION THAT TURNED OUT WRONG GO (`takeBackClaims`), whatever
   // made them and whichever version did. Not a conclusion about what exists, so
