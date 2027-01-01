@@ -100,7 +100,6 @@ if (!IMAP_HOST || !JMAP_URL) {
       const other = n === 1 ? 3 : 1;
       const next = writer();
       // Out of the box a Stalwart does not index the headers, and answers a search for one with an empty list. So by its size.
-      process.stderr.write(`[another-id] a search for its Message-ID finds it: ${(await next.findByNaturalKey(inbox, id(n), { inThisMailbox: true })) !== undefined}\n`);
       const ours = { naturalKey: id(n), sizeBytes: (n === 1 ? letter(1) : letter(3, 2)).rfc822.byteLength };
       // Without the letter's own id there is nothing to go by.
       expect(await next.updateKeywords(inbox, before, { add: ['$seen'], remove: [] })).toEqual({ outOfReach: true });

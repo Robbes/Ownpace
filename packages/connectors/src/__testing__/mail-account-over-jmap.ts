@@ -12,6 +12,7 @@ interface Kept {
   mailboxIds: Record<string, true>;
   keywords: Record<string, true>;
   blobId: string;
+  receivedAt: number;
 }
 
 /** The folders it has, each by its role, which is its id as well. */
@@ -34,8 +35,11 @@ export interface MailAccountOverJmap {
   readonly read: (messageId: string) => string[];
   /** The server spoils the bytes of a message. */
   readonly spoil: (id: string) => void;
-  /** How often it was asked for this method. */
+  /** When a message that somebody else put there had arrived. Without this: now. */
+  readonly arrived: (id: string, at: string) => void;
+  /** How often it was asked for this method, and what it was asked. */
   readonly times: (method: string) => number;
+  readonly asked: (method: string) => ReadonlyArray<Record<string, unknown>>;
   /** What a program that talks to it gets for `fetch`. */
   readonly fetch: typeof fetch;
 }
@@ -49,10 +53,12 @@ export function mailAccountOverJmap(how: {
   readonly onTheWay?: () => Promise<unknown>;
   /** Its search by header finds what it has. */
   readonly findsByHeader?: boolean;
+  /** How many more messages each folder says it holds than it does, for an account that is too large to list. */
+  readonly saysItHolds?: number;
 }): MailAccountOverJmap {
   const kept: Kept[] = [];
   const log: Array<{ readonly created?: string; readonly destroyed?: string }> = [];
-  const asked: string[] = [];
+  const asked: Array<{ readonly method: string; readonly args: Record<string, unknown> }> = [];
   const blobs = new Map<string, Uint8Array>();
   const onTheWay = how.onTheWay ?? (() => Promise.resolve());
 
@@ -61,9 +67,9 @@ export function mailAccountOverJmap(how: {
     blobs.set(blobId, bytes);
     return blobId;
   };
-  const create = (messageId: string, mailboxes: string[], keywords: Record<string, true>, blobId: string): string => {
+  const create = (messageId: string, mailboxes: string[], keywords: Record<string, true>, blobId: string, receivedAt = Date.now()): string => {
     const id = `E${log.length + 1}`;
-    kept.push({ id, messageId, mailboxIds: Object.fromEntries(mailboxes.map((box) => [box, true])) as Record<string, true>, keywords, blobId });
+    kept.push({ id, messageId, mailboxIds: Object.fromEntries(mailboxes.map((box) => [box, true])) as Record<string, true>, keywords, blobId, receivedAt });
     log.push({ created: id });
     return id;
   };
@@ -83,11 +89,22 @@ export function mailAccountOverJmap(how: {
   const answer = (method: string, args: Record<string, unknown>): unknown => {
     switch (method) {
       case 'Mailbox/get':
-        return { list: FOLDERS.map((role) => ({ id: role, name: role, parentId: null, role, totalEmails: 0 })) };
+        return { list: FOLDERS.map((role) => ({ id: role, name: role, parentId: null, role, totalEmails: (how.saysItHolds ?? 0) + kept.filter(({ mailboxIds }) => mailboxIds[role]).length })) };
       case 'Email/query': {
-        const { header, inMailbox, minSize = 0, maxSize = Infinity } = (args.filter ?? {}) as { header?: readonly [string, string]; inMailbox?: string; minSize?: number; maxSize?: number };
-        const sizeOf = (one: Kept): number => blobs.get(one.blobId)!.byteLength;
-        const found = kept.filter((one) => (inMailbox === undefined || one.mailboxIds[inMailbox]) && sizeOf(one) >= minSize && sizeOf(one) < maxSize);
+        const { header, inMailbox, minSize = 0, maxSize = Infinity, after, before } = (args.filter ?? {}) as {
+          header?: readonly [string, string];
+          inMailbox?: string;
+          minSize?: number;
+          maxSize?: number;
+          after?: string;
+          before?: string;
+        };
+        const found = kept.filter((one) => {
+          const size = blobs.get(one.blobId)!.byteLength;
+          if (inMailbox !== undefined && !one.mailboxIds[inMailbox]) return false;
+          if (after !== undefined && one.receivedAt < Date.parse(after)) return false;
+          return size >= minSize && size < maxSize && (before === undefined || one.receivedAt < Date.parse(before));
+        });
         const from = Number(args.position ?? 0);
         const ids = found.filter((one) => header === undefined || (how.findsByHeader && one.messageId.includes(header[1]))).map((one) => one.id);
         return { ids: ids.slice(from, from + Number(args.limit ?? 100)) };
@@ -118,9 +135,11 @@ export function mailAccountOverJmap(how: {
         };
       }
       case 'Email/import': {
-        const { blobId, mailboxIds, keywords } = (args.emails as Record<string, { blobId: string; mailboxIds: Record<string, true>; keywords?: Record<string, true> }>)['0']!;
+        const { blobId, mailboxIds, keywords, receivedAt } = (
+          args.emails as Record<string, { blobId: string; mailboxIds: Record<string, true>; keywords?: Record<string, true>; receivedAt: string }>
+        )['0']!;
         const messageId = /^Message-ID:\s*(\S+)/im.exec(new TextDecoder().decode(blobs.get(blobId)))![1]!;
-        return { created: { '0': { id: create(messageId, Object.keys(mailboxIds), { ...keywords }, blobId) } } };
+        return { created: { '0': { id: create(messageId, Object.keys(mailboxIds), { ...keywords }, blobId, Date.parse(receivedAt)) } } };
       }
       case 'Email/set': {
         // An id that is nobody's is not found, whoever had it before.
@@ -163,8 +182,8 @@ export function mailAccountOverJmap(how: {
       return { ...says({}), arrayBuffer: async () => bytes.slice().buffer } as unknown as Response;
     }
     const [method, args] = (JSON.parse(String(init?.body)) as { methodCalls: Array<[string, Record<string, unknown>, string]> }).methodCalls[0]!;
-    asked.push(method);
-    const refusal = how.refuses?.(method, asked.filter((one) => one === method).length, args);
+    asked.push({ method, args });
+    const refusal = how.refuses?.(method, asked.filter((one) => one.method === method).length, args);
     if (refusal && 'status' in refusal) return says({}, refusal.status);
     if (refusal) return says({ methodResponses: [['error', { type: refusal.refused }, 'c1']] });
     return says({ methodResponses: [[method, answer(method, args), 'c1']] });
@@ -188,7 +207,11 @@ export function mailAccountOverJmap(how: {
       const one = kept.find((message) => message.id === id)!;
       one.blobId = keep(blobs.get(one.blobId)!.slice(0, -4));
     },
-    times: (method) => asked.filter((one) => one === method).length,
+    arrived: (id, at) => {
+      kept.find((one) => one.id === id)!.receivedAt = Date.parse(at);
+    },
+    times: (method) => asked.filter((one) => one.method === method).length,
+    asked: (method) => asked.filter((one) => one.method === method).map(({ args }) => args),
     fetch: (async (url: unknown, init?: RequestInit) => {
       await onTheWay();
       const answered = await server(url, init);
