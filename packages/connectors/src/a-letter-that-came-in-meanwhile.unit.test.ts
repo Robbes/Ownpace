@@ -286,7 +286,44 @@ describe('a server that cannot say what came in', () => {
     expect(server.holds()).toEqual(names('first', 'fourth', 'second', 'third'));
     expect(server.times('Email/changes')).toBe(31);
     expect(Date.now() - began).toBeLessThan(70_000);
-    expect(warned).toEqual([expect.stringContaining('it has not answered for a minute')]);
+    expect(warned).toEqual([expect.stringContaining('during this pass (JMAP Email/changes failed: HTTP 502')]);
+  });
+
+  it('whose every answer takes its time is waited for no longer than that', async () => {
+    const server = account((method) => (method === 'Email/changes' ? { status: 504 } : undefined));
+    const answers = server.fetch;
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (String(init?.body).includes('Email/changes')) await new Promise((resolve) => setTimeout(resolve, 50_000));
+      return answers(url, init);
+    });
+    const [one, other] = [writer(), writer()];
+    await one.upsertEmail('inbox', letter('first'), []);
+    await inTime(() => other.upsertEmail('inbox', letter('second'), []));
+    expect(server.times('Email/changes')).toBe(2);
+    expect(server.holds()).toEqual(names('first', 'second'));
+  });
+
+  it('once, and once more two minutes later, is not out of order for a minute', async () => {
+    const server = account((method, times) => (method === 'Email/changes' && times <= 2 ? { status: 500 } : undefined));
+    const target = writer();
+    await target.upsertEmail('inbox', letter('first'), []);
+    for (const name of ['second', 'third']) {
+      later(120);
+      await target.upsertEmail('inbox', letter(name), []);
+    }
+    server.put('<forwarded@mail.org>', 'inbox');
+    later(120);
+    expect(await target.upsertEmail('inbox', letter('forwarded'), [])).toMatchObject({ adopted: true });
+    expect(warned).toEqual([]);
+  });
+
+  it.each([401, 403, 400])('since it refuses the request (HTTP %s) is not waited for, and the log says why', async (status) => {
+    const server = account((method) => (method === 'Email/changes' ? { status } : undefined));
+    const [one, other] = [writer(), writer()];
+    await one.upsertEmail('inbox', letter('first'), []);
+    for (const name of ['second', 'third']) await other.upsertEmail('inbox', letter(name), []);
+    expect(server.times('Email/changes')).toBe(1);
+    expect(warned).toEqual([expect.stringContaining(`HTTP ${status}`)]);
   });
 
   it.each([{ status: 500 }, { refused: 'serverFail' }])('for a moment when the pass begins (%o) has its first letters wait', async (refusal) => {
@@ -306,7 +343,7 @@ describe('a server that cannot say what came in', () => {
     expect(await inTime(() => target.upsertEmail('inbox', letter('there'), []))).toMatchObject({ targetId: there, adopted: true });
     for (const name of ['a', 'b', 'c']) await target.upsertEmail('inbox', letter(name), []);
     expect(server.holds()).toEqual(names('a', 'b', 'c', 'there'));
-    expect(warned).toEqual([expect.stringContaining('it has not answered for a minute')]);
+    expect(warned).toEqual([expect.stringContaining('during this pass (JMAP Email/get failed: ')]);
   });
 
   it('for a minute on end is not asked again. A pass that is alone has no letter wait for it', async () => {
@@ -319,6 +356,6 @@ describe('a server that cannot say what came in', () => {
     expect(server.times('Email/import')).toBe(90);
     // From the tenth second on, each letter asked, for a minute.
     expect(server.times('Email/changes')).toBe(61);
-    expect(warned).toEqual([expect.stringContaining('it has not answered for a minute')]);
+    expect(warned).toEqual([expect.stringContaining('HTTP 502')]);
   });
 });

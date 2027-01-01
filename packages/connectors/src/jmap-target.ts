@@ -68,15 +68,6 @@ function remember({ keys }: KeptMail, messageId: string, one: KeptAs): void {
   if (!kept.some(({ id, mailboxId }) => id === one.id && mailboxId === one.mailboxId)) keys.set(keyOf(messageId), [...kept, one]);
 }
 
-/** A refusal that passes: the server is out of order, or asked too much. */
-const passes = (err: JmapMethodError): boolean => /^(?:server|rateLimit)/.test(err.type);
-
-/** Where the questions about what came in fail for this long on end, this server does not answer them. Until then each is asked again. */
-const LOOKS_FAIL_FOR_MS = 60_000;
-const ASKED_AGAIN_AFTER_MS = 2_000;
-const NO_ANSWER = 'it has not answered for a minute';
-const pause = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, ASKED_AGAIN_AFTER_MS));
-
 /** A refusal of the method itself (RFC 8620 §3.6.2), as against a request that did not come through. */
 class JmapMethodError extends Error {
   override name = 'JmapMethodError';
@@ -86,6 +77,31 @@ class JmapMethodError extends Error {
     this.type = type;
   }
 }
+
+/** A request that got another answer than a good one. */
+class JmapHttpError extends Error {
+  override name = 'JmapHttpError';
+  readonly httpStatus: number;
+  constructor(method: string, httpStatus: number, detail: string) {
+    super(`JMAP ${method} failed: HTTP ${httpStatus} - ${detail}`);
+    this.httpStatus = httpStatus;
+  }
+}
+
+/**
+ * Whether it can be another answer in a moment: the server is out of order or was asked too much, or the question did
+ * not reach it. Not a method that it does not have, nor a request that it refuses, as where the sign-in has ended.
+ */
+function passes(err: unknown): boolean {
+  if (err instanceof JmapMethodError) return /^(?:server|rateLimit)/.test(err.type);
+  return !(err instanceof JmapHttpError) || err.httpStatus >= 500 || err.httpStatus === 408 || err.httpStatus === 429;
+}
+const inWords = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+
+/** Where the questions about what came in fail for this long on end, this server does not answer them. Until then each is asked again. */
+const LOOKS_FAIL_FOR_MS = 60_000;
+const ASKED_AGAIN_AFTER_MS = 2_000;
+const pause = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, ASKED_AGAIN_AFTER_MS));
 
 /**
  * JMAP Mailbox object.
@@ -276,6 +292,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
   /** When the server was last asked what came in, and said it. And since when it has not, where it does not. */
   private lookedAt = 0;
   private looksFailSince: number | undefined;
+  private failedAt = 0;
   /** The asking itself (`lookAgain`). */
   private look: Promise<void> = Promise.resolve();
   private nextLook: Promise<void> | null = null;
@@ -473,7 +490,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       } catch {
         // Not JSON; the truncated body is the best description available.
       }
-      throw new Error(`JMAP ${method} failed: HTTP ${response.status} - ${detail}`);
+      throw new JmapHttpError(method, response.status, detail);
     }
 
     const result = await response.json() as { methodResponses?: Array<unknown[]> };
@@ -871,8 +888,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
         why = 'it gives no state';
       } catch (err) {
         // No answer is not "it cannot say": a pass would go on for an hour without looking. So it is waited out here too.
-        if (err instanceof JmapMethodError && !passes(err)) why = err.type;
-        else if (Date.now() - since >= LOOKS_FAIL_FOR_MS) why = NO_ANSWER;
+        if (!passes(err) || Date.now() - since >= LOOKS_FAIL_FOR_MS) why = inWords(err);
         else await pause();
       }
     }
@@ -936,16 +952,18 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       }
       await this.rememberWhatCameIn(mail, created, destroyed);
     } catch (err) {
-      if (err instanceof JmapMethodError && !passes(err)) {
-        // The server no longer knows that state (RFC 8620 §5.2). Then the list is read anew, with a state of now.
-        if (err.type !== 'cannotCalculateChanges' || this.listReadTwice) return this.cannotSayWhatCameIn(err.type);
+      // The server no longer knows that state (RFC 8620 §5.2). Then the list is read anew, with a state of now.
+      if (err instanceof JmapMethodError && err.type === 'cannotCalculateChanges' && !this.listReadTwice) {
         this.listReadTwice = true;
         this.keySnapshot = null;
         await this.keptMail();
         return;
       }
-      this.looksFailSince ??= asked;
-      if (asked - this.looksFailSince >= LOOKS_FAIL_FOR_MS) return this.cannotSayWhatCameIn(NO_ANSWER);
+      // For a minute ON END, up to the answer: one that failed a while before this one says nothing of now.
+      const now = Date.now();
+      if (this.looksFailSince === undefined || asked - this.failedAt > 5 * ASKED_AGAIN_AFTER_MS) this.looksFailSince = asked;
+      this.failedAt = now;
+      if (!passes(err) || now - this.looksFailSince >= LOOKS_FAIL_FOR_MS) return this.cannotSayWhatCameIn(inWords(err));
       throw err;
     }
     this.looksFailSince = undefined;
