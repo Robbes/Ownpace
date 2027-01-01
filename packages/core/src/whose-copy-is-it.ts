@@ -15,10 +15,12 @@ import {
   calendarNaturalKeyHash,
   contactNaturalKeyHash,
   fileNaturalKeyHash,
+  letterKeyHash,
   naturalKeyHash,
   taskNaturalKeyHash,
   type CopyOfTwoAccounts,
   type DiscoveryDomain,
+  type EmailUnderOneId,
   type LedgerVerificationReader,
   type MappingId,
   type TargetEntry,
@@ -52,7 +54,7 @@ const KEY_OF: Readonly<Record<DiscoveryDomain, (naturalKey: string) => string>> 
 /** What is asked of the ledger to know whose copy a listed thing is. */
 export type LedgerOfCopies = Pick<
   LedgerVerificationReader,
-  'getAllNaturalKeyHashes' | 'namesOutsideAscii' | 'whereCopiesStand' | 'copiesInSeveralFolders' | 'copiesOfTwoAccounts'
+  'getAllNaturalKeyHashes' | 'namesOutsideAscii' | 'whereCopiesStand' | 'copiesInSeveralFolders' | 'copiesOfTwoAccounts' | 'emailsUnderOneId'
 >;
 
 /**
@@ -74,6 +76,10 @@ export type LedgerOfCopies = Pick<
  * file gets another name (0058 T22), so there the name may be of a file whose copy is somewhere else: *report*
  * became *report-old*, and then *report-new* became *report*. Until 0092 T28 the one was called missing. Only
  * where the copy of that very name stands here, it is that one: two names can have one copy.
+ *
+ * SEVERAL EMAILS WITH ONE MESSAGE-ID (0092 T17, 2027-01-01), as a scanner makes them. The target lists each of them by that id, and
+ * the ledger has a key for each. So it is the one whose copy has this id there, and where no copy has it, the one that was
+ * sent when this one was. One that is neither is no copy of ours, whatever its Message-ID.
  */
 export async function recordedCopies(
   reader: LedgerOfCopies,
@@ -93,12 +99,20 @@ export async function recordedCopies(
   for (const copy of (await reader.copiesInSeveralFolders?.(tenantId, mappingId, domain)) ?? []) {
     copiesOf.set(copy.itemKeyHash, [...(copiesOf.get(copy.itemKeyHash) ?? []), copy]);
   }
+  const underOneId = new Map<string, EmailUnderOneId[]>();
+  for (const email of domain === 'email' ? ((await reader.emailsUnderOneId?.(tenantId, mappingId)) ?? []) : []) {
+    const key = naturalKeyHash(email.messageId);
+    underOneId.set(key, [...(underOneId.get(key) ?? []), email]);
+  }
   return {
     hashes,
     ofTwoAccounts: new Map(ofTwoAccounts.map((copy) => [copy.naturalKeyHash, copy])),
     copiesOf,
-    hashOf: ({ naturalKey: listed, targetId }) => {
+    hashOf: (entry) => {
+      const { naturalKey: listed, targetId } = entry;
       const asListed = KEY_OF[domain](listed);
+      const several = underOneId.get(asListed);
+      if (several !== undefined) return whichOfThese(several, entry, asListed);
       const here = onePlace(targetId);
       if (placeOf.get(asListed) === here) return asListed;
       const itsCopy = byPlace.get(here);
@@ -108,6 +122,18 @@ export async function recordedCopies(
   };
 }
 
+/** Of several emails with one Message-ID, the one that this is the copy of: its key, or the one that it would have had. */
+function whichOfThese(several: ReadonlyArray<EmailUnderOneId>, entry: ListedByAKey, asListed: string): string {
+  const itsCopy = several.find((email) => isThisCopy(email, entry));
+  if (itsCopy !== undefined) return itsCopy.naturalKeyHash;
+  // A server can give a copy another id (0092 T39), and somebody can have put one there themselves.
+  const { naturalKey, sentAt } = entry;
+  if (sentAt === undefined) return asListed;
+  return several.find((email) => email.sentAt === sentAt)?.naturalKeyHash ?? letterKeyHash(naturalKey, sentAt);
+}
+
+type ListedByAKey = Pick<TargetEntry, 'naturalKey' | 'targetId' | 'mailboxId' | 'sentAt'>;
+
 type CopyOfSeveral = Awaited<ReturnType<NonNullable<LedgerOfCopies['copiesInSeveralFolders']>>>[number];
 
 /** What the ledger has of a data type, as far as it says whose copy a listed thing is. */
@@ -115,7 +141,7 @@ export interface RecordedCopies {
   /** Every row that belongs in the new account, one that could not be copied included. */
   readonly hashes: ReadonlySet<string>;
   /** The row a listed thing is the copy of, or the key it would have had. */
-  readonly hashOf: (listed: Pick<TargetEntry, 'naturalKey' | 'targetId'>) => string;
+  readonly hashOf: (listed: ListedByAKey) => string;
   /** Where the copy of a row stands whose item another old account into this new one has as well. */
   readonly ofTwoAccounts: ReadonlyMap<string, CopyOfTwoAccounts>;
   /** The copies of an item that has one in more than one folder, by the key the target lists it by. */
@@ -123,7 +149,7 @@ export interface RecordedCopies {
 }
 
 /** Whether what is listed is this very copy. Where its row does not say in which collection its id holds, it is the one it is listed in. */
-const isThisCopy = ({ targetId, targetCollection }: Pick<CopyOfTwoAccounts, 'targetId' | 'targetCollection'>, entry: TargetEntry): boolean =>
+const isThisCopy = ({ targetId, targetCollection }: Pick<CopyOfTwoAccounts, 'targetId' | 'targetCollection'>, entry: Pick<TargetEntry, 'targetId' | 'mailboxId'>): boolean =>
   targetId !== '' && targetId === entry.targetId && (targetCollection ?? entry.mailboxId) === entry.mailboxId;
 
 /**

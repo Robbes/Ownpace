@@ -200,9 +200,9 @@ describe('a row of an earlier release, which does not say it', () => {
     const { letters, asked, row } = await given([{}]);
     const one = (await row())!;
     for (let n = 0; n < 320; n += 1) await letters.isOfAnother(one, letter(200, { at: `Scans:${n}` }), false);
-    expect([asked.length, letters.asked]).toEqual([300, { cameInLater: 0, standsElsewhere: 300 }]);
+    expect([asked.length, letters.asked]).toEqual([300, { cameInLater: 0, standsElsewhere: 300, inSeveralFolders: 0 }]);
     await letters.isOfAnother(one, letter(200, late), false);
-    expect(letters.asked).toEqual({ cameInLater: 1, standsElsewhere: 300 });
+    expect(letters.asked).toEqual({ cameInLater: 1, standsElsewhere: 300, inSeveralFolders: 0 });
   });
 });
 
@@ -238,6 +238,32 @@ describe('what an earlier release took for one email in two folders', () => {
     expect(await letters.isOfAnother((await row())!, letter(100, { at: 'Projects:4' }), false)).toBe(false);
     expect(await row(letterKeyHash(SCAN, 200))).toMatchObject({ targetId: 'copy of 200', collection: 'Scans' });
     expect(asked[0]).toBe('copy');
+  });
+
+  it('is found out where its owner is asked about the one that is there, for that release mixed the two up', async () => {
+    const claimed = { deletionReportedAt: NINE };
+    const { letters, row, asked } = await given([{}, place('Scans', 'copy of 200', claimed)], { copy: 100, 'copy of 200': 200 });
+    await letters.lookAtOldClaims();
+    expect(await row(letterKeyHash(SCAN, 200))).toMatchObject({ targetId: 'copy of 200', deletionReportedAt: NINE });
+    expect([letters.readAllAgain, letters.keyOf(SCAN, 100), letters.keyOf(SCAN, 200)]).toEqual([true, KEY, letterKeyHash(SCAN, 200)]);
+    // Nobody is asked about one that is one email, and of one that says nothing no more than that is known.
+    for (const says of [100, undefined]) {
+      const same = await given([{}, place('Sent', 'in Sent', claimed)], { copy: 100, 'in Sent': says });
+      await same.letters.lookAtOldClaims();
+      expect([same.asked, await same.kept()]).toEqual([['copy', 'in Sent'], []]);
+    }
+    const noClaim = await given([{}, place('Scans', 'copy of 200')], { copy: 100, 'copy of 200': 200 });
+    await noClaim.letters.lookAtOldClaims();
+    const answered = await given([{}, place('Scans', 'copy of 200', { ...claimed, deletionAcknowledgedAt: NINE })], { copy: 100, 'copy of 200': 200 });
+    await answered.letters.lookAtOldClaims();
+    expect([noClaim.asked, answered.asked, asked.slice(0, 2)]).toEqual([[], [], ['copy', 'copy of 200']]);
+  });
+
+  it('is held against its own copy there, and not against the date that the old account has of it', async () => {
+    // The two do not read the same date. Both copies say the same, so it is one email.
+    const { letters, row, kept } = await given([{}, place('Sent', 'in Sent')], { copy: 101, 'in Sent': 101 }, () => text(101));
+    expect(await letters.isOfAnother((await row())!, letter(100, { at: 'Projects:4' }), false)).toBe(false);
+    expect([await kept(), (await row())!.sentAt]).toEqual([[], 100]);
   });
 
   it('is put right by the next pass where this one was cut off before it was', async () => {

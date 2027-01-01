@@ -358,10 +358,11 @@ export class PgLedger implements Ledger {
     tenantId: TenantId,
     mappingId: MappingId,
     domain: DiscoveryDomain,
-    of: { readonly itemKey: string; readonly targetId?: string },
+    of: { readonly itemKey: string; readonly orKeys?: ReadonlyArray<string>; readonly targetId?: string },
   ): Promise<ReadonlyArray<LedgerRecord>> {
     const { mine, others } = this.othersInto?.(mappingId, domain) ?? (await othersIntoTheSameAccount(this.db, tenantId, mappingId));
     if (others.length === 0) return [];
+    const keys = [...new Set([of.itemKey, ...(of.orKeys ?? [])])];
     // A file goes by its path inside the folder that its migration brings everything into.
     const idsAt = (id: string, from: IntoAFolder, to: IntoAFolder) => (domain === 'file' ? idsAtAnother(id, from.intoFolder, to.intoFolder) : [id]);
     const standsThere = of.targetId
@@ -375,7 +376,7 @@ export class PgLedger implements Ledger {
           eq(schemaPg.item.tenantId, tenantId),
           inArray(schemaPg.item.mappingId, others.map(({ id }) => id)),
           eq(schemaPg.item.domain, domain),
-          or(eq(schemaPg.item.naturalKeyHash, of.itemKey), eq(schemaPg.item.placeOf, of.itemKey), ...standsThere),
+          or(inArray(schemaPg.item.naturalKeyHash, keys), inArray(schemaPg.item.placeOf, keys), ...standsThere),
         ),
       )
       .orderBy(asc(schemaPg.item.mappingId), asc(schemaPg.item.naturalKeyHash));

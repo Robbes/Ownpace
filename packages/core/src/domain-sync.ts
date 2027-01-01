@@ -1108,12 +1108,14 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
    * one a key of its own from there on, and the pass goes on with that. `sentAt` is what its row keeps of it, to be told
    * apart from others later. `startedOver`: every email of this folder has another number than it had before.
    *
-   * `readAllAgain`: what was found in the books of an earlier release makes it ask for all mail to be read from its beginning
-   * by the next pass, and it hears of that once it is sure to be (`willBeReadAgain`).
+   * `lookAtOldClaims`, once after an update: what an earlier release asks about. `readAllAgain`: what was found in its books makes
+   * it ask for all mail to be read from its beginning by the next pass, and it hears of that once it is sure to be
+   * (`willBeReadAgain`).
    */
   readonly letters?: {
     readonly isOfAnother: (row: LedgerRecord, item: Item, startedOver: boolean) => Promise<boolean>;
     readonly sentAt: (item: Item, raw?: unknown) => number | undefined;
+    readonly lookAtOldClaims: () => Promise<void>;
     readonly readAllAgain: () => boolean;
     readonly willBeReadAgain: () => Promise<void>;
   };
@@ -5449,6 +5451,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     if (before === undefined || (letters && before === 'asked')) {
       const all = folders.map(collectionPathOf);
       if (all.some((at) => !readFromItsBeginning.has(at))) for (const at of all) await listInFullNext(at);
+      await letters?.lookAtOldClaims();
       await cursors.set(tenantId, mappingId, asked, { value: letters ? 'asked, and by their dates' : 'asked' });
     }
     if (letters?.readAllAgain()) {

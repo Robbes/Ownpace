@@ -36,6 +36,7 @@ import type {
 import {
   isOnTarget,
   readMessageId,
+  normalizeMessageId,
   sentAtAnotherMoment,
   readSentAt,
   MAX_ITEM_ATTEMPTS,
@@ -527,8 +528,9 @@ export class MemoryLedger implements Ledger {
     tenantId: LedgerRecord['tenantId'],
     mappingId: LedgerRecord['mappingId'],
     domain: LedgerRecord['itemType'],
-    of: { readonly itemKey: string; readonly targetId?: string },
+    of: { readonly itemKey: string; readonly orKeys?: ReadonlyArray<string>; readonly targetId?: string },
   ): Promise<ReadonlyArray<LedgerRecord>> {
+    const keys = [of.itemKey, ...(of.orKeys ?? [])];
     const mine = this.accountsOf.get(mappingId);
     const sharesTheNewOne = (id: string): boolean =>
       mine !== undefined && this.accountsOf.get(id)?.to === mine.to && this.accountsOf.get(id)?.from !== mine.from;
@@ -538,7 +540,7 @@ export class MemoryLedger implements Ledger {
         r.mappingId !== mappingId &&
         r.itemType === domain &&
         sharesTheNewOne(r.mappingId) &&
-        (r.naturalKeyHash === of.itemKey || r.placeOf === of.itemKey || (of.targetId !== undefined && r.targetId === of.targetId)),
+        (keys.includes(r.naturalKeyHash) || keys.includes(r.placeOf ?? '') || (of.targetId !== undefined && r.targetId === of.targetId)),
     );
     return Promise.resolve(found.map((r) => ({ absentPasses: 0, ...r })));
   }
@@ -2071,7 +2073,9 @@ export function verificationReaderOf(ledger: MemoryLedger): LedgerVerificationRe
     copiesOfTwoAccounts: async (tenantId: LedgerRecord['tenantId'], mappingId: LedgerRecord['mappingId'], domain: LedgerRecord['itemType']) => {
       const shared: CopyOfTwoAccounts[] = [];
       for (const { naturalKeyHash, placeOf, targetId, targetCollection, status } of domain === 'file' ? [] : belongsThere(tenantId, mappingId, domain)) {
-        const others = (await ledger.copiesOfOtherMigrations(tenantId, mappingId, domain, { itemKey: placeOf ?? naturalKeyHash })) ?? [];
+        // An email can have another key in the other account's books, and is known by its copy then.
+        const byItsCopy = domain === 'email' && status === 'adopted' && targetId !== '' ? { targetId } : {};
+        const others = (await ledger.copiesOfOtherMigrations(tenantId, mappingId, domain, { itemKey: placeOf ?? naturalKeyHash, ...byItsCopy })) ?? [];
         if (others.length === 0 || targetId === '') continue;
         const wroteIt = (one: LedgerRecord): boolean => (one.status === 'copied' || one.status === 'updated') && one.targetId === targetId && one.targetCollection === targetCollection;
         const theirs = status === 'adopted' ? others.find(wroteIt)?.contentHash : undefined;
@@ -2089,6 +2093,21 @@ export function verificationReaderOf(ledger: MemoryLedger): LedgerVerificationRe
           naturalKeyHash,
           targetId,
           ...(targetCollection !== undefined ? { targetCollection } : {}),
+        }));
+    },
+    emailsUnderOneId: async (tenantId: string, mappingId: string) => {
+      const emails = [...ledger.rows.values()].filter(
+        (row) => row.tenantId === tenantId && row.mappingId === mappingId && row.itemType === 'email' && row.placeOf === undefined && row.status !== 'superseded' && row.naturalKey !== undefined,
+      );
+      const messageIdOf = ({ naturalKey }: LedgerRecord): string => normalizeMessageId(naturalKey!);
+      return emails
+        .filter((one) => emails.some((other) => other !== one && messageIdOf(other) === messageIdOf(one)))
+        .map((one) => ({
+          messageId: messageIdOf(one),
+          naturalKeyHash: one.naturalKeyHash,
+          targetId: one.targetId,
+          ...(one.sentAt !== undefined ? { sentAt: one.sentAt } : {}),
+          ...(one.targetCollection !== undefined ? { targetCollection: one.targetCollection } : {}),
         }));
     },
   } as unknown as LedgerVerificationReader;

@@ -11,8 +11,8 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { asMappingId, asTenantId, letterKeyHash, naturalKeyHash, placeKeyHash, type LedgerRecord } from '@openmig/shared';
-import { MemoryLedger } from '../../core/src/__testing__/memory.ts';
-import { pgliteDriver, PgLedger, runMigrations, withTenant, type LedgerDriver } from './index.ts';
+import { MemoryLedger, verificationReaderOf } from '../../core/src/__testing__/memory.ts';
+import { createLedgerVerificationReader, pgliteDriver, PgLedger, runMigrations, withTenant, type LedgerDriver } from './index.ts';
 
 const P = '00920172-e29b-41d4-a716-4466554424';
 const TENANT = asTenantId(`${P}01`);
@@ -141,4 +141,28 @@ it('a row can lose the number that its email has in the old account, where that 
   await both(async (ledger) => ledger.recordSourceRef(TENANT, MAPPING, 'email', KEY, null));
   expect(await of()).toMatchObject({ sourceRef: undefined, sentAt: 100, targetId: '41' });
   expect(await both(async (ledger) => ledger.findBySourceRef(TENANT, MAPPING, 'email', 'INBOX:3'))).toBeUndefined();
+});
+
+it('the check hears of each email whose Message-ID another one has, and of no other', async () => {
+  await writes(
+    row(),
+    // Made from what the new account has, where the id stands in its brackets.
+    row({ naturalKeyHash: OWN, naturalKey: '<scan@printer.example>', targetId: '42', sentAt: 200, status: 'adopted' }),
+    row({ naturalKeyHash: placeKeyHash(OWN, 'Scans'), naturalKey: 'scan@printer.example', placeOf: OWN, collection: 'Scans', targetId: '43', sentAt: 200 }),
+    row({ naturalKeyHash: letterKeyHash(SCAN, 300), naturalKey: 'scan@printer.example', targetId: '', targetCollection: undefined, sentAt: undefined }),
+    row({ naturalKeyHash: naturalKeyHash('<lunch@home.example>'), naturalKey: 'lunch@home.example' }),
+    row({ itemType: 'contact', naturalKeyHash: 'a contact', naturalKey: 'lunch@home.example' }),
+  );
+  await both(async (ledger) => void (await ledger.recordReportedDeletion(TENANT, MAPPING, 'email', KEY)));
+  await both(async (ledger) => void (await ledger.applyDeletion(TENANT, MAPPING, 'email', KEY)));
+  const inOrder = <T extends { readonly naturalKeyHash: string }>(all: ReadonlyArray<T>): T[] => [...all].sort((a, b) => (a.naturalKeyHash < b.naturalKeyHash ? -1 : 1));
+  const real = inOrder(await withTenant(driver, TENANT, (db) => createLedgerVerificationReader({ db }).emailsUnderOneId(TENANT, MAPPING)));
+  expect(real).toEqual(
+    inOrder([
+      { messageId: 'scan@printer.example', naturalKeyHash: KEY, targetId: '41', targetCollection: 'INBOX', sentAt: 100 },
+      { messageId: 'scan@printer.example', naturalKeyHash: OWN, targetId: '42', targetCollection: 'INBOX', sentAt: 200 },
+      { messageId: 'scan@printer.example', naturalKeyHash: letterKeyHash(SCAN, 300), targetId: '' },
+    ]),
+  );
+  expect(inOrder(await verificationReaderOf(memory).emailsUnderOneId!(TENANT, MAPPING))).toEqual(real);
 });

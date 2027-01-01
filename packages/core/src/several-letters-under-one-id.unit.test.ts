@@ -10,7 +10,7 @@
  * they found is among these weeks.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MESSAGE_IDS_OF_SEVERAL_KEY, naturalKeyHash, type MailFolder, type MailItem, type SyncCursor } from '@openmig/shared';
+import { asMappingId, MESSAGE_IDS_OF_SEVERAL_KEY, naturalKeyHash, type MailFolder, type MailItem, type SyncCursor } from '@openmig/shared';
 import { applyDeletion } from './apply-deletion.ts';
 import { runShadowPass } from './reconcile.ts';
 import { atNine, Graph, Imap, journey, later, MAPPING, SCAN, TENANT } from './__testing__/mailboxes-with-letters.ts';
@@ -372,6 +372,39 @@ it('two old accounts that get the scans of one scanner, into one new account: ea
   await passes(b, 2);
   await a.pass();
   expect(a.target.holds()).toEqual(['one', 'sent to both', 'two']);
+});
+
+it('the copy of a scan that came to two old accounts is not removed for the one while the other has it, by whatever key each knows it', async () => {
+  const [first, second] = [new Imap(), new Imap()];
+  first.folder('Trash');
+  first.put('INBOX', SCAN, 'one');
+  const both = first.put('INBOX', SCAN, 'sent to both');
+  const theirs = second.put('INBOX', SCAN, 'sent to both');
+  const m = journey(first);
+  const OTHER = asMappingId('00920016-e29b-41d4-a716-446655440003');
+  m.ledger.accountsOf.set(MAPPING, { from: 'first', to: 'new' });
+  m.ledger.accountsOf.set(OTHER, { from: 'second', to: 'new' });
+  const passOfTheOther = () =>
+    runShadowPass({ tenantId: TENANT, mappingId: OTHER, source: second, target: m.target, ledger: m.ledger, cursors: m.cursors, sourceIsAuthorityOnExistence: true, stillTheAuthority: () => Promise.resolve(true) });
+  await m.pass();
+  await passOfTheOther();
+  expect(m.target.holds()).toEqual(['one', 'sent to both']);
+
+  // The first has it under a key with its date. The second met no other one, and has it under the Message-ID alone.
+  first.move(both, 'Trash');
+  await passes(m, 2);
+  const press = async () => {
+    const [line] = await m.open();
+    return applyDeletion({ tenantId: TENANT, mappingId: MAPPING, domain: 'email', ledger: m.ledger, target: m.target, stillTheAuthority: () => Promise.resolve(true) }, line!.naturalKeyHash);
+  };
+  expect(await press()).toMatchObject({ ok: false });
+  expect(m.target.holds()).toEqual(['one', 'sent to both']);
+
+  second.folder('Trash');
+  second.move(theirs, 'Trash');
+  await passOfTheOther();
+  expect(await press(), 'once it is gone in both').toMatchObject({ ok: true });
+  expect(m.target.holds()).toEqual(['one']);
 });
 
 describe('what is one email, as it always was', () => {

@@ -2496,13 +2496,13 @@ export interface Ledger {
    * copy is. Two old accounts can hold one mail, and then there is one copy for both. A second migration of
    * the same old account is not among them: what is gone there is gone for both. Each has the `targetId` that
    * this migration would have for that copy, since a file's is its path in the folder its migration brings
-   * everything into. What stands outside this one's folder is left out.
+   * everything into. What stands outside this one's folder is left out. `orKeys`: others that it can have there.
    */
   copiesOfOtherMigrations?(
     tenantId: TenantId,
     mappingId: MappingId,
     domain: DiscoveryDomain,
-    of: { readonly itemKey: string; readonly targetId?: string },
+    of: { readonly itemKey: string; readonly orKeys?: ReadonlyArray<string>; readonly targetId?: string },
   ): Promise<ReadonlyArray<LedgerRecord>>;
   /**
    * Where the copies of each source collection were put, by its path at the source, the
@@ -3735,6 +3735,18 @@ export interface CopyOfTwoAccounts {
   readonly theirs?: string;
 }
 
+/** One of several emails that have one Message-ID (`emailsUnderOneId`). */
+export interface EmailUnderOneId {
+  /** As the ledger has it, without the brackets. */
+  readonly messageId: string;
+  /** The key of its row. */
+  readonly naturalKeyHash: string;
+  /** When it was sent (`LedgerRecord.sentAt`), where its row says that. */
+  readonly sentAt?: number;
+  readonly targetId: string;
+  readonly targetCollection?: string;
+}
+
 /**
  * Port for reading verification data from the ledger.
  * Used by the verification orchestrator to compare source vs target state.
@@ -3810,6 +3822,13 @@ export interface LedgerVerificationReader {
       readonly targetCollection?: string;
     }>
   >;
+
+  /**
+   * The emails of each Message-ID that several have (0092 T17), which is all that the target lists them by. Every row of them but
+   * those of further folders, also one whose copy was removed: then what is listed is that one's, and not another's. Optional: a
+   * reader without it has one email for each Message-ID.
+   */
+  emailsUnderOneId?(tenantId: TenantId, mappingId: MappingId): Promise<ReadonlyArray<EmailUnderOneId>>;
 
   /**
    * The address table's part of one data type (ADR-0055; workplan 0168 T5):
