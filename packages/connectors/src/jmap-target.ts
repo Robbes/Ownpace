@@ -42,10 +42,9 @@ import { jmapPool, jmapQuotaAnnounced, readJmapCapacity } from './jmap-quota.ts'
  */
 const SNAPSHOT_MAX_ENTRIES = 50_000;
 
-/** A message that a look by its Message-ID finds: how long it is, and the mailboxes it is in. */
+/** A message that `lettersLike` finds, and the mailboxes it is in. */
 interface FoundLetter {
   readonly id: string;
-  readonly size: unknown;
   readonly mailboxIds: Record<string, boolean>;
 }
 
@@ -1019,9 +1018,51 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     naturalKey: string,
     options?: { readonly inThisMailbox?: boolean },
   ): Promise<string | undefined> {
+    await this.ensureConnected();
+
     try {
-      for await (const { id } of this.lettersWith(naturalKey, options?.inThisMailbox ? mailboxId : undefined)) return id;
-      return undefined;
+      // Query emails by Message-ID header
+      // JMAP header filter format: [headerName, headerValue]
+      //
+      // No `properties`: RFC 8621 §4.4 does not define it for Email/query (it
+      // belongs to Email/get), and RFC 8620 §3.2 says a server MUST answer an
+      // unknown argument with `invalidArguments`. This is the same defect that
+      // was fixed in `listEntries` and left here — Stalwart tolerates it, a
+      // stricter server would reject every existence check in the migration.
+      //
+      // THE WHOLE ID, NOT A PART OF IT (2026-12-31). The filter's second element is
+      // *"the text to look for in the header field value"* (§4.4.1), and the first
+      // answer was taken for the letter itself. An id without brackets (`12@host`)
+      // is a part of another (`112@host`), so the letter it belongs to was left out
+      // as already there. What was found is read, and its id compared whole. One that
+      // is found and does not say its id is no answer: neither there nor absent.
+      const wanted = normalizeMessageId(naturalKey);
+      const LIMIT = 100;
+      for (let position = 0; ; position += LIMIT) {
+        const response = await this.apiRequest<EmailQueryResponse>('Email/query', {
+          accountId: this.accountId,
+          filter: {
+            header: ["Message-ID", naturalKey],
+            // Conditions in one filter all hold (RFC 8621 §4.4.1).
+            ...(options?.inThisMailbox ? { inMailbox: mailboxId } : {}),
+          },
+          limit: LIMIT,
+          position,
+        });
+        const ids = (response as { ids?: string[] }).ids || [];
+        if (ids.length === 0) return undefined;
+        const found = await this.apiRequest<EmailGetResponse>('Email/get', {
+          accountId: this.accountId!,
+          ids,
+          properties: ['id', 'headers'],
+        });
+        const same = (found.list ?? []).find((email) => normalizeMessageId(messageIdOf(email.headers)) === wanted);
+        if (same) return same.id;
+        if (found.list === undefined || found.list.some((email) => messageIdOf(email.headers) === '')) {
+          throw new Error('the server found a letter and did not say its Message-ID');
+        }
+        if (ids.length < LIMIT) return undefined;
+      }
     } catch (err) {
       // A failed lookup is NOT "not found". upsertEmail reads `undefined` as
       // "this message isn't on the target yet" and APPENDs — so swallowing a
@@ -1038,54 +1079,6 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
           `Cause: ${message}`,
         { cause: err },
       );
-    }
-  }
-
-  /** The messages with this very Message-ID, as they are now: of the whole account, or of one mailbox. */
-  private async *lettersWith(naturalKey: string, mailboxId?: string): AsyncIterable<FoundLetter> {
-    await this.ensureConnected();
-
-    // Query emails by Message-ID header
-    // JMAP header filter format: [headerName, headerValue]
-    //
-    // No `properties`: RFC 8621 §4.4 does not define it for Email/query (it
-    // belongs to Email/get), and RFC 8620 §3.2 says a server MUST answer an
-    // unknown argument with `invalidArguments`. This is the same defect that
-    // was fixed in `listEntries` and left here — Stalwart tolerates it, a
-    // stricter server would reject every existence check in the migration.
-    //
-    // THE WHOLE ID, NOT A PART OF IT (2026-12-31). The filter's second element is
-    // *"the text to look for in the header field value"* (§4.4.1), and the first
-    // answer was taken for the letter itself. An id without brackets (`12@host`)
-    // is a part of another (`112@host`), so the letter it belongs to was left out
-    // as already there. What was found is read, and its id compared whole. One that
-    // is found and does not say its id is no answer: neither there nor absent.
-    const wanted = normalizeMessageId(naturalKey);
-    const LIMIT = 100;
-    for (let position = 0; ; position += LIMIT) {
-      const response = await this.apiRequest<EmailQueryResponse>('Email/query', {
-        accountId: this.accountId,
-        filter: {
-          header: ["Message-ID", naturalKey],
-          // Conditions in one filter all hold (RFC 8621 §4.4.1).
-          ...(mailboxId !== undefined ? { inMailbox: mailboxId } : {}),
-        },
-        limit: LIMIT,
-        position,
-      });
-      const ids = (response as { ids?: string[] }).ids || [];
-      if (ids.length === 0) return;
-      const found = await this.apiRequest<EmailGetResponse>('Email/get', {
-        accountId: this.accountId!,
-        ids,
-        properties: ['id', 'headers', 'size', 'mailboxIds'],
-      });
-      const said = (found.list ?? []).map(({ id, size, mailboxIds, headers }) => ({ id, size, mailboxIds, messageId: normalizeMessageId(messageIdOf(headers)) }));
-      for (const { messageId, ...letter } of said) if (messageId === wanted) yield letter;
-      if (found.list === undefined || said.some(({ messageId }) => messageId === '')) {
-        throw new Error('the server found a letter and did not say its Message-ID');
-      }
-      if (ids.length < LIMIT) return;
     }
   }
 
@@ -1541,10 +1534,10 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    * of them get another: the one written down is nobody's then. That happens
    * when a mailbox is copied folder by folder, and the answer that ties two
    * messages of the inbox together comes later, from *Sent*. So what is not
-   * found is looked for by its Message-ID in the mailbox it was put in. It is the
-   * one there that is as long as what we wrote. One of its owner's own, or of
-   * another old account, came by another way, with other lines of the servers it
-   * passed. Nobody is marked where that leaves none, or more than one.
+   * found is looked for in the mailbox it was put in: the one with its Message-ID
+   * that is as long as what we wrote (`lettersLike`). One of its owner's own, or
+   * of another old account, came by another way, with other lines of the servers
+   * it passed. Nobody is marked where that leaves none, or more than one.
    */
   async updateKeywords(
     mailboxId: string,
@@ -1558,19 +1551,43 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     if (Object.keys(patch).length === 0) return;
     await this.ensureConnected();
     if (await this.patchKeywords(targetId, patch)) return;
-    const now = (await this.lettersNow(options?.naturalKey, mailboxId)).filter(({ size }) => size !== undefined && size === options?.sizeBytes);
+    const now = await this.lettersLike(options, mailboxId);
     if (now.length !== 1 || !(await this.patchKeywords(now[0]!.id, patch))) return { outOfReach: true };
   }
 
-  /** What `lettersWith` finds. Nothing where there is no Message-ID to go by, or where this server does not search by one. */
-  private async lettersNow(naturalKey: string | undefined, mailboxId?: string): Promise<FoundLetter[]> {
-    const found: FoundLetter[] = [];
+  /**
+   * The messages with this Message-ID that are as long as the one we wrote, as they are now: of one mailbox, or of the
+   * whole account. None where the books do not say both.
+   *
+   * BY ITS LENGTH AND NOT BY ITS HEADER. A search for a header (`findByNaturalKey`) finds nothing at a Stalwart as it
+   * comes out of the box: it does not index them, and answers with an empty list. Of every message it knows the size.
+   */
+  private async lettersLike({ naturalKey, sizeBytes }: { naturalKey?: string; sizeBytes?: number } = {}, mailboxId?: string): Promise<FoundLetter[]> {
+    const letters: FoundLetter[] = [];
+    if (naturalKey === undefined || !sizeBytes) return letters;
+    const LIMIT = 100;
     try {
-      if (naturalKey !== undefined) for await (const letter of this.lettersWith(naturalKey, mailboxId)) found.push(letter);
+      for (let position = 0; ; position += LIMIT) {
+        const { ids = [] } = await this.apiRequest<EmailQueryResponse>('Email/query', {
+          accountId: this.accountId,
+          // From this size on, and smaller than the next (RFC 8621 §4.4.1).
+          filter: { minSize: sizeBytes, maxSize: sizeBytes + 1, ...(mailboxId !== undefined ? { inMailbox: mailboxId } : {}) },
+          limit: LIMIT,
+          position,
+        });
+        if (ids.length === 0) return letters;
+        const found = await this.apiRequest<EmailGetResponse>('Email/get', { accountId: this.accountId, ids, properties: ['id', 'headers', 'mailboxIds'] });
+        if (found.list === undefined) throw new Error('the server did not show the messages that it named');
+        for (const { id, mailboxIds, headers } of found.list) {
+          if (keyOf(messageIdOf(headers)) === keyOf(naturalKey)) letters.push({ id, mailboxIds });
+        }
+        if (ids.length < LIMIT) return letters;
+      }
     } catch (err) {
+      // A server that has no such search is as one where nothing was found. One that is out of order for a moment is not.
       if (passes(err)) throw err;
+      return letters;
     }
-    return found;
   }
 
   /** Whether the message was there to be patched. */
@@ -1638,22 +1655,22 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
    * NOT FOUND AND STILL THERE (0092 T39, 2027-01-01). A server can give a message
    * another id (`updateKeywords`), and then the second press on a removal said
    * that the copy was gone, with the copy in its place. So before it counts as
-   * gone it is looked for by its Message-ID. What the books have as another copy
-   * of it is not it (`otherCopies`). Anything beside those can be our copy, or one
-   * that its owner made there. That cannot be told, so it stays, and the answer is
-   * that nothing was removed. Its owner can do that by hand, and then it lies in the
-   * bin: where a removal would have put it, so this one is done.
+   * gone it is looked for (`lettersLike`). What the books have as another copy of it
+   * is not it (`otherCopies`). Anything beside those is our copy, or one that its
+   * owner made of it there. That cannot be told, so it stays, and the answer is that
+   * nothing was removed. Its owner can do that by hand, and then it lies in the bin:
+   * where a removal would have put it, so this one is done.
    */
   async removeItem(
     targetId: string,
-    options?: { readonly goneCounts?: boolean; readonly naturalKey?: string; readonly otherCopies?: ReadonlyArray<string> },
+    options?: { readonly goneCounts?: boolean; readonly naturalKey?: string; readonly sizeBytes?: number; readonly otherCopies?: ReadonlyArray<string> },
   ): Promise<RemovalResult> {
     await this.ensureConnected();
     const removed = await this.removeById(targetId);
     if (removed) return removed;
 
     const trashId = await this.trashMailboxId();
-    const left = (await this.lettersNow(options?.naturalKey)).filter(({ id }) => !options?.otherCopies?.includes(id));
+    const left = (await this.lettersLike(options)).filter(({ id }) => !options?.otherCopies?.includes(id));
     if (left.some(({ mailboxIds }) => Object.keys(mailboxIds ?? {}).some((id) => id !== trashId))) {
       log.warn(
         `[jmap-target] the server no longer knows message ${targetId}, and holds one with the same Message-ID ` +

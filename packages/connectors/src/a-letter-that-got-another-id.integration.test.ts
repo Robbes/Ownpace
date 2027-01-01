@@ -99,21 +99,19 @@ if (!IMAP_HOST || !JMAP_URL) {
       const [n, before] = changed[0]!;
       const other = n === 1 ? 3 : 1;
       const next = writer();
-      // Its search by header can miss what came in a moment ago. A letter of a mailbox that was copied is there for longer.
-      for (let i = 0; i < 60 && (await next.findByNaturalKey(inbox, id(n), { inThisMailbox: true })) === undefined; i += 1) {
-        await new Promise((resolve) => setTimeout(resolve, 500));
-      }
+      // Out of the box a Stalwart does not index the headers, and answers a search for one with an empty list. So by its size.
+      process.stderr.write(`[another-id] a search for its Message-ID finds it: ${(await next.findByNaturalKey(inbox, id(n), { inThisMailbox: true })) !== undefined}\n`);
+      const ours = { naturalKey: id(n), sizeBytes: (n === 1 ? letter(1) : letter(3, 2)).rfc822.byteLength };
       // Without the letter's own id there is nothing to go by.
       expect(await next.updateKeywords(inbox, before, { add: ['$seen'], remove: [] })).toEqual({ outOfReach: true });
-      const itsLength = (n === 1 ? letter(1) : letter(3, 2)).rfc822.byteLength;
-      expect(await next.updateKeywords(inbox, before, { add: ['$seen'], remove: [] }, { naturalKey: id(n), sizeBytes: itsLength })).toBeUndefined();
+      expect(await next.updateKeywords(inbox, before, { add: ['$seen'], remove: [] }, ours)).toBeUndefined();
       const answer = (await seen()).find((one) => one.includes(' 2'))!;
       expect(await seen()).toEqual([`INBOX ${n} read`, `INBOX ${other}`, answer].sort());
       // A removal is by the id alone. An earlier press that was sent does not make it gone, and it is not removed either.
-      expect(await next.removeItem(before, { naturalKey: id(n), otherCopies: [], goneCounts: true })).toEqual({});
+      expect(await next.removeItem(before, { ...ours, otherCopies: [], goneCounts: true })).toEqual({});
       expect(await seen()).toEqual([`INBOX ${n} read`, `INBOX ${other}`, answer].sort());
       // Under the id it has now it goes to the bin, as any other.
-      expect(await next.removeItem(now.get(n)!, { naturalKey: id(n), otherCopies: [] })).toEqual({ kind: 'binned' });
+      expect(await next.removeItem(now.get(n)!, { ...ours, otherCopies: [] })).toEqual({ kind: 'binned' });
       expect(await seen()).toEqual([`INBOX ${other}`, answer, `bin ${n} read`].sort());
     });
   });

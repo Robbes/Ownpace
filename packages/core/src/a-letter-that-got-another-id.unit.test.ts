@@ -30,7 +30,7 @@ afterEach(() => {
 
 /** An old mailbox with the mail in *Inbox* and in *Sent*, both copied, and the id of each copy. */
 async function copied() {
-  const server = mailAccountOverJmap({ login: 'new@example.com', findsByHeader: true });
+  const server = mailAccountOverJmap({ login: 'new@example.com' });
   vi.stubGlobal('fetch', server.fetch);
   const source = new MemorySource();
   const put = (folderPath: string, messageId: string): void =>

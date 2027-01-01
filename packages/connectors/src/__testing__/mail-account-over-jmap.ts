@@ -2,8 +2,8 @@
 
 /**
  * A MAIL ACCOUNT OVER JMAP, FOR TESTS (0092 T38). It says what changed (`Email/changes`, RFC 8620 §5.2), a few at a time as a
- * server may. It takes another copy of a message without a word, as a real Stalwart does, and its search by header misses
- * what came in, as Stalwart's can for a moment. And it gives a header as it stands in the letter, a space before the colon included.
+ * server may. It takes another copy of a message without a word, as a real Stalwart does, and its search by header finds
+ * nothing and says so with an empty list, as Stalwart's does out of the box. And it gives a header as it stands in the letter, a space before the colon included.
  */
 
 interface Kept {
@@ -85,13 +85,12 @@ export function mailAccountOverJmap(how: {
       case 'Mailbox/get':
         return { list: FOLDERS.map((role) => ({ id: role, name: role, parentId: null, role, totalEmails: 0 })) };
       case 'Email/query': {
-        const { header, inMailbox } = (args.filter ?? {}) as { header?: readonly [string, string]; inMailbox?: string };
-        if (header) {
-          const found = kept.filter((one) => one.messageId.includes(header[1]) && (inMailbox === undefined || one.mailboxIds[inMailbox]));
-          return { ids: how.findsByHeader && !args.position ? found.map((one) => one.id) : [] };
-        }
+        const { header, inMailbox, minSize = 0, maxSize = Infinity } = (args.filter ?? {}) as { header?: readonly [string, string]; inMailbox?: string; minSize?: number; maxSize?: number };
+        const sizeOf = (one: Kept): number => blobs.get(one.blobId)!.byteLength;
+        const found = kept.filter((one) => (inMailbox === undefined || one.mailboxIds[inMailbox]) && sizeOf(one) >= minSize && sizeOf(one) < maxSize);
         const from = Number(args.position ?? 0);
-        return { ids: kept.map((one) => one.id).slice(from, from + 100) };
+        const ids = found.filter((one) => header === undefined || (how.findsByHeader && one.messageId.includes(header[1]))).map((one) => one.id);
+        return { ids: ids.slice(from, from + Number(args.limit ?? 100)) };
       }
       case 'Email/get':
         return {
