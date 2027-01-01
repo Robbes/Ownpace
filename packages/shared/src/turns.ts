@@ -31,7 +31,7 @@ export interface TurnAsked {
 }
 
 export interface Turn {
-  /** Somebody else writes to this account as well: one was waited for just now, or had a turn in the last minute. */
+  /** Somebody else writes to this account as well, or did in the last minute. */
   readonly othersWrite: boolean;
   /** The turn is over, and the next one who waits has it. Saying so twice changes nothing. */
   readonly over: () => void;
@@ -76,7 +76,7 @@ export function turnsOfThisProcess(now: () => number = () => Date.now()): TakeTu
     atWork(asked);
     await before;
     return {
-      othersWrite: atWork(asked) || before !== undefined,
+      othersWrite: atWork(asked),
       over: () => {
         atWork(asked);
         if (lastInLine.get(place) === mine) lastInLine.delete(place);

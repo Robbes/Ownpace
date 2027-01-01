@@ -7,7 +7,8 @@
  * `two-old-accounts-at-once.unit.test.ts` holds the passes to a server made for it. Whether a letter that one connection
  * put in a folder is seen by another that has the folder open is the server's own affair: it tells of new mail when it
  * sees fit (RFC 3501 §7.3.1). So two passes write here at the same time to Stalwart, over JMAP and over IMAP, and to
- * Dovecot, and every letter is there once.
+ * Dovecot, and every letter is there once. Some of them are in a folder that the new account has not got, and that both
+ * passes come to make.
  *
  * The old accounts are in memory: nothing here is about them.
  *
@@ -50,15 +51,22 @@ if (!IMAP_HOST || !JMAP_URL) {
     await dovecot?.stop();
   });
 
-  /** What the inbox holds, by Message-ID, in the order of the alphabet. */
-  const inbox = (at: ImapTestClientConfig): Promise<string[]> =>
+  /** What the account holds: each letter as its folder and its Message-ID, in the order of the alphabet. */
+  const held = (at: ImapTestClientConfig): Promise<string[]> =>
     withImapTestClient(at, async (client) => {
-      const lock = await client.getMailboxLock('INBOX');
-      try {
-        return (await client.fetchAll('1:*', { uid: true, envelope: true }, { uid: true })).map((one) => one.envelope?.messageId ?? '').sort();
-      } finally {
-        lock.release();
+      const all: string[] = [];
+      for (const box of await client.list()) {
+        if (box.flags.has('\\Noselect') || box.flags.has('\\NonExistent')) continue;
+        // Dovecot's folders stand under INBOX, and have a dot where Stalwart's have a slash.
+        const folder = box.path.replace(/^INBOX\./, '').split(box.delimiter).join('/');
+        const lock = await client.getMailboxLock(box.path);
+        try {
+          for (const one of await client.fetchAll('1:*', { uid: true, envelope: true }, { uid: true })) all.push(`${folder} ${one.envelope?.messageId}`);
+        } finally {
+          lock.release();
+        }
       }
+      return all.sort();
     });
 
   const overImap = (at: ImapTestClientConfig) => {
@@ -71,21 +79,22 @@ if (!IMAP_HOST || !JMAP_URL) {
     ['Dovecot, over IMAP', atDovecot, () => overImap(atDovecot())],
   ];
 
-  describe.each(NEW_ACCOUNTS)('two old accounts at once: %s', (_name, at, write) => {
+  describe.each(NEW_ACCOUNTS)('two old accounts at once: %s', (name, at, write) => {
     it('has every letter once', { timeout: 120_000 }, async () => {
       await withImapTestClient(at(), purgeAllMailboxes);
       const SHARED = 40;
+      const FOLDER = `${name.replace(/\W+/g, ' ')}/Administratie`;
       const ledger = new MemoryLedger();
       const all = new Set<string>();
       const passes = OLD.map(async (mappingId, n) => {
         const source = new MemorySource();
-        const add = (id: string): void => {
-          all.add(`<${id}@at-once.test>`);
-          source.add({ folderPath: 'INBOX', messageId: `<${id}@at-once.test>`, rfc822: `Message-ID: <${id}@at-once.test>\r\nDate: Tue, 01 Dec 2026 10:00:00 +0000\r\nSubject: ${id}\r\n\r\n${id}\r\n` });
+        const add = (folderPath: string, id: string): void => {
+          all.add(`${folderPath} <${id}@at-once.test>`);
+          source.add({ folderPath, messageId: `<${id}@at-once.test>`, rfc822: `Message-ID: <${id}@at-once.test>\r\nDate: Tue, 01 Dec 2026 10:00:00 +0000\r\nSubject: ${id}\r\n\r\n${id}\r\n` });
         };
         for (let i = 0; i < SHARED; i += 1) {
-          add(`both-${i}`);
-          if (i % 8 === n) add(`own-${n}-${i}`);
+          add(i < 10 ? FOLDER : 'INBOX', `both-${i}`);
+          if (i % 8 === n) add('INBOX', `own-${n}-${i}`);
         }
         const { target, done } = write();
         try {
@@ -95,7 +104,7 @@ if (!IMAP_HOST || !JMAP_URL) {
         }
       });
       const [one, other] = await Promise.all(passes);
-      expect(await inbox(at())).toEqual([...all].sort());
+      expect(await held(at())).toEqual([...all].sort());
       // Each letter of both was brought by one of the two, and the other found it there.
       expect(one!.created + other!.created).toBe(all.size);
       expect(one!.adopted + other!.adopted).toBe(SHARED);
