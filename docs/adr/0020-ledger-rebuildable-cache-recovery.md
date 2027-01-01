@@ -194,6 +194,26 @@ empty ledger finds each again (0092 T21).
 something else than the draft that was copied. So by the same rule it has a copy where it is found, from
 Gmail too, where it is one message under its labels.
 
+## Amendment, 2027-01-01: several emails with one Message-ID
+
+A Message-ID is meant to name one email. Scanners and printers exist that give every email they send the
+same one, and by decision 1 those were one item: the first of a folder was copied, and the others were
+counted as there already (0092 T17). The owner's word of 31 December was that it goes out once it is
+tested.
+
+**Which email it is, its Message-ID and its `Date:` line say together.** The first one that is copied
+keeps the key of the Message-ID alone, so no key that exists changes, and an empty ledger is filled
+from the new account as before. Another one has a key with its moment in it (`letterKeyHash`), and is an
+item of its own from there on. Which ids are of several is kept with the cursors, which decision 5 calls
+not authoritative: lost, a pass finds it out again where a folder shows two of them, or where an email
+meets the row of another moment. Each row says when its email was sent, and both writers look for a copy
+by both.
+
+Two builds before this one told them apart by the number in the folder, by the moment of arrival and by
+what the email says. Each of those changes for one and the same email, and a scan that was still there
+could be offered for removal. Emails that say no date, or the same one, stay one item. So do a draft
+and its later saves, whose date is that of the last save.
+
 ## Amendment log
 
 - **2026-09-27** — The operative rules say what is built: the reindex is the worker's command in
@@ -220,3 +240,6 @@ Gmail too, where it is one message under its labels.
   and closed once the message is read (`a-message-nothing-could-name.unit.test.ts`).
 - **2026-12-31** — A mail that lies in two folders of the old account has a copy, and a row, for each
   (owner: *"Yes, merge both for alpha 58."*). Record: *Amendment, 2026-12-31: a mail in two folders has a copy in each*.
+- **2027-01-01** — Several emails with one Message-ID are told apart by their `Date:` line (0092 T17). The
+  first keeps the key of the id alone, so no key that exists changes. Record: *Amendment, 2027-01-01:
+  several emails with one Message-ID*.

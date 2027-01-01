@@ -119,17 +119,21 @@ export class MemorySource implements SourceConnector {
     // second would silently overwrite the first's bytes — the double would then
     // "prove" a deduplication that the real source never performs.
     const sourceRef = `${seed.folderPath}:${this.nextSeq++}`;
+    const rfc822 = new TextEncoder().encode(seed.rfc822);
+    // As both real sources say it, of its own `Date:` line, and not of a draft.
+    const sentAt = seed.keywords?.includes('$draft') ? undefined : readSentAt(rfc822);
     const item: MailItem = {
       messageId: seed.messageId,
       folder,
       keywords: seed.keywords ?? [],
       receivedAt: seed.receivedAt ?? new Date(0).toISOString(),
+      ...(sentAt !== undefined ? { sentAt } : {}),
       sourceRef,
     };
     const list = this.byFolder.get(seed.folderPath) ?? [];
     list.push(item);
     this.byFolder.set(seed.folderPath, list);
-    this.raw.set(sourceRef, new TextEncoder().encode(seed.rfc822));
+    this.raw.set(sourceRef, rfc822);
   }
 
   /**
@@ -375,7 +379,7 @@ export class MemoryTarget implements TargetWriter, TargetReindexer {
 
   async *listEntries(_mailboxId?: string): AsyncIterable<TargetEntry> {
     for (const v of this.store.values()) {
-      const entry: TargetEntry = { naturalKey: v.messageId, targetId: v.targetId, mailboxId: v.mailboxId };
+      const entry: TargetEntry = { naturalKey: v.messageId, targetId: v.targetId, mailboxId: v.mailboxId, ...(v.sentAt !== undefined ? { sentAt: v.sentAt } : {}) };
       yield entry;
     }
   }

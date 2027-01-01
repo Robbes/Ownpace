@@ -993,7 +993,8 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       try {
         lock = await client.getMailboxLock(mailboxId);
       } catch (err) {
-        if (isNoSuchMailbox(err)) continue;
+        // Gone, or not for this account to look into: then nobody can say it. Anything else is asked again by the next pass.
+        if (isNoSuchMailbox(err) || (err as { serverResponseCode?: unknown }).serverResponseCode === 'NOPERM') continue;
         throw inTheServersWords(err);
       }
       try {

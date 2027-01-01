@@ -480,6 +480,37 @@ describe('several emails with one Message-ID, in an account that is listed and i
     expect(server.holds()).toHaveLength(3);
   });
 
+  it('not listed, and two of one day: the second is copied, and each is found again', async () => {
+    const server = account({ holdsBesides: 50_001 });
+    const ofOneDay = (n: number) => letter('always-the-same', `2026-03-10T1${n}:00:00Z`, `Tue, 10 Mar 2026 1${n}:00:00 +0000`);
+    for (const created of [true, false]) {
+      const by = writer();
+      for (const n of [1, 2]) expect(await by.upsertEmail('inbox', ofOneDay(n), [])).toMatchObject({ created });
+    }
+    expect(server.holds()).toHaveLength(2);
+  });
+
+  it('not listed, at a server that finds a letter by its header: one is copied to a second folder that has another one', async () => {
+    const server = account({ holdsBesides: 50_001, findsByHeader: true });
+    const by = writer();
+    await by.upsertEmail('sent', scan(1), []);
+    await by.upsertEmail('inbox', scan(2), []);
+    expect(await by.upsertEmail('sent', scan(2), [], { ownCopyHere: true })).toMatchObject({ created: true });
+    expect([server.holds('sent').length, server.holds('inbox').length]).toEqual([2, 1]);
+  });
+
+  it('one that comes in while another is thrown away is a new one, and not that one under another id', async () => {
+    const server = account({ holdsBesides: 0 });
+    const [one, other] = [writer(), writer()];
+    const { targetId } = await one.upsertEmail('inbox', scan(1), []);
+    await other.upsertEmail('inbox', letter('begins'), []);
+    server.destroy(targetId);
+    await one.upsertEmail('sent', scan(2), []);
+    // It is in the folder of one old account, and another one brings it to another folder.
+    expect(await other.upsertEmail('inbox', scan(2), [])).toMatchObject({ created: true });
+    expect([server.holds('sent').length, server.holds('inbox').length]).toEqual([1, 2]);
+  });
+
   it('one that came in during the pass is that one and no other', async () => {
     const server = account({ holdsBesides: 0 });
     const [one, other] = [writer(), writer()];

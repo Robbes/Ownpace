@@ -166,6 +166,9 @@ it('the check hears of each email whose Message-ID another one has, and of no ot
     row({ naturalKeyHash: letterKeyHash(SCAN, 300), naturalKey: 'scan@printer.example', targetId: '', targetCollection: undefined, sentAt: undefined }),
     row({ naturalKeyHash: naturalKeyHash('<lunch@home.example>'), naturalKey: 'lunch@home.example' }),
     row({ itemType: 'contact', naturalKeyHash: 'a contact', naturalKey: 'lunch@home.example' }),
+    // A try that gave way to another row is no second email.
+    row({ naturalKeyHash: naturalKeyHash('<dinner@home.example>'), naturalKey: 'dinner@home.example' }),
+    row({ naturalKeyHash: 'gave way', naturalKey: 'dinner@home.example', targetId: '', status: 'superseded' }),
   );
   await both(async (ledger) => void (await ledger.recordReportedDeletion(TENANT, MAPPING, 'email', KEY)));
   await both(async (ledger) => void (await ledger.applyDeletion(TENANT, MAPPING, 'email', KEY)));

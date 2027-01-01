@@ -1109,13 +1109,15 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
    * apart from others later.
    *
    * `readAllAgain`: what was found in the books of an earlier release makes it ask for all mail to be read from its beginning
-   * by the next pass, and it hears of that once it is sure to be (`willBeReadAgain`).
+   * by the next pass, and it hears of that once it is sure to be (`willBeReadAgain`). The bin is read again with it
+   * (`readTheBinAgain`): of two, the one that was thrown away was not told, for the other was there.
    */
   readonly letters?: {
     readonly isOfAnother: (row: LedgerRecord, item: Item) => Promise<boolean>;
     readonly sentAt: (item: Item, raw?: unknown) => number | undefined;
     readonly readAllAgain: () => boolean;
     readonly willBeReadAgain: () => Promise<void>;
+    readonly readTheBinAgain: () => Promise<void>;
   };
   /**
    * Whether a collection is out of scope now, asked of where a copy in the bin
@@ -2977,7 +2979,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         options ? listSince(folder, prev, options) : listSince(folder, prev),
       );
     } catch (err) {
-      await leaveOut(folder, 'source', err);
+      // While an email is listed, its copy can be asked when it was sent (0092 T17).
+      await leaveOut(folder, failureSideOf(err) ?? 'source', err);
       continue;
     }
     failedInARow.source = 0;
@@ -5448,11 +5451,15 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     const before = (await cursors.get(tenantId, mappingId, asked))?.value;
     if (before === undefined || (letters && before === 'asked')) {
       const all = folders.map(collectionPathOf);
-      if (all.some((at) => !readFromItsBeginning.has(at))) for (const at of all) await listInFullNext(at);
+      if (all.some((at) => !readFromItsBeginning.has(at))) {
+        for (const at of all) await listInFullNext(at);
+        await letters?.readTheBinAgain();
+      }
       await cursors.set(tenantId, mappingId, asked, { value: letters ? 'asked, and by their dates' : 'asked' });
     }
     if (letters?.readAllAgain()) {
       for (const at of folders.map(collectionPathOf)) await listInFullNext(at);
+      await letters.readTheBinAgain();
       await letters.willBeReadAgain();
     }
   }

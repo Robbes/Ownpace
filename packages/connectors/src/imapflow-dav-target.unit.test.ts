@@ -43,6 +43,8 @@ let mailboxFlags: Map<string, Set<string>>;
 let uidValidity: bigint;
 let capabilities: Set<string>;
 let calls: string[];
+/** Mailboxes that the server will not open, by the code of its answer. */
+const notOpened = new Map<string, string>();
 let nextUid: number;
 /** APPENDUID support: when false, `append` returns no uid. */
 let appendReturnsUid: boolean;
@@ -125,6 +127,7 @@ vi.mock('imapflow', () => {
       maybeFail();
       // As imapflow says it, after a LIST that does not name the folder either.
       if (!boxes.has(path)) throw Object.assign(new Error(`NONEXISTENT ${path}`), { responseStatus: 'NO', mailboxMissing: true });
+      if (notOpened.has(path)) throw Object.assign(new Error('Command failed'), { responseStatus: 'NO', serverResponseCode: notOpened.get(path), responseText: 'not now' });
       // **`exists` IS A SNAPSHOT FROM SELECT TIME, and this fake now says so.**
       // imapflow does not re-SELECT a mailbox that is already open, so
       // `client.mailbox.exists` keeps the count from the FIRST select for the
@@ -623,6 +626,21 @@ describe('upsertEmail', () => {
     });
   });
 
+  it('a mailbox that is not for this account to look into says nothing of its copies, and one that is out of order for a moment is asked again', async () => {
+    boxes.set('Closed', [{ uid: 1, messageId: 'scan@printer', date: new Date(SENT * 1000) }]);
+    const t = await target();
+    const ask = () => t.sentAtOfCopies([{ mailboxId: 'Closed', targetId: '1', expectedTargetVersion: String(uidValidity) }]);
+    expect(await ask()).toEqual([SENT]);
+    try {
+      notOpened.set('Closed', 'NOPERM');
+      expect(await ask()).toEqual([undefined]);
+      notOpened.set('Closed', 'UNAVAILABLE');
+      await expect(ask()).rejects.toThrow('not now');
+    } finally {
+      notOpened.clear();
+    }
+  });
+
   it('a whole mailbox is asked when its emails were sent in lines that a server takes', async () => {
     boxes.set('INBOX', Array.from({ length: 450 }, (_, n) => ({ uid: n + 1, messageId: `${n}@home`, date: new Date(n * 1000) })));
     const t = await target();
@@ -630,6 +648,7 @@ describe('upsertEmail', () => {
     const sent = await t.sentAtOfCopies(Array.from({ length: 450 }, (_, n) => ({ mailboxId: 'INBOX', targetId: String(n + 1), expectedTargetVersion: String(uidValidity) })));
     expect(sent).toEqual(Array.from({ length: 450 }, (_, n) => n));
     expect(calls.filter((call) => call.startsWith('fetchAll')).map((call) => call.split(',').length - 3)).toEqual([200, 200, 50]);
+    expect(calls.at(-1), 'and the mailbox is free again').toBe('release(INBOX)');
   });
 
   it('falls back to a COMPLETE rescan when the server gives no APPENDUID', async () => {

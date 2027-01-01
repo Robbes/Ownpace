@@ -1627,7 +1627,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       if (error?.type === 'alreadyExists') {
         const existingId =
           error.existingId ??
-          (messageId ? await this.findByNaturalKey(mailboxId, messageId, { sentAt }) : undefined);
+          (messageId ? ((await this.findByNaturalKey(mailboxId, messageId, { sentAt })) ?? (await this.findByNaturalKey(mailboxId, messageId))) : undefined);
         // A server that keeps one message for each Message-ID has another one under it, and takes no second (0092 T17).
         if (existingId !== undefined && sentAtAnotherMoment((await this.sentAtOfCopies([{ mailboxId, targetId: existingId }]))[0], sentAt)) {
           throw new Error('The new account keeps one email for each Message-ID, and has another email under the one of this. So it did not take this one.');
@@ -2109,8 +2109,7 @@ function messageIdOf(headers: unknown): string {
 
 /** When a letter was sent, by the `Date:` line among its headers as `Email/get` answers them (0092 T17). */
 function sentAtOf(headers: unknown): number | undefined {
-  const lines = Array.isArray(headers) ? (headers as Array<{ name: string; value: string }>) : Object.entries((headers ?? {}) as Record<string, string>).map(([name, value]) => ({ name, value }));
-  return inSeconds(dateLineOf(lines));
+  return Array.isArray(headers) ? inSeconds(dateLineOf(headers as Array<{ name: string; value: string }>)) : undefined;
 }
 
 /**

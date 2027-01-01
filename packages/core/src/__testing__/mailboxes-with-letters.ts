@@ -14,6 +14,8 @@ import {
   asTenantId,
   contentHash,
   normalizeMessageId,
+  oldMovesAskedKey,
+  readMessageId,
   type MailFolder,
   type MailItem,
   type MailKeyword,
@@ -54,7 +56,7 @@ function dateOf(id: string, text: string): number {
   dates.set(letter, sent);
   return sent;
 }
-/** What a listing says of when a letter was sent: nothing of a draft, as both sources do. */
+/** What a listing says of when a letter was sent: nothing of a draft, as both sources do, and nothing at all to a release that did not ask. */
 const sentAt = ({ sent, keywords }: { sent: number | undefined; keywords: ReadonlyArray<MailKeyword> }): { sentAt?: number } =>
   sent === undefined || keywords.includes('$draft') ? {} : { sentAt: sent };
 
@@ -62,6 +64,10 @@ const sentAt = ({ sent, keywords }: { sent: number | undefined; keywords: Readon
 export class Imap implements SourceConnector {
   readonly boxes = new Map<string, { use: Use; validity: number; next: number; list: Array<Letter & { uid: number; keywords: MailKeyword[]; at: string }> }>();
   fetched: string[] = [];
+  /** Whether a listing says when a letter was sent. A release before alpha.61 did not ask (`journey.byIdAlone`). */
+  says = true;
+  /** How often a folder was read from its beginning. */
+  fromTheBeginning: string[] = [];
   /** Throws for a fetch, when a test says so. */
   refuses: (handle: string, times: number) => boolean = () => false;
   sizes = true;
@@ -109,12 +115,13 @@ export class Imap implements SourceConnector {
     const box = this.folder(folder.path);
     const [validity, next] = (cursor?.value ?? '0:0').split(':').map(Number);
     const known = validity === box.validity ? next! : 0;
+    if (known === 0) this.fromTheBeginning.push(folder.path);
     const all = box.list.map((m): MailItem => ({
       messageId: m.id,
       folder,
       keywords: [...m.keywords],
       receivedAt: m.at,
-      ...sentAt(m),
+      ...(this.says ? sentAt(m) : {}),
       ...(this.sizes ? { size: bytes(m).byteLength } : {}),
       sourceRef: `${folder.path}:${m.uid}`,
     }));
@@ -143,6 +150,8 @@ export const bytes = ({ id, text, sent }: Letter): Uint8Array =>
 export class Graph implements SourceConnector {
   readonly namesWhatLeft = true as const;
   private seq = 0;
+  says = true;
+  fromTheBeginning: string[] = [];
   readonly boxes = new Map<string, { use: Use; list: Array<Letter & { ref: string; seq: number; keywords: MailKeyword[]; at: string }>; gone: Array<{ ref: string; seq: number }> }>();
   fetched: string[] = [];
   folder(path: string, use: Use = path === 'INBOX' ? 'inbox' : path === 'Trash' ? 'trash' : 'normal') {
@@ -182,10 +191,11 @@ export class Graph implements SourceConnector {
   }
   listSince(folder: MailFolder, cursor?: SyncCursor) {
     const from = Number(cursor?.value ?? 0);
+    if (from === 0) this.fromTheBeginning.push(folder.path);
     const box = this.folder(folder.path);
     const items = box.list
       .filter((m) => m.seq > from)
-      .map((m): MailItem => ({ messageId: m.id, folder, keywords: [...m.keywords], receivedAt: m.at, ...sentAt(m), sourceRef: m.ref }));
+      .map((m): MailItem => ({ messageId: m.id, folder, keywords: [...m.keywords], receivedAt: m.at, ...(this.says ? sentAt(m) : {}), sourceRef: m.ref }));
     const removed = cursor ? box.gone.filter((m) => m.seq > from).map((m) => m.ref) : [];
     return Promise.resolve({ items, nextCursor: { value: String(this.seq) }, ...(removed.length > 0 ? { removed } : {}) });
   }
@@ -223,7 +233,11 @@ export class NewAccount extends MemoryTarget implements TargetRemover {
   holds(): string[] {
     return [...this.copies.values()].map(({ targetId }) => this.text.get(targetId)!).sort();
   }
+  /** The writers of a release before alpha.61 looked in the mailbox for the Message-ID alone. */
+  byIdAlone = false;
   override async upsertEmail(...asked: Parameters<MemoryTarget['upsertEmail']>): ReturnType<MemoryTarget['upsertEmail']> {
+    const there = this.byIdAlone ? [...this.copies.values()].find(({ mailboxId, messageId }) => mailboxId === asked[0] && messageId === readMessageId(asked[1].rfc822)) : undefined;
+    if (there) return { targetId: there.targetId, created: false, adopted: true };
     const answer = await super.upsertEmail(...asked);
     const text = new TextDecoder().decode(asked[1].rfc822).split('\r\n\r\n')[1]!;
     if (answer.created) {
@@ -236,6 +250,17 @@ export class NewAccount extends MemoryTarget implements TargetRemover {
 }
 
 export function journey(source: SourceConnector, target = new NewAccount(), ledger = new MemoryLedger(), cursors = new MemoryCursorStore()) {
+  /** From here on a pass acts as one of a release before alpha.61: it knows an email by its Message-ID alone, and no row says when its email was sent. */
+  const byIdAlone = (): void => {
+    (source as Imap | Graph).says = false;
+    target.byIdAlone = true;
+  };
+  /** And from here on it is this release, with the books that the other one left. */
+  const update = async (): Promise<void> => {
+    Object.assign(source, { says: true, fromTheBeginning: [] });
+    target.byIdAlone = false;
+    await cursors.set(TENANT, MAPPING, oldMovesAskedKey('email'), { value: 'asked' });
+  };
   const pass = async (how: { decides?: boolean } = {}) => {
     const done = await runShadowPass({
       tenantId: TENANT,
@@ -253,5 +278,5 @@ export function journey(source: SourceConnector, target = new NewAccount(), ledg
   /** The rows of all letters with this Message-ID. */
   const rows = (id = SCAN) => [...ledger.rows.values()].filter((row) => row.naturalKey === normalizeMessageId(id));
   const open = async () => (await ledger.listDeletions(TENANT, MAPPING, 'email')).filter(({ acknowledgedAt }) => acknowledgedAt === undefined);
-  return { target, ledger, cursors, pass, rows, open };
+  return { target, ledger, cursors, pass, byIdAlone, update, rows, open };
 }

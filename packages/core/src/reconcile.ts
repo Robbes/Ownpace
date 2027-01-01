@@ -341,6 +341,9 @@ export const runShadowPass: RunShadowPass = async (deps) => {
       sentAt: (item, raw) => (raw === undefined || saysItsTimeZone((raw as RawMessage).rfc822) ? letters.sentAt(item) : undefined),
       readAllAgain: () => letters.readAllAgain,
       willBeReadAgain: () => letters.willBeReadAgain(),
+      readTheBinAgain: async () => {
+        for (const { path } of bins) await cursors?.forget?.(tenantId, mappingId, discardedScanCursorKey(path));
+      },
     },
     naturalKeyFromRaw: (_item, raw) =>
       naturalKeyHash(ensureMessageId((raw as RawMessage).rfc822).messageId),

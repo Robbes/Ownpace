@@ -34,6 +34,9 @@ const letter = (sentAt: number | undefined, more: Partial<MailItem> & { at?: str
 const text = (sentAt: number | undefined, says = `page of ${sentAt}`): Uint8Array =>
   new TextEncoder().encode(`Message-ID: ${SCAN}\r\n${sentAt === undefined ? '' : `Date: ${new Date(sentAt * 1000).toUTCString()}\r\n`}\r\n${says}`);
 
+/** The row of a further folder. */
+const place = (collection: string, targetId: string, more: Partial<LedgerRecord> = {}): Partial<LedgerRecord> => ({ collection, targetId, naturalKeyHash: placeKeyHash(KEY, collection), placeOf: KEY, sourceRef: `${collection}:1`, ...more });
+
 /** A ledger with these rows, and what the new and the old account say when they are asked. */
 async function given(rows: ReadonlyArray<Partial<LedgerRecord>> = [], says: Readonly<Record<string, number | undefined>> = {}, reads: (item: MailItem) => Uint8Array = (item) => text(item.sentAt)) {
   const ledger = new MemoryLedger();
@@ -150,7 +153,7 @@ describe('a row of an earlier release, which does not say it', () => {
   ])('is found out to be of another one, where the one that is met %s', async (_how, other) => {
     const { letters, read, kept, row } = await given([{}], { copy: 100 });
     await letters.lookAt([other]);
-    expect([read, await kept()]).toEqual([[other.sourceRef], [{ messageId: SCAN, first: 100, rowsAreRight: true, readAllAgain: true }]]);
+    expect([read, await kept()]).toEqual([[other.sourceRef], [{ messageId: SCAN, first: 100, rowsAreRight: true }]]);
     expect(letters.keyOf(SCAN, 200)).toBe(letterKeyHash(SCAN, 200));
     expect((await row())!.sourceRef, 'that release gave it the number of the last one that it saw').toBeUndefined();
   });
@@ -180,7 +183,42 @@ describe('a row of an earlier release, which does not say it', () => {
     const { letters, read, row, kept } = await given([{}]);
     // The clocks of two servers differ by some minutes.
     await letters.lookAt([letter(200, { at: 'Scans:2', receivedAt: '2027-01-01T09:09:00.000Z' })]);
-    expect([read, (await row())!.sentAt, await kept()]).toEqual([[], undefined, []]);
+    expect([read, (await row())!.sentAt, await letters.isOfAnother((await row())!, letter(200)), await kept()]).toEqual([[], undefined, false, []]);
+  });
+
+  it('is not held against a draft, whose date is that of its last save', async () => {
+    const { letters, asked, read, kept } = await given([{ collection: 'Sent' }], { copy: 200 });
+    await letters.lookAt([letter(100, { at: 'Mine:1' })]);
+    expect([asked, read, await kept()]).toEqual([[], [], []]);
+  });
+
+  it('of which the copy was removed has that copy not asked, and nothing read where its words say nothing', async () => {
+    const removed = await given([{ status: 'tombstoned' }], { copy: 200 });
+    await removed.letters.lookAt([letter(100)]);
+    expect([removed.asked, removed.read, (await removed.row())!.sentAt]).toEqual([[], ['INBOX:1'], 100]);
+    const wordless = await given([{ status: 'tombstoned', contentHash: '' }]);
+    await wordless.letters.lookAt([letter(200)]);
+    expect([wordless.read, await wordless.kept()]).toEqual([[], []]);
+    const ofOldWords = await given([{ status: 'tombstoned', contentHash: `mail1:${'f'.repeat(64)}` }]);
+    await ofOldWords.letters.lookAt([letter(200)]);
+    expect(await ofOldWords.kept(), 'a fingerprint that was made in another way').toEqual([]);
+  });
+
+  it('is found out where two are seen that no listing hands over, as their marks changed: the copy says which it has', async () => {
+    const { letters, kept } = await given([{ sourceRef: 'INBOX:2' }], { copy: 100 });
+    await letters.lookAt([], [letter(100), letter(200, { at: 'INBOX:2' })]);
+    expect(await kept()).toMatchObject([{ first: 100 }]);
+  });
+
+  it('has its own date once a folder shows two and one of them has its number and its words', async () => {
+    const { letters, row } = await given([{}]);
+    await letters.lookAt([letter(100), letter(200, { at: 'INBOX:2' })]);
+    expect((await row())!.sentAt).toBe(100);
+  });
+
+  it('is asked about by the bin too: what was thrown away is not the one that it has', async () => {
+    const { letters } = await given([{}], { copy: 100 });
+    expect(await letters.keysOfTheBin([letter(200, { at: 'Trash:1' })])).toEqual([letterKeyHash(SCAN, 200)]);
   });
 
   it('is not asked about where there is no copy yet', async () => {
@@ -189,13 +227,23 @@ describe('a row of an earlier release, which does not say it', () => {
     expect([asked, read, await kept()]).toEqual([[], [], []]);
   });
 
-  it('has all mail read from its beginning once it is known, and one time', async () => {
-    const { letters, pass } = await given([{}], { copy: 100 });
-    await letters.lookAt([letter(200)]);
+  it('has all mail read from its beginning where its copy does not say it, for others passed for it, and one time', async () => {
+    const { letters, pass } = await given([{}]);
+    await letters.lookAt([letter(100), letter(200, { at: 'INBOX:2' })]);
     expect([letters.readAllAgain, (await pass()).readAllAgain]).toEqual([true, true]);
     await letters.willBeReadAgain();
     expect([letters.readAllAgain, (await pass()).readAllAgain]).toEqual([false, false]);
     expect((await pass()).keyOf(SCAN, 200)).toBe(letterKeyHash(SCAN, 200));
+  });
+
+  it('and one time as well where nobody will ever know which it was', async () => {
+    const { letters, pass, read, kept } = await given([{ status: 'tombstoned' }]);
+    await letters.lookAt([letter(200)]);
+    expect([letters.readAllAgain, await kept()]).toMatchObject([true, [{ first: null }]]);
+    await letters.willBeReadAgain();
+    const next = await pass();
+    await next.lookAt([letter(200), letter(300)]);
+    expect([next.readAllAgain, read]).toEqual([false, ['INBOX:1']]);
   });
 
   it('is asked with a whole mailbox of them at once, and of no more than three hundred the email is read to be sure', async () => {
@@ -209,18 +257,51 @@ describe('a row of an earlier release, which does not say it', () => {
     const askew = await given(rows, Object.fromEntries(mailbox.map((item, n) => [`c${n}`, item.sentAt! + 1])), (item) => text(item.sentAt! + 1));
     await askew.letters.lookAt(mailbox);
     expect([askew.read.length, await askew.kept()]).toEqual([300, []]);
+    const removed = await given(rows.map((row) => ({ ...row, status: 'tombstoned' as const })));
+    await removed.letters.lookAt(mailbox);
+    expect([removed.read.length, removed.requests()], 'each was removed, and came back').toEqual([300, 0]);
   });
 });
 
 describe('what an earlier release took for one email in two folders', () => {
-  const place = (collection: string, targetId: string, more: Partial<LedgerRecord> = {}): Partial<LedgerRecord> => ({ collection, targetId, naturalKeyHash: placeKeyHash(KEY, collection), placeOf: KEY, sourceRef: `${collection}:1`, ...more });
-
   it('and was two of them: the second has its own key from then on, with its copy, and with what was said of it', async () => {
     const { letters, ledger, row } = await given([{}, place('Scans', 'copy of 200', { deletionReportedAt: NINE })], { copy: 100, 'copy of 200': 200 });
     await letters.lookAt([letter(100), letter(200)]);
     expect(await row(letterKeyHash(SCAN, 200))).toMatchObject({ targetId: 'copy of 200', collection: 'Scans', sentAt: 200, deletionReportedAt: NINE });
-    expect((await row(letterKeyHash(SCAN, 200)))!.placeOf).toBeUndefined();
-    expect(ledger.rows.size).toBe(2);
+    const own = (await row(letterKeyHash(SCAN, 200)))!;
+    expect([own.placeOf, own.sourceRef], 'that release gave it the number of the last one that it saw there').toEqual([undefined, undefined]);
+    expect([ledger.rows.size, (await row())!.sentAt]).toEqual([2, 100]);
+  });
+
+  it('and was two of them in three folders: each keeps its own', async () => {
+    const { letters, row, ledger } = await given([{}, place('Sent', 'the same'), place('Scans', 'copy of 200')], { copy: 100, 'the same': 100, 'copy of 200': 200 });
+    await letters.lookAt([letter(100)]);
+    expect([(await row(placeKeyHash(KEY, 'Sent')))!.targetId, (await row(letterKeyHash(SCAN, 200)))!.targetId, ledger.rows.size]).toEqual(['the same', 'copy of 200', 3]);
+  });
+
+  it('and the second says its date already, while the first does not: it has its own key as well', async () => {
+    const { letters, row, kept } = await given([{}, place('Scans', 'copy of 200', { sentAt: 200 })], { 'copy of 200': 200 });
+    await letters.lookAt([letter(100, { at: 'Projects:1' })]);
+    expect([(await row(letterKeyHash(SCAN, 200)))?.targetId, await kept()]).toMatchObject(['copy of 200', [{ first: null }]]);
+  });
+
+  it('and a try at the second made no copy, before this was put right: that row gives way', async () => {
+    const own = letterKeyHash(SCAN, 200);
+    const { letters, row } = await given([{}, place('Scans', 'copy of 200'), { naturalKeyHash: own, status: 'failed', targetId: '', contentHash: '', sentAt: 200 }], { copy: 100, 'copy of 200': 200 });
+    await letters.lookAt([letter(100)]);
+    expect(await row(own)).toMatchObject({ status: 'copied', targetId: 'copy of 200' });
+    expect((await row(own))!.placeOf).toBeUndefined();
+  });
+
+  it('and so with two ids at once: each row goes with its own', async () => {
+    const LABEL = '<label@printer.example>';
+    const ofLabel = naturalKeyHash(LABEL);
+    const { letters, row, ledger } = await given(
+      [{}, place('Scans', 'a'), { naturalKeyHash: ofLabel, naturalKey: 'label@printer.example', targetId: 'label' }, { ...place('Scans', 'b'), naturalKeyHash: placeKeyHash(ofLabel, 'Scans'), placeOf: ofLabel, naturalKey: 'label@printer.example' }],
+      { copy: 100, a: 200, label: 100, b: 300 },
+    );
+    await letters.lookAt([letter(100), letter(100, { messageId: LABEL })]);
+    expect([(await row(letterKeyHash(SCAN, 200)))?.targetId, (await row(letterKeyHash(LABEL, 300)))?.targetId, ledger.rows.size]).toEqual(['a', 'b', 4]);
   });
 
   it.each([
@@ -261,7 +342,7 @@ describe('what an earlier release took for one email in two folders', () => {
     const { letters, row, asked, read } = await given([{}, place('Scans', 'copy of 200', { deletionReportedAt: NINE })], { copy: 100, 'copy of 200': 200 });
     await letters.lookAt([letter(100, { at: 'Projects:4' })]);
     expect(await row(letterKeyHash(SCAN, 200))).toMatchObject({ targetId: 'copy of 200', collection: 'Scans', deletionReportedAt: NINE });
-    expect([asked.slice(0, 2), read, letters.readAllAgain]).toEqual([['copy', 'copy of 200'], [], true]);
+    expect([asked.slice(0, 2), read, letters.readAllAgain]).toEqual([['copy', 'copy of 200'], [], false]);
   });
 
   it('and is one of them: the copies are held against each other, and not against the date that the old account has', async () => {

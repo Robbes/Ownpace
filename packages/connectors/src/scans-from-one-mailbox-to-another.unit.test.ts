@@ -8,7 +8,7 @@
  * Message-ID. So it found one of three scans, called the other two missing, and nobody could have switched over.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { asMappingId, asTenantId } from '@openmig/shared';
+import { asMappingId, asTenantId, oldMovesAskedKey, readMessageId } from '@openmig/shared';
 import { runShadowPass } from '../../core/src/reconcile.ts';
 import { applyDeletion } from '../../core/src/apply-deletion.ts';
 import { MemoryCursorStore, MemoryLedger, verificationReaderOf } from '../../core/src/__testing__/memory.ts';
@@ -19,6 +19,8 @@ interface Msg { uid: number; source: Buffer; flags: Set<string>; modseq: bigint;
 interface Box { validity: bigint; next: number; msgs: Msg[]; flags: Set<string> }
 let accounts: Map<string, Map<string, Box>>;
 let clock = 1n;
+/** Whether a listing says when an email was sent. A release before alpha.61 did not look at it, in the old account or in the new one. */
+let asksForDates = true;
 /** What was read whole, and of whom. */
 let fetches: string[] = [];
 
@@ -82,6 +84,7 @@ vi.mock('imapflow', () => {
       return { path, created };
     }
     async getMailboxLock(path: string) {
+      if (path === '') throw Object.assign(new Error('Command failed'), { responseStatus: 'NO', serverResponseCode: 'CANNOT', responseText: 'Invalid mailbox name' });
       const one = accounts.get(this.user)!.get(path);
       if (!one) throw Object.assign(new Error(`NONEXISTENT ${path}`), { responseStatus: 'NO', mailboxMissing: true });
       this.open = path;
@@ -104,7 +107,7 @@ vi.mock('imapflow', () => {
           flags: new Set(m.flags),
           modseq: m.modseq,
           internalDate: m.internalDate,
-          ...(query.envelope ? { envelope: { messageId: idOf(m), subject: 's', date: dateOf(m) } } : {}),
+          ...(query.envelope ? { envelope: { messageId: idOf(m), subject: 's', ...(asksForDates ? { date: dateOf(m) } : {}) } } : {}),
           ...(query.size ? { size: m.source.byteLength } : {}),
         }));
     }
@@ -158,7 +161,22 @@ const letter = (id: string, text: string): string => `Message-ID: <${id}@example
 function journey() {
   const ledger = new MemoryLedger();
   const cursors = new MemoryCursorStore();
-  const target = () => new ImapFlowDavMailTarget({ host: 'imap.test', port: 993, tls: true, username: NEW, password: 'pw' });
+  const target = () => {
+    const writer = new ImapFlowDavMailTarget({ host: 'imap.test', port: 993, tls: true, username: NEW, password: 'pw' });
+    if (asksForDates) return writer;
+    // The writer of a release before alpha.61 looked for the Message-ID alone, and for one email after the other.
+    const write = writer.upsertEmail.bind(writer);
+    let before: Promise<unknown> = Promise.resolve();
+    writer.upsertEmail = (...asked) => {
+      const answer = before.then(async () => {
+        const there = await writer.findByNaturalKey(asked[0], readMessageId(asked[1].rfc822)!);
+        return there === undefined ? write(...asked) : { targetId: there, created: false, adopted: true };
+      });
+      before = answer;
+      return answer;
+    };
+    return writer;
+  };
   const pass = async () => {
     const done = await runShadowPass({
       tenantId: TENANT,
@@ -190,12 +208,18 @@ function journey() {
     const { missingOnTarget, extraOnTarget, checksumMismatches, status } = said.mail as unknown as Record<string, unknown>;
     return { missingOnTarget, extraOnTarget, checksumMismatches, status, mayFinish: said.canProceedToCutover };
   };
-  return { pass, open, press, check };
+  /** What came before this was the work of a release before alpha.61. */
+  const update = async () => {
+    asksForDates = true;
+    await cursors.set(TENANT, MAPPING, oldMovesAskedKey('email'), { value: 'asked' });
+  };
+  return { pass, open, press, check, update, ledger };
 }
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-01T09:00:00Z') });
   accounts = new Map();
+  asksForDates = true;
   fetches = [];
   sent.clear();
   box(OLD, 'INBOX', '\\Inbox');
@@ -279,5 +303,38 @@ describe('the scans of one scanner, from one real mailbox to another', () => {
     for (let n = 0; n < 2; n += 1) await pass();
     expect(holds(NEW, 'INBOX')).toEqual(['1', '2', '3', '4', '5']);
     expect(await check()).toEqual(ALL_IS_WELL);
+  });
+});
+
+describe('an update from a release that knew an email by its Message-ID alone', () => {
+  const before = async () => {
+    for (const page of ['one', 'two', 'three']) put(OLD, 'INBOX', scan(page));
+    box(OLD, 'Scans');
+    put(OLD, 'Scans', scan('four'));
+    put(OLD, 'INBOX', letter('lunch', 'an ordinary one'));
+    asksForDates = false;
+    const m = journey();
+    for (let n = 0; n < 2; n += 1) await m.pass();
+    expect([holds(NEW, 'INBOX'), holds(NEW, 'Scans')]).toEqual([['one', 'an ordinary one'], ['four']]);
+    return m;
+  };
+
+  it('brings what that release passed by, each once, and the check finds all of them', async () => {
+    const { pass, check, update, open } = await before();
+    await update();
+    for (let n = 0; n < 3; n += 1) await pass();
+    expect([holds(NEW, 'INBOX').sort(), holds(NEW, 'Scans'), await open()]).toEqual([['an ordinary one', 'one', 'three', 'two'], ['four'], []]);
+    expect(await check()).toEqual(ALL_IS_WELL);
+    mark(OLD, 'Scans', 1, '\\Seen');
+    await pass();
+    expect([holds(NEW, 'INBOX').sort(), holds(NEW, 'Scans')]).toEqual([['an ordinary one', 'one', 'three', 'two'], ['four*']]);
+  });
+
+  it('also where a row does not say in which mailbox its copy is, as those from before alpha.57: no mailbox is asked for it', async () => {
+    const { pass, update, ledger, open } = await before();
+    for (const [key, { targetCollection: _unknown, ...row }] of ledger.rows) ledger.rows.set(key, row);
+    await update();
+    for (let n = 0; n < 3; n += 1) await pass();
+    expect([holds(NEW, 'INBOX').sort(), holds(NEW, 'Scans'), await open()]).toEqual([['an ordinary one', 'one', 'three', 'two'], ['four'], []]);
   });
 });

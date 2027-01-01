@@ -26,7 +26,7 @@ interface Kept {
 
 /** A mail account over JMAP: its messages, and what was asked of it. */
 function account(
-  how: { readonly keepsEachOnce?: boolean; readonly refusesASecondMailbox?: boolean; readonly findsNoHeader?: boolean } = {},
+  how: { readonly keepsEachOnce?: boolean | 'and does not say which'; readonly refusesASecondMailbox?: boolean; readonly findsNoHeader?: boolean } = {},
 ) {
   const kept: Kept[] = [];
   const asked: string[] = [];
@@ -51,7 +51,7 @@ function account(
       case 'Email/import': {
         const { mailboxIds } = (args.emails as Record<string, { mailboxIds: Record<string, true> }>)['0']!;
         const there = kept.find((one) => one.messageId === uploaded.messageId);
-        if (how.keepsEachOnce && there) return { notCreated: { '0': { type: 'alreadyExists', existingId: there.id } } };
+        if (how.keepsEachOnce && there) return { notCreated: { '0': { type: 'alreadyExists', ...(how.keepsEachOnce === true ? { existingId: there.id } : {}) } } };
         const id = `E${kept.length + 1}`;
         kept.push({ id, ...uploaded, mailboxIds });
         return { created: { '0': { id } } };
@@ -155,8 +155,8 @@ describe('a mail in two folders, over JMAP', () => {
     expect(server.imports()).toBe(2);
   });
 
-  it('a server that keeps one email for each Message-ID takes no other one, and that is said', async () => {
-    const server = account({ keepsEachOnce: true });
+  it.each([true, 'and does not say which'] as const)('a server that keeps one email for each Message-ID takes no other one, and that is said (it does: %s)', async (keepsEachOnce) => {
+    const server = account({ keepsEachOnce });
     const target = writer();
     await target.upsertEmail('inbox', toMyself, []);
     for (const by of [target, writer()]) await expect(by.upsertEmail('inbox', another, [])).rejects.toThrow('keeps one email for each Message-ID, and has another email');
