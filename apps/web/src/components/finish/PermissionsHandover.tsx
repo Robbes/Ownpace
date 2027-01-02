@@ -41,6 +41,9 @@ import { Hint } from '../Hint.tsx';
  * kind (`o365`, `google_drive`), the appliance with the mapping file's source
  * type (`graph-mail`, `google-drive`). The two agree on every string they
  * share, and the only answers read here are Microsoft and Google.
+ *
+ * Google's one blind spot is the mailbox's, so a migration that carries no
+ * mail has none (2027-01-02): its document does not name it either.
  */
 const BLIND_SPOT: Partial<Record<ScopeFamily, readonly [StringKey, StringKey]>> = {
   microsoft: ['permissions.blindSpot', 'permissions.blindSpot.more'],
@@ -59,10 +62,11 @@ const MICROSOFT_ACCOUNT_BLIND_SPOT: readonly [StringKey, StringKey] = [
   'permissions.blindSpot.microsoftAccount.more',
 ];
 
-function blindSpotOf(sourceKind: string | undefined): readonly [StringKey, StringKey] | undefined {
+function blindSpotOf(sourceKind: string | undefined, carriesMail: boolean): readonly [StringKey, StringKey] | undefined {
   if (!sourceKind) return undefined;
   if (sourceKind === 'microsoft') return MICROSOFT_ACCOUNT_BLIND_SPOT;
   const family = scopeFamilyOfConnectionKind(sourceKind) ?? scopeFamilyOf(sourceKind);
+  if (family === 'google' && !carriesMail) return undefined;
   return family ? BLIND_SPOT[family] : undefined;
 }
 
@@ -84,7 +88,7 @@ export const PermissionsHandover: React.FC<{
   // The screen's language is the document's too (workplan 0144).
   const { t, locale } = useLocale();
   const nameFor = useDownloadName();
-  const blindSpot = blindSpotOf(sourceKind);
+  const blindSpot = blindSpotOf(sourceKind, carriesMail);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
 
