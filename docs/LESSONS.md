@@ -2836,6 +2836,7 @@ reading a file drops off its entry by itself.
 ### `docs/microsoft-setup.md`
 
 - [a-clock-that-knows-it-is-running-out](../scripts/a-clock-that-knows-it-is-running-out.unit.test.ts) — A CLOCK THAT KNOWS IT IS RUNNING OUT: nothing warned before a production certificate, the site's `security.txt` or the Microsoft Entra client secret reached its end date.
+- [a-consent-that-asks-for-a-different-scope](../scripts/a-consent-that-asks-for-a-different-scope.unit.test.ts) — A CONSENT AND A TOKEN REQUEST THAT DISAGREE FAIL HOURS APART.
 - [a-refusal-that-links-its-guide](../scripts/a-refusal-that-links-its-guide.unit.test.ts) — A REFUSAL THAT LINKS ITS GUIDE (workplan 0148 T7, the second half).
 
 ### `docs/o365-application-access.md`
@@ -5251,6 +5252,7 @@ A CONSENT AND A TOKEN REQUEST THAT DISAGREE FAIL HOURS APART.
 Reads:
 
 - `apps/api/src/routes/migrations/microsoft-consent.ts`
+- `docs/microsoft-setup.md`
 - `packages/orchestration/src/graph-domain-source-factory.ts`
 - `packages/orchestration/src/mail-source-factory.ts`
 - `packages/shared/src/microsoft-scopes.ts`

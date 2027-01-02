@@ -87,6 +87,22 @@ function faceScopesIn(text: string): Set<string> {
   return new Set([...graphScopesIn(text)].filter((s) => !IDENTITY_SCOPES.has(s)));
 }
 
+/**
+ * THE GUIDE IS A THIRD LIST. Whoever registers an app of their own puts on it what `docs/microsoft-setup.md` names, under *Permissions*, and
+ * the guide says "exactly" and "nothing else". What is missing there is a permission that an organisation never saw when it looked at the
+ * app, and that somebody is asked for all the same. From alpha.20 to alpha.62 it named six of the ten.
+ */
+const GUIDE = 'docs/microsoft-setup.md';
+
+/** Every permission in the table under *Permissions* of the guide: what stands in code marks in the first column. */
+function scopesInTheGuide(text: string): string[] {
+  const chapter = /\n### Permissions\n([\s\S]*?)\n### /.exec(text)?.[1] ?? '';
+  return chapter
+    .split('\n')
+    .filter((line) => line.startsWith('| `'))
+    .flatMap((line) => [...line.split('|')[1]!.matchAll(/`([^`]+)`/g)].map((m) => m[1]!));
+}
+
 /** Every `Something.Read`-shaped Graph permission named in a file. */
 function graphScopesIn(text: string): Set<string> {
   return new Set([...text.matchAll(/\b([A-Z][A-Za-z]+\.Read(?:Write)?(?:\.All)?)\b/g)].map((m) => m[1]!));
@@ -156,6 +172,18 @@ describe('the consent and the sync ask for the same Graph scopes', () => {
         'consent must ask for it — so the person sees it on the screen they approve — or the ' +
         'factory must stop requesting it',
     ).toEqual([]);
+  });
+
+  it('the guide for an app of your own names each scope that a consent asks for, and no other', () => {
+    const named = scopesInTheGuide(readFileSync(join(REPO_ROOT, GUIDE), 'utf8'));
+    expect(named.length, `${GUIDE} has no table of permissions any more`).toBeGreaterThan(5);
+    const consent = read(CONSENT);
+    const asked = [
+      ...graphScopesIn(consent),
+      .../MICROSOFT_IDENTITY_SCOPES[^=]*=\s*\[([^\]]*)\]/.exec(consent)![1]!.matchAll(/'([^']+)'/g),
+      .../MICROSOFT_OFFLINE_SCOPE\s*=\s*'([^']+)'/.exec(consent)!.slice(1),
+    ].map((found) => (typeof found === 'string' ? found : found[1]!));
+    expect([...named].sort()).toEqual([...new Set(asked)].sort());
   });
 
   it('nothing on either side can write', () => {
