@@ -15,7 +15,9 @@
  *
  * The migration has no target mailbox, so a share that passes the gate is
  * refused next for want of a share API (`no_share_api`): what is under test is
- * the gate, whose own refusal is `not_cut_over`.
+ * the gate, whose own refusal is `not_cut_over`. The list names the kinds that
+ * wait (`beforeCutover`, workplan 0052 T10), so that its page offers no press
+ * that this gate refuses: in each state it says what the door then does.
  *
  * UUID family: 0128fa00-e29b-41d4-a716-4466554400xx.
  * Runs against Postgres (pnpm test:integration).
@@ -149,13 +151,19 @@ describe('a share waits for its own data type’s cutover (managed)', () => {
     await pool.end();
   });
 
+  /** The kinds of share that the list says wait. */
+  const waiting = async (): Promise<string[]> =>
+    (await request.get(`/api/migrations/${MAPPING}/sharing`).set({ Authorization: `Bearer ${token()}` })).body.beforeCutover;
+
   it('calendars cut over while the files run: the file share waits, and the calendar’s is a person’s to make', async () => {
+    expect(await waiting(), 'nothing is cut over yet').toEqual(['calendar', 'drive_item']);
     await phases('active', 'cutover', 'active');
 
     // Its row was stored as one the tool applies; it is served, counted and
     // refused as a person's step (2026-12-23).
     const list = await request.get(`/api/migrations/${MAPPING}/sharing`).set({ Authorization: `Bearer ${token()}` });
     expect(list.body.summary.openManual).toBe(1);
+    expect(list.body.beforeCutover).toEqual(['drive_item']);
     expect((list.body.grants as Array<{ id: string }>).find((g) => g.id === CALENDAR_SHARE)).toMatchObject({
       verdict: 'manual',
       verdictTargetNl: 'deel deze agenda zelf in het nieuwe account, alleen lezen',
@@ -187,6 +195,7 @@ describe('a share waits for its own data type’s cutover (managed)', () => {
 
   it('at the files’ own cutover, the file share and the folder press pass the gate', async () => {
     await phases('cutover', 'cutover', 'cutover');
+    expect(await waiting()).toEqual([]);
     const file = await post(`${FILE_SHARE}/decision`, { action: 'apply' });
     expect(file.body.error).toBe('no_share_api');
     const folder = await post('apply-folder', { parentKey: 'F', confirmed: TO_ANNA });

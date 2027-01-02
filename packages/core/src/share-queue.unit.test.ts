@@ -43,6 +43,7 @@ import {
   readSharingCount,
   refreshShareGrants,
   shareGrantHash,
+  sharesBeforeCutover,
   summariseShareGrants,
   verdictTargetFor,
   type RefreshShareGrantsDeps,
@@ -1150,6 +1151,31 @@ describe('each share waits for its own data type\u2019s cutover (0128 T5, slice 
     if (next.ok) expect(next.applied.map((r) => r.onLabel).sort()).toEqual(['Plans/q4.docx', 'Projects/budget.xlsx']);
     const receipt = ledger.auditEvents.find((e) => e.action === 'share.apply_all')!;
     expect(receipt.detail).toMatchObject({ attempted: 2, applied: 2, waitingForCutover: 0 });
+  });
+
+  // THE PAGE IS TOLD BEFOREHAND WHAT THE DOOR WILL SAY (workplan 0052 T10). It
+  // offered every press before the switch, and only the last one of a folder was
+  // refused. So whichever kind has switched, for each row: the list names its
+  // kind, and its press is refused as too early, or neither.
+  it.each([
+    ['nothing has switched', () => false, ['calendar', 'drive_item']],
+    ['the calendars have switched', calendarsCutOver, ['drive_item']],
+    ['the files have switched', filesCutOver, ['calendar']],
+    ['all of it has switched', () => true, []],
+  ] as const)('where %s, the list names the kinds that wait, and the door says the same of each row', async (_which, isCutOver, waiting) => {
+    const ledger = new MemoryLedger();
+    const row = (subject: string, onLabel: string) => ({ grantHash: onLabel, subject, onLabel, grantee: 'dan@example.org', role: 'read', viaLink: false, raw: '{}', verdict: 'clean' as const, verdictTarget: 'as stored', itemKey: `/${onLabel}/` });
+    await ledger.upsertShareGrants(TENANT, MAPPING, [row('drive_item', 'Plans'), row('calendar', 'Family'), row('drive_item', 'Budget')]);
+    const rows = await ledger.listShareGrants(TENANT, MAPPING);
+    const { beforeCutover } = sharesBeforeCutover(rows, isCutOver);
+    expect(beforeCutover).toEqual(waiting);
+
+    const share = async () => ({ ok: true }) as const;
+    for (const { id, subject, onLabel } of rows) {
+      const outcome = await applyShareGrant({ ...deps(ledger), isCutOver, createShare: share, createCalendarShare: share }, id);
+      expect(outcome.ok ? 'applied' : outcome.code, onLabel).toBe(beforeCutover.includes(subject) ? 'not_cut_over' : 'applied');
+    }
+    expect(sharesBeforeCutover([], isCutOver)).toEqual({ beforeCutover: [] });
   });
 
   /**

@@ -51,6 +51,7 @@ import type {
   DestinationCapacity,
   DiscoveryDomain,
   NotRead,
+  SharesBeforeCutover,
   SharingReading,
 } from '@openmig/shared';
 import { KEPT_AT_ONCE, MAPPING_LIFECYCLES } from '@openmig/shared';
@@ -643,7 +644,8 @@ export interface SharingSummary {
   readonly openManual: number;
 }
 
-export interface SharingResponse {
+/** An older server does not say what waits (`beforeCutover`): then its door alone says no. */
+export interface SharingResponse extends Partial<SharesBeforeCutover> {
   readonly migrationStatus: MappingLifecycle;
   /** What the last reading of the old account said; absent when somebody still has to ask for one, and from an older server. */
   readonly lastRead?: SharingReading;

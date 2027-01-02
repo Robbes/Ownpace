@@ -45,3 +45,18 @@ export function shareMayBeApplied(subject: string, status: string, phaseOf: Path
   const domain = dataTypeOfShare(subject);
   return PHASES_PAST_A_CUTOVER.includes(domain === undefined ? status : phaseOf(domain).phase);
 }
+
+/**
+ * What the sharing list says of the gate beside its rows (`GET …/sharing`, both
+ * editions), so that a page offers no press that the gate refuses, as
+ * `MovesQueue.afterCutover` does for Moves (workplan 0052 T10).
+ */
+export interface SharesBeforeCutover {
+  /**
+   * The kinds of share on the list, as their rows name them (`ShareGrantRow.subject`),
+   * that are applied only at their own data type's cutover, which is still to
+   * come: `apply` on one is refused (`not_cut_over`). Empty once nothing waits.
+   * Decided by the gate itself (`sharesBeforeCutover`, core).
+   */
+  readonly beforeCutover: readonly string[];
+}

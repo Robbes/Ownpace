@@ -481,8 +481,9 @@ describe('one press over one folder', () => {
 
     expect(await screen.findByText('Public')).toBeInTheDocument();
     expect(screen.queryByText('Share this folder in the new account')).toBeNull();
+    // It said *Open the folder to share items in the new account.*, and inside is no such press either (0052 T10).
     expect(
-      screen.getByText('Open the folder to share items in the new account.'),
+      screen.getByText('Ownpace cannot share these for you. Open the folder to see what you can do.'),
     ).toBeInTheDocument();
   });
 
