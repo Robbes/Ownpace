@@ -25,7 +25,7 @@ import {
   lifecycleLine,
   type CutoverCliDeps,
 } from './cutover-commands.ts';
-import { A_TEST_IS_NOT_SWITCHED_OVER } from '@openmig/shared';
+import { A_TEST_IS_NOT_SWITCHED_OVER, START_OVER_STANDS } from '@openmig/shared';
 
 const TENANT = asTenantId('5e1b0000-e29b-41d4-a716-4466554402a1' as never);
 const MAPPING = asMappingId('5e1b0000-e29b-41d4-a716-4466554402a2' as never);
@@ -1159,5 +1159,33 @@ describe('a test migration, at the cutover steps', () => {
 
     expect(store.transitionState.mock.calls.map((c) => c[2]).at(-1)).toBe(to);
     expect(logged.join('\n')).not.toContain(A_TEST_IS_NOT_SWITCHED_OVER.en);
+  });
+});
+
+/** Workplan 0190 T6: what would switch over is being emptied. */
+describe('a migration that is starting over', () => {
+  let logged: string[];
+  beforeEach(() => {
+    logged = [];
+    vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => void logged.push(args.join(' ')));
+    vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+      throw new Error(`process.exit(${code})`);
+    }) as never);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ['start-cutover', startCutover],
+    ['approve', approveCutover],
+    ['execute', executeCutover],
+  ] as const)('%s refuses it before anything is read or written, and says where Stop is', async (_name, step) => {
+    const store = { loadLedgers: vi.fn(), loadCutoverState: vi.fn(), initializeCutover: vi.fn(), transitionState: vi.fn() };
+    const mapping = makeMapping('paused');
+    const deps = { ...makeDeps(store as unknown as ReturnType<typeof makeStore>, true, mapping), isStartingOver: async () => true };
+    await expect(step(deps)).rejects.toThrow('process.exit(1)');
+    expect(logged.join('\n')).toContain(START_OVER_STANDS.message);
+    for (const asked of [...Object.values(store), mapping.readStatus, mapping.setStatus]) expect(asked).not.toHaveBeenCalled();
   });
 });
