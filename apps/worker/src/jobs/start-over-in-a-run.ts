@@ -12,6 +12,10 @@
  *  - the usage figures, the cadence, Free's pace, the tick's back-off and the mail *needs you* leave it out (`notStartingOver`);
  *  - the passes at once, and the skip of a migration that has one going, count it, for it uses the machine and both accounts as they do.
  *
+ * AND IT SAYS SO BEFORE IT LOOKS FOR THE OTHERS. Before the first copy goes the row says that this run takes copies out, and only then are the rows of the other
+ * migrations into the same new account read (`othersWriteThere`). A pass does the same the other way round. So of a pass and a removal that begin in
+ * the same moment at least one sees the other, and leaves.
+ *
  * Nobody is mailed of it. Whoever ordered it reads on the migration's page how it goes, and why it ended.
  *
  * In a module of its own, as `stopping-a-pass.ts` is: `run-delta-sync` opens its pools when it is loaded, and this is handed one.
@@ -20,7 +24,7 @@
 import type { Pool } from 'pg';
 import { OLD_COPIES_UNTIL_IN_A_PASS_MS, type OpenedForStartingOver, type StartOverDeps } from '@openmig/core';
 import { log, loggableWords, startOverAsksOfAPass, type DiscoveryDomain, type MappingId, type TenantId } from '@openmig/shared';
-import { PgCursorStore, PgLedger, RunStore, STARTING_OVER_STAT, isBeforeEverySwitch, tenantScopedDb, withTenant, type RunStats } from '@openmig/ledger';
+import { PgCursorStore, PgLedger, RunStore, STARTING_OVER_STAT, anotherWritesThere, isBeforeEverySwitch, tenantScopedDb, withTenant, type RunStats } from '@openmig/ledger';
 import { buildDepsFromMapping, buildDomainDepsFromMapping } from '@openmig/orchestration/build-deps-from-mapping';
 import { openedAsItsPass, startOverInThePlaceOfAPass } from '@openmig/orchestration/starting-over';
 import { whyAnOrderStops } from './stopping-a-pass.ts';
@@ -67,10 +71,16 @@ export async function startOverInThisRun(
     if (asked === undefined) return false;
     stats = { [STARTING_OVER_STAT]: asked, ...stats };
     await inTheBooks((runs) => runs.noteProgress(runId, stats));
-    const ran = await startOverInThePlaceOfAPass(depsOf(pool, tenantId, mappingId), began + OLD_COPIES_UNTIL_IN_A_PASS_MS);
+    const othersWriteThere = async (step: 'removal' | 'places'): Promise<boolean> => {
+      // By the step it begins with, for that can be another one by now. And in two transactions: the row is committed before anybody else's is read.
+      stats = { ...stats, [STARTING_OVER_STAT]: step };
+      await inTheBooks((runs) => runs.noteProgress(runId, stats));
+      return withTenant(pool, tenantId, (db) => anotherWritesThere(db, tenantId, mappingId));
+    };
+    const ran = await startOverInThePlaceOfAPass({ ...depsOf(pool, tenantId, mappingId), othersWriteThere }, began + OLD_COPIES_UNTIL_IN_A_PASS_MS);
     await inTheBooks(async (runs) => {
       await runs.logEvent(tenantId, runId, 'info', ran?.line ?? 'starting over: it was stopped before this run got to it. Nothing was copied', {
-        [STARTING_OVER_STAT]: asked,
+        [STARTING_OVER_STAT]: stats[STARTING_OVER_STAT],
         ...(ran?.did !== undefined ? { went: ran.did.went, stayed: ran.did.stayed, ended: ran.did.ended } : {}),
         ...(ran?.did?.because !== undefined ? { because: ran.did.because } : {}),
       });

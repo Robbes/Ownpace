@@ -13,11 +13,16 @@
  * WHAT CANNOT BE READ IS NO ORDER (`pg_input_is_valid`, asked before each cast): a value that some other build wrote is passed by, as the
  * function passes it by, and never an error that stops every organisation's passes.
  *
+ * WHO WAITS FOR WHOM (2027-01-02). While copies go from a new account no other migration copies into it, and none goes while another's pass still runs
+ * there (`nothing-runs-while-it-starts-over.ts`, ledger). Each run sees to that itself. The tick asks the same questions beforehand
+ * (`besideTheOrders`), so that it does not start each minute what would leave at once. Of two orders that both remove in one account it starts one: the one
+ * whose newest run is longest ago. So they take turns, and one whose runs fail, or whose accounts do not answer, lets the other go first.
+ *
  * In a module of its own, without the tick's pool, so that a test can ask it of a database.
  */
 
 import { START_OVER_COUNTED_KEY, START_OVER_ORDERED_KEY, START_OVER_REMOVED_KEY, type StartOverStep } from '@openmig/shared';
-import { AN_OPEN_ORGANISATION_WHERE, STARTING_OVER_STAT, type LedgerDriver } from '@openmig/ledger';
+import { AN_OPEN_ORGANISATION_WHERE, STARTING_OVER_STAT, anotherWritesThere, migrationsBesideIt, type LedgerDriver, type PgDatabase } from '@openmig/ledger';
 import { heldBackByFailures, FAILURE_WINDOW_MINUTES } from '@openmig/orchestration/failing-backoff';
 import { AFTER_NO_ANSWER_MS } from '@openmig/orchestration/starting-over';
 import { BILLABLE_RUN_KINDS } from '@openmig/managed';
@@ -135,3 +140,35 @@ export const startsARun = (order: OrderRow, now: Date): boolean =>
   !(order.no_answer && order.last_started !== null && now.getTime() - order.last_started.getTime() < AFTER_NO_ANSWER_MS) &&
   !(order.step === 'over' && order.last_started !== null && now.getTime() - order.last_started.getTime() < ENDED_ONCE_AN_HOUR_MS) &&
   !heldBackByFailures({ consecutiveFailures: Number(order.consecutive_failures), anySelfHealing: false, lastStartedAt: order.last_started }, now);
+
+/** What else goes into the new accounts that copies go from. */
+export interface BesideTheOrders {
+  /** The migrations that copy nothing until such an order is over. */
+  readonly wait: ReadonlySet<string>;
+  /** Of these orders, in the order that they are given: those that can start now. Of one account at most one that takes copies out. */
+  readonly canStart: <T extends Pick<OrderRow, 'id' | 'step'>>(orders: readonly T[]) => T[];
+}
+
+const takesOut = ({ step }: Pick<OrderRow, 'step'>): boolean => step === 'removal' || step === 'places';
+
+/** Asked once for each order that takes copies out, of every organisation. There are few: one is over in hours. */
+export async function besideTheOrders(db: PgDatabase, orders: readonly OrderRow[]): Promise<BesideTheOrders> {
+  const beside = new Map<string, readonly string[]>();
+  const held = new Set<string>();
+  for (const { id, tenant_id } of orders.filter(takesOut)) {
+    beside.set(id, await migrationsBesideIt(db, tenant_id, id));
+    if (await anotherWritesThere(db, tenant_id, id)) held.add(id);
+  }
+  return {
+    wait: new Set([...beside.values()].flat()),
+    canStart: (asked) => {
+      const starts = new Set<string>();
+      return asked.filter((order) => {
+        if (!takesOut(order)) return true;
+        if (held.has(order.id) || beside.get(order.id)?.some((other) => starts.has(other))) return false;
+        starts.add(order.id);
+        return true;
+      });
+    },
+  };
+}

@@ -16,17 +16,23 @@
  *   and then blamed one of the two accounts.
  * - **Once its copies are gone the old account is counted again**, for *Review and start*: that count is made as the appliance starts, and went with
  *   the rest.
+ * - **Never beside another migration that writes into the same new account** (2027-01-02; why is in `nothing-runs-while-it-starts-over.ts`, ledger). While copies go from
+ *   it no pass of another one begins, and one that runs is told to stop. And no copy goes while such a pass still runs: the next minute
+ *   asks again. This is one process, so what runs is kept in it, and not read from the run history, which a pass can do without.
  *
  * Nothing kills a run here, and each has its hour all the same, so that a *Stop* of the appliance never waits for longer than that, and the
  * run history says how far it is.
  */
 
 import { OLD_COPIES_UNTIL_IN_A_PASS_MS } from '@openmig/core';
-import { PgCursorStore, RunStore, STARTING_OVER_STAT, isBeforeEverySwitch, readPathPhases, withTenant, type LedgerDriver, type PgLedger, type RunOutcome, type RunStats } from '@openmig/ledger';
+import {
+  PgCursorStore, RunStore, STARTING_OVER_STAT, anotherTakesOut, isBeforeEverySwitch, migrationsBesideIt, readPathPhases, withTenant,
+  type LedgerDriver, type PgLedger, type RunOutcome, type RunStats,
+} from '@openmig/ledger';
 import { domainsFromConfig, openForStartingOver } from '@openmig/orchestration';
 import { AFTER_NO_ANSWER_MS, startOverInThePlaceOfAPass } from '@openmig/orchestration/starting-over';
 import {
-  DISCOVERY_DOMAINS, log, loggableWords, startOverAsksOfAPass, startOverKindsAsked, startOverOrdered, startOverPlacesAsked,
+  DISCOVERY_DOMAINS, HALT_IN_WORDS, log, loggableWords, startOverAsksOfAPass, startOverKindsAsked, startOverOrdered, startOverPlacesAsked,
   type DiscoveryDomain, type MappingConfig, type MappingId, type PassPhases, type StartOverOf, type StartOverResponse, type TenantId,
 } from '@openmig/shared';
 import type { LoadedMapping } from './config-dir.ts';
@@ -61,6 +67,9 @@ export function asToldHere(told: StartOverResponse, config: MappingConfig): Star
   };
 }
 
+/** What a firing does in the new account while it goes on. It copies, until it is known that it does not. */
+type Does = 'copies' | 'only looks' | 'takes out';
+
 export class OrdersToStartOver {
   readonly #driver: LedgerDriver;
   readonly #ledger: PgLedger;
@@ -69,6 +78,8 @@ export class OrdersToStartOver {
   readonly #countTheOldAccount: (m: LoadedMapping) => void;
   /** Before when nothing is tried again for a migration, by the id of its row. Forgotten by a restart, which then tries at once. */
   readonly #notBefore = new Map<string, number>();
+  /** Every firing that goes on now, by the id of its migration's row. */
+  readonly #going = new Map<string, Does>();
 
   constructor(books: {
     readonly driver: LedgerDriver;
@@ -112,17 +123,55 @@ export class OrdersToStartOver {
   }
 
   /**
-   * Whether there was an order, which was then carried out, or waits. Then this firing is no pass. Throws where the books cannot be asked, and
-   * then it is none either. What goes wrong in carrying it out is in the run history and in the log, and the order goes on later.
+   * ONE FIRING OF A MIGRATION, from its beginning to its end, whatever it turns out to be. It is written down first, and only then does it look at what
+   * the others do (`cameInThePlaceOfAPass`, `#carryOut`). So of two that begin in the same moment at least one sees the other.
+   */
+  async asOneFiring(m: LoadedMapping, firing: () => Promise<void>): Promise<void> {
+    this.#going.set(m.mailboxMappingId, 'copies');
+    try {
+      await firing();
+    } finally {
+      this.#going.delete(m.mailboxMappingId);
+    }
+  }
+
+  /** What the other migrations into the same new account do now. Read from the files and from this process, so nothing comes in between. */
+  async #othersDo(m: LoadedMapping): Promise<readonly Does[]> {
+    const beside = await migrationsBesideIt(this.#ledgerOptions.ledgerDb, m.config.tenantId, m.mailboxMappingId, this.#ledgerOptions.othersInto);
+    return beside.flatMap((id) => this.#going.get(id) ?? []);
+  }
+
+  /** Whether another migration takes its copies out of the same new account: in a run that goes on, also where somebody stopped it, or by its order. */
+  async #hasToWait(m: LoadedMapping): Promise<boolean> {
+    const { tenantId } = m.config;
+    return (
+      (await this.#othersDo(m)).includes('takes out') ||
+      (await withTenant(this.#driver, tenantId, (db) => anotherTakesOut(db, tenantId, m.mailboxMappingId, this.#ledgerOptions.othersInto)))
+    );
+  }
+
+  /**
+   * Whether this firing is no pass: there was an order, which was then carried out, or waits, or another migration takes its copies out of the same
+   * new account. Throws where the books cannot be asked, and then it is none either. What goes wrong in carrying an order out is in the run
+   * history and in the log, and the order goes on later.
    */
   async cameInThePlaceOfAPass(m: LoadedMapping): Promise<boolean> {
     const asks = await this.#asks(m);
-    if (asks === 'nothing') return false;
+    if (asks === 'nothing') {
+      if (!(await this.#hasToWait(m))) return false;
+      log.info(`[selfhost] ${m.config.mappingId}: not started, because ${HALT_IN_WORDS.another_starts_over}. Nothing failed`);
+      return true;
+    }
     if (asks === 'waits') {
       log.info(`[selfhost] ${m.config.mappingId}: this migration is starting over and waits for somebody to confirm it, so nothing is copied`);
       return true;
     }
-    await this.#carryOut(m);
+    this.#going.set(m.mailboxMappingId, 'only looks');
+    try {
+      await this.#carryOut(m);
+    } finally {
+      this.#going.delete(m.mailboxMappingId);
+    }
     return true;
   }
 
@@ -130,7 +179,18 @@ export class OrdersToStartOver {
     const { tenantId, mappingId } = this.#of(m);
     const config: MappingConfig = { ...m.config, mappingId: m.mailboxMappingId };
     const inTheBooks = <T>(work: (runs: RunStore) => Promise<T>): Promise<T> => withTenant(this.#driver, tenantId, (db) => work(new RunStore(db)));
-    const stats: RunStats = { [STARTING_OVER_STAT]: await startOverAsksOfAPass(this.#of(m)), itemsProcessed: 0 };
+    /** Before the first copy goes. It says what it is about to do, and then it looks. */
+    const othersWriteThere = async (): Promise<boolean> => {
+      this.#going.set(m.mailboxMappingId, 'takes out');
+      return (await this.#othersDo(m)).some((does) => does !== 'only looks');
+    };
+    const step = await startOverAsksOfAPass(this.#of(m));
+    // Asked here already, or the run history would have a line for each minute that it waits.
+    if ((step === 'removal' || step === 'places') && (await othersWriteThere())) {
+      log.info(`[selfhost] ${m.config.mappingId}: starting over waits, for another migration is still at work in the same new account`);
+      return;
+    }
+    const stats: RunStats = { [STARTING_OVER_STAT]: step, itemsProcessed: 0 };
     // As for a pass: the run history never stands in the way of what it tells of.
     const runId = await inTheBooks((runs) => runs.startRun({ tenantId, mappingId, kind: 'incremental', trigger: 'schedule', stats })).catch((err: unknown) => {
       log.error(`[selfhost] ${m.config.mappingId}: failed to open run row:`, loggableWords(err));
@@ -153,6 +213,7 @@ export class OrdersToStartOver {
           cursors: this.#cursors,
           open: (domain) => openForStartingOver(config, domain, this.#ledgerOptions),
           beforeEverySwitch: () => this.#beforeEverySwitch(m),
+          othersWriteThere,
           // The appliance's one organisation is always open, and nobody holds it. And never that the migration is paused, for the order did that.
           whyItStops: async () => {
             const phases = await this.#phases(m);

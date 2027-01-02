@@ -73,6 +73,8 @@ export interface MappingStatusInput {
   readonly readBack?: boolean;
   /** At which step of starting over it is (workplan 0190), from `startingOverStep`. Absent while it is not. */
   readonly startingOver?: StartingOverStep;
+  /** Whether it waits for another migration that starts over, from `waitsForAnother`. The row says it only while it does. */
+  readonly waitsForAnother?: boolean;
 }
 
 /**
@@ -96,7 +98,7 @@ export function buildStatusReport(
     status: 'ok',
     ...(notifications ? { notifications } : {}),
     mappings: inputs.map(
-      ({ mappingId, migrationStatus, sourceType, targetType, name, statuses, failures = [], adopted, found, stops, endings, window, readBack, startingOver }) => ({
+      ({ mappingId, migrationStatus, sourceType, targetType, name, statuses, failures = [], adopted, found, stops, endings, window, readBack, startingOver, waitsForAnother }) => ({
         mappingId,
         migrationStatus,
         // Spread, not `sourceType: sourceType`: a caller that did not supply
@@ -115,6 +117,7 @@ export function buildStatusReport(
         ...(window === undefined ? {} : { window }),
         ...(readBack === true ? { readBack: true as const } : {}),
         ...(startingOver === undefined ? {} : { startingOver }),
+        ...(waitsForAnother === true ? { waitsForAnother: true as const } : {}),
       }),
     ),
   };

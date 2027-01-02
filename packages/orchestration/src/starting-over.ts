@@ -12,11 +12,14 @@
  *   killed is in the next one's. Never which. And one line for the run's own log. There is no
  *   receipt for each item, as the press for one has: a receipt answers for a row, and here the row goes, with the receipts of earlier
  *   presses under its key.
+ * - **Nothing is taken out while another migration writes into the same new account** (2027-01-02). A pass goes by a list of that account which was made as it
+ *   began, and would call copied what goes meanwhile. So before the first copy goes the edition is asked what the others do (`othersWriteThere`).
+ *   Where one is at work this run ends, and the next one asks again. A count takes nothing out, and waits for nobody.
  * - **An order that stays as it was is a fault.** Where core says that it came to an end, and the books still ask for the same step,
  *   every next run would do it all again. So that run fails, and the back-off sees it.
  */
 
-import { carryOutStartOver, readTheOldAccount, type OpenedForStartingOver, type StartOverDeps, type StartOverInThisPass } from '@openmig/core';
+import { ANOTHER_WRITES_THERE, carryOutStartOver, readTheOldAccount, type OpenedForStartingOver, type StartOverDeps, type StartOverInThisPass } from '@openmig/core';
 import {
   DISCOVERY_DOMAINS,
   log,
@@ -76,7 +79,8 @@ async function soFar(of: StartOverOf, step: RanForAnOrder['step']) {
  * may copy.
  */
 export async function startOverInThePlaceOfAPass(
-  deps: StartOverDeps,
+  // Each edition knows by its own means what else runs, and none may leave it out.
+  deps: StartOverDeps & Required<Pick<StartOverDeps, 'othersWriteThere'>>,
   until: number,
 ): Promise<RanForAnOrder | undefined> {
   const of: StartOverOf = { cursors: deps.cursors, tenantId: deps.tenantId, mappingId: deps.mappingId };
@@ -119,6 +123,10 @@ export async function startOverInThePlaceOfAPass(
   if (did === undefined) {
     if ((await startOverAsksOfAPass(of)) === step) throw new Error(`Nothing carries out what an order to start over asks for (${step}).`);
     return { step, line: 'starting over: there was nothing left to do for it. Nothing was copied, and nothing was removed' };
+  }
+  // Nothing was done for it, so there is nothing to record.
+  if (did.because === ANOTHER_WRITES_THERE) {
+    return { step: did.step, line: 'starting over: another migration is still at work in the same new account, so nothing was removed yet. The next run looks again' };
   }
   await record(did.ended, did);
   const line = `starting over: ${SAID[did.step](did)}${ENDED[did.ended]}${did.because !== undefined ? ` (${did.because})` : ''}`;

@@ -170,6 +170,21 @@ describe('a migration that waits its turn (2026-12-23)', () => {
   it('reaches the page through the parse, which keeps only what it names', () => {
     expect(ProgressReportSchema.parse({ mappings: [held.report] }).mappings[0]).toEqual(held.report);
   });
+
+  /**
+   * Another migration takes its copies out of the same new account (workplan 0190, 2027-01-02). Until that is done this one copies nothing, and its
+   * lines said that it was copying. Room for a pass would not help it, so that is not said beside it.
+   */
+  it('or waits for another one that starts over: what for, and that it goes on by itself', () => {
+    const waits: LinesProgress = { ...held, report: { ...held.report, waitsForAnother: true } };
+    expect(ProgressReportSchema.parse({ mappings: [waits.report] }).mappings[0]).toEqual(waits.report);
+    inEnglish(waits);
+    expect(screen.getByText('Waiting for another migration into the same new account, which is starting over. After that this one goes on by itself.')).toBeInTheDocument();
+    expect([...document.querySelectorAll('[data-waits]')].map((one) => one.getAttribute('data-waits'))).toEqual(['another']);
+    cleanup();
+    inDutch(waits);
+    expect(screen.getByText('Wacht op een andere migratie naar hetzelfde nieuwe account, die opnieuw begint. Daarna gaat deze vanzelf verder.')).toBeInTheDocument();
+  });
 });
 
 /**

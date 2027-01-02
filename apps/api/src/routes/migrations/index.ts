@@ -43,6 +43,7 @@ import {
   PATH_ADDED_ACTION,
   startingOverStep,
   startOverOf,
+  whoWaitsForAnother,
   pathEndingChoices,
   pathEndingRefusalReason,
   pathStopRefusalReason,
@@ -2803,6 +2804,7 @@ router.get('/progress', authenticate, async (req: AuthenticatedRequest, res: Res
         .from(schema.mailboxMapping)
         .where(eq(schema.mailboxMapping.tenantId, tenantId))
         .orderBy(schema.mailboxMapping.createdAt, schema.mailboxMapping.id);
+      const waitForAnother = await whoWaitsForAnother(db, tenantId, rows.map(({ id }) => id));
       const out: MigrationProgressReport[] = [];
       for (const { id: mappingId, status, override } of rows) {
         const statuses = await new PgMigrationStatusStore(db).getStatus(tenantId as TenantId, mappingId as MappingId);
@@ -2852,6 +2854,7 @@ router.get('/progress', authenticate, async (req: AuthenticatedRequest, res: Res
           // What Confirmed says it is done by, on the list of steps (workplan 0189 T1).
           ...((await hasBeenReadBack(db, tenantId as TenantId, mappingId as MappingId)) ? { readBack: true as const } : {}),
           ...startingOverSaid(await startingOverStep(db, tenantId, mappingId)),
+          ...(waitForAnother.has(mappingId) ? { waitsForAnother: true as const } : {}),
         });
       }
       return out;

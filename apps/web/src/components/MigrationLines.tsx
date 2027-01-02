@@ -227,13 +227,17 @@ export const MigrationTiles: React.FC<{
  * passes run as may, so the sync tick starts its pass on a later minute. One
  * line for the migration, under its data types here and on its own page: a
  * person who had pressed *Start* saw nothing of it, and pressed again.
+ *
+ * Or another migration takes its copies out of the same new account (workplan
+ * 0190). Said before the other: room for a pass would not help it then.
  */
 export const WaitsForItsTurn: React.FC<{ progress?: LinesProgress; className?: string }> = ({ progress, className }) => {
   const t = useT();
-  if (progress?.report.waitsForItsTurn !== true) return null;
+  const { waitsForItsTurn, waitsForAnother } = progress?.report ?? {};
+  if (waitsForAnother !== true && waitsForItsTurn !== true) return null;
   return (
-    <p className={className} data-waits="turn">
-      {t('people.line.waitsForItsTurn')}
+    <p className={className} data-waits={waitsForAnother ? 'another' : 'turn'}>
+      {t(waitsForAnother ? 'people.line.waitsForAnother' : 'people.line.waitsForItsTurn')}
     </p>
   );
 };

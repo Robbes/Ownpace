@@ -176,6 +176,7 @@ export const HALT_IN_WORDS: Readonly<Record<PassStopReason, string>> = {
   organisation_closed: 'the organisation was closed',
   organisation_held: "an operator holds this organisation's migrations",
   starting_over: 'the migration is starting over, so what it copied is counted or removed, and nothing is copied',
+  another_starts_over: 'another migration is starting over and takes its copies out of the same new account, so nothing is copied into it until that is done',
   stopped_by_its_owner: 'its owner stopped this data type',
   data_type_no_longer_runs:
     'this data type no longer runs passes (its own cutover is past its grace period, or it has ended)',

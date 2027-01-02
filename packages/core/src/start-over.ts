@@ -57,6 +57,11 @@ export interface StartOverDeps {
    * paused, for that it is. `grant_withdrawn` and `switched_off` end the order.
    */
   readonly whyItStops?: () => Promise<string | null>;
+  /**
+   * Write down that this run takes copies out, and THEN look whether another migration writes into the same new account now. Asked once, before the
+   * first copy or place goes: where one does, this run ends and the next one asks again. Absent where there is no other migration.
+   */
+  readonly othersWriteThere?: (step: 'removal' | 'places') => Promise<boolean>;
   /** Where the edition keeps a record of each removal. */
   readonly onRemoved?: (one: { readonly domain: DiscoveryDomain; readonly naturalKeyHash: string; readonly kind: RemovalKind }) => Promise<void>;
 }
@@ -71,6 +76,9 @@ export interface StartOverInThisPass {
   readonly ended: 'goes_on' | 'done' | 'stopped' | 'by_hand';
   readonly because?: WhyItEnded | string;
 }
+
+/** Why a run ended that found another migration at work in the same new account. */
+export const ANOTHER_WRITES_THERE = 'another_writes_there';
 
 /** How much of a run the reading may take. What had no turn by then is not read, and stays. */
 const READING_TAKES_AT_MOST = 0.6;
@@ -122,6 +130,7 @@ export async function carryOutStartOver(deps: StartOverDeps, until: number): Pro
   try {
     await run.mayGoOn(true);
     if (told.state === 'counted') return 'waits_for_its_owner';
+    if (step !== 'count' && (await deps.othersWriteThere?.(step))) throw new Ends('goes_on', ANOTHER_WRITES_THERE);
     await (step === 'count' ? run.count() : step === 'removal' ? run.remove() : run.removeWhatTheyTicked());
   } catch (err) {
     if (!(err instanceof Ends)) throw err;

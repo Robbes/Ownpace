@@ -196,7 +196,7 @@ describe('the lane runs, in both editions and by one authority', () => {
     const appliance = source('apps/selfhost/src/index.ts');
     const pass = appliance.slice(appliance.indexOf('const results = await runAllDomains('));
     // By `readPassPhases`, which is that reader and the order to start over beside it (0190).
-    expect(appliance).toContain('readPassPhases(tdb, tenantId, mappingId)');
+    expect(appliance).toContain('readPassPhases(tdb, tenantId, mappingId, othersInto)');
     expect(read('packages/ledger/src/pass-phases.ts')).toContain('await readPathPhases(db, tenantId, mappingId)');
     expect(appliance).toContain('const phaseOf = phases?.phaseOf ?? phasesOfTheMigration(currentStatus);');
     // And hands over the reader itself (`phasesNow`), so a data type that
@@ -206,7 +206,7 @@ describe('the lane runs, in both editions and by one authority', () => {
       /statusStore,\s*phaseOf,\s*phasesNow,\s*ledgerOptions,\s*\(domain\) => pathRunsNow\(phaseOf\(domain\)\),/,
     );
     expect(appliance).toMatch(
-      /const phasesNow = \(\) =>\s*withTenant\(persistenceBackend\.driver, tenantId, \(tdb\) => readPassPhases\(tdb, tenantId, mappingId\)\);/,
+      /const phasesNow = \(\) =>\s*withTenant\(persistenceBackend\.driver, tenantId, \(tdb\) => readPassPhases\(tdb, tenantId, mappingId, othersInto\)\);/,
     );
     const orchestration = source('packages/orchestration/src/orchestration.ts');
     expect(orchestration).toContain('stillTheAuthority: async () => sourceStillDecides(await phasesNow(), domain),');

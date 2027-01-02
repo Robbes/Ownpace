@@ -2,12 +2,12 @@
 /** HOW AN ORDER TO START OVER IS KEPT AND TOLD (workplan 0190). What it does with the copies is core's. */
 import { describe, expect, it } from 'vitest';
 import type { MappingId, TenantId } from './ids.ts';
-import { START_OVER_COUNTED_KEY, START_OVER_ORDERED_KEY, STARTED_OVER_KEY, STAYS_WHEN_ALL_STARTS_OVER, type CursorStore } from './ports.ts';
+import { START_OVER_COUNTED_KEY, START_OVER_ORDERED_KEY, START_OVER_REMOVED_KEY, STARTED_OVER_KEY, STAYS_WHEN_ALL_STARTS_OVER, type CursorStore } from './ports.ts';
 import { phasesOfTheMigration } from './path-phase.ts';
 import {
   answerStartOverPlaces, beforeEverySwitch, bytesToCopyAgain, confirmStartOver, copiedAgain, noteStartOverCounted, noteStartOverRemoved, noteStartedOver, nothingToCopyAgain, orderStartOver,
   readStartOver, startOverAsksOfAPass, startOverConfirmation, startOverKindsAsked, startOverOrdered, startOverPlacesAsked, startOverPlacesToRemove, startOverRemoved,
-  startOverStands, startOverWithoutNames, stopStartOver, withdrawStartOver, type StartOverOf,
+  startOverStands, startOverTakesOut, startOverWithoutNames, stopStartOver, withdrawStartOver, type StartOverOf,
 } from './start-over.ts';
 
 const NOW = new Date('2027-01-02T10:00:00.000Z');
@@ -209,6 +209,38 @@ describe('what an order asks of a pass', () => {
     expect(await startOverAsksOfAPass(of)).toBe('places');
     await noteStartOverRemoved(of, { ...removal, places: { removed: 3, answeredAt: COUNTED_AT } });
     expect(await startOverAsksOfAPass(of)).toBeUndefined();
+  });
+
+  /**
+   * Another migration into the same new account copies nothing while copies go from it, and asks that every few seconds. So it asks it without the count,
+   * which can be a large one. The two have to say the same of everything that can be kept, or that one copies beside a removal, or waits for ever.
+   */
+  it('and whether its copies go is the same question, whatever is kept', async () => {
+    const [at, yes, places, later] = ['2027-01-02T10:00:00.000Z', '2027-01-02T10:10:00.000Z', '2027-01-02T11:00:00.000Z', '2027-01-02T12:00:00.000Z'];
+    const which = [{ domain: 'file', id: 'Photos', name: 'Photos' }];
+    const confirmed = { at, kinds: ['file'], confirmed: { at: yes, countedAt: COUNTED_AT, goes: 3 } };
+    const orders = [
+      undefined, { at, kinds: ['file'] }, { at, kinds: ['file'], stoppedAt: yes }, confirmed, { ...confirmed, stoppedAt: later },
+      { ...confirmed, places: { at: places, which } }, { ...confirmed, places: { at: places, which: [] } }, { ...confirmed, places: { at: places, which }, stoppedAt: later }, 'no order that anybody can read',
+    ];
+    const counts = [undefined, { of: at, kinds: {} }, { of: at, kinds: {}, endedAt: COUNTED_AT }, { of: at, kinds: {}, endedAt: COUNTED_AT, because: 'no_answer' }, { of: 'another one', kinds: {}, endedAt: COUNTED_AT }];
+    const ended = { of: yes, kinds: {}, endedAt: places };
+    const removals = [
+      undefined, { of: yes, kinds: {} }, ended, { ...ended, because: 'no_answer' }, { ...ended, places: { removed: 1, asked: which } },
+      { ...ended, places: { removed: 2, answeredAt: places } }, { ...ended, places: { removed: 2, answeredAt: COUNTED_AT } }, { ...ended, of: 'another one' },
+    ];
+    const seen = new Set<unknown>();
+    for (const order of orders) for (const count of counts) for (const removal of removals) {
+      // A count that ended before its end cannot be confirmed.
+      if (typeof order === 'object' && 'confirmed' in order && count !== undefined && 'because' in count) continue;
+      const of = books();
+      for (const [key, value] of [[START_OVER_ORDERED_KEY, order], [START_OVER_COUNTED_KEY, count], [START_OVER_REMOVED_KEY, removal]] as const)
+        if (value !== undefined) of.kept.set(key, typeof value === 'string' ? value : JSON.stringify(value));
+      const asks = await startOverAsksOfAPass(of);
+      seen.add(asks);
+      expect(await startOverTakesOut(of), JSON.stringify({ order, count, removal, asks })).toBe(asks === 'removal' || asks === 'places');
+    }
+    expect([...seen].sort()).toEqual(['count', 'places', 'removal', 'waits', undefined]);
   });
 });
 

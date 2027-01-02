@@ -176,8 +176,9 @@ export async function passStepBefore(
  * between data types only, and inside one the pass stopped for nothing short
  * of its own deadline. `run-delta-sync` now hands each data type's pass this
  * question beside its deadline (`PassClock.whyItStops`), and the loop asks it
- * at most once every `PASS_REREAD_EVERY_MS`. So all six doors that stop a
- * pass between data types — a Pause, an order to start over, a grant taken
+ * at most once every `PASS_REREAD_EVERY_MS`. So all seven doors that stop a
+ * pass between data types — a Pause, an order to start over, another
+ * migration's that takes copies out of the same new account, a grant taken
  * back, a closed organisation, an operator's hold on it, a data type its owner
  * stopped — stop
  * it inside one too, the way its deadline does.

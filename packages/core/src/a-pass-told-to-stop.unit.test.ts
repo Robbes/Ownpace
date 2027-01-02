@@ -69,13 +69,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Every reason a pass can be told to stop, written out so a seventh is a question. */
+/** Every reason a pass can be told to stop, written out so a ninth is a question. */
 const EVERY_REASON: readonly PassStopReason[] = [
   'no_longer_runs',
   'grant_withdrawn',
   'organisation_closed',
   'organisation_held',
   'starting_over',
+  'another_starts_over',
   'stopped_by_its_owner',
   'data_type_no_longer_runs',
 ];

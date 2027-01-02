@@ -147,6 +147,10 @@ export const en = {
   // does not move, and that nobody has to press anything. Never how many
   // others wait.
   'people.line.waitsForItsTurn': 'Waiting its turn: the next pass starts by itself as soon as there is room.',
+  // Another migration takes its copies out of the same new account (workplan
+  // 0190). Nobody has to press anything here either.
+  'people.line.waitsForAnother':
+    'Waiting for another migration into the same new account, which is starting over. After that this one goes on by itself.',
   // Under a paused migration that copied before (workplan 0189 T3, F18): what
   // paused means. Its chip says the word already.
   'people.line.paused': 'Nothing is copied until you start again. What was copied stays.',
@@ -407,6 +411,8 @@ export const nl: Record<keyof typeof en, string> = {
   'people.line.checkPassed': 'De verificatie is {when} geslaagd',
   'people.line.waitsForItsTurn':
     'Is nog niet aan de beurt: de volgende ronde begint vanzelf zodra er plaats is.',
+  'people.line.waitsForAnother':
+    'Wacht op een andere migratie naar hetzelfde nieuwe account, die opnieuw begint. Daarna gaat deze vanzelf verder.',
   'people.line.paused': 'Er wordt niets gekopieerd tot u weer start. Wat al gekopieerd is, blijft staan.',
   'people.line.to': 'naar',
   'people.line.keptForRecent': 'Wordt bijgehouden voor de afgelopen 90 dagen.',

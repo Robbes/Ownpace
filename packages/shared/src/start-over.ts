@@ -22,7 +22,8 @@
  * write; what was counted; and how far the removal is. The last two a pass writes. Where one is lost or cannot be read, nothing
  * is removed.
  *
- * WHILE IT STANDS (`standsInTheWay`) no pass of this migration copies, and *Start*, *Resume* and *Sync now* say so.
+ * WHILE IT STANDS (`standsInTheWay`) no pass of this migration copies, and *Start*, *Resume* and *Sync now* say so. And while its copies
+ * go (`startOverTakesOut`) no other migration copies into the same new account either.
  */
 
 import { DISCOVERY_DOMAINS, type DiscoveryDomain } from './discovery.ts';
@@ -165,6 +166,21 @@ export const START_OVER_STANDS = {
   error: 'starting_over',
   message: 'This migration is starting over, so this cannot be done now. Wait until that is done, or press Stop under Start over, on the page of the migration.',
   messageNl: 'Deze migratie begint opnieuw, dus dit kan nu niet. Wacht tot dat klaar is, of kies Stoppen onder Begin opnieuw, op de pagina van de migratie.',
+} as const;
+/**
+ * What *Sync now* gets while ANOTHER migration takes its copies out of the same new account. What this one has listed there can be gone by the
+ * time it gets to it, and it would count that as copied. So it waits, and nobody has to press anything after that.
+ */
+export const ANOTHER_STARTS_OVER = {
+  error: 'another_starts_over',
+  message: 'Another migration into the same new account is starting over, and its copies are being removed there. Until that is done this one copies nothing. After that it goes on by itself.',
+  messageNl: 'Een andere migratie naar hetzelfde nieuwe account begint opnieuw, en Ownpace haalt daar nu kopieën weg. Tot dat klaar is kopieert deze niets. Daarna gaat ze vanzelf verder.',
+} as const;
+/** And what a press gets that shares something there again: the folder can be one that goes. */
+export const ANOTHER_STARTS_OVER_NOTHING_SHARED = {
+  error: 'another_starts_over',
+  message: 'Another migration into the same new account is starting over, and its copies are being removed there. Nothing was shared. Try again once that is done.',
+  messageNl: 'Een andere migratie naar hetzelfde nieuwe account begint opnieuw, en Ownpace haalt daar nu kopieën weg. Er is niets gedeeld. Probeer het opnieuw als dat klaar is.',
 } as const;
 export const START_OVER_AFTER_CUTOVER = {
   error: 'after_cutover',
@@ -394,6 +410,22 @@ export async function startOverAsksOfAPass(of: StartOverOf): Promise<StartOverSt
   if (told === undefined || told.state === 'ended') return undefined;
   if (told.placesGoing !== undefined) return 'places';
   return ({ counting: 'count', counted: 'waits', removing: 'removal' } as const)[told.state];
+}
+
+/**
+ * Whether its copies go from the new account: somebody confirmed it, or ticked places at its end, and that was not carried out. From the
+ * confirmation on, whether or not a run has begun with it. Meanwhile no other migration copies into that account.
+ *
+ * Not while it is counted, and not while it waits for its owner, which can be for weeks: then nothing is taken away. The removal asks about
+ * each copy anew, so what another migration has found there by then stays.
+ *
+ * As `startOverAsksOfAPass` has it (`removal` and `places`), without the count: that can be a large one, and this is asked again and again.
+ */
+export async function startOverTakesOut(of: StartOverOf): Promise<boolean> {
+  const order = await startOverOrdered(of);
+  if (order?.confirmed === undefined) return false;
+  const removed = await startOverRemoved(of, order);
+  return startOverPlacesToRemove(order, removed) !== undefined || (removed?.endedAt === undefined && order.stoppedAt === undefined);
 }
 
 /**

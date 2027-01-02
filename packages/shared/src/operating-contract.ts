@@ -688,6 +688,8 @@ export interface StatusReport {
     readonly readBack?: true;
     /** It is starting over (workplan 0190), as `MigrationProgressReport.startingOver` says it. Absent while it is not. */
     readonly startingOver?: StartingOverStep;
+    /** It waits for another migration that starts over, as `MigrationProgressReport.waitsForAnother` says it. Absent while it does not. */
+    readonly waitsForAnother?: true;
     /**
      * THE MIGRATION'S TEST MARKER (workplan 0162 T1; ADR-0053), when it is a
      * test: the text an item's own title must contain to be copied

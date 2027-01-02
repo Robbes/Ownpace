@@ -139,6 +139,11 @@ export interface MigrationProgressReport {
    * refused. Absent once that is over.
    */
   readonly startingOver?: StartingOverStep;
+  /**
+   * It has something to do and does not begin, for another migration takes its copies out of the same new account (workplan 0190). Nobody has
+   * to press anything: it goes on once that is done. Absent when it does not wait for one.
+   */
+  readonly waitsForAnother?: true;
 }
 
 /** What `GET /api/migrations/progress` answers. */
@@ -224,6 +229,7 @@ export function progressFromStatus(
       ...(m.window?.recentOnly === true ? { recentOnly: true as const } : {}),
       ...(m.readBack === true ? { readBack: true as const } : {}),
       ...(m.startingOver !== undefined ? { startingOver: m.startingOver } : {}),
+      ...(m.waitsForAnother === true ? { waitsForAnother: true as const } : {}),
     };
   });
 }

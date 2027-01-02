@@ -3132,7 +3132,7 @@ paths:
                       with what *Sync now* answered: `error` is the refusal's code
                       as the button's door writes it (`platform_held`,
                       `organisation_held`, `free_pace`, `grant_withdrawn`,
-                      `account_closed`, `paused`
+                      `account_closed`, `another_starts_over`, `paused`
                       for a paused migration, `migration_not_found` for one
                       deleted meanwhile) and `reason` its English sentence;
                       `press_failed` with a reference when the press itself
@@ -3648,6 +3648,10 @@ paths:
 
         `startingOver` is there while the migration starts over (workplan
         0190), and says how far it is. `counted` waits for an owner to confirm.
+
+        `waitsForAnother` is there, and `true`, while the migration does nothing
+        because another one takes its copies out of the same new account
+        (workplan 0190). It goes on by itself once that is done.
 
         A data type the migration does not copy has no row.
       responses:
@@ -4358,6 +4362,9 @@ paths:
             T2). Never a `final` pass.
             Or `starting_over`: the migration is starting over (workplan
             0190), and nothing else changes it or starts work on it until then.
+            Or `another_starts_over`: another migration into the same new
+            account is starting over, and its copies are being removed there
+            (workplan 0190). This one goes on by itself once that is done.
           content:
             application/json:
               schema:
@@ -6660,6 +6667,9 @@ paths:
             (workplan 0085 T2), and no share is created.
             Or `starting_over`: the migration is starting over (workplan
             0190), and nothing else changes it or starts work on it until then.
+            Or `another_starts_over`: another migration into the same new
+            account is starting over, and its copies are being removed there
+            (workplan 0190). Nothing was shared.
           content:
             application/json:
               schema:
@@ -6777,6 +6787,9 @@ paths:
             (workplan 0085 T2), and no share is created.
             Or `starting_over`: the migration is starting over (workplan
             0190), and nothing else changes it or starts work on it until then.
+            Or `another_starts_over`: another migration into the same new
+            account is starting over, and its copies are being removed there
+            (workplan 0190). Nothing was shared.
           content:
             application/json:
               schema:
@@ -6996,6 +7009,9 @@ paths:
             not refused for that.
             Or `starting_over`: the migration is starting over (workplan
             0190), and nothing else changes it or starts work on it until then.
+            Or `another_starts_over`, of `apply` alone: another migration into
+            the same new account is starting over, and its copies are being
+            removed there (workplan 0190). Nothing was shared.
           content:
             application/json:
               schema:
@@ -7276,6 +7292,11 @@ paths:
 
         While it stands no pass copies, and every other door that changes this
         migration or starts work on it answers 409 `starting_over`.
+
+        Once it is confirmed, and until its copies are gone, no other migration
+        copies into the same new account. Nor does a copy go while a pass of
+        such a migration still runs: that pass is told to stop, and the next
+        run begins.
       requestBody:
         required: true
         content:
@@ -14101,6 +14122,7 @@ components:
               recentOnly: { type: boolean, enum: [true] }
               readBack: { type: boolean, enum: [true] }
               startingOver: { type: string, enum: [counting, counted, removing] }
+              waitsForAnother: { type: boolean, enum: [true] }
     PersonProgressPage:
       type: object
       description: |

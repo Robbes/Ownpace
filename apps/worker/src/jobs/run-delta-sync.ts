@@ -35,6 +35,7 @@ import {
   aRunRowForAMigrationGone,
   migrationIsGone,
   passStepBefore,
+  whyThePassStops,
   whyThisDataTypeStops,
   type PassHalt,
   type PassSkip,
@@ -395,21 +396,35 @@ export const runDeltaSyncRun = leavesAReference(
      * longer runs, so a final sync that asked for a data type is not finished
      * (`finalSyncReport`).
      */
-    const endsForAMigrationGone = () => {
-      log.info(
-        '[delta-sync] pass not started: this migration was deleted after the pass was queued — ' +
-          'nothing failed, and there is nothing left to copy',
-        { tenantId, mappingId },
-      );
+    const endsBeforeItsRow = (stoppedBecause: PassHalt, line: string) => {
+      log.info(line, { tenantId, mappingId });
       const report: DeltaSyncOutput = {
         asked: domains,
         domains: {},
         ...(domains[0] !== undefined ? { stoppedBefore: domains[0] } : {}),
-        stoppedBecause: 'no_longer_runs',
+        stoppedBecause,
       };
       return { success: true, tenantId: typedPayload.tenantId, mappingId: typedPayload.mappingId, ...report };
     };
+    const endsForAMigrationGone = () =>
+      endsBeforeItsRow(
+        'no_longer_runs',
+        '[delta-sync] pass not started: this migration was deleted after the pass was queued — ' +
+          'nothing failed, and there is nothing left to copy',
+      );
     if (await migrationIsGone(pool, tenantId, mappingId)) return endsForAMigrationGone();
+    /**
+     * NOR DOES ONE BEGIN WHILE ANOTHER MIGRATION TAKES ITS COPIES OUT of the
+     * same new account (workplan 0190). The tick starts none then, and *Sync
+     * now* refuses, so this is a pass that was queued before, or one that
+     * *Start* asked for. It leaves no row: a row is a pass to the cadence, and
+     * on Free the next one would come a day after it. Asked once more with the
+     * row open, before each data type: of a pass and a removal that begin in the
+     * same moment at least one sees the other.
+     */
+    if ((await whyThePassStops(pool, tenantId, mappingId)) === 'another_starts_over') {
+      return endsBeforeItsRow('another_starts_over', `[delta-sync] pass not started: ${HALT_IN_WORDS.another_starts_over} — nothing failed`);
+    }
 
     // Open the run-ledger row up front so an in-flight run is visible in the UI
     // and a crash leaves a `running` row rather than no trace at all.
@@ -786,6 +801,8 @@ export const runDeltaSyncRun = leavesAReference(
                 ? `pass stopped before ${domain}: we paused copying for this organisation while we check something — ${notAFailure}, everything copied stays, and the next pass continues from the cursors once copying resumes`
                 : halt === 'starting_over'
                   ? `pass stopped before ${domain}: this migration is starting over — ${notAFailure}, and what it copied is counted or removed in the place of a pass`
+                  : halt === 'another_starts_over'
+                  ? `pass stopped before ${domain}: another migration is starting over and takes its copies out of the same new account — ${notAFailure}, and the next pass continues from the cursors once that is done`
                   : halt === 'grant_withdrawn'
                   ? `pass stopped before ${domain}: the person being migrated withdrew their permission — ${notAFailure}, and this migration copies nothing until they grant it again`
                   : `pass stopped before ${domain}: this migration no longer runs passes (paused, finished, or past its cutover's grace period) — ${notAFailure}, the next pass continues from the cursors when it runs again`;

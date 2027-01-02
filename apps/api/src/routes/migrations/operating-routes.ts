@@ -182,7 +182,7 @@ import { writeRefusal } from '../../write-refusal.ts';
 import { NO_SUCH_MIGRATION, NOT_FOUND_BY_ID } from './not-found-by-id.ts';
 import { readFailureAnswers, receiptInOurWords, verificationInOurWords } from '../../failure-answer.ts';
 import { refusedAsClosed } from '../../closed-organisation.ts';
-import { notWhileItStartsOver } from './not-while-it-starts-over.ts';
+import { notWhileItStartsOver, refusedToShareAsAnotherStartsOver } from './not-while-it-starts-over.ts';
 import { announcementLimits, announcementsAgainAfterSeconds } from './announcement-mails.ts';
 import { mailThatItIsFinished } from './finish-mail.ts';
 
@@ -921,6 +921,7 @@ router.post(
       // Applying creates the share on the destination with its stored access
       // (0085 T2). Ticking a row off by hand, or skipping it, does not.
       if (asked.action === 'apply' && (await refusedAsClosed(res, s.tenantId, pool()))) return;
+      if (asked.action === 'apply' && (await refusedToShareAsAnotherStartsOver(res, s.tenantId, s.mappingId, pool()))) return;
       // The checklist has no anonymous ticks: attribution names the decider.
       const decidedBy = req.userId ?? 'unknown';
       const isCutOver = asked.action === 'apply' ? await shareGateOf(s) : undefined;
@@ -996,6 +997,7 @@ router.post(
       if (!s) return;
       // Every share it creates is created with the destination's stored access (0085 T2).
       if (await refusedAsClosed(res, s.tenantId, pool())) return;
+      if (await refusedToShareAsAnotherStartsOver(res, s.tenantId, s.mappingId, pool())) return;
       const note = typeof (req.body as { note?: unknown } | undefined)?.note === 'string'
         ? cutTo((req.body as { note: string }).note.trim(), 500)
         : undefined;
@@ -1053,6 +1055,7 @@ router.post(
       if (!s) return;
       // As the one-go press (0085 T2).
       if (await refusedAsClosed(res, s.tenantId, pool())) return;
+      if (await refusedToShareAsAnotherStartsOver(res, s.tenantId, s.mappingId, pool())) return;
       const body = (req.body ?? {}) as {
         parentKey?: unknown;
         confirmed?: unknown;

@@ -50,14 +50,15 @@
  * place of a pass: on the same queue, under the same hold, and among the same
  * passes at once. Such a migration is paused, so it is asked for apart
  * (`orders-to-start-over.ts`), it is due at once, and while its order waits for
- * its owner it gets no run at all.
+ * its owner it gets no run at all. And while such an order takes copies out of a
+ * new account, no other migration into that account gets a pass.
  */
 
 // The rule for a host a tenant gives us, on before this run connects anywhere (0136 T1).
 import './refuse-internal-addresses.ts';
 import { z } from 'zod';
 import { closeRunsCutOff } from './cut-off-runs.ts';
-import { ordersToStartOver, startsARun } from './orders-to-start-over.ts';
+import { besideTheOrders, ordersToStartOver, startsARun } from './orders-to-start-over.ts';
 import { leavesAReference } from './what-a-run-leaves.ts';
 import type { RunContext } from './run-context.ts';
 import { Pool } from 'pg';
@@ -861,10 +862,16 @@ export const managedSyncTickRun = leavesAReference(
     // A read that fails fails the tick: it is not "there is no order".
     const orders = await ordersToStartOver(pool, STALE_RUN_AFTER_MS);
     const ordered = new Set(orders.map(({ id }) => id));
-    const startsOver = orders.filter((order) => !held.has(order.tenant_id) && startsARun(order, now));
+    // The ledger's schema, as the stores read through it (`managed-retention.ts` does the same).
+    const db = drizzle(pool, { schema: schemaPg }) as unknown as PgDatabase;
+    // Nor does another migration into an account that copies go from, until they
+    // are gone (0190); and none of those orders begins beside its pass.
+    const beside = await besideTheOrders(db, orders);
+    const startsOver = beside.canStart(orders.filter((order) => !held.has(order.tenant_id) && startsARun(order, now)).sort(longestWaitingFirst));
     const notHeld = active.filter((m) => !held.has(m.tenant_id));
     const onHold = active.length - notHeld.length;
-    const rows = notHeld.filter((m) => !ordered.has(m.id));
+    const notOrdered = notHeld.filter((m) => !ordered.has(m.id));
+    const rows = notOrdered.filter((m) => !beside.wait.has(m.id));
     if (onHold > 0) {
       // The count, never which ones: whose they are is on the support page.
       log.info(
@@ -888,8 +895,6 @@ export const managedSyncTickRun = leavesAReference(
     // holds nothing older back. The order below reads a few more (0157 T3).
     const stage = process.env.OWNPACE_STAGE;
     const paceByOrganisation = new Map<string, number>();
-    // The ledger's schema, as the stores read through it (`managed-retention.ts` does the same).
-    const db = drizzle(pool, { schema: schemaPg }) as unknown as PgDatabase;
     const readPace = async (tenantIds: Iterable<string>): Promise<void> => {
       if (!holdsAtCeiling(stage)) return;
       const toRead = [...new Set(tenantIds)].filter((t) => !paceByOrganisation.has(t));
@@ -1128,8 +1133,10 @@ export const managedSyncTickRun = leavesAReference(
       // whatever their schedule (0156 T5): the number that says why a daily
       // migration ran a pass every hour today.
       firstCopies: rows.filter((m) => m.first_copy_unfinished).length,
-      // Orders to start over that asked for a run now (0190).
+      // Orders to start over that asked for a run now (0190), and the migrations
+      // that wait until one of them has taken its copies out.
       startingOver: startsOver.length,
+      waitForAnother: notOrdered.length - rows.length,
       triggered,
       notDue,
       // Of those, the ones due by every rule but their tier's pace (0157 T2).

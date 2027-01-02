@@ -62,6 +62,8 @@ export const ProgressReportSchema = z.object({
       readBack: z.literal(true).optional(),
       // Left out here, and a migration that is starting over would offer *Review and start* (workplan 0190).
       startingOver: z.enum(STARTING_OVER_STEPS).optional(),
+      // Left out here, and nothing said why a migration stands still while another one starts over (workplan 0190).
+      waitsForAnother: z.literal(true).optional(),
     }),
   ),
 });
