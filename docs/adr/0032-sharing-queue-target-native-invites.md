@@ -409,9 +409,12 @@ is true.
   account name is pressed only from its own row or folder, where a person confirms it (§6).
 - **A reading takes the last one's place, before the switch.** A list kept what was on it, so somebody
   whose access was taken back since was still offered. An open row that a whole reading did not bring
-  goes, and so does one of a kind that is not copied. **After the switch a reading only adds and
-  refreshes.** That is when people clear out the old account, and what is missing there proves nothing.
-  It is asked for each kind of data at the moment the list is written, for a reading takes minutes.
+  goes, and so does one of a kind that is not copied. **After the switch a reading only adds.** That is
+  when people clear out the old account, and what is missing there proves nothing. Nor does it describe
+  what was copied any more, so a row that is there keeps the name and the words that it had. A folder
+  that somebody had a part of says so behind the right. Once the rest of it is thrown away in the old
+  account, that word would go, and a press would give them the folder with its copy still in it. It is
+  asked for each kind of data at the moment the list is written, for a reading takes minutes.
 - **An answer stays with the thing** for as long as the old account gives it the same name. At Google it
   stays under another name too, because there a row is known by the file's number. At Dropbox and at a
   Nextcloud it is known by its path, so what was renamed there comes back on the list unanswered.

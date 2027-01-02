@@ -47,6 +47,7 @@ import {
   NO_COPY_OF_IT_THERE,
   NO_FOLDER_OF_ITS_OWN_THERE,
   READ_THIS_LIST_AGAIN,
+  THIS_FOLDER_HOLDS_OTHER_FILES,
   fileNaturalKeyHash,
   log,
   type NotRead,
@@ -600,6 +601,7 @@ describe('a share made again', () => {
     readonly id: string;
     readonly onLabel: string;
     readonly grantee?: string;
+    readonly role: string;
     readonly state: string;
   }
   const rowsOf = async (mapping: string) =>
@@ -782,9 +784,12 @@ describe('a share made again', () => {
     await copied(WHOLE, 'Choir/Songs.pdf', { at: 'The old choir/Songs.pdf' });
     await copied(WHOLE, 'Clients/Board only.pdf', { at: 'Clients/Ada/Board only.pdf' });
     await copied(WHOLE, 'Clients/Ada/Plan.pdf');
-    for (const [on, person] of [['Choir', 'carla@example.org'], ['Clients/Ada', 'bram@example.org']] as const) {
+    for (const [on, person, said] of [
+      ['Choir', 'carla@example.org', NO_COPY_OF_IT_THERE],
+      ['Clients/Ada', 'bram@example.org', THIS_FOLDER_HOLDS_OTHER_FILES],
+    ] as const) {
       const refused = await press(WHOLE, on, person);
-      expect([refused.status, refused.body], on).toEqual([409, expect.objectContaining(saysNoCopy)]);
+      expect([refused.status, refused.body], on).toEqual([409, expect.objectContaining({ message: said.en, messageNl: said.nl })]);
     }
     expect(paths()).toEqual([]);
   });
@@ -853,6 +858,81 @@ describe('a share made again', () => {
     await rescan(WHOLE);
     expect(answers).toHaveBeenCalled();
     expect((await rowsOf(WHOLE)).map(({ onLabel, grantee }) => `${onLabel}: ${grantee ?? 'a link'}`).sort()).toEqual([...before, 'Family: gerda@example.org'].sort());
+  });
+
+  /** People clear out the old account after the switch, and then it no longer describes what was copied. */
+  describe('after the switch, with the old account half cleared out', () => {
+    const notInherited = { access_inheritance: { '.tag': 'no_inherit' } };
+    const practice = (...folders: ReturnType<typeof sharedFolder>[]): DropboxHolds => ({
+      folders: [[sharedFolder('/Practice'), ...folders]],
+      folderMembers: { 'sf:/Practice': [{ users: [user('bram@example.org', 'editor')], groups: [], invitees: [] }] },
+      tree: [[entry('folder', '/Practice'), entry('file', '/Practice/Rota.xlsx')]],
+    });
+    const pressAll = async (mapping: string) => {
+      for (const { onLabel, grantee } of await rowsOf(mapping)) await press(mapping, onLabel, grantee!);
+      return h.shared.map(({ path, shareWith }) => [path, shareWith]);
+    };
+    const said = async (mapping: string) => (await rowsOf(mapping)).map(({ onLabel, role, state }) => `${onLabel}, ${role}: ${state}`);
+
+    it.each(['open', 'done_manual'])('a folder that somebody had a part of stays marked as that, though the other part is gone there (its row: %s)', async (state) => {
+      box.holds = practice(sharedFolder('/Practice/Salaries', notInherited));
+      for (const name of ['Practice/Rota.xlsx', 'Practice/Salaries/2026.xlsx']) await copied(WHOLE, name);
+      await rescan(WHOLE);
+      await switched(WHOLE);
+      if (state !== 'open') await sql(`UPDATE share_grant SET state = $1, decided_by = 'ada', decided_at = now() WHERE mapping_id = $2`, [state, WHOLE]);
+      box.holds = practice();
+      await rescan(WHOLE);
+      await rescan(WHOLE);
+      expect(await said(WHOLE)).toEqual([`Practice, editor (not all of it): ${state}`]);
+      // The copy of Salaries is in the new account still.
+      expect(await pressAll(WHOLE)).toEqual([]);
+    });
+
+    it('one of two Drive folders of one name stays marked as that, though the other one is gone there', async () => {
+      const photos = (...more: ConstructorParameters<typeof FakeDrive>[0]) =>
+        new FakeDrive([{ id: 'f-1', name: 'Photos', mimeType: DRIVE_FOLDER, permissions: [reader('bram@example.org')] }, ...more]);
+      h.drive = photos({ id: 'f-2', name: 'Photos', mimeType: DRIVE_FOLDER });
+      for (const name of ['Photos/Choir.jpg', 'Photos/Passport.jpg']) await copied(DRIVE_FILES, name);
+      await rescan(DRIVE_FILES);
+      await switched(DRIVE_FILES);
+      h.drive = photos();
+      await rescan(DRIVE_FILES);
+      expect(await said(DRIVE_FILES)).toEqual(['Photos, reader (two of this name): open']);
+      expect(await pressAll(DRIVE_FILES)).toEqual([]);
+    });
+
+    it('a Drive folder that was put away in another one keeps the name that its copy has, and can be shared', async () => {
+      const choir = (at?: string) =>
+        new FakeDrive([
+          { id: 'f-old', name: 'To delete', mimeType: DRIVE_FOLDER },
+          { id: 'f-1', name: 'Choir', mimeType: DRIVE_FOLDER, ...(at === undefined ? {} : { in: at }), permissions: [reader('bram@example.org')] },
+        ]);
+      h.drive = choir();
+      await copied(DRIVE_FILES, 'Choir/Songs.pdf');
+      await rescan(DRIVE_FILES);
+      // Before the switch the row goes along with the folder.
+      h.drive = choir('f-old');
+      await rescan(DRIVE_FILES);
+      expect(await said(DRIVE_FILES)).toEqual(['To delete/Choir, reader: open']);
+      h.drive = choir();
+      await rescan(DRIVE_FILES);
+      await switched(DRIVE_FILES);
+      h.drive = choir('f-old');
+      await rescan(DRIVE_FILES);
+      expect(await said(DRIVE_FILES)).toEqual(['Choir, reader: open']);
+      expect(await pressAll(DRIVE_FILES)).toEqual([['/Choir', 'bram@example.org']]);
+    });
+
+    it('and a bare name of an earlier release gets its path all the same, for without that nothing can be pressed', async () => {
+      await sql(
+        `INSERT INTO share_grant (tenant_id, mapping_id, grant_hash, subject, on_label, grantee, role, via_link, raw, verdict, verdict_target, state, item_key, is_container)
+         VALUES ($1, $2, 'of-alpha-60', 'drive_item', 'Budget.pdf', 'bram@example.org', 'reader', false, '{"fileId":"d-1"}', 'clean', 'a Nextcloud share to read', 'open', 'd-1', false)`,
+        [TENANT, DRIVE_FILES],
+      );
+      await switched(DRIVE_FILES);
+      await rescan(DRIVE_FILES);
+      expect(await said(DRIVE_FILES)).toEqual(['Work/Budget.pdf, reader: open']);
+    });
   });
 
   it('is not offered for a kind that the migration does not copy, which an earlier release listed', async () => {

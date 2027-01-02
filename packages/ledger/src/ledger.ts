@@ -27,6 +27,8 @@ import {
   FAILURE_CATEGORIES,
   nameOnRow,
   exportAuditEvent,
+  hasABareName,
+  rightOfWhom,
   type FailureSide,
   type FormerName,
 } from '@openmig/shared';
@@ -1682,31 +1684,42 @@ export class PgLedger implements Ledger {
     const { shareGrant } = schemaPg;
     const ofThisMigration = and(eq(shareGrant.tenantId, tenantId), eq(shareGrant.mappingId, mappingId));
     let created = 0;
+    // Whether a kind has switched is asked here, and once more below: a reading takes minutes.
+    const hadSwitched = grants.length === 0 ? () => false : await readShareGate(this.db, tenantId, mappingId);
+    const brought = new Set(grants.map((g) => g.grantHash));
     for (const g of grants) {
-      // THE SAME THING UNDER ANOTHER NAME IS THE SAME ROW. What a row is known by
-      // has the name in it. So a renamed file came back as a new row, and a share
-      // that somebody had settled came back open. Google Drive's rows had the bare
-      // name until 2027-01-01, and have the path since. And what we say behind a
-      // right's word (`fileRole`) may be new, as the word itself is not.
       if (g.itemKey !== undefined) {
-        const [asItWasCalled] = await this.db
-          .select({ id: shareGrant.id })
-          .from(shareGrant)
-          .where(
-            and(
-              ofThisMigration,
-              eq(shareGrant.subject, g.subject),
-              eq(shareGrant.itemKey, g.itemKey),
-              g.grantee ? eq(shareGrant.grantee, g.grantee) : isNull(shareGrant.grantee),
-              inArray(shareGrant.role, [g.role, g.role.replace(/ \([^()]*\)$/, '')]),
-              eq(shareGrant.viaLink, g.viaLink),
-              ne(shareGrant.grantHash, g.grantHash),
-              sql`NOT EXISTS (SELECT 1 FROM ${shareGrant} AS there WHERE there.tenant_id = ${tenantId} AND there.mapping_id = ${mappingId} AND there.grant_hash = ${g.grantHash})`,
-            ),
-          )
-          // A settled one first, for that is the one to keep.
-          .orderBy(sql`(${shareGrant.state} = 'open')`, desc(shareGrant.scannedAt))
-          .limit(1);
+        // THE SAME RIGHT OF THE SAME PERSON ON THE SAME THING IS THE SAME ROW, a settled one first, for that is the one to keep. What a row is
+        // known by has the name in it, and what we say behind a right's word (`fileRole`). An earlier release said nothing there.
+        const saidNothing = g.role.replace(/ \([^()]*\)$/, '');
+        const same = (
+          await this.db
+            .select({ id: shareGrant.id, role: shareGrant.role, raw: shareGrant.raw, grantHash: shareGrant.grantHash, state: shareGrant.state })
+            .from(shareGrant)
+            .where(
+              and(
+                ofThisMigration,
+                eq(shareGrant.subject, g.subject),
+                eq(shareGrant.itemKey, g.itemKey),
+                g.grantee ? eq(shareGrant.grantee, g.grantee) : isNull(shareGrant.grantee),
+                eq(shareGrant.viaLink, g.viaLink),
+              ),
+            )
+            .orderBy(sql`(${shareGrant.state} = 'open')`, desc(shareGrant.scannedAt))
+        ).filter(({ role }) => rightOfWhom(role) === rightOfWhom(g.role) || role === saidNothing);
+        const isThere = same.some(({ grantHash }) => grantHash === g.grantHash);
+        // AFTER THE SWITCH IT STAYS AS IT WAS. People clear out the old account then, and what it says no longer describes what was copied. A
+        // folder was marked as shared in part, for something in it that this person could not open. That is thrown away, the mark goes,
+        // and a press would give them the folder with its copy still in it. And a folder that is put away in another one has its copy
+        // where it was. Only a bare name of an earlier release gets its path, for without that nothing can be pressed.
+        if (!isThere && hadSwitched(g.subject) && same.some(({ raw }) => !hasABareName(raw))) {
+          await this.db.update(shareGrant).set({ scannedAt: new Date() }).where(inArray(shareGrant.id, same.map(({ id }) => id)));
+          if (same.some(({ state }) => state === 'open')) created += 1;
+          continue;
+        }
+        // BEFORE IT, IT GETS THE NAME THAT THE THING HAS NOW. A renamed file came back as a new row, and a share that somebody had settled came
+        // back open.
+        const asItWasCalled = isThere ? undefined : same.find(({ grantHash }) => !brought.has(grantHash));
         if (asItWasCalled) {
           await this.db
             .update(schemaPg.shareGrant)

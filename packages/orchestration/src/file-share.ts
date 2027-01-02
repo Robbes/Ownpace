@@ -30,6 +30,8 @@ import {
   NO_FOLDER_OF_ITS_OWN_THERE,
   NO_GRANTEE_TO_SHARE_WITH,
   READ_THIS_LIST_AGAIN,
+  THIS_FOLDER_HOLDS_OTHER_FILES,
+  hasABareName,
   type Bilingual,
   type ShareGrantRow,
 } from '@openmig/shared';
@@ -69,19 +71,18 @@ function folderItBeganAt(from: SideOfAMigration | undefined): string[] {
 type SharedRow = Pick<ShareGrantRow, 'onLabel' | 'itemKey' | 'raw'>;
 
 /**
- * What the old account's own words say of the file (`PermissionGrant.raw`): its
- * number there, as Google Drive and Dropbox give each file one, which tells it
- * from another that has its name by now. A Nextcloud's share says none that our
- * books have too. And whether the row has a bare name: Drive's evidence has the
- * path beside the number since 2027-01-01.
+ * The file's number in the old account, by that one's own words
+ * (`PermissionGrant.raw`), as Google Drive and Dropbox give each file one. It
+ * tells the file from another that has its name by now. A Nextcloud's share says
+ * none that our books have too.
  */
-function saidOfTheFile(raw: string): { readonly number?: string; readonly bareName?: true } {
+function numberOfTheFile(raw: string): string | undefined {
   try {
-    const { fileId, path, id } = (JSON.parse(raw) ?? {}) as { readonly fileId?: unknown; readonly path?: unknown; readonly id?: unknown };
-    if (typeof fileId === 'string') return { number: fileId, ...(path === undefined ? { bareName: true } : {}) };
-    return typeof id === 'string' && id.startsWith('id:') ? { number: id } : {};
+    const { fileId, id } = (JSON.parse(raw) ?? {}) as { readonly fileId?: unknown; readonly id?: unknown };
+    if (typeof fileId === 'string') return fileId;
+    return typeof id === 'string' && id.startsWith('id:') ? id : undefined;
   } catch {
-    return {};
+    return undefined;
   }
 }
 
@@ -90,7 +91,7 @@ export function pathInTheMigration(
   { onLabel, itemKey, raw }: SharedRow,
   from: SideOfAMigration | undefined,
 ): { readonly path: string } | { readonly refusal: Bilingual } {
-  if (saidOfTheFile(raw).bareName) return { refusal: READ_THIS_LIST_AGAIN };
+  if (hasABareName(raw)) return { refusal: READ_THIS_LIST_AGAIN };
   const [path, folder] = [parts(onLabel), folderItBeganAt(from)];
   // A Google Drive's paths begin in the folder that the migration began at, so that one is told by its id.
   const began = itemKey !== undefined && itemKey === from?.config['rootFolderId'];
@@ -134,7 +135,7 @@ export async function whereFilesAreShared(
   const account = folderOfItsFiles(to);
   if (account === undefined) return undefined;
   const sharedAs = ({ raw, isContainer }: Pick<ShareGrantRow, 'raw' | 'isContainer'>, path: string): SharedPath => {
-    const { number } = saidOfTheFile(raw);
+    const number = numberOfTheFile(raw);
     return { path, ...(isContainer === undefined ? {} : { isContainer }), ...(number === undefined ? {} : { number }) };
   };
   const asked = (await readOpenFileShares(db, of.tenantId, of.mappingId, of.only)).flatMap((row) => {
@@ -148,6 +149,7 @@ export async function whereFilesAreShared(
     const one = sharedAs(row, inside.path);
     const copy = copyOf(one);
     if (copy !== undefined) return { path: [...parts(account), ...parts(to.into ?? ''), ...parts(copy)].join('/') };
-    return { refusal: copyOf.anotherHasItsName(one) ? ANOTHER_FILE_HAS_THIS_NAME : NO_COPY_OF_IT_THERE };
+    if (copyOf.anotherHasItsName(one)) return { refusal: ANOTHER_FILE_HAS_THIS_NAME };
+    return { refusal: copyOf.holdsOtherFiles(one) ? THIS_FOLDER_HOLDS_OTHER_FILES : NO_COPY_OF_IT_THERE };
   };
 }

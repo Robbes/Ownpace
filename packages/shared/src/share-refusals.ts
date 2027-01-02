@@ -745,8 +745,17 @@ export const inItsOwnWordsNl = (words: string): string => `Er is niets gedeeld, 
 
 /** A file by whose name our books have another one: the old account gives each a number, and the two differ. */
 export const ANOTHER_FILE_HAS_THIS_NAME: Bilingual = {
-  en: 'Another file has this name by now. Press Refresh from the old account first.',
-  nl: 'Een ander bestand heeft nu deze naam. Druk eerst op Opnieuw inlezen uit het oude account.',
+  en: 'Another file has this name by now. Press Refresh from the old account first. If that does not help, share it yourself in the new account, and mark the row done.',
+  nl: 'Een ander bestand heeft nu deze naam. Druk eerst op Opnieuw inlezen uit het oude account. Helpt dat niet, deel het dan zelf in het nieuwe account en vink de regel af.',
+};
+
+/**
+ * A folder that is there and holds other files than the one in the old account: an old copy of a file that moved out of it, or files of another
+ * folder that had its place. Shared, somebody would get those too.
+ */
+export const THIS_FOLDER_HOLDS_OTHER_FILES: Bilingual = {
+  en: 'In the new account this folder does not hold the same files as in the old one. Look there first, and share it yourself. Then mark the row done.',
+  nl: 'In het nieuwe account staan in deze map niet dezelfde bestanden als in het oude. Kijk daar eerst, en deel het zelf. Vink de regel daarna af.',
 };
 
 /**
