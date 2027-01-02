@@ -66,6 +66,8 @@ export interface NewAccount {
   readonly live: () => string[];
   /** The ids that the writer knows each thing there by. */
   readonly ids: () => string[];
+  /** The id that a thing had when it was put there, where a server gives it another one later. */
+  readonly firstId?: (id: string) => string;
   /** What its owner made, or wrote on, there, or was there before. */
   readonly theirs: () => string[];
   readonly acts: Readonly<Record<string, Act>>;
@@ -409,6 +411,7 @@ export function newMail(say: Words, serves: (fetch: typeof globalThis.fetch) => 
   return Object.assign(me, {
     live: () => live().map(({ text }) => text),
     ids: () => live().map(({ id }) => id),
+    firstId: (id: string) => id.replace(/(?:-again)+$/, ''),
     theirs: () => [...theirs],
     places: server.folders,
     target: () => new JmapTargetWriter({ baseUrl: 'https://mail.example.com', username, password: 'pw' }),
@@ -444,6 +447,19 @@ export function newMail(say: Words, serves: (fetch: typeof globalThis.fetch) => 
         return all.length === 0 ? undefined : `${all.length} letters`;
       },
       'makes a folder': () => server.folder(`own ${say.fresh()}`),
+      // Their mail program sends it as it is, and it keeps its id (RFC 8621 §7.5).
+      'sends a draft that came over': (dice) => {
+        const one = dice.one(live().filter(({ keywords }) => keywords.includes('$draft')));
+        if (!one) return undefined;
+        server.file(one.id, 'sent');
+        server.mark(one.id, '$seen');
+        theirs.add(one.text);
+        return `${one.id} (${one.text})`;
+      },
+      'has a server that ties two conversations together': (dice) => {
+        const one = dice.one(live());
+        return one && `${one.id} (${one.text}) is ${server.renumber(one.id)} now`;
+      },
     } satisfies Record<string, Act>,
   });
 }

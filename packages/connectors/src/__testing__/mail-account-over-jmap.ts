@@ -34,6 +34,8 @@ export interface MailAccountOverJmap {
   readonly destroy: (id: string) => void;
   /** Its owner files a message elsewhere, in one or in several. */
   readonly file: (id: string, ...mailboxes: string[]) => void;
+  /** Somebody gives a message these keywords, and takes off every other. */
+  readonly mark: (id: string, ...keywords: string[]) => void;
   /** A folder that somebody made, and the ids of all there are. */
   readonly folder: (name: string, parentId?: string) => string;
   readonly folders: () => string[];
@@ -41,8 +43,8 @@ export interface MailAccountOverJmap {
   readonly renumber: (id: string) => string;
   /** Somebody else puts this very letter there. Gives the server's id for it. */
   readonly putLetter: (letter: Uint8Array, ...mailboxes: string[]) => string;
-  /** Every letter it has: its id, where it is, and what it says under its header. */
-  readonly letters: () => ReadonlyArray<{ readonly id: string; readonly mailboxes: readonly string[]; readonly text: string }>;
+  /** Every letter it has: its id, where it is, what is on it, and what it says under its header. */
+  readonly letters: () => ReadonlyArray<{ readonly id: string; readonly mailboxes: readonly string[]; readonly keywords: readonly string[]; readonly text: string }>;
   /** The Message-IDs it holds, of one mailbox or of all, in the order of the alphabet. */
   readonly holds: (mailbox?: string) => string[];
   /** The ids of the messages with this Message-ID that somebody has read. */
@@ -73,13 +75,15 @@ export function mailAccountOverJmap(how: {
   readonly takesNoKeywords?: boolean;
   /** It has no folder with the role of a bin. */
   readonly hasNoBin?: boolean;
+  /** And it has one with the role of drafts. */
+  readonly hasDrafts?: boolean;
   /** How many more messages it says it holds than it has here, for an account that is too large to list. */
   readonly holdsBesides?: number;
   /** In how many of its folders each of those is. Without this: in one. */
   readonly inFolders?: number;
 }): MailAccountOverJmap {
   const kept: Kept[] = [];
-  const folders: Folder[] = FOLDERS.filter((role) => role !== 'trash' || !how.hasNoBin).map((role) => ({ id: role, name: role, parentId: null, role }));
+  const folders: Folder[] = [...FOLDERS.filter((role) => role !== 'trash' || !how.hasNoBin), ...(how.hasDrafts ? ['drafts'] : [])].map((role) => ({ id: role, name: role, parentId: null, role }));
   let foldersMade = 0;
   const folder = (name: string, parentId: string | null = null): string => {
     const id = `M${++foldersMade}`;
@@ -87,6 +91,10 @@ export function mailAccountOverJmap(how: {
     return id;
   };
   const log: Array<{ readonly created?: string; readonly destroyed?: string }> = [];
+  /** How often something was changed on a message that stays. Not in what `Email/changes` says. */
+  let changed = 0;
+  /** The state of the account's messages as a whole: another one after each change of any (RFC 8620 §5.1). */
+  const state = (): string => `s${log.length}${changed === 0 ? '' : `-${changed}`}`;
   const asked: Array<{ readonly method: string; readonly args: Record<string, unknown> }> = [];
   const blobs = new Map<string, Uint8Array>();
   const onTheWay = how.onTheWay ?? ((_method?: string) => Promise.resolve());
@@ -112,6 +120,7 @@ export function mailAccountOverJmap(how: {
   };
   /** What one patch says (RFC 8620 §5.3): `mailboxIds/<id>` and `keywords/<name>`, set or taken off. */
   const patch = (one: Kept, changes: Record<string, true | null>): void => {
+    changed += 1;
     for (const [path, value] of Object.entries(changes)) {
       const [what, name] = path.split('/') as ['mailboxIds' | 'keywords', string];
       if (value === null) delete one[what][name];
@@ -163,7 +172,7 @@ export function mailAccountOverJmap(how: {
       case 'Email/get': {
         const wanted = new Set(args.ids as string[]);
         return {
-          state: `s${log.length}`,
+          state: state(),
           notFound: [...wanted].filter((id) => !kept.some((one) => one.id === id)),
           list: kept
             .filter((one) => wanted.has(one.id))
@@ -171,13 +180,14 @@ export function mailAccountOverJmap(how: {
               id: one.id,
               blobId: one.blobId,
               mailboxIds: { ...one.mailboxIds },
+              ...((args.properties as string[] | undefined)?.includes('keywords') ? { keywords: { ...one.keywords } } : {}),
               headers: [{ name: 'Message-ID ', value: one.messageId }, ...dateLineOf(one)],
               size: blobs.get(one.blobId)!.byteLength,
             })),
         };
       }
       case 'Email/changes': {
-        const from = Number(String(args.sinceState).slice(1));
+        const from = Number.parseInt(String(args.sinceState).slice(1), 10);
         const some = log.slice(from, from + 3);
         return {
           oldState: args.sinceState,
@@ -247,6 +257,8 @@ export function mailAccountOverJmap(how: {
     const refusal = how.refuses?.(method, asked.filter((one) => one.method === method).length, args);
     if (refusal && 'status' in refusal) return says({}, refusal.status);
     if (refusal) return says({ methodResponses: [['error', { type: refusal.refused }, 'c1']] });
+    // Held to what was read, it does nothing once anything is otherwise (RFC 8620 §5.3).
+    if (args.ifInState !== undefined && args.ifInState !== state()) return says({ methodResponses: [['error', { type: 'stateMismatch' }, 'c1']] });
     return says({ methodResponses: [[method, answer(method, args), 'c1']] });
   };
 
@@ -254,10 +266,17 @@ export function mailAccountOverJmap(how: {
     put: (messageId, ...mailboxes) => create(messageId, mailboxes, {}, keep(new TextEncoder().encode(`Message-ID: ${messageId}\r\n\r\n`))),
     putLetter: (letter, ...mailboxes) => create(/^Message-ID:\s*(\S+)/im.exec(new TextDecoder().decode(letter))![1]!, mailboxes, {}, keep(letter)),
     letters: () =>
-      kept.map(({ id, mailboxIds, blobId }) => ({ id, mailboxes: Object.keys(mailboxIds), text: new TextDecoder().decode(blobs.get(blobId)).split('\r\n\r\n').slice(1).join('\r\n\r\n') })),
+      kept.map(({ id, mailboxIds, keywords, blobId }) => ({
+        id, mailboxes: Object.keys(mailboxIds), keywords: Object.keys(keywords), text: new TextDecoder().decode(blobs.get(blobId)).split('\r\n\r\n').slice(1).join('\r\n\r\n'),
+      })),
     destroy,
     file: (id, ...mailboxes) => {
+      changed += 1;
       kept.find((one) => one.id === id)!.mailboxIds = Object.fromEntries(mailboxes.map((box) => [box, true])) as Record<string, true>;
+    },
+    mark: (id, ...keywords) => {
+      changed += 1;
+      kept.find((one) => one.id === id)!.keywords = Object.fromEntries(keywords.map((keyword) => [keyword, true])) as Record<string, true>;
     },
     folder,
     folders: () => folders.map(({ id }) => id),

@@ -9,7 +9,8 @@
  * is nobody's from then on.
  *
  * So three letters of one conversation are written in that order here, the server is given the time to tie them together, and
- * the one that got another id is marked as read under the id it had, and asked to be removed under it.
+ * the one that got another id is marked as read under the id it had, and asked to be removed under it. On a press it stays, and where its
+ * migration starts over it goes (workplan 0190, 2027-01-02).
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -109,9 +110,16 @@ if (!IMAP_HOST || !JMAP_URL) {
       // A removal is by the id alone. An earlier press that was sent does not make it gone, and it is not removed either.
       expect(await next.removeItem(before, { ...ours, otherCopies: [], goneCounts: true })).toEqual({});
       expect(await seen()).toEqual([`INBOX ${n} read`, `INBOX ${other}`, answer].sort());
-      // Under the id it has now it goes to the bin, as any other.
-      expect(await next.removeItem(now.get(n)!, { ...ours, otherCopies: [] })).toEqual({ kind: 'binned' });
+      // Because its migration starts over, it is found by what it is, and goes to the bin.
+      const startsOver = { ...ours, otherCopies: [], sentAt: Date.UTC(2026, 11, n, 10) / 1000, collection: 'INBOX', folder: { path: 'INBOX', specialUse: 'inbox' }, comesAgain: true } as const;
+      expect(await next.removeItem(before, { ...startsOver, sentAt: startsOver.sentAt + 60, onlyLook: true }), 'of another moment').toEqual({ gone: true });
+      expect(await next.removeItem(before, { ...startsOver, onlyLook: true })).toEqual({ kind: 'binned', nowAs: now.get(n) });
+      expect(await seen(), 'a look leaves it where it is').toEqual([`INBOX ${n} read`, `INBOX ${other}`, answer].sort());
+      expect(await next.removeItem(before, { ...startsOver, goneCounts: true })).toEqual({ kind: 'binned', nowAs: now.get(n) });
       expect(await seen()).toEqual([`INBOX ${other}`, answer, `bin ${n} read`].sort());
+      // And the one that kept its id goes under that one, as any other.
+      expect(await next.removeItem(was.get(other)!, { naturalKey: id(other), otherCopies: [] })).toEqual({ kind: 'binned' });
+      expect(await seen()).toEqual([answer, `bin ${n} read`, `bin ${other}`].sort());
     });
   });
 }

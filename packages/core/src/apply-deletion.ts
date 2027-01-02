@@ -119,12 +119,14 @@ import {
   type TargetRemover,
   type TenantId,
   askingAbout,
+  keywordsOfVersion,
   namesOf,
   withoutEither,
 } from '@openmig/shared';
-import type { DiscoveryDomain, WhyItStays } from '@openmig/shared';
+import type { DiscoveryDomain, MailFolder, WhyItStays } from '@openmig/shared';
 import { copyIsAnotherMigrationsToo, keysThere } from './a-copy-for-two-accounts.ts';
 import { copyIsAnothersToo, hasACopy, othersWithThisCopy } from './further-places.ts';
+import { isCalledDrafts } from './letters-under-one-id.ts';
 import type { WhatTheOldAccountHolds } from './start-over.ts';
 import { CopiesOnADisk, inCapitalsAlone, nameOnADisk } from './two-names-in-one.ts';
 
@@ -613,10 +615,12 @@ export async function applyDeletion(
       ...(domain === 'email' && row.naturalKey !== undefined
         ? { naturalKey: row.naturalKey, otherCopies, ...(row.sizeBytes !== undefined ? { sizeBytes: row.sizeBytes } : {}), ...(row.sentAt !== undefined ? { sentAt: row.sentAt } : {}) }
         : {}),
+      ...wasStillBeingWritten(row),
     }),
   );
 
-  if (removal.conflicted) {
+  // A draft that its owner finished there is theirs as well, though no version of a mail is compared.
+  if (removal.conflicted || removal.noDraftAnyMore) {
     return {
       ok: false,
       code: 'edited_on_target',
@@ -1178,21 +1182,41 @@ async function anotherMigrationsCheck(
 }
 
 /**
- * The ids of the copies that the books have of a mail beside this one (0092 T39): of its other folders (T13), and of
- * another old account that goes to the same new one (T24). Only what was written for them. A row that found its
- * letter there (`adopted`) can have found this very copy, under the id that it has by now.
+ * WHAT WAS STILL BEING WRITTEN WHEN IT WAS COPIED goes only while it still is (workplan 0190, 2027-01-02). Its owner can finish a draft in the new account
+ * and send it from there, and with some mail programs our copy is the letter that they sent. By the keywords that the copy was given last, and else by the
+ * folder that it lies in in the old account: by its role (`folder`) or by its name. A row from before the keywords were written down says nothing of a
+ * mark, and mostly there was one.
  */
-async function otherCopiesOf(ledger: ApplyDeletionDeps['ledger'], row: LedgerRecord): Promise<string[]> {
+function wasStillBeingWritten(row: LedgerRecord, folder?: object): Pick<HowToRemove, 'ofADraft'> {
+  if (row.itemType !== 'email') return {};
+  const keywords = keywordsOfVersion(row.sourceVersion);
+  if (keywords?.includes('$draft')) return { ofADraft: 'marked' };
+  const isOfDrafts = (folder as Partial<MailFolder> | undefined)?.specialUse === 'drafts' || (row.collection !== undefined && isCalledDrafts(row.collection));
+  return isOfDrafts ? { ofADraft: keywords === undefined ? 'marked' : 'unmarked' } : {};
+}
+
+/**
+ * The other rows that the books have of a mail, with a copy: of its other folders (0092 T13), and of another old account that goes to the same new
+ * one (T24). `sameOldAccountToo`: and of a second migration of the same old account, for starting over (`Ledger.copiesOfOtherMigrations`).
+ */
+async function otherRowsOf(ledger: ApplyDeletionDeps['ledger'], row: LedgerRecord, more: { readonly sameOldAccountToo?: true } = {}): Promise<LedgerRecord[]> {
   const { tenantId, mappingId, naturalKeyHash, placeOf } = row;
   const itemKey = placeOf ?? naturalKeyHash;
   const [first, places, theirs] = await Promise.all([
     placeOf === undefined ? undefined : ledger.find(tenantId, mappingId, 'email', placeOf),
     ledger.placesOf?.(tenantId, mappingId, 'email', [itemKey]) ?? [],
-    ledger.copiesOfOtherMigrations?.(tenantId, mappingId, 'email', { itemKey, orKeys: keysThere(row) }) ?? [],
+    ledger.copiesOfOtherMigrations?.(tenantId, mappingId, 'email', { itemKey, orKeys: keysThere(row), ...more }) ?? [],
   ]);
-  const others = [...(first ? [first] : []), ...places.filter((one) => one.naturalKeyHash !== naturalKeyHash), ...theirs];
-  const written = others.filter((one) => hasACopy(one) && one.status !== 'adopted');
-  return [...new Set(written.map(({ targetId }) => targetId))].filter((id) => id !== row.targetId);
+  return [...(first ? [first] : []), ...places.filter((one) => one.naturalKeyHash !== naturalKeyHash), ...theirs].filter(hasACopy);
+}
+
+/**
+ * The ids of the copies that the books have of a mail beside this one (0092 T39). Only what was written for them. A row that found its
+ * letter there (`adopted`) can have found this very copy, under the id that it has by now.
+ */
+async function otherCopiesOf(...of: Parameters<typeof otherRowsOf>): Promise<string[]> {
+  const written = (await otherRowsOf(...of)).filter((one) => one.status !== 'adopted');
+  return [...new Set(written.map(({ targetId }) => targetId))].filter((id) => id !== of[1].targetId);
 }
 
 /**
@@ -1561,7 +1585,7 @@ export interface CopyOfAStartOver {
   readonly ledger: Ledger;
   readonly target: unknown;
   readonly targetFolderPrefix?: string;
-  readonly holds: Pick<WhatTheOldAccountHolds, 'has'>;
+  readonly holds: Pick<WhatTheOldAccountHolds, 'has' | 'collections'>;
   /** Why this row was told to stay when it was counted, or undefined. */
   readonly toldToStay?: (row: LedgerRecord) => WhyItStays | undefined;
 }
@@ -1605,45 +1629,66 @@ export async function whatBecomesOf(deps: CopyOfAStartOver, row: LedgerRecord, {
   };
   const gone = notThere(row);
   if (gone !== undefined) return { stays: gone };
-  // A server that keeps a message once shows it in each of its folders. Taken out for the one, it is gone for the others.
-  const sharing = await othersWithThisCopy(ledger, row);
-  for (const other of sharing) {
-    if (other.status === 'adopted') return { stays: 'theirs' };
-    const why = toldToStay?.(other) ?? (other.status === 'copied' || other.status === 'updated' ? notThere(other) : 'no_version');
-    if (why !== undefined) return { stays: why };
-  }
-  if (await copyIsAnotherMigrationsToo(ledger, row, { whoeverHasIt: true })) return { stays: 'another_migrations_too' };
+  /** The other rows that have this very copy, or why it stays for one of them, or for another migration. */
+  const whoElseHasIt = async (copy: LedgerRecord): Promise<{ readonly stays: WhyItStays } | { readonly sharing: readonly LedgerRecord[] }> => {
+    // A server that keeps a message once shows it in each of its folders. Taken out for the one, it is gone for the others.
+    const sharing = await othersWithThisCopy(ledger, copy);
+    for (const other of sharing) {
+      if (other.status === 'adopted') return { stays: 'theirs' };
+      const why = toldToStay?.(other) ?? (other.status === 'copied' || other.status === 'updated' ? notThere(other) : 'no_version');
+      if (why !== undefined) return { stays: why };
+    }
+    return (await copyIsAnotherMigrationsToo(ledger, copy, { whoeverHasIt: true })) ? { stays: 'another_migrations_too' } : { sharing };
+  };
+  const others = await whoElseHasIt(row);
+  if ('stays' in others) return others;
 
   const looked = await look();
   // Read before "gone" and before no answer at all.
   const why = whyItStaysThere(looked);
   if (why !== undefined) return { stays: why };
   if (looked.gone) return { gone: true };
-  return looked.kind ? { goes: looked.kind, with: sharing } : { stays: 'moved_there' };
+  if (!looked.kind) return { stays: 'moved_there' };
+  if (looked.nowAs !== undefined) {
+    // Under another id than in our books. Whoever came since has it in theirs by that one, so the same is asked once more by it. And where the books have a
+    // copy of this letter that is not ours, the one that is left there can be that one.
+    const since = await whoElseHasIt({ ...row, targetId: looked.nowAs });
+    if ('stays' in since) return since;
+    const beside = await otherRowsOf(ledger, row, { sameOldAccountToo: true });
+    if (beside.some(({ mappingId, status }) => mappingId !== row.mappingId || status === 'adopted')) return { stays: 'cannot_tell' };
+  }
+  return { goes: looked.kind, with: others.sharing };
 }
 
 /** Why a copy stays that is there, as its writer says it. Undefined where it says none of this: then the copy goes, or is not where we put it. */
 function whyItStaysThere(answer: RemovalResult): WhyItStays | undefined {
-  if (answer.conflicted) return 'changed_there';
+  if (answer.conflicted || answer.noDraftAnyMore) return 'changed_there';
   if (answer.keptForGuests) return 'guests';
   if (answer.unversioned) return 'no_version';
-  return answer.othersWouldGo ? 'others_go_too' : undefined;
+  if (answer.othersWouldGo) return 'others_go_too';
+  return answer.unsure ? 'cannot_tell' : undefined;
 }
 
+type HowToRemove = NonNullable<Parameters<TargetRemover['removeItem']>[1]>;
+
 /** What the writer is told of a copy, the same for the look and for the removal. */
-async function howToRemove({ ledger, targetFolderPrefix }: CopyOfAStartOver, row: LedgerRecord): Promise<NonNullable<Parameters<TargetRemover['removeItem']>[1]>> {
+async function howToRemove({ ledger, targetFolderPrefix, holds }: CopyOfAStartOver, row: LedgerRecord): Promise<HowToRemove> {
+  const folder = row.itemType === 'email' ? holds.collections.find(({ path }) => path === row.collection)?.place : undefined;
   return {
+    comesAgain: true,
     ...(row.targetVersion !== undefined ? { expectedTargetVersion: row.targetVersion } : {}),
     ...(row.collection !== undefined ? { collection: applyTargetFolderPrefix(targetFolderPrefix, row.collection) } : {}),
     ...(row.targetCollection !== undefined ? { writtenIn: row.targetCollection } : {}),
     ...(row.itemType === 'email' && row.naturalKey !== undefined
       ? {
           naturalKey: row.naturalKey,
-          otherCopies: await otherCopiesOf(ledger, row),
+          otherCopies: await otherCopiesOf(ledger, row, { sameOldAccountToo: true }),
           ...(row.sizeBytes !== undefined ? { sizeBytes: row.sizeBytes } : {}),
           ...(row.sentAt !== undefined ? { sentAt: row.sentAt } : {}),
         }
       : {}),
+    ...(folder !== undefined ? { folder } : {}),
+    ...wasStillBeingWritten(row, folder),
   };
 }
 
@@ -1659,7 +1704,7 @@ export async function removeForAStartOver(deps: CopyOfAStartOver, row: LedgerRec
   if (!canOnlyLook(target)) throw new Error(`The ${row.itemType} target cannot remove what it cannot look at first.`);
   try {
     const how = await howToRemove(deps, row);
-    const removal = await askingAbout(namesOf(row), () => target.removeItem(row.targetId, { ...how, goneCounts: true, comesAgain: true }));
+    const removal = await askingAbout(namesOf(row), () => target.removeItem(row.targetId, { ...how, goneCounts: true }));
     const why = whyItStaysThere(removal);
     if (why !== undefined) return { stays: why };
     return removal.kind ? { removed: removal.kind } : { stays: 'moved_there' };

@@ -204,6 +204,7 @@ describe('what stays', () => {
 
   it.each([
     [{ conflicted: true }, 'changed_there'],
+    [{ noDraftAnyMore: true }, 'changed_there'],
     [{ keptForGuests: true }, 'guests'],
     [{ unversioned: true }, 'no_version'],
     [{ othersWouldGo: true }, 'others_go_too'],

@@ -193,7 +193,8 @@ export class Life {
     };
     const { tenantId, mappings } = this.books;
     const before = new Map((await this.rows(which)).map((row) => [row.naturalKeyHash, row]));
-    const others = new Set((await this.rows(which === 0 ? 1 : 0)).filter((row) => ['copied', 'updated', 'adopted'].includes(row.status!) && typeof row.nameTaken !== 'string').map(({ targetId }) => targetId));
+    const first = (id: string): string => this.anew.firstId?.(id) ?? id;
+    const others = new Set((await this.rows(which === 0 ? 1 : 0)).filter((row) => ['copied', 'updated', 'adopted'].includes(row.status!) && typeof row.nameTaken !== 'string').map(({ targetId }) => first(targetId)));
     const ids = new Set(this.anew.ids());
     const ran = carryOutStartOver(
       {
@@ -217,9 +218,9 @@ export class Life {
     this.holds('after a run of the order');
     if (how.meanwhile === undefined) {
       const now = new Set(this.anew.ids());
-      const taken = [...others].filter((id) => ids.has(id) && !now.has(id));
+      const taken = [...ids].filter((id) => others.has(first(id)) && !now.has(id));
       if (taken.length > 0) this.fail(`another migration counts on what went: ${taken.join(', ')}`);
-      const isIt = (row: LedgerRecord, id: string): boolean => row.targetId.normalize('NFC').replace(/^\//, '') === id.replace(/^\//, '');
+      const isIt = (row: LedgerRecord, id: string): boolean => first(row.targetId).normalize('NFC').replace(/^\//, '') === first(id).replace(/^\//, '');
       const unknown = [...ids].filter((id) => !now.has(id) && ![...before.values()].some((row) => isIt(row, id) && ['copied', 'updated'].includes(row.status!)));
       if (unknown.length > 0) this.fail(`went, and the books did not have it as a copy of this migration: ${unknown.join(', ')}`);
     }

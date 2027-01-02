@@ -22,6 +22,7 @@ import type {
   PlaceMade,
   PlaceRemoval,
   TargetPlaces,
+  TargetRemover,
 } from "@openmig/shared";
 import { contentHash, dateLineOf, inSeconds, readSentAt, sentAtAnotherMoment } from "@openmig/shared";
 import { aNameForAWriter, inTurn, LOOK_AGAIN_AFTER_MS, messageIdServersGoBy, unfolded } from '@openmig/shared';
@@ -55,7 +56,11 @@ const LAST_DAY = Math.floor(Date.UTC(9999, 11, 29) / DAY_MS);
 interface FoundLetter {
   readonly id: string;
   readonly mailboxIds: Record<string, boolean>;
+  readonly sentAt: number | undefined;
 }
+
+/** What `removeItem` is told of the letter that it is to remove. */
+type HowToRemove = NonNullable<Parameters<TargetRemover['removeItem']>[1]>;
 
 /** One message of the account under a Message-ID, and a mailbox it is in. */
 interface KeptAs {
@@ -928,24 +933,35 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
     };
     const its = mailboxes.filter(({ id }) => homes.includes(id));
     if (its.length === 0) {
-      let partly: Mailbox | undefined;
-      for (const [names, atTheTop] of await this.waysTo({ specialUse: 'normal', ...folder, name: folder.name ?? '' })) {
-        let there: Mailbox | undefined;
-        for (const [at, name] of names.entries()) {
-          const byRole = at === 0 && atTheTop ? mailboxes.find(({ role }) => role?.toLowerCase() === atTheTop) : undefined;
-          const next = byRole ?? matchChild(mailboxes, name, there?.id ?? null, at === 0 ? atTheTop : undefined);
-          if (next === undefined) break;
-          there = next;
-          if (at === names.length - 1) its.push(next);
-        }
-        partly ??= there;
-      }
-      if (its.length === 0 && partly !== undefined) its.push(partly);
+      const { whole, partly } = await this.whereItsMailWent(folder);
+      its.push(...(whole.length === 0 && partly !== undefined ? [partly] : whole));
     }
     const places = new Map(its.flatMap(from).map((one) => [one.id, one]));
     return [...places.values()]
       .map(({ id, name, parentId }) => ({ targetId: id, name, depth: this.depthOf(parentId) }))
       .sort((a, b) => a.depth - b.depth);
+  }
+
+  /**
+   * The mailboxes that a folder's mail can have been put in, by the ways of `ensureMailbox`, as far as they are there: each that is there whole. Where none
+   * is, `partly` is as far as the first way comes that leads anywhere. Makes nothing.
+   */
+  private async whereItsMailWent(folder: { readonly path: string; readonly name?: string }): Promise<{ readonly whole: Mailbox[]; readonly partly: Mailbox | undefined }> {
+    const mailboxes = await this.allMailboxes();
+    const whole: Mailbox[] = [];
+    let partly: Mailbox | undefined;
+    for (const [names, atTheTop] of await this.waysTo({ specialUse: 'normal', ...folder, name: folder.name ?? '' })) {
+      let there: Mailbox | undefined;
+      for (const [at, name] of names.entries()) {
+        const byRole = at === 0 && atTheTop ? mailboxes.find(({ role }) => role?.toLowerCase() === atTheTop) : undefined;
+        const next = byRole ?? matchChild(mailboxes, name, there?.id ?? null, at === 0 ? atTheTop : undefined);
+        if (next === undefined) break;
+        there = next;
+        if (at === names.length - 1) whole.push(next);
+      }
+      partly ??= there;
+    }
+    return { whole, partly };
   }
 
   /**
@@ -1936,7 +1952,8 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
         const found = await this.apiRequest<EmailGetResponse>('Email/get', { accountId: this.accountId, ids, properties: ['id', 'headers', 'mailboxIds'] });
         if (found.list === undefined) throw new Error('the server did not show the messages that it named');
         for (const { id, mailboxIds, headers } of found.list) {
-          if (keyOf(messageIdOf(headers)) === keyOf(naturalKey) && !sentAtAnotherMoment(sentAtOf(headers), sentAt)) letters.push({ id, mailboxIds });
+          const its = sentAtOf(headers);
+          if (keyOf(messageIdOf(headers)) === keyOf(naturalKey) && !sentAtAnotherMoment(its, sentAt)) letters.push({ id, mailboxIds, sentAt: its });
         }
         if (ids.length < LIMIT) return letters;
       }
@@ -2039,31 +2056,30 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
    * AND THERE, BUT ANOTHER LETTER (workplan 0190, 2027-01-02). An id says which letter within one account, and some servers give them out from the
    * same small numbers in each. So after an account was set up anew, or another one signs in under the same connection, an id from the books can be
    * that of somebody else's letter. Where the caller knows the Message-ID, the letter has to have it, and its date. If not, nothing is removed.
+   *
+   * AND THERE, BUT NO DRAFT ANY MORE (2027-01-02). A mail program can send a draft as it is: the server moves that very message to *Sent* and takes the mark of a
+   * draft off (RFC 8621 §7.5). So what was copied as a draft is the letter that its owner finished and sent from here, under the id of our copy. It goes
+   * only while it still is a draft (`ofADraft`), and the server is held to that: it removes it only while nothing in the account changed since we read it.
+   *
+   * NOT FOUND, AND IT COMES AGAIN (2027-01-02). Where a migration starts over, a letter under another id would stay, and a Stalwart gives one to each letter of a
+   * conversation that turns out to be a part of another. So then it is looked for as `updateKeywords` does, and with more asked of it
+   * (`oursUnderAnotherId`). What is not surely ours stays all the same.
    */
-  async removeItem(
-    targetId: string,
-    options?: {
-      readonly goneCounts?: boolean;
-      readonly naturalKey?: string;
-      readonly sizeBytes?: number;
-      readonly otherCopies?: ReadonlyArray<string>;
-      readonly sentAt?: number;
-      readonly onlyLook?: boolean;
-      readonly comesAgain?: true;
-    },
-  ): Promise<RemovalResult> {
+  async removeItem(targetId: string, options?: HowToRemove): Promise<RemovalResult> {
     await this.ensureConnected();
     const gone = options?.onlyLook ? { gone: true as const } : {};
-    if (options?.naturalKey !== undefined && (await this.isAnotherLetter(targetId, { naturalKey: options.naturalKey, sentAt: options.sentAt }))) {
-      log.warn(`[jmap-target] message ${targetId} is another one than the books have under that id, so nothing was removed.`);
-      return {};
-    }
-    const removed = await this.removeById(targetId, options?.onlyLook === true, options?.comesAgain === true);
+    const [onlyLook, comesAgain] = [options?.onlyLook === true, options?.comesAgain === true];
+    const removed = await this.removeIfItIsTheOne(targetId, options);
     if (removed) return removed;
 
     const trashId = await this.trashMailboxId();
     const left = (await this.lettersLike(options)).filter(({ id }) => !options?.otherCopies?.includes(id));
-    if (left.some(({ mailboxIds }) => Object.keys(mailboxIds ?? {}).some((id) => id !== trashId))) {
+    const outsideTheBin = left.filter(({ mailboxIds }) => Object.keys(mailboxIds ?? {}).some((id) => id !== trashId));
+    if (outsideTheBin.length > 0) {
+      const nowAs = options?.comesAgain ? await this.oursUnderAnotherId(outsideTheBin, options) : undefined;
+      if (nowAs === 'unsure') return { unsure: true };
+      const went = nowAs !== undefined && (await this.removeById(nowAs, onlyLook, comesAgain));
+      if (went) return { ...went, nowAs };
       log.warn(
         `[jmap-target] the server no longer knows message ${targetId}, and holds one with the same Message-ID ` +
           'that may be it, so nothing was removed. Its owner can delete it there by hand.',
@@ -2077,11 +2093,64 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
     throw new Error(`JMAP Email/set could not remove ${targetId}: notFound`);
   }
 
-  /** Whether what has this id now is not the letter that the caller means. One that is not there is none. */
-  private async isAnotherLetter(targetId: string, its: { readonly naturalKey: string; readonly sentAt: number | undefined }): Promise<boolean> {
-    const { list } = await this.apiRequest<EmailGetResponse>('Email/get', { accountId: this.accountId, ids: [targetId], properties: ['id', 'headers'] });
+  /** What came of removing the message with this id, where that is the letter that the caller means. Undefined where the server knows none. */
+  private async removeIfItIsTheOne(targetId: string, options: HowToRemove = {}, tries = 5): Promise<RemovalResult | undefined> {
+    const { naturalKey, sentAt, ofADraft, onlyLook = false, comesAgain = false } = options;
+    if (naturalKey === undefined && ofADraft === undefined) return this.removeById(targetId, onlyLook, comesAgain);
+    const properties = ['id', 'headers', ...(ofADraft !== undefined ? ['mailboxIds', 'keywords'] : [])];
+    const { state, list } = await this.apiRequest<EmailGetResponse>('Email/get', { accountId: this.accountId, ids: [targetId], properties });
     const now = list?.find(({ id }) => id === targetId);
-    return now !== undefined && (keyOf(messageIdOf(now.headers)) !== keyOf(its.naturalKey) || sentAtAnotherMoment(sentAtOf(now.headers), its.sentAt));
+    if (now && naturalKey !== undefined && (keyOf(messageIdOf(now.headers)) !== keyOf(naturalKey) || sentAtAnotherMoment(sentAtOf(now.headers), sentAt))) {
+      log.warn(`[jmap-target] message ${targetId} is another one than the books have under that id, so nothing was removed.`);
+      return {};
+    }
+    if (now === undefined || ofADraft === undefined) return this.removeById(targetId, onlyLook, comesAgain);
+    if (!(await this.isStillADraft(now, options))) return { noDraftAnyMore: true };
+    try {
+      return await this.removeById(targetId, onlyLook, comesAgain, state);
+    } catch (err) {
+      // Something in this account changed since, and that can be this very draft, which its owner is sending. So it is read once more.
+      if (!(err instanceof JmapMethodError) || err.type !== 'stateMismatch' || tries <= 1) throw err;
+      return this.removeIfItIsTheOne(targetId, options, tries - 1);
+    }
+  }
+
+  /** Whether what was copied as a draft still is one: with the mark on it that our copy got, and in a folder of drafts, or in the one that we put it in. */
+  private async isStillADraft({ id, mailboxIds, keywords }: EmailGetResponse['list'][number], options: HowToRemove): Promise<boolean> {
+    const mailboxes = await this.allMailboxes(true);
+    const roleOf = (mailboxId: string): string | undefined => mailboxes.find((one) => one.id === mailboxId)?.role?.toLowerCase();
+    const lies = Object.entries(mailboxIds ?? {}).flatMap(([mailboxId, isIn]) => (isIn ? [mailboxId] : []));
+    const marks = keywords as Readonly<Record<string, boolean>> | null | undefined;
+    // A message is always in a mailbox (RFC 8621 §4.1.1), so a server that names none has not said where.
+    if (lies.length === 0 || !marks) throw new Error(`the target did not say whether message ${id} still is a draft, so nothing was removed`);
+    // In the bin it is thrown away, as a draft or as a letter, and no removal changes that.
+    if (lies.every((mailboxId) => roleOf(mailboxId) === 'trash')) return true;
+    if (options.ofADraft === 'marked' && marks['$draft'] !== true) return false;
+    const its = await this.whereWePutIt(options);
+    return lies.some((mailboxId) => roleOf(mailboxId) === 'drafts' || its.has(mailboxId));
+  }
+
+  /** The mailboxes that this letter's folder leads to now. The books of this writer do not say in which one a letter was put: its id is good in all of them. */
+  private async whereWePutIt({ folder, collection }: HowToRemove): Promise<ReadonlySet<string>> {
+    const its = folder ?? (collection !== undefined && collection !== '' ? { path: collection } : undefined);
+    return new Set(its === undefined ? [] : (await this.whereItsMailWent(its)).whole.map(({ id }) => id));
+  }
+
+  /**
+   * THE ID THAT OUR LETTER HAS BY NOW, among those outside the bin with its Message-ID that are as long as what we wrote. `unsure` where one of them can be it
+   * and nothing says so for sure. Undefined where none of them is where we put ours.
+   *
+   * By its id a letter is known for sure, with its Message-ID and its date to confirm it. Without the id it has to lie in the mailbox that we put ours in, as the
+   * only one there that it can be. And it has to say when it was sent, which is when ours was. Of a draft the books say no date, and one that its
+   * owner went on with can be as long as it was. Who else has this letter in the books, the caller asks (`RemovalResult.nowAs`).
+   */
+  private async oursUnderAnotherId(likeIt: ReadonlyArray<FoundLetter>, options: HowToRemove): Promise<string | 'unsure' | undefined> {
+    const its = await this.whereWePutIt(options);
+    if (its.size === 0) return 'unsure';
+    const [one, another] = likeIt.filter(({ mailboxIds }) => Object.keys(mailboxIds ?? {}).some((id) => mailboxIds[id] && its.has(id)));
+    if (one === undefined) return undefined;
+    const isSure = another === undefined && options.ofADraft === undefined && options.sentAt !== undefined && one.sentAt === options.sentAt;
+    return isSure ? one.id : 'unsure';
   }
 
   /**
@@ -2107,8 +2176,12 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
     return ids.map((id) => lies.get(id));
   }
 
-  /** What came of removing the message with this id, or undefined where the server knows none. */
-  private async removeById(targetId: string, onlyLook = false, comesAgain = false): Promise<RemovalResult | undefined> {
+  /**
+   * What came of removing the message with this id, or undefined where the server knows none. `ifInState`: only while no message of the account has changed
+   * since it was in this state (RFC 8620 §5.3). Else it is refused as a `stateMismatch`, and thrown.
+   */
+  private async removeById(targetId: string, onlyLook = false, comesAgain = false, ifInState?: string): Promise<RemovalResult | undefined> {
+    const held = ifInState === undefined ? {} : { ifInState };
     const trashId = await this.trashMailboxId();
     if (onlyLook) {
       // In the place of what is sent below, and with its answers: where it lies now, as the server says it.
@@ -2152,7 +2225,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
       interface EmailSetUpdateResponse {
         notUpdated?: Record<string, { type: string; description?: string }>;
       }
-      const send = (its: Record<string, boolean | null>) => this.apiRequest<EmailSetUpdateResponse>('Email/set', { accountId: this.accountId, update: { [targetId]: its } });
+      const send = (its: Record<string, boolean | null>) => this.apiRequest<EmailSetUpdateResponse>('Email/set', { accountId: this.accountId, ...held, update: { [targetId]: its } });
       // With the mark in the same change, so that no letter of ours lies there without it. A server that takes no such keyword changes
       // nothing at all then, and gets the letter without one: this migration knows by itself that it started over.
       let response = await send(comesAgain ? { ...patch, [`keywords/${STARTED_OVER}`]: true } : patch);
@@ -2204,6 +2277,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
     }
     const response = await this.apiRequest<EmailSetDestroyResponse>('Email/set', {
       accountId: this.accountId,
+      ...held,
       destroy: [targetId],
     });
     const failure = response.notDestroyed?.[targetId];

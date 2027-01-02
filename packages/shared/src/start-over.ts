@@ -40,7 +40,10 @@ export type WhyItStays =
   | 'only_copy'
   /** What it lies in could not be read to its end this time, so nobody knows whether the old account still has it. */
   | 'not_read'
-  /** The old account does not say which of its items this one is, as for mail without an id of its own. */
+  /**
+   * The old account does not say which of its items this one is, as for mail without an id of its own. Or the new one gave a letter another id since, and
+   * what is there can be another one (0092 T39).
+   */
   | 'cannot_tell'
   /** An appointment with somebody else on it, whom this provider can mail that it is off (ADR-0043). */
   | 'guests'

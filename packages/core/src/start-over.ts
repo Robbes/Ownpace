@@ -376,7 +376,7 @@ class Run {
   async #removeOne(domain: DiscoveryDomain, asked: Omit<CopyOfAStartOver, 'holds'>, read: AReading, again: () => Promise<AReading>): Promise<void> {
     const { ledger, tenantId, mappingId } = this.#deps;
     let now = read;
-    const copy: CopyOfAStartOver = { ...asked, holds: { has: (row) => now.holds.has(row) } };
+    const copy: CopyOfAStartOver = { ...asked, holds: { has: (row) => now.holds.has(row), get collections() { return now.holds.collections; } } };
     const unfinished = this.#soFar.sending?.domain === domain ? this.#soFar.sending.key : undefined;
     if (unfinished !== undefined) {
       const row = await ledger.find(tenantId, mappingId, domain, unfinished);

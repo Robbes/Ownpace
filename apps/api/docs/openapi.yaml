@@ -15171,9 +15171,9 @@ components:
                     and a pass saw that. `changed_there`: changed there since
                     we wrote it. `only_copy`: the old account does not have it
                     any more. `not_read`: what it lies in was not read to its
-                    end this time. `cannot_tell`: the old account does not say
-                    which item it is. `guests`: an appointment with others on
-                    it, who can get a mail that it is off.
+                    end this time. `cannot_tell`: nobody can say which item of
+                    the old account it is. `guests`: an appointment with others
+                    on it, who can get a mail that it is off.
                     `another_migrations_too`: another migration of theirs
                     brought it there as well.
                     `no_version`: nobody knows whether it was changed.

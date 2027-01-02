@@ -10,7 +10,9 @@
  *  2. a folder, a mailbox and an address book that we made are told once, and go when they are empty. With something in them they stay, and the
  *     SERVER keeps them by the word that we send with the removal: asked of it here without our own look before it;
  *  3. a look changes nothing: after it everything is where it was;
- *  4. at a server that separates with a dot a mailbox goes by the name that it has there.
+ *  4. at a server that separates with a dot a mailbox goes by the name that it has there;
+ *  5. a draft that is sent as it is keeps the id that we have for it. By the mark and the folder that the server then tells, it stays. And the server
+ *     does nothing where it is held to what was read, and something in the account changed since.
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -119,6 +121,29 @@ if (!IMAP_HOST || !JMAP_URL) {
       expect(await writer.removePlace(trips)).toEqual({ stays: 'gone' });
       const [bin] = await askJmap<{ list: Array<{ id: string; role?: string }> }>({ ...LOGIN, type: 'Mailbox' }, 'Mailbox/get', { ids: null }).then(({ list }) => list.filter(({ role }) => role === 'trash'));
       expect(await writer.removePlace(bin!.id)).toEqual({ stays: 'the_accounts_own' });
+    });
+
+    it('a draft goes while it is one, and a letter that was sent from it stays', { timeout: 180_000 }, async () => {
+      const writer = new JmapTargetWriter(LOGIN);
+      const MAIL = { ...LOGIN, type: 'Mailbox' } as const;
+      const DRAFTS: MailFolder = { path: 'Drafts', name: 'Drafts', specialUse: 'drafts' };
+      const [drafts, out] = [await writer.ensureMailbox(DRAFTS), await writer.ensureMailbox({ path: 'Sent', name: 'Sent', specialUse: 'sent' })];
+      const how = (n: number) => ({ naturalKey: `${n}.${RUN}@over.test`, sizeBytes: letter(n, DRAFTS).rfc822.byteLength, otherCopies: [], collection: 'Drafts', folder: DRAFTS, ofADraft: 'marked' as const });
+      const draft = (await writer.upsertEmail(drafts, letter(3, DRAFTS), ['$draft'])).targetId;
+      const sent = (await writer.upsertEmail(drafts, letter(4, DRAFTS), ['$draft'])).targetId;
+      // As a mail program sends one (RFC 8621 §7.5).
+      const { notUpdated } = await askJmap<{ notUpdated?: object | null }>(MAIL, 'Email/set', { update: { [sent]: { [`mailboxIds/${drafts}`]: null, [`mailboxIds/${out}`]: true, 'keywords/$draft': null } } });
+      expect(notUpdated ?? {}).toEqual({});
+
+      for (const onlyLook of [true, false]) expect(await writer.removeItem(sent, { ...how(4), onlyLook })).toEqual({ noDraftAnyMore: true });
+      for (const onlyLook of [true, false]) expect(await writer.removeItem(draft, { ...how(3), onlyLook })).toEqual({ kind: 'binned' });
+      const [whereTheLetterIs] = await seenIn(4);
+      expect([await seenIn(3), whereTheLetterIs === 'bin']).toEqual([['bin'], false]);
+
+      const { state } = await askJmap<{ state: string }>(MAIL, 'Email/get', { ids: [] });
+      await writer.updateKeywords(out, sent, { add: ['$flagged'], remove: [] });
+      await expect(askJmap(MAIL, 'Email/set', { ifInState: state, destroy: [sent] })).rejects.toThrow('stateMismatch');
+      expect(await seenIn(4)).toEqual([whereTheLetterIs]);
     });
   });
 

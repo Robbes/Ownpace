@@ -1400,6 +1400,21 @@ export interface RemovalResult {
    */
   readonly othersWouldGo?: true;
   /**
+   * What was copied as a draft is none any more, so it was left as it is: its owner finished it there, and with some mail programs sent this very message
+   * (`ofADraft`; workplan 0190, 2027-01-02). Not `conflicted`, for no version of a mail is compared.
+   */
+  readonly noDraftAnyMore?: true;
+  /**
+   * What is there can be this copy, and nothing says for sure that it is, so nothing was removed: a server gave it another id, and two are there that are the
+   * same (workplan 0190, 2027-01-02).
+   */
+  readonly unsure?: true;
+  /**
+   * The server has the copy under this id, and no more under the one in the books (0092 T39). Asked with `comesAgain` alone. Whoever found it there since
+   * has it in the books by this one, and whether anybody did is the caller's to ask before it goes.
+   */
+  readonly nowAs?: string;
+  /**
    * With `onlyLook`: the copy is not there any more, or lies in the bin already. Then there is nothing to remove, and nothing of it
    * left (workplan 0190).
    */
@@ -1476,8 +1491,22 @@ export interface TargetRemover {
       /**
        * Nobody threw this away: it goes because a migration starts over, and is to come again (workplan 0190). A writer that looks for an item in
        * the whole account, its bin included, marks it there. Then no other migration, nor a new one of the same old account, calls it there already.
+       *
+       * And where the server gave a letter another id since, one that says so finds it by what it is (`RemovalResult.nowAs`): the old account has it still, so of two
+       * that are the same nothing is lost with either. On a press for one that is gone there, it is left.
        */
       readonly comesAgain?: true;
+      /**
+       * Of mail: it was still being written when it was copied (workplan 0190, 2027-01-02), and then it goes only while it still is a draft. A mail program can
+       * send a draft as it is, and from then on that very message is the letter that its owner wrote. `marked`: our copy got the mark of a draft
+       * (`$draft`, `\Draft`), so that has to be on it. `unmarked`: its server gave it none, and then it has to lie in a folder of drafts.
+       */
+      readonly ofADraft?: 'marked' | 'unmarked';
+      /**
+       * Of mail: the folder of the old account that it came from, as `ensureMailbox` gets it. Where the books do not say in which mailbox a copy was put
+       * (`writtenIn`), that follows from this one. Told where it is known.
+       */
+      readonly folder?: { readonly path: string; readonly name?: string };
     },
   ): Promise<RemovalResult>;
 }

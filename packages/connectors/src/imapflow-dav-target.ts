@@ -1177,6 +1177,9 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
    *
    * ONE MESSAGE, AND NEVER ANOTHER WITH IT. A server that has neither MOVE nor UIDPLUS cannot take out one alone, and then the answer is that
    * (`othersWouldGo`), to a look as well as to a removal.
+   *
+   * A DRAFT ONLY WHILE IT STILL IS ONE (workplan 0190, 2027-01-02): one that we marked as a draft and that has lost the mark is a letter that its owner
+   * finished. That it lies in its folder of drafts its number says: in any other it would have another one.
    */
   async removeItem(
     targetId: string,
@@ -1187,6 +1190,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       readonly goneCounts?: boolean;
       readonly naturalKey?: string;
       readonly sentAt?: number;
+      readonly ofADraft?: 'marked' | 'unmarked';
       readonly onlyLook?: boolean;
     },
   ): Promise<RemovalResult> {
@@ -1263,9 +1267,13 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       return {};
     }
 
-    if (options?.naturalKey !== undefined && (await this.isAnotherLetter(mailbox, uid, { naturalKey: options.naturalKey, sentAt: options.sentAt }))) {
-      log.warn(`[imapflow-dav-target] UID ${uid} in folder ${inTheLog(mailbox)} is another message than the books have under that number, so nothing was removed.`);
-      return {};
+    if (options?.naturalKey !== undefined || options?.ofADraft === 'marked') {
+      const now = await this.messageAt(mailbox, uid, options.ofADraft === 'marked');
+      if (options.naturalKey !== undefined && (normaliseKey(now.messageId) !== normaliseKey(options.naturalKey) || sentAtAnotherMoment(now.sentAt, options.sentAt))) {
+        log.warn(`[imapflow-dav-target] UID ${uid} in folder ${inTheLog(mailbox)} is another message than the books have under that number, so nothing was removed.`);
+        return {};
+      }
+      if (options.ofADraft === 'marked' && !now.isADraft) return { noDraftAnyMore: true };
     }
 
     // **THE CAPABILITY CHECK IS HERE, NOT DELEGATED**, and this is the single
@@ -1323,14 +1331,17 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     return { kind: 'deleted' };
   }
 
-  /** Whether the message with this number is not the letter that the caller means. */
-  private async isAnotherLetter(mailbox: string, uid: number, its: { readonly naturalKey: string; readonly sentAt: number | undefined }): Promise<boolean> {
+  /** Which message has this number: its Message-ID, when it was sent, and whether it is marked as a draft where that matters. */
+  private async messageAt(mailbox: string, uid: number, isOfADraft: boolean): Promise<{ readonly messageId: string; readonly sentAt: number | undefined; readonly isADraft: boolean }> {
     const client = await this.live();
     const lock = await client.getMailboxLock(mailbox);
     try {
-      const [now] = await client.fetchAll(String(uid), { uid: true, envelope: true }, { uid: true });
-      if (now?.envelope === undefined) throw new Error(`The mail server did not say which message UID ${uid} in ${mailbox} is, so it was not removed.`);
-      return normaliseKey(now.envelope.messageId ?? '') !== normaliseKey(its.naturalKey) || sentAtAnotherMoment(inSeconds(now.envelope.date), its.sentAt);
+      const [now] = await client.fetchAll(String(uid), { uid: true, envelope: true, ...(isOfADraft ? { flags: true } : {}) }, { uid: true });
+      if (now?.envelope === undefined || (isOfADraft && now.flags === undefined)) {
+        throw new Error(`The mail server did not say which message UID ${uid} in ${mailbox} is, so it was not removed.`);
+      }
+      const isADraft = [...(now.flags ?? [])].some((flag) => flag.toLowerCase() === '\\draft');
+      return { messageId: now.envelope.messageId ?? '', sentAt: inSeconds(now.envelope.date), isADraft };
     } finally {
       lock.release();
     }
