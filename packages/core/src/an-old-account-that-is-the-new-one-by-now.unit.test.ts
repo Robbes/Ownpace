@@ -165,11 +165,10 @@ describe('a run that has no time left to ask', () => {
 
   it('leaves it to the next one, which lists the folder of that one before all others, and goes on', async () => {
     const { all, run } = await slow();
-    // All three were listed, and then the folder of the first one that went, once.
+    // That took an hour of the hundred minutes, and to ask for one thing can take as long as all of it.
     const first = await run();
-    expect([first.left, first.listed.length]).toEqual([14, 4]);
+    expect([first.left, first.listed]).toEqual([14, ['A', 'B', 'C']]);
     const lay = all.changes[0]!.slice(0, 1);
-    expect(first.listed.at(-1)).toBe(lay);
     const next = await run();
     expect([next.left, next.listed[0], next.told.because]).toEqual([0, lay, undefined]);
     expect(next.told).toMatchObject({ state: 'ended', removed: { goes: 15 } });

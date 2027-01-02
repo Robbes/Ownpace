@@ -65,7 +65,7 @@ describe('kinds that take long to read', () => {
               const end = Date.now() + (which?.alone !== undefined ? 0 : minutes[domain]! * MINUTE);
               events.push(which?.alone !== undefined ? `${domain} is asked for the first` : `${domain} is read`);
               vi.setSystemTime(Math.min(end, until));
-              return { has: () => (end <= until ? 'there' : 'not_read'), where: () => ({ collection: 'A', took: 0 }), collections: [] };
+              return { has: () => (end <= until ? 'there' : 'not_read'), where: () => 'A', collections: [] };
             },
           }),
         },
@@ -90,7 +90,8 @@ describe('kinds that take long to read', () => {
     for (const domain of ['calendar', 'contact', 'task', 'file'] as const) minutesOf(domain, 32);
     const runs = await toItsEnd(all, run);
     expect([(await all.told())!.because, (await all.told())!.removed!.goes, await staysOf(all)]).toEqual([undefined, 50, {}]);
-    expect(runs).toBeLessThan(10);
+    // Of each kind one run takes out the first copy, and has no time left to ask whether the old account still has that one. The next reading says it.
+    expect(runs).toBeLessThanOrEqual(2 * 5 + 1);
   });
 
   it('are each read once before the first copy of any goes, and after that one at a time', async () => {
@@ -134,7 +135,11 @@ it('the folders that had no turn have it before the others in the next run, or t
     takes(5);
     return list(...asked);
   };
-  await all.carryOut({}, Date.now() + 60 * MINUTE);
+  const run = () => all.carryOut({}, Date.now() + 60 * MINUTE);
+  await run();
+  // The first one that went, and no time left to ask whether the old account still has it.
+  expect(all.there.size).toBe(29);
+  await run();
   expect(all.there.size).toBeGreaterThan(0);
   expect(await toItsEnd(all)).toBe(1);
   expect([(await all.told())!.removed!.goes, await staysOf(all), all.there.size]).toEqual([30, {}, 0]);

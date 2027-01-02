@@ -5,7 +5,7 @@
  *
  * - **One question for each copy** (`whatBecomesOf`), in the count and in the removal. The count writes down what it answers. The removal
  *   asks it again, and only then removes (`removeForAStartOver`).
- * - **What was counted as staying stays**, whatever is true by now.
+ * - **What was counted as staying stays**, whatever is true by now. And so does what was gone when it was counted, should somebody have put it back.
  * - **The old account is read whole, in the run that removes** (`readTheOldAccount`). Each kind once before the first copy of any goes, and again as
  *   its turn comes. Where far less is there than was counted, nothing more goes. And it is read again after a while, for a removal can take
  *   an hour, and somebody can empty the old account meanwhile (`A_READING_HOLDS_FOR_MS`).
@@ -15,7 +15,8 @@
  *   ends with that one.
  * - **Written down before, and after.** Which one is about to go, and then, in one transaction, that its row is gone and how many went. A run
  *   can be killed at any point. The next one finds the one that was being removed, and a copy that is gone then is that one.
- * - **The places go last**, the deepest first and only while empty. What nobody wrote down who made is asked about.
+ * - **The places go last**, the deepest first and only while empty. What nobody wrote down who made is asked about. A large account has more of them than a run has
+ *   time for, so each run goes on with them where the one before it was.
  * - **At its end the books are those of a draft** (`Ledger.draftAgain`). One that was stopped keeps its rows, and a start goes on from them.
  */
 
@@ -35,8 +36,8 @@ export type IsItThere = 'there' | 'not_there' | 'not_read' | 'cannot_tell';
 /** What was read of one kind in the old account. */
 export interface WhatTheOldAccountHolds {
   readonly has: (row: WhichItem) => IsItThere;
-  /** And in which of its collections, for who wants to ask for it again, and how long that one took to read. */
-  readonly where?: (row: WhichItem) => { readonly collection: string; readonly took: number } | undefined;
+  /** And in which of its collections, for who wants to ask for it again. */
+  readonly where?: (row: WhichItem) => string | undefined;
   /** Its collections by their path there, each with what the new account is asked to make for it. */
   readonly collections: ReadonlyArray<{ readonly path: string; readonly place: { readonly path: string; readonly name?: string } }>;
   /** The old account said no to one of them at least. Without this, those that were not read had no turn. */
@@ -120,6 +121,8 @@ const NOTE_THE_PLACES_EVERY_MS = 5 * 60_000;
 /** What was read of the old account, and until when a removal goes by it. */
 interface AReading {
   readonly holds: WhatTheOldAccountHolds;
+  /** How long it took, in milliseconds. */
+  readonly took: number;
   readonly until: number;
   /** Much of what is still to go is not in it: somebody is emptying the old account. */
   readonly lacksMuch: boolean;
@@ -127,7 +130,7 @@ interface AReading {
   readonly areTwo: boolean;
 }
 /** In the place of one that is let go of before the next is read: that of a large account fills much of the memory that a run has. */
-const LET_GO: AReading = { holds: { has: () => 'not_read', collections: [] }, until: 0, lacksMuch: false, areTwo: false };
+const LET_GO: AReading = { holds: { has: () => 'not_read', collections: [] }, took: 0, until: 0, lacksMuch: false, areTwo: false };
 
 /** What ends a run before its step is through. */
 class Ends extends Error {
@@ -457,7 +460,7 @@ class Run {
     if (its?.collection !== undefined) first.add(its.collection);
     const began = Date.now();
     const holds = await opened.read(this.#readingEnds(), first.size > 0 ? { first } : undefined).catch((err: unknown) => this.#noAnswer(domain, err));
-    const holdsFor = Math.max(A_READING_HOLDS_FOR_MS, (Date.now() - began) * OR_SO_MANY_TIMES_ITS_OWN);
+    const took = Date.now() - began;
     // Of those that were there when they were counted.
     const missing = await this.#missing(domain, holds, (row) => toldToStay(row) === undefined);
     const { goes, alreadyGone, wentBefore: before = 0 } = this.#kind(domain);
@@ -469,7 +472,7 @@ class Run {
     if (is === 'not_there' && !lacksMuch && missing.ours > 0) await this.#end('one_account');
     // Where nobody can say it of that one, as of a file that somebody wrote on since, the next one that goes is asked for in its place.
     // From now: where the books have very many rows, to go through them took its time as well, and a reading that is over as it comes removes nothing.
-    this.#reading = { holds, until: Date.now() + holdsFor, lacksMuch, areTwo: is === 'there' };
+    this.#reading = { holds, took, until: Date.now() + Math.max(A_READING_HOLDS_FOR_MS, took * OR_SO_MANY_TIMES_ITS_OWN), lacksMuch, areTwo: is === 'there' };
   }
   /** Where what may still go was copied from. */
   async #collectionsLeft(domain: DiscoveryDomain, toldToStay: AsItWasCounted['toldToStay']): Promise<Set<string>> {
@@ -584,11 +587,12 @@ class Run {
    * answer, or without the time for one, nothing else goes either. Then the next run knows it by its own reading (`sending.first`).
    */
   async #stillHas(domain: DiscoveryDomain, row: LedgerRecord): Promise<boolean> {
-    const lay = this.#reading.holds.where?.(row);
+    const at = this.#reading.holds.where?.(row);
     for (const after of ASKED_AGAIN_AFTER_MS) {
-      if (Date.now() + after + (lay?.took ?? 0) >= this.#until) throw new Ends('goes_on');
+      // One folder takes as long as all of them at most, and for some accounts it does: there what lies in which is known once all of it is listed.
+      if (Date.now() + after + this.#reading.took >= this.#until) throw new Ends('goes_on');
       if (after > 0) await (this.#deps.wait ?? pause)(after);
-      const now = await this.#opened(domain, (opened) => opened.read(Number.POSITIVE_INFINITY, lay && { alone: lay.collection }).catch((err: unknown) => this.#noAnswer(domain, err)));
+      const now = await this.#opened(domain, (opened) => opened.read(Number.POSITIVE_INFINITY, at !== undefined ? { alone: at } : undefined).catch((err: unknown) => this.#noAnswer(domain, err)));
       const is = now.has(row);
       if (is === 'not_read') return this.#noAnswer(domain, new Error('The old account could not be asked whether it still has the first copy that went.'));
       if (is !== 'there') return false;
