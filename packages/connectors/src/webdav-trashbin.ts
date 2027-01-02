@@ -53,8 +53,14 @@ export function decodeXml(text: string): string {
     .replace(/&amp;/g, '&');
 }
 
+/** What lies in the bin: where it was, and when it was thrown away, in the server's own seconds. */
+export interface TrashbinEntry {
+  readonly location: string;
+  readonly thrownAwayAt?: number;
+}
+
 /**
- * The original locations of everything in a trashbin multistatus body.
+ * Everything in a trashbin multistatus body, by its original location.
  *
  * Namespace-prefix tolerant, like `parseRemovedHrefs`: a server is never obliged
  * to echo back the prefixes we sent, and Nextcloud/sabre-dav demonstrably does
@@ -67,8 +73,8 @@ export function decodeXml(text: string): string {
  * papering over: Nextcloud trashes a folder as ONE entry, so there is no per-file
  * information here to report even in principle.
  */
-export function parseTrashbinOriginalLocations(body: string): string[] {
-  const out: string[] = [];
+export function parseTrashbinEntries(body: string): TrashbinEntry[] {
+  const out: TrashbinEntry[] = [];
 
   // Read a tag at a time (`davElement`): a pattern `<p:response[^>]*>…` read a
   // body that opens an element and never closes it in time quadratic in it.
@@ -80,7 +86,8 @@ export function parseTrashbinOriginalLocations(body: string): string[] {
     // element inside a 404 propstat) and a property that is genuinely blank. An
     // entry with no original location cannot be matched to anything we copied.
     if (!raw) continue;
-    out.push(decodeXml(raw));
+    const moment = Number(firstTextOf(responseXml, davElement('trashbin-deletion-time', prefix))?.trim() || NaN);
+    out.push({ location: decodeXml(raw), ...(Number.isFinite(moment) ? { thrownAwayAt: moment } : {}) });
   }
 
   return out;

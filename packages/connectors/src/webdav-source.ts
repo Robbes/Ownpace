@@ -37,7 +37,7 @@ import {
   decodeXml,
   folderInTheAccount,
   nextcloudTrashbinUrl,
-  parseTrashbinOriginalLocations,
+  parseTrashbinEntries,
   classifyTrashbinLocation,
 } from './webdav-trashbin.ts';
 import { DEFAULT_CONCURRENCY, RemoteRefusal, aboutOneFolder, davRefusalParts, mapWithConcurrency } from '@openmig/shared';
@@ -359,8 +359,9 @@ export class WebdavFileSource implements FileSource {
     }
 
     const paths: string[] = [];
+    const thrownAwayAt = new Map<string, number>();
     let unnameable = 0;
-    for (const location of parseTrashbinOriginalLocations(response.body)) {
+    for (const { location, thrownAwayAt: moment } of parseTrashbinEntries(response.body)) {
       // Normalised HERE and nowhere else, so there is one definition of the form
       // these paths must take. The sync loop hashes them into the same natural key
       // as `FileItem.path`, and a mismatch would report nothing at all rather than
@@ -371,11 +372,15 @@ export class WebdavFileSource implements FileSource {
       // well have been in scope and nothing else will account for it
       // (`TrashListing`).
       const resolved = classifyTrashbinLocation(location, folder);
-      if (resolved.path) paths.push(resolved.path);
-      else if (resolved.why === 'unnameable') unnameable += 1;
+      if (resolved.path) {
+        paths.push(resolved.path);
+        // The last one of each name: a file that was saved anew leaves the one before it here every time.
+        if (moment !== undefined) thrownAwayAt.set(resolved.path, Math.max(moment, thrownAwayAt.get(resolved.path) ?? moment));
+      } else if (resolved.why === 'unnameable') unnameable += 1;
     }
     return {
       paths,
+      thrownAwayAt,
       unnameable,
       ...(unnameable > 0
         ? {
