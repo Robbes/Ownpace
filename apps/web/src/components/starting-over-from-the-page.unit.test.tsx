@@ -316,6 +316,19 @@ describe('while it is carried out, and after', () => {
     await waitFor(() => expect(screen.queryByText(new RegExp(say('startOver.unread')))).toBeNull());
   });
 
+  it('says of what could go another time that it can, and at the end for good that it cannot', async () => {
+    const kinds = [{ domain: 'email' as const, goes: 1, alreadyGone: 0, stays: [{ why: 'not_read' as const, count: 2 }] }];
+    await page({ startOver: { ...COUNTED, counted: { at: AT, goes: 1, kinds } }, offered: { ok: false, why: 'nothing_copied' } });
+    expect(await screen.findByText(say('startOver.why.not_read'))).toBeTruthy();
+    cleanup();
+    const over = ended();
+    await page({ startOver: { ...over, removed: { ...over.removed!, kinds } }, offered: { ok: false, why: 'nothing_copied' }, isADraft: true });
+    expect(await screen.findByText(say('startOver.why.not_read.forGood'))).toBeTruthy();
+    cleanup();
+    await page({ startOver: { ...over, because: 'stopped_by_hand', removed: { ...over.removed!, kinds } }, offered: { ok: false, why: 'nothing_copied' } });
+    expect(await screen.findByText(say('startOver.why.not_read'))).toBeTruthy();
+  });
+
   it('at its end says what went, what stays, and that it is a draft', async () => {
     await page({ startOver: ended(), offered: { ok: false, why: 'nothing_copied' }, isADraft: true });
     const said = await screen.findByText(/^Er zijn 1\.203 items verwijderd uit het nieuwe account\./);

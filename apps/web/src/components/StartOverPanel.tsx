@@ -25,7 +25,7 @@ import React from 'react';
 import { Link } from 'react-router';
 import { RotateCcw, Square, Trash2 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { DiscoveryDomain, StartOver, StartOverKind, StartOverPlace, StartOverResponse } from '@openmig/shared';
+import type { DiscoveryDomain, StartOver, StartOverKind, StartOverPlace, StartOverResponse, WhyItStays } from '@openmig/shared';
 import { useFormatters, useLocale, type StringKey } from '../i18n/index.tsx';
 import {
   DecisionRefusedError,
@@ -85,8 +85,12 @@ function useHowMany() {
 const ofAll = (kinds: readonly StartOverKind[], what: (kind: StartOverKind) => number): number => kinds.reduce((sum, kind) => sum + what(kind), 0);
 const stayOf = ({ stays }: StartOverKind): number => stays.reduce((sum, { count }) => sum + count, 0);
 
+/** What could go another time, and not any more once the migration is a draft again: nothing says then that Ownpace put it there. */
+const ONLY_BEFORE_ITS_END = ['not_read', 'another_migrations_too', 'no_answer'] as const;
+const isOnlyBeforeItsEnd = (why: WhyItStays): why is (typeof ONLY_BEFORE_ITS_END)[number] => (ONLY_BEFORE_ITS_END as readonly WhyItStays[]).includes(why);
+
 /** Of each kind how many go or went, how many stay and how many were gone. And under it each reason, with the names folded. */
-const Numbers: React.FC<{ kinds: readonly StartOverKind[]; went: boolean }> = ({ kinds, went }) => {
+const Numbers: React.FC<{ kinds: readonly StartOverKind[]; went: boolean; forGood?: boolean }> = ({ kinds, went, forGood = false }) => {
   const { t } = useLocale();
   const { number } = useFormatters();
   const someGone = ofAll(kinds, ({ alreadyGone }) => alreadyGone) > 0;
@@ -128,7 +132,7 @@ const Numbers: React.FC<{ kinds: readonly StartOverKind[]; went: boolean }> = ({
                   <span className="font-medium tabular-nums">{number(count)}</span>
                   <DataTypeLabel domain={domain} size={16} />
                 </p>
-                <p>{t(`startOver.why.${why}`)}</p>
+                <p>{t(forGood && isOnlyBeforeItsEnd(why) ? `startOver.why.${why}.forGood` : `startOver.why.${why}`)}</p>
                 {names !== undefined && names.length > 0 && (
                   <details className="text-xs text-gray-600">
                     <summary className="cursor-pointer select-none">{t('startOver.names')}</summary>
@@ -557,7 +561,7 @@ export const StartOverPanel: React.FC<{
           )}
         </>
       )}
-      {over && gone !== undefined && <Numbers kinds={gone.kinds} went />}
+      {over && gone !== undefined && <Numbers kinds={gone.kinds} went forGood={order?.because === undefined} />}
 
       {!mayPress && (stands || offered.ok) && <p className="text-sm text-gray-700">{t('startOver.ownerOnly')}</p>}
 
