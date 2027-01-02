@@ -198,8 +198,13 @@ describe('what starts a pass without a press', () => {
     await sql(`INSERT INTO mailbox (id, tenant_id, connection_id, kind, primary_address) VALUES ($1,$2,$3,'user','n@example.invalid')`, [box, TENANT, target]);
     await sql('UPDATE mailbox_mapping SET target_mailbox_id = $1 WHERE id = $2', [box, MAPPING]);
 
-    const land = () => startWhenGranted(driver, { tenantId: TENANT, mappingIds: [MAPPING], side: 'source' });
-    expect(await land()).toEqual([]);
+    // One permission can be for several. The next one starts, as it does beside any that does not.
+    const next = '0190d700-e29b-41d4-a716-446655440033';
+    await sql(`INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, target_mailbox_id, status, target_folder_prefix) VALUES ($1,$2,$3,$4,'paused','next')`, [next, TENANT, BOX, box]);
+    await sql('INSERT INTO person_migration (mapping_id, person_id, tenant_id) VALUES ($1,$2,$3)', [next, person, TENANT]);
+
+    const land = () => startWhenGranted(driver, { tenantId: TENANT, mappingIds: [MAPPING, next], side: 'source' });
+    expect(await land()).toEqual([next]);
     expect((await sql('SELECT status FROM mailbox_mapping WHERE id = $1', [MAPPING]))[0]!.status).toBe('paused');
     await withTenant(driver, TENANT, (db) => stopStartOver(startOverOf(db, TENANT, MAPPING), new Date()));
     expect(await withTenant(driver, TENANT, (db) => startOverStands(startOverOf(db, TENANT, MAPPING)))).toBe(false);

@@ -532,6 +532,8 @@ const FIXTURES: Record<string, unknown> = {
   [`POST /api/migrations/${MAPPING}/visit`]: { broughtBackFrom: null },
   // Whether it can start over (workplan 0190). Here it cannot, and its page draws nothing of it. Its own cases say otherwise.
   [`GET /api/migrations/${MAPPING}/start-over`]: { offered: { ok: false, why: 'nothing_copied' } },
+  // And of the migration that is made in these cases (`NEW`), which copied nothing either.
+  'GET /api/migrations/a0000000-0000-4000-8000-0000000000d9/start-over': { offered: { ok: false, why: 'nothing_copied' } },
   // The pace the organisation's migrations run at (0157 T5): a paid tier's, so
   // the person's page draws no Free line. Its own tests hold the line.
   'GET /api/migrations/pace': { leastMinutesBetweenPasses: 0, nextPassAt: {} },
