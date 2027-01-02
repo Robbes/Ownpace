@@ -423,6 +423,16 @@ describe('an end that is an end', () => {
     await all.carryOut({ whyItStops: async () => 'grant_withdrawn' });
     expect(await all.told()).toMatchObject({ state: 'ended', because: 'grant_withdrawn' });
   });
+
+  it('a kind that somebody switched off since ends it before any account is asked, also while it waits for its owner', async () => {
+    const all = await copied();
+    await all.press();
+    await all.carryOut();
+    expect((await all.told())?.state).toBe('counted');
+    expect(await all.carryOut({ whyItStops: async () => 'switched_off', open: () => Promise.reject(new Error('not enabled')) })).toMatchObject({ ended: 'stopped', because: 'switched_off' });
+    expect(await all.told()).toMatchObject({ state: 'ended', because: 'switched_off' });
+    expect(all.changes).toEqual([]);
+  });
 });
 
 describe('a run that is cut off', () => {

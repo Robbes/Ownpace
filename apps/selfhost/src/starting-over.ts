@@ -11,8 +11,11 @@
  *   the appliance starts, and each minute after that (`goOn`): one whose time was up, that was cut off by a restart, or whose
  *   places somebody answered about, goes on then. After a run that failed, or in which an account gave no answer, a quarter of an hour later.
  * - **While it waits for its owner nothing runs**, and the run history gets no line for it.
- * - **Once its copies are gone the old account is counted again** (0190 T10), for *Review and start*: that count is made as the appliance starts, and
- *   went with the rest.
+ * - **A kind that the mapping file has switched off cannot be opened** (0190 T10), so nothing of it can be counted or removed. It is named and not
+ *   offered (`asToldHere`). An order that has such a kind in it by now ends at once, and says so: it asked ten times, a quarter of an hour apart,
+ *   and then blamed one of the two accounts.
+ * - **Once its copies are gone the old account is counted again**, for *Review and start*: that count is made as the appliance starts, and went with
+ *   the rest.
  *
  * Nothing kills a run here, and each has its hour all the same, so that a *Stop* of the appliance never waits for longer than that, and the
  * run history says how far it is.
@@ -20,10 +23,43 @@
 
 import { OLD_COPIES_UNTIL_IN_A_PASS_MS } from '@openmig/core';
 import { PgCursorStore, RunStore, STARTING_OVER_STAT, isBeforeEverySwitch, readPathPhases, withTenant, type LedgerDriver, type PgLedger, type RunOutcome, type RunStats } from '@openmig/ledger';
-import { openForStartingOver } from '@openmig/orchestration';
+import { domainsFromConfig, openForStartingOver } from '@openmig/orchestration';
 import { AFTER_NO_ANSWER_MS, startOverInThePlaceOfAPass } from '@openmig/orchestration/starting-over';
-import { log, loggableWords, startOverAsksOfAPass, type MappingConfig, type MappingId, type PassPhases, type StartOverOf, type TenantId } from '@openmig/shared';
+import {
+  DISCOVERY_DOMAINS, log, loggableWords, startOverAsksOfAPass, startOverKindsAsked, startOverOrdered, startOverPlacesAsked,
+  type DiscoveryDomain, type MappingConfig, type MappingId, type PassPhases, type StartOverOf, type StartOverResponse, type TenantId,
+} from '@openmig/shared';
 import type { LoadedMapping } from './config-dir.ts';
+
+/** The kinds that the mapping file has switched off, or says nothing of. */
+const switchedOffIn = (config: MappingConfig): readonly DiscoveryDomain[] => domainsFromConfig(config).flatMap(({ name, enabled }) => (enabled ? [] : [name]));
+
+/** What a press gets that names such a kind: that of a page from before the file was changed, for it is offered no more. */
+export const START_OVER_KIND_SWITCHED_OFF = {
+  error: 'kind_switched_off',
+  message: 'This kind of data is switched off in the mapping file, so nothing of it can go. Switch it on there first, and restart the appliance.',
+  messageNl:
+    'Deze soort gegevens is uitgeschakeld in het mappingbestand, dus daarvan kan niets weg. Schakel die daar eerst weer in, en herstart de appliance.',
+} as const;
+export const namesOneSwitchedOff = (body: unknown, config: MappingConfig): boolean =>
+  [...(startOverKindsAsked(body, DISCOVERY_DOMAINS) ?? []), ...(startOverPlacesAsked(body) ?? []).map(({ domain }) => domain)].some((kind) =>
+    switchedOffIn(config).includes(kind),
+  );
+
+/** What the ledger tells of starting over, as this edition can carry it out: a kind that is switched off is named, and neither offered nor asked about. */
+export function asToldHere(told: StartOverResponse, config: MappingConfig): StartOverResponse {
+  const off = switchedOffIn(config);
+  const { offered, startOver } = told;
+  const copied = offered.ok ? offered.kinds : [];
+  const kinds = copied.filter((kind) => !off.includes(kind));
+  return {
+    ...told,
+    ...(startOver?.places !== undefined ? { startOver: { ...startOver, places: startOver.places.filter(({ domain }) => !off.includes(domain)) } } : {}),
+    ...(kinds.length < copied.length
+      ? { offered: kinds.length > 0 ? { ok: true, kinds } : { ok: false, why: 'nothing_copied' }, switchedOff: copied.filter((kind) => off.includes(kind)) }
+      : {}),
+  };
+}
 
 export class OrdersToStartOver {
   readonly #driver: LedgerDriver;
@@ -59,11 +95,20 @@ export class OrdersToStartOver {
     return withTenant(this.#driver, m.config.tenantId, (db) => isBeforeEverySwitch(db, m.config.tenantId, m.mailboxMappingId));
   }
 
-  /** What an order of this migration asks of a run. One that waits asks nothing, but where a data type has switched over since: then a run ends it. */
+  /** Whether its order has a kind to count or to remove that the mapping file has switched off since. Of the folders at its end none of such a kind is asked about. */
+  async #hasOneSwitchedOff(m: LoadedMapping): Promise<boolean> {
+    const order = await startOverOrdered(this.#of(m));
+    return order !== undefined && order.places === undefined && order.kinds.some((kind) => switchedOffIn(m.config).includes(kind));
+  }
+
+  /**
+   * What an order of this migration asks of a run. One that waits asks nothing, but where a data type has switched over since, or is switched off in
+   * the file: then a run ends it.
+   */
   async #asks(m: LoadedMapping): Promise<'nothing' | 'waits' | 'a run'> {
     const step = await startOverAsksOfAPass(this.#of(m));
     if (step === undefined) return 'nothing';
-    return step === 'waits' && (await this.#beforeEverySwitch(m)) ? 'waits' : 'a run';
+    return step === 'waits' && (await this.#beforeEverySwitch(m)) && !(await this.#hasOneSwitchedOff(m)) ? 'waits' : 'a run';
   }
 
   /**
@@ -111,7 +156,8 @@ export class OrdersToStartOver {
           // The appliance's one organisation is always open, and nobody holds it. And never that the migration is paused, for the order did that.
           whyItStops: async () => {
             const phases = await this.#phases(m);
-            return phases === null ? 'no_longer_there' : phases.grantWithdrawnAt !== null ? 'grant_withdrawn' : null;
+            if (phases === null) return 'no_longer_there';
+            return phases.grantWithdrawnAt !== null ? 'grant_withdrawn' : (await this.#hasOneSwitchedOff(m)) ? 'switched_off' : null;
           },
         },
         Date.now() + OLD_COPIES_UNTIL_IN_A_PASS_MS,

@@ -53,7 +53,7 @@ export interface StartOverDeps {
   readonly beforeEverySwitch: () => Promise<boolean>;
   /**
    * Why this run stops, or null where it goes on: the organisation closed or is held, or the run is told to end. Not that the migration is
-   * paused, for that it is. `grant_withdrawn` ends the order.
+   * paused, for that it is. `grant_withdrawn` and `switched_off` end the order.
    */
   readonly whyItStops?: () => Promise<string | null>;
   /** Where the edition keeps a record of each removal. */
@@ -174,7 +174,7 @@ class Run {
     if (this.#deps.whyItStops && (first || now - this.#heardAt >= PASS_REREAD_EVERY_MS)) {
       this.#heardAt = now;
       const why = await this.#deps.whyItStops();
-      if (why === 'grant_withdrawn') {
+      if (why === 'grant_withdrawn' || why === 'switched_off') {
         await stopStartOver(this.#of, new Date(), why);
         throw new Ends('stopped', why);
       }

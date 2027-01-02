@@ -6,8 +6,9 @@
  * An order pauses its migration, and the appliance schedules running migrations alone. So an order that a restart cut off, or whose time
  * was up, stood still for good unless something has it go on. And while it stands nothing is copied, whatever the status says.
  *
- * One more thing went wrong here (0190 T10). Its end took the count of the old account along, which the appliance makes as it starts. So
- * *Review and start* said that it was counting until the next restart.
+ * Two more things went wrong here (0190 T10). Its end took the count of the old account along, which the appliance makes as it starts. So
+ * *Review and start* said that it was counting until the next restart. And a kind that the mapping file had switched off since could not be
+ * opened, so its order asked for two and a half hours, and then blamed one of the two accounts.
  *
  * PGlite has one connection, so the rows are written while the appliance is stopped, as its other files do.
  *
@@ -300,6 +301,25 @@ describe('what the appliance does of an order', () => {
     };
     await here.orders.cameInThePlaceOfAPass(here.m);
     expect(here.counted).toEqual([ROW]);
+    await here.end();
+  }, 60_000);
+
+  it('tells a run that one of its kinds is switched off by now, and has a run end an order that waits', async () => {
+    const here = await appliance({ ...CONFIG, domains: { ...CONFIG.domains, calendar: { enabled: false, source: caldav, target: caldav } } });
+    const { orderedAt } = await orderStartOver(here.of, { kinds: ['file'] }, new Date(AT));
+    const told: unknown[] = [];
+    stand.carry = (async ({ whyItStops }: StartOverDeps) => {
+      told.push(await whyItStops!());
+      return { step: 'count', went: 0, stayed: 0, ended: 'goes_on' };
+    }) as never;
+    await here.orders.cameInThePlaceOfAPass(here.m);
+    await stopStartOver(here.of, new Date(AT));
+    // Ordered with both while the calendar was on, and counted.
+    const both = await orderStartOver(here.of, { kinds: ['calendar', 'file'] }, new Date(orderedAt));
+    await here.of.cursors.set(here.of.tenantId, here.of.mappingId, START_OVER_COUNTED_KEY, { value: JSON.stringify({ of: both.orderedAt, kinds: {}, endedAt: CONFIRMED }) });
+    expect(await here.goesOn()).toBe(1);
+    await here.orders.cameInThePlaceOfAPass(here.m);
+    expect(told).toEqual([null, 'switched_off']);
     await here.end();
   }, 60_000);
 

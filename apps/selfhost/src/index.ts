@@ -40,7 +40,7 @@ import {
   applyMappingRelocation,
 } from '@openmig/orchestration';
 import { switchedOffLine } from './switched-off.ts';
-import { OrdersToStartOver } from './starting-over.ts';
+import { asToldHere, namesOneSwitchedOff, OrdersToStartOver, START_OVER_KIND_SWITCHED_OFF } from './starting-over.ts';
 import {
   applianceAddressSource,
   checkMx,
@@ -111,7 +111,6 @@ import type {
   ManyKeptAccepted,
   OldCopiesOrder,
   OldCopiesResponse,
-  StartOverResponse,
   MappingLifecycle,
   FailuresQueue,
   MovesQueue,
@@ -4169,8 +4168,9 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const tenantId = m.config.tenantId as string;
         if (req.method === 'GET') {
           const page = await withTenant(persistenceBackend.driver, tenantId, (tdb) => readStartOverPage(tdb, tenantId, m.mailboxMappingId, new Date()));
-          return page === undefined ? writeRefusal(res, 404, UNKNOWN_MAPPING) : sendJson(res, 200, page satisfies StartOverResponse);
+          return page === undefined ? writeRefusal(res, 404, UNKNOWN_MAPPING) : sendJson(res, 200, asToldHere(page, m.config));
         }
+        if (step !== 'stop' && namesOneSwitchedOff(body, m.config)) return writeRefusal(res, 409, START_OVER_KIND_SWITCHED_OFF);
         const press = step === 'confirm' ? pressConfirmStartOver : step === 'stop' ? pressStopStartOver : step === 'places' ? pressStartOverPlaces : pressStartOver;
         const pressed = await withTenant(persistenceBackend.driver, tenantId, (tdb) =>
           press(tdb, tenantId, { mappingId: m.mailboxMappingId, actor: 'operator', body }, new Date()),
@@ -4178,7 +4178,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         if (!pressed.ok) return writeRefusal(res, pressed.status, pressed.refusal);
         log.warn(`[selfhost] ${m.config.mappingId}: starting over, ${step ?? 'ordered'} by operator`);
         if (pressed.forAPass) startOverInAPass(m);
-        const told: StartOverResponse = pressed.body;
+        const told = asToldHere(pressed.body, m.config);
         return step === 'stop' ? sendJson(res, 200, told) : sendJson(res, 202, told);
       }
       // And the moved items, all left where they are with one press (0164 T6).
