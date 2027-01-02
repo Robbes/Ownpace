@@ -2,10 +2,10 @@
 /** HOW AN ORDER TO START OVER IS KEPT AND TOLD (workplan 0190). What it does with the copies is core's. */
 import { describe, expect, it } from 'vitest';
 import type { MappingId, TenantId } from './ids.ts';
-import { START_OVER_COUNTED_KEY, START_OVER_ORDERED_KEY, STAYS_WHEN_ALL_STARTS_OVER, type CursorStore } from './ports.ts';
+import { START_OVER_COUNTED_KEY, START_OVER_ORDERED_KEY, STARTED_OVER_KEY, STAYS_WHEN_ALL_STARTS_OVER, type CursorStore } from './ports.ts';
 import { phasesOfTheMigration } from './path-phase.ts';
 import {
-  beforeEverySwitch, confirmStartOver, noteStartOverCounted, noteStartOverRemoved, orderStartOver, readStartOver, startOverConfirmation,
+  beforeEverySwitch, bytesToCopyAgain, confirmStartOver, copiedAgain, noteStartOverCounted, noteStartOverRemoved, noteStartedOver, orderStartOver, readStartOver, startOverAsksOfAPass, startOverConfirmation,
   startOverKindsAsked, startOverOrdered, startOverStands, startOverWithoutNames, stopStartOver, withdrawStartOver, type StartOverOf,
 } from './start-over.ts';
 
@@ -112,6 +112,114 @@ describe('an order to start over', () => {
 
   it('stays when all is listed from the beginning', () => {
     for (const key of [START_OVER_ORDERED_KEY, START_OVER_COUNTED_KEY]) expect(STAYS_WHEN_ALL_STARTS_OVER).toContain(key);
+  });
+});
+
+describe('what an order asks of a pass', () => {
+  it('to count, then nothing until its owner said yes, then to remove, and nothing once it ended', async () => {
+    const of = books();
+    expect(await startOverAsksOfAPass(of)).toBeUndefined();
+    await orderStartOver(of, { kinds: ['email'] }, NOW);
+    expect(await startOverAsksOfAPass(of)).toBe('count');
+    const counted = await countedOrder();
+    expect(await startOverAsksOfAPass(counted)).toBe('waits');
+    await confirmStartOver(counted, { countedAt: COUNTED_AT, goes: 3 }, NOW);
+    expect(await startOverAsksOfAPass(counted)).toBe('removal');
+    await stopStartOver(counted, NOW);
+    expect(await startOverAsksOfAPass(counted)).toBeUndefined();
+  });
+
+  it('to remove the places after its end, once somebody answered and until a pass did it', async () => {
+    const of = await countedOrder();
+    await confirmStartOver(of, { countedAt: COUNTED_AT, goes: 3 }, NOW);
+    const order = (await startOverOrdered(of))!;
+    const places = [{ domain: 'file' as const, id: 'Photos', name: 'Photos' }];
+    const removal = { of: order.confirmed!.at, kinds: {}, endedAt: COUNTED_AT };
+    await noteStartOverRemoved(of, { ...removal, places: { removed: 2, asked: places } });
+    expect(await startOverAsksOfAPass(of)).toBeUndefined();
+    of.kept.set(START_OVER_ORDERED_KEY, JSON.stringify({ ...order, places: { at: COUNTED_AT, which: places } }));
+    expect(await startOverAsksOfAPass(of)).toBe('places');
+    await noteStartOverRemoved(of, { ...removal, places: { removed: 3, asked: [] } });
+    expect(await startOverAsksOfAPass(of)).toBeUndefined();
+  });
+});
+
+describe('what was copied once is not counted again (ADR-0014)', () => {
+  const removal = (of: string, bytes: Record<string, number>, ended = true) => ({
+    of,
+    kinds: Object.fromEntries(Object.entries(bytes).map(([domain, n]) => [domain, { goes: 1, alreadyGone: 0, stays: {}, bytes: n }])),
+    ...(ended ? { endedAt: COUNTED_AT } : {}),
+  });
+
+  it('is nothing for a migration that never started over, and then every byte counts', async () => {
+    const of = books();
+    expect(await bytesToCopyAgain(of)).toEqual({});
+    expect(await copiedAgain(of, 'email', 500)).toBe(500);
+    expect(of.kept.size).toBe(0);
+  });
+
+  it('takes what comes back off, and counts what is more than that', async () => {
+    const of = books();
+    await noteStartOverRemoved(of, removal('a', { email: 1000, file: 50 }));
+    expect(await copiedAgain(of, 'email', 700)).toBe(0);
+    expect(await bytesToCopyAgain(of)).toEqual({ email: 300, file: 50 });
+    expect(await copiedAgain(of, 'email', 700)).toBe(400);
+    expect(await copiedAgain(of, 'email', 700)).toBe(700);
+    // One kind says nothing of another.
+    expect(await copiedAgain(of, 'calendar', 20)).toBe(20);
+    expect(await copiedAgain(of, 'file', 50)).toBe(0);
+  });
+
+  it('adds a removal once, however often it is asked, and only what is new of one that went on', async () => {
+    const of = books();
+    await noteStartOverRemoved(of, removal('a', { email: 400 }, false));
+    for (let n = 0; n < 3; n += 1) expect(await bytesToCopyAgain(of)).toEqual({ email: 400 });
+    await noteStartOverRemoved(of, removal('a', { email: 1000 }));
+    expect(await bytesToCopyAgain(of)).toEqual({ email: 1000 });
+    await copiedAgain(of, 'email', 1000);
+    expect(await copiedAgain(of, 'email', 1)).toBe(1);
+  });
+
+  it('keeps what is left of an earlier removal when the next one begins', async () => {
+    const of = books();
+    await noteStartOverRemoved(of, removal('a', { email: 1000 }));
+    await copiedAgain(of, 'email', 600);
+    await noteStartedOver(of);
+    await noteStartOverRemoved(of, removal('b', { email: 600 }));
+    expect(await bytesToCopyAgain(of)).toEqual({ email: 1000 });
+  });
+
+  it('loses nothing of a removal that nobody took over before the next one began', async () => {
+    const of = books();
+    await noteStartedOver(of);
+    expect(of.kept.has(STARTED_OVER_KEY), 'it started over, though nothing went yet').toBe(true);
+    await noteStartOverRemoved(of, removal('a', { email: 1000 }));
+    await noteStartedOver(of);
+    await noteStartOverRemoved(of, removal('b', { email: 1 }));
+    expect(await bytesToCopyAgain(of)).toEqual({ email: 1001 });
+  });
+
+  it('neither loses nor doubles a byte where the worker is killed at any write', async () => {
+    // Each write in turn is the one that never happens. What was asked again after it has to be right all the same.
+    for (let killedAt = 1; killedAt <= 3; killedAt += 1) {
+      const of = books();
+      await noteStartOverRemoved(of, removal('a', { email: 1000 }));
+      let writes = 0;
+      const dies: StartOverOf = {
+        ...of,
+        cursors: { ...of.cursors, set: async (...args) => ((writes += 1) === killedAt ? Promise.reject(new Error('killed')) : of.cursors.set(...args)) },
+      };
+      const counted = await copiedAgain(dies, 'email', 300).catch(() => undefined);
+      expect(await bytesToCopyAgain(of), `killed at write ${killedAt}`).toEqual({ email: counted === undefined ? 1000 : 700 });
+    }
+  });
+
+  it('what cannot be read is no discount and no error', async () => {
+    const of = books();
+    for (const broken of ['', '{', '7', '{"again":null}', '{"again":{"email":"much"}}', '{"again":{"email":-5}}']) {
+      of.kept.set(STARTED_OVER_KEY, broken);
+      expect(await copiedAgain(of, 'email', 10), broken).toBe(10);
+    }
   });
 });
 

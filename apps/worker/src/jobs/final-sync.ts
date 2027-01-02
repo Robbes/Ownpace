@@ -73,7 +73,7 @@ export interface DeltaSyncOutput {
   readonly passedOver?: Readonly<Record<string, PassSkip>>;
   /** The data type the pass stopped before, because the migration stopped running. */
   readonly stoppedBefore?: string;
-  /** Why it stopped there: paused or finished, the person took their grant back, or the organisation was closed. */
+  /** Why it stopped there: paused or finished, starting over, the person took their grant back, or the organisation was closed or is held. */
   readonly stoppedBecause?: PassHalt;
 }
 
@@ -103,6 +103,7 @@ const HALTED: Record<PassHalt, string> = {
   organisation_closed: 'the organisation was closed',
   // Said to the organisation, about something we did (0143 T2d).
   organisation_held: 'we paused copying for your organisation',
+  starting_over: 'the migration is starting over',
   grant_withdrawn: 'the person being migrated withdrew their permission',
   no_longer_runs: 'the migration was paused or finished',
 };

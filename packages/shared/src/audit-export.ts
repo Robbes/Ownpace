@@ -205,6 +205,16 @@ export const AUDIT_DETAIL_FIELDS = {
   apartInTheirs: 'keep',
   notRead: 'keep',
   about: 'keep',
+  // What a run did of an order to start over (workplan 0190): which step, of each
+  // kind how many went, stayed and were gone already, and how it ended. Counts
+  // and codes. Which ones stayed is told on the migration's page, and not here.
+  step: 'keep',
+  kinds: 'keep',
+  goes: 'keep',
+  stays: 'keep',
+  alreadyGone: 'keep',
+  ended: 'keep',
+  because: 'keep',
   // Names and addresses.
   on: 'pseudonym',
   folder: 'pseudonym',

@@ -28,7 +28,7 @@
 import { DISCOVERY_DOMAINS, type DiscoveryDomain } from './discovery.ts';
 import type { MappingId, TenantId } from './ids.ts';
 import { dataTypesPastCutover, type PassPhases } from './path-phase.ts';
-import { START_OVER_COUNTED_KEY, START_OVER_ORDERED_KEY, START_OVER_REMOVED_KEY, type CursorStore } from './ports.ts';
+import { START_OVER_COUNTED_KEY, START_OVER_ORDERED_KEY, START_OVER_REMOVED_KEY, STARTED_OVER_KEY, type CursorStore } from './ports.ts';
 
 /** Why a copy stays. One word for each thing that a person can do something with, and a sentence for each on the page. */
 export type WhyItStays =
@@ -181,7 +181,7 @@ export interface KindSoFar {
   readonly goes: number;
   readonly alreadyGone: number;
   readonly stays: Readonly<Partial<Record<WhyItStays, { readonly count: number; readonly names: readonly string[] }>>>;
-  /** The removal alone: how large the copies were that went. They were counted as a first copy once (ADR-0014), and are not again. */
+  /** The removal alone: how large the copies were that went, or were gone already. They were counted as a first copy once (ADR-0014), and are not again. */
   readonly bytes?: number;
   /** The key of the last row that was asked about. The next pass goes on after it. */
   readonly after?: string;
@@ -305,6 +305,89 @@ export const standsInTheWay = (order: Pick<StartOver, 'state'> | undefined): boo
 
 /** The same, asked of the books, for whoever is about to start something. */
 export const startOverStands = async (of: StartOverOf): Promise<boolean> => standsInTheWay(await readStartOver(of));
+
+/**
+ * What an order asks of a pass: to count, to remove, or to remove the places that somebody said may go as well, which is asked after
+ * its end. `waits` while it waits for its owner: then a pass does nothing, and copies nothing. Undefined where a pass is a pass.
+ *
+ * The places are open for as long as the removal's own entry still asks about them (`places.asked`): a pass that carried the answer out
+ * takes that off.
+ */
+export type StartOverStep = 'count' | 'removal' | 'places';
+export async function startOverAsksOfAPass(of: StartOverOf): Promise<StartOverStep | 'waits' | undefined> {
+  const told = await readStartOver(of);
+  if (told === undefined) return undefined;
+  if (told.state !== 'ended') return ({ counting: 'count', counted: 'waits', removing: 'removal' } as const)[told.state];
+  const order = (await startOverOrdered(of))!;
+  if (order.places === undefined) return undefined;
+  return ((await startOverRemoved(of, order))?.places?.asked?.length ?? 0) > 0 ? 'places' : undefined;
+}
+
+/**
+ * WHAT WAS COPIED ONCE, AND IS COPIED AGAIN (ADR-0014: nobody pays twice for one item), as it is kept under `STARTED_OVER_KEY`. That entry
+ * says two things: that this migration started over, and how many bytes of each kind may be copied again without being counted.
+ */
+interface StartedOver {
+  /** What is left to copy again, of each kind. */
+  readonly again: Readonly<Partial<Record<DiscoveryDomain, number>>>;
+  /**
+   * The removal that was added last (`StartOverSoFar.of`), and how many of its bytes are in `again`. Kept in the same entry, and written
+   * with it in one write: so a worker that is killed adds each byte once, and a removal that went on since adds only what is new.
+   */
+  readonly added?: { readonly of: string; readonly bytes: Readonly<Partial<Record<DiscoveryDomain, number>>> };
+}
+
+const bytesOf = (of: Readonly<Partial<Record<DiscoveryDomain, number>>> | undefined, domain: DiscoveryDomain): number => {
+  const bytes = of?.[domain];
+  return typeof bytes === 'number' && Number.isFinite(bytes) && bytes > 0 ? Math.trunc(bytes) : 0;
+};
+
+/** What is kept of it, or nothing where it did not start over, or where it cannot be read: then what is copied counts, as it would have. */
+const startedOver = async (of: StartOverOf): Promise<StartedOver> =>
+  (await kept<StartedOver>(of, STARTED_OVER_KEY, ({ again }) => typeof again === 'object' && again !== null)) ?? { again: {} };
+
+/**
+ * How many bytes of each kind this migration may copy again without their being counted: what its removals took out of the new account,
+ * less what came back since.
+ *
+ * A removal writes how much went as it goes, and this takes it over. So it has to be asked before the next removal writes its own entry
+ * over the last one's (`noteStartOverRemoved`), and before a pass copies. Asked twice, or during a removal, it is right as well.
+ */
+export async function bytesToCopyAgain(of: StartOverOf): Promise<Readonly<Partial<Record<DiscoveryDomain, number>>>> {
+  const [now, removed] = [await startedOver(of), await kept<StartOverSoFar>(of, START_OVER_REMOVED_KEY, isSoFar)];
+  if (removed === undefined) return now.again;
+  const before = now.added?.of === removed.of ? now.added.bytes : {};
+  const went = Object.fromEntries(DISCOVERY_DOMAINS.map((domain) => [domain, bytesOf({ [domain]: removed.kinds[domain]?.bytes }, domain)]));
+  const more = (domain: DiscoveryDomain): number => Math.max(0, bytesOf(went, domain) - bytesOf(before, domain));
+  if (now.added?.of === removed.of && DISCOVERY_DOMAINS.every((domain) => more(domain) === 0)) return now.again;
+  const again = Object.fromEntries(
+    DISCOVERY_DOMAINS.map((domain) => [domain, bytesOf(now.again, domain) + more(domain)] as const).filter(([, bytes]) => bytes > 0),
+  );
+  await keep(of, STARTED_OVER_KEY, { again, added: { of: removed.of, bytes: went } } satisfies StartedOver);
+  return again;
+}
+
+/**
+ * This migration starts over: kept from now on (`STARTED_OVER_KEY`), with what an earlier removal took out taken over. For the removal, before
+ * it writes its own entry and before the first copy goes.
+ */
+export async function noteStartedOver(of: StartOverOf): Promise<void> {
+  await bytesToCopyAgain(of);
+  await keep(of, STARTED_OVER_KEY, await startedOver(of));
+}
+
+/**
+ * So many bytes of a kind were copied as first copies. Takes off what was copied before, and answers how many of them are new, which is
+ * what counts. Called in the transaction that counts those, so that neither is written without the other.
+ */
+export async function copiedAgain(of: StartOverOf, domain: DiscoveryDomain, bytes: number): Promise<number> {
+  const left = bytesOf(await bytesToCopyAgain(of), domain);
+  const back = Math.min(left, Math.max(0, Math.trunc(bytes)));
+  if (back === 0) return bytes;
+  const now = await startedOver(of);
+  await keep(of, STARTED_OVER_KEY, { ...now, again: { ...now.again, [domain]: left - back } } satisfies StartedOver);
+  return bytes - back;
+}
 
 /** The switch ends it: one data type past its own is enough. What cannot be read is no yes. */
 export const beforeEverySwitch = (phases: PassPhases): boolean => phases !== null && dataTypesPastCutover(phases).length === 0;

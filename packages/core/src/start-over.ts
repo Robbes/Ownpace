@@ -15,8 +15,8 @@
  */
 
 import {
-  folderOnRow, hasPlaces, inTheLog, log, loggableWords, nameOnRow, noteStartOverCounted, noteStartOverRemoved,
-  NAMES_TOLD, PASS_REREAD_EVERY_MS, readStartOver, SIGNS_OF_A_KEY, startOverCounted, startOverOrdered, startOverRemoved, START_OVER_REMOVED_KEY, STARTED_OVER_KEY,
+  folderOnRow, hasPlaces, inTheLog, log, loggableWords, nameOnRow, noteStartOverCounted, noteStartOverRemoved, bytesToCopyAgain, noteStartedOver,
+  NAMES_TOLD, PASS_REREAD_EVERY_MS, readStartOver, SIGNS_OF_A_KEY, startOverCounted, startOverOrdered, startOverRemoved, START_OVER_REMOVED_KEY,
   stopStartOver, WHY_IT_STAYS,
   type CollectionOfStartOver, type CursorStore, type DiscoveryDomain, type KindSoFar, type Ledger, type LedgerRecord, type MappingId, type PlaceMade, type RemovalKind,
   type StartOverOf, type StartOverOrdered, type StartOverPlace, type StartOverSoFar, type TargetPlaces, type TenantId, type WhyItEnded, type WhyItStays,
@@ -307,7 +307,9 @@ class Run {
 
   /** STEP TWO: what was confirmed, removed. */
   async remove(): Promise<void> {
-    const { ledger, tenantId, mappingId, cursors } = this.#deps;
+    const { ledger, tenantId, mappingId } = this.#deps;
+    // What an earlier removal took out is taken over first: this one writes its own entry over that one's.
+    await bytesToCopyAgain(this.#of);
     this.#soFar = (await startOverRemoved(this.#of, this.#order)) ?? { of: this.#order.confirmed!.at, kinds: {} };
     const counted = await startOverCounted(this.#of, this.#order);
     if (counted?.endedAt === undefined || counted.endedAt !== this.#order.confirmed!.countedAt) return this.#end('count_lost');
@@ -329,7 +331,7 @@ class Run {
 
     // From here on the new account is not what the books say, and a pass that comes after this reads all from its beginning.
     await ledger.aboutToStartOver!(tenantId, mappingId, this.#order.kinds);
-    if ((await cursors.get(tenantId, mappingId, STARTED_OVER_KEY)) === undefined) await cursors.set(tenantId, mappingId, STARTED_OVER_KEY, { value: '{}' });
+    await noteStartedOver(this.#of);
 
     for (const [domain, { holds, toldToStay }] of held) {
       await this.#opened(domain, (opened) =>
@@ -410,7 +412,9 @@ class Run {
   /** The row goes, and the count with it, in one transaction. */
   async #forget(domain: DiscoveryDomain, row: LedgerRecord, as: 'went' | 'was_gone'): Promise<void> {
     const kind = this.#kind(domain);
-    const counted: KindSoFar = as === 'went' ? { ...kind, goes: kind.goes + 1, bytes: (kind.bytes ?? 0) + (row.sizeBytes ?? 0) } : { ...kind, alreadyGone: kind.alreadyGone + 1 };
+    // Its bytes in both: each was counted as a first copy once, and comes again after a new start (ADR-0014).
+    const bytes = (kind.bytes ?? 0) + (row.sizeBytes ?? 0);
+    const counted: KindSoFar = as === 'went' ? { ...kind, goes: kind.goes + 1, bytes } : { ...kind, alreadyGone: kind.alreadyGone + 1, bytes };
     const { sending: _sent, ...rest } = this.#with(domain, counted);
     const written = await forgetWhatWent(this.#deps.ledger, row, { key: START_OVER_REMOVED_KEY, value: JSON.stringify(rest) });
     if (written !== 'recorded') {
