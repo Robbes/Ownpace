@@ -36,6 +36,7 @@ import type {
 } from '@openmig/shared';
 import {
   beforeItStartedOverKey,
+  hasABareName,
   isACollectionsCursor,
   MESSAGE_IDS_OF_SEVERAL_KEY,
   isOnTarget,
@@ -52,6 +53,7 @@ import {
   type FailureCategory,
   guardsAnAddressRewrite,
   waitsForAnAddressChange,
+  rightOfWhom,
 } from '@openmig/shared';
 
 /**
@@ -1024,6 +1026,9 @@ export class MemoryLedger implements Ledger {
     return Promise.resolve(this.countByDomain(tenantId, mappingId, 'adopted'));
   }
 
+  /** The rows of which a pass found that nothing has their name there any more (`null` in the real one's `target_ref`). */
+  private readonly nothingHasTheName = new WeakSet<LedgerRecord>();
+
   /** Mirrors `PgLedger.namesToAskAbout`: those that are missed, and up to `most` that nobody looked at. */
   namesToAskAbout(
     tenantId: LedgerRecord['tenantId'],
@@ -1035,7 +1040,7 @@ export class MemoryLedger implements Ledger {
     const place = ({ collection = '', naturalKey = '' }: LedgerRecord): string => `${after !== undefined && collection <= after ? 1 : 0}\u0000${collection}\u0000${naturalKey}`;
     const inOrder = (one: LedgerRecord, other: LedgerRecord): number => (place(one) < place(other) ? -1 : 1);
     const rows = [...this.rows.values()].filter((r) => r.tenantId === tenantId && r.mappingId === mappingId && r.itemType === domain).sort(inOrder);
-    const notLookedAt = rows.filter((r) => r.status === 'adopted' && r.nameTaken === undefined && r.targetVersion === undefined && !!r.naturalKey && isStillThere(r));
+    const notLookedAt = rows.filter((r) => r.status === 'adopted' && !this.nothingHasTheName.has(r) && r.nameTaken === undefined && r.targetVersion === undefined && !!r.naturalKey && isStillThere(r));
     const some = new Set(notLookedAt.slice(0, most));
     return Promise.resolve(rows.filter((r) => isMissedForItsName(r) || some.has(r)));
   }
@@ -1046,11 +1051,15 @@ export class MemoryLedger implements Ledger {
     mappingId: LedgerRecord['mappingId'],
     domain: LedgerRecord['itemType'],
     naturalKeyHash: string,
-    taken: string | false,
+    taken: string | false | null,
   ): Promise<void> {
     for (const [k, r] of this.rows) {
       if (r.tenantId !== tenantId || r.mappingId !== mappingId || r.itemType !== domain || r.naturalKeyHash !== naturalKeyHash) continue;
-      if (r.status === 'adopted') this.rows.set(k, { ...r, nameTaken: taken });
+      if (r.status !== 'adopted') continue;
+      const { nameTaken: _before, ...row } = r;
+      const now: LedgerRecord = taken === null ? row : { ...row, nameTaken: taken };
+      this.rows.set(k, now);
+      if (taken === null) this.nothingHasTheName.add(now);
     }
     return Promise.resolve();
   }
@@ -1280,6 +1289,8 @@ export class MemoryLedger implements Ledger {
     }
   > = [];
   private shareGrantSeq = 0;
+  /** The kinds of share whose data has switched, which the real one reads from the migration's phases as it writes. */
+  readonly switched = new Set<string>();
 
   upsertShareGrants(
     tenantId: LedgerRecord['tenantId'],
@@ -1298,13 +1309,42 @@ export class MemoryLedger implements Ledger {
       readonly parentKey?: string;
       readonly isContainer?: boolean;
     }>,
+    replaced: readonly string[] = [],
+    notCopied: readonly string[] = [],
   ): Promise<number> {
     let open = 0;
+    const brought = new Set(grants.map((g) => g.grantHash));
+    for (const r of [...this.shareGrants]) {
+      const replaces = notCopied.includes(r.subject) || (replaced.includes(r.subject) && !this.switched.has(r.subject));
+      const goes = r.tenantId === tenantId && r.mappingId === mappingId && r.state === 'open' && replaces;
+      if (goes && !brought.has(r.grantHash)) this.shareGrants.splice(this.shareGrants.indexOf(r), 1);
+    }
     for (const g of grants) {
       const existing = this.shareGrants.find(
         (r) =>
           r.tenantId === tenantId && r.mappingId === mappingId && r.grantHash === g.grantHash,
       );
+      // After the switch a row stays as it was, whatever the old account calls the thing by now. The real one also gives a row the new
+      // name of its thing before the switch, which no test asks of this one.
+      const asItWas =
+        existing || g.itemKey === undefined || !this.switched.has(g.subject)
+          ? undefined
+          : this.shareGrants.find(
+              (r) =>
+                r.tenantId === tenantId &&
+                r.mappingId === mappingId &&
+                r.subject === g.subject &&
+                r.itemKey === g.itemKey &&
+                r.grantee === g.grantee &&
+                r.viaLink === g.viaLink &&
+                !hasABareName(r.raw) &&
+                (rightOfWhom(r.role) === rightOfWhom(g.role) || r.role === g.role.replace(/ \([^()]*\)$/, '')),
+            );
+      if (asItWas) {
+        asItWas.scannedAt = new Date().toISOString();
+        if (asItWas.state === 'open') open += 1;
+        continue;
+      }
       if (existing) {
         // A rescan refreshes the timestamp and where the thing SITS — never a
         // decision (ADR-0032). A file dragged into another folder has a new

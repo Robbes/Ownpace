@@ -36,22 +36,42 @@ import type {
   FileItem,
   FileSource,
   ListOptions,
+  PermissionGrant,
+  PermissionListing,
   RawFileItem,
   SyncCursor,
   TokenProvider,
   TrashListing,
   UnreadableItem,
 } from '@openmig/shared';
-import { DROPBOX_PAPER_POLICIES, fileVersion, log, markNeedsDecision, withFailureCategory, withoutTrailing } from '@openmig/shared';
+import {
+  DROPBOX_PAPER_POLICIES,
+  DROPBOX_SHARING_NEEDS_A_PERMISSION,
+  fileSharingLine,
+  fileVersion,
+  log,
+  markNeedsDecision,
+  notReadListing,
+  notReadSaid,
+  whyNotRead,
+  withFailureCategory,
+  withoutTrailing,
+} from '@openmig/shared';
 import { fetchWithRateLimitRetry } from './http-rate-limit.ts';
+import { linkGrant, memberGrants, opensForSomebody, whoMayDoWhat, type SharedThing } from './dropbox-shares.ts';
 import type {
   DropboxEntry,
   DropboxExportOnly,
   DropboxFileItem,
   DropboxFileSourceConfig,
+  DropboxLink,
+  DropboxLinks,
   DropboxListFolderResponse,
+  DropboxMembers,
   DropboxPaperFormat,
   DropboxPaperPolicy,
+  DropboxSharedFolder,
+  DropboxSharedFolders,
   DropboxTransport,
 } from './dropbox-file-source.types.ts';
 // The seam's threshold, not DAV's — every connector that moves to `FileBody`
@@ -216,6 +236,54 @@ function dropboxErrorTag(body: string): string | undefined {
   }
 }
 
+/** Dropbox's own summary of an error, or the answer as it came. */
+function dropboxErrorSummary(body: string): string {
+  try {
+    const { error_summary: summary } = JSON.parse(body) as { error_summary?: unknown };
+    return typeof summary === 'string' && summary !== '' ? summary : body;
+  } catch {
+    return body;
+  }
+}
+
+/** An answer of Dropbox's that was no yes: its words as the message, and what a caller can tell apart beside them. */
+class DropboxAnswered extends Error {
+  readonly status: number;
+  readonly tag: string | undefined;
+  /** What Dropbox said, without what it was asked (`whyNotRead`). */
+  readonly said: string;
+  constructor(message: string, status: number, body: string) {
+    super(message);
+    this.status = status;
+    this.tag = dropboxErrorTag(body);
+    this.said = dropboxErrorSummary(body);
+  }
+}
+
+/** More things are shared than the list can hold (`listOwnedShareGrants`). */
+class MoreIsShared extends Error {}
+
+/** No list goes on for longer than this many pages, as `listPages` holds a folder's. */
+const MOST_PAGES = 1000;
+
+/** Every page of a list: `next` asks for the one after, and answers nothing once there is none. */
+async function everyPage<Page>(first: Page, next: (page: Page) => Promise<Page> | undefined): Promise<Page[]> {
+  const pages = [first];
+  for (let following = next(first); following !== undefined; ) {
+    if (pages.length >= MOST_PAGES) {
+      throw new Error(`Dropbox did not stop paging after ${MOST_PAGES} pages, and a part of a list is not the list.`);
+    }
+    const page = await following;
+    pages.push(page);
+    following = next(page);
+  }
+  return pages;
+}
+
+/** These parts as one path, without a slash in front or behind. */
+const shownPath = (...parts: ReadonlyArray<string>): string =>
+  parts.join('/').split('/').filter((part) => part !== '').join('/');
+
 /**
  * THE ANSWERS DROPBOX GIVES FOR ITS OWN TROUBLE, asked again a few times
  * (2026-09-28). A 500 is *"An error occurred on the Dropbox servers"*, and
@@ -277,6 +345,24 @@ export function dropboxTransport(
   };
 }
 
+/**
+ * The folder a migration reads, as the API spells one: '' for the whole
+ * Dropbox, and '/x/y' for a folder in it. Normalised in one place, so a config
+ * saying 'Team' or '/Team/' means the same folder to whoever reads it.
+ *
+ * The account's own folder — the one the web UI and the desktop client both
+ * call "Dropbox" — IS that root. It is not a folder inside it, so typing
+ * 'Dropbox' (or '/Dropbox') as the root asks the API for a subfolder that does
+ * not exist, and every listing 409s with path/not_found while a connection
+ * test rooted at '' sails past it. The alias therefore means the whole
+ * account, exactly like ''.
+ */
+export function dropboxRootPath(rootPath: string | undefined): string {
+  const raw = withoutTrailing((rootPath ?? '').trim(), '/');
+  if (raw === '' || raw === '/' || /^\/?dropbox$/i.test(raw)) return '';
+  return raw.startsWith('/') ? raw : `/${raw}`;
+}
+
 export class DropboxFileSource implements FileSource {
   readonly refStaysWithFile = true as const;
   readonly rendersDocuments = true as const;
@@ -303,18 +389,7 @@ export class DropboxFileSource implements FileSource {
     this.transport = transport;
     this.apiBase = (config.apiBaseUrl ?? DEFAULT_API_BASE).replace(/\/$/, '');
     this.contentBase = (config.contentBaseUrl ?? DEFAULT_CONTENT_BASE).replace(/\/$/, '');
-    // Dropbox's API spells the root '' and everything else '/x/y' — normalise
-    // once here so a config saying 'Team' or '/Team/' means the same folder.
-    //
-    // The account's own folder — the one the web UI and the desktop client
-    // both call "Dropbox" — IS that root. It is not a folder inside it, so
-    // typing 'Dropbox' (or '/Dropbox') as the root asks the API for a
-    // subfolder that does not exist, and every listing 409s with
-    // path/not_found while a connection test rooted at '' sails past it.
-    // The alias therefore means the whole account, exactly like ''.
-    const raw = withoutTrailing((config.rootPath ?? '').trim(), '/');
-    const rootIsTheAccountItself = raw === '' || raw === '/' || /^\/?dropbox$/i.test(raw);
-    this.rootPath = rootIsTheAccountItself ? '' : raw.startsWith('/') ? raw : `/${raw}`;
+    this.rootPath = dropboxRootPath(config.rootPath);
     // Refusing is the default (D1): of the two ways to be wrong, only "your
     // Paper docs did not migrate, and here is why" is one an owner can act on.
     // A value this source does not know stops it here, naming the ones it
@@ -349,13 +424,15 @@ export class DropboxFileSource implements FileSource {
         context !== undefined &&
         response.status === 409 &&
         /"path"|"not_found"/.test(text);
-      throw new Error(
+      throw new DropboxAnswered(
         `Dropbox answered ${response.status} on ${path}: ${text.slice(0, 300)}` +
           (rootMissing
             ? ` — the root folder configured for this connection ("${context}") does not exist ` +
               'in this Dropbox. Leave the root path empty for the whole account; the folder ' +
               'named "Dropbox" in the web view IS the account root and needs no path.'
             : ''),
+        response.status,
+        text,
       );
     }
     return response.json();
@@ -378,7 +455,7 @@ export class DropboxFileSource implements FileSource {
   private async *listPages(
     path: string,
     recursive: boolean,
-    includeDeleted = false,
+    include: { readonly deleted?: true; readonly whoItIsSharedWith?: true } = {},
   ): AsyncGenerator<ReadonlyArray<DropboxEntry>> {
     // The hint applies only when the listing targets a NON-EMPTY configured
     // ROOT — an empty root is the API's own spelling and cannot mis-root; a
@@ -390,7 +467,8 @@ export class DropboxFileSource implements FileSource {
         path,
         recursive,
         limit: 1000,
-        ...(includeDeleted ? { include_deleted: true } : {}),
+        ...(include.deleted ? { include_deleted: true } : {}),
+        ...(include.whoItIsSharedWith ? { include_has_explicit_shared_members: true } : {}),
       },
       context,
     )) as DropboxListFolderResponse;
@@ -633,7 +711,7 @@ export class DropboxFileSource implements FileSource {
     let unnameable = 0;
     // Page by page, keeping the tombstones' paths only (see `listPages`): the
     // whole account's live entries come through this listing too.
-    for await (const page of this.listPages(this.rootPath, true, true)) {
+    for await (const page of this.listPages(this.rootPath, true, { deleted: true })) {
       for (const entry of page) {
         if (entry['.tag'] !== 'deleted') continue;
         // The listing is already rooted, so an entry Dropbox gave no
@@ -688,23 +766,240 @@ export class DropboxFileSource implements FileSource {
   async listSharedFolders(): Promise<
     ReadonlyArray<{ id: string; name: string; path?: string }>
   > {
-    const out: Array<{ id: string; name: string; path?: string }> = [];
-    let page = (await this.rpc('sharing/list_folders', { limit: 100 })) as {
-      entries: ReadonlyArray<{ shared_folder_id: string; name: string; path_lower?: string }>;
-      cursor?: string;
+    return (await this.sharedFolders()).map((folder) => ({
+      id: folder.shared_folder_id,
+      name: folder.name,
+      ...(folder.path_lower ? { path: folder.path_lower } : {}),
+    }));
+  }
+
+  /** Every shared folder this account has, its own and other people's, as Dropbox lists them. */
+  private async sharedFolders(): Promise<DropboxSharedFolder[]> {
+    const pages = await everyPage(
+      (await this.rpc('sharing/list_folders', { limit: 1000 })) as DropboxSharedFolders,
+      ({ cursor }) =>
+        cursor ? (this.rpc('sharing/list_folders/continue', { cursor }) as Promise<DropboxSharedFolders>) : undefined,
+    );
+    return pages.flatMap((page) => page.entries);
+  }
+
+  /** Who is in one shared folder. */
+  private async membersOfFolder(id: string): Promise<DropboxMembers[]> {
+    return everyPage(
+      (await this.rpc('sharing/list_folder_members', { shared_folder_id: id, limit: 1000 })) as DropboxMembers,
+      ({ cursor }) =>
+        cursor ? (this.rpc('sharing/list_folder_members/continue', { cursor }) as Promise<DropboxMembers>) : undefined,
+    );
+  }
+
+  /** Who one file is shared with by itself. Who has it through its folder stands on the folder. */
+  private async membersOfFile(id: string): Promise<DropboxMembers[]> {
+    return everyPage(
+      (await this.rpc('sharing/list_file_members', { file: id, include_inherited: false })) as DropboxMembers,
+      ({ cursor }) =>
+        cursor ? (this.rpc('sharing/list_file_members/continue', { cursor }) as Promise<DropboxMembers>) : undefined,
+    );
+  }
+
+  /** Every link this account made. Dropbox gives a cursor with the last page too, so `has_more` says whether to go on. */
+  private async links(): Promise<DropboxLink[]> {
+    const pages = await everyPage((await this.rpc('sharing/list_shared_links', {})) as DropboxLinks, (page) => {
+      if (!page.has_more) return undefined;
+      if (!page.cursor) throw new Error('Dropbox said that it has more links, and not where they go on.');
+      return this.rpc('sharing/list_shared_links', { cursor: page.cursor }) as Promise<DropboxLinks>;
+    });
+    return pages.flatMap((page) => page.links);
+  }
+
+  /** Whether something at this path is in the folder this migration reads, or holds that folder. */
+  private concernsThisMigration(lower: string): boolean {
+    const root = this.rootPath.toLowerCase();
+    return root === '' || lower === root || lower.startsWith(`${root}/`) || root.startsWith(`${lower}/`);
+  }
+
+  /**
+   * The path of a shared thing as Dropbox shows it. Made of each folder's own
+   * name, as the copy's path is (`namedPaths`), so that a press for the new
+   * account finds the copy. Above this migration's folder no name was listed,
+   * and the path that Dropbox shows is all there is.
+   */
+  private shownBy(
+    folders: ReadonlyArray<DropboxEntry>,
+  ): (thing: { readonly lower: string; readonly name?: string; readonly display?: string | undefined }) => string {
+    const root = this.rootPath.toLowerCase();
+    const begins = folders.find((entry) => entry.path_lower === root);
+    const top = begins ? shownPath((begins.path_display ?? '').slice(0, -begins.name.length), begins.name) : shownPath(this.rootPath);
+    const named = this.namedPaths(folders);
+    return ({ lower, name, display }) => {
+      if (root !== '' && lower === root) return top;
+      const folder = named.get(lower);
+      if (folder !== undefined) return shownPath(top, folder);
+      const cut = lower.lastIndexOf('/');
+      const parent = lower.slice(0, cut);
+      const last = name ?? display?.slice(display.lastIndexOf('/') + 1) ?? lower.slice(cut + 1);
+      const above = parent === root ? '' : named.get(parent);
+      return above === undefined ? shownPath(display ?? `${parent}/${last}`) : shownPath(top, above, last);
     };
-    for (;;) {
-      for (const e of page.entries) {
-        out.push({
-          id: e.shared_folder_id,
-          name: e.name,
-          ...(e.path_lower ? { path: e.path_lower } : {}),
-        });
+  }
+
+  /**
+   * EVERYTHING THIS ACCOUNT SHARES OF WHAT THIS MIGRATION READS (workplan 0055
+   * T6; ADR-0032), for the Sharing page and the report, as the Drive source
+   * lists it under the same name.
+   *
+   * FROM THREE PLACES, because Dropbox keeps them apart:
+   *
+   *  1. the folders the account shares, each with the people, the groups and
+   *     the invitees in it. One that somebody else shares with this account is
+   *     theirs to share again, and so is a file in it. A pass copies them, so the
+   *     answer says that there are some (`fromOthers`), and whether one of those
+   *     files is shared by itself too (`apartInTheirs`): Dropbox marks it, and
+   *     does not say who shared it;
+   *  2. the files that are shared by themselves. Dropbox has no list of those,
+   *     so the whole tree is listed with a mark on each, page by page, which
+   *     takes minutes on a large Dropbox (`listPages`);
+   *  3. the links, by which whoever has one gets in (`dropbox-shares.ts`).
+   *
+   * ONLY WHAT IS IN THIS MIGRATION'S FOLDER, where it has one, and a folder
+   * around it: whoever can open that one can open this. A folder that the
+   * account shares and took out of its own Dropbox has no path there, so no
+   * pass copies it and it is left out. So is a link whose path Dropbox does not
+   * say: it gives one only for the account's own links, to what is in its
+   * Dropbox.
+   *
+   * A PART OF IT IS NO LIST. One question that Dropbox refuses, or more than
+   * `maxSharedItems` things, and the answer is that it was not read, never the
+   * part that was. What is shared is counted before anybody in it is asked
+   * for, so that a refusal over the number costs few requests.
+   *
+   * A FOLDER CAN BE KEPT APART from the one around it, in a team's Dropbox:
+   * whoever is on the outer one is not on it by that. They are listed with the
+   * outer folder as somebody who could not open all of it. And where the
+   * migration began at the inner one, or in it, the outer one's people are not
+   * listed at all: they never had what is copied.
+   *
+   * `missing_scope` is told apart (`needs`): this sign-in was not given the
+   * right to read it, which is no fault, and which somebody can still give. So
+   * is a sign-in that was taken back or has run out.
+   */
+  async listOwnedShareGrants(options: { readonly maxSharedItems?: number } = {}): Promise<PermissionListing> {
+    const most = options.maxSharedItems ?? 500;
+    try {
+      return { kind: 'listed', ...(await this.ownShares(most)) };
+    } catch (err) {
+      const answered = err instanceof DropboxAnswered ? err : undefined;
+      if (answered?.status === 401 && answered.tag === 'missing_scope') {
+        return { ...notReadListing(notReadSaid(DROPBOX_SHARING_NEEDS_A_PERMISSION)), needs: 'permission' };
       }
-      if (!page.cursor) break;
-      page = (await this.rpc('sharing/list_folders/continue', { cursor: page.cursor })) as typeof page;
+      if (err instanceof MoreIsShared) {
+        return notReadListing(
+          notReadSaid({
+            en: `more than ${most} files and folders are shared, and this list cannot hold that many. A part of them would read as all there is`,
+            nl: `er zijn meer dan ${most} bestanden en mappen gedeeld, en zoveel kan deze lijst niet bevatten. Een deel zou lijken alsof dat alles is`,
+          }),
+          fileSharingLine('Dropbox', { moreThan: most }),
+        );
+      }
+      log.warn(`[dropbox] who it is shared with was not read: status ${answered?.status ?? 'none'}`);
+      const en = err instanceof Error ? err.message : String(err);
+      const why = whyNotRead(err);
+      if (why === 'signIn') {
+        return { ...notReadListing(notReadSaid({ en, nl: 'de verbinding met dit account is verlopen' })), needs: 'signIn' };
+      }
+      if (why === 'again') {
+        return notReadListing(
+          notReadSaid({ en, nl: 'Dropbox liet nu niet lezen met wie u deelt. Probeer het later opnieuw' }),
+          fileSharingLine('Dropbox', 'again'),
+        );
+      }
+      // The one folder that this migration copies has another name now, or was thrown away.
+      if (this.rootPath !== '' && answered?.status === 409 && /\bnot_found\b/.test(en)) {
+        return notReadListing(
+          notReadSaid({ en, nl: 'de map die deze migratie kopieert, staat niet meer in Dropbox' }),
+          fileSharingLine('Dropbox', 'gone'),
+        );
+      }
+      return notReadListing(notReadSaid({ en, nl: `het antwoord van Dropbox was: ${why.said}` }), fileSharingLine('Dropbox', why));
     }
-    return out;
+  }
+
+  private async ownShares(most: number): Promise<Omit<Extract<PermissionListing, { readonly kind: 'listed' }>, 'kind'>> {
+    const things = new Set<string>();
+    const count = (lower: string): void => {
+      things.add(lower);
+      if (things.size > most) throw new MoreIsShared();
+    };
+
+    const shared = await this.sharedFolders();
+    const own = shared.filter((folder) => folder.access_type?.['.tag'] === 'owner');
+    const others = shared.filter((folder) => !own.includes(folder));
+    const somebodyElses = new Set(others.map((folder) => folder.shared_folder_id));
+    const copiedToo = others.some((folder) => folder.path_lower !== undefined && this.concernsThisMigration(folder.path_lower));
+    // Anything that Dropbox does not call inherited is taken for kept apart.
+    const keptApart = shared.filter((folder) => (folder.access_inheritance?.['.tag'] ?? 'inherit') !== 'inherit' && folder.path_lower !== undefined);
+    const root = this.rootPath.toLowerCase();
+    const isIn = (lower: string, outer: string): boolean => lower.startsWith(`${outer}/`);
+    const folders = own.flatMap((folder) => {
+      const lower = folder.path_lower;
+      if (lower === undefined || !this.concernsThisMigration(lower)) return [];
+      // Around this migration's folder, with one between them that is kept apart: nobody had it by this one.
+      const between = isIn(root, lower) && keptApart.some(({ path_lower: at = '' }) => isIn(at, lower) && (at === root || isIn(root, at)));
+      return between ? [] : [{ ...folder, path_lower: lower }];
+    });
+    for (const folder of folders) count(folder.path_lower);
+
+    const links = (await this.links()).flatMap((link) =>
+      link.path_lower !== undefined && this.concernsThisMigration(link.path_lower) && opensForSomebody(link)
+        ? [{ link, lower: link.path_lower }]
+        : [],
+    );
+    for (const { lower } of links) count(lower);
+
+    const names: DropboxEntry[] = [];
+    const exported = new Map<string, string>();
+    const files: Array<{ readonly id: string; readonly name: string; readonly lower: string }> = [];
+    let apartInTheirs = false;
+    for await (const page of this.listPages(this.rootPath, true, { whoItIsSharedWith: true })) {
+      for (const entry of page) {
+        if (entry['.tag'] === 'folder') names.push(entry);
+        // A Paper document has the name that its copy gets (0150 T3 (b)).
+        if (entry.path_lower !== undefined && entry.is_downloadable === false) exported.set(entry.path_lower, nameUnder(entry, this.paperPolicy));
+        if (entry['.tag'] !== 'file' || entry.has_explicit_shared_members !== true) continue;
+        if (somebodyElses.has(entry.sharing_info?.parent_shared_folder_id ?? '')) {
+          apartInTheirs = true;
+          continue;
+        }
+        if (!entry.id || !entry.path_lower) throw new Error('Dropbox listed a shared file without its id or its path.');
+        count(entry.path_lower);
+        files.push({ id: entry.id, name: nameUnder(entry, this.paperPolicy), lower: entry.path_lower });
+      }
+    }
+
+    const shown = this.shownBy(names);
+    const grants: PermissionGrant[] = [];
+    const asked = new Map<string, Promise<DropboxMembers[]>>();
+    const membersOf = (id: string): Promise<DropboxMembers[]> => {
+      const members = asked.get(id) ?? this.membersOfFolder(id);
+      asked.set(id, members);
+      return members;
+    };
+    for (const { shared_folder_id, path_lower: lower, path_display: display } of folders) {
+      const thing: SharedThing = { on: shown({ lower, display }), lower, isContainer: true, id: { shared_folder_id } };
+      const inside = [];
+      for (const folder of keptApart.filter(({ path_lower: at = '' }) => isIn(at, lower))) {
+        // Who is on one that is somebody else's is theirs to say. Then nobody is known to be on it.
+        inside.push(whoMayDoWhat(own.includes(folder) ? await membersOf(folder.shared_folder_id) : []));
+      }
+      grants.push(...memberGrants(thing, await membersOf(shared_folder_id), inside));
+    }
+    for (const { id, name, lower } of files) {
+      const thing: SharedThing = { on: shown({ lower, name }), lower, isContainer: false, id: { id } };
+      grants.push(...memberGrants(thing, await this.membersOfFile(id)));
+    }
+    for (const { link, lower } of links) {
+      grants.push(linkGrant({ on: shown({ lower, name: exported.get(lower) ?? link.name }), lower, isContainer: link['.tag'] === 'folder' }, link));
+    }
+    return { grants, ...(copiedToo ? { fromOthers: true as const } : {}), ...(apartInTheirs ? { apartInTheirs: true as const } : {}) };
   }
 
   /**

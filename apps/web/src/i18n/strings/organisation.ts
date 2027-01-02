@@ -133,7 +133,7 @@ export const en = {
     'Nobody is emailed when this migration needs a decision; configure SMTP to turn that on.',
   'notifications.offReason': 'Reason given by the server:',
   'sharing.title': 'Sharing checklist',
-  'sharing.intro': 'Everything someone else could reach in the old account, one row per share.',
+  'sharing.intro': 'Who you share with, of what this migration copies, one row per share.',
   'sharing.intro.more':
     'Settle each row: apply the share in the new account, tick it as done by hand, or skip on purpose. Done and Skip both settle a row, and they record different things: Done means this access was re-established by hand, Skip means it is deliberately not carried across. After a cutover those are different answers to "why can this person no longer open what was shared?". Every settled row keeps who decided, and when.',
   'sharing.progressSettled': 'settled',
@@ -142,13 +142,37 @@ export const en = {
   'sharing.openManualNote.many':
     '{count} rows need a step from you in the new account; mark them done here afterwards.',
   'sharing.rescan': 'Refresh from the old account…',
-  'sharing.blindSpots': 'Not read. Note these by hand before you switch over:',
-  'sharing.empty': 'No shares on the list yet. Refresh from the old account to scan.',
+  'sharing.reading': 'The old account is being read. This can take a few minutes.',
+  // What a refresh did not read, each thing said once (the owner, 2027-01-01): a
+  // title, a line for each (`sharing-not-read.ts` in shared), and what it means.
+  // Once before the switch, and once for what is past it or finished.
+  'sharing.notRead.before': 'Not read. Note this yourself before you switch over:',
+  'sharing.notRead.before.end': 'Whoever had access there no longer has it once you have switched.',
+  'sharing.notRead.after': 'Not read. Look this up yourself in your old account:',
+  'sharing.notRead.after.end': 'Whoever had access there does not have it in the new account by itself.',
+  // An empty list says why it is empty. Before a refresh, in words that are true
+  // after an earlier visit too: whether it was ever read, nothing remembers.
+  'sharing.empty': 'Nothing is listed here yet. Refresh from the old account to see who you shared things with.',
+  // After one: all of it was read; what was read, under a box with the rest; or
+  // nothing of it can be, as of a migration of contacts alone.
+  'sharing.empty.read': 'The old account has been read. You share nothing of what this migration copies.',
+  'sharing.empty.rest': 'What was read, you share with nobody.',
+  'sharing.empty.none': 'Ownpace does not read who you shared with for what this migration copies.',
+  // Beside the list or in place of it, where the migration copies things of that
+  // kind too: only what is somebody's own to share was read.
+  'sharing.fromOthers':
+    'What somebody else shares with you is not on this list. The others who can open it do not come along to the new account.',
+  // And a file in there that has somebody of its own. The old account does not say who put them on it.
+  'sharing.apartInTheirs':
+    'In a folder of somebody else, a file is shared separately, perhaps by you. That is not on this list, so look it up in the old account.',
   'sharing.apply': 'Share in the new account',
   'sharing.applyArmed': 'Press again: this shares and sends an invitation',
   // A calendar's own two lines (workplan 0171 T7). No mail goes out for one, it
   // can only be shared with an account, and a share shows all of it.
   'sharing.applyArmed.calendar': 'Press again: this shares the whole calendar',
+  // A folder's: the new account can hold more in it than this migration brought.
+  'sharing.applyArmed.folder': 'Press again: this shares the whole folder and sends an invitation',
+  'sharing.wholeFolder': 'This shares the whole folder in the new account, with everything that is in it there.',
   'sharing.done': 'Mark done',
   'sharing.done.why': 'This access was re-established by hand in the new account.',
   'sharing.skip': 'Skip',
@@ -164,6 +188,11 @@ export const en = {
   'sharing.role.holder.group': 'as a group',
   'sharing.role.holder.domain': 'everyone in the organisation',
   'sharing.role.holder.notAnswered': 'not answered yet',
+  // A file's, where a press may not make the right again (`fileRole`).
+  'sharing.role.noAddress': 'no address known',
+  'sharing.role.elsewhere': 'on another server',
+  'sharing.role.partly': 'not everything in it',
+  'sharing.role.twins': 'two folders of this name',
   'sharing.manualBadge': 'manual',
   'sharing.granteeLabel': 'share with',
   'sharing.inviteNote': 'The new provider sends this address an invitation. Check the address first.',
@@ -228,6 +257,9 @@ export const en = {
   'sharing.alone.vsSiblings': 'Shared differently from the other items here',
   'sharing.alone.extra': 'extra:',
   'sharing.alone.missing': 'missing:',
+  // Beside its own folder nobody is missing: most old accounts list a thing's own
+  // shares alone, and whoever has the folder can open what is in it.
+  'sharing.alone.onFolderOnly': 'only on the folder:',
   'sharing.notPlacedYet': 'Not grouped by folder: the old provider did not say which folder each item is in.',
   'tenants.title': 'Team & organisation',
   'tenants.intro':
@@ -465,7 +497,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Niemand wordt gemaild als deze migratie een beslissing nodig heeft; stel SMTP in.',
   'notifications.offReason': 'Reden van de server:',
   'sharing.title': 'Deel-checklist',
-  'sharing.intro': 'Alles wat met iemand was gedeeld in uw oude account, één regel per deelrecht.',
+  'sharing.intro': 'Met wie u deelt wat deze migratie kopieert, één regel per deelrecht.',
   'sharing.intro.more':
     'Werk elke regel af: pas het delen toe in het nieuwe account, vink af als handmatig gedaan, of sla bewust over. Afvinken betekent dat dit deelrecht handmatig opnieuw is ingericht, Overslaan dat het bewust niet meegaat. Van elke beslissing wordt onthouden wie deze wanneer nam.',
   'sharing.progressSettled': 'afgewerkt',
@@ -474,11 +506,24 @@ export const nl: Record<keyof typeof en, string> = {
   'sharing.openManualNote.many':
     '{count} regels vragen een stap van u in het nieuwe account; vink ze hier daarna af.',
   'sharing.rescan': 'Opnieuw inlezen uit het oude account…',
-  'sharing.blindSpots': 'Niet gelezen. Noteer deze zelf voordat u overstapt:',
-  'sharing.empty': 'Nog geen gedeelde rechten. Lees opnieuw in uit het oude account om te scannen.',
+  'sharing.reading': 'Het oude account wordt gelezen. Dat kan een paar minuten duren.',
+  'sharing.notRead.before': 'Niet gelezen. Noteer dit zelf voordat u overstapt:',
+  'sharing.notRead.before.end': 'Wie daar toegang had, heeft die na het overstappen niet meer.',
+  'sharing.notRead.after': 'Niet gelezen. Kijk dit zelf na in uw oude account:',
+  'sharing.notRead.after.end': 'Wie daar toegang had, heeft die in het nieuwe account niet vanzelf.',
+  'sharing.empty': 'Hier staat nog niets. Lees opnieuw in uit het oude account om te zien met wie u iets deelde.',
+  'sharing.empty.read': 'Het oude account is gelezen. U deelt niets van wat deze migratie kopieert.',
+  'sharing.empty.rest': 'Wat wel is gelezen, deelt u met niemand.',
+  'sharing.empty.none': 'Van wat deze migratie kopieert, leest Ownpace niet met wie u het deelde.',
+  'sharing.fromOthers':
+    'Wat iemand anders met u deelt, staat niet in deze lijst. Wie er nog meer bij kan, gaat niet mee naar het nieuwe account.',
+  'sharing.apartInTheirs':
+    'In een map van iemand anders is een bestand apart gedeeld, misschien door u. Dat staat niet in deze lijst, dus kijk het na in het oude account.',
   'sharing.apply': 'Delen in het nieuwe account',
   'sharing.applyArmed': 'Druk nogmaals: dit deelt en stuurt een uitnodiging',
   'sharing.applyArmed.calendar': 'Druk nogmaals: dit deelt de hele agenda',
+  'sharing.applyArmed.folder': 'Druk nogmaals: dit deelt de hele map en stuurt een uitnodiging',
+  'sharing.wholeFolder': 'Dit deelt de hele map in het nieuwe account, met alles wat daar in staat.',
   'sharing.done': 'Afvinken',
   'sharing.done.why': 'Dit recht is handmatig opnieuw ingericht in het nieuwe account.',
   'sharing.skip': 'Overslaan',
@@ -490,6 +535,10 @@ export const nl: Record<keyof typeof en, string> = {
   'sharing.role.holder.group': 'als groep',
   'sharing.role.holder.domain': 'iedereen in de organisatie',
   'sharing.role.holder.notAnswered': 'nog niet beantwoord',
+  'sharing.role.noAddress': 'geen adres bekend',
+  'sharing.role.elsewhere': 'op een andere server',
+  'sharing.role.partly': 'niet alles erin',
+  'sharing.role.twins': 'twee mappen met deze naam',
   'sharing.manualBadge': 'handmatig',
   'sharing.granteeLabel': 'delen met',
   'sharing.inviteNote': 'De nieuwe aanbieder stuurt dit adres een uitnodiging. Controleer het adres eerst.',
@@ -532,6 +581,7 @@ export const nl: Record<keyof typeof en, string> = {
   'sharing.alone.vsSiblings': 'Anders gedeeld dan de andere items hier',
   'sharing.alone.extra': 'extra:',
   'sharing.alone.missing': 'ontbreekt:',
+  'sharing.alone.onFolderOnly': 'alleen op de map:',
   'sharing.notPlacedYet':
     'Niet per map gegroepeerd: de oude aanbieder gaf niet aan in welke map elk item staat.',
   'tenants.title': 'Team & organisatie',

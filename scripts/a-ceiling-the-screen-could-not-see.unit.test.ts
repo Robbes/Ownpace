@@ -224,8 +224,11 @@ describe('the second fact the screen could not see (ADR-0041, owner decision 202
     // The page's language rides beside the pair since workplan 0145 T6, so
     // the ending after the provider is in it, and since 2026-12-23 whose
     // sign-in it is for; the pair itself is still spread whole, never rebuilt
-    // field by field.
-    expect(consent).toContain('mappingApi.dropboxAuthorize({ ...forAccount, ...ownPair, locale })');
+    // field by field. What the person ticked beside Dropbox's button rides
+    // there too, and only where they did (workplan 0055 T6).
+    expect(consent).toContain(
+      'mappingApi.dropboxAuthorize({ ...forAccount, ...ownPair, ...(readSharing ? { readSharing } : {}), locale })',
+    );
     expect(consent).toContain('...ownPair');
     expect(consent.slice(0, consent.indexOf('const begin ='))).not.toMatch(/clientId:/);
   });

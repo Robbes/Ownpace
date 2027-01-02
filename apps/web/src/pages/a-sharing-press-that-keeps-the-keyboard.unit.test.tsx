@@ -476,7 +476,7 @@ describe('what the sharing checklist says after a press (0189 T17, F35)', () => 
     rescanSharing.mockResolvedValue({ seen: 1, created: 1, open: 1, blindSpots: [] });
     renderScreen();
     const refresh = await screen.findByRole('button', { name: 'Refresh from the old account…' });
-    await screen.findByText('No shares on the list yet. Refresh from the old account to scan.');
+    await screen.findByText('Nothing is listed here yet. Refresh from the old account to see who you shared things with.');
     const before = screen.getAllByRole('status');
     press(refresh);
 
@@ -497,7 +497,7 @@ describe('what the sharing checklist says after a press (0189 T17, F35)', () => 
     const line = said.closest('[role="status"]') as HTMLElement;
     expect(line, 'what was not read is plain text').not.toBeNull();
     expect(before, 'the sentences arrived with their line, so nothing is said').toContain(line);
-    expect(line).toHaveTextContent('Not read. Note these by hand before you switch over:');
+    expect(line).toHaveTextContent('Not read. Note this yourself before you switch over:');
     expect(refresh).toHaveFocus();
   });
 });

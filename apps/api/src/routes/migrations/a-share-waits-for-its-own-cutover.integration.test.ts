@@ -28,7 +28,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Pool } from 'pg';
 import supertest from 'supertest';
 import jwt from 'jsonwebtoken';
-import { notCutOverReason } from '@openmig/core';
+import { notCutOverReason, notCutOverReasonNl } from '@openmig/core';
 
 const PG_CONNECTION_STRING = process.env.TEST_DATABASE_URL;
 if (!PG_CONNECTION_STRING) {
@@ -168,15 +168,15 @@ describe('a share waits for its own data type’s cutover (managed)', () => {
     const file = await post(`${FILE_SHARE}/decision`, { action: 'apply' });
     expect(file.status).toBe(409);
     // In the one shape (0182 T3): the sentence as `message`.
-    expect(file.body).toEqual({ error: 'not_cut_over', message: notCutOverReason(['drive_item']) });
+    expect(file.body).toEqual({ error: 'not_cut_over', message: notCutOverReason(['drive_item']), messageNl: notCutOverReasonNl(['drive_item']) });
 
     const press = await post('apply-all', {});
     expect(press.status).toBe(409);
-    expect(press.body).toEqual({ error: 'not_cut_over', message: notCutOverReason(['drive_item']) });
+    expect(press.body).toEqual({ error: 'not_cut_over', message: notCutOverReason(['drive_item']), messageNl: notCutOverReasonNl(['drive_item']) });
 
     const folder = await post('apply-folder', { parentKey: 'F', confirmed: TO_ANNA });
     expect(folder.status).toBe(409);
-    expect(folder.body).toEqual({ error: 'not_cut_over', message: notCutOverReason(['drive_item']) });
+    expect(folder.body).toEqual({ error: 'not_cut_over', message: notCutOverReason(['drive_item']), messageNl: notCutOverReasonNl(['drive_item']) });
 
     // Every row stays open: nothing was applied, and the files' shares wait.
     const rows = await pool.query(`SELECT id, state FROM share_grant WHERE mapping_id = $1 ORDER BY id`, [MAPPING]);

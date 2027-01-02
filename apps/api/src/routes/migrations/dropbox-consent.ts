@@ -24,9 +24,14 @@
  *    is refused twice over: when a migration could not run on it (a read
  *    scope missing, named), and when it carries anything outside the read
  *    scopes this product uses (named, with the remedy: take it off the app).
- *    `sharing.read` is accepted back but not asked for, so a token from the
- *    button cannot run the shared-folder browse even where the app has it;
- *    whether to ask for it is 0140's open question 5.
+ *  - **A fourth, only where the person ticked it** (0140's open question 5, as
+ *    the owner answered it on 2027-01-01): `sharing.read`, which reads who
+ *    folders and files are shared with (workplan 0055 T6) and what somebody
+ *    shares with them (T4). Dropbox refuses the WHOLE sign-in, with *"This app
+ *    is not valid"*, when the address names a permission that the app's own
+ *    console does not carry. Asked for by default, it would close this button
+ *    for every app without it. A token keeps what it was given, so somebody who
+ *    connected before connects once more with the box ticked.
  *  - The App secret travels only in the authenticated authorize POST and the
  *    token-exchange body. Never in a URL, a redirect or a log.
  *  - **Two sentences per refusal** (the owner, 2026-10-14): `reason` for the
@@ -60,22 +65,26 @@ export const DROPBOX_CONSENT_SCOPES: ReadonlyArray<string> = [
   ...DROPBOX_REQUIRED_SCOPES,
 ];
 
+/** Who folders and files are shared with. Read-only too, and asked for only where the person chose it (the header). */
+export const DROPBOX_SHARING_SCOPE = 'sharing.read';
+
 /**
  * Every scope a grant may carry and still be stored (0140 T7 (b)): what the
- * URL asks for, and the shared-folder browse's (`sharing.read`), which the URL
- * does not ask for (open question 5) and which reads too, so is no reason to
- * refuse. Anything else the grant carries, a write scope above all, is
- * refused by name.
+ * URL asks for, with the choice and without it. An app of somebody's own may
+ * give the fourth back unasked, and that is no reason to refuse. Anything else
+ * the grant carries, a write scope above all, is refused by name.
  */
 export const DROPBOX_ACCEPTED_SCOPES: ReadonlyArray<string> = [
   ...DROPBOX_CONSENT_SCOPES,
-  'sharing.read',
+  DROPBOX_SHARING_SCOPE,
 ];
 
 export function dropboxConsentUrl(p: {
   clientId: string;
   redirectUri: string;
   state: string;
+  /** The person ticked that Ownpace may read who they share with. A grant link never asks. */
+  readSharing?: boolean | undefined;
 }): string {
   const url = new URL(DROPBOX_AUTH_ENDPOINT);
   url.searchParams.set('client_id', p.clientId);
@@ -85,7 +94,7 @@ export function dropboxConsentUrl(p: {
   url.searchParams.set('state', p.state);
   // Only what this product reads with (0140 T7 (b)): a subset of the app's own
   // permissions, whatever the App Console carries.
-  url.searchParams.set('scope', DROPBOX_CONSENT_SCOPES.join(' '));
+  url.searchParams.set('scope', (p.readSharing ? DROPBOX_ACCEPTED_SCOPES : DROPBOX_CONSENT_SCOPES).join(' '));
   return url.toString();
 }
 

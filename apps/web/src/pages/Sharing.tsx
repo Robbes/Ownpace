@@ -26,7 +26,7 @@
 
 import React from 'react';
 import axios from 'axios';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
@@ -43,10 +43,13 @@ import {
   CALENDAR_SHARE_HOLDERS,
   addressKey,
   calendarShareIn,
+  fileShareIn,
   groupShareGrants,
   readGrant,
   type CalendarAccess,
   type CalendarShareHolder,
+  type FileMark,
+  type NotRead,
   type ShareGrantRow,
   type ShareGroup,
   type ShareStandalone,
@@ -58,6 +61,7 @@ import {
   decideSharing,
   fetchSharing,
   rescanSharing,
+  type RescanAnswer,
   type ShareLimitReached,
   type ShareRowRefused,
   type ShareRowWaiting,
@@ -67,6 +71,7 @@ import { formatDateTime } from '../i18n/datetime.ts';
 import { serverMessage } from '../services/api.ts';
 import { refusalSentence, refusalWords } from '../services/refusal-words.ts';
 import { Hint } from '../components/Hint.tsx';
+import { allowSharingPage } from '../services/allow-sharing-link.ts';
 import { fetchAddressChanges } from '../services/address-change-service.ts';
 
 /** Where the keyboard is, drawn on what takes focus without being a button. */
@@ -148,9 +153,29 @@ const useGrantText = (): ((key: string) => string) => {
   return (key: string): string => {
     const g = readGrant(key);
     const who = g.viaLink ? t('sharing.grant.link') : (g.grantee ?? '');
-    return g.role ? `${who} (${g.role})` : who;
+    return g.role ? `${who} (${fileRoleSaid(g.role, t)})` : who;
   };
 };
+
+/** What stands beside a file's right, in words (`fileRole`; workplan 0055 T6). */
+const MARK_WORDS: Readonly<Record<FileMark, StringKey>> = {
+  group: 'sharing.role.holder.group',
+  domain: 'sharing.role.holder.domain',
+  name: 'sharing.role.noAddress',
+  elsewhere: 'sharing.role.elsewhere',
+  partly: 'sharing.role.partly',
+  twins: 'sharing.role.twins',
+};
+
+/**
+ * A file's or a folder's right: the old account's own word, and what we say
+ * beside it, as that a group has it, which is ours and so is said in the
+ * reader's language.
+ */
+function fileRoleSaid(role: string, t: (key: StringKey) => string): string {
+  const { word, marks } = fileShareIn(role);
+  return [word, ...marks.map((mark) => t(MARK_WORDS[mark]))].join(', ');
+}
 
 /**
  * A row a folder press did not share, in the reader's language: the Dutch the
@@ -280,8 +305,8 @@ const isCalendar = (row: ShareGrantRow): boolean => row.subject === 'calendar';
  * that reading in words, then whose right it is where that is not one
  * person's, and the old system's word after it in brackets, as it came.
  *
- * A word that reading does not know stays as it came. So does a file's right:
- * nothing reads those apart here, and the row says no more than the app reads.
+ * A word that reading does not know stays as it came. So does a file's right
+ * (`fileRoleSaid`): the row says no more than the app reads.
  */
 const ACCESS_WORDS: Readonly<Record<Exclude<CalendarAccess, 'unknown'>, StringKey>> = {
   read: 'sharing.role.read',
@@ -395,8 +420,10 @@ const Row: React.FC<{
   }, [confirmedGrantee, edited]);
   const settled = row.state !== 'open';
   const applicable = !settled && row.verdict === 'clean' && !row.viaLink;
-  // A calendar is shared in another way than a file, and its press says so.
+  // A calendar is shared in another way than a file, and its press says so. So
+  // does a folder's, for it is for all that the folder holds in the new account.
   const calendar = isCalendar(row);
+  const folder = !calendar && row.isContainer === true;
 
   return (
     <li className="p-3 bg-white border border-gray-200 rounded-lg">
@@ -421,7 +448,9 @@ const Row: React.FC<{
             {t('domain.calendar')}
           </span>
         )}
-        <span className="text-xs text-gray-500 flex-shrink-0">{calendar ? calendarRoleSaid(row, t) : row.role}</span>
+        <span className="text-xs text-gray-500 flex-shrink-0">
+          {calendar ? calendarRoleSaid(row, t) : fileRoleSaid(row.role, t)}
+        </span>
         {row.viaLink ? (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs bg-amber-100 text-amber-800 flex-shrink-0">
             <Link2 className="w-3 h-3" />
@@ -484,7 +513,7 @@ const Row: React.FC<{
                 tone="outward"
                 icon={<UserPlus className="w-3 h-3" />}
                 label={t('sharing.apply')}
-                armedLabel={t(calendar ? 'sharing.applyArmed.calendar' : 'sharing.applyArmed')}
+                armedLabel={t(calendar ? 'sharing.applyArmed.calendar' : folder ? 'sharing.applyArmed.folder' : 'sharing.applyArmed')}
                 onClick={() => decide('apply', grantee.trim() || undefined)}
               />
             </>
@@ -504,6 +533,7 @@ const Row: React.FC<{
       {applicable && !settled && (
         <p className="mt-1 text-xs text-gray-500">
           {t(calendar ? 'sharing.inviteNote.calendar' : 'sharing.inviteNote')}
+          {folder && ` ${t('sharing.wholeFolder')}`}
         </p>
       )}
       {/* An alert where it answers this row's own press: the button that was
@@ -771,6 +801,11 @@ const GroupCard: React.FC<{
             text={t('sharing.group.confirmFirst')}
             why={t('sharing.group.confirmFirst.why')}
           />
+          {/* The folder itself is among what one press shares, where it was
+              shared itself: then all of it is, and not what is listed here. */}
+          {openRows.some((r) => r.isContainer === true && !r.viaLink && r.verdict === 'clean') && (
+            <p className="text-xs text-amber-800">{t('sharing.wholeFolder')}</p>
+          )}
           <ul className="space-y-1">
             {grantees.map((g) => (
               <AddressToConfirm
@@ -849,8 +884,8 @@ const WhyAlone: React.FC<{ row: ShareStandalone }> = ({ row }) => {
     row.comparedWith === 'folder'
       ? t('sharing.alone.vsFolder')
       : t('sharing.alone.vsSiblings');
-  // What it carries that its folder does not, and what its folder has that it
-  // lacks — both in words, for the same reason the group header is.
+  // What it carries that its folder does not, and what is on its folder alone —
+  // both in words, for the same reason the group header is.
   const list = (keys: readonly string[]): string => keys.map((k) => grantText(k)).join(', ');
   return (
     <p className="mt-1 text-xs text-amber-800">
@@ -859,9 +894,113 @@ const WhyAlone: React.FC<{ row: ShareStandalone }> = ({ row }) => {
         ? ` · ${t('sharing.alone.extra')} ${list(row.extra)}`
         : ''}
       {row.missing && row.missing.length > 0
-        ? ` · ${t('sharing.alone.missing')} ${list(row.missing)}`
+        ? ` · ${t(row.comparedWith === 'folder' ? 'sharing.alone.onFolderOnly' : 'sharing.alone.missing')} ${list(row.missing)}`
         : ''}
     </p>
+  );
+};
+
+/** What the last refresh of this visit came back with. */
+type Refreshed =
+  | { readonly as: 'read'; readonly answer: RescanAnswer }
+  | { readonly as: 'refused'; readonly en: string; readonly nl?: string | undefined };
+
+/**
+ * WHAT WAS NOT READ, EACH THING SAID ONCE (the owner, 2027-01-01). Three long
+ * paragraphs under each other said one thing three times, and told somebody
+ * whose migration was finished to note it *before you switch over*. So a title
+ * says what to do, a short line what it is about, and one closing line what it
+ * means for whoever had access.
+ *
+ * `past` is that there is nothing left to note beforehand: the migration is
+ * finished, or that kind of data has switched. Mail can have switched while the
+ * files have not, and then there are two boxes.
+ */
+const NotReadBox: React.FC<{
+  readonly lines: ReadonlyArray<string>;
+  readonly past: boolean;
+  /** An older server's own paragraphs, which each say the closing line themselves. */
+  readonly whole?: boolean;
+}> = ({ lines, past, whole = false }) => {
+  const t = useT();
+  if (lines.length === 0) return null;
+  return (
+    <div className="mt-3 p-3 rounded-lg border border-amber-200 bg-amber-50 text-sm">
+      <p className="font-medium text-amber-900">{t(past ? 'sharing.notRead.after' : 'sharing.notRead.before')}</p>
+      <ul className="mt-1 list-disc space-y-1 pl-5 text-amber-900">
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      {!whole && (
+        <p className="mt-2 text-amber-900">{t(past ? 'sharing.notRead.after.end' : 'sharing.notRead.before.end')}</p>
+      )}
+    </div>
+  );
+};
+
+/** What an empty list means after a refresh, or nothing where the box says all there is to say. */
+function emptyAfter(read: number, unread: number): StringKey | undefined {
+  if (read > 0) return unread === 0 ? 'sharing.empty.read' : 'sharing.empty.rest';
+  return unread === 0 ? 'sharing.empty.none' : undefined;
+}
+
+/**
+ * What the last refresh came back with, as far as it is not on the list: what
+ * it could not read, what would help, a refusal of the whole of it, or what an
+ * empty list means. `empty` is the list as it was read last, which is a moment
+ * before this answer. So nothing is said to be shared with nobody while the
+ * answer itself counts a row.
+ */
+const WhatCameBack: React.FC<{
+  readonly refreshed: Refreshed;
+  readonly finished: boolean;
+  readonly empty: boolean;
+}> = ({ refreshed, finished, empty }) => {
+  const { t, locale } = useLocale();
+  const said = (words: { readonly en: string; readonly nl?: string | undefined }): string =>
+    locale === 'nl' ? (words.nl ?? words.en) : words.en;
+  if (refreshed.as === 'refused') {
+    return <p className="mt-3 p-3 rounded-lg border border-amber-200 bg-amber-50 text-sm text-amber-900">{said(refreshed)}</p>;
+  }
+  const { open, notRead, kindsRead = 0, fromOthers = false, apartInTheirs = false, blindSpots, blindSpotsNl = blindSpots } = refreshed.answer;
+  if (notRead === undefined) {
+    // A server from before the parts, which always says what it did not read.
+    return <NotReadBox whole past={finished} lines={locale === 'nl' ? blindSpotsNl : blindSpots} />;
+  }
+  // WHAT SOMEBODY CAN STILL PUT RIGHT is no thing to note by hand: a permission
+  // to give, or a sign-in that has ended. It says what to do itself, with the
+  // way there where this edition has one, and once where it is about two kinds
+  // of data of one account.
+  const toDo = [...new Map(notRead.filter((line) => line.needs !== undefined).map((line) => [line.en, line])).values()];
+  const rest = notRead.filter((line) => line.needs === undefined);
+  const past = (line: NotRead): boolean => finished || line.switched;
+  // Nobody is told that they share nothing where something was seen and is not on the list.
+  const nothing = empty && open === 0 && !apartInTheirs ? emptyAfter(kindsRead, notRead.length) : undefined;
+  return (
+    <>
+      {toDo.map((line) => (
+        <p key={line.en} className="mt-3 p-3 rounded-lg border border-amber-200 bg-amber-50 text-sm text-amber-900">
+          {said(line)}
+          {line.connectionId !== undefined && (
+            <>
+              {' '}
+              <Link
+                to={line.needs === 'permission' ? allowSharingPage(line.connectionId) : '/connections'}
+                className="font-medium underline underline-offset-2"
+              >
+                {t('failure.openAccounts')}
+              </Link>
+            </>
+          )}
+        </p>
+      ))}
+      <NotReadBox past={false} lines={rest.filter((line) => !past(line)).map(said)} />
+      <NotReadBox past lines={rest.filter(past).map(said)} />
+      {nothing !== undefined && <p className="mt-6 text-sm text-gray-500">{t(nothing)}</p>}
+      {apartInTheirs && <p className="mt-3 text-sm text-gray-600">{t('sharing.apartInTheirs')}</p>}
+      {fromOthers && <p className="mt-3 text-sm text-gray-600">{t('sharing.fromOthers')}</p>}
+    </>
   );
 };
 
@@ -906,16 +1045,9 @@ const Sharing: React.FC = () => {
   const [folderWaiting, setFolderWaiting] = React.useState<Record<string, WaitingRows | undefined>>({});
   const [busyFolder, setBusyFolder] = React.useState<string | null>(null);
   const [rescanning, setRescanning] = React.useState(false);
-  // Both lists the rescan answered with, so the page follows a language switch
-  // (the owner, 2026-10-16): the Dutch one where the server sent it, which is
-  // as long as the English and says the English where it has no Dutch. An
-  // older server, or the appliance before it learned the field, sends none.
-  const [blindSpotLists, setBlindSpotLists] = React.useState<{
-    readonly en: ReadonlyArray<string>;
-    readonly nl?: ReadonlyArray<string> | undefined;
-  }>({ en: [] });
-  const blindSpots =
-    locale === 'nl' && blindSpotLists.nl !== undefined ? blindSpotLists.nl : blindSpotLists.en;
+  // What it answered, in both languages, so the page follows a language switch
+  // (the owner, 2026-10-16). Null until somebody refreshes in this visit.
+  const [refreshed, setRefreshed] = React.useState<Refreshed | null>(null);
 
   const queryKey = ['sharing', mappingId];
   const { data, isLoading, error, dataUpdatedAt, errorUpdatedAt } = useQuery({
@@ -1093,16 +1225,16 @@ const Sharing: React.FC = () => {
     setRescanning(true);
     rescanSharing(mappingId)
       .then((r) => {
-        setBlindSpotLists({ en: r.blindSpots, nl: r.blindSpotsNl });
+        setRefreshed({ as: 'read', answer: r });
         refresh();
       })
       // A refused rescan says why, where the server wrote the reason itself,
       // with its Dutch beside it: a test migration's sharing none of which
-      // could be kept (workplan 0162), a migration that records no mailbox,
-      // or a closed organisation. Only a refusal, a 4xx: a fault of ours, a
-      // 500, carries an English sentence only, and is said in the reader's
-      // language with its reference (`serverMessage`). Anything else is the
-      // page's own failure line.
+      // could be kept (workplan 0162), a migration whose old account is not to
+      // be found, or a closed organisation. Only a refusal, a 4xx: a fault of
+      // ours, a 500, carries an English sentence only, and is said in the
+      // reader's language with its reference (`serverMessage`). Anything else
+      // is the page's own failure line.
       .catch((err: unknown) => {
         const answer = (err as { response?: { status?: unknown; data?: unknown } })?.response;
         const status = typeof answer?.status === 'number' ? answer.status : 0;
@@ -1111,16 +1243,18 @@ const Sharing: React.FC = () => {
         // (workplan 0182 T3, T4, T7).
         const said = status >= 400 && status < 500 ? refusalSentence(answer?.data) : undefined;
         if (said !== undefined) {
-          setBlindSpotLists({ en: [said.en], ...(said.nl !== undefined ? { nl: [said.nl] } : {}) });
+          setRefreshed({ as: 'refused', en: said.en, nl: said.nl });
           return;
         }
-        setBlindSpotLists({
-          en: [axios.isAxiosError(err) && status >= 500 ? serverMessage(err) : t('common.requestFailed')],
+        setRefreshed({
+          as: 'refused',
+          en: axios.isAxiosError(err) && status >= 500 ? serverMessage(err) : t('common.requestFailed'),
         });
       })
       .finally(() => setRescanning(false));
   };
 
+  const finished = Boolean(data?.reportingClosed);
   const summary = data?.summary;
   const settledCount = summary ? summary.total - summary.open : 0;
 
@@ -1209,25 +1343,17 @@ const Sharing: React.FC = () => {
             : t('sharing.openManualNote.many', { count: summary.openManual })}
         </p>
       )}
-      {data?.reportingClosed && (
-        <p className="mt-2 text-sm text-gray-500">{data.reportingClosed}</p>
-      )}
-      {/* What a refresh could not read, said: a line that is there before the
+      {/* The server says THAT it is finished, and the page says it in the reader's language. */}
+      {finished && <p className="mt-2 text-sm text-gray-500">{t('queue.reportingClosed')}</p>}
+      {/* What a refresh came back with, said: a place that is there before the
           answer, so that a screen reader says what is put into it. */}
       <div role="status">
-        {blindSpots.length > 0 && (
-          <div className="mt-3 p-3 rounded-lg border border-amber-200 bg-amber-50">
-            <p className="text-sm font-medium text-amber-900">{t('sharing.blindSpots')}</p>
-            {/* The scans' own sentences, verbatim — a blind spot is a checklist
-                item too, just one the tool cannot enumerate. */}
-            <ul className="mt-1 space-y-1">
-              {blindSpots.map((b, i) => (
-                <li key={i} className="text-sm text-amber-800">
-                  {b}
-                </li>
-              ))}
-            </ul>
-          </div>
+        {rescanning ? (
+          <p className="mt-3 text-sm text-gray-600">{t('sharing.reading')}</p>
+        ) : (
+          refreshed !== null && (
+            <WhatCameBack refreshed={refreshed} finished={finished} empty={data !== undefined && data.grants.length === 0} />
+          )
         )}
       </div>
 
@@ -1238,7 +1364,8 @@ const Sharing: React.FC = () => {
           {serverMessage(error)}
         </p>
       )}
-      {data && data.grants.length === 0 && (
+      {/* Only before a refresh. After one, the place above has said what is true. */}
+      {data && data.grants.length === 0 && !rescanning && refreshed === null && (
         <p className="mt-6 text-sm text-gray-500">{t('sharing.empty')}</p>
       )}
       {nothingPlaced && (

@@ -38,6 +38,7 @@
  * our policy is not theirs.
  */
 
+import { fileShareIn, type FileMark } from './file-shares.ts';
 import type { ShareGrantRow } from './ports.ts';
 import type { NotificationLocale, NotificationMessage } from './notifications.ts';
 
@@ -61,6 +62,9 @@ export interface ShareAnnouncementAssembly {
   readonly withoutAddress: number;
 }
 
+/** What stands beside a right whose holder has no address for mail. */
+const NO_ADDRESS_FOR_MAIL: ReadonlySet<FileMark> = new Set(['group', 'domain', 'name', 'elsewhere']);
+
 /** Group the fallback lane's rows per person. Deterministic order, twice over. */
 export function assembleShareAnnouncements(
   rows: ReadonlyArray<ShareGrantRow>,
@@ -69,7 +73,11 @@ export function assembleShareAnnouncements(
   const byGrantee = new Map<string, Array<{ on: string; role: string }>>();
   let withoutAddress = 0;
   for (const row of manual) {
-    if (!row.grantee) {
+    // Nor is there one for a group or a whole organisation, or for somebody of
+    // whom the old account gave only a name, be it theirs on another server
+    // (`fileRole`). A letter was made out to that name, and there is no such
+    // address.
+    if (!row.grantee || fileShareIn(row.role).marks.some((mark) => NO_ADDRESS_FOR_MAIL.has(mark))) {
       withoutAddress += 1;
       continue;
     }

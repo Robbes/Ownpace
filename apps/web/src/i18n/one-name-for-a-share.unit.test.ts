@@ -28,10 +28,10 @@ const SHARE_WORDS: readonly StringKey[] = [
 describe('one name for a share', () => {
   it('the owner’s words, in English and Dutch', () => {
     expect(STRINGS.en['sharing.intro']).toBe(
-      'Everything someone else could reach in the old account, one row per share.',
+      'Who you share with, of what this migration copies, one row per share.',
     );
     expect(STRINGS.nl['sharing.intro']).toBe(
-      'Alles wat met iemand was gedeeld in uw oude account, één regel per deelrecht.',
+      'Met wie u deelt wat deze migratie kopieert, één regel per deelrecht.',
     );
     expect(STRINGS.nl['sharing.intro.more']).toContain('dat dit deelrecht handmatig opnieuw is ingericht');
     expect(STRINGS.en['migrationReport.sharing.heading']).toBe('Shares carried over');

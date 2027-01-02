@@ -51,10 +51,14 @@ export type Budget = { readonly words: number; readonly oneSentence: boolean };
  * - `setup.target.intro`: the target twin of setup.intro, the owner's
  *   sentence (decision 25) with *nieuwe* for *oude* (the UX sweep,
  *   2026-10-17).
+ * - `account.dropbox.readSharing.hint`: nine words in two sentences, decided
+ *   so with the tick box it stands under (workplan 0055 T6, 2027-01-01). That
+ *   it only reads is the first thing somebody asks of a permission.
  */
 const RAISED: Readonly<Record<string, Budget>> = {
   'setup.intro': { words: 16, oneSentence: false },
   'setup.target.intro': { words: 16, oneSentence: false },
+  'account.dropbox.readSharing.hint': { words: 12, oneSentence: false },
 };
 
 /** What a key of this shape may spend on screen. */

@@ -40,7 +40,7 @@ function withWorld(mutation?: Mutation): FakeWorld {
     mappings: [
       { id: RETRY_MAPPING_ID, folder: FOLDERS.retry },
       { id: PATHS_MAPPING_ID, folder: FOLDERS.paths, calendar: true },
-      { id: SHARING_MAPPING_ID, folder: FOLDERS.sharing, mailbox: true },
+      { id: SHARING_MAPPING_ID, folder: FOLDERS.sharing },
     ],
     ...(mutation ? { mutation } : {}),
   });

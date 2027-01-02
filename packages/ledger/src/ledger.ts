@@ -27,6 +27,8 @@ import {
   FAILURE_CATEGORIES,
   nameOnRow,
   exportAuditEvent,
+  hasABareName,
+  rightOfWhom,
   type FailureSide,
   type FormerName,
 } from '@openmig/shared';
@@ -38,6 +40,7 @@ import * as schemaPg from './schema-pg.ts';
 import { afterCommit } from './after-commit.ts';
 import { whereCopiesStand } from './where-copies-stand.ts';
 import { IS_MISSED_FOR_ITS_NAME, NOBODY_LOOKED_AT_IT } from './a-taken-name.ts';
+import { readShareGate } from './path-phases.ts';
 import { ITS_FINGERPRINT } from './the-fingerprint-on-a-row.ts';
 
 /**
@@ -1270,7 +1273,7 @@ export class PgLedger implements Ledger {
     mappingId: MappingId,
     domain: DiscoveryDomain,
     naturalKeyHash: string,
-    taken: string | false,
+    taken: string | false | null,
   ): Promise<void> {
     const { item } = schemaPg;
     await this.db
@@ -1656,6 +1659,8 @@ export class PgLedger implements Ledger {
       readonly parentKey?: string;
       readonly isContainer?: boolean;
     }>,
+    replaced: readonly string[] = [],
+    notCopied: readonly string[] = [],
   ): Promise<number> {
     // THE MIGRATION FIRST, AND HELD (workplan 0139 T6; privacy §4.6 and §9,
     // privacy-sharing-list (b)). `share_grant.mapping_id` has no foreign key
@@ -1676,8 +1681,52 @@ export class PgLedger implements Ledger {
       .where(and(eq(schemaPg.mailboxMapping.id, mappingId), eq(schemaPg.mailboxMapping.tenantId, tenantId)))
       .for('key share');
     if (!migration) throw new ShareListWithoutMigration(mappingId);
+    const { shareGrant } = schemaPg;
+    const ofThisMigration = and(eq(shareGrant.tenantId, tenantId), eq(shareGrant.mappingId, mappingId));
     let created = 0;
+    // Whether a kind has switched is asked here, and once more below: a reading takes minutes.
+    const hadSwitched = grants.length === 0 ? () => false : await readShareGate(this.db, tenantId, mappingId);
+    const brought = new Set(grants.map((g) => g.grantHash));
     for (const g of grants) {
+      if (g.itemKey !== undefined) {
+        // THE SAME RIGHT OF THE SAME PERSON ON THE SAME THING IS THE SAME ROW, a settled one first, for that is the one to keep. What a row is
+        // known by has the name in it, and what we say behind a right's word (`fileRole`). An earlier release said nothing there.
+        const saidNothing = g.role.replace(/ \([^()]*\)$/, '');
+        const same = (
+          await this.db
+            .select({ id: shareGrant.id, role: shareGrant.role, raw: shareGrant.raw, grantHash: shareGrant.grantHash, state: shareGrant.state })
+            .from(shareGrant)
+            .where(
+              and(
+                ofThisMigration,
+                eq(shareGrant.subject, g.subject),
+                eq(shareGrant.itemKey, g.itemKey),
+                g.grantee ? eq(shareGrant.grantee, g.grantee) : isNull(shareGrant.grantee),
+                eq(shareGrant.viaLink, g.viaLink),
+              ),
+            )
+            .orderBy(sql`(${shareGrant.state} = 'open')`, desc(shareGrant.scannedAt))
+        ).filter(({ role }) => rightOfWhom(role) === rightOfWhom(g.role) || role === saidNothing);
+        const isThere = same.some(({ grantHash }) => grantHash === g.grantHash);
+        // AFTER THE SWITCH IT STAYS AS IT WAS. People clear out the old account then, and what it says no longer describes what was copied. A
+        // folder was marked as shared in part, for something in it that this person could not open. That is thrown away, the mark goes,
+        // and a press would give them the folder with its copy still in it. And a folder that is put away in another one has its copy
+        // where it was. Only a bare name of an earlier release gets its path, for without that nothing can be pressed.
+        if (!isThere && hadSwitched(g.subject) && same.some(({ raw }) => !hasABareName(raw))) {
+          await this.db.update(schemaPg.shareGrant).set({ scannedAt: new Date() }).where(inArray(shareGrant.id, same.map(({ id }) => id)));
+          if (same.some(({ state }) => state === 'open')) created += 1;
+          continue;
+        }
+        // BEFORE IT, IT GETS THE NAME THAT THE THING HAS NOW. A renamed file came back as a new row, and a share that somebody had settled came
+        // back open.
+        const asItWasCalled = isThere ? undefined : same.find(({ grantHash }) => !brought.has(grantHash));
+        if (asItWasCalled) {
+          await this.db
+            .update(schemaPg.shareGrant)
+            .set({ grantHash: g.grantHash, onLabel: g.onLabel, role: g.role })
+            .where(eq(shareGrant.id, asItWasCalled.id));
+        }
+      }
       // Insert-or-touch, one grant at a time: identity is the hash, and a
       // known row refreshes what this reading says of it — a decision is never
       // reset by a rescan (ADR-0032). Row counts are small (the scan itself is capped),
@@ -1745,6 +1794,20 @@ export class PgLedger implements Ledger {
         // is the honest number to give it.
         created += 1;
       }
+    }
+    // What this reading did not bring any more, of the kinds that it is the whole of. Whether such a kind has switched is
+    // asked here and now: a reading takes minutes, and after the switch nothing goes for not being there any more.
+    const hasSwitched = replaced.length === 0 ? () => false : await readShareGate(this.db, tenantId, mappingId);
+    const goes = [...notCopied, ...replaced.filter((subject) => !hasSwitched(subject))];
+    if (goes.length > 0) {
+      await this.db.delete(shareGrant).where(
+        and(
+          ofThisMigration,
+          eq(shareGrant.state, 'open'),
+          inArray(shareGrant.subject, goes),
+          ...(grants.length === 0 ? [] : [notInArray(shareGrant.grantHash, grants.map((g) => g.grantHash))]),
+        ),
+      );
     }
     return created;
   }

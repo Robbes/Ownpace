@@ -33,10 +33,11 @@
  *
  * It does NOT claim the appliance can MIGRATE files from a `google` mapping —
  * `build-deps.ts` still branches on `google-drive` for the file face, an
- * edition gap #988 recorded. Reading the outbound shares needs only the Drive
- * credentials this deployment already holds in its environment, so the scan is
- * answerable either way, and a blind spot nobody asked for is worse than a
- * section that is right.
+ * edition gap #988 recorded. Until that closes, no such mapping copies files,
+ * and only of what a mapping copies is the sharing read (the owner,
+ * 2027-01-01): who a file is shared with is no business of a migration that
+ * leaves the files where they are. What is read where files are copied is
+ * `a-dropbox-read-without-an-address-on-the-appliance.unit.test.ts`.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -47,12 +48,12 @@ import { carriesGoogleNativeFiles } from '@openmig/shared';
 const SOURCE = readFileSync(join(import.meta.dirname, 'index.ts'), 'utf8');
 
 describe('the appliance detects a Google files source through the shared list', () => {
-  it('asks carriesGoogleNativeFiles about the mapping source type', () => {
+  it('asks carriesGoogleNativeFiles about the type of each source that files are read from', () => {
     expect(
       SOURCE,
       'the appliance no longer asks the shared list which source types carry Google ' +
         'files. Whatever replaced it is a second answer to a question that has one.',
-    ).toContain('carriesGoogleNativeFiles(m.config.source.type)');
+    ).toContain("sourcesOf('files').some(({ type }) => carriesGoogleNativeFiles(type))");
   });
 
   it('does not decide it with a literal instead', () => {

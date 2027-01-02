@@ -673,3 +673,97 @@ export const NO_GRANTEE_TO_SHARE_WITH: Bilingual = {
     'Dit recht noemt geen adres om mee te delen (een link of een domein): er is niemand om mee te delen. ' +
     'Regel het zelf en vink de regel daarna af.',
 };
+
+/**
+ * A row on the folder that a migration began at, or on one around it (workplan
+ * 0055 T6). What was in it stands at the top of the new account, or in a folder
+ * that can hold more than that. Neither is its copy, so neither is shared.
+ */
+export const NO_FOLDER_OF_ITS_OWN_THERE: Bilingual = {
+  en: 'In the new account there is no folder of its own for this. Share what this person needs there yourself, then mark the row done.',
+  nl: 'Hiervoor is er in het nieuwe account geen eigen map. Deel daar zelf wat deze persoon nodig heeft, en vink de regel daarna af.',
+};
+
+/**
+ * A row with the name of an account in the old system, pressed by nobody who
+ * looked at it: in the new one somebody else can have that name. On the page a
+ * person sees it, and confirms it or types another.
+ */
+export const A_NAME_IS_NO_ADDRESS: Bilingual = {
+  en: 'This row has the name of an account in the old system, and no address. In the new account somebody else can have that name. Check who it is, and share this from its own row.',
+  nl: 'Deze regel heeft de naam van een account in het oude systeem, en geen adres. In het nieuwe account kan iemand anders zo heten. Kijk na wie het is, en deel dit vanaf de regel zelf.',
+};
+
+/**
+ * A Google Drive's row from before 2027-01-01, which has the bare name of a file
+ * that can be in any folder. Another reading gives it the path. Whoever closed
+ * that account after the switch cannot read it again, and can do it by hand.
+ */
+export const READ_THIS_LIST_AGAIN: Bilingual = {
+  en:
+    'This row comes from an earlier version, which did not say which folder this is in. Press Refresh from the old account first. ' +
+    'If that account is closed, share it yourself in the new account, and mark the row done.',
+  nl:
+    'Deze regel komt van een eerdere versie, die niet zei in welke map dit staat. Druk eerst op Opnieuw inlezen uit het oude account. ' +
+    'Is dat account gesloten? Deel het dan zelf in het nieuwe account, en vink de regel af.',
+};
+
+/**
+ * What a press would not do before the new account was asked anything. The page
+ * shows each of these to whoever pressed, so each has its Dutch.
+ */
+export const PRESS_REFUSAL = {
+  /** A reading, or somebody else, took the row away while the page was open. */
+  rowGone: {
+    en: 'This row is no longer on the list. Refresh the page.',
+    nl: 'Deze regel staat niet meer in de lijst. Ververs de pagina.',
+  },
+  rowAnswered: {
+    en: 'This row was answered already. Refresh the page.',
+    nl: 'Deze regel is al afgehandeld. Ververs de pagina.',
+  },
+  answeredMeanwhile: {
+    en: 'The share was made, and somebody else answered this row meanwhile. Refresh the page.',
+    nl: 'Er is gedeeld, en iemand anders heeft deze regel intussen afgehandeld. Ververs de pagina.',
+  },
+  folderGone: {
+    en: 'This folder is no longer on the list as it was. Refresh the page.',
+    nl: 'Deze map staat niet meer zo in de lijst. Ververs de pagina.',
+  },
+  link: {
+    en: 'A link has no address, so nobody can be invited. If you want one, make a new link in the new account yourself, then mark this row done.',
+    nl: 'Een link heeft geen adres, dus niemand kan een uitnodiging krijgen. Wilt u een link, maak die dan zelf in het nieuwe account en vink deze regel daarna af.',
+  },
+  noShareApi: {
+    en: 'Sharing from here works only where the new account is a Nextcloud, so nothing was shared. Share this yourself in the new account, then mark the row done.',
+    nl: 'Delen vanaf hier werkt alleen als het nieuwe account een Nextcloud is, dus er is niets gedeeld. Deel dit zelf in het nieuwe account en vink de regel daarna af.',
+  },
+} as const satisfies Record<string, Bilingual>;
+
+/** What the new account said, as the appliance shows it to its owner: its own words, and in Dutch behind a sentence of ours. */
+export const inItsOwnWordsNl = (words: string): string => `Er is niets gedeeld, en de regel blijft open. Het antwoord was: ${words}`;
+
+/** A file by whose name our books have another one: the old account gives each a number, and the two differ. */
+export const ANOTHER_FILE_HAS_THIS_NAME: Bilingual = {
+  en: 'Another file has this name by now. Press Refresh from the old account first. If that does not help, share it yourself in the new account, and mark the row done.',
+  nl: 'Een ander bestand heeft nu deze naam. Druk eerst op Opnieuw inlezen uit het oude account. Helpt dat niet, deel het dan zelf in het nieuwe account en vink de regel af.',
+};
+
+/**
+ * A folder that is there and holds other files than the one in the old account: an old copy of a file that moved out of it, or files of another
+ * folder that had its place. Shared, somebody would get those too.
+ */
+export const THIS_FOLDER_HOLDS_OTHER_FILES: Bilingual = {
+  en: 'In the new account this folder does not hold the same files as in the old one. Look there first, and share it yourself. Then mark the row done.',
+  nl: 'In het nieuwe account staan in deze map niet dezelfde bestanden als in het oude. Kijk daar eerst, en deel het zelf. Vink de regel daarna af.',
+};
+
+/**
+ * A row on a file or a folder of which our books know no copy: it was not
+ * copied, it was removed again, or another file has its name there. A press
+ * went by the name, and shared that other one.
+ */
+export const NO_COPY_OF_IT_THERE: Bilingual = {
+  en: 'There is no copy of this in the new account, or something else has its name there. Look there first, and share it yourself. Then mark the row done.',
+  nl: 'Hiervan staat geen kopie in het nieuwe account, of iets anders heeft daar die naam. Kijk daar eerst, en deel het zelf. Vink de regel daarna af.',
+};

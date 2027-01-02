@@ -139,6 +139,11 @@ export function driveRefusalBody(body: string): string {
     : error.reason || error.message;
 }
 
+/** Google's own sentence alone, for a page that quotes its answer. */
+export function driveSentence(body: string): string {
+  return driveError(body)?.message || driveRefusalBody(body);
+}
+
 /**
  * Google's machine-readable reason (`error.errors[0].reason`), or `''`.
  *

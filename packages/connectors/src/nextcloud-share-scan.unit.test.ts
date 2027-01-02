@@ -2,8 +2,9 @@
 /**
  * The Nextcloud source-share scan (0104 T2). What these hold:
  *
- *  1. One GET, origin-rooted, with the OCS header — the same three lessons
- *     the share CREATE already paid for.
+ *  1. A GET, origin-rooted, with the OCS header — the same three lessons
+ *     the share CREATE already paid for. And a second one, whether anybody
+ *     shares something with this account, which is copied as well.
  *  2. A link becomes `viaLink` with NO grantee (the queue's manual lane); a
  *     user or mail share becomes a grantee `mapGrant` can judge.
  *  3. Role words match the queue's fixtures: write-ish bits say 'writer'.
@@ -18,7 +19,7 @@ import {
   roleFromPermissionBits,
   scanNextcloudShares,
 } from './nextcloud-share-scan.ts';
-import { groupShareGrants } from '@openmig/shared';
+import { fileSharingLine, groupShareGrants } from '@openmig/shared';
 
 function fakeHttp(status: number, body: string) {
   const calls: HttpRequestOptions[] = [];
@@ -81,6 +82,22 @@ describe('scanNextcloudShares', () => {
     expect(listing.grants[2]!.grantee).toBeUndefined();
   });
 
+  /** In the new account a name is another one's, or nobody's: a group `admin` is there too, as who runs the server. */
+  it('says beside the right who has it, where that is no person of this server and no address', async () => {
+    const rights = async (share_type: number | undefined, share_with: string) => {
+      const { httpClient } = fakeHttp(200, envelope([{ share_type, share_with, path: '/Accounts', permissions: 31 }]));
+      const listing = await scanNextcloudShares(OPTIONS(httpClient));
+      return listing.kind === 'listed' ? listing.grants.map(({ grantee, role }) => `${grantee}: ${role}`) : [];
+    };
+    expect(await rights(0, 'bram')).toEqual(['bram: writer']);
+    expect(await rights(4, 'bram@example.org')).toEqual(['bram@example.org: writer']);
+    // A group, a team, a group on another server and a room of Talk.
+    for (const kind of [1, 7, 9, 10]) expect(await rights(kind, 'admin'), String(kind)).toEqual(['admin: writer (group)']);
+    expect(await rights(6, 'bram@cloud.example.org')).toEqual(['bram@cloud.example.org: writer (another server)']);
+    // And one that nobody here knows, or that the server did not say.
+    for (const kind of [12, undefined]) expect(await rights(kind, '27'), String(kind)).toEqual(['27: writer (no address)']);
+  });
+
   it('says the name each shared thing was given, apart from its folders, and none without a path (0162)', async () => {
     const { httpClient } = fakeHttp(
       200,
@@ -124,6 +141,60 @@ describe('scanNextcloudShares', () => {
     expect(listing.kind).toBe('not_discoverable');
     if (listing.kind === 'not_discoverable')
       expect(listing.reason).toContain('Current user is not logged in');
+  });
+
+  // For the page (workplan 0052 T7): whoever is told to try again later may.
+  it('says that asking again may help only where it may', async () => {
+    const lineAfter = async (status: number, body = '') => {
+      const listing = await scanNextcloudShares(OPTIONS(fakeHttp(status, body).httpClient));
+      return listing.kind === 'listed' ? 'listed' : listing.line;
+    };
+    const again = fileSharingLine(undefined, 'again');
+    const envelope = JSON.stringify({ ocs: { meta: { status: 'failure', message: 'in maintenance mode' } } });
+    expect(await lineAfter(503, '<html>bad gateway</html>')).toEqual(again);
+    expect(await lineAfter(503, envelope)).toEqual(again);
+    expect(await lineAfter(429, envelope)).toEqual(again);
+    // No OCS: the same tomorrow. And whatever else a Nextcloud answers is said as it came.
+    expect(await lineAfter(404, '<html>plain WebDAV</html>')).toBeUndefined();
+    expect(await lineAfter(403, envelope)).toEqual(fileSharingLine(undefined, { said: 'in maintenance mode' }));
+    const unreachable = { request: async () => Promise.reject(new Error('ECONNREFUSED')) } as unknown as Parameters<typeof OPTIONS>[0];
+    const listing = await scanNextcloudShares(OPTIONS(unreachable));
+    expect(listing).toMatchObject({ kind: 'not_discoverable', line: again });
+  });
+
+  it('tells a sign-in that is refused, as after a changed password, from all of those', async () => {
+    const refused = JSON.stringify({ ocs: { meta: { status: 'failure', statuscode: 997, message: 'Current user is not logged in' } } });
+    for (const body of [refused, '<html>sign in</html>']) {
+      const listing = await scanNextcloudShares(OPTIONS(fakeHttp(401, body).httpClient));
+      expect(listing).toMatchObject({ kind: 'not_discoverable', needs: 'signIn' });
+      expect(listing).not.toHaveProperty('line');
+    }
+  });
+
+  /** One that answers each of the two questions for itself. */
+  const cloud = (own: unknown, received: { status: number; body: string }, webdavUrl = 'https://cloud.example.nl/remote.php/dav/files/anna/') =>
+    scanNextcloudShares({
+      ...OPTIONS({
+        request: async ({ url }) => ({ headers: {}, ...(url.includes('shared_with_me=true') ? received : { status: 200, body: envelope(own) }) }),
+      }),
+      webdavUrl,
+    });
+  const shared = (path: string) => ({ share_type: 0, share_with: 'bram', permissions: 1, item_type: 'folder', path });
+  const none = { status: 200, body: envelope([]) };
+
+  it('says that somebody else shares with the account, and so it does where the server does not say that nobody does', async () => {
+    expect(await cloud([], none)).toEqual({ kind: 'listed', grants: [] });
+    for (const received of [{ status: 200, body: envelope([shared('/Family')]) }, { status: 500, body: 'busy' }, { status: 200, body: envelope({}) }]) {
+      expect(await cloud([], received)).toEqual({ kind: 'listed', grants: [], fromOthers: true });
+    }
+  });
+
+  it('lists what is in the folder that its address ends in, and each folder around it, and nothing beside it', async () => {
+    const own = ['/Work', '/Work/Ada', '/Work/Ada/Plans', '/Work/Ada 2', '/Home'].map(shared);
+    const listing = await cloud(own, { status: 200, body: envelope([shared('/Family')]) }, 'https://cloud.example.nl/remote.php/dav/files/anna/Work/Ada/');
+    expect(listing.kind === 'listed' && listing.grants.map((g) => g.on)).toEqual(['Work', 'Work/Ada', 'Work/Ada/Plans']);
+    // And what somebody shares beside that folder is not copied.
+    expect(listing).not.toHaveProperty('fromOthers');
   });
 });
 

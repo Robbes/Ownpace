@@ -45,7 +45,6 @@ interface FakeMapping {
   readonly id: string;
   readonly folder: string;
   readonly calendar: boolean;
-  readonly mailbox: boolean;
   started: boolean;
   phase: Record<string, string>;
   stopped: Record<string, boolean>;
@@ -68,7 +67,7 @@ export function fakeWorld(options: {
   nextcloudUrl: string;
   sourceUser: string;
   targetUser: string;
-  mappings: ReadonlyArray<{ id: string; folder: string; calendar?: boolean; mailbox?: boolean }>;
+  mappings: ReadonlyArray<{ id: string; folder: string; calendar?: boolean }>;
   mutation?: Mutation;
 }): FakeWorld {
   const { baseUrl, nextcloudUrl, sourceUser, targetUser, mutation } = options;
@@ -95,7 +94,6 @@ export function fakeWorld(options: {
         id: m.id,
         folder: m.folder,
         calendar: m.calendar ?? false,
-        mailbox: m.mailbox ?? false,
         started: false,
         phase: { file: 'active', ...(m.calendar ? { calendar: 'active' } : {}) },
         stopped: {},
@@ -303,15 +301,13 @@ export function fakeWorld(options: {
       return json(200, { id: m.id, domain, ending: action, changed: true, from, to, slotsTaken: false });
     }
     if (method === 'POST' && rest === 'sharing/rescan') {
-      if (!m.mailbox) {
-        return json(409, { error: 'address_unstated', message: 'This mapping does not state which mailbox it reads.' });
-      }
       for (const s of shares[sourceUser]!) {
         const on = s.path.replace(/^\//, '');
         if (m.grants.some((g) => g.onLabel === on && g.grantee === s.share_with)) continue;
         m.grants.push({ id: `g${m.grants.length + 1}`, onLabel: on, grantee: s.share_with, state: 'open', verdict: 'clean' });
       }
-      return json(200, { open: m.grants.filter((g) => g.state === 'open').length, blindSpots: [] });
+      const open = m.grants.filter((g) => g.state === 'open').length;
+      return json(200, { open, kindsRead: 1, notRead: [], blindSpots: [], blindSpotsNl: [] });
     }
     if (method === 'GET' && rest === 'sharing') {
       return json(200, { migrationStatus: 'active', grants: m.grants });

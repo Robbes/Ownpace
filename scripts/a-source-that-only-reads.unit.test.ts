@@ -77,7 +77,9 @@ const HTTP_METHODS = new Set([
 /**
  * The Dropbox RPCs a source may POST to, all of them reads (0149 §1): a
  * folder's listing and its next page, the space in use, and the shared folders
- * and their next page.
+ * and their next page. And who a folder and a file are shared with, with their
+ * next pages, and the links (0055 T6): `sharing.read` is the permission that
+ * each of those needs, and it reads.
  */
 const DROPBOX_READ_RPCS = new Set([
   'files/list_folder',
@@ -85,6 +87,11 @@ const DROPBOX_READ_RPCS = new Set([
   'users/get_space_usage',
   'sharing/list_folders',
   'sharing/list_folders/continue',
+  'sharing/list_folder_members',
+  'sharing/list_folder_members/continue',
+  'sharing/list_file_members',
+  'sharing/list_file_members/continue',
+  'sharing/list_shared_links',
 ]);
 
 /**

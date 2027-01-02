@@ -106,7 +106,9 @@ describe('GET /permissions/report (workplan 0029)', () => {
     // render as an empty report (rule 9).
     expect(md).toContain('what was NOT read');
     expect(md).toContain('Who else had access to the mailbox');
-    expect(md).toContain('Get-MailboxPermission');
+    // In the words of an IMAP mailbox. Exchange's cmdlets are no errand for it.
+    expect(md).toContain('who else could open this account or send mail from it is not read by Ownpace');
+    expect(md).not.toContain('Get-MailboxPermission');
     // And the deferred apply step is stated before the first finding.
     expect(md).toContain('has been applied');
   });
@@ -117,8 +119,8 @@ describe('GET /permissions/report (workplan 0029)', () => {
     const nl = await (await fetch(`${base}/permissions/report?mailbox=pat@acme.nl&lang=nl`)).text();
     expect(nl).toContain('# Wie kan wat zien, en wat gebeurt ermee');
     expect(nl).toContain('wat NIET is gelezen');
-    // The appliance's blind spots are English still, and the report says so.
-    expect(nl).toContain('Een deel van de uitleg hieronder staat nog in het Engels.');
+    // Its blind spots too, since this edition passes their Dutch on (2027-01-01).
+    expect(nl).not.toContain('Een deel van de uitleg hieronder staat nog in het Engels.');
     expect(nl).toContain('Wie verder toegang had tot het postvak');
     expect(nl).not.toContain('Who can see what');
 
