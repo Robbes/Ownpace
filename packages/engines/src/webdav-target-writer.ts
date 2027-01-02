@@ -1935,7 +1935,12 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     const cut = path.lastIndexOf('/') + 1;
     const [folder, oddName] = [path.slice(0, cut), inOddCapitals(path.slice(cut))];
     const known = this.namesApartIn.get(folder);
-    if (known !== undefined || oddName === undefined) return known;
+    if (known !== undefined) return known;
+    if (oddName === undefined) {
+      // A name without a letter to turn goes by what its folder says, and another file of it can be asking that right now.
+      await this.askingIn.get(folder)?.catch(() => undefined);
+      return this.namesApartIn.get(folder);
+    }
     // In turn for one folder, so that the next has the answer that the one before it got, and does not ask again.
     const before = this.askingIn.get(folder);
     const mine = (async () => {

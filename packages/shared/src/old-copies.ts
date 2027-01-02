@@ -186,6 +186,11 @@ export interface OfAMigration {
   readonly cursors: CursorStore;
   readonly tenantId: TenantId;
   readonly mappingId: MappingId;
+  /**
+   * How many of the old copies under these keys are gone, by the books. For whoever tells an order: a pass that is cut off has not
+   * counted those that it was removing, and where nobody goes on with the order, no other pass does.
+   */
+  readonly wentOf?: (keys: readonly string[]) => Promise<number>;
 }
 
 /** What stands under this key, where it can be read. What cannot be is no order, and then nothing is removed. */
@@ -224,7 +229,8 @@ export async function readOldCopiesOrder(of: OfAMigration): Promise<OldCopiesOrd
   const order = await orderOf(of);
   if (order === undefined) return undefined;
   const gone = await goneOf(of);
-  return asServed(order, gone?.of === order.at ? gone : undefined);
+  if (gone?.of !== order.at) return asServed(order, undefined);
+  return asServed(order, gone.now === undefined || of.wentOf === undefined ? gone : { ...gone, removed: gone.removed + (await of.wentOf(gone.now)) });
 }
 
 /**

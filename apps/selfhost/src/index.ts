@@ -271,6 +271,7 @@ import {
   type ApplyShareDeps,
   type CalendarTarget,
   pressForOldCopies,
+  wentByTheBooks,
 } from '@openmig/core';
 import { flooredFetch } from '@openmig/shared/tls-floor';
 
@@ -1211,7 +1212,10 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
   };
 
   /** Where this migration keeps what was ordered for its old copies, and how far a pass is with it (0058 T31). */
-  const oldCopiesOf = (m: LoadedMapping) => ({ cursors: cursorStore, tenantId: m.config.tenantId as TenantId, mappingId: m.mailboxMappingId as MappingId });
+  const oldCopiesOf = (m: LoadedMapping) => {
+    const [tenantId, mappingId] = [m.config.tenantId as TenantId, m.mailboxMappingId as MappingId];
+    return { cursors: cursorStore, tenantId, mappingId, wentOf: wentByTheBooks(ledger, tenantId, mappingId) };
+  };
   /** That order, and whether a pass can still carry it out. */
   const oldCopiesOrderOf = async (m: LoadedMapping): Promise<OldCopiesOrder | undefined> => {
     const order = await readOldCopiesOrder(oldCopiesOf(m));

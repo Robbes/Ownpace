@@ -115,11 +115,11 @@ import {
   askingAbout,
   namesOf,
   withoutEither,
-  withoutTrailing,
 } from '@openmig/shared';
 import type { DiscoveryDomain } from '@openmig/shared';
 import { copyIsAnotherMigrationsToo, keysThere } from './a-copy-for-two-accounts.ts';
 import { copyIsAnothersToo, hasACopy } from './further-places.ts';
+import { CopiesOnADisk, nameOnADisk } from './two-names-in-one.ts';
 
 /**
  * Share of a domain's migrated items that may be pending deletion before every
@@ -330,6 +330,8 @@ export interface ApplyDeletionDeps {
    * gate is the press's for one. Read by `applyRelocation` alone.
    */
   readonly oneOfMany?: true;
+  /** Where the copies of all files stand, as a disk may take their names: read once by whoever removes many. Read by `applyRelocation` alone. */
+  readonly onADisk?: CopiesOnADisk;
 }
 
 /**
@@ -865,6 +867,18 @@ export async function applyRelocation(
     };
   }
 
+  // AND NO OTHER FILE'S (0058 T32). The two of this row are asked about below. But a third one can have its copy at one of their places:
+  // *Photos* became *Archive*, and a new folder *photos* has files of the same names. On a disk that counts no capitals the old copy is that
+  // one's copy by now, and its only one. Where another row names this very copy, it stays whatever the target says.
+  const others = await (deps.onADisk ?? new CopiesOnADisk(ledger, tenantId, mappingId, domain)).besides([row, arrivalRow!]);
+  if (others === 'this very copy') {
+    return {
+      ok: false,
+      code: 'relocation_unconfirmed',
+      reason: 'By our books this copy is the copy of another file as well. So removing it would take that one with it. Nothing was removed.',
+    };
+  }
+
   // TWO NAMES, AND PERHAPS ONE FILE (0058 T31). A folder that another version of ours had read in other capitals has each of its files
   // twice in a new account that keeps the two apart. Where a disk does not, both names are the one copy there is, and removing it by the
   // old name leaves nothing. So where their names can be one on a disk, the target is asked whether it keeps such names apart, and what it
@@ -872,14 +886,17 @@ export async function applyRelocation(
   //
   // What it says of capitals says nothing of an accent, or of a dot at the end. There the versions speak: two files have one each, and the
   // old copy goes only in the one on its own row (gate 5). It stays where both rows have the same one, or the target does not tell it now.
-  if (nameOnADisk(row.targetId) === nameOnADisk(arrivalRow!.targetId)) {
+  const itsOwnNew = nameOnADisk(row.targetId) === nameOnADisk(arrivalRow!.targetId);
+  if (itsOwnNew || others !== undefined) {
     const apart = canSayNamesAreApart(target) ? await askingAbout(namesOf(row), () => target.keepsNamesApart(row.targetId)) : undefined;
-    if (apart !== true || row.targetVersion === arrivalRow!.targetVersion || stands === 'unknown') {
+    if (apart !== true || (itsOwnNew && (row.targetVersion === arrivalRow!.targetVersion || stands === 'unknown'))) {
       return {
         ok: false,
         code: 'relocation_unconfirmed',
-        reason:
-          apart === false
+        reason: !itsOwnNew
+          ? 'The copy of another file has a name that differs from this one in so little that they can be one file in the new account, and it ' +
+            'does not say that they are two. Then removing the one can take the other with it. Nothing was removed.'
+          : apart === false
             ? 'The new account takes names that differ only in capitals for one. So the old copy is the new one under another name, and ' +
               'removing it would take that one with it. Nothing was removed.'
             : 'The names of the old copy and the new one differ in so little that they can be one file under two names there, and the ' +
@@ -968,13 +985,6 @@ export async function applyRelocation(
   );
   return { ok: true, kind: removal.kind };
 }
-
-/**
- * A path as a disk can keep it that does not take every name for what it is: no capitals count, an accent is one sign, and Windows drops a
- * dot or a space at the end of each part. By way of the capitals, for two small letters can have one of them (the two sigmas of Greek).
- */
-export const nameOnADisk = (id: string): string =>
-  id.normalize('NFC').toUpperCase().toLowerCase().split('/').map((part) => withoutTrailing(part, '. ')).join('/');
 
 /**
  * A deletion the owner answered with `keep` is never applied (2026-11-22).

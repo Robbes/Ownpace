@@ -18,7 +18,7 @@
  * two to rename. What the account had before we came is still taken as it is.
  */
 
-import { aboutThese, markNeedsDecision, withFailureCategory, type DiscoveryDomain, type Ledger, type MappingId, type TenantId } from '@openmig/shared';
+import { aboutThese, markNeedsDecision, withFailureCategory, withoutTrailing, type DiscoveryDomain, type Ledger, type MappingId, type TenantId } from '@openmig/shared';
 
 /** One spelling of a place: a server may write an accent in another way than the name we sent it. */
 export const onePlace = (targetId: string): string => targetId.normalize('NFC');
@@ -78,5 +78,54 @@ export class CopiesByPlace {
   /** A copy this pass made, or found to be another item's. Nothing to do while nobody has asked: the first question reads them all. */
   async stands(targetId: string, naturalKeyHash: string): Promise<void> {
     (await this.#keys)?.set(onePlace(targetId), naturalKeyHash);
+  }
+}
+
+/**
+ * A path as a disk can keep it that does not take every name for what it is: no capitals count, an accent is one sign, and Windows drops a
+ * dot or a space at the end of each part. By way of the capitals, for two small letters can have one of them (the two sigmas of Greek). And
+ * small before that, for one capital is not what its small letter becomes (the German *ẞ*, whose *ß* becomes *SS*).
+ */
+export const nameOnADisk = (id: string): string =>
+  id.normalize('NFC').toLowerCase().toUpperCase().toLowerCase().split('/').map((part) => withoutTrailing(part, '. ')).join('/');
+
+/** A row, as far as it says which copy is its own. */
+interface WithACopy {
+  readonly naturalKeyHash: string;
+  readonly targetId: string;
+}
+
+/**
+ * THE COPIES OF ALL FILES, BY THE PLACE THAT A DISK CAN TAKE THEM FOR (0058 T32).
+ *
+ * Before an old copy goes it is asked whether its own two names can be one file (`applyRelocation`). That says nothing of a third one. So this
+ * says whether another row has its copy at one of their places. Read once, when the first is asked about: what went since is no reason to
+ * remove more, and no pass writes a copy while old ones go.
+ */
+export class CopiesOnADisk {
+  readonly #read: () => Promise<ReadonlyMap<string, readonly WithACopy[]>>;
+  #at: Promise<ReadonlyMap<string, readonly WithACopy[]>> | undefined;
+
+  constructor(ledger: Pick<Ledger, 'whereCopiesStand'>, tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain) {
+    this.#read = async () => {
+      const at = new Map<string, WithACopy[]>();
+      for (const one of (await ledger.whereCopiesStand?.(tenantId, mappingId, domain)) ?? []) {
+        const place = nameOnADisk(one.targetId);
+        const there = at.get(place);
+        if (there) there.push(one);
+        else at.set(place, [one]);
+      }
+      return at;
+    };
+  }
+
+  /** What other rows than these have there: nothing, a copy whose name can be one with theirs, or the very copy that one of these names. */
+  async besides(these: readonly WithACopy[]): Promise<'this very copy' | 'perhaps the same' | undefined> {
+    const at = await (this.#at ??= this.#read());
+    const keys = new Set(these.map(({ naturalKeyHash }) => naturalKeyHash));
+    const others = these.flatMap(({ targetId }) => at.get(nameOnADisk(targetId)) ?? []).filter(({ naturalKeyHash }) => !keys.has(naturalKeyHash));
+    if (others.length === 0) return undefined;
+    const names = new Set(these.map(({ targetId }) => onePlace(targetId)));
+    return others.some(({ targetId }) => names.has(onePlace(targetId))) ? 'this very copy' : 'perhaps the same';
   }
 }

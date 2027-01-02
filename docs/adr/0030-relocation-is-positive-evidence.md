@@ -173,7 +173,8 @@ export, carries its **Dropbox id**. A rename changes neither.
   - **A few at a time** (T32), as many as a pass copies, and the next few only after an answer about each of these. **Never two that have to
     do with each other** (`apartFromEachOther`): no row and no place stands twice among them, as an old copy or as a new one. That the new
     copy is there is looked at right before its old one goes, so it must not be on its way out itself. Which ones are going is written down
-    before, so that the count is right after a pass that was killed. One that gave no answer beside others is asked once more by itself.
+    before, and the books say how many went, so that the count is right after a pass that was killed. One that gave no answer beside others
+    is asked once more by itself, unless somebody stopped it since, or its time is up.
   - **The new copy has to be as we wrote it, where we wrote it** (`standsAs`: `written`, by the version on its row). Its owner can have
     worked on it, or put a file of their own in its place, and then the old copy is the only one that still holds what came over. Or they
     saw everything twice and threw the new folder away as a whole, and then the old one is what they kept. In a Nextcloud those files are
@@ -186,6 +187,9 @@ export, carries its **Dropbox id**. A rename changes neither.
     for a folder. Where something answers to that, or it is not to be told, the old copy stays. A dot or a space at the end of a name is
     not asked about: a pair that differs in that alone stays where both have one version, or none that is told. No other pair is asked
     about, for such a server can have the odd name in its list from then on.
+  - **And no other file's** (T32). *Photos* became *Archive*, and a new folder *photos* has files of the same names: on such a disk the old copy
+    is that one's copy by now, and its only one. So where any other row has a copy whose place a disk can take for one of these two, the
+    same question is put, and where another row names this very copy, it stays whatever the answer. For one press and for all.
   - **Never the one that stands where the file is now.** Once a switch was undone a copy can stand under another name than its row's, and
     then the old one of the two can be the one in the right place. And where the file went on to a name under which something stood that
     is no copy of ours, the new copy is not where the file is, and the pair is not beyond doubt (`listMoves`).
