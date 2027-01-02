@@ -146,8 +146,8 @@ describe('a migration that knows nothing of the one that started over', () => {
     const pass = writer();
     const again = await pass.upsertEmail('inbox', letter('mine'), []);
     expect([again.created, again.targetId === old, server.holds('inbox')]).toEqual([true, false, ['<mine@mail.org>']]);
-    await pass.upsertEmail('inbox', letter('other'), []);
-    expect(server.asked('Email/query').filter(({ filter }) => 'hasKeyword' in ((filter as object | undefined) ?? {})), 'asked once for a pass').toHaveLength(2);
+    expect(await pass.upsertEmail('inbox', letter('mine'), [])).toMatchObject({ targetId: again.targetId, adopted: true });
+    expect(server.asked('Email/query').filter(({ filter }) => 'hasKeyword' in ((filter as object | undefined) ?? {})), 'asked once for a pass').toHaveLength(1);
   });
 
   it('takes what somebody threw away there themselves as it did, once nothing of that one lies there any more', async () => {

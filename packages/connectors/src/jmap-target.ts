@@ -1596,9 +1596,12 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
   ): Promise<UpsertResult> {
     const messageId = messageIdServersGoBy(raw.rfc822);
     if (!messageId) return this.upsertInItsTurn(mailboxId, raw, keywords, options, undefined, false);
-    return inTurn({ account: this.config.username.toLowerCase(), letter: keyOf(messageId), writer: this.itsName }, ({ othersWrite }) =>
-      this.upsertInItsTurn(mailboxId, raw, keywords, options, messageId, othersWrite),
-    );
+    return inTurn({ account: this.config.username.toLowerCase(), letter: keyOf(messageId), writer: this.itsName }, async ({ othersWrite }) => {
+      const answer = await this.upsertInItsTurn(mailboxId, raw, keywords, options, messageId, othersWrite);
+      // Found there already. Where that can be in the bin, and by a migration that started over, it is looked for once more without the bin.
+      if (!answer.adopted || options?.notFromTheBin || !(await this.someStartedOver())) return answer;
+      return this.upsertInItsTurn(mailboxId, raw, keywords, { ...options, notFromTheBin: true }, messageId, othersWrite);
+    });
   }
 
   private async upsertInItsTurn(
@@ -1633,8 +1636,8 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
     //
     // NOR IS WHAT ANOTHER MIGRATION PUT THERE THAT WAY. Somebody can delete the draft and make a new one, and a second old account can have
     // the same letter. Neither knows of the first, and the check before the switch counts what lies in the bin. So each letter is marked
-    // as it goes there (`comesAgain`), and while one of those lies there, the bin does not count for anybody.
-    const bin = options?.notFromTheBin || (messageId !== undefined && (await this.someStartedOver())) ? (await this.allMailboxes()).find(({ role }) => role?.toLowerCase() === 'trash')?.id : undefined;
+    // as it goes there (`comesAgain`), and while one of those lies there, the bin does not count for anybody (`upsertEmail`).
+    const bin = options?.notFromTheBin ? (await this.allMailboxes()).find(({ role }) => role?.toLowerCase() === 'trash')?.id : undefined;
     const binned = bin === mailboxId ? undefined : bin;
     let someIdsAreOld = false;
     const outsideTheBin = async (kept: ReadonlyArray<KeptAs>): Promise<ReadonlyArray<KeptAs>> => {
