@@ -2,7 +2,19 @@
 
 > **In one line:** Provider consent for testers on `ownpace-live`: its Google OAuth client, test users, Testing or Production, a Microsoft registration ADR and publisher verification, read-only Dropbox scope, Box and Apple as experimental, the sign-in buttons.
 
-## Status — 2026-12-25 (update this block at the end of every session)
+## Status — 2027-01-01 (update this block at the end of every session)
+
+**2027-01-01: open question 5 answered, the permission to read who somebody shares with at Dropbox
+(T7).** The owner asked for that reading the same day (0055 T6). *Connect with Dropbox* and
+*Reconnect* keep asking for exactly the three scopes they asked for. `sharing.read` goes along only
+where the person ticks *Ownpace may also read who I share folders and files with*, which is off:
+Dropbox refuses the whole sign-in when it is asked for and the app's console does not carry it, so
+asking by itself would close the button for every app without it. A link sent to somebody else never
+asks. A connection made before keeps what it was given, and its owner connects once more with the
+box ticked. The shared-folder browse needs the same scope, so it works from the button too now. The
+app that the OTA stack and live use has to carry it before anybody ticks the box: the owner's, in
+Dropbox's console (`docs/dropbox-setup.md` §1). Guards: two cases in `dropbox-consent.unit.test.ts`
+and `dropbox-oauth-routes.unit.test.ts`, and `a-dropbox-that-may-say-who-it-is-shared-with.unit.test.tsx`.
 
 **2026-12-25, later: where the list of test users is, written down (T0).** Docs only. The owner
 asked twice in one day where a tester's Google address is entered. The runbook now says it (*A
@@ -1016,7 +1028,8 @@ cannot read, and the guides promise an enforced guarantee. As Dropbox documents 
 (not re-read here), it asks for a subset of the app's permissions and cannot widen them. So the
 change can only narrow. The pinned test's own comment says a scope list *"could only widen or
 narrow them"*; if widening were possible, the refusal at the exchange would still hold the line.
-`sharing.read` is not asked for. The bring-up guide tells the operator to enable the two read
+`sharing.read` is not asked for *(since 2027-01-01 it is, where the person ticks it: open question
+5)*. The bring-up guide tells the operator to enable the two read
 scopes and nothing else, so a deployment's app set up that way loses nothing it has today. A
 tester's own app is different: `docs/dropbox-setup.md` and the wizard's hint offer `sharing.read`
 for the shared-folder browse, and through the button that app would lose it (open question 5).
@@ -1447,7 +1460,8 @@ and in the Status block.
    *(2026-10-05: open question 8's answer, as the owner corrected it the same evening, tries the
    OTA stack's Dropbox app first and registers one for live only if that cannot work. That is read
    as answering the first half: if there is no real app to reuse, register one for live, not the
-   testers' own apps. Whether the consent also asks for `sharing.read` is still open.)*
+   testers' own apps.)*
+   **Answered 2027-01-01, the second half:** only where the person ticks it (Status, 2027-01-01).
 6. **Sign-in buttons (T10):** email and password only? And does the owner's own sign-in use a
    provider that must therefore stay? The OTA client carries a sign-in address (D5), which
    suggests a Google sign-in was set up or tried on the OTA stack. The repository cannot say

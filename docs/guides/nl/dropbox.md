@@ -31,6 +31,7 @@ Daarna sluit het venster vanzelf. De pagina zegt dat het account is verbonden, e
 - Er opent geen venster. Uw browser hield het tegen. De pagina toont dan een link naar Dropbox. Druk daarop.
 - Dropbox meldde een ander account aan. Er is dan niets opgeslagen, en de pagina zegt welk account het was. Meld u in deze browser af bij Dropbox, en druk opnieuw op de knop.
 - Er staat geen knop **Verbinden met Dropbox**. Dan heeft deze dienst geen eigen Dropbox-app. [Met een eigen oauth-app](#own-app) zegt wat u dan doet.
+- Dropbox zegt dat de app niet geldig is. Dan hebt u aangevinkt dat Ownpace mag lezen [met wie u deelt](#sharing), en heeft de Dropbox-app daar geen toestemming voor. Haal het vinkje weg, en druk opnieuw op de knop.
 - De test geeft geen antwoord. Hij wacht twintig seconden en zegt het dan. Test het account opnieuw.
 - De test meldt iets anders. [Als de test iets meldt](#when-test-says) zegt meer.
 
@@ -77,16 +78,32 @@ Is het Dropbox-account van een collega, een familielid of een klant, vraag dan n
 
 ## Wat er meegaat {#what-moves}
 
-De inhoud van de bestanden en de mappenboom. De deelinstellingen (met wie iets gedeeld is), bestandsverzoeken en de versiegeschiedenis blijven achter.
+De inhoud van de bestanden en de mappenboom. Bestandsverzoeken en de versiegeschiedenis blijven achter. Ook met wie u deelt, gaat niet mee, maar Ownpace kan dat [voor u lezen](#sharing).
 
 Een Paper-document komt aan als export: Dropbox geeft het alleen zo af. **Wat wilt u migreren?** vraagt welk formaat onder **Bestanden**, als **Dropbox Paper-documenten**: Markdown, als voorstel, dat de Text-app van Nextcloud opent, of HTML. Elk document komt aan onder zijn eigen naam met de extensie van het formaat erachter, dus `Notities.paper` wordt `Notities.paper.md`; Paper-sjablonen volgen dezelfde keuze. Het laatste scherm, **Controleren, dan starten**, zegt het formaat nog een keer, en met **Formaat wijzigen** kiest u daar opnieuw. U kunt het formaat later wijzigen onder **Exportformaat voor Paper-documenten** op de pagina van de migratie: de volgende ronde kopieert elk document opnieuw onder de nieuwe naam, en de kopie in het oude formaat blijft staan, vermeld op de pagina Verwijderingen als eerdere export. Laat u ze liever staan, dan staat elk ervan met zijn naam op de pagina Mislukkingen. Een ander document dat Dropbox in een eigen formaat bewaart, wordt niet gekopieerd: het wacht op de pagina Mislukkingen tot u het zelf vanuit Dropbox exporteert, of het achterlaat. Alle andere bestanden gaan gewoon door. Paper-documenten die buiten uw Dropbox-bestanden staan, bij een ouder Paper-account, worden helemaal niet gezien.
 
 Verwijderingen worden gelezen uit wat Dropbox zelf over verwijderde bestanden bijhoudt, en verder herkend door te tellen wat ontbreekt (twee schone rondes); het "terugzetten" van Dropbox wordt niet gelezen.
 
+## Met wie u deelt {#sharing}
+
+Ownpace kan lezen met wie u mappen en bestanden deelt in Dropbox. Dropbox heeft daar een eigen toestemming voor, dus Ownpace vraagt die alleen als u dat zegt.
+
+1. Vink **Ownpace mag ook lezen met wie ik mappen en bestanden deel** aan, boven **Verbinden met Dropbox**.
+2. Is het account al verbonden? Druk op de pagina **Accounts** op **Opnieuw verbinden**, vink het daar aan, en verbind nog één keer. Een aanmelding houdt wat u haar toen gaf.
+3. Open **Delen** op de pagina van de migratie, en druk op **Opnieuw inlezen uit het oude account**.
+
+Daarna staat elke map en elk bestand dat u deelt op de lijst, met wie erbij kan. Een grote Dropbox duurt een paar minuten. Zijn uw bestanden overgestapt, dan deelt u ze vanaf die lijst opnieuw in het nieuwe account. Ownpace deelt alleen wat het heeft gekopieerd. Deelt u daar een map, dan deelt u alles wat daar in die map staat. Hebt u een map na het overstappen een andere naam gegeven? Deel die dan zelf. In het nieuwe account heeft die map nog de oude naam.
+
+Een link die iedereen kan openen staat er ook op, zonder het adres ervan. Een nieuwe link maakt u zelf. Mappen die iemand anders met u deelt staan er niet op, en wie daar nog meer bij kan, gaat niet mee naar het nieuwe account. Links die zijn verlopen staan er ook niet op.
+
+Hebt u in Dropbox iemands toegang ingetrokken voordat uw bestanden overstapten? Druk dan nog eens op **Opnieuw inlezen uit het oude account**. Wie er niet meer bij kan, gaat van de lijst af. Na het overstappen gaat niemand er vanzelf af, dus u kunt uw Dropbox leegmaken zonder de lijst kwijt te raken. Sla de regels over die u niet meer wilt.
+
+Heeft iemand anders het account verbonden, met een link die u stuurde? Dan kan Ownpace dit niet lezen.
+
 ## Als de test iets meldt {#when-test-says}
 
 - Een test die niet binnen 20 seconden antwoordt, zegt dat en houdt de verbinding, zodat u haar opnieuw kunt testen.
-- Het bekijken van gedeelde mappen wordt geweigerd met de eigen woorden van Dropbox, die de scope `sharing.read` noemen, als de app zonder die scope is gemaakt, of als het token van **Verbinden met Dropbox** komt, dat er niet om vraagt. Migraties werken gewoon; alleen het bekijken heeft hem nodig.
+- **Gedeelde mappen tonen** wordt geweigerd met de eigen woorden van Dropbox, die de scope `sharing.read` noemen. Dan hebt u niet aangevinkt dat Ownpace mag lezen [met wie u deelt](#sharing), en dat is dezelfde toestemming. Migraties werken gewoon.
 
 ## Met een eigen oauth-app {#own-app}
 
@@ -98,7 +115,9 @@ De schermen van Dropbox staan hieronder met hun Engelse namen.
 
 - `files.metadata.read`
 - `files.content.read`
-- `sharing.read` — niet verplicht, en ook alleen-lezen: daarmee werkt **Gedeelde mappen tonen**, bij **Uw accounts verbinden**. Zonder deze scope werken migraties gewoon; het bekijken krijgt dan de eigen weigering van Dropbox, die de scope noemt. **Verbinden met Dropbox** vraagt alleen de twee scopes hierboven en `account_info.read`, die Dropbox op elke app laat staan, dus met een token van die knop werkt het bekijken niet, ook niet als de app `sharing.read` heeft.
+- `sharing.read` — niet verplicht, en ook alleen-lezen: daarmee werken **Gedeelde mappen tonen**, bij **Uw accounts verbinden**, en de lijst [met wie u deelt](#sharing). Zonder deze scope werken migraties gewoon.
+
+**Verbinden met Dropbox** vraagt de twee scopes hierboven en `account_info.read`, die Dropbox op elke app laat staan. Om `sharing.read` vraagt de knop alleen als u dat aanvinkt. Dropbox weigert de hele aanmelding als u het aanvinkt en de app die scope niet heeft.
 
 Verder niets. De App key en het App secret op het tabblad Settings horen in het deel **Uw eigen Dropbox-app gebruiken**, als paar: de App key onder **App-sleutel**, het App secret onder **Clientsecret**.
 

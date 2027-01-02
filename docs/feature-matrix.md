@@ -459,7 +459,7 @@ rather than as one row:
 - ✅ **A mounted shared folder (Dropbox)** lives in the account's own tree and migrates as
   ordinary content — its path is a valid `rootPath`. The browse (**Show shared folders** on
   *Start a migration*, `scripts/list-dropbox-shared-folders.ts`; optional `sharing.read`
-  scope) lists what the account can see; an **unmounted** share is shown path-less — it has
+  scope, which the button asks for where the person ticks it) lists what the account can see; an **unmounted** share is shown path-less — it has
   no place in the tree until the account mounts it in Dropbox itself, which no migration
   tool should do for it.
 - ⛔ **Loose shared files (Drive)** — shared with the account but not inside a folder it can
@@ -503,8 +503,15 @@ rather than as one row:
   calendar is shared with (Nextcloud, Apple, sabre/dav): each calendar the account owns and
   the migration copies, read when somebody asks (workplan 0171 T7). What a real Google and a
   real Apple account answer is not proven yet. A server that names no such list is said not
-  to be read, as is a Microsoft account connected with one person's own sign-in. Every other
-  source states its blind spots rather than omitting the section.
+  to be read, as is a Microsoft account connected with one person's own sign-in. **Dropbox**
+  (workplan 0055 T6): the people and groups in each shared folder the account owns, those a
+  single file is shared with, and the links that open for somebody, never with the link's
+  address. That needs `sharing.read`, which *Connect with Dropbox* asks for only where the
+  person ticks it; without it the checklist says so, with the way to allow it. Not yet read
+  from a real Dropbox. Every other source states its blind spots rather than omitting the
+  section. **Only what the migration copies is read**, and a migration without an address, as a
+  Dropbox's is, is read all the same: only Microsoft is asked by address, and says so there.
+  What somebody else shares with the account is copied and not listed, and the checklist says so.
 
 ## Everything, by design
 
