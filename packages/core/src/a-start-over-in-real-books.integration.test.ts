@@ -25,10 +25,14 @@ const [from, to] = (process.env.START_OVER_SEEDS ?? '1-4').split('-').map(Number
 async function books({ sameOldAccount }: { readonly sameOldAccount: boolean }): Promise<Books> {
   const { prefix: P, tenantId, mappings } = IDS;
   await seedMigration(owner, P, { source: { kind: 'imap' }, target: { kind: 'jmap' } });
-  await owner.query(`INSERT INTO mailbox (id, tenant_id, connection_id, kind, display_name, status) VALUES ($1, $2, $3, 'user', 'another', 'active')`, [`${P}07`, tenantId, `${P}03`]);
+  // Somebody can have connected one old account twice: then its address says that the two are one.
+  await owner.query(`INSERT INTO mailbox (id, tenant_id, connection_id, kind, display_name, primary_address, status) VALUES ($1, $2, $3, 'user', 'another', $4, 'active')`, [
+    `${P}07`, tenantId, `${P}03`, sameOldAccount ? 'noor@example.test' : 'another@example.test',
+  ]);
+  await owner.query(`UPDATE mailbox SET primary_address = 'noor@example.test' WHERE id = $1`, [`${P}05`]);
   await owner.query(
     `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, target_mailbox_id, mode, status) VALUES ($1, $2, $3, $4, 'mirror', 'paused')`,
-    [mappings[1], tenantId, `${P}${sameOldAccount ? '05' : '07'}`, `${P}06`],
+    [mappings[1], tenantId, `${P}07`, `${P}06`],
   );
   const db = tenantScopedDb(worker, tenantId);
   return { tenantId, mappings, ledger: new PgLedger(db), cursors: new PgCursorStore(db) };
