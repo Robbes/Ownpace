@@ -11,21 +11,31 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **An old copy never takes another file's copy with it** (0058 T32). Some new accounts stand on a disk that counts *Photos* and *photos* as one.
   You gave *Photos* another name and made a new folder *photos*: then the old copy can be what the new file has there. Now it stays. We
   know of no account where this happened.
-- ***Start over*: take out of the new account what Ownpace put there, and nothing else** (0190). Did something go wrong, or do you want
-  another folder, another choice, or another provider? Until now you had to empty the new account by hand. Now there is a button low on the
-  migration's page. It first counts what can go and what stays, with the reason. You confirm with the number, and then the copies go one by one. At the
-  end the migration is a draft again. What was there before stays, and what you changed there. So does what the old account no longer
-  has, for ours can be the only copy left. Folders, calendars and lists that Ownpace made go when they are empty. About empty ones from before this version it asks.
-  Only an owner can do it, and not after the switch.
+- ***Start over*: take out of the new account what Ownpace put there, and nothing else** (0190). Did you only want to try, or did you choose the wrong
+  folder? Until now you had to empty the new account by hand. Now there is a button low on the migration's page. It counts first what can go and what
+  stays, with the reason, and says what goes to the bin and what for good. You confirm the number, and then the copies go one by one. At the end
+  the migration is back at the beginning. What was there before stays, and what you changed there. So does what the old account no longer has, for ours
+  can be the only copy. Folders, calendars, address books and task lists that Ownpace made go too, where they are empty. An owner orders it and confirms it, and
+  everybody in the organisation can stop it. It is not possible after the switch.
+- **While a migration takes its copies out, no other one copies into the same new account** (0190). The other one waits, and its page says so.
 - **After starting over, mail is copied again though its old copies lie in the bin** (0190). Over JMAP we look for each email in the whole account. We do
   not count what lies in the bin after a new start, for your provider empties that by itself. Each email that goes to the bin this way gets the
   keyword `ownpace-started-over`, so that another migration into that account does not count it either. A mail program may show that as a label.
 - **A removal looks whether the email is the one it means** (0190). We removed our copy by the number that the new account gave it. Once an account is set up
   anew, that number can be another email's. Now the Message-ID and the date have to be the same too, or nothing is removed.
+- **An appointment stays if your provider can mail the people in it** (0190). We read each appointment right before we remove it, also for the buttons on
+  *Deletions* and *Moves*.
+- **A draft that you sent from the new account is yours** (0190). Our copy of it was the letter itself by then, and a removal took it.
+- **At a mail server that cannot remove one email by itself, we remove none** (0190). Others that you had marked as deleted there went with it.
 - **What is copied again after starting over does not count for your plan** (0190). It was counted once.
 - **API** (0190): `GET` and `POST /api/migrations/{id}/start-over`, and `/confirm`, `/places` and `/stop` under it. While a migration is starting over, every
-  other request that would change it or have it run is refused with `starting_over`.
-- **Your own server** (0190): the same five doors under `/mappings/{id}/start-over`, and the same page.
+  other request that would change it or have it run is refused with `starting_over`, and one for another migration into the same new account with
+  `another_starts_over` while copies go. `GET /api/attention` has `startOverWaits`.
+- **Your own server** (0190): the same five doors under `/mappings/{id}/start-over`, and the same page. Once a migration is back at the beginning its mapping file may
+  say anything, another new account too.
+- **Who puts the copy of before an update back** (0190) is told which migrations started over since. `copy-before-update.sh since` names them, and its file pauses
+  them. The runbook and the quickstart say what to do with each.
+- **The terms, the privacy policy and the Alpha conditions name *Start over*** (0139, 0190), each in one sentence, under version 1.0.
 - **Before the switch, *Sharing* has no button that shares** (0052 T10). You could confirm each address and press twice, and only then
   read that it was too early. Now one line near the top says when Ownpace can share for you. Until then you can mark rows done or skip
   them. Where your calendars have switched and your files have not, only the files are without that button. In the API the list has

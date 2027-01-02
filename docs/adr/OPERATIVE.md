@@ -511,14 +511,13 @@ live in [README.md](./README.md), the register.
 - **Except a target that may email guests whatever the parameter says** (2026-11-19):
   a kind in `TARGETS_THAT_MAIL_GUESTS` (none since 2026-11-20) gets neither; each becomes a
   `COMMENT` naming the person: `packages/shared/src/a-guest-a-server-would-mail.unit.test.ts`. A
-  kind leaves the list on a pass that sends nothing, or by a dated amendment of this ADR
-  (Infomaniak, 0161, and Cirrux, 0160, 2026-11-20).
+  kind leaves the list on a pass that sends nothing, or by a dated amendment.
 - **At such a target, a copy that already lists guests is left as it is** (2026-11-19): neither
   rewritten nor deleted, and reported, since either would mail each guest:
   `packages/engines/src/a-copy-that-lists-guests-is-left-as-it-is.unit.test.ts`.
-- **The same rule covers deletion.** Take-back and the gated apply-deletion path delete organiser
-  copies; neutralised objects send no CANCEL on honouring servers, and `Schedule-Reply: F` on our
-  DELETEs (0103 T5) is the belt for attendee-side replies:
+- **The same rule covers deletion.** Neutralised copies send no CANCEL on honouring servers;
+  `Schedule-Reply: F` on our DELETEs (0103 T5) covers attendee-side replies. At every target a copy
+  is read before it goes; one that names somebody without the marker stays (2027-01-02):
   `packages/engines/src/dav-remove.unit.test.ts`.
 - **Silence is proved, not assumed.** The managed gate seeds an attendee-carrying event and
   asserts the catcher stays empty across sync and take-back, and the neutralised bytes on the

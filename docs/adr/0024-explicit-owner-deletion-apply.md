@@ -438,7 +438,12 @@ something that is there, and can be copied again.
 - **Gates 2, 4, 5 and the guests (ADR-0043) as they are.** Only `copied` and `updated`, never what another migration holds too, only in
   the version on its row, and with no version nothing goes. Mail has no version over JMAP, and goes where it was read or moved.
 - **Gate 6, over the old account.** Where more than a fifth of what we copied of a kind, of twenty at least, is not there any more and
-  nobody chose to keep it, nothing goes of any kind. It is as likely to be a listing that went wrong.
+  nobody chose to keep it, nothing goes of any kind. It is as likely to be a listing that went wrong. Measured against all that was copied,
+  with what this order took out already.
+- **The old account is asked once more after the first copy of each kind.** Its name can lead to the new account by now, and then every copy that goes
+  is the last one. Where that item is gone there as well, the two are one, and the order ends.
+- **A thing goes only as what it was.** A copy of a draft while it is one, for a mail program can have sent it. A folder while it is the one that was written
+  down, and not another under its path or its number. A file while no other row's copy can be the same one on a disk (ADR-0030 §4).
 - **Written down before and after.** Before each removal, which one it is. After it the row goes and the count goes up, in one
   transaction. A removal that could not be written down ends the run.
 - **What went is forgotten, and not tombstoned.** A tombstone means that it never comes back, and here it has to. The tombstones of
@@ -447,7 +452,8 @@ something that is there, and can be copied again.
   of an empty one that it may. The deepest first, and only while empty: the server is asked right before, and the removal is held to that
   where the protocol can. Never a removal that takes along what lies in it.
 - **Nothing else runs beside it.** While an order stands no pass of the migration copies. It is carried out in the place of a pass,
-  in both editions.
+  in both editions. And while its copies go, no other migration copies into the same new account.
+- **Anybody in the organisation may stop it.** To order it and to confirm it is the owner's.
 
 ## Amendment log
 
