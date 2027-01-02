@@ -1801,13 +1801,20 @@ export class MemoryLedger implements Ledger {
     tenantId: LedgerRecord['tenantId'],
     mappingId: LedgerRecord['mappingId'],
     action: FailureAction,
-    match: { readonly domain?: LedgerRecord['itemType']; readonly errorContains?: string },
+    match: {
+      readonly domain?: LedgerRecord['itemType'];
+      readonly category?: LedgerRecord['lastErrorCategory'];
+      readonly errorContains?: string;
+      readonly naturalKeyHashes?: readonly string[];
+    },
   ): Promise<number> {
     let changed = 0;
     for (const [k, r] of this.rows) {
       if (r.tenantId !== tenantId || r.mappingId !== mappingId) continue;
       if (r.status !== 'failed') continue;
       if (match.domain && r.itemType !== match.domain) continue;
+      if (match.category && r.lastErrorCategory !== match.category) continue;
+      if (match.naturalKeyHashes && !match.naturalKeyHashes.includes(r.naturalKeyHash)) continue;
       if (match.errorContains && !(r.lastError ?? '').includes(match.errorContains)) continue;
       this.rows.set(
         k,

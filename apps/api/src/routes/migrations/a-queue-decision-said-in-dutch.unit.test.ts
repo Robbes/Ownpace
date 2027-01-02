@@ -272,7 +272,7 @@ describe('a decision the queue refuses says why in one sentence, under a code', 
     expect(all.status).toBe(400);
     expect(all.body.error).toBe('match_required');
     expect(all.body.message).toMatch(
-      /^A group decision has to say WHICH failures it is for\. Send a domain, a category, an errorContains substring, or any combination\./,
+      /^A group decision has to say WHICH failures it is for\. Send a domain, a category, an errorContains substring, the naturalKeyHashes of the items, or any combination\./,
     );
     expect(all.body).not.toHaveProperty('hint');
   });

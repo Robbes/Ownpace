@@ -1536,6 +1536,7 @@ export class PgLedger implements Ledger {
       readonly domain?: DiscoveryDomain;
       readonly category?: FailureCategory;
       readonly errorContains?: string;
+      readonly naturalKeyHashes?: readonly string[];
     },
   ): Promise<number> {
     const rows = await this.db
@@ -1551,6 +1552,7 @@ export class PgLedger implements Ledger {
           eq(schemaPg.item.mappingId, mappingId),
           eq(schemaPg.item.status, 'failed'),
           ...(match.domain ? [eq(schemaPg.item.domain, match.domain)] : []),
+          ...(match.naturalKeyHashes ? [inArray(schemaPg.item.naturalKeyHash, [...match.naturalKeyHashes])] : []),
           // EXACT, and only against a recorded value. `last_error_category` is
           // NULL on every row written before migration 0049, and SQL equality
           // never matches NULL — so an uncategorised row is reached by no

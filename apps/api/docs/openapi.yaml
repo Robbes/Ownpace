@@ -7230,8 +7230,9 @@ paths:
         Only items still `failed` are touched — one that has since succeeded,
         or that somebody already accepted, is not reopened by a bulk press.
 
-        **It must narrow.** A request setting neither `domain` nor a non-empty
-        `errorContains` is refused with `400`. Not because a retry is
+        **It must narrow.** A request with no `domain`, no `category`, no
+        `naturalKeyHashes` and no non-empty `errorContains` is refused with
+        `400`. Not because a retry is
         dangerous (it writes nothing to anybody's account) but because this
         queue also holds policy refusals, which re-park the moment they are
         seen again: "retry everything" costs a refetch per undecidable item
@@ -14617,9 +14618,10 @@ components:
     FailureGroupDecision:
       type: object
       description: |
-        WHICH failures the decision is for. Both fields are optional and both
-        being absent is refused (see the route) — an unnarrowed press is
-        almost never what was meant. `category` counts as narrowing too.
+        WHICH failures the decision is for: a data type, a kind of failure, a
+        part of the error, the items by their keys, or any of them together,
+        and then only what all of them reach. None of them is refused (see the
+        route) — an unnarrowed press is almost never what was meant.
       properties:
         action:
           type: string
@@ -14648,6 +14650,16 @@ components:
             step): a match on the stored text would read what the answer left
             out one guess at a time.
           examples: ['MKCOL', '404']
+        naturalKeyHashes:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: { type: string, pattern: '^[0-9a-f]{64}$' }
+          description: |
+            The items themselves, by the `naturalKeyHash` each row of the queue
+            carries (workplan 0164 T6): what *Migrate without all of these*
+            sends, in requests of 500, for the rows that stood there when it
+            was pressed. The answer does not repeat them in `match`.
       required: [action]
 
     KeepManyDecision:

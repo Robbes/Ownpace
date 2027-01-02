@@ -18,6 +18,9 @@
  *  3. 501 keys, no keys, what is no key, and any action but *keep* are refused
  *     under a code, and change nothing;
  *  4. it is open whenever the row's own press is, whatever the migration's state.
+ *
+ * And *Migrate without all of these*, at the door that decides a group of
+ * failures: the rows by their keys are one more way to say which.
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
@@ -26,7 +29,7 @@ import express from 'express';
 import request from 'supertest';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
-import { KEPT_AT_ONCE, MAPPING_LIFECYCLES, QUEUE_EFFECTS, decisionEffectFields } from '@openmig/shared';
+import { KEPT_AT_ONCE, MAPPING_LIFECYCLES, QUEUE_EFFECTS, decisionEffectFields, failureGroupEffect } from '@openmig/shared';
 import { M, specChecker } from '../../__tests__/doors-that-start-work.ts';
 
 // UUID family 0164a601-…, unused elsewhere in the repo.
@@ -248,5 +251,39 @@ describe.each([
     ];
     expect(many.status).toBe(404);
     expect(many.body).toEqual(own.body);
+  });
+});
+
+describe('POST …/failures, for the rows by their keys', () => {
+  const failed = (mapping: string, keys: readonly string[], status = 'failed') =>
+    sql(
+      `INSERT INTO item (tenant_id, mapping_id, domain, collection, natural_key, natural_key_hash, status)
+       SELECT $1, $2, 'file', 'Foto', key, key, $4 FROM unnest($3::text[]) AS key`,
+      [TENANT, mapping, keys, status],
+    );
+  const stillFailed = async (mapping: string) =>
+    (await sql(`SELECT natural_key_hash AS key FROM item WHERE mapping_id = $1 AND status = 'failed' ORDER BY 1`, [mapping])).map((r) => r.key);
+  const without = (naturalKeyHashes: unknown, more: object = {}) => press('failures', { action: 'accept', naturalKeyHashes, ...more });
+
+  it('migrates without those that still failed, and says how many, without the keys again', async () => {
+    await failed(MAPPING, [1, 2, 3].map(key));
+    await failed(MAPPING, [key(4)], 'copied');
+    await failed(OTHER, [1, 2].map(key));
+    const res = await without([1, 1, 2, 4, 9].map(key));
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ status: 'ok', action: 'accept', matched: 2, match: {}, ...decisionEffectFields(failureGroupEffect('accept', 2)) });
+    const spec = { spec: `${M}/failures`, method: 'post' } as unknown as Parameters<typeof CHECKER.responseSchema>[0];
+    expect(CHECKER.satisfies(CHECKER.responseSchema(spec, '200').schema, res.body)).toBe(true);
+    expect([await stillFailed(MAPPING), await stillFailed(OTHER)]).toEqual([[key(3)], [1, 2].map(key)]);
+  });
+
+  it(`takes ${KEPT_AT_ONCE} of them, and refuses one more, no keys and what is no key, without an answer for any`, async () => {
+    const all = Array.from({ length: KEPT_AT_ONCE + 1 }, (_, i) => key(i + 1));
+    await failed(MAPPING, all);
+    for (const wrong of [all, [], ['h-1'], key(1), null]) {
+      expect(await without(wrong, { domain: 'file' })).toMatchObject({ status: 400, body: { error: 'item_keys_required' } });
+    }
+    expect(await stillFailed(MAPPING)).toHaveLength(KEPT_AT_ONCE + 1);
+    expect((await without(all.slice(0, KEPT_AT_ONCE))).body.matched).toBe(KEPT_AT_ONCE);
   });
 });

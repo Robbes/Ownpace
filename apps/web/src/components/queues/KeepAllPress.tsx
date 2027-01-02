@@ -1,9 +1,9 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 /**
- * ONE PRESS THAT LEAVES EVERY ROW AS IT IS (workplan 0164 T6): *Keep all
- * copies* on *Deleted in the old account*, and *Leave them all where they are*
- * on *Moved in the old account*. Two rows at least: one row's own button says
- * it.
+ * ONE ANSWER FOR EVERY ROW (workplan 0164 T6): *Keep all copies* on *Deleted in
+ * the old account*, *Leave them all where they are* on *Moved in the old
+ * account*, and *Migrate without all of these* on *Could not be copied*. Two
+ * rows at least: one row's own button says it.
  *
  * IT ARRIVES, HOWEVER LONG THE LIST. Somebody who gives a folder another name
  * has a row for each file in it. A request for each row, all at the same
@@ -16,16 +16,19 @@
  * got no answer get their buttons back. Nothing is removed by this press, so
  * pressing again is safe, and a row that did get through is passed over.
  *
+ * WHERE IT CANNOT BE TAKEN BACK it asks a second press (`armedLabel`), as
+ * *Migrate without all of these* has since 0189 T14, and says so beside it.
+ *
  * THE PRESS STAYS WHILE IT WORKS, and keeps its focus (`ActionButton`). Once
  * every row is answered it goes, and focus goes to the heading of its list
  * rather than to the top of the page (workplan 0189 T17, finding F35).
  */
 
 import React from 'react';
-import { ActionButton, Refused, servedOf } from './primitives.tsx';
+import { ActionButton, ConfirmButton, Refused, servedOf } from './primitives.tsx';
 import type { ItemOutcome } from './QueueScreen.tsx';
 import { useT } from '../../i18n/index.tsx';
-import { DecisionRefusedError, type PieceKept } from '../../services/operating-service.ts';
+import { DecisionRefusedError, type PieceAnswered } from '../../services/operating-service.ts';
 import { refusalWords } from '../../services/refusal-words.ts';
 import { serverMessage } from '../../services/api.ts';
 
@@ -51,11 +54,16 @@ export const KeepAllPress: React.FC<{
   label: (count: number) => string;
   /** One line before it, said only where the press is. */
   line?: string;
+  /** Where it asks a second press: what that one says, and the mark before both. */
+  armedLabel?: (count: number) => string;
+  icon?: React.ReactNode;
+  /** One line under it, said only where the press is. */
+  under?: string;
   /** Sends the keys in pieces, and tells of each as it lands. */
-  keep: (rows: readonly string[], kept: PieceKept) => Promise<void>;
+  keep: (rows: readonly string[], kept: PieceAnswered) => Promise<void>;
   setOutcomes: (rows: readonly string[], outcome: ItemOutcome | undefined) => void;
   refresh: () => void;
-}> = ({ rows, busy, label, line, keep, setOutcomes, refresh }) => {
+}> = ({ rows, busy, label, line, armedLabel, icon, under, keep, setOutcomes, refresh }) => {
   const t = useT();
   /** How many the press under way is for. */
   const [running, setRunning] = React.useState<number>();
@@ -94,17 +102,23 @@ export const KeepAllPress: React.FC<{
   };
 
   const offered = running !== undefined || rows.length > 1;
+  const [count, pending] = [running ?? rows.length, busy || running !== undefined];
   if (!offered && stopped === undefined) return null;
   return (
     <div className="space-y-2">
       {offered && line !== undefined && <p className="text-sm text-gray-700">{line}</p>}
       {offered && (
         <HandsItsFocusOn>
-          <ActionButton pending={busy || running !== undefined} onClick={press}>
-            {label(running ?? rows.length)}
-          </ActionButton>
+          {armedLabel === undefined ? (
+            <ActionButton pending={pending} onClick={press}>
+              {label(count)}
+            </ActionButton>
+          ) : (
+            <ConfirmButton tone="outward" icon={icon} pending={pending} label={label(count)} armedLabel={armedLabel(count)} onClick={press} />
+          )}
         </HandsItsFocusOn>
       )}
+      {offered && under !== undefined && <p className="text-xs text-gray-600">{under}</p>}
       {stopped !== undefined && (
         <p role="alert">
           <Refused

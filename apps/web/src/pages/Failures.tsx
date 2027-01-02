@@ -34,7 +34,6 @@ import { referenceInFaultOnOurSide, type FailuresQueue, type ItemFailure } from 
 import { QueueScreen, type ItemOutcome } from '../components/queues/QueueScreen.tsx';
 import {
   ActionButton,
-  ConfirmButton,
   DomainTag,
   GuidancePanel,
   HashChip,
@@ -44,8 +43,9 @@ import {
   RowAnswer,
   ServedEffect,
 } from '../components/queues/primitives.tsx';
-import { acceptFailure, fetchFailures, retryFailure } from '../services/operating-service.ts';
+import { acceptFailure, acceptFailures, fetchFailures, retryFailure } from '../services/operating-service.ts';
 import { FailureGroupPanel } from '../components/queues/FailureGroupPanel.tsx';
+import { KeepAllPress } from '../components/queues/KeepAllPress.tsx';
 import { useT } from '../i18n/index.tsx';
 // One map, shared with the domain strip and the operator's support screen
 // (0110 T4), so the person who phones and the person they phone read the same
@@ -173,7 +173,7 @@ const Failures: React.FC = () => {
     intro={t('failures.intro')}
     queryKey="failures"
     fetcher={() => fetchFailures(mappingId)}
-    renderMapping={(mappingId, queue, act, outcomes) => (
+    renderMapping={(mappingId, queue, act, outcomes, _setOutcome, refresh, setOutcomes) => (
       <>
         {/* Failure diagnosis is what the runs panel exists for — say so and
             link the hub that carries it (0036 T3). */}
@@ -235,28 +235,21 @@ const Failures: React.FC = () => {
             // final at once, with *This cannot be undone* in a closed fold.
             // It now follows the rows it answers for, says that beside it,
             // and asks a second press. Blue and no bin: nothing is deleted,
-            // and the two red presses stay for what deletes. Same action as
-            // the per-item button, applied to every item still undecided: the
-            // server still answers per item, so a refusal on one leaves the
-            // others' outcomes intact.
-            queue.needsDecision.length > 1 ? (
-              <div className="space-y-1">
-                <ConfirmButton
-                  tone="outward"
-                  icon={<ListChecks className="w-3 h-3" />}
-                  pending={queue.needsDecision.some((f) => outcomes[f.naturalKeyHash]?.state === 'pending')}
-                  label={t('failures.acceptAll', { count: String(queue.needsDecision.length) })}
-                  armedLabel={t('failures.acceptAllArmed', { count: String(queue.needsDecision.length) })}
-                  onClick={() => {
-                    for (const f of queue.needsDecision) {
-                      if (outcomes[f.naturalKeyHash]?.state === 'done') continue;
-                      act(f.naturalKeyHash, () => acceptFailure(mappingId, f.naturalKeyHash));
-                    }
-                  }}
-                />
-                <p className="text-xs text-gray-600">{t('failures.acceptAll.final')}</p>
-              </div>
-            ) : undefined
+            // and the two red presses stay for what deletes. The same action
+            // as the per-item button, for every row that stands there
+            // undecided, and their keys go in pieces (workplan 0164 T6): a
+            // request for each of them was refused on a long list.
+            <KeepAllPress
+              rows={queue.needsDecision.map((f) => f.naturalKeyHash).filter((hash) => outcomes[hash]?.state !== 'done')}
+              busy={queue.needsDecision.some((f) => outcomes[f.naturalKeyHash]?.state === 'pending')}
+              icon={<ListChecks className="w-3 h-3" />}
+              label={(count) => t('failures.acceptAll', { count: String(count) })}
+              armedLabel={(count) => t('failures.acceptAllArmed', { count: String(count) })}
+              under={t('failures.acceptAll.final')}
+              keep={(rows, accepted) => acceptFailures(mappingId, rows, accepted)}
+              setOutcomes={setOutcomes}
+              refresh={refresh}
+            />
           }
         >
           {queue.needsDecision.map((f) => {

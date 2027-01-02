@@ -462,10 +462,10 @@ export function keepDeletion(mappingId: string, hash: string): Promise<QueueAnsw
 }
 
 /** Told each piece of a press for many rows, with what the server said of it, as it lands. */
-export type PieceKept = (hashes: readonly string[], answer: QueueAnswer<ManyKeptAccepted>) => void;
+export type PieceAnswered = (hashes: readonly string[], answer: Partial<DecisionEffectFields>) => void;
 
 /**
- * Many rows left as they are (workplan 0164 T6): their keys in pieces of
+ * One answer for many rows (workplan 0164 T6): their keys in pieces of
  * `KEPT_AT_ONCE`, the next only once the one before has answered. A request
  * for each row, all at the same moment, met the API's limit of 1,200 a minute
  * from one address: one folder that got another name is thousands of rows.
@@ -474,22 +474,32 @@ export type PieceKept = (hashes: readonly string[], answer: QueueAnswer<ManyKept
  * and nothing after it is sent. The next piece would meet the same answer, and
  * the person can press again for what is left.
  */
-async function keepInPieces(path: string, hashes: readonly string[], kept: PieceKept): Promise<void> {
+async function inPieces(
+  path: string,
+  action: 'keep' | 'accept',
+  hashes: readonly string[],
+  answered: PieceAnswered,
+): Promise<void> {
   for (let at = 0; at < hashes.length; at += KEPT_AT_ONCE) {
     const naturalKeyHashes = hashes.slice(at, at + KEPT_AT_ONCE);
-    const body: KeepManyDecision = { action: 'keep', naturalKeyHashes };
-    kept(naturalKeyHashes, await decide<QueueAnswer<ManyKeptAccepted>>(path, body));
+    const body: KeepManyDecision | ({ action: 'accept' } & FailureGroupMatch) = { action, naturalKeyHashes };
+    answered(naturalKeyHashes, await decide<QueueAnswer<ManyKeptAccepted | GroupDecisionAccepted>>(path, body));
   }
 }
 
 /** Keep the new account's copy of each of these deleted items, and stop reporting them. */
-export function keepDeletions(mappingId: string, hashes: readonly string[], kept: PieceKept): Promise<void> {
-  return keepInPieces(`${mappingPath(mappingId)}/deletions`, hashes, kept);
+export function keepDeletions(mappingId: string, hashes: readonly string[], kept: PieceAnswered): Promise<void> {
+  return inPieces(`${mappingPath(mappingId)}/deletions`, 'keep', hashes, kept);
 }
 
 /** Leave each of these moved items where it is in the new account, and stop reporting them. */
-export function keepMoves(mappingId: string, hashes: readonly string[], kept: PieceKept): Promise<void> {
-  return keepInPieces(`${mappingPath(mappingId)}/moves`, hashes, kept);
+export function keepMoves(mappingId: string, hashes: readonly string[], kept: PieceAnswered): Promise<void> {
+  return inPieces(`${mappingPath(mappingId)}/moves`, 'keep', hashes, kept);
+}
+
+/** Migrate without each of these items that could not be copied, for good. */
+export function acceptFailures(mappingId: string, hashes: readonly string[], accepted: PieceAnswered): Promise<void> {
+  return inPieces(`${mappingPath(mappingId)}/failures`, 'accept', hashes, accepted);
 }
 
 /**
