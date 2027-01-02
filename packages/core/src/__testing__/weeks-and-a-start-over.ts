@@ -201,7 +201,7 @@ export class Life {
         tenantId, mappingId: mappings[which], ledger, cursors, beforeEverySwitch: async () => true,
         open: async () => {
           const deps = this.depsOf(which, false, { ledger, cursors });
-          return { read: (until) => readTheOldAccount(this.kind.domain, deps, { until }), target: deps.target, close: async () => undefined };
+          return { read: (until, first) => readTheOldAccount(this.kind.domain, deps, { until, ...(first ? { first } : {}) }), target: deps.target, close: async () => undefined };
         },
       },
       Date.now() + 3_600_000,

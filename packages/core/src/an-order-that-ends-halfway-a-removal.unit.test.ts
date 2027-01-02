@@ -5,8 +5,8 @@
  * run of the order looked at that. Ended by then, by whomever, a pass passed by what was there, so that one never came back and no list said so.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bytesToCopyAgain, startOverOrdered, startOverRemoved } from '@openmig/shared';
-import { startingOver } from './__testing__/start-over.ts';
+import { bytesToCopyAgain, orderStartOver, startOverOrdered, startOverRemoved, type LedgerRecord } from '@openmig/shared';
+import { MAPPING, startingOver, TENANT } from './__testing__/start-over.ts';
 
 beforeEach(() => {
   for (const said of ['log', 'info', 'warn', 'error'] as const) vi.spyOn(console, said).mockImplementation(() => undefined);
@@ -33,8 +33,8 @@ async function killedAfterTheRemoval(all: All): Promise<void> {
   forget.mockRestore();
   expect([all.there.size, all.ledger.rows.size]).toEqual([29, 30]);
 }
-/** What is kept of it has no copy under way any more. */
-const underWay = async (all: All) => (await startOverRemoved(all.of, (await startOverOrdered(all.of))!))?.sending;
+/** The copy that was being removed, as it is kept. */
+const underWay = async (all: Pick<All, 'of'>) => (await startOverRemoved(all.of, (await startOverOrdered(all.of))!))?.sending;
 
 describe('the copy that went comes back with the next pass', () => {
   it('after Stop', async () => {
@@ -77,6 +77,60 @@ describe('the copy that went comes back with the next pass', () => {
     away = false;
     await all.pass();
     expect(all.there.size).toBe(30);
+  });
+});
+
+describe('an email that its server keeps once and shows in two folders', () => {
+  /** Two rows with one copy, and a third with one of its own. */
+  async function inTwoFolders() {
+    const all = startingOver();
+    const row = (naturalKeyHash: string, collection: string, targetId: string, more: Partial<LedgerRecord> = {}) =>
+      all.ledger.recordIfAbsent({ tenantId: TENANT, mappingId: MAPPING, itemType: 'email', naturalKeyHash, contentHash: 'h', targetId, createdAt: '2026-12-01T00:00:00Z', status: 'copied', collection, sizeBytes: 10, ...more });
+    await row('a', 'INBOX', 'M1');
+    await row('b', 'Sent', 'M1', { placeOf: 'a' });
+    await row('c', 'INBOX', 'M2');
+    const there = new Set(['M1', 'M2']);
+    const target = {
+      looksBeforeItRemoves: true,
+      removeItem: async (id: string, { onlyLook }: { onlyLook?: boolean }) => {
+        if (!there.has(id)) return onlyLook ? { gone: true } : { kind: 'binned' };
+        if (!onlyLook) there.delete(id);
+        return { kind: 'binned' };
+      },
+    };
+    const run = () => all.carryOut({ open: async () => ({ target, close: async () => undefined, read: async () => ({ has: () => 'there', collections: [] }) }) });
+    await orderStartOver(all.of, { kinds: ['email'] }, all.now());
+    await run();
+    await all.confirm();
+    const keys = () => [...all.ledger.rows.values()].map(({ naturalKeyHash }) => naturalKeyHash).sort();
+    /** Killed as it writes the n-th row down. */
+    const killedAt = async (row: number) => {
+      const real = all.ledger.forgetCopy.bind(all.ledger);
+      let [n, isDead] = [0, false];
+      const forget = vi.spyOn(all.ledger, 'forgetCopy').mockImplementation((...asked) => ((n += 1) < row ? real(...asked) : ((isDead = true), new Promise(() => undefined))));
+      void run();
+      await vi.waitFor(() => expect(isDead).toBe(true));
+      forget.mockRestore();
+    };
+    return { all, there, run, keys, killedAt };
+  }
+
+  it.each([1, 2])('goes from the books in both with an order that is stopped while row %i of the two was written down', async (row) => {
+    const { all, there, keys, killedAt } = await inTwoFolders();
+    await killedAt(row);
+    expect([...there]).toEqual(['M2']);
+    await all.stop();
+    expect([await underWay(all), keys()]).toEqual([undefined, ['c']]);
+    expect(await bytesToCopyAgain(all.of)).toEqual({ email: 20 });
+  });
+
+  it('and counts as the two that were confirmed where the next run goes on', async () => {
+    for (const row of [1, 2]) {
+      const { all, run, keys, killedAt } = await inTwoFolders();
+      await killedAt(row);
+      await run();
+      expect([await all.told(), keys()]).toMatchObject([{ state: 'ended', counted: { goes: 3 }, removed: { goes: 3, kinds: [{ alreadyGone: 0 }] } }, []]);
+    }
   });
 });
 

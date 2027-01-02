@@ -224,6 +224,14 @@ export interface KindSoFar {
   readonly after?: string;
   /** Each row of it was asked about. */
   readonly done?: true;
+  /** The removal alone: its old account was read once, and had what was copied, before the first copy of any kind went. */
+  readonly read?: true;
+  /**
+   * The removal alone: how often it went over the rows by now, and that in this round something was passed over: what it lies in could not be read this time,
+   * or the new account gave no answer about it. Then there is a next round, in a later run, which asks about each that is left.
+   */
+  readonly round?: number;
+  readonly passedOver?: true;
 }
 
 /** How much of a key says which one it is, in `staying` and in `gone`. */
@@ -260,10 +268,10 @@ export interface StartOverSoFar {
   /** How many runs in a row got no answer. */
   readonly tries?: number;
   /**
-   * The removal alone: the one that is being removed. Written before it is sent, and gone once it was written down. Where a pass
-   * finds it, an earlier one was killed in between. Then a copy that is not there is the one that we removed.
+   * The removal alone: the one that is being removed, and the keys of the other rows that have this very copy. Written before it is sent, and gone once
+   * it was written down. Where a pass finds it, an earlier one was killed in between. Then a copy that is not there is the one that we removed.
    */
-  readonly sending?: { readonly domain: DiscoveryDomain; readonly key: string };
+  readonly sending?: { readonly domain: DiscoveryDomain; readonly key: string; readonly with?: readonly string[] };
   /** The removal alone: how many folders, calendars, address books and lists went, and which are asked about. */
   readonly places?: {
     readonly removed: number;
@@ -567,21 +575,23 @@ export async function stopStartOver(of: StartOverOf, now: Date, because?: WhyItE
  */
 export async function forgetTheOneUnderWay(of: StartOverOf): Promise<void> {
   const { ledger, tenantId, mappingId } = of;
-  const before = await kept<StartOverSoFar>(of, START_OVER_REMOVED_KEY, isSoFar);
-  if (ledger?.forgetCopy === undefined || before?.sending === undefined) return;
-  const { domain, key } = before.sending;
+  const readNow = () => kept<StartOverSoFar>(of, START_OVER_REMOVED_KEY, isSoFar);
+  let soFar = await readNow();
+  if (ledger?.forgetCopy === undefined || soFar?.sending === undefined) return;
+  const { domain, key, with: others = [] } = soFar.sending;
   const without = ({ sending: _over, ...rest }: StartOverSoFar): StartOverSoFar => rest;
-  const row = await ledger.find(tenantId, mappingId, domain, key);
-  if (row !== undefined) {
-    const kind = before.kinds[domain] ?? { goes: 0, alreadyGone: 0, stays: {} };
-    const note = { ...without(before), kinds: { ...before.kinds, [domain]: { ...kind, bytes: (kind.bytes ?? 0) + (row.sizeBytes ?? 0) } } };
-    const { targetId, targetVersion } = row;
-    const was = { targetId, ...(targetVersion !== undefined ? { targetVersion } : {}) };
-    if (await ledger.forgetCopy(tenantId, mappingId, domain, key, was, { key: START_OVER_REMOVED_KEY, value: JSON.stringify(note) })) return;
+  // The row of the item itself as the last one: with that one the note goes that it was being removed.
+  for (const each of [...others, key]) {
+    const row = await ledger.find(tenantId, mappingId, domain, each);
+    if (row === undefined) continue;
+    const kind: KindSoFar = soFar.kinds[domain] ?? { goes: 0, alreadyGone: 0, stays: {} };
+    const note: StartOverSoFar = { ...(each === key ? without(soFar) : soFar), kinds: { ...soFar.kinds, [domain]: { ...kind, bytes: (kind.bytes ?? 0) + (row.sizeBytes ?? 0) } } };
+    const was = { targetId: row.targetId, ...(row.targetVersion !== undefined ? { targetVersion: row.targetVersion } : {}) };
+    if (await ledger.forgetCopy(tenantId, mappingId, domain, each, was, { key: START_OVER_REMOVED_KEY, value: JSON.stringify(note) })) soFar = note;
   }
   // No row of ours to forget. Left standing, this would be asked of the one that the next pass writes.
-  const now = await kept<StartOverSoFar>(of, START_OVER_REMOVED_KEY, isSoFar);
-  if (now?.of === before.of && now.sending?.key === key) await keep(of, START_OVER_REMOVED_KEY, without(now));
+  const now = await readNow();
+  if (now?.of === soFar.of && now.sending?.key === key) await keep(of, START_OVER_REMOVED_KEY, without(now));
 }
 
 /**

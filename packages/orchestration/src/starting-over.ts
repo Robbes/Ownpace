@@ -55,7 +55,7 @@ type OfAPass = Parameters<typeof readTheOldAccount>[1] & { readonly target: unkn
 
 /** A kind, opened for core: the same source and the same writer as its pass has, and no window. */
 export const openedAsItsPass = (domain: DiscoveryDomain, deps: OfAPass): OpenedForStartingOver => ({
-  read: (until) => readTheOldAccount(domain, deps, { until }),
+  read: (until, first) => readTheOldAccount(domain, deps, { until, ...(first !== undefined ? { first } : {}) }),
   target: deps.target,
   ...(deps.targetFolderPrefix !== undefined ? { targetFolderPrefix: deps.targetFolderPrefix } : {}),
   close: () => deps.close(),

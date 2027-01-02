@@ -35,6 +35,8 @@ export type DepsOfAPass = ReconcileDeps | CalendarSyncDeps | ContactSyncDeps | F
 export interface ReadingStops {
   readonly until?: number;
   readonly now?: () => number;
+  /** Those that have their turn before the others, by the path that a row has for each. */
+  readonly first?: ReadonlySet<string>;
 }
 
 type ACollection = WhatTheOldAccountHolds['collections'][number];
@@ -54,6 +56,8 @@ interface Found {
   /** Of a collection of what is still being written, its own keys: what is elsewhere by now says something else than our copy. */
   readonly drafts: Map<string, ReadonlySet<string>>;
   readonly readWhole: Set<string>;
+  /** How many collections the old account refused. */
+  readonly failed: number;
   /** Collections with something in them that the list could not say what it is. */
   readonly withSomethingUnnamed: Set<string>;
   readonly listed: ACollection[];
@@ -79,7 +83,7 @@ export async function readTheOldAccount(domain: DiscoveryDomain, deps: DepsOfAPa
   else throw new Error(`Nothing reads what the old account holds of the kind ${String(domain satisfies never)}.`);
   if (found === undefined) throw new Error(`The pass for ${domain} did not hand over how its old account is read.`);
   const read = found;
-  return { has: (row) => isItThere(read, row), collections: read.listed };
+  return { has: (row) => isItThere(read, row), collections: read.listed, ...(read.failed > 0 ? { someWereRefused: true } : {}) };
 }
 
 /** What makes a place in the new account, for each kind. */
@@ -99,7 +103,7 @@ function saysWhereItWouldGo<Target extends object>(target: Target): Target {
   });
 }
 
-async function readAll(pass: DomainSyncDeps<unknown, unknown, unknown>, { until, now = Date.now }: ReadingStops): Promise<Found> {
+async function readAll(pass: DomainSyncDeps<unknown, unknown, unknown>, { until, now = Date.now, first }: ReadingStops): Promise<Found> {
   const { domain, listFolders, listSince, naturalKey, sourceRef, letters, furtherPlaces, leftOutCollection, isOnItsWayOut } = pass;
   const keys = new Map<string, Listed[]>();
   const numbers = pass.refStaysWithItem && sourceRef ? new Set<string>() : undefined;
@@ -109,7 +113,8 @@ async function readAll(pass: DomainSyncDeps<unknown, unknown, unknown>, { until,
   let failed = 0;
   let lastFailure: unknown;
 
-  const folders = await listFolders();
+  const isLater = (folder: Parameters<typeof collectionPathOf>[0]): number => (first?.has(collectionPathOf(folder)) ? 0 : 1);
+  const folders = [...(await listFolders())].sort((a, b) => isLater(a) - isLater(b));
   for (const folder of folders) {
     // As a row has it: the top folder is '/' there, and some sources call it nothing.
     const path = collectionPathOf(folder);
@@ -150,7 +155,7 @@ async function readAll(pass: DomainSyncDeps<unknown, unknown, unknown>, { until,
   }
   // Every collection refused is an account that does not answer, and no list of things that are gone.
   if (failed > 0 && readWhole.size === 0) throw lastFailure;
-  return { keys, numbers, drafts, readWhole, withSomethingUnnamed, listed, leftOut: (collection) => leftOutCollection?.(collection) === true || furtherPlaces?.leftAlone?.(collection) === true };
+  return { keys, numbers, drafts, readWhole, failed, withSomethingUnnamed, listed, leftOut: (collection) => leftOutCollection?.(collection) === true || furtherPlaces?.leftAlone?.(collection) === true };
 }
 
 function isItThere(found: Found, row: LedgerRecord): IsItThere {
