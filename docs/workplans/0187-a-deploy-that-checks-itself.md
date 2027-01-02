@@ -2,7 +2,12 @@
 
 > **In one line:** Live's deploy ran from a sheet of some 37 pasted blocks whose expected output was written out by hand; `deploy-check.sh before`, `after` and `afternoon` work out every expectation from the tag, deploys.log, the copy's note and the stack, and print one short line per check, `ok` or `STOP`.
 
-## Status — 2027-01-01 (update this block at the end of every session)
+## Status — 2027-01-02 (update this block at the end of every session)
+
+**2027-01-01, records: the eleventh deploy with it, of alpha.60, the fourth in one command (T6,
+T8).** Live took alpha.60 in the evening, reversible over alpha.59 (0132's Status). `deploy-day.sh`
+ended with *DONE*: `before` without a refusal, the visits counted, the deploy, and `after` with ok
+on all twenty-one checks. The probe from outside was green before the hold went off.
 
 **2027-01-01, records: the tenth deploy with it, of alpha.59, the third in one command (T6, T8).**
 Live took alpha.59 at 08:52 UTC, reversible over alpha.58 (0132's Status). `deploy-day.sh` ended
