@@ -6,6 +6,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 - **Old copies go four at a time** (0058 T32). *Remove all old copies* took them one by one, and looks at both copies before it removes one. For a
   long list that took hours. Two that have to do with each other never go side by side.
+- **The next round of *Remove all old copies* follows at once** (0058 T32). A round gives it a quarter of an hour, and the next one came an hour
+  later, or a day. So a long list was mostly waiting. Now one follows the other until each old copy was asked about.
 - **An old copy never takes another file's copy with it** (0058 T32). Some new accounts stand on a disk that counts *Photos* and *photos* as one.
   You gave *Photos* another name and made a new folder *photos*: then the old copy can be what the new file has there. Now it stays. We
   know of no account where this happened.

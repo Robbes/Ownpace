@@ -41,6 +41,7 @@ import {
 } from '@openmig/orchestration';
 import { switchedOffLine } from './switched-off.ts';
 import { OrdersToStartOver } from './starting-over.ts';
+import { OldCopiesThatGoOn } from './old-copies-that-go-on.ts';
 import {
   applianceAddressSource,
   checkMx,
@@ -709,6 +710,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
   const scheduler = new InProcessScheduler();
   /** The orders to start over, which come in the place of a pass (workplan 0190). */
   const ordersToStartOver = new OrdersToStartOver({ driver: persistenceBackend.driver, ledger, cursors: cursorStore, ledgerOptions });
+  const oldCopiesThatGoOn = new OldCopiesThatGoOn(cursorStore);
   const handles: ScheduleHandle[] = [];
   // config mappingIds currently scheduled (only 'active' mappings run — 0013 T7).
   /** jobId -> its live schedule handle, so ONE mapping can be unscheduled.
@@ -1301,6 +1303,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       }
 
       log.info(`[selfhost] ${m.config.mappingId}: starting pass...`);
+      oldCopiesThatGoOn.aPassBegan(m);
       await ensureRecordsFor(m);
 
       // Use the mailbox_mapping ID (not the config mappingId) for migration_status
@@ -1706,6 +1709,19 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       });
     void goOn();
     handles.push(scheduler.schedule('starting-over', '* * * * *', goOn));
+  }
+
+  // 3b3. And the orders for old copies that a pass had no time left for
+  // (workplan 0058 T32): of the migrations that are scheduled, so running. Once
+  // now, for the last stop can have come between two rounds, and each minute.
+  {
+    const goOn = () =>
+      oldCopiesThatGoOn.goOn(
+        mappings.filter((m) => scheduled.has(m.config.mappingId)),
+        (m) => void scheduler.runOnce(m.config.mappingId, runMapping(m)),
+      );
+    void goOn();
+    handles.push(scheduler.schedule('old-copies', '* * * * *', goOn));
   }
 
   // 3c. The digest schedule (workplan 0030 T3).
