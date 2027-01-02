@@ -9,6 +9,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   in the same words as at ownpace.eu. No page sends such a thing, so nobody met it on a screen.
 - **API** (0178 T7): `PUT /api/decisions/presets/{category}` refuses a kind of question that there is not (`unknown_category`). It
   kept a standing answer under any word, and that answered nothing.
+- **A new file under the name of one that you migrate without is copied** (0058 T28). Say *big.zip* could not be copied, and you
+  pressed *Migrate without this item*. Later there is a new *big.zip* in the same folder. That one stayed behind as well, and nobody
+  told you. Now it is copied as any new file. The one that you chose to do without still stays behind. We tell the two apart by the
+  number that Dropbox, OneDrive, Google Drive and Box give each file. A Nextcloud gives us none, so there nothing changes.
 
 ## [0.2.0-alpha.61] - 2027-01-02
 

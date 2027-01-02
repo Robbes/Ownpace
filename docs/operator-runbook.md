@@ -2956,7 +2956,9 @@ Three answers, per item:
   certainly re-listed.
 - **accept** (`POST /mappings/{id}/failures/{hash}/accept`) — migrate without
   it. Permanent, and it stops counting as missing at the §20 gate, so it no
-  longer blocks cutover. The row and its error remain as the audit trail.
+  longer blocks cutover. The row and its error remain as the audit trail. It is
+  said of that file: another one that gets its name later is copied, where the
+  old account gives each file a number (Dropbox, OneDrive, Google Drive, Box).
 - **nothing** — items under `retrying` need no action; parked items stay
   visible and keep the verification gate honest.
 

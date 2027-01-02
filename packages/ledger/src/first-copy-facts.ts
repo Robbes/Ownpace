@@ -12,7 +12,7 @@
  * counts the status read takes over the item table: those are
  * `readFirstCopyCounts`', for the one mail that says them.
  */
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import {
   copiesOnlyRecent,
   type DiscoveryDomain,
@@ -21,6 +21,7 @@ import {
 } from '@openmig/shared';
 import * as schemaPg from './schema-pg.ts';
 import { IS_MISSED_FOR_ITS_NAME } from './a-taken-name.ts';
+import { IS_LEFT_BEHIND } from './left-behind.ts';
 import type { PgDatabase } from './db-types.ts';
 import { SYNCED_STATUSES } from './migration-status-store.ts';
 
@@ -75,7 +76,7 @@ export async function readFirstCopyFacts(
 }
 
 /** What a first copy could not copy: still tried or waiting for a decision, or left behind by one. */
-const NOT_COPIED_STATUSES = ['failed', 'left_behind'] as const;
+const WAS_NOT_COPIED = or(eq(schemaPg.item.status, 'failed'), IS_LEFT_BEHIND);
 
 /**
  * What one migration's copy came to, per data type, for the first-copy mail
@@ -95,7 +96,7 @@ export async function readFirstCopyCounts(
       domain: i.domain,
       arrived: sql`count(*) FILTER (WHERE ${inArray(i.status, [...SYNCED_STATUSES])})`.mapWith(Number),
       leftAsIs: sql`count(*) FILTER (WHERE ${i.status} = 'adopted' AND NOT (${IS_MISSED_FOR_ITS_NAME}))`.mapWith(Number),
-      notCopied: sql`count(*) FILTER (WHERE ${inArray(i.status, [...NOT_COPIED_STATUSES])} OR ${IS_MISSED_FOR_ITS_NAME})`.mapWith(Number),
+      notCopied: sql`count(*) FILTER (WHERE ${WAS_NOT_COPIED} OR ${IS_MISSED_FOR_ITS_NAME})`.mapWith(Number),
     })
     .from(i)
     .where(and(eq(i.tenantId, tenantId), eq(i.mappingId, mappingId)))
