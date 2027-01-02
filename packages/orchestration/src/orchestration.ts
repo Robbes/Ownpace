@@ -35,6 +35,8 @@ import {
   applyDeletion,
   applyRelocation,
   autoApplyRelocations,
+  OLD_COPIES_IN_ONE_PASS_MS,
+  removeOldCopiesAsOrdered,
   type ApplyDeletionOutcome,
   failureSideOf,
   categoryOfAnAccountsFailure,
@@ -50,6 +52,7 @@ import {
   fileNaturalKeyHash,
   budgetPauseToReason,
   HALT_IN_WORDS,
+  oldCopiesUnderWay,
   type BudgetPause,
   type HaltPause,
   type PassStopReason,
@@ -927,9 +930,27 @@ export async function runAllDomains(
           // hears. Only when there is an apply to withhold, so a mapping that
           // never opted in pays nothing for it, and only when somebody handed
           // the question in.
-          if (config.autoApplyRelocations === true) {
+          //
+          // And before that the old copies that somebody ordered with one press (0058 T31), by the same rule.
+          const mine = deps.cursors === undefined ? undefined : { cursors: deps.cursors, tenantId, mappingId };
+          const ordered = mine !== undefined && (await oldCopiesUnderWay(mine)) !== undefined;
+          if (config.autoApplyRelocations === true || ordered) {
             const toldToStop = haltPause?.reason ?? (whyItStops ? await whyItStops('file') : null);
-            if (toldToStop === null) {
+            if (toldToStop === null && ordered && mine !== undefined) {
+              await removeOldCopiesAsOrdered(
+                {
+                  ...mine,
+                  domain: 'file',
+                  ledger: deps.ledger,
+                  target: deps.target,
+                  stillTheAuthority: deps.stillTheAuthority,
+                  ...(whyItStops ? { whyItStops: () => whyItStops('file') } : {}),
+                  ...(config.targetFolderPrefix !== undefined ? { targetFolderPrefix: config.targetFolderPrefix } : {}),
+                },
+                Date.now() + OLD_COPIES_IN_ONE_PASS_MS,
+              );
+            }
+            if (toldToStop === null && config.autoApplyRelocations === true) {
               await autoApplyRelocations(
                 {
                   tenantId,
@@ -948,7 +969,8 @@ export async function runAllDomains(
                 },
                 passStartedAt,
               );
-            } else {
+            }
+            if (toldToStop !== null) {
               log.info(
                 `[Worker] file: relocation auto-apply not run, because ${HALT_IN_WORDS[toldToStop]}: ` +
                   'removing an old copy on the target is work too. The moves stay open, and a later ' +

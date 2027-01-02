@@ -498,12 +498,13 @@ describe('what this means and what you can do', () => {
     const fold = (await screen.findByText('Wat dit betekent en wat u kunt doen')).closest('details')!;
     const text = fold.textContent ?? '';
     expect(text).toContain(
-      'Deze items zijn in het oude account naar een andere map verplaatst. In het nieuwe account staan ze nog waar wij ze neerzetten.',
+      'Deze items hebben in het oude account een andere plek of naam dan onze kopie. In het nieuwe account staan ze nog waar wij ze neerzetten.',
     );
     expect(text).toContain('Laat staan: aan geen van beide kanten verandert iets.');
     expect(text).toContain(
       'Verwijder de oude kopie (alleen bestanden): het bestand staat al in de nieuwe map in het nieuwe account; dit verwijdert de kopie in de oude map.',
     );
+    expect(text).toContain('Verwijder alle oude kopieën: hetzelfde voor elk bestand waarvan het nummer in het oude account');
     expect(text).toContain('Of verplaats het zelf in het nieuwe account en druk daarna op Laat staan.');
     expect(text).not.toMatch(API_WORDS);
   });
@@ -515,12 +516,13 @@ describe('what this means and what you can do', () => {
     const fold = (await screen.findByText('What this means and what you can do')).closest('details')!;
     const text = fold.textContent ?? '';
     expect(text).toContain(
-      'These items were moved to another folder in the old account. In the new account they are still where we put them.',
+      'These items have another place or name in the old account than our copy. In the new account they are still where we put them.',
     );
     expect(text).toContain('Leave it where it is: nothing changes on either side.');
     expect(text).toContain(
       'Remove the old copy (files only): the file is already in its new folder in the new account; this deletes the copy in the old folder.',
     );
+    expect(text).toContain('Remove all old copies: the same for every file of which the number in the old account');
     expect(text).toContain('Or move it yourself in the new account, then press Leave it where it is.');
     expect(text).not.toMatch(API_WORDS);
   });
@@ -718,7 +720,8 @@ describe('a row’s answer is said, and focus stays in the list (0189 T17, F35)'
     const keep = within(await screen.findByRole('group', { name: 'INBOX/Projects' })).getByRole('button', { name: 'Leave it where it is' });
     keep.focus();
     fireEvent.click(keep);
-    const line = await screen.findByRole('status');
+    // The row's own line: the one above the list is for all of them (0058 T31), and has nothing to say here.
+    const line = await within(screen.getAllByRole('listitem')[0]!).findByRole('status');
     await waitFor(() => expect(line).toHaveTextContent(KEPT));
     const next = screen.getByRole('group', { name: 'Offerte dakgoot' });
     await waitFor(() => expect(next).toHaveFocus());

@@ -7,6 +7,7 @@ import type { CalendarEvent } from './calendar.ts';
 import type { Contact } from './contact.ts';
 import type { FileItem, RawFileItem } from './file.ts';
 import type { FileBody } from './file-body.ts';
+import { withoutEither } from './runs-at-the-ends.ts';
 
 /**
  * Normalize an RFC 5322 Message-ID for use as a stable natural key:
@@ -371,6 +372,25 @@ export function nameOnRow(row: {
   if (row.displayName) return row.displayName;
   if (row.domain !== 'file' || !row.naturalKey) return undefined;
   return boundDisplayName(row.naturalKey.split('/').filter(Boolean).pop());
+}
+
+/** A folder's name as a server reads it to which capitals, and how an accent is written, are no difference. */
+const withoutCapitals = (folder: string): string => folder.normalize('NFC').toLowerCase();
+
+/**
+ * IN WHICH FOLDER A FILE'S COPY STANDS, read from what its row holds (0058 T31, 2027-01-02).
+ *
+ * A copy stands where the file's path says, and a row's `collection` is that folder by the name that the folder itself has.
+ * For nearly every file the two are one. But Dropbox can show a folder in a file's path with other capitals than its own,
+ * and until 2026-12-31 we copied by what it shows (0055 T4). A new account that keeps the two apart then has both folders,
+ * and a list that names the collection says one place twice. So where nothing but capitals differs, or how an accent is
+ * written, the path says it. Anything else stays the collection, as before.
+ */
+export function folderOnRow(row: { readonly domain: string; readonly collection: string; readonly naturalKey?: string | null | undefined }): string {
+  if (row.domain !== 'file' || !row.naturalKey) return row.collection;
+  const folder = row.naturalKey.slice(0, Math.max(0, row.naturalKey.lastIndexOf('/')));
+  const bare = withoutEither(row.collection, '/');
+  return folder !== bare && withoutCapitals(folder) === withoutCapitals(bare) ? folder : row.collection;
 }
 
 /**

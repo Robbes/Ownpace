@@ -48,6 +48,8 @@ import {
   DELETION_CONFIRMATIONS,
   classifyFailure,
   isAlsoElsewhere,
+  areOneFile,
+  folderOnRow,
   nameOnRow,
   type FailureSide,
   type FailureCategory,
@@ -1644,6 +1646,11 @@ export class MemoryLedger implements Ledger {
     domain?: LedgerRecord['itemType'],
   ): Promise<ItemMove[]> {
     const out: ItemMove[] = [];
+    // The file is under a name by now under which something stood that is no copy of ours, as PgLedger says it.
+    const wentOn = ({ itemType, sourceRef }: LedgerRecord) =>
+      itemType === 'file' && [...this.rows.values()].some((other) =>
+        other.tenantId === tenantId && other.mappingId === mappingId && other.itemType === 'file' && other.sourceRef === sourceRef &&
+        other.status === 'adopted' && !other.movedToCollection);
     for (const r of this.rows.values()) {
       if (r.tenantId !== tenantId || r.mappingId !== mappingId) continue;
       if (domain && r.itemType !== domain) continue;
@@ -1656,6 +1663,7 @@ export class MemoryLedger implements Ledger {
           )
         : undefined;
       const toName = arrival ? named(arrival).displayName : undefined;
+      const folder = (row: LedgerRecord, collection: string) => folderOnRow({ domain: row.itemType, collection, naturalKey: row.naturalKey });
       // Decided by its own answer, or, for a relocation whose old copy a
       // deletion removed, at that removal (PgLedger's `closedAt`, workplan 0164).
       const closedAt =
@@ -1665,10 +1673,11 @@ export class MemoryLedger implements Ledger {
         domain: r.itemType,
         naturalKeyHash: r.naturalKeyHash,
         ...named(r),
-        from: r.collection ?? '',
-        to: r.movedToCollection,
+        from: folder(r, r.collection ?? ''),
+        to: arrival ? folder(arrival, r.movedToCollection) : r.movedToCollection,
         ...(r.movedToNaturalKeyHash ? { toNaturalKeyHash: r.movedToNaturalKeyHash } : {}),
         ...(toName ? { toDisplayName: toName } : {}),
+        ...(arrival && areOneFile(r, arrival) && !wentOn(r) ? { sameFile: true as const } : {}),
         ...(r.movedRecordedAt ? { recordedAt: r.movedRecordedAt } : {}),
         ...(closedAt ? { acknowledgedAt: closedAt } : {}),
         // What a decided move did on the new system, as PgLedger says it.
@@ -1961,7 +1970,7 @@ export class MemoryLedger implements Ledger {
         domain: r.itemType,
         naturalKeyHash: r.naturalKeyHash,
         ...named(r),
-        collection: r.collection ?? '',
+        collection: folderOnRow({ domain: r.itemType, collection: r.collection ?? '', naturalKey: r.naturalKey }),
         absentPasses: r.absentPasses ?? 0,
         confirmed:
           r.deletionReportedAt !== undefined ||

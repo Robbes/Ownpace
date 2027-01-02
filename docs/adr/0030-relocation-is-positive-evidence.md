@@ -1,6 +1,6 @@
 # ADR-0030: A correlated relocation is positive evidence, and may be applied
 
-- **Status:** Accepted 2026-08-15 (owner) and built the same day; amended seven times and corrected once (latest 2027-01-01); consolidated 2026-10-03 (ADR-0051); one line amended 2026-11-25 (ADR-0024's gate 1 removed)
+- **Status:** Accepted 2026-08-15 (owner) and built the same day; amended eight times and corrected once (latest 2027-01-02); consolidated 2026-10-03 (ADR-0051); one line amended 2026-11-25 (ADR-0024's gate 1 removed)
 - **Date:** 2026-08-15; consolidated 2026-10-03
 - **Deciders:** owner
 - **Relates to:** [ADR-0024](./0024-explicit-owner-deletion-apply.md) (`apply` and its gates, six since 2026-11-25), [ADR-0031](./0031-auto-apply-relocations.md) (unattended apply), [ADR-0005](./0005-idempotency-ledger-nondestructive.md), [ADR-0020](./0020-ledger-rebuildable-cache-recovery.md); arch doc §11.1; workplans [0042](../workplans/0042-google-drive-source.md) T2 and T10, [0150](../workplans/0150-dropbox-native-formats-and-the-downloads-that-will-not-hand-themselves-over.md) D8
@@ -14,9 +14,10 @@
 
 - A **relocation** (a disappeared item paired with the copy of the same file under its new key) is **positive evidence**: `apply` may remove the **old** copy. Recorded by key (`movedToNaturalKeyHash`), so a move and a rename are one event, never a phantom deletion; the old copy is copied again if its key returns (`relocated-away`; `move-detection.unit.test.ts`).
 - **ADR-0024's gates stand**, with no switch in front of them since 2026-11-25 (ADR-0024); gate 3 admits the relocation through `relocationCheck`: the arrival is **ours** (`copied`/`updated`, never `adopted`), holds the **same `contentHash`** under another key and in another target object, and **no third item shares the hash**; else `relocation_unconfirmed` (`apply-relocation.unit.test.ts`).
-- **The target is asked** (`hasItem`, for the arrival) immediately before removal. An error is not absence; a target that cannot be asked refuses (`target_cannot_confirm`). The port: `TargetPresenceCheck` (`ports.ts`).
+- **The target is asked** last how the arrival stands (`standsAs`): gone, or **changed since we wrote it**, refuses, as does one that cannot be asked (`target_cannot_confirm`). An error is not absence.
 - **Gate 6 has two halves** on one threshold and floor: pending deletions, and open relocations (`mass_relocation_suspected`). **Gate 7's** `UPDATE` re-checks the arrival and `keep` in the same statement; `keep` and `apply` exclude each other (`already_kept`). Held by `apply-relocation.unit.test.ts` and `ledger.integration.test.ts`.
 - **Paired by the file's own number** where its provider gives one (Dropbox, OneDrive, Google Drive, Box; `refStaysWithFile`), whenever the new copy was made; else by **content hash**, with an arrival of the same pass. Where equal bytes are no proof: `moved_by_identity`, whose `apply` asks for that number (`source_ref`) instead (owner, 2026-09-23 and 2027-01-01; `a-dropbox-file-that-only-moved`).
+- **One press for all** (owner, 2027-01-02): an order that passes carry out, past gate 6's relocation half, for **one file beyond doubt**: both copies ours, one `source_ref` and `contentHash` (`areOneFile`; `all-old-copies-with-one-press`).
 - Both editions serve manual apply: the appliance answers once the old copy is gone; the managed edition queues `run-apply-relocation` and answers on a `relocation` receipt. Unattended apply is ADR-0031's and leaves identity pairs for a person (`paired_by_identity`). Held by `apply-routes.integration.test.ts`.
 
 ## Context
@@ -136,7 +137,9 @@ export, carries its **Dropbox id**. A rename changes neither.
   ledger row is a claim**: remove-then-record can leave `copied` on a copy already gone.
   `WebDAVTargetWriter` sends a HEAD and `JmapFileTarget` a one-id `FileNode/get`; both throw when
   the server cannot say, since a 503 is not absence. Absent is `relocation_unconfirmed`; a target
-  that cannot be asked refuses (`target_cannot_confirm`).
+  that cannot be asked refuses (`target_cannot_confirm`). Since 2027-01-02 the writers of files say more
+  (`TargetStandsAs.standsAs`): whether the arrival is still in the version that we wrote. One that was changed
+  or replaced there vouches for nothing, and is `relocation_unconfirmed` as well.
 - **Gate 5, no edit since**, inside the removal (`edited_on_target`; `version_unknown` when no
   version was recorded).
 - **Gate 7, the conditional `UPDATE`** (`Ledger.applyRelocation`), after the removal: the row
@@ -156,6 +159,37 @@ export, carries its **Dropbox id**. A rename changes neither.
   (`apply_receipt.action`, migration 0010).
 - The Moves screen offers the button only where `mayOfferRelocationApply` allows (an open
   relocation), and arms it before acting; the server decides.
+- **One press for all of them** (workplan 0058 T31; the owner, 2027-01-02, once it was counted that this was so of every row: *"you may
+  remove the old copies if you believe we made those, and such we know they are not the same file in different folders"*). It is for the
+  open relocations of **one file beyond doubt** (`areOneFile`): this migration wrote both copies, they have one number in the old
+  account, and one content. A file that somebody keeps in two folders has a number in each, so it is never among them.
+  - **It is an order** (`packages/shared/src/old-copies.ts`), for the rows that the page showed, by their keys. Where the list is another
+    one by then, it is refused (`list_changed`). It is kept with the migration, and the next passes carry it out at the end of their
+    reading, also of one that was cut (`removeOldCopiesAsOrdered`, in both editions), at most a quarter of an hour in each. So nothing of
+    this migration runs beside it, and a page may be closed. What somebody was told has ended, by the switch for one, has: an undone
+    switch does not wake it.
+  - **Each goes through the gates above**, in turn, the next only after an answer. Two are asked otherwise. The half of gate 6 about
+    relocations is not: it stands for a doubt whether the pairs are right, and here each pair shows that it is. The half about
+    deletions is asked once, before the first.
+  - **The new copy has to be as we wrote it, where we wrote it** (`standsAs`: `written`, by the version on its row). Its owner can have
+    worked on it, or put a file of their own in its place, and then the old copy is the only one that still holds what came over. Or they
+    saw everything twice and threw the new folder away as a whole, and then the old one is what they kept. In a Nextcloud those files are
+    gone, in Cirrux Drive each says that it is in the trash, and over JMAP the folders above a file have to be those of its path. That
+    refuses the press for one as well. Where the target cannot say it, one of many stays.
+  - **And so has the old copy.** The `DELETE` carries its version, but there are WebDAV servers that pass `If-Match` by. So the writer
+    looks for itself first, for every removal of a file.
+  - **And it has to be a file of its own.** On a disk that counts no capitals *photos* and *Photos* are one, and the old copy is the new one.
+    So where the two names can be one file, a WebDAV server is asked for it under a name that nobody gives one (`keepsNamesApart`), once
+    for a folder. Where something answers to that, or it is not to be told, the old copy stays. A dot or a space at the end of a name is
+    not asked about: a pair that differs in that alone stays where both have one version, or none that is told. No other pair is asked
+    about, for such a server can have the odd name in its list from then on.
+  - **Never the one that stands where the file is now.** Once a switch was undone a copy can stand under another name than its row's, and
+    then the old one of the two can be the one in the right place. And where the file went on to a name under which something stood that
+    is no copy of ours, the new copy is not where the file is, and the pair is not beyond doubt (`listMoves`).
+  - **What is refused stays**, counted by its code, with its own press. An answer that is about all of them ends the order: the
+    switch, a list of deletions that looks wrong, a removal that could not be written down, and five in a row about which the new
+    account says nothing. *Stop* ends it between two.
+  - Folders that are left empty stay: nothing says which of them this migration made.
 - **Unattended apply is [ADR-0031](./0031-auto-apply-relocations.md)'s**, where a mapping opts in,
   behind four more gates. It leaves an identity pair for a person (`paired_by_identity`): its
   argument is that the bytes are the proof when nobody is looking.
@@ -164,9 +198,9 @@ export, carries its **Dropbox id**. A rename changes neither.
 
 - **The target can converge** without the owner leaving this product. `apply` is still the only
   destructive path; what may enter it widens, on a specific, checkable argument.
-- **A deliberate large reorganisation trips the breaker**, as dragging one large folder does. The
-  refusal says what to do: close the entries with `keep`, which clears the count, and tidy the old
-  copies in the target system. It is ADR-0024's trade for a mass deletion: at that share this
+- **A deliberate large reorganisation trips the breaker**, as dragging one large folder does. Where the old
+  account gives a file a number, one press takes all of them (§4). Else the refusal says what to do: close the
+  entries with `keep`, which clears the count, and tidy the old copies in the target system. It is ADR-0024's trade for a mass deletion: at that share this
   code cannot tell a reorganisation from an accident.
 - **`keep` is final here** for the move it answered; a later move to another folder or key is a
   new question. Nothing in this product re-opens a carried-out decision, so an owner who changes

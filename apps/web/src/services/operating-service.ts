@@ -30,6 +30,8 @@ import type {
   DeletionsResponse,
   FailuresResponse,
   MovesResponse,
+  OldCopiesAsked,
+  OldCopiesResponse,
   DiscoveryRecord,
   ScopeManifest,
   StatusReport,
@@ -495,6 +497,28 @@ export function keepDeletions(mappingId: string, hashes: readonly string[], kept
 /** Leave each of these moved items where it is in the new account, and stop reporting them. */
 export function keepMoves(mappingId: string, hashes: readonly string[], kept: PieceAnswered): Promise<void> {
   return inPieces(`${mappingPath(mappingId)}/moves`, 'keep', hashes, kept);
+}
+
+/** Where one migration's press for all old copies stands, beside its list of moves. */
+const oldCopiesPath = (mappingId: string): string => `${mappingPath(mappingId)}/moves/old-copies`;
+
+/**
+ * ALL OLD COPIES OF FILES THAT MOVED, WITH ONE PRESS (workplan 0058 T31): what the list on *Moved* counted, and up to when.
+ * The server counts them by the same rule (`oldCopiesOf`) and refuses where its list is another one by then. What it keeps is
+ * an order: the migration's own passes carry it out, so the answer says that it is going, not that anything is gone.
+ */
+export function orderOldCopies(mappingId: string, asked: OldCopiesAsked): Promise<OldCopiesResponse> {
+  return decide<OldCopiesResponse>(oldCopiesPath(mappingId), asked);
+}
+
+/** Nothing more of it goes. What was removed by then is gone. */
+export function stopOldCopies(mappingId: string): Promise<OldCopiesResponse> {
+  return decide<OldCopiesResponse>(`${oldCopiesPath(mappingId)}/stop`);
+}
+
+/** How far it is. A read, safe to ask again and again, and light: the whole list can be thousands of rows. */
+export async function fetchOldCopies(mappingId: string): Promise<OldCopiesResponse> {
+  return (await client.get<OldCopiesResponse>(oldCopiesPath(mappingId))).data;
 }
 
 /** Migrate without each of these items that could not be copied, for good. */

@@ -14,7 +14,7 @@
  *
  * What is here:
  *
- *  - `enqueueDoors`, the ten doors that enqueue a task on a person's press,
+ *  - `enqueueDoors`, the eleven doors that enqueue a task on a person's press,
  *    each with the rows it would write before it enqueues;
  *  - the sweep's reading of the source: every shipped file, and its code
  *    without comments;
@@ -26,6 +26,7 @@
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { OLD_COPIES_ORDERED_KEY } from '@openmig/shared';
 import { parse } from 'yaml';
 
 /** One door, as a guard presses it. */
@@ -61,6 +62,27 @@ export interface EnqueueFixture {
   readonly count: (sqlText: string, params: unknown[]) => Promise<number>;
   /** A statement on the guard's own database, as its owner: what a door's `reset` puts back. */
   readonly run: (sqlText: string, params: unknown[]) => Promise<void>;
+}
+
+/** When the one file that moved was told, in the rows of the door for all old copies. */
+const OLD_COPY_TOLD_AT = '2027-01-02T09:00:00.000Z';
+
+/**
+ * The rows that the press for all old copies needs before it enqueues (0058 T31), on the guard's running migration: one file
+ * that moved, with both its copies. Called once, from each guard's `beforeAll`.
+ */
+export async function seedTheOldCopiesDoor(
+  run: (sqlText: string, params: unknown[]) => Promise<void>,
+  f: { readonly tenant: string; readonly active: string },
+): Promise<void> {
+  const [old, now] = ['c0'.repeat(32), 'c1'.repeat(32)];
+  await run(
+    `INSERT INTO item (tenant_id, mapping_id, domain, collection, natural_key, natural_key_hash, source_ref_href, content_hash, status,
+                       moved_to_collection, moved_to_natural_key_hash, moved_recorded_at)
+     VALUES ($1, $2, 'file', 'Photos', 'photos/1.jpg', $3, 'id:1', 'h:1', 'copied', 'Photos', $4, $5),
+            ($1, $2, 'file', 'Photos', 'Photos/1.jpg', $4, 'id:1', 'h:1', 'copied', NULL, NULL, NULL)`,
+    [f.tenant, f.active, old, now, OLD_COPY_TOLD_AT],
+  );
 }
 
 /** The member every guard signs in as (`authenticate`'s stand-in in each). */
@@ -141,7 +163,8 @@ export const M = '/api/migrations/{mappingId}';
 /**
  * The doors that enqueue a task on a person's press: eight on 2026-09-27, four
  * in each of the two migration routers, and a ninth since workplan 0188, the
- * scan for the list of who writes. A door added later is one more here.
+ * scan for the list of who writes. The eleventh is the press for all old copies
+ * of files that moved (0058 T31). A door added later is one more here.
  */
 export function enqueueDoors(f: EnqueueFixture): readonly Door[] {
   const auditRows = () => f.count('SELECT count(*) AS n FROM audit_log WHERE tenant_id = $1', [f.tenant]);
@@ -207,6 +230,20 @@ export function enqueueDoors(f: EnqueueFixture): readonly Door[] {
       wrote: async () =>
         (await f.count(`SELECT count(*) AS n FROM apply_receipt WHERE mapping_id = $1 AND action = 'relocation'`, [f.active])) +
         (await auditRows()),
+    },
+    {
+      // The eleventh (workplan 0058 T31). A pass carries out what it orders. Its rows are `seedTheOldCopiesDoor`'s.
+      name: 'all old copies of files that moved',
+      path: `/api/migrations/${f.active}/moves/old-copies`,
+      spec: `${M}/moves/old-copies`,
+      body: { count: 1, upTo: OLD_COPY_TOLD_AT },
+      accepted: 202,
+      task: 'run-delta-sync',
+      wrote: async () =>
+        (await f.count(`SELECT count(*) AS n FROM cursor WHERE mapping_id = $1 AND folder_path = $2`, [f.active, OLD_COPIES_ORDERED_KEY])) +
+        (await auditRows()),
+      // A press that went through leaves an order, and the next press would be answered with that one.
+      reset: () => f.run('DELETE FROM cursor WHERE mapping_id = $1 AND folder_path = $2', [f.active, OLD_COPIES_ORDERED_KEY]),
     },
     {
       name: 'a confirmation pass',
@@ -296,6 +333,8 @@ const CONSTRAINTS = new Set([
   // A string's shape, as JSON Schema reads it: unanchored unless the spec
   // anchors it, as a person's opaque account `ref` does (0153 T5 (b)).
   'pattern',
+  // The least a number may be, as how many there are (0058 T31).
+  'minimum',
 ]);
 
 function typeOf(value: unknown): string {
@@ -351,6 +390,7 @@ export function specChecker(specPath: string): SpecChecker {
       if (!allowed.some((t) => t === actual || (t === 'number' && actual === 'integer'))) return false;
     }
     if (Array.isArray(schema.enum) && !schema.enum.includes(value)) return false;
+    if (typeof schema.minimum === 'number' && typeof value === 'number' && value < schema.minimum) return false;
     if (typeof schema.pattern === 'string' && typeof value === 'string' && !new RegExp(schema.pattern, 'u').test(value)) {
       return false;
     }

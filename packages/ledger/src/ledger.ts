@@ -25,10 +25,13 @@ import {
   isAlsoElsewhere,
   isFailureCategory,
   FAILURE_CATEGORIES,
+  areOneFile,
+  folderOnRow,
   nameOnRow,
   exportAuditEvent,
   hasABareName,
   rightOfWhom,
+  type CopyOfAFile,
   type FailureSide,
   type FormerName,
 } from '@openmig/shared';
@@ -174,6 +177,13 @@ function named(row: {
 }): { readonly displayName?: string } {
   const name = nameOnRow(row);
   return name ? { displayName: name } : {};
+}
+
+/** The new copy of an item that moved, as its own row says it: its name, where it stands, and which file it is of. */
+interface NewCopy extends CopyOfAFile {
+  readonly name: string | undefined;
+  readonly domain: string;
+  readonly naturalKey: string | null;
 }
 
 /** An item's row as the queue of failures says it, and as the report names what was not copied. */
@@ -2388,6 +2398,15 @@ export class PgLedger implements Ledger {
         // `named`: the stored name, or a file's last path segment.
         naturalKey: schemaPg.item.naturalKey,
         displayName: schemaPg.item.displayName,
+        // Whether both copies are of one file beyond doubt (`areOneFile`, 0058 T31).
+        status: schemaPg.item.status,
+        sourceRef: schemaPg.item.sourceRefHref,
+        contentHash: schemaPg.item.contentHash,
+        // And whether the file went on since, to a name under which something stood that is no copy of ours: no row is told as moved there.
+        // (`item.` is written out: a column of the outer row comes without its table here, and inside it would be the other row's own.)
+        wentOn: sql<boolean>`(item.domain = 'file' AND EXISTS (SELECT 1 FROM ${schemaPg.item} AS other
+          WHERE other.tenant_id = item.tenant_id AND other.mapping_id = item.mapping_id AND other.domain = 'file'
+            AND other.source_ref_href = item.source_ref_href AND other.status = 'adopted' AND other.moved_to_collection IS NULL))`,
       })
       .from(schemaPg.item)
       .where(
@@ -2422,18 +2441,23 @@ export class PgLedger implements Ledger {
 
     // And, for a relocation, what it is called NOW: the name on the row its
     // new key names, the copy already made there, read for the whole queue at
-    // once (`namesOfKeys`).
+    // once (`namesOfKeys`). With where that copy stands, and whether it is the
+    // same file's.
     const newNames = await this.namesOfKeys(
       tenantId,
       mappingId,
       rows.flatMap((r) => (r.movedToNaturalKeyHash ? [r.movedToNaturalKeyHash] : [])),
     );
 
-    const newNameOf = (r: (typeof rows)[number]): { readonly toDisplayName?: string } => {
-      const name = r.movedToNaturalKeyHash
-        ? newNames.get(`${r.domain}\u0000${r.movedToNaturalKeyHash}`)
-        : undefined;
-      return name ? { toDisplayName: name } : {};
+    const newCopyOf = (r: (typeof rows)[number]): { readonly to: string; readonly toDisplayName?: string; readonly sameFile?: true } => {
+      const collection = r.movedToCollection ?? '';
+      const now = r.movedToNaturalKeyHash ? newNames.get(`${r.domain}\u0000${r.movedToNaturalKeyHash}`) : undefined;
+      if (now === undefined) return { to: collection };
+      return {
+        to: folderOnRow({ ...now, collection }),
+        ...(now.name ? { toDisplayName: now.name } : {}),
+        ...(areOneFile(r, now) && !r.wentOn ? { sameFile: true as const } : {}),
+      };
     };
 
     // WHEN THE MOVE WAS DECIDED: its own answer, or, for a RELOCATION whose
@@ -2461,12 +2485,11 @@ export class PgLedger implements Ledger {
       domain: r.domain as ItemMove['domain'],
       naturalKeyHash: r.naturalKeyHash,
       ...named(r),
-      from: r.collection,
-      to: r.movedToCollection ?? '',
+      from: folderOnRow(r),
+      ...newCopyOf(r),
       // Present only for a relocation; its absence is what tells a caller this
       // move cannot be applied (ADR-0030).
       ...(r.movedToNaturalKeyHash ? { toNaturalKeyHash: r.movedToNaturalKeyHash } : {}),
-      ...newNameOf(r),
       ...(r.movedRecordedAt
         ? {
             recordedAt:
@@ -2494,9 +2517,10 @@ export class PgLedger implements Ledger {
 
   /**
    * The name on each row these keys name, in THIS organisation's migration:
-   * what a relocation's new copy is called, for `listMoves`. Keyed by domain
-   * and key; a key no row of the migration holds, or whose row names nothing
-   * (`nameOnRow`), has no entry.
+   * what a relocation's new copy is called, for `listMoves`, with what says
+   * where it stands and which file it is of. Keyed by domain and key; a key no
+   * row of the migration holds has no entry, and one whose row names nothing
+   * (`nameOnRow`) has no name.
    *
    * By the statement's own tenant and migration, beside row security. The
    * appliance's ledger runs outside `withTenant`, and the managed jobs that
@@ -2517,8 +2541,8 @@ export class PgLedger implements Ledger {
     tenantId: TenantId,
     mappingId: MappingId,
     keys: readonly string[],
-  ): Promise<ReadonlyMap<string, string>> {
-    const names = new Map<string, string>();
+  ): Promise<ReadonlyMap<string, NewCopy>> {
+    const names = new Map<string, NewCopy>();
     const unique = [...new Set(keys)];
     for (let at = 0; at < unique.length; at += NAMES_CHUNK) {
       const rows = await this.db
@@ -2527,6 +2551,9 @@ export class PgLedger implements Ledger {
           naturalKeyHash: schemaPg.item.naturalKeyHash,
           naturalKey: schemaPg.item.naturalKey,
           displayName: schemaPg.item.displayName,
+          status: schemaPg.item.status,
+          sourceRef: schemaPg.item.sourceRefHref,
+          contentHash: schemaPg.item.contentHash,
         })
         .from(schemaPg.item)
         .where(
@@ -2536,10 +2563,7 @@ export class PgLedger implements Ledger {
             inArray(schemaPg.item.naturalKeyHash, unique.slice(at, at + NAMES_CHUNK)),
           ),
         );
-      for (const row of rows) {
-        const name = nameOnRow(row);
-        if (name) names.set(`${row.domain}\u0000${row.naturalKeyHash}`, name);
-      }
+      for (const row of rows) names.set(`${row.domain}\u0000${row.naturalKeyHash}`, { ...row, name: nameOnRow(row) });
     }
     return names;
   }
@@ -2849,7 +2873,7 @@ export class PgLedger implements Ledger {
         domain: r.domain as ItemDeletion['domain'],
         naturalKeyHash: r.naturalKeyHash,
         ...named(r),
-        collection: r.collection,
+        collection: folderOnRow(r),
         absentPasses: r.absentPasses,
         // Reported and trashed both mean confirmed on sight: each is a POSITIVE
         // observation. Nothing about a second pass would make the source's own

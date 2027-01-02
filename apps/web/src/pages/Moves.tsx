@@ -28,7 +28,12 @@
  *
  * AND ONE PRESS THAT LEAVES THEM ALL (workplan 0164 T6). A folder that got
  * another name is a row for each file in it, and every row asked for a press
- * of its own. Only for `keep`, which changes nothing on either side.
+ * of its own. It changes nothing on either side.
+ *
+ * AND ONE THAT REMOVES ALL OLD COPIES (workplan 0058 T31), for the files of
+ * which the old account's own number says that both copies are the same one.
+ * An order that the passes carry out (`OldCopiesPanel`): while one goes, no row
+ * here has a button.
  */
 
 import React from 'react';
@@ -36,12 +41,15 @@ import { useParams } from 'react-router';
 import { ArrowRight } from 'lucide-react';
 import {
   mayOfferRelocationApply,
+  oldCopiesOf,
   type ApplyReceipt,
+  type DecisionEffectFields,
   type ItemMove,
   type MovesQueue,
 } from '@openmig/shared';
 import { refusedReceiptFor, refusedRemovalWords } from '../components/queues/DeleteAllPanel.tsx';
 import { KeepAllPress } from '../components/queues/KeepAllPress.tsx';
+import { OLD_COPIES_POLL_MS, OldCopiesStatus, RemoveOldCopies, useOldCopies } from '../components/queues/OldCopiesPanel.tsx';
 import { QueueScreen, type ItemOutcome } from '../components/queues/QueueScreen.tsx';
 import {
   ActionButton,
@@ -153,11 +161,27 @@ function placesOf(mv: ItemMove): { label?: string; was: string; now: string } {
   return { was, now: newName !== undefined ? fileAt(mv.to, newName) : mv.to };
 }
 
-const Row: React.FC<{
+/**
+ * A file whose two places are one, but for capitals or for how an accent is written (0058 T31). Nobody need have moved it:
+ * until the end of 2026 we could copy a file from Dropbox into a folder whose name had other capitals (0055 T4).
+ */
+function onlyCapitalsDiffer(mv: ItemMove): boolean {
+  if (mv.domain !== 'file' || mv.displayName === undefined || mv.toDisplayName === undefined) return false;
+  const { was, now } = placesOf(mv);
+  const asOne = (path: string) => path.normalize('NFC').toLowerCase();
+  return was !== now && asOne(was) === asOne(now);
+}
+
+/** Drawn once for thousands of rows: while an order goes its count changes every few seconds, and no row does. */
+const Row = React.memo(function Row({
+  mv,
+  outcome,
+  actions,
+}: {
   mv: ItemMove;
   outcome?: ItemOutcome;
   actions?: React.ReactNode;
-}> = ({ mv, outcome, actions }) => {
+}) {
   const t = useT();
   const { relativeToNow, dateTime } = useFormatters();
   const { label, was, now } = placesOf(mv);
@@ -243,15 +267,134 @@ const Row: React.FC<{
     </RowAnswer>
   </ItemRow>
   );
-};
+});
 
 const isTerminal = (r: ApplyReceipt): boolean =>
   r.state === 'applied' || r.state === 'refused' || r.state === 'failed';
 
+/** The list of one migration. A component of its own, because the order that it may have going is followed here. */
+const OneMigration: React.FC<{
+  mappingId: string;
+  queue: MovesQueue;
+  act: (hash: string, run: () => Promise<Partial<DecisionEffectFields>>) => void;
+  outcomes: Readonly<Record<string, ItemOutcome>>;
+  setOutcomes: (hashes: readonly string[], outcome: ItemOutcome | undefined) => void;
+  refresh: () => void;
+  /** *Remove the old copy* on one row. */
+  removeOne: (hash: string) => void;
+  oldCopiesPollMs: number;
+}> = ({ mappingId, queue, act, outcomes, setOutcomes, refresh, removeOne, oldCopiesPollMs }) => {
+  const t = useT();
+  const oldCopies = useOldCopies({
+    mappingId,
+    listed: queue.oldCopies,
+    closed: queue.reportingClosed !== undefined,
+    refresh,
+    pollMs: oldCopiesPollMs,
+    keyFor: refusalKey,
+  });
+  const untouched = ({ naturalKeyHash }: ItemMove) => outcomes[naturalKeyHash] === undefined;
+  const busy = queue.open.some((mv) => outcomes[mv.naturalKeyHash]?.state === 'pending');
+  const inCapitals = React.useMemo(() => queue.open.filter(onlyCapitalsDiffer).length, [queue.open]);
+  return (
+    <>
+      {/* Only the rows whose button the cutover took away (2026-10-05). */}
+      <AfterCutoverNote
+        withheld={queue.open.filter(
+          (mv) => mayOfferRelocationApply(mv, []) && !mayOfferRelocationApply(mv, queue.afterCutover),
+        )}
+      />
+      <OldCopiesStatus here={oldCopies} paused={queue.migrationStatus === 'paused'} keyFor={refusalKey} />
+      <QueueSection
+        title={t('queue.waitingOnYou')}
+        count={queue.open.length}
+        empty={t('moves.empty.open')}
+        lead={
+          <>
+            {inCapitals > 0 && (
+              <p className="mb-2 text-sm text-gray-700">
+                {inCapitals === 1 ? t('moves.capitals.one') : t('moves.capitals.many', { count: String(inCapitals) })}
+              </p>
+            )}
+            {!oldCopies.going && (
+              <>
+                {/* Leaving is the answer that removes nothing, so it has one press for all of them. Only a file has a
+                    second copy, where the old account lists it now: anything else has one, where we put it. */}
+                <KeepAllPress
+                  rows={queue.open.filter(untouched).map(({ naturalKeyHash }) => naturalKeyHash)}
+                  busy={busy || oldCopies.sending}
+                  label={(count) => t('moves.keepAll', { count: String(count) })}
+                  line={t(queue.open.some((mv) => mv.domain === 'file') ? 'moves.safe.files' : 'moves.safe')}
+                  keep={(rows, kept) => keepMoves(mappingId, rows, kept)}
+                  setOutcomes={setOutcomes}
+                  refresh={refresh}
+                />
+                {/* And removing has one for the files of which nothing is in doubt. None where no pass runs any more. */}
+                {queue.reportingClosed === undefined && (
+                  <RemoveOldCopies
+                    here={oldCopies}
+                    rows={oldCopiesOf(queue.open, { afterCutover: queue.afterCutover }).filter(untouched)}
+                    busy={busy}
+                  />
+                )}
+              </>
+            )}
+          </>
+        }
+      >
+        {queue.open.map((mv) => (
+          <Row
+            key={mv.naturalKeyHash}
+            mv={mv}
+            outcome={outcomes[mv.naturalKeyHash]}
+            actions={
+              oldCopies.going ? undefined : (
+                <>
+                  <ActionButton
+                    pending={outcomes[mv.naturalKeyHash]?.state === 'pending'}
+                    onClick={() => act(mv.naturalKeyHash, () => keepMove(mappingId, mv.naturalKeyHash))}
+                  >
+                    {t('moves.keep')}
+                  </ActionButton>
+                  {/* Relocations only — a key-preserving move has no second
+                      copy to point at, so nothing here may be removed. And
+                      none for a kind past its cutover (2026-10-05). */}
+                  {mayOfferRelocationApply(mv, queue.afterCutover) && (
+                    <DestructiveButton
+                      pending={outcomes[mv.naturalKeyHash]?.state === 'pending'}
+                      label={t('moves.apply')}
+                      armedLabel={t('moves.applyArmed')}
+                      onClick={() => removeOne(mv.naturalKeyHash)}
+                    />
+                  )}
+                </>
+              )
+            }
+          />
+        ))}
+      </QueueSection>
+
+      <QueueSection
+        title={t('queue.alreadyDecided')}
+        count={queue.acknowledged.length}
+        empty={t('moves.empty.acknowledged')}
+      >
+        {queue.acknowledged.map((mv) => (
+          <Row key={mv.naturalKeyHash} mv={mv} />
+        ))}
+      </QueueSection>
+
+      <GuidancePanel queue="moves" />
+    </>
+  );
+};
+
 const Moves: React.FC<{
   /** Test seam: the receipt poll interval. Production uses the default. */
   receiptPollMs?: number;
-}> = ({ receiptPollMs = 2000 }) => {
+  /** The same for how far an order for all old copies is. */
+  oldCopiesPollMs?: number;
+}> = ({ receiptPollMs = 2000, oldCopiesPollMs = OLD_COPIES_POLL_MS }) => {
   // Undefined on the appliance, which answers for every configured mapping;
   // required by the managed edition, which scopes each queue to one. See
   // `queuePath()` — the shapes are shared, the URLs are not.
@@ -343,79 +486,16 @@ const Moves: React.FC<{
     queryKey="moves"
     fetcher={() => fetchMoves(mappingId)}
     renderMapping={(mappingId, queue, act, outcomes, setOutcome, refresh, setOutcomes) => (
-      <>
-        {/* Only the rows whose button the cutover took away (2026-10-05). */}
-        <AfterCutoverNote
-          withheld={queue.open.filter(
-            (mv) => mayOfferRelocationApply(mv, []) && !mayOfferRelocationApply(mv, queue.afterCutover),
-          )}
-        />
-        <QueueSection
-          title={t('queue.waitingOnYou')}
-          count={queue.open.length}
-          empty={t('moves.empty.open')}
-          lead={
-            // Leaving is the answer that removes nothing, so it has one press
-            // for all of them; removing keeps a press per row. Only a file has
-            // a second copy, where the old account lists it now: anything else
-            // has one, where we put it.
-            <KeepAllPress
-              rows={queue.open.flatMap((mv) => (outcomes[mv.naturalKeyHash] === undefined ? [mv.naturalKeyHash] : []))}
-              busy={queue.open.some((mv) => outcomes[mv.naturalKeyHash]?.state === 'pending')}
-              label={(count) => t('moves.keepAll', { count: String(count) })}
-              line={t(queue.open.some((mv) => mv.domain === 'file') ? 'moves.safe.files' : 'moves.safe')}
-              keep={(rows, kept) => keepMoves(mappingId, rows, kept)}
-              setOutcomes={setOutcomes}
-              refresh={refresh}
-            />
-          }
-        >
-          {queue.open.map((mv) => (
-            <Row
-              key={mv.naturalKeyHash}
-              mv={mv}
-              outcome={outcomes[mv.naturalKeyHash]}
-              actions={
-                <>
-                  <ActionButton
-                    pending={outcomes[mv.naturalKeyHash]?.state === 'pending'}
-                    onClick={() =>
-                      act(mv.naturalKeyHash, () => keepMove(mappingId, mv.naturalKeyHash))
-                    }
-                  >
-                    {t('moves.keep')}
-                  </ActionButton>
-                  {/* Relocations only — a key-preserving move has no second
-                      copy to point at, so nothing here may be removed. And
-                      none for a kind past its cutover (2026-10-05). */}
-                  {mayOfferRelocationApply(mv, queue.afterCutover) && (
-                    <DestructiveButton
-                      pending={outcomes[mv.naturalKeyHash]?.state === 'pending'}
-                      label={t('moves.apply')}
-                      armedLabel={t('moves.applyArmed')}
-                      onClick={() =>
-                        startApply(mappingId, mv.naturalKeyHash, setOutcome, refresh)
-                      }
-                    />
-                  )}
-                </>
-              }
-            />
-          ))}
-        </QueueSection>
-
-        <QueueSection
-          title={t('queue.alreadyDecided')}
-          count={queue.acknowledged.length}
-          empty={t('moves.empty.acknowledged')}
-        >
-          {queue.acknowledged.map((mv) => (
-            <Row key={mv.naturalKeyHash} mv={mv} />
-          ))}
-        </QueueSection>
-
-        <GuidancePanel queue="moves" />
-      </>
+      <OneMigration
+        mappingId={mappingId}
+        queue={queue}
+        act={act}
+        outcomes={outcomes}
+        setOutcomes={setOutcomes}
+        refresh={refresh}
+        removeOne={(hash) => startApply(mappingId, hash, setOutcome, refresh)}
+        oldCopiesPollMs={oldCopiesPollMs}
+      />
     )}
   />
   );

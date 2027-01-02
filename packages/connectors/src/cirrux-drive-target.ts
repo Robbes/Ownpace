@@ -55,7 +55,7 @@
  * reaches the file and not whatever now sits at the old path.
  */
 
-import { CIRRUX_LARGEST_FILE_BYTES, CIRRUX_SIMPLE_UPLOAD_MAX_BYTES, applyTargetFolderPrefix, bodyOfBytes, bySizeAndDate, dateForTheCopy, fileContentHash, hashOfFile, hashedOnTheWay, whoHasTheName, log, markNeedsDecision, streamingFileContentHash, withFailureCategory, type FileFolder, type FileItem, type FileTargetWriter, type RawFileItem, type RemovalResult, type TargetEntry, type TargetHashScheme, type TargetPresenceCheck, type TargetReindexer, type TargetRemover, type UpsertOptions, type UpsertResult, type WhatStandsThere, withoutEither, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
+import { CIRRUX_LARGEST_FILE_BYTES, CIRRUX_SIMPLE_UPLOAD_MAX_BYTES, applyTargetFolderPrefix, bodyOfBytes, bySizeAndDate, dateForTheCopy, fileContentHash, hashOfFile, hashedOnTheWay, whoHasTheName, log, markNeedsDecision, streamingFileContentHash, withFailureCategory, type FileFolder, type FileItem, type FileTargetWriter, type RawFileItem, type RemovalResult, type TargetEntry, type StandsAs, type TargetHashScheme, type TargetPresenceCheck, type TargetReindexer, type TargetRemover, type TargetStandsAs, type UpsertOptions, type UpsertResult, type WhatStandsThere, withoutEither, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
 import {
   CirruxApiError,
   CirruxPartRefused,
@@ -168,7 +168,7 @@ export function overCirruxLimit(path: string, sizeBytes: number): Error {
   return withFailureCategory('too_large', error);
 }
 
-export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, TargetPresenceCheck, TargetReindexer {
+export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, TargetPresenceCheck, TargetStandsAs, TargetReindexer {
   /**
    * The prefix is applied HERE, to folders and files alike, so the loop does
    * not apply it to folders a second time (`dav-sync.ts`'s `ownsPrefix`).
@@ -821,6 +821,25 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
       if (err instanceof CirruxApiError && err.status === 404) return false;
       throw err;
     }
+  }
+
+  /**
+   * Is the copy still what was written, and under its name? (`TargetStandsAs`, 0058 T31.) By the number that Cirrux gives each version of a
+   * file, which a rename leaves alone. In a folder that somebody threw away each file says itself that it is in the trash.
+   */
+  async standsAs(targetId: string, recordedVersion: string | undefined, path?: string): Promise<StandsAs> {
+    let now: CirruxDriveFile;
+    try {
+      now = await this.api.getFile(targetId);
+    } catch (err) {
+      if (err instanceof CirruxApiError && err.status === 404) return 'gone';
+      throw err;
+    }
+    if (now.trashed === true) return 'gone';
+    const recorded = parseCirruxTargetVersion(recordedVersion);
+    if (recorded === undefined || typeof now.ctag !== 'number') return 'unknown';
+    const isIts = path === undefined || cirruxNameKey(now.name) === cirruxNameKey(splitPath(path).at(-1) ?? '');
+    return now.ctag === recorded.ctag && isIts ? 'written' : 'changed';
   }
 
   // ---------------------------------------------------------------------

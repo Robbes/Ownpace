@@ -42,6 +42,22 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   told as *Name taken*. It was called *Yours already*. At Dropbox, OneDrive, Google Drive and Box, for those give each file a number.
 - **After you undo a switch, a file that is back under its old name keeps its copy** (0058 T30). Another file that got its name in
   between could be written over it.
+- **All old copies of moved files go with one press** (0058 T31). Give a large folder another name in Dropbox, OneDrive, Google
+  Drive or Box, and each file in it gets a new copy in the new account, beside the old one. You could remove the old ones one by
+  one, and not at all when there were very many. *Remove all old copies* on *Moved in the old account* takes them with one press.
+  It is only for files of which it is sure: Ownpace made both copies, the old account has one number for the file, and what is in
+  both is the same. So a photo that you keep in two folders stays in both. What somebody changed in the new account stays as well,
+  and you read why. The next syncs do the work. You can close the page, and you can stop it. Folders that are left empty stay.
+- **An old copy goes only while the new one is as we wrote it** (0058 T31). You moved a file, and worked on its new copy in the new
+  account, or put another file in its place. *Remove the old copy* then removed the last one that held what came over. In a
+  Nextcloud it went to the bin, and the file in your old account was never touched. Now the old copy stays, and you read why.
+- **A moved file says where its two copies are** (0058 T31). Until 0.2.0-alpha.58 a file from Dropbox could go into a folder with
+  other capitals than the folder's own name. At a Nextcloud it is there twice by now, and the page named one place two times and
+  said that somebody had moved the file. Now you see both places, and read that nobody needs to have moved it.
+- ***Sharing* says what a press shares** (0052 T9). For some items in a folder that is not shared itself it said *Share this folder in the
+  new account*. It always shared those items, and never the folder. Now it says *Share these items in the new account*.
+- **API** (0058 T31): `GET` and `POST /api/migrations/{mappingId}/moves/old-copies`, and `POST …/old-copies/stop`. A row of the list of
+  moves has `sameFile` where both its copies are of one file beyond doubt.
 
 ## [0.2.0-alpha.61] - 2027-01-02
 

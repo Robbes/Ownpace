@@ -131,8 +131,22 @@ export const EARLIER_IN_THE_BIN_KEY = '\u0001earlier-in-the-bin';
  */
 export const FILES_WERE_SWITCHED_BACK_KEY = '\u0001files-were-switched-back';
 
+/** Under which a migration keeps that somebody ordered the old copies of all files that moved to be removed (0058 T31). */
+export const OLD_COPIES_ORDERED_KEY = '\u0001old-copies-ordered';
+/** For which rows somebody did: the ones that the page showed them, and none that is among them later. */
+export const OLD_COPIES_LISTED_KEY = '\u0001old-copies-listed';
+/** And how many of them a pass removed, which stay, and where it goes on. */
+export const OLD_COPIES_REMOVED_KEY = '\u0001old-copies-removed';
+
 /** What stands with the cursors and is no place that was reached, so it stays when all is listed from the beginning (`CursorStore.startOver`). */
-export const STAYS_WHEN_ALL_STARTS_OVER: ReadonlyArray<string> = [MESSAGE_IDS_OF_SEVERAL_KEY, EARLIER_IN_THE_BIN_KEY, FILES_WERE_SWITCHED_BACK_KEY];
+export const STAYS_WHEN_ALL_STARTS_OVER: ReadonlyArray<string> = [
+  MESSAGE_IDS_OF_SEVERAL_KEY,
+  EARLIER_IN_THE_BIN_KEY,
+  FILES_WERE_SWITCHED_BACK_KEY,
+  OLD_COPIES_ORDERED_KEY,
+  OLD_COPIES_LISTED_KEY,
+  OLD_COPIES_REMOVED_KEY,
+];
 
 /**
  * At which folder a pass stopped asking what stands under the names that are taken (0058 T23): the new account did not say
@@ -1424,6 +1438,51 @@ export interface TargetPresenceCheck {
     targetId: string,
     options?: { readonly collection?: string },
   ): Promise<boolean>;
+}
+
+/** What a target says of a copy, held against the version that was recorded when it was written (0058 T31). */
+export type StandsAs =
+  /** It is there, in the version that we wrote. */
+  | 'written'
+  /** It is there, and somebody changed it, or put something else in its place, or put it somewhere else. */
+  | 'changed'
+  /** Confidently absent, as `hasItem` says it. */
+  | 'gone'
+  /** It is there, and nothing says in which version: none was recorded, or the target gives none, or one that is no proof. */
+  | 'unknown';
+
+/**
+ * A target that can say whether a copy is still what we wrote (0058 T31, 2027-01-02).
+ *
+ * `hasItem` says that something is there. Before the OLD copy of a file goes, that is not enough: its owner can have worked on the new one
+ * since, or put another file in its place, and then the old copy is the only one left that holds what came over. So the new copy has to
+ * be as it was written. THROW when it cannot be asked, as `hasItem` does.
+ */
+export interface TargetStandsAs {
+  /**
+   * @param path the path that its file has now, for a target whose id says nothing of where a copy stands. Somebody can have thrown the
+   *   whole folder away, or moved it, and the copy in it is as it was. Or it stands under another name, after a switch that was undone.
+   */
+  standsAs(targetId: string, recordedVersion: string | undefined, path?: string): Promise<StandsAs>;
+}
+
+/**
+ * A target whose names stand for the files themselves, and that can say whether it keeps two apart that differ in capitals alone (0058 T31,
+ * 2027-01-02). On a Windows or a Mac disk they are one file, so the old copy of a file that moved can be its new one. Undefined where it
+ * cannot be told. Asked of a copy whose new one can be that: the asking can leave a name in a server's list (`keepsNamesApart` in engines).
+ */
+export interface TargetKeepsNamesApart {
+  keepsNamesApart(targetId: string): Promise<boolean | undefined>;
+}
+
+/** Does this object implement {@link TargetKeepsNamesApart}? */
+export function canSayNamesAreApart(target: unknown): target is TargetKeepsNamesApart {
+  return typeof (target as TargetKeepsNamesApart | undefined)?.keepsNamesApart === 'function';
+}
+
+/** Does this object implement {@link TargetStandsAs}? */
+export function canSayHowItStands(target: unknown): target is TargetStandsAs {
+  return typeof (target as TargetStandsAs | undefined)?.standsAs === 'function';
 }
 
 /** Does this object implement {@link TargetPresenceCheck}? */
@@ -3249,9 +3308,12 @@ export interface ItemMove {
    * showed before: the folders.
    */
   readonly displayName?: string;
-  /** The source collection recorded on the ledger row when we copied it. */
+  /**
+   * The source collection recorded on the ledger row when we copied it. For a file whose path names that folder in other
+   * capitals, the folder as the path has it, for that is where its copy stands (`folderOnRow`, 0058 T31).
+   */
   readonly from: string;
-  /** The source collection it is listed in now. */
+  /** The source collection it is listed in now, and for a file's new copy by the same rule. */
   readonly to: string;
   /**
    * The natural key it is listed under now — a RELOCATION rather than a move.
@@ -3278,6 +3340,13 @@ export interface ItemMove {
    * recorded. Same readers, and the same §17 rule, as `displayName`.
    */
   readonly toDisplayName?: string;
+  /**
+   * The old copy and the new one are of ONE file beyond doubt (`areOneFile`, 0058 T31): this migration wrote both, they have
+   * one number in the old account, and what is in them is the same. *Remove all old copies* is for these rows. Absent
+   * where any of that is not so, or not recorded, and where the file went on to a name under which something stood that is no copy
+   * of ours. Such a row has its own press, which asks less.
+   */
+  readonly sameFile?: true;
   /**
    * When this move was RECORDED (migration 0013). Re-stamped when the
    * destination changes — a move somewhere new is a new report.

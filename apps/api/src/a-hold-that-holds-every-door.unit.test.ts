@@ -70,7 +70,7 @@ import {
   M,
   code,
   enqueueDoors,
-  seedTheScanDoor,
+  seedTheOldCopiesDoor, seedTheScanDoor,
   sourceFiles as shippedFiles,
   specChecker,
   type Door,
@@ -124,7 +124,8 @@ const DOORS_BY_FILE: Readonly<Record<string, number>> = {
   'routes/correspondents/accounts.ts': 1,
   'routes/migrations/index.ts': 3,
   'routes/migrations/sync-now.ts': 1,
-  'routes/migrations/operating-routes.ts': 4,
+  // The fifth is the press for all old copies of files that moved (0058 T31): a pass carries out what it orders.
+  'routes/migrations/operating-routes.ts': 5,
 };
 
 /**
@@ -474,6 +475,7 @@ beforeAll(async () => {
   );
   // The ninth and tenth doors' rows (workplan 0188 T5 and §12): the scan for the list of who writes.
   await seedTheScanDoor(sql, { tenant: TENANT, active: ACTIVE });
+  await seedTheOldCopiesDoor(sql, { tenant: TENANT, active: ACTIVE });
   // PGlite and both migration chains; see awaiting-grant.unit.test.ts for why
   // this is not vitest's default 10s.
 }, 120_000);
