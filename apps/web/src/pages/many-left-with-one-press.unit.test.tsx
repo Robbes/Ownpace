@@ -418,12 +418,15 @@ describe('the press on *Moved*', () => {
 
   it.each([
     ['en', 'press Leave them all where they are,'],
-    ['nl', 'druk dan op Laat alles staan en'],
+    ['nl', 'Druk dan op Laat alles staan en'],
   ] as const)('is what the refusal of too many at once names, in %s', (locale, named) => {
     const refusal = STRINGS[locale]['moves.refused.massRelocationSuspected'];
     expect(refusal).toContain(named);
     // By the words on the press itself.
     expect(named).toContain(STRINGS[locale]['moves.keepAll'].replace(' ({count})', ''));
+    // And before it the press that goes by the file's own number, which many at once do not stop (0058 T31).
+    expect(refusal.indexOf(STRINGS[locale]['moves.removeAll'].replace(' ({count})', ''))).toBeGreaterThan(0);
+    expect(refusal.indexOf(STRINGS[locale]['moves.removeAll'].replace(' ({count})', ''))).toBeLessThan(refusal.indexOf(named));
     expect(refusal).not.toMatch(/for each|bij elk\b/);
   });
 });

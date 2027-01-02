@@ -202,9 +202,14 @@ describe('the 0035 T5 copy corrections stay corrected', () => {
   });
 
   it('EN: moves.intro has its comparator back', () => {
-    // 0118 T4 shortened the line; the comparator survives as "elsewhere" —
-    // filed ELSEWHERE than where the copy put them, which is the whole queue.
-    expect(STRINGS.en['moves.intro']).toContain('filed elsewhere');
+    // Another place or name THAN OUR COPY, which is the whole queue. It says what
+    // is so, and not that somebody moved them: an earlier version of ours copied
+    // files into a folder whose name had other capitals (0058 T31).
+    expect(STRINGS.en['moves.intro']).toContain('another place or name than our copy');
+    expect(STRINGS.nl['moves.intro']).toContain('een andere plek of naam dan onze kopie');
+    for (const locale of ['en', 'nl'] as const) {
+      expect(STRINGS[locale]['moves.intro']).not.toMatch(/moved|somebody|iemand|verplaatst/i);
+    }
   });
 });
 

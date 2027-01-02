@@ -651,7 +651,8 @@ refused); folders by `POST /drive/folders` and listed by `GET /drive/files?folde
 unique among live siblings ignoring case and Unicode form; a simple upload of base64 JSON up to
 100 MB; a chunked upload up to 2 GiB, encrypted by the client in Cirrux's `CXDRV2` format; a
 replace under `base_ctag`, which answers `409 version_conflict`; `POST …/trash`, restorable for 30
-days, and a permanent `DELETE` this product never sends; `content_modified_at`; `GET
+days (a folder's trash takes every file below it along, *"Trashing cascades"*, read 2027-01-02, and a
+rename, a move and a trash leave the `ctag` alone), and a permanent `DELETE` this product never sends; `content_modified_at`; `GET
 /workspace/storage`; 600 requests a minute per token.
 
 ### The decision (ADR-0052)

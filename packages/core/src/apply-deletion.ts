@@ -97,8 +97,11 @@
 
 import {
   applyTargetFolderPrefix,
+  areOneFile,
   canConfirmPresence,
   canRemove,
+  canSayHowItStands,
+  canSayNamesAreApart,
   isAlsoElsewhere,
   isOnTarget,
   log,
@@ -107,9 +110,12 @@ import {
   type LedgerRecord,
   type MappingId,
   type RemovalKind,
+  type StandsAs,
   type TenantId,
   askingAbout,
   namesOf,
+  withoutEither,
+  withoutTrailing,
 } from '@openmig/shared';
 import type { DiscoveryDomain } from '@openmig/shared';
 import { copyIsAnotherMigrationsToo, keysThere } from './a-copy-for-two-accounts.ts';
@@ -316,6 +322,14 @@ export interface ApplyDeletionDeps {
    * nothing is removed: a database that takes no write now takes none after.
    */
   readonly beforeTheRemoval?: () => Promise<void>;
+  /**
+   * This is one of all the old copies that somebody ordered with one press (`removeOldCopiesAsOrdered`, 0058 T31). It
+   * then goes only where both copies are of ONE file beyond doubt (`areOneFile`): with one number in the old account and the
+   * same content. So how many moved at once is not asked, for that question is whether the pairs are right, and here
+   * each pair shows it by itself. Whether the list of what is gone looks wrong is asked once for all of them. Every other
+   * gate is the press's for one. Read by `applyRelocation` alone.
+   */
+  readonly oneOfMany?: true;
 }
 
 /**
@@ -776,7 +790,8 @@ export async function applyRelocation(
   // were measured by nothing at all: a whole corpus could relocate and every
   // individual apply would sail through, each one truthfully reporting that the
   // bytes are on the target under the new key.
-  const breaker = (await massDeletionCheck(deps)) ?? (await massRelocationCheck(deps));
+  // One of many that somebody ordered with one press is measured otherwise (`oneOfMany`).
+  const breaker = deps.oneOfMany ? undefined : (await massDeletionCheck(deps)) ?? (await massRelocationCheck(deps));
   if (breaker) return breaker;
 
   // THE ARRIVAL, ASKED OF THE TARGET ITSELF (ADR-0030, amended).
@@ -802,14 +817,28 @@ export async function applyRelocation(
         'yourself if you are sure, then choose `keep`.',
     };
   }
-  const present = await askingAbout(namesOf(arrivalRow!), () =>
-    target.hasItem(arrivalRow!.targetId, {
+  // THE WRONG ONE OF THE TWO (0058 T31). Once a switch was undone a copy can stand under another name than its row's (T30). So the old one
+  // can be the very copy that stands where the file is now, and the new one stands under a name that the old account does not have.
+  const asPath = (path: string): string => withoutEither(path, '/').normalize('NFC');
+  if (arrivalRow!.naturalKey !== undefined && asPath(row.targetId) === asPath(arrivalRow!.naturalKey)) {
+    return {
+      ok: false,
+      code: 'relocation_unconfirmed',
+      reason:
+        'Of the two copies in the new account, this one stands under the name that the file has now, and the other one does not. So it ' +
+        'was not removed. Look at the two there, and remove the one that you do not need yourself.',
+    };
+  }
+  const stands = await askingAbout(namesOf(arrivalRow!), async (): Promise<StandsAs> => {
+    if (canSayHowItStands(target)) return target.standsAs(arrivalRow!.targetId, arrivalRow!.targetVersion, arrivalRow!.naturalKey);
+    const there = await target.hasItem(arrivalRow!.targetId, {
       ...(arrivalRow!.collection !== undefined
         ? { collection: applyTargetFolderPrefix(deps.targetFolderPrefix, arrivalRow!.collection) }
         : {}),
-    }),
-  );
-  if (!present) {
+    });
+    return there ? 'unknown' : 'gone';
+  });
+  if (stands === 'gone') {
     return {
       ok: false,
       code: 'relocation_unconfirmed',
@@ -818,6 +847,45 @@ export async function applyRelocation(
         'only copy left and it will not be removed. Verification will report the other one as ' +
         'missing until that is reconciled.',
     };
+  }
+  // AND IT IS STILL WHAT WE WROTE, WHERE WE WROTE IT (0058 T31, 2027-01-02). Its owner can have worked on the new copy, or put a file of
+  // their own in its place. Something is there then, and what came over is in the old copy alone. Or they threw the new folder away as a
+  // whole, for they saw everything twice, and then the old one is what they kept. For one of many nobody looked at the two, so what the
+  // target cannot say is a no as well.
+  if (stands === 'changed' || (stands === 'unknown' && deps.oneOfMany)) {
+    return {
+      ok: false,
+      code: 'relocation_unconfirmed',
+      reason:
+        stands === 'changed'
+          ? 'Somebody changed the new copy in the new account since we made it, put something else in its place, or moved it. So the ' +
+            'old copy can be the only one that still holds what came over, and it was not removed. Look at the two there, and ' +
+            'remove the old one yourself if you do not need it.'
+          : 'The new account does not say whether the new copy is still as we made it, so the old one was not removed.',
+    };
+  }
+
+  // TWO NAMES, AND PERHAPS ONE FILE (0058 T31). A folder that another version of ours had read in other capitals has each of its files
+  // twice in a new account that keeps the two apart. Where a disk does not, both names are the one copy there is, and removing it by the
+  // old name leaves nothing. So where their names can be one on a disk, the target is asked whether it keeps such names apart, and what it
+  // cannot say is a no. Nowhere else, for a server over such a disk can have one name more in its list once it was asked.
+  //
+  // What it says of capitals says nothing of an accent, or of a dot at the end. There the versions speak: two files have one each, and the
+  // old copy goes only in the one on its own row (gate 5). It stays where both rows have the same one, or the target does not tell it now.
+  if (nameOnADisk(row.targetId) === nameOnADisk(arrivalRow!.targetId)) {
+    const apart = canSayNamesAreApart(target) ? await askingAbout(namesOf(row), () => target.keepsNamesApart(row.targetId)) : undefined;
+    if (apart !== true || row.targetVersion === arrivalRow!.targetVersion || stands === 'unknown') {
+      return {
+        ok: false,
+        code: 'relocation_unconfirmed',
+        reason:
+          apart === false
+            ? 'The new account takes names that differ only in capitals for one. So the old copy is the new one under another name, and ' +
+              'removing it would take that one with it. Nothing was removed.'
+            : 'The names of the old copy and the new one differ in so little that they can be one file under two names there, and the ' +
+              'new account does not say that they are two. Then removing the one can take the other with it. Nothing was removed.',
+      };
+    }
   }
 
   // GATE 5 happens INSIDE the removal, where the ETag is. An old copy that is
@@ -900,6 +968,13 @@ export async function applyRelocation(
   );
   return { ok: true, kind: removal.kind };
 }
+
+/**
+ * A path as a disk can keep it that does not take every name for what it is: no capitals count, an accent is one sign, and Windows drops a
+ * dot or a space at the end of each part. By way of the capitals, for two small letters can have one of them (the two sigmas of Greek).
+ */
+const nameOnADisk = (id: string): string =>
+  id.normalize('NFC').toUpperCase().toLowerCase().split('/').map((part) => withoutTrailing(part, '. ')).join('/');
 
 /**
  * A deletion the owner answered with `keep` is never applied (2026-11-22).
@@ -1094,6 +1169,7 @@ async function relocationCheck(
     readonly targetId?: string;
     readonly movedByIdentity?: boolean;
     readonly sourceRef?: string;
+    readonly status?: LedgerRecord['status'];
   },
 ): Promise<Extract<ApplyDeletionOutcome, { ok: false }> | undefined> {
   const { tenantId, mappingId, domain, ledger } = deps;
@@ -1155,9 +1231,20 @@ async function relocationCheck(
   }
 
   const arrival = await ledger.find(tenantId, mappingId, domain, arrivalKey);
-  return refusalOfTheArrival(row, arrival, async () =>
-    (await ledger.placedItems(tenantId, mappingId, domain)).filter((item) => item.contentHash === row.contentHash).length,
+  const refused = await refusalOfTheArrival(
+    row,
+    arrival,
+    // Which of several with the same content it is, its number says. So for one of many nobody counts them.
+    async () => (deps.oneOfMany ? 2 : (await ledger.placedItems(tenantId, mappingId, domain)).filter((item) => item.contentHash === row.contentHash).length),
   );
+  if (refused || !deps.oneOfMany || areOneFile(row, arrival!)) return refused;
+  return {
+    ok: false,
+    code: 'relocation_unconfirmed',
+    reason:
+      'One press for all old copies removes only what is surely the same file: with the same number in the old account and ' +
+      'the same content in both copies. Of this one that is not so, or not recorded, so it was left. Look at it by itself.',
+  };
 }
 
 /**
@@ -1321,7 +1408,7 @@ async function refusalOfTheArrival(
  * corpus-size query already answers that question well enough not to justify
  * a new one.
  */
-async function massDeletionCheck(
+export async function massDeletionCheck(
   deps: Omit<ApplyDeletionDeps, 'target'>,
 ): Promise<Extract<ApplyDeletionOutcome, { ok: false }> | undefined> {
   const { tenantId, mappingId, domain, ledger } = deps;
@@ -1410,8 +1497,10 @@ async function massRelocationCheck(
       'as moved or renamed and still open. At that scale the correlation itself is in doubt — a ' +
       'change in how this connector reports paths gives every file a new key, and looks exactly ' +
       'like this. Removing the old copies is not undoable by a later pass, so all of them are ' +
-      'refused while it is true. If the reorganisation is real, press Leave them all where they ' +
-      'are, and remove the old copies in the new account yourself.',
+      'refused while it is true. Remove all old copies goes by the number that the old account gives a ' +
+      'file, and takes each one of which that shows that it is the same file. If the reorganisation is ' +
+      'real and that press is not offered, press Leave them all where they are, and remove the old ' +
+      'copies in the new account yourself.',
   };
 }
 

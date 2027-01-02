@@ -44,18 +44,11 @@ export interface SyncNowBody {
 }
 
 /**
- * Press *Sync now*: the run enqueued and its task, or null once a refusal has
- * been written to `res`, in the one shape (workplan 0182 T3):
- * `migration_not_found`, `paused`, `grant_withdrawn` and `free_pace` here, and
- * the close's and the hold's own.
+ * What stops a press that has a pass run, before the hold: a migration that is
+ * not there, a closed organisation, a paused migration, a withdrawn grant.
+ * False once that refusal has been written to `res`.
  */
-export async function pressSyncNow(
-  res: Answerable,
-  tenantId: string,
-  mappingId: string,
-  body: SyncNowBody,
-  pool: Pool | LedgerDriver,
-): Promise<{ readonly run: Awaited<ReturnType<Enqueue>>; readonly taskId: 'run-delta-sync' } | null> {
+export async function mayRunAPass(res: Answerable, tenantId: string, mappingId: string, pool: Pool | LedgerDriver): Promise<boolean> {
   // Verify mapping exists and belongs to tenant (RLS enforced via withTenantDb)
   const mappings = await withTenantDb(tenantId, pool, async (db) => {
     return await db
@@ -71,14 +64,14 @@ export async function pressSyncNow(
 
   if (mappings.length === 0) {
     writeRefusal(res, 404, NO_SUCH_MIGRATION);
-    return null;
+    return false;
   }
 
   // A closed organisation first (0085 T2): the paused and withdrawn
   // sentences below would send the owner to a press that is refused too.
   // `enqueueUnlessHeld` reads the close again; the other doors that
   // enqueue rely on that read alone.
-  if (await refusedAsClosed(res, tenantId, pool)) return null;
+  if (await refusedAsClosed(res, tenantId, pool)) return false;
 
   // 0013 T5: a paused (draft) mapping must not sync until the owner green-lights it
   // via POST …/start. Refuse rather than silently kicking off a pass.
@@ -88,7 +81,7 @@ export async function pressSyncNow(
       message: 'This migration is paused. Choose Review and start first.',
       messageNl: 'Deze migratie is gepauzeerd. Kies eerst Controleer en start.',
     });
-    return null;
+    return false;
   }
   // A grant the person took back (0108 T8 (c)): nothing reads their account
   // until they grant it again, so a pass enqueued now would only be refused
@@ -96,8 +89,42 @@ export async function pressSyncNow(
   const withdrawnAt = mappings[0]?.grantWithdrawnAt;
   if (withdrawnAt) {
     writeRefusal(res, 409, { error: 'grant_withdrawn', ...messagePair(grantWithdrawnRefusal(withdrawnAt)) });
-    return null;
+    return false;
   }
+  return true;
+}
+
+/**
+ * The one enqueue of a pass: the real job on pg-boss, with an id-only,
+ * tenant-scoped payload. For a migration that was read as this organisation's.
+ */
+export async function enqueueAPass(enqueue: Enqueue, tenantId: string, mappingId: string, body: SyncNowBody) {
+  const { taskId, payload } = resolveSyncJob(tenantId, mappingId, body);
+  const run = await enqueue(taskId, payload, {
+    // One running pass per mapping: the partition run-delta-sync's queue
+    // relies on, and the one the sync tick and /start set. Without it this
+    // run lands on the base `delta-sync` queue (limit 1, shared by every
+    // tenant) and does not wait for the mapping's scheduled pass.
+    concurrencyKey: mappingId,
+    tags: [`tenant:${tenantId}`, `mapping:${mappingId}`],
+  });
+  return { run, taskId };
+}
+
+/**
+ * Press *Sync now*: the run enqueued and its task, or null once a refusal has
+ * been written to `res`, in the one shape (workplan 0182 T3):
+ * `migration_not_found`, `paused`, `grant_withdrawn` (`mayRunAPass`) and
+ * `free_pace` here, and the close's and the hold's own.
+ */
+export async function pressSyncNow(
+  res: Answerable,
+  tenantId: string,
+  mappingId: string,
+  body: SyncNowBody,
+  pool: Pool | LedgerDriver,
+): Promise<{ readonly run: Awaited<ReturnType<Enqueue>>; readonly taskId: 'run-delta-sync' } | null> {
+  if (!(await mayRunAPass(res, tenantId, mappingId, pool))) return null;
 
   // Free's pace holds for a press too (workplan 0157 T2): one pass a day,
   // so a press inside the day is refused with the time of the next one.
@@ -114,17 +141,5 @@ export async function pressSyncNow(
   const enqueue = await enqueueUnlessHeld(res, tenantId, pool);
   if (!enqueue) return null;
 
-  // Enqueue the real job on pg-boss, with an id-only, tenant-scoped payload
-  // (the mapping was just verified to belong to this tenant above).
-  const { taskId, payload } = resolveSyncJob(tenantId, mappingId, body);
-  const run = await enqueue(taskId, payload, {
-    // One running pass per mapping: the partition run-delta-sync's queue
-    // relies on, and the one the sync tick and /start set. Without it this
-    // run lands on the base `delta-sync` queue (limit 1, shared by every
-    // tenant) and does not wait for the mapping's scheduled pass.
-    concurrencyKey: mappingId,
-    tags: [`tenant:${tenantId}`, `mapping:${mappingId}`],
-  });
-
-  return { run, taskId };
+  return enqueueAPass(enqueue, tenantId, mappingId, body);
 }

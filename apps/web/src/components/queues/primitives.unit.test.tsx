@@ -40,7 +40,7 @@ type Key = keyof (typeof STRINGS)['en'];
  */
 const LABELS: Record<GuidedQueue, ReadonlyArray<Key | null>> = {
   deletions: ['deletions.keep', 'deletions.apply', 'deletions.all', null],
-  moves: ['moves.keep', 'moves.apply'],
+  moves: ['moves.keep', 'moves.apply', 'moves.removeAll'],
   failures: ['failures.retry', 'failures.accept', 'failures.stillTrying'],
 };
 
@@ -58,7 +58,8 @@ describe('the guidance names the buttons the screen draws', () => {
         expect(options.map((o) => o.label).length, queue).toBe(keys.length);
         options.forEach((option, i) => {
           const key = keys[i];
-          if (key) expect(option.label, `${queue} option ${i}`).toMatch(new RegExp(`^${escape(words[key])}`));
+          // A press for many says how many it is for, which the guidance leaves out.
+          if (key) expect(option.label, `${queue} option ${i}`).toMatch(new RegExp(`^${escape(words[key].replace(' ({count})', ''))}`));
         });
       }
     });
@@ -92,6 +93,8 @@ describe('the fold', () => {
     expect(lines).toEqual([
       'Laat staan: aan geen van beide kanten verandert iets.',
       'Verwijder de oude kopie (alleen bestanden): het bestand staat al in de nieuwe map in het nieuwe account; dit verwijdert de kopie in de oude map.',
+      // Its words are shared's (`queue-guidance.ts`); here, that it is a line of its own.
+      expect.stringMatching(/^Verwijder alle oude kopieën: .+\.$/),
     ]);
   });
 

@@ -68,6 +68,12 @@ import {
   failureGroupAsked,
   failureGroupEffect,
   manyToKeep,
+  OLD_COPIES_NOT_RUNNING,
+  oldCopiesAsked,
+  readOldCopiesOrder,
+  sourceStillDecides,
+  stopOldCopies,
+  tellOldCopies,
   movesKeptEffect,
   oldCopyRemovedEffect,
   MAPPING_LIFECYCLES,
@@ -101,6 +107,8 @@ import type {
   FailureAction,
   GroupDecisionAccepted,
   ManyKeptAccepted,
+  OldCopiesOrder,
+  OldCopiesResponse,
   MappingLifecycle,
   FailuresQueue,
   MovesQueue,
@@ -262,6 +270,7 @@ import {
   passCounts,
   type ApplyShareDeps,
   type CalendarTarget,
+  pressForOldCopies,
 } from '@openmig/core';
 import { flooredFetch } from '@openmig/shared/tls-floor';
 
@@ -1199,6 +1208,16 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
     return withTenant(persistenceBackend.driver, tenantId, (tdb) =>
       readPathPhases(tdb, tenantId, m.mailboxMappingId),
     );
+  };
+
+  /** Where this migration keeps what was ordered for its old copies, and how far a pass is with it (0058 T31). */
+  const oldCopiesOf = (m: LoadedMapping) => ({ cursors: cursorStore, tenantId: m.config.tenantId as TenantId, mappingId: m.mailboxMappingId as MappingId });
+  /** That order, and whether a pass can still carry it out. */
+  const oldCopiesOrderOf = async (m: LoadedMapping): Promise<OldCopiesOrder | undefined> => {
+    const order = await readOldCopiesOrder(oldCopiesOf(m));
+    if (order?.state !== 'going') return order;
+    const phases = await phasesOf(m)();
+    return tellOldCopies(oldCopiesOf(m), order, { decides: sourceStillDecides(phases, 'file'), runs: 'run' in stepFrom(phases, 'file'), finished: (await mappingStatus(m)) === 'done' }, new Date());
   };
 
   /** Stop scheduling a mapping, so a finished migration stops syncing at once. */
@@ -2481,6 +2500,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
             m.config.tenantId as TenantId,
             m.mailboxMappingId as MappingId,
           );
+          const oldCopies = await oldCopiesOrderOf(m);
           out[m.config.mappingId] = {
             // A finished migration keeps its history but stops nagging: the queues
             // below are what WAS outstanding when it ended, not work still to do.
@@ -2493,6 +2513,8 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
             // already had one.
             open: all.filter((mv) => !mv.acknowledgedAt),
             acknowledged: all.filter((mv) => mv.acknowledgedAt),
+            // The last press for all old copies at once, and how far it is (0058 T31).
+            ...(oldCopies ? { oldCopies } : {}),
             whatThisMeans: MOVES_MEANING,
             howToResolve: MOVE_GUIDANCE,
           };
@@ -3963,6 +3985,47 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           naturalKeyHash: hash,
           ...decisionEffectFields(QUEUE_EFFECTS.moveKept),
         });
+      }
+      // ONE PRESS FOR THE OLD COPIES OF ALL FILES THAT MOVED (0058 T31; ADR-0030, amended), as the managed API
+      // serves it: how far it is, the press, and that nothing more goes. The press keeps an order and has a pass
+      // run, which carries it out once it has read the files. What it is checked for is core's, one for both.
+      const oldCopiesMatch = req.url ? /^\/mappings\/([^/]+)\/moves\/old-copies(\/stop)?$/.exec(req.url) : null;
+      const stops = oldCopiesMatch?.[2] !== undefined;
+      if (oldCopiesMatch && ((req.method === 'GET' && !stops) || req.method === 'POST')) {
+        const sent = req.method === 'POST' && !stops ? await readJson(req).catch(unlessRefused({})) : undefined;
+        if (stops) await drain(req);
+        const id = decodeURIComponent(oldCopiesMatch[1]!);
+        const m = mappings.find((x) => x.config.mappingId === id);
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
+
+        const answer = (status: 200 | 202, oldCopies: OldCopiesOrder | undefined) => {
+          const body: OldCopiesResponse = oldCopies ? { oldCopies } : {};
+          return sendJson(res, status, body);
+        };
+        if (req.method === 'GET') return answer(200, await oldCopiesOrderOf(m));
+        if (stops) return answer(200, await stopOldCopies(oldCopiesOf(m), new Date()));
+
+        const request = oldCopiesAsked(sent);
+        if (!request.ok) return writeRefusal(res, 400, request.refusal);
+        const phases = await phasesOf(m)();
+        // After the switch files can still run, and then the press's own refusal is the one that says why.
+        if (sourceStillDecides(phases, 'file') && !('run' in stepFrom(phases, 'file'))) {
+          return writeRefusal(res, 409, OLD_COPIES_NOT_RUNNING);
+        }
+        const pressed = await pressForOldCopies(
+          { ...oldCopiesOf(m), domain: 'file', ledger, stillTheAuthority: async () => sourceStillDecides(await phasesOf(m)(), 'file') },
+          request.asked,
+          { decidedBy: 'operator' },
+        );
+        if (!pressed.ok) return writeRefusal(res, pressed.status, pressed.refusal);
+        if (pressed.isNew) {
+          log.warn(`[selfhost] ${m.config.mappingId}: operator ordered the ${pressed.oldCopies.count} old copies of files that moved to be removed`);
+          // Not waited for: it can take longer than a request may. A pass that runs already takes it along, or the next one does.
+          void scheduler.runOnce(m.config.mappingId, runMapping(m)).catch((err: unknown) => {
+            log.error(`[selfhost] ${m.config.mappingId}: the pass for the old copies failed. The next one goes on with them:`, err);
+          });
+        }
+        return answer(202, pressed.oldCopies);
       }
       // And the moved items, all left where they are with one press (0164 T6).
       const movesKeptMatch =

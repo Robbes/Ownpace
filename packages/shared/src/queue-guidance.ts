@@ -109,8 +109,8 @@ export const QUEUE_GUIDANCE: Readonly<
   moves: {
     en: {
       meaning:
-        'These items were moved to another folder in the old account. In the new account they are still ' +
-        'where we put them.',
+        'These items have another place or name in the old account than our copy. In the new account they ' +
+        'are still where we put them.',
       options: [
         { label: 'Leave it where it is', text: 'nothing changes on either side.' },
         {
@@ -119,13 +119,22 @@ export const QUEUE_GUIDANCE: Readonly<
             'the file is already in its new folder in the new account; this deletes the copy in the old ' +
             'folder.',
         },
+        {
+          // One press for all of them (workplan 0058 T31), for the files of which it is sure.
+          label: 'Remove all old copies',
+          text:
+            'the same for every file of which the number in the old account and the content say that both ' +
+            'copies are the same file. You press once, and confirm how many there are. The next passes ' +
+            'remove them one by one. What is not sure stays here, with the reason. Folders that are left ' +
+            'empty stay as well.',
+        },
       ],
       closing: 'Or move it yourself in the new account, then press Leave it where it is.',
     },
     nl: {
       meaning:
-        'Deze items zijn in het oude account naar een andere map verplaatst. In het nieuwe account staan ' +
-        'ze nog waar wij ze neerzetten.',
+        'Deze items hebben in het oude account een andere plek of naam dan onze kopie. In het nieuwe ' +
+        'account staan ze nog waar wij ze neerzetten.',
       options: [
         { label: 'Laat staan', text: 'aan geen van beide kanten verandert iets.' },
         {
@@ -133,6 +142,14 @@ export const QUEUE_GUIDANCE: Readonly<
           text:
             'het bestand staat al in de nieuwe map in het nieuwe account; dit verwijdert de kopie in de ' +
             'oude map.',
+        },
+        {
+          label: 'Verwijder alle oude kopieën',
+          text:
+            'hetzelfde voor elk bestand waarvan het nummer in het oude account en de inhoud zeggen dat beide ' +
+            'kopieën hetzelfde bestand zijn. U drukt één keer en bevestigt hoeveel het er zijn. De volgende ' +
+            'rondes verwijderen ze een voor een. Wat niet zeker is, blijft hier staan, met de reden. Mappen ' +
+            'die leeg achterblijven, blijven ook staan.',
         },
       ],
       closing: 'Of verplaats het zelf in het nieuwe account en druk daarna op Laat staan.',

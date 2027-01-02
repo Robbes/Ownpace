@@ -98,6 +98,7 @@ export const AUDIT_DETAIL_FIELDS = {
   senders: 'keep',
   mark: 'keep',
   // Counts, codes and states.
+  count: 'keep',
   refused: 'keep',
   kind: 'keep',
   role: 'keep',

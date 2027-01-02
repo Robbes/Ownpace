@@ -33,10 +33,11 @@ export const en = {
   'queue.keepAll.stopped':
     'Recorded for {done} of {count}. Then it stopped. Press again for the rest. The reason:',
   'moves.title': 'Moved in the old account',
-  // Not "the owner": on the managed app the owner is a Team role, held by
-  // whoever is signed in, and these were moved on the old system. "filed
-  // elsewhere" is the comparator 0035 T5 restored (i18n.unit.test.tsx).
-  'moves.intro': 'These were filed elsewhere after we copied them. We changed nothing on either side.',
+  // What is so, and not who did it: an earlier version of ours copied some
+  // files into a folder whose name had other capitals (0055 T4), and nobody
+  // moved those. "than our copy" is the comparator that 0035 T5 restored
+  // (i18n.unit.test.tsx).
+  'moves.intro': 'These have another place or name than our copy. We changed nothing on either side.',
   'moves.intro.more': 'The new account still has them where we put them. You decide what happens there.',
   'moves.empty.open': 'Nothing has moved.',
   'moves.empty.acknowledged': 'Nothing has been decided yet.',
@@ -47,6 +48,44 @@ export const en = {
   'moves.keepAll': 'Leave them all where they are ({count})',
   'moves.safe.files': 'Leaving one where it is removes nothing. The old copy and the new one both stay.',
   'moves.safe': 'Leaving one where it is changes nothing.',
+  // Where the two places of a file differ in nothing but capitals (0058 T31):
+  // both are on the row, and a reader looks for what was moved.
+  'moves.capitals.one':
+    'In 1 of these only capitals differ, or how an accent is written. Nobody need have moved it. Until the end of December 2026 Ownpace could take over the name of a folder with other capitals.',
+  'moves.capitals.many':
+    'In {count} of these only capitals differ, or how an accent is written. Nobody need have moved them. Until the end of December 2026 Ownpace could take over the name of a folder with other capitals.',
+  // ONE PRESS FOR THE OLD COPIES OF ALL FILES THAT MOVED (0058 T31), for those
+  // of which the old account's own number says that it is the same file. An
+  // order that the passes carry out, so the page says how far it is. Nothing
+  // is promised of a bin: a plain WebDAV server has none.
+  'moves.removeAll': 'Remove all old copies ({count})',
+  'moves.removeAll.question': 'Remove these {count} old copies in the new account?',
+  'moves.removeAll.lead.both': 'Each of these files is in its new place in the new account too.',
+  'moves.removeAll.lead.only':
+    'An old copy goes only if it is certain that it is the same file. The old account gives each file a number. That number and the content must be the same for both copies, and nobody may have changed either of them.',
+  'moves.removeAll.lead.stays': 'What is not certain stays, and you read why. Folders that are empty afterwards stay too.',
+  'moves.removeAll.lead.bin':
+    'A Nextcloud keeps what is removed in its bin for a while. At another provider it can be gone for good.',
+  'moves.removeAll.yes': 'Remove {count}',
+  'moves.removeAll.no': 'Cancel',
+  'moves.removeAll.going': 'Ownpace is removing the old copies in the new account.',
+  'moves.removeAll.going.byItself': 'It goes on by itself, so you can close this page.',
+  'moves.removeAll.going.waits': 'This migration does not copy files at the moment. It goes on once it does again.',
+  'moves.removeAll.notYet': 'It begins at the end of the next pass.',
+  'moves.removeAll.soFar': '{removed} of {count} so far.',
+  'moves.removeAll.stop': 'Stop',
+  'moves.removeAll.stopping': 'Stopping: nothing more is removed after the one under way.',
+  'moves.removeAll.unread': 'How far it is could not be read, {count} times in a row. Still asking. The reason:',
+  'moves.removeAll.removed.none': 'No old copy was removed.',
+  'moves.removeAll.removed.one': '1 old copy was removed in the new account.',
+  'moves.removeAll.removed.many': '{count} old copies were removed in the new account.',
+  'moves.removeAll.stoppedByHand': 'It was stopped by hand, so the rest is as it was.',
+  'moves.removeAll.stopped': 'It stopped before the end. The reason:',
+  'moves.removeAll.stopped.noAnswer':
+    'The new account gave no answer, several times in a row. Press again later for the rest.',
+  'moves.removeAll.stopped.finished': 'This migration is finished.',
+  'moves.removeAll.left.one': '1 old copy was left where it is:',
+  'moves.removeAll.left.many': '{count} old copies were left where they are:',
   'moves.apply': 'Remove the old copy',
   'moves.applyArmed': 'Confirm removal',
   'moves.renamedTo': 'renamed',
@@ -90,7 +129,10 @@ export const en = {
   'moves.refused.massDeletionSuspected':
     'So much of this kind is waiting to be deleted at once that it looks like a problem at the old provider. While that many are waiting, the safeguard against mass deletion also refuses to remove old copies of this kind in this migration.',
   'moves.refused.massRelocationSuspected':
-    'So much of this kind is reported as moved or renamed at once that it looks like a mistake in how the old account was read. While that many are waiting, Ownpace removes no old copy of this kind in this migration. If they really were moved, press Leave them all where they are, and remove the old copies in the new account yourself.',
+    'So much of this kind is reported as moved or renamed at once that it looks like a mistake in how the old account was read. While that many are waiting, Ownpace does not remove them one at a time. Remove all old copies is for the files that have a number in the old account. If that button is not there and they really were moved, press Leave them all where they are, and remove the old copies in the new account yourself.',
+  // Nothing said what became of it (0058 T31): a time-out, or a fault over there.
+  'moves.refused.noAnswer':
+    'The new account gave no answer, so it is not known whether the old copy is still there. Look there, or press again later.',
   'moves.refused.removedNotRecorded':
     'The old copy was removed in the new account, but this removal could not be recorded: the item changed while it ran. If another removal recorded it first, nothing more is needed; if not, Check reports it as missing until that is put right by hand.',
   'moves.refused.removedRecordPending':
@@ -321,7 +363,7 @@ export const nl: Record<keyof typeof en, string> = {
   'queue.keepAll.stopped':
     'Vastgelegd voor {done} van de {count}. Daarna stopte het. Druk nog een keer voor de rest. De reden:',
   'moves.title': 'Verplaatst in het oude account',
-  'moves.intro': 'Iemand heeft deze verplaatst na het kopiëren. Wij hebben nergens iets veranderd.',
+  'moves.intro': 'Deze hebben een andere plek of naam dan onze kopie. Wij hebben nergens iets veranderd.',
   'moves.intro.more':
     'Het nieuwe account heeft deze nog, waar wij ze hadden geplaatst. U beslist wat daar gebeurt.',
   'moves.empty.open': 'Er is niets verplaatst.',
@@ -330,6 +372,40 @@ export const nl: Record<keyof typeof en, string> = {
   'moves.keepAll': 'Laat alles staan ({count})',
   'moves.safe.files': 'Laat u er een staan, dan verdwijnt er niets. De oude en de nieuwe kopie blijven allebei.',
   'moves.safe': 'Laat u er een staan, dan verandert er niets.',
+  'moves.capitals.one':
+    'Bij 1 hiervan verschillen alleen hoofdletters, of hoe een accent is geschreven. Die hoeft niemand verplaatst te hebben. Tot eind december 2026 kon Ownpace de naam van een map met andere hoofdletters overnemen.',
+  'moves.capitals.many':
+    'Bij {count} hiervan verschillen alleen hoofdletters, of hoe een accent is geschreven. Die hoeft niemand verplaatst te hebben. Tot eind december 2026 kon Ownpace de naam van een map met andere hoofdletters overnemen.',
+  'moves.removeAll': 'Verwijder alle oude kopieën ({count})',
+  'moves.removeAll.question': 'Deze {count} oude kopieën verwijderen in het nieuwe account?',
+  'moves.removeAll.lead.both': 'Elk van deze bestanden staat in het nieuwe account ook op zijn nieuwe plek.',
+  'moves.removeAll.lead.only':
+    'Een oude kopie gaat alleen weg als zeker is dat het hetzelfde bestand is. Het oude account geeft elk bestand een nummer. Dat nummer en de inhoud moeten bij beide kopieën gelijk zijn, en niemand mag er een hebben gewijzigd.',
+  'moves.removeAll.lead.stays':
+    'Wat niet zeker is, blijft staan, en u leest waarom. Ook mappen die daarna leeg zijn, blijven staan.',
+  'moves.removeAll.lead.bin':
+    'Een Nextcloud bewaart wat is verwijderd nog een tijd in de prullenbak. Bij een andere aanbieder kan het voorgoed weg zijn.',
+  'moves.removeAll.yes': 'Verwijder {count}',
+  'moves.removeAll.no': 'Annuleren',
+  'moves.removeAll.going': 'Ownpace verwijdert de oude kopieën in het nieuwe account.',
+  'moves.removeAll.going.byItself': 'Dat gaat vanzelf door, dus u kunt deze pagina sluiten.',
+  'moves.removeAll.going.waits': 'Deze migratie kopieert op dit moment geen bestanden. Het gaat verder zodra dat weer gebeurt.',
+  'moves.removeAll.notYet': 'Het begint aan het einde van de volgende ronde.',
+  'moves.removeAll.soFar': 'Tot nu toe {removed} van de {count}.',
+  'moves.removeAll.stop': 'Stoppen',
+  'moves.removeAll.stopping': 'Bezig met stoppen: na de lopende verwijdering wordt er niets meer verwijderd.',
+  'moves.removeAll.unread':
+    'Hoe ver het is, kon {count} keer achter elkaar niet worden gelezen. Er wordt nog gevraagd. De reden:',
+  'moves.removeAll.removed.none': 'Er is geen oude kopie verwijderd.',
+  'moves.removeAll.removed.one': '1 oude kopie is verwijderd in het nieuwe account.',
+  'moves.removeAll.removed.many': '{count} oude kopieën zijn verwijderd in het nieuwe account.',
+  'moves.removeAll.stoppedByHand': 'Het is met de hand gestopt, dus de rest is zoals die was.',
+  'moves.removeAll.stopped': 'Het stopte voor het einde. De reden:',
+  'moves.removeAll.stopped.noAnswer':
+    'Het nieuwe account gaf een paar keer achter elkaar geen antwoord. Druk later nog een keer voor de rest.',
+  'moves.removeAll.stopped.finished': 'Deze migratie is afgerond.',
+  'moves.removeAll.left.one': '1 oude kopie is blijven staan:',
+  'moves.removeAll.left.many': '{count} oude kopieën zijn blijven staan:',
   'moves.apply': 'Verwijder de oude kopie',
   'moves.applyArmed': 'Bevestig verwijdering',
   'moves.renamedTo': 'hernoemd',
@@ -362,7 +438,9 @@ export const nl: Record<keyof typeof en, string> = {
   'moves.refused.massDeletionSuspected':
     'Er wacht zoveel van deze soort tegelijk op verwijderen dat het op een probleem bij de oude aanbieder lijkt. Zolang er zoveel wachten, weigert de beveiliging tegen massaal verwijderen ook om oude kopieën van deze soort in deze migratie te verwijderen.',
   'moves.refused.massRelocationSuspected':
-    'Van deze soort zijn zoveel items tegelijk als verplaatst of hernoemd gemeld dat het op een fout bij het lezen van het oude account lijkt. Zolang er zoveel wachten, verwijdert Ownpace in deze migratie geen oude kopie van deze soort. Zijn ze echt verplaatst, druk dan op Laat alles staan en verwijder de oude kopieën zelf in het nieuwe account.',
+    'Van deze soort zijn zoveel items tegelijk als verplaatst of hernoemd gemeld dat het op een fout bij het lezen van het oude account lijkt. Zolang er zoveel wachten, verwijdert Ownpace ze niet één voor één. Verwijder alle oude kopieën is voor de bestanden die in het oude account een nummer hebben. Staat die knop er niet, en zijn ze echt verplaatst? Druk dan op Laat alles staan en verwijder de oude kopieën zelf in het nieuwe account.',
+  'moves.refused.noAnswer':
+    'Het nieuwe account gaf geen antwoord, dus het is niet bekend of de oude kopie er nog staat. Kijk daar, of druk later nog een keer.',
   'moves.refused.removedNotRecorded':
     'De oude kopie is in het nieuwe account verwijderd, maar deze verwijdering kon niet worden vastgelegd: het item veranderde terwijl die liep. Heeft een andere verwijdering het al vastgelegd, dan hoeft er niets meer; zo niet, dan meldt de verificatie het als ontbrekend totdat dat met de hand is rechtgezet.',
   'moves.refused.removedRecordPending':

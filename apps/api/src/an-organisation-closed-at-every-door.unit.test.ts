@@ -81,7 +81,7 @@ import {
   M,
   code,
   enqueueDoors,
-  seedTheScanDoor,
+  seedTheOldCopiesDoor, seedTheScanDoor,
   sourceFiles,
   specChecker,
   type Door,
@@ -579,6 +579,7 @@ beforeAll(async () => {
   );
   // The ninth and tenth enqueueing doors' rows (workplan 0188 T5 and §12): the scan for the list of who writes.
   await seedTheScanDoor(sql, { tenant: TENANT, active: ACTIVE });
+  await seedTheOldCopiesDoor(sql, { tenant: TENANT, active: ACTIVE });
   // PGlite and both migration chains; see awaiting-grant.unit.test.ts for why
   // this is not vitest's default 10s.
 }, 120_000);

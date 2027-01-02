@@ -278,6 +278,18 @@ export class FakeCirrux {
     return folder;
   }
 
+  /**
+   * The person throws a folder away as a whole. "Trashing cascades: every descendant folder and file is trashed too"
+   * (`https://cirrux.co/help/api/drive`, read 2027-01-02).
+   */
+  trashFolder(uuid: string): void {
+    const folder = this.folders.get(uuid);
+    if (!folder) throw new Error(`No folder ${uuid} in this account.`);
+    folder.trashed = true;
+    for (const file of this.files.values()) if (file.folder_uuid === uuid) file.trashed = true;
+    for (const child of this.folders.values()) if (child.parent_uuid === uuid) this.trashFolder(child.uuid);
+  }
+
   /** Put a file in place, as the person might have. */
   addFile(name: string, bytes: Uint8Array, folder?: string): FakeFile {
     const file: FakeFile = {

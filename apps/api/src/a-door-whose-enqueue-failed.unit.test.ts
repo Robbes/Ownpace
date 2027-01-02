@@ -35,7 +35,7 @@ import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
 import { log } from '@openmig/shared';
-import { M, enqueueDoors, seedTheScanDoor, type Door } from './__tests__/doors-that-start-work.ts';
+import { M, enqueueDoors, seedTheOldCopiesDoor, seedTheScanDoor, type Door } from './__tests__/doors-that-start-work.ts';
 import { QUEUE_UNREACHABLE } from './enqueue-unless-held.ts';
 
 const TENANT = 'a27e0000-e29b-41d4-a716-446655440001';
@@ -140,6 +140,8 @@ const FAILED_STATUS: Readonly<Record<string, number>> = {
   [`${M}/deletions/{hash}/apply`]: 502,
   [`${M}/moves/{hash}/apply`]: 502,
   [`${M}/confirm`]: 502,
+  // All old copies of files that moved (workplan 0058 T31): what was ordered is withdrawn first.
+  [`${M}/moves/old-copies`]: 500,
   // The scan for the list of who writes (workplan 0188 T5): the row is ended as a fault of ours first.
   '/api/correspondents/{mappingId}/scan': 500,
   // And the same scan for a list made from an account (0188 §12): the same row, ended the same way.
@@ -186,6 +188,7 @@ beforeAll(async () => {
   );
   // The ninth and tenth doors' rows (workplan 0188 T5 and §12): the scan for the list of who writes.
   await seedTheScanDoor(async (text, params) => void (await rows(text, params)), { tenant: TENANT, active: ACTIVE });
+  await seedTheOldCopiesDoor(async (text, params) => void (await rows(text, params)), { tenant: TENANT, active: ACTIVE });
   // PGlite and both migration chains; see awaiting-grant.unit.test.ts for why
   // this is not vitest's default 10s.
 }, 120_000);

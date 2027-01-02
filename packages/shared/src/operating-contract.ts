@@ -42,6 +42,7 @@ import { DISCOVERY_DOMAINS } from './discovery.ts';
 import type { DiscoveryDomain, FoundCount } from './discovery.ts';
 import type { FailureCategory, FailureSide } from './failure-category.ts';
 import { referenceInFaultOnOurSide } from './fault-on-our-side.ts';
+import type { OldCopiesOrder } from './old-copies.ts';
 import type { PauseReason } from './pause-reason.ts';
 import { saysOneWasLeftOut } from './unread-collections.ts';
 import type { ConfirmedCounts, ConfirmedRowView, RowState } from './confirmed-list.ts';
@@ -212,6 +213,8 @@ export interface MovesQueue extends QueueEnvelope {
   readonly afterCutover: readonly DiscoveryDomain[];
   readonly open: readonly ItemMove[];
   readonly acknowledged: readonly ItemMove[];
+  /** The last press for all old copies at once, and how far it is (0058 T31). Absent where nobody pressed it. */
+  readonly oldCopies?: OldCopiesOrder;
   readonly whatThisMeans: string;
   readonly howToResolve: MoveGuidance;
 }
@@ -1347,11 +1350,15 @@ export const MOVE_GUIDANCE: MoveGuidance = {
     `for a data type past its cutover, whose old account no longer decides what ` +
     `exists (until a rollback). ` +
     `The result says how it ended: removed, refused with the reason, or failed ` +
-    `with the error.`,
+    `with the error. ` +
+    `POST /mappings/{mappingId}/moves/old-copies orders it for every row with \`sameFile\` at once, with ` +
+    `\`count\`, how many there are, and \`upTo\`, the latest \`recordedAt\` among them: both copies are this ` +
+    `migration's, with one number in the old account and the same content. The next passes carry it out, each through the ` +
+    `same checks. GET there says how far it is, and POST …/old-copies/stop ends it.`,
   byHand:
     'To make the target match without using apply, move or delete the item there ' +
     'yourself in the new account, then keep. This tool never removes anything ' +
-    'from a target without an explicit per-item decision (hard rule 2).',
+    'from a target without an explicit decision of its owner (hard rule 2).',
   doNothing:
     'A move that is put back on the source disappears from this list by itself on ' +
     'the next pass.',
