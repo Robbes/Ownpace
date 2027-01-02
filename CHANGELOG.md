@@ -31,6 +31,34 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   nobody told you. Now it is copied as any new file, and what stayed behind this way comes over by itself. The file that you had removed
   still stays away when it comes back under its own name. We tell the two apart by the number that Dropbox, OneDrive, Google Drive and Box
   give each file. A Nextcloud gives us none, so there nothing changes.
+- **Sharing reads who you share with in Dropbox** (0055 T6, 0140 question 5). You see the people and groups in each folder you
+  share, who has a single file, and the links that still open for somebody. Dropbox has a permission of its own for this, so there
+  is a box to tick beside *Connect with Dropbox*, and it is off. A Dropbox that you connected earlier has to be connected once more,
+  and *Sharing* takes you there. It only reads, and the address of a link is never kept.
+- **An old account without an address is read too** (0055 T6). A Dropbox has none, and the files of a Nextcloud or a Google Drive
+  can be without one. *Sharing* and its report told you to contact us. Now both are made, on your own server as well.
+- **The page *Sharing* says what is true, and says it once** (0052 T7). It speaks only of what the migration copies, in one short
+  line for each thing that was not read. Once you have switched over, it no longer tells you to note something before you do. And an
+  empty list says whether nothing is shared, or nothing was read.
+- **The report no longer warns about what a migration does not copy** (0052 T7). A migration of files alone had your mailbox and your
+  calendars among what stops working when you switch over. They stand at the end now, as not part of this migration.
+- **Whoever has a folder is no longer called *missing* on a file in it** (0052 T7). Where that file is shared by itself too, *Sharing*
+  says who is *only on the folder*.
+- **A finished migration says so in Dutch on a Dutch page** (0052 T7). That sentence was in English on *Sharing* and on every other
+  list.
+- **A press on *Sharing* shares that very file or folder, or nothing** (0052 T7, 0055 T6). It went by the name alone. Where another file
+  had that name by then, or the new account had something of its own there, somebody could get to see that instead. Now our books say
+  which copy it is. A folder is shared where all that we put in it came from that folder, and the button says that everything in it is
+  shared. What a migration began at is never shared by a press: that would be your whole new account. Whatever you have to share
+  yourself says why.
+- **Who lost access goes off the list** (0052 T7) when you read the old account again before the switch. Everybody who ever had
+  something stayed on it. After the switch a reading takes nobody off, so you can empty the old account.
+- **A Google Drive row says in which folder the file is** (0052 T7). A row from an earlier version has the name alone. Press *Refresh
+  from the old account* before you share it.
+- **For operators: the service's Dropbox app needs `sharing.read`** (0055 T6) on its *Permissions* tab, before anybody ticks the box.
+  Without it Dropbox refuses the whole sign-in of whoever does (`docs/managed-bring-up.md`).
+- **API** (0055 T6, 0052 T7): `POST /api/migrations/dropbox/authorize` takes `readSharing`, and a sharing rescan answers with `notRead`
+  and `kindsRead` as well. `blindSpots` and `blindSpotsNl` stay as they were.
 
 ## [0.2.0-alpha.60] - 2027-01-01
 

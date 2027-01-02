@@ -31,6 +31,7 @@ Then the window closes by itself. The page says the account is connected, and te
 - No window opens. Your browser stopped it. The page then shows a link to Dropbox. Press it.
 - Dropbox signed in another account. Then nothing was saved, and the page says which account it was. Sign out of Dropbox in this browser, and press the button again.
 - There is no **Connect with Dropbox** button. Then this service has no Dropbox app of its own. [With your own app](#own-app) says what to do then.
+- Dropbox says that the app is not valid. Then you ticked that Ownpace may read [who you share with](#sharing), and the Dropbox app has no permission for it. Untick it, and press the button again.
 - The test gives no answer. It waits twenty seconds and then says so. Test the account again.
 - The test reports something else. [When the test reports a problem](#when-test-says) says more.
 
@@ -77,16 +78,32 @@ If the Dropbox account belongs to a colleague, a family member or a client, do n
 
 ## What moves {#what-moves}
 
-File bytes and the folder tree. Sharing state, file requests and version history stay behind.
+File bytes and the folder tree. File requests and version history stay behind. So does who you share with, but Ownpace can [read that for you](#sharing).
 
 A Paper doc arrives as an export: Dropbox hands one over only that way. **What moves?** asks which format under **Files**, as **Dropbox Paper docs**: Markdown, suggested, which Nextcloud's Text app opens, or HTML. Each doc arrives under its own name with the format's suffix added, so `Notes.paper` becomes `Notes.paper.md`; Paper templates follow the same choice. The last screen, **Check, then start**, says the format again, and **Change the format** opens the same choice there. You can change the format later under **Export format for Paper docs** on the migration's page: the next pass copies each doc again under its new name, and the copy in the old format stays, listed on the Deletions page as an earlier export. Leave them behind instead, and each one is listed by name on the Failures page. Any other document Dropbox keeps in a format of its own is not copied: it waits on the Failures page for you to export it from Dropbox yourself, or leave it behind. Every other file carries on. Paper docs kept outside your Dropbox files, on an older Paper account, are not seen at all.
 
 Deletions are read from Dropbox's own record of deleted files, and otherwise found by counting what is missing (two clean passes); a Dropbox "rewind" is not read.
 
+## Who you share with {#sharing}
+
+Ownpace can read who you share folders and files with in Dropbox. Dropbox has a permission of its own for that, so Ownpace asks for it only when you say so.
+
+1. Tick **Ownpace may also read who I share folders and files with**, above **Connect with Dropbox**.
+2. Is the account connected already? Press **Reconnect** on the **Accounts** page, tick it there, and connect once more. A sign-in keeps what you gave it then.
+3. Open **Sharing** on the migration's page, and press **Refresh from the old account**.
+
+Each folder and file you share is then on the list, with the people who can open it. A large Dropbox takes a few minutes. Once your files have switched, you share them again in the new account from that list. Ownpace shares only what it has copied. Sharing a folder there shares all that is in it there. Did you rename a folder after the switch? Then share it yourself. In the new account it still has its old name.
+
+A link that anyone can open is on the list too, without its address. You make a new one yourself. Folders that somebody else shares with you are not on it, and the others in those do not come along to the new account. Links that have expired are not on it either.
+
+Did you take back somebody's access in Dropbox, before your files switched? Then press **Refresh from the old account** again. Whoever can no longer open it goes off the list. After the switch nobody goes off it by itself, so you can empty your Dropbox without losing the list. Skip the rows that you no longer want.
+
+Did somebody else connect the account, with a link you sent them? Then Ownpace cannot read this.
+
 ## When the test reports a problem {#when-test-says}
 
 - A test that does not answer within 20 seconds says so and keeps the connection, so it can be tested again.
-- The shared-folder browse refuses with Dropbox's own words, naming the `sharing.read` scope, when the app was created without it, or when the token came from **Connect with Dropbox**, which does not ask for it. Migrations work unchanged; only the browse needs it.
+- **Show shared folders** refuses with Dropbox's own words, naming the `sharing.read` scope. Then you have not ticked that Ownpace may read [who you share with](#sharing), which is the same permission. Migrations work unchanged.
 
 ## With your own app {#own-app}
 
@@ -96,7 +113,9 @@ Deletions are read from Dropbox's own record of deleted files, and otherwise fou
 
 - `files.metadata.read`
 - `files.content.read`
-- `sharing.read` — optional, read-only too: it powers **Show shared folders**, on **Connect your accounts**. Without it migrations work unchanged; the browse gets Dropbox's own refusal, naming the scope. **Connect with Dropbox** asks only for the two scopes above and `account_info.read`, which Dropbox keeps on every app, so a token it fetches cannot browse, even where the app has `sharing.read`.
+- `sharing.read` — optional, read-only too: it powers **Show shared folders**, on **Connect your accounts**, and the list of [who you share with](#sharing). Without it migrations work unchanged.
+
+**Connect with Dropbox** asks for the two scopes above and `account_info.read`, which Dropbox keeps on every app. It asks for `sharing.read` only when you tick that. Dropbox refuses the whole sign-in when you tick it and the app does not have it.
 
 Nothing else. The **App key** and **App secret** on the Settings tab go in the **Use your own Dropbox app** fold, as a pair: the App key under **App key**, the App secret under **Client secret**.
 
