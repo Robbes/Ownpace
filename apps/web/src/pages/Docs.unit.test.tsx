@@ -928,6 +928,7 @@ describe('every served guide keeps its shape (0148 T6 (a) and (b))', () => {
         'copy-everything',
         'shared-calendars',
         'calendars-you-share',
+        'start-over',
         'self-hosted',
       ],
     ],
