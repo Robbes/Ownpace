@@ -3556,12 +3556,13 @@ Two answers for every move, and a third that exists only for one kind:
   workplan 0058 T31) — for the rows with `sameFile`: both copies are this migration's, the old account
   gives the file one number, and what is in them is the same. The body says what was on the page:
   `count`, how many of those rows, and `upTo`, the latest `recordedAt` among them. It is an order: the
-  next passes remove them at the end of their reading, one by one, each through the checks of the
-  press for one but the breaker above. An old copy goes only while the new one is as we wrote it, here and
+  next passes remove them at the end of their reading, a few at a time, each through the checks of the
+  press for one but the breaker above. A pass gives it a quarter of an hour, and where that was too
+  short the next pass follows at once, whatever the schedule says (0058 T32). An old copy goes only while the new one is as we wrote it, here and
   for the press for one: one that somebody changed or replaced there is `relocation_unconfirmed`. So is
   one whose two names can be one file there, on a server that does not keep names apart which differ only
   in capitals, as a Windows or a Mac disk: then the old copy is the new one. `GET` on the same path says how far it is, and
-  `POST …/old-copies/stop` ends it between two. What is refused stays on the list, and the answer counts
+  `POST …/old-copies/stop` ends it after the few that are going. What is refused stays on the list, and the answer counts
   it by its code; `no_answer` is a file about which the target said nothing. Folders that are left
   empty stay. The appliance's log and the managed run's own log have a line for each pass.
 
@@ -3805,8 +3806,8 @@ steps for a tester's report. The items below are causes it points to.
   `person_link`). A split job that fails with *"The list of organisations was asked on a
   connection that row security binds"* was handed a `SYSTEM_DATABASE_URL` whose role lacks
   `BYPASSRLS`, which the bring-up refuses before the worker starts.
-- **A migration on a daily schedule runs a pass every hour or so:** expected while its first copy
-  is unfinished. A pass stops itself at 50 minutes, and
+- **A migration on a daily schedule runs a pass every hour or so:** expected while an order for old
+  copies goes on (0058 T32; *Remove all old copies*), and while its first copy is unfinished. A pass stops itself at 50 minutes, and
   until every data type it copies has completed a pass (`migration_status.completed_at` set on
   each), the tick starts the next one 15 minutes after the last one started, or at the tick after
   it ends, whatever the schedule says. The tick's summary line counts them as `firstCopies`. Once
