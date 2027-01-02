@@ -5,7 +5,7 @@
  * books say then. For the two suites that do it at real servers, the files at Nextcloud and the mail at Stalwart.
  */
 
-import { expect } from 'vitest';
+import assert from 'node:assert/strict';
 import { SecretStore } from '@openmig/core/secret-store';
 import { PgCursorStore, type createPgDb } from '@openmig/ledger';
 import { asMappingId, asTenantId, confirmStartOver, orderStartOver, readStartOver, type DiscoveryDomain, type StartOver } from '@openmig/shared';
@@ -37,8 +37,8 @@ export function migration(db: ReturnType<typeof createPgDb>, prefix: string, dom
     /** A pass that copied what there was, with nothing that failed. */
     pass: async () => {
       await run();
-      expect((await db.$pool.query(`SELECT e.message FROM run_event e JOIN run r ON r.id = e.run_id WHERE r.mapping_id = $1 AND e.level = 'error'`, [mappingId])).rows).toEqual([]);
-      expect(await value('SELECT count(*)::int AS v FROM item WHERE mapping_id = $1 AND status = \'failed\'')).toBe(0);
+      assert.deepEqual((await db.$pool.query(`SELECT e.message FROM run_event e JOIN run r ON r.id = e.run_id WHERE r.mapping_id = $1 AND e.level = 'error'`, [mappingId])).rows, []);
+      assert.equal(await value('SELECT count(*)::int AS v FROM item WHERE mapping_id = $1 AND status = \'failed\''), 0);
     },
     order: async () => {
       await status('paused');
@@ -46,7 +46,7 @@ export function migration(db: ReturnType<typeof createPgDb>, prefix: string, dom
       return until('counted');
     },
     confirm: async ({ counted }: StartOver) => {
-      expect(await confirmStartOver(of, { countedAt: counted!.at, goes: counted!.goes }, new Date())).toMatchObject({ state: 'removing' });
+      assert.equal((await confirmStartOver(of, { countedAt: counted!.at, goes: counted!.goes }, new Date()))?.state, 'removing');
       return until('ended');
     },
     start: () => status('active'),

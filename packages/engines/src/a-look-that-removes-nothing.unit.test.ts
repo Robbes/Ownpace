@@ -65,9 +65,18 @@ describe.each(['files', 'calendar', 'contacts', 'calendar that mails guests'] as
     expect(account.changing()).toEqual([]);
   });
 
-  it.each([302, 401, 403, 405])('and an odd answer is none: HTTP %i', async (status) => {
+  it.each([302, 401, 403])('and an odd answer is none: HTTP %i', async (status) => {
     const { account, writer } = at(name, { answers: (method) => (method === 'HEAD' ? { status } : undefined) });
     await expect(writer.removeItem(ITEM, { expectedTargetVersion: OURS, onlyLook: true })).rejects.toThrow('could not say how');
+    expect(account.changing()).toEqual([]);
+  });
+
+  it.each([405, 501])('a server that does not know how to be asked says nothing of the version, so nothing is promised: HTTP %i', async (status) => {
+    const { account, writer } = at(name, { answers: (method) => (method === 'HEAD' ? { status } : undefined) });
+    const answer = writer.removeItem(ITEM, { expectedTargetVersion: OURS, onlyLook: true });
+    // Of a file it is said as of one without a version: its removal goes by the server's own check (0058 T31), and a look cannot.
+    if (name === 'files') expect(await answer).toEqual({ unversioned: true });
+    else await expect(answer).rejects.toThrow('could not say how');
     expect(account.changing()).toEqual([]);
   });
 });

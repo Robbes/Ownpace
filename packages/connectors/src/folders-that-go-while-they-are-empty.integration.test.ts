@@ -189,10 +189,10 @@ if (!IMAP_HOST || !JMAP_URL) {
 
         const copy = await writer.upsertEmail(trips, letter(2, TRIPS), []);
         const ours = { writtenIn: trips, expectedTargetVersion: copy.targetVersion! };
-        // This server marks no bin, so what goes is gone for good.
-        expect(await writer.removeItem(copy.targetId, { ...ours, onlyLook: true })).toEqual({ kind: 'deleted' });
+        // This server says which mailbox is its bin, so that is where it goes.
+        expect(await writer.removeItem(copy.targetId, { ...ours, onlyLook: true })).toEqual({ kind: 'binned' });
         expect(await writer.removePlace(trips)).toEqual({ stays: 'not_empty' });
-        expect(await writer.removeItem(copy.targetId, ours)).toEqual({ kind: 'deleted' });
+        expect(await writer.removeItem(copy.targetId, ours)).toEqual({ kind: 'binned' });
         expect(await writer.removeItem(copy.targetId, { ...ours, onlyLook: true })).toEqual({});
 
         expect(await writer.removePlace(trips, { onlyLook: true })).toEqual({ removed: 'deleted' });

@@ -23,6 +23,12 @@ import { seedMigration } from '../../../../packages/testing/src/seeded-migration
 import { migration, stored, told } from './__testing__/a-migration-to-start-over.ts';
 
 const PG_CONNECTION_STRING = process.env.TEST_DATABASE_URL ?? '';
+/** A letter by reading what lies there: a search for a header finds one only once a Stalwart has listed its words, a moment later. */
+async function uidOf(client: Parameters<Parameters<typeof withImapTestClient>[1]>[0], messageId: string): Promise<string> {
+  for await (const { uid, envelope } of client.fetch('1:*', { uid: true, envelope: true })) if (envelope?.messageId === messageId) return String(uid);
+  throw new Error(`no ${messageId} there`);
+}
+
 if (!PG_CONNECTION_STRING) throw new Error('TEST_DATABASE_URL is not set. Run: pnpm test:integration');
 
 const IMAP_HOST = process.env.STALWART_IMAP_HOST;
@@ -108,7 +114,7 @@ describe.skipIf(!IMAP_HOST || !JMAP_URL)('mail that is started over, from an IMA
       await seedMailbox(client, [THEIRS], path);
       const lock = await client.getMailboxLock(path);
       try {
-        await client.messageFlagsAdd({ header: { 'Message-ID': ONE.messageId } }, ['\\Seen', '\\Flagged']);
+        await client.messageFlagsAdd(await uidOf(client, ONE.messageId), ['\\Seen', '\\Flagged'], { uid: true });
       } finally {
         lock.release();
       }
@@ -116,7 +122,7 @@ describe.skipIf(!IMAP_HOST || !JMAP_URL)('mail that is started over, from an IMA
     await withImapTestClient(OLD, async (client) => {
       const lock = await client.getMailboxLock(FOLDER);
       try {
-        await client.messageDelete({ header: { 'Message-ID': THROWN.messageId } });
+        await client.messageDelete(await uidOf(client, THROWN.messageId), { uid: true });
       } finally {
         lock.release();
       }

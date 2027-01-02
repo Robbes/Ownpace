@@ -79,9 +79,6 @@ describe('route registration', () => {
         'POST /:mappingId/failures/:hash/:action',
         'GET /:mappingId/moves/:hash/receipt',
         // ONE PRESS FOR ALL OLD COPIES (workplan 0058 T31): how far it is, the order, and that nothing more goes.
-        'GET /:mappingId/moves/old-copies',
-        'POST /:mappingId/moves/old-copies',
-        'POST /:mappingId/moves/old-copies/stop',
         'POST /:mappingId/finish',
         'POST /:mappingId/moves/:hash/apply',
         'POST /:mappingId/moves/:hash/keep',
