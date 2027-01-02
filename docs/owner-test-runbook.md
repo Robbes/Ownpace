@@ -204,9 +204,10 @@ Wait a pass, open Moves, try to apply **any single one**.
 - **Expect:** the refusal names the numbers — *N of M items are recorded as
   moved… all of them are refused while that is true* — because a bulk relocation
   is indistinguishable from a connector mis-deriving every path, and removing
-  copies on that evidence is not undoable. Answer **keep** on the folder's rows
-  and applying elsewhere works again. This is the `mass_relocation_suspected`
-  breaker doing its job; seeing it once now means recognising it later.
+  copies on that evidence is not undoable. Press **Leave them all where they
+  are**, which answers **keep** on every row, and applying elsewhere works
+  again. This is the `mass_relocation_suspected` breaker doing its job; seeing
+  it once now means recognising it later.
 
 **Send back:** `windows-evidence.txt` from `scripts/windows/collect-evidence.cmd`
 (as always), plus a sentence per drill — matched expectation, or what you saw
