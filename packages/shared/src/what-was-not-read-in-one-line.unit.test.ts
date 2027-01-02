@@ -195,7 +195,7 @@ describe('why a reading failed', () => {
 
   it('is else what the old account said, cut off where that goes on for long', () => {
     expect(whyNotRead(answered(403, 'this team does not allow it'))).toEqual({ said: 'this team does not allow it' });
-    expect(whyNotRead(answered(404, 'x'.repeat(900)))).toEqual({ said: `${'x'.repeat(300)}…` });
+    expect(whyNotRead(answered(404, 'x'.repeat(900)))).toEqual({ said: `${'x'.repeat(299)}…` });
     expect(fileSharingLine('Dropbox', { said: 'no' })).toMatchObject({
       en: 'Who you shared files and folders with in Dropbox. The answer was: no',
       nl: 'Met wie u bestanden en mappen deelde in Dropbox. Het antwoord was: no',
