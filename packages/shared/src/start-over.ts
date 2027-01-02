@@ -548,7 +548,8 @@ export async function readStartOver(of: StartOverOf, names: WithNames = {}): Pro
     ...(order.shared !== undefined && order.shared.things > 0 ? { shared: order.shared } : {}),
     ...(went ? { removed: { goes: allThatGo(went), kinds: went, places: removed?.places?.removed ?? 0 } } : {}),
     ...(endedAt !== undefined && order.places === undefined && (removed?.places?.asked?.length ?? 0) > 0 ? { places: removed!.places!.asked! } : {}),
-    ...(endedAt !== undefined && Object.keys(more).length > 0 ? { morePlaces: more } : {}),
+    // Not of an order that ended before its end: then not each kind was looked into, and the page would tell a number that is too low.
+    ...(endedAt !== undefined && removed?.endedAt !== undefined && removed.because === undefined && Object.keys(more).length > 0 ? { morePlaces: more } : {}),
     ...(places !== undefined ? { placesGoing: places.which.length } : {}),
     ...(endedAt !== undefined ? { endedAt } : {}),
     ...(because !== undefined ? { because } : {}),

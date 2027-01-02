@@ -7,7 +7,7 @@ import { phasesOfTheMigration } from './path-phase.ts';
 import {
   answerStartOverPlaces, beforeEverySwitch, bytesToCopyAgain, confirmStartOver, copiedAgain, noteStartOverCounted, noteStartOverRemoved, noteStartedOver, nothingToCopyAgain, orderStartOver,
   readStartOver, startOverAsksOfAPass, startOverConfirmation, startOverKindsAsked, startOverOrdered, startOverPlacesAsked, startOverPlacesToRemove, startOverRemoved,
-  startOverStands, startOverTakesOut, startOverWithoutNames, stopStartOver, wentBefore, withdrawStartOver, type StartOverOf,
+  startOverStands, startOverTakesOut, startOverWithoutNames, stopStartOver, theMigrationRunsAgain, wentBefore, withdrawStartOver, type StartOverOf,
 } from './start-over.ts';
 
 const NOW = new Date('2027-01-02T10:00:00.000Z');
@@ -128,6 +128,35 @@ describe('an order to start over', () => {
     // And none is no number.
     await noteStartOverRemoved(of, { of: soFar.of, kinds: { file: { ...one, morePlaces: 0 } }, endedAt: COUNTED_AT });
     for (const order of [(await readStartOver(of))!, startOverWithoutNames((await readStartOver(of))!)]) expect(order).not.toHaveProperty('morePlaces');
+  });
+
+  it('tells no number of them where it ended before its end, for not each kind was looked into', async () => {
+    const of = await countedOrder();
+    await confirmStartOver(of, { countedAt: COUNTED_AT, goes: 3 }, NOW);
+    const soFar = { of: (await startOverOrdered(of))!.confirmed!.at, kinds: { email: { goes: 3, alreadyGone: 0, stays: {}, morePlaces: 4 } } };
+    await noteStartOverRemoved(of, { ...soFar, endedAt: COUNTED_AT });
+    expect(await readStartOver(of)).toMatchObject({ state: 'ended', morePlaces: { email: 4 } });
+    await noteStartOverRemoved(of, { ...soFar, endedAt: COUNTED_AT, because: 'no_answer' });
+    expect(await readStartOver(of)).not.toHaveProperty('morePlaces');
+    await noteStartOverRemoved(of, soFar);
+    expect(await stopStartOver(of, NOW)).toMatchObject({ state: 'ended', removed: { goes: 3 } });
+    expect(await readStartOver(of)).not.toHaveProperty('morePlaces');
+  });
+
+  it('is of the past once the migration runs again: that is written with it, its names go, and the next order is a new one', async () => {
+    const of = await countedOrder();
+    await stopStartOver(of, NOW);
+    expect(JSON.stringify(await readStartOver(of))).toContain('Invoice');
+    await theMigrationRunsAgain(of);
+    await theMigrationRunsAgain(of);
+    expect(await startOverOrdered(of)).toMatchObject({ kinds: ['email'], stoppedAt: NOW.toISOString(), ranAgain: true });
+    expect([...of.kept.values()].join()).not.toContain('Invoice');
+    await orderStartOver(of, { kinds: ['email'] }, NOW);
+    expect(await startOverOrdered(of)).not.toHaveProperty('ranAgain');
+    // Where nobody ever ordered one, nothing is written.
+    const never = books();
+    await theMigrationRunsAgain(never);
+    expect(never.kept.size).toBe(0);
   });
 
   /** One that came to its end, and asks about two places. */
