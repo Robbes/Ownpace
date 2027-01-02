@@ -135,6 +135,55 @@ describe('the old account is asked for the first one that went', () => {
   });
 });
 
+describe('a run that has no time left to ask', () => {
+  /** Three folders of five files, each of which takes twenty minutes to list, and runs of a hundred. The order is confirmed. */
+  async function slow() {
+    const all = startingOver();
+    for (const folder of ['A', 'B', 'C']) for (let n = 0; n < 5; n += 1) all.put(`${folder}/${n}.txt`);
+    await all.pass();
+    await all.press();
+    await all.carryOut();
+    await all.confirm();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const source = all.passDeps.source as { listSince: typeof all.passDeps.source.listSince };
+    const list = source.listSince.bind(source);
+    const listed: string[] = [];
+    source.listSince = async (folder, cursor) => {
+      if (folder.path !== '') {
+        listed.push(folder.path);
+        vi.setSystemTime(Date.now() + 20 * 60_000);
+      }
+      return list(folder, cursor);
+    };
+    const run = async () => {
+      listed.length = 0;
+      await all.carryOut({}, Date.now() + 100 * 60_000);
+      return { left: all.there.size, listed: [...listed], told: (await all.told())! };
+    };
+    return { all, run };
+  }
+
+  it('leaves it to the next one, which lists the folder of that one before all others, and goes on', async () => {
+    const { all, run } = await slow();
+    // All three were listed, and then the folder of the first one that went, once.
+    const first = await run();
+    expect([first.left, first.listed.length]).toEqual([14, 4]);
+    const lay = all.changes[0]!.slice(0, 1);
+    expect(first.listed.at(-1)).toBe(lay);
+    const next = await run();
+    expect([next.left, next.listed[0], next.told.because]).toEqual([0, lay, undefined]);
+    expect(next.told).toMatchObject({ state: 'ended', removed: { goes: 15 } });
+  });
+
+  it('and by which it ends where the two are one', async () => {
+    const { all, run } = await slow();
+    await run();
+    // What is gone there is gone here.
+    for (const path of all.changes) all.old.delete(`id:${path}`);
+    expect(await run()).toMatchObject({ left: 14, told: { because: 'one_account', removed: { goes: 1 } } });
+  });
+});
+
 describe('where the two are two', () => {
   it('all of it goes, and the old account was asked twice for the first one alone', async () => {
     const all = startingOver();

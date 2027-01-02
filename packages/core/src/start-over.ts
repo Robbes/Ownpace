@@ -35,8 +35,8 @@ export type IsItThere = 'there' | 'not_there' | 'not_read' | 'cannot_tell';
 /** What was read of one kind in the old account. */
 export interface WhatTheOldAccountHolds {
   readonly has: (row: WhichItem) => IsItThere;
-  /** And in which of its collections, for who wants to ask for it again. */
-  readonly where?: (row: WhichItem) => string | undefined;
+  /** And in which of its collections, for who wants to ask for it again, and how long that one took to read. */
+  readonly where?: (row: WhichItem) => { readonly collection: string; readonly took: number } | undefined;
   /** Its collections by their path there, each with what the new account is asked to make for it. */
   readonly collections: ReadonlyArray<{ readonly path: string; readonly place: { readonly path: string; readonly name?: string } }>;
   /** The old account said no to one of them at least. Without this, those that were not read had no turn. */
@@ -450,10 +450,13 @@ class Run {
   async #read(domain: DiscoveryDomain, opened: OpenedForStartingOver, { toldToStay }: AsItWasCounted): Promise<void> {
     this.#readFirst ??= domain;
     [this.#reading, this.#isOf] = [LET_GO, domain];
-    // What an earlier round passed over has its turn before the rest, or it would have none again.
-    const first = this.#kind(domain).round === undefined ? undefined : await this.#collectionsLeft(domain, toldToStay);
+    // What an earlier round passed over has its turn before the rest, or it would have none again. And so has what the first copy that went was made of.
+    const first = this.#kind(domain).round === undefined ? new Set<string>() : await this.#collectionsLeft(domain, toldToStay);
+    const { sending, witness: { [domain]: witness } = {} } = this.#soFar;
+    const its = sending?.first && sending.domain === domain ? await this.#deps.ledger.find(this.#deps.tenantId, this.#deps.mappingId, domain, sending.key) : witness;
+    if (its?.collection !== undefined) first.add(its.collection);
     const began = Date.now();
-    const holds = await opened.read(this.#readingEnds(), first && { first }).catch((err: unknown) => this.#noAnswer(domain, err));
+    const holds = await opened.read(this.#readingEnds(), first.size > 0 ? { first } : undefined).catch((err: unknown) => this.#noAnswer(domain, err));
     const holdsFor = Math.max(A_READING_HOLDS_FOR_MS, (Date.now() - began) * OR_SO_MANY_TIMES_ITS_OWN);
     // Of those that were there when they were counted.
     const missing = await this.#missing(domain, holds, (row) => toldToStay(row) === undefined);
@@ -461,7 +464,6 @@ class Run {
     if (isTooMuch(missing, goes + alreadyGone + before)) await this.#end('old_account_has_less');
     if (holds.someWereRefused) this.#refused.add(domain);
     const lacksMuch = missing.missing > missing.ours * MASS_DELETION_FRACTION;
-    const witness = this.#soFar.witness?.[domain];
     const is = witness === undefined ? undefined : holds.has(witness);
     // Not where much else is gone there as well: then somebody is emptying it, and each of the others is asked about by itself. Nor where nothing is left to go.
     if (is === 'not_there' && !lacksMuch && missing.ours > 0) await this.#end('one_account');
@@ -470,7 +472,7 @@ class Run {
     this.#reading = { holds, until: Date.now() + holdsFor, lacksMuch, areTwo: is === 'there' };
   }
   /** Where what may still go was copied from. */
-  async #collectionsLeft(domain: DiscoveryDomain, toldToStay: AsItWasCounted['toldToStay']): Promise<ReadonlySet<string>> {
+  async #collectionsLeft(domain: DiscoveryDomain, toldToStay: AsItWasCounted['toldToStay']): Promise<Set<string>> {
     const left = new Set<string>();
     for await (const rows of this.#rowsOf(domain)) {
       for (const row of rows) if (row.collection !== undefined && isACopyOfOurs(row) && toldToStay(row) === undefined) left.add(row.collection);
@@ -579,13 +581,14 @@ class Run {
    * nothing does no harm.
    *
    * Asked through an opening of its own: a name can lead elsewhere since this run came in, and what has a folder open shows it as it was then. Without an
-   * answer nothing else goes either, and the next run asks by its own reading (`sending.first`).
+   * answer, or without the time for one, nothing else goes either. Then the next run knows it by its own reading (`sending.first`).
    */
   async #stillHas(domain: DiscoveryDomain, row: LedgerRecord): Promise<boolean> {
-    const at = this.#reading.holds.where?.(row);
+    const lay = this.#reading.holds.where?.(row);
     for (const after of ASKED_AGAIN_AFTER_MS) {
+      if (Date.now() + after + (lay?.took ?? 0) >= this.#until) throw new Ends('goes_on');
       if (after > 0) await (this.#deps.wait ?? pause)(after);
-      const now = await this.#opened(domain, (opened) => opened.read(Number.POSITIVE_INFINITY, at !== undefined ? { alone: at } : undefined).catch((err: unknown) => this.#noAnswer(domain, err)));
+      const now = await this.#opened(domain, (opened) => opened.read(Number.POSITIVE_INFINITY, lay && { alone: lay.collection }).catch((err: unknown) => this.#noAnswer(domain, err)));
       const is = now.has(row);
       if (is === 'not_read') return this.#noAnswer(domain, new Error('The old account could not be asked whether it still has the first copy that went.'));
       if (is !== 'there') return false;

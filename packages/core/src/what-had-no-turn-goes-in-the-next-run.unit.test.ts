@@ -64,7 +64,7 @@ describe('kinds that take long to read', () => {
               const end = Date.now() + (which?.alone !== undefined ? 0 : minutes[domain]! * MINUTE);
               events.push(which?.alone !== undefined ? `${domain} is asked for the first` : `${domain} is read`);
               vi.setSystemTime(Math.min(end, until));
-              return { has: () => (end <= until ? 'there' : 'not_read'), where: () => 'A', collections: [] };
+              return { has: () => (end <= until ? 'there' : 'not_read'), where: () => ({ collection: 'A', took: 0 }), collections: [] };
             },
           }),
         },

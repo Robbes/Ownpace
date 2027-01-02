@@ -57,7 +57,8 @@ interface Found {
   readonly numbers: Map<string, string> | undefined;
   /** Of a collection of what is still being written, its own keys: what is elsewhere by now says something else than our copy. */
   readonly drafts: Map<string, ReadonlySet<string>>;
-  readonly readWhole: Set<string>;
+  /** Those that were read to their end, and how long each took. */
+  readonly readWhole: Map<string, number>;
   /** How many collections the old account refused. */
   readonly failed: number;
   /** Collections with something in them that the list could not say what it is. */
@@ -87,7 +88,10 @@ export async function readTheOldAccount(domain: DiscoveryDomain, deps: DepsOfAPa
   const read = found;
   return {
     has: (row) => findIt(read, row).is,
-    where: (row) => findIt(read, row).at,
+    where: (row) => {
+      const { at } = findIt(read, row);
+      return at === undefined ? undefined : { collection: at, took: read.readWhole.get(at)! };
+    },
     collections: read.listed,
     ...(read.failed > 0 ? { someWereRefused: true } : {}),
   };
@@ -115,7 +119,7 @@ async function readAll(pass: DomainSyncDeps<unknown, unknown, unknown>, { until,
   const keys = new Map<string, Listed[]>();
   const numbers = pass.refStaysWithItem && sourceRef ? new Map<string, string>() : undefined;
   const drafts = new Map<string, ReadonlySet<string>>();
-  const [readWhole, withSomethingUnnamed] = [new Set<string>(), new Set<string>()];
+  const [readWhole, withSomethingUnnamed] = [new Map<string, number>(), new Set<string>()];
   const listed: ACollection[] = [];
   let failed = 0;
   let lastFailure: unknown;
@@ -126,7 +130,8 @@ async function readAll(pass: DomainSyncDeps<unknown, unknown, unknown>, { until,
     // As a row has it: the top folder is '/' there, and some sources call it nothing.
     const path = collectionPathOf(folder);
     listed.push({ path, place: JSON.parse(await pass.ensureCollection(folder)) as ACollection['place'] });
-    if (until !== undefined && now() >= until) continue;
+    const began = now();
+    if (until !== undefined && began >= until) continue;
     let answer: Awaited<ReturnType<typeof listSince>>;
     try {
       answer = await listSince(folder);
@@ -158,7 +163,7 @@ async function readAll(pass: DomainSyncDeps<unknown, unknown, unknown>, { until,
     for (const key of answer.alsoHere ?? []) note(key, undefined);
     if ((answer.unreadable ?? 0) > 0 || (answer.unreadableItems?.length ?? 0) > 0) withSomethingUnnamed.add(path);
     if (here) drafts.set(path, here);
-    readWhole.add(path);
+    readWhole.set(path, now() - began);
   }
   // Every collection refused is an account that does not answer, and no list of things that are gone.
   if (failed > 0 && readWhole.size === 0) throw lastFailure;
