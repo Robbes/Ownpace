@@ -69,6 +69,21 @@ Met wie u uw eigen agenda's deelt, gaat niet vanzelf mee. De **Deel-checklist** 
 - **Diegene ziet daar de hele agenda**, ook wat er al in stond; alleen afspraken die als privé gemarkeerd zijn, blijven bij een Nextcloud verborgen. Iemand die alleen kon zien wanneer u bezet bent, krijgt de agenda daarom niet via Ownpace: die regel zegt dat, en u beslist.
 - **Doet u zelf**: een groep, een hele organisatie, een openbare agenda, een uitnodiging waar nog niemand op antwoordde, en elke agenda in een nieuw account dat geen Nextcloud is. Deel hem daar, en druk dan op **Afvinken**.
 
+## Opnieuw beginnen {#start-over}
+
+Is er iets misgegaan, of wilt u het anders doen? Onderaan de pagina van de migratie staat **Begin opnieuw**. Daarmee gaat uit het nieuwe account weg wat deze migratie daar heeft gekopieerd. Daarna is ze weer een concept. Alleen een eigenaar van de organisatie kan dit doen.
+
+1. Kies welke soorten gegevens weg moeten. Ze zijn allemaal aangevinkt. De migratie wordt dan gepauzeerd.
+2. Ownpace leest het oude account en telt. U ziet per soort hoeveel er weg kan, en wat er blijft en waarom.
+3. Bevestig met het aantal. Ownpace verwijdert de kopieën dan een voor een. U kunt de pagina sluiten, en met **Stoppen** houdt het op.
+4. Daarna kunt u de migratie starten, veranderen of verwijderen.
+
+- **Dit gaat weg:** wat Ownpace heeft gekopieerd, en de mappen, agenda's en lijsten die Ownpace heeft gemaakt, als ze leeg zijn. Kopieën van e-mails gaan ook weg als u ze daar hebt gelezen of beantwoord. Heeft uw aanbieder een prullenbak, dan komen ze daarin terecht.
+- **Dit blijft staan:** wat er al stond, en wat u daar hebt veranderd. Ook blijft wat niet meer in het oude account staat, want dat kan de enige kopie zijn. Hetzelfde geldt voor wat een andere migratie van u daar gebruikt, en voor een afspraak waarvan de genodigden een afzegging zouden krijgen.
+- **Deelt u daar een map of agenda**, dan raken de anderen die kwijt. U ziet het aantal mensen voordat u bevestigt.
+- **Lege mappen waarvan Ownpace niet weet wie ze heeft gemaakt**, staan aan het eind in een lijst. U vinkt aan welke weg mogen.
+- **Na de overstap kan het niet meer.** Dan is het nieuwe account in gebruik.
+
 ## Op een zelf gehoste appliance {#self-hosted}
 
 Op een zelf gehoste appliance stelt u een migratie van alleen de afgelopen 90 dagen in in haar mappingbestand:

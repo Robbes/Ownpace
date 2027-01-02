@@ -127,7 +127,12 @@ again. That is so today for a migration that is deleted.
 
 ## 6. For the legal texts
 
-Nothing is changed under `site/legal/`. What a new version would have to say is written here when it is built.
+Nothing is changed under `site/legal/`. A next version needs a word in these places, for the owner and the lawyer:
+
+- **Terms**, where they say that Ownpace removes something in the new account only from the pages *Deletions* and *Moves* and on a press: also when an owner
+  has a migration start over, as far as the old account still has it.
+- **Privacy**, where it lists what is kept of a migration: which folders, calendars and lists Ownpace made in the new account, with their names, for as
+  long as the migration exists. And that the names of up to a hundred items that stay, for each kind and reason, are kept with the order.
 
 ## 7. What a person reads
 
@@ -135,3 +140,102 @@ Every new or changed sentence, for the owner to read.
 
 | Where | Nederlands | English |
 |---|---|---|
+| `title` | Begin opnieuw | Start over |
+| `intro` | Haal weg wat deze migratie naar het nieuwe account kopieerde. Daarna begint ze als concept. | Removes what this migration copied to the new account. Then it is a draft again. |
+| `afterCutover` | U bent overgestapt, dus deze migratie kan niet meer opnieuw beginnen. Wat u in het nieuwe account niet nodig hebt, kunt u daar zelf verwijderen. | You have switched over, so this migration cannot start over any more. What you do not need in the new account you can delete there yourself. |
+| `ownerOnly` | Alleen een eigenaar van de organisatie kan dit doen. | Only an owner of the organisation can do this. |
+| `unreadable` | Het is niet gelukt om te lezen of deze migratie opnieuw kan beginnen. | Whether this migration can start over could not be read. |
+| `open` | Begin opnieuw | Start over |
+| `cancel` | Annuleren | Cancel |
+| `choose` | Wat moet er weg uit het nieuwe account? | What should go from the new account? |
+| `choose.goes` | Alleen wat Ownpace heeft gekopieerd gaat weg, en alleen als niemand het daar heeft veranderd. | Only what Ownpace copied goes, and only if nobody changed it there since. |
+| `choose.stays` | Wat er al stond, blijft staan. Wat niet meer in het oude account staat, blijft ook. | What was there before stays. What the old account no longer has stays too. |
+| `choose.mail` | Onze kopieën van e-mails gaan ook weg als u ze daar hebt gelezen, beantwoord of verplaatst. | Our copies of emails go too when you read, answered or moved them there. |
+| `choose.mail.imap` | Bij een IMAP-server blijft een e-mail staan die u daar hebt verplaatst. | On an IMAP server, an email that you moved there stays. |
+| `choose.bin` | Heeft uw aanbieder een prullenbak, dan komen ze daarin terecht. | If your provider has a bin, they go there. |
+| `choose.shared` | Deelt u een map of agenda, dan raken de anderen die kwijt. U ziet straks om hoeveel mensen het gaat. | If you share a folder or a calendar, the others lose it. You will see how many people that is. |
+| `choose.paused` | De migratie wordt nu gepauzeerd. Ownpace leest het oude account en telt wat er weg kan. | The migration is paused now. Ownpace reads the old account and counts what can go. |
+| `choose.nothingYet` | Er gaat nog niets weg. U ziet eerst het aantal, en dan beslist u. | Nothing goes yet. You see the number first, and then you decide. |
+| `choose.count` | Tel wat er weg kan | Count what can go |
+| `choose.none` | Vink minstens één soort gegevens aan. | Tick at least one kind of data. |
+| `counting` | Ownpace leest het oude account en telt wat er weg kan. Er is nog niets verwijderd. | Ownpace is reading the old account and counting what can go. Nothing has been removed. |
+| `canClose` | U kunt deze pagina sluiten. | You can close this page. |
+| `stop` | Stoppen | Stop |
+| `stopping` | Ownpace is aan het stoppen. | Ownpace is stopping. |
+| `close` | Sluiten | Close |
+| `unread` | Het is net niet gelukt om te lezen hoe ver het is. Ownpace gaat er wel mee door. | How far it is could not be read just now. Ownpace goes on with it all the same. |
+| `counted.many` | Er kunnen {count} items weg uit het nieuwe account. | {count} items can go from the new account. |
+| `counted.one` | Er kan 1 item weg uit het nieuwe account. | 1 item can go from the new account. |
+| `counted.none` | Er kan niets weg uit het nieuwe account. | Nothing can go from the new account. |
+| `counted.none.close` | Kies Sluiten om dit te beëindigen. De migratie blijft gepauzeerd. | Press Close to end this. The migration stays paused. |
+| `counted.onlyGone` | Alles was al weg. Ownpace kan de migratie weer een concept maken, zodat ze alles nog een keer kopieert. | Everything was gone already. Ownpace can make the migration a draft again, so that it copies everything once more. |
+| `counted.draft` | Maak er weer een concept van | Make it a draft again |
+| `goes` | Gaat weg | Goes |
+| `went` | Weg | Gone |
+| `stays` | Blijft | Stays |
+| `alreadyGone` | Was al weg | Was gone already |
+| `whyItStays` | Wat er blijft, en waarom | What stays, and why |
+| `names` | Toon de namen | Show the names |
+| `names.more` | en nog {count} | and {count} more |
+| `shared.many` | Een deel hiervan is gedeeld. {count} mensen kunnen er niet meer bij als het weg is. | Some of this is shared. {count} people can no longer reach it once it is gone. |
+| `shared.one` | Een deel hiervan is gedeeld. 1 persoon kan er niet meer bij als het weg is. | Some of this is shared. 1 person can no longer reach it once it is gone. |
+| `shared.link` | Een deel hiervan is gedeeld met een link. Die link werkt niet meer als het weg is. | Some of this is shared by link. That link leads nowhere once it is gone. |
+| `remove.many` | Verwijder {count} items | Remove {count} items |
+| `remove.one` | Verwijder 1 item | Remove 1 item |
+| `question.many` | {count} items verwijderen uit het nieuwe account? | Remove {count} items from the new account? |
+| `question.one` | 1 item verwijderen uit het nieuwe account? | Remove 1 item from the new account? |
+| `question.again` | In het oude account staan ze nog. Ownpace kan ze daarna dus opnieuw kopiëren. | The old account still has them, so Ownpace can copy them again afterwards. |
+| `question.checked` | Ownpace controleert elk item nog een keer voordat het weggaat. Het kunnen er dus minder worden, en nooit meer. | Ownpace checks each item once more before it goes. So it can be fewer, and never more. |
+| `removing` | Ownpace verwijdert de kopieën. | Ownpace is removing the copies. |
+| `removing.places` | Ownpace verwijdert de lege mappen, agenda's en lijsten die u hebt aangevinkt. | Ownpace is removing the empty folders, calendars and lists that you ticked. |
+| `removing.soFar` | {removed} van {count} weg. | {removed} of {count} gone. |
+| `removing.notYet` | Het begint zo. | It starts in a moment. |
+| `removed.many` | Er zijn {count} items verwijderd uit het nieuwe account. | {count} items were removed from the new account. |
+| `removed.one` | Er is 1 item verwijderd uit het nieuwe account. | 1 item was removed from the new account. |
+| `removed.none` | Er is niets verwijderd uit het nieuwe account. | Nothing was removed from the new account. |
+| `removed.places.many` | Ook {count} lege mappen, agenda's of lijsten zijn weg. | {count} empty folders, calendars or lists went too. |
+| `removed.places.one` | Ook 1 lege map, agenda of lijst is weg. | 1 empty folder, calendar or list went too. |
+| `draft` | Deze migratie is weer een concept. U kunt haar starten, veranderen of verwijderen. | This migration is a draft again. You can start it, change it or delete it. |
+| `draft.selfhost` | Deze migratie is weer een concept. U kunt haar starten, of haar bestand veranderen. | This migration is a draft again. You can start it, or change its mapping file. |
+| `paused` | Deze migratie is gepauzeerd. | This migration is paused. |
+| `why.theirs` | Deze stonden er al voordat Ownpace begon, of zijn later in het nieuwe account veranderd. Verwijder ze daar zelf als u ze niet nodig hebt. | These were there before Ownpace began, or were changed in the new account later. Delete them there yourself if you do not need them. |
+| `why.changed_there` | Deze zijn in het nieuwe account veranderd nadat ze waren gekopieerd. Verwijder ze daar zelf als u ze niet nodig hebt. | These were changed in the new account after they were copied. Delete them there yourself if you do not need them. |
+| `why.only_copy` | Het oude account heeft deze niet meer, dus dit kan de enige kopie zijn. Kijk of u zonder kunt voordat u haar verwijdert. | The old account no longer has these, so this copy may be the only one. Make sure you can do without it before you delete it. |
+| `why.not_read` | Waar deze in staan, was in het oude account niet helemaal te lezen. Sluit dit en probeer het later, anders blijven ze voorgoed staan. | What these lie in could not be read completely in the old account. Close this and try again later, or they stay there for good. |
+| `why.not_read.forGood` | Waar deze in staan, was in het oude account niet helemaal te lezen. Ze blijven dus staan. Verwijder ze daar zelf als u ze niet nodig hebt. | What these lie in could not be read completely in the old account. So they stay. Delete them there yourself if you do not need them. |
+| `why.cannot_tell` | Het oude account zegt niet welke items dit zijn. Kijk of ze daar nog staan voordat u zelf iets verwijdert. | The old account does not say which items these are. Look whether they are still there before you delete anything yourself. |
+| `why.guests` | Dit zijn afspraken met genodigden. Gaat er een weg, dan krijgen die een afzegging. Verwijder ze zelf als dat mag. | These are appointments with guests. If one is deleted, the provider mails them that it is off. Delete them yourself if that may happen. |
+| `why.another_migrations_too` | Ook een andere migratie van u rekent op deze. Wilt u ze kwijt, sluit dit dan en laat eerst die migratie opnieuw beginnen. | Another migration of yours counts on these too. To be rid of them, close this and have that migration start over first. |
+| `why.another_migrations_too.forGood` | Ook een andere migratie van u rekent op deze. Ze blijven dus staan. Verwijder ze daar zelf als geen van beide ze nodig heeft. | Another migration of yours counts on these too. So they stay. Delete them there yourself if neither needs them. |
+| `why.no_version` | Ownpace weet niet of deze na het kopiëren zijn veranderd. Bekijk ze, en verwijder zelf wat u niet nodig hebt. | Ownpace does not know whether these were changed after they were copied. Look at them, and delete yourself what you do not need. |
+| `why.moved_there` | Deze staan niet meer waar Ownpace ze heeft neergezet, en uw aanbieder zegt niet waarheen ze zijn gegaan. Zoek en verwijder ze daar zelf. | These are no longer where Ownpace put them, and your provider does not say where they went. Find and delete them there yourself. |
+| `why.no_answer` | Het nieuwe account gaf over deze geen antwoord. Sluit dit en probeer het later, anders blijven ze voorgoed staan. | The new account gave no answer about these. Close this and try again later, or they stay there for good. |
+| `why.no_answer.forGood` | Het nieuwe account gaf over deze geen antwoord. Ze blijven dus staan. Verwijder ze daar zelf als u ze niet nodig hebt. | The new account gave no answer about these. So they stay. Delete them there yourself if you do not need them. |
+| `ended.stopped_by_hand` | Het is gestopt voor het einde. Wat toen al weg was, blijft weg. Start u de migratie, dan kopieert Ownpace dat opnieuw. | It was stopped before its end. What went by then stays gone. If you start the migration, Ownpace copies that again. |
+| `ended.after_cutover` | U bent overgestapt, dus wat in het nieuwe account staat is in gebruik. Verwijder daar zelf wat u niet nodig hebt. | You have switched over, so what is in the new account is in use. Delete there yourself what you do not need. |
+| `ended.old_account_has_less` | In het oude account staat veel minder dan Ownpace eruit heeft gekopieerd. Kijk of u daar alles nog ziet, en begin dan nog een keer opnieuw. | The old account has far less than Ownpace copied from it. Check that you can still see everything there, and then start over again. |
+| `ended.not_written_down` | Ownpace heeft iets verwijderd en kreeg dat niet opgeschreven. Daarom is het gestopt. Begin nog een keer opnieuw om verder te gaan. | Ownpace removed something and could not write that down. So it stopped. Start over again to go on. |
+| `ended.no_answer` | Een van de twee accounts liet Ownpace niet binnen, of gaf geen antwoord. Controleer beide accounts, en begin dan nog een keer opnieuw. | One of the two accounts did not let Ownpace in, or gave no answer. Check both accounts, and then start over again. |
+| `ended.count_lost` | Ownpace is de telling kwijt, en weet dus niet wat u hebt bevestigd. Begin nog een keer opnieuw voor een nieuwe telling. | Ownpace lost the count, and so does not know what you confirmed. Start over again for a new count. |
+| `ended.grant_withdrawn` | De persoon van wie dit account is, heeft de toestemming ingetrokken. Vraag om het account opnieuw te verbinden. | The person whose account this is took their permission back. Ask them to connect the account again. |
+| `places.question` | Mogen deze ook weg? | May these go too? |
+| `places.lead` | Ze zijn leeg en heten zoals iets in het oude account. Ownpace weet niet wie ze heeft gemaakt. Vink alleen aan wat weg mag. | They are empty and have a name from the old account. Ownpace does not know who made them. Tick only what may go. |
+| `places.remove.many` | Verwijder deze {count} | Remove these {count} |
+| `places.remove.one` | Verwijder deze ene | Remove this one |
+| `places.remove.none` | Verwijder wat u aanvinkt | Remove what you ticked |
+| `places.none` | U hebt nog niets aangevinkt. | You have not ticked anything yet. |
+| `places.leave` | Laat ze allemaal staan | Leave them all |
+| `stands` | Deze migratie begint opnieuw en kopieert nu niets. | This migration is starting over, so it copies nothing now. |
+| `stands.confirm` | Deze migratie begint opnieuw. De telling is klaar en wacht op uw antwoord. | This migration is starting over. The count is in, and waits for your answer. |
+| `stands.link` | Bekijk hoe ver het is | See how far it is |
+| refusal `after_cutover` | U bent overgestapt, dus wat in het nieuwe account staat, is in gebruik. Er is niets verwijderd. Wat u daar niet nodig hebt, kunt u zelf verwijderen. | You have switched over, so what is in the new account is in use. Nothing was removed. What you do not need there you can delete yourself. |
+| refusal `count_changed` | De telling is veranderd sinds u deze pagina opende, dus er is niets verwijderd. Bekijk haar opnieuw en bevestig nog een keer. | The count changed since you opened this page, so nothing was removed. Look at it again, and confirm once more. |
+| refusal `finished` | Deze migratie is afgerond en kan niet opnieuw beginnen. Er is niets verwijderd. | This migration is finished, so it cannot start over. Nothing was removed. |
+| refusal `kinds_required` | Kies minstens één soort gegevens die deze migratie heeft gekopieerd. Er is niets verwijderd. | Choose at least one kind of data that this migration copied. Nothing was removed. |
+| refusal `places_changed` | Deze vraag staat niet meer open, dus er is niets verwijderd. Laad de pagina opnieuw om te zien wat er nu wordt gevraagd. | This question is no longer open, so nothing was removed. Load the page again to see what is asked now. |
+| refusal `places_required` | (none: no page sends this) | Say which folders, calendars, address books and lists may go: which, a list of domain and id. An empty list leaves them all. |
+| refusal `starting_over` | Deze migratie begint opnieuw en kopieert nu niets. Druk daar eerst op Stoppen, of wacht tot de migratie weer een concept is. | This migration is starting over, so it copies nothing now. Press Stop there first, or wait until it is a draft again. |
+| refusal `switch_under_way` | Voor deze migratie wordt een overstap voorbereid, dus opnieuw beginnen kan nu niet. Er is niets verwijderd. | A switch is being prepared for this migration, so it cannot start over now. Nothing was removed. |
+| stage of a migration | Begint opnieuw | Starting over |
+| Team, what an admin may not | …behalve de organisatie sluiten of heropenen, een migratie opnieuw laten beginnen, … | …except close or reopen the organisation, have a migration start over, … |
+| guide *Hoe een migratie kopieert* | het deel *Opnieuw beginnen* in `docs/guides/nl/start.md` | the part *Starting over* in `docs/guides/en/start.md` |

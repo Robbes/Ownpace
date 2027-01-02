@@ -3520,6 +3520,14 @@ Two answers for every move, and a third that exists only for one kind:
   it by its code; `no_answer` is a file about which the target said nothing. Folders that are left
   empty stay. The appliance's log and the managed run's own log have a line for each pass.
 
+**Starting over** is another removal, and not of this queue (`…/start-over`, *Start over* low on a migration's page; workplan 0190,
+[ADR-0024](./adr/0024-explicit-owner-deletion-apply.md), amended 2027-01-02). It takes everything out of the new account that one migration wrote
+there, as far as the old account still has it, and makes the migration a draft. `POST …/start-over` with `kinds` pauses the migration and has it
+counted. `POST …/start-over/confirm` with `countedAt` and `goes`, as `GET …/start-over` told them, has it removed. `POST …/start-over/places` says
+which empty folders may go at the end, and `POST …/start-over/stop` ends it at any step. It runs in the place of a pass, so the run history has a
+row for each run, and its line says how many went. While it stands every other press on that migration gets `starting_over`. Where one of the accounts
+gives no answer it is tried again after a quarter of an hour, ten times, and then it ends with `no_answer` and nothing more goes.
+
 Three things worth knowing. For **files** the item is keyed by its path, so the
 pass that first sees the move has already copied the file to its new path — the
 target then holds both, and the old one is what `from` points at (and what
