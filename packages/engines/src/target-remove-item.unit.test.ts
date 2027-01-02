@@ -124,6 +124,8 @@ describe('WebDAVTargetWriter.removeItem', () => {
     const httpClient: HttpClient = {
       async request(o): Promise<{ status: number; body: string; headers: Record<string, string> }> {
         calls.push({ method: o.method, url: o.url, headers: o.headers });
+        // A look that says nothing of the version (0058 T31), so that it is the server that decides.
+        if (o.method === 'HEAD' && !calls.some((c) => c.method === 'DELETE')) return { status: 200, body: '', headers: {} };
         if (o.method === 'HEAD') return { status: 200, body: '', headers: { etag: current } };
         if (o.headers?.['If-Match'] !== current) return { status: 412, body: '', headers: {} };
         return { status: 204, body: '', headers: {} };
