@@ -3290,6 +3290,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       // the format before since, and its row stands aside (0058 T26, T28).
       const itWas = (former: string): boolean => row?.naturalKeyHash === former || row?.naturalKeyHash === removedFileKeyHash(former, handle);
       if (!row || formerNaturalKeys?.(item).some(itWas)) return undefined;
+      // What its owner did with a copy by hand was done under that name alone (0058 T30). Under another one the file is as new as it was.
+      if (row.status === 'tombstoned' && row.supersededByNaturalKeyHash !== undefined && row.deletionAppliedAt === undefined) return undefined;
       // One that gave its name away is called by the one that it has now, or no list would say that it was left behind.
       const name = naturalKeyText?.(item);
       if (row.status === 'left_behind' && row.supersededByNaturalKeyHash !== undefined && name !== undefined) {
@@ -3331,7 +3333,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       const aside = removedFileKeyHash(itemKey, row.sourceRef!);
       const stepsAside = { naturalKeyHash: aside, placeOf: null, gaveWayTo: itemKey, removed: true } as const;
       if (!(await timed(phases, 'ledgerWriteMs', async () => ledger.renameItem?.(tenantId, mappingId, domain, itemKey, stepsAside)))) return false;
-      (await removedKeys()).add(aside);
+      // Asked anew, for a file that has a copy of its own under another name is not kept away from this one (`Ledger.removedKeys`).
+      askedRemovedKeys = undefined;
       return true;
     };
     /**
@@ -3723,10 +3726,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           scanned -= 1;
           return;
         }
-        // And so it is once a switch was undone (0058 T30). The copy that this row speaks of can stand under another name then, and where its
-        // file is back under that one, its row goes along with it. Then this one has a row of its own, and is written over nothing.
-        const wasSwitched = sinceTheSwitch !== undefined && sourceIsAuthorityOnExistence;
-        if (found && !last && wasSwitched && hasACopy(found) && found.sourceVersion !== version && isOfAnotherFile(found, item)) {
+        // And so it is before the switch (0058 T30). Once a switch was undone the copy that this row speaks of can stand under another name,
+        // and where its file is back under that one, its row goes along with it. Then this one has a row of its own, and is written over nothing.
+        if (found && !last && sourceIsAuthorityOnExistence && hasACopy(found) && found.sourceVersion !== version && isOfAnotherFile(found, item)) {
           again.push(() => copyOne(item, index, true));
           scanned -= 1;
           return;

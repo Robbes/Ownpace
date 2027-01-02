@@ -196,6 +196,44 @@ describe.each([
     expect([to.says('report.pdf'), await failures()]).toEqual([undefined, []]);
   });
 
+  // What they did was done under that name. After the switch a file that is back under another one is as new as it was.
+  it.each(['worked on', 'theirs from the beginning', 'thrown away'] as const)('after the switch the first file is back under another name (its copy: %s): it is copied there', async (how) => {
+    const [from, to] = [oldAccount({ numbers: true, tells }), newAccount()];
+    from.put('report.pdf', MARCH);
+    from.put('notes.txt', 'notes');
+    if (how === 'theirs from the beginning') to.put('report.pdf', MARCH, new Date('2026-04-01T09:00:00.000Z'));
+    const one = migration(from, to);
+    await passes(one, 2);
+    const first = from.files.get('report.pdf')!;
+    if (how === 'worked on') to.put('report.pdf', THEIRS);
+    if (how === 'thrown away') to.files.delete('report.pdf');
+    from.throwAway('report.pdf');
+    from.put('report.pdf', APRIL, LATER);
+    await passes(one, 2);
+    await one.pass('after the switch');
+    from.files.set('March/report.pdf', { ...first, change: 1000 });
+    from.put('March/report.pdf', `${MARCH}, second version`, LATER);
+    await passes(one, 2, 'after the switch');
+    expect([to.says('March/report.pdf'), await failures()]).toEqual([`${MARCH}, second version`, []]);
+  });
+
+  // It only moved, so it has a copy of its own, and is not kept away from its first name for what they did with the old one.
+  it('the old copy of a moved file was thrown away, another file had its name, and the first one is back there, changed: it is copied', async () => {
+    const { from, to, one } = await copied();
+    from.rename('report.pdf', 'March/report.pdf');
+    await passes(one, 2);
+    to.files.delete('report.pdf');
+    from.put('report.pdf', APRIL, LATER);
+    await passes(one, 2);
+    expect(to.says('report.pdf')).toBe(APRIL);
+    from.throwAway('report.pdf');
+    from.rename('March/report.pdf', 'report.pdf');
+    from.put('report.pdf', `${MARCH}, second version`, '2026-05-03T09:00:00.000Z');
+    await passes(one, 2);
+    expect(to.says('report.pdf')).toBe(`${MARCH}, second version`);
+    expect((await one.check()).files).toMatchObject({ missingOnTarget: 0, checksumMismatches: 0 });
+  });
+
   // Asking what stands there was done outside the file's own try, and ended the pass for every folder after that one.
   it.each([500, 403])('a folder that does not say what is in it (%s) keeps no other folder waiting', async (status) => {
     const [from, to] = [oldAccount({ numbers: true, tells }), newAccount()];
@@ -232,7 +270,11 @@ describe.each([
   });
 
   // The copy of *plan.txt* was written over by the file that got the name it had after the switch.
-  it.each(['in one pass', 'with a pass in between'] as const)('a switch that was undone: a file that is back under its name keeps its copy (%s)', async (when) => {
+  it.each([
+    ['in one pass', 1],
+    ['with a pass in between', 1],
+    ['in one pass', 5],
+  ] as const)('a switch that was undone: a file that is back under its name keeps its copy (%s, %i after that)', async (when, many) => {
     const [from, to] = [oldAccount({ numbers: true, tells }), newAccount()];
     from.put('plan.txt', 'the plan');
     from.put('Work/notes.txt', 'notes');
@@ -240,7 +282,7 @@ describe.each([
     await passes(one, 2);
     from.rename('plan.txt', 'Work/plan.txt');
     await passes(one, 2, 'after the switch');
-    await one.pass();
+    await passes(one, many);
     from.rename('Work/plan.txt', 'plan.txt');
     if (when === 'with a pass in between') await one.pass();
     from.put('Work/plan.txt', 'something new', LATER);

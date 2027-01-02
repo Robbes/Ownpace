@@ -460,6 +460,8 @@ export class PgLedger implements Ledger {
           eq(schemaPg.item.mappingId, mappingId),
           eq(schemaPg.item.domain, domain),
           eq(schemaPg.item.status, 'tombstoned'),
+          // By its owner's own hand (`renameItem`, `removed`), and the file has a copy of its own under another name: that one only moved.
+          sql`(${schemaPg.item.deletionAppliedAt} IS NOT NULL OR ${schemaPg.item.supersededByNaturalKeyHash} IS NULL OR NOT EXISTS (SELECT 1 FROM ${schemaPg.item} AS own WHERE own.tenant_id = ${tenantId} AND own.mapping_id = ${mappingId} AND own.domain = ${domain} AND own.source_ref_href = ${schemaPg.item.sourceRefHref} AND own.id <> ${schemaPg.item.id} AND own.status NOT IN ('tombstoned', 'superseded', 'left_behind') AND coalesce(own.target_ref->>'id', '') <> ''))`,
           or(
             isNull(schemaPg.item.movedToNaturalKeyHash),
             and(
