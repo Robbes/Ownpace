@@ -1385,6 +1385,10 @@ reading a file drops off its entry by itself.
 
 - [a-runbook-for-every-alert](../scripts/a-runbook-for-every-alert.unit.test.ts) — AN ALERT NOBODY KNOWS WHAT TO DO ABOUT IS THE NEXT THING TO BE IGNORED (workplan 0142 T6).
 
+### `apps/worker/src/jobs/orders-to-start-over.ts`
+
+- [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
+
 ### `apps/worker/src/jobs/refuse-internal-addresses.ts`
 
 - [a-rule-nothing-switched-on](../scripts/a-rule-nothing-switched-on.unit.test.ts) — A RULE THAT NOTHING SWITCHED ON REFUSED NOTHING (workplan 0136 T1 (a), third slice, with T2).
@@ -2918,6 +2922,7 @@ reading a file drops off its entry by itself.
 - [a-mapping-the-appliance-never-saw](../scripts/a-mapping-the-appliance-never-saw.unit.test.ts) — A MAPPING THE APPLIANCE NEVER SAW (workplan 0010, Status of 2026-12-19; found on 2026-12-18, item 12 of the list the owner answered on 2026-12-19).
 - [a-month-of-container-output](../scripts/a-month-of-container-output.unit.test.ts) — A MONTH OF CONTAINER OUTPUT (workplan 0129 T3; the owner's decision, D2: application and container logs are kept for a month).
 - [an-appliance-with-nothing-to-exec](../scripts/an-appliance-with-nothing-to-exec.unit.test.ts) — AN APPLIANCE WITH NOTHING TO EXEC (workplan 0119 §3 item 12; the owner's decision of 2026-11-03: the shell goes, the image and the compose healthcheck together, in alpha.5).
+- [one-copy-before-each-update](../scripts/one-copy-before-each-update.unit.test.ts) — ONE COPY BEFORE EACH UPDATE, AND IT GOES ONCE THE UPDATE IS PROVEN (workplan 0139, *the copy before an update*; the owner's answers rec-copies (a) and rec-drill (a), 2026-09-28; 0132 T6 step 4 and T7).
 - [pasteable-hints](../scripts/pasteable-hints.unit.test.ts) — A command a script prints for a human to paste is part of its interface, and it is expanded by the OPERATOR'S shell before it ever reaches a container.
 
 ### `docs/shared-mailboxes.md`
@@ -3289,6 +3294,10 @@ reading a file drops off its entry by itself.
 
 - [a-deploy-from-a-named-tag](../scripts/a-deploy-from-a-named-tag.unit.test.ts) — A DEPLOY FROM A NAMED TAG (workplan 0132 T6 (a), with 0146 T5 (a)).
 
+### `packages/core/src/the-books-of-before-a-start-over-put-back.unit.test.ts`
+
+- [one-copy-before-each-update](../scripts/one-copy-before-each-update.unit.test.ts) — ONE COPY BEFORE EACH UPDATE, AND IT GOES ONCE THE UPDATE IS PROVEN (workplan 0139, *the copy before an update*; the owner's answers rec-copies (a) and rec-drill (a), 2026-09-28; 0132 T6 step 4 and T7).
+
 ### `packages/core/src/verification.ts`
 
 - [a-hash-compared-against-a-different-scheme](../scripts/a-hash-compared-against-a-different-scheme.unit.test.ts) — TWO HASHES MADE DIFFERENT WAYS, COMPARED AS IF THEY WERE THE SAME KIND OF THING (ADR-0046 rule (d), workplan 0042 T7 (d)).
@@ -3361,6 +3370,10 @@ reading a file drops off its entry by itself.
 
 - [a-list-kept-past-its-ninety-days](../scripts/a-list-kept-past-its-ninety-days.unit.test.ts) — A LIST OF WHO WRITES KEPT PAST ITS NINETY DAYS (workplan 0188 §10 D7; ADR-0056).
 
+### `packages/ledger/src/a-migration-that-starts-over.ts`
+
+- [one-copy-before-each-update](../scripts/one-copy-before-each-update.unit.test.ts) — ONE COPY BEFORE EACH UPDATE, AND IT GOES ONCE THE UPDATE IS PROVEN (workplan 0139, *the copy before an update*; the owner's answers rec-copies (a) and rec-drill (a), 2026-09-28; 0132 T6 step 4 and T7).
+
 ### `packages/ledger/src/cutover-grace.ts`
 
 - [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
@@ -3398,6 +3411,10 @@ reading a file drops off its entry by itself.
 - [a-lost-connection-that-ended-the-process](../scripts/a-lost-connection-that-ended-the-process.unit.test.ts) — EVERY POOL SAYS A LOST CONNECTION, AND NONE ENDS ITS PROCESS OVER ONE (2026-12-24; workplan 0006 §AJ).
 - [a-zip-no-windows-had-started](../scripts/a-zip-no-windows-had-started.unit.test.ts) — A ZIP NO WINDOWS HAD STARTED: every release tag attached a Windows zip that no Windows machine had run, because the only Windows check was a person's, by hand, and it was owed (workplan 0119, Status 2026-11-02).
 - [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
+
+### `packages/ledger/src/pass-phases.ts`
+
+- [a-lane-one-edition-runs-and-the-other-does-not](../scripts/a-lane-one-edition-runs-and-the-other-does-not.unit.test.ts) — A LANE ONE EDITION RUNS AND THE OTHER DOES NOT (workplan 0117 T1 slice 2; owner decisions D6 and D4).
 
 ### `packages/ledger/src/pglite-carry-over-child.ts`
 
@@ -6283,6 +6300,7 @@ Reads:
 - `apps/worker/src/index.ts`
 - `apps/worker/src/jobs/managed-sync-tick.ts`
 - `packages/core/src/a-lane-that-runs-with-the-detector-present.unit.test.ts`
+- `packages/ledger/src/pass-phases.ts`
 - `packages/orchestration/src/build-deps-from-mapping.ts`
 - `packages/orchestration/src/orchestration.ts`
 
@@ -9156,6 +9174,9 @@ Reads:
 - `docs/managed-bring-up.md`
 - `docs/operator-runbook.md`
 - `docs/security-fix-fast-path.md`
+- `docs/selfhost-quickstart.md`
+- `packages/core/src/the-books-of-before-a-start-over-put-back.unit.test.ts`
+- `packages/ledger/src/a-migration-that-starts-over.ts`
 - `scripts/fixtures/since-the-copy/written-by-alpha-42.sql`
 
 ### [one-look-from-the-site-to-the-app](../scripts/one-look-from-the-site-to-the-app.unit.test.ts)
@@ -9469,6 +9490,7 @@ Reads:
 - `apps/api/src/scripts/secret-rotation.ts`
 - `apps/worker/src/cli/measure-google-sync.ts`
 - `apps/worker/src/jobs/managed-sync-tick.ts`
+- `apps/worker/src/jobs/orders-to-start-over.ts`
 - `apps/worker/src/jobs/the-slower-cadence-email.ts`
 - `packages/ledger/src/cutover-grace.ts`
 - `packages/ledger/src/db.ts`

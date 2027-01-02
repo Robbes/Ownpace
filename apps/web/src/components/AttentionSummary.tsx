@@ -39,6 +39,7 @@ import { useT, type StringKey } from '../i18n/index.tsx';
 import { DOMAIN_STRING_KEY } from '../i18n/domain-words.ts';
 import { Hint } from './Hint.tsx';
 import { KeepOrFinish } from './KeepOrFinish.tsx';
+import { START_OVER_ID } from './StartingOverLine.tsx';
 
 /**
  * Does this migration want a person?
@@ -49,7 +50,9 @@ import { KeepOrFinish } from './KeepOrFinish.tsx';
  * can still tell the loud rows from the quiet ones.
  *
  * And plus the question whether to keep a migration in which nothing is left
- * to do (workplan 0189 T21), which the digest leaves to a mail of its own.
+ * to do (workplan 0189 T21), which the digest leaves to a mail of its own, and
+ * a count that waits for an answer while a migration starts over (0190), of
+ * which nobody is mailed.
  */
 export function wantsSomeone(m: MappingAttention): boolean {
   return (
@@ -62,6 +65,7 @@ export function wantsSomeone(m: MappingAttention): boolean {
     (m.graceEnded?.length ?? 0) > 0 ||
     (m.failing?.length ?? 0) > 0 ||
     m.keepOrFinish !== undefined ||
+    m.startOverWaits === true ||
     (m.blindSpots?.length ?? 0) > 0
   );
 }
@@ -196,6 +200,18 @@ export const AttentionSummary: React.FC<{
                       {t('attention.failing', {
                         kinds: m.failing!.map((d) => t(DOMAIN_STRING_KEY[d])).join(', '),
                       })}
+                    </Link>
+                  </li>
+                )}
+                {/* It is starting over, and copies nothing until somebody
+                    answered what was counted (0190): to the panel that asks. */}
+                {m.startOverWaits === true && (
+                  <li>
+                    <Link
+                      to={`/mappings/${encodeURIComponent(m.mappingId)}#${START_OVER_ID}`}
+                      className="text-blue-700 hover:underline"
+                    >
+                      {t('attention.startOverWaits')}
                     </Link>
                   </li>
                 )}

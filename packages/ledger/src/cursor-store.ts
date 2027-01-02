@@ -1,7 +1,7 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
-import { beforeItStartedOverKey, isACollectionsCursor, STAYS_WHEN_ALL_STARTS_OVER, type CursorStore, type SyncCursor, type TenantId, type MappingId } from '@openmig/shared';
+import { beforeItStartedOverKey, bytesToCopyAgain, isACollectionsCursor, STARTED_OVER_KEY, STAYS_WHEN_ALL_STARTS_OVER, type CursorStore, type SyncCursor, type TenantId, type MappingId } from '@openmig/shared';
 import type { PgDatabase } from './db.ts';
-import { eq, and, notInArray, sql } from 'drizzle-orm';
+import { eq, and, ne, notInArray, sql } from 'drizzle-orm';
 import * as schemaPg from './schema-pg.ts';
 
 /**
@@ -44,13 +44,18 @@ export class PgCursorStore implements CursorStore {
    *
    * Cursors are non-authoritative (ADR-0020): losing one forces a re-scan that
    * is still idempotent, never a re-copy.
+   *
+   * BUT FOR ONE THING, THAT IT STARTED OVER (workplan 0190, 2027-01-02). That is no place that was reached, and it is true of the new account's
+   * bin whoever the old account turns out to be. Dropped, as where somebody put the old account's address right after starting over, the mail
+   * that we had put in that bin counted as there already. Then the bin was emptied.
+   *
+   * With it stands how much may be copied again without being counted. A removal writes that in its own entry, and the next pass takes it over from
+   * there. So it is taken over first. Else an owner whose address was put right before that pass paid twice for what had been taken out.
    */
   async clear(tenantId: TenantId, mappingId: MappingId): Promise<void> {
-    await this.db
-      .delete(schemaPg.cursor)
-      .where(
-        and(eq(schemaPg.cursor.tenantId, tenantId), eq(schemaPg.cursor.mappingId, mappingId)),
-      );
+    const { cursor } = schemaPg;
+    await bytesToCopyAgain({ cursors: this, tenantId, mappingId });
+    await this.db.delete(cursor).where(and(eq(cursor.tenantId, tenantId), eq(cursor.mappingId, mappingId), ne(cursor.folderPath, STARTED_OVER_KEY)));
   }
 
   /**

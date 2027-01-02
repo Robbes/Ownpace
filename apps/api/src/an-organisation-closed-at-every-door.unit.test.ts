@@ -604,6 +604,8 @@ async function resetFor(door: Door): Promise<void> {
   await sql('DELETE FROM apply_receipt WHERE tenant_id = $1', [TENANT]);
   await sql('DELETE FROM verification_run WHERE tenant_id = $1', [TENANT]);
   await sql(`UPDATE mailbox_mapping SET status = 'paused' WHERE id = $1`, [DRAFT]);
+  // What any of them left behind: one that starts over pauses the migration that the others want running (0190 T6).
+  for (const one of ENQUEUE_DOORS) await one.reset?.();
   await door.reset?.();
 }
 

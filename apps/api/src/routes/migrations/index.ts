@@ -41,6 +41,9 @@ import {
   RunStore,
   CutoverStore,
   PATH_ADDED_ACTION,
+  startingOverStep,
+  startOverOf,
+  whoWaitsForAnother,
   pathEndingChoices,
   pathEndingRefusalReason,
   pathStopRefusalReason,
@@ -75,6 +78,7 @@ import {
   log,
   messagePair,
   newReference,
+  nothingToCopyAgain,
   parseArchiveSource,
   recordAppEvent,
   storesItsMailServer,
@@ -125,6 +129,7 @@ import type {
   GoogleNativeFilePolicy,
   MappingId,
   MigrationProgressReport,
+  StartingOverStep,
   NativeFilePolicies,
   ProgressReport,
   TenantId,
@@ -163,6 +168,8 @@ import cirruxOauthRoutes from './cirrux-oauth-routes.ts';
 import linkRoutes from './link-routes.ts';
 import finishChecksRoutes from './finish-checks-routes.ts';
 import { mailThatItIsFinished } from './finish-mail.ts';
+import startOverRoutes from './start-over-routes.ts';
+import { notWhileItStartsOver } from './not-while-it-starts-over.ts';
 import destinationSpaceRoutes from './destination-space-route.ts';
 import { awaitingGrantRefusal } from './grant-link-readiness.ts';
 import { readGrantRows, storedCredentials } from './grant-subject.ts';
@@ -221,7 +228,7 @@ import { probeAnswers } from '../../probe-answer.ts';
 import { readFailureAnswers } from '../../failure-answer.ts';
 import { refusedOverTestLimit } from '../../probe-limit.ts';
 import { archiveOnServerRefusal } from '../archive-on-the-server.ts';
-import { hasCopiedAnything, prefixClash, revisedRoot, rootRevision } from './revise-root.ts';
+import { hasCopiedAnything, isAnotherFolder, prefixClash, revisedRoot, rootRevision } from './revise-root.ts';
 
 /** Take the first row of a RETURNING result or fail loudly (no silent nulls). */
 function firstOrThrow<T>(rows: T[], what: string): T {
@@ -1314,6 +1321,8 @@ router.use('/', linkRoutes);
 router.use('/', finishChecksRoutes);
 // Free space at the destination, read live on Review and start (workplan 0171 T9).
 router.use('/', destinationSpaceRoutes);
+// *Start over* (workplan 0190): what this migration copied goes from the new account.
+router.use('/', startOverRoutes);
 
 // Global pool - created once and reused
 let _dbPool: ReturnType<typeof getDbPool> | null = null;
@@ -2775,6 +2784,9 @@ router.get('/pace', authenticate, async (req: AuthenticatedRequest, res: Respons
   }
 });
 
+/** That a migration is starting over, and how far, on the row of a list (workplan 0190). */
+const startingOverSaid = (step: StartingOverStep | undefined) => (step === undefined ? {} : { startingOver: step });
+
 router.get('/progress', authenticate, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const tenantId = req.tenantId;
@@ -2792,6 +2804,7 @@ router.get('/progress', authenticate, async (req: AuthenticatedRequest, res: Res
         .from(schema.mailboxMapping)
         .where(eq(schema.mailboxMapping.tenantId, tenantId))
         .orderBy(schema.mailboxMapping.createdAt, schema.mailboxMapping.id);
+      const waitForAnother = await whoWaitsForAnother(db, tenantId, rows.map(({ id }) => id));
       const out: MigrationProgressReport[] = [];
       for (const { id: mappingId, status, override } of rows) {
         const statuses = await new PgMigrationStatusStore(db).getStatus(tenantId as TenantId, mappingId as MappingId);
@@ -2840,6 +2853,8 @@ router.get('/progress', authenticate, async (req: AuthenticatedRequest, res: Res
           ...(copiesOnlyRecent(override) ? { recentOnly: true as const } : {}),
           // What Confirmed says it is done by, on the list of steps (workplan 0189 T1).
           ...((await hasBeenReadBack(db, tenantId as TenantId, mappingId as MappingId)) ? { readBack: true as const } : {}),
+          ...startingOverSaid(await startingOverStep(db, tenantId, mappingId)),
+          ...(waitForAnother.has(mappingId) ? { waitsForAnother: true as const } : {}),
         });
       }
       return out;
@@ -3628,6 +3643,7 @@ router.get('/:mappingId', authenticate, async (req: AuthenticatedRequest, res: R
 router.put(
   '/:mappingId',
   authenticate,
+  notWhileItStartsOver,
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const mappingId = req.params.mappingId;
@@ -3963,6 +3979,12 @@ router.put(
         // the first copy is open again, and the check, the counts and the mail
         // about it are of what is no longer the whole (2026-12-23).
         if (row && broadens) await forgetWhatTheWindowSaid(db, tenantId, mappingId);
+        // Another folder after a start over: what was taken out was counted,
+        // and is not what is copied now (workplan 0190 §4). Not for the folder
+        // that the copies land in: there the same files come once more.
+        if (row && rootRevised && isAnotherFolder(rootRevised.key, previousOverride, nextOverride)) {
+          await nothingToCopyAgain(startOverOf(db, tenantId, mappingId), ['file']);
+        }
         if (row && previous) {
           await recordWhatChanged(db, tenantId, {
             mappingId,
@@ -4161,6 +4183,7 @@ export const MAPPING_DELETED_ACTION = 'mapping.deleted';
 router.delete(
   '/:mappingId',
   authenticate,
+  notWhileItStartsOver,
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const mappingId = req.params.mappingId;
@@ -4242,6 +4265,7 @@ router.delete(
 router.post(
   '/:mappingId/sync',
   authenticate,
+  notWhileItStartsOver,
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const { mappingId } = req.params;
@@ -4337,7 +4361,7 @@ router.post('/:mappingId/visit', authenticate, async (req: AuthenticatedRequest,
  * which nothing is left to do, or finish it. 200 with the day it is asked
  * again; `kept: false` where no question stood, and then nothing was written.
  */
-router.post('/:mappingId/kept', authenticate, requireRole('owner', 'admin'), keepRoute(getSharedPool));
+router.post('/:mappingId/kept', authenticate, requireRole('owner', 'admin'), notWhileItStartsOver, keepRoute(getSharedPool));
 
 /**
  * POST /api/migrations/:mappingId/address-changes/apply
@@ -4362,7 +4386,7 @@ router.post('/:mappingId/kept', authenticate, requireRole('owner', 'admin'), kee
  */
 const A_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-router.post('/:mappingId/address-changes/apply', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/:mappingId/address-changes/apply', authenticate, notWhileItStartsOver, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { mappingId } = req.params;
     if (!mappingId || Array.isArray(mappingId)) {
@@ -4438,6 +4462,7 @@ export const CUTOVER_PREPARATION_REQUESTED_ACTION = 'cutover.preparation_request
 router.post(
   '/:mappingId/cutover',
   authenticate,
+  notWhileItStartsOver,
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const { mappingId } = req.params;
@@ -4775,7 +4800,7 @@ const DiscoverSchema = z.object({
  * POST /api/migrations/:mappingId/discover (0013 T4)
  * Enqueue the read-only discovery job. Counts are written to migration_discovery; poll GET …/discovery.
  */
-router.post('/:mappingId/discover', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/:mappingId/discover', authenticate, notWhileItStartsOver, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { mappingId } = req.params;
     const tenantId = req.tenantId;
@@ -4886,7 +4911,7 @@ router.get('/:mappingId/discovery', authenticate, async (req: AuthenticatedReque
  * safe against the tick either way, because both go through the same
  * `concurrencyKey: mappingId`.
  */
-router.post('/:mappingId/start', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/:mappingId/start', authenticate, notWhileItStartsOver, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { mappingId } = req.params;
     const tenantId = req.tenantId;
@@ -5062,7 +5087,7 @@ router.post('/:mappingId/start', authenticate, async (req: AuthenticatedRequest,
  */
 const AddKindSchema = z.object({ domain: z.enum(DISCOVERY_DOMAINS) });
 
-router.post('/:mappingId/domains', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/:mappingId/domains', authenticate, notWhileItStartsOver, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { mappingId } = req.params;
     const tenantId = req.tenantId;
@@ -5220,8 +5245,8 @@ function stopOrResumeRoute(stop: boolean) {
   };
 }
 
-router.post('/:mappingId/domains/:domain/stop', authenticate, stopOrResumeRoute(true));
-router.post('/:mappingId/domains/:domain/resume', authenticate, stopOrResumeRoute(false));
+router.post('/:mappingId/domains/:domain/stop', authenticate, notWhileItStartsOver, stopOrResumeRoute(true));
+router.post('/:mappingId/domains/:domain/resume', authenticate, notWhileItStartsOver, stopOrResumeRoute(false));
 
 /**
  * POST /api/migrations/:mappingId/domains/:domain/end and …/keep — END OR KEEP
@@ -5302,7 +5327,7 @@ function endOrKeepRoute(ending: PathEnding) {
   };
 }
 
-router.post('/:mappingId/domains/:domain/end', authenticate, endOrKeepRoute('end'));
-router.post('/:mappingId/domains/:domain/keep', authenticate, endOrKeepRoute('keep'));
+router.post('/:mappingId/domains/:domain/end', authenticate, notWhileItStartsOver, endOrKeepRoute('end'));
+router.post('/:mappingId/domains/:domain/keep', authenticate, notWhileItStartsOver, endOrKeepRoute('keep'));
 
 export default router;

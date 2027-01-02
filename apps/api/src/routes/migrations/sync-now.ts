@@ -30,6 +30,7 @@ import { enqueueUnlessHeld, type Enqueue } from '../../enqueue-unless-held.ts';
 import { freePaceRefusal } from './free-pace.ts';
 import { writeRefusal } from '../../write-refusal.ts';
 import { NO_SUCH_MIGRATION } from './not-found-by-id.ts';
+import { refusedAsAnotherStartsOver, refusedAsStartingOver } from './not-while-it-starts-over.ts';
 import { resolveSyncJob } from './job-resolution.ts';
 import type { Answerable } from '../../types/api.ts';
 
@@ -73,6 +74,9 @@ export async function mayRunAPass(res: Answerable, tenantId: string, mappingId: 
   // enqueue rely on that read alone.
   if (await refusedAsClosed(res, tenantId, pool)) return false;
 
+  // While it starts over it is paused too, and that is the one to say: *Start* is refused as well (workplan 0190 T6).
+  if (await refusedAsStartingOver(res, tenantId, mappingId, pool)) return false;
+
   // 0013 T5: a paused (draft) mapping must not sync until the owner green-lights it
   // via POST …/start. Refuse rather than silently kicking off a pass.
   if (mappings[0]?.status === 'paused') {
@@ -114,8 +118,8 @@ export async function enqueueAPass(enqueue: Enqueue, tenantId: string, mappingId
 /**
  * Press *Sync now*: the run enqueued and its task, or null once a refusal has
  * been written to `res`, in the one shape (workplan 0182 T3):
- * `migration_not_found`, `paused`, `grant_withdrawn` (`mayRunAPass`) and
- * `free_pace` here, and the close's and the hold's own.
+ * `migration_not_found`, `paused`, `grant_withdrawn` (`mayRunAPass`),
+ * `another_starts_over` and `free_pace` here, and the close's and the hold's own.
  */
 export async function pressSyncNow(
   res: Answerable,
@@ -125,6 +129,10 @@ export async function pressSyncNow(
   pool: Pool | LedgerDriver,
 ): Promise<{ readonly run: Awaited<ReturnType<Enqueue>>; readonly taskId: 'run-delta-sync' } | null> {
   if (!(await mayRunAPass(res, tenantId, mappingId, pool))) return null;
+
+  // While another migration takes its copies out of the same new account no
+  // pass begins (0190). Said here, or the press would be taken and do nothing.
+  if (await refusedAsAnotherStartsOver(res, tenantId, mappingId, pool)) return null;
 
   // Free's pace holds for a press too (workplan 0157 T2): one pass a day,
   // so a press inside the day is refused with the time of the next one.

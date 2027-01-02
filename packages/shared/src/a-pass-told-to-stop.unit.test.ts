@@ -40,12 +40,14 @@ function migration(
   };
 }
 
-/** Every answer the question can give, written out so a seventh is a decision. */
+/** Every answer the question can give, written out so a ninth is a decision. */
 const EVERY_REASON: readonly PassStopReason[] = [
   'no_longer_runs',
   'grant_withdrawn',
   'organisation_closed',
   'organisation_held',
+  'starting_over',
+  'another_starts_over',
   'stopped_by_its_owner',
   'data_type_no_longer_runs',
 ];
@@ -56,6 +58,28 @@ describe('the decision, where both editions can reach it', () => {
     expect(haltFrom(migration('paused'))).toBe('no_longer_runs');
     expect(haltFrom(migration('active', {}, new Date()))).toBe('grant_withdrawn');
     expect(haltFrom(migration('active'))).toBeNull();
+  });
+
+  it('stops for an order to start over, whatever the status says', () => {
+    // The order pauses the migration. A status that says otherwise by now, a race or a hand in the
+    // database, must not have it copy into an account that is being emptied.
+    for (const status of ['active', 'continuous', 'paused', 'cutover']) {
+      const startsOver = { ...migration(status), startingOver: true };
+      expect(haltFrom(startsOver), status).toBe('starting_over');
+      expect(stepFrom(startsOver, 'file'), status).toEqual({ halt: 'starting_over' });
+    }
+    expect(haltFrom({ ...migration('active'), startingOver: false })).toBeNull();
+  });
+
+  it('stops while another migration takes its copies out of the same new account, and says so last', () => {
+    // That one is over by itself. Whatever else stops this migration, somebody has to do something about.
+    const waits = (status: string, grantWithdrawnAt: Date | null = null) => ({ ...migration(status, {}, grantWithdrawnAt), anotherStartsOver: true });
+    expect(haltFrom(waits('active'))).toBe('another_starts_over');
+    expect(stepFrom(waits('continuous'), 'file')).toEqual({ halt: 'another_starts_over' });
+    expect(haltFrom(waits('paused'))).toBe('no_longer_runs');
+    expect(haltFrom(waits('active', new Date()))).toBe('grant_withdrawn');
+    expect(haltFrom({ ...waits('active'), startingOver: true })).toBe('starting_over');
+    expect(haltFrom({ ...migration('active'), anotherStartsOver: false })).toBeNull();
   });
 
   it('moves past one data type while the migration runs, and says whether its owner stopped it', () => {

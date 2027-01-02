@@ -165,9 +165,10 @@ export, carries its **Dropbox id**. A rename changes neither.
   account, and one content. A file that somebody keeps in two folders has a number in each, so it is never among them.
   - **It is an order** (`packages/shared/src/old-copies.ts`), for the rows that the page showed, by their keys. Where the list is another
     one by then, it is refused (`list_changed`). It is kept with the migration, and the next passes carry it out at the end of their
-    reading, also of one that was cut (`removeOldCopiesAsOrdered`, in both editions), at most a quarter of an hour in each. So nothing of
-    this migration runs beside it, and a page may be closed. What somebody was told has ended, by the switch for one, has: an undone
-    switch does not wake it.
+    reading, also of one that was cut (`removeOldCopiesAsOrdered`, in both editions), at most a quarter of an hour in each. A pass that got
+    further and had no time left is followed by the next one at once (T32, `goesOnAtOnce`), as one of a first copy is, and no other. So
+    nothing of this migration runs beside it, and a page may be closed. What somebody was told has ended, by the switch for one, has: an
+    undone switch does not wake it.
   - **Each goes through the gates above.** Two are asked otherwise. The half of gate 6 about relocations is not: it stands for a doubt
     whether the pairs are right, and here each pair shows that it is. The half about deletions is asked once, before the first.
   - **A few at a time** (T32), as many as a pass copies, and the next few only after an answer about each of these. **Never two that have to

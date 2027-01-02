@@ -33,7 +33,8 @@ function client(deleteStatus = 204) {
     async request(o) {
       calls.push({ method: o.method, url: o.url, headers: o.headers });
       if (o.method === 'DELETE') return { status: deleteStatus, body: '', headers: {} };
-      return { status: 200, body: '', headers: {} };
+      // An appointment is read before it goes (workplan 0190): this one names nobody.
+      return { status: 200, body: o.method === 'GET' ? 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:evt-1\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' : '', headers: {} };
     },
   };
   return { calls, httpClient };

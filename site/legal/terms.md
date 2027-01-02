@@ -678,6 +678,19 @@
   version 1.0". The promise is the same one: nothing goes at the target without the customer's
   own approval. The Last updated line moved to 2027-01-02, in both languages. ACCEPTED_WORDS
   re-pins both files under 1.0.
+
+  Still 1.0, edited in place on 2027-01-02 once more, on the owner's word that day (workplan
+  0190; workplan 0139). An owner can have a migration start over from 0.2.0-alpha.63 on: *Start
+  over* / *Begin opnieuw*, on the migration's own page, takes out of the new account what that
+  migration put there, after one confirmation that names how many. That is a third place where
+  something is removed at the target, and §2's first bullet named two. So it says "on the
+  migration's *Deletions* or *Moves* page, or with *Start over*", and a sentence of its own says
+  how it is approved. Two other sentences were put to the owner with it: privacy §4.2, what is
+  kept of a migration, and §8 of the Alpha conditions, what an admin cannot do. Asked "May I
+  change these three sentences in the terms, the privacy policy and the Alpha conditions, in Dutch
+  and English, and keep version 1.0?", the owner answered: "Yes". The promise is the same
+  one: nothing goes at the target without the customer's own approval. ACCEPTED_WORDS re-pins
+  both files under 1.0.
 -->
 
 # Terms of service
@@ -726,8 +739,8 @@ what has been migrated.
 **What it will not do:**
 
 - **It never deletes anything at your source.** At your target, nothing is deleted either, unless you
-  approve it yourself on the migration's *Deletions* or *Moves* page: each deletion, or a list of
-  them after one confirmation that names how many. If you switch on *the automatic removal of moved files'
+  approve it yourself: on the migration's *Deletions* or *Moves* page, or with *Start over*. You
+  approve each deletion, or a list of them after one confirmation that names how many. If you switch on *the automatic removal of moved files'
   old copies*, the old copy of a file that moved at your source is removed at your target after
   strict checks, without asking you each time. That one is off by default, until you explicitly
   turn it on.

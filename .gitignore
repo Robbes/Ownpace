@@ -66,6 +66,9 @@ deploy/selfhost/config/*.json
 # actively misleading. `/vitest.config.ts` and `/vitest.global-setup.ts` are the
 # real, tracked ones and do NOT match this pattern.
 /vitest.*.config.ts
+# What a run with `--reporter=json` leaves here: the names of the tests, and the
+# paths of whoever ran them.
+/.vitest/
 
 # Container data directories. `test-stalwart-data/config.json` was tracked and
 # unignored until 2026-08-13: it carried plaintext dev secrets, bound plaintext

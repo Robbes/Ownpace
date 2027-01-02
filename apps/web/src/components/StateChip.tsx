@@ -91,6 +91,8 @@ export const STATE_TABLE = {
     failed: { key: 'confirm.state.failed', tone: 'red' },
     needs_you: { key: 'state.stage.needs_you', tone: 'yellow' },
     paused: { key: 'state.stage.paused', tone: 'yellow' },
+    // Nor is this one (workplan 0190 T7): a migration that starts over is paused, and that word would have the reader press *Start*.
+    starting_over: { key: 'state.stage.starting_over', tone: 'yellow' },
     copying: { key: 'state.stage.copying', tone: 'blue' },
     kept_in_step: { key: 'state.stage.kept_in_step', tone: 'green' },
     ready_to_switch: { key: 'state.stage.ready_to_switch', tone: 'emerald' },
@@ -178,6 +180,7 @@ export const PERSON_STAGE_KEY: Readonly<Record<ChipStage, StringKey>> = {
   failed: 'view.person.stage.paused',
   // Their page is given the server's stage, which is `failed` for this too.
   needs_you: 'view.person.stage.paused',
+  starting_over: 'view.person.stage.paused',
   paused: 'view.person.stage.paused',
   copying: 'view.person.stage.copying',
   kept_in_step: 'view.person.stage.kept_in_step',

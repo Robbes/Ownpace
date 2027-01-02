@@ -19,6 +19,10 @@ import type {
   TargetReindexer,
   TargetEntry,
   RemovalResult,
+  LooksBeforeItRemoves,
+  PlaceMade,
+  PlaceRemoval,
+  TargetPlaces,
   CollectionPlace,
 } from '@openmig/shared';
 import {
@@ -55,6 +59,7 @@ import { heardBy, noneYet, orWhatLanded, theTextAt, type Tries } from './landed-
 import { NOT_THIS_PLACE, discoverHomeSet, type CollectionAt } from './dav-home-set.ts';
 import { readVersion, goneOrEdited, rewritePrecondition, type RewritePrecondition } from './dav-target-version.ts';
 import { removeDavResource, assertRemovableTargetId } from './dav-remove.ts';
+import { assertRemovablePlace, lookIntoCollection, removeWhileEmpty } from './dav-places.ts';
 import { aNameForAWriter, aboutThese, isKeptByNextcloud, log, mayHaveLanded } from '@openmig/shared';
 import { textBodyOf } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
@@ -78,7 +83,10 @@ export interface CardDAVTargetConfig {
 /**
  * CardDAV target writer implementation
  */
-export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer {
+export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer, LooksBeforeItRemoves, TargetPlaces {
+  readonly looksBeforeItRemoves = true as const;
+  /** Who is told of each collection that this writer makes (`tellWhatYouMake`). */
+  private told: ((made: PlaceMade) => Promise<void>) | undefined;
   private readonly config: CardDAVTargetConfig;
   /** This writer, among those that take turns (`firstWriteTo`). */
   private readonly itsName = aNameForAWriter();
@@ -131,7 +139,10 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
 
     // Create new address book using MKCOL
     const refusal = await this.createAddressBook(path, folder);
-    if (refusal === undefined) return path;
+    if (refusal === undefined) {
+      await this.tellOf(path, folder);
+      return path;
+    }
     return this.addressBookAfterRefusal(folder, path, refusal, place);
   }
 
@@ -184,16 +195,16 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
     const { home, books } = account;
 
     const at = (last: string) => this.normalizeAddressBookPath(`${home}${last}`);
-    const own = at(slugOfItsOwn(slug, folder.path));
-    const free =
-      books.find((book) => book.path === own) ??
-      books.find((book) => goesByItsName(book, folder) && !isTaken(book.path, place));
+    const { own, free } = this.itsPlaceAmong(folder, home, books, place);
     if (free !== undefined) return free.path;
 
     if (home !== this.assumedHome()) {
       const path = isTaken(at(slug), place) || books.some((book) => book.path === at(slug)) ? own : at(slug);
       const there = await this.createAddressBook(path, folder);
-      if (there === undefined) return path;
+      if (there === undefined) {
+        await this.tellOf(path, folder);
+        return path;
+      }
       if (!NOT_THIS_PLACE.has(there.status)) {
         throw collectionRefused(
           there.status,
@@ -223,6 +234,15 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
             'which one its contacts go into is not guessed.'),
       [...names, theirNames],
     );
+  }
+
+  /** Which of the books in the home that the server named is this folder's, and the address that one of its own gets there. */
+  private itsPlaceAmong(folder: Pick<ContactFolder, 'name' | 'path'>, home: string, books: ReadonlyArray<CollectionAt>, place?: CollectionPlace) {
+    const own = this.normalizeAddressBookPath(`${home}${slugOfItsOwn(collectionSlug(folder.name, folder.path, 'contacts'), folder.path)}`);
+    const free =
+      books.find((book) => book.path === own) ??
+      books.find((book) => goesByItsName(book, folder) && !isTaken(book.path, place));
+    return { own, free };
   }
 
   /**
@@ -784,7 +804,7 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
   }
 
   /** What is at an address, and whether it is an address book. */
-  private async whatIsAt(path: string, mustKnow: boolean): Promise<AtAddress> {
+  private async whatIsAt(path: string, mustKnow: boolean | 'or throw'): Promise<AtAddress> {
     try {
       const response = await this.httpClient.request({
         method: 'PROPFIND',
@@ -1044,7 +1064,7 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
    */
   async removeItem(
     targetId: string,
-    options?: { readonly expectedTargetVersion?: string },
+    options?: { readonly expectedTargetVersion?: string; readonly onlyLook?: boolean },
   ): Promise<RemovalResult> {
     assertRemovableTargetId(targetId, 'this item');
     return removeDavResource({
@@ -1055,7 +1075,60 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
       ...(options?.expectedTargetVersion !== undefined
         ? { expectedTargetVersion: options.expectedTargetVersion }
         : {}),
+      ...(options?.onlyLook ? { onlyLook: true } : {}),
     });
+  }
+
+  tellWhatYouMake(tell: (made: PlaceMade) => Promise<void>): void {
+    this.told = tell;
+  }
+
+  private async tellOf(path: string, folder: Pick<ContactFolder, 'name' | 'path'>): Promise<void> {
+    await this.told?.({ targetId: path, name: folder.name || folder.path, depth: 0 });
+  }
+
+  /**
+   * Remove an address book while it is empty (`TargetPlaces`, workplan 0190). `dav-places.ts` says what the DELETE is held to. Not the one
+   * that a Nextcloud makes for each account by itself (`contacts`), nor those that it fills itself: who made it there cannot be told for sure.
+   */
+  async removePlace(targetId: string, options?: Parameters<TargetPlaces['removePlace']>[1]): Promise<PlaceRemoval> {
+    assertRemovablePlace(targetId, 'this collection');
+    if (/[?#]/.test(targetId)) throw new Error('Refusing to remove this collection: its address ends before its name does. Nothing was changed.');
+    const path = this.normalizeAddressBookPath(targetId);
+    if (path === `${this.assumedHome()}contacts/` || isKeptByNextcloud(path)) return { stays: 'the_accounts_own' };
+    const at = { url: this.buildUrl(path), authorization: this.authHeader(), request: (asked: HttpRequestOptions) => this.httpClient.request(asked) };
+    return removeWhileEmpty(at, {
+      look: () => lookIntoCollection(at, 'addressbook', options?.was?.name),
+      kind: 'deleted',
+      keptInABin: false,
+      ...(options?.onlyLook ? { onlyLook: true } : {}),
+    });
+  }
+
+  /** The address book that a folder's copies are in, or else the one that `ensureContactFolder` would take for it. Makes none. */
+  async placesOf(folder: { readonly path: string; readonly name?: string }, homes: ReadonlyArray<string> = []): Promise<ReadonlyArray<PlaceMade>> {
+    const names = new Map<string, string | undefined>();
+    const ask = async (path: string, mustKnow: true | 'or throw'): Promise<AtAddress> => {
+      const there = await this.whatIsAt(path, mustKnow);
+      if (typeof there !== 'string') names.set(path, there.displayName);
+      return there;
+    };
+    const asPlaces = (paths: ReadonlyArray<string>): PlaceMade[] =>
+      paths.map((path) => ({ targetId: path, name: names.get(path) ?? path.split('/').filter(Boolean).at(-1) ?? path, depth: 0 }));
+    for (const home of homes) await ask(home, true);
+    if (names.size > 0) return asPlaces([...names.keys()]);
+
+    const { path, there } = await placeFor(folder, undefined, {
+      fallback: 'contacts',
+      pathOf: (slug) => this.normalizeAddressBookPath(`addressbooks/users/${this.config.username}/${slug}`),
+      at: (address) => ask(address, 'or throw'),
+    });
+    if (there) return asPlaces([path]);
+    const { home, books } = await this.accountBooks();
+    const its = home === this.assumedHome() ? undefined : this.itsPlaceAmong(folder, home, books).free;
+    if (its === undefined) return [];
+    names.set(its.path, its.displayName);
+    return asPlaces([its.path]);
   }
 
   private buildUrl(path: string): string {

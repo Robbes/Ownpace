@@ -190,36 +190,31 @@ live in [README.md](./README.md), the register.
 
 ## [ADR-0024: `apply` — an explicit, gated exception to non-destructiveness](./0024-explicit-owner-deletion-apply.md)
 
-- `apply` is the **only destructive code path**: each item decided by itself, owner-called,
+- Two paths destroy: `apply` and **starting over**. In `apply` each item is decided by itself, owner-called,
   never automatic. Relocations go through `applyRelocation`, behind the same gates
-  (ADR-0030/0031). `packages/core/src/apply-deletion.ts` holds the only calls to `removeItem`.
-- **Six gates** in `applyDeletion`; (1), a per-mapping switch, went 2026-11-25
-  (`packages/shared/src/deleting-by-hand-needs-no-switch.unit.test.ts`). (2)
-  `TargetRemover`; (3) **positive evidence only**, never `inferred`; (4) `copied`/`updated` only,
-  never `adopted`, nor shared (`another_migrations_too`); (5) no edit since (DAV `If-Match`; JMAP contacts, files: a read; IMAP
-  UIDVALIDITY); (6) mass breaker, 20% of ≥20; (7) the ledger's conditional UPDATE re-checks.
-- **With no recorded version, nothing is removed** (`version_unknown`); a weak ETag counts as
-  none. JMAP mail is exempt: `packages/engines/src/a-removal-the-server-checks.unit.test.ts`.
+  (ADR-0030/0031), in `packages/core/src/apply-deletion.ts`.
+- **Starting over** (2027-01-02): an owner has this migration's copies removed before any switch.
+  Counted first, confirmed with the number. Only what it wrote, as it wrote it, and the old account,
+  read whole in that run, still has. Rows are forgotten; places go only when empty. *Amendment, 2027-01-02*.
+- **Six gates** in `applyDeletion` (numbered 2 to 7): (2) `TargetRemover`; (3) **positive evidence
+  only**, never `inferred`; (4) `copied`/`updated` only, never `adopted`, nor shared
+  (`another_migrations_too`); (5) no edit since; **no recorded version, no removal**, JMAP mail
+  exempt (`a-removal-the-server-checks`); (6) mass breaker, 20% of ≥20; (7) the ledger's
+  conditional UPDATE re-checks.
 - **After cutover nothing is applied, by hand either** (2026-10-05): every removing function
-  refuses `after_cutover`, and no Apply is offered. A rollback re-admits what nobody answered
-  (ADR-0047; `packages/core/src/an-apply-pressed-after-cutover.unit.test.ts`).
-- **One owner action may apply many** (2026-11-21): offered only where a single delete is, one
-  confirmation over a frozen set naming the count, the bin's apart, then each row's own apply
-  through all six gates, the next only after an answer
-  (`packages/core/src/a-delete-all-through-every-gate.unit.test.ts`).
-- Gate 6 bounds one confirmation: every row of a data type under 20 `placedItems` (removed,
-  adopted counted; failed, left-behind, superseded, collection-less not), else at most a fifth.
-  The breaker, an unrecorded removal, withdrawn evidence, or an unanswered or
-  unstarted press **stops the whole run**; *Stop* or a closed page orders nothing more.
-- **A kept deletion is never applied** (2026-11-22): `already_kept` before anything is sent
-  (unless already removing); the keep ends with its cause (seen again, earlier export
-  current again); removing closes its relocation (core: `a-deletion-the-owner-kept`,
-  `a-name-the-document-outgrew`, `apply-relocation`).
-- Order is **remove-then-record**; a missing record is the next try's to write
-  (`packages/core/src/a-removal-that-was-not-written-down.unit.test.ts`); rows are tombstoned,
-  never deleted; a removed item that reappears is **never re-copied**; another numbered file
-  under its name is (core: `tombstone-not-restored`, `a-new-file-under-a-removed-name`);
-  outcomes state `kind: binned|deleted`, understating recoverability.
+  refuses `after_cutover`. A rollback re-admits what nobody answered
+  (ADR-0047; `an-apply-pressed-after-cutover`).
+- **One owner action may apply many** (2026-11-21): one confirmation over a frozen set naming the
+  count, the bin's apart, then each row's own apply through all gates, the next only after an
+  answer (`a-delete-all-through-every-gate`).
+- Gate 6 bounds one confirmation: every row of a data type under 20 `placedItems`, else at most a
+  fifth. The breaker, an unrecorded removal, withdrawn evidence, or an unanswered or unstarted
+  press **stops the whole run**.
+- **A kept deletion is never applied** (2026-11-22): `already_kept`; the keep ends with its cause;
+  removing closes its relocation (`a-deletion-the-owner-kept`).
+- Order is **remove-then-record** (`a-removal-that-was-not-written-down`); `apply` tombstones,
+  never deletes; a removed item that reappears is **never re-copied**; another numbered file
+  under its name is (`a-new-file-under-a-removed-name`); outcomes state `binned|deleted`.
 
 ## [ADR-0025: Proton Drive as a files target — deferred on authentication, not on effort](./0025-proton-drive-target-deferred.md)
 
@@ -516,14 +511,13 @@ live in [README.md](./README.md), the register.
 - **Except a target that may email guests whatever the parameter says** (2026-11-19):
   a kind in `TARGETS_THAT_MAIL_GUESTS` (none since 2026-11-20) gets neither; each becomes a
   `COMMENT` naming the person: `packages/shared/src/a-guest-a-server-would-mail.unit.test.ts`. A
-  kind leaves the list on a pass that sends nothing, or by a dated amendment of this ADR
-  (Infomaniak, 0161, and Cirrux, 0160, 2026-11-20).
+  kind leaves the list on a pass that sends nothing, or by a dated amendment.
 - **At such a target, a copy that already lists guests is left as it is** (2026-11-19): neither
   rewritten nor deleted, and reported, since either would mail each guest:
   `packages/engines/src/a-copy-that-lists-guests-is-left-as-it-is.unit.test.ts`.
-- **The same rule covers deletion.** Take-back and the gated apply-deletion path delete organiser
-  copies; neutralised objects send no CANCEL on honouring servers, and `Schedule-Reply: F` on our
-  DELETEs (0103 T5) is the belt for attendee-side replies:
+- **The same rule covers deletion.** Neutralised copies send no CANCEL on honouring servers;
+  `Schedule-Reply: F` on our DELETEs (0103 T5) covers attendee-side replies. At every target a copy
+  is read before it goes; one that names somebody without the marker stays (2027-01-02):
   `packages/engines/src/dav-remove.unit.test.ts`.
 - **Silence is proved, not assumed.** The managed gate seeds an attendee-carrying event and
   asserts the catcher stays empty across sync and take-back, and the neutralised bytes on the

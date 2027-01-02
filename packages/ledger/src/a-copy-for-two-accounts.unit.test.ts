@@ -87,7 +87,7 @@ beforeEach(async () => {
   await sql('DELETE FROM mailbox_mapping WHERE id = $1', [`${P}32`]);
 });
 
-const asked = (of: { itemKey: string; orKeys?: string[]; targetId?: string }, domain: 'email' | 'file' = 'email') =>
+const asked = (of: { itemKey: string; orKeys?: string[]; targetId?: string | string[]; sameOldAccountToo?: true }, domain: 'email' | 'file' = 'email') =>
   db((handle) => new PgLedger(handle).copiesOfOtherMigrations(TENANT, MINE, domain, of));
 
 describe('a second migration into the same new account', () => {
@@ -215,6 +215,83 @@ describe('a second migration into the same new account', () => {
       } finally {
         await into(MINE, null);
       }
+    });
+  });
+
+  it('gives many at once, each by its key or by where its copy stands, as it gives them one by one (workplan 0190)', async () => {
+    const other = await besideMine('work', 'new');
+    await sql(`UPDATE mailbox_mapping SET target_folder_prefix = 'Work' WHERE id = $1`, [other]);
+    // With every sign in them that an array of texts has a meaning for.
+    const names = ['a.txt', "it's, {so} \\ \"here\".txt", 'NULL', 'caf\u00e9.txt'];
+    for (const name of names) await row(other, 'file', `theirs: ${name}`, { target: { id: name } });
+    await row(other, 'file', 'by its key', { target: { id: 'somewhere.txt' } });
+    await row(other, 'file', 'nobody asks', { target: { id: 'else.txt' } });
+    const ids = [...names.map((name) => `Work/${name}`), 'a.txt', ''];
+    const atOnce = await asked({ itemKey: 'x', orKeys: ['y', 'by its key'], targetId: ids }, 'file');
+    const oneByOne = (await Promise.all([asked({ itemKey: 'by its key' }, 'file'), ...ids.map((targetId) => asked({ itemKey: 'x', targetId }, 'file'))])).flat();
+    const said = (rows: typeof atOnce) => rows.map(({ naturalKeyHash, targetId }) => `${naturalKeyHash} at ${targetId}`).sort();
+    expect(said(atOnce)).toEqual(said(oneByOne));
+    // (One that could be a server's number for it is given as that as well.)
+    expect(said(atOnce)).toEqual([...names.map((name) => `theirs: ${name} at Work/${name}`), 'theirs: NULL at NULL', 'by its key at Work/somewhere.txt'].sort());
+  });
+
+  /**
+   * Starting over removes what the old account still has (workplan 0190, 2027-01-02). So a second migration of the same old account, which found
+   * our copy and made none of its own, counts on it as another account's does.
+   */
+  describe('where one of the same old account is asked for as well', () => {
+    it.each([
+      ['of the same old account', 'private', 'new', 1],
+      ['of the same old account, connected twice', 'privateOnceMore', 'new', 1],
+      ['of another old account, as ever', 'work', 'new', 1],
+      ['that goes to another new account', 'private', 'another', 0],
+    ] as const)('%s', async (_what, from, to, found) => {
+      const other = await besideMine(from, to);
+      await row(other, 'email', KEY);
+      expect((await asked({ itemKey: KEY, sameOldAccountToo: true })).map((one) => one.mappingId)).toEqual(found ? [other] : []);
+    });
+
+    it('a mail that both have under folders of their own is one copy, by the id that the new account gave it', async () => {
+      const other = await besideMine('private', 'new');
+      await row(MINE, 'email', KEY, { status: 'copied', target: { id: 'Mf00d' } });
+      await row(other, 'email', KEY, { target: { id: 'Mf00d' } });
+      const rows = await asked({ itemKey: KEY, sameOldAccountToo: true });
+      expect(rows.map(({ mappingId, targetId, status }) => [mappingId, targetId, status])).toEqual([[other, 'Mf00d', 'adopted']]);
+      expect(await asked({ itemKey: KEY })).toEqual([]);
+    });
+
+    it('a file that each brought into a folder of its own is two, and in one folder it is one', async () => {
+      const other = await besideMine('private', 'new');
+      const into = (mappingId: string, folder: string | null) => sql('UPDATE mailbox_mapping SET target_folder_prefix = $2 WHERE id = $1', [mappingId, folder]);
+      await row(other, 'file', 'a.txt', { target: { id: 'a.txt' } });
+      const standsWhereMineDoes = async () =>
+        (await asked({ itemKey: 'a.txt', targetId: 'a.txt', sameOldAccountToo: true }, 'file')).filter(({ targetId }) => targetId === 'a.txt').length;
+      try {
+        await into(MINE, 'Mine');
+        expect(await standsWhereMineDoes()).toBe(0);
+        await into(other, 'Other');
+        expect(await standsWhereMineDoes()).toBe(0);
+        // The one that brings its files into the folder of this one names the same file by another path.
+        await into(other, null);
+        await sql(`UPDATE item SET target_ref = '{"id":"Mine/a.txt"}' WHERE mapping_id = $1`, [other]);
+        expect(await standsWhereMineDoes()).toBe(1);
+      } finally {
+        // (There is one such migration without a folder between two accounts.)
+        await into(other, 'Once more');
+        await into(MINE, null);
+      }
+    });
+
+    it('as the caller says, which is told what is asked', async () => {
+      const told: unknown[] = [];
+      await db((handle) => {
+        const ledger = new PgLedger(handle, (mappingId, _domain, sameOldAccountToo) => {
+          told.push(sameOldAccountToo);
+          return { mine: { id: mappingId }, others: [] };
+        });
+        return ledger.copiesOfOtherMigrations(TENANT, MINE, 'email', { itemKey: KEY, sameOldAccountToo: true });
+      });
+      expect(told).toEqual([true]);
     });
   });
 

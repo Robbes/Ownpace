@@ -69,6 +69,17 @@
  *   the last were); what was withdrawn before the copy and given again before
  *   it stands. The file an earlier release wrote still goes through.
  *
+ *   A migration that started over after the copy (workplan 0190) has lost its
+ *   copies in the new account, and the copy's books say that they are there. It
+ *   is named, by its id and how many its owner confirmed, and paused. The
+ *   runbook has what to do with it, and its mail does not say that what was
+ *   copied is still there where it is not.
+ *
+ *   One that was starting over when the copy was taken, and that its owner
+ *   stopped after it, is stopped again. The order came back with the copy,
+ *   confirmed, and once the hold was lifted the tick took more copies out of the
+ *   new account, after a Stop, and nothing had named it (2027-01-02).
+ *
  *   An erasure receipt completed before the copy stays as the purge wrote it
  *   (managed 0074 refuses any change of one, which stopped the whole file until
  *   2026-12-23), one completed after it is completed again, and the file
@@ -120,6 +131,8 @@ import { fileURLToPath } from 'node:url';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { PgliteEngine } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
+import { startOverAsksOfAPass, type StartOverOf } from '@openmig/shared';
+import { STRINGS } from '../apps/web/src/i18n/strings.ts';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const COMPOSE_DIR = join(REPO_ROOT, 'deploy', 'compose');
@@ -1628,7 +1641,9 @@ describe('since: what was erased, closed, reopened, deleted or withdrawn after t
   // writes is applied to a fresh copy of the first, the way the runbook applies
   // it with psql: one run of the whole file.
   const ID = (n: number) => `e0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-  const T = { kept: ID(1), closed: ID(2), reopened: ID(3), erased: ID(4), trimmed: ID(5), newer: ID(6), due: ID(7), gone: ID(8), links: ID(9) };
+  const T = {
+    kept: ID(1), closed: ID(2), reopened: ID(3), erased: ID(4), trimmed: ID(5), newer: ID(6), due: ID(7), gone: ID(8), links: ID(9), startsOver: ID(10),
+  };
   const C = { gone: ID(11), kept: ID(12), erased: ID(13) };
   const BOX = { kept: ID(21), erased: ID(22) };
   const M = { gone: ID(31), withdrawn: ID(32), kept: ID(33), erased: ID(34) };
@@ -1667,6 +1682,27 @@ describe('since: what was erased, closed, reopened, deleted or withdrawn after t
   };
   /** Access to an old account, taken back and given again: after the copy, and before it. */
   const AGAIN = { since: ID(35), before: ID(36) };
+  /** Migrations of which the copies were taken out of the new account on their owner's word (workplan 0190), by when that was. */
+  const S = {
+    /** After the copy, and once more after it was copied again. */
+    twice: ID(37),
+    /** After it, and it was paused before that. */
+    paused: ID(38),
+    /** After it, of copies that somebody had thrown away there already. */
+    wereGone: ID(39),
+    /** After it, and it was deleted since. */
+    deleted: ID(40),
+    /** It was counted after it, and nobody confirmed that. */
+    asked: ID(46),
+    /** Before the copy. */
+    before: ID(47),
+    /** After it, and it was made after it too. */
+    newer: ID(48),
+    /** It was confirmed before the copy, and stopped after it. */
+    stopped: ID(49),
+  };
+  /** The order as the doors keep it (`START_OVER_ORDERED_KEY`), and that somebody stopped it. */
+  const AN_ORDER = { at: '2027-01-02T08:00:00.000Z', kinds: ['email'], confirmed: { at: '2027-01-02T08:10:00.000Z', countedAt: '2027-01-02T08:05:00.000Z', goes: 50 } };
   type Destination = keyof typeof D;
   const DESTINATIONS = Object.keys(D) as Destination[];
   const boxOf = (d: Destination) => D[d].replace(/00(\d\d)$/, '02$1');
@@ -1779,7 +1815,29 @@ describe('since: what was erased, closed, reopened, deleted or withdrawn after t
       ('${PL.standing}', '${T.links}', '${WHO.bob}', 'grant', 'h6', '100005', now() + interval '20 days');
     INSERT INTO gift (id, tenant_id, giver_user_id, code_hash, expires_at) VALUES
       ('${G.withdrawn}', '${T.links}', '100005', 'h7', now() + interval '700 days'),
-      ('${G.standing}', '${T.links}', '100005', 'h8', now() + interval '700 days');`;
+      ('${G.standing}', '${T.links}', '100005', 'h8', now() + interval '700 days');
+    INSERT INTO tenant (id, name) VALUES ('${T.startsOver}', 'Starts over');
+    INSERT INTO connection (id, tenant_id, role, kind, display_name, config, status) VALUES
+      ('${ID(14)}', '${T.startsOver}', 'source', 'imap', 'the mail of Fenna', '{}'::jsonb, 'connected');
+    INSERT INTO mailbox (id, tenant_id, connection_id, kind, primary_address) VALUES
+      ('${ID(23)}', '${T.startsOver}', '${ID(14)}', 'user', 'fenna@example.org');
+    INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status, name, created_at)
+      SELECT id::uuid, '${T.startsOver}', '${ID(23)}', CASE WHEN id IN ('${S.paused}', '${S.stopped}') THEN 'paused' ELSE 'active' END, 'Mail van Fenna', now() - interval '9 days'
+        FROM unnest(ARRAY['${Object.values(S).filter((id) => id !== S.newer).join("', '")}']) AS id;
+    ${startedOver(S.before, 50, 4 * 60)}
+    ${startedOver(S.stopped, 50, 4 * 60)}
+    INSERT INTO cursor (tenant_id, mapping_id, folder_path, cursor_value) VALUES
+      ('${T.startsOver}', '${S.stopped}', E'\\x01start-over-ordered', '${JSON.stringify(AN_ORDER)}'),
+      ('${T.startsOver}', '${S.stopped}', 'INBOX', 'where its listing ended, and no JSON');`;
+
+  /** What the press for it writes, and the confirmation, so many minutes ago (`a-migration-that-starts-over.ts`, ledger). */
+  function startedOver(mappingId: string, copies: number | null, minutesAgo: number): string {
+    const row = (action: string, more: string) =>
+      `('${T.startsOver}', '100006', '${action}', 'mapping', '{"mappingId": "${mappingId}", "kinds": ["email"]${more}}', now() - interval '${minutesAgo} minutes')`;
+    return `INSERT INTO audit_log (tenant_id, actor, action, entity, detail, at) VALUES ${row('start_over.ordered', '')}${
+      copies === null ? '' : `, ${row('start_over.confirmed', `, "count": ${copies}`)}`
+    };`;
+  }
 
   /** What taking a password back on the progress page writes (`withdrawPersonDestination` in apps/api). */
   const takenBack = (d: Destination, minutesAgo: number) => `
@@ -1857,7 +1915,19 @@ describe('since: what was erased, closed, reopened, deleted or withdrawn after t
     INSERT INTO audit_log (tenant_id, actor, action, entity, detail, at) VALUES
       ('${T.links}', 'progress-link', 'mapping.grant_withdrawn', 'mapping',
        '{"mappingId": "${AGAIN.since}", "personLinkId": "${PL.progress}", "atGoogle": "not_confirmed"}', now() - interval '7 minutes');
-    UPDATE mailbox_mapping SET source_secret_ref = 'v1:the-access-given-again' WHERE id = '${AGAIN.since}';`;
+    UPDATE mailbox_mapping SET source_secret_ref = 'v1:the-access-given-again' WHERE id = '${AGAIN.since}';
+    INSERT INTO audit_log (tenant_id, actor, action, entity, detail, at) VALUES
+      ('${T.startsOver}', '100006', 'start_over.stopped', 'mapping', '{"mappingId": "${S.stopped}", "kinds": ["email"], "count": 20}', now() - interval '90 minutes');
+    ${startedOver(S.twice, 1204, 100)}
+    ${startedOver(S.twice, 300, 20)}
+    ${startedOver(S.paused, 7, 60)}
+    ${startedOver(S.wereGone, 0, 55)}
+    ${startedOver(S.deleted, 12, 50)}
+    DELETE FROM mailbox_mapping WHERE id = '${S.deleted}';
+    ${startedOver(S.asked, null, 45)}
+    INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status) VALUES ('${S.newer}', '${T.startsOver}', '${ID(23)}', 'active');
+    ${startedOver(S.newer, 9, 5)}
+    UPDATE mailbox_mapping SET status = 'paused' WHERE id IN ('${S.twice}', '${S.wereGone}', '${S.asked}', '${S.newer}');`;
 
   beforeAll(async () => {
     copyDb = join(tempDir('since-the-copy-'), 'pg');
@@ -1912,8 +1982,9 @@ describe('since: what was erased, closed, reopened, deleted or withdrawn after t
       }
       expect(await rows(afterDb, 'SELECT (SELECT count(*) FROM tenant) AS t, (SELECT count(*) FROM connection) AS c')).toEqual(before);
       // Ids and dates, never a credential, a name or an address.
-      for (const secret of ['v1:', 'anna@example.test', 'Trimmed since', 'Withdraws since', 'Anna', 'Cleo', 'erin@example.test', 'Holidays', 'soverin']) {
+      for (const secret of ['v1:', 'anna@example.test', 'Trimmed since', 'Withdraws since', 'Anna', 'Cleo', 'erin@example.test', 'Holidays', 'soverin', 'Starts over', 'Fenna', 'fenna@']) {
         expect(sql).not.toContain(secret);
+        expect(r.out).not.toContain(secret);
       }
     },
     PGLITE_CASE_MS,
@@ -2123,6 +2194,88 @@ describe('since: what was erased, closed, reopened, deleted or withdrawn after t
     PGLITE_CASE_MS,
   );
 
+  // Its copies are gone from the new account, and the copy's books say that they are there. No pass puts them back, and the page calls them copied
+  // (workplan 0190 T10; `the-books-of-before-a-start-over-put-back.unit.test.ts`, core).
+  it(
+    'names each migration that started over after the copy, with the copies that its books have, before the restore and after it, and pauses it',
+    async () => {
+      const { r, sql } = since();
+      expect(r.status, r.out).toBe(0);
+      const told = r.out.split('\n').filter((line) => /copies confirmed/.test(line)).map((line) => line.replace(/^\[copy-before-update\]\s+/, ''));
+      expect(told).toEqual([`${S.twice}, 1204 copies confirmed`, `${S.paused}, 7 copies confirmed`, `${S.wereGone}, 0 copies confirmed`]);
+      expect(r.out).toContain('3 migration(s) started over after the copy.');
+      expect(r.out).toContain('"A migration that started over since the copy"');
+
+      const dir = restored();
+      const states = async () =>
+        Object.fromEntries((await rows(dir, `SELECT id, status FROM mailbox_mapping WHERE tenant_id = '${T.startsOver}'`)).map((m) => [m.id, m.status]));
+      const asTheCopyHasThem = {
+        [S.twice]: 'active', [S.paused]: 'paused', [S.wereGone]: 'active', [S.deleted]: 'active', [S.asked]: 'active', [S.before]: 'active', [S.stopped]: 'paused',
+      };
+      expect(await states(), 'the fixture no longer holds the migrations this is about').toEqual(asTheCopyHasThem);
+      const printed = await withDbAt(dir, async (db) => {
+        const results = (await db.exec(sql)) as Array<{ rows: Array<Record<string, unknown>> }>;
+        return results.flatMap((x) => x.rows.map((row) => Object.values(row).join('|')));
+      });
+      const { [S.deleted]: _deletedAgain, ...stillThere } = asTheCopyHasThem;
+      expect(await states()).toEqual({ ...stillThere, [S.twice]: 'paused', [S.wereGone]: 'paused' });
+      expect(printed.filter((line) => /^since: migration \S+ started over/.test(line))).toEqual(
+        [[S.twice, 1204], [S.paused, 7], [S.wereGone, 0]].map(([id, n]) => `since: migration ${id} started over after the copy, and its owner confirmed ${n} copies. It is paused.`),
+      );
+      // Who looks in the log reads what paused it, and its page since when.
+      expect(await rows(dir, `SELECT actor, detail FROM audit_log WHERE action = 'mapping.status' ORDER BY detail->>'mappingId'`)).toEqual(
+        [S.twice, S.wereGone].map((mappingId) => ({
+          actor: 'the rollback from the copy before an update',
+          detail: { mappingId, from: 'active', to: 'paused', via: 'start_over' },
+        })),
+      );
+    },
+    PGLITE_CASE_MS,
+  );
+
+  it(
+    'stops again what was stopped after the copy, for in the copy it goes on by itself, and names it',
+    async () => {
+      const { r, sql } = since();
+      expect(r.status, r.out).toBe(0);
+      expect(r.out).toContain('1 migration(s) were starting over when the copy was taken');
+      expect(r.out).toContain(`${S.stopped}, stopped after the copy`);
+      const dir = restored();
+      const order = async () => JSON.parse(String((await rows(dir, `SELECT cursor_value FROM cursor WHERE mapping_id = '${S.stopped}' AND folder_path = E'\\x01start-over-ordered'`))[0]!.cursor_value)) as Record<string, unknown>;
+      /** What it asks of the next run, as that one asks it. The sync tick goes by the same. */
+      const asks = async () => {
+        const kept = new Map((await rows(dir, `SELECT folder_path, cursor_value FROM cursor WHERE mapping_id = '${S.stopped}'`)).map((row) => [String(row.folder_path), { value: String(row.cursor_value) }]));
+        const cursors = { get: async (_tenant: unknown, _mapping: unknown, key: string) => kept.get(key) } as unknown as StartOverOf['cursors'];
+        return startOverAsksOfAPass({ cursors, tenantId: T.startsOver as StartOverOf['tenantId'], mappingId: S.stopped as StartOverOf['mappingId'] });
+      };
+      expect([await order(), await asks()], 'the fixture no longer holds an order that goes on').toEqual([AN_ORDER, 'removal']);
+      for (const time of ['the first time', 'and once more']) {
+        const printed = await withDbAt(dir, async (db) => ((await db.exec(sql)) as Array<{ rows: Array<Record<string, unknown>> }>).flatMap((x) => x.rows.map((row) => Object.values(row).join('|'))));
+        expect(printed.filter((line) => line.includes(S.stopped)), time).toEqual([`since: migration ${S.stopped} was starting over when the copy was taken, and was stopped after it. It is stopped again, and stays paused.`]);
+        expect(await asks(), time).toBeUndefined();
+      }
+      const [{ at }] = (await rows(afterDb, `SELECT at FROM audit_log WHERE action = 'start_over.stopped'`)) as [{ at: Date }];
+      expect(await order()).toEqual({ ...AN_ORDER, stoppedAt: at.toISOString() });
+      expect(await rows(dir, `SELECT cursor_value FROM cursor WHERE mapping_id = '${S.stopped}' AND folder_path = 'INBOX'`)).toEqual([{ cursor_value: 'where its listing ended, and no JSON' }]);
+    },
+    PGLITE_CASE_MS,
+  );
+
+  it(
+    'and says nothing of it where none did',
+    async () => {
+      const s = stage();
+      plantCopy(s, 3 * HOUR);
+      const r = run(s, ['since'], { STUB_PGLITE: copyDb });
+      expect(r.status, r.out).toBe(0);
+      expect(r.out).not.toContain('started over');
+      const dir = restored();
+      await withDbAt(dir, (db) => db.exec(readFileSync(join(s.dir, filesIn(s.dir).find((f) => f.startsWith('since-the-copy-'))!), 'utf8')));
+      expect(await rows(dir, `SELECT count(*)::int AS n FROM audit_log WHERE action = 'mapping.status'`)).toEqual([{ n: 0 }]);
+    },
+    PGLITE_CASE_MS,
+  );
+
   it(
     'each receipt as it is now, whenever it was opened and completed, and the file applied twice leaves the same rows',
     async () => {
@@ -2200,6 +2353,7 @@ describe('since: what was erased, closed, reopened, deleted or withdrawn after t
       expect(written).toEqual([
         'audit_log',
         'connection',
+        'cursor',
         'erasure_record',
         'gift',
         'mailbox_mapping',
@@ -2465,6 +2619,53 @@ describe('the way back is written down where the operator looks', () => {
     expect(looks(dutch!)).toBeGreaterThan(3);
     expect(looks(english!)).toBe(looks(dutch!));
     expect(dutch).not.toMatch(/\b(je|jij|jou|jouw)\b/i);
+  });
+
+  // The one thing that a rollback leaves worse than it was (workplan 0190 T10, 2027-01-02): its books say that everything is copied, and the
+  // new account is empty. The mail told its owner that what had been copied is still there.
+  it('and of a migration that started over since the copy: what the command names, what to do with it, and no mail that says its copies are there', () => {
+    const runbook = readFileSync(join(REPO_ROOT, 'docs', 'operator-runbook.md'), 'utf8');
+    const section = runbook.slice(runbook.indexOf('### The copy before an update'), runbook.indexOf('\n## ', runbook.indexOf('### The copy before an update')));
+    const heading = 'A migration that started over since the copy';
+    // Its help, the file that it writes and what it prints all send whoever reads them there.
+    const command = readFileSync(join(COMPOSE_DIR, SCRIPT), 'utf8').replace(/\n(#|--)\s+/g, ' ');
+    expect(command.split(heading)).toHaveLength(4);
+    // And it is said before anything is restored.
+    const link = `(#${heading.toLowerCase().replace(/ /g, '-')})`;
+    const at = (w: string): number => {
+      expect(section, `the section does not say ${w}`).toContain(w);
+      return section.indexOf(w);
+    };
+    expect(at('**It names each migration that started over after the copy**')).toBeGreaterThan(at('4. **Write down what changed since the copy**'));
+    expect(section.indexOf(link, at('4. **Write down what changed since the copy**'))).toBeLessThan(at('5. **The app\'s database**'));
+    const what = section.slice(at(`#### ${heading}`), at('#### The mail after a rollback')).replace(/\s+/g, ' ');
+    // A release that has the button, and one that has not: there it waits, or is made anew.
+    for (const words of ['presses it once more', 'Leave the migration paused', 'does not switch over', 'They delete the migration and make it again', 'empty its bin first', 'counts for their plan once more']) {
+      expect(what, `what to do with it does not say: ${words}`).toContain(words);
+    }
+
+    const [dutch, english] = section.slice(at('#### The mail after a rollback')).split('**In English:**').map((mail) => mail.replace(/\n>/g, ' ').replace(/ +/g, ' '));
+    for (const [mail, stillThere, except, button, point, paused, goOn] of [
+      [dutch!, /Wat al was gemigreerd, staat er nog/, ', behalve wat u zelf met *Begin opnieuw* hebt laten weghalen.', STRINGS.nl['startOver.open'], '- **Een migratie die u opnieuw hebt laten beginnen**:', 'gepauzeerd. Laat dat zo, stap nog niet over en houd uw oude account.', 'Uw migraties gaan vanzelf verder, behalve een migratie die u opnieuw hebt laten beginnen.'],
+      [english!, /What had already been copied is still there/, ', except what you had taken out yourself with *Start over*.', STRINGS.en['startOver.open'], '- **A migration that you had start over**:', 'paused that migration. Leave it like that, do not switch over yet, and keep your old account.', 'Your migrations carry on by themselves, except a migration that you had start over.'],
+    ] as const) {
+      const said = stillThere.exec(mail);
+      expect(mail.slice(said!.index + said![0].length), 'what was copied is there, whatever somebody had taken out').toMatch(new RegExp(`^${except.replace(/[*.]/g, '\\$&')}`));
+      // By the name that the button has on the page.
+      expect(except).toContain(`*${button}*`);
+      for (const words of [point, paused, goOn]) expect(mail).toContain(words);
+    }
+  });
+
+  it('an appliance has backups instead, and its quickstart says the same of one from before a start over', () => {
+    const quickstart = readFileSync(join(REPO_ROOT, 'docs', 'selfhost-quickstart.md'), 'utf8');
+    const backup = quickstart.slice(quickstart.indexOf('\n## Backup'), quickstart.indexOf('\n## Upgrades'));
+    const said = backup.slice(backup.indexOf('**Did a migration start over since that backup?**')).replace(/\s+/g, ' ');
+    expect(backup.indexOf('Restore the same way with the app stopped'), 'said after both ways to restore').toBeLessThan(backup.indexOf('**Did a migration start over since that backup?**'));
+    expect(said).toContain(`Press *${STRINGS.en['startOver.open']}* there once more.`);
+    expect(said).toMatch(/0\.2\.0-alpha\.62 and older have no such button\. .*do not switch over to the new account, and keep the old one/);
+    // And where going back to an older release is told.
+    expect(quickstart.slice(quickstart.indexOf('**No downgrades.**'), quickstart.indexOf('**Channels.**')).replace(/\s+/g, ' ')).toContain('Did a migration start over since that backup?');
   });
 
   it('what it says of the seventh day: never past it, never "never reaches" it', () => {

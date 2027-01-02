@@ -18,13 +18,18 @@
  * blocks hands the writer its flag itself, so they hold it to its word while
  * the list is empty.
  *
+ * A REMOVAL reads the copy at every other target too since 2027-01-02, and
+ * leaves one that names somebody without our mark on them
+ * (`a-copy-that-can-mail-somebody-stays.unit.test.ts`). Here the copies have
+ * that mark, so at those targets they go, and it costs one GET.
+ *
  * The fake below keeps what it holds and answers GET, PUT and DELETE as a DAV
  * server does, `If-Match` included, so "nothing was sent" is what the server
  * saw, not what the writer said.
  */
 
 import { describe, it, expect } from 'vitest';
-import { asTenantId, asMappingId, mailsGuestsItself, type Ledger } from '@openmig/shared';
+import { asTenantId, asMappingId, mailsGuestsItself, namesGuests, type Ledger } from '@openmig/shared';
 import { CalDAVTargetWriter, type HttpClient } from './caldav-target-writer.ts';
 import { removeDavResource } from './dav-remove.ts';
 
@@ -285,12 +290,12 @@ describe('a removal at a target that mails guests', () => {
     expect(t.calls).toHaveLength(0);
   });
 
-  it('costs a target that does not mail guests nothing: no read, the DELETE as before', async () => {
+  it('costs a target that does not mail guests one read, and the DELETE is as before: each of them has our mark', async () => {
     const t = target({ body: WITH_GUESTS, etag: 'v1' });
 
     expect(await writer(t.client, false).removeItem(EVENT, { expectedTargetVersion: 'v1' })).toEqual({ kind: 'deleted' });
-    expect(t.sent('GET')).toHaveLength(0);
-    expect(t.sent('DELETE')).toHaveLength(1);
+    expect(t.calls.map(({ method }) => method)).toEqual(['GET', 'DELETE']);
+    expect(t.sent('DELETE')[0]?.headers?.['If-Match']).toBe('"v1"');
   });
 
   it('is the shared removal that decides, so no DAV writer can skip it once told', async () => {
@@ -301,7 +306,7 @@ describe('a removal at a target that mails guests', () => {
       authorization: 'Basic xyz',
       request: (o) => t.client.request(o),
       expectedTargetVersion: 'v1',
-      keepIfItListsGuests: true,
+      canMailSomebody: namesGuests,
     });
 
     expect(result).toEqual({ keptForGuests: true });
@@ -316,9 +321,9 @@ describe('a removal at a target that mails guests', () => {
  * that amendment took it off. A writer's flag is that list's answer for its
  * kind (`mailsGuestsItself`, which the factories hand over), so Infomaniak's
  * writers keep each guest and the organiser, marked `SCHEDULE-AGENT=CLIENT`,
- * read nothing first, and rewrite and remove a copy that lists guests as at
- * any target not on the list. Mail seen at Infomaniak (0161 T2) puts it back
- * on the list, and then these cases fail, as they should.
+ * read nothing before a rewrite, and rewrite and remove a copy that lists
+ * guests as at any target not on the list. Mail seen at Infomaniak (0161 T2)
+ * puts it back on the list, and then these cases fail, as they should.
  */
 describe('an Infomaniak target, written as a Nextcloud one is (workplan 0161, 2026-11-20)', () => {
   const mailsGuests = mailsGuestsItself('infomaniak');
@@ -355,7 +360,7 @@ describe('an Infomaniak target, written as a Nextcloud one is (workplan 0161, 20
     expect(put?.body).toContain('\r\nATTENDEE;CN=A Guest;SCHEDULE-AGENT=CLIENT:mailto:guest@example.org\r\n');
   });
 
-  it('removes a copy that lists guests, a task as an event, and reads nothing first', async () => {
+  it('removes a copy whose guests have our mark, a task as an event, once it read that', async () => {
     for (const domain of ['calendar', 'task'] as const) {
       const body = domain === 'task' ? WITH_GUESTS.replace(/VEVENT/g, 'VTODO') : WITH_GUESTS;
       const t = target({ body, etag: 'v1' });
@@ -363,8 +368,7 @@ describe('an Infomaniak target, written as a Nextcloud one is (workplan 0161, 20
       const result = await writer(t.client, mailsGuests, domain).removeItem(EVENT, { expectedTargetVersion: 'v1' });
 
       expect(result, domain).toEqual({ kind: 'deleted' });
-      expect(t.sent('GET'), domain).toHaveLength(0);
-      expect(t.sent('DELETE'), domain).toHaveLength(1);
+      expect(t.calls.map(({ method }) => method), domain).toEqual(['GET', 'DELETE']);
       expect(t.held(), domain).toBeUndefined();
     }
   });
@@ -377,8 +381,8 @@ describe('an Infomaniak target, written as a Nextcloud one is (workplan 0161, 20
  * amendment took it off, on Cirrux's word that its server now keeps to
  * `SCHEDULE-AGENT=CLIENT` and on the owner's test of it (0160 §4). Its writers
  * are told nothing, as Nextcloud's are: they keep each guest and the
- * organiser, marked, read nothing first, and rewrite and remove a copy that
- * lists guests as at any target not on the list. A copy written while it was
+ * organiser, marked, read nothing before a rewrite, and rewrite and remove a
+ * copy that lists guests as at any target not on the list. A copy written while it was
  * on the list names its guests in comments, and gets them back at its next
  * rewrite. Mail seen at Cirrux puts it back on the list, and then these cases
  * fail, as they should.
@@ -431,7 +435,7 @@ describe('a Cirrux target, written as a Nextcloud one is again (workplan 0160, 2
     expect(put?.body).not.toContain('COMMENT:');
   });
 
-  it('removes a copy that lists guests, a task as an event, and reads nothing first', async () => {
+  it('removes a copy whose guests have our mark, a task as an event, once it read that', async () => {
     for (const domain of ['calendar', 'task'] as const) {
       const body = domain === 'task' ? WITH_GUESTS.replace(/VEVENT/g, 'VTODO') : WITH_GUESTS;
       const t = target({ body, etag: 'v1' });
@@ -439,8 +443,7 @@ describe('a Cirrux target, written as a Nextcloud one is again (workplan 0160, 2
       const result = await writer(t.client, mailsGuests, domain).removeItem(EVENT, { expectedTargetVersion: 'v1' });
 
       expect(result, domain).toEqual({ kind: 'deleted' });
-      expect(t.sent('GET'), domain).toHaveLength(0);
-      expect(t.sent('DELETE'), domain).toHaveLength(1);
+      expect(t.calls.map(({ method }) => method), domain).toEqual(['GET', 'DELETE']);
       expect(t.held(), domain).toBeUndefined();
     }
   });

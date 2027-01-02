@@ -75,12 +75,12 @@ function effectiveDomainChecks(): Map<string, ReadonlyArray<string>> {
 }
 
 describe('the database accepts every domain the product knows', () => {
-  it('found the domain CHECKs at all — eleven of them, or this guard is reading nothing', () => {
+  it('found the domain CHECKs at all — twelve of them, or this guard is reading nothing', () => {
     const checks = effectiveDomainChecks();
-    // Ten tables store a `domain` (the cutover ledger's two since 0128 T5
-    // slice 4, migration 0067); `item` also carries the legacy `item_type`
+    // Eleven tables store a `domain` (the cutover ledger's two since 0128 T5
+    // slice 4, migration 0067, and `place_made` since 0084); `item` also carries the legacy `item_type`
     // column, whose vocabulary says 'mail' where the others say 'email'.
-    // Eleven in total, and the count is asserted because a regex that
+    // Twelve in total, and the count is asserted because a regex that
     // silently stopped matching would otherwise report perfect health.
     expect([...checks.keys()].sort()).toEqual([
       'collection_mapping_domain_check',
@@ -91,6 +91,7 @@ describe('the database accepts every domain the product knows', () => {
       'migration_discovery_domain_check',
       'migration_status_domain_check',
       'path_lifecycle_domain_check',
+      'place_made_domain_check',
       'scope_selection_domain_check',
       'sync_checkpoint_domain_check',
       'verification_domain_check',

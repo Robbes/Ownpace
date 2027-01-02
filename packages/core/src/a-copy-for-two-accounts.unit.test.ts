@@ -7,6 +7,9 @@
  * there, and the press took it from the new account, where the second old account still counted on it.
  *
  * Driven through the real mail pass and the real press, and for the other data types through the press alone.
+ *
+ * AND OVER TWO PROTOCOLS (workplan 0190, 2027-01-02). One migration reaches the new account over JMAP, and the other over IMAP. The one copy has an id of
+ * another kind in the books of each, so they took it for two, and the copy that both counted on could go. What nobody can tell apart stays.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { applyEachInTurn, asMappingId, asTenantId, naturalKeyHash, placeKeyHash, type DiscoveryDomain, type LedgerRecord, type MappingId, type RemovalResult } from '@openmig/shared';
@@ -240,6 +243,37 @@ describe('any other copy that two old accounts share', () => {
     // A change that could not be written left the copy as it was, and that one is there.
     const { press } = await shared('calendar', {}, { status: 'failed' });
     expect(await press()).toMatchObject({ ok: false, code: 'another_migrations_too' });
+  });
+
+  describe('where the two reach the new account over two protocols', () => {
+    const [overImap, overJmap] = [{ targetId: '7', targetCollection: 'INBOX', targetVersion: '1788000000' }, { targetId: 'Mf00d', targetVersion: undefined }];
+    const OF_EACH: ReadonlyArray<readonly [DiscoveryDomain, Partial<LedgerRecord>, Partial<LedgerRecord>]> = [
+      ['email', overJmap, overImap],
+      ['calendar', { targetId: 'b17' }, { targetId: '/calendars/anna/personal/1.ics' }],
+      ['contact', { targetId: 'b17' }, { targetId: '/addressbooks/anna/contacts/1.vcf' }],
+      ['file', { targetId: 'b17', naturalKey: 'Photos/a.txt' }, { targetId: 'Photos/a.txt', naturalKey: 'Photos/a.txt' }],
+      ['file', { targetId: 'b17', naturalKey: 'README' }, { targetId: 'README', naturalKey: 'README' }],
+    ];
+    it.each([...OF_EACH, ...OF_EACH.map(([domain, one, other]) => [domain, other, one] as const)])('it is taken for one copy, of %s as %o and as %o', async (domain, mine, theirs) => {
+      const { ledger, press } = await shared(domain, mine, theirs);
+      expect(await press()).toMatchObject({ ok: false, code: 'another_migrations_too' });
+      // Once the other old account has it no more either, it goes.
+      await ledger.recordReportedDeletion(T, WORK, domain, 'the-item');
+      expect(await press()).toMatchObject({ ok: true });
+      expect(removed).toEqual([mine.targetId]);
+    });
+
+    it('and another item of the other one is no reason to keep it', async () => {
+      for (const [domain, mine, theirs] of OF_EACH) {
+        const { press } = await shared(domain, mine, { ...theirs, naturalKeyHash: 'another-item' });
+        expect(await press(), domain).toMatchObject({ ok: true });
+      }
+    });
+
+    it('a letter over JMAP is found by its id as well, where the other one has it under another key', async () => {
+      const { press } = await shared('email', overJmap, { ...overJmap, naturalKeyHash: 'another-key' });
+      expect(await press()).toMatchObject({ ok: false, code: 'another_migrations_too' });
+    });
   });
 
   it('nor is the old copy of a file that moved in the first one, by hand or by itself', async () => {

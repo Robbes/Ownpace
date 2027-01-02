@@ -88,6 +88,8 @@ function serverHolding(uid: string, dataElement: 'cal:calendar-data' | 'card:add
       calls.push({ method: o.method, url: o.url, body: String(o.body ?? '') });
       if (o.method === 'PUT') return { status: 201, body: '', headers: { etag: '"e1"' } };
       if (o.method === 'DELETE') return { status: 204, body: '', headers: {} };
+      // An appointment is read right before it goes (workplan 0190).
+      if (o.method === 'GET') return { status: 200, body: ical(uid).replace(/&#13;&#10;/g, '\r\n'), headers: {} };
       if (o.method === 'MKCALENDAR' || o.method === 'MKCOL') {
         return { status: 201, body: '', headers: {} };
       }

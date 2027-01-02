@@ -37,6 +37,7 @@ import {
   isGeneratedMessageId,
   namesAskedUntilKey,
   oldMovesAskedKey,
+  hasPlaces,
   ownCursorKey,
   sharedPlaceKey,
   FILES_WERE_SWITCHED_BACK_KEY,
@@ -418,9 +419,10 @@ export interface FolderLike {
  * The collection path a folder's items are recorded under: its path, else its
  * name, else `'/'` for the root (why the root is never `''` is said where the
  * pass uses it). One rule, because the pass needs it twice: for a folder it
- * lists, and for one it stopped before reaching.
+ * lists, and for one it stopped before reaching. And starting over needs it, to
+ * find the folder of a row again (`what-the-old-account-holds.ts`).
  */
-function collectionPathOf(folder: FolderLike): string {
+export function collectionPathOf(folder: FolderLike): string {
   return folder.path ? folder.path : folder.name ? folder.name : '/';
 }
 
@@ -1120,6 +1122,11 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
    */
   readonly leftOutCollection?: (collection: string) => boolean;
   /**
+   * Whether its owner deleted this item and the server has not taken it away yet (`MailItem.deleted`). It is copied as any other. Asked by who
+   * removes a copy because the old account has the item (`what-the-old-account-holds.ts`).
+   */
+  readonly isOnItsWayOut?: (item: Item) => boolean;
+  /**
    * Derive the natural-key hash once the raw item is in hand. Required if
    * `naturalKey` can return undefined.
    *
@@ -1638,9 +1645,21 @@ function withSides<Source, Target, Item, Folder extends FolderLike>(
   };
 }
 
+/** What a pass says that only looked (`PassClock.insteadOfCopying`). */
+const NOTHING_WAS_COPIED: DomainSyncResult = {
+  collectionsListed: 0, scanned: 0, created: 0, skipped: 0, adopted: 0, updated: 0, conflicted: 0, keptForGuests: 0, changedButAdopted: 0,
+  changedAfterCutover: 0, failed: 0, needsDecision: 0, leftBehind: 0, firstCopyBytes: 0, heldAtCeiling: 0, leftToTheirWriter: 0, failures: [],
+  moved: 0, moves: [], deletions: [], drift: 0, reappearedAfterRemoval: 0, superseded: 0, earlierExports: 0,
+};
+
 export async function runDomainSync<Source, Target, Item, Folder extends FolderLike>(
   deps: DomainSyncDeps<Source, Target, Item, Folder>
 ): Promise<DomainSyncResult> {
+  // Before anything else: this one only looks (workplan 0190), and nothing below happens.
+  if (deps.insteadOfCopying) {
+    await deps.insteadOfCopying(withSides(deps));
+    return NOTHING_WAS_COPIED;
+  }
   const {
     tenantId,
     mappingId,
@@ -1698,6 +1717,25 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   } = withSides(deps);
 
   const phases = startPhaseTiming();
+
+  // WHAT THIS PASS MAKES IN THE NEW ACCOUNT IS WRITTEN DOWN (workplan 0190 T2, 2027-01-02): each folder, calendar, address book and list that
+  // the writer makes, and none that it finds. By it alone starting over knows which empty folder is ours to take away. Here, before anything
+  // is made, for every data type goes through this loop and nothing else in the product makes one.
+  //
+  // One that cannot be written down stops nothing. The folder is there by then, and the mail for it is worth more than the note. It is said,
+  // without its name, and is one that nobody wrote down: the page lists it and asks.
+  if (hasPlaces(deps.target) && ledger.notePlaceMade) {
+    deps.target.tellWhatYouMake(async (made) => {
+      try {
+        await ledger.notePlaceMade!(tenantId, mappingId, domain, made);
+      } catch (err) {
+        log.warn(
+          `[sync] ${domain}: made a place in the new account and could not write down that it is ours, so starting over will ask about it: ` +
+            loggableWords(aboutThese(err, [made.targetId, made.name])),
+        );
+      }
+    });
+  }
 
   let scanned = 0;
   let created = 0;

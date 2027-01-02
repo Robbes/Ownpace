@@ -22,7 +22,7 @@ import {
   type CollectDeps,
   collectTenantAttention,
 } from './digest-collect.ts';
-import { wantsAttention } from '@openmig/shared';
+import { standsUnderNeedsYou, wantsAttention } from '@openmig/shared';
 
 const MAPPING = { mappingId: 'm-1', tenantId: 't-1' };
 
@@ -251,6 +251,28 @@ describe('what it reports', () => {
 
   it('returns an empty list when the appliance has no mappings at all', async () => {
     expect(await collectAttention(deps({ mappings: [] }))).toEqual([]);
+  });
+});
+
+describe('a count that waits for a yes, of a migration that is starting over (workplan 0190)', () => {
+  it('is for the screen, and no reason for a mail', async () => {
+    const [one] = await collectAttention(deps({ status: async () => 'paused', startOverWaits: async () => true }));
+    expect(one?.startOverWaits).toBe(true);
+    expect([standsUnderNeedsYou(one!), wantsAttention(one!)]).toEqual([true, false]);
+  });
+
+  it('is not said where nobody asked, and one that could not be read is a blind spot', async () => {
+    const [quiet] = await collectAttention(deps());
+    expect(quiet).not.toHaveProperty('startOverWaits');
+    const [unread] = await collectAttention(
+      deps({
+        startOverWaits: async () => {
+          throw new Error('the ledger is locked');
+        },
+      }),
+    );
+    expect(unread).not.toHaveProperty('startOverWaits');
+    expect(unread?.blindSpots).toEqual(['whether it is starting over: the ledger is locked']);
   });
 });
 

@@ -53,6 +53,10 @@ const PLACES: Record<string, { spots: number; reason: string }> = {
     spots: 1,
     reason: 'A measuring command run by hand; the one value is the constant AN_OPEN_ORGANISATION_WHERE.',
   },
+  'apps/worker/src/jobs/orders-to-start-over.ts': {
+    spots: 1,
+    reason: 'ORDERS_TO_START_OVER_SQL puts in constant fragments only (AN_OPEN_ORGANISATION_WHERE, STARTING_OVER_STAT, and its own two for a cursor’s value); the keys are parameters.',
+  },
   'apps/worker/src/jobs/managed-sync-tick.ts': {
     spots: 1,
     reason:

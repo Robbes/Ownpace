@@ -18,9 +18,14 @@ export interface IntoAFolder {
 
 /**
  * Which migrations bring another old account to the new account of this one, for a data type
- * (`Ledger.copiesOfOtherMigrations`), from a caller whose accounts are not in the database: an appliance's.
+ * (`Ledger.copiesOfOtherMigrations`), from a caller whose accounts are not in the database: an appliance's. With `sameOldAccountToo`
+ * the ones of the same old account are among them (workplan 0190).
  */
-export type OthersInto = (mappingId: MappingId, domain: DiscoveryDomain) => { readonly mine: IntoAFolder; readonly others: ReadonlyArray<IntoAFolder> };
+export type OthersInto = (
+  mappingId: MappingId,
+  domain: DiscoveryDomain,
+  sameOldAccountToo?: boolean,
+) => { readonly mine: IntoAFolder; readonly others: ReadonlyArray<IntoAFolder> };
 
 /**
  * What another migration has for the id of this file, by the folder of each: nothing where it stands outside the

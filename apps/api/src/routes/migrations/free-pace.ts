@@ -69,8 +69,11 @@ export interface Pace {
   readonly nextPassAt: string | null;
 }
 
-/** A pass, among the runs of a migration: the kinds the tick measures from. */
-const isAPass = inArray(schema.run.kind, [...BILLABLE_RUN_KINDS]);
+/**
+ * A pass, among the runs of a migration: the kinds the tick measures from, and none that carried out an order to start over (workplan 0190).
+ * That one copied nothing, and whoever pressed *Start* after it would wait a day for it.
+ */
+const isAPass = and(inArray(schema.run.kind, [...BILLABLE_RUN_KINDS]), schema.ranAsAPass);
 
 /** The least minutes between passes for this organisation now, in its own transaction. */
 async function leastMinutesIn(db: PgDatabase, tenantId: string, now: Date): Promise<number> {

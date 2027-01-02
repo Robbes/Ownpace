@@ -227,6 +227,17 @@ describe('a yes', () => {
 });
 
 describe('the hold', () => {
+  it('lets what was copied before come back, at the ceiling and past it, and no more than that (0190)', () => {
+    const at = (gb: number, again?: number) => firstCopyGate(ceilingOf(allowanceOf([]), gb), again);
+    const full = tier('free').dataGb;
+    for (const gb of [full, full + 7]) {
+      expect([at(gb)(0), at(gb, 100)(0), at(gb, 100)(99), at(gb, 100)(100), at(gb, 100)(101)]).toEqual([false, true, true, false, false]);
+    }
+    // Under it, what comes back takes none of the room that is left: here one gigabyte.
+    const room = at(full - 1, 100);
+    expect([room(100), room(100 + BYTES_PER_GB - 1), room(100 + BYTES_PER_GB)]).toEqual([true, true, false]);
+  });
+
   it('lets a first copy through while the meter, with this pass, is below the ceiling', () => {
     const gate = firstCopyGate(ceilingOf(allowanceOf([]), 149));
     expect(gate(0)).toBe(true);

@@ -230,7 +230,8 @@ describe('nobody is moved below admin', () => {
  * WHAT ONLY AN OWNER CAN DO, READ FROM THE ROUTES.
  *
  * The Team page says, in `tenants.invite.adminCan`, that an admin can do
- * everything an owner can except close or reopen the organisation, turn
+ * everything an owner can except close or reopen the organisation, have a
+ * migration start over, turn
  * the automatic removal of moved files' old copies on or off
  * (`autoApplyRelocations`), make somebody an owner, and change or remove an
  * owner. (Deleting by hand had a switch of its own here until alpha.21; it
@@ -323,7 +324,7 @@ describe('what only an owner can do, as the admin line says', () => {
     expect(unreadable, 'a requireRole whose roles this guard cannot read: teach it, or name them').toEqual([]);
   });
 
-  it('finds closing, reopening, deleting, the automatic-removal flag, granting owner and changing or removing an owner, and nothing else', () => {
+  it('finds closing, reopening, deleting, the automatic-removal flag, starting over, granting owner and changing or removing an owner, and nothing else', () => {
     expect(found.sort(), REVISIT).toEqual(
       [
         // Deleting answers the owner 410: closing is how an organisation ends.
@@ -332,6 +333,11 @@ describe('what only an owner can do, as the admin line says', () => {
         'owner only: tenants/index.ts POST /:tenantId/reopen',
         // autoApplyRelocations, on and off alike (deleting by hand has no switch since alpha.21).
         'owner only: migrations/operating-routes.ts PATCH /:mappingId/apply-deletions',
+        // Starting over, each press that has something removed (workplan 0190 T6). Anybody may look how far it is, and stop it:
+        // the line says *have a migration start over*, and a Stop has nothing start over.
+        'owner only: migrations/start-over-routes.ts POST /:mappingId/start-over',
+        'owner only: migrations/start-over-routes.ts POST /:mappingId/start-over/confirm',
+        'owner only: migrations/start-over-routes.ts POST /:mappingId/start-over/places',
         // Granting owner, by invitation or by a role change.
         "reads the caller's role: tenants/members.ts POST / (grantsOwnerWithoutPermission)",
         "reads the caller's role: tenants/members.ts PATCH /:memberId (grantsOwnerWithoutPermission)",

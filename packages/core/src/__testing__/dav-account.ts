@@ -37,7 +37,11 @@ export class DavAccount implements HttpClient {
   readonly asked: string[] = [];
   /** It answers no question about this address, as a server in trouble does. */
   troubled: string | undefined;
+  /** What happens there just before it is asked something, and just after it did it: somebody works in it, or nobody hears the answer. */
+  meanwhile: ((when: 'before' | 'after', asked: string) => void | Promise<void>) | undefined;
   private tick = 0;
+  /** How often something changed in a collection, which is its sync token (RFC 6578). */
+  private readonly changes = new Map<string, number>();
 
   /** A collection that is there before the migration starts. */
   has(path: string, name: string, kinds: ReadonlyArray<string> = ['VEVENT', 'VTODO']): void {
@@ -59,10 +63,27 @@ export class DavAccount implements HttpClient {
     );
   }
 
-  request(options: HttpRequestOptions): Promise<HttpResponse> {
+  async request(options: HttpRequestOptions): Promise<HttpResponse> {
     const path = decodeURIComponent(new URL(options.url).pathname).slice(ROOT.length);
-    this.asked.push(`${options.method} ${path}`);
-    return Promise.resolve(this.answer(options, path));
+    const what = `${options.method} ${path}`;
+    this.asked.push(what);
+    await this.meanwhile?.('before', what);
+    const answered = this.answer(options, path);
+    await this.meanwhile?.('after', what);
+    return answered;
+  }
+
+  /** Somebody puts an object there or changes it, in the account itself, or takes it away (no `data`). */
+  writes(path: string, data?: string): void {
+    const at = path.slice(0, path.lastIndexOf('/') + 1);
+    const { objects } = this.collections.get(at)!;
+    this.changes.set(at, (this.changes.get(at) ?? 0) + 1);
+    if (data === undefined) objects.delete(path);
+    else objects.set(path, { data, etag: `"theirs-${(this.tick += 1)}"` });
+  }
+
+  private tokenOf(at: string): string {
+    return `http://sabre.io/ns/sync/${this.changes.get(at) ?? 0}`;
   }
 
   private answer(options: HttpRequestOptions, path: string): HttpResponse {
@@ -73,6 +94,11 @@ export class DavAccount implements HttpClient {
     switch (options.method) {
       case 'PROPFIND': {
         if (dir === this.troubled) return answer(503);
+        // What lies in it is asked for (Depth 1), which a list of the account's collections does not say.
+        if (collection && header('depth') === '1') {
+          const members = [...collection.objects].map(([at, { etag }]) => this.response(at, `<d:resourcetype/><d:getetag>${etag}</d:getetag>`));
+          return this.multistatus([this.described(dir), ...members]);
+        }
         const home = /^\/(calendars\/[^/]+|addressbooks\/users\/[^/]+)\/$/.test(dir);
         if (!collection && !home) return answer(404);
         const listed = collection ? [dir] : [...this.collections.keys()].filter((at) => at.startsWith(dir));
@@ -116,6 +142,8 @@ export class DavAccount implements HttpClient {
           return refused(400, 'Calendar object with uid already exists in this calendar collection.');
         }
         const etag = `"${(this.tick += 1)}"`;
+        const at = path.slice(0, path.lastIndexOf('/') + 1);
+        this.changes.set(at, (this.changes.get(at) ?? 0) + 1);
         inside.objects.set(path, { data: body, etag });
         return answer(held ? 204 : 201, '', { etag });
       }
@@ -123,9 +151,17 @@ export class DavAccount implements HttpClient {
       case 'HEAD':
         return held ? answer(200, options.method === 'GET' ? held.data : '', { etag: held.etag }) : answer(404);
       case 'DELETE':
+        // With all that is in it. Held to its sync token where the request says one, as SabreDAV does (RFC 6578 §5).
+        if (collection && !collection.binned) {
+          if (header('if') !== undefined && !header('if')!.includes(`<${this.tokenOf(dir)}>`)) return answer(412);
+          if (collection.book) this.collections.delete(dir);
+          else collection.binned = true;
+          return answer(204);
+        }
         if (!held) return answer(404);
         if (header('if-match') !== undefined && header('if-match') !== held.etag) return answer(412);
         inside!.objects.delete(path);
+        this.changes.set(path.slice(0, path.lastIndexOf('/') + 1), (this.changes.get(path.slice(0, path.lastIndexOf('/') + 1)) ?? 0) + 1);
         return answer(204);
     }
     return answer(501);
@@ -135,7 +171,7 @@ export class DavAccount implements HttpClient {
     const { name, book, kinds, binned } = this.collections.get(at)!;
     return this.response(
       at,
-      `<d:resourcetype><d:collection/>${binned ? '<nc:deleted-calendar/>' : book ? '<card:addressbook/>' : '<cal:calendar/>'}</d:resourcetype><d:displayname>${text(name)}</d:displayname>` +
+      `<d:resourcetype><d:collection/>${binned ? '<nc:deleted-calendar/>' : book ? '<card:addressbook/>' : '<cal:calendar/>'}</d:resourcetype><d:displayname>${text(name)}</d:displayname><d:sync-token>${this.tokenOf(at)}</d:sync-token>` +
         (book ? '' : `<cal:supported-calendar-component-set>${kinds.map((kind) => `<cal:comp name="${kind}"/>`).join('')}</cal:supported-calendar-component-set>`),
     );
   }

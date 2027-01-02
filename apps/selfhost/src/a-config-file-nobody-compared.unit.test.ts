@@ -50,8 +50,11 @@ describe('the appliance compares the mapping it is loading against what it recor
     // The startup loop fires discovery and then schedules. Both must come
     // AFTER the check: a pass against a config nothing vetted is the whole
     // defect, and "we refused it afterwards" is not a refusal.
-    const discovery = SOURCE.indexOf('void discoverAllDomains(', startup);
+    const discovery = SOURCE.indexOf('countTheOldAccount(m);', startup);
     expect(discovery).toBeGreaterThan(startup);
+    // And nothing else here counts an account.
+    expect(SOURCE.split('discoverAllDomains(').length).toBe(2);
+    expect(SOURCE.slice(SOURCE.indexOf('const countTheOldAccount ='))).toContain('discoverAllDomains(');
     expect(SOURCE.indexOf('scheduleMapping(m)', startup)).toBeGreaterThan(startup);
   });
 

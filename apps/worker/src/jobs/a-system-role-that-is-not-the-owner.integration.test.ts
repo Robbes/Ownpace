@@ -234,6 +234,11 @@ const EXPECTED: Record<string, readonly string[]> = {
   item: PURGED_ONLY(),
   sync_checkpoint: PURGED_ONLY(),
   cursor: PURGED_ONLY(),
+  // Of the cursors, an order to start over and how far it is, which the tick reads (workplan 0190 T5, managed 0085): a view of three rows of a
+  // migration, and no name or path in them. It writes none.
+  order_to_start_over: ['SELECT'],
+  // And how far an order for old copies is (0058 T32, managed 0086): one row of a migration, in the same way.
+  old_copies_under_way: ['SELECT'],
   collection_mapping: PURGED_ONLY(),
   verification_run: PURGED_ONLY(),
   verification: PURGED_ONLY(),
@@ -256,6 +261,8 @@ const EXPECTED: Record<string, readonly string[]> = {
   apply_receipt: PURGED_ONLY(),
   setup_step: PURGED_ONLY(),
   backup_target: PURGED_ONLY(),
+  // The folders a migration made in the new account (workplan 0190 T2, managed 0084): only the purge.
+  place_made: PURGED_ONLY(),
   mapping_link: PURGED_ONLY(),
   vat_consultation: PURGED_ONLY(),
   // The three a tier is read from: the tick reads the tier each month bills,

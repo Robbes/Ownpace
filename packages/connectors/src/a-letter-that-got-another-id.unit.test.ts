@@ -7,6 +7,9 @@
  * of one of them get another id. The one that our books have is nobody's then. Whether somebody had read it in the old account did
  * not come over any more, without a word, and *delete it here too* said at the second press that it was gone, with the copy in
  * its place. Held to the real server in `a-letter-that-got-another-id.integration.test.ts`.
+ *
+ * And where its migration starts over (workplan 0190, 2027-01-02) such a copy stayed, and the page said that somebody had moved it. Then it
+ * is to go as the others do: the old account has the letter, and it comes again. So there it is found by what it is, where nothing else can be it.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RawMessage } from '@openmig/shared';
@@ -121,6 +124,87 @@ describe('the removal of a copy', () => {
     expect(await writer.removeItem(ids[1]!, { ...OURS, otherCopies: [ids[0]!], goneCounts: true })).toEqual({ kind: 'deleted' });
     await expect(writer.removeItem(ids[1]!, { ...OURS, otherCopies: [ids[0]!] })).rejects.toThrow('notFound');
     expect(server.holds()).toEqual(['<another@mail.org>', AS_LONG, PLANS]);
+  });
+});
+
+describe('the removal of a copy because its migration starts over', () => {
+  const at = (time: string): RawMessage => ({ rfc822: new TextEncoder().encode(`Message-ID: ${PLANS}\r\nDate: Wed, 02 Dec 2026 ${time} +0000\r\n\r\nthe plans`) }) as RawMessage;
+  const [letter, later] = [at('10:00:00'), at('10:00:05')];
+  const ITS = {
+    naturalKey: 'plans@mail.org', sizeBytes: letter.rfc822.byteLength, sentAt: Date.UTC(2026, 11, 2, 10) / 1000, otherCopies: [] as string[],
+    collection: 'INBOX', folder: { path: 'INBOX', specialUse: 'inbox' }, comesAgain: true as const,
+  };
+  /** Our copy in the inbox, under another id than the one that we got for it. */
+  async function renumbered(how: Partial<Parameters<typeof mailAccountOverJmap>[0]> = {}) {
+    const server = mailAccountOverJmap({ login: 'noor@example.com', ...how });
+    vi.stubGlobal('fetch', server.fetch);
+    const writer = new JmapTargetWriter({ baseUrl: 'https://mail.example.com', username: 'noor@example.com', password: 'pw' });
+    const { targetId } = await writer.upsertEmail('inbox', letter, []);
+    return { server, writer, was: targetId, now: server.renumber(targetId) };
+  }
+  /** What the count is told, and the removal after it. */
+  const both = async (writer: JmapTargetWriter, was: string, its: object = ITS) => [await writer.removeItem(was, { ...its, onlyLook: true }), await writer.removeItem(was, { ...its, goneCounts: true })];
+
+  it.each([[false, 'binned'], [true, 'deleted']] as const)('takes the one that it is, and says under which id it found it (an account without a bin: %s)', async (hasNoBin, kind) => {
+    const { server, writer, was, now } = await renumbered({ hasNoBin });
+    server.put('<another@mail.org>', 'inbox');
+    expect(await writer.removeItem(was, { ...ITS, onlyLook: true })).toEqual({ kind, nowAs: now });
+    expect(server.holds('inbox')).toEqual(['<another@mail.org>', PLANS]);
+    expect(await writer.removeItem(was, { ...ITS, goneCounts: true })).toEqual({ kind, nowAs: now });
+    expect(server.holds('inbox')).toEqual(['<another@mail.org>']);
+    // A run that was killed before it wrote that down asks once more, and hears that it went.
+    expect(await writer.removeItem(was, { ...ITS, goneCounts: true, onlyLook: true })).toMatchObject({ gone: true });
+  });
+
+  it('takes none where two are there and either can be it, and says that', async () => {
+    const { server, writer, was } = await renumbered();
+    server.putLetter(letter.rfc822, 'inbox');
+    expect(await both(writer, was)).toEqual([{ unsure: true }, { unsure: true }]);
+    expect(server.holds('inbox')).toEqual([PLANS, PLANS]);
+  });
+
+  it('takes none where the one that is there was sent at another moment, or came by another way: ours is gone', async () => {
+    for (const other of [later, { rfc822: new Uint8Array([...letter.rfc822, 33]) }]) {
+      const { server, writer, was, now } = await renumbered();
+      server.destroy(now);
+      server.putLetter(other.rfc822, 'inbox');
+      expect(await writer.removeItem(was, { ...ITS, onlyLook: true })).toEqual({ gone: true });
+      expect(server.holds('inbox')).toEqual([PLANS]);
+    }
+  });
+
+  it('takes none where the books do not say when it was sent, or the letter does not', async () => {
+    const { server, writer, was, now } = await renumbered();
+    const { sentAt: _notKnown, ...undated } = ITS;
+    expect(await both(writer, was, undated)).toEqual([{ unsure: true }, { unsure: true }]);
+    server.destroy(now);
+    server.put(PLANS, 'inbox');
+    expect(await both(writer, was, { ...ITS, sizeBytes: LENGTH })).toEqual([{ unsure: true }, { unsure: true }]);
+    expect(server.holds()).toEqual([PLANS]);
+  });
+
+  it('takes none that lies in another folder than ours was put in: somebody moved it, or it is their own', async () => {
+    const { server, writer, was, now } = await renumbered();
+    server.file(now, 'sent');
+    expect(await both(writer, was)).toEqual([{}, {}]);
+    server.file(now, 'sent', 'inbox');
+    expect((await writer.removeItem(was, { ...ITS, onlyLook: true })).nowAs).toBe(now);
+  });
+
+  it('takes none where the folder that ours was put in is not there any more, or nobody says which it was', async () => {
+    const { writer, was } = await renumbered();
+    const { folder: _unknown, collection: _neither, ...nowhere } = ITS;
+    for (const its of [{ ...ITS, folder: { path: 'Work/2024' } }, nowhere]) expect(await both(writer, was, its)).toEqual([{ unsure: true }, { unsure: true }]);
+  });
+
+  it('goes by the folder as this account has it: by its role, or by its place in one', async () => {
+    const { server, writer } = await renumbered();
+    for (const folder of [{ path: 'Verzonden items', specialUse: 'sent' as const }, { path: 'Migrated/Work/2024', specialUse: 'normal' as const }]) {
+      const box = await writer.ensureMailbox(folder);
+      const { targetId } = await writer.upsertEmail(box, letter, [], { ownCopyHere: true });
+      const now = server.renumber(targetId);
+      expect(await writer.removeItem(targetId, { ...ITS, collection: folder.path, folder, onlyLook: true })).toEqual({ kind: 'binned', nowAs: now });
+    }
   });
 });
 

@@ -51,6 +51,7 @@
 import { and, eq } from 'drizzle-orm';
 import { rollUpPhases, type DiscoveryDomain, type MappingId, type TenantId } from '@openmig/shared';
 import * as schemaPg from './schema-pg.ts';
+import { askBeforeItRuns } from './nothing-runs-while-it-starts-over.ts';
 import { PgPathLifecycleStore } from './path-lifecycle-store.ts';
 import type { MappingStatus } from './mapping-status-audit.ts';
 
@@ -101,6 +102,7 @@ export async function movePathsWithMapping(
   mappingId: string,
   change: PathsChange,
 ): Promise<PathsMoved> {
+  await askBeforeItRuns(db, tenantId, mappingId, change);
   const included = await db
     .select({ domain: schemaPg.scopeSelection.domain })
     .from(schemaPg.scopeSelection)

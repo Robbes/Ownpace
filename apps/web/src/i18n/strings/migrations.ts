@@ -287,8 +287,9 @@ export const en = {
   'view.stopped.confirmed': '{provider} confirmed it. Ownpace can no longer reach this account.',
   'view.stopped.notConfirmed':
     'The permission is deleted here, so Ownpace cannot use it. {provider} did not confirm. To be sure, remove Ownpace yourself from the list of apps at {provider}:',
-  'view.stopped.nothingDeleted': 'Nothing was deleted at {provider}. What was copied is still at {destination}.',
-  'view.stopped.nothingDeleted.anywhere': 'Nothing was deleted at {provider}. What was copied is still where it was copied to.',
+  // Not that all that was copied is still there: the migration can have started over before (workplan 0190 T10).
+  'view.stopped.nothingDeleted': 'Nothing was deleted at {provider}. What is at {destination} already stays there.',
+  'view.stopped.nothingDeleted.anywhere': 'Nothing was deleted at {provider}. What was copied already stays where it is now.',
   'view.stopped.nothingToDo': 'You do not have to do anything.',
   'view.stopped.allowed': 'Stopping is allowed.',
   'view.stopped.later': 'Want to continue later? Ask {who}.',
@@ -409,6 +410,7 @@ export const en = {
   // chip where *Failed* stood, in amber. Nothing failed, and the line under the
   // migration says what happened (`people.signIn.*`).
   'state.stage.needs_you': 'Needs you',
+  'state.stage.starting_over': 'Starting over',
   'state.invoice.draft': 'Being prepared',
   'state.invoice.sent': 'Sent',
   'state.invoice.paid': 'Paid',
@@ -648,6 +650,8 @@ export const en = {
   // A migration that stopped until somebody acts, as the digest says it, and
   // with the word on the data type's own card (`confirm.state.failed`).
   'attention.failing': 'failed, and does not go on without you: {kinds}',
+  // Its count waits for an owner's yes, or for somebody's Stop (0190). Said without *you*: an admin reads it too.
+  'attention.startOverWaits': 'starting over: the count is in, and waits for an answer',
   'attention.sharingOpen': 'rows open on the sharing checklist',
   'attention.sharingOpen.one': 'row open on the sharing checklist',
   'attention.couldNotRead': 'One queue could not be read, so these numbers may be low.',
@@ -857,8 +861,8 @@ export const nl: Record<keyof typeof en, string> = {
   'view.stopped.confirmed': '{provider} heeft het bevestigd. Ownpace kan niet meer bij dit account.',
   'view.stopped.notConfirmed':
     'De toestemming is hier verwijderd, dus Ownpace kan die niet gebruiken. {provider} heeft het niet bevestigd. Verwijder Ownpace voor de zekerheid zelf uit de lijst van apps bij {provider}:',
-  'view.stopped.nothingDeleted': 'Bij {provider} is niets verwijderd. Wat gekopieerd is, staat nog bij {destination}.',
-  'view.stopped.nothingDeleted.anywhere': 'Bij {provider} is niets verwijderd. Wat gekopieerd is, staat nog waar het naartoe is gekopieerd.',
+  'view.stopped.nothingDeleted': 'Bij {provider} is niets verwijderd. Wat al bij {destination} staat, blijft daar staan.',
+  'view.stopped.nothingDeleted.anywhere': 'Bij {provider} is niets verwijderd. Wat al gekopieerd is, blijft staan waar het nu staat.',
   'view.stopped.nothingToDo': 'U hoeft niets te doen.',
   'view.stopped.allowed': 'Stoppen mag.',
   'view.stopped.later': 'Later toch verder? Vraag het {who}.',
@@ -956,6 +960,7 @@ export const nl: Record<keyof typeof en, string> = {
   'state.stage.switching': 'Bezig met overstappen',
   'state.stage.done': 'Afgerond',
   'state.stage.needs_you': 'Wacht op u',
+  'state.stage.starting_over': 'Begint opnieuw',
   'state.invoice.draft': 'Wordt opgemaakt',
   'state.invoice.sent': 'Verzonden',
   'state.invoice.paid': 'Betaald',
@@ -1065,6 +1070,7 @@ export const nl: Record<keyof typeof en, string> = {
   'attention.readyForCutover': 'gecontroleerd en klaar om af te ronden',
   'attention.graceEnded': 'overgangsperiode voorbij en niets gekozen, migraties die uit staan: {kinds}',
   'attention.failing': 'mislukt, en gaat niet verder zonder u: {kinds}',
+  'attention.startOverWaits': 'begint opnieuw: de telling is klaar en wacht op antwoord',
   'attention.sharingOpen': 'regels open op de deel-checklist',
   'attention.sharingOpen.one': 'regel open op de deel-checklist',
   'attention.couldNotRead': 'Eén wachtrij kon niet gelezen worden; deze aantallen kunnen te laag zijn.',

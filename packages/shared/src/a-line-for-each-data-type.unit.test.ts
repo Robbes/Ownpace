@@ -153,6 +153,13 @@ describe('the appliance’s lines, from its /status', () => {
     expect('readBack' in progressFromStatus(status)[0]!).toBe(false);
   });
 
+  /** Its line says then why it does not move: another one takes its copies out of the same new account (workplan 0190). */
+  it('says a migration waits for another one only where the status says so', () => {
+    const waits: StatusReport = { ...status, mappings: status.mappings.map((m) => ({ ...m, waitsForAnother: true as const })) };
+    expect(progressFromStatus(waits)[0]?.waitsForAnother).toBe(true);
+    expect('waitsForAnother' in progressFromStatus(status)[0]!).toBe(false);
+  });
+
   it('says the check was not run when the appliance holds no report, as after a restart', () => {
     expect(progressFromStatus(status)[0]?.check).toEqual({ state: 'not_run' });
   });

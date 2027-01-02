@@ -301,9 +301,8 @@ describe('removal never widens into a bare EXPUNGE', () => {
   it('REFUSES to expunge on a server without UIDPLUS, and does not call messageDelete', async () => {
     capabilities = new Set(); // no UIDPLUS
     // No \Trash mailbox either, so expunge is the only route — and it is closed.
-    await expect(
-      target().removeItem('7', { collection: 'INBOX', expectedTargetVersion: '42' }),
-    ).rejects.toThrow(/does not support UIDPLUS/);
+    // An answer and no error (workplan 0190): whoever pressed, or has it counted, is told why it stays.
+    expect(await target().removeItem('7', { collection: 'INBOX', expectedTargetVersion: '42' })).toEqual({ othersWouldGo: true });
 
     // THE ASSERTION THAT MATTERS. imapflow's `messageDelete` would have issued
     // a bare EXPUNGE here — removing every \Deleted-flagged message in the
@@ -313,6 +312,29 @@ describe('removal never widens into a bare EXPUNGE', () => {
     expect(calls.some((c) => c.startsWith('messageDelete'))).toBe(false);
     // And the message is still there.
     expect(boxes.get('INBOX')).toHaveLength(1);
+  });
+
+  it('REFUSES to move to the bin on a server with neither MOVE nor UIDPLUS, where messageMove ends in that same call', async () => {
+    // What the library sends there is in `a-letter-that-would-take-others-along.unit.test.ts`, by the library itself.
+    capabilities = new Set();
+    boxes.set('Prullenbak', []);
+    mailboxFlags.set('Prullenbak', new Set(['\\Trash']));
+    for (const onlyLook of [true, false]) {
+      expect(await target().removeItem('7', { collection: 'INBOX', expectedTargetVersion: '42', onlyLook })).toEqual({ othersWouldGo: true });
+    }
+    expect(calls.some((c) => c.startsWith('messageMove') || c.startsWith('messageDelete'))).toBe(false);
+    expect(boxes.get('INBOX')).toHaveLength(1);
+  });
+
+  it.each([
+    ['MOVE', ['MOVE'], 'binned'],
+    ['IMAP4rev2 alone, which has both in it', ['IMAP4rev2'], 'binned'],
+    ['IMAP4rev2 beside the one before it, which is then spoken', ['IMAP4rev1', 'IMAP4rev2'], undefined],
+  ] as const)('goes by the rule that the library goes by: %s', async (_what, says, kind) => {
+    capabilities = new Set(says);
+    boxes.set('Prullenbak', []);
+    mailboxFlags.set('Prullenbak', new Set(['\\Trash']));
+    expect(await target().removeItem('7', { collection: 'INBOX', expectedTargetVersion: '42' })).toEqual(kind ? { kind } : { othersWouldGo: true });
   });
 
   it('expunges by UID when the server supports UIDPLUS', async () => {

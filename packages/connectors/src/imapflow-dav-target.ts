@@ -31,6 +31,13 @@
  * server without UIDPLUS gets a refusal rather than a broader deletion than was
  * asked for.
  *
+ * `messageMove` DOES THE SAME (2027-01-02, workplan 0190): on a server without
+ * MOVE it copies, and then calls `messageDelete`. So at a server with a bin and
+ * with neither of the two a move to it took others along. Both are asked about
+ * in one place, before either call (`removeItem`). No other call in this file
+ * expunges: `mailboxDelete` can send a CLOSE, which does, and only for the
+ * mailbox that it removes, where no message was a moment before.
+ *
  * **2. `messageDelete` and `messageMove` report failure by RETURN VALUE.**
  * imapflow's expunge command catches its own error, logs a warning and returns
  * `false`. A caller that ignores the result records a removal the server
@@ -76,6 +83,10 @@ import type {
   KeywordsPatched,
   RemovalResult,
   UpsertResult,
+  LooksBeforeItRemoves,
+  PlaceMade,
+  PlaceRemoval,
+  TargetPlaces,
 } from '@openmig/shared';
 import { arrivalTimeOf, capacityFromImapQuota, contentHash, imapAnnouncesQuota, isAboutOneFolder, log, RemoteRefusal, aboutThese, inTheLog, loggableWords, wouldNotMakeIt } from '@openmig/shared';
 import type { DestinationCapacity } from '@openmig/shared';
@@ -122,7 +133,10 @@ type ListedMailbox = MailFolder & { readonly separator?: string; readonly takesN
  * parity harness builds both from one set of credentials and a future cutover
  * is a changed `new`, not a changed call site.
  */
-export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, TargetRemover {
+export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, TargetRemover, LooksBeforeItRemoves, TargetPlaces {
+  readonly looksBeforeItRemoves = true as const;
+  /** Who is told of each mailbox that this writer makes (`tellWhatYouMake`). */
+  private told: ((made: PlaceMade) => Promise<void>) | undefined;
   /** A UID means nothing outside its mailbox, so the pass writes that down with it. */
   readonly idsWithinMailbox = true as const;
   private readonly config: ImapDavTargetConfig;
@@ -439,10 +453,8 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     // server writes one (`mailboxFor`). It may take none in its inbox, or in its own sent
     // mail, or in any folder that holds mail, and say so only when it is asked. Then this
     // one stands by its own names, and else in one folder by the path it had.
-    const itself = { specialUse: folder.specialUse, ...(folder.place ? { place: folder.place } : {}) };
-    const places = [await this.mailboxFor(asked, existing, folder), await this.mailboxFor(asked, existing, itself), await this.mailboxFor(asked, existing)];
     let refusal: unknown;
-    for (const mailboxName of new Set(places)) {
+    for (const mailboxName of await this.waysTo(asked, existing, folder)) {
       try {
         return await this.makeUnlessThere(client, mailboxName, existing);
       } catch (err) {
@@ -451,6 +463,11 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       }
     }
     throw refusal;
+  }
+
+  private async waysTo(asked: string, existing: ReadonlyArray<ListedMailbox>, folder: MailFolder): Promise<ReadonlySet<string>> {
+    const itself = { specialUse: folder.specialUse, ...(folder.place ? { place: folder.place } : {}) };
+    return new Set([await this.mailboxFor(asked, existing, folder), await this.mailboxFor(asked, existing, itself), await this.mailboxFor(asked, existing)]);
   }
 
   private async makeUnlessThere(client: ImapFlow, mailboxName: string, existing: ReadonlyArray<ListedMailbox>): Promise<string> {
@@ -466,15 +483,111 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     // assigns special use at CREATE time or by server policy and there is no
     // command to attach one afterwards. Nothing downstream depends on it: the
     // bin is found by reading the flags the SERVER assigned (see `findBin`).
+    let made: Awaited<ReturnType<ImapFlow['mailboxCreate']>> | undefined;
     try {
-      await client.mailboxCreate(mailboxName);
+      made = await client.mailboxCreate(mailboxName);
     } catch (err) {
       const said = inTheServersWords(err);
       // But RFC 5530's two codes for a server that cannot, whatever the name.
       const itsOwn = !(said instanceof RemoteRefusal) || /\b(UNAVAILABLE|SERVERBUG)\b/.test(said.providerWords ?? '');
       throw itsOwn ? said : wouldNotMakeIt(said, [mailboxName]);
     }
+    // ONLY THE ONE THAT WAS ASKED FOR IS TOLD. A server that is asked for `Trips/2024` makes `Trips` as well (RFC 3501 §6.3.3), and does not say so. That
+    // it is there now and was not a moment ago is no proof that it was made for us: a mail program can have made it in between. So whoever starts
+    // over is asked about that one (`placesOf`).
+    if (made?.created === true && this.told) {
+      // A mailbox that is made later under this name has another numbering (RFC 3501 §6.3.3). Where the server does not say it now, the name has to do.
+      const madeAs = await client.status(mailboxName, { uidValidity: true }).then(numberingOf, () => undefined);
+      await this.told({ ...asAPlace(mailboxName, separatorOf(existing, client)), ...(madeAs !== undefined ? { madeAs } : {}) });
+    }
     return mailboxName;
+  }
+
+  tellWhatYouMake(tell: (made: PlaceMade) => Promise<void>): void {
+    this.told = tell;
+  }
+
+  /**
+   * Remove a mailbox while it is empty (`TargetPlaces`, workplan 0190). Never the inbox, nor one that the server marks as its bin, its sent mail or
+   * the like.
+   *
+   * IMAP HAS NO WORD FOR "ONLY WHILE IT IS EMPTY": its DELETE takes along the letters that are in the mailbox (RFC 3501 §6.3.4). So it is asked right before,
+   * on the same connection, and what comes in between those two commands goes with it. With `onlyLook` that is all that is done.
+   *
+   * ONLY THE ONE THAT WE MADE (2027-01-02). Its owner can throw it away and make another one of that name, and a whole account can be set up anew. Then the mailbox
+   * has another numbering than was written down (`madeAs`), and it stays.
+   */
+  async removePlace(targetId: string, options?: Parameters<TargetPlaces['removePlace']>[1]): Promise<PlaceRemoval> {
+    if (targetId.trim() === '') throw new Error('Refusing to remove this mailbox: the books hold no name for it. Nothing was changed.');
+    const client = await this.live();
+    const madeAs = options?.was?.madeAs;
+    const found = await this.lookIntoMailbox(client, targetId, madeAs);
+    if (found !== 'empty') return found;
+    if (options?.onlyLook) return { removed: 'deleted' };
+    try {
+      if (!(await client.mailboxDelete(targetId))) throw new Error('The mail server did not answer the removal of a mailbox.');
+    } catch (err) {
+      if (!saysNoToThisOne(err)) throw inTheServersWords(err);
+      // It said no. That can be for what came into it just now.
+      const now = await this.lookIntoMailbox(client, targetId, madeAs);
+      return now === 'empty' ? { stays: 'refused' } : now;
+    } finally {
+      this.mailboxKeys.delete(targetId);
+      this.keepsKeywords.delete(targetId);
+      this.numbering = undefined;
+    }
+    // A server keeps the subscription, and then a mail program goes on to show the folder. Making one subscribes to it, so this takes that back.
+    await client.mailboxUnsubscribe(targetId);
+    return { removed: 'deleted' };
+  }
+
+  /** What is in a mailbox now. Each that the server lists counts, also one that only holds others. */
+  private async lookIntoMailbox(client: ImapFlow, path: string, madeAs: string | undefined): Promise<'empty' | Extract<PlaceRemoval, { readonly stays: string }>> {
+    const listed = await client.list();
+    if (!Array.isArray(listed)) throw new Error('The mail server did not list its mailboxes, so nothing was removed.');
+    const its = listed.find((one) => one.path === path);
+    if (its === undefined) return { stays: 'gone' };
+    const flags = [...(its.flags ?? [])];
+    const marked = flags.some((flag) => /^\\(?:all|archive|drafts|flagged|important|inbox|junk|sent|spam|trash|deleted)$/i.test(flag));
+    if (path.toUpperCase() === 'INBOX' || marked) return { stays: 'the_accounts_own' };
+
+    if (isSelectableFolder(its.flags)) {
+      const said = await client.status(path, { messages: true, ...(madeAs !== undefined ? { uidValidity: true } : {}) });
+      if (said === false || typeof said?.messages !== 'number') throw new Error('The mail server did not say how many messages a mailbox has, so it was not removed.');
+      if (madeAs !== undefined && numberingOf(said) !== madeAs) return { stays: 'another_one' };
+      if (said.messages > 0) return { stays: 'not_empty' };
+    } else if (madeAs !== undefined) return { stays: 'another_one' };
+    const separator = its.delimiter || '/';
+    const below = listed.filter((one) => one.path.startsWith(`${path}${separator}`)).map((one) => one.path);
+    if (below.length > 0) {
+      // Those right in it, and where the server left one of those out of its list, the one that it does name.
+      const inIt = below.filter((one) => !below.some((other) => one !== other && one.startsWith(`${other}${separator}`)));
+      return { stays: 'not_empty', onlyPlaces: inIt };
+    }
+    return flags.some((flag) => flag.toLowerCase() === '\\haschildren') ? { stays: 'not_empty' } : 'empty';
+  }
+
+  /**
+   * The mailbox that a folder's mail went to, and those that it lies in: where its copies are, or else each that `ensureMailbox` would take, and
+   * the one by its name as it is. Once that is empty, mail for it goes to the server's own of its role, and it stands there still.
+   */
+  async placesOf(folder: { readonly path: string; readonly name?: string }, homes: ReadonlyArray<string> = []): Promise<ReadonlyArray<PlaceMade>> {
+    const client = await this.live();
+    const existing = await this.listMailboxes();
+    const all = new Set((await client.list()).map(({ path }) => path));
+    const asked = folder.path || (folder.name ?? '');
+    const its = homes.filter((home) => all.has(home));
+    if (its.length === 0 && asked !== '') its.push(...(await this.waysTo(asked, existing, { specialUse: 'normal', ...folder, name: folder.name ?? '' })), asked);
+    const separator = separatorOf(existing, client);
+    const places = new Map<string, PlaceMade>();
+    for (const path of its) {
+      const names = path.split(separator);
+      for (let depth = 1; depth <= names.length; depth += 1) {
+        const at = names.slice(0, depth).join(separator);
+        if (all.has(at)) places.set(at, asAPlace(at, separator));
+      }
+    }
+    return [...places.values()].sort((a, b) => a.depth - b.depth);
   }
 
   // ---------------------------------------------------------------------
@@ -1063,9 +1176,19 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
    *   since we wrote, every UID we hold names a different message. A row that
    *   recorded none is refused, `unversioned` (workplan 0149 T3).
    *
+   * NOR IS THAT NUMBERING A NAME (workplan 0190, 2027-01-02). Many servers begin it at one in every mailbox of every account, and others take the second
+   * in which the mailbox was made. So after an account was set up anew, or another one signs in under the same connection, the same UID under
+   * the same UIDVALIDITY can be somebody else's letter. Where the caller knows the Message-ID, the message has to have it, and its date.
+   *
    * And a UID that is no longer in its mailbox was removed or moved, and
    * nothing here says which. So it counts as removed only when the caller says
    * so (`goneCounts`, 2026-12-24): when an earlier try sent this very removal.
+   *
+   * ONE MESSAGE, AND NEVER ANOTHER WITH IT. A server that has neither MOVE nor UIDPLUS cannot take out one alone, and then the answer is that
+   * (`othersWouldGo`), to a look as well as to a removal.
+   *
+   * A DRAFT ONLY WHILE IT STILL IS ONE (workplan 0190, 2027-01-02): one that we marked as a draft and that has lost the mark is a letter that its owner
+   * finished. That it lies in its folder of drafts its number says: in any other it would have another one.
    */
   async removeItem(
     targetId: string,
@@ -1074,9 +1197,14 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       readonly collection?: string;
       readonly writtenIn?: string;
       readonly goneCounts?: boolean;
+      readonly naturalKey?: string;
+      readonly sentAt?: number;
+      readonly ofADraft?: 'marked' | 'unmarked';
+      readonly onlyLook?: boolean;
     },
   ): Promise<RemovalResult> {
     const client = await this.live();
+    const onlyLook = options?.onlyLook === true;
 
     // The mailbox the copy was written to, as written down with it. For a row that
     // says none, the same resolution `ensureMailbox` made, so `Archive` opens the
@@ -1106,8 +1234,17 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     const expected = options?.expectedTargetVersion;
     if (expected === undefined) return { unversioned: true };
 
-    const uidValidity = await this.uidValidityOf(mailbox);
+    let uidValidity: string;
+    try {
+      uidValidity = await this.uidValidityOf(mailbox);
+    } catch (err) {
+      // No mailbox by that name: its owner renamed it or threw it away. That is an answer, and it is the one of a message that was moved.
+      if (onlyLook && isNoSuchMailbox(err)) return {};
+      throw err;
+    }
     if (expected !== uidValidity) {
+      // A whole mailbox of them can be like this, and whoever counts them is told what it is, and not that the server gives no answer.
+      if (onlyLook) return { unversioned: true };
       // Thrown rather than reported as `conflicted`: `conflicted` tells the
       // operator "somebody edited your copy", a specific and here FALSE
       // explanation. This is a stale handle, and saying so is the only honest
@@ -1125,12 +1262,13 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
 
     if (!(await this.uidExists(mailbox, uid))) {
       // Gone, and by our own hand: as the removal below would have left it.
-      if (options?.goneCounts === true) return { kind: bin && bin !== mailbox ? 'binned' : 'deleted' };
+      if (options?.goneCounts === true) return { kind: bin && bin !== mailbox ? 'binned' : 'deleted', ...(onlyLook ? { gone: true as const } : {}) };
       // Already gone — somebody removed it by hand in the new system. Reported
       // as "no removal" rather than claimed as a success: the ledger row then
       // still says the item is on the target, which §20 surfaces as
       // `missingOnTarget`. Loud and correctable beats a tombstone recorded for
       // something this never touched.
+      if (onlyLook) return {};
       log.warn(
         `[imapflow-dav-target] UID ${uid} is no longer in folder ${inTheLog(mailbox)}; nothing to remove. ` +
           `Verification will report the item as missing on the target until reconciled.`,
@@ -1138,7 +1276,38 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       return {};
     }
 
-    if (bin && bin !== mailbox) {
+    if (options?.naturalKey !== undefined || options?.ofADraft === 'marked') {
+      const now = await this.messageAt(mailbox, uid, options.ofADraft === 'marked');
+      if (options.naturalKey !== undefined && (normaliseKey(now.messageId) !== normaliseKey(options.naturalKey) || sentAtAnotherMoment(now.sentAt, options.sentAt))) {
+        log.warn(`[imapflow-dav-target] UID ${uid} in folder ${inTheLog(mailbox)} is another message than the books have under that number, so nothing was removed.`);
+        return {};
+      }
+      if (options.ofADraft === 'marked' && !now.isADraft) return { noDraftAnyMore: true };
+    }
+
+    // **THE CAPABILITY CHECK IS HERE, NOT DELEGATED**, and this is the single
+    // most important line in the file. imapflow's `messageDelete` computes
+    // `byUid = options.uid && hasCapability(connection, 'UIDPLUS')` and falls
+    // back to a BARE EXPUNGE when the capability is missing — which removes
+    // every message in the mailbox that anyone has flagged `\Deleted`,
+    // including ones another client flagged and has not committed. That is data
+    // nobody in this product ever looked at, and hard rule 2 forbids touching
+    // it. Passing `{uid: true}` and trusting it would be a silent widening of
+    // the one destructive operation this product has. And its `messageMove`
+    // ends in that same call where the server has no MOVE (2027-01-02).
+    const toTheBin = bin !== undefined && bin !== mailbox;
+    if (!knows(client, 'UIDPLUS') && !(toTheBin && knows(client, 'MOVE'))) {
+      if (!onlyLook) {
+        log.warn(
+          `[imapflow-dav-target] UID ${uid} in folder ${inTheLog(mailbox)} stays: this server has no ${toTheBin ? 'MOVE and no ' : ''}UIDPLUS, ` +
+            'so to take it out would take out every message there that anyone has flagged \\Deleted. Nothing was changed.',
+        );
+      }
+      return { othersWouldGo: true };
+    }
+
+    if (toTheBin) {
+      if (onlyLook) return { kind: 'binned' };
       const lock = await client.getMailboxLock(mailbox);
       try {
         const moved = await client.messageMove(String(uid), bin, { uid: true });
@@ -1153,27 +1322,8 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       return { kind: 'binned' };
     }
 
-    // No bin, or the copy is already in it — expunge.
-    //
-    // **THE CAPABILITY CHECK IS HERE, NOT DELEGATED**, and this is the single
-    // most important line in the file. imapflow's `messageDelete` computes
-    // `byUid = options.uid && hasCapability(connection, 'UIDPLUS')` and falls
-    // back to a BARE EXPUNGE when the capability is missing — which removes
-    // every message in the mailbox that anyone has flagged `\Deleted`,
-    // including ones another client flagged and has not committed. That is data
-    // nobody in this product ever looked at, and hard rule 2 forbids touching
-    // it. Passing `{uid: true}` and trusting it would be a silent widening of
-    // the one destructive operation this product has.
-    if (!client.capabilities.has('UIDPLUS')) {
-      throw new Error(
-        `Refusing to remove UID ${uid} from ${mailbox}: the server has no ${bin ? '' : '`\\Trash` '}` +
-          `mailbox to move it to and does not support UIDPLUS, so the only way to delete it ` +
-          `would be a bare EXPUNGE — which also removes every other message in the mailbox ` +
-          `that anyone has flagged \\Deleted. Nothing was changed. Remove the item in the ` +
-          `target system yourself, then choose \`keep\`.`,
-      );
-    }
-
+    // No bin, or the copy is already in it — expunge, by its number alone (above).
+    if (onlyLook) return { kind: 'deleted' };
     const lock = await client.getMailboxLock(mailbox);
     try {
       const deleted = await client.messageDelete(String(uid), { uid: true });
@@ -1188,6 +1338,22 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     }
     await this.verifyGone(mailbox, uid, 'expunge');
     return { kind: 'deleted' };
+  }
+
+  /** Which message has this number: its Message-ID, when it was sent, and whether it is marked as a draft where that matters. */
+  private async messageAt(mailbox: string, uid: number, isOfADraft: boolean): Promise<{ readonly messageId: string; readonly sentAt: number | undefined; readonly isADraft: boolean }> {
+    const client = await this.live();
+    const lock = await client.getMailboxLock(mailbox);
+    try {
+      const [now] = await client.fetchAll(String(uid), { uid: true, envelope: true, ...(isOfADraft ? { flags: true } : {}) }, { uid: true });
+      if (now?.envelope === undefined || (isOfADraft && now.flags === undefined)) {
+        throw new Error(`The mail server did not say which message UID ${uid} in ${mailbox} is, so it was not removed.`);
+      }
+      const isADraft = [...(now.flags ?? [])].some((flag) => flag.toLowerCase() === '\\draft');
+      return { messageId: now.envelope.messageId ?? '', sentAt: inSeconds(now.envelope.date), isADraft };
+    } finally {
+      lock.release();
+    }
   }
 
   /**
@@ -1413,6 +1579,26 @@ function inTheServersWords(err: unknown): unknown {
   if (parts.providerWords === undefined) return err;
   return new RemoteRefusal(`The IMAP server refused: ${parts.providerWords}`, parts, { cause: err });
 }
+
+/**
+ * Whether this server can do it, by the rule that imapflow itself goes by (its `hasCapability`): it says so, or it speaks IMAP4rev2, which has both of
+ * these in it (RFC 9051, Appendix E). By another rule than the library's, this would say of a server what the library then does not do.
+ */
+const knows = ({ capabilities, enabled }: ImapFlow, what: 'MOVE' | 'UIDPLUS'): boolean =>
+  capabilities.has(what) || enabled?.has('IMAP4REV2') || (capabilities.has('IMAP4rev2') && !capabilities.has('IMAP4rev1'));
+
+/** What this server puts between a mailbox and the one it is in. */
+const separatorOf = (listed: ReadonlyArray<ListedMailbox>, client: ImapFlow): string =>
+  listed.find(({ separator }) => separator !== undefined)?.separator ?? (client.namespace?.delimiter || '/');
+
+/** The numbering that a mailbox has by now, as a server says it when it is asked. */
+const numberingOf = (said: false | { readonly uidValidity?: bigint | number }): string | undefined =>
+  said === false || said?.uidValidity === undefined ? undefined : String(said.uidValidity);
+
+const asAPlace = (path: string, separator: string): PlaceMade => {
+  const names = path.split(separator);
+  return { targetId: path, name: names.at(-1) ?? path, depth: names.length - 1 };
+};
 
 /** An unknown thrown value as text, without losing a non-Error. */
 function message(err: unknown): string {

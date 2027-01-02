@@ -142,6 +142,8 @@ const FAILED_STATUS: Readonly<Record<string, number>> = {
   [`${M}/confirm`]: 502,
   // All old copies of files that moved (workplan 0058 T31): what was ordered is withdrawn first.
   [`${M}/moves/old-copies`]: 500,
+  // Starting over (workplan 0190 T6): what was ordered is withdrawn, and the migration runs as it did.
+  [`${M}/start-over`]: 500,
   // The scan for the list of who writes (workplan 0188 T5): the row is ended as a fault of ours first.
   '/api/correspondents/{mappingId}/scan': 500,
   // And the same scan for a list made from an account (0188 §12): the same row, ended the same way.

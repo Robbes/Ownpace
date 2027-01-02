@@ -196,6 +196,14 @@ export class CirruxDriveApi {
     return this.json('POST', `/drive/files/${encodeURIComponent(uuid)}/trash`);
   }
 
+  /**
+   * `POST /drive/folders/{uuid}/trash`: the folder with all that is in it (*"Trashing cascades"*), restorable for 30 days. The route is read as the file's
+   * is, and was not tried yet.
+   */
+  trashFolder(uuid: string): Promise<CirruxDriveFolder> {
+    return this.json('POST', `/drive/folders/${encodeURIComponent(uuid)}/trash`);
+  }
+
   /** `GET /drive/files/{uuid}/download`: the decrypted bytes, as URL-safe base64, up to 100 MB. */
   async download(uuid: string): Promise<Uint8Array> {
     const answer = await this.json<{ data?: unknown }>('GET', `/drive/files/${encodeURIComponent(uuid)}/download`);

@@ -30,11 +30,12 @@ import {
   removeOldCopiesAsOrdered,
   textToKeep,
 } from '@openmig/core';
-import { budgetPauseToReason, HALT_IN_WORDS, isWindowedDomain, loggableWords, leftOutInTheLog, oldCopiesCutOff, oldCopiesUnderWay } from '@openmig/shared';
+import { budgetPauseToReason, bytesToCopyAgain, copiedAgain, HALT_IN_WORDS, isWindowedDomain, loggableWords, leftOutInTheLog, oldCopiesCutOff, oldCopiesUnderWay } from '@openmig/shared';
 import {
   aRunRowForAMigrationGone,
   migrationIsGone,
   passStepBefore,
+  whyThePassStops,
   whyThisDataTypeStops,
   type PassHalt,
   type PassSkip,
@@ -42,6 +43,7 @@ import {
 import { leavesAReference, planeErrorFor, planeErrorForEach, type RecordedFailure } from './what-a-run-leaves.ts';
 import { signInWasReplaced, storedSignIns, turnsOf, type StoredSignIns } from './a-sign-in-replaced-meanwhile.ts';
 import type { RunContext } from './run-context.ts';
+import { startOverInThisRun } from './start-over-in-a-run.ts';
 import { announceFirstCopy } from './the-first-copy-email.ts';
 import { sayItNeedsYou, type WhyItFailed } from './the-needs-you-email.ts';
 import type {
@@ -63,6 +65,7 @@ import { enabledDomains, describeAbsentDomains } from '@openmig/orchestration/en
 import {
   withTenant,
   letInWhatWaitedForRoom,
+  PgCursorStore,
   PgMigrationStatusStore,
   RunStore,
 } from '@openmig/ledger';
@@ -393,21 +396,35 @@ export const runDeltaSyncRun = leavesAReference(
      * longer runs, so a final sync that asked for a data type is not finished
      * (`finalSyncReport`).
      */
-    const endsForAMigrationGone = () => {
-      log.info(
-        '[delta-sync] pass not started: this migration was deleted after the pass was queued — ' +
-          'nothing failed, and there is nothing left to copy',
-        { tenantId, mappingId },
-      );
+    const endsBeforeItsRow = (stoppedBecause: PassHalt, line: string) => {
+      log.info(line, { tenantId, mappingId });
       const report: DeltaSyncOutput = {
         asked: domains,
         domains: {},
         ...(domains[0] !== undefined ? { stoppedBefore: domains[0] } : {}),
-        stoppedBecause: 'no_longer_runs',
+        stoppedBecause,
       };
       return { success: true, tenantId: typedPayload.tenantId, mappingId: typedPayload.mappingId, ...report };
     };
+    const endsForAMigrationGone = () =>
+      endsBeforeItsRow(
+        'no_longer_runs',
+        '[delta-sync] pass not started: this migration was deleted after the pass was queued — ' +
+          'nothing failed, and there is nothing left to copy',
+      );
     if (await migrationIsGone(pool, tenantId, mappingId)) return endsForAMigrationGone();
+    /**
+     * NOR DOES ONE BEGIN WHILE ANOTHER MIGRATION TAKES ITS COPIES OUT of the
+     * same new account (workplan 0190). The tick starts none then, and *Sync
+     * now* refuses, so this is a pass that was queued before, or one that
+     * *Start* asked for. It leaves no row: a row is a pass to the cadence, and
+     * on Free the next one would come a day after it. Asked once more with the
+     * row open, before each data type: of a pass and a removal that begin in the
+     * same moment at least one sees the other.
+     */
+    if ((await whyThePassStops(pool, tenantId, mappingId)) === 'another_starts_over') {
+      return endsBeforeItsRow('another_starts_over', `[delta-sync] pass not started: ${HALT_IN_WORDS.another_starts_over} — nothing failed`);
+    }
 
     // Open the run-ledger row up front so an in-flight run is visible in the UI
     // and a crash leaves a `running` row rather than no trace at all.
@@ -458,6 +475,22 @@ export const runDeltaSyncRun = leavesAReference(
       // which hands an error it made through unchanged. No data type has
       // run yet, so no failure is left behind it.
       throw await planeErrorFor(error, { task: 'run-delta-sync', tenantId, mappingId });
+    }
+
+    /**
+     * AN ORDER TO START OVER COMES IN THE PLACE OF THIS PASS (workplan 0190 T5; `start-over-in-a-run.ts`). Asked before anything is asked of a data
+     * type, and whatever the migration's status says: while the order stands nothing may be copied into an account that is being emptied.
+     * Its run closes its own row. A caller that waits for a pass, as a cutover's final sync does, reads that none of its data types
+     * had a turn, and why.
+     */
+    if (await startOverInThisRun(pool, { tenantId, mappingId, runId, began: passBegan })) {
+      const report: DeltaSyncOutput = {
+        asked: domains,
+        domains: {},
+        ...(domains[0] !== undefined ? { stoppedBefore: domains[0] } : {}),
+        stoppedBecause: 'starting_over',
+      };
+      return { success: true, tenantId: typedPayload.tenantId, mappingId: typedPayload.mappingId, runId, ...report };
     }
 
     let itemsProcessed = 0;
@@ -766,7 +799,11 @@ export const runDeltaSyncRun = leavesAReference(
               ? `pass stopped before ${domain}: this organisation was closed — ${notAFailure}, and no new work starts with the access it gave; if it is reopened, the next pass continues from the cursors`
               : halt === 'organisation_held'
                 ? `pass stopped before ${domain}: we paused copying for this organisation while we check something — ${notAFailure}, everything copied stays, and the next pass continues from the cursors once copying resumes`
-                : halt === 'grant_withdrawn'
+                : halt === 'starting_over'
+                  ? `pass stopped before ${domain}: this migration is starting over — ${notAFailure}, and what it copied is counted or removed in the place of a pass`
+                  : halt === 'another_starts_over'
+                  ? `pass stopped before ${domain}: another migration is starting over and takes its copies out of the same new account — ${notAFailure}, and the next pass continues from the cursors once that is done`
+                  : halt === 'grant_withdrawn'
                   ? `pass stopped before ${domain}: the person being migrated withdrew their permission — ${notAFailure}, and this migration copies nothing until they grant it again`
                   : `pass stopped before ${domain}: this migration no longer runs passes (paused, finished, or past its cutover's grace period) — ${notAFailure}, the next pass continues from the cursors when it runs again`;
           log.info(`[delta-sync] ${line}`);
@@ -835,10 +872,23 @@ export const runDeltaSyncRun = leavesAReference(
           const ceiling = holdsAtCeiling(process.env.OWNPACE_STAGE)
             ? await withTenant(pool, tenantId, (db) => readCeiling(db, tenantId))
             : null;
+          //
+          // A MIGRATION THAT STARTED OVER GETS BACK WHAT IT HAD (workplan 0190 §4),
+          // also at the ceiling: those bytes were counted when they were copied
+          // first, so they take no room now (ADR-0014, "nobody pays twice for one
+          // item"). So many bytes of this data type, and not more.
+          const again = ceiling
+            ? ((await withTenant(pool, tenantId, (db) => bytesToCopyAgain({ cursors: new PgCursorStore(db), tenantId, mappingId })))[domain] ?? 0)
+            : 0;
+          // What the earlier part of this data type's pass copied: its last 90 days
+          // (`withWindow` below). Each part counts from nothing, and the room, and
+          // what may be copied again, are for both.
+          let inTheEarlierPart = 0;
+          const allowed = ceiling ? firstCopyGate(ceiling, again) : undefined;
           const passStops: PassClock = {
             deadline: typeDeadline,
             whyItStops: () => whyThisDataTypeStops(pool, tenantId, mappingId, domain),
-            ...(ceiling ? { firstCopyAllowed: firstCopyGate(ceiling) } : {}),
+            ...(allowed ? { firstCopyAllowed: (bytes: number) => allowed(inTheEarlierPart + bytes) } : {}),
           };
 
           // Whether this domain rescans from scratch — per domain, so "redo the
@@ -854,7 +904,7 @@ export const runDeltaSyncRun = leavesAReference(
            * builder's own even on a full rescan, which passes none.
            */
           let firstCopyOwed = false;
-          const withWindow = async <R extends WindowedResult>(
+          const withWindow = async <R extends WindowedResult & { readonly firstCopyBytes?: number }>(
             cursors: CursorStore | undefined,
             run: (window: PassWindow | undefined) => Promise<R>,
           ): Promise<R> => {
@@ -866,7 +916,18 @@ export const runDeltaSyncRun = leavesAReference(
               ...(recentOnly ? { recentOnly } : {}),
               copiedOnce: () => Promise.resolve(!unfinishedAtStart.has(domain)),
             });
-            const ran = await runWithWindow({ tenantId, mappingId, domain, cursors, plan, run });
+            const ran = await runWithWindow({
+              tenantId,
+              mappingId,
+              domain,
+              cursors,
+              plan,
+              run: async (window) => {
+                const part = await run(window);
+                inTheEarlierPart += part.firstCopyBytes ?? 0;
+                return part;
+              },
+            });
             firstCopyOwed = ran.firstCopyOwed;
             return ran.result;
           };
@@ -1428,11 +1489,18 @@ export const runDeltaSyncRun = leavesAReference(
           // makes the retried pass re-create nothing. During the alpha the
           // bytes are the alpha's too, and never count (managed 0040; the
           // owner, 2026-10-04).
+          //
+          // Less what a migration that started over copies for the second time
+          // (workplan 0190 §4): that was counted when it was copied first. In one
+          // transaction with the meter, so neither is written without the other. A
+          // pass that is killed before this line counts nothing, as above, and then
+          // it takes nothing off what may be copied again either.
           const firstCopyBytes = result.firstCopyBytes ?? 0;
           if (firstCopyBytes > 0) {
             const inTheAlpha = !holdsAtCeiling(process.env.OWNPACE_STAGE);
             await withTenant(pool, tenantId, async (db) => {
-              await new PgBytesMovedStore(db).add(tenantId, firstCopyBytes, { inTheAlpha });
+              const copiedForTheFirstTime = await copiedAgain({ cursors: new PgCursorStore(db), tenantId, mappingId }, domain, firstCopyBytes);
+              await new PgBytesMovedStore(db).add(tenantId, copiedForTheFirstTime, { inTheAlpha });
             });
           }
           // Every item the pass HANDLED, not only the two kinds it used to

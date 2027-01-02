@@ -102,6 +102,7 @@ import {
 import { authenticate, withTenantDb } from '../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../types/api.ts';
 import { refusedAsClosed } from '../closed-organisation.ts';
+import { notWhileItStartsOver } from './migrations/not-while-it-starts-over.ts';
 import { enqueueUnlessHeld } from '../enqueue-unless-held.ts';
 import { serverFault } from '../server-fault.ts';
 import accountRoutes, { offeredAccounts } from './correspondents/accounts.ts';
@@ -328,7 +329,7 @@ router.put('/:mappingId/consent', authenticate, async (req: AuthenticatedRequest
 // POST /:mappingId/scan : a person starts a scan
 // ---------------------------------------------------------------------------
 
-router.post('/:mappingId/scan', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/:mappingId/scan', authenticate, notWhileItStartsOver, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const tenantId = tenantOf(req, res);
     if (!tenantId) return;

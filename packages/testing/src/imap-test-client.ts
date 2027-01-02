@@ -83,17 +83,30 @@ export async function withImapTestClient<T>(
   }
 }
 
-/** The RFC822 bytes for a seed message, with the Message-ID the test names. */
+/** The `Date:` of each letter, by its words: the moment at which it was first put somewhere. */
+const sent = new Map<string, string>();
+
+/**
+ * The RFC822 bytes for a seed message, with the Message-ID the test names.
+ *
+ * ONE LETTER HAS ONE DATE, in how many mailboxes a test puts it. Each call wrote the moment of the call, and two emails under one Message-ID that were sent
+ * in different seconds are two emails (0092 T17). So a letter that a test put in two old mailboxes was copied twice, rightly, where a second went by
+ * between the two, and that test went red now and then (2027-01-02).
+ */
 export function rfc822For(msg: SeedMessage): string {
+  const { from = 'source@dev.local', to = 'target@dev.local', subject, messageId, body } = msg;
+  const its = JSON.stringify([from, to, subject, messageId, body]);
+  const date = sent.get(its) ?? new Date().toUTCString();
+  sent.set(its, date);
   return (
-    `From: ${msg.from ?? 'source@dev.local'}\r\n` +
-    `To: ${msg.to ?? 'target@dev.local'}\r\n` +
-    `Subject: ${msg.subject}\r\n` +
-    `Message-ID: ${msg.messageId}\r\n` +
-    `Date: ${new Date().toUTCString()}\r\n` +
+    `From: ${from}\r\n` +
+    `To: ${to}\r\n` +
+    `Subject: ${subject}\r\n` +
+    `Message-ID: ${messageId}\r\n` +
+    `Date: ${date}\r\n` +
     `Content-Type: text/plain; charset=utf-8\r\n` +
     `\r\n` +
-    `${msg.body}\r\n`
+    `${body}\r\n`
   );
 }
 

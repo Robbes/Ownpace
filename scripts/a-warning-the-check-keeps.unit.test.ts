@@ -178,7 +178,7 @@ const LANGUAGES = {
       'only missing is never enough',
       'Ownpace must have written the copy itself',
       'an unusually large part of one data type',
-      'every delete asks you to confirm it first',
+      'Every delete asks you to confirm it first',
     ],
   },
   nl: {
@@ -198,7 +198,7 @@ const LANGUAGES = {
       'alleen ontbreken is nooit genoeg',
       'Ownpace moet de kopie zelf hebben geschreven',
       'een ongewoon groot deel van één soort gegevens',
-      'elke verwijdering vraagt u eerst om een bevestiging',
+      'Elke verwijdering vraagt u eerst om een bevestiging',
     ],
   },
 } as const;

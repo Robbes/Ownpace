@@ -31,6 +31,19 @@ export type RunKind =
   // that is load-bearing rather than an oversight: see `BILLABLE_RUN_KINDS`.
   | 'confirm';
 
+/**
+ * A RUN THAT CARRIED OUT AN ORDER TO START OVER (workplan 0190) says so in its stats, under this key, from the moment it knows.
+ *
+ * It is a run of the passes' own queue and of their kind: it holds the migration, and a place among the passes at once, as any of them. But
+ * it copied nothing. So whoever asks what a migration's PASSES did leaves it out (`notStartingOver`): the usage figures, the cadence and
+ * the pace, which count from the last pass, and the back-off, which counts those that failed. Whoever asks what is going on now does not.
+ */
+export const STARTING_OVER_STAT = 'startingOver';
+/** The same, as SQL on a `run` row by its alias. */
+export const notStartingOver = (run: string): string => `NOT (coalesce(${run}.stats, '{}'::jsonb) ? '${STARTING_OVER_STAT}')`;
+/** And for a query that drizzle builds over `run`. */
+export const ranAsAPass = sql`NOT (coalesce(${schemaPg.run.stats}, '{}'::jsonb) ? ${STARTING_OVER_STAT}::text)`;
+
 /** What caused the run to start (mirrors the `run.trigger` CHECK). */
 export type RunTrigger = 'schedule' | 'manual' | 'event';
 

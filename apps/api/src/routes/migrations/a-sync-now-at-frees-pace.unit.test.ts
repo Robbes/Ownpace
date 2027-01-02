@@ -150,6 +150,14 @@ describe('Sync now on Free, outside the alpha', () => {
     expect(enqueued).toEqual(['run-delta-sync']);
   });
 
+  it('is not held by a run that carried out an order to start over, which copied nothing (0190)', async () => {
+    vi.stubEnv('OWNPACE_STAGE', '');
+    await passStarted(FREE, 2);
+    await sql(`UPDATE run SET stats = '{"startingOver":"removal"}' WHERE tenant_id = $1`, [FREE]);
+    expect((await press(FREE)).status).toBe(202);
+    expect(enqueued).toEqual(['run-delta-sync']);
+  });
+
   it('always runs the final pass before the switch, which Finish asks for', async () => {
     vi.stubEnv('OWNPACE_STAGE', '');
     await passStarted(FREE, 2);

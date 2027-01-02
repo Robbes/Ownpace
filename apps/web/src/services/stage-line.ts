@@ -114,6 +114,8 @@ export interface LineFacts extends SentenceFacts {
   readonly failuresWaiting: number | undefined;
   /** It copies only the last 90 days: not switched over before *Copy everything* (workplan 0170, D8). */
   readonly recentOnly?: boolean;
+  /** Its migration is starting over (workplan 0190 T7). */
+  readonly startingOver?: boolean;
 }
 
 /** A data type's stage, from its own facts. */
@@ -148,16 +150,17 @@ export function lineStage(f: LineFacts): Stage | undefined {
  * `failed` as before: what waits on a person, the steps before a switch, a
  * relative's own page, which says *Ligt stil* for it.
  */
-export type ChipStage = Stage | 'needs_you';
+export type ChipStage = Stage | 'needs_you' | 'starting_over';
 
-/** The chip of a stage, given why its last pass failed. */
-export function chipOf(stage: Stage | undefined, cause: FailureCategory | undefined): ChipStage | undefined {
+/** The chip of a stage, given why its last pass failed, and whether its migration is starting over (workplan 0190 T7). */
+export function chipOf(stage: Stage | undefined, cause: FailureCategory | undefined, startingOver = false): ChipStage | undefined {
+  if (startingOver && (stage === 'paused' || stage === 'not_started')) return 'starting_over';
   return stage === 'failed' && cause === 'auth_expired' ? 'needs_you' : stage;
 }
 
 /** A data type's chip, from its own facts. */
 export function lineChip(f: LineFacts): ChipStage | undefined {
-  return chipOf(lineStage(f), f.row?.lastErrorCategory);
+  return chipOf(lineStage(f), f.row?.lastErrorCategory, f.startingOver);
 }
 
 /**
@@ -166,7 +169,8 @@ export function lineChip(f: LineFacts): ChipStage | undefined {
  * one data type that did fail says *Failed* for all of them.
  */
 export function leastAdvancedChip(chips: readonly (ChipStage | undefined)[]): ChipStage | undefined {
-  const least = leastAdvancedStage(chips.map((chip) => (chip === 'needs_you' ? 'failed' : chip)));
+  const least = leastAdvancedStage(chips.map((chip) => (chip === 'needs_you' ? 'failed' : chip === 'starting_over' ? 'paused' : chip)));
+  if (least === 'paused' && chips.includes('starting_over')) return 'starting_over';
   return least === 'failed' && !chips.includes('failed') ? 'needs_you' : least;
 }
 

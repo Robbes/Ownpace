@@ -45,16 +45,25 @@
  * mapping and mask the bad value (hard rule 9). A mapping with no enabled
  * domains is skipped: no row in scope_selection means "not selected", never
  * "default to everything".
+ *
+ * AND A RUN FOR EACH ORDER TO START OVER (workplan 0190 T5), which comes in the
+ * place of a pass: on the same queue, under the same hold, and among the same
+ * passes at once. Such a migration is paused, so it is asked for apart
+ * (`orders-to-start-over.ts`), it is due at once, and while its order waits for
+ * its owner it gets no run at all. And while such an order takes copies out of a
+ * new account, no other migration into that account gets a pass.
  */
 
 // The rule for a host a tenant gives us, on before this run connects anywhere (0136 T1).
 import './refuse-internal-addresses.ts';
 import { z } from 'zod';
 import { closeRunsCutOff } from './cut-off-runs.ts';
+import { besideTheOrders, ordersToStartOver, startsARun } from './orders-to-start-over.ts';
 import { leavesAReference } from './what-a-run-leaves.ts';
 import type { RunContext } from './run-context.ts';
 import { Pool } from 'pg';
 import {
+  goesOnAtOnce,
   log,
   mapWithConcurrency,
   PASS_HARD_LIMIT_MS,
@@ -71,6 +80,7 @@ import {
   FIRST_COPY_FINISHED_AT,
   appEventSinkOn,
   auditExportOn,
+  notStartingOver,
   pgDriver,
   type PgDatabase,
   resilientPool,
@@ -169,6 +179,17 @@ export const VISITS_SQL = `SELECT v.mapping_id, v.visited_at
          FROM migration_visit v
          JOIN unnest($1::uuid[], $2::uuid[]) AS asked(tenant_id, mapping_id)
            ON asked.tenant_id = v.tenant_id AND asked.mapping_id = v.mapping_id`;
+
+/**
+ * WHAT THE PASSES KEEP OF AN ORDER FOR OLD COPIES (workplan 0058 T32), for the migrations asked about: those whose last round got further with
+ * it and had no time left, as far as the text says. `goesOnAtOnce` reads it. By organisation and migration both, for the system role reads past row
+ * security, and from a view with this one entry (managed 0086), in which nothing is called by its name. `OFFSET 0` keeps it one probe of the
+ * cursors' unique key for each migration, as in `orders-to-start-over.ts`.
+ */
+export const OLD_COPIES_THAT_GO_ON_SQL = `SELECT asked.mapping_id, o.cursor_value
+         FROM unnest($1::uuid[], $2::uuid[]) AS asked(tenant_id, mapping_id)
+        CROSS JOIN LATERAL (SELECT u.cursor_value FROM old_copies_under_way u
+                             WHERE u.tenant_id = asked.tenant_id AND u.mapping_id = asked.mapping_id AND u.cursor_value LIKE '%"goesOnAt"%' OFFSET 0) o`;
 
 /**
  * Whose last visit can change their step this tick: a migration on the
@@ -371,6 +392,10 @@ export const ACTIVE_MAPPINGS_SQL = `SELECT m.id, m.tenant_id, m.schedule,
               -- run beside the copying and share the provider's rate (0117 D9).
               (SELECT max(r.started_at) FROM run r
                 WHERE r.tenant_id = m.tenant_id AND r.mapping_id = m.id
+                  -- Nor of a run for an order to start over (0190), which copied
+                  -- nothing: on Free the first pass after it would wait a day.
+                  -- Nor is one that failed a pass that failed, further down.
+                  AND ${notStartingOver('r')}
                   AND r.kind = ANY($4::text[])) AS last_started,
               EXISTS (SELECT 1 FROM run r
                 WHERE r.tenant_id = m.tenant_id AND r.mapping_id = m.id
@@ -413,12 +438,14 @@ export const ACTIVE_MAPPINGS_SQL = `SELECT m.id, m.tenant_id, m.schedule,
                 WHERE r.tenant_id = m.tenant_id AND r.mapping_id = m.id
                   AND r.started_at > now() - ($3::int * interval '1 minute')
                   AND r.status = 'failed'
+                  AND ${notStartingOver('r')}
                   AND r.kind = ANY($4::text[])
                   AND r.started_at > COALESCE(
                         (SELECT max(ok.started_at) FROM run ok
                           WHERE ok.tenant_id = m.tenant_id AND ok.mapping_id = m.id
                             AND ok.started_at > now() - ($3::int * interval '1 minute')
                             AND ok.kind = ANY($4::text[])
+                            AND ${notStartingOver('ok')}
                             AND (ok.status = 'succeeded' OR ${A_DATA_TYPE_GOT_THROUGH})),
                         '-infinity'::timestamptz)) AS consecutive_failures,
               -- ANY domain, not every one: a mapping with one self-healing
@@ -841,8 +868,22 @@ export const managedSyncTickRun = leavesAReference(
      * fails this tick, and the next minute's tries again.
      */
     const held = await heldOrganisations(drizzle(pool));
-    const rows = active.filter((m) => !held.has(m.tenant_id));
-    const onHold = active.length - rows.length;
+    // And a migration with an order to start over gets no pass, whatever its
+    // status says: a run for the order, or none (0190). Asked after the
+    // enumeration, as the hold is, so that an order given while it ran is seen.
+    // A read that fails fails the tick: it is not "there is no order".
+    const orders = await ordersToStartOver(pool, STALE_RUN_AFTER_MS);
+    const ordered = new Set(orders.map(({ id }) => id));
+    // The ledger's schema, as the stores read through it (`managed-retention.ts` does the same).
+    const db = drizzle(pool, { schema: schemaPg }) as unknown as PgDatabase;
+    // Nor does another migration into an account that copies go from, until they
+    // are gone (0190); and none of those orders begins beside its pass.
+    const beside = await besideTheOrders(db, orders);
+    const startsOver = beside.canStart(orders.filter((order) => !held.has(order.tenant_id) && startsARun(order, now)).sort(longestWaitingFirst));
+    const notHeld = active.filter((m) => !held.has(m.tenant_id));
+    const onHold = active.length - notHeld.length;
+    const notOrdered = notHeld.filter((m) => !ordered.has(m.id));
+    const rows = notOrdered.filter((m) => !beside.wait.has(m.id));
     if (onHold > 0) {
       // The count, never which ones: whose they are is on the support page.
       log.info(
@@ -866,8 +907,6 @@ export const managedSyncTickRun = leavesAReference(
     // holds nothing older back. The order below reads a few more (0157 T3).
     const stage = process.env.OWNPACE_STAGE;
     const paceByOrganisation = new Map<string, number>();
-    // The ledger's schema, as the stores read through it (`managed-retention.ts` does the same).
-    const db = drizzle(pool, { schema: schemaPg }) as unknown as PgDatabase;
     const readPace = async (tenantIds: Iterable<string>): Promise<void> => {
       if (!holdsAtCeiling(stage)) return;
       const toRead = [...new Set(tenantIds)].filter((t) => !paceByOrganisation.has(t));
@@ -918,6 +957,23 @@ export const managedSyncTickRun = leavesAReference(
       }
     }
 
+    // WHOSE ORDER FOR OLD COPIES GOES ON (workplan 0058 T32): the next pass of
+    // these follows at the floor, as one of a first copy does. A read that fails
+    // leaves them to their schedule this tick, and the next one asks again.
+    const ofOldCopies = new Map<string, string>();
+    const free = rows.filter((m) => !m.running);
+    if (free.length > 0) {
+      try {
+        const { rows: kept } = await pool.query<{ mapping_id: string; cursor_value: string }>(OLD_COPIES_THAT_GO_ON_SQL, [
+          free.map((m) => m.tenant_id),
+          free.map((m) => m.id),
+        ]);
+        for (const one of kept) ofOldCopies.set(one.mapping_id, one.cursor_value);
+      } catch (err) {
+        log.error('[sync-tick] could not read which orders for old copies go on, so those wait for their schedule this tick:', err);
+      }
+    }
+
     // Phase 1 — decide, in memory. No I/O in here, so the set of due mappings
     // is evaluated against ONE `now` rather than drifting as the loop runs.
     const due: TickRow[] = [];
@@ -958,7 +1014,8 @@ export const managedSyncTickRun = leavesAReference(
       // still hold.
       // And never sooner than its tier's pace allows (0157 T2).
       const leastMinutes = paceByOrganisation.get(m.tenant_id) ?? 0;
-      const facts = { firstCopyUnfinished: m.first_copy_unfinished, leastMinutesBetweenPasses: leastMinutes };
+      const sooner = { firstCopyUnfinished: m.first_copy_unfinished, oldCopiesGoOn: goesOnAtOnce(ofOldCopies.get(m.id), m.last_started) };
+      const facts = { ...sooner, leastMinutesBetweenPasses: leastMinutes };
       let readable = schedule;
       let isDue: boolean;
       try {
@@ -980,7 +1037,7 @@ export const managedSyncTickRun = leavesAReference(
         // counted, so the summary says why a Free migration did not run.
         if (
           leastMinutes > 0 &&
-          isSyncDue(readable, m.last_started, now, { firstCopyUnfinished: m.first_copy_unfinished })
+          isSyncDue(readable, m.last_started, now, sooner)
         ) {
           heldByPace++;
         }
@@ -1036,10 +1093,15 @@ export const managedSyncTickRun = leavesAReference(
     const dueByOrganisation = new Map<string, number>();
     for (const m of eligible) dueByOrganisation.set(m.tenant_id, (dueByOrganisation.get(m.tenant_id) ?? 0) + 1);
     await readPace([...dueByOrganisation].filter(([, n]) => n > 1).map(([tenantId]) => tenantId));
-    const ordered = eligible.map((m) => ({
-      ...m,
-      last: (paceByOrganisation.get(m.tenant_id) ?? 0) > 0 && m.domains.every((d) => d === 'file'),
-    }));
+    // With the runs for an order to start over, which name no data types: the
+    // order says of which kinds it is.
+    const toPlace: (Waiting & { readonly domains?: DiscoveryDomain[] })[] = [
+      ...eligible.map((m) => ({
+        ...m,
+        last: (paceByOrganisation.get(m.tenant_id) ?? 0) > 0 && m.domains.every((d) => d === 'file'),
+      })),
+      ...startsOver,
+    ];
 
     // Phase 3 — no more than the box was sized for (workplan 0143 T1 step 3):
     // count the copying passes in flight, and take the longest-waiting of the
@@ -1054,7 +1116,7 @@ export const managedSyncTickRun = leavesAReference(
       total: [...byOrganisation.values()].reduce((sum, n) => sum + n, 0),
       byOrganisation,
     };
-    const capacity = withinCapacity(ordered, inFlight, caps);
+    const capacity = withinCapacity(toPlace, inFlight, caps);
     const toEnqueue = capacity.chosen;
     if (capacity.heldForCapacity > 0) {
       // The count, never the migrations: which ones wait changes every
@@ -1080,7 +1142,7 @@ export const managedSyncTickRun = leavesAReference(
         // the runner this tick runs on (run-context.ts).
         await context.runner.enqueue(
           'run-delta-sync',
-          { tenantId: m.tenant_id, mappingId: m.id, domains: m.domains },
+          { tenantId: m.tenant_id, mappingId: m.id, ...(m.domains ? { domains: m.domains } : {}) },
           {
             serializeBy: m.id,
             tags: [`tenant:${m.tenant_id}`, `mapping:${m.id}`],
@@ -1101,6 +1163,10 @@ export const managedSyncTickRun = leavesAReference(
       // whatever their schedule (0156 T5): the number that says why a daily
       // migration ran a pass every hour today.
       firstCopies: rows.filter((m) => m.first_copy_unfinished).length,
+      // Orders to start over that asked for a run now (0190), and the migrations
+      // that wait until one of them has taken its copies out.
+      startingOver: startsOver.length,
+      waitForAnother: notOrdered.length - rows.length,
       triggered,
       notDue,
       // Of those, the ones due by every rule but their tier's pace (0157 T2).

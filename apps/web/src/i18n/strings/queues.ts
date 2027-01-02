@@ -122,7 +122,7 @@ export const en = {
   'moves.refused.versionUnknown':
     'Ownpace kept no version of the old copy, so it cannot tell whether somebody changed it, and did not remove it.',
   'moves.refused.keptForGuests':
-    'The event still lists guests, and the new provider would email each of them a cancellation, so the old copy was not removed.',
+    'The event still lists guests, and the new provider can email each of them a cancellation, so the old copy was not removed.',
   'moves.refused.anotherMigrationsToo':
     'This item is in another of your old accounts too, which goes to the same new account. The old copy is there for both, so it was not removed.',
   // Too many deletions stop the moves of that kind too.
@@ -312,7 +312,7 @@ export const en = {
   'deletions.refused.versionUnknown':
     'Ownpace kept no version of this copy, so it cannot tell whether somebody changed it, and did not delete it.',
   'deletions.refused.keptForGuests':
-    'The event still lists guests, and the new provider would email each of them a cancellation, so it was not deleted.',
+    'The event still lists guests, and the new provider can email each of them a cancellation, so it was not deleted.',
   'deletions.refused.anotherMigrationsToo':
     'This item is in another of your old accounts too, which goes to the same new account. The new account holds one copy for both, so it was not deleted. If it may go for both, delete it there yourself.',
   'deletions.refused.massDeletionSuspected':
@@ -432,7 +432,7 @@ export const nl: Record<keyof typeof en, string> = {
   'moves.refused.versionUnknown':
     'Ownpace bewaarde geen versie van de oude kopie en kan dus niet zien of iemand die heeft gewijzigd; daarom is die niet verwijderd.',
   'moves.refused.keptForGuests':
-    'De afspraak heeft nog gasten, en de nieuwe aanbieder zou elk van hen een annulering mailen, dus de oude kopie is niet verwijderd.',
+    'De afspraak heeft nog gasten, en de nieuwe aanbieder kan elk van hen een annulering mailen, dus de oude kopie is niet verwijderd.',
   'moves.refused.anotherMigrationsToo':
     'Dit item staat ook in een ander oud account van u, dat naar hetzelfde nieuwe account gaat. De oude kopie is daar voor allebei, dus die is niet verwijderd.',
   'moves.refused.massDeletionSuspected':
@@ -581,7 +581,7 @@ export const nl: Record<keyof typeof en, string> = {
   'deletions.refused.versionUnknown':
     'Ownpace bewaarde geen versie van deze kopie en kan dus niet zien of iemand die heeft gewijzigd; daarom is die niet verwijderd.',
   'deletions.refused.keptForGuests':
-    'De afspraak heeft nog gasten, en de nieuwe aanbieder zou elk van hen een annulering mailen, dus die is niet verwijderd.',
+    'De afspraak heeft nog gasten, en de nieuwe aanbieder kan elk van hen een annulering mailen, dus die is niet verwijderd.',
   'deletions.refused.anotherMigrationsToo':
     'Dit item staat ook in een ander oud account van u, dat naar hetzelfde nieuwe account gaat. In het nieuwe account staat één kopie voor allebei, dus die is niet verwijderd. Mag die voor allebei weg, verwijder die dan daar zelf.',
   'deletions.refused.massDeletionSuspected':

@@ -16,6 +16,7 @@ import {
   DISCOVERY_DOMAINS,
   DOMAIN_STATES,
   FAILURE_CATEGORIES,
+  STARTING_OVER_STEPS,
   progressFromStatus,
   type ProgressReport,
 } from '@openmig/shared';
@@ -59,6 +60,10 @@ export const ProgressReportSchema = z.object({
       recentOnly: z.literal(true).optional(),
       // Left out here, and Confirmed would stay *Optional* after a read-back (workplan 0189 T1).
       readBack: z.literal(true).optional(),
+      // Left out here, and a migration that is starting over would offer *Review and start* (workplan 0190).
+      startingOver: z.enum(STARTING_OVER_STEPS).optional(),
+      // Left out here, and nothing said why a migration stands still while another one starts over (workplan 0190).
+      waitsForAnother: z.literal(true).optional(),
     }),
   ),
 });

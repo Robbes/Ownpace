@@ -61,6 +61,8 @@ describe('two migrations of the appliance', () => {
   it.each<[string, Config, Config]>([
     ['over IMAP', { source: anna, target: newMailbox('anna@new.example') }, { source: work, target: newMailbox('Anna@new.example') }],
     ['over JMAP', { source: anna, target: jmap('anna', 'https://mail.example.org') }, { source: work, target: jmap('anna', 'https://mail.example.org:8443') }],
+    // A provider has a host for each. Two migrations to one account were two accounts, and neither looked at what the other had found there (2027-01-02).
+    ['one over JMAP and one over IMAP, each at a host of its own', { source: anna, target: jmap('anna@new.example', 'https://api.new.example') }, { source: work, target: newMailbox('Anna@new.example', 'imap.new.example') }],
     ['where no file says whose the old ones are', { source: { type: 'google-drive' }, target: dav('webdav', 'anna') }, { source: { type: 'google-drive' }, target: dav('webdav', 'anna') }],
   ])('bring two old accounts to one new one: %s', (_what, one, other) => {
     expect(told(one, other)).toEqual([{ id: 'other', intoFolder: undefined }]);
@@ -69,6 +71,8 @@ describe('two migrations of the appliance', () => {
   it.each<[string, Config, Config]>([
     ['another name', { source: anna, target: newMailbox('anna') }, { source: work, target: newMailbox('bram') }],
     ['another host', { source: anna, target: newMailbox('anna', 'one.example') }, { source: work, target: newMailbox('anna', 'two.example') }],
+    ['another host over the same protocol, whatever the name', { source: anna, target: newMailbox('anna@new.example', 'one.example') }, { source: work, target: newMailbox('anna@new.example', 'two.example') }],
+    ['another host over another protocol, where the name is no address', { source: anna, target: jmap('anna', 'https://one.example') }, { source: work, target: newMailbox('anna', 'two.example') }],
     ['another organisation', { source: anna, target: newMailbox('anna') }, { tenantId: 'another', source: work, target: newMailbox('anna') }],
     ['the same old account, brought in two parts', { source: anna, target: newMailbox('anna') }, { source: mailbox('Anna@old.example'), target: newMailbox('anna') }],
   ])('do not, at %s', (_what, one, other) => {
@@ -81,6 +85,18 @@ describe('two migrations of the appliance', () => {
     const other = { source: work, target: newMailbox('bram'), domains: files('bakker'), targetFolderPrefix: 'Work' };
     expect(told(one, other)).toEqual([]);
     expect(told(one, other, 'file')).toEqual([{ id: 'other', intoFolder: 'Work' }]);
+  });
+
+  it('of one old account are told of each other where starting over asks, and nobody of another new one is (workplan 0190)', () => {
+    const mapping = (mailboxMappingId: string, config: Config) => ({ path: 'x', mailboxMappingId, config: { tenantId: TENANT, ...config } }) as unknown as LoadedMapping;
+    const files = [
+      mapping('one', { source: anna, target: newMailbox('anna@new.example') }),
+      mapping('same', { source: anna, target: newMailbox('anna@new.example'), targetFolderPrefix: 'Once more' }),
+      mapping('elsewhere', { source: anna, target: newMailbox('bram@new.example') }),
+    ];
+    const ask = (sameOldAccountToo?: boolean) => othersIntoOneNewAccount(files)(asMappingId('one'), 'email', sameOldAccountToo).others;
+    expect(ask(true)).toEqual([{ id: 'same', intoFolder: 'Once more' }]);
+    expect(ask()).toEqual([]);
   });
 
   it('and one that is not in the files is told of nobody', () => {

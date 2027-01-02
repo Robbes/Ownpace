@@ -311,13 +311,22 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // 2026-12-30 in the privacy policy and the Alpha conditions; the terms' read that day already, for
   // the sentence below. A text says what changed when its number does, and the header of this file has
   // the shape. Workplan 0139's Status has the day and these words.
+  // ALL SIX RE-PINNED UNDER 1.0 on 2027-01-02, for one sentence in each text (workplan 0190). From
+  // 0.2.0-alpha.63 on a migration can start over, which takes its copies out of the new account after
+  // one confirmation that names how many. §2 of the terms named two places where something is removed
+  // there, and names this one too. §4.2 of the privacy policy lists what is kept with a migration, and
+  // has which folders, calendars, address books and task lists we made as well: only those go, where they
+  // are empty. And §8 of the Alpha conditions lists what an admin cannot do, and only an owner can have a
+  // migration start over. Asked "May I change these three sentences in the terms, the privacy policy and
+  // the Alpha conditions, in Dutch and English, and keep version 1.0?", with each sentence written out,
+  // the owner answered: "Yes". Workplan 0139's Status has the day and these words.
   'alpha.md@1.0': {
-    words: 'ea45b77dba4bc47cf5117520eed023e123cdb41a0c2918f7f6fde66cf1b640eb',
-    kept: { by: 'the owner', on: '2026-12-30', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
+    words: '4264982dbe0fcd3bb346982ff99a78ba1ad8eacd2775b2b48bc955229307dcd0',
+    kept: { by: 'the owner', on: '2027-01-02', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   'alpha.nl.md@1.0': {
-    words: 'b5f555f4d7477265b7ee2de041f394fec24392f56413c59a1a08eec69c751648',
-    kept: { by: 'the owner', on: '2026-12-30', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
+    words: 'bc173bfd2416f36ce40f91552d0af8d6dbeaf0ec7a0379b74f3aa2282df385a0',
+    kept: { by: 'the owner', on: '2027-01-02', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   // PRIVACY RE-PINNED UNDER 1.0 AGAIN on 2026-11-25, for alpha.21's gift invitations (workplan
   // 0172; the owner's read of the gift's privacy sentence, verbatim: "ok, I take your advice"):
@@ -398,13 +407,14 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // says so in its line for that day. Workplan 0139 has the day and these words.
   // Re-pinned on 2026-12-29 a fifth time, with the other four (the comment above the alpha pins).
   // And on 2026-12-30 with the other four, without the list (the same comment).
+  // And on 2027-01-02 with the other four, for §4.2 (the comment above the alpha pins).
   'privacy.md@1.0': {
-    words: 'd6f128acf59bad0aa6f4d4b9c353702ebfe2c8f32033bd81bbfebcc725566509',
-    kept: { by: 'the owner', on: '2026-12-30', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
+    words: 'a0eb93b9ec534932fac35f10945befe00bc7b09a4f4de15e6a8b313b5220c4b1',
+    kept: { by: 'the owner', on: '2027-01-02', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   'privacy.nl.md@1.0': {
-    words: '05fbb616d7d92577481fffc6ef933047d5b6a763cd9bb766a4f7abe96570e0a6',
-    kept: { by: 'the owner', on: '2026-12-30', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
+    words: '4f03eb7d00a3bd1d4ac615e2e81cb51a83de6d52a90969d420ab7fd35040208a',
+    kept: { by: 'the owner', on: '2027-01-02', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   // TERMS RE-PINNED UNDER 1.0 on 2026-12-06 (the owner, verbatim: "We have no users yet, so text
   // versioning stayes 1.0"): plans are counted in people since ADR-0014's amendment of 2026-12-06,
@@ -437,12 +447,13 @@ const ACCEPTED_WORDS: Readonly<Record<string, Pin>> = {
   // that day one for all of them, and the terms did not name it. Asked whether to add it in both
   // languages, with both texts staying at 1.0, the owner answered: "Yes, add the verplaatsingen and
   // stick with version 1.0". Workplan 0139 has the day and these words.
+  // And once more that day with the other four, for *Start over* (the comment above the alpha pins).
   'terms.md@1.0': {
-    words: 'c0d7519ec79ec457d1efa876efc66a9e813862837729d1600db4153e705ef951',
+    words: '866495f55f7db26888cb1334538d2594db7b15ab489437d63fe197ac0fa7d377',
     kept: { by: 'the owner', on: '2027-01-02', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
   'terms.nl.md@1.0': {
-    words: '74c0c9fb55cca62f9d9a70947c8be2602f64aadfea35ccb611ad1e5da4274c03',
+    words: '9af4b6079fee895af9606c1d062ee3cd89a6363ec2f28c6e0e88eb6a46f9ae2a',
     kept: { by: 'the owner', on: '2027-01-02', where: 'docs/workplans/0139-the-legal-gate-for-the-alpha.md' },
   },
 };

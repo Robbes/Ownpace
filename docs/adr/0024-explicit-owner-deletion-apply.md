@@ -1,6 +1,6 @@
 # ADR-0024: `apply` — an explicit, gated exception to non-destructiveness
 
-- **Status:** Accepted 2026-07-30; amended eight times (2026-09-27, 2026-10-05, 2026-11-21, 2026-11-22, 2026-11-25, 2026-12-24, 2026-12-31, 2027-01-01)
+- **Status:** Accepted 2026-07-30; amended nine times (2026-09-27, 2026-10-05, 2026-11-21, 2026-11-22, 2026-11-25, 2026-12-24, 2026-12-31, 2027-01-01, 2027-01-02)
 - **Date:** 2026-07-30
 - **Relates to:** ADR-0005 (idempotency via ledger, non-destructive by default), ADR-0020 (ledger as rebuildable cache). Arch doc §11.1, §11.2, §20.
 
@@ -10,36 +10,31 @@
      the narrative below stays append-only. Assembled into OPERATIVE.md by
      scripts/adr-operative.mjs (drift-guarded by scripts/adr-operative.unit.test.ts). -->
 
-- `apply` is the **only destructive code path**: each item decided by itself, owner-called,
+- Two paths destroy: `apply` and **starting over**. In `apply` each item is decided by itself, owner-called,
   never automatic. Relocations go through `applyRelocation`, behind the same gates
-  (ADR-0030/0031). `packages/core/src/apply-deletion.ts` holds the only calls to `removeItem`.
-- **Six gates** in `applyDeletion`; (1), a per-mapping switch, went 2026-11-25
-  (`packages/shared/src/deleting-by-hand-needs-no-switch.unit.test.ts`). (2)
-  `TargetRemover`; (3) **positive evidence only**, never `inferred`; (4) `copied`/`updated` only,
-  never `adopted`, nor shared (`another_migrations_too`); (5) no edit since (DAV `If-Match`; JMAP contacts, files: a read; IMAP
-  UIDVALIDITY); (6) mass breaker, 20% of ≥20; (7) the ledger's conditional UPDATE re-checks.
-- **With no recorded version, nothing is removed** (`version_unknown`); a weak ETag counts as
-  none. JMAP mail is exempt: `packages/engines/src/a-removal-the-server-checks.unit.test.ts`.
+  (ADR-0030/0031), in `packages/core/src/apply-deletion.ts`.
+- **Starting over** (2027-01-02): an owner has this migration's copies removed before any switch.
+  Counted first, confirmed with the number. Only what it wrote, as it wrote it, and the old account,
+  read whole in that run, still has. Rows are forgotten; places go only when empty. *Amendment, 2027-01-02*.
+- **Six gates** in `applyDeletion` (numbered 2 to 7): (2) `TargetRemover`; (3) **positive evidence
+  only**, never `inferred`; (4) `copied`/`updated` only, never `adopted`, nor shared
+  (`another_migrations_too`); (5) no edit since; **no recorded version, no removal**, JMAP mail
+  exempt (`a-removal-the-server-checks`); (6) mass breaker, 20% of ≥20; (7) the ledger's
+  conditional UPDATE re-checks.
 - **After cutover nothing is applied, by hand either** (2026-10-05): every removing function
-  refuses `after_cutover`, and no Apply is offered. A rollback re-admits what nobody answered
-  (ADR-0047; `packages/core/src/an-apply-pressed-after-cutover.unit.test.ts`).
-- **One owner action may apply many** (2026-11-21): offered only where a single delete is, one
-  confirmation over a frozen set naming the count, the bin's apart, then each row's own apply
-  through all six gates, the next only after an answer
-  (`packages/core/src/a-delete-all-through-every-gate.unit.test.ts`).
-- Gate 6 bounds one confirmation: every row of a data type under 20 `placedItems` (removed,
-  adopted counted; failed, left-behind, superseded, collection-less not), else at most a fifth.
-  The breaker, an unrecorded removal, withdrawn evidence, or an unanswered or
-  unstarted press **stops the whole run**; *Stop* or a closed page orders nothing more.
-- **A kept deletion is never applied** (2026-11-22): `already_kept` before anything is sent
-  (unless already removing); the keep ends with its cause (seen again, earlier export
-  current again); removing closes its relocation (core: `a-deletion-the-owner-kept`,
-  `a-name-the-document-outgrew`, `apply-relocation`).
-- Order is **remove-then-record**; a missing record is the next try's to write
-  (`packages/core/src/a-removal-that-was-not-written-down.unit.test.ts`); rows are tombstoned,
-  never deleted; a removed item that reappears is **never re-copied**; another numbered file
-  under its name is (core: `tombstone-not-restored`, `a-new-file-under-a-removed-name`);
-  outcomes state `kind: binned|deleted`, understating recoverability.
+  refuses `after_cutover`. A rollback re-admits what nobody answered
+  (ADR-0047; `an-apply-pressed-after-cutover`).
+- **One owner action may apply many** (2026-11-21): one confirmation over a frozen set naming the
+  count, the bin's apart, then each row's own apply through all gates, the next only after an
+  answer (`a-delete-all-through-every-gate`).
+- Gate 6 bounds one confirmation: every row of a data type under 20 `placedItems`, else at most a
+  fifth. The breaker, an unrecorded removal, withdrawn evidence, or an unanswered or unstarted
+  press **stops the whole run**.
+- **A kept deletion is never applied** (2026-11-22): `already_kept`; the keep ends with its cause;
+  removing closes its relocation (`a-deletion-the-owner-kept`).
+- Order is **remove-then-record** (`a-removal-that-was-not-written-down`); `apply` tombstones,
+  never deletes; a removed item that reappears is **never re-copied**; another numbered file
+  under its name is (`a-new-file-under-a-removed-name`); outcomes state `binned|deleted`.
 
 ## Context
 Hard rule 2 and ADR-0005 say the target is never auto-deleted or overwritten, and that source deletions surface as user decisions rather than being propagated. That produced a **deletions queue** (§11.1): items the source no longer lists, evidenced as `reported` (the source's own removal report), `trashed` (found in the owner's bin) or `inferred` (repeated absence), reported at `GET /deletions` with a `keep` action that only ever acknowledges.
@@ -422,8 +417,48 @@ What is left: when the other migration was taken away with its records, nothing 
 And a copy that the second migration found there stays on its own list with an answer it cannot give: for
 that one it *was there before*, as it said until now.
 
+## Amendment, 2027-01-02: starting over
+
+The owner, 2027-01-02: *"One might then like to empty the target of only what one migrated there using Ownpace."* And of the
+plan for it, with its five answers as advised: *"ok, also i take your advice you gave for the questions."* (workplan 0190, §1).
+
+Until now `apply` was the one way in which the product removed anything, each time for one item that the old account said was
+gone. This is another: **everything that one migration wrote, of the kinds its owner chose**, because its owner wants to begin
+again. So the evidence is turned round. `apply` removes a copy because the old account does NOT have the item any more. Starting
+over removes it only while the old account still HAS it. That is what makes it admissible: each thing that goes is a copy of
+something that is there, and can be copied again.
+
+- **An owner's press, and a number.** On managed the owner of the organisation, on the appliance its operator. Nothing goes before
+  they confirmed how many. The count and the removal are one function with a switch, so they cannot drift apart. What was counted
+  as staying stays, also where it would go by the time of the removal.
+- **Never after a switch.** Once any data type has switched over, there is no button, and an order that stands has ended. Undoing the
+  switch does not bring it back.
+- **Gate 3, turned round.** Whether an item is still in the old account is known from a listing of its collection that came to its
+  end, made in the run that removes. What lies in a collection that could not be read stays. So does what nobody can tell.
+- **Gates 2, 4, 5 and the guests (ADR-0043) as they are.** Only `copied` and `updated`, never what another migration holds too, only in
+  the version on its row, and with no version nothing goes. Mail has no version over JMAP, and goes where it was read or moved.
+- **Gate 6, over the old account.** Where more than a fifth of what we copied of a kind, of twenty at least, is not there any more and
+  nobody chose to keep it, nothing goes of any kind. It is as likely to be a listing that went wrong. Measured against all that was copied,
+  with what this order took out already.
+- **The old account is asked once more after the first copy of each kind.** Its name can lead to the new account by now, and then every copy that goes
+  is the last one. Where that item is gone there as well, the two are one, and the order ends.
+- **A thing goes only as what it was.** A copy of a draft while it is one, for a mail program can have sent it. A folder while it is the one that was written
+  down, and not another under its path or its number. A file while no other row's copy can be the same one on a disk (ADR-0030 §4).
+- **Written down before and after.** Before each removal, which one it is. After it the row goes and the count goes up, in one
+  transaction. A removal that could not be written down ends the run.
+- **What went is forgotten, and not tombstoned.** A tombstone means that it never comes back, and here it has to. The tombstones of
+  `apply` stay, for they can be something that somebody had to have erased.
+- **Folders, calendars, address books and lists** go as well, if this migration made them and wrote that down then, or if its owner says
+  of an empty one that it may. The deepest first, and only while empty: the server is asked right before, and the removal is held to that
+  where the protocol can. Never a removal that takes along what lies in it.
+- **Nothing else runs beside it.** While an order stands no pass of the migration copies. It is carried out in the place of a pass,
+  in both editions. And while its copies go, no other migration copies into the same new account.
+- **Anybody in the organisation may stop it.** To order it and to confirm it is the owner's.
+
 ## Amendment log
 
+- **2027-01-02** — Starting over: an owner has everything that one migration wrote removed from the new account, before any switch, as
+  far as the old account still has it (workplan 0190). Record: *Amendment, 2027-01-02: starting over*.
 - **2027-01-01** — Another file under the name of one that was removed here is a new file, and is copied, where the
   provider numbers its files. The one that was removed still is not, when it comes back (the owner's *"Yes"*; workplan 0058 T26).
   Record: *Amendment, 2027-01-01: another file under the name of a removed one*.

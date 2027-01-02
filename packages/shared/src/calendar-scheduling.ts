@@ -212,6 +212,53 @@ export function namesGuests(icalendar: string): boolean {
 }
 
 /**
+ * CAN A SERVER MAIL SOMEBODY WHEN THIS COPY GOES, by what the copy itself says (workplan 0190, 2027-01-02)? Asked at EVERY target, of the copy that it
+ * holds, right before that is removed.
+ *
+ * What we write has `SCHEDULE-AGENT=CLIENT` on each guest and on the organiser, and then the telling is not the server's (RFC 6638 §7.1). But that
+ * says what we sent, and not what stands there. A server can have dropped it, somebody can have asked another guest there, and a copy from before that
+ * mark was written has none. What a removal mails cannot be taken back, and starting over removes them by the thousand.
+ *
+ * WHAT IS KNOWN, and no more: a Nextcloud gives the mark back on each of them (the demo gate reads it there, 0103 T2). Whether Cirrux and Infomaniak
+ * do, nobody looked. So no kind of target is taken at its word, and the copy is asked.
+ *
+ * True where an `ATTENDEE` or an `ORGANIZER` has neither `CLIENT` nor `NONE`. Of somebody's own meeting the guests hear that it is off, and of somebody
+ * else's its organiser hears that one does not come. But for the account itself: `itself` is the address that one signs in with there. Where that
+ * is a name and no address, nobody is recognised by it, and the copy stays. An `ATTENDEE` in a `VALARM` is who an email alarm goes to, as above.
+ */
+export function canMailSomebody(icalendar: string, itself?: string): boolean {
+  for (const { logical, inAlarm } of propertiesOf(icalendar)) {
+    if (inAlarm || !PROPERTY_START.test(logical)) continue;
+    const { parameters, value } = partsOf(logical);
+    const said = (name: string): string[] =>
+      parameters.flatMap((one) => (one.toUpperCase().startsWith(`${name}=`) ? [one.slice(name.length + 1).replace(/^"|"$/g, '').trim()] : []));
+    const agents = said('SCHEDULE-AGENT');
+    if (agents.length > 0 && agents.every((agent) => /^(?:CLIENT|NONE)$/i.test(agent))) continue;
+    const address = /^mailto:/i.test(value) ? value.slice('mailto:'.length) : (said('EMAIL')[0] ?? '');
+    if (itself !== undefined && itself !== '' && address.trim().toLowerCase() === itself.trim().toLowerCase()) continue;
+    return true;
+  }
+  return false;
+}
+
+/** One unfolded property: what stands between its semicolons, and what comes after the first colon. A name in quotes can hold both of those signs. */
+function partsOf(logical: string): { readonly parameters: string[]; readonly value: string } {
+  const parts: string[] = [];
+  let quoted = false;
+  let from = 0;
+  for (let at = 0; at < logical.length; at += 1) {
+    const sign = logical[at];
+    if (sign === '"') quoted = !quoted;
+    else if (!quoted && (sign === ';' || sign === ':')) {
+      parts.push(logical.slice(from, at));
+      from = at + 1;
+      if (sign === ':') return { parameters: parts.slice(1), value: logical.slice(from).trim() };
+    }
+  }
+  return { parameters: [...parts, logical.slice(from)].slice(1), value: '' };
+}
+
+/**
  * Each property of an iCalendar text, in order: its physical lines as they
  * stand (`span`), the property unfolded (`logical`), and whether it is inside
  * a VALARM.

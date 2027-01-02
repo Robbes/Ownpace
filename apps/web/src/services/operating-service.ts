@@ -32,6 +32,8 @@ import type {
   MovesResponse,
   OldCopiesAsked,
   OldCopiesResponse,
+  StartOverPlace,
+  StartOverResponse,
   DiscoveryRecord,
   ScopeManifest,
   StatusReport,
@@ -521,6 +523,29 @@ export function stopOldCopies(mappingId: string): Promise<OldCopiesResponse> {
 export async function fetchOldCopies(mappingId: string): Promise<OldCopiesResponse> {
   return (await client.get<OldCopiesResponse>(oldCopiesPath(mappingId))).data;
 }
+
+/** *Start over* of one migration (workplan 0190). */
+const startOverPath = (mappingId: string): string => `${mappingPath(mappingId)}/start-over`;
+
+/** Whether it can be pressed, and how far the last order is. A read, safe to ask again and again. */
+export async function fetchStartOver(mappingId: string): Promise<StartOverResponse> {
+  return (await client.get<StartOverResponse>(startOverPath(mappingId))).data;
+}
+
+/** Have what this migration copied of these kinds counted. It is paused with it, and nothing goes before the count is confirmed. */
+export const orderStartOver = (mappingId: string, kinds: readonly DiscoveryDomain[]): Promise<StartOverResponse> =>
+  decide<StartOverResponse>(startOverPath(mappingId), { kinds });
+
+/** The number that the page showed may go. The server refuses it where that is another one by then. */
+export const confirmStartOver = (mappingId: string, counted: { readonly countedAt: string; readonly goes: number }): Promise<StartOverResponse> =>
+  decide<StartOverResponse>(`${startOverPath(mappingId)}/confirm`, counted);
+
+/** Nothing more goes. What was removed by then is gone. */
+export const stopStartOver = (mappingId: string): Promise<StartOverResponse> => decide<StartOverResponse>(`${startOverPath(mappingId)}/stop`);
+
+/** Which of the places that the page asked about may go as well. An empty list leaves them all. */
+export const answerStartOverPlaces = (mappingId: string, which: readonly StartOverPlace[]): Promise<StartOverResponse> =>
+  decide<StartOverResponse>(`${startOverPath(mappingId)}/places`, { which: which.map(({ domain, id }) => ({ domain, id })) });
 
 /** Migrate without each of these items that could not be copied, for good. */
 export function acceptFailures(mappingId: string, hashes: readonly string[], accepted: PieceAnswered): Promise<void> {

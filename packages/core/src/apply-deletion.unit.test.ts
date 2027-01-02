@@ -432,7 +432,7 @@ describe('gate 5: an edit on the target refuses the removal', () => {
     expect(outcome).toEqual({
       ok: false,
       code: 'kept_for_guests',
-      reason: expect.stringContaining('emails each guest a cancellation'),
+      reason: expect.stringContaining('can email each guest a cancellation'),
     });
     expect(outcome.ok === false && outcome.reason).toContain('nobody was emailed');
     const row = await ledger.find(TENANT, MAPPING, 'calendar', 'nk-1');
@@ -548,6 +548,19 @@ describe('the write order: target first, ledger second', () => {
     expect(outcome).toMatchObject({ ok: false, code: 'target_cannot_remove' });
     const row = await ledger.find(TENANT, MAPPING, 'calendar', 'nk-1');
     expect(row?.status).toBe('copied');
+  });
+
+  it('says so where the mail server cannot take out one email without others, and records nothing (workplan 0190)', async () => {
+    const ledger = new MemoryLedger();
+    await ledger.recordIfAbsent(baseRow({ itemType: 'email', deletionReportedAt: new Date().toISOString() }));
+
+    const outcome = await applyDeletion(
+      { tenantId: TENANT, mappingId: MAPPING, domain: 'email', ledger, target: fakeRemover({ othersWouldGo: true }), stillTheAuthority: BEFORE_CUTOVER },
+      'nk-1',
+    );
+
+    expect(outcome).toEqual({ ok: false, code: 'target_cannot_remove', reason: expect.stringContaining('marked as deleted in that folder would go with it') });
+    expect((await ledger.find(TENANT, MAPPING, 'email', 'nk-1'))?.status).toBe('copied');
   });
 
   it('does NOT report success when the copy is gone but the ledger refused to record it', async () => {

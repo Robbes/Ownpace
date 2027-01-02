@@ -70,7 +70,7 @@
 
 import { loadJmapSession } from './jmap-session.ts';
 import { doorOf } from './http-rate-limit.ts';
-import { listAll, mostInOneGet } from './jmap-list-all.ts';
+import { assertAPlace, listAll, mostInOneGet } from './jmap-list-all.ts';
 import type {
   ContactTargetWriter,
   CollectionPlace,
@@ -81,8 +81,12 @@ import type {
   TargetReindexer,
   TargetEntry,
   RemovalResult,
+  LooksBeforeItRemoves,
+  PlaceMade,
+  PlaceRemoval,
+  TargetPlaces,
 } from '@openmig/shared';
-import { parseRetryAfterMs, log, loggableWords, aboutThese, wouldNotMakeIt } from '@openmig/shared';
+import { parseRetryAfterMs, hasAnotherName, log, loggableWords, aboutThese, wouldNotMakeIt } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import { createHash } from 'node:crypto';
 
@@ -202,8 +206,23 @@ export function setErrorText(failure: SetError | undefined): string {
   return `${failure.type}${named}` + (failure.description ? ` - ${failure.description}` : '');
 }
 
+interface AddressBook {
+  readonly id: string;
+  readonly name?: string;
+  readonly isDefault?: boolean;
+}
+
 interface AddressBookGetResponse {
-  readonly list?: ReadonlyArray<{ id: string; name?: string; isDefault?: boolean }>;
+  readonly list?: ReadonlyArray<AddressBook>;
+}
+
+const nameOfABook = ({ name, path }: { readonly name?: string; readonly path: string }): string => (name ?? lastSegment(path)).trim();
+
+/** Which of the account's books is this folder's: the one its cards are in, or else the first by its name that no other book of the old account has. */
+function whichBook(books: ReadonlyArray<AddressBook>, folder: { readonly name?: string; readonly path: string }, place?: CollectionPlace) {
+  const named = books.filter((b) => (b.name ?? '').trim().toLowerCase() === nameOfABook(folder).toLowerCase());
+  const home = place?.homes?.find((id) => books.some((b) => b.id === id));
+  return { match: books.find((b) => b.id === home) ?? named.find((b) => !place?.taken?.has(b.id)), named };
 }
 
 interface ParseResponse {
@@ -248,7 +267,10 @@ interface JmapSession {
   readonly capabilities?: Record<string, unknown>;
 }
 
-export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
+export class JmapContactTarget implements ContactTargetWriter, TargetReindexer, LooksBeforeItRemoves, TargetPlaces {
+  readonly looksBeforeItRemoves = true as const;
+  /** Who is told of each address book that this writer makes (`tellWhatYouMake`). */
+  private told: ((made: PlaceMade) => Promise<void>) | undefined;
   /** A card's id says nothing of the book it is in (0092 T21). */
   readonly writesDownItsBook = true as const;
   /** A card names its books, and its UID is there once (0092 T22). */
@@ -441,16 +463,9 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
    */
   async ensureContactFolder(folder: ContactFolder, place?: CollectionPlace): Promise<string> {
     await this.ensureConnected();
-    const wanted = (folder.name ?? lastSegment(folder.path)).trim();
+    const wanted = nameOfABook(folder);
 
-    const existing = await this.apiRequest<AddressBookGetResponse>('AddressBook/get', {
-      accountId: this.accountId,
-      ids: null,
-    });
-    const books = existing.list ?? [];
-    const named = books.filter((b) => (b.name ?? '').trim().toLowerCase() === wanted.toLowerCase());
-    const home = place?.homes?.find((id) => books.some((b) => b.id === id));
-    const match = books.find((b) => b.id === home) ?? named.find((b) => !place?.taken?.has(b.id));
+    const { match, named } = whichBook(await this.theBooks(), folder, place);
     if (match) return match.id;
 
     const created = await this.apiRequest<CardSetResponse>('AddressBook/set', {
@@ -458,26 +473,76 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
       create: { '0': { name: wanted } },
     });
     const id = created.created?.['0']?.id;
-    if (id) return id;
+    if (id) {
+      await this.told?.({ targetId: id, name: wanted, depth: 0 });
+      return id;
+    }
 
     // The server refused. If it refused because the book is already there,
     // adopt it rather than fail — but only against a book we can actually
     // NAME, never by picking one.
     const failure = created.notCreated?.['0'];
     if (failure?.type === 'alreadyExists') {
-      const again = await this.apiRequest<AddressBookGetResponse>('AddressBook/get', {
-        accountId: this.accountId,
-        ids: null,
-      });
-      const found = (again.list ?? []).find(
-        (b) => (b.name ?? '').trim().toLowerCase() === wanted.toLowerCase(),
-      );
+      const [found] = whichBook(await this.theBooks(), folder).named;
       if (found) return found.id;
     }
     // The account takes no other one: into the one with its name, as before 0092 T21.
     if (named[0]) return named[0].id;
     const refused = new Error(`Could not create address book '${wanted}': ${setErrorText(failure)}`);
     throw failure ? wouldNotMakeIt(refused, [wanted]) : aboutThese(refused, [wanted]);
+  }
+
+  /** The account's address books. An answer without a list of them is none. */
+  private async theBooks(): Promise<ReadonlyArray<AddressBook>> {
+    const { list } = await this.apiRequest<AddressBookGetResponse>('AddressBook/get', { accountId: this.accountId, ids: null });
+    return list ?? [];
+  }
+
+  tellWhatYouMake(tell: (made: PlaceMade) => Promise<void>): void {
+    this.told = tell;
+  }
+
+  /**
+   * Remove an address book while it is empty (`TargetPlaces`, workplan 0190). Never the one that new contacts go into. Every card of the account is listed
+   * right before, and the server is told to take none along (`onDestroyRemoveContents: false`, RFC 9610 §2.3), though that is what it would do
+   * without the word. One that has another name than was written down stays: in an account that was set up anew its id can be that of somebody's own.
+   */
+  async removePlace(targetId: string, options?: Parameters<TargetPlaces['removePlace']>[1]): Promise<PlaceRemoval> {
+    assertAPlace(targetId, 'this address book');
+    await this.ensureConnected();
+    const { list } = await this.apiRequest<AddressBookGetResponse>('AddressBook/get', { accountId: this.accountId, ids: null });
+    if (list === undefined) throw new Error('The target did not list its address books, so none was removed.');
+    const its = list.find(({ id }) => id === targetId);
+    if (its === undefined) return { stays: 'gone' };
+    if (its.isDefault === true) return { stays: 'the_accounts_own' };
+    if (hasAnotherName(its.name, options?.was?.name)) return { stays: 'another_one' };
+    for (const { id, addressBookIds } of await this.everyCard('or throw')) {
+      if (typeof addressBookIds !== 'object' || addressBookIds === null) throw new Error(`The target did not say which address books card ${String(id)} is in, so none was removed.`);
+      if ((addressBookIds as Record<string, unknown>)[targetId]) return { stays: 'not_empty' };
+    }
+    if (options?.onlyLook) return { removed: 'deleted' };
+
+    let response: CardSetResponse;
+    try {
+      response = await this.apiRequest<CardSetResponse>('AddressBook/set', { accountId: this.accountId, destroy: [targetId], onDestroyRemoveContents: false });
+    } catch (err) {
+      // It does not know the word that it is to be held to.
+      if (err instanceof Error && /failed: invalidArguments\b/.test(err.message)) return { stays: 'refused' };
+      throw err;
+    }
+    const why = response.notDestroyed?.[targetId]?.type;
+    if (why === undefined && !response.destroyed?.includes(targetId)) throw new Error(`AddressBook/set did not confirm that address book ${targetId} is gone.`);
+    if (why === undefined) return { removed: 'deleted' };
+    return { stays: why === 'notFound' ? 'gone' : why === 'addressBookHasContents' ? 'not_empty' : 'refused' };
+  }
+
+  /** The address book that a folder's cards are in, or else the one that `ensureContactFolder` would take for it. Makes none. */
+  async placesOf(folder: { readonly path: string; readonly name?: string }, homes: ReadonlyArray<string> = []): Promise<ReadonlyArray<PlaceMade>> {
+    await this.ensureConnected();
+    const books = await this.theBooks();
+    const its = books.filter(({ id }) => homes.includes(id));
+    const { match } = whichBook(books, folder);
+    return (its.length > 0 || match === undefined ? its : [match]).map(({ id, name }) => ({ targetId: id, name: name ?? id, depth: 0 }));
   }
 
   // ---------------------------------------------------------------------
@@ -784,12 +849,13 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
   }
 
   /** Every card in the account, however many there are. */
-  private everyCard(): Promise<ReadonlyArray<Card>> {
+  private everyCard(orThrow?: 'or throw'): Promise<ReadonlyArray<Card>> {
     return listAll<Card>(
       (method, args) => this.apiRequest(method, args),
       'ContactCard',
       { accountId: this.accountId!, mostInOneGet: this.mostInOneGet },
       CARD_PROPERTIES,
+      orThrow,
     );
   }
 
@@ -918,7 +984,7 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
    */
   async removeItem(
     targetId: string,
-    options?: { readonly expectedTargetVersion?: string; readonly goneCounts?: boolean },
+    options?: { readonly expectedTargetVersion?: string; readonly goneCounts?: boolean; readonly onlyLook?: boolean },
   ): Promise<RemovalResult> {
     // NO VERSION, NO REMOVAL (workplan 0149 T3, the owner's D1). Every write
     // records this card's fingerprint, so a row without one cannot say
@@ -935,6 +1001,13 @@ export class JmapContactTarget implements ContactTargetWriter, TargetReindexer {
       const since = sinceWeWroteIt(current, options.expectedTargetVersion);
       if (since === 'edited') return { conflicted: true };
       if (since === 'cannot_tell') return { unversioned: true };
+    }
+    if (options.onlyLook) {
+      if (current !== undefined) return { kind: 'deleted' };
+      // Found no more is not gone yet: the server has to say that it has none of it.
+      const { notFound } = await this.apiRequest<CardGetResponse>('ContactCard/get', { accountId: this.accountId, ids: [targetId], properties: ['id'] });
+      if (notFound?.includes(targetId)) return { ...(options.goneCounts ? { kind: 'deleted' as const } : {}), gone: true };
+      throw new Error(`The target did not show how ${targetId} stands there. Nothing was removed.`);
     }
 
     const response = await this.apiRequest<CardSetResponse>('ContactCard/set', {

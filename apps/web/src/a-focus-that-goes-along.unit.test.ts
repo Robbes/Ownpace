@@ -24,6 +24,7 @@ const LATER: Readonly<Record<string, readonly [number, string]>> = {
   'components/AddressStep.tsx': [1, 'it tells the step around it that the focus is taken'],
   'components/BroughtIntoView.tsx': [1, 'it waits until everything on the page is read'],
   'components/Layout.tsx': [1, 'the drawer slides in, and cannot take focus before it does'],
+  'components/StartOverPanel.tsx': [1, 'it listens for focus that leaves the question'],
   'components/queues/DeleteAllPanel.tsx': [1, 'it listens for focus that leaves the dialog'],
   'components/queues/OldCopiesPanel.tsx': [1, 'it listens for focus that leaves the question'],
   'components/queues/primitives.tsx': [1, 'the row may stay for a while after its answer'],

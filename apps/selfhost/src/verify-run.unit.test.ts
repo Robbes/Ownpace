@@ -104,4 +104,16 @@ describe('the verification state machine', () => {
     // never mistake last week's PASS for this run's progress.
     expect(runner.current().state).toBe('running');
   });
+
+  it('a check from before a migration started over counts no more, and one after it does (0190)', async () => {
+    const { runner, resolve } = controlled();
+    runner.start();
+    const after = new Date(Date.now() + 1).toISOString();
+    // Still going: it is said to be, or a second press would seem to do nothing.
+    expect(runner.current(after).state).toBe('running');
+    resolve()(REPORT);
+    await settle();
+    expect(runner.current('2020-01-01T00:00:00.000Z').state).toBe('done');
+    expect(runner.current(after)).toEqual({ state: 'never-run' });
+  });
 });

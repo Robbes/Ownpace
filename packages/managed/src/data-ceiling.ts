@@ -338,11 +338,17 @@ export function holdsAtCeiling(stage: string | undefined): boolean {
  * meter as it stood then, and together can pass the ceiling by up to the room
  * left, once per pass. That errs toward copying more than was paid for, never
  * less: ADR-0014, "it must under-bill, never halt".
+ *
+ * `again` are the bytes that a migration which started over may copy for the
+ * second time (workplan 0190 §4). They are on the meter already, so the first
+ * so many of a pass go whatever the meter says, and only what comes after them
+ * takes room. By the same rule as above: the copy that gets there is the last
+ * one.
  */
-export function firstCopyGate(ceiling: Ceiling): (firstCopyBytesThisPass: number) => boolean {
+export function firstCopyGate(ceiling: Ceiling, again = 0): (firstCopyBytesThisPass: number) => boolean {
   const before = ceiling.gbMoved * BYTES_PER_GB;
   const room = ceiling.allowance.ceilingGb * BYTES_PER_GB;
-  return (firstCopyBytesThisPass) => before + firstCopyBytesThisPass < room;
+  return (firstCopyBytesThisPass) => firstCopyBytesThisPass < again || before + Math.max(0, firstCopyBytesThisPass - again) < room;
 }
 
 /**

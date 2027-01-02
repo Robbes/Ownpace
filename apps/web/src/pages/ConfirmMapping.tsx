@@ -16,11 +16,15 @@
 import React from 'react';
 import { useParams, useNavigate, Navigate } from 'react-router';
 import { ConfirmMigration } from '../components/ConfirmMigration.tsx';
+import { startingOverStepOf, useStartOver } from '../components/StartOverPanel.tsx';
+import { StartingOverLine } from '../components/StartingOverLine.tsx';
 import { STARTED } from '../components/JustStarted.tsx';
 
 const ConfirmMapping: React.FC = () => {
   const { mappingId } = useParams();
   const navigate = useNavigate();
+  // While it starts over there is no start to confirm: the server refuses one (workplan 0190 T7).
+  const startingOver = startingOverStepOf(useStartOver(mappingId).data);
 
   if (!mappingId) {
     return <Navigate to="/mappings" replace />;
@@ -28,8 +32,12 @@ const ConfirmMapping: React.FC = () => {
 
   return (
     <div className="max-w-4xl mx-auto">
-      {/* The list says that it started (`JustStarted`, workplan 0189 T3). */}
-      <ConfirmMigration mappingId={mappingId} onStarted={() => navigate('/mappings', { state: STARTED })} />
+      {startingOver !== undefined ? (
+        <StartingOverLine mappingId={mappingId} step={startingOver} className="text-sm text-gray-700" />
+      ) : (
+        // The list says that it started (`JustStarted`, workplan 0189 T3).
+        <ConfirmMigration mappingId={mappingId} onStarted={() => navigate('/mappings', { state: STARTED })} />
+      )}
     </div>
   );
 };
