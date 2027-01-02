@@ -17,9 +17,10 @@ process.env.SECRET_ENCRYPTION_KEY ??= '0123456789abcdef0123456789abcdef012345678
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ensureMailbox, listMailboxPaths, purgeAllMailboxes, seedMailbox, withImapTestClient, type ImapTestClientConfig } from '../../../../packages/testing/src/imap-test-client.ts';
+import { createPgDb } from '@openmig/ledger';
 import { asAppUser, asSystemRole, byName } from '../../../../packages/testing/src/managed-job.ts';
 import { seedMigration } from '../../../../packages/testing/src/seeded-migration.ts';
-import { migration, stored, told } from '../../../../packages/testing/src/a-migration-to-start-over.ts';
+import { migration, stored, told } from './__testing__/a-migration-to-start-over.ts';
 
 const PG_CONNECTION_STRING = process.env.TEST_DATABASE_URL ?? '';
 if (!PG_CONNECTION_STRING) throw new Error('TEST_DATABASE_URL is not set. Run: pnpm test:integration');
@@ -49,7 +50,7 @@ describe.skipIf(!IMAP_HOST || !JMAP_URL)('mail that is started over, from an IMA
   const FOLDER = `Over ${RUN}`;
   const letter = (name: string) => ({ messageId: `<${name}-${RUN}@over.dev.local>`, subject: name, body: `this is ${name}` });
   const [ONE, TWO, THROWN, THEIRS] = ['one', 'two', 'thrown-away', 'of-their-own'].map(letter) as [ReturnType<typeof letter>, ReturnType<typeof letter>, ReturnType<typeof letter>, ReturnType<typeof letter>];
-  const mail = migration(PG_CONNECTION_STRING, '0190a506-e29b-41d4-a716-4466554400', 'email', () => import('./run-delta-sync.ts'));
+  const mail = migration(createPgDb(PG_CONNECTION_STRING), '0190a506-e29b-41d4-a716-4466554400', 'email', () => import('./run-delta-sync.ts'));
 
   /** Which letters lie in the folder, by their ids, each as often as it is there. */
   const inTheFolder = (who: ImapTestClientConfig): Promise<string[]> =>

@@ -7,16 +7,15 @@
 
 import { expect } from 'vitest';
 import { SecretStore } from '@openmig/core/secret-store';
-import { PgCursorStore, createPgDb } from '@openmig/ledger';
+import { PgCursorStore, type createPgDb } from '@openmig/ledger';
 import { asMappingId, asTenantId, confirmStartOver, orderStartOver, readStartOver, type DiscoveryDomain, type StartOver } from '@openmig/shared';
-import { NOTHING_ASKED } from './managed-job.ts';
+import { NOTHING_ASKED } from '../../../../../packages/testing/src/managed-job.ts';
 
 /** A sign-in as the create door stores it. */
 export const stored = (username: string, password: string): string => JSON.stringify(SecretStore.encryptCredentials({ username, password }).encrypted);
 
 /** One migration of one kind, its passes, and the presses that its owner's page sends. `theJob` imports the managed job, after the environment is set. */
-export function migration(databaseUrl: string, prefix: string, domain: DiscoveryDomain, theJob: () => Promise<{ runDeltaSyncRun: (of: { tenantId: string; mappingId: string }, run: typeof NOTHING_ASKED) => Promise<unknown> }>) {
-  const db = createPgDb(databaseUrl);
+export function migration(db: ReturnType<typeof createPgDb>, prefix: string, domain: DiscoveryDomain, theJob: () => Promise<{ runDeltaSyncRun: (of: { tenantId: string; mappingId: string }, run: typeof NOTHING_ASKED) => Promise<unknown> }>) {
   const [tenantId, mappingId] = [asTenantId(`${prefix}01`), asMappingId(`${prefix}02`)];
   const of = { cursors: new PgCursorStore(db), tenantId, mappingId };
   const value = async <T>(sql: string): Promise<T | undefined> => (await db.$pool.query<{ v: T }>(sql, [mappingId])).rows[0]?.v;
