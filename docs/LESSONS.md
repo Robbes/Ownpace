@@ -4111,6 +4111,11 @@ reading a file drops off its entry by itself.
 - [a-deploy-from-a-named-tag](../scripts/a-deploy-from-a-named-tag.unit.test.ts) — A DEPLOY FROM A NAMED TAG (workplan 0132 T6 (a), with 0146 T5 (a)).
 - [the-headers-nobody-read-through-the-front](../scripts/the-headers-nobody-read-through-the-front.unit.test.ts) — THE HEADERS NOBODY READ THROUGH THE FRONT (workplan 0158 T4).
 
+### `scripts/ask-every-door.mjs`
+
+- [a-fault-that-the-scan-only-counts](../scripts/a-fault-that-the-scan-only-counts.unit.test.ts) — A FAULT THAT THE SCAN ONLY COUNTS, NAMED ON A STACK OF ONE'S OWN (workplan 0178 T7).
+- [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7, T8 and T10; the owner's decisions D3 (a), D4 (a) and D7 (a) of 2026-11-26).
+
 ### `scripts/audit-advisories.mjs`
 
 - [a-malicious-package-nothing-read](../scripts/a-malicious-package-nothing-read.unit.test.ts) — A MALICIOUS PACKAGE NOTHING HERE WOULD HAVE NAMED (workplan 0163 T2; the owner's D1 of 2026-11-20).
@@ -5890,6 +5895,14 @@ Reads:
 
 - `deploy/compose/setup-zitadel.sh`
 
+### [a-fault-that-the-scan-only-counts](../scripts/a-fault-that-the-scan-only-counts.unit.test.ts)
+
+A FAULT THAT THE SCAN ONLY COUNTS, NAMED ON A STACK OF ONE'S OWN (workplan 0178 T7).
+
+Reads:
+
+- `scripts/ask-every-door.mjs`
+
 ### [a-fence-that-covers-half-the-grant](../scripts/a-fence-that-covers-half-the-grant.unit.test.ts)
 
 The runbook fenced two of four permissions and read as though it fenced all four (workplan 0027; owner 2026-09-09).
@@ -7545,6 +7558,7 @@ Reads:
 - `docs/testing.md`
 - `every-pr-check-is-classified.unit.test.ts`
 - `scripts/another-organisations-ids.mjs`
+- `scripts/ask-every-door.mjs`
 - `scripts/fixtures/schemathesis-known-bad/server.mjs`
 - `scripts/schemathesis-report.mjs`
 

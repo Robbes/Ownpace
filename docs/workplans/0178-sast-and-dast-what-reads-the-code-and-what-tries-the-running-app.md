@@ -4,6 +4,28 @@
 
 ## Status — 2027-01-02 (update this block at the end of every session)
 
+**2027-01-02, at the end of the night: a red scan can be traced, and ten doors are described as they are
+(T7).** The scan says how many operations answered with a server error, and not which. Finding the one
+behind a red scan took a search written anew on 2026-12-31 and again on 2027-01-02. **Built:** that search
+is `scripts/ask-every-door.mjs`. On a Postgres of the machine, without containers, it makes the scan's stack
+in a database of its own, asks every operation with made-up requests, with the ids that stand there, and
+names each fault with the request that did it and the line of the log that says what threw. It asks
+127.0.0.1 and refuses any other address. On the code of the evening before it names both faults of this
+night in ten seconds. **It also says which doors it never gets through**, and the scan is no better off there.
+Of five the body was described as *some object*, and of one not at all. The body of a new migration had its
+data types and its schedule where the door passes over them, so whoever went by the description had their
+mail copied and nothing else, and it did not say that `sourceType` and `targetType` are needed. An account's
+kind and its fields were *a text* and *texts*. They are described as they are, and the doors open. **Behind
+two of them stood more of the same fault at once:** the test of an account, and the door that saves one,
+read its settings with the parsers of the mapping file, which throw. An export format that there is not, an
+export that does not say whose it is, and a kind by the name of `constructor` were a fault of ours there.
+They are refused now, in the words of the door that makes a migration. **Held by**
+`scripts/a-fault-that-the-scan-only-counts.unit.test.ts`,
+`apps/api/src/routes/a-setting-that-cannot-be-read-is-the-senders.unit.test.ts`, and
+`openapi-spec.unit.test.ts`, which reads the fields and the kinds from the door's own schema and from the
+form of an account. Doors behind a switch of the operator's, or behind a mail channel, are still tried for
+their refusals alone by the scan.
+
 **2027-01-02, later: the appliance is asked the same questions (T7, A1).** The scan asks the hosted
 edition alone. The appliance has the same doors under addresses of its own (ADR-0026), and nobody had
 asked them. The search of the entry below was sent there as well, with something on every list, and

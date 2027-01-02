@@ -1580,7 +1580,12 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object }
+            schema:
+              type: object
+              required: [digest, locale]
+              properties:
+                digest: { type: string, enum: ['daily', 'weekly', 'off'] }
+                locale: { type: string, enum: [en, nl], description: The language of its mails. }
       responses:
         '200':
           description: The stored preference.
@@ -1680,7 +1685,12 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object }
+            schema:
+              type: object
+              required: [email, role]
+              properties:
+                email: { type: string, format: email }
+                role: { type: string, enum: [owner, admin] }
       responses:
         '201':
           description: The invited member, with `notified`.
@@ -2890,18 +2900,12 @@ paths:
               properties:
                 role: { type: string, enum: [source, target] }
                 type:
-                  type: string
-                  description: A wizard source or target type, e.g. box or webdav.
-                displayName: { type: string }
-                values:
-                  type: object
-                  additionalProperties: { type: string }
-                  description: |
-                    Field key to what the person typed. Secrets included; never
-                    echoed back. An account's name (`username`, `mailUsername`)
-                    is saved as it reads: without the spaces around it and the
-                    characters no screen shows, which a pasted address can
-                    carry.
+                  description: The kind of account, of the side that `role` names.
+                  anyOf:
+                    - { $ref: '#/components/schemas/SourceKind' }
+                    - { $ref: '#/components/schemas/TargetKind' }
+                displayName: { type: string, minLength: 1, maxLength: 255 }
+                values: { $ref: '#/components/schemas/AccountValues' }
                 forPerson:
                   type: string
                   format: uuid
@@ -3078,10 +3082,7 @@ paths:
               type: object
               required: [values]
               properties:
-                values:
-                  type: object
-                  additionalProperties: { type: string }
-                  description: The account's values, read as at `POST /api/connections`.
+                values: { $ref: '#/components/schemas/AccountValues' }
       responses:
         '200':
           description: What the probe found, and whether the credentials were replaced.
@@ -3431,10 +3432,10 @@ paths:
               required: [side]
               properties:
                 side: { type: string, enum: [source, target] }
-                sourceType: { type: string }
-                sourceConfig: { type: object }
-                targetType: { type: string }
-                targetConfig: { type: object }
+                sourceType: { $ref: '#/components/schemas/SourceKind' }
+                sourceConfig: { $ref: '#/components/schemas/SourceConfig' }
+                targetType: { $ref: '#/components/schemas/TargetKind' }
+                targetConfig: { $ref: '#/components/schemas/TargetConfig' }
       responses:
         '200':
           description: The probe's outcome, pass or refusal.
@@ -3823,7 +3824,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object }
+            schema: { $ref: '#/components/schemas/UpdateMappingRequest' }
       responses:
         '200':
           description: The updated migration.
@@ -4685,12 +4686,24 @@ paths:
     post:
       tags: [Discovery]
       summary: Count what the source holds
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                domains:
+                  type: array
+                  items: { $ref: '#/components/schemas/Domain' }
+                  description: The data types to count. Left out, all that the migration carries.
       responses:
         '202':
           description: Enqueued.
           content:
             application/json:
               schema: { type: object }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
@@ -8441,7 +8454,18 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object }
+            schema:
+              type: object
+              required: [resolution]
+              properties:
+                resolution:
+                  type: object
+                  description: |
+                    The answer, in the shape that its kind of question takes.
+                    For `shared_address_pattern` it is `{ "pattern": "shared_s" }`
+                    or `{ "pattern": "distribution_d" }`; any other is kept as it
+                    was sent.
+                  additionalProperties: true
       responses:
         '200':
           description: |
@@ -8543,7 +8567,11 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object }
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [auto, ask] }
       responses:
         '200':
           description: Stored.
@@ -14880,7 +14908,17 @@ components:
         at rest and masked on every read-back; the API never returns a stored
         secret.
       properties:
-        name: { type: string }
+        name: { type: string, minLength: 1, maxLength: 255 }
+        sourceType: { $ref: '#/components/schemas/SourceKind' }
+        targetType: { $ref: '#/components/schemas/TargetKind' }
+        sourceConnectionId:
+          type: string
+          format: uuid
+          description: |
+            An account that is connected already, in place of a new one (workplan
+            0064): its sign-in is used, and `sourceConfig` needs only
+            `username`, which says whose mailbox this migration moves.
+        targetConnectionId: { type: string, format: uuid, description: 'The same, for the new account.' }
         forPerson:
           type: string
           format: uuid
@@ -14890,114 +14928,23 @@ components:
             destination a person connected through their grant link takes only
             their migrations, and the migration is given to this person in the
             same transaction, as `POST /api/people/{personId}/migrations` would.
-        sourceConfig:
-          type: object
-          description: |
-            `username` is required. Which flow applies is decided by which
-            fields are present, not by a type flag: `password` for a source
-            that signs in directly; `tenantId` + `clientId` + `clientSecret`
-            for the customer's own Entra app registration.
-          properties:
-            type: { type: string, examples: ['imap-oauth2'] }
-            host: { type: string }
-            port: { type: integer }
-            useSsl: { type: boolean }
-            username: { type: string, description: 'Whose account it is, saved as it reads: without the spaces around it and the characters no screen shows.' }
-            password: { type: string, writeOnly: true }
-            tenantId: { type: string }
-            clientId: { type: string }
-            clientSecret: { type: string, writeOnly: true }
-            rootFolderId:
-              type: string
-              description: |
-                The folder a migration's files are read from, by id, on a
-                `google-drive`, `google` or `box` source; unset reads the whole
-                account. On a reused connection it is this migration's own
-                (`source_config_override`), which *Only one folder* on *Start a
-                migration* sends for a Google account too (workplan 0153 open
-                question 5, item 4).
-            rootPath:
-              type: string
-              description: The same, as a path, on a `dropbox` source, such as `/Photos`.
-            provider:
-              type: string
-              enum: [google-takeout, apple-privacy]
-              description: An `archive` source only (workplan 0116 T1) — which export it is.
-            path:
-              type: string
-              description: An `archive` source only — where the export is, in the store `where` names.
-            where:
-              type: string
-              enum: [disk, target]
-              description: |
-                An `archive` source only (workplan 0148 T9): `disk`, the machine
-                running the pass, or `target`, a folder of this migration's own
-                file target. Unset means `disk`.
-            parts:
-              type: integer
-              minimum: 1
-              description: |
-                An `archive` source only (workplan 0171 T2): how many parts the
-                person says the export came in. Apple's reader counts the `.zip`
-                files against it and refuses fewer, naming both numbers. Unset
-                means not counted.
-            nativeFilePolicy:
-              type: string
-              enum: [refuse, export-odf, export-office, export-pdf]
-              description: |
-                Google sources that carry files (`google-drive`, `google`):
-                the format Google Docs, Sheets, Slides and Drawings are
-                exported in. Unset means `refuse`.
-            nativeFilePolicies:
-              type: object
-              description: |
-                A format per kind (workplan 0042 T9), laid over
-                `nativeFilePolicy`; a kind left out follows it. No single
-                editable format carries all four kinds, so
-                `{ "presentation": "export-odf" }` beside `export-office`
-                keeps every kind editable. An unknown kind is refused by
-                name rather than ignored.
-              properties:
-                document: { type: string, enum: [refuse, export-odf, export-office, export-pdf] }
-                spreadsheet: { type: string, enum: [refuse, export-odf, export-office, export-pdf] }
-                presentation: { type: string, enum: [refuse, export-odf, export-office, export-pdf] }
-                drawing: { type: string, enum: [refuse, export-odf, export-office, export-pdf] }
-                paper:
-                  type: string
-                  enum: [refuse, markdown, html]
-                  description: |
-                    Dropbox sources only (workplan 0150 T3): the format Paper
-                    docs and templates are exported in, arriving under their
-                    name with the suffix appended (`Notes.paper.md`). Unset
-                    means `refuse`: each one is reported as not migrated, with
-                    a reason. A Dropbox source takes no Google kind here, and
-                    a Google source takes no `paper`; either is refused by
-                    name.
-              additionalProperties: false
-          required: [username]
-        targetConfig:
+        sourceConfig: { $ref: '#/components/schemas/SourceConfig' }
+        targetConfig: { $ref: '#/components/schemas/TargetConfig' }
+        syncConfig:
           type: object
           properties:
-            type: { type: string, examples: ['jmap'] }
-            host: { type: string }
-            port: { type: integer }
-            baseUrl: { type: string }
-            username: { type: string, description: 'As `sourceConfig`, saved as it reads.' }
-            password: { type: string, writeOnly: true }
-            url:
+            domains:
+              type: array
+              items: { $ref: '#/components/schemas/Domain' }
+              default: [email]
+              description: What to copy. Left out, the mail alone.
+            schedule:
               type: string
-              description: |
-                DAV targets only (workplan 0105 T1): the full DAV base URL,
-                for a provider whose DAV root is not at the host root. When
-                present it wins over host+port.
-          required: [username, password]
-        domains:
-          type: array
-          items: { $ref: '#/components/schemas/Domain' }
-        schedule:
+              description: Five-field cron. An unparseable value is refused at create, not silently replaced by a default.
+              examples: ['*/15 * * * *']
+        targetFolderPrefix:
           type: string
-          description: Five-field cron. An unparseable value is refused at create, not silently replaced by a default.
-          examples: ['*/15 * * * *']
+          description: The folder that the copies land in. Left out, they go among the folders that are there.
         status:
           type: string
           enum: [paused, active]
@@ -15034,7 +14981,201 @@ components:
               oneOf:
                 - { type: string, enum: [all] }
                 - { type: array, items: { type: string } }
-      required: [sourceConfig, targetConfig]
+      required: [name, sourceType, targetType, sourceConfig, targetConfig]
+
+    AccountValues:
+      type: object
+      description: |
+        What somebody typed for an account, field by field, always as text: a
+        port is `"993"`. Which fields a kind takes, and which it needs, its own
+        refusal says (`missing_fields`, with `fields`). Secrets included; never
+        echoed back. An account's name (`username`, `mailUsername`) is saved as
+        it reads: without the spaces around it and the characters no screen
+        shows, which a pasted address can carry.
+      additionalProperties: { type: string }
+      properties:
+        host: { type: string }
+        port: { type: string, examples: ['993'] }
+        url: { type: string, description: 'The DAV base URL, which wins over host and port. A Nextcloud has nothing else.' }
+        username: { type: string }
+        password: { type: string, writeOnly: true }
+        tenantId: { type: string }
+        clientId: { type: string }
+        clientSecret: { type: string, writeOnly: true }
+        refreshToken: { type: string, writeOnly: true }
+        serviceAccountKey: { type: string, writeOnly: true }
+        appPassword: { type: string, writeOnly: true, description: 'Gmail only.' }
+        userId: { type: string, description: 'Box only: the numeric id of the user whose files are read.' }
+        rootFolderId: { type: string }
+        rootPath: { type: string }
+        provider: { type: string, enum: [google-takeout, apple-privacy], description: 'An export only: whose it is.' }
+        path: { type: string, description: 'An export only: where it is.' }
+        where: { type: string, enum: [disk, target], description: 'An export only: the store that `path` is in.' }
+        parts: { type: string, description: 'An export only: how many parts it came in.' }
+        mailHost: { type: string }
+        mailPort: { type: string }
+        mailUsername: { type: string }
+        mailPassword: { type: string, writeOnly: true }
+
+    SourceConfig:
+      type: object
+      description: |
+        `username` is required. Which flow applies is decided by which
+        fields are present, not by a type flag: `password` for a source
+        that signs in directly; `tenantId` + `clientId` + `clientSecret`
+        for the customer's own Entra app registration.
+      properties:
+        host: { type: string }
+        port: { type: integer }
+        url: { type: string, description: 'A DAV source only: its full base URL, which wins over host and port.' }
+        useSsl: { type: boolean }
+        username: { type: string, description: 'Whose account it is, saved as it reads: without the spaces around it and the characters no screen shows.' }
+        password: { type: string, writeOnly: true }
+        tenantId: { type: string }
+        clientId: { type: string }
+        clientSecret: { type: string, writeOnly: true }
+        rootFolderId:
+          type: string
+          description: |
+            The folder a migration's files are read from, by id, on a
+            `google-drive`, `google` or `box` source; unset reads the whole
+            account. On a reused connection it is this migration's own
+            (`source_config_override`), which *Only one folder* on *Start a
+            migration* sends for a Google account too (workplan 0153 open
+            question 5, item 4).
+        rootPath:
+          type: string
+          description: The same, as a path, on a `dropbox` source, such as `/Photos`.
+        provider:
+          type: string
+          enum: [google-takeout, apple-privacy]
+          description: An `archive` source only (workplan 0116 T1) — which export it is.
+        path:
+          type: string
+          description: An `archive` source only — where the export is, in the store `where` names.
+        where:
+          type: string
+          enum: [disk, target]
+          description: |
+            An `archive` source only (workplan 0148 T9): `disk`, the machine
+            running the pass, or `target`, a folder of this migration's own
+            file target. Unset means `disk`.
+        parts:
+          type: integer
+          minimum: 1
+          description: |
+            An `archive` source only (workplan 0171 T2): how many parts the
+            person says the export came in. Apple's reader counts the `.zip`
+            files against it and refuses fewer, naming both numbers. Unset
+            means not counted.
+        nativeFilePolicy:
+          type: string
+          enum: [refuse, export-odf, export-office, export-pdf]
+          description: |
+            Google sources that carry files (`google-drive`, `google`):
+            the format Google Docs, Sheets, Slides and Drawings are
+            exported in. Unset means `refuse`.
+        nativeFilePolicies:
+          type: object
+          description: |
+            A format per kind (workplan 0042 T9), laid over
+            `nativeFilePolicy`; a kind left out follows it. No single
+            editable format carries all four kinds, so
+            `{ "presentation": "export-odf" }` beside `export-office`
+            keeps every kind editable. An unknown kind is refused by
+            name rather than ignored.
+          properties:
+            document: { type: string, enum: [refuse, export-odf, export-office, export-pdf] }
+            spreadsheet: { type: string, enum: [refuse, export-odf, export-office, export-pdf] }
+            presentation: { type: string, enum: [refuse, export-odf, export-office, export-pdf] }
+            drawing: { type: string, enum: [refuse, export-odf, export-office, export-pdf] }
+            paper:
+              type: string
+              enum: [refuse, markdown, html]
+              description: |
+                Dropbox sources only (workplan 0150 T3): the format Paper
+                docs and templates are exported in, arriving under their
+                name with the suffix appended (`Notes.paper.md`). Unset
+                means `refuse`: each one is reported as not migrated, with
+                a reason. A Dropbox source takes no Google kind here, and
+                a Google source takes no `paper`; either is refused by
+                name.
+          additionalProperties: false
+      required: [username]
+
+    TargetConfig:
+      type: object
+      properties:
+        host: { type: string }
+        port: { type: integer }
+        username: { type: string, description: 'As `sourceConfig`, saved as it reads.' }
+        password: { type: string, writeOnly: true }
+        url:
+          type: string
+          description: |
+            DAV targets only (workplan 0105 T1): the full DAV base URL,
+            for a provider whose DAV root is not at the host root. When
+            present it wins over host+port.
+        mailHost: { type: string, description: 'Where the mail of this account is, when its host above is for its files and calendars.' }
+        mailPort: { type: integer }
+        mailUsername: { type: string }
+        mailPassword: { type: string, writeOnly: true }
+      required: [username, password]
+
+    SourceKind:
+      type: string
+      description: The kind of account that a migration copies from.
+      enum: [imap, oauth2, graph, microsoft, apple, google-drive, gmail, google-calendar, google-contacts, google, dropbox, box, archive, caldav, carddav, webdav]
+
+    TargetKind:
+      type: string
+      description: The kind of account that a migration copies to.
+      enum: [jmap, imap, caldav, carddav, webdav, soverin, nextcloud, cirrux, infomaniak]
+
+    UpdateMappingRequest:
+      type: object
+      description: |
+        What may be changed of a migration, each by itself. The rules are with
+        the operation. Anything else that `CreateMappingRequest` has is refused
+        by name, or is what it is already.
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255 }
+        status: { type: string, enum: [active, paused, cutover, done, continuous] }
+        mode: { type: string, enum: [mirror] }
+        pattern: { type: string, enum: [shared_s] }
+        sourceConfig:
+          type: object
+          properties:
+            rootFolderId: { type: string }
+            rootPath: { type: string }
+            nativeFilePolicy: { type: string, enum: [refuse, export-odf, export-office, export-pdf] }
+            nativeFilePolicies:
+              type: object
+              properties:
+                document: { type: string, enum: [refuse, export-odf, export-office, export-pdf] }
+                spreadsheet: { type: string, enum: [refuse, export-odf, export-office, export-pdf] }
+                presentation: { type: string, enum: [refuse, export-odf, export-office, export-pdf] }
+                drawing: { type: string, enum: [refuse, export-odf, export-office, export-pdf] }
+                paper: { type: string, enum: [refuse, markdown, html] }
+              additionalProperties: false
+        syncConfig:
+          type: object
+          properties:
+            schedule:
+              type: [string, 'null']
+              description: Five-field cron, or null for the pace that goes with its age (workplan 0157 T7).
+              examples: ['0 */6 * * *']
+        targetFolderPrefix: { type: string }
+        recentOnly: { type: boolean }
+        calendars:
+          type: object
+          required: [copyNotOwned]
+          additionalProperties: false
+          properties:
+            copyNotOwned:
+              oneOf:
+                - { type: string, enum: [all] }
+                - { type: array, items: { type: string } }
     MigrationWindow:
       type: object
       description: |

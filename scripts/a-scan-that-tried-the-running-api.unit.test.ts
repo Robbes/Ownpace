@@ -381,7 +381,10 @@ describe('the workflow: where it runs, and when (1, 2)', () => {
     const bullet = testing.slice(from, to).replace(/\s+/g, ' ');
     // As T8 was first written, the first way "to see them" was a dispatch with
     // the seed, which named no operation and, on the branch, said green.
-    expect(bullet).toContain("**To see them**, run the same scan on a stack of your own with the run's seed: ");
+    // Since 2027-01-02 the first way is a search of our own, which names them, and the run's own requests are the second.
+    expect(bullet).toContain('**To see them**, run `scripts/ask-every-door.mjs`: ');
+    expect(bullet).toContain("To have the run's own requests, run Schemathesis on a stack like that one with `--seed <the run's seed>`.");
+    expect(bullet).toContain('Hand a real one to the maintainer privately.');
     expect(bullet).not.toContain('(dispatch the workflow with `seed`, or locally');
     expect(bullet).toContain('A dispatch of the workflow with `seed` repeats a run and gives its verdict again, and names no operation either');
     // No seed is given on a pull request, so a re-run is another scan.

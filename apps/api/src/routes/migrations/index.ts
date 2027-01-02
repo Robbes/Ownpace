@@ -736,6 +736,34 @@ interface DriveSettingsAsSent {
   readonly nativeFilePolicies?: Readonly<Record<string, string>> | undefined;
 }
 
+/**
+ * The settings of a source as they are stored, or why they cannot be read.
+ *
+ * The door that makes a migration checks every setting in its schema, so
+ * nothing throws there any more. The two doors that take an account by itself,
+ * the test of one and the door that saves one, check less: an export format
+ * this product does not write, or an export that does not say whose it is, was
+ * answered there as a fault on our side (workplan 0178 T7, 2027-01-02). What
+ * the shared parser says of it is the answer.
+ */
+export function sourceSettings(
+  body: Parameters<typeof sourceConnectionConfig>[0],
+): { config: Record<string, unknown> } | { refused: string } {
+  try {
+    return { config: sourceConnectionConfig(body) };
+  } catch (err) {
+    if (err instanceof ConfigError) return { refused: err.message };
+    throw err;
+  }
+}
+
+/** An `imap` source without a server to sign in to, in the words of every door that refuses it. */
+function noServerToSignInTo(sourceConfig: { host?: string | undefined; port?: number | undefined }): { key: string; message: string } | undefined {
+  const missing = (['host', 'port'] as const).filter((k) => sourceConfig[k] === undefined);
+  if (missing.length === 0) return undefined;
+  return { key: missing[0]!, message: `An 'imap' source connects to a server: sourceConfig is missing ${missing.join(' and ')}.` };
+}
+
 /** One key through the shared parser, its refusal anchored on that key. */
 function refuseUnreadableKey(
   ctx: IssueSink,
@@ -2080,14 +2108,8 @@ export const CreateMappingSchema = CreateMappingBase.superRefine((body, ctx) => 
       ctx.addIssue({ code: 'custom', path: ['syncConfig', 'domains'], message: davRefusal });
     }
   } else if (body.sourceType === 'imap') {
-    const missing = (['host', 'port'] as const).filter((k) => body.sourceConfig[k] === undefined);
-    if (missing.length > 0) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['sourceConfig', missing[0]!],
-        message: `An 'imap' source connects to a server: sourceConfig is missing ${missing.join(' and ')}.`,
-      });
-    }
+    const nowhere = noServerToSignInTo(body.sourceConfig);
+    if (nowhere) ctx.addIssue({ code: 'custom', path: ['sourceConfig', nowhere.key], message: nowhere.message });
   } else {
     const missing = (['tenantId', 'clientId', 'clientSecret'] as const).filter(
       (k) => !body.sourceConfig[k],
@@ -2519,7 +2541,11 @@ router.post('/test-connection', authenticate, async (req: AuthenticatedRequest, 
         });
       }
       const half = { sourceType: body.sourceType, sourceConfig: body.sourceConfig };
-      const config = sourceConnectionConfig(half);
+      const nowhere = body.sourceType === 'imap' ? noServerToSignInTo(body.sourceConfig) : undefined;
+      if (nowhere) return void writeRefusal(res, 400, { error: 'invalid_body', message: nowhere.message });
+      const settings = sourceSettings(half);
+      if ('refused' in settings) return void writeRefusal(res, 400, { error: 'invalid_body', message: settings.refused });
+      const { config } = settings;
       // NOT A PATH ON THIS MACHINE (0136 T5), judged on exactly what the probe
       // would open. See `archive-on-the-server.ts`.
       const onServer = archiveOnServerRefusal(sourceKindFor(body.sourceType), config);
