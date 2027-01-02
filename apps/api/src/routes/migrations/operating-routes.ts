@@ -151,6 +151,7 @@ import {
   inTheTenseOfNow,
   lastSharingReading,
   refreshShareGrants,
+  sharesBeforeCutover,
   summariseShareGrants,
   verdictTargetFor,
   type ApplyShareDeps,
@@ -789,11 +790,14 @@ router.get('/:mappingId/sharing', authenticate, async (req: AuthenticatedRequest
       lastRead: await lastSharingReading(l, s.tenantId as TenantId, s.mappingId as MappingId),
     }));
     const calendars = await migrationCalendarTarget(s.tenantId, s.mappingId);
+    const isCutOver = await shareGateOf(s);
     res.json({
       migrationStatus: s.lifecycle,
+      // What no press of the page shares yet, by the gate the presses below ask.
+      ...sharesBeforeCutover(grants, isCutOver),
       // What the last reading said, so that the page says it on a later visit
       // too: what to note by hand, and whether an empty list was read at all.
-      ...(lastRead === undefined ? {} : { lastRead: inTheTenseOfNow(lastRead, await shareGateOf(s)) }),
+      ...(lastRead === undefined ? {} : { lastRead: inTheTenseOfNow(lastRead, isCutOver) }),
       summary: summariseShareGrants(grants, calendars),
       // Each row's line in Dutch beside the stored English (UX sweep,
       // 2026-10-17): said on every read, never stored, so the refusal that

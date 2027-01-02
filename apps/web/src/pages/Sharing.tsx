@@ -19,13 +19,16 @@
  *  - **done**: the owner did it by hand on the target and ticks it off.
  *  - **skip**: it deliberately does not carry over; recorded, not forgotten.
  *
+ * Before the switch there is no **apply**, and one line near the top says so
+ * (workplan 0052 T10). The list says which kinds of share wait, by the gate
+ * that the press itself is held to (`beforeCutover`).
+ *
  * Every refusal the server answers with renders verbatim — the gates' own
  * words (not cut over yet, link share, no share API on this target…) are the
  * explanation, and rephrasing them here would be drift (hard rule 5).
  */
 
 import React from 'react';
-import axios from 'axios';
 import { Link, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -304,6 +307,13 @@ const WaitingForLimit: React.FC<{ waiting: WaitingRows }> = ({ waiting }) => {
 /** Whether a row is a calendar's: no item of a folder, and shared in a way of its own (workplan 0171 T7). */
 const isCalendar = (row: ShareGrantRow): boolean => row.subject === 'calendar';
 
+/** How often the page looks whether a reading has ended whose answer it did not get, and for how long: as long as one may take. */
+const LOOKED_AGAIN_EVERY_MS = 10_000;
+const AWAITED_MS = 300_000;
+
+/** Whether a press of ours could share it: not settled, no link, and no step that a person has to do themselves. */
+const canBeShared = (row: ShareGrantRow): boolean => row.state === 'open' && row.verdict === 'clean' && !row.viaLink;
+
 /**
  * A CALENDAR'S RIGHT, IN WORDS (workplan 0189 T7, small finding j).
  *
@@ -367,6 +377,8 @@ const StateBadge: React.FC<{ row: ShareGrantRow }> = ({ row }) => {
 const Row: React.FC<{
   row: ShareGrantRow;
   busy: boolean;
+  /** Then it has no press that shares, and the line near the top of the page says when. */
+  waitsForSwitch: boolean;
   onDecide: (
     row: ShareGrantRow,
     action: 'apply' | 'done' | 'skip',
@@ -393,6 +405,7 @@ const Row: React.FC<{
 }> = ({
   row,
   busy,
+  waitsForSwitch,
   onDecide,
   refusal,
   refusalLang,
@@ -428,7 +441,7 @@ const Row: React.FC<{
     if (!edited && confirmedGrantee) setGrantee(confirmedGrantee);
   }, [confirmedGrantee, edited]);
   const settled = row.state !== 'open';
-  const applicable = !settled && row.verdict === 'clean' && !row.viaLink;
+  const applicable = canBeShared(row) && !waitsForSwitch;
   // A calendar is shared in another way than a file, and its press says so. So
   // does a folder's, for it is for all that the folder holds in the new account.
   const calendar = isCalendar(row);
@@ -633,6 +646,8 @@ const GroupCard: React.FC<{
   group: ShareGroup;
   rows: ReadonlyArray<ShareGrantRow>;
   busy: boolean;
+  /** One of its rows does, and so does the press for all of them: that is refused whole, as the door has it. */
+  waitsForSwitch: boolean;
   onDecideMany: (group: ShareGroup, rows: ReadonlyArray<ShareGrantRow>, action: 'done' | 'skip') => void;
   /** Addresses a person has confirmed this session, by the source's grantee. */
   confirmed: Readonly<Record<string, string>>;
@@ -651,6 +666,7 @@ const GroupCard: React.FC<{
   group,
   rows,
   busy,
+  waitsForSwitch,
   onDecideMany,
   confirmed,
   fromAddressChanges = () => false,
@@ -687,13 +703,8 @@ const GroupCard: React.FC<{
   // may create, so neither is in the press — and neither is somebody to ask
   // about. A folder holding only those has nobody to confirm, and offering a
   // press there would be offering to do nothing.
-  const grantees = [
-    ...new Set(
-      openRows
-        .filter((r) => !r.viaLink && r.verdict === 'clean' && r.grantee)
-        .map((r) => r.grantee!),
-    ),
-  ].sort();
+  const toShare = openRows.filter(canBeShared);
+  const grantees = [...new Set(toShare.filter((r) => r.grantee).map((r) => r.grantee!))].sort();
   const draftFor = (g: string): string => drafts[g] ?? confirmed[g] ?? g;
   const unconfirmed = grantees.filter((g) => !confirmed[g]);
   // An empty box is not a confirmation, here or at the server. Recording
@@ -706,14 +717,10 @@ const GroupCard: React.FC<{
 
   // WHAT THE PRESS SHARES, IN ITS OWN NAME. Where the folder itself is among what it shares, that is the folder. Else it is
   // each of these items and never the folder around them (`applyShareGrantsInFolder`), and the press said the folder there.
-  const toShare = openRows.filter((r) => !r.viaLink && r.verdict === 'clean');
   const theFolder = group.containerShared && toShare.some((r) => r.itemKey === group.parentKey);
+  const isOneItem = (some: ReadonlyArray<ShareGrantRow>): boolean => new Set(some.map((r) => r.itemKey ?? r.id)).size === 1;
   const applyAll = t(
-    theFolder
-      ? 'sharing.group.applyFolder'
-      : new Set(toShare.map((r) => r.itemKey ?? r.id)).size === 1
-        ? 'sharing.group.applyItems.one'
-        : 'sharing.group.applyItems.many',
+    theFolder ? 'sharing.group.applyFolder' : isOneItem(toShare) ? 'sharing.group.applyItems.one' : 'sharing.group.applyItems.many',
   );
 
   // A folder nobody named is told apart by what is in it, here as on the screen.
@@ -795,19 +802,21 @@ const GroupCard: React.FC<{
               panel rather than acting, and the panel is the ceremony: one
               address per grantee, each shown and editable, each confirmed
               (ADR-0032 §6), and only then a two-step press. */}
-          {grantees.length > 0 && !asking && (
+          {grantees.length > 0 && !waitsForSwitch && !asking && (
             <ActionButton pending={busy} onClick={() => setAsking(true)}>
               {applyAll}
             </ActionButton>
           )}
-          {/* Nothing here is addressable — links and manual verdicts only. The
-              rows are still the checklist's to settle, one at a time. */}
-          {grantees.length === 0 && (
-            <span className="text-xs text-gray-500">{t('sharing.group.applyInside')}</span>
+          {/* Links and a person's own steps only, and no switch changes that.
+              What to do about each stands in its row. */}
+          {toShare.length === 0 && (
+            <span className="text-xs text-gray-500">
+              {t(isOneItem(openRows) ? 'sharing.group.byHand.one' : 'sharing.group.byHand.many')}
+            </span>
           )}
         </div>
       )}
-      {asking && grantees.length > 0 && (
+      {asking && grantees.length > 0 && !waitsForSwitch && (
         <div
           ref={panel}
           role="group"
@@ -823,9 +832,10 @@ const GroupCard: React.FC<{
             why={t('sharing.group.confirmFirst.why')}
           />
           {/* The folder itself is among what one press shares, where it was
-              shared itself: then all of it is, and not what is listed here. */}
-          {openRows.some((r) => r.isContainer === true && !r.viaLink && r.verdict === 'clean') && (
-            <p className="text-xs text-amber-800">{t('sharing.wholeFolder')}</p>
+              shared itself: then all of it is, and not what is listed here.
+              Else a folder can be one of the items, and then it is that one. */}
+          {toShare.some((r) => r.isContainer === true) && (
+            <p className="text-xs text-amber-800">{t(theFolder ? 'sharing.wholeFolder' : 'sharing.wholeFolder.items')}</p>
           )}
           <ul className="space-y-1">
             {grantees.map((g) => (
@@ -925,7 +935,9 @@ const WhyAlone: React.FC<{ row: ShareStandalone }> = ({ row }) => {
 /** What a refresh came back with: the last of this visit, or the one that the server kept. */
 type Refreshed =
   | { readonly as: 'read'; readonly answer: RescanAnswer }
-  | { readonly as: 'refused'; readonly en: string; readonly nl?: string | undefined };
+  | { readonly as: 'refused'; readonly en: string; readonly nl?: string | undefined }
+  /** Nothing of ours answered: no network, a reading that took too long, a proxy in between. */
+  | { readonly as: 'unanswered' };
 
 /**
  * WHAT WAS NOT READ, EACH THING SAID ONCE (the owner, 2027-01-01). Three long
@@ -982,8 +994,12 @@ const WhatCameBack: React.FC<{
   const { t, locale } = useLocale();
   const said = (words: { readonly en: string; readonly nl?: string | undefined }): string =>
     locale === 'nl' ? (words.nl ?? words.en) : words.en;
-  if (refreshed.as === 'refused') {
-    return <p className="mt-3 p-3 rounded-lg border border-amber-200 bg-amber-50 text-sm text-amber-900">{said(refreshed)}</p>;
+  if (refreshed.as !== 'read') {
+    return (
+      <p className="mt-3 p-3 rounded-lg border border-amber-200 bg-amber-50 text-sm text-amber-900">
+        {refreshed.as === 'refused' ? said(refreshed) : t('sharing.reading.noAnswer')}
+      </p>
+    );
   }
   const { open, notRead, kindsRead = 0, fromOthers = false, apartInTheirs = false, blindSpots, blindSpotsNl = blindSpots } = refreshed.answer;
   if (notRead === undefined) {
@@ -1071,6 +1087,12 @@ const Sharing: React.FC = () => {
   // What it answered, in both languages, so the page follows a language switch
   // (the owner, 2026-10-16). Null until somebody refreshes in this visit.
   const [refreshed, setRefreshed] = React.useState<Refreshed | null>(null);
+  // A READING CAN END WITHOUT ITS ANSWER REACHING THE PAGE (workplan 0052 T10).
+  // A phone that shows another app for a moment cuts the request, and the server
+  // reads on: the page said that it had failed, over a list that was read. The
+  // list says when it was last read, so the page looks there until that is
+  // another moment than before the press. `until`: and no longer than this.
+  const [awaited, setAwaited] = React.useState<{ readonly before: string | undefined; readonly until: number } | null>(null);
 
   const queryKey = ['sharing', mappingId];
   const { data, isLoading, error, dataUpdatedAt, errorUpdatedAt } = useQuery({
@@ -1079,7 +1101,19 @@ const Sharing: React.FC = () => {
     enabled: Boolean(mappingId),
     refetchOnWindowFocus: true,
     staleTime: 30_000,
+    refetchInterval: awaited === null ? false : LOOKED_AGAIN_EVERY_MS,
   });
+  React.useEffect(() => {
+    if (awaited === null) return;
+    const at = data?.lastRead?.at;
+    if (at !== undefined && at !== awaited.before) {
+      setAwaited(null);
+      setRefreshed(null);
+    } else if (Date.now() >= awaited.until) {
+      setAwaited(null);
+      setRefreshed({ as: 'unanswered' });
+    }
+  }, [awaited, data, dataUpdatedAt, errorUpdatedAt]);
   /** Whose press a row waits on: the server said yes, and no read has ended since. */
   const settling = (id: string): 'row' | 'folder' | undefined => {
     const yes = saidYesTo.get(id);
@@ -1113,6 +1147,12 @@ const Sharing: React.FC = () => {
   const refresh = () => void queryClient.invalidateQueries({ queryKey });
 
   /**
+   * A press is sent, and says its own answer where it stands. So the line of a
+   * refresh that got none goes: on top of the page it was read as this one's.
+   */
+  const aPressIsSent = () => setRefreshed((r) => (r?.as === 'unanswered' ? null : r));
+
+  /**
    * What a refused press says. The server's refusal as served; its Dutch half
    * to a Dutch reader where it sent one, as it does for a share the new
    * system refused on managed (workplan 0136 T3) and for the API's rate limit
@@ -1124,6 +1164,7 @@ const Sharing: React.FC = () => {
   };
 
   const onDecide = (row: ShareGrantRow, action: 'apply' | 'done' | 'skip', grantee?: string) => {
+    aPressIsSent();
     setBusyIds((ids) => new Set([...ids, row.id]));
     setRefusals((r) => ({ ...r, [row.id]: '' }));
     decideSharing(mappingId, row.id, { action, ...(grantee ? { grantee } : {}) })
@@ -1161,6 +1202,7 @@ const Sharing: React.FC = () => {
    */
   const onDecideMany = (group: ShareGroup, rows: ReadonlyArray<ShareGrantRow>, action: 'done' | 'skip') => {
     const key = rows.map((r) => r.id).join(',');
+    aPressIsSent();
     setBusyGroup(key);
     setFolderRefusals((r) => ({ ...r, [group.parentKey]: '' }));
     void (async () => {
@@ -1202,6 +1244,7 @@ const Sharing: React.FC = () => {
    * the server's words; the folder says them, and so does each row.
    */
   const onApplyFolder = (group: ShareGroup, grantees: readonly string[]) => {
+    aPressIsSent();
     setBusyFolder(group.parentKey);
     setFolderRefusals((r) => ({ ...r, [group.parentKey]: '' }));
     setFolderNotShared((r) => ({ ...r, [group.parentKey]: [] }));
@@ -1245,6 +1288,7 @@ const Sharing: React.FC = () => {
   };
 
   const rescan = () => {
+    const before = data?.lastRead?.at;
     setRescanning(true);
     rescanSharing(mappingId)
       .then((r) => {
@@ -1256,27 +1300,26 @@ const Sharing: React.FC = () => {
       // could be kept (workplan 0162), a migration whose old account is not to
       // be found, or a closed organisation. Only a refusal, a 4xx: a fault of
       // ours, a 500, carries an English sentence only, and is said in the
-      // reader's language with its reference (`serverMessage`). Anything else
-      // is the page's own failure line.
+      // reader's language with its reference (`serverMessage`). Where no answer
+      // came at all, or a proxy gave up on it, the reading can still be going on
+      // (`awaited`). Where something else than ours answered, it is not.
       .catch((err: unknown) => {
         const answer = (err as { response?: { status?: unknown; data?: unknown } })?.response;
-        const status = typeof answer?.status === 'number' ? answer.status : 0;
         // The sentence and its Dutch, read as every refused press is read
         // (`refusalSentence`): both editions' `message` and `messageNl`
         // (workplan 0182 T3, T4, T7).
-        const said = status >= 400 && status < 500 ? refusalSentence(answer?.data) : undefined;
-        if (said !== undefined) {
-          setRefreshed({ as: 'refused', en: said.en, nl: said.nl });
-          return;
-        }
-        setRefreshed({
-          as: 'refused',
-          en: axios.isAxiosError(err) && status >= 500 ? serverMessage(err) : t('common.requestFailed'),
-        });
+        const said = refusalSentence(answer?.data);
+        if (said === undefined && (answer === undefined || answer.status === 504)) {
+          setAwaited({ before, until: Date.now() + AWAITED_MS });
+          refresh();
+        } else if (said === undefined) setRefreshed({ as: 'unanswered' });
+        else if (Number(answer?.status) >= 500) setRefreshed({ as: 'refused', en: serverMessage(err) });
+        else setRefreshed({ as: 'refused', en: said.en, nl: said.nl });
       })
       .finally(() => setRescanning(false));
   };
 
+  const isReading = rescanning || awaited !== null;
   const finished = Boolean(data?.reportingClosed);
   const summary = data?.summary;
   const settledCount = summary ? summary.total - summary.open : 0;
@@ -1305,6 +1348,11 @@ const Sharing: React.FC = () => {
   const byId = new Map(grants.map((r) => [r.id, r]));
   const rowById = (id: string): ShareGrantRow | undefined => byId.get(id);
   const isRow = (r: ShareGrantRow | undefined): r is ShareGrantRow => r !== undefined;
+  // WHAT WAITS FOR THE SWITCH (workplan 0052 T10), as the door's own gate has it:
+  // the page offered every press before it, and only the last one was refused. A
+  // server that does not say it holds nothing back here, and its door decides.
+  const waitsForSwitch = (row: ShareGrantRow): boolean => canBeShared(row) && data?.beforeCutover?.includes(row.subject) === true;
+  const heldBack = grants.filter(waitsForSwitch);
   // A row the last folder press did not share says why in its own card too,
   // for as long as it stays open; a press of its own says its own answer.
   const notSharedById = new Map(
@@ -1326,6 +1374,7 @@ const Sharing: React.FC = () => {
         key={row.id}
         row={row}
         busy={busyIds.has(row.id) || settling(row.id) !== undefined}
+        waitsForSwitch={waitsForSwitch(row)}
         onDecide={onDecide}
         refusal={own || fromFolder?.text}
         refusalLang={fromFolder?.english ? 'en' : undefined}
@@ -1355,14 +1404,25 @@ const Sharing: React.FC = () => {
         <span role="status" className="text-sm font-medium text-gray-900 empty:-mr-3">
           {summary && summary.total > 0 ? `${settledCount} / ${summary.total} ${t('sharing.progressSettled')}` : null}
         </span>
-        <ActionButton pending={rescanning} onClick={rescan}>
+        <ActionButton pending={isReading} onClick={rescan}>
           {t('sharing.rescan')}
         </ActionButton>
         {/* How old the list is: the old account goes on, and what is shared there with it. */}
-        {data?.lastRead !== undefined && data.lastRead.kindsRead > 0 && !rescanning && (
+        {data?.lastRead !== undefined && data.lastRead.kindsRead > 0 && !isReading && (
           <span className="text-sm text-gray-600">{t('sharing.lastRead', { at: dateTime(data.lastRead.at) })}</span>
         )}
       </div>
+      {/* Once for the whole page, in place of each press that is not there. */}
+      {heldBack.length > 0 && (
+        <p className="mt-2 text-sm text-gray-600">
+          {t('sharing.beforeSwitch', {
+            what: [
+              ...(heldBack.some(isCalendar) ? [t('sharing.beforeSwitch.calendars')] : []),
+              ...(heldBack.every(isCalendar) ? [] : [t('sharing.beforeSwitch.files')]),
+            ].join(', '),
+          })}
+        </p>
+      )}
       {summary && summary.openManual > 0 && (
         <p className="mt-1 text-sm text-gray-600">
           {summary.openManual === 1
@@ -1375,7 +1435,7 @@ const Sharing: React.FC = () => {
       {/* What a refresh came back with, said: a place that is there before the
           answer, so that a screen reader says what is put into it. */}
       <div role="status">
-        {rescanning ? (
+        {isReading ? (
           <p className="mt-3 text-sm text-gray-600">{t('sharing.reading')}</p>
         ) : (
           refreshed !== null && (
@@ -1384,7 +1444,7 @@ const Sharing: React.FC = () => {
         )}
       </div>
       {/* What the last one said, on every later visit: what to note by hand before the switch was gone with the page. */}
-      {data?.lastRead !== undefined && !rescanning && refreshed === null && (
+      {data?.lastRead !== undefined && !isReading && refreshed === null && (
         <WhatCameBack
           refreshed={{ as: 'read', answer: { ...data.lastRead, open: data.summary.open, blindSpots: [] } }}
           finished={finished}
@@ -1400,7 +1460,7 @@ const Sharing: React.FC = () => {
         </p>
       )}
       {/* Only before a refresh. After one, the places above have said what is true. */}
-      {data && data.grants.length === 0 && data.lastRead === undefined && !rescanning && refreshed === null && (
+      {data && data.grants.length === 0 && data.lastRead === undefined && !isReading && refreshed === null && (
         <p className="mt-6 text-sm text-gray-500">{t('sharing.empty')}</p>
       )}
       {nothingPlaced && (
@@ -1417,6 +1477,7 @@ const Sharing: React.FC = () => {
               key={`${g.parentKey}\u0000${g.grants.join(',')}`}
               group={g}
               rows={g.rowIds.map(rowById).filter(isRow)}
+              waitsForSwitch={g.rowIds.map(rowById).filter(isRow).some(waitsForSwitch)}
               busy={
                 busyFolder === g.parentKey ||
                 busyGroup === g.rowIds.filter((id) => rowById(id)?.state === 'open').join(',') ||

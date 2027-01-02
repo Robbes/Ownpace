@@ -854,15 +854,19 @@ describe('a share made again', () => {
       expect(answer.messageNl).not.toBe(answer.message);
       return [status, answer.error];
     };
+    /** And the list says beforehand what waits, so that the page offers no such press (workplan 0052 T10). */
+    const waiting = async () => (await request(app).get(`/api/migrations/${WHOLE}/sharing`).expect(200)).body.beforeCutover;
     await rescan(WHOLE);
     const { id: choir } = (await rowsOf(WHOLE)).find((r) => r.onLabel === 'Choir')!;
     const toShare = { action: 'apply' };
+    expect(await waiting()).toEqual(['drive_item']);
     expect(await said(`${choir}/decision`, toShare)).toEqual([409, 'not_cut_over']);
     expect(await said('apply-all', {})).toEqual([409, 'not_cut_over']);
     expect(await said('apply-folder', { parentKey: '/gone', confirmed: {} })).toEqual([404, 'no_such_folder']);
     // A row that a reading took away while the page was open.
     expect(await said(`${id(98)}/decision`, toShare)).toEqual([404, 'share_not_found']);
     await switched(WHOLE);
+    expect(await waiting()).toEqual([]);
     await sql(`UPDATE connection SET kind = 'webdav', config = '{"url":"https://dav.example.org/files/"}'::jsonb WHERE id = $1`, [TARGET]);
     try {
       expect(await said(`${choir}/decision`, toShare)).toEqual([409, 'no_share_api']);

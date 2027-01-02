@@ -175,7 +175,7 @@ const rescan = async (mapping = MAPPING) => (await request(app).post(`/api/migra
   blindSpotsNl: string[];
   notRead: Array<{ about: string }>;
 };
-const list = async (mapping = MAPPING) => (await request(app).get(`/api/migrations/${mapping}/sharing`).expect(200)).body as { grants: Row[]; summary: { openManual: number } };
+const list = async (mapping = MAPPING) => (await request(app).get(`/api/migrations/${mapping}/sharing`).expect(200)).body as { grants: Row[]; summary: { openManual: number }; beforeCutover: string[] };
 const calendarsIn = async (mapping = MAPPING) => (await list(mapping)).grants.filter((g) => g.subject === 'calendar');
 const rowOf = async (grantee: string) => (await calendarsIn()).find((g) => g.grantee === grantee)!;
 /** One data type past its switch, and the migration with the last of them, as the switch itself writes it. */
@@ -251,8 +251,11 @@ describe('a calendar shared again when somebody presses', () => {
     const early = await apply(await rowOf('anna'));
     expect([early.status, early.body.error]).toEqual([409, 'not_cut_over']);
     expect(there.shares.size).toBe(0);
+    // Which the list says too, so that the page offers no such press (workplan 0052 T10).
+    expect((await list()).beforeCutover).toEqual(['calendar']);
 
     await switched('calendar');
+    expect((await list()).beforeCutover).toEqual([]);
     const done = await apply(await rowOf('anna'));
     expect(done.status).toBe(200);
     expect(done.body.grant).toMatchObject({ state: 'applied', decidedBy: 'bea' });

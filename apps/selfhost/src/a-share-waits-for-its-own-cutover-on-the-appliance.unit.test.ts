@@ -15,7 +15,9 @@
  *
  * The target points at port 1, so a share that passes the gate is refused by
  * the target (`target_refused`): what is under test is the gate, whose own
- * refusal is `not_cut_over`.
+ * refusal is `not_cut_over`. The list names the kinds that wait
+ * (`beforeCutover`, workplan 0052 T10) in the same words as managed's, in the
+ * same three states.
  */
 
 import { describe, it, expect, afterAll } from 'vitest';
@@ -119,6 +121,9 @@ async function post(base: string, path: string, body: unknown): Promise<{ status
 }
 
 const apply = (base: string, id: string) => post(base, `${id}/decision`, { action: 'apply' });
+/** The kinds of share that the list says wait. */
+const waiting = async (base: string): Promise<unknown> =>
+  ((await (await fetch(`${base}/mappings/${MAPPING}/sharing`)).json()) as { beforeCutover?: unknown }).beforeCutover;
 
 describe('a share waits for its own data type’s cutover on the appliance', () => {
   it('a file share at the files’ own cutover, a calendar’s at the calendars’, and one of no known calendar never', async () => {
@@ -162,11 +167,18 @@ describe('a share waits for its own data type’s cutover on the appliance', () 
         [id, TENANT, ROW, `hash-${itemKey}`, on, itemKey, parentKey, container],
       );
     }
+    booted = await boot(cfg, dataDir);
+    try {
+      expect(await waiting(booted.base), 'nothing is cut over yet').toEqual(['calendar', 'drive_item']);
+    } finally {
+      await booted.handle.stop();
+    }
     // Calendars cut over on their own; the files still run; the migration is active.
     await phases(dataDir, 'active', 'cutover', 'active');
 
     booted = await boot(cfg, dataDir);
     try {
+      expect(await waiting(booted.base)).toEqual(['drive_item']);
       // Its row was stored as one the tool applies, before 2026-12-23, and it is
       // served, counted and refused as a person's.
       const list = (await (await fetch(`${booted.base}/mappings/${MAPPING}/sharing`)).json()) as {
@@ -229,6 +241,7 @@ describe('a share waits for its own data type’s cutover on the appliance', () 
     }
     booted = await boot(cfg, dataDir);
     try {
+      expect(await waiting(booted.base)).toEqual([]);
       const file = await apply(booted.base, FILE_SHARE);
       expect(file.body.error).toBe('target_refused');
       // The new account was asked, which is nowhere here. It is not our books that have no copy.

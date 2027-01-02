@@ -141,8 +141,18 @@ export const en = {
     '1 row needs a step from you in the new account; mark it done here afterwards.',
   'sharing.openManualNote.many':
     '{count} rows need a step from you in the new account; mark them done here afterwards.',
+  // BEFORE THE SWITCH NOTHING HERE SHARES (workplan 0052 T10), so there is no press
+  // for it. Said once, near the top: what waits, for when, and what can be done now.
+  // `{what}` is one of the two under it or both, for each has a switch of its own.
+  'sharing.beforeSwitch':
+    'Ownpace can only share {what} for you after the switch. You can already mark rows done or skip them.',
+  'sharing.beforeSwitch.calendars': 'calendars',
+  'sharing.beforeSwitch.files': 'files and folders',
   'sharing.rescan': 'Refresh from the old account…',
   'sharing.reading': 'The old account is being read. This can take a few minutes.',
+  // It stands on top of the page, where *The request did not complete.* was read as
+  // the answer to a press further down (2027-01-02). So it says which one it was.
+  'sharing.reading.noAnswer': 'Reading the old account got no answer. Try again later.',
   // What a refresh did not read, each thing said once (the owner, 2027-01-01): a
   // title, a line for each (`sharing-not-read.ts` in shared), and what it means.
   // Once before the switch, and once for what is past it or finished.
@@ -174,6 +184,10 @@ export const en = {
   // A folder's: the new account can hold more in it than this migration brought.
   'sharing.applyArmed.folder': 'Press again: this shares the whole folder and sends an invitation',
   'sharing.wholeFolder': 'This shares the whole folder in the new account, with everything that is in it there.',
+  // The same for a press on the items in a folder that is not shared itself, where
+  // one of them is a folder: *the whole folder* was read as the one in the title.
+  'sharing.wholeFolder.items':
+    'An item that is itself a folder is shared in the new account with everything that is in it there.',
   'sharing.done': 'Mark done',
   'sharing.done.why': 'This access was re-established by hand in the new account.',
   'sharing.skip': 'Skip',
@@ -219,7 +233,9 @@ export const en = {
   'sharing.grant.link': 'anyone with the link',
   'sharing.group.doneAll': 'Mark all done',
   'sharing.group.skipAll': 'Skip all',
-  'sharing.group.applyInside': 'Open the folder to share items in the new account.',
+  // Every open row in it is a link, or a step that a person has to do themselves.
+  'sharing.group.byHand.one': 'Ownpace cannot share this for you. Open the folder to see what you can do.',
+  'sharing.group.byHand.many': 'Ownpace cannot share these for you. Open the folder to see what you can do.',
   // ONE PRESS OVER ONE FOLDER (2026-09-19), confirm-first. `done` and `skip`
   // record a decision and reach nobody; this one invites every person in the
   // folder the moment it lands, so every address is shown, editable and
@@ -512,8 +528,13 @@ export const nl: Record<keyof typeof en, string> = {
     '1 regel vraagt een stap van u in het nieuwe account; vink die hier daarna af.',
   'sharing.openManualNote.many':
     '{count} regels vragen een stap van u in het nieuwe account; vink ze hier daarna af.',
+  'sharing.beforeSwitch':
+    'Ownpace kan {what} pas na de overstap voor u delen. Afvinken en overslaan kan nu al.',
+  'sharing.beforeSwitch.calendars': "agenda's",
+  'sharing.beforeSwitch.files': 'bestanden en mappen',
   'sharing.rescan': 'Opnieuw inlezen uit het oude account…',
   'sharing.reading': 'Het oude account wordt gelezen. Dat kan een paar minuten duren.',
+  'sharing.reading.noAnswer': 'Bij het lezen van het oude account kwam geen antwoord. Probeer het later opnieuw.',
   'sharing.notRead.before': 'Niet gelezen. Noteer dit zelf voordat u overstapt:',
   'sharing.notRead.before.end': 'Wie daar toegang had, heeft die na het overstappen niet meer.',
   'sharing.notRead.after': 'Niet gelezen. Kijk dit zelf na in uw oude account:',
@@ -532,6 +553,8 @@ export const nl: Record<keyof typeof en, string> = {
   'sharing.applyArmed.calendar': 'Druk nogmaals: dit deelt de hele agenda',
   'sharing.applyArmed.folder': 'Druk nogmaals: dit deelt de hele map en stuurt een uitnodiging',
   'sharing.wholeFolder': 'Dit deelt de hele map in het nieuwe account, met alles wat daar in staat.',
+  'sharing.wholeFolder.items':
+    'Een item dat zelf een map is, wordt in het nieuwe account gedeeld met alles wat daar in staat.',
   'sharing.done': 'Afvinken',
   'sharing.done.why': 'Dit recht is handmatig opnieuw ingericht in het nieuwe account.',
   'sharing.skip': 'Overslaan',
@@ -564,7 +587,8 @@ export const nl: Record<keyof typeof en, string> = {
   'sharing.grant.link': 'iedereen met de link',
   'sharing.group.doneAll': 'Alles afvinken',
   'sharing.group.skipAll': 'Alles overslaan',
-  'sharing.group.applyInside': 'Open de map om items in het nieuwe account te delen.',
+  'sharing.group.byHand.one': 'Ownpace kan dit niet voor u delen. Open de map om te zien wat u kunt doen.',
+  'sharing.group.byHand.many': 'Ownpace kan deze niet voor u delen. Open de map om te zien wat u kunt doen.',
   'sharing.group.applyFolder': 'Deze map delen in het nieuwe account',
   'sharing.group.applyItems.one': 'Dit item delen in het nieuwe account',
   'sharing.group.applyItems.many': 'Deze items delen in het nieuwe account',

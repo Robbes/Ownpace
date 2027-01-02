@@ -92,7 +92,7 @@ Ownpace can read who you share folders and files with in Dropbox. Dropbox has a 
 2. Is the account connected already? Press **Reconnect** on the **Accounts** page, tick it there, and connect once more. A sign-in keeps what you gave it then.
 3. Open **Sharing** on the migration's page, and press **Refresh from the old account**.
 
-Each folder and file you share is then on the list, with the people who can open it. A large Dropbox takes a few minutes. Once your files have switched, you share them again in the new account from that list. Ownpace shares only what it has copied. Sharing a folder there shares all that is in it there. Did you rename a folder after the switch? Then share it yourself. In the new account it still has its old name.
+Each folder and file you share is then on the list, with the people who can open it. A large Dropbox takes a few minutes. Once your files have switched, you share them again in the new account from that list. Before that there is no button for it, and the page says when there will be. Ownpace shares only what it has copied. Sharing a folder there shares all that is in it there. Did you rename a folder after the switch? Then share it yourself. In the new account it still has its old name.
 
 A link that anyone can open is on the list too, without its address. You make a new one yourself. Folders that somebody else shares with you are not on it, and the others in those do not come along to the new account. Links that have expired are not on it either.
 

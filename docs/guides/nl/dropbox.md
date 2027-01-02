@@ -92,7 +92,7 @@ Ownpace kan lezen met wie u mappen en bestanden deelt in Dropbox. Dropbox heeft 
 2. Is het account al verbonden? Druk op de pagina **Accounts** op **Opnieuw verbinden**, vink het daar aan, en verbind nog één keer. Een aanmelding houdt wat u haar toen gaf.
 3. Open **Delen** op de pagina van de migratie, en druk op **Opnieuw inlezen uit het oude account**.
 
-Daarna staat elke map en elk bestand dat u deelt op de lijst, met wie erbij kan. Een grote Dropbox duurt een paar minuten. Zijn uw bestanden overgestapt, dan deelt u ze vanaf die lijst opnieuw in het nieuwe account. Ownpace deelt alleen wat het heeft gekopieerd. Deelt u daar een map, dan deelt u alles wat daar in die map staat. Hebt u een map na het overstappen een andere naam gegeven? Deel die dan zelf. In het nieuwe account heeft die map nog de oude naam.
+Daarna staat elke map en elk bestand dat u deelt op de lijst, met wie erbij kan. Een grote Dropbox duurt een paar minuten. Zijn uw bestanden overgestapt, dan deelt u ze vanaf die lijst opnieuw in het nieuwe account. Eerder is er geen knop voor, en zegt de pagina wanneer het wel kan. Ownpace deelt alleen wat het heeft gekopieerd. Deelt u daar een map, dan deelt u alles wat daar in die map staat. Hebt u een map na het overstappen een andere naam gegeven? Deel die dan zelf. In het nieuwe account heeft die map nog de oude naam.
 
 Een link die iedereen kan openen staat er ook op, zonder het adres ervan. Een nieuwe link maakt u zelf. Mappen die iemand anders met u deelt staan er niet op, en wie daar nog meer bij kan, gaat niet mee naar het nieuwe account. Links die zijn verlopen staan er ook niet op.
 

@@ -7694,6 +7694,7 @@ describe('the sharing checklist with a keyboard, in Dutch (0189 T17, F35)', () =
       const open = rows.filter((r) => r.state === 'open');
       FIXTURES[`GET ${at}`] = {
         migrationStatus: 'cutover',
+        beforeCutover: [],
         summary: { total: rows.length, open: open.length, applied: 0, doneManual: rows.length - open.length, skipped: 0, openManual: 0 },
         grants: rows,
       };
@@ -7795,6 +7796,136 @@ describe('the sharing checklist with a keyboard, in Dutch (0189 T17, F35)', () =
 });
 
 /**
+ * THE SHARING CHECKLIST BEFORE THE SWITCH AND AFTER IT, ON A PHONE, IN DUTCH
+ * (workplan 0052 T10; the owner, 2027-01-02). It offered every press before the
+ * switch, let each address be confirmed, and only the last press was refused,
+ * in the card. On top of the page stood the line of a refresh that had got no
+ * answer, and that one was read for the reason.
+ *
+ * The unit tests hold each state. What only a browser shows is the walk of
+ * somebody who comes back after the switch, and a connection that breaks.
+ */
+describe('the sharing checklist before the switch and after it, on a phone, in Dutch (0052 T10)', () => {
+  const at = `/api/migrations/${MAPPING}/sharing`;
+  const share = (id: string, onLabel: string, over: Record<string, unknown> = {}) => ({
+    id,
+    subject: 'drive_item',
+    onLabel,
+    itemKey: id,
+    grantee: 'opa@example.org',
+    role: 'reader',
+    viaLink: false,
+    raw: '{}',
+    verdict: 'clean',
+    verdictTarget: 'said in Dutch below',
+    verdictTargetNl: 'een Nextcloud-deling, alleen lezen',
+    state: 'open',
+    scannedAt: new Date().toISOString(),
+    ...over,
+  });
+
+  it('says once when it can be shared, shares it after the switch, and says a refusal in its card alone', async () => {
+    let rows: Array<Record<string, unknown>> = [
+      // Two items in a folder that is not shared itself, and one of the two is a folder.
+      share('muziek', 'Koor/Bladmuziek', { parentKey: 'K', isContainer: true }),
+      share('rooster', 'Koor/Rooster.pdf', { parentKey: 'K' }),
+      // A link is its owner's to make anew, before the switch and after it.
+      share('flyer', 'Posters/Flyer.pdf', { parentKey: 'P', viaLink: true, grantee: undefined, verdict: 'manual', verdictTargetNl: 'beslis of deze link nog moet bestaan' }),
+      share('begroting', 'Begroting.xlsx'),
+    ];
+    const listIs = (migrationStatus: string, beforeCutover: string[], lastRead?: string) => {
+      const open = rows.filter((r) => r.state === 'open');
+      const summary = { total: rows.length, open: open.length, applied: rows.length - open.length, doneManual: 0, skipped: 0, openManual: 1 };
+      const reading = lastRead === undefined ? {} : { lastRead: { at: lastRead, kindsRead: 1, fromOthers: false, apartInTheirs: false, notRead: [] } };
+      FIXTURES[`GET ${at}`] = { migrationStatus, beforeCutover, summary, grants: rows, ...reading };
+    };
+    const tooEarly = { error: 'not_cut_over', message: 'said in Dutch beside it', messageNl: 'Delen kan pas na de overstap van de bestanden, en die is nog niet geweest.' };
+    const added: Record<string, unknown> = {
+      [`POST ${at}/apply-folder`]: new FromBody(() => {
+        rows = rows.map((r) => (r.parentKey === 'K' ? { ...r, state: 'applied', decidedBy: 'bea@example.org', decidedAt: new Date().toISOString() } : r));
+        listIs('cutover', []);
+        return { status: 'ok', applied: rows.filter((r) => r.parentKey === 'K'), refused: [] };
+      }),
+    };
+    Object.assign(FIXTURES, added);
+    listIs('active', ['drive_item']);
+    failures.set(`POST ${at}/begroting/decision`, { status: 409, body: tooEarly });
+    const [missesBefore, bodiesBefore] = [apiMisses.length, apiBodies.length];
+    try {
+      const l = await open(`/mappings/${MAPPING}/sharing`, { locale: 'nl', phone: true });
+      const { page } = l;
+      const button = (name: string | RegExp) => page.getByRole('button', { name, ...(typeof name === 'string' ? { exact: true } : {}) });
+      const said = (words: string) => page.getByText(words, { exact: true });
+      const pressTwice = async (name: string, again: string) => {
+        await button(name).click();
+        await button(again).waitFor();
+        // As somebody who reads it first: one that comes at once is a double click, and shares nothing.
+        await page.waitForTimeout(CONFIRM_GUARD_MS + 100);
+        await button(again).click();
+      };
+      const when = said('Ownpace kan bestanden en mappen pas na de overstap voor u delen. Afvinken en overslaan kan nu al.'); // sharing.beforeSwitch
+
+      // BEFORE. One line, and under every lid no press that shares, and no address to check.
+      await when.waitFor({ timeout: 15_000 });
+      const lids = button('Eén map (zelf niet gedeeld)'); // sharing.group.unnamedFolder
+      expect(await lids.count()).toBe(2);
+      for (const lid of await lids.all()) await lid.click();
+      await said('Koor/Bladmuziek').waitFor();
+      expect(await when.count(), 'it is said once, and not on each card').toBe(1);
+      expect(await button(/in het nieuwe account/).count(), 'a press that the door refuses').toBe(0);
+      expect(await page.getByRole('textbox').count(), 'an address to check for no press').toBe(0);
+      expect(await button('Afvinken').count()).toBe(4); // sharing.done
+      await said('Ownpace kan dit niet voor u delen. Open de map om te zien wat u kunt doen.').waitFor(); // sharing.group.byHand.one
+      await expectItFitsAPhone(page, 'the sharing checklist before the switch');
+
+      // AFTER. The line is gone, and the items in that folder are shared with two presses.
+      listIs('cutover', []);
+      await page.reload();
+      const items = 'Deze items delen in het nieuwe account'; // sharing.group.applyItems.many
+      await button(items).click({ timeout: 15_000 });
+      expect(await when.count()).toBe(0);
+      await said('Een item dat zelf een map is, wordt in het nieuwe account gedeeld met alles wat daar in staat.').waitFor(); // sharing.wholeFolder.items
+      expect(await page.getByText('de hele map', { exact: false }).count(), 'the folder in the title is called shared').toBe(0);
+      await button('Bevestigen').click(); // sharing.group.confirmOne
+      await expectItFitsAPhone(page, 'the sharing checklist with the addresses of a folder');
+      await pressTwice(items, 'Bevestig nogmaals om iedereen uit te nodigen'); // sharing.group.applyFolderArmed
+      await said('2 / 4 afgewerkt').waitFor({ timeout: 10_000 }); // sharing.progressSettled
+      expect(apiBodies.slice(bodiesBefore)).toEqual([{ key: `POST ${at}/apply-folder`, body: { parentKey: 'K', confirmed: { 'opa@example.org': 'opa@example.org' } } }]);
+
+      // A CONNECTION THAT BREAKS while the old account is read, as a phone breaks it that shows another app. The server read on, and
+      // the page finds that on the list.
+      await page.route(`**${at}/rescan`, async (route) => {
+        listIs('cutover', [], '2027-01-02T12:10:00Z');
+        await route.abort('connectionreset');
+      });
+      await button('Opnieuw inlezen uit het oude account…').click(); // sharing.rescan
+      await page.getByText(/^Laatst ingelezen: /).waitFor({ timeout: 15_000 }); // sharing.lastRead
+      // And one that a proxy answered: the line on top says that it was the reading.
+      await page.unroute(`**${at}/rescan`);
+      await page.route(`**${at}/rescan`, (route) => route.fulfill({ status: 502, contentType: 'text/html', body: '<html>502 Bad Gateway</html>' }));
+      await button('Opnieuw inlezen uit het oude account…').click();
+      const noAnswer = said('Bij het lezen van het oude account kwam geen antwoord. Probeer het later opnieuw.'); // sharing.reading.noAnswer
+      await noAnswer.waitFor({ timeout: 10_000 });
+      // And a press that is refused, for the switch was undone since: why stands in its card, and nothing on top to be read for it.
+      await pressTwice('Delen in het nieuwe account', 'Druk nogmaals: dit deelt en stuurt een uitnodiging'); // sharing.apply, sharing.applyArmed
+      const card = page.getByRole('listitem').filter({ hasText: 'Begroting.xlsx' });
+      await card.getByRole('alert').waitFor({ timeout: 10_000 });
+      expect(await card.getByRole('alert').innerText()).toBe(tooEarly.messageNl);
+      expect(await noAnswer.count(), 'the line of the refresh stands above the reason of the press').toBe(0);
+      expect(await said('Het verzoek is niet voltooid.').count()).toBe(0); // common.requestFailed
+
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      // The connection that broke, and the refusal itself, are all that the browser may log.
+      expect(l.errors.filter((e) => !/status of (409|502)|ERR_CONNECTION_RESET/.test(e)), 'the sharing list raised errors in the browser').toEqual([]);
+      await page.close();
+    } finally {
+      failures.delete(`POST ${at}/begroting/decision`);
+      for (const key of [...Object.keys(added), `GET ${at}`]) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
  * A CALENDAR SHARED AGAIN, ON A PHONE, IN DUTCH (workplan 0171 T7; ADR-0032).
  * The family's calendar has moved, and nobody else can see it there yet. The
  * unit tests hold what each row says, and
@@ -7839,7 +7970,7 @@ describe('a calendar shared again in the new account, on a phone (0171 T7)', () 
         skipped: 0,
         openManual: open.filter((r) => r.verdict === 'manual').length,
       };
-      FIXTURES[`GET ${at}`] = { migrationStatus: 'cutover', summary, grants: rows };
+      FIXTURES[`GET ${at}`] = { migrationStatus: 'cutover', beforeCutover: [], summary, grants: rows };
     };
     const delegation = mailboxAccessNotReadForThisSourceSaid();
     const unknown = shareRefusalSaid({ kind: 'calendar', why: 'calendarNoAccount' });
@@ -12837,10 +12968,10 @@ describe('the steps before a switch, before anything was read back and after, on
       state: 'open',
       scannedAt: new Date().toISOString(),
     };
-    const sharingIs = (grants: Array<Record<string, unknown>>) => {
+    const sharingIs = (grants: Array<Record<string, unknown>>, beforeCutover: string[] = []) => {
       const open = grants.filter((g) => g.state === 'open').length;
       const summary = { total: grants.length, open, applied: 0, doneManual: grants.length - open, skipped: 0, openManual: 0 };
-      FIXTURES[`GET ${at}/sharing`] = { migrationStatus: 'active', summary, grants };
+      FIXTURES[`GET ${at}/sharing`] = { migrationStatus: 'active', beforeCutover, summary, grants };
     };
     const confirmedIs = (state: RowState, lastPass: object) => {
       const list = confirmedList(
@@ -12853,7 +12984,7 @@ describe('the steps before a switch, before anything was read back and after, on
     };
     const added: Record<string, unknown> = {
       [`POST ${at}/sharing/rescan`]: new FromBody(() => {
-        sharingIs([theShare]);
+        sharingIs([theShare], ['drive_item']);
         readsSay({ sharingOpen: 1 });
         return { open: 1, kindsRead: 1, notRead: [], blindSpots: [], blindSpotsNl: [] };
       }),
@@ -12917,6 +13048,7 @@ describe('the steps before a switch, before anything was read back and after, on
       await page.getByRole('button', { name: 'Opnieuw inlezen uit het oude account…', exact: true }).press('Enter'); // sharing.rescan
       const row = page.getByRole('listitem').filter({ hasText: 'Begroting.xlsx' });
       await row.waitFor({ timeout: 10_000 });
+      await page.getByText('Ownpace kan bestanden en mappen pas na de overstap voor u delen.', { exact: false }).waitFor(); // sharing.beforeSwitch
       await theListAgain();
       await step('sharing').getByText('1 voor na de overstap', { exact: true }).waitFor({ timeout: 10_000 }); // person.step.sharing.waits
       expect(await chip('sharing').innerText()).toBe('Nog niet'); // person.state.notYet
@@ -12945,6 +13077,7 @@ describe('the steps before a switch, before anything was read back and after, on
 
       // THE SWITCH, and the person who comes back after it: now the share is asked for.
       FIXTURES[`GET ${at}`] = { ...detail, status: 'cutover' };
+      sharingIs([theShare]);
       await page.goto(`${BASE}/mappings/${MAPPING}`);
       await step('sharing').getByText('1 om door te lopen', { exact: true }).waitFor({ timeout: 15_000 }); // person.step.sharing
       expect(await chip('sharing').innerText()).toBe('Wacht op u');
@@ -12982,7 +13115,7 @@ describe('a list of shares that was read and has nothing on it, on a phone, in D
     const asks = (more: object): void => {
       FIXTURES[ATTENTION] = { ...attention, mappings: [{ ...attention.mappings[0], sharingOpen: 0, ...more }] };
     };
-    const empty = { migrationStatus: 'active', summary: { total: 0, open: 0, applied: 0, doneManual: 0, skipped: 0, openManual: 0 }, grants: [] };
+    const empty = { migrationStatus: 'active', beforeCutover: [], summary: { total: 0, open: 0, applied: 0, doneManual: 0, skipped: 0, openManual: 0 }, grants: [] };
     const byHand = { about: 'mailbox', en: 'said in Dutch', nl: 'Wie uw postvak nog meer kon openen of eruit kon verzenden. Dat staat in de instellingen van Gmail.', switched: false };
     const reading = { kindsRead: 2, fromOthers: false, apartInTheirs: false, notRead: [byHand] };
     asks({ sharingNotRead: true });

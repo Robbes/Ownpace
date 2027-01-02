@@ -131,6 +131,8 @@ describe('who a calendar was shared with, on the appliance', () => {
       return { status: res.status, body: (await res.json()) as Record<string, unknown> };
     };
     const rows = async () => (await ask(`/mappings/${MAPPING}/sharing`)).body.grants as Row[];
+    /** What the list says waits, so that the page offers no such press (workplan 0052 T10). */
+    const waiting = async () => (await ask(`/mappings/${MAPPING}/sharing`)).body.beforeCutover;
     const rowOf = async (grantee: string) => (await rows()).find((r) => r.grantee === grantee)!;
     const apply = async (row: Row, body: object = {}) => ask(`/mappings/${MAPPING}/sharing/${row.id}/decision`, { action: 'apply', ...body });
 
@@ -145,6 +147,7 @@ describe('who a calendar was shared with, on the appliance', () => {
         ['Family', 'carl', 'clean', 'een Nextcloud-deling van deze agenda, alleen lezen'],
       ]);
       expect((await apply(await rowOf('anna'))).body.error).toBe('not_cut_over');
+      expect(await waiting()).toEqual(['calendar']);
 
       const none = await ask(`/mappings/${FILES_ONLY}/sharing/rescan`, {});
       expect((none.body.blindSpots as string[]).join(' ')).toContain('This migration does not copy calendars');
@@ -165,6 +168,7 @@ describe('who a calendar was shared with, on the appliance', () => {
     ]);
     booted = await boot(cfg, dataDir);
     try {
+      expect(await waiting()).toEqual([]);
       expect(await apply(await rowOf('anna'))).toMatchObject({ status: 200, body: { grant: { state: 'applied', decidedBy: 'operator' } } });
       expect([...there.shares]).toEqual([['users/anna', 'read-write']]);
 

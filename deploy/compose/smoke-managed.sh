@@ -7394,6 +7394,23 @@ if [ -n "$BALANCE_TAG" ]; then
       echo "    ${code:-000}  ${p}"
     done
   }
+  # WHAT THE LIST SAYS WAITS FOR THE SWITCH (workplan 0052 T10). The page offers no
+  # press for a kind of share that the list names in `beforeCutover`, and asks
+  # nothing else. So the list has to say beforehand what the door then does: that
+  # the files wait before their switch, and that nothing does once the presses
+  # below may pass. Naming them still would leave the page without its press.
+  # Only the kinds are printed: a row carries the source's share verbatim, token
+  # and address included, and this log is public.
+  list_waits() { # list_waits — the kinds that wait, comma separated, `none`, or why it is not known
+    local code body
+    read -r code body <<<"$(http GET "$API/api/migrations/$APPLY_MAPPING/sharing" "$APPLY_TOKEN")"
+    if [ "$code" != "200" ]; then
+      echo "not known, HTTP ${code}"
+      return
+    fi
+    jq -r 'if (.beforeCutover | type) != "array" then "not said" elif .beforeCutover == [] then "none" else (.beforeCutover | join(",")) end' \
+      <<<"$body" 2>/dev/null || echo "not readable"
+  }
   note "the moment, pressed"
   rescan_out="$(curl -sS -X POST -H "Authorization: Bearer $APPLY_TOKEN" -w $'\n%{http_code}' \
     "$API/api/migrations/$APPLY_MAPPING/sharing/rescan")"
@@ -7405,7 +7422,19 @@ if [ -n "$BALANCE_TAG" ]; then
     fail_at
   else
     prior_status="$(q "SELECT status FROM mailbox_mapping WHERE id='$APPLY_MAPPING'")"
+    if [ "$prior_status" = "active" ]; then
+      waits="$(list_waits)"
+      echo "before the switch the list says that these wait: ${waits}"
+      [[ ",${waits}," == *,drive_item,* ]] \
+        || fail_at "the sharing list does not say that the files wait for their switch, so the page offers a press that the door refuses (0052 T10)"
+    else
+      echo "the mapping was ${prior_status:-unknown}, so what its list says before a switch is not asked"
+    fi
     q "UPDATE mailbox_mapping SET status='done' WHERE id='$APPLY_MAPPING'" >/dev/null
+    waits="$(list_waits)"
+    echo "and after it: ${waits}"
+    [ "$waits" = "none" ] \
+      || fail_at "the sharing list still says that something waits, so the page offers no press for it after the switch (0052 T10)"
 
     # ---------- one press over one folder, confirm-first (2026-09-19) ----------
     # The seed shares a folder AND a file inside it, to one address, at one

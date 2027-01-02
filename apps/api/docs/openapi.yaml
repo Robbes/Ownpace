@@ -6387,6 +6387,16 @@ paths:
                 type: object
                 properties:
                   migrationStatus: { type: string }
+                  beforeCutover:
+                    type: array
+                    items: { type: string, enum: [mailbox, calendar, drive_item] }
+                    description: |
+                      The kinds of share on the list, as `subject` names them,
+                      that wait for their own data type's cutover (workplan 0052
+                      T10). To `apply` one is refused (`not_cut_over`), by the
+                      same gate, so the page offers no press for it. Empty once
+                      nothing waits. To tick a row off or to skip it waits for
+                      nothing.
                   lastRead:
                     type: object
                     description: |
@@ -6917,9 +6927,9 @@ paths:
       description: |
         `apply` re-creates the grant on the target through its own share API —
         the target then notifies the grantee itself (the invite IS the
-        notification, ADR-0032 §4) — and is gated: only after the migration is
-        finished, only clean verdicts, never link shares, and only on a target
-        with a share API. `done` ticks the row off as handled by hand; `skip`
+        notification, ADR-0032 §4) — and is gated: only from the cutover of the
+        row's own data type (`beforeCutover` of the list), only clean verdicts,
+        never link shares, and only on a target with a share API. `done` ticks the row off as handled by hand; `skip`
         records that it deliberately does not carry over. Every refusal is an
         answer with its reason; every settled row keeps who and when. When the
         target refuses the share (`target_refused`), the reason is ours, chosen

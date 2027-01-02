@@ -267,6 +267,7 @@ import {
   lastSharingReading,
   refreshShareGrants,
   readSharingCount,
+  sharesBeforeCutover,
   summariseShareGrants,
   verdictTargetFor,
   itemsHandled,
@@ -3118,9 +3119,12 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         );
         const addressChanges = await ledger.listConfirmedAddressChanges(m.config.tenantId as TenantId);
         const lastRead = await lastSharingReading(ledger, m.config.tenantId as TenantId, m.mailboxMappingId as MappingId);
+        const isCutOver = await shareGateOf(m);
         return sendJson(res, 200, {
           migrationStatus: lifecycle,
-          ...(lastRead === undefined ? {} : { lastRead: inTheTenseOfNow(lastRead, await shareGateOf(m)) }),
+          // What no press of the page shares yet, by the gate the presses below ask.
+          ...sharesBeforeCutover(grants, isCutOver),
+          ...(lastRead === undefined ? {} : { lastRead: inTheTenseOfNow(lastRead, isCutOver) }),
           summary: summariseShareGrants(grants, calendarsGoTo(m)),
           // The Dutch line beside the stored English, as managed answers it,
           // and the grantee's new address from the address table (ADR-0055).
