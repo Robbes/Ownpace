@@ -12,7 +12,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PgCursorStore, PgLedger, createPgliteDb, runMigrations, type LedgerDriver, type PgDatabase } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
-import { asMappingId, asTenantId, oldCopiesOf, orderOldCopies, readOldCopiesOrder } from '@openmig/shared';
+import { asMappingId, asTenantId, oldCopiesOf, orderOldCopies, readOldCopiesOrder, noteOldCopiesGone, stopOldCopies } from '@openmig/shared';
 import type { JobRunnerPort, RunContext } from './run-context.ts';
 
 const stand = vi.hoisted(() => ({
@@ -171,6 +171,31 @@ describe('the managed pass and an order for all old copies', () => {
     stand.endsBy = {};
     await aPass();
     expect([oldOnes(), (await order())?.state]).toEqual([0, 'done']);
+  });
+
+  it.each(['and the order goes on', 'and somebody stopped it since'])('what a pass was cut off at gets its receipt in the next one, and none twice: %s', async (then) => {
+    await press();
+    const cursors = new PgCursorStore(db);
+    const ordered = (await order())!;
+    // The worker was killed while four went. Three are gone by the books, and one of those has its receipt.
+    const four = [1, 2, 3, 4].map((n) => key(2 * n));
+    for (const n of [1, 2, 3]) {
+      holds.delete(`photos/${n}.jpg`);
+      await query(`UPDATE item SET status = 'tombstoned', deletion_applied_at = now(), move_acknowledged_at = now() WHERE natural_key_hash = $1`, [key(2 * n)]);
+    }
+    await query(
+      `INSERT INTO apply_receipt (tenant_id, mapping_id, natural_key_hash, action, state, finished_at, kind) VALUES ($1, $2, $3, 'relocation', 'applied', now(), 'binned')`,
+      [TENANT, MAPPING, four[0]],
+    );
+    await noteOldCopiesGone({ cursors, ...of }, { of: ordered.orderedAt, removed: 0, stayed: {}, now: four });
+    if (then === 'and somebody stopped it since') await stopOldCopies({ cursors, ...of }, new Date());
+    for (let n = 0; n < 2; n += 1) await aPass();
+    const went = then === 'and the order goes on' ? MANY : 3;
+    expect(await order()).toMatchObject({ removed: went, state: then === 'and the order goes on' ? 'done' : 'stopped' });
+    const kept = await query<{ natural_key_hash: string; kind: string | null }>('SELECT natural_key_hash, kind FROM apply_receipt WHERE mapping_id = $1', [MAPPING]);
+    expect([kept.length, new Set(kept.map(({ natural_key_hash }) => natural_key_hash)).size]).toEqual([went, went]);
+    // What became of the two that nobody heard of is not known any more.
+    expect(kept.filter(({ kind }) => kind === null).map(({ natural_key_hash }) => natural_key_hash).sort()).toEqual(four.slice(1, 3));
   });
 
   it('removes nothing once the files have switched over', async () => {

@@ -188,8 +188,10 @@ export, carries its **Dropbox id**. A rename changes neither.
     not asked about: a pair that differs in that alone stays where both have one version, or none that is told. No other pair is asked
     about, for such a server can have the odd name in its list from then on.
   - **And no other file's** (T32). *Photos* became *Archive*, and a new folder *photos* has files of the same names: on such a disk the old copy
-    is that one's copy by now, and its only one. So where any other row has a copy whose place a disk can take for one of these two, the
-    same question is put, and where another row names this very copy, it stays whatever the answer. For one press and for all.
+    is that one's copy by now, and its only one. Or the other file landed beside the new copy, and then what came over is in the old one
+    alone. So the same question is put to each folder where any other row has a copy whose name differs from one of these two in capitals.
+    Where it differs in an accent or in a dot at the end, or where another row names this very copy, the old one stays. For one press and
+    for all, and unattended.
   - **Never the one that stands where the file is now.** Once a switch was undone a copy can stand under another name than its row's, and
     then the old one of the two can be the one in the right place. And where the file went on to a name under which something stood that
     is no copy of ours, the new copy is not where the file is, and the pair is not beyond doubt (`listMoves`).

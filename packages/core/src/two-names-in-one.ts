@@ -81,13 +81,19 @@ export class CopiesByPlace {
   }
 }
 
+/** No capitals, by way of the capitals: two small letters can have one of them (the two sigmas of Greek). And small before that, for one capital is
+ * not what its small letter becomes (the German *ẞ*, whose *ß* becomes *SS*). */
+const withoutCapitals = (id: string): string => id.toLowerCase().toUpperCase().toLowerCase();
+
 /**
  * A path as a disk can keep it that does not take every name for what it is: no capitals count, an accent is one sign, and Windows drops a
- * dot or a space at the end of each part. By way of the capitals, for two small letters can have one of them (the two sigmas of Greek). And
- * small before that, for one capital is not what its small letter becomes (the German *ẞ*, whose *ß* becomes *SS*).
+ * dot or a space at the end of each part.
  */
 export const nameOnADisk = (id: string): string =>
-  id.normalize('NFC').toLowerCase().toUpperCase().toLowerCase().split('/').map((part) => withoutTrailing(part, '. ')).join('/');
+  withoutCapitals(id.normalize('NFC')).split('/').map((part) => withoutTrailing(part, '. ')).join('/');
+
+/** Whether two names differ in capitals and in nothing else, which is all that a server can be asked about (`TargetKeepsNamesApart`). */
+export const inCapitalsAlone = (one: string, other: string): boolean => one !== other && withoutCapitals(one) === withoutCapitals(other);
 
 /** A row, as far as it says which copy is its own. */
 interface WithACopy {
@@ -99,33 +105,37 @@ interface WithACopy {
  * THE COPIES OF ALL FILES, BY THE PLACE THAT A DISK CAN TAKE THEM FOR (0058 T32).
  *
  * Before an old copy goes it is asked whether its own two names can be one file (`applyRelocation`). That says nothing of a third one. So this
- * says whether another row has its copy at one of their places. Read once, when the first is asked about: what went since is no reason to
- * remove more, and no pass writes a copy while old ones go.
+ * says which other rows have a copy at the place of one. Read once, when the first is asked about: what went since is no reason to remove
+ * more, and no pass writes a copy while old ones go. A read that failed is no answer, and the next question reads again.
+ *
+ * Where a target knows its files by an id and not by a path (`byPath` false), two ids are one where they are the same, and nowhere else.
  */
 export class CopiesOnADisk {
   readonly #read: () => Promise<ReadonlyMap<string, readonly WithACopy[]>>;
+  readonly #place: (targetId: string) => string;
   #at: Promise<ReadonlyMap<string, readonly WithACopy[]>> | undefined;
 
-  constructor(ledger: Pick<Ledger, 'whereCopiesStand'>, tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain) {
+  constructor(ledger: Pick<Ledger, 'whereCopiesStand'>, tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, byPath: boolean) {
+    this.#place = byPath ? nameOnADisk : (targetId) => targetId;
     this.#read = async () => {
       const at = new Map<string, WithACopy[]>();
       for (const one of (await ledger.whereCopiesStand?.(tenantId, mappingId, domain)) ?? []) {
-        const place = nameOnADisk(one.targetId);
-        const there = at.get(place);
+        const there = at.get(this.#place(one.targetId));
         if (there) there.push(one);
-        else at.set(place, [one]);
+        else at.set(this.#place(one.targetId), [one]);
       }
       return at;
     };
   }
 
-  /** What other rows than these have there: nothing, a copy whose name can be one with theirs, or the very copy that one of these names. */
-  async besides(these: readonly WithACopy[]): Promise<'this very copy' | 'perhaps the same' | undefined> {
-    const at = await (this.#at ??= this.#read());
-    const keys = new Set(these.map(({ naturalKeyHash }) => naturalKeyHash));
-    const others = these.flatMap(({ targetId }) => at.get(nameOnADisk(targetId)) ?? []).filter(({ naturalKeyHash }) => !keys.has(naturalKeyHash));
-    if (others.length === 0) return undefined;
-    const names = new Set(these.map(({ targetId }) => onePlace(targetId)));
-    return others.some(({ targetId }) => names.has(onePlace(targetId))) ? 'this very copy' : 'perhaps the same';
+  /** The ids of the copies that other rows than these two have at the place of the first. */
+  async besides(one: WithACopy, itsOther: WithACopy): Promise<readonly string[]> {
+    this.#at ??= this.#read().catch((err: unknown) => {
+      this.#at = undefined;
+      throw err;
+    });
+    return ((await this.#at).get(this.#place(one.targetId)) ?? [])
+      .filter(({ naturalKeyHash }) => naturalKeyHash !== one.naturalKeyHash && naturalKeyHash !== itsOther.naturalKeyHash)
+      .map(({ targetId }) => targetId);
   }
 }

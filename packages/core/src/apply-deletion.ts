@@ -119,7 +119,7 @@ import {
 import type { DiscoveryDomain } from '@openmig/shared';
 import { copyIsAnotherMigrationsToo, keysThere } from './a-copy-for-two-accounts.ts';
 import { copyIsAnothersToo, hasACopy } from './further-places.ts';
-import { CopiesOnADisk, nameOnADisk } from './two-names-in-one.ts';
+import { CopiesOnADisk, inCapitalsAlone, nameOnADisk } from './two-names-in-one.ts';
 
 /**
  * Share of a domain's migrated items that may be pending deletion before every
@@ -867,16 +867,32 @@ export async function applyRelocation(
     };
   }
 
-  // AND NO OTHER FILE'S (0058 T32). The two of this row are asked about below. But a third one can have its copy at one of their places:
-  // *Photos* became *Archive*, and a new folder *photos* has files of the same names. On a disk that counts no capitals the old copy is that
-  // one's copy by now, and its only one. Where another row names this very copy, it stays whatever the target says.
-  const others = await (deps.onADisk ?? new CopiesOnADisk(ledger, tenantId, mappingId, domain)).besides([row, arrivalRow!]);
-  if (others === 'this very copy') {
-    return {
-      ok: false,
-      code: 'relocation_unconfirmed',
-      reason: 'By our books this copy is the copy of another file as well. So removing it would take that one with it. Nothing was removed.',
-    };
+  /** Whether the target keeps two names apart there that differ in capitals. What it cannot say is undefined, and a no for whoever asks. */
+  const keepsApartAt = async (its: Parameters<typeof namesOf>[0] & { readonly targetId: string }): Promise<boolean | undefined> =>
+    canSayNamesAreApart(target) ? askingAbout(namesOf(its), () => target.keepsNamesApart(its.targetId)) : undefined;
+
+  // AND NO OTHER FILE'S (0058 T32). The two of this row are asked about below. But a third one can have its copy at one of their places. On a
+  // disk that counts no capitals, under a target that has names of its own:
+  // - at the place of the old copy: *Photos* became *Archive*, and a new folder *photos* has files of the same names. What stands there is
+  //   theirs by now, and their only copy;
+  // - at the place of the new one: what came over is in the old copy alone, for another file was written over it since, under its own name.
+  // So each folder is asked about that has another one in it. Of capitals alone, for of an accent or of a dot at the end it says nothing.
+  const onADisk = deps.onADisk ?? new CopiesOnADisk(ledger, tenantId, mappingId, domain, canSayNamesAreApart(target));
+  for (const [ours, itsOther] of [[row, arrivalRow!], [arrivalRow!, row]] as const) {
+    for (const their of await onADisk.besides(ours, itsOther)) {
+      // The new copy is as we wrote it, so another row that names that very one takes nothing from this file.
+      if (their === ours.targetId && ours !== row) continue;
+      if (their !== ours.targetId && inCapitalsAlone(their, ours.targetId) && (await keepsApartAt(ours)) === true) continue;
+      return {
+        ok: false,
+        code: 'relocation_unconfirmed',
+        reason:
+          their === ours.targetId
+            ? 'By our books this copy is the copy of another file as well. So removing it would take that one with it. Nothing was removed.'
+            : 'Another file has a copy whose name differs in so little that the two can be one file in the new account, and it does not say that ' +
+              'they are two. Then removing this one can take the only copy of a file with it. Nothing was removed.',
+      };
+    }
   }
 
   // TWO NAMES, AND PERHAPS ONE FILE (0058 T31). A folder that another version of ours had read in other capitals has each of its files
@@ -886,17 +902,14 @@ export async function applyRelocation(
   //
   // What it says of capitals says nothing of an accent, or of a dot at the end. There the versions speak: two files have one each, and the
   // old copy goes only in the one on its own row (gate 5). It stays where both rows have the same one, or the target does not tell it now.
-  const itsOwnNew = nameOnADisk(row.targetId) === nameOnADisk(arrivalRow!.targetId);
-  if (itsOwnNew || others !== undefined) {
-    const apart = canSayNamesAreApart(target) ? await askingAbout(namesOf(row), () => target.keepsNamesApart(row.targetId)) : undefined;
-    if (apart !== true || (itsOwnNew && (row.targetVersion === arrivalRow!.targetVersion || stands === 'unknown'))) {
+  if (nameOnADisk(row.targetId) === nameOnADisk(arrivalRow!.targetId)) {
+    const apart = await keepsApartAt(row);
+    if (apart !== true || row.targetVersion === arrivalRow!.targetVersion || stands === 'unknown') {
       return {
         ok: false,
         code: 'relocation_unconfirmed',
-        reason: !itsOwnNew
-          ? 'The copy of another file has a name that differs from this one in so little that they can be one file in the new account, and it ' +
-            'does not say that they are two. Then removing the one can take the other with it. Nothing was removed.'
-          : apart === false
+        reason:
+          apart === false
             ? 'The new account takes names that differ only in capitals for one. So the old copy is the new one under another name, and ' +
               'removing it would take that one with it. Nothing was removed.'
             : 'The names of the old copy and the new one differ in so little that they can be one file under two names there, and the ' +
@@ -1681,6 +1694,8 @@ export async function autoApplyRelocations(
 
   const applied: Array<{ naturalKeyHash: string; kind: RemovalKind }> = [];
   const leftForReview: Array<{ naturalKeyHash: string; code: string; reason: string }> = [];
+  // Where all copies stand, read once for all of these.
+  const onADisk = new CopiesOnADisk(ledger, tenantId, mappingId, domain, canSayNamesAreApart(deps.target));
 
   for (const move of open) {
     if (applied.length >= cap) {
@@ -1741,7 +1756,7 @@ export async function autoApplyRelocations(
 
     // Every manual gate, again, per item — this is the same applyRelocation a
     // human's button presses, including the ask-the-target presence check.
-    const outcome = await applyRelocation(deps, move.naturalKeyHash);
+    const outcome = await applyRelocation({ ...deps, onADisk }, move.naturalKeyHash);
     if (outcome.ok) {
       applied.push({ naturalKeyHash: move.naturalKeyHash, kind: outcome.kind });
       log.warn(

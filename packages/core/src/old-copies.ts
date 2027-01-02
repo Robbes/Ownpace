@@ -28,8 +28,10 @@ import {
   OLD_COPIES_AFTER_CUTOVER,
   OLD_COPIES_CHANGED,
   PASS_REREAD_EVERY_MS,
+  canSayNamesAreApart,
   log,
   noteOldCopiesGone,
+  oldCopiesCutOff,
   oldCopiesListed,
   oldCopiesOf,
   oldCopiesUnderWay,
@@ -76,8 +78,11 @@ export interface OldCopiesDeps extends Omit<ApplyDeletionDeps, 'oneOfMany'> {
   readonly cursors: CursorStore;
   /** Why this pass stops, or null where it goes on: paused, taken back, closed. Asked now and then. */
   readonly whyItStops?: () => Promise<string | null>;
-  /** Where the edition keeps a record of each removal. Several can come at once. No `kind` for one that a pass before this one was cut off at. */
-  readonly onRemoved?: (one: { readonly naturalKeyHash: string; readonly kind?: RemovalKind }) => Promise<void>;
+  /**
+   * Where the edition keeps a record of each removal. Several can come at once. With `since` it is one that a pass before this was cut off at:
+   * that one can have written its record already, so it gets one only where it has none since then, and what became of it is not known any more.
+   */
+  readonly onRemoved?: (one: { readonly naturalKeyHash: string; readonly kind?: RemovalKind; readonly since?: string }) => Promise<void>;
   /** So many at a time, where a pass of this migration does fewer than `OLD_COPIES_AT_ONCE`. */
   readonly concurrency?: number;
 }
@@ -98,11 +103,13 @@ export interface OldCopiesInThisPass {
 export async function removeOldCopiesAsOrdered(deps: OldCopiesDeps, until: number): Promise<OldCopiesInThisPass | undefined> {
   const { tenantId, mappingId, domain, ledger, cursors, whyItStops, onRemoved } = deps;
   const of = { cursors, tenantId, mappingId };
+  const late = await takeDownTheCutOff(deps);
   const underWay = await oldCopiesUnderWay(of);
   if (underWay === undefined) return undefined;
 
   let gone: OldCopiesGone = underWay.gone;
-  const [removedBefore, stayedBefore] = [gone.removed, sum(gone.stayed)];
+  // Those of a pass that was cut off are in this one's report, for that one never gave any.
+  const [removedBefore, stayedBefore] = [gone.removed - (late?.of === gone.of ? late.went : 0), sum(gone.stayed)];
   const said = (ended: OldCopiesInThisPass['ended'], because?: string): OldCopiesInThisPass => {
     const report = { removed: gone.removed - removedBefore, stayed: sum(gone.stayed) - stayedBefore, ended, ...(because !== undefined ? { because } : {}) };
     log.warn(
@@ -127,21 +134,17 @@ export async function removeOldCopiesAsOrdered(deps: OldCopiesDeps, until: numbe
   // Lost, and then nothing says for which rows somebody pressed.
   if (listed === undefined) return end(OLD_COPIES_CHANGED.error);
 
-  // HOW MANY WENT, THE BOOKS SAY, and not what was noted last: the pass before this one can have been cut off while some were on their way,
-  // and somebody can have pressed again while a pass still had a few of the order before. Those that were on their way get their record too.
+  // HOW MANY WENT, THE BOOKS SAY, and not what was noted last: somebody can have pressed again while a pass still had a few of the order before.
   const moves = await ledger.listMoves(tenantId, mappingId, domain);
-  const went = new Set(moves.filter(({ decided, naturalKeyHash }) => decided === 'applied' && listed.has(naturalKeyHash)).map(({ naturalKeyHash }) => naturalKeyHash));
-  const { now: cutOff = [], ...noted } = gone;
-  gone = { ...noted, removed: Math.max(noted.removed, went.size) };
+  gone = { ...gone, removed: Math.max(gone.removed, moves.filter(({ decided, naturalKeyHash }) => decided === 'applied' && listed.has(naturalKeyHash)).length) };
   await noteOldCopiesGone(of, gone);
-  for (const naturalKeyHash of cutOff) if (went.has(naturalKeyHash)) await onRemoved?.({ naturalKeyHash });
 
   const rows = oldCopiesOf(moves, { upTo: underWay.upTo })
     .map(({ naturalKeyHash }) => naturalKeyHash)
     .sort()
     .filter((key) => listed.has(key) && (gone.after === undefined || key > gone.after));
 
-  const onADisk = new CopiesOnADisk(ledger, tenantId, mappingId, domain);
+  const onADisk = new CopiesOnADisk(ledger, tenantId, mappingId, domain, canSayNamesAreApart(deps.target));
   /** One of them, through the gates. What was thrown, where what became of it is not known: it is still on the list. */
   const ask = async (naturalKeyHash: string): Promise<ApplyDeletionOutcome | { readonly threw: unknown }> => {
     let outcome: ApplyDeletionOutcome;
@@ -240,13 +243,33 @@ export async function apartFromEachOther(
   return keys.slice(0, Math.max(1, many));
 }
 
-/** How many of these went, by the books: for whoever tells an order (`OfAMigration.wentOf`). */
+/** Which of these went, by the books. In turn, for a door asks it on the one connection that it has. */
+async function wentOfThese(ledger: Pick<Ledger, 'find'>, tenantId: TenantId, mappingId: MappingId, keys: readonly string[]): Promise<readonly string[]> {
+  const went: string[] = [];
+  for (const key of keys) if ((await ledger.find(tenantId, mappingId, 'file', key))?.deletionAppliedAt !== undefined) went.push(key);
+  return went;
+}
+
+/** How many of these went: for whoever tells an order (`OfAMigration.wentOf`). */
 export const wentByTheBooks =
   (ledger: Pick<Ledger, 'find'>, tenantId: TenantId, mappingId: MappingId) =>
-  async (keys: readonly string[]): Promise<number> => {
-    const rows = await Promise.all(keys.map((key) => ledger.find(tenantId, mappingId, 'file', key)));
-    return rows.filter((row) => row?.deletionAppliedAt !== undefined).length;
-  };
+  async (keys: readonly string[]): Promise<number> =>
+    (await wentOfThese(ledger, tenantId, mappingId, keys)).length;
+
+/**
+ * What a pass that was cut off left open, of whichever order, also one that was stopped after that: those of its last few that went are
+ * counted, and get their record. The record first, and the note that they were on their way after it, so that a second cut loses neither.
+ */
+async function takeDownTheCutOff({ tenantId, mappingId, ledger, cursors, onRemoved }: OldCopiesDeps): Promise<{ readonly of: string; readonly went: number } | undefined> {
+  const of = { cursors, tenantId, mappingId };
+  const cutOff = await oldCopiesCutOff(of);
+  if (cutOff === undefined) return undefined;
+  const { now, ...noted } = cutOff;
+  const went = await wentOfThese(ledger, tenantId, mappingId, now);
+  for (const naturalKeyHash of went) await onRemoved?.({ naturalKeyHash, since: cutOff.of });
+  await noteOldCopiesGone(of, { ...noted, removed: noted.removed + went.length });
+  return { of: cutOff.of, went: went.length };
+}
 
 /** What the press gets at the door of either edition: the order, or why there is none. */
 export type OldCopiesPressed =

@@ -13,10 +13,12 @@ import {
   asMappingId, asTenantId, fileNaturalKeyHash, oldCopiesOf, orderOldCopies, readOldCopiesOrder, stopOldCopies,
   NO_ANSWER, STOPPED_BY_HAND, type FileFolder, type FileSource, type RawFileItem,
 } from '@openmig/shared';
-import { applyRelocation } from './apply-deletion.ts';
+import { applyRelocation, autoApplyRelocations } from './apply-deletion.ts';
 import { runFileSync } from './dav-sync.ts';
 import { apartFromEachOther, OLD_COPIES_AT_ONCE, removeOldCopiesAsOrdered, SILENT_IN_A_ROW, wentByTheBooks, type OldCopiesDeps } from './old-copies.ts';
+import { CopiesOnADisk } from './two-names-in-one.ts';
 import { cirruxDrive, webdavFiles } from './__testing__/file-accounts.ts';
+import { killedAt, LOST } from './__testing__/killed-at.ts';
 import { MemoryCursorStore, MemoryLedger } from './__testing__/memory.ts';
 
 const TENANT = asTenantId('00580031-e29b-41d4-a716-446655440001');
@@ -607,7 +609,7 @@ describe('where the copy of another file can be the same one on a disk', () => {
     for (let n = 0; n < 12; n += 1) one.files.set(`id:new ${n}`, { path: `photos/${n}.jpg`, text: `new ${n}` });
     await one.pass();
     expect(theTextsThere(one)).toContain('new 7');
-    expect(await one.pressForOne('Photos/7.jpg')).toMatchObject({ ok: false, code: 'relocation_unconfirmed', reason: expect.stringContaining('The copy of another file') });
+    expect(await one.pressForOne('Photos/7.jpg')).toMatchObject({ ok: false, code: 'relocation_unconfirmed', reason: expect.stringContaining('Another file has a copy') });
     expect(await one.press()).toMatchObject({ count: 12 });
     expect(await one.carryOut()).toMatchObject({ removed: 0, stayed: 12, ended: 'done' });
     for (let n = 0; n < 12; n += 1) expect(theTextsThere(one)).toContain(`new ${n}`);
@@ -624,6 +626,75 @@ describe('where the copy of another file can be the same one on a disk', () => {
     await one.press();
     await one.carryOut();
     for (let n = 0; n < 12; n += 1) expect(theTextsThere(one)).toContain(`Camera ${n}`);
+  });
+
+  it('a file that landed beside the NEW copy: each folder is asked about that has another one in it', async () => {
+    // The account keeps capitals apart. Beneath `usb/` is a disk that does not.
+    let at = '';
+    const one = migration({ keepsAccents: 'as they come', get overADiskWithoutCapitals() { return at.startsWith('usb/') ? true : undefined; } } as never);
+    const plain = one.there.target.bind(one.there);
+    one.there.target = () => {
+      const target = plain() as unknown as { httpClient: { request: (asked: { url: string }) => Promise<unknown> } };
+      const inner = target.httpClient.request;
+      target.httpClient = { request: (asked) => ((at = decodeURIComponent(new URL(asked.url).pathname).slice('/remote.php/dav/files/ana/'.length)), inner(asked)) };
+      return target as never;
+    };
+    one.folder('Camera', 12);
+    await one.pass();
+    one.renameTheFolder('Camera', 'usb/photos');
+    await one.pass();
+    for (let n = 0; n < 12; n += 1) one.files.set(`id:bob ${n}`, { path: `usb/Photos/${n}.jpg`, text: `Bob ${n}` });
+    await one.pass();
+    expect(theTextsThere(one), 'what came over is in the old copy alone').toContain('Camera 7');
+    expect(await one.press()).toMatchObject({ count: 12 });
+    await one.carryOut({ target: one.there.target() });
+    for (let n = 0; n < 12; n += 1) expect(theTextsThere(one)).toContain(`Camera ${n}`);
+  });
+
+  it('a name that differs in a dot at the end: what the server says of capitals says nothing of that', async () => {
+    const one = migration({ keepsAccents: 'as they come', dropsAnEnd: true, looksAtNoCondition: true, tellsNoVersionLater: true });
+    one.folder('others', 40);
+    one.files.set('id:a', { path: 'Work./cv.pdf', text: 'the cv of Ana' });
+    await one.pass();
+    one.files.get('id:a')!.path = 'Ana/cv.pdf';
+    one.files.set('id:b', { path: 'Work/cv.pdf', text: 'the cv of Bob' });
+    await one.pass();
+    expect(await one.pressForOne('Work./cv.pdf')).toMatchObject({ ok: false, code: 'relocation_unconfirmed' });
+    expect(theTextsThere(one)).toContain('the cv of Bob');
+  });
+
+  it('where the books can not be read for a moment the order goes on, and they are read again', async () => {
+    const one = await aRenamedFolder('photos', 'album');
+    await one.press();
+    let asked = 0;
+    const ledger = new Proxy(one.ledger, {
+      get(it, name) {
+        const value = Reflect.get(it, name, it) as unknown;
+        if (name === 'whereCopiesStand' && (asked += 1) === 1) return () => Promise.reject(new Error('Connection terminated unexpectedly'));
+        return typeof value === 'function' ? (value as (...given: unknown[]) => unknown).bind(it) : value;
+      },
+    });
+    expect(await one.carryOut({ ledger })).toMatchObject({ removed: 40, stayed: 0, ended: 'done' });
+    expect(asked).toBe(2);
+  });
+
+  it('where a target knows its files by an id, two ids are one where they are the same', async () => {
+    const stand = [['a', 'aB1'], ['b', 'Ab1'], ['c', 'aB1']].map(([naturalKeyHash, targetId]) => ({ naturalKeyHash: naturalKeyHash!, targetId: targetId! }));
+    const by = (path: boolean) => new CopiesOnADisk({ whereCopiesStand: async () => stand }, TENANT, MAPPING, 'file', path).besides(stand[0]!, { naturalKeyHash: 'x', targetId: 'x' });
+    expect([await by(false), await by(true)]).toEqual([['aB1'], ['Ab1', 'aB1']]);
+  });
+
+  it('unattended, where all copies stand is read once for a pass', async () => {
+    const one = migration();
+    one.folder('others', 200);
+    one.folder('photos', 30);
+    await one.pass();
+    one.renameTheFolder('photos', 'album');
+    await one.pass();
+    const reads = vi.spyOn(one.ledger, 'whereCopiesStand');
+    const of = { ...one.deps, target: one.there.target(), autoApplyRelocations: true } as const;
+    expect((await autoApplyRelocations(of, new Date(Date.now() + 60_000).toISOString())).applied).toHaveLength(30);
+    expect(reads).toHaveBeenCalledTimes(1);
   });
 
   it('at a server that keeps the two apart they all go', async () => {
@@ -647,6 +718,67 @@ describe('where the copy of another file can be the same one on a disk', () => {
     expect(await one.carryOut()).toMatchObject({ removed: 39, stayed: 1, ended: 'done' });
     expect(one.there.holds()).toHaveProperty(['photos/3.jpg'], 'photos 3');
   });
+});
+
+/** Eight files, a pass that is killed at each thing that it does outside itself, and then what somebody does. */
+describe('a pass that is killed, wherever that is', () => {
+  const MANY = 8;
+  const settle = async (): Promise<void> => {
+    for (let n = 0; n < 30; n += 1) await new Promise((done) => setImmediate(done));
+  };
+
+  it.each(['it goes on', 'somebody stops it', 'somebody stops it, and presses again'] as const)('the number is right, and each removal has its record once: %s', async (then) => {
+    const wrong: string[] = [];
+    let tried = 0;
+    for (const lost of LOST) {
+      for (let nth = 1, ended = false; !ended; nth += 1) {
+        const one = migration();
+        one.folder('photos', MANY);
+        await one.pass();
+        one.renameTheFolder('photos', 'Photos');
+        await one.pass();
+        await one.press();
+        const records: string[] = [];
+        // As the service keeps them: one that a pass was cut off at gets a record only where it has none.
+        const store = {
+          onRemoved: async ({ naturalKeyHash, since }: Parameters<NonNullable<OldCopiesDeps['onRemoved']>>[0]) =>
+            void (since !== undefined && records.includes(naturalKeyHash) ? undefined : records.push(naturalKeyHash)),
+        };
+        const death = killedAt(nth, lost);
+        const pass = one.carryOut({
+          cursors: death.through('cursors', one.of.cursors), ledger: death.through('ledger', one.ledger), target: death.through('target', one.there.target()),
+          onRemoved: (removed) => death.through('records', store).onRemoved(removed),
+        });
+        ended = await Promise.race([pass.then(() => true), death.isDead.then(() => false)]);
+        if (ended) break;
+        tried += 1;
+        await settle();
+        const asADoorTellsIt = { ...one.of, wentOf: wentByTheBooks(one.ledger, TENANT, MAPPING) };
+        const goneThen = MANY - one.standIn('photos');
+        /** For how many the order is that stands at the end: the first, or a second one for what was left. */
+        let its = MANY;
+        if (then !== 'it goes on' && (await one.order())?.state === 'going') {
+          const told = (await stopOldCopies(asADoorTellsIt, new Date()))!;
+          // One that went and could not be written down is counted once a pass asks about it again.
+          const written = (await one.list()).filter(({ decided }) => decided === 'applied').length;
+          if (told.removed !== written) wrong.push(`${death.did[nth - 1]}, ${lost}: ${written} went by the books, and it told ${told.removed}`);
+          if (then === 'somebody stops it, and presses again' && oldCopiesOf(await one.open()).length > 0) its = (await one.press()).count;
+        }
+        await one.carryOut(store);
+        const order = (await readOldCopiesOrder(asADoorTellsIt))!;
+        const gone = MANY - one.standIn('photos');
+        const applied = (await one.list()).filter(({ decided }) => decided === 'applied').map(({ naturalKeyHash }) => naturalKeyHash);
+        const at = `${death.did[nth - 1]}, ${lost}, ${goneThen} gone by then`;
+        if (then === 'it goes on' && (order.removed !== MANY || order.state !== 'done')) wrong.push(`${at}: at the end it tells ${JSON.stringify(order)}`);
+        if (then !== 'somebody stops it' && (order.count !== its || order.removed !== gone - (MANY - its))) wrong.push(`${at}: of ${its} it tells ${order.removed}`);
+        if (one.standIn('Photos') !== MANY) wrong.push(`${at}: a new copy went`);
+        if (records.length !== new Set(records).size) wrong.push(`${at}: a second record`);
+        if (applied.some((key) => !records.includes(key))) wrong.push(`${at}: one without a record`);
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(tried, 'it was killed somewhere at all').toBeGreaterThan(100);
+  }, 90_000);
 });
 
 describe('an order', () => {

@@ -301,6 +301,12 @@ export async function oldCopiesListed(of: OfAMigration, at: string): Promise<Rea
   return listed?.of === at ? new Set(listed.keys) : undefined;
 }
 
+/** For the pass: what the one before it was cut off at, whichever order that was for, and also where somebody stopped it since. */
+export async function oldCopiesCutOff(of: OfAMigration): Promise<(OldCopiesGone & { readonly now: readonly string[] }) | undefined> {
+  const gone = await goneOf(of);
+  return gone?.now === undefined ? undefined : { ...gone, now: gone.now };
+}
+
 /** For the pass: how far it is. */
 export async function noteOldCopiesGone({ cursors, tenantId, mappingId }: OfAMigration, gone: OldCopiesGone): Promise<void> {
   await cursors.set(tenantId, mappingId, OLD_COPIES_REMOVED_KEY, { value: JSON.stringify(gone) });
