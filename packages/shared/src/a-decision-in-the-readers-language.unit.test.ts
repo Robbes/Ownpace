@@ -23,7 +23,9 @@ import {
   decisionSummary,
   deletionRemovedEffect,
   failureEffect,
+  deletionsKeptEffect,
   failureGroupEffect,
+  movesKeptEffect,
   newMailboxSummary,
   oldCopyRemovedEffect,
   sharedAddressSummary,
@@ -300,6 +302,19 @@ describe('what a queue decision says it did', () => {
         en: 'Choice recorded. Nothing changed in the old account or the new account. This move is not reported again, unless the item moves somewhere else again.',
         nl: 'Keuze vastgelegd. Aan geen van beide kanten is iets veranderd. Deze verplaatsing wordt niet meer gemeld, tenzij het item weer ergens anders heen wordt verplaatst.',
       },
+      // Many at once (workplan 0164 T6), the builder's words in both languages.
+      deletionsKept: {
+        en: 'Choice recorded for {count} items. Their copies stay in the new account. They are not reported again, unless one comes back in the old account and then disappears again.',
+        nl: 'Keuze vastgelegd voor {count} items. De kopieën blijven in het nieuwe account staan. Ze worden niet meer gemeld, tenzij er een in het oude account terugkomt en weer verdwijnt.',
+      },
+      movesKept: {
+        en: 'Choice recorded for {count} items. Nothing changed in the old account or the new account. These moves are not reported again, unless an item moves somewhere else again.',
+        nl: 'Keuze vastgelegd voor {count} items. Aan geen van beide kanten is iets veranderd. Deze verplaatsingen worden niet meer gemeld, tenzij een item weer ergens anders heen wordt verplaatst.',
+      },
+      keptNone: {
+        en: 'Nothing changed. None of these was still waiting for an answer.',
+        nl: 'Er is niets veranderd. Geen van deze wachtte nog op een antwoord.',
+      },
       oldCopyRemoved: {
         en: 'The old copy is removed from the new account. The file itself is still there, under the name and folder it got in the old account. That copy was made before this removal and was checked again just now.',
         nl: 'De oude kopie is verwijderd in het nieuwe account. Het bestand zelf staat er nog, onder de naam en in de map die het in het oude account kreeg. Die kopie is gemaakt vóór deze verwijdering en is zojuist opnieuw gecontroleerd.',
@@ -386,6 +401,16 @@ describe('what a queue decision says it did', () => {
       en: '3 items are left behind for good. They are not tried again, and the check leaves them out. They stay in the report.',
       nl: '3 items gaan definitief niet mee. Ze worden niet meer opnieuw geprobeerd en tellen niet mee bij de verificatie. Ze blijven wel in het rapport staan.',
     });
+  });
+
+  it('says how many one press left as they are, one in the words of its own press, and when there were none', () => {
+    for (const effect of [deletionsKeptEffect, movesKeptEffect]) expect(effect(0)).toBe(QUEUE_EFFECTS.keptNone);
+    expect(deletionsKeptEffect(1)).toBe(QUEUE_EFFECTS.deletionKept);
+    expect(movesKeptEffect(1)).toBe(QUEUE_EFFECTS.moveKept);
+    expect(deletionsKeptEffect(500).en).toMatch(/^Choice recorded for 500 items\. Their copies stay in the new account\./);
+    expect(deletionsKeptEffect(500).nl).toMatch(/^Keuze vastgelegd voor 500 items\. De kopieën blijven in het nieuwe account staan\./);
+    expect(movesKeptEffect(2).en).toMatch(/^Choice recorded for 2 items\. Nothing changed in the old account or the new account\./);
+    expect(movesKeptEffect(2).nl).toMatch(/^Keuze vastgelegd voor 2 items\. Aan geen van beide kanten is iets veranderd\./);
   });
 
   it('travels as `effect` in English and `effectNl` in Dutch, and is said in the reader’s half', () => {

@@ -36,6 +36,8 @@
  * only act that deletes. Now: the rows first, under a line that says doing
  * nothing is safe and a press that keeps every copy. What deletes stands under
  * the rows, with what a delete does folded beside it (`MappingDeletions`).
+ * That press sends the rows' keys in pieces since workplan 0164 T6
+ * (`KeepAllPress`): a request per row was refused on a long list.
  */
 
 import React from 'react';
@@ -46,6 +48,7 @@ import { mayOfferApply } from '@openmig/shared';
 import { QueueScreen, type ItemOutcome } from '../components/queues/QueueScreen.tsx';
 import { ApplyDeletionsPanel, WhatADeleteDoes } from '../components/queues/ApplyDeletionsPanel.tsx';
 import { DeleteAllPanel, refusedRemovalWords, refusedReceiptFor } from '../components/queues/DeleteAllPanel.tsx';
+import { KeepAllPress } from '../components/queues/KeepAllPress.tsx';
 import {
   ActionButton,
   AfterCutoverNote,
@@ -71,6 +74,7 @@ import {
   fetchApplyReceipt,
   fetchDeletions,
   keepDeletion,
+  keepDeletions,
 } from '../services/operating-service.ts';
 import { useLocale, useT, type StringKey } from '../i18n/index.tsx';
 import { serverMessage } from '../services/api.ts';
@@ -380,7 +384,7 @@ const Deletions: React.FC<{
       intro={t('deletions.intro')}
       queryKey="deletions"
       fetcher={() => fetchDeletions(mappingId)}
-      renderMapping={(mappingId, queue, act, outcomes, setOutcome, refresh) => (
+      renderMapping={(mappingId, queue, act, outcomes, setOutcome, refresh, setOutcomes) => (
         <MappingDeletions
           mappingId={mappingId}
           routeMappingId={routeMappingId}
@@ -388,6 +392,7 @@ const Deletions: React.FC<{
           act={act}
           outcomes={outcomes}
           setOutcome={setOutcome}
+          setOutcomes={setOutcomes}
           refresh={refresh}
           startApply={startApply}
           receiptPollMs={receiptPollMs}
@@ -417,6 +422,7 @@ const MappingDeletions: React.FC<{
   act: (hash: string, run: () => Promise<Partial<DecisionEffectFields>>) => void;
   outcomes: Readonly<Record<string, ItemOutcome>>;
   setOutcome: (hash: string, outcome: ItemOutcome | undefined) => void;
+  setOutcomes: (hashes: readonly string[], outcome: ItemOutcome | undefined) => void;
   refresh: () => void;
   startApply: (
     mapping: string,
@@ -434,6 +440,7 @@ const MappingDeletions: React.FC<{
   act,
   outcomes,
   setOutcome,
+  setOutcomes,
   refresh,
   startApply,
   receiptPollMs,
@@ -463,20 +470,15 @@ const MappingDeletions: React.FC<{
             {/* Keeping is the safe answer, and the cheap one (0189 T14, F17). */}
             <p className="text-sm text-gray-700">{t('deletions.safe')}</p>
             {/* One press for every row that waits, the assumed ones included:
-                keeping needs no evidence. Two rows at least, since one row's
-                own button says it. */}
-            {undecided.length > 1 && (
-              <div>
-                <ActionButton
-                  pending={queue.confirmed.some((d) => outcomes[d.naturalKeyHash]?.state === 'pending')}
-                  onClick={() => {
-                    for (const d of undecided) act(d.naturalKeyHash, () => keepDeletion(mappingId, d.naturalKeyHash));
-                  }}
-                >
-                  {t('deletions.keepAll', { count: String(undecided.length) })}
-                </ActionButton>
-              </div>
-            )}
+                keeping needs no evidence. */}
+            <KeepAllPress
+              rows={undecided.map((d) => d.naturalKeyHash)}
+              busy={queue.confirmed.some((d) => outcomes[d.naturalKeyHash]?.state === 'pending')}
+              label={(count) => t('deletions.keepAll', { count: String(count) })}
+              keep={(rows, kept) => keepDeletions(mappingId, rows, kept)}
+              setOutcomes={setOutcomes}
+              refresh={refresh}
+            />
             <div className="space-y-1 text-xs text-gray-600">
               {queue.confirmed.some((d) => d.evidence !== 'inferred') && <p>{t('deletions.evidence.lead')}</p>}
               {queue.confirmed.some((d) => d.evidence === 'inferred') && (

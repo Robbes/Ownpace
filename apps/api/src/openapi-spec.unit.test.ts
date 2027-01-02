@@ -630,6 +630,9 @@ describe('the link pages’ wire (0145 T6)', () => {
     { path: '/api/migrations/{mappingId}/moves/{hash}/keep', method: 'post', status: '200', half: 'effectNl' },
     { path: '/api/migrations/{mappingId}/failures/{hash}/{action}', method: 'post', status: '200', half: 'effectNl' },
     { path: '/api/migrations/{mappingId}/failures', method: 'post', status: '200', half: 'effectNl' },
+    // Many left as they are with one press (0164 T6).
+    { path: '/api/migrations/{mappingId}/deletions', method: 'post', status: '200', half: 'effectNl' },
+    { path: '/api/migrations/{mappingId}/moves', method: 'post', status: '200', half: 'effectNl' },
   ];
   it.each(PAIRED)('$method $path $status says it carries $half', ({ path, method, status, half }) => {
     expect(op(path, method)?.responses?.[status]?.description ?? '').toContain(half);
@@ -638,7 +641,7 @@ describe('the link pages’ wire (0145 T6)', () => {
   // The pair's schema says which language each half is in. An unquoted comma
   // in a YAML flow mapping ends the scalar, so "…did, in English." once parsed
   // as "…did" plus a stray key: the one fact the field documents, lost.
-  it.each(['DecisionClosed', 'QueueDecisionAccepted', 'GroupDecisionAccepted'])(
+  it.each(['DecisionClosed', 'QueueDecisionAccepted', 'GroupDecisionAccepted', 'ManyKeptAccepted'])(
     '%s’s schema names the language of each half, and requires both',
     (name) => {
       type Field = Record<string, unknown> & { description?: string };

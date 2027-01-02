@@ -25,6 +25,8 @@ import type {
   DecisionRefused,
   FailureGroupMatch,
   GroupDecisionAccepted,
+  KeepManyDecision,
+  ManyKeptAccepted,
   DeletionsResponse,
   FailuresResponse,
   MovesResponse,
@@ -48,7 +50,7 @@ import type {
   DiscoveryDomain,
   NotRead,
 } from '@openmig/shared';
-import { MAPPING_LIFECYCLES } from '@openmig/shared';
+import { KEPT_AT_ONCE, MAPPING_LIFECYCLES } from '@openmig/shared';
 import { z } from 'zod';
 import { isSelfHost, mappingPath, operatingBaseUrl, queuePath, verifyPath } from './edition.ts';
 import { onInvitationUnanswered, onUnauthorized } from './api.ts';
@@ -439,9 +441,9 @@ export class DecisionRefusedError extends Error {
 export type QueueAnswer<T extends DecisionEffectFields> = Omit<T, 'effectNl'> &
   Partial<DecisionEffectFields>;
 
-async function decide(path: string): Promise<QueueAnswer<DecisionAccepted>> {
+async function decide<T = QueueAnswer<DecisionAccepted>>(path: string, ...body: [] | [object]): Promise<T> {
   try {
-    return (await client.post<QueueAnswer<DecisionAccepted>>(path)).data;
+    return (await client.post<T>(path, ...body)).data;
   } catch (err) {
     const res = (err as { response?: { status: number; data?: DecisionRefused } }).response;
     // Only a body that actually carries the server's refusal shape is treated as
@@ -456,6 +458,37 @@ async function decide(path: string): Promise<QueueAnswer<DecisionAccepted>> {
 /** Keep the target's copy of a vanished item, and stop reporting it. */
 export function keepDeletion(mappingId: string, hash: string): Promise<QueueAnswer<DecisionAccepted>> {
   return decide(`${mappingPath(mappingId)}/deletions/${encodeURIComponent(hash)}/keep`);
+}
+
+/** Told each piece of a press for many rows, with what the server said of it, as it lands. */
+export type PieceKept = (hashes: readonly string[], answer: QueueAnswer<ManyKeptAccepted>) => void;
+
+/**
+ * Many rows left as they are (workplan 0164 T6): their keys in pieces of
+ * `KEPT_AT_ONCE`, the next only once the one before has answered. A request
+ * for each row, all at the same moment, met the API's limit of 1,200 a minute
+ * from one address: one folder that got another name is thousands of rows.
+ *
+ * A piece that is refused, or does not answer, ends it: this rejects with it,
+ * and nothing after it is sent. The next piece would meet the same answer, and
+ * the person can press again for what is left.
+ */
+async function keepInPieces(path: string, hashes: readonly string[], kept: PieceKept): Promise<void> {
+  for (let at = 0; at < hashes.length; at += KEPT_AT_ONCE) {
+    const naturalKeyHashes = hashes.slice(at, at + KEPT_AT_ONCE);
+    const body: KeepManyDecision = { action: 'keep', naturalKeyHashes };
+    kept(naturalKeyHashes, await decide<QueueAnswer<ManyKeptAccepted>>(path, body));
+  }
+}
+
+/** Keep the new account's copy of each of these deleted items, and stop reporting them. */
+export function keepDeletions(mappingId: string, hashes: readonly string[], kept: PieceKept): Promise<void> {
+  return keepInPieces(`${mappingPath(mappingId)}/deletions`, hashes, kept);
+}
+
+/** Leave each of these moved items where it is in the new account, and stop reporting them. */
+export function keepMoves(mappingId: string, hashes: readonly string[], kept: PieceKept): Promise<void> {
+  return keepInPieces(`${mappingPath(mappingId)}/moves`, hashes, kept);
 }
 
 /**

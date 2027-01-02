@@ -2537,6 +2537,16 @@ export interface Ledger {
     action: MoveAction,
   ): Promise<boolean>;
   /**
+   * *Keep* for many moved items at once, each by the rule of `resolveMove`, and
+   * how many it closed (workplan 0164 T6). One that is not open is passed over:
+   * somebody decided it, or it moved back, while the page was open.
+   */
+  keepMoves(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    naturalKeyHashes: readonly string[],
+  ): Promise<number>;
+  /**
    * The rows of the further folders of these items (`LedgerRecord.placeOf`), whatever
    * became of each: a copy the owner had removed is among them (0092 T13). Without it,
    * a pass makes no copy in a further folder and tells it as a move, as it did.
@@ -2870,6 +2880,15 @@ export interface Ledger {
     naturalKeyHash: string,
     action: DeletionAction,
   ): Promise<boolean>;
+  /**
+   * *Keep* for many vanished items at once, each by the rule of
+   * `resolveDeletion`, and how many it closed (workplan 0164 T6).
+   */
+  keepDeletions(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    naturalKeyHashes: readonly string[],
+  ): Promise<number>;
   /**
    * Record that the target's copy has been REMOVED, after it actually has been.
    *

@@ -1669,6 +1669,19 @@ export class MemoryLedger implements Ledger {
     return Promise.resolve(false);
   }
 
+  /** Many at once, each by the rule above: PgLedger asks one rule for both. */
+  async keepMoves(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+    naturalKeyHashes: readonly string[],
+  ): Promise<number> {
+    let closed = 0;
+    for (const key of new Set(naturalKeyHashes)) {
+      if (await this.resolveMove(tenantId, mappingId, key, 'keep')) closed += 1;
+    }
+    return closed;
+  }
+
   listFailures(
     tenantId: LedgerRecord['tenantId'],
     mappingId: LedgerRecord['mappingId'],
@@ -2013,6 +2026,19 @@ export class MemoryLedger implements Ledger {
       return Promise.resolve(true);
     }
     return Promise.resolve(false);
+  }
+
+  /** Many at once, each by the rule above, as `keepMoves`. */
+  async keepDeletions(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+    naturalKeyHashes: readonly string[],
+  ): Promise<number> {
+    let closed = 0;
+    for (const key of new Set(naturalKeyHashes)) {
+      if (await this.resolveDeletion(tenantId, mappingId, key, 'keep')) closed += 1;
+    }
+    return closed;
   }
 
   /**

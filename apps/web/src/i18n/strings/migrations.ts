@@ -136,7 +136,7 @@ export const en = {
   'hub.grantWithdrawn': 'The person being migrated withdrew their permission on {date}, so this migration copies nothing.',
   'hub.grantWithdrawn.next': 'If they agree to continue, press Ask again on their link, or make them a new link. Links are per person: see Links below.',
   'hub.deletions.name': 'Deletions',
-  'hub.deletions.blurb': 'Deleted in the old account and still in the new one. You decide for each item.',
+  'hub.deletions.blurb': 'Deleted in the old account and still in the new one. You decide whether they stay.',
   'hub.moves.name': 'Moves',
   'hub.moves.blurb':
     'Items that were moved in the old account after they were copied. An old copy is removed only when you remove it, or by automatic removal if you turned that on.',
@@ -752,7 +752,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Is die persoon akkoord om verder te gaan? Kies dan Opnieuw vragen bij de link van die persoon, of maak een nieuwe link. Links zijn per persoon: zie Links hieronder.',
   'hub.deletions.name': 'Verwijderingen',
   'hub.deletions.blurb':
-    'Wat in het oude account is verwijderd en nog in het nieuwe staat. U beslist per item.',
+    'Wat in het oude account is verwijderd en nog in het nieuwe staat. U beslist of het blijft.',
   'hub.moves.name': 'Verplaatsingen',
   'hub.moves.blurb':
     'Wat in het oude account is verplaatst nadat het was gekopieerd. De oude kopie in het nieuwe account verwijdert u zelf, of dat gaat automatisch als u dat hebt aangezet.',

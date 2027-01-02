@@ -112,6 +112,7 @@ import {
   QUEUE_EFFECTS,
   buildDomainStatusReports,
 } from '../../packages/shared/src/operating-contract.ts';
+import { decisionEffectFields, deletionsKeptEffect, movesKeptEffect } from '../../packages/shared/src/decision-words.ts';
 import { unreadCollectionsNote } from '../../packages/shared/src/unread-collections.ts';
 import { accessThatOutlivesErasure } from '../../packages/shared/src/standing-grants.ts';
 import { WHY_NOT_COPIED } from '../../packages/shared/src/completion-report.ts';
@@ -11807,20 +11808,28 @@ describe('Deletions and Failures, rows first, on a phone, in Dutch (0189 T14, F1
   it('Deletions: the first row is on the first screen, keeping is one press, and an armed delete stays where it is', async () => {
     const QUEUE = `GET /api/migrations/${MAPPING}/deletions`;
     const FLAG = `GET /api/migrations/${MAPPING}/apply-deletions`;
-    FIXTURES[QUEUE] = {
+    const KEEP_ALL = `POST /api/migrations/${MAPPING}/deletions`;
+    const three = [row('a'.repeat(64), 'Factuur maart'), row('b'.repeat(64), 'Factuur april'), row('c'.repeat(64), 'Nieuwsbrief', 'inferred')];
+    const list = (confirmed: unknown[], acknowledged: unknown[]) => ({
       [MAPPING]: {
         migrationStatus: 'active',
         afterCutover: [],
-        confirmed: [row('a'.repeat(64), 'Factuur maart'), row('b'.repeat(64), 'Factuur april'), row('c'.repeat(64), 'Nieuwsbrief', 'inferred')],
+        confirmed,
         watching: [],
-        acknowledged: [],
+        acknowledged,
         whatThisMeans: DELETIONS_MEANING,
         howToResolve: DELETION_GUIDANCE,
         earlierExports: { waiting: [], kept: [] },
       },
-    };
+    });
+    FIXTURES[QUEUE] = list(three, []);
     FIXTURES[FLAG] = { autoApplyRelocations: false, source: 'mapping' };
-    const [missesBefore, askedBefore] = [apiMisses.length, apiAsked.length];
+    // The door's own answer (0164 T6). From then on the list is read with all three decided.
+    FIXTURES[KEEP_ALL] = new FromBody(() => {
+      FIXTURES[QUEUE] = list([], three.map((r) => ({ ...r, decided: 'kept' })));
+      return new Answer(200, {}, { status: 'ok', action: 'keep', matched: 3, ...decisionEffectFields(deletionsKeptEffect(3)) });
+    });
+    const [missesBefore, askedBefore, sentBefore] = [apiMisses.length, apiAsked.length, apiBodies.length];
     try {
       const l = await open(`/mappings/${MAPPING}/deletions`, { locale: 'nl', phone: true });
       const { page } = l;
@@ -11861,6 +11870,17 @@ describe('Deletions and Failures, rows first, on a phone, in Dutch (0189 T14, F1
       expect(apiAsked.slice(askedBefore).filter((k) => k.startsWith('POST') && k.includes('/deletions')), 'arming a delete ordered nothing').toEqual([]);
       await expectItFitsAPhone(page, 'Deletions, rows first, with what a delete does open');
 
+      // ONE PRESS KEEPS ALL THREE, in one request that names them (0164 T6), and the list is read again once.
+      const readBefore = apiAsked.filter((k) => k === QUEUE).length;
+      await keepAll.click();
+      await page.getByRole('heading', { name: /^Al besloten\s*\(3\)/ }).waitFor({ timeout: 10_000 }); // queue.alreadyDecided
+      expect(apiBodies.slice(sentBefore)).toEqual([
+        { key: KEEP_ALL, body: { action: 'keep', naturalKeyHashes: three.map((r) => r.naturalKeyHash) } },
+      ]);
+      expect(apiAsked.slice(askedBefore).filter((k) => k.startsWith('POST') && k.includes('/deletions'))).toEqual([KEEP_ALL]);
+      expect(apiAsked.filter((k) => k === QUEUE).length - readBefore, 'the list is read again once').toBe(1);
+      expect(await keepAll.count(), 'nothing is left to keep').toBe(0);
+
       await l.settled();
       expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
       expectClean(l, 'Deletions, rows first, on a phone');
@@ -11868,6 +11888,72 @@ describe('Deletions and Failures, rows first, on a phone, in Dutch (0189 T14, F1
     } finally {
       delete FIXTURES[QUEUE];
       delete FIXTURES[FLAG];
+      delete FIXTURES[KEEP_ALL];
+    }
+  });
+
+  /**
+   * *MOVED* HAS THE SAME PRESS (workplan 0164 T6). A folder that got another
+   * name is a row here for each file in it, and each of them asked for a press
+   * of its own. The unit tests hold 1,201 rows and a refusal half way. What
+   * only a browser shows is the press and its line above the first row on a
+   * phone, and where the keyboard is once the press has gone.
+   */
+  it('Moves: one press leaves them all where they are, and the keyboard is on the list’s heading after it (0164 T6)', async () => {
+    const QUEUE = `GET /api/migrations/${MAPPING}/moves`;
+    const LEAVE_ALL = `POST /api/migrations/${MAPPING}/moves`;
+    const rows = ['strand.jpg', 'duinen.jpg', 'haven.jpg'].map((displayName, i) => ({
+      naturalKeyHash: String(i + 1).repeat(64),
+      domain: 'file',
+      from: 'Foto',
+      to: 'Foto 2026',
+      displayName,
+      toDisplayName: displayName,
+      toNaturalKeyHash: String(i + 4).repeat(64),
+      recordedAt: new Date(Date.now() - 86_400_000).toISOString(),
+    }));
+    const list = (open: unknown[], acknowledged: unknown[]) => ({
+      [MAPPING]: { migrationStatus: 'active', afterCutover: [], open, acknowledged, whatThisMeans: MOVES_MEANING, howToResolve: MOVE_GUIDANCE },
+    });
+    FIXTURES[QUEUE] = list(rows, []);
+    FIXTURES[LEAVE_ALL] = new FromBody(() => {
+      FIXTURES[QUEUE] = list([], rows.map((r) => ({ ...r, decided: 'kept' })));
+      return new Answer(200, {}, { status: 'ok', action: 'keep', matched: 3, ...decisionEffectFields(movesKeptEffect(3)) });
+    });
+    const [missesBefore, sentBefore] = [apiMisses.length, apiBodies.length];
+    try {
+      const l = await open(`/mappings/${MAPPING}/moves`, { locale: 'nl', phone: true });
+      const { page } = l;
+      const leaveAll = page.getByRole('button', { name: 'Laat alles staan (3)', exact: true }); // moves.keepAll
+      await leaveAll.waitFor({ timeout: 15_000 });
+      // moves.safe.files
+      const line = page.getByText('Laat u er een staan, dan verdwijnt er niets. De oude en de nieuwe kopie blijven allebei.', { exact: true });
+      const [lineAt, pressAt, rowAt] = [
+        (await line.boundingBox())!.y,
+        (await leaveAll.boundingBox())!.y,
+        (await page.getByRole('listitem').filter({ hasText: 'strand.jpg' }).boundingBox())!.y,
+      ];
+      expect(lineAt).toBeLessThan(pressAt);
+      expect(pressAt).toBeLessThan(rowAt);
+      await expectItFitsAPhone(page, 'Moves, with one press for all of them');
+
+      await leaveAll.focus();
+      await page.keyboard.press('Enter');
+      await page.getByRole('heading', { name: /^Al besloten\s*\(3\)/ }).waitFor({ timeout: 10_000 }); // queue.alreadyDecided
+      expect(apiBodies.slice(sentBefore)).toEqual([
+        { key: LEAVE_ALL, body: { action: 'keep', naturalKeyHashes: rows.map((r) => r.naturalKeyHash) } },
+      ]);
+      const heading = page.getByRole('heading', { name: /^Wacht op u\s*\(0\)/ }); // queue.waitingOnYou
+      await expect.poll(() => heading.evaluate((el) => el === document.activeElement), { timeout: 5_000 }).toBe(true);
+      expect(await leaveAll.count()).toBe(0);
+
+      await l.settled();
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'Moves, all left where they are, on a phone');
+      await page.close();
+    } finally {
+      delete FIXTURES[QUEUE];
+      delete FIXTURES[LEAVE_ALL];
     }
   });
 

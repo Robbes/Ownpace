@@ -787,6 +787,29 @@ export const QUEUE_EFFECTS = {
       'Keuze vastgelegd. Aan geen van beide kanten is iets veranderd. Deze verplaatsing wordt ' +
       'niet meer gemeld, tenzij het item weer ergens anders heen wordt verplaatst.',
   },
+  // Many left as they are with one press (workplan 0164 T6). One item says
+  // what its own press says.
+  deletionsKept: {
+    en:
+      'Choice recorded for {count} items. Their copies stay in the new account. They are not ' +
+      'reported again, unless one comes back in the old account and then disappears again.',
+    nl:
+      'Keuze vastgelegd voor {count} items. De kopieën blijven in het nieuwe account staan. Ze ' +
+      'worden niet meer gemeld, tenzij er een in het oude account terugkomt en weer verdwijnt.',
+  },
+  movesKept: {
+    en:
+      'Choice recorded for {count} items. Nothing changed in the old account or the new ' +
+      'account. These moves are not reported again, unless an item moves somewhere else again.',
+    nl:
+      'Keuze vastgelegd voor {count} items. Aan geen van beide kanten is iets veranderd. Deze ' +
+      'verplaatsingen worden niet meer gemeld, tenzij een item weer ergens anders heen wordt ' +
+      'verplaatst.',
+  },
+  keptNone: {
+    en: 'Nothing changed. None of these was still waiting for an answer.',
+    nl: 'Er is niets veranderd. Geen van deze wachtte nog op een antwoord.',
+  },
   oldCopyRemoved: {
     en:
       'The old copy is removed from the new account. The file itself is still there, under ' +

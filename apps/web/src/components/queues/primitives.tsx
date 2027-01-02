@@ -221,7 +221,8 @@ export const QueueSection: React.FC<{
     >
       {title} <span className="text-gray-500 font-normal">({count})</span>
     </h4>
-    {count > 0 && lead !== undefined && <div className="mb-2">{lead}</div>}
+    {/* A lead that has nothing to say right now takes no room. */}
+    {count > 0 && lead !== undefined && <div className="mb-2 empty:hidden">{lead}</div>}
     {count === 0 ? (
       <p className="text-sm text-gray-500">{empty}</p>
     ) : (

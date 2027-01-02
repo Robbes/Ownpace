@@ -112,6 +112,7 @@ GET|POST /api/migrations
 POST     /api/migrations/:id/start          # confirm step: paused -> active
 POST     /api/migrations/:id/sync           # {"type":"full"|"delta"} -> enqueued task
 GET      /api/migrations/:id/deletions|moves|failures
+POST     /api/migrations/:id/deletions|moves   # keep up to 500 at once, by key
 POST     /api/migrations/:id/verify/start   # + GET .../verify/report (poll)
 POST     /api/migrations/:id/deletions/:hash/apply   # 202 -> receipt lifecycle
 GET      /api/migrations/:id/deletions/:hash/receipt
