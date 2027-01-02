@@ -158,7 +158,8 @@ async function readAll(pass: DomainSyncDeps<unknown, unknown, unknown>, { until,
       if (number) numbers!.set(number, path);
       const key = naturalKey(item);
       if (key === undefined) withSomethingUnnamed.add(path);
-      else note(key, letters?.sentAt(item), pass.sourceVersion?.(item));
+      // Where the number says which file it is, nobody asks for its path, and a large account has very many of those.
+      else if (numbers === undefined) note(key, letters?.sentAt(item), pass.sourceVersion?.(item));
     }
     for (const key of answer.alsoHere ?? []) note(key, undefined);
     if ((answer.unreadable ?? 0) > 0 || (answer.unreadableItems?.length ?? 0) > 0) withSomethingUnnamed.add(path);
