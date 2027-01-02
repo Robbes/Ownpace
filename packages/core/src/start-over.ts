@@ -21,13 +21,14 @@
  */
 
 import {
-  aboutThese, folderOnRow, forgetTheOneUnderWay, hasAnotherName, hasPlaces, inTheLog, log, loggableWords, nameOnRow, namesOf, noteStartOverCounted, noteStartOverRemoved,
+  aboutThese, canSayNamesAreApart, folderOnRow, forgetTheOneUnderWay, hasAnotherName, hasPlaces, inTheLog, log, loggableWords, nameOnRow, namesOf, noteStartOverCounted, noteStartOverRemoved,
   bytesToCopyAgain, noteStartedOver, withoutNames, NAMES_TOLD, PASS_REREAD_EVERY_MS, readStartOver, SIGNS_OF_A_KEY, startOverCounted, startOverInNumbers, startOverOrdered,
   startOverPlacesToRemove, startOverRemoved, START_OVER_REMOVED_KEY, stopStartOver, wentBefore, WHY_IT_STAYS,
   type CollectionOfStartOver, type CursorStore, type DiscoveryDomain, type KindSoFar, type Ledger, type LedgerRecord, type MappingId, type PlaceMade, type RemovalKind,
   type StartOverOf, type StartOverOrdered, type StartOverSoFar, type TargetPlaces, type TenantId, type WhichItem, type WhyItEnded, type WhyItStays,
 } from '@openmig/shared';
 import { copiesThatOthersCountOn, copyIsAnotherMigrationsToo } from './a-copy-for-two-accounts.ts';
+import { CopiesOnADisk } from './two-names-in-one.ts';
 import { forgetWhatWent, MASS_DELETION_FRACTION, MASS_DELETION_MIN_ITEMS, removeForAStartOver, whatBecomesOf, type CopyOfAStartOver, type GoesOrStays } from './apply-deletion.ts';
 import type { ReadingStops } from './what-the-old-account-holds.ts';
 
@@ -345,7 +346,7 @@ class Run {
         if (isTooMuch(missing, stillGone)) await this.#end('old_account_has_less');
         if (stillGone > 0) this.#soFar = this.#with(domain, { ...this.#kind(domain), wentBefore: stillGone });
         const collections = await this.#collectionsOf(domain, holds);
-        await this.#countOne(domain, { ledger: this.#deps.ledger, target: opened.target, holds, ...(opened.targetFolderPrefix !== undefined ? { targetFolderPrefix: opened.targetFolderPrefix } : {}) });
+        await this.#countOne(domain, { ...this.#asked(domain, opened), holds });
         this.#soFar = { ...this.#with(domain, { ...this.#kind(domain), done: true }), collections: { ...this.#soFar.collections, [domain]: collections } };
         this.#hasNewNames = true;
         await this.#note();
@@ -354,6 +355,17 @@ class Run {
     await this.mayGoOn();
     this.#soFar = { ...this.#soFar, endedAt: new Date().toISOString() };
     await this.#note();
+  }
+
+  /** What each copy of a kind is asked about with, beside what the old account holds. */
+  #asked(domain: DiscoveryDomain, { target, targetFolderPrefix }: OpenedForStartingOver): Omit<CopyOfAStartOver, 'holds'> {
+    const { ledger, tenantId, mappingId } = this.#deps;
+    return {
+      ledger, target,
+      ...(targetFolderPrefix !== undefined ? { targetFolderPrefix } : {}),
+      // Read once, when the first that goes is asked about. Other kinds have no name that a disk could take for another.
+      ...(domain === 'file' ? { onADisk: new CopiesOnADisk(ledger, tenantId, mappingId, domain, canSayNamesAreApart(target)) } : {}),
+    };
   }
 
   /** What the new account was asked to make, and where the copies were. Read now: at the end the rows are gone. */
@@ -501,8 +513,7 @@ class Run {
     // What was read last, whenever it is asked.
     const last = (): WhatTheOldAccountHolds => this.#reading.holds;
     const copy: CopyOfAStartOver & AsItWasCounted = {
-      ledger, target: opened.target, ...counted, holds: { has: (row) => last().has(row), get collections() { return last().collections; } },
-      ...(opened.targetFolderPrefix !== undefined ? { targetFolderPrefix: opened.targetFolderPrefix } : {}),
+      ...this.#asked(domain, opened), ...counted, holds: { has: (row) => last().has(row), get collections() { return last().collections; } },
     };
     const { sending } = this.#soFar;
     if (sending?.domain === domain) {

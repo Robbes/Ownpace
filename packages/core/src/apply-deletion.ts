@@ -1590,6 +1590,8 @@ export interface CopyOfAStartOver {
   readonly toldToStay?: (row: LedgerRecord) => WhyItStays | undefined;
   /** Whether another migration counts on this copy, where the caller asked that of many at once (`copiesThatOthersCountOn`). Without it, each is asked about. */
   readonly anothersToo?: (row: LedgerRecord) => boolean | Promise<boolean>;
+  /** Of files: where the copies of all rows stand, by the place that a disk can take two of them for. */
+  readonly onADisk?: CopiesOnADisk;
 }
 
 /** What becomes of one row. `none`: nothing of it is in the new account, so there is nothing to ask. */
@@ -1607,7 +1609,7 @@ export type GoesOrStays =
  */
 export async function whatBecomesOf(deps: CopyOfAStartOver, row: LedgerRecord, { wasSending = false }: { readonly wasSending?: boolean } = {}): Promise<GoesOrStays> {
   const askTheBooks = (one: LedgerRecord) => copyIsAnotherMigrationsToo(ledger, one, { whoeverHasIt: true });
-  const { ledger, target, holds, toldToStay, anothersToo = askTheBooks } = deps;
+  const { ledger, target, holds, toldToStay, anothersToo = askTheBooks, onADisk } = deps;
   if (!hasACopy(row) || row.targetId === '') return 'none';
   // Another file has its name there: that one is no copy of it.
   if (row.status === 'adopted') return typeof row.nameTaken === 'string' ? 'none' : { stays: 'theirs' };
@@ -1645,6 +1647,14 @@ export async function whatBecomesOf(deps: CopyOfAStartOver, row: LedgerRecord, {
   };
   const others = await whoElseHasIt(row);
   if ('stays' in others) return others;
+  // AND NOT WHERE IT CAN BE THE FILE OF ANOTHER ROW (0058 T32, as `applyRelocation` has it). On a disk that counts no capitals, under a target that has names of its
+  // own, two paths of ours are one file. What lies there can be the other one's by now, whatever version the target still tells for this path. And it is gone for
+  // both, though the other one is to stay: its item is not in the old account any more, say.
+  for (const their of (await onADisk?.besides(row, row)) ?? []) {
+    if (their === row.targetId) continue;
+    if (inCapitalsAlone(their, row.targetId) && canSayNamesAreApart(target) && (await askingAbout(namesOf(row), () => target.keepsNamesApart(row.targetId))) === true) continue;
+    return { stays: 'no_version' };
+  }
 
   const looked = await look();
   // Read before "gone" and before no answer at all.
