@@ -207,7 +207,7 @@ describe('what an order asks of a pass', () => {
     expect(await startOverAsksOfAPass(of)).toBeUndefined();
     of.kept.set(START_OVER_ORDERED_KEY, JSON.stringify({ ...order, places: { at: COUNTED_AT, which: places } }));
     expect(await startOverAsksOfAPass(of)).toBe('places');
-    await noteStartOverRemoved(of, { ...removal, places: { removed: 3, asked: [] } });
+    await noteStartOverRemoved(of, { ...removal, places: { removed: 3, answeredAt: COUNTED_AT } });
     expect(await startOverAsksOfAPass(of)).toBeUndefined();
   });
 });

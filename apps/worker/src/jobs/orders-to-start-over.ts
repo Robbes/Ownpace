@@ -70,9 +70,12 @@ export const ORDERS_TO_START_OVER_SQL = `WITH ordered AS (
           WHERE jsonb_typeof(o.said -> 'at') = 'string' AND jsonb_typeof(o.said -> 'kinds') = 'array'
        ), asks AS (
          SELECT t.id, t.tenant_id, t.status,
-                CASE WHEN t.said ? 'stoppedAt' OR COALESCE(t.removed ? 'endedAt', false) OR COALESCE(t.counted ?& ARRAY['endedAt', 'because'], false)
-                     THEN CASE WHEN t.said ? 'places' AND jsonb_typeof(t.removed -> 'places' -> 'asked') = 'array'
-                                    AND t.removed -> 'places' -> 'asked' <> '[]'::jsonb THEN 'places' END
+                -- The places that somebody ticked at its end, until a run wrote that it went through them (startOverPlacesToRemove).
+                CASE WHEN COALESCE(t.removed ? 'endedAt', false)
+                          AND COALESCE(jsonb_typeof(t.said #> '{places,which}') = 'array' AND t.said #> '{places,which}' <> '[]'::jsonb, false)
+                          AND t.removed #>> '{places,answeredAt}' IS DISTINCT FROM t.said #>> '{places,at}'
+                          AND NOT COALESCE((t.said ->> 'stoppedAt') COLLATE "C" >= (t.said #>> '{places,at}') COLLATE "C", false) THEN 'places'
+                     WHEN t.said ? 'stoppedAt' OR COALESCE(t.removed ? 'endedAt', false) OR COALESCE(t.counted ?& ARRAY['endedAt', 'because'], false) THEN NULL
                      WHEN t.said ? 'confirmed' THEN 'removal'
                      WHEN COALESCE(t.counted ? 'endedAt', false) THEN 'waits'
                      ELSE 'count' END AS step

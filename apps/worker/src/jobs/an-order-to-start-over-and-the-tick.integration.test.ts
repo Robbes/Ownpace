@@ -163,13 +163,18 @@ const STATES: Record<string, () => Promise<void>> = {
     await removed({ endedAt: ENDED, places: { removed: 1, asked: places } });
     await answered();
   },
-  'ended, and the places done': async () => {
-    await removed({ endedAt: ENDED, places: { removed: 2, asked: [] } });
+  'ended, and a pass went through the answer': async () => {
+    await removed({ endedAt: ENDED, places: { removed: 2, answeredAt: ENDED } });
     await answered();
   },
-  'ended, with no word of places any more': async () => {
-    await removed({ endedAt: ENDED, places: { removed: 2 } });
+  'ended, and the answer is to leave them all': async () => {
+    await removed({ endedAt: ENDED, places: { removed: 1, asked: places } });
+    await answered([]);
+  },
+  'ended, and stopped after an answer': async () => {
+    await removed({ endedAt: ENDED, places: { removed: 1, asked: places } });
     await answered();
+    await stopStartOver(of(), NOW);
   },
   ...Object.fromEntries(
     ['{', 'null', '7', '[]', '"text"', '{}', '{"at":7,"kinds":[]}', '{"at":"x"}', '{"at":"x","kinds":{}}', '{"at":"x","kinds":null}', '{"at":"x\\u0000","kinds":["email"]}'].map(
@@ -193,8 +198,8 @@ async function removed(how: object): Promise<void> {
   await confirmed();
   await noteStartOverRemoved(of(), { of: (await startOverOrdered(of()))!.confirmed!.at, kinds: { email: { goes: 1, alreadyGone: 0, stays: {} } }, ...how });
 }
-async function answered(): Promise<void> {
-  await setRaw(START_OVER_ORDERED_KEY, JSON.stringify({ ...(await startOverOrdered(of()))!, places: { at: ENDED, which: places } }));
+async function answered(which: readonly object[] = places): Promise<void> {
+  await setRaw(START_OVER_ORDERED_KEY, JSON.stringify({ ...(await startOverOrdered(of()))!, places: { at: ENDED, which } }));
 }
 
 describe('what the tick reads of an order', () => {

@@ -38,7 +38,6 @@ import {
   A_TEST_IS_NOT_SWITCHED_OVER,
   A_RECENT_ONLY_MIGRATION_IS_NOT_SWITCHED_OVER,
   recentOnlyIsSwitchedOver,
-  START_OVER_STANDS,
   cutoverTransition,
   rollbackTransition,
   isAfterCutover,

@@ -16,7 +16,7 @@
 
 import {
   folderOnRow, hasPlaces, inTheLog, log, loggableWords, nameOnRow, noteStartOverCounted, noteStartOverRemoved, bytesToCopyAgain, noteStartedOver,
-  NAMES_TOLD, PASS_REREAD_EVERY_MS, readStartOver, SIGNS_OF_A_KEY, startOverCounted, startOverOrdered, startOverRemoved, START_OVER_REMOVED_KEY,
+  NAMES_TOLD, PASS_REREAD_EVERY_MS, readStartOver, SIGNS_OF_A_KEY, startOverCounted, startOverOrdered, startOverPlacesToRemove, startOverRemoved, START_OVER_REMOVED_KEY,
   stopStartOver, WHY_IT_STAYS,
   type CollectionOfStartOver, type CursorStore, type DiscoveryDomain, type KindSoFar, type Ledger, type LedgerRecord, type MappingId, type PlaceMade, type RemovalKind,
   type StartOverOf, type StartOverOrdered, type StartOverPlace, type StartOverSoFar, type TargetPlaces, type TenantId, type WhyItEnded, type WhyItStays,
@@ -102,20 +102,20 @@ export async function carryOutStartOver(deps: StartOverDeps, until: number): Pro
   const of: StartOverOf = { cursors: deps.cursors, tenantId: deps.tenantId, mappingId: deps.mappingId };
   const [order, told] = [await startOverOrdered(of), await readStartOver(of)];
   if (order === undefined || told === undefined || told.state === 'ended') return undefined;
-  const run = new Run(deps, of, order, until);
-  const step = order.confirmed === undefined ? 'count' : 'removal';
+  const step = told.placesGoing !== undefined ? 'places' : order.confirmed === undefined ? 'count' : 'removal';
+  const run = new Run(deps, of, order, until, step);
   let how: Pick<StartOverInThisPass, 'ended' | 'because'> = { ended: 'done' };
   try {
     await run.mayGoOn(true);
     if (told.state === 'counted') return 'waits_for_its_owner';
-    await (step === 'count' ? run.count() : run.remove());
+    await (step === 'count' ? run.count() : step === 'removal' ? run.remove() : run.removeWhatTheyTicked());
   } catch (err) {
     if (!(err instanceof Ends)) throw err;
     how = err.how;
   }
   const report: StartOverInThisPass = { step, went: run.went, stayed: run.stayed, ...how };
   log.warn(
-    `[start-over] ${step === 'count' ? `counted ${report.went} that go` : `removed ${report.went}`} and ${report.stayed} that stay, by order of their owner: ` +
+    `[start-over] ${step}: ${step === 'count' ? `counted ${report.went} that go` : `removed ${report.went}`} and ${report.stayed} that stay, by order of their owner: ` +
       `${report.ended}${report.because !== undefined ? ` (${report.because})` : ''}`,
   );
   return report;
@@ -128,15 +128,17 @@ class Run {
   readonly #of: StartOverOf;
   readonly #order: StartOverOrdered;
   readonly #until: number;
+  readonly #step: StartOverInThisPass['step'];
   #soFar!: StartOverSoFar;
   #heardAt = 0;
   #silent = 0;
 
-  constructor(deps: StartOverDeps, of: StartOverOf, order: StartOverOrdered, until: number) {
+  constructor(deps: StartOverDeps, of: StartOverOf, order: StartOverOrdered, until: number, step: StartOverInThisPass['step']) {
     this.#deps = deps;
     this.#of = of;
     this.#order = order;
     this.#until = until;
+    this.#step = step;
     const { ledger } = deps;
     for (const needed of ['rowsAfter', 'aboutToStartOver', 'forgetCopy', 'draftAgain', 'notePlaceMade', 'placesMade', 'forgetPlaceMade'] as const) {
       if (ledger[needed] === undefined) throw new Error(`These books cannot start over: they have no ${needed}. Nothing was removed.`);
@@ -147,7 +149,10 @@ class Run {
   async mayGoOn(first = false): Promise<void> {
     const order = await startOverOrdered(this.#of);
     // Stopped, or another order by now, or one that nobody can read.
-    if (order?.at !== this.#order.at || order.stoppedAt !== undefined || order.confirmed?.at !== this.#order.confirmed?.at) throw new Ends('by_hand');
+    const isStill =
+      order?.at === this.#order.at && order.confirmed?.at === this.#order.confirmed?.at &&
+      (this.#step === 'places' ? startOverPlacesToRemove(order, await startOverRemoved(this.#of, order))?.at === this.#order.places?.at : order.stoppedAt === undefined);
+    if (!isStill) throw new Ends('by_hand');
     if (!(await this.#deps.beforeEverySwitch())) {
       await stopStartOver(this.#of, new Date(), 'after_cutover');
       throw new Ends('stopped', 'after_cutover');
@@ -176,9 +181,13 @@ class Run {
   }
   /** The order is over before its end, and the page says why. */
   async #end(because: WhyItEnded): Promise<never> {
-    this.#soFar = { ...this.#soFar, endedAt: new Date().toISOString(), because };
+    // What was removed has come to its end before. Of the places that were ticked then, nothing more is tried.
+    this.#soFar = this.#step === 'places' ? this.#withAnswer() : { ...this.#soFar, endedAt: new Date().toISOString(), because };
     await this.#note();
     throw new Ends('stopped', because);
+  }
+  #withAnswer(): StartOverSoFar {
+    return { ...this.#soFar, places: { removed: this.#soFar.places?.removed ?? 0, answeredAt: this.#order.places!.at } };
   }
   /** An account did not answer. The next run tries again, so many times. */
   async #noAnswer(domain: DiscoveryDomain, err: unknown): Promise<never> {
@@ -446,17 +455,17 @@ class Run {
       await this.mayGoOn();
       await this.#removePlace(domain, target, place);
     }
-    const known = new Set(ours.map(({ targetId }) => targetId));
-    const others = new Map<string, PlaceMade>();
+    // With those of ours that stayed: one that holds nothing but such a place is empty once that one went.
+    const left = new Map((await ledger.placesMade!(tenantId, mappingId, domain)).map((one) => [one.targetId, one]));
     for (const { place, homes } of collections) {
       const there = await target.placesOf(place, homes).catch((err: unknown) => {
         log.warn(`[start-over] ${domain}: a place could not be looked for, so nobody is asked about it: ${loggableWords(err)}`);
         return [];
       });
-      for (const one of there) if (!known.has(one.targetId)) others.set(one.targetId, one);
+      for (const one of there) left.set(one.targetId, one);
     }
     const asked: Array<Required<StartOverPlace>> = [];
-    for (const { targetId, name } of [...others.values()].sort((a, b) => b.depth - a.depth)) {
+    for (const { targetId, name } of [...left.values()].sort((a, b) => b.depth - a.depth)) {
       if (asked.length >= PLACES_ASKED_AT_MOST) break;
       await this.mayGoOn();
       const look = await target.removePlace(targetId, { onlyLook: true }).catch(() => undefined);
@@ -470,17 +479,38 @@ class Run {
     await this.#note();
   }
 
-  async #removePlace(domain: DiscoveryDomain, target: TargetPlaces, { targetId, name }: Pick<PlaceMade, 'targetId' | 'name'>): Promise<void> {
+  /** AND AFTER ITS END: of the places that were asked about, those that somebody ticked. Each goes only while it is empty, as the others did. */
+  async removeWhatTheyTicked(): Promise<void> {
+    this.#soFar = (await startOverRemoved(this.#of, this.#order))!;
+    const { which } = this.#order.places!;
+    for (const domain of this.#order.kinds) {
+      const its = which.filter((one) => one.domain === domain);
+      if (its.length === 0) continue;
+      await this.#opened(domain, async ({ target }) => {
+        if (!hasPlaces(target)) return;
+        for (const { id, name } of its) {
+          await this.mayGoOn();
+          if (await this.#removePlace(domain, target, { targetId: id, name: name ?? id })) this.went += 1;
+          else this.stayed += 1;
+        }
+      });
+    }
+    this.#soFar = this.#withAnswer();
+    await this.#note();
+  }
+
+  async #removePlace(domain: DiscoveryDomain, target: TargetPlaces, { targetId, name }: Pick<PlaceMade, 'targetId' | 'name'>): Promise<boolean> {
     const { ledger, tenantId, mappingId } = this.#deps;
     const came = await target.removePlace(targetId).catch((err: unknown) => {
       log.warn(`[start-over] ${domain}: ${inTheLog(name)} could not be removed, so it stays: ${loggableWords(err)}`);
       return undefined;
     });
-    if (came === undefined || ('stays' in came && came.stays !== 'gone')) return;
+    if (came === undefined || ('stays' in came && came.stays !== 'gone')) return false;
     await ledger.forgetPlaceMade!(tenantId, mappingId, domain, targetId);
-    if (!('removed' in came)) return;
+    if (!('removed' in came)) return true;
     this.#soFar = { ...this.#soFar, places: { ...this.#soFar.places, removed: (this.#soFar.places?.removed ?? 0) + 1 } };
     await this.#note();
+    return true;
   }
 }
 

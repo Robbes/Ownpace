@@ -211,7 +211,6 @@ export const AUDIT_DETAIL_FIELDS = {
   // kind how many went, stayed and were gone already, and how it ended. Counts
   // and codes. Which ones stayed is told on the migration's page, and not here.
   step: 'keep',
-  kinds: 'keep',
   goes: 'keep',
   stays: 'keep',
   alreadyGone: 'keep',

@@ -5,7 +5,7 @@
  */
 import {
   asMappingId, asTenantId, confirmStartOver, fileNaturalKeyHash, orderStartOver, readStartOver, stopStartOver,
-  type DiscoveryDomain, type FileFolder, type FileSource, type FileTargetWriter, type Ledger, type PlaceMade, type PlaceRemoval, type RawFileItem, type RemovalResult, type TargetPlaces,
+  type DiscoveryDomain, type FileFolder, type FileSource, type FileTargetWriter, type PlaceMade, type PlaceRemoval, type RawFileItem, type RemovalResult,
 } from '@openmig/shared';
 import { runFileSync } from '../dav-sync.ts';
 import { carryOutStartOver, type StartOverDeps } from '../start-over.ts';
@@ -16,42 +16,6 @@ export const TENANT = asTenantId('01900000-e29b-41d4-a716-446655440001');
 export const MAPPING = asMappingId('01900000-e29b-41d4-a716-446655440002');
 const dirOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')));
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
-
-/** Books in which the rows, the places and the cursors are one, as a database is. */
-class Books extends MemoryLedger {
-  readonly places = new Map<string, PlaceMade>();
-  readonly #cursors: MemoryCursorStore;
-  constructor(cursors: MemoryCursorStore) {
-    super();
-    this.#cursors = cursors;
-  }
-  async rowsAfter(_t: unknown, _m: unknown, domain: DiscoveryDomain, after: string | undefined, most: number) {
-    return [...this.rows.values()].filter((row) => row.itemType === domain && (after === undefined || row.naturalKeyHash > after)).sort((a, b) => (a.naturalKeyHash < b.naturalKeyHash ? -1 : 1)).slice(0, most);
-  }
-  async aboutToStartOver(...[tenantId, mappingId]: Parameters<NonNullable<Ledger['aboutToStartOver']>>) {
-    await this.#cursors.startOver(tenantId, mappingId);
-  }
-  async forgetCopy(...[tenantId, mappingId, domain, key, was, note]: Parameters<NonNullable<Ledger['forgetCopy']>>) {
-    const found = [...this.rows].find(([, row]) => row.itemType === domain && row.naturalKeyHash === key);
-    if (!found || found[1].targetId !== was.targetId || found[1].targetVersion !== was.targetVersion) return false;
-    await this.#cursors.set(tenantId, mappingId, note.key, { value: note.value });
-    this.rows.delete(found[0]);
-    return true;
-  }
-  async draftAgain(...[tenantId, mappingId, domains]: Parameters<NonNullable<Ledger['draftAgain']>>) {
-    for (const [key, row] of this.rows) if (domains.includes(row.itemType) && row.status !== 'tombstoned') this.rows.delete(key);
-    await this.#cursors.startOver(tenantId, mappingId);
-  }
-  async notePlaceMade(...[, , domain, made]: Parameters<NonNullable<Ledger['notePlaceMade']>>) {
-    this.places.set(`${domain} ${made.targetId}`, made);
-  }
-  async placesMade(...[, , domain]: Parameters<NonNullable<Ledger['placesMade']>>) {
-    return [...this.places].filter(([key]) => key.startsWith(`${domain} `)).map(([, made]) => made).sort((a, b) => b.depth - a.depth);
-  }
-  async forgetPlaceMade(...[, , domain, targetId]: Parameters<NonNullable<Ledger['forgetPlaceMade']>>) {
-    this.places.delete(`${domain} ${targetId}`);
-  }
-}
 
 interface There {
   text: string;
@@ -134,9 +98,8 @@ export function startingOver({ numbered = true }: { readonly numbered?: boolean 
   } as unknown as FileTargetWriter;
 
   const cursors = new MemoryCursorStore();
-  const ledger = new Books(cursors);
-  // What the pass does before it has a place made (packages/core/src/domain-sync.ts).
-  (target as unknown as TargetPlaces).tellWhatYouMake((made) => ledger.notePlaceMade(TENANT, MAPPING, 'file', made));
+  const ledger = new MemoryLedger();
+  ledger.cursors = cursors;
   const of = { cursors, tenantId: TENANT, mappingId: MAPPING };
   const passDeps = { tenantId: TENANT, mappingId: MAPPING, source, target, ledger, cursors, sourceIsAuthorityOnExistence: true, stillTheAuthority: async () => true };
   const ALL_DAY = () => Date.now() + 24 * 3_600_000;
@@ -158,6 +121,10 @@ export function startingOver({ numbered = true }: { readonly numbered?: boolean 
     put: (path: string, text = path) => void old.set(`id:${path}`, { path, text }),
     /** Its owner works on it in the new account, or puts something there. */
     writes: (path: string, text: string) => void there.set(path, { text, version: `"${(n += 1)}"` }),
+    /** As of a migration from before 2027-01-02: no folder is known as made by us. */
+    async nobodyWroteItDown() {
+      for (const { targetId } of await ledger.placesMade(TENANT, MAPPING, 'file')) await ledger.forgetPlaceMade(TENANT, MAPPING, 'file', targetId);
+    },
     told: () => readStartOver(of),
     press: () => orderStartOver(of, { kinds: ['file'] }, now()),
     stop: () => stopStartOver(of, now()),

@@ -5,7 +5,7 @@
  * The real pass copies, the real order is kept, and the real removal goes by it. The new account is one that writes down what it is asked.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bytesToCopyAgain, copiedAgain, fileNaturalKeyHash, START_OVER_COUNTED_KEY, START_OVER_REMOVED_KEY, STARTED_OVER_KEY, type StartOver } from '@openmig/shared';
+import { answerStartOverPlaces, bytesToCopyAgain, copiedAgain, fileNaturalKeyHash, START_OVER_COUNTED_KEY, START_OVER_REMOVED_KEY, STARTED_OVER_KEY, type StartOver } from '@openmig/shared';
 import { MAPPING, startingOver, TENANT } from './__testing__/start-over.ts';
 import { SILENT_IN_A_ROW_STARTING_OVER, TRIES_OF_A_START_OVER } from './start-over.ts';
 
@@ -410,16 +410,73 @@ describe('a new account that gives no answer', () => {
 });
 
 describe('the places', () => {
+  /** It started over, with every folder from before anybody wrote that down. */
+  async function asked() {
+    const all = await copied();
+    await all.nobodyWroteItDown();
+    const { places } = await all.startsOver();
+    return { all, places: places! };
+  }
+
+  it('that somebody ticked go at the next run, and the others stay', async () => {
+    const { all, places } = await asked();
+    expect(await all.carryOut()).toBeUndefined();
+    await answerStartOverPlaces(all.of, places.filter(({ id }) => id !== 'Photos'), all.now());
+    expect(await all.told()).toMatchObject({ state: 'removing', placesGoing: 2 });
+    expect(await all.carryOut()).toMatchObject({ step: 'places', ended: 'done' });
+    expect([...all.folders]).toEqual(['Photos']);
+    expect(await all.told()).toMatchObject({ state: 'ended', removed: { goes: 30, places: 2 } });
+    expect((await all.told())?.places).toBeUndefined();
+    expect(await all.carryOut()).toBeUndefined();
+  });
+
+  it('with something in it by then, one that was ticked stays', async () => {
+    const { all, places } = await asked();
+    await answerStartOverPlaces(all.of, places, all.now());
+    all.writes('Photos/new.txt', 'put there just now');
+    await all.carryOut();
+    expect([...all.folders]).toEqual(['Photos']);
+    expect(all.there.get('Photos/new.txt')?.text).toBe('put there just now');
+  });
+
+  it('no place goes after a switch, nor after Stop, and neither comes back', async () => {
+    for (const end of ['switch', 'stop'] as const) {
+      const { all, places } = await asked();
+      await answerStartOverPlaces(all.of, places, all.now());
+      if (end === 'stop') await all.stop();
+      await all.carryOut({ beforeEverySwitch: async () => end !== 'switch' });
+      expect(await all.told()).toMatchObject({ state: 'ended', because: end === 'switch' ? 'after_cutover' : 'stopped_by_hand' });
+      expect(await all.carryOut()).toBeUndefined();
+      expect(all.folders.size).toBe(3);
+    }
+  });
+
+  it('a new account that gives no answer ends the asking, and what was removed before is told as it was', async () => {
+    const { all, places } = await asked();
+    await answerStartOverPlaces(all.of, places, all.now());
+    const open = async () => { throw new Error('502'); };
+    for (let n = 0; n < TRIES_OF_A_START_OVER; n += 1) await all.carryOut({ open });
+    expect(await all.told()).toMatchObject({ state: 'ended', removed: { goes: 30 } });
+    expect(await all.carryOut()).toBeUndefined();
+  });
+
+  it('one that we made is asked about with the one in it that nobody wrote down', async () => {
+    const all = await copied();
+    await all.ledger.forgetPlaceMade(TENANT, MAPPING, 'file', 'Work/2024');
+    const told = await all.startsOver();
+    expect(told.removed?.places).toBe(1);
+    expect(told.places?.map(({ id }) => id)).toEqual(['Work/2024', 'Work']);
+  });
   it('with a folder in it that is not empty, one is not asked about', async () => {
     const all = await copied();
-    all.ledger.places.clear();
+    await all.nobodyWroteItDown();
     all.writes('Work/2024/theirs.txt', 'x');
     expect((await all.startsOver()).places?.map(({ id }) => id)).toEqual(['Photos']);
   });
 
   it('that nobody wrote down who made are asked about while they are empty, the folder around them too', async () => {
     const all = await copied();
-    all.ledger.places.clear();
+    await all.nobodyWroteItDown();
     all.folders.add('Left alone');
     const told = await all.startsOver();
     expect(told.removed?.places).toBe(0);
