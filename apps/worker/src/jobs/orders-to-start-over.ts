@@ -118,8 +118,8 @@ export async function ordersToStartOver(db: Pick<Awaited<ReturnType<LedgerDriver
 }
 
 /**
- * A run ends an order that waits after a switch. Where its data types' own rows say a switch and the migration's status does not agree with
- * them, `readPathPhases` believes the status, and the order goes on waiting. Then one run an hour, and not one a minute.
+ * A run ends an order that waits after a switch, and goes by the same rows as this (`isBeforeEverySwitch`, ledger). Should one not end it, then
+ * one run an hour, and not one a minute.
  */
 const ENDED_ONCE_AN_HOUR_MS = 60 * 60_000;
 

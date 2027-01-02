@@ -23,7 +23,6 @@ import {
   START_OVER_PLACES_REQUIRED,
   START_OVER_SWITCH_UNDER_WAY,
   answerStartOverPlaces,
-  beforeEverySwitch,
   confirmStartOver,
   dataTypeOfShare,
   grantWithdrawnRefusal,
@@ -41,16 +40,17 @@ import {
   type StartOver,
   type StartOverOf,
   type StartOverOrdered,
+  type StartOverPlace,
   type StartOverResponse,
   type StartingOverStep,
   type TenantId,
+  type WhyNotOffered,
 } from '@openmig/shared';
 import type { CutoverState } from '@openmig/core/cutover-state';
 import type { PgDatabase } from './db.ts';
 import { PgLedger } from './ledger.ts';
 import { recordMappingStatusChange } from './mapping-status-audit.ts';
-import { startOverOf } from './nothing-runs-while-it-starts-over.ts';
-import { readPathPhases } from './path-phases.ts';
+import { isBeforeEverySwitch, startOverOf } from './nothing-runs-while-it-starts-over.ts';
 import { movePathsWithMapping } from './paths-follow-the-mapping.ts';
 import * as schemaPg from './schema-pg.ts';
 
@@ -97,7 +97,7 @@ async function readIt(db: PgDatabase, tenantId: string, mappingId: string, held:
     .where(and(eq(mailboxMapping.id, mappingId), eq(mailboxMapping.tenantId, tenantId)));
   const [row] = await (held ? asked.for('no key update') : asked);
   if (row === undefined) return undefined;
-  return { ...row, beforeEverySwitch: beforeEverySwitch(await readPathPhases(db, tenantId, mappingId)) };
+  return { ...row, beforeEverySwitch: await isBeforeEverySwitch(db, tenantId, mappingId) };
 }
 type Migration = NonNullable<Awaited<ReturnType<typeof readIt>>>;
 
@@ -159,12 +159,36 @@ async function toldNow(of: StartOverOf, it: Migration, now: Date): Promise<Start
   return standsInTheWay(order) && !it.beforeEverySwitch ? stopStartOver(of, now, 'after_cutover') : order;
 }
 
+const whyNoPass = ({ grantWithdrawnAt }: Migration): StartOverRefused | undefined =>
+  grantWithdrawnAt ? refused(409, { error: 'grant_withdrawn', ...messagePair(grantWithdrawnRefusal(grantWithdrawnAt)) }) : undefined;
+
+/** Why the button is not there, for the page, and the refusal of its press. */
+interface NotOffered {
+  readonly ok: false;
+  readonly why: WhyNotOffered;
+  readonly refusal: StartOverRefused;
+}
+
+/**
+ * WHETHER THE BUTTON IS THERE. The page is told this and the press goes by it, so no button stands there whose press is always refused. At first each
+ * of the two asked for itself, and a switch that was made ready and a grant that was taken back were known to the press alone.
+ */
+async function whatIsOffered(db: PgDatabase, tenantId: string, mappingId: string, it: Migration): Promise<Extract<StartOverResponse['offered'], { ok: true }> | NotOffered> {
+  const not = (why: WhyNotOffered, refusal: StartOverRefused): NotOffered => ({ ok: false, why, refusal });
+  if (it.status === 'done') return not('finished', refused(409, START_OVER_FINISHED));
+  if (!it.beforeEverySwitch) return not('after_cutover', refused(409, START_OVER_AFTER_CUTOVER));
+  const kinds = await kindsWith(db, tenantId, mappingId, 'ours');
+  if (kinds.length === 0) return not('nothing_copied', refused(400, START_OVER_KINDS_REQUIRED));
+  const noPass = whyNoPass(it);
+  if (noPass) return not('grant_withdrawn', noPass);
+  if (await aSwitchIsUnderWay(db, tenantId, mappingId)) return not('switch_under_way', refused(409, START_OVER_SWITCH_UNDER_WAY));
+  return { ok: true, kinds };
+}
+
 /** What the page reads. */
 async function asServed(db: PgDatabase, tenantId: string, mappingId: string, it: Migration, startOver: StartOver | undefined): Promise<StartOverResponse> {
-  const why = it.status === 'done' ? 'finished' : !it.beforeEverySwitch ? 'after_cutover' : undefined;
-  const ours = why === undefined ? await kindsWith(db, tenantId, mappingId, 'ours') : [];
-  const offered: StartOverResponse['offered'] =
-    why !== undefined ? { ok: false, why } : ours.length === 0 ? { ok: false, why: 'nothing_copied' } : { ok: true, kinds: ours };
+  const asked = await whatIsOffered(db, tenantId, mappingId, it);
+  const offered: StartOverResponse['offered'] = asked.ok ? asked : { ok: false, why: asked.why };
   if (startOver === undefined || startOver.state !== 'ended') return { ...(startOver ? { startOver } : {}), offered };
   const known = it.status === 'paused' ? await kindsWith(db, tenantId, mappingId, 'known') : undefined;
   const cameToItsEnd = startOver.because === undefined;
@@ -211,9 +235,6 @@ export interface StartOverPresser {
   readonly body?: unknown;
 }
 
-const whyNoPass = ({ grantWithdrawnAt }: Migration): StartOverRefused | undefined =>
-  grantWithdrawnAt ? refused(409, { error: 'grant_withdrawn', ...messagePair(grantWithdrawnRefusal(grantWithdrawnAt)) }) : undefined;
-
 /**
  * THE PRESS. It pauses the migration where it runs, and keeps the order, both or neither. One that stands already is the answer of a
  * second press. What stops a pass for the whole organisation (a hold, its closing) the door has asked before.
@@ -223,13 +244,10 @@ export async function pressStartOver(db: PgDatabase, tenantId: string, { mapping
   if (it === undefined) return NO_SUCH;
   const of = startOverOf(db, tenantId, mappingId);
   const stands = await toldNow(of, it, now);
-  if (it.status === 'done') return refused(409, START_OVER_FINISHED);
-  if (!it.beforeEverySwitch) return refused(409, START_OVER_AFTER_CUTOVER);
   if (standsInTheWay(stands)) return { ok: true, body: await asServed(db, tenantId, mappingId, it, stands) };
-  const noPass = whyNoPass(it);
-  if (noPass) return noPass;
-  if (await aSwitchIsUnderWay(db, tenantId, mappingId)) return refused(409, START_OVER_SWITCH_UNDER_WAY);
-  const kinds = startOverKindsAsked(body, await kindsWith(db, tenantId, mappingId, 'ours'));
+  const offered = await whatIsOffered(db, tenantId, mappingId, it);
+  if (!offered.ok) return offered.refusal;
+  const kinds = startOverKindsAsked(body, offered.kinds);
   if (kinds === undefined) return refused(400, START_OVER_KINDS_REQUIRED);
 
   const before = await startOverOrdered(of);
@@ -246,17 +264,25 @@ export async function pressStartOver(db: PgDatabase, tenantId: string, { mapping
   };
 }
 
-/** THE CONFIRMATION, with the number that stood on the button. Refused where that is no longer what was counted. */
+/**
+ * THE CONFIRMATION, with the number that stood on the button. Refused where that is no longer what was counted.
+ *
+ * THE SAME ONE ONCE MORE is no other answer, from a second window or from somebody whose first answer was lost on the way. It is told how far the
+ * order is by now. Refused, it read that nothing was removed, while the copies were going.
+ */
 export async function pressConfirmStartOver(db: PgDatabase, tenantId: string, { mappingId, actor, body }: StartOverPresser, now: Date): Promise<StartOverOutcome> {
   const it = await readIt(db, tenantId, mappingId, true);
   if (it === undefined) return NO_SUCH;
   const of = startOverOf(db, tenantId, mappingId);
-  await toldNow(of, it, now);
+  const stands = await toldNow(of, it, now);
+  const asked = startOverConfirmation(body);
+  const before = await startOverOrdered(of);
+  if (asked !== undefined && before?.confirmed?.countedAt === asked.countedAt && before.confirmed.goes === asked.goes) {
+    return { ok: true, body: await asServed(db, tenantId, mappingId, it, stands) };
+  }
   if (!it.beforeEverySwitch) return refused(409, it.status === 'done' ? START_OVER_FINISHED : START_OVER_AFTER_CUTOVER);
   const noPass = whyNoPass(it);
   if (noPass) return noPass;
-  const asked = startOverConfirmation(body);
-  const before = await startOverOrdered(of);
   const startOver = asked && (await confirmStartOver(of, asked, now));
   if (asked === undefined || before === undefined || startOver === undefined) return refused(409, START_OVER_COUNT_CHANGED);
   await record(db, tenantId, { action: START_OVER_CONFIRMED_ACTION, actor, mappingId, kinds: startOver.kinds, count: asked.goes });
@@ -279,18 +305,28 @@ export async function pressStopStartOver(db: PgDatabase, tenantId: string, { map
   return { ok: true, body: await asServed(db, tenantId, mappingId, it, startOver) };
 }
 
-/** THE ANSWER ABOUT THE PLACES at the end: which may go. Only ones that the page asks about, and only while the migration is the draft that it was then. */
+/** Which places these are, whatever they are called and in whatever order somebody sent them. */
+const whichOnes = (places: ReadonlyArray<Pick<StartOverPlace, 'domain' | 'id'>>): string =>
+  [...new Set(places.map(({ domain, id }) => JSON.stringify([domain, id])))].sort().join();
+
+/**
+ * THE ANSWER ABOUT THE PLACES at the end: which may go. Only ones that the page asks about, and only while the migration is the draft that it was then.
+ * The same answer once more is told how far it is, as a confirmation is.
+ */
 export async function pressStartOverPlaces(db: PgDatabase, tenantId: string, { mappingId, actor, body }: StartOverPresser, now: Date): Promise<StartOverOutcome> {
   const it = await readIt(db, tenantId, mappingId, true);
   if (it === undefined) return NO_SUCH;
-  if (!it.beforeEverySwitch) return refused(409, it.status === 'done' ? START_OVER_FINISHED : START_OVER_AFTER_CUTOVER);
   const which = startOverPlacesAsked(body);
+  const of = startOverOf(db, tenantId, mappingId);
+  const before = await startOverOrdered(of);
+  if (which !== undefined && before?.places !== undefined && whichOnes(before.places.which) === whichOnes(which)) {
+    return { ok: true, body: await asServed(db, tenantId, mappingId, it, await toldNow(of, it, now)) };
+  }
+  if (!it.beforeEverySwitch) return refused(409, it.status === 'done' ? START_OVER_FINISHED : START_OVER_AFTER_CUTOVER);
   if (which === undefined) return refused(400, START_OVER_PLACES_REQUIRED);
   // To leave them where they are needs no pass, so nothing that stops one stands in its way.
   const noPass = which.length > 0 ? whyNoPass(it) : undefined;
   if (noPass) return noPass;
-  const of = startOverOf(db, tenantId, mappingId);
-  const before = await startOverOrdered(of);
   const { startOver: asked } = await asServed(db, tenantId, mappingId, it, await readStartOver(of));
   const startOver = before !== undefined && asked?.places !== undefined ? await answerStartOverPlaces(of, which, now) : undefined;
   if (before === undefined || startOver === undefined) return refused(409, START_OVER_PLACES_CHANGED);

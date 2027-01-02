@@ -8,9 +8,12 @@
  * of them moves by itself, in the transaction of that change. So a door that forgets to ask cannot start anything.
  */
 
-import { START_OVER_STANDS, startOverStands, stopStartOver, type MappingId, type StartOverOf, type TenantId } from '@openmig/shared';
+import { and, eq, inArray } from 'drizzle-orm';
+import { beforeEverySwitch, START_OVER_STANDS, startOverStands, stopStartOver, type MappingId, type StartOverOf, type TenantId } from '@openmig/shared';
 import type { PgDatabase } from './db.ts';
 import { PgCursorStore } from './cursor-store.ts';
+import { readPathPhases } from './path-phases.ts';
+import { pathLifecycle } from './schema-pg.ts';
 
 /** Whose order, in this transaction. */
 export const startOverOf = (db: PgDatabase, tenantId: string, mappingId: string): StartOverOf => ({
@@ -33,7 +36,7 @@ export async function refuseWhileStartingOver(db: PgDatabase, tenantId: string, 
 }
 
 const RUNNING: readonly string[] = ['active', 'cutover', 'continuous'];
-const SWITCHED_OVER: readonly string[] = ['cutover', 'continuous', 'done'];
+const SWITCHED_OVER = ['cutover', 'continuous', 'done'] as const;
 
 /**
  * Before a migration, or one of its data types, goes from one state to another. Into one that runs is refused while an order stands. From one
@@ -47,6 +50,23 @@ export async function askBeforeItRuns(
 ): Promise<void> {
   // `from` is null for a migration that is being made, and nobody can have ordered anything of it.
   if (from === null || from === to || !RUNNING.includes(to)) return;
-  if (SWITCHED_OVER.includes(from)) return void (await stopStartOver(startOverOf(db, tenantId, mappingId), new Date(), 'after_cutover'));
+  if ((SWITCHED_OVER as readonly string[]).includes(from)) return void (await stopStartOver(startOverOf(db, tenantId, mappingId), new Date(), 'after_cutover'));
   await refuseWhileStartingOver(db, tenantId, mappingId);
+}
+
+/**
+ * WHETHER NO DATA TYPE OF IT HAS SWITCHED OVER, for the doors, and for a run before each copy. Only then may it start over.
+ *
+ * The phases say it, as they do for every gate, and the own row of each data type has to say it as well. The phases leave out a data type that is
+ * switched off in an appliance's file, and where the rows and the migration's status do not agree, they go by the status: as after a pause that an
+ * operator wrote by hand. In both cases what had switched over by itself counted as not switched over, and its copies, which are in use, could go.
+ */
+export async function isBeforeEverySwitch(db: PgDatabase, tenantId: string, mappingId: string): Promise<boolean> {
+  if (!beforeEverySwitch(await readPathPhases(db, tenantId, mappingId))) return false;
+  const [switched] = await db
+    .select({ domain: pathLifecycle.domain })
+    .from(pathLifecycle)
+    .where(and(eq(pathLifecycle.tenantId, tenantId), eq(pathLifecycle.mappingId, mappingId), inArray(pathLifecycle.state, [...SWITCHED_OVER])))
+    .limit(1);
+  return switched === undefined;
 }

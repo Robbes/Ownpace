@@ -7246,8 +7246,9 @@ paths:
         *Start over* (workplan 0190; ADR-0024, amended 2027-01-02): one press
         takes out of the new account what this migration copied there, and
         nothing else, and then it is a draft again. `offered` says whether it
-        can be pressed, and for which kinds of data. `startOver` is the last
-        order and how far it is, and is absent where nobody pressed it.
+        can be pressed, and for which kinds of data, or why not: then the press
+        is refused too. `startOver` is the last order and how far it is, and is
+        absent where nobody pressed it.
 
         Any member may read it. What stays is named, at most a hundred of each
         kind and reason, and not for an account that a person granted through
@@ -7326,7 +7327,8 @@ paths:
         An owner alone, with the time of the count and the number that the page
         showed. From then on the copies that were counted as going are removed,
         one by one. Each is asked about once more right before, so fewer can
-        go, and never more.
+        go, and never more. The same count and number once more is answered with
+        how far the order is by now, at each step: nothing is written for it.
       requestBody:
         required: true
         content:
@@ -7339,7 +7341,7 @@ paths:
               required: [countedAt, goes]
       responses:
         '202':
-          description: Confirmed. A pass was asked for.
+          description: Confirmed, and a pass was asked for. Or confirmed already.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/StartOverResponse' }
@@ -7394,8 +7396,8 @@ paths:
         empty now, go by a name of the old account, and of which nobody wrote
         down who made them. `which` names those of them that may go, and an
         empty list leaves them all. It is asked once, and no more once the
-        migration was started again. A pass removes them, and each only while
-        it is still empty.
+        migration was started again. The same answer once more is told how far
+        it is. A pass removes them, and each only while it is still empty.
       requestBody:
         required: true
         content:
@@ -15243,7 +15245,15 @@ components:
             - type: object
               properties:
                 ok: { type: boolean, enum: [false] }
-                why: { type: string, enum: [after_cutover, nothing_copied, finished] }
+                why:
+                  type: string
+                  enum: [finished, after_cutover, nothing_copied, grant_withdrawn, switch_under_way]
+                  description: |
+                    `after_cutover`: a data type has switched over, one that is
+                    switched off by now included. `grant_withdrawn`: the person
+                    whose account it is took their permission back.
+                    `switch_under_way`: a cutover was prepared or approved, and
+                    did not reach its switch.
               required: [ok, why]
         isADraft:
           type: boolean

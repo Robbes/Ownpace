@@ -3628,7 +3628,9 @@ rows (2026-12-23; `/attention`, `finished: true`). The digest does not. To copy 
 (`POST /mappings/{id}/domains/{kind}/keep`): it runs in the continuous lane, where
 deletions at the old provider are no longer mirrored. To take the migration back
 before its cutover, set `mailbox_mapping.status` back to `active` and restart the
-appliance; to retire the mapping for good, remove it from the config directory.
+appliance. Its data types' own rows (`path_lifecycle`) still say that they switched
+over, so *Start over* stays refused. To retire the mapping for good, remove it from
+the config directory.
 
 **Keeping copying after the cutover.** A migration past its
 cutover (`cutover` or `done`) can go on copying in the continuous lane, all of

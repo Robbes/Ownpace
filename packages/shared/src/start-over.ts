@@ -132,11 +132,14 @@ export interface StartOver {
 export const STARTING_OVER_STEPS = ['counting', 'counted', 'removing'] as const;
 export type StartingOverStep = (typeof STARTING_OVER_STEPS)[number];
 
+/** Why the button is not there. For each of these its press is refused, whatever kinds are chosen. */
+export type WhyNotOffered = 'finished' | 'after_cutover' | 'nothing_copied' | 'grant_withdrawn' | 'switch_under_way';
+
 /** What the doors answer, in both editions. */
 export interface StartOverResponse {
   readonly startOver?: StartOver;
   /** Whether the button stands there, and why not. */
-  readonly offered: { readonly ok: true; readonly kinds: readonly DiscoveryDomain[] } | { readonly ok: false; readonly why: 'after_cutover' | 'nothing_copied' | 'finished' };
+  readonly offered: { readonly ok: true; readonly kinds: readonly DiscoveryDomain[] } | { readonly ok: false; readonly why: WhyNotOffered };
   /** Whether the migration is a draft after what was removed, for the page to say so. Not once it was started again. */
   readonly isADraft?: true;
 }

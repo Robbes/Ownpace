@@ -17,10 +17,10 @@
  */
 
 import { OLD_COPIES_UNTIL_IN_A_PASS_MS } from '@openmig/core';
-import { PgCursorStore, RunStore, STARTING_OVER_STAT, readPathPhases, withTenant, type LedgerDriver, type PgLedger, type RunOutcome, type RunStats } from '@openmig/ledger';
+import { PgCursorStore, RunStore, STARTING_OVER_STAT, isBeforeEverySwitch, readPathPhases, withTenant, type LedgerDriver, type PgLedger, type RunOutcome, type RunStats } from '@openmig/ledger';
 import { openForStartingOver } from '@openmig/orchestration';
 import { AFTER_NO_ANSWER_MS, startOverInThePlaceOfAPass } from '@openmig/orchestration/starting-over';
-import { beforeEverySwitch, log, loggableWords, startOverAsksOfAPass, type MappingConfig, type MappingId, type PassPhases, type StartOverOf, type TenantId } from '@openmig/shared';
+import { log, loggableWords, startOverAsksOfAPass, type MappingConfig, type MappingId, type PassPhases, type StartOverOf, type TenantId } from '@openmig/shared';
 import type { LoadedMapping } from './config-dir.ts';
 
 export class OrdersToStartOver {
@@ -44,12 +44,15 @@ export class OrdersToStartOver {
   #phases(m: LoadedMapping): Promise<PassPhases> {
     return withTenant(this.#driver, m.config.tenantId, (db) => readPathPhases(db, m.config.tenantId, m.mailboxMappingId));
   }
+  #beforeEverySwitch(m: LoadedMapping): Promise<boolean> {
+    return withTenant(this.#driver, m.config.tenantId, (db) => isBeforeEverySwitch(db, m.config.tenantId, m.mailboxMappingId));
+  }
 
   /** What an order of this migration asks of a run. One that waits asks nothing, but where a data type has switched over since: then a run ends it. */
   async #asks(m: LoadedMapping): Promise<'nothing' | 'waits' | 'a run'> {
     const step = await startOverAsksOfAPass(this.#of(m));
     if (step === undefined) return 'nothing';
-    return step === 'waits' && beforeEverySwitch(await this.#phases(m)) ? 'waits' : 'a run';
+    return step === 'waits' && (await this.#beforeEverySwitch(m)) ? 'waits' : 'a run';
   }
 
   /**
@@ -93,7 +96,7 @@ export class OrdersToStartOver {
           ledger: this.#ledger,
           cursors: this.#cursors,
           open: (domain) => openForStartingOver(config, domain, this.#ledgerOptions),
-          beforeEverySwitch: async () => beforeEverySwitch(await this.#phases(m)),
+          beforeEverySwitch: () => this.#beforeEverySwitch(m),
           // The appliance's one organisation is always open, and nobody holds it. And never that the migration is paused, for the order did that.
           whyItStops: async () => {
             const phases = await this.#phases(m);

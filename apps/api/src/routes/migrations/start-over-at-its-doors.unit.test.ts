@@ -175,6 +175,68 @@ describe('whether the button is there', () => {
     await set('status', 'done');
     expect((await read()).offered).toEqual({ ok: false, why: 'finished' });
   });
+
+  // The page and the press asked each for itself, and a button stood there whose press was refused whatever was chosen (2027-01-02).
+  it.each([
+    ['finished', () => set('status', 'done'), 'finished'],
+    ['after_cutover', () => path('file', 'cutover'), 'after_cutover'],
+    ['nothing_copied', () => sql('DELETE FROM item'), 'kinds_required'],
+    ['grant_withdrawn', () => set('grant_withdrawn_at', '2027-01-01T10:00:00Z'), 'grant_withdrawn'],
+    ['switch_under_way', () => sql(`INSERT INTO cutover_state (tenant_id, mapping_id, state) VALUES ($1,$2,'READY_FOR_CUTOVER')`, [TENANT, MAPPING]), 'switch_under_way'],
+  ])('where its press is refused it is not there, and the page is told why: %s', async (why, arrange, error) => {
+    await copies('email');
+    expect((await read()).offered).toEqual({ ok: true, kinds: ['email'] });
+    await arrange();
+    const body = await read();
+    expect(body).toEqual({ offered: { ok: false, why } });
+    expect(answersAs('start-over', 'get', '200', body)).toBe(true);
+    expect((await press('', { kinds: ['email'] })).body.error).toBe(error);
+  });
+});
+
+describe('not after the switch', () => {
+  beforeEach(async () => {
+    await copies('email');
+    await copies('file');
+  });
+  const neither = async () => {
+    const { offered } = await read();
+    const res = await press('', { kinds: ['email'] });
+    expect([offered, res.status, res.body.error]).toEqual([{ ok: false, why: 'after_cutover' }, 409, 'after_cutover']);
+  };
+
+  it('of a data type that an appliance has switched off in its file since', async () => {
+    await path('file', 'cutover');
+    // What its start writes for `"files": { "enabled": false }` (`recordScope`).
+    await sql(`UPDATE scope_selection SET included = false WHERE mapping_id = $1 AND domain = 'file'`, [MAPPING]);
+    try {
+      await neither();
+    } finally {
+      await sql('UPDATE scope_selection SET included = true WHERE mapping_id = $1', [MAPPING]);
+    }
+  });
+
+  it('of one data type, where an operator has paused the migration by hand since', async () => {
+    await path('file', 'cutover');
+    // The incident runbook's own statement. It leaves the data types as they are, and every gate goes by the status then.
+    await sql(`UPDATE mailbox_mapping SET status = 'paused' WHERE id = $1`, [MAPPING]);
+    await neither();
+  });
+
+  it('in every state that the two data types can be in', async () => {
+    const states = ['ready', 'active', 'paused', 'cutover', 'continuous', 'done'] as const;
+    const wrong: string[] = [];
+    for (const whole of ['active', 'paused', 'cutover', 'continuous'] as const) {
+      for (const mail of states) for (const file of states) {
+        await set('status', whole);
+        await path('email', mail);
+        await path('file', file);
+        const { offered } = await read();
+        if (offered.ok && [mail, file].some((one) => ['cutover', 'continuous', 'done'].includes(one))) wrong.push(`${whole}: mail ${mail}, files ${file}`);
+      }
+    }
+    expect(wrong, 'offered, though a data type has switched over').toEqual([]);
+  }, 60_000);
 });
 
 describe('the press', () => {
@@ -306,6 +368,26 @@ describe('the confirmation', () => {
     expect((await read()).startOver).toMatchObject({ state: 'ended', because: 'stopped_by_hand' });
   });
 
+  // Two windows, or an answer that was lost on the way. It read that nothing was removed, beside how many were gone (2027-01-02).
+  it('that was given already is no refusal: it is told how far the order is, at each step', async () => {
+    await counted();
+    const again = () => press('/confirm', { countedAt: COUNTED_AT, goes: 3 });
+    expect((await again()).status).toBe(202);
+    queue.asked.length = 0;
+    await asAPass(async (of) => noteStartOverRemoved(of, { of: (await startOverOrdered(of))!.confirmed!.at, kinds: { email: { goes: 2, alreadyGone: 0, stays: {} } } }));
+    const going = await again();
+    expect([going.status, going.body.startOver]).toEqual([202, expect.objectContaining({ state: 'removing', removed: expect.objectContaining({ goes: 2 }) })]);
+    expect(answersAs('start-over/confirm', 'post', '202', going.body)).toBe(true);
+    // Nothing was written for it, and no pass was asked for.
+    expect([queue.asked, (await audited()).filter(([, action]) => action === 'start_over.confirmed')]).toEqual([[], [expect.anything()]]);
+    await press('/stop');
+    expect((await again()).body.startOver).toMatchObject({ state: 'ended', because: 'stopped_by_hand', removed: { goes: 2 } });
+    await path('file', 'cutover');
+    expect((await again()).status).toBe(202);
+    // And another number is refused still.
+    expect((await press('/confirm', { countedAt: COUNTED_AT, goes: 4 })).status).toBe(409);
+  });
+
   it('after a switch is refused, and the order has ended for good', async () => {
     await counted();
     await path('file', 'cutover');
@@ -399,6 +481,19 @@ describe('the places at the end', () => {
     const unread = await press('/places', { which: 'all' });
     expect([unread.status, unread.body]).toEqual([400, { ...START_OVER_PLACES_REQUIRED }]);
     expect((await read()).startOver?.places).toEqual(PLACES);
+  });
+
+  it.each([
+    ['one of them', [{ domain: 'file', id: 'Work' }], 'removing'],
+    ['none of them', [], 'ended'],
+  ])('the same answer once more is no refusal either (%s)', async (_what, which, state) => {
+    expect((await press('/places', { which })).status).toBe(202);
+    queue.asked.length = 0;
+    const again = await press('/places', { which: [...which, ...which] });
+    expect([again.status, again.body.startOver.state]).toEqual([202, state]);
+    expect([queue.asked, (await audited()).filter(([, action]) => action === 'start_over.places')]).toEqual([[], [expect.anything()]]);
+    // Another one comes too late.
+    expect((await press('/places', { which: [{ domain: 'file', id: 'Photos' }] })).body.error).toBe('places_changed');
   });
 
   it('are asked no more once it was started again, and once it copied something again', async () => {

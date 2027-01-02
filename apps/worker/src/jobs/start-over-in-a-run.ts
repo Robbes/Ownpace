@@ -19,8 +19,8 @@
 
 import type { Pool } from 'pg';
 import { OLD_COPIES_UNTIL_IN_A_PASS_MS, type OpenedForStartingOver, type StartOverDeps } from '@openmig/core';
-import { beforeEverySwitch, log, loggableWords, startOverAsksOfAPass, type DiscoveryDomain, type MappingId, type TenantId } from '@openmig/shared';
-import { PgCursorStore, PgLedger, RunStore, STARTING_OVER_STAT, readPathPhases, tenantScopedDb, withTenant, type RunStats } from '@openmig/ledger';
+import { log, loggableWords, startOverAsksOfAPass, type DiscoveryDomain, type MappingId, type TenantId } from '@openmig/shared';
+import { PgCursorStore, PgLedger, RunStore, STARTING_OVER_STAT, isBeforeEverySwitch, tenantScopedDb, withTenant, type RunStats } from '@openmig/ledger';
 import { buildDepsFromMapping, buildDomainDepsFromMapping } from '@openmig/orchestration/build-deps-from-mapping';
 import { openedAsItsPass, startOverInThePlaceOfAPass } from '@openmig/orchestration/starting-over';
 import { whyAnOrderStops } from './stopping-a-pass.ts';
@@ -44,7 +44,7 @@ export function startOverDepsOf(pool: Pool, tenantId: TenantId, mappingId: Mappi
     ledger: new PgLedger(db),
     cursors: new PgCursorStore(db),
     open: (domain) => OPENS[domain](pool, tenantId, mappingId),
-    beforeEverySwitch: async () => beforeEverySwitch(await withTenant(pool, tenantId, (tx) => readPathPhases(tx, tenantId, mappingId))),
+    beforeEverySwitch: () => withTenant(pool, tenantId, (tx) => isBeforeEverySwitch(tx, tenantId, mappingId)),
     whyItStops: () => whyAnOrderStops(pool, tenantId, mappingId),
   };
 }

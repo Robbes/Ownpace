@@ -40,6 +40,7 @@ import { PgCursorStore } from '../cursor-store.ts';
 import { CutoverStore } from '../cutover-store.ts';
 import type { PgDatabase } from '../db-types.ts';
 import { PgLedger } from '../ledger.ts';
+import { isBeforeEverySwitch, startOverOf } from '../nothing-runs-while-it-starts-over.ts';
 
 const P = '0190b00c-e29b-41d4-a716-4466554400';
 export const ORGANISATION = asTenantId(`${P}01`);
@@ -351,6 +352,46 @@ export function startingOver({ sql, as, managedToo = false }: BooksUnderTest): v
         await l.draftAgain(ORGANISATION, MINE, []);
       });
       expect([await count('verification_run'), await count('item'), await cursorKeys()]).toEqual([1, 2, [ownCursorKey('email', 'A'), ownCursorKey('file', 'A')].sort()]);
+    });
+  });
+
+  describe('whether no data type has switched over', () => {
+    const before = (tenant = ORGANISATION) => as(tenant, (db) => isBeforeEverySwitch(db, tenant, MINE));
+    beforeEach(async () => {
+      for (const domain of ['email', 'file']) {
+        await sql(`INSERT INTO scope_selection (tenant_id, mapping_id, domain, included) VALUES ($1,$2,$3,true)`, [ORGANISATION, MINE, domain]);
+        await sql(`INSERT INTO path_lifecycle (tenant_id, mapping_id, domain, state, first_activated_at) VALUES ($1,$2,$3,'active',now())`, [ORGANISATION, MINE, domain]);
+      }
+    });
+    const files = (state: string) => sql(`UPDATE path_lifecycle SET state = $2 WHERE mapping_id = $1 AND domain = 'file'`, [MINE, state]);
+
+    it.each(['cutover', 'continuous', 'done'])('is no once one of them is %s, whatever the migration’s own status says', async (state) => {
+      expect(await before()).toBe(true);
+      await files(state);
+      // `active` is what the two rows add up to, for its mail runs on. `paused` is what an operator writes by hand in an incident, and no row with it.
+      for (const status of ['active', 'paused'] as const) {
+        await sql(`UPDATE mailbox_mapping SET status = $2 WHERE id = $1`, [MINE, status]);
+        expect([status, await before()]).toEqual([status, false]);
+      }
+    });
+
+    it('also where that one is switched off by now, and so is no data type of the migration any more', async () => {
+      await files('cutover');
+      await sql(`UPDATE scope_selection SET included = false WHERE mapping_id = $1 AND domain = 'file'`, [MINE]);
+      expect(await before()).toBe(false);
+    });
+
+    it('goes by the status too, for a data type that has no row of its own', async () => {
+      await sql('DELETE FROM path_lifecycle WHERE mapping_id = $1', [MINE]);
+      expect(await before()).toBe(true);
+      await sql(`UPDATE mailbox_mapping SET status = 'cutover' WHERE id = $1`, [MINE]);
+      expect(await before()).toBe(false);
+    });
+
+    it('and is no for a migration that is not there, or is another organisation’s', async () => {
+      expect(await before(ANOTHER)).toBe(false);
+      await sql('DELETE FROM mailbox_mapping WHERE id = $1', [MINE]);
+      expect(await before()).toBe(false);
     });
   });
 
