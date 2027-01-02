@@ -33,7 +33,7 @@ import {
   startOverConfirmation,
   startOverKindsAsked,
   startOverOrdered,
-  startOverPlacesAsked,
+  startOverPlacesAsked, startOverRemoved,
   stopStartOver,
   withdrawStartOver,
   type DiscoveryDomain,
@@ -319,7 +319,9 @@ export async function pressStartOverPlaces(db: PgDatabase, tenantId: string, { m
   const which = startOverPlacesAsked(body);
   const of = startOverOf(db, tenantId, mappingId);
   const before = await startOverOrdered(of);
-  if (which !== undefined && before?.places !== undefined && whichOnes(before.places.which) === whichOnes(which)) {
+  // What was answered is kept as numbers in the list that was asked about, and that list goes once a run has carried the answer out.
+  const wasAsked = before?.places === undefined ? [] : ((await startOverRemoved(of, before))?.places?.asked ?? []);
+  if (which !== undefined && before?.places !== undefined && whichOnes(before.places.which.flatMap((n) => wasAsked[n] ?? [])) === whichOnes(which)) {
     return { ok: true, body: await asServed(db, tenantId, mappingId, it, await toldNow(of, it, now)) };
   }
   if (!it.beforeEverySwitch) return refused(409, it.status === 'done' ? START_OVER_FINISHED : START_OVER_AFTER_CUTOVER);

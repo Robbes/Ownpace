@@ -500,7 +500,7 @@ describe('while it is carried out, and after', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  const WHY: readonly WhyItEnded[] = ['stopped_by_hand', 'after_cutover', 'old_account_has_less', 'not_written_down', 'no_answer', 'count_lost', 'grant_withdrawn', 'switched_off'];
+  const WHY: readonly WhyItEnded[] = ['stopped_by_hand', 'after_cutover', 'old_account_has_less', 'one_account', 'not_written_down', 'no_answer', 'count_lost', 'grant_withdrawn', 'switched_off'];
   it.each(['en', 'nl'] as const)('says why it ended before its end, each in a sentence of its own (%s)', async (one) => {
     locale = one;
     for (const because of WHY) {
@@ -562,7 +562,7 @@ describe('while it is carried out, and after', () => {
 
   it('has one tick for all of them, and says how many more there are than it names', async () => {
     const places = ['a', 'b', 'c'].map((id) => ({ domain: 'file' as const, id, name: `Map ${id}` }));
-    const asks: StartOverResponse = { startOver: ended({ places, moreUnnamed: { file: 1200, email: 3, calendar: 0 } }), offered: { ok: false, why: 'nothing_copied' }, isADraft: true };
+    const asks: StartOverResponse = { startOver: ended({ places, morePlaces: { file: 1200, email: 3, calendar: 0 } }), offered: { ok: false, why: 'nothing_copied' }, isADraft: true };
     server.next = [{ status: 202, data: { ...asks, startOver: { ...ended(), state: 'removing', placesGoing: 3 } } }];
     await page(asks);
     expect(await screen.findByText(say('startOver.places.more', { kinds: 'E-mail (3) en Bestanden (1.200)' }))).toBeTruthy();

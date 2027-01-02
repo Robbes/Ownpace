@@ -28,11 +28,13 @@ import {
   ownCursorKey,
   sharedPlaceKey,
   STARTED_OVER_KEY,
+  START_OVER_NAMES_KEY,
   START_OVER_ORDERED_KEY,
   START_OVER_REMOVED_KEY,
   windowCursorKey,
   windowRecordKey,
   DISCOVERY_DOMAINS,
+  stopStartOver,
   type DiscoveryDomain,
   type MappingId,
   type TenantId,
@@ -41,7 +43,7 @@ import { PgCursorStore } from '../cursor-store.ts';
 import { CutoverStore } from '../cutover-store.ts';
 import type { PgDatabase } from '../db-types.ts';
 import { PgLedger } from '../ledger.ts';
-import { isBeforeEverySwitch, startOverOf } from '../nothing-runs-while-it-starts-over.ts';
+import { askBeforeItRuns, isBeforeEverySwitch, startOverOf } from '../nothing-runs-while-it-starts-over.ts';
 
 const P = '0190b00c-e29b-41d4-a716-4466554400';
 export const ORGANISATION = asTenantId(`${P}01`);
@@ -90,8 +92,6 @@ const WHAT_BECOMES_OF: Readonly<Record<string, string>> = {
   migration_visit: 'stays: when somebody last looked',
   person_migration: 'stays: whose migration it is',
 };
-/** Views of the managed chain have a migration in them, and no rows of their own. */
-const isATable = (name: string): boolean => !name.startsWith('support_');
 
 const ALL: readonly DiscoveryDomain[] = DISCOVERY_DOMAINS;
 const REMOVED_AT = '2026-12-01T10:00:00.000Z';
@@ -127,10 +127,10 @@ export function startingOver({ sql, as, managedToo = false }: BooksUnderTest): v
   const count = async (table: string, mapping: MappingId = MINE): Promise<number> =>
     Number((await sql(`SELECT count(*)::int AS n FROM ${table} WHERE mapping_id = $1`, [mapping]))[0]!.n);
 
+  /** Not the views of the managed chain: they have a migration in them, and no rows of their own. */
   const tables = async (): Promise<string[]> =>
-    (await sql(`SELECT DISTINCT table_name AS t FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'mapping_id' ORDER BY 1`))
-      .map(({ t }) => t as string)
-      .filter(isATable);
+    (await sql(`SELECT c.table_name AS t FROM information_schema.columns c JOIN information_schema.tables t USING (table_schema, table_name)
+                 WHERE c.table_schema = 'public' AND c.column_name = 'mapping_id' AND t.table_type = 'BASE TABLE' ORDER BY 1`)).map(({ t }) => t as string);
   /** Everything that is written of the other two migrations, in every table. */
   const ofTheOthers = async (): Promise<Record<string, unknown>> => {
     const all: Record<string, unknown> = {};
@@ -257,6 +257,16 @@ export function startingOver({ sql, as, managedToo = false }: BooksUnderTest): v
       expect(await page('c', 3)).toEqual([['d', 'failed']]);
       expect(await page('d', 3)).toEqual([]);
     });
+
+    it('in one order, whatever type of item the books call each', async () => {
+      const types = { a: 'mail', b: 'task', c: 'mail', d: 'calendar', e: 'contact', f: 'file', g: 'calendar' };
+      for (const [key, type] of Object.entries(types).reverse()) {
+        await put(MINE, 'email', key);
+        await sql(`UPDATE item SET item_type = $3 WHERE mapping_id = $1 AND natural_key_hash = $2`, [MINE, key, type]);
+      }
+      const page = (after: string | undefined, most: number) => ledger(async (l) => (await l.rowsAfter(ORGANISATION, MINE, 'email', after, most)).map((r) => r.naturalKeyHash).join(''));
+      expect([await page(undefined, 3), await page('c', 2), await page('e', 10)]).toEqual(['abc', 'de', 'fg']);
+    });
   });
 
   describe('before the first copy goes', () => {
@@ -356,6 +366,17 @@ export function startingOver({ sql, as, managedToo = false }: BooksUnderTest): v
         await as(ORGANISATION, (db) => new PgCursorStore(db).clear(ORGANISATION, MINE));
         expect([await mayComeAgain(), await cursorKeys()]).toEqual([{ email: 70, file: 5000 }, [STARTED_OVER_KEY]]);
       }
+    });
+
+    it('and what its last order knew by name goes once it runs again, and not before', async () => {
+      const named = async () => (await cursorKeys()).includes(START_OVER_NAMES_KEY) && (await sql(`SELECT cursor_value <> '' AS v FROM cursor WHERE mapping_id = $1 AND folder_path = $2`, [MINE, START_OVER_NAMES_KEY]))[0]!.v;
+      for (const mapping of [MINE, BESIDE]) await setCursor(mapping, START_OVER_NAMES_KEY, '{"x":{"stays":{"email":{"only_copy":["Invoice"]}}}}');
+      const goes = (to: string) => as(ORGANISATION, (db) => askBeforeItRuns(db, ORGANISATION, MINE, { from: 'paused', to }));
+      for (const to of ['paused', 'done']) await goes(to);
+      expect(await named()).toBe(true);
+      await goes('active');
+      expect(await named()).toBe(false);
+      expect(await sql(`SELECT cursor_value <> '' AS v FROM cursor WHERE mapping_id = $1`, [BESIDE])).toEqual([{ v: true }]);
     });
 
     it('of no kind at all, nothing', async () => {
@@ -473,6 +494,31 @@ export function startingOver({ sql, as, managedToo = false }: BooksUnderTest): v
       await sql(`INSERT INTO apply_receipt (tenant_id, mapping_id, natural_key_hash, state) VALUES ($1,$2,'a','queued')`, [ORGANISATION, MINE]);
       expect(await forget('a', { targetId: 'there/a', targetVersion: 'v1' })).toBe(true);
       expect([await keys(), await count('apply_receipt')]).toEqual([['file a'], 1]);
+    });
+  });
+
+  describe('an order that is stopped while one copy was being removed', () => {
+    /** As a worker leaves it that is killed right after a removal: the copy can be gone, and its row says that it is there. */
+    const halfway = (key: string) => setCursor(MINE, START_OVER_REMOVED_KEY, JSON.stringify({ of: 'x', kinds: { email: { goes: 3, alreadyGone: 0, stays: {}, bytes: 20 } }, sending: { domain: 'email', key } }));
+    const kept = async () => JSON.parse((await sql(`SELECT cursor_value AS v FROM cursor WHERE mapping_id = $1 AND folder_path = $2`, [MINE, START_OVER_REMOVED_KEY]))[0]!.v as string) as object;
+    beforeEach(async () => {
+      for (const key of ['a', 'b']) await put(MINE, 'email', key);
+      await put(BESIDE, 'email', 'a');
+      await setCursor(MINE, START_OVER_ORDERED_KEY, JSON.stringify({ at: '2027-01-02T10:00:00.000Z', kinds: ['email'], confirmed: { at: 'x', countedAt: 'y', goes: 5 } }));
+    });
+    const stop = () => as(ORGANISATION, (db) => stopStartOver(startOverOf(db, ORGANISATION, MINE), new Date()));
+
+    it('takes the row of that copy with it at the door, and no other', async () => {
+      await halfway('a');
+      expect(await stop()).toMatchObject({ state: 'ended', because: 'stopped_by_hand' });
+      expect([await keys(), await keys(BESIDE)]).toEqual([['email b'], ['email a']]);
+      // Its ten bytes count as those that went, for they come once more.
+      expect(await kept()).toEqual({ of: 'x', kinds: { email: { goes: 3, alreadyGone: 0, stays: {}, bytes: 30 } } });
+    });
+    it('and where a run wrote it down in the meantime, nothing', async () => {
+      await halfway('went');
+      await stop();
+      expect([await keys(), await kept()]).toEqual([['email a', 'email b'], { of: 'x', kinds: { email: { goes: 3, alreadyGone: 0, stays: {}, bytes: 20 } } }]);
     });
   });
 

@@ -22,6 +22,7 @@
 import { ANOTHER_WRITES_THERE, carryOutStartOver, readTheOldAccount, type OpenedForStartingOver, type StartOverDeps, type StartOverInThisPass } from '@openmig/core';
 import {
   DISCOVERY_DOMAINS,
+  forgetTheOneUnderWay,
   log,
   loggableWords,
   startOverAsksOfAPass,
@@ -57,7 +58,7 @@ type OfAPass = Parameters<typeof readTheOldAccount>[1] & { readonly target: unkn
 
 /** A kind, opened for core: the same source and the same writer as its pass has, and no window. */
 export const openedAsItsPass = (domain: DiscoveryDomain, deps: OfAPass): OpenedForStartingOver => ({
-  read: (until) => readTheOldAccount(domain, deps, { until }),
+  read: (until, which) => readTheOldAccount(domain, deps, { until, ...which }),
   target: deps.target,
   ...(deps.targetFolderPrefix !== undefined ? { targetFolderPrefix: deps.targetFolderPrefix } : {}),
   close: () => deps.close(),
@@ -66,7 +67,7 @@ export const openedAsItsPass = (domain: DiscoveryDomain, deps: OfAPass): OpenedF
 /** How far the step is that a run is about, of each kind that was asked about: counts, and no names. */
 async function soFar(of: StartOverOf, step: RanForAnOrder['step']) {
   const order = await startOverOrdered(of);
-  const entry = order === undefined ? undefined : await (step === 'count' || step === 'waits' ? startOverCounted : startOverRemoved)(of, order);
+  const entry = order === undefined ? undefined : await (step === 'count' || step === 'waits' ? startOverCounted : startOverRemoved)(of, order, { names: false });
   return DISCOVERY_DOMAINS.flatMap((domain) => {
     const kind = entry?.kinds[domain];
     const stays = Object.values(kind?.stays ?? {}).reduce((all, one) => all + (one?.count ?? 0), 0);
@@ -83,9 +84,13 @@ export async function startOverInThePlaceOfAPass(
   deps: StartOverDeps & Required<Pick<StartOverDeps, 'othersWriteThere'>>,
   until: number,
 ): Promise<RanForAnOrder | undefined> {
-  const of: StartOverOf = { cursors: deps.cursors, tenantId: deps.tenantId, mappingId: deps.mappingId };
+  const of: StartOverOf = { cursors: deps.cursors, tenantId: deps.tenantId, mappingId: deps.mappingId, ledger: deps.ledger };
   const step = await startOverAsksOfAPass(of);
-  if (step === undefined) return undefined;
+  if (step === undefined) {
+    // Before this pass copies: an order that ended while one copy was being removed, where whoever ended it could not take that one's row off the books.
+    await forgetTheOneUnderWay(of);
+    return undefined;
+  }
   const order = (await startOverOrdered(of))?.at;
   const record = async (ended: StartOverInThisPass['ended'] | 'failed', did?: StartOverInThisPass): Promise<void> => {
     const kinds = await soFar(of, step);

@@ -27,22 +27,24 @@
 
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import {
-  beforeEverySwitch, DISCOVERY_DOMAINS, PASS_HARD_LIMIT_MS, START_OVER_STANDS, startOverStands, startOverTakesOut, stopStartOver,
+  beforeEverySwitch, DISCOVERY_DOMAINS, forgetStartOverNames, PASS_HARD_LIMIT_MS, START_OVER_STANDS, startOverStands, startOverTakesOut, stopStartOver,
   type MappingId, type StartOverOf, type StartOverStep, type TenantId,
 } from '@openmig/shared';
 import type { OthersInto } from './a-copy-of-two-migrations.ts';
 import type { PgDatabase } from './db.ts';
 import { PgCursorStore } from './cursor-store.ts';
+import { PgLedger } from './ledger.ts';
 import { othersIntoTheSameAccount } from './others-into-the-same-account.ts';
 import { readPathPhases } from './path-phases.ts';
 import { STARTING_OVER_STAT } from './run-store.ts';
 import * as schemaPg from './schema-pg.ts';
 
-/** Whose order, in this transaction. */
+/** Whose order, in this transaction. With its rows, for an order that ends here (`forgetTheOneUnderWay`). */
 export const startOverOf = (db: PgDatabase, tenantId: string, mappingId: string): StartOverOf => ({
   cursors: new PgCursorStore(db),
   tenantId: tenantId as TenantId,
   mappingId: mappingId as MappingId,
+  ledger: new PgLedger(db),
 });
 
 /** Something would have this migration run, while it is starting over. The doors answer it with `START_OVER_STANDS` (409). */
@@ -75,6 +77,8 @@ export async function askBeforeItRuns(
   if (from === null || from === to || !RUNNING.includes(to)) return;
   if ((SWITCHED_OVER as readonly string[]).includes(from)) return void (await stopStartOver(startOverOf(db, tenantId, mappingId), new Date(), 'after_cutover'));
   await refuseWhileStartingOver(db, tenantId, mappingId);
+  // It runs from here on, so what its last order knew by name is told by no page any more.
+  await forgetStartOverNames(startOverOf(db, tenantId, mappingId));
 }
 
 /**

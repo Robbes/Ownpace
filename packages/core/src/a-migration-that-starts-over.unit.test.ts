@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { answerStartOverPlaces, bytesToCopyAgain, copiedAgain, fileNaturalKeyHash, START_OVER_COUNTED_KEY, START_OVER_REMOVED_KEY, STARTED_OVER_KEY, type StartOver } from '@openmig/shared';
 import { MAPPING, startingOver, TENANT } from './__testing__/start-over.ts';
 import { SILENT_IN_A_ROW_STARTING_OVER, TRIES_OF_A_START_OVER } from './start-over.ts';
+import { readTheOldAccount } from './what-the-old-account-holds.ts';
 
 beforeEach(() => {
   for (const said of ['log', 'info', 'warn', 'error'] as const) vi.spyOn(console, said).mockImplementation(() => undefined);
@@ -180,6 +181,16 @@ describe('what stays', () => {
     expect(all.there.size).toBe(15);
   });
 
+  it('what lies at the top, where the top folder could not be read: nobody says that it is gone', async () => {
+    const all = await copied();
+    for (let n = 0; n < 15; n += 1) all.put(`${n}.txt`);
+    await all.pass();
+    all.state.refuses.add('');
+    const told = await all.startsOver();
+    expect([told.because, staysOf(told)]).toEqual([undefined, { not_read: 15 }]);
+    expect([...all.there.keys()].every((path) => !path.includes('/'))).toBe(true);
+  });
+
   it('and what was counted as staying stays, though it could go by the time of the removal', async () => {
     const all = await copied();
     all.state.refuses.add('Photos');
@@ -260,6 +271,48 @@ describe('what stays', () => {
   });
 });
 
+describe('what was gone when it was counted, and is back by the time of the removal', () => {
+  it('stays, for the number that was confirmed did not hold it, and somebody took it out of the bin on purpose', async () => {
+    const all = await copied();
+    const binned = all.there.get('Photos/9.txt')!;
+    all.there.delete('Photos/9.txt');
+    const told = await all.startsOver(() => void all.there.set('Photos/9.txt', binned));
+    expect([told.counted!.goes, told.counted!.kinds[0]!.alreadyGone]).toEqual([29, 1]);
+    expect(told.removed).toMatchObject({ goes: 29, kinds: [{ alreadyGone: 0, stays: [{ why: 'changed_there', count: 1, names: ['Photos / 9.txt'] }] }] });
+    expect([...all.there.keys()]).toEqual(['Photos/9.txt']);
+  });
+
+  it('each of them, and none of the others, among some hundreds', async () => {
+    const all = startingOver();
+    for (let n = 0; n < 1100; n += 1) all.put(`Photos/${n}.txt`);
+    await all.pass();
+    // Some here and there, and a good part of them.
+    const binned = [...all.there].filter((_, n) => n % 7 === 0 || n > 600);
+    for (const [path] of binned) all.there.delete(path);
+    const told = await all.startsOver(() => {
+      for (const [path, file] of binned) all.there.set(path, file);
+    });
+    expect([told.counted!.goes, told.removed!.goes, all.there.size]).toEqual([1100 - binned.length, 1100 - binned.length, binned.length]);
+    expect([...all.there.keys()].sort()).toEqual(binned.map(([path]) => path).sort());
+  });
+
+  it('and of an account that its owner emptied by hand a few signs are kept, however many were in it', async () => {
+    const all = startingOver();
+    for (let n = 0; n < 2000; n += 1) all.put(`Photos/${n}.txt`);
+    await all.pass();
+    const binned = [...all.there];
+    all.there.clear();
+    await all.press();
+    await all.carryOut();
+    expect((await all.told())!.counted).toMatchObject({ goes: 0, kinds: [{ alreadyGone: 2000 }] });
+    expect((await all.cursors.get(TENANT, MAPPING, START_OVER_COUNTED_KEY))!.value.length).toBeLessThan(1000);
+    await all.confirm();
+    for (const [path, file] of binned.slice(0, 3)) all.there.set(path, file);
+    await all.carryOut();
+    expect([(await all.told())!.removed, all.there.size]).toMatchObject([{ goes: 0, kinds: [{ alreadyGone: 1997, stays: [{ count: 3 }] }] }, 3]);
+  });
+});
+
 it('with everything gone already, a confirmed nought makes it a draft that copies it all again', async () => {
   const all = await copied();
   all.there.clear();
@@ -310,6 +363,78 @@ describe('an old account that is not itself', () => {
   });
 });
 
+describe('how much is missing in the old account is measured against what was copied', () => {
+  /** A hundred files, of which the old account lost some without anybody being asked about them. */
+  const aHundred = async (gone: number) => {
+    const all = startingOver();
+    for (let n = 0; n < 100; n += 1) all.put(`Photos/${n}.txt`);
+    await all.pass();
+    loses(all, gone);
+    return all;
+  };
+  type All = ReturnType<typeof startingOver>;
+  const loses = (all: All, many: number) => {
+    for (const id of [...all.old.keys()].slice(0, many)) all.old.delete(id);
+  };
+  /** Ordered, counted and confirmed, and stopped once so many went. */
+  const stoppedAfter = async (all: All, many: number) => {
+    await all.press();
+    await all.carryOut();
+    await all.confirm();
+    const before = all.changes.length;
+    all.state.before = async (what) => {
+      if (what === 'remove' && all.changes.length === before + many - 1) await all.stop();
+    };
+    await all.carryOut();
+    all.state.before = undefined;
+    expect(all.changes.length - before).toBe(many);
+  };
+  const counted = async (all: All) => {
+    await all.press();
+    await all.carryOut();
+    return (await all.told())!;
+  };
+
+  it('so a few that are gone do not end an order near its tail, where they are many of what is left', async () => {
+    const all = await aHundred(0);
+    await all.press();
+    await all.carryOut();
+    await all.confirm();
+    loses(all, 5);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // A minute for each, and an hour for each run.
+    all.state.before = (what) => void (what === 'remove' && vi.setSystemTime(Date.now() + 60_000));
+    for (let runs = 0; runs < 10 && (await all.told())!.state === 'removing'; runs += 1) await all.carryOut({}, Date.now() + 3_600_000);
+    expect([(await all.told())!.because, all.there.size]).toEqual([undefined, 5]);
+  });
+
+  it('and one that was stopped can be ordered once more, and after that again', async () => {
+    const all = await aHundred(10);
+    await stoppedAfter(all, 60);
+    expect(await counted(all)).toMatchObject({ state: 'counted', counted: { goes: 30 } });
+    await all.stop();
+    await stoppedAfter(all, 20);
+    expect(await counted(all)).toMatchObject({ state: 'counted', counted: { goes: 10 } });
+  });
+
+  it('but what came back since is on the books again, and is not counted twice', async () => {
+    const all = await aHundred(0);
+    await stoppedAfter(all, 60);
+    await all.pass();
+    expect(all.there.size).toBe(100);
+    loses(all, 25);
+    expect(await counted(all)).toMatchObject({ state: 'ended', because: 'old_account_has_less' });
+  });
+
+  it('nor is what an order took out that came to its end: that one left a draft', async () => {
+    const all = await aHundred(0);
+    await all.startsOver();
+    await all.pass();
+    loses(all, 25);
+    expect(await counted(all)).toMatchObject({ state: 'ended', because: 'old_account_has_less' });
+  });
+});
+
 describe('an old account that somebody empties while the copies go', () => {
   /** Each removal takes a minute, by the clock that the run goes by. */
   const eachTakesAMinute = (all: ReturnType<typeof startingOver>, and: (removed: number) => void = () => undefined) => {
@@ -349,17 +474,44 @@ describe('an old account that somebody empties while the copies go', () => {
   it('a reading that took long holds for five times as long', async () => {
     const all = await copied(18);
     eachTakesAMinute(all);
-    const source = all.passDeps.source as { listFolders: typeof all.passDeps.source.listFolders };
-    const list = source.listFolders;
     let readings = 0;
-    source.listFolders = async () => {
-      readings += 1;
-      vi.setSystemTime(Date.now() + 2 * 60_000);
-      return list();
-    };
-    expect((await all.startsOver()).because).toBeUndefined();
+    const open = async () => ({
+      target: all.target, close: async () => undefined,
+      read: async (until: number, which?: { readonly alone?: string }) => {
+        // To ask for the first one that went takes no time here.
+        if (which?.alone === undefined) {
+          readings += 1;
+          vi.setSystemTime(Date.now() + 2 * 60_000);
+        }
+        return readTheOldAccount('file', all.passDeps, { until, ...which });
+      },
+    });
+    await all.press();
+    await all.carryOut({ open });
+    await all.confirm();
+    await all.carryOut({ open });
+    expect((await all.told())!.because).toBeUndefined();
     // For the count, for the removal, and once more after ten minutes.
     expect([all.there.size, readings]).toEqual([0, 3]);
+  });
+
+  it('and any holds from when the books were gone through as well: they can have very many rows, and then that takes longer than five minutes', async () => {
+    const all = await copied(30);
+    await all.press();
+    await all.carryOut();
+    await all.confirm();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const rowsAfter = all.ledger.rowsAfter.bind(all.ledger);
+    vi.spyOn(all.ledger, 'rowsAfter').mockImplementation(async (...asked) => {
+      // Once through them is one page here and an empty one.
+      vi.setSystemTime(Date.now() + 3 * 60_000);
+      return rowsAfter(...asked);
+    });
+    const list = vi.spyOn(all.passDeps.source, 'listFolders');
+    all.state.before = (what) => void (what === 'remove' && vi.setSystemTime(Date.now() + 10_000));
+    await all.carryOut({}, Date.now() + 50 * 60_000);
+    // Two readings, and the two questions about the first one that went.
+    expect([all.there.size, list.mock.calls.length]).toEqual([0, 4]);
   });
 });
 
@@ -476,13 +628,14 @@ describe('a run that is cut off', () => {
     await all.press();
     await all.carryOut();
     await all.confirm();
-    const forget = vi.spyOn(all.ledger, 'forgetCopy').mockImplementation(() => new Promise(() => undefined));
+    const real = all.ledger.forgetCopy.bind(all.ledger);
+    const forget = vi.spyOn(all.ledger, 'forgetCopy').mockImplementationOnce(real).mockImplementation(() => new Promise(() => undefined));
     void all.carryOut();
-    await vi.waitFor(() => expect(forget).toHaveBeenCalled());
+    await vi.waitFor(() => expect(forget).toHaveBeenCalledTimes(2));
     forget.mockRestore();
-    expect([all.there.size, all.ledger.rows.size]).toEqual([29, 30]);
+    expect([all.there.size, all.ledger.rows.size]).toEqual([28, 29]);
     // And the file goes from the old account too, before the next run. It went, and nobody is told that it stayed.
-    all.old.delete(`id:${all.changes[0]!}`);
+    all.old.delete(`id:${all.changes[1]!}`);
     await all.carryOut();
     expect(await all.told()).toMatchObject({ removed: { goes: 30, kinds: [{ alreadyGone: 0, stays: [] }] } });
   });

@@ -464,7 +464,7 @@ describe('the places at the end', () => {
     expect([res.status, res.body.startOver]).toEqual([202, expect.objectContaining({ state: 'removing', placesGoing: 1 })]);
     expect(answersAs('start-over/places', 'post', '202', res.body)).toBe(true);
     expect(queue.asked).toEqual(['run-delta-sync']);
-    expect((await asAPass(startOverOrdered))?.places?.which).toEqual([PLACES[1]]);
+    expect((await asAPass(startOverOrdered))?.places?.which).toEqual([1]);
     expect((await audited()).at(-1)).toEqual(['robin', 'start_over.places', { mappingId: MAPPING, kinds: ['email'], count: 1 }]);
     // Until a pass is through with them nothing starts.
     expect((await request(app).post(`/api/migrations/${MAPPING}/start`)).body.error).toBe('starting_over');

@@ -7,7 +7,7 @@ import { phasesOfTheMigration } from './path-phase.ts';
 import {
   answerStartOverPlaces, beforeEverySwitch, bytesToCopyAgain, confirmStartOver, copiedAgain, noteStartOverCounted, noteStartOverRemoved, noteStartedOver, nothingToCopyAgain, orderStartOver,
   readStartOver, startOverAsksOfAPass, startOverConfirmation, startOverKindsAsked, startOverOrdered, startOverPlacesAsked, startOverPlacesToRemove, startOverRemoved,
-  startOverStands, startOverTakesOut, startOverWithoutNames, stopStartOver, withdrawStartOver, type StartOverOf,
+  startOverStands, startOverTakesOut, startOverWithoutNames, stopStartOver, wentBefore, withdrawStartOver, type StartOverOf,
 } from './start-over.ts';
 
 const NOW = new Date('2027-01-02T10:00:00.000Z');
@@ -111,6 +111,25 @@ describe('an order to start over', () => {
     expect(JSON.stringify(startOverWithoutNames((await readStartOver(of))!))).not.toMatch(/"name|Invoice|Photos/);
   });
 
+  it('says how many more of them there are than it asks about, and where no name may be told, how many in all', async () => {
+    const of = await countedOrder();
+    await confirmStartOver(of, { countedAt: COUNTED_AT, goes: 3 }, NOW);
+    const asked = [{ domain: 'file' as const, id: 'Photos', name: 'Photos' }];
+    const one = { goes: 0, alreadyGone: 0, stays: {} };
+    const soFar = { of: (await startOverOrdered(of))!.confirmed!.at, kinds: { email: { ...one, morePlaces: 4 }, file: { ...one, morePlaces: 0 } }, places: { removed: 0, asked } };
+    // Not before its end: then nobody knows yet.
+    await noteStartOverRemoved(of, soFar);
+    expect(await readStartOver(of)).not.toHaveProperty('morePlaces');
+    await noteStartOverRemoved(of, { ...soFar, endedAt: COUNTED_AT });
+    const told = (await readStartOver(of))!;
+    expect([told.morePlaces, startOverWithoutNames(told).morePlaces]).toEqual([{ email: 4 }, { email: 4, file: 1 }]);
+    const { morePlaces: _more, ...rest } = told;
+    expect(startOverWithoutNames(rest)).toMatchObject({ morePlaces: { file: 1 } });
+    // And none is no number.
+    await noteStartOverRemoved(of, { of: soFar.of, kinds: { file: { ...one, morePlaces: 0 } }, endedAt: COUNTED_AT });
+    for (const order of [(await readStartOver(of))!, startOverWithoutNames((await readStartOver(of))!)]) expect(order).not.toHaveProperty('morePlaces');
+  });
+
   /** One that came to its end, and asks about two places. */
   async function askingAboutPlaces() {
     const of = await countedOrder();
@@ -133,7 +152,7 @@ describe('an order to start over', () => {
 
     const order = (await startOverOrdered(of))!;
     const todo = startOverPlacesToRemove(order, await nowRemoved(of));
-    expect(todo?.which).toEqual([asked[1]]);
+    expect(todo?.which).toEqual([1]);
     await noteStartOverRemoved(of, { ...(await nowRemoved(of)), places: { removed: 3, asked, answeredAt: todo!.at } });
     expect(startOverPlacesToRemove(order, await nowRemoved(of))).toBeUndefined();
     expect(await readStartOver(of)).toMatchObject({ state: 'ended', endedAt: COUNTED_AT, removed: { places: 3 } });
@@ -341,6 +360,30 @@ describe('what was copied once is not counted again (ADR-0014)', () => {
       of.kept.set(STARTED_OVER_KEY, broken);
       expect(await copiedAgain(of, 'email', 10), broken).toBe(10);
     }
+  });
+});
+
+describe('what an order before this one took out', () => {
+  const OF = '2027-01-01T09:00:00.000Z';
+  const kinds = { email: { goes: 60, alreadyGone: 2, stays: {} }, file: { goes: 1, alreadyGone: 0, stays: {}, wentBefore: 4 } };
+  const asked = async (kept: object | undefined) => {
+    const of = books();
+    if (kept) await noteStartOverRemoved(of, kept as never);
+    await orderStartOver(of, { kinds: ['email', 'file'] }, NOW);
+    return wentBefore(of, (await startOverOrdered(of))!);
+  };
+  it('is what went in it and before it, where somebody stopped it or it gave up', async () => {
+    const went = { since: Date.parse(OF), kinds: { email: 62, file: 5 } };
+    expect(await asked({ of: OF, kinds })).toEqual(went);
+    expect(await asked({ of: OF, kinds, endedAt: COUNTED_AT, because: 'no_answer' })).toEqual(went);
+  });
+  it('is nothing where there was none, where it came to its end, where nobody can say when it was, and of the order itself', async () => {
+    for (const none of [undefined, { of: OF, kinds, endedAt: COUNTED_AT }, { of: 'some day', kinds }]) expect(await asked(none)).toBeUndefined();
+    const of = await countedOrder();
+    await confirmStartOver(of, { countedAt: COUNTED_AT, goes: 3 }, NOW);
+    const order = (await startOverOrdered(of))!;
+    await noteStartOverRemoved(of, { of: order.confirmed!.at, kinds });
+    expect(await wentBefore(of, order)).toBeUndefined();
   });
 });
 

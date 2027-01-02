@@ -40,8 +40,10 @@ function rowsOf<T>(result: unknown): T[] {
   return Array.isArray(rows) ? (rows as T[]) : [];
 }
 
-/** Each that there is, and so no condition at all. The index on keys has this column before the key, and without it a row is looked for among all. */
-const EVERY_ITEM_TYPE = sql`('mail', 'calendar', 'contact', 'file', 'task')`;
+/** Each that there is: the table takes no other. So `IN` these is no condition at all. */
+export const ITEM_TYPES = ['mail', 'calendar', 'contact', 'file', 'task'] as const;
+/** The index on keys has this column before the key, and without it a row is looked for among all. */
+const EVERY_ITEM_TYPE = oneOf(ITEM_TYPES);
 
 /** By *Remove the old copy*, which answers the move in the same statement (`listDeletions`, `removedByRelocation`). */
 const BY_THE_PRESS_FOR_ITS_OLD_COPY = sql`(${item.movedToNaturalKeyHash} IS NOT NULL AND ${item.deletionAppliedAt} IS NOT NULL AND ${item.moveAcknowledgedAt} IS NOT DISTINCT FROM ${item.deletionAppliedAt})`;

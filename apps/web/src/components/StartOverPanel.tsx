@@ -432,7 +432,7 @@ const Confirmation: React.FC<{
 const Places: React.FC<{
   places: readonly StartOverPlace[];
   /** And how many more there are of a kind than the list has. */
-  more: NonNullable<StartOver['moreUnnamed']>;
+  more: NonNullable<StartOver['morePlaces']>;
   pending: boolean;
   onAnswer: (which: readonly StartOverPlace[]) => void;
 }> = ({ places, more, pending, onAnswer }) => {
@@ -772,7 +772,7 @@ export const StartOverPanel: React.FC<{
           <Places
             key={order.orderedAt}
             places={order.places}
-            more={order.moreUnnamed ?? {}}
+            more={order.morePlaces ?? {}}
             pending={working !== undefined}
             onAnswer={(which) => press('press', () => answerStartOverPlaces(mappingId, which))}
           />

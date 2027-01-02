@@ -12303,7 +12303,7 @@ describe('Deletions and Failures, rows first, on a phone, in Dutch (0189 T14, F1
       await button('Stoppen').waitFor({ timeout: 5_000 });
       await expectItFitsAPhone(page, 'a migration while its copies are removed');
 
-      now(says({ state: 'ended', counted, removed: gone, places, moreUnnamed: { file: 1200 }, endedAt: '2027-01-02T11:00:00.000Z' }, { isADraft: true }));
+      now(says({ state: 'ended', counted, removed: gone, places, morePlaces: { file: 1200 }, endedAt: '2027-01-02T11:00:00.000Z' }, { isADraft: true }));
       await panel.getByText('Er zijn 1.203 items verwijderd uit het nieuwe account.').waitFor({ timeout: 10_000 }); // startOver.removed.many
       expect(await line.innerText()).toContain('De migratie staat weer aan het begin.'); // startOver.draft
       const asked = panel.getByRole('group', { name: "Mogen deze lege agenda's en mappen ook weg?" }); // startOver.places.question
