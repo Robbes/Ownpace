@@ -12560,7 +12560,7 @@ describe('the steps before a switch, before anything was read back and after, on
     const runs = FIXTURES[RUNS] as { runs: Array<Record<string, unknown>> };
     const detail = FIXTURES[`GET ${at}`] as Record<string, unknown>;
     /** The two reads the list is drawn from, as the API answers them now. */
-    const readsSay = (now: { readBack?: true; sharingOpen: number; sharingListEmpty?: true }) => {
+    const readsSay = (now: { readBack?: true; sharingOpen: number; sharingNotRead?: true }) => {
       const { readBack, ...sharing } = now;
       const check = { state: 'passed', at: new Date(Date.now() - 2 * 86_400_000).toISOString() };
       FIXTURES[PROGRESS] = { ...progress, mappings: [{ ...progress.mappings[0], check, ...(readBack ? { readBack } : {}) }] };
@@ -12627,7 +12627,7 @@ describe('the steps before a switch, before anything was read back and after, on
       [`GET ${at}/finish/addresses`]: { address: 'anna@gmail.example', ownDomain: null, receiving: null },
     };
     Object.assign(FIXTURES, added, finishReads);
-    readsSay({ sharingOpen: 0, sharingListEmpty: true });
+    readsSay({ sharingOpen: 0, sharingNotRead: true });
     sharingIs([]);
     confirmedIs('unchecked', { state: 'never-run' });
     const missesBefore = apiMisses.length;
@@ -12707,6 +12707,66 @@ describe('the steps before a switch, before anything was read back and after, on
       FIXTURES[RUNS] = runs;
       FIXTURES[`GET ${at}`] = detail;
       for (const key of Object.keys(finishReads)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
+ * SOMEBODY WHO SHARES NOTHING (workplan 0052 T8; 2027-01-02), ON A PHONE, IN DUTCH. The list of steps asked for the list of shares, and
+ * went on asking after it was read, for a list without a row looked like one that nobody had read. And what the reading could not read, which
+ * is theirs to note by hand before the switch, stood on the page until they left it. The unit tests hold each answer. What only a browser
+ * shows is the walk: to the page, back to the steps, and to the page once more.
+ */
+describe('a list of shares that was read and has nothing on it, on a phone, in Dutch (0052 T8)', () => {
+  const ATTENTION = 'GET /api/attention';
+  const at = `/api/migrations/${MAPPING}`;
+
+  it('is asked for once, and says on the next visit what it said on the first', async () => {
+    const attention = FIXTURES[ATTENTION] as { mappings: Array<Record<string, unknown>> };
+    const asks = (more: object): void => {
+      FIXTURES[ATTENTION] = { ...attention, mappings: [{ ...attention.mappings[0], sharingOpen: 0, ...more }] };
+    };
+    const empty = { migrationStatus: 'active', summary: { total: 0, open: 0, applied: 0, doneManual: 0, skipped: 0, openManual: 0 }, grants: [] };
+    const byHand = { about: 'mailbox', en: 'said in Dutch', nl: 'Wie uw postvak nog meer kon openen of eruit kon verzenden. Dat staat in de instellingen van Gmail.', switched: false };
+    const reading = { kindsRead: 2, fromOthers: false, apartInTheirs: false, notRead: [byHand] };
+    asks({ sharingNotRead: true });
+    FIXTURES[`GET ${at}/sharing`] = empty;
+    FIXTURES[`POST ${at}/sharing/rescan`] = new FromBody(() => {
+      asks({});
+      FIXTURES[`GET ${at}/sharing`] = { ...empty, lastRead: { at: '2027-01-02T10:00:00Z', ...reading } };
+      return { open: 0, blindSpots: [], blindSpotsNl: [], ...reading };
+    });
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open(`/mappings/${MAPPING}`, { locale: 'nl', phone: true });
+      const { page } = l;
+      const step = page.locator('[data-step="sharing"]');
+      await step.getByText('Nog geen lijst', { exact: true }).waitFor({ timeout: 15_000 }); // person.step.sharing.noList
+      await step.getByRole('link', { name: 'Delen', exact: true }).press('Enter'); // hub.sharing.name
+      await page.getByText('Hier staat nog niets. Lees opnieuw in uit het oude account om te zien met wie u iets deelde.', { exact: true }).waitFor(); // sharing.empty
+      await page.getByRole('button', { name: 'Opnieuw inlezen uit het oude account…', exact: true }).press('Enter'); // sharing.rescan
+      const said = ['Niet gelezen. Noteer dit zelf voordat u overstapt:', byHand.nl, 'Wat wel is gelezen, deelt u met niemand.']; // sharing.notRead.before, sharing.empty.rest
+      for (const words of said) await page.getByText(words, { exact: true }).waitFor({ timeout: 10_000 });
+      await page.getByText(/^Laatst ingelezen: .*2027/).waitFor(); // sharing.lastRead
+      await expectItFitsAPhone(page, 'the page right after a reading');
+
+      // BACK AT THE STEPS nobody is asked for a list any more.
+      await page.goto(`${BASE}/mappings/${MAPPING}`);
+      await expect.poll(() => step.locator('.rounded-full').innerText(), { timeout: 15_000 }).toBe('Klaar'); // person.state.done
+      expect(await step.innerText()).not.toContain('Nog geen lijst');
+
+      // AND ON THE PAGE, the next time, it all still stands, with nothing pressed.
+      await step.getByRole('link', { name: 'Delen', exact: true }).press('Enter');
+      for (const words of said) await page.getByText(words, { exact: true }).waitFor({ timeout: 10_000 });
+      await page.getByText(/^Laatst ingelezen: .*2027/).waitFor();
+      expect(await page.getByText('Hier staat nog niets.', { exact: false }).count()).toBe(0);
+      await expectItFitsAPhone(page, 'the page on a later visit');
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'a list of shares with nothing on it');
+      await page.close();
+    } finally {
+      for (const key of [`GET ${at}/sharing`, `POST ${at}/sharing/rescan`]) delete FIXTURES[key];
+      FIXTURES[ATTENTION] = attention;
     }
   });
 });

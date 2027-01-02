@@ -25,8 +25,9 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vites
 import { Pool } from 'pg';
 import supertest from 'supertest';
 import jwt from 'jsonwebtoken';
+import { refreshShareGrants } from '@openmig/core';
 import { PgLedger, RunStore, withTenant } from '@openmig/ledger';
-import { asMappingId, asTenantId } from '@openmig/shared';
+import { asMappingId, asTenantId, calendarSharingLine, mailboxAccessLine } from '@openmig/shared';
 
 const PG = process.env.TEST_DATABASE_URL;
 if (!PG) throw new Error('TEST_DATABASE_URL is not set. Run: pnpm test:integration');
@@ -80,11 +81,11 @@ const saidReadBack = async (): Promise<Record<string, unknown>> => {
 };
 
 /** What *Needs you* counts of one migration's sharing, a quiet one too. */
-const sharingOf = async (mappingId: string): Promise<{ open: unknown; listEmpty: unknown }> => {
+const sharingOf = async (mappingId: string): Promise<{ open: unknown; notRead: unknown }> => {
   const answered = await request.get('/api/attention?all=true').set(owner);
   expect(answered.status, answered.text).toBe(200);
   const row = (answered.body.mappings as Array<Record<string, unknown>>).find((m) => m.mappingId === mappingId)!;
-  return { open: row.sharingOpen, listEmpty: row.sharingListEmpty };
+  return { open: row.sharingOpen, notRead: row.sharingNotRead };
 };
 
 beforeAll(async () => {
@@ -159,8 +160,36 @@ describe('whether a read-back has finished, on the progress read', () => {
 });
 
 describe('the sharing checklist, on the read of what waits', () => {
+  it('tells a list nobody read from one that was read and has nothing on it (workplan 0052 T8)', async () => {
+    const readIt = (needs?: 'permission') =>
+      withTenant(pool, TENANT, (db) =>
+        refreshShareGrants({
+          tenantId: TENANT,
+          mappingId: MAIL,
+          ledger: new PgLedger(db),
+          readBy: OWNER,
+          delegationReason: 'not read',
+          delegationLine: mailboxAccessLine('gmail'),
+          scans: [async () => ({ kind: 'not_discoverable' as const, reason: 'a paragraph', line: calendarSharingLine('googleCalendar'), ...(needs ? { needs } : {}) })],
+        }),
+      );
+    const page = async () => (await request.get(`/api/migrations/${MAIL}/sharing`).set(owner)).body as { lastRead?: { notRead: Array<{ about: string }> } };
+    try {
+      // Another reading would bring more: still one to ask for.
+      await readIt('permission');
+      expect([await sharingOf(MAIL), (await page()).lastRead]).toEqual([{ open: 0, notRead: true }, undefined]);
+      await readIt();
+      expect(await sharingOf(MAIL)).toEqual({ open: 0, notRead: undefined });
+      expect((await page()).lastRead!.notRead.map(({ about }) => about)).toEqual(['mailbox', 'calendar']);
+      // The other migration's list is its own.
+      expect(await sharingOf(FILES)).toEqual({ open: 0, notRead: true });
+    } finally {
+      await pool.query(`DELETE FROM audit_log WHERE tenant_id = $1 AND action = 'share.read'`, [TENANT]);
+    }
+  });
+
   it('tells a list nobody read from one whose every share is settled', async () => {
-    expect(await sharingOf(FILES)).toEqual({ open: 0, listEmpty: true });
+    expect(await sharingOf(FILES)).toEqual({ open: 0, notRead: true });
 
     await withTenant(pool, TENANT, (db) =>
       new PgLedger(db).upsertShareGrants(TENANT, FILES, [
@@ -177,9 +206,9 @@ describe('the sharing checklist, on the read of what waits', () => {
         },
       ]),
     );
-    expect(await sharingOf(FILES)).toEqual({ open: 1, listEmpty: undefined });
+    expect(await sharingOf(FILES)).toEqual({ open: 1, notRead: undefined });
     // The other migration's list is its own.
-    expect(await sharingOf(MAIL)).toEqual({ open: 0, listEmpty: true });
+    expect(await sharingOf(MAIL)).toEqual({ open: 0, notRead: true });
 
     // Settled, here by a tick: what is left is a list with nothing open, and not an empty one.
     const { body } = await request.get(`/api/migrations/${FILES}/sharing`).set(owner);
@@ -188,6 +217,6 @@ describe('the sharing checklist, on the read of what waits', () => {
       .set(owner)
       .send({ action: 'done' });
     expect(settled.status, settled.text).toBe(200);
-    expect(await sharingOf(FILES)).toEqual({ open: 0, listEmpty: undefined });
+    expect(await sharingOf(FILES)).toEqual({ open: 0, notRead: undefined });
   });
 });

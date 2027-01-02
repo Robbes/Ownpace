@@ -29,6 +29,7 @@ import {
   SHARING_NEEDS_AN_ADDRESS,
   fileNaturalKeyHash,
   type NotRead,
+  type SharingReading,
 } from '@openmig/shared';
 import {
   FakeDropbox,
@@ -282,6 +283,30 @@ describe('the sharing of a mapping that states no address', () => {
     ]);
     expect(blindSpots.filter((said) => said.includes(SHARING_NEEDS_AN_ADDRESS.en))).toHaveLength(2);
     expect(h.asked).toEqual([]);
+  });
+});
+
+describe('a later visit to the page, on the appliance (workplan 0052 T8)', () => {
+  const lastRead = async (mapping: string) => (await ask(`/mappings/${mapping}/sharing`)).body['lastRead'] as SharingReading | undefined;
+  const stillAskedFor = async (mapping: string) =>
+    ((await ask('/attention?all=true')).body['mappings'] as Array<{ mappingId: string; sharingNotRead?: true }>).find(({ mappingId }) => mappingId === mapping)!.sharingNotRead === true;
+
+  it('says what the last reading said, and asks for no list that was read', async () => {
+    // A Box is not read by Ownpace: that is to be noted by hand, and there is nothing to ask for.
+    const { notRead } = await rescan(BOX);
+    expect(notRead).toHaveLength(1);
+    expect(await lastRead(BOX)).toMatchObject({ at: expect.stringMatching(/^\d{4}-/), kindsRead: 0, notRead });
+    expect(await stillAskedFor(BOX)).toBe(false);
+  });
+
+  it('asks for it still where another reading would bring more', async () => {
+    expect(await stillAskedFor(ROOTED)).toBe(true);
+    box.holds = { ...HOLDS, refuses: { 'sharing/list_folders': MISSING_SCOPE } };
+    await rescan(ROOTED);
+    expect([await lastRead(ROOTED), await stillAskedFor(ROOTED)]).toEqual([undefined, true]);
+    box.holds = {};
+    await rescan(ROOTED);
+    expect([await lastRead(ROOTED), await stillAskedFor(ROOTED)]).toMatchObject([{ kindsRead: 1, notRead: [] }, false]);
   });
 });
 

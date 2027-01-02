@@ -1681,6 +1681,26 @@ export class PgLedger implements Ledger {
     return rows[0]?.at.toISOString();
   }
 
+  async latestAuditEvent(
+    tenantId: TenantId,
+    filter: { readonly action: string; readonly mappingId: string },
+  ): Promise<{ readonly at: string; readonly detail: Readonly<Record<string, unknown>> } | undefined> {
+    const [row] = await this.db
+      .select({ at: schemaPg.auditLog.at, detail: schemaPg.auditLog.detail })
+      .from(schemaPg.auditLog)
+      .where(
+        and(
+          eq(schemaPg.auditLog.tenantId, tenantId),
+          eq(schemaPg.auditLog.action, filter.action),
+          // Where recordAuditEvent puts it, as above.
+          sql`${schemaPg.auditLog.detail} ->> 'mappingId' = ${filter.mappingId}`,
+        ),
+      )
+      .orderBy(desc(schemaPg.auditLog.at))
+      .limit(1);
+    return row && { at: row.at.toISOString(), detail: row.detail as Record<string, unknown> };
+  }
+
   async upsertShareGrants(
     tenantId: TenantId,
     mappingId: MappingId,

@@ -26,6 +26,11 @@ import { shortened } from './whole-characters.ts';
 export interface NotReadLine extends Bilingual {
   /** What it is about: who else could open the mailbox, or who the calendars or the files were shared with. */
   readonly about: PermissionSubject;
+  /**
+   * Set where a next reading can bring it: it was asked for and failed, and not
+   * in a way that stays so. For the reading itself, and never on the wire.
+   */
+  readonly mayPass?: true;
 }
 
 /** A line as a reading answers it (`POST …/sharing/rescan`). */
@@ -38,6 +43,23 @@ export interface NotRead extends Bilingual {
   readonly needs?: 'permission' | 'signIn';
   /** The account to do that for, on the page Accounts. Absent where nobody can do it there, as on the appliance. */
   readonly connectionId?: string;
+}
+
+/**
+ * WHAT THE LAST READING SAID, KEPT (workplan 0052 T8). It stood on the page until
+ * somebody left it: what to note by hand before the switch, and whether an empty
+ * list had been read at all. Only a reading after which a next one brings no more
+ * is kept. Where a permission, a sign-in or another moment would help, the list
+ * stays one to ask for.
+ */
+export interface SharingReading {
+  readonly at: string;
+  /** How many kinds of thing it did read, as `RefreshShareGrantsResult.kindsRead`. */
+  readonly kindsRead: number;
+  readonly fromOthers: boolean;
+  readonly apartInTheirs: boolean;
+  /** What Ownpace does not read there, in the lines that were said of it. */
+  readonly notRead: ReadonlyArray<NotRead>;
 }
 
 const both = (en: string, nl: string): Bilingual => ({ en, nl });
@@ -83,11 +105,14 @@ export function mailboxAccessLine(foundIn: 'outlook' | 'exchange' | 'gmail' | 'o
 export function calendarSharingLine(
   foundInOrWhy: 'outlook' | 'googleCalendar' | 'oldProvider' | keyof typeof WHY,
 ): NotReadLine {
-  return line(
-    'calendar',
-    both('Who you shared each calendar with.', 'Met wie u elke agenda deelde.'),
-    { ...FOUND_IN, ...WHY }[foundInOrWhy],
-  );
+  return {
+    ...line(
+      'calendar',
+      both('Who you shared each calendar with.', 'Met wie u elke agenda deelde.'),
+      { ...FOUND_IN, ...WHY }[foundInOrWhy],
+    ),
+    ...(foundInOrWhy === 'again' ? { mayPass: true } : {}),
+  };
 }
 
 /**
@@ -105,9 +130,9 @@ export function fileSharingLine(
       ? both('Who you shared files and folders with.', 'Met wie u bestanden en mappen deelde.')
       : both(`Who you shared files and folders with in ${place}.`, `Met wie u bestanden en mappen deelde in ${place}.`);
   if (why === undefined) return line('drive_item', what);
-  if (typeof why === 'string') return line('drive_item', what, WHY[why]);
+  if (typeof why === 'string') return { ...line('drive_item', what, WHY[why]), ...(why === 'again' ? { mayPass: true } : {}) };
   if ('said' in why) {
-    return line('drive_item', what, both(`The answer was: ${why.said}`, `Het antwoord was: ${why.said}`));
+    return { ...line('drive_item', what, both(`The answer was: ${why.said}`, `Het antwoord was: ${why.said}`)), mayPass: true };
   }
   return line(
     'drive_item',

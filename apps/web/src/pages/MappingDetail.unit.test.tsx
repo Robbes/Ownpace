@@ -369,7 +369,7 @@ describe('the steps before a switch, with their counts (0154 T4)', () => {
   });
 
   it('asks for the sharing list where nobody read it yet', async () => {
-    fetchAttentionMock.mockResolvedValue(attention({ sharingListEmpty: true }));
+    fetchAttentionMock.mockResolvedValue(attention({ sharingNotRead: true }));
     renderHub();
     await vi.waitFor(() => expect(step('sharing').textContent).toContain('No list yet'));
     expect(step('sharing').textContent).toContain('Needs you');
@@ -380,7 +380,7 @@ describe('the steps before a switch, with their counts (0154 T4)', () => {
   it('reads both answers again each time the list is opened, also when it has them', async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 5 * 60_000 } } });
     const passed = { mappingId: 'acme-mail', domains: [], check: { state: 'passed', at: daysAgo(2) } };
-    qc.setQueryData(['attention'], attention({ sharingListEmpty: true }));
+    qc.setQueryData(['attention'], attention({ sharingNotRead: true }));
     qc.setQueryData(['progress'], { mappings: [passed] });
     fetchAttentionMock.mockResolvedValue(attention());
     fetchProgressMock.mockResolvedValue({ mappings: [{ ...passed, readBack: true }] });

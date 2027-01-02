@@ -51,6 +51,7 @@ import {
   fileNaturalKeyHash,
   log,
   type NotRead,
+  type SharingReading,
 } from '@openmig/shared';
 import { DRIVE_FOLDER, FakeDrive, reader } from '../../../../packages/connectors/src/__testing__/drive-fake.ts';
 import {
@@ -153,11 +154,13 @@ vi.mock('@openmig/orchestration/drive-source-factory', async (importOriginal) =>
 
 const { default: migrationRoutes } = await import('./migrations/index.ts');
 const { default: permissionRoutes, tenantInventoryScans } = await import('./permissions.ts');
+const { default: attentionRoutes } = await import('./attention.ts');
 
 const app = express();
 app.use(express.json());
 app.use('/api/migrations', migrationRoutes);
 app.use('/api/permissions', permissionRoutes);
+app.use('/api/attention', attentionRoutes);
 
 async function sql(text: string, params: unknown[] = []): Promise<Array<Record<string, unknown>>> {
   const conn = await driver.acquire();
@@ -309,6 +312,7 @@ beforeEach(async () => {
     vi.spyOn(log, level).mockImplementation((...args: unknown[]) => void logged.push(args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ')));
   }
   await sql('DELETE FROM share_grant');
+  await sql(`DELETE FROM audit_log WHERE action = 'share.read'`);
   await sql(`UPDATE path_lifecycle SET state = 'active'`);
   await sql(`UPDATE mailbox_mapping SET status = 'active'`);
 });
@@ -395,6 +399,54 @@ describe('the sharing of a Dropbox migration', () => {
   it('is of the one folder that the migration copies, where it copies one', async () => {
     await rescan(ROOTED);
     expect((await savedFor(ROOTED)).map(([on]) => on)).toEqual(['Clients/Ada', 'Clients/Ada/Plan.pdf']);
+  });
+});
+
+/**
+ * WHAT A READING SAID IS THERE ON THE NEXT VISIT (workplan 0052 T8). Somebody who shares nothing had read the list, and the steps
+ * before the switch went on asking for it. And what is to be noted by hand stood on the page until they left it.
+ */
+describe('a later visit to the page', () => {
+  const pageOf = async (mapping: string) => (await request(app).get(`/api/migrations/${mapping}/sharing`).expect(200)).body as { lastRead?: SharingReading; grants: unknown[] };
+  /** Whether the steps before the switch still ask for the list. */
+  const stillAskedFor = async (mapping: string) => {
+    const { mappings } = (await request(app).get('/api/attention?all=true').expect(200)).body as { mappings: Array<{ mappingId: string; sharingNotRead?: true }> };
+    return mappings.find(({ mappingId }) => mappingId === mapping)!.sharingNotRead === true;
+  };
+
+  it('of a Dropbox that shares nothing: it was read, and nobody is asked for the list again', async () => {
+    box.holds = {};
+    expect([await stillAskedFor(WHOLE), (await pageOf(WHOLE)).lastRead]).toEqual([true, undefined]);
+    expect(await rescan(WHOLE)).toMatchObject({ open: 0, notRead: [] });
+    expect(await pageOf(WHOLE)).toMatchObject({ grants: [], lastRead: { at: expect.stringMatching(/^\d{4}-/), kindsRead: 1, fromOthers: false, apartInTheirs: false, notRead: [] } });
+    expect(await stillAskedFor(WHOLE)).toBe(false);
+    // Each migration by itself.
+    expect([await stillAskedFor(ROOTED), (await pageOf(ROOTED)).lastRead]).toEqual([true, undefined]);
+    // Who asked, and what was read, without a name of anybody or anything.
+    expect(await sql(`SELECT actor, detail FROM audit_log WHERE action = 'share.read'`)).toEqual([
+      { actor: 'ada', detail: { mappingId: WHOLE, kindsRead: 1, found: 0, fromOthers: false, apartInTheirs: false, notRead: [] } },
+    ]);
+  });
+
+  it('of an account that is not read at all: what to note by hand, in the tense of each switch', async () => {
+    const { notRead } = await rescan(OUTLOOK);
+    expect((await pageOf(OUTLOOK)).lastRead).toMatchObject({ kindsRead: 0, notRead });
+    expect(await stillAskedFor(OUTLOOK)).toBe(false);
+    await sql(`UPDATE path_lifecycle SET state = 'cutover' WHERE mapping_id = $1 AND domain = 'email'`, [OUTLOOK]);
+    expect((await pageOf(OUTLOOK)).lastRead!.notRead.map(({ about, switched }) => [about, switched])).toEqual([
+      ['mailbox', true],
+      ['calendar', false],
+      ['drive_item', false],
+    ]);
+  });
+
+  it.each([
+    ['may not be read yet', () => void (box.holds = { ...HOLDS, refuses: { 'sharing/list_folders': MISSING_SCOPE } })],
+    ['is busy', () => void vi.spyOn(box, 'fetch').mockImplementation(async () => new Response('', { status: 503 }))],
+  ])('of one that %s: the list is still one to ask for', async (_what, is) => {
+    is();
+    expect((await rescan(WHOLE)).notRead).toHaveLength(1);
+    expect([await stillAskedFor(WHOLE), (await pageOf(WHOLE)).lastRead]).toEqual([true, undefined]);
   });
 });
 

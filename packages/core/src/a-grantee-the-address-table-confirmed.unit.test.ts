@@ -55,6 +55,7 @@ async function queue(grants: PermissionGrant[] = FOLDER): Promise<MemoryLedger> 
     tenantId: TENANT,
     mappingId: MAPPING,
     ledger,
+    readBy: 'somebody',
     delegationReason: 'not read',
     scans: [async () => ({ kind: 'listed' as const, grants })],
   });

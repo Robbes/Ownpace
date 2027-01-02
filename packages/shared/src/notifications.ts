@@ -189,13 +189,15 @@ export interface MappingAttention {
    */
   readonly sharingOpen: number;
   /**
-   * The sharing checklist has no row at all, settled ones included (workplan
-   * 0189 T1, F22). It is read only when somebody asks for it, so this is no
-   * word that nothing was shared: a screen must not call such a list done.
-   * Absent when it has rows, when it could not be read (`blindSpots`), and on
-   * a finished migration, which is asked for no list any more.
+   * Somebody still has to ask for the sharing checklist: it has no row, settled
+   * ones included (workplan 0189 T1, F22), and no reading is kept after which a
+   * next one brings no more (`SharingReading`, workplan 0052 T8). It is read only
+   * when somebody asks for it, so this is no word that nothing was shared: a
+   * screen must not call such a list done. Absent once it was read, whatever was
+   * found, when that could not be asked (`blindSpots`), and on a finished
+   * migration, which is asked for no list any more.
    */
-  readonly sharingListEmpty?: true;
+  readonly sharingNotRead?: true;
   /**
    * The data types whose grace period ended while nobody chose (workplan 0128
    * D7, T5 slice 7c): still in their cutover, no longer copying, and waiting
@@ -267,15 +269,19 @@ export interface FailureRow {
   readonly needsDecision: boolean;
 }
 
-/** What a screen says of a sharing checklist: the rows still open, and whether it has any row at all. */
+/** What a screen says of a sharing checklist: the rows still open, and whether nobody ever read it in. */
 export interface SharingCount {
   readonly open: number;
-  readonly listEmpty: boolean;
+  readonly notRead: boolean;
 }
 
-/** Count a sharing checklist, from its rows as the Sharing page reads them. One rule, for both editions. */
-export function countSharing(rows: ReadonlyArray<{ readonly state: string }>): SharingCount {
-  return { open: rows.filter((r) => r.state === 'open').length, listEmpty: rows.length === 0 };
+/**
+ * Count a sharing checklist, from its rows as the Sharing page reads them, and
+ * from when it was last read in. One rule, for both editions. A row says by
+ * itself that it was read; without one, only the record can.
+ */
+export function countSharing(rows: ReadonlyArray<{ readonly state: string }>, readAt: string | undefined): SharingCount {
+  return { open: rows.filter((r) => r.state === 'open').length, notRead: rows.length === 0 && readAt === undefined };
 }
 
 /** What one mapping's four reads came back with. */
@@ -291,8 +297,8 @@ export interface QueueReads {
   readonly autoApplied?: number;
   /** Open sharing-checklist rows; absent = zero. */
   readonly sharingOpen?: number;
-  /** The checklist has no row at all, for the screens that say so; absent = it has, or nobody asked. */
-  readonly sharingListEmpty?: boolean;
+  /** The checklist was never read in, for the screens that say so; absent = it was, or nobody asked. */
+  readonly sharingNotRead?: boolean;
   /** The data types whose grace period ended while nobody chose (0128 D7); absent = none. */
   readonly graceEnded?: readonly DiscoveryDomain[];
   /** The data types that failed until somebody acts (2026-12-23); absent = none. */
@@ -364,7 +370,7 @@ export function summariseQueues(mapping: MappingRef, reads: QueueReads): Mapping
     readyForCutover: reads.status === 'cutover',
     autoApplied: reads.autoApplied ?? 0,
     sharingOpen: reads.sharingOpen ?? 0,
-    ...(reads.sharingListEmpty === true ? { sharingListEmpty: true as const } : {}),
+    ...(reads.sharingNotRead === true ? { sharingNotRead: true as const } : {}),
     ...(reads.graceEnded !== undefined && reads.graceEnded.length > 0 ? { graceEnded: reads.graceEnded } : {}),
     ...(reads.failing !== undefined && reads.failing.length > 0 ? { failing: reads.failing } : {}),
     ...(reads.keepOrFinish !== undefined ? { keepOrFinish: reads.keepOrFinish } : {}),
