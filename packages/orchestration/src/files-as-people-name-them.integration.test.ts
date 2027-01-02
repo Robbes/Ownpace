@@ -19,6 +19,9 @@
  * And the same photo in two folders, both of which got another name (0058 T25): each old copy is
  * told as moved to its own new place, and goes there when somebody asks for it.
  *
+ * And a new file under the name of one whose copy was removed there on a press (0058 T26): it is copied, and the
+ * one that was removed is not when it comes back.
+ *
  * UUID family: `00580014-e29b-41d4-a716-44665544XXXX`, built from two prefixes.
  */
 
@@ -26,7 +29,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { asMappingId, asTenantId, fileNaturalKeyHash, type FileFolder, type FileItem, type FileSource, type RawFileItem } from '@openmig/shared';
 import { WebdavFileSource } from '../../connectors/src/webdav-source.ts';
-import { applyRelocation } from '../../core/src/apply-deletion.ts';
+import { applyDeletion, applyRelocation } from '../../core/src/apply-deletion.ts';
 import { runFileSync } from '../../core/src/dav-sync.ts';
 import { runVerification } from '../../core/src/verification.ts';
 import { createRealVerificationDeps } from '../../core/src/verification-implementations.ts';
@@ -67,6 +70,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
   const OF_ONE_NAME = migration('00580014-e29b-41d4-a716-4466554402');
   const TAKEN_AWAY = migration('00580014-e29b-41d4-a716-4466554403');
   const IN_TWO_FOLDERS = migration('00580014-e29b-41d4-a716-4466554404');
+  const REMOVED = migration('00580014-e29b-41d4-a716-4466554405');
   const DAV = NEXTCLOUD_WEBDAV_URL.replace(/\/$/, '');
 
   const RUN = randomUUID().slice(0, 8);
@@ -225,7 +229,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
     };
 
     beforeAll(async () => {
-      for (const { prefix } of [FROM_NEXTCLOUD, FROM_A_MAC, OF_ONE_NAME, TAKEN_AWAY, IN_TWO_FOLDERS]) {
+      for (const { prefix } of [FROM_NEXTCLOUD, FROM_A_MAC, OF_ONE_NAME, TAKEN_AWAY, IN_TWO_FOLDERS, REMOVED]) {
         await seedMigration(db.$pool, prefix, { source: { kind: 'webdav' }, target: { kind: 'nextcloud' } });
       }
       for (const user of [OLD, NEW]) {
@@ -252,7 +256,7 @@ if (!NEXTCLOUD_WEBDAV_URL) {
     }, 180_000);
 
     afterAll(async () => {
-      for (const { tenantId } of [FROM_NEXTCLOUD, FROM_A_MAC, OF_ONE_NAME, TAKEN_AWAY, IN_TWO_FOLDERS]) await db.$pool.query('DELETE FROM tenant WHERE id = $1', [tenantId]);
+      for (const { tenantId } of [FROM_NEXTCLOUD, FROM_A_MAC, OF_ONE_NAME, TAKEN_AWAY, IN_TWO_FOLDERS, REMOVED]) await db.$pool.query('DELETE FROM tenant WHERE id = $1', [tenantId]);
       await db.close();
       for (const user of [OLD, NEW]) await asAdmin('DELETE', `/${encodeURIComponent(user)}`);
     }, 120_000);
@@ -354,17 +358,11 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       expect(await compared(zoo, `${IN}/`)).toEqual(allTheSame(zoo));
     }, 240_000);
 
-    it('and the same photo in two folders, both of which got another name: each old copy is told with its own new one, and goes when it is asked to (0058 T25)', async () => {
-      /** Each file by the number that its provider gave it. Enough others, or so many moves at once look like something that went wrong. */
-      const files = new Map<string, { path: string; text: string }>([
-        ['n1', { path: 'baby/a.jpg', text: 'the photo' }],
-        ['n2', { path: 'book/a.jpg', text: 'the photo' }],
-        ['n3', { path: 'baby/list.txt', text: 'the first list' }],
-        ...Array.from({ length: 20 }, (_, n) => [`o${n}`, { path: `others/${n}.txt`, text: `other ${n}` }] as const),
-      ]);
+    /** A source that gives each file a number, as Dropbox, OneDrive and Google Drive do, and has a bin. */
+    const byNumber = (files: ReadonlyMap<string, { path: string; text: string }>, bin: ReadonlySet<string> = new Set()): FileSource => {
       const folderOf = (path: string) => path.split('/').slice(0, -1).join('/');
       const own = (folder: FileFolder) => [...files].filter(([, { path }]) => folderOf(path) === folder.path);
-      const source: FileSource = {
+      return {
         refStaysWithFile: true,
         listFolders: async () => [...new Set(['', ...[...files.values()].map(({ path }) => folderOf(path))])].sort().map((path) => ({ path })),
         listSince: async (folder) => ({
@@ -374,8 +372,20 @@ if (!NEXTCLOUD_WEBDAV_URL) {
           nextCursor: { value: 'end' } as never,
         }),
         listKeys: async (folder) => own(folder).map(([, { path }]) => path),
+        listTrashedPaths: async () => ({ paths: [...bin], unnameable: 0 }),
         fetch: async (item: FileItem): Promise<RawFileItem> => ({ item, content: new Uint8Array(Buffer.from(files.get(item.sourceRef!)!.text)) }),
       };
+    };
+
+    it('and the same photo in two folders, both of which got another name: each old copy is told with its own new one, and goes when it is asked to (0058 T25)', async () => {
+      /** Each file by the number that its provider gave it. Enough others, or so many moves at once look like something that went wrong. */
+      const files = new Map<string, { path: string; text: string }>([
+        ['n1', { path: 'baby/a.jpg', text: 'the photo' }],
+        ['n2', { path: 'book/a.jpg', text: 'the photo' }],
+        ['n3', { path: 'baby/list.txt', text: 'the first list' }],
+        ...Array.from({ length: 20 }, (_, n) => [`o${n}`, { path: `others/${n}.txt`, text: `other ${n}` }] as const),
+      ]);
+      const source = byNumber(files);
       const IN = 'Two folders';
       const { tenantId, mappingId } = IN_TWO_FOLDERS;
       expect(await pass(IN_TWO_FOLDERS, source, IN)).toMatchObject({ created: 23, failed: 0 });
@@ -401,6 +411,41 @@ if (!NEXTCLOUD_WEBDAV_URL) {
       const now = Object.fromEntries([...files.values()].map(({ path, text }) => [path, Buffer.from(text)]));
       expect(await compared(now, `${IN}/`)).toEqual(allTheSame(now));
       expect(await pass(IN_TWO_FOLDERS, source, IN)).toMatchObject({ created: 0, updated: 0, failed: 0 });
+    }, 240_000);
+
+    it('and a new file under the name of one that was removed there on a press is copied, and the one that was removed is not when it comes back (0058 T26)', async () => {
+      const REPORT = 'Work/report.pdf';
+      // Enough others, or a fifth of them gone at once looks like something that went wrong.
+      const files = new Map<string, { path: string; text: string }>([
+        ['n1', { path: REPORT, text: 'the report of May' }],
+        ...Array.from({ length: 20 }, (_, n) => [`o${n}`, { path: `others/${n}.txt`, text: `other ${n}` }] as const),
+      ]);
+      const bin = new Set<string>();
+      const source = byNumber(files, bin);
+      const IN = 'Removed';
+      const { tenantId, mappingId } = REMOVED;
+      const there = async () => {
+        const answer = await dav(NEW, 'GET', `${IN}/${REPORT}`);
+        return answer.status === 200 ? answer.text() : answer.status;
+      };
+      expect(await pass(REMOVED, source, IN)).toMatchObject({ created: 21, failed: 0 });
+      const ofMay = files.get('n1')!;
+      files.delete('n1');
+      bin.add(REPORT);
+      await pass(REMOVED, source, IN);
+      const asked = { tenantId, mappingId, domain: 'file' as const, ledger, target: writer(REMOVED, IN), stillTheAuthority: async () => true };
+      expect(await applyDeletion(asked, fileNaturalKeyHash(REPORT))).toMatchObject({ ok: true });
+      expect(await there()).toBe(404);
+      // It comes back from the bin.
+      files.set('n1', ofMay);
+      bin.clear();
+      expect(await pass(REMOVED, source, IN)).toMatchObject({ created: 0, failed: 0, reappearedAfterRemoval: 1 });
+      expect(await there()).toBe(404);
+      files.delete('n1');
+      files.set('n2', { path: REPORT, text: 'the report of June' });
+      expect(await pass(REMOVED, source, IN)).toMatchObject({ created: 1, failed: 0 });
+      expect(await there()).toBe('the report of June');
+      expect(await pass(REMOVED, source, IN)).toMatchObject({ created: 0, updated: 0, failed: 0 });
     }, 240_000);
 
     it('and one that its owner threw away in the new account is fetched once for a change, and not made again (0092 T29)', async () => {

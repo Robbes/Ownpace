@@ -40,6 +40,7 @@ import {
   sharedPlaceKey,
   sinceTheSwitchKey,
   placeKeyHash,
+  removedFileKeyHash,
   type CursorStore,
   type UpsertResult,
   type UpsertOptions,
@@ -1842,6 +1843,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   /** Files that were listed, and that this pass did not come to, by their name: the number and the version that each has. */
   const notComeTo = new Map<string, { readonly number: string; readonly version: string }>();
   const gathersFileRefs = domain === 'file';
+  /** What was removed here on its owner's word (0058 T26). Asked once, and only where the source gives each file a number. */
+  let askedRemovedKeys: Promise<Set<string>> | undefined;
+  const removedKeys = (): Promise<Set<string>> =>
+    (askedRemovedKeys ??= timed(phases, 'ledgerReadMs', async () => new Set((await ledger.removedKeys?.(tenantId, mappingId, domain)) ?? [])));
   /**
    * And those of the files a listing found and could not read: still at the
    * source, under a name this pass does not know. Never missing, and never
@@ -3060,10 +3065,15 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     if (listing.alsoHere) alsoHere.set(collectionPath, new KeysSeenAlive(listing.alsoHere));
     if (gathersFileRefs) for (const { ref } of listing.unreadableItems ?? []) unreadFileRefs.add(ref);
     // And of every file that is listed, whatever becomes of it below. One that fails is there, and so is one that this pass stops before.
+    /** Names of files whose copy was removed here on its owner's word, and that are back. The row under the name can be another file's by now. */
+    const backAfterRemoval = new Set<string>();
+    const wereRemoved = refStaysWithItem && items.length > 0 ? await removedKeys() : undefined;
     for (const item of gathersFileRefs ? items : []) {
       const ref = sourceRef?.(item);
       const key = ref ? naturalKey(item) : undefined;
-      if (ref && key !== undefined) listedFileRefs.set(ref, key);
+      if (!ref || key === undefined) continue;
+      listedFileRefs.set(ref, key);
+      if (wereRemoved && wereRemoved.size > 0 && wereRemoved.has(removedFileKeyHash(key, ref))) backAfterRemoval.add(key);
     }
 
     // Seed the seen-set with everything the collection holds, so a
@@ -3071,7 +3081,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     if (listCollectionKeys) {
       try {
         for (const k of await timed(phases, 'collectionListingMs', () => listCollectionKeys(folder))) {
-          seenHere.add(k);
+          if (!backAfterRemoval.has(k)) seenHere.add(k);
         }
         seenWhole.add(collectionPath);
       } catch (err) {
@@ -3284,6 +3294,34 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       return timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, itemKey));
     };
     /**
+     * WHAT WAS REMOVED HERE ON ITS OWNER'S WORD IS A FILE, AND NOT ITS NAME (0058 T26; the owner, 2027-01-01). Somebody has the copy of
+     * *report.pdf* removed, and makes a new *report.pdf* later. That name was never copied again, whatever file had it, and nobody was
+     * told. Now the row of the removed one steps aside, under a key with its number in it, and the new file has a row of its own.
+     *
+     * 'removed' where it is the removed file itself, or nobody can tell. Only a source that gives each file a number can. Anywhere else a new
+     * file cannot be told from one that was put back and worked on, and the name stays closed (`classifyKnownItem`).
+     */
+    const rowUnderThisName = async (row: LedgerRecord | undefined, item: Item, itemKey: string): Promise<LedgerRecord | 'removed' | undefined> => {
+      const number = refStaysWithItem ? sourceRef?.(item) : undefined;
+      if (row === undefined || number === undefined || !(await removedKeys()).has(itemKey)) return row;
+      // (A row of an early release has no number, or the path in its place.)
+      if (row.sourceRef === undefined || row.sourceRef === naturalKeyText?.(item) || row.sourceRef === number) return 'removed';
+      const aside = removedFileKeyHash(itemKey, row.sourceRef);
+      const isFree = await timed(phases, 'ledgerWriteMs', async () => ledger.renameItem?.(tenantId, mappingId, domain, itemKey, { naturalKeyHash: aside, placeOf: null }));
+      if (!isFree) return 'removed';
+      (await removedKeys()).add(aside);
+      return undefined;
+    };
+    /** Its copy was removed here on its owner's word, and it is listed again (`DomainSyncResult.reappearedAfterRemoval`). */
+    const staysAway = (key: string): void => {
+      reappearedAfterRemoval += 1;
+      log.warn(
+        `[sync] ${domain}: item ${key.slice(0, 12)} was explicitly removed from the target ` +
+          '(apply) and the source is listing it again. NOT re-created — an operator decided ' +
+          'this item should go, and the row is left as tombstoned.',
+      );
+    };
+    /**
      * Whether a file that the new account had something in the place of is tried again (0058 T23; the owner, 2027-01-01).
      * ONE WHOSE NAME ANOTHER FILE HAD is, once that name is *free* there: its owner gave the other one another name. This is
      * its first copy, so it is made after the switch as well. AND ONE THAT *CHANGED* IN THE OLD ACCOUNT since is held
@@ -3398,6 +3436,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         const sentAt = letters?.sentAt(item);
         return sentAt === undefined ? {} : { sentAt };
       };
+      // Not seen here, for what has the row under this name is another file.
+      if (naturalKeyHash !== undefined && backAfterRemoval.has(naturalKeyHash)) {
+        staysAway(naturalKeyHash);
+        return;
+      }
       if (naturalKeyHash !== undefined) {
         seenHere.add(naturalKeyHash);
         // Readable now, if a listing before could not read it.
@@ -3514,7 +3557,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           skipped += 1;
           return;
         }
-        const found = await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, itemKey));
+        const found = await rowUnderThisName(await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, itemKey)), item, itemKey);
+        if (found === 'removed') {
+          staysAway(itemKey);
+          return;
+        }
         // Another file has the name of one that was copied. Whether that one went elsewhere is known at the
         // end, when its row has gone along. If it did not, this is what became of it, by the name.
         if (found && !last && isAnotherFile(found, item)) {
@@ -3839,12 +3886,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             // erasure request and putting it back is a compliance failure", so
             // the only safe answer is to leave the tombstone standing and say
             // so out loud rather than silently undo a destructive decision.
-            reappearedAfterRemoval += 1;
-            log.warn(
-              `[sync] ${domain}: item ${key.slice(0, 12)} was explicitly removed from the target ` +
-                '(apply) and the source is listing it again. NOT re-created — an operator decided ' +
-                'this item should go, and the row is left as tombstoned.',
-            );
+            staysAway(key);
             return;
           }
           if (action === 'needs-decision') {
@@ -4111,12 +4153,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
               // again. Not re-created — this code cannot tell a change of mind
               // from an erasure request, so the tombstone stands and the
               // reappearance is reported. Same reasoning as the keyed path.
-              reappearedAfterRemoval += 1;
-              log.warn(
-                `[sync] ${domain}: item ${derivedKey.slice(0, 12)} was explicitly removed from the ` +
-                  'target (apply) and the source is listing it again. NOT re-created — an operator ' +
-                  'decided this item should go, and the row is left as tombstoned.',
-              );
+              staysAway(derivedKey);
               return;
             }
             if (action === 'needs-decision') {
@@ -6231,8 +6268,9 @@ async function detectPathKeyedMoves(args: {
   }
   for (const [key, number] of anotherIsThere) {
     const row = placedByKey.get(key);
-    // One whose copy was removed on a press keeps the number of what that copy was of.
-    if (row?.sourceRef === undefined || row.deletionAppliedAt !== undefined) continue;
+    // One whose copy was removed on a press keeps the number of what that copy was of. And no row takes the number of a file that was
+    // removed here under its name (0058 T26): that one is back, and stays away.
+    if (row?.sourceRef === undefined || row.deletionAppliedAt !== undefined || placedByKey.has(removedFileKeyHash(key, number))) continue;
     const nowAt = listedAs(row.sourceRef);
     const itsOwn = nowAt === undefined ? undefined : placedByKey.get(nowAt);
     const isProvidedFor = itsOwn === undefined ? sawEveryFolder && !onlyRenamed(row) : isOurs(itsOwn.status) && !notLookedFor(itsOwn.collection);

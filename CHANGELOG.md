@@ -26,6 +26,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   stood on *Deleted in the old account* while it was there. Now we go by that number. What was told wrongly before is put right by the
   next round, and what you answered stays. What you throw away in Dropbox you read one round later than before, for a file can also
   have moved while a round ran.
+- **A new file under the name of one that you had removed is copied again** (0058 T26, ADR-0024). Say you throw *report.pdf* away in
+  your old account, and press *Delete it here too*. Later you make a new *report.pdf* in the same folder. That one never came over, and
+  nobody told you. Now it is copied as any new file, and what stayed behind this way comes over by itself. The file that you had removed
+  still stays away when it comes back under its own name. We tell the two apart by the number that Dropbox, OneDrive, Google Drive and Box
+  give each file. A Nextcloud gives us none, so there nothing changes.
 
 ## [0.2.0-alpha.60] - 2027-01-01
 

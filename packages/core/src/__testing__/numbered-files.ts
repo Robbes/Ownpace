@@ -5,6 +5,8 @@
  * thrown away; and OneDrive, which says once what left. The version of a file is the fingerprint of what it holds, as all readers
  * give it (`fileVersion`): so two files that hold the same are told apart by their number alone.
  *
+ * Without `numbers` the made one is like a Nextcloud: a file is its path, and there is a bin.
+ *
  * The test hands over Dropbox's reader: this file is none, and loads no package that `core` does not ship with.
  */
 import { asMappingId, asTenantId, fileNaturalKeyHash, type FileFolder, type FileSource, type FileTargetWriter, type RawFileItem } from '@openmig/shared';
@@ -20,7 +22,7 @@ const dirOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastInd
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
 /** What is in the old account, and what a pass and a person make of it in the new one. */
-export function numberedFiles(kind: Numbered, Dropbox: typeof DropboxFileSource) {
+export function numberedFiles(kind: Numbered, Dropbox: typeof DropboxFileSource, { numbers = true } = {}) {
   const files = new Map<string, { path: string; text: string }>();
   /** The names that a file had, or under which it was thrown away. */
   const left = new Set<string>();
@@ -76,7 +78,7 @@ export function numberedFiles(kind: Numbered, Dropbox: typeof DropboxFileSource)
     });
   };
   const made = {
-    refStaysWithFile: true,
+    ...(numbers ? { refStaysWithFile: true } : {}),
     ...(kind === 'onedrive' ? { saysOnceWhatLeft: true } : {}),
     listFolders: async () => ['', ...folders()].map((path) => ({ path })),
     listSince: async (folder: FileFolder) => {
@@ -84,7 +86,7 @@ export function numberedFiles(kind: Numbered, Dropbox: typeof DropboxFileSource)
       return {
         items: [...files]
           .filter(([id, file]) => dirOf(file.path) === folder.path && isNews(id, file))
-          .map(([id, { path, text }]) => ({ item: { path, name: nameOf(path), isDirectory: false, size: text.length, contentHash: `h:${text}`, etag: `hash:h:${text}`, modifiedAt: '2026-11-01T00:00:00Z', sourceRef: id } })),
+          .map(([id, { path, text }]) => ({ item: { path, name: nameOf(path), isDirectory: false, size: text.length, contentHash: `h:${text}`, etag: `hash:h:${text}`, modifiedAt: '2026-11-01T00:00:00Z', sourceRef: numbers ? id : path } })),
         nextCursor: { value: 'c' },
         ...(kind === 'onedrive' && folder.path === '' ? { removed: removed.splice(0) } : {}),
       };
@@ -94,7 +96,7 @@ export function numberedFiles(kind: Numbered, Dropbox: typeof DropboxFileSource)
       return live().filter((path) => dirOf(path) === folder.path);
     },
     ...(kind === 'google' ? { listTrashedPaths: async () => ({ paths: [...left].filter(isGone), unnameable: 0 }) } : {}),
-    fetch: async (item: RawFileItem['item']) => ({ item, content: new TextEncoder().encode(files.get(item.sourceRef!)!.text) }),
+    fetch: async (item: RawFileItem['item']) => ({ item, content: new TextEncoder().encode([...files].find(([id, { path }]) => (numbers ? id === item.sourceRef : path === item.path))![1].text) }),
   } as unknown as FileSource;
   const source = (): FileSource => {
     const itself = kind === 'dropbox' ? new Dropbox(transport, { apiBaseUrl: 'https://api.test/2', contentBaseUrl: 'https://content.test/2' }) : made;

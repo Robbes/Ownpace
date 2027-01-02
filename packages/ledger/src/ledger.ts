@@ -424,6 +424,31 @@ export class PgLedger implements Ledger {
     return whereCopiesStand(this.db, tenantId, mappingId, domain);
   }
 
+  /** The keys of what was removed here on its owner's word (`Ledger.removedKeys`, 0058 T26). */
+  async removedKeys(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<ReadonlyArray<string>> {
+    const rows = await this.db
+      .select({ key: schemaPg.item.naturalKeyHash })
+      .from(schemaPg.item)
+      .where(
+        and(
+          eq(schemaPg.item.tenantId, tenantId),
+          eq(schemaPg.item.mappingId, mappingId),
+          eq(schemaPg.item.domain, domain),
+          eq(schemaPg.item.status, 'tombstoned'),
+          or(
+            isNull(schemaPg.item.movedToNaturalKeyHash),
+            and(
+              // Not by *Remove the old copy*, which answers the move in the same statement (`listDeletions`, `removedByRelocation`).
+              sql`${schemaPg.item.moveAcknowledgedAt} IS DISTINCT FROM ${schemaPg.item.deletionAppliedAt}`,
+              // Nor of a file that only moved, and has its copy where it went: by its number, that one is this very file.
+              sql`NOT EXISTS (SELECT 1 FROM ${schemaPg.item} AS went WHERE went.tenant_id = ${tenantId} AND went.mapping_id = ${mappingId} AND went.natural_key_hash = ${schemaPg.item.movedToNaturalKeyHash} AND went.source_ref_href = ${schemaPg.item.sourceRefHref} AND went.status <> 'tombstoned')`,
+            ),
+          ),
+        ),
+      );
+    return rows.map(({ key }) => key);
+  }
+
   /** The item goes by another name, and its copy is still this one (`Ledger.renameItem`, 0058 T19). */
   async renameItem(
     tenantId: TenantId,
