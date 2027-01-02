@@ -695,7 +695,8 @@ export class MemoryLedger implements Ledger {
     const isOfThisOne = (r: Pick<LedgerRecord, 'tenantId' | 'mappingId'>): boolean => r.tenantId === tenantId && r.mappingId === mappingId;
     const hasOtherKinds = [...this.rows.values()].some((r) => isOfThisOne(r) && !domains.includes(r.itemType));
     for (const domain of domains) {
-      const removed = new Set(await this.removedKeys(tenantId, mappingId, domain));
+      const stillStand = new Set([...this.rows.values()].filter((r) => isOfThisOne(r) && r.itemType === domain && r.placeOf !== undefined && isOnTarget(r.status)).map((r) => r.placeOf!));
+      const removed = new Set((await this.removedKeys(tenantId, mappingId, domain)).filter((key) => !stillStand.has(key)));
       for (const [key, r] of [...this.rows]) {
         if (isOfThisOne(r) && r.itemType === domain && !(r.status === 'tombstoned' && removed.has(r.naturalKeyHash))) this.rows.delete(key);
       }

@@ -177,6 +177,11 @@ export async function aboutToStartOver(
  * AND WITH IT WHAT STOOD ON THE WORD OF THIS ROW. A file that moved can have had its first copy removed with *Delete it here too*. Nobody
  * decided about the file by that, and a pass knows it by the row of the copy where it went (`removedOnItsOwnersWord`). Without this row the
  * first one would read as a file that had to go, and it would never be copied again under that name. So that one goes along.
+ *
+ * So does the row of an email or an appointment that lay in two folders, whose copy of the FIRST was removed with *Delete it here too* (2027-01-02).
+ * The copy of the other folder stood on, so nobody decided about the item. But the first row has the key of the item itself, and a pass takes a
+ * removed one for an item that is to stay away. Left behind alone it kept the item out of every folder: the old account had it, the new one never
+ * again, and no list said so.
  */
 export async function forgetCopy(
   db: PgDatabase,
@@ -196,12 +201,14 @@ export async function forgetCopy(
            AND ${item.status} IN ('copied', 'updated')
            AND coalesce(${item.targetRef}->>'id', '') = ${was.targetId}
            AND ${item.targetVersion} IS NOT DISTINCT FROM ${was.targetVersion ?? null}::text
-        RETURNING id, natural_key_hash, source_ref_href
+        RETURNING id, natural_key_hash, source_ref_href, place_of
       ), stood_on_it AS (
         DELETE FROM item USING gone
-         WHERE ${ofThisKind} AND ${item.status} = 'tombstoned' AND ${item.sourceRefHref} = gone.source_ref_href
-           AND NOT ${BY_THE_PRESS_FOR_ITS_OLD_COPY}
-           AND NOT ${removedOnItsOwnersWord(tenantId, mappingId)}
+         WHERE ${ofThisKind} AND ${item.status} = 'tombstoned'
+           AND (${item.naturalKeyHash} = gone.place_of
+                OR (${item.sourceRefHref} = gone.source_ref_href
+                    AND NOT ${BY_THE_PRESS_FOR_ITS_OLD_COPY}
+                    AND NOT ${removedOnItsOwnersWord(tenantId, mappingId)}))
         RETURNING item.id AS id, item.natural_key_hash AS natural_key_hash
       ), receipts AS (
         -- A receipt does not say of which kind it is, so one under a key that another kind has as well stays.
@@ -260,7 +267,12 @@ export async function draftAgain(
       sql`stays AS (
         SELECT id, natural_key_hash FROM item
          WHERE ${item.tenantId} = ${tenantId} AND ${item.mappingId} = ${mappingId} AND ${item.domain} IN ${oneOf(domains)}
-           AND ${item.status} = 'tombstoned' AND ${removedOnItsOwnersWord(tenantId, mappingId)})`,
+           AND ${item.status} = 'tombstoned' AND ${removedOnItsOwnersWord(tenantId, mappingId)}
+           -- Not where a copy of the same item in another folder stands on (see forgetCopy).
+           AND NOT EXISTS (
+             SELECT 1 FROM item AS other
+              WHERE other.tenant_id = ${tenantId} AND other.mapping_id = ${mappingId} AND other.domain = ${item.domain}
+                AND other.place_of = ${item.naturalKeyHash} AND other.status IN ('copied', 'updated', 'adopted')))`,
       sql`goes AS (SELECT id, natural_key_hash FROM item WHERE ${ofTheseKinds} AND id NOT IN (SELECT id FROM stays))`,
       // A receipt does not say of which kind it is, so one under a key that another kind has as well stays.
       sql`receipts AS (

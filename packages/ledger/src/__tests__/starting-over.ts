@@ -465,6 +465,31 @@ export function startingOver({ sql, as, managedToo = false }: BooksUnderTest): v
       await put(MINE, 'email', 'a mail deleted here too', { ...theirOwnWord, deletion_trashed_at: REMOVED_AT, deletion_applied_at: REMOVED_AT });
       // An old copy whose file moved, and was deleted after that: it is the move that was answered.
       await put(MINE, 'file', 'its old copy', { ...theirOwnWord, moved_to_natural_key_hash: 'copied', deletion_applied_at: REMOVED_AT, move_acknowledged_at: REMOVED_AT });
+  describe('of an email that lay in two folders, and its copy of the first was removed with *Delete it here too*', () => {
+    beforeEach(async () => {
+      await put(MINE, 'email', 'letter', { status: 'tombstoned', deletion_reported_at: REMOVED_AT, deletion_applied_at: REMOVED_AT });
+      await put(MINE, 'email', 'letter-in-B', { collection: 'B', place_of: 'letter' });
+      await put(MINE, 'email', 'another', { status: 'tombstoned', deletion_reported_at: REMOVED_AT, deletion_applied_at: REMOVED_AT });
+      await put(BESIDE, 'email', 'letter', { status: 'tombstoned', deletion_reported_at: REMOVED_AT, deletion_applied_at: REMOVED_AT });
+    });
+    const forgetTheSecond = () => ledger((l) => l.forgetCopy(ORGANISATION, MINE, 'email', 'letter-in-B', { targetId: 'there/letter-in-B', targetVersion: 'v1' }, { key: 'x', value: 'x' }));
+
+    it('the first row goes with the second one, or the email would be kept away from every folder', async () => {
+      await forgetTheSecond();
+      expect(await keys()).toEqual(['email another']);
+      expect(await keys(BESIDE)).toEqual(['email letter']);
+    });
+    it('and where the second one stays until the end, both go then', async () => {
+      await ledger((l) => l.draftAgain(ORGANISATION, MINE, ['email']));
+      expect(await keys()).toEqual(['email another']);
+    });
+    it('and not where the second one was removed as well', async () => {
+      await sql(`UPDATE item SET status = 'tombstoned', deletion_applied_at = now() WHERE mapping_id = $1 AND natural_key_hash = 'letter-in-B'`, [MINE]);
+      await ledger((l) => l.draftAgain(ORGANISATION, MINE, ['email']));
+      expect(await keys()).toEqual(['email another', 'email letter', 'email letter-in-B']);
+    });
+  });
+
       for (const status of ['pending', 'copied', 'updated', 'adopted', 'skipped', 'failed', 'left_behind', 'deleted_source', 'superseded']) {
         await put(MINE, 'file', status, { status, ...(status === 'left_behind' ? { target_ref: '{}' } : {}) });
       }
