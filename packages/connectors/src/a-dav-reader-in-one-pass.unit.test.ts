@@ -20,7 +20,7 @@ import { parseRemovedHrefs } from './dav-removals.ts';
 import { bodyText, withoutTags } from './graph-todo-source.ts';
 import { parseMultistatus } from './webdav-archive-store.ts';
 import { WebdavFileSource } from './webdav-source.ts';
-import { parseTrashbinOriginalLocations } from './webdav-trashbin.ts';
+import { parseTrashbinEntries } from './webdav-trashbin.ts';
 
 const ms = (read: () => unknown): number => {
   const started = performance.now();
@@ -50,8 +50,8 @@ describe('a DAV reader, in one pass', () => {
   });
 
   it("the trash bin's original locations", () => {
-    expect(ms(() => parseTrashbinOriginalLocations(neverClosed('d:response')))).toBeLessThan(LIMIT_MS);
-    expect(ms(() => parseTrashbinOriginalLocations(neverEnded('trashbin-original-location')))).toBeLessThan(LIMIT_MS);
+    expect(ms(() => parseTrashbinEntries(neverClosed('d:response')))).toBeLessThan(LIMIT_MS);
+    expect(ms(() => parseTrashbinEntries(neverEnded('trashbin-original-location')))).toBeLessThan(LIMIT_MS);
   });
 
   it("an archive store's multistatus", () => {

@@ -562,10 +562,12 @@ Two things about the mail one. It works *because* Deleted Items is left behind
 being read as a signal. And Junk is never treated as a deletion: a message in there
 was probably put there by a spam filter, not by a person.
 
-One about the file one: Nextcloud puts a deleted **folder** in the bin as a single
+Two about the file one. Nextcloud puts a deleted **folder** in the bin as a single
 entry, so the files that were inside it are not named individually. They are still
 caught, two passes later, as `inferred` — they have vanished from a complete
-listing.
+listing. And many programs save a file by throwing the old one away and making a new
+one. The old one then lies in the bin under the name that the new one has. That says
+nothing of the new one, so it is not counted once two passes have seen them side by side.
 
 "Keep" — the new system holds on to its copy — is the usual and expected answer.
 A migration target that is a slightly fuller archive than the shrinking source is

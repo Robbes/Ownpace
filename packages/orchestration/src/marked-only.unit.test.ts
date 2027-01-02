@@ -406,7 +406,8 @@ describe('files', () => {
       return this.keys;
     }
     async listTrashedPaths(): Promise<TrashListing> {
-      return { paths: ['Docs/[Ownpace-test] old.pdf', 'Docs/private.pdf'], unnameable: 2, reason: 'no parent' };
+      const thrownAwayAt = new Map([['Docs/[Ownpace-test] old.pdf', 1697029384], ['Docs/private.pdf', 1697029999]]);
+      return { paths: [...thrownAwayAt.keys()], thrownAwayAt, unnameable: 2, reason: 'no parent' };
     }
     nativeRefusals() {
       return { presentation: 2 };
@@ -437,6 +438,7 @@ describe('files', () => {
     const wrapped = new MarkedOnlyFiles(new FullSource(), MARKER);
     expect(await wrapped.listTrashedPaths!()).toEqual({
       paths: ['Docs/[Ownpace-test] old.pdf'],
+      thrownAwayAt: new Map([['Docs/[Ownpace-test] old.pdf', 1697029384]]),
       unnameable: 2,
       reason: 'no parent',
     });
