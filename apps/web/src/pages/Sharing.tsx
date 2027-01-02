@@ -227,7 +227,7 @@ const NotShared: React.FC<{ refused: ReadonlyArray<ShareRowRefused> }> = ({ refu
           const what =
             line.items.length === 1
               ? line.items[0]
-              : `${line.items.length} ${t('sharing.group.items')}`;
+              : t('sharing.group.items.many', { count: String(line.items.length) });
           return (
             <li key={key} className="text-xs text-amber-800">
               <span className="font-medium">{line.who ? `${line.who} · ${what}` : what}</span>
@@ -240,6 +240,15 @@ const NotShared: React.FC<{ refused: ReadonlyArray<ShareRowRefused> }> = ({ refu
       </ul>
     </div>
   );
+};
+
+/**
+ * The server's line about a row, as a sentence of its own. It comes without a capital and without a full stop, because it
+ * also stands inside the sentence of a refusal (`verdictTargetFor` in core).
+ */
+const asSentence = (line: string): string => {
+  const text = line.trim();
+  return text === '' ? text : `${text.charAt(0).toUpperCase()}${text.slice(1)}${/[.!?…]$/.test(text) ? '' : '.'}`;
 };
 
 /** The rows a folder press stopped before at the new system's limit, that limit, and when it answered. */
@@ -405,7 +414,7 @@ const Row: React.FC<{
   // said beside the English where it sent one, the English as served where it
   // did not (an older server), marked as English so a reader of Dutch hears it
   // as such.
-  const dutchLine = locale === 'nl' && row.verdictTargetNl ? row.verdictTargetNl : undefined;
+  const dutchLine = locale === 'nl' && row.verdictTargetNl ? asSentence(row.verdictTargetNl) : undefined;
   // The machine proposes; a person confirms or edits before anything is sent
   // (ADR-0032 §6). Confirm ONCE: an address the owner already corrected for
   // this grantee — anna@old → anna@new on some other file — prefills their
@@ -480,7 +489,7 @@ const Row: React.FC<{
         <p className="mt-1 text-xs text-gray-500">{dutchLine}</p>
       ) : (
         <p className="mt-1 text-xs text-gray-500" lang={locale === 'nl' ? 'en' : undefined}>
-          {row.verdictTarget}
+          {asSentence(row.verdictTarget)}
         </p>
       )}
       {!settled && (
@@ -695,6 +704,18 @@ const GroupCard: React.FC<{
     if (address) onConfirm(g, address);
   };
 
+  // WHAT THE PRESS SHARES, IN ITS OWN NAME. Where the folder itself is among what it shares, that is the folder. Else it is
+  // each of these items and never the folder around them (`applyShareGrantsInFolder`), and the press said the folder there.
+  const toShare = openRows.filter((r) => !r.viaLink && r.verdict === 'clean');
+  const theFolder = group.containerShared && toShare.some((r) => r.itemKey === group.parentKey);
+  const applyAll = t(
+    theFolder
+      ? 'sharing.group.applyFolder'
+      : new Set(toShare.map((r) => r.itemKey ?? r.id)).size === 1
+        ? 'sharing.group.applyItems.one'
+        : 'sharing.group.applyItems.many',
+  );
+
   // A folder nobody named is told apart by what is in it, here as on the screen.
   const named =
     group.label ??
@@ -733,7 +754,7 @@ const GroupCard: React.FC<{
           )}
           <div className="ml-auto flex items-center gap-2">
             <span className="text-xs text-gray-500 flex-shrink-0">
-              {group.items} {t('sharing.group.items')}
+              {group.items === 1 ? t('sharing.group.items.one') : t('sharing.group.items.many', { count: String(group.items) })}
             </span>
           </div>
         </div>
@@ -776,7 +797,7 @@ const GroupCard: React.FC<{
               (ADR-0032 §6), and only then a two-step press. */}
           {grantees.length > 0 && !asking && (
             <ActionButton pending={busy} onClick={() => setAsking(true)}>
-              {t('sharing.group.applyFolder')}
+              {applyAll}
             </ActionButton>
           )}
           {/* Nothing here is addressable — links and manual verdicts only. The
@@ -790,7 +811,7 @@ const GroupCard: React.FC<{
         <div
           ref={panel}
           role="group"
-          aria-label={t('sharing.group.applyFolder')}
+          aria-label={applyAll}
           tabIndex={-1}
           className={`px-3 pb-3 space-y-2 ${FOCUS_RING}`}
           onClickCapture={after.onClickCapture}
@@ -835,7 +856,8 @@ const GroupCard: React.FC<{
               pending={busy}
               tone="outward"
               icon={<UserPlus className="w-3 h-3" />}
-              label={`${t('sharing.group.applyFolder')} (${grantees.length})`}
+              // How many people, which behind *these items* would be read as how many items.
+              label={theFolder ? `${applyAll} (${grantees.length})` : applyAll}
               armedLabel={t('sharing.group.applyFolderArmed')}
               onClick={() => {
                 after.sent();

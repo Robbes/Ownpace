@@ -562,15 +562,20 @@ describe('the rows in the reader\u2019s language', () => {
 
   afterEach(() => window.localStorage.removeItem('ownpace.locale'));
 
+  // The server gives the line without a capital and without a full stop, for it also stands inside the sentence of a
+  // refusal. Here it is a sentence of its own (2027-01-02).
+  const EN_SAID = 'A person share on the target.';
+  const NL_SAID = `${NL_LINE.charAt(0).toUpperCase()}${NL_LINE.slice(1)}.`;
+
   it('a Dutch reader reads the Dutch line the server sent', async () => {
     inDutch([row({ id: 'g1', verdictTargetNl: NL_LINE })]);
-    expect(await screen.findByText(NL_LINE)).toBeInTheDocument();
-    expect(screen.queryByText('a person share on the target')).toBeNull();
+    expect(await screen.findByText(NL_SAID)).toBeInTheDocument();
+    expect(screen.queryByText(EN_SAID)).toBeNull();
   });
 
   it('a Dutch reader reads the English as served when no Dutch came, marked as English', async () => {
     inDutch([row({ id: 'g1' })]);
-    const line = await screen.findByText('a person share on the target');
+    const line = await screen.findByText(EN_SAID);
     expect(line.closest('[lang="en"]')).not.toBeNull();
   });
 
@@ -581,8 +586,13 @@ describe('the rows in the reader\u2019s language', () => {
       grants: [row({ id: 'g1', verdictTargetNl: NL_LINE })],
     });
     renderScreen();
-    expect(await screen.findByText('a person share on the target')).toBeInTheDocument();
-    expect(screen.queryByText(NL_LINE)).toBeNull();
+    expect(await screen.findByText(EN_SAID)).toBeInTheDocument();
+    expect(screen.queryByText(NL_SAID)).toBeNull();
+  });
+
+  it('a line that is a sentence already stays what it is', async () => {
+    inDutch([row({ id: 'g1', verdictTargetNl: 'Beslis of deze link nog moet bestaan. Anders houdt iedereen toegang!' })]);
+    expect(await screen.findByText('Beslis of deze link nog moet bestaan. Anders houdt iedereen toegang!')).toBeInTheDocument();
   });
 
   it('the item name carries no raw JSON tooltip', async () => {

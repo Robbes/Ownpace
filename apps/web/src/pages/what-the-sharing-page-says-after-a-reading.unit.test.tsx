@@ -79,6 +79,9 @@ const WORDS = {
     wholeFolder: 'Dit deelt de hele map in het nieuwe account, met alles wat daar in staat.',
     share: 'Delen in het nieuwe account',
     shareFolder: 'Deze map delen in het nieuwe account',
+    shareItems: 'Deze items delen in het nieuwe account',
+    shareItem: 'Dit item delen in het nieuwe account',
+    invites: 'Bevestigen',
     again: 'Druk nogmaals: dit deelt de hele map en stuurt een uitnodiging',
     accounts: 'Naar Accounts',
   },
@@ -103,6 +106,9 @@ const WORDS = {
     wholeFolder: 'This shares the whole folder in the new account, with everything that is in it there.',
     share: 'Share in the new account',
     shareFolder: 'Share this folder in the new account',
+    shareItems: 'Share these items in the new account',
+    shareItem: 'Share this item in the new account',
+    invites: 'Confirm',
     again: 'Press again: this shares the whole folder and sends an invitation',
     accounts: 'Open Accounts',
   },
@@ -476,13 +482,41 @@ describe.each(LOCALES)('a press that shares a folder, in %s', (locale) => {
   it('and not where only files in it are shared, nor for a file', async () => {
     fetchSharing.mockResolvedValue(list([songs, dates]));
     open(locale);
-    fireEvent.click(await screen.findByRole('button', { name: say.shareFolder }));
+    fireEvent.click(await screen.findByRole('button', { name: say.shareItems }));
     expect(screen.queryByText(new RegExp(say.wholeFolder))).not.toBeInTheDocument();
     cleanup();
     fetchSharing.mockResolvedValue(list([{}]));
     open(locale);
     await screen.findByRole('button', { name: say.share });
     expect(screen.queryByText(new RegExp(say.wholeFolder))).not.toBeInTheDocument();
+  });
+
+  // It shares each of the items, and never the folder around them (2027-01-02): the press said that it shared the folder.
+  it('says the items, and nowhere the folder, where the folder itself is not shared', async () => {
+    fetchSharing.mockResolvedValue(list([songs, dates]));
+    open(locale);
+    expect(await screen.findByText('2 items')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: say.shareItems }));
+    const panel = screen.getByRole('group', { name: say.shareItems });
+    fireEvent.click(within(panel).getByRole('button', { name: say.invites }));
+    // Without a number: it would be how many people, and be read as how many items.
+    expect(within(panel).getByRole('button', { name: say.shareItems })).toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(say.shareFolder))).not.toBeInTheDocument();
+  });
+
+  it('says one item for one', async () => {
+    fetchSharing.mockResolvedValue(list([songs]));
+    open(locale);
+    expect(await screen.findByText('1 item')).toBeInTheDocument();
+    expect(screen.queryByText('1 items')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: say.shareItem })).toBeInTheDocument();
+  });
+
+  it('and says the items that are left, once the folder itself is settled', async () => {
+    fetchSharing.mockResolvedValue(list([{ ...choir, state: 'skipped' }, songs, dates]));
+    open(locale);
+    expect(await screen.findByRole('button', { name: say.shareItems })).toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(say.shareFolder))).not.toBeInTheDocument();
   });
 });
 
