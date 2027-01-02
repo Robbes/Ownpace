@@ -12,7 +12,7 @@
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Pool } from 'pg';
-import { PgCursorStore, createPgDb } from '@openmig/ledger';
+import { PgCursorStore, createPgDb, tenantCutoverStore } from '@openmig/ledger';
 import { START_OVER_STANDS, asMappingId, asTenantId, orderStartOver, stopStartOver } from '@openmig/shared';
 import { asAppUser, asSystemRole, NOTHING_ASKED } from '../../../../packages/testing/src/managed-job.ts';
 import { applyOneItem, type ApplyJob } from './apply-one-item.ts';
@@ -177,10 +177,19 @@ describe('a switch that is being prepared, and a rollback', () => {
   });
 
   it('a rollback leaves the migration as it is', async () => {
+    const ledger = tenantCutoverStore(worker, asTenantId(TENANT));
+    await ledger.initializeCutover({ tenantId: asTenantId(TENANT), mappingId: asMappingId(MAPPING), startedBy: 'a test' });
+    for (const to of ['READY_FOR_CUTOVER', 'APPROVED', 'CUTOVER_IN_PROGRESS', 'GRACE_PERIOD'] as const) await ledger.transitionState(asTenantId(TENANT), asMappingId(MAPPING), to, {});
+    await owner.query(`UPDATE mailbox_mapping SET status = 'cutover' WHERE id = $1`, [MAPPING]);
     await order();
     const { runRollbackRun } = await import('./run-rollback.ts');
-    await expect(runRollbackRun({ tenantId: TENANT, mappingId: MAPPING, reason: 'try', options: {} }, NOTHING_ASKED as never)).rejects.toThrow();
-    expect(await one('SELECT status FROM mailbox_mapping WHERE id = $1', MAPPING)).toEqual({ status: 'paused' });
-    expect(await one('SELECT count(*)::int AS n FROM cutover_state WHERE mapping_id = $1', MAPPING)).toEqual({ n: 0 });
+    const back = () => runRollbackRun({ tenantId: TENANT, mappingId: MAPPING, reason: 'try', options: { restoreDns: false, notifyUsers: false } }, NOTHING_ASKED as never);
+    const state = async () => (await ledger.loadCutoverState(asTenantId(TENANT), asMappingId(MAPPING)))?.currentState;
+    await expect(back()).rejects.toThrow();
+    expect(await state()).toBe('GRACE_PERIOD');
+    expect(await one('SELECT status FROM mailbox_mapping WHERE id = $1', MAPPING)).toEqual({ status: 'cutover' });
+    await stopStartOver(of(), NOW);
+    await back();
+    expect(await state()).toBe('ROLLED_BACK');
   });
 });

@@ -81,6 +81,19 @@ describe('what was counted as a first copy once (ADR-0014)', () => {
     expect(await bytesToCopyAgain(all.of)).toEqual({ file: bytes + 10 });
   });
 
+  it('is not lost where the next order gets no answer before anything of it went', async () => {
+    const all = await copied();
+    const bytes = [...all.there.values()].reduce((sum, { text }) => sum + text.length, 0);
+    await all.startsOver();
+    await all.pass();
+    await all.press();
+    await all.carryOut();
+    await all.confirm();
+    // It writes its own entry over the earlier one's, before any pass asked what there is to copy again.
+    expect(await all.carryOut({ open: async () => Promise.reject(new Error('away')) })).toMatchObject({ ended: 'goes_on', because: 'no_answer' });
+    expect(await bytesToCopyAgain(all.of)).toEqual({ file: bytes });
+  });
+
   it('is nothing where nothing went, and it is kept that the migration started over only once something may go', async () => {
     const all = await copied();
     await all.press();

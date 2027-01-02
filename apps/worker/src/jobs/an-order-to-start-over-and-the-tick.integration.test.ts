@@ -96,6 +96,8 @@ beforeAll(async () => {
 }, 120_000);
 
 beforeEach(async () => {
+  // Free's pace, a pass a day, is not what this is about.
+  vi.stubEnv('OWNPACE_STAGE', 'alpha');
   // Another file's due migrations may not take this one's place under the caps.
   vi.stubEnv('MAX_PASSES_IN_FLIGHT', '100000');
   vi.stubEnv('MAX_PASSES_PER_ORGANISATION', '100000');
@@ -335,8 +337,10 @@ describe('the tick', () => {
     expect((await aTick()).started).toEqual([]);
     await owner.query(`UPDATE run SET started_at = started_at - interval '2 hours' WHERE tenant_id = $1`, [TENANT]);
     expect((await aTick()).started).toEqual([{ mappingId: MAPPING }]);
-    // Started again after it: none of those was a pass, so the first pass is due at once, and is not held back.
-    await owner.query(`UPDATE run SET started_at = now() - interval '1 minute' WHERE tenant_id = $1`, [TENANT]);
+    // Started again after it: none of those was a pass, so the first pass is due as if they had not run, and is not held back.
+    await aRun(70, 'succeeded', {});
+    for (let n = 0; n < 3; n += 1) await aRun(5, 'failed', { startingOver: 'removal' });
+    await owner.query(`UPDATE run SET started_at = now() - interval '1 minute' WHERE tenant_id = $1 AND status = 'failed'`, [TENANT]);
     await stopStartOver(of(), NOW);
     await status('active');
     expect((await aTick()).started).toEqual([{ mappingId: MAPPING, domains: ['email'] }]);
