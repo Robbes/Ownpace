@@ -926,7 +926,8 @@ copy, only the testers can put right, and nothing on their screens says so: step
    database, what was erased, closed, reopened, deleted or withdrawn after the copy. It holds ids
    and dates, no name, address or credential, and goes with the copy.
    **It names each migration that started over after the copy**, by its id, with how many copies its
-   owner confirmed. Read [what to do with each](#a-migration-that-started-over-since-the-copy)
+   owner confirmed. And each that was starting over when the copy was taken, and that somebody
+   stopped after it. Read [what to do with each](#a-migration-that-started-over-since-the-copy)
    now. Nothing is restored yet, and where they are many, mending the update may cost less than
    going back.
    **And whom to tell**, for step 12: `./deploy/compose/operator.sh testers`. Keep the line of
@@ -954,8 +955,8 @@ copy, only the testers can put right, and nothing on their screens says so: step
    after it loses its token again, and a link or a recommendation withdrawn after it is withdrawn
    again; a password a person removed after it is removed again, and the migrations into that
    account wait until the person connects it on a new link; a migration that started over after it
-   is paused. It prints how many organisations the purge will erase again, a line for each
-   migration that started over, and then one
+   is paused; a start over that was stopped after it is stopped again. It prints how many
+   organisations the purge will erase again, a line for each of those migrations, and then one
    `./deploy/compose/idp-strays.sh --subject <sub> --remove` line for each sign-in account to
    remove again: keep them for step 10.
 
@@ -1065,6 +1066,13 @@ holds for it. What is next depends on the release that you go back to:
 All of this was tried with files, mail, calendars and address books: with this release in
 `packages/core/src/the-books-of-before-a-start-over-put-back.unit.test.ts`, and with alpha.62 by
 hand on 2027-01-02.
+
+**One that was starting over when the copy was taken.** In the copy its order stands. Did somebody
+press *Stop* after the copy, then step 4 names it, and the file of step 6 stops it again: else it
+would go on as soon as the hold is lifted, and take more copies out. What had gone by that *Stop* is
+gone, so do with it as with the others. One that came to its end after the copy is not named. It goes
+on by itself, finds that the rest is gone, and the migration is back at its beginning. Had its owner
+started it again by then, they start it once more, as the mail says.
 
 #### The mail after a rollback
 
