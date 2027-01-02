@@ -31,7 +31,7 @@
 import { DISCOVERY_DOMAINS, type DiscoveryDomain } from './discovery.ts';
 import type { MappingId, TenantId } from './ids.ts';
 import { dataTypesPastCutover, type PassPhases } from './path-phase.ts';
-import { START_OVER_COUNTED_KEY, START_OVER_NAMES_KEY, START_OVER_ORDERED_KEY, START_OVER_REMOVED_KEY, STARTED_OVER_KEY, type CursorStore, type Ledger } from './ports.ts';
+import { START_OVER_COUNTED_KEY, START_OVER_NAMES_KEY, START_OVER_ORDERED_KEY, START_OVER_REMOVED_KEY, STARTED_OVER_KEY, type CursorStore, type Ledger, type LedgerRecord } from './ports.ts';
 
 /** Why a copy stays. One word for each thing that a person can do something with, and a sentence for each on the page. */
 export type WhyItStays =
@@ -67,6 +67,8 @@ export type WhyItEnded =
   | 'after_cutover'
   /** The old account has far less than we copied from it: the breaker of ADR-0024. Nothing went. */
   | 'old_account_has_less'
+  /** What went from the new account was gone from the old one too. So the two are one account, as where the old one's name leads to the new one by now. */
+  | 'one_account'
   /** A copy was removed, and we could not write that down. The next order finds it gone. */
   | 'not_written_down'
   /** One of the two accounts did not let us in, or gave no answer several times in a row. */
@@ -224,6 +226,8 @@ export interface KindSoFar {
   readonly bytes?: number;
   /** How many an order before this one took out that did not come to its end, as far as they did not come back since (`wentBefore`). */
   readonly wentBefore?: number;
+  /** The count alone: how many of those that go lie in a bin after that, as their writer says it. */
+  readonly toABin?: number;
   /** The key of the last row that was asked about. The next pass goes on after it. */
   readonly after?: string;
   /** Each row of it was asked about. */
@@ -240,6 +244,9 @@ export interface KindSoFar {
 
 /** How much of a key says which one it is, in `staying` and in `gone`. */
 export const SIGNS_OF_A_KEY = 16;
+
+/** As much of a row as says which item of the old account its copy was made of. */
+export type WhichItem = Pick<LedgerRecord, 'itemType' | 'naturalKeyHash' | 'placeOf' | 'collection' | 'movedToCollection' | 'sourceRef' | 'sourceVersion' | 'sentAt'>;
 
 /** A collection of the old account, as the new one is asked for it. */
 export interface CollectionOfStartOver {
@@ -274,8 +281,14 @@ export interface StartOverSoFar {
   /**
    * The removal alone: the one that is being removed, and the keys of the other rows that have this very copy. Written before it is sent, and gone once
    * it was written down. Where a pass finds it, an earlier one was killed in between. Then a copy that is not there is the one that we removed.
+   * `first`: nobody has seen yet that the old account still has what went from the new one, and with this one that is asked (`witness`).
    */
-  readonly sending?: { readonly domain: DiscoveryDomain; readonly key: string; readonly with?: readonly string[] };
+  readonly sending?: { readonly domain: DiscoveryDomain; readonly key: string; readonly with?: readonly string[]; readonly first?: true };
+  /**
+   * The removal alone: of each kind the first one that went, and that the old account still had after that. By each later reading it still has to. Gone there as
+   * well, the two are one account (`one_account`). Kept with the names, for it says where something lay.
+   */
+  readonly witness?: Readonly<Partial<Record<DiscoveryDomain, WhichItem>>>;
   /** The removal alone: how many folders, calendars, address books and lists went, and which are asked about. Those are kept with the names. */
   readonly places?: {
     readonly removed: number;
@@ -340,6 +353,7 @@ export async function wentBefore(
 interface Names {
   readonly stays: Readonly<Partial<Record<DiscoveryDomain, Readonly<Partial<Record<WhyItStays, readonly string[]>>>>>>;
   readonly collections?: StartOverSoFar['collections'];
+  readonly witness?: StartOverSoFar['witness'];
   readonly asked?: NonNullable<StartOverSoFar['places']>['asked'];
 }
 const namesKept = async (of: StartOverOf): Promise<Readonly<Record<string, Names>>> => (await kept<Record<string, Names>>(of, START_OVER_NAMES_KEY, () => true)) ?? {};
@@ -358,25 +372,27 @@ const withStays = (kinds: StartOverSoFar['kinds'], what: (domain: DiscoveryDomai
  * What is kept of a step under its own key: how many, how far and which, by their keys, and nothing by name. For who writes one in the transaction in
  * which a copy's row goes (`Ledger.forgetCopy`).
  */
-export function startOverInNumbers({ collections: _paths, kinds, places, ...soFar }: StartOverSoFar): StartOverSoFar {
+export function startOverInNumbers({ collections: _paths, witness: _item, kinds, places, ...soFar }: StartOverSoFar): StartOverSoFar {
   const { asked: _asked, ...numbers } = places ?? { removed: 0 };
   return { ...soFar, kinds: withStays(kinds, () => ({})), ...(places !== undefined ? { places: numbers } : {}) };
 }
-function inNames({ kinds, collections, places }: StartOverSoFar): Names {
+function inNames({ kinds, collections, witness, places }: StartOverSoFar): Names {
   const named = (domain: DiscoveryDomain) => Object.entries(kinds[domain]?.stays ?? {}).flatMap(([why, { names = [] }]) => (names.length > 0 ? [[why, names]] : []));
   return {
     stays: Object.fromEntries(DISCOVERY_DOMAINS.flatMap((domain) => (named(domain).length > 0 ? [[domain, Object.fromEntries(named(domain))]] : []))),
     ...(collections !== undefined ? { collections } : {}),
+    ...(witness !== undefined ? { witness } : {}),
     ...(places?.asked !== undefined ? { asked: places.asked } : {}),
   };
 }
 /** And the two put together, as one step knows them. */
 async function named(of: StartOverOf, soFar: StartOverSoFar): Promise<StartOverSoFar> {
-  const { stays = {}, collections, asked } = (await namesKept(of))[soFar.of] ?? {};
+  const { stays = {}, collections, witness, asked } = (await namesKept(of))[soFar.of] ?? {};
   return {
     ...soFar,
     kinds: withStays(soFar.kinds, (domain, why) => ({ names: stays[domain]?.[why] ?? [] })),
     ...(collections !== undefined ? { collections } : {}),
+    ...(witness !== undefined ? { witness } : {}),
     ...(asked !== undefined ? { places: { removed: 0, ...soFar.places, asked } } : {}),
   };
 }

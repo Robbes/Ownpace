@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { answerStartOverPlaces, bytesToCopyAgain, copiedAgain, fileNaturalKeyHash, START_OVER_COUNTED_KEY, START_OVER_REMOVED_KEY, STARTED_OVER_KEY, type StartOver } from '@openmig/shared';
 import { MAPPING, startingOver, TENANT } from './__testing__/start-over.ts';
 import { SILENT_IN_A_ROW_STARTING_OVER, TRIES_OF_A_START_OVER } from './start-over.ts';
+import { readTheOldAccount } from './what-the-old-account-holds.ts';
 
 beforeEach(() => {
   for (const said of ['log', 'info', 'warn', 'error'] as const) vi.spyOn(console, said).mockImplementation(() => undefined);
@@ -424,15 +425,23 @@ describe('an old account that somebody empties while the copies go', () => {
   it('a reading that took long holds for five times as long', async () => {
     const all = await copied(18);
     eachTakesAMinute(all);
-    const source = all.passDeps.source as { listFolders: typeof all.passDeps.source.listFolders };
-    const list = source.listFolders;
     let readings = 0;
-    source.listFolders = async () => {
-      readings += 1;
-      vi.setSystemTime(Date.now() + 2 * 60_000);
-      return list();
-    };
-    expect((await all.startsOver()).because).toBeUndefined();
+    const open = async () => ({
+      target: all.target, close: async () => undefined,
+      read: async (until: number, which?: { readonly alone?: string }) => {
+        // To ask for the first one that went takes no time here.
+        if (which?.alone === undefined) {
+          readings += 1;
+          vi.setSystemTime(Date.now() + 2 * 60_000);
+        }
+        return readTheOldAccount('file', all.passDeps, { until, ...which });
+      },
+    });
+    await all.press();
+    await all.carryOut({ open });
+    await all.confirm();
+    await all.carryOut({ open });
+    expect((await all.told())!.because).toBeUndefined();
     // For the count, for the removal, and once more after ten minutes.
     expect([all.there.size, readings]).toEqual([0, 3]);
   });
@@ -541,13 +550,14 @@ describe('a run that is cut off', () => {
     await all.press();
     await all.carryOut();
     await all.confirm();
-    const forget = vi.spyOn(all.ledger, 'forgetCopy').mockImplementation(() => new Promise(() => undefined));
+    const real = all.ledger.forgetCopy.bind(all.ledger);
+    const forget = vi.spyOn(all.ledger, 'forgetCopy').mockImplementationOnce(real).mockImplementation(() => new Promise(() => undefined));
     void all.carryOut();
-    await vi.waitFor(() => expect(forget).toHaveBeenCalled());
+    await vi.waitFor(() => expect(forget).toHaveBeenCalledTimes(2));
     forget.mockRestore();
-    expect([all.there.size, all.ledger.rows.size]).toEqual([29, 30]);
+    expect([all.there.size, all.ledger.rows.size]).toEqual([28, 29]);
     // And the file goes from the old account too, before the next run. It went, and nobody is told that it stayed.
-    all.old.delete(`id:${all.changes[0]!}`);
+    all.old.delete(`id:${all.changes[1]!}`);
     await all.carryOut();
     expect(await all.told()).toMatchObject({ removed: { goes: 30, kinds: [{ alreadyGone: 0, stays: [] }] } });
   });

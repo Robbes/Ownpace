@@ -59,12 +59,12 @@ describe('kinds that take long to read', () => {
         {
           open: async (domain) => ({
             target, close: async () => undefined,
-            // As `readTheOldAccount`: what had no turn by then is not read.
-            read: async (until) => {
-              const end = Date.now() + minutes[domain]! * MINUTE;
-              events.push(`${domain} is read`);
+            // As `readTheOldAccount`: what had no turn by then is not read, and to ask for one thing once more takes a moment.
+            read: async (until, which) => {
+              const end = Date.now() + (which?.alone !== undefined ? 0 : minutes[domain]! * MINUTE);
+              events.push(which?.alone !== undefined ? `${domain} is asked for the first` : `${domain} is read`);
               vi.setSystemTime(Math.min(end, until));
-              return { has: () => (end <= until ? 'there' : 'not_read'), collections: [] };
+              return { has: () => (end <= until ? 'there' : 'not_read'), where: () => 'A', collections: [] };
             },
           }),
         },
@@ -96,7 +96,7 @@ describe('kinds that take long to read', () => {
     const { all, events, run } = await ofKinds({ email: 1, calendar: 1, file: 1 });
     events.length = 0;
     await toItsEnd(all, run);
-    const inTurn = events.filter((event, n) => event !== events[n - 1]);
+    const inTurn = events.filter((event) => !event.endsWith('first')).filter((event, n, all_) => event !== all_[n - 1]);
     // The last one that was read is the first that goes, by that reading.
     expect(inTurn).toEqual(['file is read', 'calendar is read', 'email is read', 'email goes', 'calendar is read', 'calendar goes', 'file is read', 'file goes']);
   });

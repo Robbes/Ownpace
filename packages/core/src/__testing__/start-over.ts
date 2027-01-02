@@ -111,7 +111,9 @@ export function startingOver({ numbered = true }: { readonly numbered?: boolean 
     carryOutStartOver(
       {
         ...of, ledger, beforeEverySwitch: async () => true,
-        open: async (domain: DiscoveryDomain) => ({ read: (stops, first) => readTheOldAccount(domain, passDeps, { until: stops, ...(first ? { first } : {}) }), target, close: async () => undefined }),
+        open: async (domain: DiscoveryDomain) => ({ read: (stops, which) => readTheOldAccount(domain, passDeps, { until: stops, ...which }), target, close: async () => undefined }),
+        // Nobody waits here for a server that is slow to show a change.
+        wait: async () => undefined,
         ...more,
       },
       until,

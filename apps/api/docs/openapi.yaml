@@ -15217,8 +15217,11 @@ components:
             endedAt: { type: string, format: date-time }
             because:
               type: string
-              enum: [stopped_by_hand, after_cutover, old_account_has_less, not_written_down, no_answer, count_lost, grant_withdrawn]
-              description: Why it ended before its end. Absent for one that came to it.
+              enum: [stopped_by_hand, after_cutover, old_account_has_less, one_account, not_written_down, no_answer, count_lost, grant_withdrawn]
+              description: |
+                Why it ended before its end. Absent for one that came to it.
+                `one_account`: what was removed from the new account was gone
+                from the old one too, so the two are one.
           required: [state, orderedAt, kinds]
         offered:
           oneOf:

@@ -342,7 +342,7 @@ describe('while it is carried out, and after', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  const WHY: readonly WhyItEnded[] = ['stopped_by_hand', 'after_cutover', 'old_account_has_less', 'not_written_down', 'no_answer', 'count_lost', 'grant_withdrawn'];
+  const WHY: readonly WhyItEnded[] = ['stopped_by_hand', 'after_cutover', 'old_account_has_less', 'one_account', 'not_written_down', 'no_answer', 'count_lost', 'grant_withdrawn'];
   it.each(['en', 'nl'] as const)('says why it ended before its end, each in a sentence of its own (%s)', async (one) => {
     locale = one;
     for (const because of WHY) {

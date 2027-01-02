@@ -10,6 +10,9 @@
  *   its turn comes. Where far less is there than was counted, nothing more goes. And it is read again after a while, for a removal can take
  *   an hour, and somebody can empty the old account meanwhile (`A_READING_HOLDS_FOR_MS`).
  * - **What nobody could say anything of this time is asked about in the next run**, and does not stay for that (`ROUNDS_OVER_A_KIND`).
+ * - **The two accounts can be one.** Where the old account's name leads to the new one by now, each copy of ours is its own proof that the old account has it, and nothing
+ *   is missing there. So after the first copy of each kind went, the old account is asked for that very item once more (`#stillHas`). Gone there as well, the order
+ *   ends with that one.
  * - **Written down before, and after.** Which one is about to go, and then, in one transaction, that its row is gone and how many went. A run
  *   can be killed at any point. The next one finds the one that was being removed, and a copy that is gone then is that one.
  * - **The places go last**, the deepest first and only while empty. What nobody wrote down who made is asked about.
@@ -21,16 +24,19 @@ import {
   NAMES_TOLD, PASS_REREAD_EVERY_MS, readStartOver, SIGNS_OF_A_KEY, startOverCounted, startOverInNumbers, startOverOrdered, startOverPlacesToRemove, startOverRemoved, START_OVER_REMOVED_KEY,
   stopStartOver, wentBefore, WHY_IT_STAYS,
   type CollectionOfStartOver, type CursorStore, type DiscoveryDomain, type KindSoFar, type Ledger, type LedgerRecord, type MappingId, type PlaceMade, type RemovalKind,
-  type StartOverOf, type StartOverOrdered, type StartOverPlace, type StartOverSoFar, type TargetPlaces, type TenantId, type WhyItEnded, type WhyItStays,
+  type StartOverOf, type StartOverOrdered, type StartOverPlace, type StartOverSoFar, type TargetPlaces, type TenantId, type WhichItem, type WhyItEnded, type WhyItStays,
 } from '@openmig/shared';
 import { forgetWhatWent, MASS_DELETION_FRACTION, MASS_DELETION_MIN_ITEMS, removeForAStartOver, whatBecomesOf, type CopyOfAStartOver, type GoesOrStays } from './apply-deletion.ts';
+import type { ReadingStops } from './what-the-old-account-holds.ts';
 
 /** Whether the old account still has the item of a row, from listings that came to their end in this run. */
 export type IsItThere = 'there' | 'not_there' | 'not_read' | 'cannot_tell';
 
 /** What was read of one kind in the old account. */
 export interface WhatTheOldAccountHolds {
-  readonly has: (row: LedgerRecord) => IsItThere;
+  readonly has: (row: WhichItem) => IsItThere;
+  /** And in which of its collections, for who wants to ask for it again. */
+  readonly where?: (row: WhichItem) => string | undefined;
   /** Its collections by their path there, each with what the new account is asked to make for it. */
   readonly collections: ReadonlyArray<{ readonly path: string; readonly place: { readonly path: string; readonly name?: string } }>;
   /** The old account said no to one of them at least. Without this, those that were not read had no turn. */
@@ -39,8 +45,8 @@ export interface WhatTheOldAccountHolds {
 
 /** One kind, opened by the edition: the same dependencies that its pass would have. */
 export interface OpenedForStartingOver {
-  /** Read the old account whole, for so long at most, and some of its collections before the others (`readTheOldAccount`). Throws where it did not let us in. */
-  readonly read: (until: number, first?: ReadonlySet<string>) => Promise<WhatTheOldAccountHolds>;
+  /** Read the old account whole, for so long at most, unless it says which of its collections (`readTheOldAccount`). Throws where it did not let us in. */
+  readonly read: (until: number, which?: Pick<ReadingStops, 'first' | 'alone'>) => Promise<WhatTheOldAccountHolds>;
   readonly target: unknown;
   readonly targetFolderPrefix?: string;
   readonly close: () => Promise<void>;
@@ -61,6 +67,8 @@ export interface StartOverDeps {
   readonly whyItStops?: () => Promise<string | null>;
   /** Where the edition keeps a record of each removal. */
   readonly onRemoved?: (one: { readonly domain: DiscoveryDomain; readonly naturalKeyHash: string; readonly kind: RemovalKind }) => Promise<void>;
+  /** Wait so many milliseconds. For a test that has no time for that: else it is a timer. */
+  readonly wait?: (ms: number) => Promise<void>;
 }
 
 /** What one run did of it. */
@@ -89,6 +97,11 @@ const OR_SO_MANY_TIMES_ITS_OWN = 5;
  * another one in its run, and had no more than what that one left of the time, is not held to that round.
  */
 export const ROUNDS_OVER_A_KIND = 5;
+/**
+ * When the old account is asked whether it still has the first copy that went: right after it, and once more after a while, for a server can be slow to
+ * show a change. Until it has answered nothing else goes. And each later reading of it has to have that one as well.
+ */
+export const ASKED_AGAIN_AFTER_MS: readonly number[] = [0, 30_000];
 /** So many rows at once. */
 const ROWS_AT_ONCE = 500;
 /** And so many of them are looked at side by side. Removed they are one by one. */
@@ -106,9 +119,13 @@ const PLACES_ASKED_AT_MOST = 500;
 interface AReading {
   readonly holds: WhatTheOldAccountHolds;
   readonly until: number;
+  /** Much of what is still to go is not in it: somebody is emptying the old account. */
+  readonly lacksMuch: boolean;
+  /** It is known by it, or since, that the old account has what went from the new one (`#stillHas`). Until then the next one that goes is the first. */
+  readonly areTwo: boolean;
 }
 /** In the place of one that is let go of before the next is read: that of a large account fills much of the memory that a run has. */
-const LET_GO: AReading = { holds: { has: () => 'not_read', collections: [] }, until: 0 };
+const LET_GO: AReading = { holds: { has: () => 'not_read', collections: [] }, until: 0, lacksMuch: false, areTwo: false };
 
 /** What ends a run before its step is through. */
 class Ends extends Error {
@@ -157,8 +174,9 @@ class Run {
   #soFar!: StartOverSoFar;
   #heardAt = 0;
   #silent = 0;
-  /** What was read of the kind that is the first to go, until it does (`remove`). */
-  #inHand: { readonly domain: DiscoveryDomain; readonly reading: AReading } | undefined;
+  /** What was read of the old account last, and of which kind: the one that goes, or is the first to go. No more than one is held. */
+  #reading: AReading = LET_GO;
+  #isOf: DiscoveryDomain | undefined;
   /** Something was added to what is kept by name, or taken off it, and was not written yet. */
   #hasNewNames = false;
   /** The kind that this run read first, with a whole run's share of the time. */
@@ -352,7 +370,7 @@ class Run {
           kind = { ...kind, alreadyGone: kind.alreadyGone + 1 };
           gone.add(row);
         } else if ('goes' in one) {
-          kind = { ...kind, goes: kind.goes + 1 };
+          kind = { ...kind, goes: kind.goes + 1, ...(one.goes === 'binned' ? { toABin: (kind.toABin ?? 0) + 1 } : {}) };
           gone.ends();
         } else {
           const why = 'unknown' in one ? 'no_answer' : one.stays;
@@ -388,15 +406,17 @@ class Run {
     const counted = await startOverCounted(this.#of, this.#order);
     this.#soFar = (await startOverRemoved(this.#of, this.#order)) ?? { of: this.#order.confirmed!.at, kinds: whatWentBefore(counted) };
     if (counted?.endedAt === undefined || counted.endedAt !== this.#order.confirmed!.countedAt) return this.#end('count_lost');
-    const left = this.#order.kinds.filter((domain) => !this.#kind(domain).done);
+    // One that an earlier run was removing comes before all else: what becomes of it can end the order. Then what lies in a bin after it went, for the first
+    // copy shows whether the two are one account, and there it can be had back.
+    const turn = (domain: DiscoveryDomain): number => (this.#soFar.sending?.domain === domain ? 0 : (counted.kinds[domain]?.toABin ?? 0) > 0 ? 1 : 2);
+    const left = this.#order.kinds.filter((domain) => !this.#kind(domain).done).sort((a, b) => turn(a) - turn(b));
 
     // EACH KIND IS READ ONCE BEFORE THE FIRST COPY OF ANY GOES: an old account that is not itself today is so for all of them. After that each is read again
     // as its turn comes, so that it has a share of the time of its own, as in the count, and no two readings are held at once. The last one that
     // is read here is of the kind that begins, and that one is kept for it.
     for (const domain of [...left].reverse()) {
       if (this.#kind(domain).read) continue;
-      this.#inHand = undefined;
-      this.#inHand = { domain, reading: await this.#opened(domain, (opened) => this.#read(domain, opened, asItWasCounted(counted, domain))) };
+      await this.#opened(domain, (opened) => this.#read(domain, opened, asItWasCounted(counted, domain)));
       this.#soFar = this.#with(domain, { ...this.#kind(domain), read: true });
       await this.#note();
       await this.mayGoOn();
@@ -407,6 +427,7 @@ class Run {
     await noteStartedOver(this.#of);
 
     for (const domain of left) await this.#opened(domain, (opened) => this.#removeOne(domain, opened, asItWasCounted(counted, domain)));
+    this.#reading = LET_GO;
     // What nobody could say anything of this time, the next run asks about once more.
     const waiting = left.filter((domain) => !this.#kind(domain).done);
     if (waiting.length > 0) throw new Ends('goes_on', waiting.some((domain) => this.#refused.has(domain)) ? 'no_answer' : undefined);
@@ -418,20 +439,31 @@ class Run {
     await this.#note();
   }
 
-  /** The old account, read for a removal, and until when it goes by that. Ends the order where far less is there than when it was counted. */
-  async #read(domain: DiscoveryDomain, opened: OpenedForStartingOver, { toldToStay }: AsItWasCounted): Promise<AReading> {
+  /**
+   * The old account, read for a removal, and until when it goes by that (`#reading`). Ends the order where far less is there than when it was counted, and
+   * where it lacks the one that went first.
+   */
+  async #read(domain: DiscoveryDomain, opened: OpenedForStartingOver, { toldToStay }: AsItWasCounted): Promise<void> {
     this.#readFirst ??= domain;
+    [this.#reading, this.#isOf] = [LET_GO, domain];
     // What an earlier round passed over has its turn before the rest, or it would have none again.
     const first = this.#kind(domain).round === undefined ? undefined : await this.#collectionsLeft(domain, toldToStay);
     const began = Date.now();
-    const holds = await opened.read(this.#readingEnds(), first).catch((err: unknown) => this.#noAnswer(domain, err));
+    const holds = await opened.read(this.#readingEnds(), first && { first }).catch((err: unknown) => this.#noAnswer(domain, err));
     const took = Date.now() - began;
     // Of those that were there when they were counted.
     const missing = await this.#missing(domain, holds, (row) => toldToStay(row) === undefined);
     const { goes, alreadyGone, wentBefore: before = 0 } = this.#kind(domain);
     if (isTooMuch(missing, goes + alreadyGone + before)) await this.#end('old_account_has_less');
     if (holds.someWereRefused) this.#refused.add(domain);
-    return { holds, until: began + took + Math.max(A_READING_HOLDS_FOR_MS, took * OR_SO_MANY_TIMES_ITS_OWN) };
+    const until = began + took + Math.max(A_READING_HOLDS_FOR_MS, took * OR_SO_MANY_TIMES_ITS_OWN);
+    const lacksMuch = missing.missing > missing.ours * MASS_DELETION_FRACTION;
+    const witness = this.#soFar.witness?.[domain];
+    const is = witness === undefined ? undefined : holds.has(witness);
+    // Not where much else is gone there as well: then somebody is emptying it, and each of the others is asked about by itself. Nor where nothing is left to go.
+    if (is === 'not_there' && !lacksMuch && missing.ours > 0) await this.#end('one_account');
+    // Where nobody can say it of that one, as of a file that somebody wrote on since, the next one that goes is asked for in its place.
+    this.#reading = { holds, until, lacksMuch, areTwo: is === 'there' };
   }
   /** Where what may still go was copied from. */
   async #collectionsLeft(domain: DiscoveryDomain, toldToStay: AsItWasCounted['toldToStay']): Promise<ReadonlySet<string>> {
@@ -445,10 +477,9 @@ class Run {
   /** The copies of one kind, in the order of their keys. Of one that is not done after it there is something left to ask (`#later`). */
   async #removeOne(domain: DiscoveryDomain, opened: OpenedForStartingOver, counted: AsItWasCounted): Promise<void> {
     const { ledger, tenantId, mappingId } = this.#deps;
-    let now = this.#inHand?.domain === domain ? this.#inHand.reading : await this.#read(domain, opened, counted);
-    this.#inHand = undefined;
+    if (this.#isOf !== domain || this.#reading === LET_GO) await this.#read(domain, opened, counted);
     const copy: CopyOfAStartOver & AsItWasCounted = {
-      ledger, target: opened.target, ...counted, holds: { has: (row) => now.holds.has(row) },
+      ledger, target: opened.target, ...counted, holds: { has: (row) => this.#reading.holds.has(row) },
       ...(opened.targetFolderPrefix !== undefined ? { targetFolderPrefix: opened.targetFolderPrefix } : {}),
     };
     const { sending } = this.#soFar;
@@ -462,14 +493,13 @@ class Run {
       for (const listed of rows) {
         // What the count left stays, and of what lies where nobody could look this time there is nothing to ask either. There can be very many of both.
         if (!isACopyOfOurs(listed) || counted.toldToStay(listed) !== undefined) continue;
-        if (now.holds.has(listed) === 'not_read') {
+        if (this.#reading.holds.has(listed) === 'not_read') {
           await this.#later(domain, listed, 'not_read');
           continue;
         }
         await this.mayGoOn();
-        if (Date.now() >= now.until) {
-          now = LET_GO;
-          now = await this.#read(domain, opened, counted);
+        if (Date.now() >= this.#reading.until) {
+          await this.#read(domain, opened, counted);
           // That took its time.
           await this.mayGoOn();
         }
@@ -501,36 +531,80 @@ class Run {
     let became: GoesOrStays;
     try {
       became = await whatBecomesOf(copy, row, { wasSending: unfinished !== undefined });
-      this.#answered();
     } catch (err) {
       await this.#silence(domain, row, err);
       // Whether it went, the run before this one does not know and this one cannot say. So it is asked again.
       if (unfinished) return this.#noAnswer(domain, err);
       return this.#later(domain, row, 'no_answer');
     }
+    if (unfinished && became !== 'none' && 'gone' in became) return this.#wasGoing(domain, row, unfinished);
+    this.#answered();
     if (became === 'none') return;
     if ('stays' in became) {
       // Those that were told to stay are on the page from the count.
       if (copy.toldToStay(row) !== undefined || became.stays === 'theirs') return;
       return became.stays === 'not_read' ? this.#later(domain, row, 'not_read') : this.#stays(domain, row, became.stays);
     }
-    if ('gone' in became) return unfinished ? this.#areGone(domain, row, await this.#rowsWith(domain, unfinished.with)) : this.#forget(domain, row, 'was_gone');
+    if ('gone' in became) return this.#forget(domain, row, 'was_gone');
     // It was gone when it was counted, so the number that somebody confirmed does not hold it. Whoever put it back since has it there on purpose.
     if ([row, ...became.with].some(copy.wasGone)) return this.#stays(domain, row, 'changed_there');
 
     const others = became.with.map(({ naturalKeyHash }) => naturalKeyHash);
-    this.#soFar = { ...this.#soFar, sending: { domain, key: row.naturalKeyHash, ...(others.length > 0 ? { with: others } : {}) } };
+    const isFirst = !this.#reading.areTwo;
+    this.#soFar = { ...this.#soFar, sending: { domain, key: row.naturalKeyHash, ...(others.length > 0 ? { with: others } : {}), ...(isFirst ? { first: true as const } : {}) } };
     await this.#note();
     const came = await removeForAStartOver(copy, row);
     if ('stays' in came) return this.#stays(domain, row, came.stays);
     if ('unknown' in came) {
       // It was sent. A look says whether it went; where nothing does, the next run asks (`sending`).
       const now = await whatBecomesOf(copy, row, { wasSending: true }).catch((err: unknown) => this.#noAnswer(domain, err));
-      if (now !== 'none' && 'gone' in now) return this.#went(domain, row, became, 'deleted');
-      await this.#silence(domain, row, came.unknown);
-      return this.#later(domain, row, 'no_answer');
+      if (now === 'none' || !('gone' in now)) {
+        await this.#silence(domain, row, came.unknown);
+        return this.#later(domain, row, 'no_answer');
+      }
     }
-    return this.#went(domain, row, became, came.removed);
+    const has = !isFirst || (await this.#stillHas(domain, row));
+    await this.#went(domain, row, became, 'removed' in came ? came.removed : 'deleted');
+    if (!has) return this.#end('one_account');
+    if (isFirst) await this.#bearsWitness(domain, row);
+  }
+
+  /**
+   * THE FIRST COPY OF THIS KIND WENT FROM THE NEW ACCOUNT: DOES THE OLD ONE STILL HAVE ITS ITEM? It did a moment ago. Gone there now as well, the two are one account, and
+   * what else is "still in the old account" is our own copy each time. Or its owner threw that very one away just then, and an order that ends for
+   * nothing does no harm.
+   *
+   * Asked through an opening of its own: a name can lead elsewhere since this run came in, and what has a folder open shows it as it was then. Without an
+   * answer nothing else goes either, and the next run asks by its own reading (`sending.first`).
+   */
+  async #stillHas(domain: DiscoveryDomain, row: LedgerRecord): Promise<boolean> {
+    const at = this.#reading.holds.where?.(row);
+    for (const after of ASKED_AGAIN_AFTER_MS) {
+      if (after > 0) await (this.#deps.wait ?? pause)(after);
+      const now = await this.#opened(domain, (opened) => opened.read(Number.POSITIVE_INFINITY, at !== undefined ? { alone: at } : undefined).catch((err: unknown) => this.#noAnswer(domain, err)));
+      const is = now.has(row);
+      if (is === 'not_read') return this.#noAnswer(domain, new Error('The old account could not be asked whether it still has the first copy that went.'));
+      if (is !== 'there') return false;
+    }
+    return true;
+  }
+  /** From here on each reading of this kind has to have it, in the place of one of which nobody could say that any more. */
+  async #bearsWitness(domain: DiscoveryDomain, { itemType, naturalKeyHash, placeOf, collection, movedToCollection, sourceRef, sourceVersion, sentAt }: LedgerRecord): Promise<void> {
+    this.#reading = { ...this.#reading, areTwo: true };
+    const item = { itemType, naturalKeyHash, placeOf, collection, movedToCollection, sourceRef, sourceVersion, sentAt } as WhichItem;
+    this.#soFar = { ...this.#soFar, witness: { ...this.#soFar.witness, [domain]: item } };
+    this.#hasNewNames = true;
+    await this.#note();
+  }
+
+  /** One that an earlier run was removing is gone, so that run removed it. Where it was the first, this run's reading says whether the old account still has it. */
+  async #wasGoing(domain: DiscoveryDomain, row: LedgerRecord, { first, with: others }: Sending): Promise<void> {
+    const is = first ? this.#reading.holds.has(row) : undefined;
+    if (is === 'not_read') return this.#noAnswer(domain, new Error('What the first copy that went lay in was not read in the old account.'));
+    this.#answered();
+    await this.#areGone(domain, row, await this.#rowsWith(domain, others));
+    if (is === 'there') return this.#bearsWitness(domain, row);
+    if (is !== undefined && !this.#reading.lacksMuch) return this.#end('one_account');
   }
 
   async #went(domain: DiscoveryDomain, row: LedgerRecord, { with: others }: Extract<GoesOrStays, { readonly goes: RemovalKind }>, kind: RemovalKind): Promise<void> {
@@ -713,6 +787,7 @@ function whoWasToldToStay(counted: StartOverSoFar, domain: DiscoveryDomain): (ro
 }
 
 type Sending = NonNullable<StartOverSoFar['sending']>;
+const pause = (ms: number): Promise<void> => new Promise((resolve) => void setTimeout(resolve, ms));
 
 /** Written by us, and there as far as the books know. Of any other row the count has said all that there is to say. */
 const isACopyOfOurs = ({ status, targetId }: LedgerRecord): boolean => (status === 'copied' || status === 'updated') && targetId !== '';
