@@ -34,6 +34,7 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   items that you share is a folder, the page says that it is that one, and no longer *the whole folder*.
 - **A reading of the old account on *Sharing* ends well when your phone cuts the connection** (0052 T10). It does so when you look at
   another app for a moment. We read on, and the page said that there was no answer. Now it looks by itself until the reading has ended.
+- **The guide for a Microsoft app of your own names every permission that a consent asks for** (0140). `docs/microsoft-setup.md` said *exactly* and *nothing else*, and left out the four that say who signed in: `openid`, `email`, `profile` and `User.Read`. They are asked for since alpha.20. A test compares the two lists now.
 
 ## [0.2.0-alpha.62] - 2027-01-02
 
