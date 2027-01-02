@@ -51,13 +51,16 @@
      Laatst bijgewerkt line of what changed since the launch is out (the owner, that day: "Haal
      ook het noemen van de oudere wijzigingen weg, zodat die er alleen bij komen bij versie
      wijzigingen."; workplan 0189 T18, small finding o); the end of terms.md's second comment has
-     why. -->
+     why.
+     Still 1.0, edited in place on 2027-01-02 (§2: the page *Verplaatsingen* beside
+     *Verwijderingen*; workplan 0058 T31; the owner, that day: "Yes, add the verplaatsingen and
+     stick with version 1.0"); the end of terms.md's second comment has why. -->
 
 # Servicevoorwaarden
 
 **Gelden voor:** de **beheerde Ownpace-dienst** op `ownpace.eu`.
 **Versie:** 1.0
-**Laatst bijgewerkt:** 2026-12-30
+**Laatst bijgewerkt:** 2027-01-02
 
 > **Deze voorwaarden gelden niet voor de software.** Ownpace is open source onder de Apache
 > License 2.0, en het zelf draaien valt onder die licentie, niet onder deze voorwaarden. Deze
@@ -98,8 +101,8 @@ over te stappen. Ook biedt het inzicht in en overzicht van wat er is gemigreerd.
 **Wat het niet doet:**
 
 - **Het verwijdert nooit iets bij uw bron.** In uw bestemming wordt ook niets verwijderd, tenzij u dat
-  zelf goedkeurt op de pagina *Verwijderingen* van de migratie: elke verwijdering, of een lijst ervan
-  na één bevestiging die zegt hoeveel. Zet u *het automatisch verwijderen van oude kopieën van
+  zelf goedkeurt op de pagina *Verwijderingen* of *Verplaatsingen* van de migratie: elke verwijdering,
+  of een lijst ervan na één bevestiging die zegt hoeveel. Zet u *het automatisch verwijderen van oude kopieën van
   inmiddels verplaatste bestanden* aan, dan wordt de oude kopie van een bestand dat bij uw bron is
   verplaatst, na strenge controles in uw nieuwe bestemming weggehaald, zonder dat we het u elke keer
   vragen. Dat staat standaard uit, tot u het expliciet aanzet.

@@ -58,6 +58,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   new account*. It always shared those items, and never the folder. Now it says *Share these items in the new account*.
 - **API** (0058 T31): `GET` and `POST /api/migrations/{mappingId}/moves/old-copies`, and `POST …/old-copies/stop`. A row of the list of
   moves has `sameFile` where both its copies are of one file beyond doubt.
+- **The terms name the page *Moves* as well** (0139, 0058 T31). Section 2 says that nothing is removed in your new account unless
+  you approve it on the migration's *Deletions* page. The *Moves* page has such a press too, for the old copies of files that
+  moved. Now it says *on the migration's Deletions or Moves page*. The version stays 1.0.
 
 ## [0.2.0-alpha.61] - 2027-01-02
 

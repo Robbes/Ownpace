@@ -2,7 +2,22 @@
 
 > **In one line:** Legal gate for the alpha: `site/legal` placeholders filled and published, a lawyer's pass, alpha conditions, acceptance recorded at first sign-in, notices where data is collected, sub-processors, retention, account closure, breach procedure, `SECURITY.md`.
 
-## Status — 2026-12-30 (update this block at the end of every session)
+## Status — 2027-01-02 (update this block at the end of every session)
+
+**2027-01-02: the terms name the page *Moves* beside the page *Deletions*, under 1.0 (T3; 0058 T31).**
+§2 of the terms says that nothing is removed in the new account unless the customer approves it on
+the migration's *Deletions* page. The *Moves* page has such a press as well, since 2026-08-16:
+*Remove the old copy*, for a file that moved in the old account. Since this day it has one for all
+of them. The terms had never named that page. Asked whether to add it to §2, in Dutch and in
+English, and *or one approval for a list of them* to the data-processing agreement, with both
+staying at version 1.0, the owner answered: *"Yes, add the verplaatsingen and stick with version
+1.0"*. So §2 says *on the migration's Deletions or Moves page*, and the Dutch *op de pagina
+Verwijderingen of Verplaatsingen van de migratie*. The promise is the same one: nothing goes there
+without the customer's own approval. The agreement is a draft that nobody was offered, and it says
+it in §2 and among its measures.
+
+Nobody is asked to accept again. The words pinned on 2027-01-02, by the start of their digest:
+`terms.md` c0d7519ec79e, `terms.nl.md` 74c0c9fb55cc. The other four are as they were.
 
 **2026-12-30, in the morning: the terms say what a year keeps of a plan somebody chose, and no legal
 text lists its edits in place any more, both under 1.0 (T3; 0189 T21, and T18, small finding o).**

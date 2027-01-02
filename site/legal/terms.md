@@ -667,13 +667,24 @@
   stood under the Last updated line since 2026-12-29, is out of all three texts, in both
   languages, and no section changed. What changed is said on the page again when the number
   does, one line for each number. The first comment of privacy.md has what holds that.
+
+  Still 1.0, edited in place on 2027-01-02, on the owner's word that day (workplan 0058 T31;
+  workplan 0139). §2's first bullet says where a customer approves a deletion at their target: on
+  the migration's *Deletions* page. The *Moves* page has had such a press too since 2026-08-16,
+  *Remove the old copy*, for the copy of a file that moved at the source, and since this day one
+  for all of them. The terms never named that page. Asked whether to add "of Verplaatsingen" here,
+  in both languages, and "or one approval for a list of them" to the data-processing agreement,
+  with both staying at 1.0, the owner answered: "Yes, add the verplaatsingen and stick with
+  version 1.0". The promise is the same one: nothing goes at the target without the customer's
+  own approval. The Last updated line moved to 2027-01-02, in both languages. ACCEPTED_WORDS
+  re-pins both files under 1.0.
 -->
 
 # Terms of service
 
 **Applies to:** the Ownpace **managed service** at `ownpace.eu`.
 **Version:** 1.0
-**Last updated:** 2026-12-30
+**Last updated:** 2027-01-02
 
 > **These terms do not govern the software.** Ownpace is open source under the Apache
 > License 2.0, and running it yourself is governed by that licence, not by these terms. These
@@ -715,8 +726,8 @@ what has been migrated.
 **What it will not do:**
 
 - **It never deletes anything at your source.** At your target, nothing is deleted either, unless you
-  approve it yourself on the migration's *Deletions* page: each deletion, or a list of them after
-  one confirmation that names how many. If you switch on *the automatic removal of moved files'
+  approve it yourself on the migration's *Deletions* or *Moves* page: each deletion, or a list of
+  them after one confirmation that names how many. If you switch on *the automatic removal of moved files'
   old copies*, the old copy of a file that moved at your source is removed at your target after
   strict checks, without asking you each time. That one is off by default, until you explicitly
   turn it on.
