@@ -25,7 +25,7 @@ import {
   bytesToCopyAgain, noteStartedOver, withoutNames, NAMES_TOLD, PASS_REREAD_EVERY_MS, readStartOver, SIGNS_OF_A_KEY, startOverCounted, startOverInNumbers, startOverOrdered,
   startOverPlacesToRemove, startOverRemoved, START_OVER_REMOVED_KEY, stopStartOver, wentBefore, WHY_IT_STAYS,
   type CollectionOfStartOver, type CursorStore, type DiscoveryDomain, type KindSoFar, type Ledger, type LedgerRecord, type MappingId, type PlaceMade, type RemovalKind,
-  type StartOverOf, type StartOverOrdered, type StartOverSoFar, type TargetPlaces, type TenantId, type WhichItem, type WhyItEnded, type WhyItStays,
+  type StartOverOf, type StartOverOrdered, type StartOverPlace, type StartOverSoFar, type TargetPlaces, type TenantId, type WhichItem, type WhyItEnded, type WhyItStays,
 } from '@openmig/shared';
 import { copiesThatOthersCountOn, copyIsAnotherMigrationsToo } from './a-copy-for-two-accounts.ts';
 import { CopiesOnADisk } from './two-names-in-one.ts';
@@ -125,6 +125,12 @@ export const TRIES_OF_A_START_OVER = 10;
 const NOTE_A_COUNT_EVERY_MS = 15_000;
 /** Of each kind so many places are asked about at most. How many more there are is told (`StartOver.morePlaces`). */
 const PLACES_ASKED_AT_MOST = 500;
+/**
+ * And of all kinds together as many as fit in one answer, with every one of them ticked. What a writer knows a folder by is its path, and a door of either edition
+ * reads a hundred kilobytes at most (`API_BODY_LIMIT`, `APPLIANCE_BODY_LIMIT_BYTES`): five hundred long ones were refused there, in a sentence about the size of a request.
+ */
+const THEY_FIT_IN_ONE_ANSWER = 96_000;
+const inAnAnswer = ({ domain, id }: StartOverPlace): number => Buffer.byteLength(JSON.stringify({ domain, id })) + 1;
 /** And how far it is with those: a large account has very many, and all of them are in what is written. It is written down as well where a run has no more time. */
 const NOTE_THE_PLACES_EVERY_MS = 5 * 60_000;
 
@@ -777,11 +783,15 @@ class Run {
 
     // The deepest of them first here as well: so each that is asked about has all in it asked about before it, and can go once those went.
     const its = deepestFirst.filter(({ targetId }) => empty.has(targetId)).map(({ targetId, name }) => ({ domain, id: targetId, name }));
-    const { removed = 0, asked: ofOthers = [] } = this.#soFar.places ?? {};
-    this.#soFar = { ...this.#soFar, places: { removed, asked: [...ofOthers.filter((one) => one.domain !== domain), ...its.slice(0, PLACES_ASKED_AT_MOST)] } };
+    const { removed = 0, asked: before = [] } = this.#soFar.places ?? {};
+    const ofOthers = before.filter((one) => one.domain !== domain);
+    let room = THEY_FIT_IN_ONE_ANSWER - ofOthers.reduce((sum, one) => sum + inAnAnswer(one), 0);
+    const doNotFit = its.findIndex((one) => (room -= inAnAnswer(one)) < 0);
+    const isAsked = its.slice(0, Math.min(PLACES_ASKED_AT_MOST, doNotFit === -1 ? its.length : doNotFit));
+    this.#soFar = { ...this.#soFar, places: { removed, asked: [...ofOthers, ...isAsked] } };
     await noteHowFar();
     // Only then is this kind through. A run that is killed in between says the same once more.
-    const { looking: _through, ...rest } = this.#with(domain, { ...this.#kind(domain), morePlaces: Math.max(0, its.length - PLACES_ASKED_AT_MOST) });
+    const { looking: _through, ...rest } = this.#with(domain, { ...this.#kind(domain), morePlaces: its.length - isAsked.length });
     this.#soFar = rest;
     this.#hasNewNames = true;
     await this.#note();

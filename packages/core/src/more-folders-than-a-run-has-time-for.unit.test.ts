@@ -3,6 +3,8 @@
  * MORE FOLDERS THAN A RUN HAS TIME FOR, AND THAN A PAGE CAN ASK ABOUT (workplan 0190 T10, 2027-01-02). At the end of a start over each folder is asked for, and whether it is
  * empty. An account with twenty thousand of them needs more than one run for that. Each run began anew, so such an order had no end, and while it
  * stands nothing is copied. And five hundred of each kind were asked about. What there was more of stayed, and no page said so.
+ *
+ * Nor more than an answer can hold. Somebody who ticks them all sends each of them back by its path, and no door reads more than a hundred kilobytes.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { answerStartOverPlaces, startOverWithoutNames, type PlaceMade } from '@openmig/shared';
@@ -113,6 +115,16 @@ describe('what the page does not name', () => {
     expect([(await all.told())!.places, Object.values((await all.told())!.morePlaces!), all.folders.size]).toEqual([undefined, [201], 201]);
     // That took more than one run as well, and each was to go once.
     expect([asked.toGo.length, once(asked.toGo)]).toEqual([500, true]);
+  });
+
+  it('is no more than somebody can answer with one press: with long paths fewer are asked about, and the number of the others is told', async () => {
+    const { all, runs } = await folders(500, { in: `Foto's van de vakantie in Italië ${'en van thuis '.repeat(13)}` });
+    await runs();
+    const { places = [], morePlaces = {} } = (await all.told())!;
+    const answer = (which: typeof places) => Buffer.byteLength(JSON.stringify({ which: which.map(({ domain, id }) => ({ domain, id })) }));
+    // Both doors stop reading at a hundred kilobytes. With one more of these it would fit as well, and not with many.
+    expect([answer(places) < 100 * 1024, answer(places) > 90_000]).toEqual([true, true]);
+    expect([places.length < 500, places.length + Object.values(morePlaces)[0]!]).toEqual([true, 500]);
   });
 
   it('and where each is named, there is no such number', async () => {
