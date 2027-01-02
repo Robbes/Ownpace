@@ -229,25 +229,30 @@ describe('what the tick reads of an order', () => {
     expect((await asked())[0]?.step).toBe('over');
   });
 
-  it('reads no folder’s cursor, among ten thousand of them', async () => {
+  it('reads no folder’s cursor, among a hundred thousand of them', async () => {
     const one = await owner.connect();
     try {
       await one.query('BEGIN');
       await one.query(
         `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, name, status)
-         SELECT gen_random_uuid(), b.tenant_id, b.id, 'many', 'active' FROM mailbox b, generate_series(1, 200) WHERE b.tenant_id = $1`,
+         SELECT gen_random_uuid(), b.tenant_id, b.id, 'many', 'active' FROM mailbox b, generate_series(1, 1000) WHERE b.tenant_id = $1`,
         [TENANT],
       );
       await one.query(
         `INSERT INTO cursor (id, tenant_id, mapping_id, folder_path, cursor_value)
-         SELECT gen_random_uuid(), m.tenant_id, m.id, 'Folder ' || n, repeat('x', 200) FROM mailbox_mapping m, generate_series(1, 50) n WHERE m.name = 'many'`);
+         SELECT gen_random_uuid(), m.tenant_id, m.id, 'Folder ' || n, repeat('x', 200) FROM mailbox_mapping m, generate_series(1, 100) n WHERE m.name = 'many'`);
+      await one.query(
+        `INSERT INTO cursor (id, tenant_id, mapping_id, folder_path, cursor_value)
+         SELECT gen_random_uuid(), tenant_id, id, $1, '{"at":"x","kinds":[]}' FROM mailbox_mapping WHERE name = 'many' LIMIT 20`, [START_OVER_ORDERED_KEY]);
+      // As the planner weighs it with a few times more of them: a page read by itself is dear beside one in a row.
+      await one.query('SET LOCAL random_page_cost = 20');
       await one.query('ANALYZE cursor');
       await one.query('ANALYZE mailbox_mapping');
       const { rows } = await one.query<{ 'QUERY PLAN': string }>(`EXPLAIN ${ORDERS_TO_START_OVER_SQL}`, [
         START_OVER_ORDERED_KEY, START_OVER_COUNTED_KEY, START_OVER_REMOVED_KEY, STALE, ['incremental'], 60,
       ]);
       const plan = rows.map((r) => r['QUERY PLAN']).join('\n');
-      expect(plan).not.toMatch(/Seq Scan on cursor/);
+      expect(plan).not.toMatch(/(Seq|Bitmap Heap) Scan on cursor/);
       expect(plan.match(/Index (Only )?Scan using cursor_tenant_id_mapping_id_folder_path_key/g)?.length, plan).toBe(3);
     } finally {
       await one.query('ROLLBACK');
