@@ -25,7 +25,7 @@ import { createServer, type Server, type ServerResponse, type IncomingMessage } 
 import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { holdPgliteLock, keptLine, pgliteLayout, readyPgliteDirectory, type PgliteLock, type ReadyPglite } from '@openmig/ledger';
-import { runMigrations, appEventSinkOn, createPgDb, createPgliteDb, pgDriver, PgMigrationStatusStore, PgDiscoveryStore, PgDecisionStore, PgPolicyPresetStore, PgGroupDefStore, PgLedger, PgCursorStore, RunStore, withTenant, pruneRunEvents, pruneRuns, pruneAppEvents, pruneCorrespondentLists, endScanLeftOpen, retentionDaysFromEnv, runRetentionDaysFromEnv, readOperatorLog, auditExportOn, deploymentKeyFor, readAuditExport, readPathPhases, readCalendarsAtTarget, readShareGate, applyMappingStatusChange, pathsFromTheMapping, recordScope, stopOrResumePath, pathStopRefusalReason, readPathStopFacts, pathStopChoices, endOrKeepPath, pathEndingRefusalReason, pathEndingChoices, readGraceEnds, readGraceEndedWithoutAChoice, readFailingUntilSomebodyActs, readFirstCopyCounts, readFirstCopyFacts, applyNewAddressesHere, readAddressChangesForReport, runAsHolder, type PathEnding } from '@openmig/ledger';
+import { runMigrations, appEventSinkOn, createPgDb, createPgliteDb, pgDriver, PgMigrationStatusStore, PgDiscoveryStore, PgDecisionStore, PgPolicyPresetStore, PgGroupDefStore, PgLedger, PgCursorStore, RunStore, withTenant, pruneRunEvents, pruneRuns, pruneAppEvents, pruneCorrespondentLists, endScanLeftOpen, retentionDaysFromEnv, runRetentionDaysFromEnv, readOperatorLog, auditExportOn, deploymentKeyFor, readAuditExport, readPathPhases, readPassPhases, readCalendarsAtTarget, readShareGate, applyMappingStatusChange, pathsFromTheMapping, recordScope, stopOrResumePath, pathStopRefusalReason, readPathStopFacts, pathStopChoices, endOrKeepPath, pathEndingRefusalReason, pathEndingChoices, readGraceEnds, readGraceEndedWithoutAChoice, readFailingUntilSomebodyActs, readFirstCopyCounts, readFirstCopyFacts, applyNewAddressesHere, readAddressChangesForReport, runAsHolder, type PathEnding } from '@openmig/ledger';
 // Import the in-process scheduler by its own subpath, so self-host never loads
 // managed code — hard rule 5. The managed runner, pg-boss's, has a subpath of
 // its own; the package index re-exported the Trigger.dev client until alpha.18.
@@ -40,6 +40,7 @@ import {
   applyMappingRelocation,
 } from '@openmig/orchestration';
 import { switchedOffLine } from './switched-off.ts';
+import { OrdersToStartOver } from './starting-over.ts';
 import {
   applianceAddressSource,
   checkMx,
@@ -700,6 +701,8 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
    */
   const ledgerOptions = { ledgerDb: db, othersInto };
   const scheduler = new InProcessScheduler();
+  /** The orders to start over, which come in the place of a pass (workplan 0190). */
+  const ordersToStartOver = new OrdersToStartOver({ driver: persistenceBackend.driver, ledger, cursors: cursorStore, ledgerOptions });
   const handles: ScheduleHandle[] = [];
   // config mappingIds currently scheduled (only 'active' mappings run — 0013 T7).
   /** jobId -> its live schedule handle, so ONE mapping can be unscheduled.
@@ -1240,6 +1243,11 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
 
   const runMapping = (m: LoadedMapping) => async () => {
     try {
+      // AN ORDER TO START OVER COMES IN THE PLACE OF THIS PASS (workplan 0190 T5).
+      // Before the status is read, for the order paused the migration; and
+      // whatever that says by now, nothing is copied while the order stands.
+      if (await ordersToStartOver.cameInThePlaceOfAPass(m)) return;
+
       // Re-read the status EVERY pass, not just at startup.
       //
       // Startup decided what to schedule, but a mapping can be finished (or
@@ -1300,7 +1308,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       // the same reader (`phasesNow`) when each data type starts, and its pass
       // asks it again before concluding anything.
       const phasesNow = () =>
-        withTenant(persistenceBackend.driver, tenantId, (tdb) => readPathPhases(tdb, tenantId, mappingId));
+        withTenant(persistenceBackend.driver, tenantId, (tdb) => readPassPhases(tdb, tenantId, mappingId));
       const phases = await phasesNow();
       const phaseOf = phases?.phaseOf ?? phasesOfTheMigration(currentStatus);
       // AND ASKED AGAIN WHILE THE PASS RUNS (2026-09-29), because a firing on
@@ -1652,6 +1660,18 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
     } else {
       log.info(`[selfhost] ${m.config.mappingId} is '${status}' — awaiting confirm at /`);
     }
+  }
+
+  // 3b2. The orders to start over that go on by themselves (workplan 0190 T5):
+  // their migrations are paused, so nothing above scheduled them. Once now, for
+  // one that the last stop cut off, and each minute.
+  {
+    const goOn = () =>
+      ordersToStartOver.goOn(mappings, (m) => {
+        void scheduler.runOnce(m.config.mappingId, runMapping(m));
+      });
+    void goOn();
+    handles.push(scheduler.schedule('starting-over', '* * * * *', goOn));
   }
 
   // 3c. The digest schedule (workplan 0030 T3).

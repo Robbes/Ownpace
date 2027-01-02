@@ -27,11 +27,11 @@ import { runAllDomains } from '@openmig/orchestration';
 import {
   PgLedger as _PgLedger,
   PgMigrationStatusStore,
-  readPathPhases,
+  readPassPhases,
   tenantScopedDb,
   withTenant,
 } from '@openmig/ledger';
-import { log, pathRunsNow, stepFrom, stopReasonOf } from '@openmig/shared';
+import { log, pathRunsNow, START_OVER_STANDS, stepFrom, stopReasonOf } from '@openmig/shared';
 import { openTaskPools } from './jobs/task-pools.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -122,7 +122,7 @@ async function main() {
   // data type reads its phase when it starts and asks again before it
   // concludes anything (2026-10-05).
   const phasesNow = () =>
-    withTenant(pools.tenant, config.tenantId, (tx) => readPathPhases(tx, config.tenantId, config.mappingId));
+    withTenant(pools.tenant, config.tenantId, (tx) => readPassPhases(tx, config.tenantId, config.mappingId));
 
   /**
    * ONE FIRING, which reads its migration's phases for itself (2026-10-05).
@@ -149,6 +149,10 @@ async function main() {
         `mapping ${config.mappingId} has no row in this database, so its phase cannot be read: ` +
           'refusing to run a pass that would not know whether its cutover is behind it',
       );
+    }
+    if (phases.startingOver) {
+      // Carried out by the edition that took the order, and never by this tool (0190).
+      throw new Error(`mapping ${config.mappingId}: ${START_OVER_STANDS.message}`);
     }
     return runAllDomains(
       config,

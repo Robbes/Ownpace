@@ -30,6 +30,7 @@ export {
   applianceOpener,
   applyMappingDeletion,
   applyMappingRelocation,
+  openForStartingOver,
   planDomainLanes,
   type DomainSyncResult,
   type StoppedDomain,
