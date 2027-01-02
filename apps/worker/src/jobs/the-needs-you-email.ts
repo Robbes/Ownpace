@@ -51,7 +51,7 @@
 import type { Pool } from 'pg';
 import { and, desc, eq, inArray, lte, sql } from 'drizzle-orm';
 import { SecretStore } from '@openmig/core/secret-store';
-import { organisationIsOpen, readPathPhases, withTenant, type LedgerDriver, type PgDatabase } from '@openmig/ledger';
+import { organisationIsOpen, ranAsAPass, readPathPhases, withTenant, type LedgerDriver, type PgDatabase } from '@openmig/ledger';
 import * as schemaPg from '@openmig/ledger/schema-pg';
 import { person, personMigration } from '@openmig/managed/schema-managed';
 import { BILLABLE_RUN_KINDS, holdsAtCeiling, readGrantedBy, whomToTell } from '@openmig/managed';
@@ -242,6 +242,8 @@ async function rowsUpTo(db: PgDatabase, tenantId: string, mappingId: string, run
         eq(run.tenantId, tenantId),
         eq(run.mappingId, mappingId),
         inArray(run.kind, [...BILLABLE_RUN_KINDS]),
+        // One that carried out an order to start over asked no data type anything (0190).
+        ranAsAPass,
         lte(run.startedAt, mine.startedAt),
       ),
     )

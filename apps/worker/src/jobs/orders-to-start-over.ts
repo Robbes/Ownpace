@@ -1,0 +1,131 @@
+// Copyright 2026 The Ownpace authors (Apache-2.0)
+
+/**
+ * WHICH MIGRATIONS HAVE AN ORDER TO START OVER, as the sync tick asks it every minute (workplan 0190 T5).
+ *
+ * The tick has passes run for running migrations alone, and an order pauses its migration. So it asks for the orders apart. Each one says what
+ * it asks of a run, in the words of `startOverAsksOfAPass` (shared), which the run itself asks, and a test holds the two together. That
+ * function reads one migration, and this is one statement for all of them, as everything the tick asks is.
+ *
+ * WHAT IT COSTS. One probe of the cursors' unique key (organisation, migration, key) for each migration, and two more at most for one that
+ * has an order. No cursor of a folder is read. Of an order that waits, its count is parsed each minute, which lists the copies that stay.
+ *
+ * WHAT CANNOT BE READ IS NO ORDER (`pg_input_is_valid`, asked before each cast): a value that some other build wrote is passed by, as the
+ * function passes it by, and never an error that stops every organisation's passes.
+ *
+ * In a module of its own, without the tick's pool, so that a test can ask it of a database.
+ */
+
+import { START_OVER_COUNTED_KEY, START_OVER_ORDERED_KEY, START_OVER_REMOVED_KEY, type StartOverStep } from '@openmig/shared';
+import { AN_OPEN_ORGANISATION_WHERE, STARTING_OVER_STAT, type LedgerDriver } from '@openmig/ledger';
+import { heldBackByFailures, FAILURE_WINDOW_MINUTES } from '@openmig/orchestration/failing-backoff';
+import { AFTER_NO_ANSWER_MS } from '@openmig/orchestration/starting-over';
+import { BILLABLE_RUN_KINDS } from '@openmig/managed';
+
+/** A migration with an order, as the tick weighs it. Its run's place among the others is by `last_started`, as a pass's is. */
+export interface OrderRow {
+  readonly id: string;
+  readonly tenant_id: string;
+  /**
+   * What it asks of a run. `waits`: of none, for it waits for its owner. `over`: it waits, and a data type has switched over since, so a run
+   * has to end it.
+   */
+  readonly step: StartOverStep | 'waits' | 'over';
+  readonly running: boolean;
+  /** When the newest run for an order of this migration started. */
+  readonly last_started: Date | null;
+  /** Whether that one got no answer from one of the two accounts. */
+  readonly no_answer: boolean;
+  /** Runs for an order that failed since the last one that did not. */
+  readonly consecutive_failures: string | number;
+}
+
+const asJson = (value: string): string => `CASE WHEN pg_input_is_valid(${value}, 'jsonb') THEN ${value}::jsonb END`;
+/** An entry that a pass keeps of a step, and that is of this one. */
+const ofTheStep = (entry: string, at: string): string => `(jsonb_typeof(${entry} -> 'of') = 'string' AND jsonb_typeof(${entry} -> 'kinds') IN ('object', 'array') AND ${entry} ->> 'of' = ${at})`;
+
+/**
+ * `$1`, `$2` and `$3` are the three keys, `$4` the staleness threshold of a run's row, `$5` the kinds of a pass and `$6` the window that
+ * failures are counted in: each from where it is defined, as `ACTIVE_MAPPINGS_SQL` takes its own.
+ */
+export const ORDERS_TO_START_OVER_SQL = `WITH ordered AS (
+         SELECT m.id, m.tenant_id, m.status, ${asJson('o.cursor_value')} AS said
+           FROM mailbox_mapping m
+           JOIN cursor o ON o.tenant_id = m.tenant_id AND o.mapping_id = m.id AND o.folder_path = $1
+          WHERE ${AN_OPEN_ORGANISATION_WHERE}
+       ), told AS (
+         SELECT o.id, o.tenant_id, o.status, o.said,
+                CASE WHEN ${ofTheStep('c.said', "o.said ->> 'at'")} THEN c.said END AS counted,
+                CASE WHEN ${ofTheStep('r.said', "o.said -> 'confirmed' ->> 'at'")} THEN r.said END AS removed
+           FROM ordered o
+           LEFT JOIN LATERAL (SELECT ${asJson('e.cursor_value')} AS said FROM cursor e
+                               WHERE e.tenant_id = o.tenant_id AND e.mapping_id = o.id AND e.folder_path = $2
+                                 AND NOT o.said ? 'confirmed' AND NOT o.said ? 'stoppedAt') c ON true
+           LEFT JOIN LATERAL (SELECT ${asJson('e.cursor_value')} AS said FROM cursor e
+                               WHERE e.tenant_id = o.tenant_id AND e.mapping_id = o.id AND e.folder_path = $3
+                                 AND o.said ? 'confirmed') r ON true
+          WHERE jsonb_typeof(o.said -> 'at') = 'string' AND jsonb_typeof(o.said -> 'kinds') = 'array'
+       ), asks AS (
+         SELECT t.id, t.tenant_id, t.status,
+                CASE WHEN t.said ? 'stoppedAt' OR COALESCE(t.removed ? 'endedAt', false) OR COALESCE(t.counted ?& ARRAY['endedAt', 'because'], false)
+                     THEN CASE WHEN t.said ? 'places' AND jsonb_typeof(t.removed -> 'places' -> 'asked') = 'array'
+                                    AND t.removed -> 'places' -> 'asked' <> '[]'::jsonb THEN 'places' END
+                     WHEN t.said ? 'confirmed' THEN 'removal'
+                     WHEN COALESCE(t.counted ? 'endedAt', false) THEN 'waits'
+                     ELSE 'count' END AS step
+           FROM told t
+       )
+       SELECT a.id, a.tenant_id,
+              CASE WHEN a.step = 'waits'
+                        AND (a.status IN ('cutover', 'continuous', 'done')
+                             OR EXISTS (SELECT 1 FROM path_lifecycle p
+                                         WHERE p.tenant_id = a.tenant_id AND p.mapping_id = a.id AND p.state IN ('cutover', 'continuous', 'done')))
+                   THEN 'over' ELSE a.step END AS step,
+              EXISTS (SELECT 1 FROM run r
+                WHERE r.tenant_id = a.tenant_id AND r.mapping_id = a.id AND r.kind = ANY($5::text[]) AND r.status = 'running'
+                  AND r.started_at > now() - ($4::int * interval '1 millisecond')) AS running,
+              (SELECT max(r.started_at) FROM run r
+                WHERE r.tenant_id = a.tenant_id AND r.mapping_id = a.id AND r.stats ? '${STARTING_OVER_STAT}') AS last_started,
+              COALESCE((SELECT r.stats ? 'noAnswer' FROM run r
+                WHERE r.tenant_id = a.tenant_id AND r.mapping_id = a.id AND r.stats ? '${STARTING_OVER_STAT}'
+                ORDER BY r.started_at DESC NULLS LAST LIMIT 1), false) AS no_answer,
+              (SELECT count(*) FROM run r
+                WHERE r.tenant_id = a.tenant_id AND r.mapping_id = a.id AND r.stats ? '${STARTING_OVER_STAT}' AND r.status = 'failed'
+                  AND r.started_at > now() - ($6::int * interval '1 minute')
+                  AND r.started_at > COALESCE((SELECT max(ok.started_at) FROM run ok
+                        WHERE ok.tenant_id = a.tenant_id AND ok.mapping_id = a.id AND ok.stats ? '${STARTING_OVER_STAT}' AND ok.status = 'succeeded'
+                          AND ok.started_at > now() - ($6::int * interval '1 minute')), '-infinity'::timestamptz)) AS consecutive_failures
+         FROM asks a
+        WHERE a.step IS NOT NULL`;
+
+/** Every order there is now, of every open organisation. */
+export async function ordersToStartOver(db: Pick<Awaited<ReturnType<LedgerDriver['acquire']>>, 'query'>, staleAfterMs: number): Promise<readonly OrderRow[]> {
+  const { rows } = await db.query<OrderRow>(ORDERS_TO_START_OVER_SQL, [
+    START_OVER_ORDERED_KEY,
+    START_OVER_COUNTED_KEY,
+    START_OVER_REMOVED_KEY,
+    staleAfterMs,
+    [...BILLABLE_RUN_KINDS],
+    FAILURE_WINDOW_MINUTES,
+  ]);
+  return rows;
+}
+
+/**
+ * A run ends an order that waits after a switch. Where its data types' own rows say a switch and the migration's status does not agree with
+ * them, `readPathPhases` believes the status, and the order goes on waiting. Then one run an hour, and not one a minute.
+ */
+const ENDED_ONCE_AN_HOUR_MS = 60 * 60_000;
+
+/**
+ * Whether the tick starts a run for it now: one that asks something of a run, and has none going. After one in which an account gave no
+ * answer, a while later (`AFTER_NO_ANSWER_MS`). One whose runs keep failing is asked less
+ * and less often, as a migration is whose passes do: by the same ladder, and never because a cause might clear by itself, for no data
+ * type's status says why a run for an order failed.
+ */
+export const startsARun = (order: OrderRow, now: Date): boolean =>
+  order.step !== 'waits' &&
+  !order.running &&
+  !(order.no_answer && order.last_started !== null && now.getTime() - order.last_started.getTime() < AFTER_NO_ANSWER_MS) &&
+  !(order.step === 'over' && order.last_started !== null && now.getTime() - order.last_started.getTime() < ENDED_ONCE_AN_HOUR_MS) &&
+  !heldBackByFailures({ consecutiveFailures: Number(order.consecutive_failures), anySelfHealing: false, lastStartedAt: order.last_started }, now);

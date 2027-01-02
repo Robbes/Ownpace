@@ -24,7 +24,7 @@
 import type { Pool } from 'pg';
 import { haltFrom, stepFrom, stopReasonOf } from '@openmig/shared';
 import type { TenantId, MappingId, PassHalt, PassStep, PassStopReason } from '@openmig/shared';
-import { organisationIsOpen, readPathPhases, withTenant } from '@openmig/ledger';
+import { organisationIsOpen, readPassPhases, readPathPhases, withTenant } from '@openmig/ledger';
 import type { PgDatabase } from '@openmig/ledger';
 import { readOrganisationHold } from '@openmig/managed';
 
@@ -93,7 +93,7 @@ export async function mappingStillRuns(
  * A hold that cannot be read is not "no hold" (hard rule 9): it throws, and
  * the pass fails and is tried again, as it does when its phases cannot be read.
  */
-async function whatStopsTheOrganisation(tx: PgDatabase, tenantId: TenantId): Promise<PassHalt | null> {
+async function whatStopsTheOrganisation(tx: PgDatabase, tenantId: TenantId): Promise<'organisation_closed' | 'organisation_held' | null> {
   if (!(await organisationIsOpen(tx, tenantId))) return 'organisation_closed';
   return (await readOrganisationHold(tx, tenantId)) ? 'organisation_held' : null;
 }
@@ -112,6 +112,9 @@ async function whatStopsTheOrganisation(tx: PgDatabase, tenantId: TenantId): Pro
  * retry has none either; this is where both stop, before anything is built.
  * A withdrawal is checked AFTER the lifecycle: a paused migration whose grant
  * was also withdrawn is stopped either way, and the pause is the older fact.
+ * An order to start over (workplan 0190) is asked with the phases, and before
+ * them (`haltFrom`): it is what paused the migration, and it holds a pass also
+ * where the status says something else by now.
  */
 export async function whyThePassStops(
   db: Pool,
@@ -122,8 +125,27 @@ export async function whyThePassStops(
     db,
     tenantId,
     async (tx) =>
-      (await whatStopsTheOrganisation(tx, tenantId)) ?? haltFrom(await readPathPhases(tx, tenantId, mappingId)),
+      (await whatStopsTheOrganisation(tx, tenantId)) ?? haltFrom(await readPassPhases(tx, tenantId, mappingId)),
   );
+}
+
+/**
+ * What stops a run that carries out an order to start over (workplan 0190), or null while it goes on: what stops a pass of any migration of
+ * the organisation, the migration itself gone, or the grant taken back, which ends the order. Never that the migration is paused, for the
+ * order is what paused it. And a hold stops it too, for what it removes is somebody's data as much as what a pass writes.
+ */
+export async function whyAnOrderStops(
+  db: Pool,
+  tenantId: TenantId,
+  mappingId: MappingId,
+): Promise<'organisation_closed' | 'organisation_held' | 'no_longer_there' | 'grant_withdrawn' | null> {
+  return withTenant(db, tenantId, async (tx) => {
+    const halt = await whatStopsTheOrganisation(tx, tenantId);
+    if (halt) return halt;
+    const phases = await readPathPhases(tx, tenantId, mappingId);
+    if (phases === null) return 'no_longer_there';
+    return phases.grantWithdrawnAt === null ? null : 'grant_withdrawn';
+  });
 }
 
 /**
@@ -140,7 +162,7 @@ export async function passStepBefore(
   return withTenant(db, tenantId, async (tx) => {
     // The organisation first, as `whyThePassStops` asks it (0085 T2, 0143 T2d).
     const halt = await whatStopsTheOrganisation(tx, tenantId);
-    return halt ? { halt } : stepFrom(await readPathPhases(tx, tenantId, mappingId), domain);
+    return halt ? { halt } : stepFrom(await readPassPhases(tx, tenantId, mappingId), domain);
   });
 }
 
@@ -154,9 +176,10 @@ export async function passStepBefore(
  * between data types only, and inside one the pass stopped for nothing short
  * of its own deadline. `run-delta-sync` now hands each data type's pass this
  * question beside its deadline (`PassClock.whyItStops`), and the loop asks it
- * at most once every `PASS_REREAD_EVERY_MS`. So all five doors that stop a
- * pass between data types — a Pause, a grant taken back, a closed
- * organisation, an operator's hold on it, a data type its owner stopped — stop
+ * at most once every `PASS_REREAD_EVERY_MS`. So all six doors that stop a
+ * pass between data types — a Pause, an order to start over, a grant taken
+ * back, a closed organisation, an operator's hold on it, a data type its owner
+ * stopped — stop
  * it inside one too, the way its deadline does.
  *
  * The same read as `passStepBefore`, deliberately, rather than a narrower one:
