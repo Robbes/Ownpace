@@ -40,6 +40,7 @@ import { and, asc, count, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-o
 import type { PgDatabase } from './db.ts';
 import * as schemaPg from './schema-pg.ts';
 import { IS_MISSED_FOR_ITS_NAME } from './a-taken-name.ts';
+import { HAS_ITS_NAME } from './left-behind.ts';
 import { ITS_FINGERPRINT } from './the-fingerprint-on-a-row.ts';
 
 /**
@@ -359,6 +360,7 @@ export class ConfirmationStore {
         and(
           eq(schemaPg.item.tenantId, args.tenantId),
           eq(schemaPg.item.mappingId, args.mappingId),
+          HAS_ITS_NAME,
           ...(args.after ? [gt(schemaPg.item.id, args.after)] : []),
         ),
       )

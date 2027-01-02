@@ -403,6 +403,9 @@ const isStillThere = (r: LedgerRecord): boolean =>
 const isMissedForItsName = (r: LedgerRecord): boolean =>
   r.status === 'adopted' && typeof r.nameTaken === 'string' && r.nameTaken !== '' && isStillThere(r);
 
+/** Mirrors `HAS_ITS_NAME`, the other way round: left behind, and another file has its name since. */
+const gaveItsNameAway = (r: LedgerRecord): boolean => r.status === 'left_behind' && r.supersededByNaturalKeyHash !== undefined;
+
 /** Mirrors `OF_ANOTHER_FILE` of PgLedger: under the name of one that moved away, what the row said of that one goes. */
 function ofAnotherFile(row: LedgerRecord): LedgerRecord {
   if (row.status !== 'tombstoned') return row;
@@ -491,7 +494,7 @@ export class MemoryLedger implements Ledger {
     sourceRef: string,
   ): Promise<LedgerRecord | undefined> {
     if (sourceRef === '') return Promise.resolve(undefined);
-    // In the order of the real one: with its copy, by its own handle, not over, not moved from there, with one once, and ours.
+    // In the order of the real one: with its copy, by its own handle, not over, not moved from there, with one once, ours, and tried again.
     const last = (r: LedgerRecord): ReadonlyArray<boolean> => [
       r.status === 'tombstoned' || r.status === 'superseded' || (r.targetId ?? '') === '',
       r.sourceRef !== sourceRef,
@@ -499,6 +502,7 @@ export class MemoryLedger implements Ledger {
       r.movedToCollection !== undefined,
       (r.targetId ?? '') === '',
       r.status === 'adopted',
+      r.status === 'left_behind',
     ];
     let first: LedgerRecord | undefined;
     for (const r of this.rows.values()) {
@@ -610,13 +614,26 @@ export class MemoryLedger implements Ledger {
     return Promise.resolve(removed.map((r) => r.naturalKeyHash));
   }
 
+  /** Mirrors `PgLedger.leftBehindFiles`. */
+  leftBehindFiles(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+    domain: LedgerRecord['itemType'],
+  ): Promise<ReadonlyArray<Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'sourceRef' | 'supersededByNaturalKeyHash'>>> {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter((r) => r.tenantId === tenantId && r.mappingId === mappingId && r.itemType === domain && r.status === 'left_behind' && r.targetId === '')
+        .map(({ naturalKeyHash, naturalKey, sourceRef, supersededByNaturalKeyHash }) => ({ naturalKeyHash, naturalKey, sourceRef, supersededByNaturalKeyHash })),
+    );
+  }
+
   /** Mirrors `PgLedger.renameItem`: the row goes on under the new key, and a failed one there is closed. */
   renameItem(
     tenantId: LedgerRecord['tenantId'],
     mappingId: LedgerRecord['mappingId'],
     domain: LedgerRecord['itemType'],
     naturalKeyHash: string,
-    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'> & { readonly placeOf?: string | null },
+    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'> & { readonly placeOf?: string | null; readonly gaveWayTo?: string | null },
   ): Promise<boolean> {
     const keyOf = (key: string) => this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash: key });
     const taken = this.rows.get(keyOf(now.naturalKeyHash));
@@ -648,9 +665,10 @@ export class MemoryLedger implements Ledger {
       ...(now.naturalKey !== undefined && now.naturalKey !== '' ? { naturalKey: now.naturalKey } : {}),
       ...(now.collection !== undefined ? { collection: now.collection } : {}),
       ...(now.sourceRef !== undefined ? { sourceRef: now.sourceRef } : {}),
+      ...(now.gaveWayTo !== undefined ? { supersededByNaturalKeyHash: now.gaveWayTo ?? undefined } : {}),
     });
     for (const [key, other] of this.rows) {
-      if (other.tenantId !== tenantId || other.mappingId !== mappingId || other.itemType !== domain) continue;
+      if (other.tenantId !== tenantId || other.mappingId !== mappingId || other.itemType !== domain || key === keyOf(now.naturalKeyHash)) continue;
       const moved = other.movedToNaturalKeyHash === naturalKeyHash ? { movedToNaturalKeyHash: now.naturalKeyHash } : {};
       const gaveWay = other.supersededByNaturalKeyHash === naturalKeyHash ? { supersededByNaturalKeyHash: now.naturalKeyHash } : {};
       this.rows.set(key, { ...other, ...moved, ...gaveWay });
@@ -1095,7 +1113,7 @@ export class MemoryLedger implements Ledger {
     const counts: Partial<Record<DiscoveryDomain, number>> = {};
     for (const r of this.rows.values()) {
       if (r.tenantId !== tenantId || r.mappingId !== mappingId) continue;
-      if (r.status !== status) continue;
+      if (r.status !== status || gaveItsNameAway(r)) continue;
       const d = r.itemType as DiscoveryDomain;
       counts[d] = (counts[d] ?? 0) + 1;
     }
@@ -1717,7 +1735,7 @@ export class MemoryLedger implements Ledger {
   ): Promise<ReadonlyArray<NotCopied>> {
     const groups = new Map<string, LedgerRecord[]>();
     for (const r of this.rows.values()) {
-      if (r.tenantId !== tenantId || r.mappingId !== mappingId) continue;
+      if (r.tenantId !== tenantId || r.mappingId !== mappingId || gaveItsNameAway(r)) continue;
       const taken = isMissedForItsName(r);
       if (!options.statuses.some((status) => (status === 'name_taken' ? taken : status === r.status))) continue;
       const key = `${r.itemType} ${taken ? 'name_taken' : (r.lastErrorCategory ?? 'unknown')}`;

@@ -2639,13 +2639,19 @@ export interface Ledger {
    * took for one email in two folders turned out to be two (0092 T17). Then what was said of it was said of this very
    * one, and stays, and so does that its owner had its copy removed. And so it is with a file that was removed, when
    * another one has its name (0058 T26, `removedFileKeyHash`).
+   *
+   * With `gaveWayTo`, it gave its name away to the item under that key, or with null to none any more: one that its
+   * owner migrates without, whose name another file has (0058 T28). No count and no list speaks of it from then on.
    */
   renameItem?(
     tenantId: TenantId,
     mappingId: MappingId,
     domain: DiscoveryDomain,
     naturalKeyHash: string,
-    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'> & { readonly placeOf?: string | null },
+    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'> & {
+      readonly placeOf?: string | null;
+      readonly gaveWayTo?: string | null;
+    },
   ): Promise<boolean>;
   /**
    * The keys of the rows whose copy was removed here by *Delete it here too*, and not by *Remove the old copy* (0058 T26). Not of a file that
@@ -2653,6 +2659,16 @@ export interface Ledger {
    * one has had since. OPTIONAL: without it, a name stays closed.
    */
   removedKeys?(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<ReadonlyArray<string>>;
+  /**
+   * The files that their owner chose to migrate without, and that have no copy (0058 T28). `supersededByNaturalKeyHash` is set on one that gave
+   * its name away. Asked as `removedKeys` is, and for the same: a pass knows by them such a file whose name another one has had since. OPTIONAL:
+   * without it, a name stays closed.
+   */
+  leftBehindFiles?(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+  ): Promise<ReadonlyArray<Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'sourceRef' | 'supersededByNaturalKeyHash'>>>;
   /**
    * The row a source href belongs to, or undefined.
    *

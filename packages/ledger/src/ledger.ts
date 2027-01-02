@@ -40,6 +40,7 @@ import * as schemaPg from './schema-pg.ts';
 import { afterCommit } from './after-commit.ts';
 import { whereCopiesStand } from './where-copies-stand.ts';
 import { IS_MISSED_FOR_ITS_NAME, NOBODY_LOOKED_AT_IT } from './a-taken-name.ts';
+import { HAS_ITS_NAME, IS_LEFT_BEHIND } from './left-behind.ts';
 import { readShareGate } from './path-phases.ts';
 import { ITS_FINGERPRINT } from './the-fingerprint-on-a-row.ts';
 
@@ -331,6 +332,9 @@ export class PgLedger implements Ledger {
         sql`(${schemaPg.item.movedToCollection} IS NOT NULL)`,
         sql`(coalesce(${schemaPg.item.targetRef}->>'id', '') = '')`,
         sql`(${schemaPg.item.status} = 'adopted')`,
+        // One that its owner migrated without, and that was tried again under another name since: that try is the last
+        // thing that was said of it (0058 T28).
+        sql`(${schemaPg.item.status} = 'left_behind')`,
       )
       .limit(1);
     return result.length === 0 ? undefined : this.mapRowToRecord(result[0]!);
@@ -452,13 +456,43 @@ export class PgLedger implements Ledger {
     return rows.map(({ key }) => key);
   }
 
+  /** What its owner chose to migrate without, and has no copy (`Ledger.leftBehindFiles`, 0058 T28). */
+  async leftBehindFiles(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+  ): Promise<ReadonlyArray<Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'sourceRef' | 'supersededByNaturalKeyHash'>>> {
+    const { naturalKeyHash, naturalKey, sourceRefHref, supersededByNaturalKeyHash } = schemaPg.item;
+    const rows = await this.db
+      .select({ naturalKeyHash, naturalKey, sourceRefHref, supersededByNaturalKeyHash })
+      .from(schemaPg.item)
+      .where(
+        and(
+          eq(schemaPg.item.tenantId, tenantId),
+          eq(schemaPg.item.mappingId, mappingId),
+          eq(schemaPg.item.domain, domain),
+          eq(schemaPg.item.status, 'left_behind'),
+          sql`coalesce(${schemaPg.item.targetRef}->>'id', '') = ''`,
+        ),
+      );
+    return rows.map((row) => ({
+      naturalKeyHash: row.naturalKeyHash,
+      ...(row.naturalKey === '' ? {} : { naturalKey: row.naturalKey }),
+      ...(row.sourceRefHref === null ? {} : { sourceRef: row.sourceRefHref }),
+      ...(row.supersededByNaturalKeyHash === null ? {} : { supersededByNaturalKeyHash: row.supersededByNaturalKeyHash }),
+    }));
+  }
+
   /** The item goes by another name, and its copy is still this one (`Ledger.renameItem`, 0058 T19). */
   async renameItem(
     tenantId: TenantId,
     mappingId: MappingId,
     domain: DiscoveryDomain,
     naturalKeyHash: string,
-    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'> & { readonly placeOf?: string | null },
+    now: Pick<LedgerRecord, 'naturalKeyHash' | 'naturalKey' | 'collection' | 'sourceRef'> & {
+      readonly placeOf?: string | null;
+      readonly gaveWayTo?: string | null;
+    },
   ): Promise<boolean> {
     const under = (key: string) =>
       and(
@@ -486,6 +520,9 @@ export class PgLedger implements Ledger {
         ...(now.naturalKey !== undefined && now.naturalKey !== '' ? { naturalKey: now.naturalKey } : {}),
         ...(now.collection !== undefined ? { collection: now.collection } : {}),
         ...(now.sourceRef !== undefined ? { sourceRefHref: now.sourceRef } : {}),
+        ...(now.gaveWayTo !== undefined
+          ? { supersededByNaturalKeyHash: now.gaveWayTo, supersededAt: now.gaveWayTo === null ? null : sql`now()` }
+          : {}),
         // Said of the old name, that it moved or was gone. The item is here, so none of it is so.
         ...(now.placeOf !== undefined
           ? { placeOf: now.placeOf }
@@ -523,6 +560,7 @@ export class PgLedger implements Ledger {
             eq(schemaPg.item.mappingId, mappingId),
             eq(schemaPg.item.domain, domain),
             eq(schemaPg.item[column], naturalKeyHash),
+            ne(schemaPg.item.id, renamed[0]!.id),
           ),
         );
     }
@@ -1321,14 +1359,14 @@ export class PgLedger implements Ledger {
     mappingId: MappingId,
   ): Promise<Readonly<Partial<Record<DiscoveryDomain, number>>>> {
     // The ONE status, and both of the things that wear it — see the port.
-    return this.countByDomain(tenantId, mappingId, 'adopted');
+    return this.countByDomain(tenantId, mappingId, eq(schemaPg.item.status, 'adopted'));
   }
 
   async countLeftBehindByDomain(
     tenantId: TenantId,
     mappingId: MappingId,
   ): Promise<Readonly<Partial<Record<DiscoveryDomain, number>>>> {
-    return this.countByDomain(tenantId, mappingId, 'left_behind');
+    return this.countByDomain(tenantId, mappingId, IS_LEFT_BEHIND);
   }
 
   async listNotCopied(
@@ -1363,6 +1401,7 @@ export class PgLedger implements Ledger {
             inArray(item.status, options.statuses.filter((status) => status !== 'name_taken')),
             ...(options.statuses.includes('name_taken') ? [IS_MISSED_FOR_ITS_NAME] : []),
           ),
+          HAS_ITS_NAME,
         ),
       )
       .as('numbered');
@@ -1392,7 +1431,7 @@ export class PgLedger implements Ledger {
   private async countByDomain(
     tenantId: TenantId,
     mappingId: MappingId,
-    status: 'adopted' | 'left_behind',
+    which: SQL,
   ): Promise<Readonly<Partial<Record<DiscoveryDomain, number>>>> {
     // GROUPED, not five queries: the migration page asks for every domain at
     // once and a per-domain call would put five round trips on a page load
@@ -1407,7 +1446,7 @@ export class PgLedger implements Ledger {
         and(
           eq(schemaPg.item.tenantId, tenantId),
           eq(schemaPg.item.mappingId, mappingId),
-          eq(schemaPg.item.status, status),
+          which,
         ),
       )
       .groupBy(schemaPg.item.domain);

@@ -21,6 +21,7 @@ import {
 import { readAddressChangeWaitsFor, readPathPhases } from './path-phases.ts';
 import { whereCopiesStand } from './where-copies-stand.ts';
 import { IS_MISSED_FOR_ITS_NAME, ITS_NAME_IS_TAKEN } from './a-taken-name.ts';
+import { IS_LEFT_BEHIND } from './left-behind.ts';
 import { ITS_FINGERPRINT } from './the-fingerprint-on-a-row.ts';
 import type { OthersInto } from './a-copy-of-two-migrations.ts';
 import { othersIntoTheSameAccount } from './others-into-the-same-account.ts';
@@ -204,7 +205,7 @@ export function createLedgerVerificationReader(
             eq(schema.item.tenantId, tenantId),
             eq(schema.item.mappingId, mappingId),
             eq(schema.item.domain, domain),
-            eq(schema.item.status, 'left_behind'),
+            IS_LEFT_BEHIND,
           ),
         );
       return result[0]?.count ?? 0;

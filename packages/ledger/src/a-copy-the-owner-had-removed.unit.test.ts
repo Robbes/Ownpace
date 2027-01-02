@@ -30,7 +30,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { createRealVerificationDeps, runVerification } from '@openmig/core';
 import { fileNaturalKeyHash, isOnTarget, removedFileKeyHash } from '@openmig/shared';
 import type { LedgerRecord, MappingId, TargetReindexer, TenantId } from '@openmig/shared';
-import { createLedgerVerificationReader, pgliteDriver, PgLedger, runMigrations, withTenant } from './index.ts';
+import { ConfirmationStore, createLedgerVerificationReader, pgliteDriver, PgLedger, readFirstCopyCounts, runMigrations, withTenant } from './index.ts';
 import type { LedgerDriver } from './index.ts';
 import * as schema from './schema-pg.ts';
 
@@ -265,6 +265,84 @@ describe('a new file under the name of one that moved away (0058 T17)', () => {
     await ledger((l) => l.recordTrashedDeletion(TENANT, MAPPING, 'file', at('archief/g.txt')));
     expect(await ledger((l) => l.applyDeletion(TENANT, MAPPING, 'file', at('archief/g.txt')))).toBe(true);
     expect(await ledger((l) => l.removedKeys(TENANT, MAPPING, 'file'))).toEqual(expect.arrayContaining([at('post/g.txt'), at('archief/g.txt')]));
+  });
+
+  it('and so has a file where its owner chose to migrate without the one of that name, which stays on record as that (0058 T28)', async () => {
+    const name = fileNaturalKeyHash('post/big.zip');
+    const aside = removedFileKeyHash(name, 'id:1');
+    const at = async (key: string) => ledger((l) => l.find(TENANT, MAPPING, 'file', key));
+    const leftBehind = () => ledger((l) => l.leftBehindFiles(TENANT, MAPPING, 'file'));
+    const big = { naturalKey: 'post/big.zip' };
+    const failed = (number: string, targetId = '') =>
+      ledger((l) =>
+        l.recordFailure(
+          { tenantId: TENANT, mappingId: MAPPING, itemType: 'file', naturalKeyHash: name, naturalKey: 'post/big.zip', sourceRef: number, contentHash: '', targetId, createdAt: '2027-01-02T00:00:00Z', sizeBytes: 0, status: 'failed', collection: 'post' },
+          'PUT failed with status 413',
+        ),
+      );
+    await failed('id:1');
+    expect(await leftBehind(), 'nobody chose anything yet').toEqual([]);
+    expect(await ledger((l) => l.resolveFailure(TENANT, MAPPING, name, 'accept'))).toBe(true);
+    expect(await leftBehind()).toEqual([{ ...big, naturalKeyHash: name, sourceRef: 'id:1' }]);
+
+    /** What each count and each list says of what was left behind. */
+    const said = () =>
+      withTenant(driver, TENANT, async (db) => {
+        const l = new PgLedger(db);
+        const big = (names: ReadonlyArray<string | null | undefined>) => names.filter((name) => name?.includes('big')).sort();
+        return {
+          counted: (await l.countLeftBehindByDomain(TENANT, MAPPING)).file ?? 0,
+          atTheCheck: await createLedgerVerificationReader({ db }).countLeftBehind(TENANT, MAPPING, 'file'),
+          inTheMail: (await readFirstCopyCounts(db, TENANT, MAPPING)).file?.notCopied ?? 0,
+          inTheReport: big((await l.listNotCopied(TENANT, MAPPING, { statuses: ['left_behind'], perReason: 9 })).flatMap(({ items }) => items.map(({ displayName }) => displayName))),
+          onTheList: big((await new ConfirmationStore(db).rowsFor({ tenantId: TENANT, mappingId: MAPPING })).map(({ naturalKey }) => naturalKey)),
+        };
+      });
+    const itAlone = { counted: 1, atTheCheck: 1, inTheMail: 1, inTheReport: ['big.zip'], onTheList: ['post/big.zip'] };
+    expect(await said()).toEqual(itAlone);
+
+    // Another file has the name.
+    expect(await ledger((l) => l.renameItem(TENANT, MAPPING, 'file', name, { naturalKeyHash: aside, placeOf: null, gaveWayTo: name }))).toBe(true);
+    expect(await at(name)).toBeUndefined();
+    expect(await at(aside)).toMatchObject({ status: 'left_behind', sourceRef: 'id:1', naturalKey: 'post/big.zip', lastError: 'PUT failed with status 413', supersededByNaturalKeyHash: name });
+    const first = { naturalKeyHash: aside, sourceRef: 'id:1' };
+    expect(await leftBehind()).toEqual([{ ...big, ...first, supersededByNaturalKeyHash: name }]);
+    expect(await said(), 'nothing is said of it then').toEqual({ counted: 0, atTheCheck: 0, inTheMail: 0, inTheReport: [], onTheList: [] });
+
+    // It can be refused, and be chosen to do without, by itself.
+    await failed('id:2');
+    expect(await ledger((l) => l.listFailures(TENANT, MAPPING, 'file'))).toMatchObject([{ naturalKeyHash: name, attempts: 1 }]);
+    expect(await ledger((l) => l.resolveFailure(TENANT, MAPPING, name, 'accept'))).toBe(true);
+    const second = { ...big, naturalKeyHash: name, sourceRef: 'id:2' };
+    expect(await leftBehind()).toEqual(expect.arrayContaining([{ ...big, ...first, supersededByNaturalKeyHash: name }, second]));
+    expect(await said(), 'one of the two has the name').toEqual(itAlone);
+
+    // And the first is met under a name of its own: then it is said of that one too, and the key that it is known by is the same.
+    const now = { naturalKeyHash: aside, naturalKey: 'post/a big one.zip', placeOf: null, gaveWayTo: null };
+    expect(await ledger((l) => l.renameItem(TENANT, MAPPING, 'file', aside, now))).toBe(true);
+    expect(await leftBehind()).toEqual(expect.arrayContaining([{ naturalKey: 'post/a big one.zip', ...first }, second]));
+    expect(await said()).toEqual({ counted: 2, atTheCheck: 2, inTheMail: 2, inTheReport: ['a big one.zip', 'big.zip'], onTheList: ['post/a big one.zip', 'post/big.zip'] });
+  });
+
+  it('of two rows without a copy, the try counts that was made last, and not what was chosen before it (0058 T28)', async () => {
+    const row = (path: string) => ({ tenantId: TENANT, mappingId: MAPPING, itemType: 'file' as const, naturalKeyHash: fileNaturalKeyHash(path), naturalKey: path, sourceRef: 'id:7', contentHash: '', targetId: '', createdAt: '2027-01-02T00:00:00Z', sizeBytes: 0, status: 'failed' as const, collection: 'post' });
+    const byItsNumber = () => ledger((l) => l.findBySourceRef(TENANT, MAPPING, 'file', 'id:7'));
+    await ledger((l) => l.recordFailure(row('post/a:b.zip'), '400'));
+    expect(await ledger((l) => l.resolveFailure(TENANT, MAPPING, fileNaturalKeyHash('post/a:b.zip'), 'accept'))).toBe(true);
+    expect(await byItsNumber()).toMatchObject({ status: 'left_behind' });
+    await ledger((l) => l.recordFailure(row('post/a;b.zip'), '400'));
+    expect(await byItsNumber()).toMatchObject({ status: 'failed', naturalKey: 'post/a;b.zip' });
+  });
+
+  it('but not where an earlier copy of what they migrate without is there: that one has the name', async () => {
+    const name = fileNaturalKeyHash('post/changed.txt');
+    await put('post/changed.txt');
+    const was = (await ledger((l) => l.find(TENANT, MAPPING, 'file', name)))!;
+    await ledger((l) => l.recordFailure(was, '503'));
+    expect(await ledger((l) => l.resolveFailure(TENANT, MAPPING, name, 'accept'))).toBe(true);
+    const row = (await ledger((l) => l.find(TENANT, MAPPING, 'file', name)))!;
+    expect(row).toMatchObject({ status: 'left_behind', targetId: was.targetId });
+    expect((await ledger((l) => l.leftBehindFiles(TENANT, MAPPING, 'file'))).map(({ naturalKeyHash }) => naturalKeyHash)).not.toContain(name);
   });
 
   it('has no copy when its first try failed, and any other row that failed keeps the one it has', async () => {
