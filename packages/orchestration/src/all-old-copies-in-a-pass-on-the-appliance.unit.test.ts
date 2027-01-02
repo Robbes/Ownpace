@@ -42,6 +42,8 @@ let ledgerDb: PgDatabase;
 let server: Server;
 const { holds } = read;
 const asked: string[] = [];
+/** How many requests the new account has at one moment, and the most there were. */
+const atOnce = { now: 0, most: 0 };
 
 const webdav = () => ({
   type: 'webdav',
@@ -49,8 +51,8 @@ const webdav = () => ({
   user: 'someone',
   auth: { kind: 'login', passwordFromEnv: PASSWORD_ENV },
 });
-const mapping = () =>
-  parseMappingConfig({ tenantId: TENANT, mappingId: MAPPING, source: webdav(), target: webdav(), domains: { files: { enabled: true, source: webdav(), target: webdav() } } });
+const mapping = (files: { readonly concurrency?: number }) =>
+  parseMappingConfig({ tenantId: TENANT, mappingId: MAPPING, source: webdav(), target: webdav(), domains: { files: { enabled: true, source: webdav(), target: webdav(), ...files } } });
 const store: MigrationStatusStore = {
   initDomainStatus: async () => {},
   markInProgress: async () => {},
@@ -62,8 +64,8 @@ const store: MigrationStatusStore = {
   getStatus: async () => DISCOVERY_DOMAINS.map((domain) => ({ domain, completedAt: '2026-09-01T00:00:00.000Z' }) as MigrationStatus),
 };
 const phases = (status: 'active' | 'cutover') => async () => ({ anyRuns: true, grantWithdrawnAt: null, phaseOf: phasesOfTheMigration(status) });
-const aPass = (whyItStops: () => Promise<PassStopReason | null> = async () => null, now: 'active' | 'cutover' = 'active') =>
-  runAllDomains(mapping(), store, phasesOfTheMigration('active'), phases(now), { ledgerDb }, () => true, whyItStops);
+const aPass = (whyItStops: () => Promise<PassStopReason | null> = async () => null, now: 'active' | 'cutover' = 'active', files = {}) =>
+  runAllDomains(mapping(files), store, phasesOfTheMigration('active'), phases(now), { ledgerDb }, () => true, whyItStops);
 const order = () => readOldCopiesOrder({ cursors: new PgCursorStore(ledgerDb), ...of });
 const oldOnes = () => [...holds.keys()].filter((path) => path.startsWith('photos/')).length;
 
@@ -82,8 +84,13 @@ beforeAll(async () => {
   server = createServer((req, res) => {
     const path = decodeURIComponent(req.url ?? '').slice(ROOT.length);
     asked.push(`${req.method} ${path}`);
+    atOnce.most = Math.max(atOnce.most, (atOnce.now += 1));
     const version = holds.get(path);
-    const say = (status: number, headers: Record<string, string> = {}) => void res.writeHead(status, headers).end();
+    const say = (status: number, headers: Record<string, string> = {}) =>
+      void setTimeout(() => {
+        atOnce.now -= 1;
+        res.writeHead(status, headers).end();
+      }, 2);
     if (req.method === 'HEAD') return version === undefined ? say(404) : say(200, { etag: version });
     if (req.method !== 'DELETE') return say(405);
     if (req.headers['if-match'] !== version) return say(412);
@@ -103,6 +110,7 @@ beforeEach(async () => {
   for (const said of ['log', 'info', 'warn', 'error'] as const) vi.spyOn(console, said).mockImplementation(() => undefined);
   holds.clear();
   asked.length = 0;
+  Object.assign(atOnce, { now: 0, most: 0 });
   read.with.length = 0;
   const conn = await driver.acquire();
   try {
@@ -128,22 +136,39 @@ beforeEach(async () => {
 });
 
 describe("the appliance's pass and an order for all old copies", () => {
-  it('reads the files first and then removes them through its own writer, one after another', async () => {
+  it('reads the files first and then removes them through its own writer, each looked at before it goes', async () => {
     holds.set('photos/7.jpg', '"somebody changed it"');
     await press();
     await aPass();
     expect(read.with, 'all were there when the files were read').toEqual([2 * MANY]);
     expect([oldOnes(), holds.size]).toEqual([1, MANY + 1]);
     expect(await order()).toMatchObject({ count: MANY, removed: MANY - 1, stayed: [{ code: 'edited_on_target', count: 1 }], state: 'done' });
-    // Before an old copy goes both are looked at: each is there, and as it was written. And the first in its folder is asked for in
-    // capitals that nobody gives it, for on some disks two names are one file.
-    const first = asked.indexOf(asked.find((what) => what.startsWith('DELETE'))!);
-    const path = asked[first]!.slice('DELETE photos/'.length);
-    expect(asked.slice(0, first)).toEqual([`HEAD Photos/${path}`, `HEAD photos/${path}`, `HEAD photos/${path.replace('.jpg', '.jPg')}`, `HEAD photos/${path}`]);
+    // Before an old copy goes both are looked at: each is there, and as it was written. That goes for a few at a time (T32), for each of them.
+    const went = asked.filter((what) => what.startsWith('DELETE')).map((what) => what.slice('DELETE photos/'.length));
+    expect(went).toHaveLength(MANY - 1);
+    for (const path of went) {
+      const before = asked.slice(0, asked.indexOf(`DELETE photos/${path}`));
+      expect(before, path).toContain(`HEAD Photos/${path}`);
+      expect(before.lastIndexOf(`HEAD photos/${path}`), path).toBeGreaterThan(before.indexOf(`HEAD Photos/${path}`));
+    }
+    // And one file of its folder is asked for in capitals that nobody gives it, for on some disks two names are one file.
+    expect(asked.filter((what) => what.endsWith('.jPg'))).toHaveLength(1);
     // And an order is carried out once.
     asked.length = 0;
     await aPass();
     expect(asked).toEqual([]);
+  });
+
+  it('a few at a time, and one after the other where the configuration copies files like that', async () => {
+    await press();
+    await aPass();
+    expect([oldOnes(), atOnce.most]).toEqual([0, 4]);
+  });
+
+  it.each([[1, 1], [2, 2], [9, 4]])('with `concurrency: %i` for the files it has %i requests at once', async (concurrency, most) => {
+    await press();
+    await aPass(undefined, 'active', { concurrency });
+    expect([oldOnes(), atOnce.most]).toEqual([0, most]);
   });
 
   it('removes nothing that nobody ordered, and nothing after a pass that was told to stop', async () => {

@@ -273,8 +273,11 @@ interface TreeSnapshot {
   readonly directories: Map<string, FileNode>;
 }
 
-/** For how long it is taken that a folder is where it was: a run over thousands of files asks it for each of them. */
-const A_FOLDER_STANDS_FOR_MS = 30_000;
+/**
+ * For how long it is taken that a folder is where it was: a run over thousands of files asks it for each of them. Short, for over JMAP an old
+ * copy goes for good: somebody who puts the new folder in the trash at that moment loses what goes before this is asked again.
+ */
+const A_FOLDER_STANDS_FOR_MS = 5_000;
 
 export class JmapFileTarget implements FileTargetWriter, TargetReindexer, TargetPresenceCheck, TargetStandsAs {
   private readonly config: JmapFileTargetConfig;
