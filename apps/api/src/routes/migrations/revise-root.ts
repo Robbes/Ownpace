@@ -12,7 +12,8 @@
  * route needs for that:
  *
  * - `hasCopiedAnything`: whether the ledger holds an item, which is what
- *   `RevisionFacts.copiedAnything` asks;
+ *   `RevisionFacts.copiedAnything` asks. Not one that its owner had removed, or
+ *   threw away in the new account: that lies in no folder any more;
  * - `rootRevision`: the folder a patch body sets, in the spelling it used;
  * - `revisedRoot`: that folder checked against the source it would apply to,
  *   through the parser a pass reads it with, as the override it becomes.
@@ -27,12 +28,20 @@ import * as schema from '@openmig/ledger';
 import type { PgDatabase } from '@openmig/ledger';
 import { ConfigError, parseDropboxSource, parseGoogleDriveSource } from '@openmig/shared';
 
-/** Whether this migration's ledger holds an item: anything copied, adopted or begun. */
+/**
+ * Whether this migration's ledger holds an item: anything copied, adopted or begun.
+ *
+ * NOT ONE THAT WAS REMOVED ON ITS OWNER'S WORD (`tombstoned`; workplan 0190,
+ * 2027-01-02). Nothing of it lies in the old folder, and its row goes on keeping
+ * it away, whatever the folder is. Such a row outlives a start over, and counted
+ * here it refused every change of the draft that came out of it, while the
+ * page said that it can be changed.
+ */
 export async function hasCopiedAnything(db: PgDatabase, tenantId: string, mappingId: string): Promise<boolean> {
   const [one] = await db
     .select({ id: schema.item.id })
     .from(schema.item)
-    .where(and(eq(schema.item.tenantId, tenantId), eq(schema.item.mappingId, mappingId)))
+    .where(and(eq(schema.item.tenantId, tenantId), eq(schema.item.mappingId, mappingId), ne(schema.item.status, 'tombstoned')))
     .limit(1);
   return one !== undefined;
 }
@@ -133,6 +142,17 @@ export function revisedRoot(
   }
   return { ok: true, override: { ...currentOverride, [key]: revision.value } };
 }
+
+/**
+ * The override as it was and as it is written name two folders. Then what a
+ * start over took out is not what comes now, and each of these files is a first
+ * copy (workplan 0190 §4; `nothingToCopyAgain`).
+ */
+export const isAnotherFolder = (
+  key: RootKey,
+  was: Readonly<Record<string, unknown>> | null | undefined,
+  is: Readonly<Record<string, unknown>> | undefined,
+): boolean => (was?.[key] ?? '') !== (is?.[key] ?? '');
 
 /**
  * Another migration between the same two accounts that copies into this

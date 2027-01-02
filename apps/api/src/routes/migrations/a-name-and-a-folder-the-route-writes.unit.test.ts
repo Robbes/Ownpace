@@ -23,19 +23,25 @@
  * dropped without a word: written until the first item, refused after, and
  * refused where another migration between the same two accounts already
  * copies into it, in the words create uses for the same index.
+ *
+ * AND ONCE A MIGRATION STARTED OVER (workplan 0190, 2027-01-02). It is a draft
+ * again then, and its page says that it can be changed. What its owner had
+ * removed earlier is on the books still, and that one row refused both folders.
+ * And what was taken out may be copied again without being counted: the same
+ * files, wherever they go in the new account, and not those of another folder.
  */
 
 process.env.SECRET_ENCRYPTION_KEY =
   '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
-import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
-import { pgliteDriver, runMigrations } from '@openmig/ledger';
+import { pgliteDriver, runMigrations, startOverOf, withTenant } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
 import type { LedgerDriver } from '@openmig/ledger';
 import { SecretStore } from '@openmig/core/secret-store';
-import { parseGoogleDriveSource } from '@openmig/shared';
+import { bytesToCopyAgain, parseGoogleDriveSource, STARTED_OVER_KEY } from '@openmig/shared';
 
 const TENANT = '0153a500-e29b-41d4-a716-446655440101';
 const CONN = {
@@ -270,6 +276,64 @@ describe('the folder the copies land in, until something is copied', () => {
     const res = await request(app).get(`/api/migrations/${MAPPING.twinA}`);
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body.targetFolderPrefix).toBe('Anna');
+  });
+});
+
+describe('a draft again, after a start over', () => {
+  const sql = async (text: string, params: unknown[] = []): Promise<void> => {
+    const conn = await driver.acquire();
+    try {
+      await conn.query(text, params);
+    } finally {
+      await conn.release();
+    }
+  };
+  const inTheLedger = (status: string) =>
+    sql(
+      `INSERT INTO item (tenant_id, mapping_id, domain, collection, natural_key, natural_key_hash, status, deletion_applied_at)
+       VALUES ($1,$2,'file','/',$3,$3,$3,CASE WHEN $3 = 'tombstoned' THEN now() END)`,
+      [TENANT, MAPPING.drive, status],
+    );
+  /** What the start over took out, and may come again without being counted. */
+  const mayComeAgain = () => withTenant(driver, TENANT, (db) => bytesToCopyAgain(startOverOf(db, TENANT, MAPPING.drive)));
+  beforeEach(async () => {
+    await sql('DELETE FROM item WHERE mapping_id = $1', [MAPPING.drive]);
+    await sql('DELETE FROM cursor WHERE mapping_id = $1', [MAPPING.drive]);
+    await sql(`UPDATE mailbox_mapping SET source_config_override = '{"rootFolderId":"the-first"}'::jsonb, target_folder_prefix = NULL WHERE id = $1`, [MAPPING.drive]);
+    await sql(`INSERT INTO cursor (tenant_id, mapping_id, folder_path, cursor_value) VALUES ($1,$2,$3,'{"again":{"file":5000,"email":70}}')`, [TENANT, MAPPING.drive, STARTED_OVER_KEY]);
+  });
+
+  it('can be given other folders, though something was removed on its owner’s word before', async () => {
+    await inTheLedger('tombstoned');
+    const res = await put(MAPPING.drive, { sourceConfig: { rootFolderId: 'the-second' }, targetFolderPrefix: 'Somewhere else' });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect([await overrideOf(MAPPING.drive), await prefixOf(MAPPING.drive)]).toEqual([{ rootFolderId: 'the-second' }, 'Somewhere else']);
+  });
+
+  it.each(['copied', 'adopted', 'failed', 'left_behind', 'superseded'])('and not once there is anything else in its ledger (%s)', async (status) => {
+    await inTheLedger('tombstoned');
+    await inTheLedger(status);
+    const res = await put(MAPPING.drive, { sourceConfig: { rootFolderId: 'the-second' }, targetFolderPrefix: 'Somewhere else' });
+    expect([res.status, res.body.refused?.map((r: { field: string }) => r.field)]).toEqual([409, ['source.rootFolderId', 'target.folderPrefix']]);
+  });
+
+  it('copies another folder from now on, whose files were never counted: so each of them counts', async () => {
+    expect((await put(MAPPING.drive, { sourceConfig: { rootFolderId: 'the-second' } })).status).toBe(200);
+    expect(await mayComeAgain(), 'a folder is of files alone').toEqual({ email: 70 });
+  });
+
+  it('or the whole account', async () => {
+    expect((await put(MAPPING.drive, { sourceConfig: { rootFolderId: '' } })).status).toBe(200);
+    expect(await mayComeAgain()).toEqual({ email: 70 });
+  });
+
+  it.each([
+    ['another folder in the new account', { targetFolderPrefix: 'Somewhere else' }],
+    ['the folder that it had, sent once more', { sourceConfig: { rootFolderId: 'the-first' } }],
+    ['another name', { name: 'Once more' }],
+  ])('and the same files are not counted twice: %s', async (_what, body) => {
+    expect((await put(MAPPING.drive, body)).status).toBe(200);
+    expect(await mayComeAgain()).toEqual({ file: 5000, email: 70 });
   });
 });
 

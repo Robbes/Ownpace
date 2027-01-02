@@ -3053,8 +3053,9 @@ paths:
         migration has copied something: it is taken while none on the account
         has, and no pass of one runs, or where the provider says that both are
         one account. Where nobody says so it is refused in words
-        (`address_not_changed`), and while a pass runs it waits
-        (`pass_running`). A Google Drive or Dropbox account saved without its
+        (`address_not_changed`), and while a pass runs, or a migration on the
+        account starts over, it waits (`pass_running`, `starting_over`). A
+        Google Drive or Dropbox account saved without its
         address goes by the same rule, as long as the sign-in it has still says
         whose it is. What was counted, checked and noted of the old
         address is taken back, and a new count is asked for. An address in
@@ -3171,7 +3172,9 @@ paths:
             account was saved without an address: `address_not_changed`, copying
             has begun and nobody says that both are one account; and
             `pass_running`, a pass of a migration on this account runs, so try
-            again later. Each says so in both languages, with the box it is about
+            again later; and `starting_over`, one of its migrations is starting
+            over (workplan 0190), and what goes was counted in the account as it
+            is saved. Each says so in both languages, with the box it is about
             in `fields`. Last, `organisation_held` (with `since`), where another
             address or tenant is sent while an operator holds the organisation.
           content:

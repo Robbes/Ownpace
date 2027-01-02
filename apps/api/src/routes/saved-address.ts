@@ -40,6 +40,12 @@
  * mailbox signs in apart, and an earlier replacement could leave two names
  * (`savedAs`). Each is judged by the data types that go by it.
  *
+ * NOT WHILE ONE OF ITS MIGRATIONS STARTS OVER (workplan 0190, 2027-01-02), in
+ * either case. What goes was counted in the account as it was, and is asked of
+ * it again before each removal. Until then the order went with the cursors,
+ * and its page said nothing. A new password or sign-in for the account as it
+ * is saved is no change, and is what an order that got no answer waits for.
+ *
  * A Microsoft tenant goes by the same rule, and so does dropping it, as another
  * app without one does: a guest in another directory has the same mail address
  * there and none of the files. Where the old sign-in no longer works, the
@@ -67,12 +73,19 @@
  * item under the old address, the change waits for that one too. A plain
  * *Reconnect* asks one thing there as well: whether the account is still the
  * one it was tested for.
+ *
+ * ## What had started over before
+ *
+ * What a start over took out comes again without being counted (0190 §4). That
+ * goes on where the provider says that both are one account. For any other
+ * nothing of it is left: what comes is somebody else's, or goes to another
+ * account, and counts as a first copy does.
  */
 
 import { and, asc, eq, inArray, or } from 'drizzle-orm';
 import type { Pool } from 'pg';
 import * as schema from '@openmig/ledger';
-import { PgCursorStore, type LedgerDriver, type PgDatabase } from '@openmig/ledger';
+import { PgCursorStore, isStartingOver, startOverOf, type LedgerDriver, type PgDatabase } from '@openmig/ledger';
 import { SecretStore } from '@openmig/core/secret-store';
 import {
   DISCOVERY_DOMAINS,
@@ -81,6 +94,7 @@ import {
   isAddress,
   isMicrosoftTenant,
   microsoftTenant,
+  nothingToCopyAgain,
   type Bilingual,
   type DiscoveryDomain,
 } from '@openmig/shared';
@@ -172,7 +186,7 @@ export function noAddressTyped(row: SavedAccountRow, changes: ReadonlyArray<Aske
 
 /** Why a change is not made: a code, the sentence, and the box it is about. */
 export interface RefusedChange {
-  readonly error: 'address_not_changed' | 'pass_running' | 'changed_meanwhile' | 'connected_by_the_person';
+  readonly error: 'address_not_changed' | 'pass_running' | 'changed_meanwhile' | 'connected_by_the_person' | 'starting_over';
   readonly said: Bilingual;
   readonly field: AskedChange['box'];
 }
@@ -345,6 +359,25 @@ function beginningAgain(
   return DISCOVERY_DOMAINS.filter((domain) => again.has(domain));
 }
 
+/**
+ * Of those, the data types of which nobody said that both are one account. What a start over took out of the one is not what
+ * comes of the other, or not where it went (the header).
+ */
+const ofAnotherAccount = (
+  row: SavedAccountRow,
+  changes: ReadonlyArray<AskedChange>,
+  on: OnTheAccount,
+  said: SaidWhose,
+): ReadonlyArray<DiscoveryDomain> => changes.flatMap((change) => (shown(row, change, on, said) === 'one' ? [] : change.carries));
+
+/** One of the migrations on it is starting over (the header). */
+async function oneStartsOver(db: PgDatabase, tenantId: string, on: OnTheAccount, change: AskedChange): Promise<RefusedChange | null> {
+  for (const { id } of on.mappings) {
+    if (await isStartingOver(db, tenantId, id)) return { error: 'starting_over', said: startsOver(change), field: change.box };
+  }
+  return null;
+}
+
 /** A source that a person signed in to through their own link is not the organisation's to change (0174 D6). */
 async function signedInByAPerson(
   db: PgDatabase,
@@ -363,8 +396,9 @@ const NOBODY_SAYS: SaidWhose = { now: null, before: null };
 
 /**
  * Why a change is refused before anybody is asked anything, or null: an account
- * a person signed in to. And where no provider says whose a sign-in is, what
- * the migrations hold is the whole answer, so no login is tried for it.
+ * a person signed in to, or one of a migration that is starting over. And where
+ * no provider says whose a sign-in is, what the migrations hold is the whole
+ * answer, so no login is tried for it.
  */
 export async function refusedAtOnce(
   source: Pool | LedgerDriver,
@@ -377,8 +411,8 @@ export async function refusedAtOnce(
   if (first === undefined) return null;
   return withTenantDb(tenantId, source, async (db) => {
     const on = await onTheAccount(db, tenantId, row.id, 'read');
-    const theirs = await signedInByAPerson(db, tenantId, row.id, on, first);
-    return theirs ?? (canSayWhose ? null : refusal(row, changes, on, NOBODY_SAYS));
+    const refused = (await signedInByAPerson(db, tenantId, row.id, on, first)) ?? (await oneStartsOver(db, tenantId, on, first));
+    return refused ?? (canSayWhose ? null : refusal(row, changes, on, NOBODY_SAYS));
   });
 }
 
@@ -459,11 +493,14 @@ export async function takeTheChange(
   }
   if (changes.length === 0 && !saved.unseen) return { beginAgain: [] };
   const on = await onTheAccount(db, tenantId, row.id, 'locked');
+  const again = beginningAgain(row, changes, on, said);
+  const [first] = changes;
   const refused =
     (asked[0] === undefined ? null : await signedInByAPerson(db, tenantId, row.id, on, asked[0])) ??
+    // An account that had no address and gets one is no other account by that, unless something of it begins again.
+    (first !== undefined && (asked.length > 0 || again.length > 0) ? await oneStartsOver(db, tenantId, on, first) : null) ??
     refusal(row, changes, on, said);
   if (refused) return { refused };
-  const again = beginningAgain(row, changes, on, said);
 
   const nameNow = renaming(row, changes);
   const isItsName = (name: string | null): name is string =>
@@ -502,6 +539,7 @@ export async function takeTheChange(
     // How far every data type was read, since a place does not say of which it
     // is: one that goes on lists once in full, and copies nothing twice.
     await new PgCursorStore(db).clear(asTenantId(tenantId), asMappingId(m.id));
+    await nothingToCopyAgain(startOverOf(db, tenantId, m.id), ofAnotherAccount(row, changes, on, said));
     await forgetWhatTheWindowSaid(db, tenantId, m.id, again);
     if (m.readsIt && again.includes('file')) {
       await db.delete(shareGrant).where(and(eq(shareGrant.tenantId, tenantId), eq(shareGrant.mappingId, m.id)));
@@ -620,6 +658,19 @@ const PASS_RUNNING: Bilingual = {
     'twee accounts door elkaar halen. Probeer het opnieuw als die ronde klaar is. Is er dan al iets gekopieerd, ' +
     'dan moet het account misschien blijven zoals het is.',
 };
+
+/** The account as it is saved can be reconnected all the while, for one that gives no answer. */
+function startsOver({ box, from }: AskedChange): Bilingual {
+  const asItIs = from !== null && (box === 'username' || box === 'userId') ? from : undefined;
+  return {
+    en:
+      'A migration with this account is starting over, so nothing was changed. Try again once that is done, or once ' +
+      `you have pressed Stop there.${asItIs === undefined ? '' : ` To reconnect this account now, fill in ${asItIs} again.`}`,
+    nl:
+      'Een migratie met dit account begint opnieuw. Daarom is er niets gewijzigd. Probeer het nog een keer als dat ' +
+      `klaar is, of als u daar op Stoppen hebt gedrukt.${asItIs === undefined ? '' : ` Wilt u dit account nu opnieuw verbinden, vul dan weer ${asItIs} in.`}`,
+  };
+}
 
 const CHANGED_MEANWHILE: Bilingual = {
   // Also what a pass that renews a Microsoft sign-in leaves, which reads the same here.

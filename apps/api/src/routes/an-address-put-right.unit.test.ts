@@ -26,6 +26,10 @@
  *    replacement could leave, each is judged by what goes by it;
  *  - a plain *Reconnect* that was being tested when the address changed does
  *    not sign the account in as the old one again;
+ *  - while a migration on the account starts over, another address is refused
+ *    and the order stands (workplan 0190). And what a start over took out may
+ *    come again uncounted under another address of the same account, and not
+ *    from or to another one;
  *  - the doors that guard *Reconnect* guard this, and the record says that an
  *    address changed and never which;
  *  - the list says what an account is saved as, and nothing secret with it.
@@ -41,9 +45,12 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } 
 import express from 'express';
 import request from 'supertest';
 import { SecretStore } from '@openmig/core/secret-store';
-import { pgliteDriver, runMigrations, type LedgerDriver } from '@openmig/ledger';
+import { pgliteDriver, runMigrations, startOverOf, withTenant, type LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
-import { log } from '@openmig/shared';
+import {
+  bytesToCopyAgain, confirmStartOver, log, noteStartOverCounted, noteStartOverRemoved, noteStartedOver, orderStartOver, readStartOver, startOverOrdered, stopStartOver,
+  type DiscoveryDomain, type StartOverOf,
+} from '@openmig/shared';
 
 const TENANT = 'add7e55e-e29b-41d4-a716-446655440001';
 const PERSON = 'add7e55e-e29b-41d4-a716-446655440002';
@@ -1220,6 +1227,95 @@ describe('a Microsoft 365 account’s tenant', () => {
       expect((await replace(id, k.values(SAVED))).status).toBe(200);
       expect((await credsOf(id)).tenantId).toBe('contoso.example');
     });
+  });
+});
+
+describe('a migration on the account that starts over, or did (workplan 0190)', () => {
+  const NOW = new Date('2027-01-02T10:00:00Z');
+  const COUNTED_AT = '2027-01-02T10:05:00.000Z';
+  const inTheBooks = <T>(mappingId: string, run: (of: StartOverOf) => Promise<T>) => withTenant(driver, TENANT, (db) => run(startOverOf(db, TENANT, mappingId)));
+  /** Its copies were counted, and the count waits for its owner. */
+  const counts = (mappingId: string) =>
+    inTheBooks(mappingId, async (of) => {
+      await orderStartOver(of, { kinds: ['file'] }, NOW);
+      await noteStartOverCounted(of, { of: (await startOverOrdered(of))!.at, kinds: { file: { goes: 2, alreadyGone: 0, stays: {}, done: true } }, endedAt: COUNTED_AT });
+    });
+  /** All of it was removed, as the removal writes it: so many bytes of each kind, in its own entry. No pass took those over yet. */
+  const startedOver = async (mappingId: string, bytes: Partial<Record<DiscoveryDomain, number>>) => {
+    await counts(mappingId);
+    const kinds = Object.fromEntries(Object.entries(bytes).map(([domain, n]) => [domain, { goes: 2, alreadyGone: 0, stays: {}, bytes: n, done: true as const }]));
+    await inTheBooks(mappingId, async (of) => {
+      await confirmStartOver(of, { countedAt: COUNTED_AT, goes: 2 }, NOW);
+      await noteStartedOver(of);
+      await noteStartOverRemoved(of, { of: (await startOverOrdered(of))!.confirmed!.at, kinds, endedAt: '2027-01-02T11:00:00.000Z' });
+    });
+  };
+  const order = (mappingId: string) => inTheBooks(mappingId, async (of) => JSON.stringify([await startOverOrdered(of), await readStartOver(of)]));
+  const mayComeAgain = (mappingId: string) => inTheBooks(mappingId, bytesToCopyAgain);
+  const google = SIGN_INS[0]!;
+  const ofAPassword = LOGINS.filter(({ kind }) => kind === 'imap' || kind === 'nextcloud');
+
+  it.each(table([google, ...ofAPassword]))('%s: another address is refused while it does, and the order stands as it was', async (_name, k) => {
+    signIns = { [OLD]: { address: TYPED }, [NEW]: { address: TYPED } };
+    const { id, mappingId } = await inUse(k, { status: 'paused' });
+    await copied(mappingId, 'file');
+    await counts(mappingId);
+    const before = [await kept(id), await mappingRow(mappingId), await order(mappingId)];
+    const res = await replace(id, k.values(TYPED));
+    expect([res.status, res.body.error, res.body.fields]).toEqual([409, 'starting_over', ['username']]);
+    // What to do, and that the account as it is can be reconnected all the same.
+    expect(res.body.message).toMatch(/is starting over, so nothing was changed\. Try again once that is done, or once you have pressed Stop there\. .+ fill in ana@example\.org again\./);
+    expect(res.body.messageNl).toMatch(/begint opnieuw\. Daarom is er niets gewijzigd\. Probeer het nog een keer als dat klaar is, of als u daar op Stoppen hebt gedrukt\. .+ vul dan weer ana@example\.org in\./);
+    // Before anybody was asked anything.
+    expect(probed).toEqual([]);
+    expect([await kept(id), await mappingRow(mappingId), await order(mappingId)]).toEqual(before);
+    expect((await recorded())[0]!.detail).toEqual({ connectionId: id, side: k.side, kind: k.kind, accountStored: false, addressChanged: false });
+  });
+
+  it('and where somebody had it start over while the new sign-in was tested', async () => {
+    signIns = { [OLD]: { address: TYPED }, [NEW]: { address: TYPED } };
+    const { id, mappingId } = await inUse(google, { status: 'paused' });
+    await copied(mappingId, 'file');
+    meanwhile = () => counts(mappingId);
+    expect((await replace(id, google.values(TYPED))).body.error).toBe('starting_over');
+    expect((await kept(id)).config).toEqual(google.config(SAVED));
+    expect((await inTheBooks(mappingId, readStartOver))?.state).toBe('counted');
+  });
+
+  it.each(table([google, ...ofAPassword]))('%s: a new way in to the account as it is saved goes as before, and the order goes on', async (_name, k) => {
+    signIns = { [OLD]: { address: SAVED }, [NEW]: { address: SAVED } };
+    const { id, mappingId } = await inUse(k, { status: 'paused' });
+    await copied(mappingId, 'file');
+    await counts(mappingId);
+    const before = await order(mappingId);
+    const res = await replace(id, k.values(SAVED));
+    expect([res.status, res.body.rotated]).toEqual([200, true]);
+    expect(await order(mappingId)).toBe(before);
+  });
+
+  it('once it was stopped the address goes by the rule again', async () => {
+    signIns = { [OLD]: { address: TYPED }, [NEW]: { address: TYPED } };
+    const { id, mappingId } = await inUse(google, { status: 'paused' });
+    await copied(mappingId, 'file');
+    await counts(mappingId);
+    await inTheBooks(mappingId, (of) => stopStartOver(of, NOW));
+    expect((await replace(id, google.values(TYPED))).body.rotated).toBe(true);
+  });
+
+  it('what was counted once may still come again uncounted, under another address of the same account (ADR-0014)', async () => {
+    signIns = { [OLD]: { address: TYPED }, [NEW]: { address: TYPED } };
+    const { id, mappingId } = await inUse(google, { status: 'paused' });
+    await startedOver(mappingId, { email: 5_000, file: 100_000_000_000 });
+    expect((await replace(id, google.values(TYPED))).body.rotated).toBe(true);
+    expect(await mayComeAgain(mappingId)).toEqual({ email: 5_000, file: 100_000_000_000 });
+  });
+
+  it.each(table([google, ...ofAPassword]))('%s: and nothing of it from or to another account, whose first copies count', async (_name, k) => {
+    signIns = { [OLD]: { address: SAVED }, [NEW]: { address: TYPED } };
+    const { id, mappingId } = await inUse(k, { status: 'paused' });
+    await startedOver(mappingId, { email: 5_000, file: 100_000_000_000 });
+    expect((await replace(id, k.values(TYPED))).body.rotated).toBe(true);
+    expect(await mayComeAgain(mappingId)).toEqual({});
   });
 });
 

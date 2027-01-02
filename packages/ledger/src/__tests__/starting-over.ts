@@ -18,6 +18,7 @@ import {
   asMappingId,
   asTenantId,
   beforeItStartedOverKey,
+  bytesToCopyAgain,
   CHECKS_TAKEN_BACK_KEY,
   discardedScanCursorKey,
   FILES_WERE_SWITCHED_BACK_KEY,
@@ -343,6 +344,18 @@ export function startingOver({ sql, as, managedToo = false }: BooksUnderTest): v
       await setCursor(BESIDE, 'INBOX');
       await as(ORGANISATION, (db) => new PgCursorStore(db).clear(ORGANISATION, MINE));
       expect([await cursorKeys(), await cursorKeys(BESIDE)]).toEqual([[STARTED_OVER_KEY], ['INBOX']]);
+    });
+
+    it('with how much of it may be copied again without being counted, also where no pass took that over from the removal yet', async () => {
+      const removal = { of: REMOVED_AT, kinds: { file: { goes: 2, alreadyGone: 0, stays: {}, bytes: 5000, done: true } }, endedAt: REMOVED_AT };
+      await setCursor(MINE, STARTED_OVER_KEY, '{"again":{"email":70}}');
+      await setCursor(MINE, START_OVER_REMOVED_KEY, JSON.stringify(removal));
+      const mayComeAgain = () => as(ORGANISATION, (db) => bytesToCopyAgain(startOverOf(db, ORGANISATION, MINE)));
+      // And asked once more it is not doubled.
+      for (let n = 0; n < 2; n += 1) {
+        await as(ORGANISATION, (db) => new PgCursorStore(db).clear(ORGANISATION, MINE));
+        expect([await mayComeAgain(), await cursorKeys()]).toEqual([{ email: 70, file: 5000 }, [STARTED_OVER_KEY]]);
+      }
     });
 
     it('of no kind at all, nothing', async () => {

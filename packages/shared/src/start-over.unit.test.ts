@@ -5,7 +5,7 @@ import type { MappingId, TenantId } from './ids.ts';
 import { START_OVER_COUNTED_KEY, START_OVER_ORDERED_KEY, STARTED_OVER_KEY, STAYS_WHEN_ALL_STARTS_OVER, type CursorStore } from './ports.ts';
 import { phasesOfTheMigration } from './path-phase.ts';
 import {
-  answerStartOverPlaces, beforeEverySwitch, bytesToCopyAgain, confirmStartOver, copiedAgain, noteStartOverCounted, noteStartOverRemoved, noteStartedOver, orderStartOver,
+  answerStartOverPlaces, beforeEverySwitch, bytesToCopyAgain, confirmStartOver, copiedAgain, noteStartOverCounted, noteStartOverRemoved, noteStartedOver, nothingToCopyAgain, orderStartOver,
   readStartOver, startOverAsksOfAPass, startOverConfirmation, startOverKindsAsked, startOverOrdered, startOverPlacesAsked, startOverPlacesToRemove, startOverRemoved,
   startOverStands, startOverWithoutNames, stopStartOver, withdrawStartOver, type StartOverOf,
 } from './start-over.ts';
@@ -280,6 +280,27 @@ describe('what was copied once is not counted again (ADR-0014)', () => {
       const counted = await copiedAgain(dies, 'email', 300).catch(() => undefined);
       expect(await bytesToCopyAgain(of), `killed at write ${killedAt}`).toEqual({ email: counted === undefined ? 1000 : 700 });
     }
+  });
+
+  it('ends for the kinds that are copied from another folder or another account by now, and for no other', async () => {
+    const of = books();
+    await noteStartOverRemoved(of, removal('a', { email: 1000, file: 50 }));
+    await nothingToCopyAgain(of, ['file', 'calendar']);
+    expect(await bytesToCopyAgain(of)).toEqual({ email: 1000 });
+    expect(await copiedAgain(of, 'file', 50)).toBe(50);
+    // And what that removal wrote is not added once more, by itself or as it goes on.
+    await noteStartOverRemoved(of, removal('a', { email: 1000, file: 60 }));
+    expect(await bytesToCopyAgain(of)).toEqual({ email: 1000, file: 10 });
+  });
+
+  it('and ending it writes nothing where there was nothing of these kinds', async () => {
+    const of = books();
+    await nothingToCopyAgain(of, ['email']);
+    expect(of.kept.size).toBe(0);
+    await noteStartedOver(of);
+    const before = of.kept.get(STARTED_OVER_KEY);
+    await nothingToCopyAgain(of, ['email']);
+    expect(of.kept.get(STARTED_OVER_KEY)).toBe(before);
   });
 
   it('what cannot be read is no discount and no error', async () => {

@@ -7,7 +7,7 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  asMappingId, asTenantId, beforeItStartedOverKey, CHECKS_TAKEN_BACK_KEY, ownCursorKey, STARTED_OVER_KEY, START_OVER_REMOVED_KEY, type LedgerRecord,
+  asMappingId, asTenantId, beforeItStartedOverKey, bytesToCopyAgain, CHECKS_TAKEN_BACK_KEY, ownCursorKey, STARTED_OVER_KEY, START_OVER_REMOVED_KEY, type LedgerRecord,
 } from '@openmig/shared';
 import { MemoryLedger } from './__testing__/memory.ts';
 
@@ -77,5 +77,13 @@ describe('the double', () => {
     const places = async (mapping: typeof MINE, domain: 'file' | 'email') => (await ledger.placesMade(TENANT, mapping, domain)).length;
     expect([await places(MINE, 'file'), await places(MINE, 'email'), await places(OTHER, 'file')]).toEqual([0, 1, 1]);
     expect(ledger.startedOver.map(({ was }) => was)).toEqual(['about_to', 'draft_again']);
+  });
+
+  it('keeps how much may be copied again uncounted, where the cursors are cleared right after a removal', async () => {
+    const of = { cursors: ledger.cursors, tenantId: TENANT, mappingId: MINE };
+    await ledger.cursors.set(TENANT, MINE, 'INBOX', { value: '7' });
+    await ledger.cursors.set(TENANT, MINE, START_OVER_REMOVED_KEY, { value: JSON.stringify({ of: WHEN, kinds: { file: { goes: 1, alreadyGone: 0, stays: {}, bytes: 5000 } } }) });
+    await ledger.cursors.clear(TENANT, MINE);
+    expect([await bytesToCopyAgain(of), await ledger.cursors.get(TENANT, MINE, 'INBOX'), await note()]).toEqual([{ file: 5000 }, undefined, undefined]);
   });
 });

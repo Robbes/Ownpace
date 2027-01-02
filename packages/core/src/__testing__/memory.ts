@@ -28,15 +28,18 @@ import type {
   ShareGrantRow,
   ConfirmedAddressChangeRow,
   AddressChangesCounted,
+  MappingId,
   SourceConnector,
   SyncCursor,
   TargetEntry,
   TargetReindexer,
   TargetWriter,
+  TenantId,
   UpsertResult,
 } from '@openmig/shared';
 import {
   beforeItStartedOverKey,
+  bytesToCopyAgain,
   hasABareName,
   CHECKS_TAKEN_BACK_KEY,
   dataTypeOfShare,
@@ -2430,17 +2433,15 @@ export class MemoryCursorStore implements CursorStore {
    * path — and everything when not, which is the older test helper for
    * simulating a lost cursor store.
    */
-  clear(tenantId?: string, mappingId?: string): Promise<void> {
+  async clear(tenantId?: string, mappingId?: string): Promise<void> {
     if (tenantId === undefined || mappingId === undefined) {
       this.m.clear();
-      return Promise.resolve();
+      return;
     }
+    // But for that it started over, and what it may copy again, as `PgCursorStore.clear`.
+    await bytesToCopyAgain({ cursors: this, tenantId: tenantId as TenantId, mappingId: mappingId as MappingId });
     const prefix = `${tenantId}\u0000${mappingId}\u0000`;
-    for (const k of [...this.m.keys()]) {
-      // But for that it started over, as `PgCursorStore.clear`.
-      if (k.startsWith(prefix) && k !== prefix + STARTED_OVER_KEY) this.m.delete(k);
-    }
-    return Promise.resolve();
+    for (const k of [...this.m.keys()]) if (k.startsWith(prefix) && k !== prefix + STARTED_OVER_KEY) this.m.delete(k);
   }
 
   /**

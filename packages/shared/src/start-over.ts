@@ -440,6 +440,19 @@ export async function copiedAgain(of: StartOverOf, domain: DiscoveryDomain, byte
   return bytes - back;
 }
 
+/**
+ * From here on these kinds are copied from another folder, or from or to another account, so nothing of them is copied for the second time any more
+ * (ADR-0014 counts the first copy of each item). Kept, what was taken out paid for what comes instead of it, and its owner can have the first
+ * back from the bin of the new account. For the door that changes it, in the same transaction.
+ */
+export async function nothingToCopyAgain(of: StartOverOf, domains: readonly DiscoveryDomain[]): Promise<void> {
+  // Asked first, for that takes over what the last removal wrote. Else it would be added after this.
+  const again = await bytesToCopyAgain(of);
+  if (!domains.some((domain) => bytesOf(again, domain) > 0)) return;
+  const ofTheOthers = Object.fromEntries(DISCOVERY_DOMAINS.filter((domain) => !domains.includes(domain) && bytesOf(again, domain) > 0).map((domain) => [domain, again[domain]]));
+  await keep(of, STARTED_OVER_KEY, { ...(await startedOver(of)), again: ofTheOthers } satisfies StartedOver);
+}
+
 /** The switch ends it: one data type past its own is enough. What cannot be read is no yes. */
 export const beforeEverySwitch = (phases: PassPhases): boolean => phases !== null && dataTypesPastCutover(phases).length === 0;
 

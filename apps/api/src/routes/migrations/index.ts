@@ -42,6 +42,7 @@ import {
   CutoverStore,
   PATH_ADDED_ACTION,
   startingOverStep,
+  startOverOf,
   pathEndingChoices,
   pathEndingRefusalReason,
   pathStopRefusalReason,
@@ -76,6 +77,7 @@ import {
   log,
   messagePair,
   newReference,
+  nothingToCopyAgain,
   parseArchiveSource,
   recordAppEvent,
   storesItsMailServer,
@@ -225,7 +227,7 @@ import { probeAnswers } from '../../probe-answer.ts';
 import { readFailureAnswers } from '../../failure-answer.ts';
 import { refusedOverTestLimit } from '../../probe-limit.ts';
 import { archiveOnServerRefusal } from '../archive-on-the-server.ts';
-import { hasCopiedAnything, prefixClash, revisedRoot, rootRevision } from './revise-root.ts';
+import { hasCopiedAnything, isAnotherFolder, prefixClash, revisedRoot, rootRevision } from './revise-root.ts';
 
 /** Take the first row of a RETURNING result or fail loudly (no silent nulls). */
 function firstOrThrow<T>(rows: T[], what: string): T {
@@ -3974,6 +3976,12 @@ router.put(
         // the first copy is open again, and the check, the counts and the mail
         // about it are of what is no longer the whole (2026-12-23).
         if (row && broadens) await forgetWhatTheWindowSaid(db, tenantId, mappingId);
+        // Another folder after a start over: what was taken out was counted,
+        // and is not what is copied now (workplan 0190 §4). Not for the folder
+        // that the copies land in: there the same files come once more.
+        if (row && rootRevised && isAnotherFolder(rootRevised.key, previousOverride, nextOverride)) {
+          await nothingToCopyAgain(startOverOf(db, tenantId, mappingId), ['file']);
+        }
         if (row && previous) {
           await recordWhatChanged(db, tenantId, {
             mappingId,
