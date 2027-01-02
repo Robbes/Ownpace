@@ -26,7 +26,7 @@ import { haltFrom, stepFrom, stopReasonOf } from '@openmig/shared';
 import type { TenantId, MappingId, PassHalt, PassStep, PassStopReason } from '@openmig/shared';
 import { organisationIsOpen, readPassPhases, readPathPhases, withTenant } from '@openmig/ledger';
 import type { PgDatabase } from '@openmig/ledger';
-import { readOrganisationHold } from '@openmig/managed';
+import { readOpenPause, readOrganisationHold } from '@openmig/managed';
 
 /**
  * The decision itself lives in `@openmig/shared` (`path-phase.ts`) since
@@ -133,15 +133,20 @@ export async function whyThePassStops(
  * What stops a run that carries out an order to start over (workplan 0190), or null while it goes on: what stops a pass of any migration of
  * the organisation, the migration itself gone, or the grant taken back, which ends the order. Never that the migration is paused, for the
  * order is what paused it. And a hold stops it too, for what it removes is somebody's data as much as what a pass writes.
+ *
+ * THE HOLD ON EVERYBODY AS WELL, for which a pass does not stop (`whatStopsTheOrganisation`). It comes before an update, and with it the copy of the database
+ * that an update can be rolled back to. A removal that went on while that copy is made would leave books that still have what it took out, and
+ * after a rollback no pass puts that back. Nothing is lost by waiting: the run after the lift goes on where this one was.
  */
 export async function whyAnOrderStops(
   db: Pool,
   tenantId: TenantId,
   mappingId: MappingId,
-): Promise<'organisation_closed' | 'organisation_held' | 'no_longer_there' | 'grant_withdrawn' | null> {
+): Promise<'organisation_closed' | 'organisation_held' | 'platform_held' | 'no_longer_there' | 'grant_withdrawn' | null> {
   return withTenant(db, tenantId, async (tx) => {
     const halt = await whatStopsTheOrganisation(tx, tenantId);
     if (halt) return halt;
+    if ((await readOpenPause(tx)) !== null) return 'platform_held';
     const phases = await readPathPhases(tx, tenantId, mappingId);
     if (phases === null) return 'no_longer_there';
     return phases.grantWithdrawnAt === null ? null : 'grant_withdrawn';

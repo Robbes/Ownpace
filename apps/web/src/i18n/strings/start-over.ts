@@ -14,7 +14,7 @@
  */
 export const en = {
   'startOver.title': 'Start over',
-  'startOver.intro': 'Ownpace takes its copies out of the new account. Then you can begin again.',
+  'startOver.intro': 'Ownpace takes out of the new account what this migration copied there. Then you can begin again.',
   'startOver.afterCutover': 'You have switched over, so this migration cannot start over any more. What you do not need in the new account you can delete there yourself.',
   'startOver.switchUnderWay': 'A switch is being prepared for this migration, so it cannot start over now. If you do not want to switch over, contact us.',
   'startOver.ownerOnly': 'Only an owner of the organisation can do this.',
@@ -33,7 +33,7 @@ export const en = {
   'startOver.choose': 'What should go from the new account?',
   'startOver.choose.switchedOff': 'Switched off in the mapping file: {kinds}. Nothing of that can go. If you want it to, switch it on again first and restart the appliance.',
   'startOver.choose.goes': 'This goes',
-  'startOver.choose.goes.copies': 'What Ownpace copied, if nobody changed it in the new account.',
+  'startOver.choose.goes.copies': 'What this migration copied, if nobody changed it in the new account.',
   'startOver.choose.goes.mail': 'Emails also if you read or answered them there.',
   'startOver.choose.goes.mail.moved': 'Emails also if you read, answered or moved them there.',
   'startOver.choose.goes.places': 'The {places} that Ownpace made there, if they are empty.',
@@ -93,15 +93,15 @@ export const en = {
   'startOver.question.checked': 'Ownpace looks at each item once more before it goes. It can be fewer then, but not more.',
   'startOver.question.unsure.many': 'Of {count} items Ownpace cannot tell now whether they can go. If you go on, Ownpace cannot remove them later.',
   'startOver.question.unsure.one': 'Of 1 item Ownpace cannot tell now whether it can go. If you go on, Ownpace cannot remove it later.',
-  'startOver.question.others': 'Other migrations to the same new account wait until this is done.',
+  'startOver.question.others': 'If another migration goes to the same new account, it waits until this is done.',
   'startOver.again': 'Get it ready to copy again',
   'startOver.again.question.many': 'Leave {count} items where they are, and begin again?',
   'startOver.again.question.one': 'Leave 1 item where it is, and begin again?',
   'startOver.again.lead': 'Ownpace then no longer knows what it copied there. So later it can remove none of it.',
   'startOver.again.gone': 'What was gone already is copied again once you start the migration.',
 
-  // Also while nothing runs, as the count's.
-  'startOver.removing': 'It was confirmed. The copies go one by one.',
+  // Also while nothing runs, as the count's. And when the number beside it stands still at its end: then the folders go, which can take as long again.
+  'startOver.removing': 'It was confirmed. The copies go one by one. After that the empty {places} go that Ownpace made.',
   'startOver.removing.again': 'It was confirmed. Ownpace gets the migration ready to copy again.',
   'startOver.removing.places': 'The empty {places} that were ticked go.',
   'startOver.removing.soFar': '{removed} of {count} gone.',
@@ -152,6 +152,8 @@ export const en = {
   'startOver.places.remove.none': 'Remove what you ticked',
   'startOver.places.none': 'You have not ticked anything yet.',
   'startOver.places.leave': 'Leave them all',
+  // Where this reader is not asked about them: an account that is somebody else's, an admin, and once the question was answered.
+  'startOver.places.left': 'Empty {places} are still there: {kinds}. Ownpace does not know who made them. Whoever can get into the new account can delete them there.',
 
   'startOver.stands': 'This migration is starting over, so it copies nothing now.',
   'startOver.stands.confirm': 'This migration is starting over. The count is in, and has to be confirmed.',
@@ -160,7 +162,7 @@ export const en = {
 
 export const nl: Record<keyof typeof en, string> = {
   'startOver.title': 'Begin opnieuw',
-  'startOver.intro': 'Ownpace haalt de kopieën weg uit het nieuwe account. Daarna kunt u opnieuw beginnen.',
+  'startOver.intro': 'Ownpace haalt weg wat deze migratie naar het nieuwe account heeft gekopieerd. Daarna kunt u opnieuw beginnen.',
   'startOver.afterCutover': 'U bent overgestapt, dus deze migratie kan niet meer opnieuw beginnen. Wat u in het nieuwe account niet nodig hebt, kunt u daar zelf verwijderen.',
   'startOver.switchUnderWay': 'Voor deze migratie wordt een overstap voorbereid, dus opnieuw beginnen kan nu niet. Wilt u toch niet overstappen, neem dan contact met ons op.',
   'startOver.ownerOnly': 'Alleen een eigenaar van de organisatie kan dit doen.',
@@ -178,7 +180,7 @@ export const nl: Record<keyof typeof en, string> = {
   'startOver.choose': 'Wat moet er weg uit het nieuwe account?',
   'startOver.choose.switchedOff': 'Uitgeschakeld in het mappingbestand: {kinds}. Daarvan kan niets weg. Wilt u dat wel, schakel het dan eerst weer in en herstart de appliance.',
   'startOver.choose.goes': 'Dit gaat weg',
-  'startOver.choose.goes.copies': 'Wat Ownpace heeft gekopieerd, als niemand het in het nieuwe account heeft veranderd.',
+  'startOver.choose.goes.copies': 'Wat deze migratie heeft gekopieerd, als niemand het in het nieuwe account heeft veranderd.',
   'startOver.choose.goes.mail': 'E-mails ook als u ze daar hebt gelezen of beantwoord.',
   'startOver.choose.goes.mail.moved': 'E-mails ook als u ze daar hebt gelezen, beantwoord of verplaatst.',
   'startOver.choose.goes.places': 'De {places} die Ownpace daar heeft gemaakt, als ze leeg zijn.',
@@ -236,14 +238,14 @@ export const nl: Record<keyof typeof en, string> = {
   'startOver.question.checked': 'Ownpace kijkt elk item nog een keer na voordat het weggaat. Het kunnen er minder worden. Meer worden het er niet.',
   'startOver.question.unsure.many': 'Van {count} items weet Ownpace nu niet of ze weg kunnen. Gaat u door, dan haalt Ownpace die later niet meer weg.',
   'startOver.question.unsure.one': 'Van 1 item weet Ownpace nu niet of het weg kan. Gaat u door, dan haalt Ownpace dat later niet meer weg.',
-  'startOver.question.others': 'Andere migraties naar hetzelfde nieuwe account wachten tot dit klaar is.',
+  'startOver.question.others': 'Gaat er nog een migratie naar hetzelfde nieuwe account, dan wacht die tot dit klaar is.',
   'startOver.again': 'Zet klaar om opnieuw te kopiëren',
   'startOver.again.question.many': '{count} items laten staan en opnieuw beginnen?',
   'startOver.again.question.one': '1 item laten staan en opnieuw beginnen?',
   'startOver.again.lead': 'Ownpace weet daarna niet meer wat het daar heeft gekopieerd. Later kan het er dus niets meer van weghalen.',
   'startOver.again.gone': 'Wat al weg was, wordt opnieuw gekopieerd als u de migratie start.',
 
-  'startOver.removing': 'Het is bevestigd. De kopieën gaan een voor een weg.',
+  'startOver.removing': 'Het is bevestigd. De kopieën gaan een voor een weg. Daarna gaan de lege {places} weg die Ownpace heeft gemaakt.',
   'startOver.removing.again': 'Het is bevestigd. Ownpace zet de migratie klaar om opnieuw te kopiëren.',
   'startOver.removing.places': 'De lege {places} die zijn aangevinkt, gaan weg.',
   'startOver.removing.soFar': '{removed} van {count} weg.',
@@ -292,6 +294,7 @@ export const nl: Record<keyof typeof en, string> = {
   'startOver.places.remove.none': 'Verwijder wat u aanvinkt',
   'startOver.places.none': 'U hebt nog niets aangevinkt.',
   'startOver.places.leave': 'Laat ze allemaal staan',
+  'startOver.places.left': 'Er staan nog lege {places}: {kinds}. Ownpace weet niet wie ze heeft gemaakt. Wie bij het nieuwe account kan, kan ze daar verwijderen.',
 
   'startOver.stands': 'Deze migratie begint opnieuw en kopieert nu niets.',
   'startOver.stands.confirm': 'Deze migratie begint opnieuw. De telling is klaar en moet nog worden bevestigd.',

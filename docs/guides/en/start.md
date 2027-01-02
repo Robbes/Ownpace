@@ -79,7 +79,7 @@ Not happy with the new account, or did you choose the wrong folder? At the botto
 4. **Confirm the number.** Ownpace reads the old account once more, and then removes the copies one by one.
 5. **Go on.** You can start the migration, change it or delete it.
 
-- **This goes:** what Ownpace copied, if nobody changed it in the new account. Emails go too if you read or answered them there. Empty folders, calendars, address books and task lists that Ownpace made there go too.
+- **This goes:** what this migration copied, if nobody changed it in the new account. Emails go too if you read or answered them there. Empty folders, calendars, address books and task lists that Ownpace made there go too.
 - **This stays:** what was there already, and what you changed there. What the old account no longer has stays too, for that can be the only copy. An appointment with other people stays if the new provider can mail those people a cancellation. And what Ownpace could not check stays. With some providers an email stays too if you moved it to another folder there. You read that when you choose the kinds.
 - **What stays, Ownpace cannot remove later.** If there is something that Ownpace could not check and you want it gone too, press **Stop** and try again later.
 - **To the bin or gone for good** differs by provider and by kind. What lies in the new account's bin you can take back out of it until it is emptied.

@@ -191,15 +191,18 @@ async function asServed(db: PgDatabase, tenantId: string, mappingId: string, it:
   const offered: StartOverResponse['offered'] = asked.ok ? asked : { ok: false, why: asked.why };
   if (startOver === undefined || startOver.state !== 'ended') return { ...(startOver ? { startOver } : {}), offered };
   const known = it.status === 'paused' ? await kindsWith(db, tenantId, mappingId, 'known') : undefined;
-  const cameToItsEnd = startOver.because === undefined;
-  // What was asked about the places is asked no more once the migration ran again: by then they can hold what it copied.
+  const of = startOverOf(db, tenantId, mappingId);
+  const order = await startOverOrdered(of);
+  const removed = order && (await startOverRemoved(of, order, { names: false }));
+  // By the removal itself. Somebody can have stopped it after that, while the folders went that they had ticked: then it says that it was stopped, and
+  // the migration is at its beginning all the same. An appliance goes by this as well, where its file names another account.
+  const cameToItsEnd = removed?.endedAt !== undefined && removed.because === undefined;
+  const isADraft = cameToItsEnd && known?.length === 0 ? { isADraft: true as const } : {};
+  if (order?.ranAgain) return { offered, ...isADraft };
+  // What was asked about the places is asked no more once the migration copied something again: by then they can hold that.
   const { places, ...rest } = startOver;
   const stillAsked = places !== undefined && cameToItsEnd && it.beforeEverySwitch && known !== undefined && !startOver.kinds.some((kind) => known.includes(kind));
-  return {
-    startOver: stillAsked ? startOver : rest,
-    offered,
-    ...(cameToItsEnd && known?.length === 0 ? { isADraft: true as const } : {}),
-  };
+  return { startOver: stillAsked ? startOver : rest, offered, ...isADraft };
 }
 
 /** What there is to read: whether it can be pressed, and how far the last order is. Undefined for a migration that is not there. */

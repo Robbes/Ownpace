@@ -515,6 +515,49 @@ describe('the places at the end', () => {
     await copies('email', 'tombstoned');
     expect(await read()).toMatchObject({ isADraft: true, startOver: { places: PLACES } });
   });
+
+  // Its copies were gone by then, and the page said that the rest of them was still there (2027-01-02).
+  it('a Stop while they go ends that, and the migration is at its beginning all the same', async () => {
+    await press('/places', { which: [PLACES[1]!] });
+    expect(await read()).not.toHaveProperty('isADraft');
+    const { body } = await press('/stop');
+    expect(body).toMatchObject({ isADraft: true, startOver: { state: 'ended', because: 'stopped_by_hand', removed: { goes: 3 } } });
+    expect(body.startOver).not.toHaveProperty('places');
+    expect(answersAs('start-over/stop', 'post', '200', body)).toBe(true);
+  });
+});
+
+// The page goes by the status: it says nothing of an order while the migration runs. So a pause, weeks later, had the whole result come back: three items
+// were removed, and once it is started Ownpace copies again what is gone, while all of it had been copied again (2027-01-02).
+describe('once the migration ran again', () => {
+  const runsAndIsPaused = async (): Promise<void> => {
+    await applyMappingStatusChange(driver, TENANT, { mappingId: MAPPING, from: 'paused', to: 'active', actor: 'robin', via: 'start' });
+    expect(await read(), 'while it runs').not.toHaveProperty('startOver');
+    await applyMappingStatusChange(driver, TENANT, { mappingId: MAPPING, from: 'active', to: 'paused', actor: 'robin', via: 'update' });
+  };
+
+  it('nothing is told of its last order, whether that came to its end or was stopped, and the button is there', async () => {
+    await copies('email');
+    await toItsEnd();
+    await copies('email');
+    await runsAndIsPaused();
+    expect(await read()).toEqual({ offered: { ok: true, kinds: ['email'] } });
+    // The next one is another order, and is told.
+    expect((await press('', { kinds: ['email'] })).body.startOver).toMatchObject({ state: 'counting' });
+    await press('/stop');
+    expect((await read()).startOver).toMatchObject({ state: 'ended', because: 'stopped_by_hand' });
+    await runsAndIsPaused();
+    expect(await read()).toEqual({ offered: { ok: true, kinds: ['email'] } });
+  });
+
+  it('one that copied nothing in the meantime is at its beginning still, which an appliance asks', async () => {
+    await copies('email');
+    await toItsEnd();
+    await runsAndIsPaused();
+    expect(await read()).toEqual({ offered: { ok: false, why: 'nothing_copied' }, isADraft: true });
+    // And what it asked about the folders is not asked any more: they can hold what it copied.
+    expect((await press('/places', { which: [PLACES[1]!] })).body.error).toBe('places_changed');
+  });
 });
 
 describe('who', () => {

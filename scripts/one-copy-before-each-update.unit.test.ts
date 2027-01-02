@@ -75,6 +75,11 @@
  *   runbook has what to do with it, and its mail does not say that what was
  *   copied is still there where it is not.
  *
+ *   One that was starting over when the copy was taken, and that its owner
+ *   stopped after it, is stopped again. The order came back with the copy,
+ *   confirmed, and once the hold was lifted the tick took more copies out of the
+ *   new account, after a Stop, and nothing had named it (2027-01-02).
+ *
  *   An erasure receipt completed before the copy stays as the purge wrote it
  *   (managed 0074 refuses any change of one, which stopped the whole file until
  *   2026-12-23), one completed after it is completed again, and the file
@@ -126,6 +131,7 @@ import { fileURLToPath } from 'node:url';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { PgliteEngine } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
+import { startOverAsksOfAPass, type StartOverOf } from '@openmig/shared';
 import { STRINGS } from '../apps/web/src/i18n/strings.ts';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -1692,7 +1698,11 @@ describe('since: what was erased, closed, reopened, deleted or withdrawn after t
     before: ID(47),
     /** After it, and it was made after it too. */
     newer: ID(48),
+    /** It was confirmed before the copy, and stopped after it. */
+    stopped: ID(49),
   };
+  /** The order as the doors keep it (`START_OVER_ORDERED_KEY`), and that somebody stopped it. */
+  const AN_ORDER = { at: '2027-01-02T08:00:00.000Z', kinds: ['email'], confirmed: { at: '2027-01-02T08:10:00.000Z', countedAt: '2027-01-02T08:05:00.000Z', goes: 50 } };
   type Destination = keyof typeof D;
   const DESTINATIONS = Object.keys(D) as Destination[];
   const boxOf = (d: Destination) => D[d].replace(/00(\d\d)$/, '02$1');
@@ -1812,9 +1822,13 @@ describe('since: what was erased, closed, reopened, deleted or withdrawn after t
     INSERT INTO mailbox (id, tenant_id, connection_id, kind, primary_address) VALUES
       ('${ID(23)}', '${T.startsOver}', '${ID(14)}', 'user', 'fenna@example.org');
     INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status, name, created_at)
-      SELECT id::uuid, '${T.startsOver}', '${ID(23)}', CASE WHEN id = '${S.paused}' THEN 'paused' ELSE 'active' END, 'Mail van Fenna', now() - interval '9 days'
+      SELECT id::uuid, '${T.startsOver}', '${ID(23)}', CASE WHEN id IN ('${S.paused}', '${S.stopped}') THEN 'paused' ELSE 'active' END, 'Mail van Fenna', now() - interval '9 days'
         FROM unnest(ARRAY['${Object.values(S).filter((id) => id !== S.newer).join("', '")}']) AS id;
-    ${startedOver(S.before, 50, 4 * 60)}`;
+    ${startedOver(S.before, 50, 4 * 60)}
+    ${startedOver(S.stopped, 50, 4 * 60)}
+    INSERT INTO cursor (tenant_id, mapping_id, folder_path, cursor_value) VALUES
+      ('${T.startsOver}', '${S.stopped}', E'\\x01start-over-ordered', '${JSON.stringify(AN_ORDER)}'),
+      ('${T.startsOver}', '${S.stopped}', 'INBOX', 'where its listing ended, and no JSON');`;
 
   /** What the press for it writes, and the confirmation, so many minutes ago (`a-migration-that-starts-over.ts`, ledger). */
   function startedOver(mappingId: string, copies: number | null, minutesAgo: number): string {
@@ -1902,6 +1916,8 @@ describe('since: what was erased, closed, reopened, deleted or withdrawn after t
       ('${T.links}', 'progress-link', 'mapping.grant_withdrawn', 'mapping',
        '{"mappingId": "${AGAIN.since}", "personLinkId": "${PL.progress}", "atGoogle": "not_confirmed"}', now() - interval '7 minutes');
     UPDATE mailbox_mapping SET source_secret_ref = 'v1:the-access-given-again' WHERE id = '${AGAIN.since}';
+    INSERT INTO audit_log (tenant_id, actor, action, entity, detail, at) VALUES
+      ('${T.startsOver}', '100006', 'start_over.stopped', 'mapping', '{"mappingId": "${S.stopped}", "kinds": ["email"], "count": 20}', now() - interval '90 minutes');
     ${startedOver(S.twice, 1204, 100)}
     ${startedOver(S.twice, 300, 20)}
     ${startedOver(S.paused, 7, 60)}
@@ -2193,7 +2209,9 @@ describe('since: what was erased, closed, reopened, deleted or withdrawn after t
       const dir = restored();
       const states = async () =>
         Object.fromEntries((await rows(dir, `SELECT id, status FROM mailbox_mapping WHERE tenant_id = '${T.startsOver}'`)).map((m) => [m.id, m.status]));
-      const asTheCopyHasThem = { [S.twice]: 'active', [S.paused]: 'paused', [S.wereGone]: 'active', [S.deleted]: 'active', [S.asked]: 'active', [S.before]: 'active' };
+      const asTheCopyHasThem = {
+        [S.twice]: 'active', [S.paused]: 'paused', [S.wereGone]: 'active', [S.deleted]: 'active', [S.asked]: 'active', [S.before]: 'active', [S.stopped]: 'paused',
+      };
       expect(await states(), 'the fixture no longer holds the migrations this is about').toEqual(asTheCopyHasThem);
       const printed = await withDbAt(dir, async (db) => {
         const results = (await db.exec(sql)) as Array<{ rows: Array<Record<string, unknown>> }>;
@@ -2201,7 +2219,7 @@ describe('since: what was erased, closed, reopened, deleted or withdrawn after t
       });
       const { [S.deleted]: _deletedAgain, ...stillThere } = asTheCopyHasThem;
       expect(await states()).toEqual({ ...stillThere, [S.twice]: 'paused', [S.wereGone]: 'paused' });
-      expect(printed.filter((line) => line.startsWith('since: migration '))).toEqual(
+      expect(printed.filter((line) => /^since: migration \S+ started over/.test(line))).toEqual(
         [[S.twice, 1204], [S.paused, 7], [S.wereGone, 0]].map(([id, n]) => `since: migration ${id} started over after the copy, and its owner confirmed ${n} copies. It is paused.`),
       );
       // Who looks in the log reads what paused it, and its page since when.
@@ -2211,6 +2229,34 @@ describe('since: what was erased, closed, reopened, deleted or withdrawn after t
           detail: { mappingId, from: 'active', to: 'paused', via: 'start_over' },
         })),
       );
+    },
+    PGLITE_CASE_MS,
+  );
+
+  it(
+    'stops again what was stopped after the copy, for in the copy it goes on by itself, and names it',
+    async () => {
+      const { r, sql } = since();
+      expect(r.status, r.out).toBe(0);
+      expect(r.out).toContain('1 migration(s) were starting over when the copy was taken');
+      expect(r.out).toContain(`${S.stopped}, stopped after the copy`);
+      const dir = restored();
+      const order = async () => JSON.parse(String((await rows(dir, `SELECT cursor_value FROM cursor WHERE mapping_id = '${S.stopped}' AND folder_path = E'\\x01start-over-ordered'`))[0]!.cursor_value)) as Record<string, unknown>;
+      /** What it asks of the next run, as that one asks it. The sync tick goes by the same. */
+      const asks = async () => {
+        const kept = new Map((await rows(dir, `SELECT folder_path, cursor_value FROM cursor WHERE mapping_id = '${S.stopped}'`)).map((row) => [String(row.folder_path), { value: String(row.cursor_value) }]));
+        const cursors = { get: async (_tenant: unknown, _mapping: unknown, key: string) => kept.get(key) } as unknown as StartOverOf['cursors'];
+        return startOverAsksOfAPass({ cursors, tenantId: T.startsOver as StartOverOf['tenantId'], mappingId: S.stopped as StartOverOf['mappingId'] });
+      };
+      expect([await order(), await asks()], 'the fixture no longer holds an order that goes on').toEqual([AN_ORDER, 'removal']);
+      for (const time of ['the first time', 'and once more']) {
+        const printed = await withDbAt(dir, async (db) => ((await db.exec(sql)) as Array<{ rows: Array<Record<string, unknown>> }>).flatMap((x) => x.rows.map((row) => Object.values(row).join('|'))));
+        expect(printed.filter((line) => line.includes(S.stopped)), time).toEqual([`since: migration ${S.stopped} was starting over when the copy was taken, and was stopped after it. It is stopped again, and stays paused.`]);
+        expect(await asks(), time).toBeUndefined();
+      }
+      const [{ at }] = (await rows(afterDb, `SELECT at FROM audit_log WHERE action = 'start_over.stopped'`)) as [{ at: Date }];
+      expect(await order()).toEqual({ ...AN_ORDER, stoppedAt: at.toISOString() });
+      expect(await rows(dir, `SELECT cursor_value FROM cursor WHERE mapping_id = '${S.stopped}' AND folder_path = 'INBOX'`)).toEqual([{ cursor_value: 'where its listing ended, and no JSON' }]);
     },
     PGLITE_CASE_MS,
   );
@@ -2307,6 +2353,7 @@ describe('since: what was erased, closed, reopened, deleted or withdrawn after t
       expect(written).toEqual([
         'audit_log',
         'connection',
+        'cursor',
         'erasure_record',
         'gift',
         'mailbox_mapping',

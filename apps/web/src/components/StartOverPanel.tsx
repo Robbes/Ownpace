@@ -23,6 +23,9 @@
  * where something stays, it is asked as the removal is (0190 T10: one file that was gone beside five hundred that could not be read today said
  * *Everything was gone already*, and its one press gave up the five hundred without a question).
  *
+ * WHAT WENT COMES AGAIN from the old account, and the page says so where that is known. Not where the two seem to be one account, nor where the old
+ * one has far less by now: what went can be in neither, and whoever reads that it is copied again does not look in the bin while it is there.
+ *
  * WHO. An owner orders and confirms. *Stop* is for whoever may pause the migration, and that is everybody who has this page.
  *
  * NO COLOUR SAYS ANYTHING ALONE, the line that says how it stands is there from the start, so a screen reader says what comes into it, and a button
@@ -108,6 +111,9 @@ const COULD_NOT_CHECK: readonly WhyItStays[] = ['not_read', 'no_answer'];
 const unsureOf = ({ stays }: StartOverKind): number => stays.reduce((sum, { why, count }) => (COULD_NOT_CHECK.includes(why) ? sum + count : sum), 0);
 /** What the reader can do about it: before they confirm, after an end that came too early, and once it was forgotten. */
 type AboutTheUnsure = 'now' | 'later' | 'forGood';
+
+/** Ends after which nobody can say that the old account still has what went. */
+const CAN_BE_IN_NEITHER: readonly (StartOver['because'])[] = ['one_account', 'old_account_has_less'];
 
 /** Why there is no button, where somebody can do something with that. Of the others there is nothing to say. */
 const WHY_THERE_IS_NO_BUTTON: Readonly<Partial<Record<string, StringKey>>> = {
@@ -532,6 +538,7 @@ export const StartOverPanel: React.FC<{
   const { number, dateTime, list } = useFormatters();
   const howMany = useHowMany();
   const placesOf = usePlacesOf();
+  const withNumbers = useKindsWithNumbers();
   const whereItGoes = useWhereItGoes();
   const queryClient = useQueryClient();
   // Everybody who has this page may pause the migration, and so may stop this. The rest is an owner's.
@@ -626,6 +633,9 @@ export const StartOverPanel: React.FC<{
   const nothingGoes = counted !== undefined && canConfirm === undefined;
   const gone = order?.removed;
   const people = order?.shared?.people ?? 0;
+  /** The empty ones at its end: whether this reader is asked about them, and else how many of each kind there are, as far as anybody told. */
+  const asksAboutPlaces = over && mayPress && (order.places?.length ?? 0) > 0;
+  const left = over && !asksAboutPlaces ? DISCOVERY_DOMAINS.map((domain) => [domain, (order.morePlaces?.[domain] ?? 0) + (order.places ?? []).filter((one) => one.domain === domain).length] as const).filter(([, count]) => count > 0) : [];
 
   /** How it stands, in the one line that a screen reader is told of. */
   const said = ((): readonly string[] => {
@@ -643,21 +653,23 @@ export const StartOverPanel: React.FC<{
         return [
           order.placesGoing !== undefined
             ? t('startOver.removing.places', { places: placesOf(order.kinds) })
-            : t(goes === 0 ? 'startOver.removing.again' : 'startOver.removing'),
+            : goes === 0
+              ? t('startOver.removing.again')
+              : t('startOver.removing', { places: placesOf(order.kinds) }),
           t('startOver.canClose'),
         ];
       case 'ended': {
         if (!over) return [];
         const places = gone?.places ?? 0;
-        // So far as it got: of what went, the books say no more that it was copied.
-        const isForgotten = ofAll(gone?.kinds ?? [], (kind) => kind.goes + kind.alreadyGone) > 0;
+        // So far as it got: of what went, the books say no more that it was copied. Then a start copies it again, from the old account.
+        const comesAgain = ofAll(gone?.kinds ?? [], (kind) => kind.goes + kind.alreadyGone) > 0 && !CAN_BE_IN_NEITHER.includes(order.because);
         // One went that is in no number, where that could not be written down. So it does not say then that nothing did.
         const isNone = (gone?.goes ?? 0) === 0 && order.because === 'not_written_down';
         return [
           isNone ? '' : howMany('removed', gone?.goes ?? 0),
           places === 0 ? '' : t('startOver.removed.places', { places: placesOf(order.kinds), count: number(places) }),
           order.because !== undefined ? t(`startOver.ended.${order.because}`) : '',
-          isADraft ? t(isSelfHost() ? 'startOver.draft.selfhost' : 'startOver.draft') : t(isForgotten ? 'startOver.paused.again' : 'startOver.paused'),
+          isADraft ? t(isSelfHost() ? 'startOver.draft.selfhost' : 'startOver.draft') : t(comesAgain ? 'startOver.paused.again' : 'startOver.paused'),
         ];
       }
     }
@@ -712,7 +724,8 @@ export const StartOverPanel: React.FC<{
           )}
         </>
       )}
-      {over && gone !== undefined && <Numbers kinds={gone.kinds} went unsure={order?.because === undefined ? 'forGood' : 'later'} />}
+      {/* Back at the beginning also where somebody stopped it while its folders went: by then it has forgotten what it copied. */}
+      {over && gone !== undefined && <Numbers kinds={gone.kinds} went unsure={order?.because === undefined || isADraft ? 'forGood' : 'later'} />}
 
       {!mayPress && !stands && offered.ok && <p className="text-sm text-gray-700">{t('startOver.ownerOnly')}</p>}
       {!mayPress && canConfirm !== undefined && <p className="text-sm text-gray-700">{t('startOver.ownerConfirms')}</p>}
@@ -767,11 +780,12 @@ export const StartOverPanel: React.FC<{
         </HandsItsFocusOn>
       )}
 
-      {over && order.places !== undefined && order.places.length > 0 && mayPress && (
+      {left.length > 0 && <p className="text-sm text-gray-700">{t('startOver.places.left', { places: placesOf(left.map(([domain]) => domain)), kinds: withNumbers(left) })}</p>}
+      {asksAboutPlaces && (
         <HandsItsFocusOn to={() => line.current}>
           <Places
             key={order.orderedAt}
-            places={order.places}
+            places={order.places!}
             more={order.morePlaces ?? {}}
             pending={working !== undefined}
             onAnswer={(which) => press('press', () => answerStartOverPlaces(mappingId, which))}

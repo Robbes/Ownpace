@@ -27,7 +27,7 @@
 
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import {
-  beforeEverySwitch, DISCOVERY_DOMAINS, forgetStartOverNames, PASS_HARD_LIMIT_MS, START_OVER_STANDS, startOverStands, startOverTakesOut, stopStartOver,
+  beforeEverySwitch, DISCOVERY_DOMAINS, PASS_HARD_LIMIT_MS, START_OVER_STANDS, startOverStands, startOverTakesOut, stopStartOver, theMigrationRunsAgain,
   type MappingId, type StartOverOf, type StartOverStep, type TenantId,
 } from '@openmig/shared';
 import type { OthersInto } from './a-copy-of-two-migrations.ts';
@@ -77,8 +77,8 @@ export async function askBeforeItRuns(
   if (from === null || from === to || !RUNNING.includes(to)) return;
   if ((SWITCHED_OVER as readonly string[]).includes(from)) return void (await stopStartOver(startOverOf(db, tenantId, mappingId), new Date(), 'after_cutover'));
   await refuseWhileStartingOver(db, tenantId, mappingId);
-  // It runs from here on, so what its last order knew by name is told by no page any more.
-  await forgetStartOverNames(startOverOf(db, tenantId, mappingId));
+  // It runs from here on, so its last order is told by no page any more.
+  await theMigrationRunsAgain(startOverOf(db, tenantId, mappingId));
 }
 
 /**

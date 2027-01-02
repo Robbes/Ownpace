@@ -303,6 +303,10 @@ describe('what core is handed', () => {
       await owner.query('DELETE FROM path_lifecycle WHERE mapping_id = $1', [MAPPING]);
       await owner.query('UPDATE mailbox_mapping SET grant_withdrawn_at = now() WHERE id = $1', [MAPPING]);
       await ask();
+      // The hold on everybody, which comes before an update. A pass goes on under it, and a removal does not.
+      await owner.query(`INSERT INTO platform_pause (started_by) VALUES ('operator')`);
+      await ask();
+      await owner.query(`UPDATE platform_pause SET ended_at = now() WHERE ended_at IS NULL`);
       await owner.query(`INSERT INTO organisation_hold (tenant_id, started_by) VALUES ($1, 'operator')`, [TENANT]);
       await ask();
       await owner.query(`UPDATE tenant SET status = 'suspended' WHERE id = $1`, [TENANT]);
@@ -310,7 +314,7 @@ describe('what core is handed', () => {
       return { step: 'count', went: 0, stayed: 0, ended: 'goes_on' };
     });
     await aPass();
-    expect(said).toEqual([[true, null], [false, null], [true, 'grant_withdrawn'], [true, 'organisation_held'], [true, 'organisation_closed']]);
+    expect(said).toEqual([[true, null], [false, null], [true, 'grant_withdrawn'], [true, 'platform_held'], [true, 'organisation_held'], [true, 'organisation_closed']]);
   });
 });
 

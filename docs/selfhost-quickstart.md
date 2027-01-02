@@ -837,6 +837,10 @@ back before you start the appliance, which refuses a file that says something
 else than its books. Change them once more when the migration is back at its
 beginning.
 
+Was it starting over at the moment of that backup? Then it goes on by itself as
+soon as the appliance starts, also where you pressed *Stop* after the backup.
+Press *Stop* there again if no more copies are to go.
+
 0.2.0-alpha.62 and older have no such button. If that is the release you went back
 to, upgrade again first. Until then, do not switch over to the new account, and
 keep the old one. Where the new account speaks JMAP, such a release counts the

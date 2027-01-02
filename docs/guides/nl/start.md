@@ -79,7 +79,7 @@ Bevalt het nieuwe account niet, of hebt u een verkeerde map gekozen? Onderaan de
 4. **Bevestig het aantal.** Ownpace leest het oude account nog een keer, en verwijdert de kopieën dan een voor een.
 5. **Ga verder.** U kunt de migratie starten, veranderen of verwijderen.
 
-- **Dit gaat weg:** wat Ownpace heeft gekopieerd, als niemand het in het nieuwe account heeft veranderd. E-mails gaan ook weg als u ze daar hebt gelezen of beantwoord. Lege mappen, agenda's, adresboeken en takenlijsten die Ownpace daar heeft gemaakt, gaan mee.
+- **Dit gaat weg:** wat deze migratie heeft gekopieerd, als niemand het in het nieuwe account heeft veranderd. E-mails gaan ook weg als u ze daar hebt gelezen of beantwoord. Lege mappen, agenda's, adresboeken en takenlijsten die Ownpace daar heeft gemaakt, gaan mee.
 - **Dit blijft staan:** wat er al stond, en wat u daar hebt veranderd. Wat niet meer in het oude account staat, blijft ook, want dat kan de enige kopie zijn. Een afspraak met andere mensen blijft staan als de nieuwe aanbieder die mensen een afzegging kan mailen. En wat Ownpace niet kon nagaan, blijft staan. Bij sommige aanbieders blijft ook een e-mail staan die u daar naar een andere map hebt verplaatst. Dat leest u als u de soorten kiest.
 - **Wat blijft staan, haalt Ownpace later niet meer weg.** Als Ownpace iets niet kon nagaan en u wilt dat ook weg, kies dan **Stoppen**. Probeer het later nog een keer.
 - **Naar de prullenbak of voorgoed weg** verschilt per aanbieder en per soort. Wat in de prullenbak van het nieuwe account ligt, kunt u daar terughalen tot die wordt geleegd.

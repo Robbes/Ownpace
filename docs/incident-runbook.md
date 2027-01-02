@@ -108,6 +108,10 @@ terminates TLS for the public names, not with a service. The page runs on the sa
      - A check, a count or a removal that was asked for before it is still done, also when it waits
        for its turn, and the part of a read-back that is running ends by itself: within the hour, as
        a rule.
+     - A migration that is starting over (*Start over*, workplan 0190) stops taking copies out within
+       about fifteen seconds, and goes on with it after the lift. To have it not go on, somebody of
+       the organisation presses *Stop* there, which a hold does not refuse. The hold on everybody
+       (*Hold new passes*) stops it too, which it does not do for a pass that copies.
      - It mails nobody. Write to them, as the owner does anyway.
      - When one migration has to stay still after the lift, ask its owner to pause that one first:
        a hold does not refuse a pause.
