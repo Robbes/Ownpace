@@ -66,6 +66,26 @@ describe('what goes', () => {
   });
 });
 
+describe('what goes to a bin, and what is gone for good (0190 T10)', () => {
+  it('is counted as the writer said it of each, so that somebody can read it before they confirm', async () => {
+    const all = await copied();
+    for (const path of ['Photos/1.txt', 'Photos/2.txt', 'Photos/3.txt']) all.state.forGood.add(path);
+    // This one stays, so nothing is said of where it would go.
+    all.writes('Photos/3.txt', 'theirs');
+    const told = await all.startsOver();
+    expect(told.counted?.kinds).toMatchObject([{ goes: 29, forGood: 2 }]);
+    // Of what went nobody keeps it: the count told it.
+    expect(told.removed?.kinds[0]).not.toHaveProperty('forGood');
+  });
+
+  it('is none where the new account has a bin for all of it, and that is a number as well', async () => {
+    const all = await copied();
+    await all.press();
+    await all.carryOut();
+    expect((await all.told())!.counted!.kinds).toMatchObject([{ goes: 30, forGood: 0 }]);
+  });
+});
+
 describe('what was counted as a first copy once (ADR-0014)', () => {
   it('may be copied again without being counted: what went, and what somebody had thrown away there, over two starts', async () => {
     const all = await copied();

@@ -15157,6 +15157,13 @@ components:
         properties:
           domain: { $ref: '#/components/schemas/StartOverDomain' }
           goes: { type: integer, minimum: 0 }
+          forGood:
+            type: integer
+            minimum: 0
+            description: |
+              Of a count: how many of those that go the new account puts in no
+              bin, so that they are gone for good. Absent where none goes, and
+              for what went.
           alreadyGone: { type: integer, minimum: 0, description: How many were gone from the new account already. }
           stays:
             type: array

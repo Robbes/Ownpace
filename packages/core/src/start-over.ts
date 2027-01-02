@@ -304,7 +304,7 @@ class Run {
         const row = rows[n]!;
         if (one === 'none') continue;
         if ('gone' in one) kind = { ...kind, alreadyGone: kind.alreadyGone + 1 };
-        else if ('goes' in one) kind = { ...kind, goes: kind.goes + 1 };
+        else if ('goes' in one) kind = { ...kind, goes: kind.goes + 1, ...(one.goes === 'binned' ? { toABin: (kind.toABin ?? 0) + 1 } : {}) };
         else {
           const why = 'unknown' in one ? 'no_answer' : one.stays;
           kind = andStays(kind, why, row);

@@ -94,6 +94,8 @@ export interface StartOverKind {
   readonly domain: DiscoveryDomain;
   /** How many go, or went. */
   readonly goes: number;
+  /** Of a count: how many of those that go the new account puts in no bin, so that they are gone for good. Absent where none goes, and for what went. */
+  readonly forGood?: number;
   /** How many were gone from the new account already. They are neither removed nor left: their rows are forgotten. */
   readonly alreadyGone: number;
   readonly stays: readonly Stays[];
@@ -126,6 +128,8 @@ export interface StartOver {
    * is every one of them. The page lists them and asks. Nothing waits for the answer.
    */
   readonly places?: readonly StartOverPlace[];
+  /** And how many more there are of each kind, which the list does not name for there are too many. They stay. */
+  readonly moreUnnamed?: Readonly<Partial<Record<DiscoveryDomain, number>>>;
   /** Somebody said of so many of those that they may go, and a pass is removing them: `removing` once more, and without `endedAt`. */
   readonly placesGoing?: number;
   readonly endedAt?: string;
@@ -221,6 +225,8 @@ export interface KindSoFar {
   readonly stays: Readonly<Partial<Record<WhyItStays, { readonly count: number; readonly names: readonly string[] }>>>;
   /** The removal alone: how large the copies were that went, or were gone already. They were counted as a first copy once (ADR-0014), and are not again. */
   readonly bytes?: number;
+  /** The count alone: how many of those that go lie in a bin after that, as their writer says it. */
+  readonly toABin?: number;
   /** The key of the last row that was asked about. The next pass goes on after it. */
   readonly after?: string;
   /** Each row of it was asked about. */
@@ -318,6 +324,10 @@ function kindsTold(soFar: StartOverSoFar, order: StartOverOrdered, andBefore?: S
   });
 }
 
+/** For whoever confirms a count: of those that go, how many lie in no bin after that. */
+const withForGood = (kinds: readonly StartOverKind[], counted: StartOverSoFar): StartOverKind[] =>
+  kinds.map((kind) => (kind.goes === 0 ? kind : { ...kind, forGood: kind.goes - (counted.kinds[kind.domain]?.toABin ?? 0) }));
+
 const allThatGo = (kinds: readonly StartOverKind[]): number => kinds.reduce((sum, { goes }) => sum + goes, 0);
 
 /**
@@ -343,7 +353,7 @@ export async function readStartOver(of: StartOverOf): Promise<StartOver | undefi
   const stoppedLast = order.places !== undefined && order.stoppedAt !== undefined && order.stoppedAt >= order.places.at && removed?.places?.answeredAt !== order.places.at;
   const endedAt = places !== undefined ? undefined : stoppedLast ? order.stoppedAt : (ended?.endedAt ?? order.stoppedAt);
   const because = places !== undefined ? undefined : ended !== undefined && !stoppedLast ? ended.because : order.stoppedAt !== undefined ? (order.because ?? 'stopped_by_hand') : undefined;
-  const [told, went] = [counted && countedWhole ? kindsTold(counted, order) : undefined, removed ? kindsTold(removed, order, counted) : undefined];
+  const [told, went] = [counted && countedWhole ? withForGood(kindsTold(counted, order), counted) : undefined, removed ? kindsTold(removed, order, counted) : undefined];
   return {
     state: endedAt !== undefined ? 'ended' : order.confirmed !== undefined ? 'removing' : countedWhole ? 'counted' : 'counting',
     orderedAt: order.at,

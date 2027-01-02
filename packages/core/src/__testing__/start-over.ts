@@ -38,6 +38,8 @@ export function startingOver({ numbered = true }: { readonly numbered?: boolean 
     /** What its owner calls a folder there by now, and the folders that they threw away and made anew. */
     called: new Map<string, string>(),
     anew: new Set<string>(),
+    /** What the new account keeps in no bin. */
+    forGood: new Set<string>(),
   };
   let n = 0;
   const source = {
@@ -71,7 +73,7 @@ export function startingOver({ numbered = true }: { readonly numbered?: boolean 
       changes.push(path);
       there.delete(path);
     }
-    return { kind: 'binned' };
+    return { kind: state.forGood.has(path) ? 'deleted' : 'binned' };
   };
   const target = {
     looksBeforeItRemoves: true as const,

@@ -126,6 +126,7 @@ describe.skipIf(!NEXTCLOUD)('files that are started over, from one Nextcloud acc
 
     const counted = await files.order();
     expect([counted.state, told(counted.counted!.kinds)]).toEqual(['counted', { goes: 3, changed_there: 1, only_copy: 1 }]);
+    expect(counted.counted!.kinds.map(({ forGood }) => forGood), 'a Nextcloud has a bin for files').toEqual([0]);
     expect(await stands(), 'a count changes nothing').toEqual(before);
 
     const ended = await files.confirm(counted);
