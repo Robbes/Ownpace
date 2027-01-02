@@ -354,9 +354,11 @@ describe('the tick applies it', () => {
   it('chooses after phase 2, from every eligible migration, and enqueues only what it chose', () => {
     const scopes = at('enabledDomainsForMappings(');
     // Every eligible migration, in its organisation's order (0157 T3): one
-    // entry each, with only `last` added.
-    const ordered = at('const ordered = eligible.map((m) => ({');
-    const choose = at('const capacity = withinCapacity(ordered, inFlight, caps);');
+    // entry each, with only `last` added. And the orders to start over that ask
+    // for a run now, under the same caps (0190).
+    const ordered = at('...eligible.map((m) => ({');
+    expect(at('      ...startsOver,\n    ];')).toBeGreaterThan(ordered);
+    const choose = at('const capacity = withinCapacity(toPlace, inFlight, caps);');
     const chosen = at('const toEnqueue = capacity.chosen;');
     const enqueue = at('await mapWithConcurrency(toEnqueue,');
     expect(scopes).toBeLessThan(ordered);
@@ -392,7 +394,7 @@ describe('the tick applies it', () => {
     const fallback = at('readable = defaultScheduleFor(m.id);');
     const heldBack = at('heldBackByFailures(');
     const pushed = at('due.push(m);');
-    const choose = at('const capacity = withinCapacity(ordered, inFlight, caps);');
+    const choose = at('const capacity = withinCapacity(toPlace, inFlight, caps);');
     expect(running).toBeLessThan(facts);
     expect(facts).toBeLessThan(asked);
     expect(asked).toBeLessThan(fallback);
