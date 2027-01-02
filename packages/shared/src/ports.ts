@@ -125,8 +125,14 @@ export const MESSAGE_IDS_OF_SEVERAL_KEY = '\u0001message-ids-of-several';
  */
 export const EARLIER_IN_THE_BIN_KEY = '\u0001earlier-in-the-bin';
 
+/**
+ * Under which a migration of files keeps that its switch was undone once (0058 T30, 2027-01-02). After a switch a file's row goes along to the
+ * name that it gets, and its copy stays where it is. So from then on a copy can stand under another name than its file's, and that is so for good.
+ */
+export const FILES_WERE_SWITCHED_BACK_KEY = '\u0001files-were-switched-back';
+
 /** What stands with the cursors and is no place that was reached, so it stays when all is listed from the beginning (`CursorStore.startOver`). */
-export const STAYS_WHEN_ALL_STARTS_OVER: ReadonlyArray<string> = [MESSAGE_IDS_OF_SEVERAL_KEY, EARLIER_IN_THE_BIN_KEY];
+export const STAYS_WHEN_ALL_STARTS_OVER: ReadonlyArray<string> = [MESSAGE_IDS_OF_SEVERAL_KEY, EARLIER_IN_THE_BIN_KEY, FILES_WERE_SWITCHED_BACK_KEY];
 
 /**
  * At which folder a pass stopped asking what stands under the names that are taken (0058 T23): the new account did not say

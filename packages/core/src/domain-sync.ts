@@ -39,6 +39,7 @@ import {
   oldMovesAskedKey,
   ownCursorKey,
   sharedPlaceKey,
+  FILES_WERE_SWITCHED_BACK_KEY,
   sinceTheSwitchKey,
   placeKeyHash,
   removedFileKeyHash,
@@ -2728,6 +2729,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   const switchedKey = sinceTheSwitchKey(domain);
   const sinceTheSwitch = (await cursors?.get(tenantId, mappingId, switchedKey))?.value;
   if (cursors && !sourceIsAuthorityOnExistence && sinceTheSwitch !== 'switched') await cursors.set(tenantId, mappingId, switchedKey, { value: 'switched' });
+  /** Its switch was undone, now or some day before. Then a copy can stand under another name than its file's (0058 T30). */
+  const wasSwitchedBack =
+    refStaysWithItem === true &&
+    sourceIsAuthorityOnExistence &&
+    (sinceTheSwitch !== undefined || (await cursors?.get(tenantId, mappingId, FILES_WERE_SWITCHED_BACK_KEY)) !== undefined);
 
   /** The cursors forgotten for that, which nothing later in this pass writes down after all. */
   const startsOverNext = new Set<string>();
@@ -3726,9 +3732,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           scanned -= 1;
           return;
         }
-        // And so it is before the switch (0058 T30). Once a switch was undone the copy that this row speaks of can stand under another name,
-        // and where its file is back under that one, its row goes along with it. Then this one has a row of its own, and is written over nothing.
-        if (found && !last && sourceIsAuthorityOnExistence && hasACopy(found) && found.sourceVersion !== version && isOfAnotherFile(found, item)) {
+        // And so it is once a switch was undone (0058 T30). The copy that this row speaks of can stand under another name then, and where its
+        // file is back under that one, its row goes along with it. Then this one has a row of its own, and is written over nothing. In no other
+        // migration: where no pass reaches its end, as in the first weeks of a large account, what waits for that is never written.
+        if (found && !last && wasSwitchedBack && hasACopy(found) && found.sourceVersion !== version && isOfAnotherFile(found, item)) {
           again.push(() => copyOne(item, index, true));
           scanned -= 1;
           return;
@@ -5697,6 +5704,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       if (cursorKey !== undefined) await cursors.forget(tenantId, mappingId, keywordCursorKey(cursorKey));
     }
     await cursors.set(tenantId, mappingId, switchedKey, { value: 'back' });
+    if (wasSwitchedBack) await cursors.set(tenantId, mappingId, FILES_WERE_SWITCHED_BACK_KEY, { value: 'yes' });
     log.info(`[sync] ${domain}: the old account decides again. The next pass reads everything in it from the beginning, for what changed meanwhile.`);
   } else if (readAllAgain) await cursors?.forget?.(tenantId, mappingId, switchedKey);
 

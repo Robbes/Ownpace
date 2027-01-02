@@ -14,7 +14,7 @@
  * Over the real tables, with the real WebDAV writer, and an old account that numbers its files.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ConfirmationStore, PgLedger } from '@openmig/ledger';
+import { ConfirmationStore, PgCursorStore, PgLedger } from '@openmig/ledger';
 import { clean, down, inDb, migration, newAccount, oldAccount, ONE, TENANT, up } from './__testing__/accounts-with-files.ts';
 
 const LATER = '2026-05-02T09:00:00.000Z';
@@ -269,11 +269,28 @@ describe.each([
     expect([to.says('report.pdf'), to.says('other.pdf'), to.says('our report of March.pdf')]).toEqual([undefined, 'the other one', THEIRS]);
   });
 
+  // For a day it waited for the end of the pass in every migration. In the first weeks of a large account no pass has one.
+  it('where every pass is cut off, a file in the place of another one is written in its turn', async () => {
+    const [from, to] = [oldAccount({ numbers: true, tells }), newAccount()];
+    for (const folder of ['A', 'B']) from.folders.add(folder);
+    from.put('A/plan.txt', 'the plan');
+    for (let n = 0; n < 30; n += 1) from.put(`B/${n}.txt`, `file ${n}`);
+    const one = migration(from, to);
+    await passes(one, 2);
+    from.throwAway('A/plan.txt');
+    from.put('A/plan.txt', 'another plan', LATER);
+    for (let n = 0; n < 30; n += 1) from.put(`B/${n}.txt`, `file ${n}, changed`, LATER);
+    const before = from.fetched.length;
+    await one.pass('before the switch', { concurrency: 1, deadline: 1000, now: () => (from.fetched.length - before >= 4 ? 2000 : 0) });
+    expect([to.says('A/plan.txt'), to.says('B/29.txt')]).toEqual(['another plan', 'file 29']);
+  });
+
   // The copy of *plan.txt* was written over by the file that got the name it had after the switch.
   it.each([
     ['in one pass', 1],
     ['with a pass in between', 1],
     ['in one pass', 5],
+    ['in one pass, after everything was read again', 5],
   ] as const)('a switch that was undone: a file that is back under its name keeps its copy (%s, %i after that)', async (when, many) => {
     const [from, to] = [oldAccount({ numbers: true, tells }), newAccount()];
     from.put('plan.txt', 'the plan');
@@ -283,6 +300,8 @@ describe.each([
     from.rename('plan.txt', 'Work/plan.txt');
     await passes(one, 2, 'after the switch');
     await passes(one, many);
+    // *Try again* has the whole account read from its beginning.
+    if (when.endsWith('read again')) await inDb((db) => new PgCursorStore(db).startOver(TENANT, ONE));
     from.rename('Work/plan.txt', 'plan.txt');
     if (when === 'with a pass in between') await one.pass();
     from.put('Work/plan.txt', 'something new', LATER);
