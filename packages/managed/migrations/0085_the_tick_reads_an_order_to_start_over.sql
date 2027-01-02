@@ -20,12 +20,16 @@
 -- and in `cursor_value`
 --
 --  - what was ordered: when, for which kinds of data, when it was confirmed and
---    with what number, with how many people something is shared there, when it
---    was stopped and why, and which of the places at its end may go, by their
---    place in the list that the page asked about;
---  - what was counted, and how far the removal is: of each kind how many go, are
---    gone or stay and for which reason, how many bytes those were, how often it
---    was tried and where it is, and when and why it ended.
+--    with what number, how many things are shared there and with how many people,
+--    when it was stopped and why, and when somebody answered about the empty
+--    folders at its end, and which of them may go, by their number in the list
+--    that the page asked about;
+--  - what was counted, and how far the removal is: of each kind how many go and
+--    how many of those to a bin, how many are gone or stay and for which reason,
+--    how many bytes those were, how many an order before this one took out, and
+--    which round this is; how many folders, calendars and lists went, and how
+--    many empty ones are left; how many runs had no answer; and when and why it
+--    ended.
 --
 -- An item is in there by its key alone, which is a hash: the last one that was
 -- asked about, the one that is being removed, and the first signs of those that

@@ -95,7 +95,7 @@ export const en = {
   'startOver.ended.old_account_has_less':
     'The old account has far less than Ownpace copied from it. Check that you can still see everything there, and then start over again.',
   'startOver.ended.one_account':
-    'What Ownpace took out of the new account was then gone from the old one too. It looks as if the two are the same account, so it stopped. Check the address of the old account. Put back what went if it is still in the bin.',
+    'What Ownpace took out of the new account was then gone from the old one too. So the two are probably one account, and that is why it stopped. Check the address of the old account. If what went is still in the bin, put it back.',
   'startOver.ended.not_written_down': 'Ownpace removed something and could not write that down. So it stopped. Start over again to go on.',
   'startOver.ended.no_answer': 'One of the two accounts did not let Ownpace in, or gave no answer. Check both accounts, and then start over again.',
   'startOver.ended.count_lost': 'Ownpace lost the count, and so does not know what you confirmed. Start over again for a new count.',
@@ -199,7 +199,7 @@ export const nl: Record<keyof typeof en, string> = {
   'startOver.ended.old_account_has_less':
     'In het oude account staat veel minder dan Ownpace eruit heeft gekopieerd. Kijk of u daar alles nog ziet, en begin dan nog een keer opnieuw.',
   'startOver.ended.one_account':
-    'Wat Ownpace uit het nieuwe account haalde, was daarna ook uit het oude weg. Het lijkt erop dat die twee hetzelfde account zijn, dus het is gestopt. Controleer het adres van het oude account. Zet terug wat weg is als het nog in de prullenbak ligt.',
+    'Wat Ownpace uit het nieuwe account haalde, was daarna ook weg uit het oude. Die twee zijn dus waarschijnlijk één account. Daarom is het gestopt. Controleer het adres van het oude account. Ligt wat weg is nog in de prullenbak, zet het dan terug.',
   'startOver.ended.not_written_down': 'Ownpace heeft iets verwijderd en kreeg dat niet opgeschreven. Daarom is het gestopt. Begin nog een keer opnieuw om verder te gaan.',
   'startOver.ended.no_answer': 'Een van de twee accounts liet Ownpace niet binnen, of gaf geen antwoord. Controleer beide accounts, en begin dan nog een keer opnieuw.',
   'startOver.ended.count_lost': 'Ownpace is de telling kwijt, en weet dus niet wat u hebt bevestigd. Begin nog een keer opnieuw voor een nieuwe telling.',
