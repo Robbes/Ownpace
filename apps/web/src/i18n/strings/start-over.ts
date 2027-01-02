@@ -181,7 +181,7 @@ export const nl: Record<keyof typeof en, string> = {
   'startOver.why.not_read': 'Waar deze in staan, was in het oude account niet helemaal te lezen. Probeer het later opnieuw.',
   'startOver.why.cannot_tell': 'Het oude account zegt niet welke items dit zijn. Kijk of ze daar nog staan voordat u zelf iets verwijdert.',
   'startOver.why.guests': 'Dit zijn afspraken met genodigden. Gaat er een weg, dan krijgen die een afzegging. Verwijder ze zelf als dat mag.',
-  'startOver.why.another_migrations_too': 'Een andere migratie van u heeft deze ook gekopieerd. Wilt u ze kwijt, laat die migratie dan na deze ook opnieuw beginnen.',
+  'startOver.why.another_migrations_too': 'Ook een andere migratie van u kopieerde deze. Wilt u ze kwijt, laat dan ook die migratie opnieuw beginnen, na deze.',
   'startOver.why.no_version': 'Ownpace weet niet of deze na het kopiëren zijn veranderd. Bekijk ze, en verwijder zelf wat u niet nodig hebt.',
   'startOver.why.moved_there': 'Deze staan niet meer waar Ownpace ze heeft neergezet, en uw aanbieder zegt niet waarheen ze zijn gegaan. Zoek en verwijder ze daar zelf.',
   'startOver.why.no_answer': 'Het nieuwe account gaf over deze geen antwoord. Probeer het later opnieuw.',
