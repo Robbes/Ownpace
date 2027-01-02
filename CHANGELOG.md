@@ -13,6 +13,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   pressed *Migrate without this item*. Later there is a new *big.zip* in the same folder. That one stayed behind as well, and nobody
   told you. Now it is copied as any new file. The one that you chose to do without still stays behind. We tell the two apart by the
   number that Dropbox, OneDrive, Google Drive and Box give each file. A Nextcloud gives us none, so there nothing changes.
+- **API: the description says what ten doors take** (0178 T7). Of a new migration it had the data types and the schedule in a place
+  where the service passes over them, so a program that went by it had the mail copied and nothing else. They stand under
+  `syncConfig`, and `sourceType` and `targetType` are needed. An update, an account and the test of one, a count, an invitation,
+  the digest and the answer to a question say what they take as well.
+- **API: a wrong setting of an account is refused with what is wrong** (0178 T7). Saving an account or testing one with an export
+  format that there is not, or with a kind that there is not, could be answered as a fault on our side.
 
 ## [0.2.0-alpha.61] - 2027-01-02
 

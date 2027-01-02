@@ -1117,11 +1117,13 @@ What they teach, for any test against a database or a clock:
   each check and names no operation of the API under any of them, since the summary is public:
   an operation `ignored_auth` flags may be a door that answers without sign-in, and the rest are
   put to the owner first. A blocked pull request's summary says so first, with the count under each
-  check that blocks and the run's seed, and names no operation either. **To see them**, run the
-  same scan on a stack of your own with the run's seed: `./scripts/local-pg.sh up`, a new
-  empty database on it, `seed-managed.ts` against it, the API started with `JWT_SECRET` of your
-  own, and Schemathesis with `--seed <the run's seed>`; and hand a real one to the maintainer
-  privately. A dispatch of the workflow with `seed` repeats a run and gives its verdict again, and
+  check that blocks and the run's seed, and names no operation either. **To see them**, run
+  `scripts/ask-every-door.mjs`: with a Postgres on the machine and no containers it makes the same
+  stack (`eval "$(./scripts/local-pg.sh up)"`), asks every operation with made-up requests, and names
+  what answered from 500 up, with the request and the line of code. It is a search of our own, so
+  `--seed` is not the run's. To have the run's own requests, run Schemathesis on a stack like that one
+  with `--seed <the run's seed>`. Hand a real one to the maintainer privately. `--doors` names the
+  operations that no request got through: those the scan tries for their refusals alone. A dispatch of the workflow with `seed` repeats a run and gives its verdict again, and
   names no operation either: it says whether a fix took, not which operation to fix. **A re-run is
   another scan**: only a dispatch can give a seed, so a re-run of a pull request's job draws a new
   seed and may not reach the input that found the fault, and a green re-run is not a fix. The
