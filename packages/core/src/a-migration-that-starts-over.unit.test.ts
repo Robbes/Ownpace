@@ -221,6 +221,48 @@ describe('what stays', () => {
   });
 });
 
+describe('what was gone when it was counted, and is back by the time of the removal', () => {
+  it('stays, for the number that was confirmed did not hold it, and somebody took it out of the bin on purpose', async () => {
+    const all = await copied();
+    const binned = all.there.get('Photos/9.txt')!;
+    all.there.delete('Photos/9.txt');
+    const told = await all.startsOver(() => void all.there.set('Photos/9.txt', binned));
+    expect([told.counted!.goes, told.counted!.kinds[0]!.alreadyGone]).toEqual([29, 1]);
+    expect(told.removed).toMatchObject({ goes: 29, kinds: [{ alreadyGone: 0, stays: [{ why: 'changed_there', count: 1, names: ['Photos / 9.txt'] }] }] });
+    expect([...all.there.keys()]).toEqual(['Photos/9.txt']);
+  });
+
+  it('each of them, and none of the others, among some hundreds', async () => {
+    const all = startingOver();
+    for (let n = 0; n < 1100; n += 1) all.put(`Photos/${n}.txt`);
+    await all.pass();
+    // Some here and there, and a good part of them.
+    const binned = [...all.there].filter((_, n) => n % 7 === 0 || n > 600);
+    for (const [path] of binned) all.there.delete(path);
+    const told = await all.startsOver(() => {
+      for (const [path, file] of binned) all.there.set(path, file);
+    });
+    expect([told.counted!.goes, told.removed!.goes, all.there.size]).toEqual([1100 - binned.length, 1100 - binned.length, binned.length]);
+    expect([...all.there.keys()].sort()).toEqual(binned.map(([path]) => path).sort());
+  });
+
+  it('and of an account that its owner emptied by hand a few signs are kept, however many were in it', async () => {
+    const all = startingOver();
+    for (let n = 0; n < 2000; n += 1) all.put(`Photos/${n}.txt`);
+    await all.pass();
+    const binned = [...all.there];
+    all.there.clear();
+    await all.press();
+    await all.carryOut();
+    expect((await all.told())!.counted).toMatchObject({ goes: 0, kinds: [{ alreadyGone: 2000 }] });
+    expect((await all.cursors.get(TENANT, MAPPING, START_OVER_COUNTED_KEY))!.value.length).toBeLessThan(1000);
+    await all.confirm();
+    for (const [path, file] of binned.slice(0, 3)) all.there.set(path, file);
+    await all.carryOut();
+    expect([(await all.told())!.removed, all.there.size]).toMatchObject([{ goes: 0, kinds: [{ alreadyGone: 1997, stays: [{ count: 3 }] }] }, 3]);
+  });
+});
+
 it('with everything gone already, a confirmed nought makes it a draft that copies it all again', async () => {
   const all = await copied();
   all.there.clear();

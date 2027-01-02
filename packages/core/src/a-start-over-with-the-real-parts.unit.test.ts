@@ -108,6 +108,23 @@ describe('a file that two migrations brought', () => {
   });
 });
 
+it('an email that was gone when it was counted, and that its owner takes out of the bin over JMAP before they confirm, stays', async () => {
+  const life = new Life(kind('mail from IMAP to JMAP'), booksInMemory());
+  for (let n = 0; n < 3; n += 1) does(life.olds[0].acts, 'gets a letter');
+  await life.pass(0);
+  does(life.anew.acts, 'throws one away');
+  await life.order(0);
+  await life.run(0);
+  const counted = (await life.told(0))!.counted!;
+  expect([counted.goes, counted.kinds[0]!.alreadyGone]).toEqual([2, 1]);
+  const rescued = does(life.anew.acts, 'takes one out of the bin');
+  await life.confirm(0);
+  await life.run(0);
+  expect((await life.told(0))!.removed!.goes).toBe(2);
+  expect(life.anew.live()).toHaveLength(1);
+  expect(rescued).toContain(life.anew.live()[0]!);
+});
+
 describe('mail that starts over into an account over JMAP, where our copies lie in the bin after that', () => {
   const overAndOut = async (sameOldAccount: boolean) => {
     const life = new Life(kind('mail from IMAP to JMAP'), booksInMemory({ sameOldAccount }), { sameOldAccount });

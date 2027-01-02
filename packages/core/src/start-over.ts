@@ -315,12 +315,17 @@ class Run {
       }
       let kind = this.#kind(domain);
       const staying: Partial<Record<WhyItStays, string>> = { ...this.#soFar.staying?.[domain] };
+      const gone = new RunsOfKeys();
       for (const [n, one] of became.entries()) {
         const row = rows[n]!;
         if (one === 'none') continue;
-        if ('gone' in one) kind = { ...kind, alreadyGone: kind.alreadyGone + 1 };
-        else if ('goes' in one) kind = { ...kind, goes: kind.goes + 1 };
-        else {
+        if ('gone' in one) {
+          kind = { ...kind, alreadyGone: kind.alreadyGone + 1 };
+          gone.add(row);
+        } else if ('goes' in one) {
+          kind = { ...kind, goes: kind.goes + 1 };
+          gone.ends();
+        } else {
           const why = 'unknown' in one ? 'no_answer' : one.stays;
           kind = andStays(kind, why, row);
           if (why !== 'theirs') staying[why] = `${staying[why] ?? ''}${row.naturalKeyHash.slice(0, SIGNS_OF_A_KEY)}`;
@@ -328,7 +333,11 @@ class Run {
         }
         if ('goes' in one) this.went += 1;
       }
-      this.#soFar = { ...this.#with(domain, { ...kind, after: rows.at(-1)!.naturalKeyHash }), staying: { ...this.#soFar.staying, [domain]: staying } };
+      this.#soFar = {
+        ...this.#with(domain, { ...kind, after: rows.at(-1)!.naturalKeyHash }),
+        staying: { ...this.#soFar.staying, [domain]: staying },
+        gone: { ...this.#soFar.gone, [domain]: gone.after(this.#soFar.gone?.[domain]) },
+      };
       if (Date.now() - notedAt >= NOTE_A_COUNT_EVERY_MS) {
         await this.#note();
         notedAt = Date.now();
@@ -352,12 +361,12 @@ class Run {
     if (counted?.endedAt === undefined || counted.endedAt !== this.#order.confirmed!.countedAt) return this.#end('count_lost');
 
     // Every kind is read before the first copy of any goes: an old account that is not itself today is so for all of them.
-    const held = new Map<DiscoveryDomain, { readonly read: AReading; readonly toldToStay: (row: LedgerRecord) => WhyItStays | undefined }>();
+    const held = new Map<DiscoveryDomain, { readonly read: AReading } & AsItWasCounted>();
     const readingEnds = this.#readingEnds();
     for (const domain of this.#order.kinds) {
       if (this.#kind(domain).done) continue;
       const toldToStay = whoWasToldToStay(counted, domain);
-      held.set(domain, { read: await this.#opened(domain, (opened) => this.#read(domain, opened, readingEnds, toldToStay)), toldToStay });
+      held.set(domain, { read: await this.#opened(domain, (opened) => this.#read(domain, opened, readingEnds, toldToStay)), toldToStay, wasGone: whoWasGone(counted, domain) });
       await this.mayGoOn();
     }
 
@@ -365,9 +374,9 @@ class Run {
     await ledger.aboutToStartOver!(tenantId, mappingId, this.#order.kinds);
     await noteStartedOver(this.#of);
 
-    for (const [domain, { read, toldToStay }] of held) {
+    for (const [domain, { read, toldToStay, wasGone }] of held) {
       await this.#opened(domain, (opened) => {
-        const copy = { ledger, target: opened.target, toldToStay, ...(opened.targetFolderPrefix !== undefined ? { targetFolderPrefix: opened.targetFolderPrefix } : {}) };
+        const copy = { ledger, target: opened.target, toldToStay, wasGone, ...(opened.targetFolderPrefix !== undefined ? { targetFolderPrefix: opened.targetFolderPrefix } : {}) };
         return this.#removeOne(domain, copy, read, () => this.#read(domain, opened, this.#until, toldToStay));
       });
     }
@@ -390,10 +399,10 @@ class Run {
     return { holds, until: began + took + Math.max(A_READING_HOLDS_FOR_MS, took * OR_SO_MANY_TIMES_ITS_OWN) };
   }
 
-  async #removeOne(domain: DiscoveryDomain, asked: Omit<CopyOfAStartOver, 'holds'>, read: AReading, again: () => Promise<AReading>): Promise<void> {
+  async #removeOne(domain: DiscoveryDomain, asked: Omit<CopyOfAStartOver, 'holds'> & AsItWasCounted, read: AReading, again: () => Promise<AReading>): Promise<void> {
     const { ledger, tenantId, mappingId } = this.#deps;
     let now = read;
-    const copy: CopyOfAStartOver = { ...asked, holds: { has: (row) => now.holds.has(row) } };
+    const copy: CopyOfAStartOver & AsItWasCounted = { ...asked, holds: { has: (row) => now.holds.has(row) } };
     const unfinished = this.#soFar.sending?.domain === domain ? this.#soFar.sending.key : undefined;
     if (unfinished !== undefined) {
       const row = await ledger.find(tenantId, mappingId, domain, unfinished);
@@ -424,7 +433,7 @@ class Run {
     await this.#note();
   }
 
-  async #removeCopy(domain: DiscoveryDomain, copy: CopyOfAStartOver, row: LedgerRecord, wasSending: boolean): Promise<void> {
+  async #removeCopy(domain: DiscoveryDomain, copy: CopyOfAStartOver & AsItWasCounted, row: LedgerRecord, wasSending: boolean): Promise<void> {
     const key = row.naturalKeyHash;
     let became: GoesOrStays;
     try {
@@ -440,6 +449,8 @@ class Run {
     // Those that were told to stay are on the page from the count.
     if ('stays' in became) return copy.toldToStay?.(row) !== undefined || became.stays === 'theirs' ? undefined : this.#stays(domain, row, became.stays);
     if ('gone' in became) return this.#forget(domain, row, wasSending ? 'went' : 'was_gone');
+    // It was gone when it was counted, so the number that somebody confirmed does not hold it. Whoever put it back since has it there on purpose.
+    if ([row, ...became.with].some(copy.wasGone)) return this.#stays(domain, row, 'changed_there');
 
     this.#soFar = { ...this.#soFar, sending: { domain, key } };
     await this.#note();
@@ -603,6 +614,51 @@ function whoWasToldToStay(counted: StartOverSoFar, domain: DiscoveryDomain): (ro
     for (let at = 0; at < signs.length; at += SIGNS_OF_A_KEY) told.set(signs.slice(at, at + SIGNS_OF_A_KEY), why);
   }
   return ({ naturalKeyHash }) => told.get(naturalKeyHash.slice(0, SIGNS_OF_A_KEY));
+}
+
+/** What a removal knows of the count. */
+interface AsItWasCounted {
+  /** Why this row was told to stay, or undefined. */
+  readonly toldToStay: (row: LedgerRecord) => WhyItStays | undefined;
+  /** Whether its copy was gone from the new account when it was counted. */
+  readonly wasGone: (row: LedgerRecord) => boolean;
+}
+
+/** Keys as `StartOverSoFar.gone` has them. They are added in their order, and what goes in between ends a run. */
+class RunsOfKeys {
+  readonly #runs: string[] = [];
+  #from = '';
+  #to = '';
+  add({ naturalKeyHash }: LedgerRecord): void {
+    this.#to = naturalKeyHash.slice(0, SIGNS_OF_A_KEY);
+    this.#from ||= this.#to;
+  }
+  ends(): void {
+    if (this.#from !== '') this.#runs.push(this.#from === this.#to ? this.#from : `${this.#from}-${this.#to}`);
+    [this.#from, this.#to] = ['', ''];
+  }
+  /** These, after the ones before them. */
+  after(before = ''): string {
+    this.ends();
+    return [...(before === '' ? [] : [before]), ...this.#runs].join(',');
+  }
+}
+
+/** Which were gone when they were counted. In one of the runs can lie a row that was told to stay as well, and that one is asked before this. */
+function whoWasGone(counted: StartOverSoFar, domain: DiscoveryDomain): (row: LedgerRecord) => boolean {
+  const runs = (counted.gone?.[domain] ?? '').split(',').map((run) => run.split('-'));
+  return ({ naturalKeyHash }) => {
+    const key = naturalKeyHash.slice(0, SIGNS_OF_A_KEY);
+    // The last run that does not begin after it.
+    let [low, high] = [0, runs.length];
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2);
+      if (runs[middle]![0]! <= key) low = middle + 1;
+      else high = middle;
+    }
+    const run = runs[low - 1];
+    return run !== undefined && run[0] !== '' && key <= (run[1] ?? run[0]!);
+  };
 }
 
 async function sideBySide<One, Its>(all: ReadonlyArray<One>, atOnce: number, ask: (one: One) => Promise<Its>): Promise<Its[]> {

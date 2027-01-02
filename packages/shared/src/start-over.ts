@@ -226,7 +226,7 @@ export interface KindSoFar {
   readonly done?: true;
 }
 
-/** How much of a key says which one it is, in `staying`. */
+/** How much of a key says which one it is, in `staying` and in `gone`. */
 export const SIGNS_OF_A_KEY = 16;
 
 /** A collection of the old account, as the new one is asked for it. */
@@ -246,6 +246,12 @@ export interface StartOverSoFar {
    * there can be very many.
    */
   readonly staying?: Readonly<Partial<Record<DiscoveryDomain, Readonly<Partial<Record<WhyItStays, string>>>>>>;
+  /**
+   * The count alone: which copies were gone from the new account already, by the same signs. Nobody confirmed of these that they go, so one that its
+   * owner took back out of the bin since stays. There can be very many of them, for whoever looked for this had emptied that account by hand. So they stand as runs, in
+   * the order of their keys: `a-b` from the first to the last of some between which nothing goes, and `a` for one by itself, with a comma between two.
+   */
+  readonly gone?: Readonly<Partial<Record<DiscoveryDomain, string>>>;
   /**
    * The count alone: for each collection of the old account what the new one is asked to make for it, and where its copies were. At the
    * end, when the rows are gone, nothing else says which places were this migration's.
