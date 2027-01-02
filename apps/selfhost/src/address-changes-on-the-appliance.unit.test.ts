@@ -36,6 +36,7 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPgliteDb } from '@openmig/ledger';
+import { PATH_UNREADABLE } from '@openmig/shared';
 import { start, type SelfhostHandle } from './index.ts';
 
 const TENANT = '0168a2f0-e29b-41d4-a716-446655443201';
@@ -234,9 +235,9 @@ describe('the page door, without address-changes.json', () => {
   it.each(['PUT', 'DELETE'])('%s with a path that does not decode is the caller\'s 400, in both languages', async (method) => {
     const res = await ask(h, method, '/address-changes/me%E0%A4%A', method === 'PUT' ? { newAddress: 'x@example.org' } : undefined);
     expect(res.status).toBe(400);
-    expect(res.json.error).toBe('invalid_request');
-    expect(res.json.messageNl).not.toBe(res.json.message);
-    expect(res.json.messageNl).toContain('niet goed gecodeerd');
+    // As at every door of both editions (0178 T7), with how to send it right.
+    expect(res.json).toEqual(PATH_UNREADABLE);
+    expect(res.json.messageNl).toContain('Codeer elk deel ervan');
   });
 
   // Workplan 0182 §3: `message` is one sentence of ours, never an error's own

@@ -18,7 +18,7 @@
  */
 
 import type { NextFunction, Request, Response } from 'express';
-import { log } from '@openmig/shared';
+import { PATH_UNREADABLE, log } from '@openmig/shared';
 import { loggableUrl } from './access-log.ts';
 import { writeRefusal } from './write-refusal.ts';
 
@@ -38,5 +38,5 @@ export function undecodablePath(err: unknown, req: Request, res: Response, next:
   }
   const path = loggableUrl(`${req.baseUrl ?? ''}${req.path ?? ''}` || undefined);
   log.info(`[api] ${req.method} ${path}: a path the router could not decode, answered 400`);
-  writeRefusal(res, 400, { error: 'path_unreadable', message: 'The request path could not be read.' });
+  writeRefusal(res, 400, PATH_UNREADABLE);
 }

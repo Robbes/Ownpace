@@ -202,12 +202,6 @@ export interface AddressChangeRouteContext {
 
 const PATH = /^\/address-changes(?:\/([^/?]+))?$/;
 
-/** A path whose `%` escapes do not decode (0168's review, finding 10): the caller's 400, not our 500. */
-const PATH_NOT_ENCODED: Bilingual = {
-  en: 'The address in the path is not encoded correctly. Encode it as encodeURIComponent does.',
-  nl: 'Het adres in het pad is niet goed gecodeerd. Codeer het zoals encodeURIComponent dat doet.',
-};
-
 /**
  * A body that does not parse: the caller's 400, in a sentence of ours, never
  * the parser's own text (workplan 0182 §3). The English says what the Dutch
@@ -328,17 +322,12 @@ export async function handleAddressChanges(
     }
   }
 
-  // The key in the path: decoded, or the caller's 400; and a value that is no
-  // address names no row, so it is not asked of the database.
+  // The key in the path. One that does not decode was refused before any door
+  // was asked (`request-path.ts`; 0168's review, finding 10). A value that is
+  // no address names no row, so it is not asked of the database.
   let oldKey: string | undefined;
   if (segment !== undefined) {
-    let decoded: string;
-    try {
-      decoded = decodeURIComponent(segment);
-    } catch {
-      refuse(invalidAddressChange(PATH_NOT_ENCODED));
-      return true;
-    }
+    const decoded = decodeURIComponent(segment);
     if (!isAddress(decoded)) {
       refuse(addressChangeNotFound(decoded));
       return true;

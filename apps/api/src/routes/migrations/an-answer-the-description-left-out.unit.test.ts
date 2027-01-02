@@ -114,4 +114,13 @@ describe('an answer that the description has', () => {
     expect(res.body.match).not.toHaveProperty('action');
     expect(described('failures', 'post', res)).toBe(true);
   });
+
+  // An object need not have a text, and making one of it was a fault of ours (2027-01-02).
+  it.each(['action', 'domain', 'category', 'errorContains'])('a group where %s is no text, which is refused', async (field) => {
+    const sent = { action: 'retry', domain: 'email', [field]: { toString: 1 } };
+    const res = await request(app).post(`/api/migrations/${MAPPING}/failures`).send(sent);
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: expect.stringMatching(/^unknown_|^invalid_body$/), message: expect.any(String) });
+    expect(described('failures', 'post', res)).toBe(true);
+  });
 });

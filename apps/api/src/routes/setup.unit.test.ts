@@ -82,6 +82,17 @@ describe('GET /api/setup/source/dropbox', () => {
   });
 });
 
+describe('a provider that is a word of the language itself (workplan 0178 T7)', () => {
+  it.each(['__proto__', 'constructor', 'toString'])('%s has no steps, as any other unknown one', async (word) => {
+    const res = await request(app).get(`/api/setup/source/${word}`);
+    expect(res.status).toBe(200);
+    expect(res.body.steps).toEqual([]);
+    const press = await request(app).put(`/api/setup/target/${word}/create_app`).send({ state: 'done' });
+    expect(press.status).toBe(404);
+    expect(press.body.error).toBe('unknown_step');
+  });
+});
+
 describe('a request the checklist cannot take, said once as message (workplan 0182 T3)', () => {
   it('a side that is neither source nor target: 400 invalid_path', async () => {
     const read = await request(app).get('/api/setup/sideways/dropbox');

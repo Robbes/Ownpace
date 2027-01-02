@@ -40,6 +40,7 @@
  */
 
 import type { NextFunction, Request, Response, Router } from 'express';
+import { NOTHING_BY_THAT_ID, isUuid } from '@openmig/shared';
 import { writeRefusal } from './write-refusal.ts';
 
 /**
@@ -67,15 +68,11 @@ export const UUID_PATH_PARAMS = [
 
 export type UuidPathParam = (typeof UUID_PATH_PARAMS)[number];
 
-/** A UUID as Postgres writes one: 8-4-4-4-12 hexadecimal digits, in either case. */
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export function isUuid(value: unknown): value is string {
-  return typeof value === 'string' && UUID.test(value);
-}
+// One rule for both editions (`packages/shared/src/uuid.ts`).
+export { isUuid } from '@openmig/shared';
 
 /** What the answer says. The `Error` shape's `message` is shown to a person as it is. */
-export const NOT_FOUND = 'There is nothing here by that id.';
+export const NOT_FOUND = NOTHING_BY_THAT_ID;
 
 /**
  * The answer for a row that is not there, where a router names none of its

@@ -4,6 +4,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **Your own server no longer calls a wrong request its own fault** (0178 T7). An address that cannot be read, half an emoji in a
+  text, or an id that is none got *this is a fault in the appliance*, and a line in its log. Now each is refused with what is wrong,
+  in the same words as at ownpace.eu. No page sends such a thing, so nobody met it on a screen.
+- **API** (0178 T7): `PUT /api/decisions/presets/{category}` refuses a kind of question that there is not (`unknown_category`). It
+  kept a standing answer under any word, and that answered nothing.
+
 ## [0.2.0-alpha.61] - 2027-01-02
 
 This release is about what stayed behind without a word, and what we told you wrongly.

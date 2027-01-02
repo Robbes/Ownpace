@@ -29,6 +29,22 @@ export const DECISION_CATEGORIES = [
 ] as const;
 export type DecisionCategory = (typeof DECISION_CATEGORIES)[number];
 
+/**
+ * The refusal of a standing answer for a kind of question that there is not
+ * (workplan 0178 T7), in both editions. One was kept under any word, answered
+ * nothing, and a word past what the database can look up by was a fault of
+ * ours. The word itself is not said back: it can be as long as an address.
+ */
+export const UNKNOWN_DECISION_CATEGORY = {
+  error: 'unknown_category',
+  message: `There is no such kind of question. One of ${DECISION_CATEGORIES.join(', ')}.`,
+} as const;
+
+/** Whether a word is a kind of question the queue can hold. */
+export function isDecisionCategory(value: unknown): value is DecisionCategory {
+  return (DECISION_CATEGORIES as readonly unknown[]).includes(value);
+}
+
 export type DecisionStatus = 'pending' | 'resolved' | 'auto_resolved' | 'dismissed';
 
 export interface DecisionRow {

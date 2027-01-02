@@ -178,6 +178,14 @@ describe('the decision queue: a query or a body its schema refuses', () => {
     expect(res.body.error).toBe('invalid_body');
     expect(res.body.details[0].path).toEqual(['action']);
   });
+
+  // One was kept under any word, and answered nothing. A very long one could not be kept, and was a fault of ours (0178 T7).
+  it.each(['somebody', 'constructor', 'x'.repeat(5_000)])('a standing answer for a kind of question that there is not: 400 unknown_category', async (word) => {
+    owner();
+    const res = await request(app).put(`/api/decisions/presets/${word}`).send({ action: 'auto' });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: 'unknown_category', message: expect.stringContaining('One of new_mailbox, deleted_mailbox') });
+  });
 });
 
 describe('the platform hold: the database decides who may hold it', () => {

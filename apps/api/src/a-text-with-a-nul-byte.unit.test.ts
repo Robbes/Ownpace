@@ -38,7 +38,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import request from 'supertest';
-import { A_TEXT_WITH_A_NUL, A_TEXT_WITH_HALF_A_CHARACTER, MAX_NESTING } from './unreadable-body.ts';
+import { A_TEXT_WITH_A_NUL, A_TEXT_WITH_HALF_A_CHARACTER, MAX_NESTING } from '@openmig/shared';
 
 vi.mock('./middleware/auth.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./middleware/auth.ts')>();
