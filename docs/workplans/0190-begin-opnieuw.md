@@ -17,13 +17,22 @@
 | T8 somebody who built none of it tries to lose a last copy | ✅ **Done 2027-01-02** | Eleven ways found, ten mended, one left (§5). Whole weeks thrown with dice and then a start over, for six kinds of accounts, over the real parts and over real books |
 | T9 guides, changelog, and the tests where it runs | 🟡 **Written 2027-01-02, to run in CI** | Both guides, the runbook and the changelog. The tests at real servers are written and did not run yet |
 
-**What ran.** Typecheck and lint of every changed file are clean. The whole test folders are being run once more on everything together; their numbers follow here.
+**What ran.** On all parts together, 2027-01-02:
+
+- Typecheck, with the web app's, and lint of every changed file: clean. Every test identifier is used once.
+- The whole unit folders of core, shared, ledger, managed, connectors, engines and orchestration: 14,124 passed, 2 failed (both in the last paragraph of this block).
+- Those of the API, the worker, the appliance and the scheduler: 6,327 passed. The web app: 6,790 passed.
+- `scripts` and `site`: 10,324 passed, 5 failed. Four were about one helper of the tests that stood in the wrong place. It is mended,
+  and its guards pass. The fifth asks for the release tags, which were not all fetched there.
+- On a real PostgreSQL: ten suites, 277 passed. Random weeks and then a start over, in the real books, are among them.
+- In the browser, by the keyboard at a phone's width in Dutch: the whole story passes. The whole browser project: 299 passed, 1 failed (the last paragraph again).
+- Every rule was broken once: 204 by those who built it, 202 of them caught by a test. Without its look a writer hung in the one, and the other costs only time.
 
 **What did not run, and why.**
 
 - The suites at real servers, for they need containers and run in CI only: `files-started-over-at-a-real-nextcloud`, `mail-started-over-at-a-real-stalwart`,
   `folders-that-go-while-they-are-empty` and `folders-and-calendars-that-go-from-a-real-nextcloud`. Until they have, this is not proven at any real server.
-- `pnpm test:e2e`, WebKit, and the whole browser project in one go. Its cases for this page and the ones for accessibility ran.
+- `pnpm test:e2e` and WebKit.
 - Nobody tried it at a Cirrux drive, at Microsoft or Google as the new account, or with a mailbox of a real size.
 
 **What is not sure.**
@@ -39,6 +48,9 @@
 - **An account that somebody granted access to** is not asked about folders that we have no name for. They stay.
 - **The credit of ADR-0014** is kept for each kind of data and not for each item.
 - **One commit subject** (*docs,test(worker,web): …*) has two types and the convention takes one. It was pushed already, and nothing pushed is rewritten.
+
+**For who brings it to main.** This branch was cut before the last parts of alpha.62 came to main as one commit, and it holds those parts as they were.
+So about thirty files conflict, most of them over the old copies (0058 T31) and not over this. Main has no migration 0084 yet.
 
 **Red before this work and not touched:** two cases in `packages/core/src/permission-map.unit.test.ts` (the sentence about sharing links), two in
 `what-a-failed-run-keeps.integration.test.ts`, one browser case about sharing with a group, and the one in `startup-hint.unit.test.ts` that only CI passes.
