@@ -20,6 +20,7 @@ import type { Bilingual } from './link-holder-refusals.ts';
 import type { PermissionListing, PermissionSubject } from './permissions.ts';
 import { whatHappened } from './remote-refusal.ts';
 import { statedFailureCategoryOf } from './stated-failure-category.ts';
+import { shortened } from './whole-characters.ts';
 
 /** One thing that was not read, as the page lists it. */
 export interface NotReadLine extends Bilingual {
@@ -191,7 +192,7 @@ export function whyNotRead(thrown: unknown): 'again' | 'signIn' | { readonly sai
     default: {
       const words = (thrown as { readonly said?: unknown } | null | undefined)?.said;
       const said = (typeof words === 'string' && words !== '' ? words : message).replace(/\bhttps?:\/\/\S+/gi, '…');
-      return { said: said.length > MOST_OF_AN_ANSWER ? `${said.slice(0, MOST_OF_AN_ANSWER)}…` : said };
+      return { said: shortened(said, MOST_OF_AN_ANSWER) };
     }
   }
 }
