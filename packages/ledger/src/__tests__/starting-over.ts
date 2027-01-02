@@ -32,6 +32,7 @@ import {
   windowCursorKey,
   windowRecordKey,
   DISCOVERY_DOMAINS,
+  stopStartOver,
   type DiscoveryDomain,
   type MappingId,
   type TenantId,
@@ -40,6 +41,7 @@ import { PgCursorStore } from '../cursor-store.ts';
 import { CutoverStore } from '../cutover-store.ts';
 import type { PgDatabase } from '../db-types.ts';
 import { PgLedger } from '../ledger.ts';
+import { startOverOf } from '../nothing-runs-while-it-starts-over.ts';
 
 const P = '0190b00c-e29b-41d4-a716-4466554400';
 export const ORGANISATION = asTenantId(`${P}01`);
@@ -419,6 +421,31 @@ export function startingOver({ sql, as, managedToo = false }: BooksUnderTest): v
       await sql(`INSERT INTO apply_receipt (tenant_id, mapping_id, natural_key_hash, state) VALUES ($1,$2,'a','queued')`, [ORGANISATION, MINE]);
       expect(await forget('a', { targetId: 'there/a', targetVersion: 'v1' })).toBe(true);
       expect([await keys(), await count('apply_receipt')]).toEqual([['file a'], 1]);
+    });
+  });
+
+  describe('an order that is stopped while one copy was being removed', () => {
+    /** As a worker leaves it that is killed right after a removal: the copy can be gone, and its row says that it is there. */
+    const halfway = (key: string) => setCursor(MINE, START_OVER_REMOVED_KEY, JSON.stringify({ of: 'x', kinds: { email: { goes: 3, alreadyGone: 0, stays: {}, bytes: 20 } }, sending: { domain: 'email', key } }));
+    const kept = async () => JSON.parse((await sql(`SELECT cursor_value AS v FROM cursor WHERE mapping_id = $1 AND folder_path = $2`, [MINE, START_OVER_REMOVED_KEY]))[0]!.v as string) as object;
+    beforeEach(async () => {
+      for (const key of ['a', 'b']) await put(MINE, 'email', key);
+      await put(BESIDE, 'email', 'a');
+      await setCursor(MINE, START_OVER_ORDERED_KEY, JSON.stringify({ at: '2027-01-02T10:00:00.000Z', kinds: ['email'], confirmed: { at: 'x', countedAt: 'y', goes: 5 } }));
+    });
+    const stop = () => as(ORGANISATION, (db) => stopStartOver(startOverOf(db, ORGANISATION, MINE), new Date()));
+
+    it('takes the row of that copy with it at the door, and no other', async () => {
+      await halfway('a');
+      expect(await stop()).toMatchObject({ state: 'ended', because: 'stopped_by_hand' });
+      expect([await keys(), await keys(BESIDE)]).toEqual([['email b'], ['email a']]);
+      // Its ten bytes count as those that went, for they come once more.
+      expect(await kept()).toEqual({ of: 'x', kinds: { email: { goes: 3, alreadyGone: 0, stays: {}, bytes: 30 } } });
+    });
+    it('and where a run wrote it down in the meantime, nothing', async () => {
+      await halfway('went');
+      await stop();
+      expect([await keys(), await kept()]).toEqual([['email a', 'email b'], { of: 'x', kinds: { email: { goes: 3, alreadyGone: 0, stays: {}, bytes: 20 } } }]);
     });
   });
 

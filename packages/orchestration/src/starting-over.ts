@@ -19,6 +19,7 @@
 import { carryOutStartOver, readTheOldAccount, type OpenedForStartingOver, type StartOverDeps, type StartOverInThisPass } from '@openmig/core';
 import {
   DISCOVERY_DOMAINS,
+  forgetTheOneUnderWay,
   log,
   loggableWords,
   startOverAsksOfAPass,
@@ -79,9 +80,13 @@ export async function startOverInThePlaceOfAPass(
   deps: StartOverDeps,
   until: number,
 ): Promise<RanForAnOrder | undefined> {
-  const of: StartOverOf = { cursors: deps.cursors, tenantId: deps.tenantId, mappingId: deps.mappingId };
+  const of: StartOverOf = { cursors: deps.cursors, tenantId: deps.tenantId, mappingId: deps.mappingId, ledger: deps.ledger };
   const step = await startOverAsksOfAPass(of);
-  if (step === undefined) return undefined;
+  if (step === undefined) {
+    // Before this pass copies: an order that ended while one copy was being removed, where whoever ended it could not take that one's row off the books.
+    await forgetTheOneUnderWay(of);
+    return undefined;
+  }
   const order = (await startOverOrdered(of))?.at;
   const record = async (ended: StartOverInThisPass['ended'] | 'failed', did?: StartOverInThisPass): Promise<void> => {
     const kinds = await soFar(of, step);

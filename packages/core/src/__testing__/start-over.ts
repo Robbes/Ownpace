@@ -100,7 +100,8 @@ export function startingOver({ numbered = true }: { readonly numbered?: boolean 
   const cursors = new MemoryCursorStore();
   const ledger = new MemoryLedger();
   ledger.cursors = cursors;
-  const of = { cursors, tenantId: TENANT, mappingId: MAPPING };
+  // With the books, as the doors of both editions have them: an order that ends takes the row of the one that was being removed with it.
+  const of = { cursors, tenantId: TENANT, mappingId: MAPPING, ledger };
   const passDeps = { tenantId: TENANT, mappingId: MAPPING, source, target, ledger, cursors, sourceIsAuthorityOnExistence: true, stillTheAuthority: async () => true };
   const ALL_DAY = () => Date.now() + 24 * 3_600_000;
   let clock = Date.parse('2027-01-02T09:00:00Z');

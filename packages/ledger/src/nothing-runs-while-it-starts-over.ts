@@ -11,12 +11,14 @@
 import { START_OVER_STANDS, startOverStands, stopStartOver, type MappingId, type StartOverOf, type TenantId } from '@openmig/shared';
 import type { PgDatabase } from './db.ts';
 import { PgCursorStore } from './cursor-store.ts';
+import { PgLedger } from './ledger.ts';
 
-/** Whose order, in this transaction. */
+/** Whose order, in this transaction. With its rows, for an order that ends here (`forgetTheOneUnderWay`). */
 export const startOverOf = (db: PgDatabase, tenantId: string, mappingId: string): StartOverOf => ({
   cursors: new PgCursorStore(db),
   tenantId: tenantId as TenantId,
   mappingId: mappingId as MappingId,
+  ledger: new PgLedger(db),
 });
 
 /** Something would have this migration run, while it is starting over. The doors answer it with `START_OVER_STANDS` (409). */

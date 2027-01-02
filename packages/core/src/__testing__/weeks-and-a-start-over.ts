@@ -146,7 +146,7 @@ export class Life {
   }
 
   #of(which: 0 | 1) {
-    return { cursors: this.books.cursors, tenantId: this.books.tenantId, mappingId: this.books.mappings[which] };
+    return { cursors: this.books.cursors, tenantId: this.books.tenantId, mappingId: this.books.mappings[which], ledger: this.books.ledger };
   }
   #now(): Date {
     return new Date((this.#clock += 1000));

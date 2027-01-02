@@ -16,7 +16,7 @@
  */
 
 import {
-  folderOnRow, hasPlaces, inTheLog, log, loggableWords, nameOnRow, noteStartOverCounted, noteStartOverRemoved, bytesToCopyAgain, noteStartedOver,
+  folderOnRow, forgetTheOneUnderWay, hasPlaces, inTheLog, log, loggableWords, nameOnRow, noteStartOverCounted, noteStartOverRemoved, bytesToCopyAgain, noteStartedOver,
   NAMES_TOLD, PASS_REREAD_EVERY_MS, readStartOver, SIGNS_OF_A_KEY, startOverCounted, startOverOrdered, startOverPlacesToRemove, startOverRemoved, START_OVER_REMOVED_KEY,
   stopStartOver, WHY_IT_STAYS,
   type CollectionOfStartOver, type CursorStore, type DiscoveryDomain, type KindSoFar, type Ledger, type LedgerRecord, type MappingId, type PlaceMade, type RemovalKind,
@@ -112,7 +112,7 @@ class Ends extends Error {
  * copies. An order that stands and waits for its owner (`counted`) is an answer too: then there is nothing to do, and nothing is copied.
  */
 export async function carryOutStartOver(deps: StartOverDeps, until: number): Promise<StartOverInThisPass | 'waits_for_its_owner' | undefined> {
-  const of: StartOverOf = { cursors: deps.cursors, tenantId: deps.tenantId, mappingId: deps.mappingId };
+  const of: StartOverOf = { cursors: deps.cursors, tenantId: deps.tenantId, mappingId: deps.mappingId, ledger: deps.ledger };
   const [order, told] = [await startOverOrdered(of), await readStartOver(of)];
   if (order === undefined || told === undefined || told.state === 'ended') return undefined;
   const step = told.placesGoing !== undefined ? 'places' : order.confirmed === undefined ? 'count' : 'removal';
@@ -158,14 +158,17 @@ class Run {
     }
   }
 
+  /** Not where it was stopped, where there is another order by now, or one that nobody can read. */
+  async #stillStands(): Promise<boolean> {
+    const order = await startOverOrdered(this.#of);
+    return (
+      order?.at === this.#order.at && order.confirmed?.at === this.#order.confirmed?.at &&
+      (this.#step === 'places' ? startOverPlacesToRemove(order, await startOverRemoved(this.#of, order))?.at === this.#order.places?.at : order.stoppedAt === undefined)
+    );
+  }
   /** Whether this goes on, asked before each copy. What ends it is thrown. */
   async mayGoOn(first = false): Promise<void> {
-    const order = await startOverOrdered(this.#of);
-    // Stopped, or another order by now, or one that nobody can read.
-    const isStill =
-      order?.at === this.#order.at && order.confirmed?.at === this.#order.confirmed?.at &&
-      (this.#step === 'places' ? startOverPlacesToRemove(order, await startOverRemoved(this.#of, order))?.at === this.#order.places?.at : order.stoppedAt === undefined);
-    if (!isStill) throw new Ends('by_hand');
+    if (!(await this.#stillStands())) throw new Ends('by_hand');
     if (!(await this.#deps.beforeEverySwitch())) {
       await stopStartOver(this.#of, new Date(), 'after_cutover');
       throw new Ends('stopped', 'after_cutover');
@@ -197,6 +200,9 @@ class Run {
     // What was removed has come to its end before. Of the places that were ticked then, nothing more is tried.
     this.#soFar = this.#step === 'places' ? this.#withAnswer() : { ...this.#soFar, endedAt: new Date().toISOString(), because };
     await this.#note();
+    await forgetTheOneUnderWay(this.#of).catch((err: unknown) =>
+      log.error('[start-over] the row of the copy that was being removed is still on the books, and goes before the next pass copies:', loggableWords(err)),
+    );
     throw new Ends('stopped', because);
   }
   #withAnswer(): StartOverSoFar {
@@ -452,6 +458,13 @@ class Run {
     const counted: KindSoFar = as === 'went' ? { ...kind, goes: kind.goes + 1, bytes } : { ...kind, alreadyGone: kind.alreadyGone + 1, bytes };
     const { sending: _sent, ...rest } = this.#with(domain, counted);
     const written = await forgetWhatWent(this.#deps.ledger, row, { key: START_OVER_REMOVED_KEY, value: JSON.stringify(rest) });
+    if (written === 'row_changed' && !(await this.#stillStands())) {
+      // Somebody pressed Stop while this one went, and the door took its row off the books. So it is written down here alone.
+      this.#soFar = rest;
+      if (as === 'went') this.went += 1;
+      await this.#note();
+      throw new Ends('by_hand');
+    }
     if (written !== 'recorded') {
       log.error(`[start-over] ${domain}: the copy of ${row.naturalKeyHash.slice(0, 12)} is gone, and that could not be written down:`, typeof written === 'object' ? loggableWords(written.unwritten) : written);
       return this.#end('not_written_down');

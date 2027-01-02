@@ -28,7 +28,7 @@
 import { DISCOVERY_DOMAINS, type DiscoveryDomain } from './discovery.ts';
 import type { MappingId, TenantId } from './ids.ts';
 import { dataTypesPastCutover, type PassPhases } from './path-phase.ts';
-import { START_OVER_COUNTED_KEY, START_OVER_ORDERED_KEY, START_OVER_REMOVED_KEY, STARTED_OVER_KEY, type CursorStore } from './ports.ts';
+import { START_OVER_COUNTED_KEY, START_OVER_ORDERED_KEY, START_OVER_REMOVED_KEY, STARTED_OVER_KEY, type CursorStore, type Ledger } from './ports.ts';
 
 /** Why a copy stays. One word for each thing that a person can do something with, and a sentence for each on the page. */
 export type WhyItStays =
@@ -191,6 +191,11 @@ export interface StartOverOf {
   readonly cursors: CursorStore;
   readonly tenantId: TenantId;
   readonly mappingId: MappingId;
+  /**
+   * For whoever can end an order: the row of the one that was being removed then goes with it (`forgetTheOneUnderWay`). Handed over by the doors of
+   * both editions and by the removal itself. Where it is not, the next pass does that before it copies.
+   */
+  readonly ledger?: Pick<Ledger, 'find' | 'forgetCopy'>;
 }
 
 /** What was ordered, as the doors keep it. `at` is what a pass knows it by. */
@@ -523,7 +528,35 @@ export async function stopStartOver(of: StartOverOf, now: Date, because?: WhyItE
   const [order, before] = [await startOverOrdered(of), await readStartOver(of)];
   if (order === undefined || !standsInTheWay(before)) return before;
   await keep(of, START_OVER_ORDERED_KEY, { ...order, stoppedAt: after(now, order.places?.at), ...(because !== undefined ? { because } : {}) } satisfies StartOverOrdered);
+  await forgetTheOneUnderWay(of);
   return readStartOver(of);
+}
+
+/**
+ * AN ORDER ENDS WHILE ONE COPY WAS BEING REMOVED (`sending`): a worker was killed then, or the new account said nothing any more. The copy can be gone
+ * while its row says that it is there, and a pass passes by what is there. So that one never came back, and no list said so. Therefore whoever ends
+ * an order has that row go with it. The next pass then finds the copy where it is, or makes it once more.
+ *
+ * Its bytes count as those that went (ADR-0014): made once more, it is no first copy. Asked twice, or where a run wrote it down in the meantime,
+ * it changes nothing. An order that stands asks this of nobody, for its next run looks whether the copy went.
+ */
+export async function forgetTheOneUnderWay(of: StartOverOf): Promise<void> {
+  const { ledger, tenantId, mappingId } = of;
+  const before = await kept<StartOverSoFar>(of, START_OVER_REMOVED_KEY, isSoFar);
+  if (ledger?.forgetCopy === undefined || before?.sending === undefined) return;
+  const { domain, key } = before.sending;
+  const without = ({ sending: _over, ...rest }: StartOverSoFar): StartOverSoFar => rest;
+  const row = await ledger.find(tenantId, mappingId, domain, key);
+  if (row !== undefined) {
+    const kind = before.kinds[domain] ?? { goes: 0, alreadyGone: 0, stays: {} };
+    const note = { ...without(before), kinds: { ...before.kinds, [domain]: { ...kind, bytes: (kind.bytes ?? 0) + (row.sizeBytes ?? 0) } } };
+    const { targetId, targetVersion } = row;
+    const was = { targetId, ...(targetVersion !== undefined ? { targetVersion } : {}) };
+    if (await ledger.forgetCopy(tenantId, mappingId, domain, key, was, { key: START_OVER_REMOVED_KEY, value: JSON.stringify(note) })) return;
+  }
+  // No row of ours to forget. Left standing, this would be asked of the one that the next pass writes.
+  const now = await kept<StartOverSoFar>(of, START_OVER_REMOVED_KEY, isSoFar);
+  if (now?.of === before.of && now.sending?.key === key) await keep(of, START_OVER_REMOVED_KEY, without(now));
 }
 
 /**
