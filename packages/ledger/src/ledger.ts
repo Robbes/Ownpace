@@ -3225,30 +3225,27 @@ export class PgLedger implements Ledger {
 
   /** A place was made in the new account (`Ledger.notePlaceMade`). Made again under one id, it is called what it is called now. */
   async notePlaceMade(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, made: PlaceMade): Promise<void> {
-    const { placeMade } = schemaPg;
     const { targetId, name, depth } = made;
     await this.db
-      .insert(placeMade)
+      .insert(schemaPg.placeMade)
       .values({ tenantId, mappingId, domain, targetId, name, depth })
-      .onConflictDoUpdate({ target: [placeMade.mappingId, placeMade.domain, placeMade.targetId], set: { name, depth } });
+      .onConflictDoUpdate({ target: [schemaPg.placeMade.mappingId, schemaPg.placeMade.domain, schemaPg.placeMade.targetId], set: { name, depth } });
   }
 
   /** Those that this migration made, the deepest first (`Ledger.placesMade`). */
   async placesMade(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain): Promise<ReadonlyArray<PlaceMade>> {
-    const { placeMade } = schemaPg;
     return this.db
-      .select({ targetId: placeMade.targetId, name: placeMade.name, depth: placeMade.depth })
-      .from(placeMade)
-      .where(and(eq(placeMade.tenantId, tenantId), eq(placeMade.mappingId, mappingId), eq(placeMade.domain, domain)))
-      .orderBy(desc(placeMade.depth), asc(placeMade.targetId));
+      .select({ targetId: schemaPg.placeMade.targetId, name: schemaPg.placeMade.name, depth: schemaPg.placeMade.depth })
+      .from(schemaPg.placeMade)
+      .where(and(eq(schemaPg.placeMade.tenantId, tenantId), eq(schemaPg.placeMade.mappingId, mappingId), eq(schemaPg.placeMade.domain, domain)))
+      .orderBy(desc(schemaPg.placeMade.depth), asc(schemaPg.placeMade.targetId));
   }
 
   /** It is not there any more, or not ours to remove (`Ledger.forgetPlaceMade`). */
   async forgetPlaceMade(tenantId: TenantId, mappingId: MappingId, domain: DiscoveryDomain, targetId: string): Promise<void> {
-    const { placeMade } = schemaPg;
     await this.db
-      .delete(placeMade)
-      .where(and(eq(placeMade.tenantId, tenantId), eq(placeMade.mappingId, mappingId), eq(placeMade.domain, domain), eq(placeMade.targetId, targetId)));
+      .delete(schemaPg.placeMade)
+      .where(and(eq(schemaPg.placeMade.tenantId, tenantId), eq(schemaPg.placeMade.mappingId, mappingId), eq(schemaPg.placeMade.domain, domain), eq(schemaPg.placeMade.targetId, targetId)));
   }
 
   private mapRowToRecord(row: typeof schemaPg.item.$inferSelect): LedgerRecord {
