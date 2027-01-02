@@ -177,8 +177,30 @@ export interface OldCopiesGone {
   readonly after?: string;
   /** The keys of those that are being removed now. Only there while they are, so what stands here at a pass's begin is of one that was cut off. */
   readonly now?: readonly string[];
+  /**
+   * When a round got further with it and its time was up. The next round need not wait for the schedule then, and whoever has passes run asks
+   * `goesOnAtOnce`. Not where a round ended for another reason, or came to none of them: that one has nothing to win by another at once.
+   */
+  readonly goesOnAt?: string;
   readonly endedAt?: string;
   readonly because?: string;
+}
+
+/**
+ * WHETHER THE NEXT ROUND OF AN ORDER NEED NOT WAIT FOR THE SCHEDULE (0058 T32): the last one got further with it, its time was up, and no pass
+ * has begun since. `kept` is what the passes keep of the order, as the books have it.
+ *
+ * So each round that wants another has removed something, or has been told why it may not. One that fails, or comes to none of them, leaves the
+ * time of the round before it, and by then a pass has begun since: then the schedule decides again.
+ */
+export function goesOnAtOnce(kept: string | undefined, lastBegan: Date | null): boolean {
+  if (kept === undefined || !kept.includes('goesOnAt')) return false;
+  try {
+    const gone = JSON.parse(kept) as Partial<OldCopiesGone> | null;
+    return typeof gone?.goesOnAt === 'string' && gone.endedAt === undefined && Date.parse(gone.goesOnAt) > (lastBegan?.getTime() ?? 0);
+  } catch {
+    return false;
+  }
 }
 
 /** Whose order it is. */

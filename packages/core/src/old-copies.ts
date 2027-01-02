@@ -175,6 +175,10 @@ export async function removeOldCopiesAsOrdered(deps: OldCopiesDeps, until: numbe
   const atOnce = Math.max(1, Math.min(OLD_COPIES_AT_ONCE, deps.concurrency ?? OLD_COPIES_AT_ONCE));
   while (next < rows.length) {
     const over = await isOver();
+    if (over === 'goes_on' && stops === null && next > 0) {
+      gone = { ...gone, goesOnAt: new Date().toISOString() };
+      await noteOldCopiesGone(of, gone);
+    }
     if (over !== undefined) return said(over, over === 'goes_on' ? (stops ?? undefined) : undefined);
 
     const few = await apartFromEachOther(deps, rows.slice(next, next + atOnce));

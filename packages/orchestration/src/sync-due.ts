@@ -181,6 +181,14 @@ export interface DueFacts {
    */
   readonly firstCopyUnfinished: boolean;
   /**
+   * The last pass got further with an order for old copies, and its time was up
+   * (workplan 0058 T32; `goesOnAtOnce` in shared). Such an order can be for
+   * thousands of files and a pass gives it a quarter of an hour, so on the
+   * hourly schedule most of a day was waiting. As a first copy, then: at the
+   * floor, and so at the next tick after a pass that used its time.
+   */
+  readonly oldCopiesGoOn?: boolean;
+  /**
    * The least minutes between two passes, from the last one's start, whatever
    * the schedule and also while the first copy is unfinished (workplan 0157 T2:
    * 1,440 on Free, one pass a day). Absent or 0: no floor beyond the
@@ -251,8 +259,9 @@ export function isSyncDue(
   // A stored schedule faster than the floor (one written before the doors
   // refused it, 0143 T2b) runs at the floor: the next pass waits the floor
   // after the last one started. So does every schedule while the first copy
-  // is unfinished (0156 T5). Any other schedule is read as it was written.
-  if (shortest < SCHEDULE_FLOOR_MINUTES || facts.firstCopyUnfinished) {
+  // is unfinished (0156 T5), and while an order for old copies goes on (0058
+  // T32). Any other schedule is read as it was written.
+  if (shortest < SCHEDULE_FLOOR_MINUTES || facts.firstCopyUnfinished || facts.oldCopiesGoOn) {
     return sinceLast >= SCHEDULE_FLOOR_MINUTES * MINUTE_MS;
   }
   // In UTC, as `shortestGapMinutes` reads it and as the servers run: a cron
