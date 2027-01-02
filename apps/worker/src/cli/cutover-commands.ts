@@ -37,6 +37,7 @@ import {
   A_TEST_IS_NOT_SWITCHED_OVER,
   A_RECENT_ONLY_MIGRATION_IS_NOT_SWITCHED_OVER,
   recentOnlyIsSwitchedOver,
+  START_OVER_STANDS,
   cutoverTransition,
   rollbackTransition,
   isAfterCutover,
@@ -105,6 +106,12 @@ export interface CutoverCliDeps {
    * `complete` refuse it before anything is read or written.
    */
   testMarker?: string;
+  /**
+   * Whether the migration is starting over (workplan 0190); the entrypoint reads
+   * it from the order itself (`orderNow`). Then what it copied is being counted or
+   * removed: it is not switched over, and a rollback does not have it run again.
+   */
+  startingOver?: boolean;
   /**
    * Whether the migration copies only the last 90 days (workplan 0170 D8);
    * the entrypoint reads it from the row's `source_config_override`
@@ -188,7 +195,7 @@ export function confirmed(
  * say why: before `--yes` is asked for, and before anything is read or
  * written. True when the step must stop; the caller exits.
  */
-export function refusedAsATest(deps: Pick<CutoverCliDeps, 'testMarker' | 'recentOnly'>): boolean {
+export function refusedAsATest(deps: Pick<CutoverCliDeps, 'testMarker' | 'recentOnly' | 'startingOver'>): boolean {
   if (deps.testMarker !== undefined) {
     CutoverCliOutput.error(A_TEST_IS_NOT_SWITCHED_OVER.en);
     CutoverCliOutput.info('Nothing was changed.');
@@ -198,6 +205,13 @@ export function refusedAsATest(deps: Pick<CutoverCliDeps, 'testMarker' | 'recent
   // (workplan 0170 D8, the owner: *"no, not before"*).
   if (!recentOnlyIsSwitchedOver(deps.recentOnly === true)) {
     CutoverCliOutput.error(A_RECENT_ONLY_MIGRATION_IS_NOT_SWITCHED_OVER.en);
+    CutoverCliOutput.info('Nothing was changed.');
+    return true;
+  }
+  // And one that is starting over (workplan 0190): what it copied is being
+  // counted or removed, so nobody should begin to use that account.
+  if (deps.startingOver === true) {
+    CutoverCliOutput.error(START_OVER_STANDS.message);
     CutoverCliOutput.info('Nothing was changed.');
     return true;
   }
@@ -858,6 +872,11 @@ export async function rollbackCutover(deps: CutoverCliDeps): Promise<void> {
     }
 
     CutoverCliOutput.warning(`Current state: ${state.currentState}`);
+    if (deps.startingOver === true) {
+      CutoverCliOutput.error(START_OVER_STANDS.message);
+      CutoverCliOutput.info('Nothing was changed.');
+      process.exit(1);
+    }
 
     // Read the mapping so the consequence list is TRUE for this mapping rather
     // than generic. `performRollback` reads it again and decides for itself;

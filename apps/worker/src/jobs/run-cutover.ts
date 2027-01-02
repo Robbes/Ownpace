@@ -65,8 +65,9 @@ import {
   type PassCounts,
   type VerificationResult,
 } from '@openmig/core';
-import { log as appLog, loggableWords } from '@openmig/shared';
+import { log as appLog, loggableWords, START_OVER_STANDS } from '@openmig/shared';
 import { openTaskPools } from './task-pools.ts';
+import { orderSince } from './an-order-in-the-way.ts';
 import { finalSyncReport, type FinalSyncReport } from './final-sync.ts';
 import { runCutoverGate, testMarkerOf } from './cutover-gate.ts';
 import { readRecentOnly } from '@openmig/orchestration/build-deps-from-mapping';
@@ -132,6 +133,12 @@ export interface CutoverPreparationDeps {
   testMarker?: string;
   /** Whether it copies only the last 90 days (workplan 0170 D8): refused as a test is. */
   recentOnly?: boolean;
+  /**
+   * Whether the migration is starting over, or did since this preparation began
+   * (workplan 0190): its copies are being removed, so it is never ready. The task
+   * reads it from the order itself (`orderSince`).
+   */
+  startedOver?: () => Promise<boolean>;
   cutoverStore: Pick<
     CutoverStateStore,
     'initializeCutover' | 'loadCutoverState' | 'transitionState' | 'getEventHistory' | 'loadLedgers'
@@ -223,6 +230,11 @@ export async function prepareCutover(
   if (!recentOnlyIsSwitchedOver(deps.recentOnly === true)) {
     deps.log(`${A_RECENT_ONLY_MIGRATION_IS_NOT_SWITCHED_OVER.en} Nothing was changed.`);
     throw new CutoverRefused(A_RECENT_ONLY_MIGRATION_IS_NOT_SWITCHED_OVER.en, 'Nothing was changed.');
+  }
+
+  if (await deps.startedOver?.()) {
+    deps.log(`${START_OVER_STANDS.message} Nothing was changed.`);
+    throw new CutoverRefused(START_OVER_STANDS.message, 'Nothing was changed.');
   }
 
   // The whole migration's preparation does not begin once a data type has a
@@ -335,6 +347,9 @@ export async function prepareCutover(
     );
   }
 
+  // Asked again: an order that came while the final sync or the gate ran.
+  if (await deps.startedOver?.()) throw new CutoverGateFailed(START_OVER_STANDS.message);
+
   // Valid from PREPARING and from APPROVED — the two states a `prepare`
   // decision leaves the ledger in — so no state check is needed here: the
   // decision above already made this edge exist.
@@ -399,6 +414,7 @@ export const runCutoverRun = leavesAReference(
         ...(testMarker !== undefined ? { testMarker } : {}),
         // And whether it copies only the last 90 days (workplan 0170 D8).
         recentOnly: (await readRecentOnly(pool, tenantId, mappingId)) !== undefined,
+        startedOver: await orderSince(pool, tenantId, mappingId),
         cutoverStore,
         // The shared log, not `ctx.logger`: Trigger.dev v4's TaskRunContext
         // carries run metadata only (task/attempt/run/queue/environment/...) and

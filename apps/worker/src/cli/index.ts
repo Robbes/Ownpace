@@ -41,6 +41,7 @@ import {
 } from '@openmig/connectors';
 import * as cutoverCli from './cutover-commands.ts';
 import { measureGoogleSyncAtTheMachine } from './measure-google-sync.ts';
+import { orderNow } from '../jobs/an-order-in-the-way.ts';
 import { runCutoverGate, testMarkerOf } from '../jobs/cutover-gate.ts';
 import { raiseThePeakWhereThereIsOne } from '../the-peak-where-there-is-one.ts';
 import { log, microsoftTokenEndpoint } from '@openmig/shared';
@@ -405,6 +406,7 @@ async function main() {
     ...(reason ? { rollbackReason: reason } : {}),
     ...(kind !== undefined ? { kind } : {}),
     ...(testMarker !== undefined ? { testMarker } : {}),
+    startingOver: (await orderNow(pool, tenantId, mappingId)).stands,
     // The real §20 gate, the one the preparation task runs (cutover-gate.ts):
     // the data types the migration has, each against its own target, or the
     // one this cutover is of. A closure so nothing connects to a target unless
