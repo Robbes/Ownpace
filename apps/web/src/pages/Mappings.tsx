@@ -314,7 +314,7 @@ const Mappings: React.FC = () => {
                     <span>{t('mappings.action.pause')}</span>
                   </button>
                 </>
-              ) : m.status === 'paused' ? (
+              ) : linesOf(m)?.report.startingOver !== undefined ? null /* Its line says why there is no start now (workplan 0190 T7). */ : m.status === 'paused' ? (
                 // A paused migration's green light lives on the confirm screen
                 // (0037 T2); a Play here would post a sync the server refuses.
                 <Link to={`/mappings/${m.id}/confirm`} className={`${ACTION} font-medium text-green-700 hover:text-green-900`}>

@@ -183,13 +183,14 @@ describe('what an admin can do, said once', () => {
     // (the applying-deletions one is gone since alpha.21), owner-only to turn on AND off
     // (routes/migrations/operating-routes.ts), and granting owner (members.ts).
     // Changing or removing an owner joined them on 2026-10-04 (0137 T3 (c)).
+    // Starting over with a migration on 2027-01-02 (workplan 0190 T6).
     // The API half pins that set of routes, so a new owner-only act, or one
     // opened to admins, fails there and sends the reader back to this line.
     expect(STRINGS.en['tenants.invite.adminCan']).toBe(
-      "An admin can do everything an owner can, except close or reopen the organisation, turn the automatic removal of moved files' old copies on or off, make somebody an owner, and change or remove an owner.",
+      "An admin can do everything an owner can, except close or reopen the organisation, have a migration start over, turn the automatic removal of moved files' old copies on or off, make somebody an owner, and change or remove an owner.",
     );
     expect(STRINGS.nl['tenants.invite.adminCan']).toBe(
-      'Een beheerder kan alles wat een eigenaar kan, behalve de organisatie sluiten of heropenen, het automatisch verwijderen van oude kopieën van inmiddels verplaatste bestanden aan- of uitzetten, iemand eigenaar maken en een eigenaar een andere rol geven of verwijderen.',
+      'Een beheerder kan alles wat een eigenaar kan, behalve de organisatie sluiten of heropenen, een migratie opnieuw laten beginnen, het automatisch verwijderen van oude kopieën van inmiddels verplaatste bestanden aan- of uitzetten, iemand eigenaar maken en een eigenaar een andere rol geven of verwijderen.',
     );
     // The product's own words for the flag, so the line names what the
     // Deletions panel names (`autoApply.on`; renamed in 0156 T6).

@@ -409,6 +409,7 @@ export const en = {
   // chip where *Failed* stood, in amber. Nothing failed, and the line under the
   // migration says what happened (`people.signIn.*`).
   'state.stage.needs_you': 'Needs you',
+  'state.stage.starting_over': 'Starting over',
   'state.invoice.draft': 'Being prepared',
   'state.invoice.sent': 'Sent',
   'state.invoice.paid': 'Paid',
@@ -956,6 +957,7 @@ export const nl: Record<keyof typeof en, string> = {
   'state.stage.switching': 'Bezig met overstappen',
   'state.stage.done': 'Afgerond',
   'state.stage.needs_you': 'Wacht op u',
+  'state.stage.starting_over': 'Begint opnieuw',
   'state.invoice.draft': 'Wordt opgemaakt',
   'state.invoice.sent': 'Verzonden',
   'state.invoice.paid': 'Betaald',

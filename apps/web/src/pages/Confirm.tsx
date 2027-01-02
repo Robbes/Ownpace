@@ -44,6 +44,7 @@ import { WhereItGoes } from '../components/AddressStep.tsx';
 // two data sources, same DomainStatusReport rows underneath.
 import LiveProgress from '../components/LiveProgress.tsx';
 import MappingHubLink from '../components/MappingHubLink.tsx';
+import { StartingOverLine } from '../components/StartingOverLine.tsx';
 import StateChip from '../components/StateChip.tsx';
 import { serverMessage } from '../services/api.ts';
 import {
@@ -224,7 +225,10 @@ const Confirm: React.FC = () => {
 
             {m.migrationStatus !== 'paused' && <LiveProgress domains={m.domains} />}
 
-            {m.migrationStatus === 'paused' ? (
+            {m.startingOver !== undefined ? (
+              // Its copies go from the new account, and a start is refused until that is over (workplan 0190 T7).
+              <StartingOverLine mappingId={m.mappingId} step={m.startingOver} className="text-sm text-gray-700" />
+            ) : m.migrationStatus === 'paused' ? (
               // Before the start, the scan IS the decision input -- prominent.
               //
               // NO `expected` HERE, and `m.domains` is the trap that makes it
@@ -298,7 +302,7 @@ const Confirm: React.FC = () => {
             )}
 
             <div className="mt-4">
-              {m.migrationStatus === 'paused' ? (
+              {m.startingOver !== undefined ? null : m.migrationStatus === 'paused' ? (
                 <button
                   onClick={() => start.mutate(m.mappingId)}
                   // PER MAPPING, because this page shows several and one
