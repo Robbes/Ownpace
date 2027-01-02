@@ -2,7 +2,34 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2027-01-01 (update this block at the end of every session)
+## Status — 2027-01-02 (update this block at the end of every session)
+
+**2027-01-02: alpha.61 folded (T2), its nights waived in the owner's standing words (T4).**
+alpha.60 was tagged on 2027-01-01 on its fold (`345ca2a0b`, #2749) and published at 18:29 UTC
+(Release run #115; all four images carry their signature). Live runs it since the same day (0132's
+Status). `[Unreleased]` is folded into `0.2.0-alpha.61`, dated 2027-01-02, and `package.json`, the
+API description's `info.version` and `scripts/release-line.json` name it. It carries what merged
+since: each of several emails with one Message-ID that arrives, as a scanner sends them, and a bin
+whose place is kept once what it says is on the rows (0092 T17 and T44, #2752); a file that moved,
+which is known by the number that its provider gave it (0058 T25, ADR-0030, #2753); a new file
+under the name of one that was removed on its owner's word, which is copied again (0058 T26,
+ADR-0024, #2754); one press that leaves every moved file where it is, and presses over thousands of
+lines that arrive (0164 T6, #2756); a file at a Nextcloud that was saved anew and then moved, which
+is no longer taken for the one before it in the bin (0058 T27, #2757); who somebody shares with,
+read at Dropbox where they allow it, and a Sharing page that says what was not read and why (0055
+T6, 0052 T7, ADR-0032, #2755); an address or a reason that is no text, refused where a row of
+Sharing is settled (0178 T7, #2759); what was thrown away right before *Try again*, or while a
+first copy was cut off, of which somebody is asked now (0092 T45, #2751); and the type of an item
+on one line in the confirmed list (0117 T2, #2750). This release adds no migration of the ledger
+and no managed one, and no job schema version (49), pg-boss version or identity provider version
+moved. A deploy of it over alpha.60, alpha.59 or alpha.58 is reversible. **A deploy over any
+release before alpha.58 is one-way**, by the migrations of the releases between: the way back is
+the copy the deploy takes before it. The nights are waived in the owner's words of 2026-12-21,
+*"For what it matters, ik waive all nights for alpha releases."*: `v0.2.0-alpha.61` joins
+`WAIVER_VERSIONS`; both list guards name it, `v0.2.0-alpha.62` is now the version a waiver is
+refused for, and `docs/release.md` lists it. A waiver waives the wait, not the proof: C, this
+fold's merge commit, owes one green run of E2E (managed) and one of E2E (self-hosted), the Windows
+payload and the image scan.
 
 **2027-01-01: alpha.60 folded (T2), its nights waived in the owner's standing words (T4).**
 alpha.59 was tagged on 2027-01-01 on its fold (`6966fa030`, #2741) and published at 08:38 UTC
