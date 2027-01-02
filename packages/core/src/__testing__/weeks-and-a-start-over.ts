@@ -337,7 +337,8 @@ export async function stoppedHalfway(seed: number, kind: KindOfData): Promise<Li
     for (let n = dice.below(5); n > 0; n -= 1) life.does('in old account 1 somebody', life.olds[0].acts, dice);
   }
   for (let n = 0; n < 2; n += 1) await life.pass();
-  const there = life.anew.live();
+  // Each once: of a file that got another name its old copy is there as well.
+  const there = [...new Set(life.anew.live())];
   await life.order();
   await life.run(0);
   // Where its owner threw so much away there that nothing may go, there is nothing to cut off.
