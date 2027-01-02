@@ -18,10 +18,12 @@
 
 import { describe, it, expect } from 'vitest';
 import {
-  parseTrashbinOriginalLocations,
+  parseTrashbinEntries,
   nextcloudTrashbinUrl,
   trashbinPathToKeyPath,
 } from './webdav-trashbin.ts';
+
+const locationsIn = (body: string): string[] => parseTrashbinEntries(body).map(({ location }) => location);
 
 /** What Nextcloud actually answers: mangled hrefs, real paths in the property. */
 const TRASHBIN_BODY = `<?xml version="1.0"?>
@@ -55,14 +57,20 @@ const TRASHBIN_BODY = `<?xml version="1.0"?>
   </d:response>
 </d:multistatus>`;
 
-describe('parseTrashbinOriginalLocations', () => {
+describe('parseTrashbinEntries', () => {
   it('reads the original locations and ignores the bin itself', () => {
     // The trash root has no original location, so it drops out by itself — no
     // resourcetype check needed, which is one fewer thing to get wrong.
-    expect(parseTrashbinOriginalLocations(TRASHBIN_BODY)).toEqual([
+    expect(locationsIn(TRASHBIN_BODY)).toEqual([
       'Documents/report.pdf',
       'notes.txt',
     ]);
+  });
+
+  it('says when each was thrown away, in the server’s own seconds, and nothing of one that has no moment (0058 T27)', () => {
+    const undated = TRASHBIN_BODY.replace('<nc:trashbin-deletion-time>1697029999</nc:trashbin-deletion-time>', '<nc:trashbin-deletion-time/>');
+    expect(parseTrashbinEntries(TRASHBIN_BODY).map(({ thrownAwayAt }) => thrownAwayAt)).toEqual([1697029384, 1697029999]);
+    expect(parseTrashbinEntries(undated)).toEqual([{ location: 'Documents/report.pdf', thrownAwayAt: 1697029384 }, { location: 'notes.txt' }]);
   });
 
   it('takes the ORIGINAL location, never the mangled href', () => {
@@ -70,7 +78,7 @@ describe('parseTrashbinOriginalLocations', () => {
     // `report.pdf.d1697029384`, in a directory that has nothing to do with where
     // the file lived. Keying off the href would produce a path that matches no
     // ledger row and never has.
-    const found = parseTrashbinOriginalLocations(TRASHBIN_BODY);
+    const found = locationsIn(TRASHBIN_BODY);
     expect(found.some((p) => p.includes('.d1697029384'))).toBe(false);
     expect(found.some((p) => p.includes('trashbin'))).toBe(false);
   });
@@ -86,7 +94,7 @@ describe('parseTrashbinOriginalLocations', () => {
           </D:propstat>
         </D:response>
       </D:multistatus>`;
-    expect(parseTrashbinOriginalLocations(body)).toEqual(['Archive/x.txt']);
+    expect(locationsIn(body)).toEqual(['Archive/x.txt']);
   });
 
   it('decodes XML entities, because the property is text and not a URI', () => {
@@ -100,7 +108,7 @@ describe('parseTrashbinOriginalLocations', () => {
         </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>
       </d:response>
     </d:multistatus>`;
-    expect(parseTrashbinOriginalLocations(body)).toEqual(['Notes/Q&A <draft>.txt']);
+    expect(locationsIn(body)).toEqual(['Notes/Q&A <draft>.txt']);
   });
 
   it('skips an entry whose original location the server could not give', () => {
@@ -113,16 +121,16 @@ describe('parseTrashbinOriginalLocations', () => {
           <d:status>HTTP/1.1 404 Not Found</d:status></d:propstat>
       </d:response>
     </d:multistatus>`;
-    expect(parseTrashbinOriginalLocations(body)).toEqual([]);
+    expect(locationsIn(body)).toEqual([]);
   });
 
   it('returns nothing for an empty bin or an empty body', () => {
     expect(
-      parseTrashbinOriginalLocations(
+      locationsIn(
         `<d:multistatus xmlns:d="DAV:"><d:response><d:href>/remote.php/dav/trashbin/alice/trash/</d:href></d:response></d:multistatus>`,
       ),
     ).toEqual([]);
-    expect(parseTrashbinOriginalLocations('')).toEqual([]);
+    expect(locationsIn('')).toEqual([]);
   });
 });
 
