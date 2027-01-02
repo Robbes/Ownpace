@@ -7,7 +7,7 @@ import { phasesOfTheMigration } from './path-phase.ts';
 import {
   answerStartOverPlaces, beforeEverySwitch, bytesToCopyAgain, confirmStartOver, copiedAgain, noteStartOverCounted, noteStartOverRemoved, noteStartedOver, orderStartOver,
   readStartOver, startOverAsksOfAPass, startOverConfirmation, startOverKindsAsked, startOverOrdered, startOverPlacesAsked, startOverPlacesToRemove, startOverRemoved,
-  startOverStands, startOverWithoutNames, stopStartOver, withdrawStartOver, type StartOverOf,
+  startOverStands, startOverWithoutNames, stopStartOver, wentBefore, withdrawStartOver, type StartOverOf,
 } from './start-over.ts';
 
 const NOW = new Date('2027-01-02T10:00:00.000Z');
@@ -288,6 +288,30 @@ describe('what was copied once is not counted again (ADR-0014)', () => {
       of.kept.set(STARTED_OVER_KEY, broken);
       expect(await copiedAgain(of, 'email', 10), broken).toBe(10);
     }
+  });
+});
+
+describe('what an order before this one took out', () => {
+  const OF = '2027-01-01T09:00:00.000Z';
+  const kinds = { email: { goes: 60, alreadyGone: 2, stays: {} }, file: { goes: 1, alreadyGone: 0, stays: {}, wentBefore: 4 } };
+  const asked = async (kept: object | undefined) => {
+    const of = books();
+    if (kept) await noteStartOverRemoved(of, kept as never);
+    await orderStartOver(of, { kinds: ['email', 'file'] }, NOW);
+    return wentBefore(of, (await startOverOrdered(of))!);
+  };
+  it('is what went in it and before it, where somebody stopped it or it gave up', async () => {
+    const went = { since: Date.parse(OF), kinds: { email: 62, file: 5 } };
+    expect(await asked({ of: OF, kinds })).toEqual(went);
+    expect(await asked({ of: OF, kinds, endedAt: COUNTED_AT, because: 'no_answer' })).toEqual(went);
+  });
+  it('is nothing where there was none, where it came to its end, where nobody can say when it was, and of the order itself', async () => {
+    for (const none of [undefined, { of: OF, kinds, endedAt: COUNTED_AT }, { of: 'some day', kinds }]) expect(await asked(none)).toBeUndefined();
+    const of = await countedOrder();
+    await confirmStartOver(of, { countedAt: COUNTED_AT, goes: 3 }, NOW);
+    const order = (await startOverOrdered(of))!;
+    await noteStartOverRemoved(of, { of: order.confirmed!.at, kinds });
+    expect(await wentBefore(of, order)).toBeUndefined();
   });
 });
 

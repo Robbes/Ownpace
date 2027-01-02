@@ -66,7 +66,7 @@ export class Life {
   readonly story: string[] = [];
   /** What one of the accounts has to hold (1), and what the new one has to (2). */
   #owed = new Set<string>();
-  #clock = Date.parse('2027-01-02T09:00:00Z');
+  #clock = 0;
 
   constructor(kind: KindOfData, books: Books, { sameOldAccount = false }: { readonly sameOldAccount?: boolean } = {}) {
     this.kind = kind;
@@ -148,8 +148,9 @@ export class Life {
   #of(which: 0 | 1) {
     return { cursors: this.books.cursors, tenantId: this.books.tenantId, mappingId: this.books.mappings[which], ledger: this.books.ledger };
   }
+  /** No two presses at one moment, and by the clock that the rows are written with. */
   #now(): Date {
-    return new Date((this.#clock += 1000));
+    return new Date((this.#clock = Math.max(Date.now(), this.#clock + 1)));
   }
   told(which: 0 | 1 = 0): Promise<StartOver | undefined> {
     return readStartOver(this.#of(which));

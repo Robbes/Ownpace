@@ -271,6 +271,78 @@ describe('an old account that is not itself', () => {
   });
 });
 
+describe('how much is missing in the old account is measured against what was copied', () => {
+  /** A hundred files, of which the old account lost some without anybody being asked about them. */
+  const aHundred = async (gone: number) => {
+    const all = startingOver();
+    for (let n = 0; n < 100; n += 1) all.put(`Photos/${n}.txt`);
+    await all.pass();
+    loses(all, gone);
+    return all;
+  };
+  type All = ReturnType<typeof startingOver>;
+  const loses = (all: All, many: number) => {
+    for (const id of [...all.old.keys()].slice(0, many)) all.old.delete(id);
+  };
+  /** Ordered, counted and confirmed, and stopped once so many went. */
+  const stoppedAfter = async (all: All, many: number) => {
+    await all.press();
+    await all.carryOut();
+    await all.confirm();
+    const before = all.changes.length;
+    all.state.before = async (what) => {
+      if (what === 'remove' && all.changes.length === before + many - 1) await all.stop();
+    };
+    await all.carryOut();
+    all.state.before = undefined;
+    expect(all.changes.length - before).toBe(many);
+  };
+  const counted = async (all: All) => {
+    await all.press();
+    await all.carryOut();
+    return (await all.told())!;
+  };
+
+  it('so a few that are gone do not end an order near its tail, where they are many of what is left', async () => {
+    const all = await aHundred(0);
+    await all.press();
+    await all.carryOut();
+    await all.confirm();
+    loses(all, 5);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // A minute for each, and an hour for each run.
+    all.state.before = (what) => void (what === 'remove' && vi.setSystemTime(Date.now() + 60_000));
+    for (let runs = 0; runs < 10 && (await all.told())!.state === 'removing'; runs += 1) await all.carryOut({}, Date.now() + 3_600_000);
+    expect([(await all.told())!.because, all.there.size]).toEqual([undefined, 5]);
+  });
+
+  it('and one that was stopped can be ordered once more, and after that again', async () => {
+    const all = await aHundred(10);
+    await stoppedAfter(all, 60);
+    expect(await counted(all)).toMatchObject({ state: 'counted', counted: { goes: 30 } });
+    await all.stop();
+    await stoppedAfter(all, 20);
+    expect(await counted(all)).toMatchObject({ state: 'counted', counted: { goes: 10 } });
+  });
+
+  it('but what came back since is on the books again, and is not counted twice', async () => {
+    const all = await aHundred(0);
+    await stoppedAfter(all, 60);
+    await all.pass();
+    expect(all.there.size).toBe(100);
+    loses(all, 25);
+    expect(await counted(all)).toMatchObject({ state: 'ended', because: 'old_account_has_less' });
+  });
+
+  it('nor is what an order took out that came to its end: that one left a draft', async () => {
+    const all = await aHundred(0);
+    await all.startsOver();
+    await all.pass();
+    loses(all, 25);
+    expect(await counted(all)).toMatchObject({ state: 'ended', because: 'old_account_has_less' });
+  });
+});
+
 describe('an old account that somebody empties while the copies go', () => {
   /** Each removal takes a minute, by the clock that the run goes by. */
   const eachTakesAMinute = (all: ReturnType<typeof startingOver>, and: (removed: number) => void = () => undefined) => {

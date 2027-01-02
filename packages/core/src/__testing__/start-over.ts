@@ -104,8 +104,9 @@ export function startingOver({ numbered = true }: { readonly numbered?: boolean 
   const of = { cursors, tenantId: TENANT, mappingId: MAPPING, ledger };
   const passDeps = { tenantId: TENANT, mappingId: MAPPING, source, target, ledger, cursors, sourceIsAuthorityOnExistence: true, stillTheAuthority: async () => true };
   const ALL_DAY = () => Date.now() + 24 * 3_600_000;
-  let clock = Date.parse('2027-01-02T09:00:00Z');
-  const now = () => new Date((clock += 1000));
+  // No two presses at one moment, and by the clock that the rows are written with.
+  let clock = 0;
+  const now = () => new Date((clock = Math.max(Date.now(), clock + 1)));
   const carryOut = (more: Partial<StartOverDeps> = {}, until = ALL_DAY()) =>
     carryOutStartOver(
       {

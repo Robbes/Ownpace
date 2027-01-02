@@ -18,7 +18,7 @@
 import {
   folderOnRow, forgetTheOneUnderWay, hasPlaces, inTheLog, log, loggableWords, nameOnRow, noteStartOverCounted, noteStartOverRemoved, bytesToCopyAgain, noteStartedOver,
   NAMES_TOLD, PASS_REREAD_EVERY_MS, readStartOver, SIGNS_OF_A_KEY, startOverCounted, startOverOrdered, startOverPlacesToRemove, startOverRemoved, START_OVER_REMOVED_KEY,
-  stopStartOver, WHY_IT_STAYS,
+  stopStartOver, wentBefore, WHY_IT_STAYS,
   type CollectionOfStartOver, type CursorStore, type DiscoveryDomain, type KindSoFar, type Ledger, type LedgerRecord, type MappingId, type PlaceMade, type RemovalKind,
   type StartOverOf, type StartOverOrdered, type StartOverPlace, type StartOverSoFar, type TargetPlaces, type TenantId, type WhyItEnded, type WhyItStays,
 } from '@openmig/shared';
@@ -252,28 +252,37 @@ class Run {
   /**
    * THE BREAKER (ADR-0024, gate 6), over the old account. So much of what we copied is not there any more that it is as likely to be
    * an account that was not read well. `counts` says which rows are asked about.
+   *
+   * IT IS MEASURED AGAINST WHAT WAS COPIED. What went has no row any more, and counts all the same (`isTooMuch`): what this order took out, and what one before
+   * it did that was stopped. Measured against the rows alone, a few that somebody threw away long ago end an order near its tail. `since`: how many of
+   * the rows are from after that moment, so how many at most of what went before came back.
    */
-  async #tooMuchIsMissing(domain: DiscoveryDomain, holds: WhatTheOldAccountHolds, counts: (row: LedgerRecord) => boolean): Promise<boolean> {
-    let [ours, missing] = [0, 0];
+  async #missing(domain: DiscoveryDomain, holds: WhatTheOldAccountHolds, counts: (row: LedgerRecord) => boolean, since = Number.POSITIVE_INFINITY): Promise<MissingThere> {
+    let [ours, missing, newer] = [0, 0, 0];
     for await (const rows of this.#rowsOf(domain)) {
       for (const row of rows) {
+        if (since !== Number.POSITIVE_INFINITY && Date.parse(row.createdAt) >= since) newer += 1;
         if ((row.status !== 'copied' && row.status !== 'updated') || row.targetId === '' || !counts(row)) continue;
         ours += 1;
         if (holds.has(row) === 'not_there') missing += 1;
       }
     }
-    return ours >= MASS_DELETION_MIN_ITEMS && missing / ours > MASS_DELETION_FRACTION;
+    return { ours, missing, newer };
   }
 
   /** STEP ONE: how many go, how many stay and why. Nothing is sent that changes anything. */
   async count(): Promise<void> {
     this.#soFar = (await startOverCounted(this.#of, this.#order)) ?? { of: this.#order.at, kinds: {} };
+    const before = await wentBefore(this.#of, this.#order);
     for (const domain of this.#order.kinds) {
       if (this.#kind(domain).done) continue;
       await this.#opened(domain, async (opened) => {
         const holds = await opened.read(this.#readingEnds()).catch((err: unknown) => this.#noAnswer(domain, err));
         // Whom they told before that it may stay is not missing.
-        if (await this.#tooMuchIsMissing(domain, holds, (row) => row.deletionAcknowledgedAt === undefined)) await this.#end('old_account_has_less');
+        const missing = await this.#missing(domain, holds, (row) => row.deletionAcknowledgedAt === undefined, before?.since);
+        const stillGone = Math.max(0, (before?.kinds[domain] ?? 0) - missing.newer);
+        if (isTooMuch(missing, stillGone)) await this.#end('old_account_has_less');
+        if (stillGone > 0) this.#soFar = this.#with(domain, { ...this.#kind(domain), wentBefore: stillGone });
         const collections = await this.#collectionsOf(domain, holds);
         await this.#countOne(domain, { ledger: this.#deps.ledger, target: opened.target, holds, ...(opened.targetFolderPrefix !== undefined ? { targetFolderPrefix: opened.targetFolderPrefix } : {}) });
         this.#soFar = { ...this.#with(domain, { ...this.#kind(domain), done: true }), collections: { ...this.#soFar.collections, [domain]: collections } };
@@ -338,8 +347,8 @@ class Run {
     const { ledger, tenantId, mappingId } = this.#deps;
     // What an earlier removal took out is taken over first: this one writes its own entry over that one's.
     await bytesToCopyAgain(this.#of);
-    this.#soFar = (await startOverRemoved(this.#of, this.#order)) ?? { of: this.#order.confirmed!.at, kinds: {} };
     const counted = await startOverCounted(this.#of, this.#order);
+    this.#soFar = (await startOverRemoved(this.#of, this.#order)) ?? { of: this.#order.confirmed!.at, kinds: whatWentBefore(counted) };
     if (counted?.endedAt === undefined || counted.endedAt !== this.#order.confirmed!.countedAt) return this.#end('count_lost');
 
     // Every kind is read before the first copy of any goes: an old account that is not itself today is so for all of them.
@@ -375,7 +384,9 @@ class Run {
     const holds = await opened.read(until).catch((err: unknown) => this.#noAnswer(domain, err));
     const took = Date.now() - began;
     // Of those that were there when they were counted.
-    if (await this.#tooMuchIsMissing(domain, holds, (row) => toldToStay(row) === undefined)) await this.#end('old_account_has_less');
+    const missing = await this.#missing(domain, holds, (row) => toldToStay(row) === undefined);
+    const { goes, alreadyGone, wentBefore: before = 0 } = this.#kind(domain);
+    if (isTooMuch(missing, goes + alreadyGone + before)) await this.#end('old_account_has_less');
     return { holds, until: began + took + Math.max(A_READING_HOLDS_FOR_MS, took * OR_SO_MANY_TIMES_ITS_OWN) };
   }
 
@@ -552,6 +563,23 @@ class Run {
     return true;
   }
 }
+
+/** Of the rows that were asked about, how many the old account does not have any more, and how many of all are from after a moment. */
+interface MissingThere {
+  readonly ours: number;
+  readonly missing: number;
+  readonly newer: number;
+}
+/** Whether that is too much, of all that was copied: those, and what `went` and has no row any more. */
+function isTooMuch({ ours, missing }: MissingThere, went: number): boolean {
+  const copied = ours + went;
+  return copied >= MASS_DELETION_MIN_ITEMS && missing / copied > MASS_DELETION_FRACTION;
+}
+/** What a removal begins with: what an order before it took out, as its count found it. */
+const whatWentBefore = (counted: StartOverSoFar | undefined): StartOverSoFar['kinds'] =>
+  Object.fromEntries(
+    Object.entries(counted?.kinds ?? {}).flatMap(([domain, { wentBefore: before }]) => (before === undefined ? [] : [[domain, { goes: 0, alreadyGone: 0, stays: {}, wentBefore: before }]])),
+  );
 
 /** What a person calls it, for the page. */
 function nameOf(row: LedgerRecord): string {

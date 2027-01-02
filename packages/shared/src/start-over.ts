@@ -218,6 +218,8 @@ export interface KindSoFar {
   readonly stays: Readonly<Partial<Record<WhyItStays, { readonly count: number; readonly names: readonly string[] }>>>;
   /** The removal alone: how large the copies were that went, or were gone already. They were counted as a first copy once (ADR-0014), and are not again. */
   readonly bytes?: number;
+  /** How many an order before this one took out that did not come to its end, as far as they did not come back since (`wentBefore`). */
+  readonly wentBefore?: number;
   /** The key of the last row that was asked about. The next pass goes on after it. */
   readonly after?: string;
   /** Each row of it was asked about. */
@@ -295,6 +297,23 @@ export async function startOverRemoved(of: StartOverOf, order: StartOverOrdered)
   const removed = await kept<StartOverSoFar>(of, START_OVER_REMOVED_KEY, isSoFar);
   return removed !== undefined && removed.of === order.confirmed?.at ? removed : undefined;
 }
+/**
+ * WHAT AN ORDER BEFORE THIS ONE TOOK OUT without coming to its end: somebody stopped it, or it gave up. It was copied as much as what is left, and the breaker of
+ * ADR-0024 measures against what was copied. Against what is left alone, a second order is refused for the few that its owner threw away long ago.
+ * Whatever is on the books since `since` came back, or is new. Undefined where there was no such order: one that came to its end left a draft.
+ */
+export async function wentBefore(
+  of: StartOverOf,
+  order: StartOverOrdered,
+): Promise<{ readonly since: number; readonly kinds: Readonly<Partial<Record<DiscoveryDomain, number>>> } | undefined> {
+  const removed = await kept<StartOverSoFar>(of, START_OVER_REMOVED_KEY, isSoFar);
+  if (removed === undefined || removed.of === order.confirmed?.at || (removed.endedAt !== undefined && removed.because === undefined)) return undefined;
+  const since = Date.parse(removed.of);
+  if (Number.isNaN(since)) return undefined;
+  const went = ({ goes, alreadyGone, wentBefore: before = 0 }: KindSoFar): number => goes + alreadyGone + before;
+  return { since, kinds: Object.fromEntries(DISCOVERY_DOMAINS.flatMap((domain) => (removed.kinds[domain] === undefined ? [] : [[domain, went(removed.kinds[domain])]]))) };
+}
+
 export const noteStartOverCounted = (of: StartOverOf, counted: StartOverSoFar): Promise<void> => keep(of, START_OVER_COUNTED_KEY, counted);
 export const noteStartOverRemoved = (of: StartOverOf, removed: StartOverSoFar): Promise<void> => keep(of, START_OVER_REMOVED_KEY, removed);
 
