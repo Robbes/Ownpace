@@ -1809,7 +1809,8 @@ export interface LedgerRecord {
    * How many times this item has been attempted and failed. Attempts, and
    * nothing else.
    *
-   * Reset to 0 by an operator RETRY. Reaching `MAX_ITEM_ATTEMPTS` is one of
+   * Reset to 0 by an operator RETRY, and by a copy of the same item that was
+   * written: they are failures in a row (0125 T9). Reaching `MAX_ITEM_ATTEMPTS` is one of
    * the two ways an item stops being retried automatically; `parkedAt` is the
    * other, and it does not wait for a count. Until 2026-09-14 parking was
    * written INTO this number, which put "5 tries" in front of an owner for a

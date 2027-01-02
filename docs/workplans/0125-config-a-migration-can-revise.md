@@ -2,7 +2,10 @@
 
 > **In one line:** Revising a live migration's config (`config-revision.ts`): managed's `nativeFilePolicy` edit form, the appliance's boot-time `revision_state` check, the `policy_refused` failure category, adding a data type, a switched-off data type shown as `stopped`, and the schedule changed on the migration page.
 
-## Status — 2026-12-24 (update this block at the end of every session)
+## Status — 2027-01-02 (update this block at the end of every session)
+
+**2027-01-02: five failures are five in a row (T9).** The tries of an item were counted over all the time of a migration. A
+copy that is written from the same item of the old account ends the run now, and its park with it.
 
 **2026-12-24: the source's account and its tenant are refused in words (0108 T8 (e); merged in
 #2514).** The route answered 200 with a `sourceConfig.username`, `userId` or `tenantId` it was sent,
@@ -214,6 +217,7 @@ what hard rule 5 forbids about what a setting can *mean*.
 | T6 A running migration gains a data type | ✅ Done — §10 | **Owner, 2026-09-23: yes, add-only.** `kind-addition.ts` in `shared`: `kindChoices` (on / addable / refused with a reason) and `kindAdditionRefusal`, read by the detail route, the new `POST /api/migrations/:id/domains` and the migration page's panel, so the three cannot disagree. One transaction: the scope row, `updated_at` (the next preflight counts afresh), and for a running migration the new path's slot, only its own. The appliance is unchanged; the owner's answer to §10's question is T7. |
 | T7 A switched-off data type is said, not refused | ✅ Done — §10 | **Owner, 2026-09-23: don't refuse; do the three steps.** (1) At startup, one line per switched-off data type that has copies: how many stay, that they no longer follow the source, and that switching it back on continues where it stopped. (2) Status says `stopped`, with that count, where `markSkipped` (`runAllDomains`) says `SKIPPED` today, so it no longer reads like a data type the migration never had. (3) The Finish checklist names a stopped data type, so nobody finishes believing those copies are current. The word and its meaning are the ones 0128 T4 would give managed. |
 | T8 The schedule, changed on the migration page | ✅ Done — §11 | **Owner, 2026-09-28: (c)**, of (a) passes back to back until the first copy is done, (b) an hourly default, (c) the schedule editable on the migration page. The route writes `syncConfig.schedule` through the table and the create route's check; the panel offers the wizard's four through one shared control. (a) and (b) are not built. |
+| T9 Five failures are five in a row | ✅ **Done 2027-01-02** | An item that fails five times is put before its owner. The five were counted over the life of its row. So an appointment that failed once in some months, and was written at the next pass each time, stood on *Could not be copied* at the fifth hiccup, and its change waited for an answer. **Now** a copy that is written ends the run, and the park with it (`itsRunIsOver`). Only one from the same item of the old account: a contact that stands in two of its address books goes into the one of the new account, and two appointments can have one number in a calendar at Microsoft, so two items are written to one row. A first version ended the run for anybody. Then the one that was refused was sent on every pass for ever, and was on no list, for the other one that went well. A reading by somebody else found that. `five-failures-in-a-row.unit.test.ts`, and on the real table `a-run-of-failures-that-a-copy-ends.unit.test.ts` |
 
 ## 1. What the owner found
 

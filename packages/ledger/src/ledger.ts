@@ -84,6 +84,24 @@ const OF_ANOTHER_FILE = {
 };
 
 /**
+ * A COPY THAT WAS WRITTEN ENDS THE RUN OF FAILURES BEFORE IT (0125 T9, 2027-01-02). The tries were counted
+ * over all the time of a row. So an appointment that failed four times in some months, and was written each
+ * time after that, was put before its owner at the next hiccup, and its change waited for the answer.
+ *
+ * Only where the same item of the old account is written to the row again. A contact that stands in two of
+ * its address books goes into the one there is in the new account, so two cards are written to one row. Did
+ * the one that goes well end the run of the other, then the other was sent on every pass for ever, and nobody
+ * heard of it.
+ */
+const itsRunIsOver = (sourceRef: string | undefined) => {
+  const ofAnother = sql`${schemaPg.item.sourceRefHref} IS DISTINCT FROM ${sourceRef ?? null}`;
+  return {
+    attemptCount: sql`CASE WHEN ${ofAnother} THEN ${schemaPg.item.attemptCount} ELSE 0 END`,
+    parkedAt: sql`CASE WHEN ${ofAnother} THEN ${schemaPg.item.parkedAt} END`,
+  };
+};
+
+/**
  * The target's handle for a copy: its id, and the collection it was put in where
  * the id holds inside that one alone (`LedgerRecord.targetCollection`, 0092 T7).
  */
@@ -988,6 +1006,7 @@ export class PgLedger implements Ledger {
         // from it no longer says anything (0042 T8 (b)).
         supersededByNaturalKeyHash: null,
         supersededAt: null,
+        ...(record.status === 'failed' ? {} : itsRunIsOver(record.sourceRef)),
         ...OF_ANOTHER_FILE,
         lastSyncedAt: sql`now()`,
         updatedAt: sql`now()`,

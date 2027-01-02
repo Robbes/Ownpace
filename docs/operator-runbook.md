@@ -2931,7 +2931,7 @@ identical; only how you reach it differs:
 ## Items that would not migrate
 
 One unmigratable item does not stop its domain: the pass records it, steps over
-it and carries on. Failures are retried automatically for 5 attempts, then park
+it and carries on. Failures are retried automatically for 5 attempts in a row, then park
 and wait for a person.
 
 Two kinds of item stand here since 2026-12-23 that no queue showed before: a
