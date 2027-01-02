@@ -17,6 +17,13 @@
 
 import { removedFileKeyHash, type DiscoveryDomain, type Ledger, type MappingId, type TenantId } from '@openmig/shared';
 
+/**
+ * The key of the one line beside the row that has a name (0058 T29): of a new file that lies there in the old account, and was not copied, for
+ * the old copy of one that moved away has that name in the new one. Made as the key of a file that steps aside is, of what no provider calls a
+ * file.
+ */
+export const keyBeside = (itemKey: string): string => removedFileKeyHash(itemKey, 'beside');
+
 interface LeftBehind {
   readonly number: string | undefined;
   name: string | undefined;
@@ -63,12 +70,16 @@ export class LeftBehindFiles {
 
   /** Another file lies under the name of the one of this row: it gets a row of its own. False where that could not be. */
   async stepsAside(itemKey: string, number: string): Promise<boolean> {
+    return this.#goesUnderItsNumber(itemKey, itemKey, number, true);
+  }
+
+  async #goesUnderItsNumber(from: string, itemKey: string, number: string, gaveWay: boolean): Promise<boolean> {
     const aside = removedFileKeyHash(itemKey, number);
-    if (!(await this.#ledger.renameItem?.(...this.#of, itemKey, { naturalKeyHash: aside, placeOf: null, gaveWayTo: itemKey }))) return false;
+    if (!(await this.#ledger.renameItem?.(...this.#of, from, { naturalKeyHash: aside, placeOf: null, gaveWayTo: gaveWay ? itemKey : null }))) return false;
     const rows = await this.#rows();
-    const row = rows.get(itemKey);
-    rows.delete(itemKey);
-    rows.set(aside, { number, name: row?.name, gaveWay: true });
+    const row = rows.get(from);
+    rows.delete(from);
+    rows.set(aside, { number, name: row?.name, gaveWay });
     this.#isNamed(row?.name, aside);
     return true;
   }
@@ -89,6 +100,9 @@ export class LeftBehindFiles {
     readonly goesByName: boolean;
   }): Promise<boolean> {
     const rows = await this.#rows();
+    // One that was declined on the line beside the name is known by its number from here on, and that line is free for the next one.
+    const declined = rows.get(keyBeside(file.itemKey));
+    if (declined?.number !== undefined) await this.#goesUnderItsNumber(keyBeside(file.itemKey), file.itemKey, declined.number, declined.number !== file.number);
     const aside = removedFileKeyHash(file.itemKey, file.number);
     const itself = rows.get(aside);
     if (itself !== undefined && (itself.gaveWay || itself.name !== file.name)) await this.isCalledNow(aside, file.name, file.collection);
