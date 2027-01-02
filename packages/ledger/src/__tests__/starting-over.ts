@@ -510,6 +510,10 @@ export function startingOver({ sql, as, managedToo = false }: BooksUnderTest): v
       await sql(`INSERT INTO apply_receipt (tenant_id, mapping_id, natural_key_hash, state) VALUES ($1,$2,'a','queued')`, [ORGANISATION, MINE]);
       await ledger((l) => l.draftAgain(ORGANISATION, MINE, ['file']));
       expect([await keys(), await count('apply_receipt')]).toEqual([['email a'], 1]);
+      // And so does one under the key of a row that stays, whatever else goes by that key.
+      await put(MINE, 'file', 'a', { status: 'tombstoned', deletion_trashed_at: REMOVED_AT, deletion_applied_at: REMOVED_AT });
+      await ledger((l) => l.draftAgain(ORGANISATION, MINE, ALL));
+      expect([await keys(), await count('apply_receipt')]).toEqual([['file a'], 1]);
     });
 
     it('is asked twice, and the second time there is nothing left to do', async () => {
