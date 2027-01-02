@@ -160,6 +160,16 @@ describe('what stays', () => {
     expect(all.there.size).toBe(15);
   });
 
+  it('what lies at the top, where the top folder could not be read: nobody says that it is gone', async () => {
+    const all = await copied();
+    for (let n = 0; n < 15; n += 1) all.put(`${n}.txt`);
+    await all.pass();
+    all.state.refuses.add('');
+    const told = await all.startsOver();
+    expect([told.because, staysOf(told)]).toEqual([undefined, { not_read: 15 }]);
+    expect([...all.there.keys()].every((path) => !path.includes('/'))).toBe(true);
+  });
+
   it('and what was counted as staying stays, though it could go by the time of the removal', async () => {
     const all = await copied();
     all.state.refuses.add('Photos');

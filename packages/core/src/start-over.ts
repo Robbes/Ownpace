@@ -284,8 +284,8 @@ class Run {
     const homes = await this.#deps.ledger.collectionHomes?.(this.#deps.tenantId, this.#deps.mappingId, domain);
     return collections.flatMap(({ path, place }) => {
       const its = homes?.get(path) ? { homes: homes.get(path)! } : {};
-      // A writer of files that leaves the migration's own folder to its caller makes the folders around a file without it.
-      return [{ place, ...its }, ...(domain === 'file' && place.path !== path ? [{ place: { path }, ...its }] : [])];
+      // A writer of files that leaves the migration's own folder to its caller makes the folders around a file without it. The top one it never makes.
+      return [{ place, ...its }, ...(domain === 'file' && place.path !== path && path !== '/' ? [{ place: { path }, ...its }] : [])];
     });
   }
 

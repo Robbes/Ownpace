@@ -419,9 +419,10 @@ export interface FolderLike {
  * The collection path a folder's items are recorded under: its path, else its
  * name, else `'/'` for the root (why the root is never `''` is said where the
  * pass uses it). One rule, because the pass needs it twice: for a folder it
- * lists, and for one it stopped before reaching.
+ * lists, and for one it stopped before reaching. And starting over needs it, to
+ * find the folder of a row again (`what-the-old-account-holds.ts`).
  */
-function collectionPathOf(folder: FolderLike): string {
+export function collectionPathOf(folder: FolderLike): string {
   return folder.path ? folder.path : folder.name ? folder.name : '/';
 }
 

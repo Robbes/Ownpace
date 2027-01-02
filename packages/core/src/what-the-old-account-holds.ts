@@ -10,8 +10,10 @@
  * - **From the beginning, each collection to its end, now.** A cursor says what changed and not what there is. Where a listing fails, what
  *   is in that collection is not known. Where the time is up, so it is for the collections that had no turn.
  * - **The number goes before the name.** A file is known by the number that its provider gave it, where it gives one: another file can have
- *   the name of one that is gone, and then ours is the last. An email is known by its date as well, where several have one Message-ID.
+ *   the name of one that is gone, and then ours is the last. An email is known by its date as well, for several can have one Message-ID.
  *   Where a file has no number it is its path, and another file can have that by now. So there it has to be in the version that was copied.
+ * - **Nothing is the same as nothing.** A server that gives no version, and an email that says no date, leave nothing to tell two by. So what
+ *   is not said on either side answers that nobody can tell, and never that it is there.
  * - **What is on its way out is not there.** An email that its owner marked as deleted goes with the next word of any mail program.
  * - **One key in two calendars or address books can be two things.** Each keeps its own, and somebody can change the one and throw the other
  *   away. So gone from its own, an item is there where the other one has the very same version, or where a pass saw it move.
@@ -22,7 +24,7 @@
 import { log, loggableWords, aboutThese, type DiscoveryDomain, type LedgerRecord, type ReconcileDeps } from '@openmig/shared';
 import type { CalendarSyncDeps, ContactSyncDeps, FileSyncDeps } from './dav-sync.ts';
 import { runCalendarSync, runContactSync, runFileSync, runTaskSync } from './dav-sync.ts';
-import type { DomainSyncDeps } from './domain-sync.ts';
+import { collectionPathOf, type DomainSyncDeps } from './domain-sync.ts';
 import { runShadowPass } from './reconcile.ts';
 import type { IsItThere, WhatTheOldAccountHolds } from './start-over.ts';
 
@@ -37,16 +39,16 @@ export interface ReadingStops {
 
 type ACollection = WhatTheOldAccountHolds['collections'][number];
 
-/** When the emails were sent that are listed under a key. Undefined among them for one that says no date. */
-type SentAt = ReadonlySet<number | undefined>;
-/** In which collections something is listed under a key, and in which version. A file without a number has its path for a key, so it is in one. */
-type Lies = ReadonlyMap<string, string | undefined>;
+/** Something that is listed: in which collection, when it was sent where it is an email, and else in which version. */
+interface Listed {
+  readonly at: string;
+  readonly sentAt: number | undefined;
+  readonly version: string | undefined;
+}
 
 interface Found {
-  /** Every key that was listed, in whichever collection. */
-  readonly keys: Map<string, SentAt>;
-  /** Where each key was listed. Not of mail, which is the same letter wherever it lies. */
-  readonly places: Map<string, Lies> | undefined;
+  /** What is listed under each key. */
+  readonly keys: Map<string, Listed[]>;
   /** And every number, where the provider gives one that stays with a file. */
   readonly numbers: Set<string> | undefined;
   /** Of a collection of what is still being written, its own keys: what is elsewhere by now says something else than our copy. */
@@ -99,8 +101,7 @@ function saysWhereItWouldGo<Target extends object>(target: Target): Target {
 
 async function readAll(pass: DomainSyncDeps<unknown, unknown, unknown>, { until, now = Date.now }: ReadingStops): Promise<Found> {
   const { domain, listFolders, listSince, naturalKey, sourceRef, letters, furtherPlaces, leftOutCollection, isOnItsWayOut } = pass;
-  const keys = new Map<string, Set<number | undefined>>();
-  const places = domain === 'email' ? undefined : new Map<string, Map<string, string | undefined>>();
+  const keys = new Map<string, Listed[]>();
   const numbers = pass.refStaysWithItem && sourceRef ? new Set<string>() : undefined;
   const drafts = new Map<string, ReadonlySet<string>>();
   const [readWhole, withSomethingUnnamed] = [new Set<string>(), new Set<string>()];
@@ -110,7 +111,8 @@ async function readAll(pass: DomainSyncDeps<unknown, unknown, unknown>, { until,
 
   const folders = await listFolders();
   for (const folder of folders) {
-    const path = folder.path ?? folder.name ?? '';
+    // As a row has it: the top folder is '/' there, and some sources call it nothing.
+    const path = collectionPathOf(folder);
     listed.push({ path, place: JSON.parse(await pass.ensureCollection(folder)) as ACollection['place'] });
     if (until !== undefined && now() >= until) continue;
     let answer: Awaited<ReturnType<typeof listSince>>;
@@ -127,8 +129,10 @@ async function readAll(pass: DomainSyncDeps<unknown, unknown, unknown>, { until,
     const note = (key: string, sentAt: number | undefined, version?: string): void => {
       // A draft says something else than what was sent, so it is no proof of any email but itself.
       if (here) return void here.add(key);
-      keys.set(key, (keys.get(key) ?? new Set()).add(sentAt));
-      places?.set(key, (places.get(key) ?? new Map<string, string | undefined>()).set(path, version));
+      const one: Listed = { at: path, sentAt, version };
+      const others = keys.get(key);
+      if (others === undefined) keys.set(key, [one]);
+      else others.push(one);
     };
     // Those that a test migration sets aside are there as well.
     for (const item of [...answer.items, ...(answer.unmarked ?? [])]) {
@@ -146,7 +150,7 @@ async function readAll(pass: DomainSyncDeps<unknown, unknown, unknown>, { until,
   }
   // Every collection refused is an account that does not answer, and no list of things that are gone.
   if (failed > 0 && readWhole.size === 0) throw lastFailure;
-  return { keys, places, numbers, drafts, readWhole, withSomethingUnnamed, listed, leftOut: (collection) => leftOutCollection?.(collection) === true || furtherPlaces?.leftAlone?.(collection) === true };
+  return { keys, numbers, drafts, readWhole, withSomethingUnnamed, listed, leftOut: (collection) => leftOutCollection?.(collection) === true || furtherPlaces?.leftAlone?.(collection) === true };
 }
 
 function isItThere(found: Found, row: LedgerRecord): IsItThere {
@@ -165,14 +169,16 @@ function isItThere(found: Found, row: LedgerRecord): IsItThere {
   const key = row.placeOf ?? row.naturalKeyHash;
   const ofDrafts = found.drafts.get(collection);
   if (ofDrafts !== undefined) return ofDrafts.has(key) ? 'there' : notFound;
-  const sent = found.keys.get(key);
-  if (sent === undefined) return notFound;
-  const lies = found.places?.get(key);
-  if (lies !== undefined && (row.itemType === 'file' || !lies.has(collection))) {
-    const wentAlong = row.itemType !== 'file' && row.movedToCollection !== undefined && lies.has(row.movedToCollection);
-    return wentAlong || [...lies.values()].includes(row.sourceVersion) ? 'there' : 'cannot_tell';
-  }
-  // Under this id lie emails of other dates, so they are other ones. One that says no date is taken for ours where there is none beside it.
-  const isIt = row.sentAt === undefined ? sent.size === 1 : sent.has(row.sentAt) || (sent.size === 1 && sent.has(undefined));
-  return isIt ? 'there' : 'cannot_tell';
+  const under = found.keys.get(key);
+  if (under === undefined) return notFound;
+  return under.some((one) => isTheSame(row, collection, one)) ? 'there' : 'cannot_tell';
+}
+
+/** Whether what is listed under its key is the item that this row's copy was made of. What nothing tells apart from another one is not. */
+function isTheSame(row: LedgerRecord, collection: string, { at, sentAt, version }: Listed): boolean {
+  // Under one id can lie emails of other dates, and those are other ones. It is the same letter in whichever folder it lies.
+  if (row.itemType === 'email') return row.sentAt !== undefined && sentAt === row.sentAt;
+  // In its own calendar or address book a key is one item's. A path is not: another file can have it by now.
+  if (row.itemType !== 'file' && (at === collection || at === row.movedToCollection)) return true;
+  return row.sourceVersion !== undefined && row.sourceVersion !== '' && version === row.sourceVersion;
 }
