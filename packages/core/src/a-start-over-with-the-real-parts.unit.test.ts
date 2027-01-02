@@ -5,9 +5,13 @@
  * PostgreSQL in `a-start-over-in-real-books.integration.test.ts`. Here is what was found that way, each by itself.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { JmapTargetWriter } from '../../connectors/src/jmap-target.ts';
 import { applyDeletion } from './apply-deletion.ts';
+import { verificationReaderOf, type MemoryLedger } from './__testing__/memory.ts';
 import { KINDS_OF_DATA, type Act, type KindOfData } from './__testing__/two-accounts-that-live.ts';
 import { booksInMemory, Life } from './__testing__/weeks-and-a-start-over.ts';
+import { createRealVerificationDeps } from './verification-implementations.ts';
+import { runVerification } from './verification.ts';
 
 beforeEach(() => {
   for (const say of ['log', 'info', 'warn', 'error'] as const) vi.spyOn(console, say).mockImplementation(() => undefined);
@@ -138,6 +142,31 @@ describe('mail that starts over into an account over JMAP, where our copies lie 
     expect(sorted(life.anew.live())).toEqual(sorted(life.olds[1].live()));
     does(life.anew.acts, 'has a bin that empties itself');
     expect(sorted(life.anew.live())).toEqual(sorted(life.olds[1].live()));
+  });
+
+  /**
+   * The books of another migration can say of a letter that it is there, which a removal took since. The check before the switch is the last that tells anybody.
+   * It counted what lies in the bin, and said that nothing was missing of an account in which five of six letters lay there alone.
+   */
+  it('the check before the switch says of each that it is missing, and counts what its owner threw away as it did', async () => {
+    const life = new Life(kind('mail from IMAP to JMAP'), booksInMemory({ sameOldAccount: true }), { sameOldAccount: true });
+    for (let n = 0; n < 3; n += 1) does(life.olds[0].acts, 'gets a letter');
+    for (const which of [0, 1] as const) await life.pass(which);
+    const { tenantId, mappings, ledger } = life.books;
+    const target = life.anew.target({ ledger, tenantId, mappingId: mappings[1] }) as JmapTargetWriter;
+    const config = {
+      checksumSamplePercentage: 1, minSampleSize: 1, maxSampleSize: 10, requiredMatchPercentage: 0.99, maxDiscrepancyPercentage: 0.01,
+      verifyMail: true, verifyCalendar: false, verifyContacts: false, verifyFiles: false, verifyTasks: false,
+    };
+    const check = async () => {
+      const deps = { tenantId, mappingId: mappings[1], config, verificationReader: verificationReaderOf(ledger as MemoryLedger), targetReindexers: { mail: target } };
+      const { mail, canProceedToCutover } = await runVerification(createRealVerificationDeps(deps));
+      return { missing: mail?.missingOnTarget, canProceedToCutover };
+    };
+    does(life.anew.acts, 'throws one away');
+    expect(await check()).toEqual({ missing: 0, canProceedToCutover: true });
+    await target.removeItem(life.anew.ids()[0]!, { comesAgain: true });
+    expect(await check()).toEqual({ missing: 1, canProceedToCutover: false });
   });
 
   it('and so does the same one, after the old account was put right and all that was kept with the cursors went', async () => {

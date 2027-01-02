@@ -1019,7 +1019,8 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
     this.ours.clear();
     try {
       if ((await this.holds(most)) === 'more') return tooMany();
-      for await (const entry of this.listEntries()) {
+      // With what lies in the bin since a migration started over: whether that counts is asked of each message as it is written (`upsertEmail`).
+      for await (const entry of this.listed(undefined)) {
         remember({ keys }, entry.naturalKey, { id: entry.targetId, mailboxId: entry.mailboxId, sentAt: entry.sentAt });
         if (keys.size > most) return tooMany();
       }
@@ -1388,16 +1389,27 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
    * This method is used for reindexing - it enumerates all existing emails
    * on the target server and yields their natural keys (Message-ID) along
    * with target IDs. This allows rebuilding the ledger from the target's state.
+   *
+   * NOT WHAT WE PUT IN THE BIN OURSELVES, because a migration started over (workplan 0190, 2027-01-02). The provider empties its bin, and then it is
+   * gone. The check before the switch counts what is listed here, so it said that all was there, of letters that lay in the bin alone. Nor is it there
+   * for the check of any other migration. What its owner threw away is listed as ever.
    * 
    * @param mailboxId - Optional mailbox ID to filter entries. If not provided,
    *                    lists all emails across all mailboxes.
    * @returns Async iterable of TargetEntry objects
    */
   async *listEntries(mailboxId?: string): AsyncIterable<TargetEntry> {
-    yield* this.listed(mailboxId ? { inMailbox: mailboxId } : undefined, mailboxId);
+    yield* this.listed(mailboxId ? { inMailbox: mailboxId } : undefined, mailboxId, 'without what started over');
   }
 
-  private async *listed(filter: Record<string, unknown> | undefined, mailboxId?: string): AsyncIterable<TargetEntry> {
+  /** Whether a letter lies in the bin, and nowhere else, since we put it there (`comesAgain`). */
+  private async startedOverInTheBin({ keywords, mailboxIds }: Partial<EmailGetResponse['list'][number]>): Promise<boolean> {
+    if ((keywords as Record<string, unknown> | undefined)?.[STARTED_OVER] !== true) return false;
+    const bin = (await this.allMailboxes()).find(({ role }) => role?.toLowerCase() === 'trash')?.id;
+    return Object.entries(mailboxIds ?? {}).every(([id, isIn]) => !isIn || id === bin);
+  }
+
+  private async *listed(filter: Record<string, unknown> | undefined, mailboxId?: string, but?: 'without what started over'): AsyncIterable<TargetEntry> {
     await this.ensureConnected();
 
     const LIMIT = 100; // Number of emails to fetch per page
@@ -1438,7 +1450,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
         // what lets verification report totalBytesTarget as a real measurement
         // instead of null. Still no body: enumeration stays metadata-only.
         ids: ids,
-        properties: ["id", "mailboxIds", "headers", "size"],
+        properties: ["id", "mailboxIds", "headers", "size", ...(but ? ['keywords'] : [])],
       });
 
       const emails = (getResponse as { list?: EmailGetResponse['list'] }).list || [];
@@ -1450,6 +1462,7 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
         if (!messageId) {
           continue;
         }
+        if (but && (await this.startedOverInTheBin(email))) continue;
 
         // Determine the mailbox ID
         // If mailboxId was provided, use it; otherwise infer from the email's mailboxIds

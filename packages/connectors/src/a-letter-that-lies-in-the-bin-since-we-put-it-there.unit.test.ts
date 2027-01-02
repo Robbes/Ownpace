@@ -5,6 +5,9 @@
  * Starting over moves our copies to the bin of the new account. The next start looked for each letter in the whole account, found it in the bin, and
  * called it there already. Then the provider empties its bin, and the letter is gone: nobody would copy it again. So a migration that started over
  * does not count what lies there and nowhere else, in every way in which the writer finds a letter.
+ *
+ * Nor does the check before the switch, of that migration or of any other (`listEntries`). It counted what lies in the bin, and said that all was there of
+ * an account in which five of six letters lay in the bin alone. What its owner threw away there is counted as it was.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RawMessage } from '@openmig/shared';
@@ -164,6 +167,50 @@ describe('a migration that knows nothing of the one that started over', () => {
       expect(await writer().upsertEmail('inbox', letter('mine'), [])).toEqual({ targetId: old, created: false, adopted: true });
       expect(await writer().upsertEmail('inbox', letter('mine'), [], AFTER)).toMatchObject({ created: true });
     }
+  });
+});
+
+describe('for the check before the switch, whichever migration asks it', () => {
+  const listed = async (mailboxId?: string) => {
+    const found: string[] = [];
+    for await (const { naturalKey, mailboxId: where } of writer().listEntries(mailboxId)) found.push(`${naturalKey} in ${where}`);
+    return found.sort();
+  };
+  /** One that started over, one that its owner threw away, and one that is where it was put. */
+  async function three(how: Parameters<typeof account>[0] = {}) {
+    const server = account(how);
+    const ids: string[] = [];
+    for (const name of ['ours', 'theirs', 'stays']) ids.push((await writer().upsertEmail('inbox', letter(name), [])).targetId);
+    await writer().removeItem(ids[0]!, { comesAgain: true });
+    server.file(ids[1]!, 'trash');
+    return { server, ours: ids[0]! };
+  }
+
+  it('it is not there, and one that its owner threw away is, as ever', async () => {
+    const { server } = await three();
+    expect(server.holds('trash')).toEqual(['<ours@mail.org>', '<theirs@mail.org>']);
+    expect(await listed()).toEqual(['<stays@mail.org> in inbox', '<theirs@mail.org> in trash']);
+    expect(await listed('trash'), 'nor in a list of the bin itself').toEqual(['<theirs@mail.org> in trash']);
+  });
+
+  it('it is there again once its owner took it out of the bin, and where it lies in another folder as well', async () => {
+    const { server, ours } = await three();
+    for (const where of [['junk'], ['sent', 'trash']]) {
+      server.file(ours, ...where);
+      expect((await listed()).join()).toContain('<ours@mail.org>');
+    }
+  });
+
+  it('it is counted as before at a server that took no mark for it', async () => {
+    await three({ takesNoKeywords: true });
+    expect(await listed()).toContain('<ours@mail.org> in trash');
+  });
+
+  it('asks a server with nothing of that kind no more than it did', async () => {
+    const server = account();
+    server.put('<theirs@mail.org>', 'trash');
+    await listed();
+    expect(['Mailbox/get', 'Email/query', 'Email/get'].map((method) => server.times(method))).toEqual([0, 1, 1]);
   });
 });
 
