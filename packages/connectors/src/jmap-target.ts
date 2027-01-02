@@ -2019,7 +2019,11 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
   ): Promise<RemovalResult> {
     await this.ensureConnected();
     const gone = options?.onlyLook ? { gone: true as const } : {};
-    const removed = await this.removeById(targetId, options?.onlyLook === true);
+    if (options?.naturalKey !== undefined && (await this.isAnotherLetter(targetId, { naturalKey: options.naturalKey, sentAt: options.sentAt }))) {
+      log.warn(`[jmap-target] message ${targetId} is another one than the books have under that id, so nothing was removed.`);
+      return {};
+    }
+    const removed = await this.removeById(targetId, options?.onlyLook === true, options?.comesAgain === true);
     if (removed) return removed;
 
     const trashId = await this.trashMailboxId();
@@ -2032,6 +2036,10 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
       return {};
     }
     if (left.length > 0) return { kind: 'binned', ...gone };
+   *
+   * AND THERE, BUT ANOTHER LETTER (workplan 0190, 2027-01-02). An id says which letter within one account, and some servers give them out from the
+   * same small numbers in each. So after an account was set up anew, or another one signs in under the same connection, an id from the books can be
+   * that of somebody else's letter. Where the caller knows the Message-ID, the letter has to have it, and its date. If not, nothing is removed.
     if (options?.goneCounts === true) return { kind: 'deleted', ...gone };
     // Asked and not pressed: then there is no refusal to pass on. There is nothing to remove.
     if (options?.onlyLook) return gone;
@@ -2066,6 +2074,13 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer, LooksBef
     const trashId = await this.trashMailboxId();
     if (onlyLook) {
       // In the place of what is sent below, and with its answers: where it lies now, as the server says it.
+  /** Whether what has this id now is not the letter that the caller means. One that is not there is none. */
+  private async isAnotherLetter(targetId: string, its: { readonly naturalKey: string; readonly sentAt: number | undefined }): Promise<boolean> {
+    const { list } = await this.apiRequest<EmailGetResponse>('Email/get', { accountId: this.accountId, ids: [targetId], properties: ['id', 'headers'] });
+    const now = list?.find(({ id }) => id === targetId);
+    return now !== undefined && (keyOf(messageIdOf(now.headers)) !== keyOf(its.naturalKey) || sentAtAnotherMoment(sentAtOf(now.headers), its.sentAt));
+  }
+
       const [lies] = await this.liesIn([targetId]);
       if (lies === undefined) return undefined;
       if (trashId === undefined) return { kind: 'deleted' };

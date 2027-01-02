@@ -1160,6 +1160,10 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
    *   since we wrote, every UID we hold names a different message. A row that
    *   recorded none is refused, `unversioned` (workplan 0149 T3).
    *
+   * NOR IS THAT NUMBERING A NAME (workplan 0190, 2027-01-02). Many servers begin it at one in every mailbox of every account, and others take the second
+   * in which the mailbox was made. So after an account was set up anew, or another one signs in under the same connection, the same UID under
+   * the same UIDVALIDITY can be somebody else's letter. Where the caller knows the Message-ID, the message has to have it, and its date.
+   *
    * And a UID that is no longer in its mailbox was removed or moved, and
    * nothing here says which. So it counts as removed only when the caller says
    * so (`goneCounts`, 2026-12-24): when an earlier try sent this very removal.
@@ -1171,6 +1175,8 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       readonly collection?: string;
       readonly writtenIn?: string;
       readonly goneCounts?: boolean;
+      readonly naturalKey?: string;
+      readonly sentAt?: number;
       readonly onlyLook?: boolean;
     },
   ): Promise<RemovalResult> {
@@ -1247,6 +1253,11 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       return {};
     }
 
+    if (options?.naturalKey !== undefined && (await this.isAnotherLetter(mailbox, uid, { naturalKey: options.naturalKey, sentAt: options.sentAt }))) {
+      log.warn(`[imapflow-dav-target] UID ${uid} in folder ${inTheLog(mailbox)} is another message than the books have under that number, so nothing was removed.`);
+      return {};
+    }
+
     if (bin && bin !== mailbox) {
       if (onlyLook) return { kind: 'binned' };
       const lock = await client.getMailboxLock(mailbox);
@@ -1299,6 +1310,19 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     }
     await this.verifyGone(mailbox, uid, 'expunge');
     return { kind: 'deleted' };
+  }
+
+  /** Whether the message with this number is not the letter that the caller means. */
+  private async isAnotherLetter(mailbox: string, uid: number, its: { readonly naturalKey: string; readonly sentAt: number | undefined }): Promise<boolean> {
+    const client = await this.live();
+    const lock = await client.getMailboxLock(mailbox);
+    try {
+      const [now] = await client.fetchAll(String(uid), { uid: true, envelope: true }, { uid: true });
+      if (now?.envelope === undefined) throw new Error(`The mail server did not say which message UID ${uid} in ${mailbox} is, so it was not removed.`);
+      return normaliseKey(now.envelope.messageId ?? '') !== normaliseKey(its.naturalKey) || sentAtAnotherMoment(inSeconds(now.envelope.date), its.sentAt);
+    } finally {
+      lock.release();
+    }
   }
 
   /**
