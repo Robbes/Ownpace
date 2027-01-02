@@ -167,6 +167,7 @@ import {
   notReadSaid,
   permissionsNotDiscoverable,
   reasonPair,
+  shareDecisionAsked,
   shareLimitOf,
   shareRefusalKind,
   shareRefusalSaid,
@@ -3074,19 +3075,8 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const grantId = decodeURIComponent(sharingDecisionMatch[2]!);
         const m = mappings.find((x) => x.config.mappingId === id);
         if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
-        const body = ((await readJson(req).catch(unlessTooLarge({}))) ?? {}) as {
-          action?: string;
-          reason?: string;
-          grantee?: string;
-        };
-        if (body.action !== 'apply' && body.action !== 'done' && body.action !== 'skip') {
-          return writeRefusal(res, 400, {
-            error: 'unknown_action',
-            message:
-              "Unknown action. A sharing row can be applied ('apply'), ticked off as done by hand " +
-              "('done'), or skipped ('skip').",
-          });
-        }
+        const asked = shareDecisionAsked(await readJson(req).catch(unlessTooLarge({})));
+        if (!asked.ok) return writeRefusal(res, 400, asked.refusal);
         const deps = {
           tenantId: m.config.tenantId as TenantId,
           mappingId: m.mailboxMappingId as MappingId,
@@ -3097,7 +3087,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           onError: (msg: string, err: unknown) => log.error(msg, err),
         };
         const outcome =
-          body.action === 'apply'
+          asked.action === 'apply'
             ? await (async () => {
                 const isCutOver = await shareGateOf(m);
                 return applyShareGrant(
@@ -3110,14 +3100,14 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
                   },
                   grantId,
                   // The address on the page, when it carries one: a person's own word.
-                  body.grantee?.trim() || undefined,
+                  asked.grantee,
                 );
               })()
             : await markShareGrant(
                 deps,
                 grantId,
-                body.action === 'done' ? 'done_manual' : 'skipped',
-                body.reason,
+                asked.action === 'done' ? 'done_manual' : 'skipped',
+                asked.reason,
               );
         if (!outcome.ok) {
           // The row's `not_found` is the 404's own name, which the one shape

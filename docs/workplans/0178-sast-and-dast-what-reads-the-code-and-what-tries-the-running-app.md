@@ -2,7 +2,23 @@
 
 > **In one line:** Whether this repository needs more static analysis (SAST) and a test of the running app (DAST): each class of fault against what catches it today, the tools weighed, and four guards, CodeQL and Schemathesis advised, each with its first step, its proof and what blocks.
 
-## Status — 2026-12-31 (update this block at the end of every session)
+## Status — 2027-01-02 (update this block at the end of every session)
+
+**2027-01-02, in the night: a name that is sent is asked whether it is text (T7).** The scan was red on
+#2758, which touches no route: one operation of 227 answered 500. Its report names none, on purpose, so
+every operation was asked again with input made up from the description, on a private stack set up as the
+scan's is, this time with the ids of what stands in it. One answered 500, after some 150,000 requests:
+the decision on one row of *Sharing*. It took the address beside the action for text without asking, so a
+list in its place ended as a fault of ours. The page never sends that. **Built:** both editions read that
+request with one reader, `shareDecisionAsked` (`packages/shared/src/share-decision.ts`), and a `grantee`
+or a `reason` that is no text is a `400`, `invalid_body`. Refused, and not left out: the press would then
+share with the address that the row names, and that person gets a mail. The same search found three right
+answers that the description did not have, and it has them now: a migration that was never checked
+(`never-run`), a press that joins a check that is under way (`200`), and what a group of failures was
+chosen by. **Held by** `share-decision.unit.test.ts`, `a-share-refused-in-our-words.unit.test.ts`,
+`a-refusal-in-one-shape-on-the-appliance.unit.test.ts`,
+`a-press-that-meets-the-share-limit-on-the-appliance.unit.test.ts` and
+`an-answer-the-description-left-out.unit.test.ts`.
 
 **2026-12-31, in the night: an answer that is right on a stack with no way out (T7, T8).** The scan was
 red once more, on #2699, which touches no route either. With the zero byte gone, one operation of 225 had

@@ -85,6 +85,7 @@ export * from './recorded-permission.ts';
 export * from './organisation-name.ts';
 export * from './voice.ts';
 export * from './share-announcement.ts';
+export * from './share-decision.ts';
 // The privacy policy's address for that mail, from LEGAL_SITE_URL (0139 T4).
 export * from './privacy-policy-link.ts';
 export * from './share-grouping.ts';
