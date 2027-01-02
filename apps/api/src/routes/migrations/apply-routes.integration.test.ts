@@ -617,4 +617,67 @@ describe('apply evaluate-then-queue routes (0017 T4)', () => {
       ).toBe(404);
     });
   });
+
+  /**
+   * MANY LEFT AS THEY ARE WITH ONE PRESS (workplan 0164 T6). The unit test
+   * presses these over one in-process connection, so it cannot have two at
+   * once. Here a second window presses for the same rows at the same moment,
+   * and names them in the other order: each row is closed by one of the two,
+   * and neither waits for the other for good.
+   */
+  describe.each([
+    { queue: 'deletions', decided: 'deletion_acknowledged_at', n: 4 },
+    { queue: 'moves', decided: 'move_acknowledged_at', n: 6 },
+  ] as const)('one press for many on $queue, from two windows at once (0164 T6)', ({ queue, decided, n }) => {
+    const MANY = `5b4b0000-e29b-41d4-a716-44665544003${n}`;
+    const KEYS = Array.from({ length: 500 }, (_, i) => (i + 1).toString(16).padStart(64, '0'));
+
+    beforeAll(async () => {
+      // Mailboxes of its own: one pair of mailboxes is one migration.
+      const [source, target] = [`5b4b0000-e29b-41d4-a716-44665544002${n}`, `5b4b0000-e29b-41d4-a716-44665544002${n + 1}`];
+      await pool.query(
+        `INSERT INTO mailbox (id, tenant_id, connection_id, kind, status) VALUES ($1,$3,$2,'user','active'),($4,$3,$2,'user','active')`,
+        [source, CONN, TENANT, target],
+      );
+      await pool.query(
+        `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, target_mailbox_id, mode, status)
+         VALUES ($1,$2,$3,$4,'mirror','active')`,
+        [MANY, TENANT, source, target],
+      );
+      // The same rows under the same keys in the migration beside it.
+      for (const mapping of [MANY, MAPPING]) {
+        await pool.query(
+          `INSERT INTO item (tenant_id, mapping_id, domain, collection, natural_key, natural_key_hash, status,
+                             deletion_reported_at, moved_to_collection, moved_recorded_at)
+           SELECT $1, $2, 'file', 'Foto', key, key, 'copied',
+                  CASE WHEN $4 THEN now() END, CASE WHEN $4 THEN NULL ELSE 'Archief' END, CASE WHEN $4 THEN NULL ELSE now() END
+           FROM unnest($3::text[]) AS key`,
+          [TENANT, mapping, KEYS, queue === 'deletions'],
+        );
+      }
+    });
+
+    afterAll(async () => {
+      await pool.query(`DELETE FROM item WHERE tenant_id = $1 AND natural_key_hash = ANY($2)`, [TENANT, KEYS]);
+    });
+
+    it('closes each row once, and none of the migration beside it', async () => {
+      const press = (naturalKeyHashes: string[]) =>
+        request.post(`/api/migrations/${MANY}/${queue}`).set(auth).send({ action: 'keep', naturalKeyHashes });
+      const [one, other] = await Promise.all([press(KEYS), press([...KEYS].reverse())]);
+
+      expect([one.status, other.status]).toEqual([200, 200]);
+      expect(one.body.matched + other.body.matched).toBe(KEYS.length);
+      const rows = await pool.query(
+        `SELECT mapping_id, count(*)::int AS closed FROM item
+         WHERE tenant_id = $1 AND natural_key_hash = ANY($2) AND ${decided} IS NOT NULL GROUP BY 1`,
+        [TENANT, KEYS],
+      );
+      expect(rows.rows).toEqual([{ mapping_id: MANY, closed: KEYS.length }]);
+      // And the list says so: none of them waits any more.
+      const list = await request.get(`/api/migrations/${MANY}/${queue}`).set(auth);
+      expect(list.body[MANY].acknowledged).toHaveLength(KEYS.length);
+      expect(list.body[MANY][queue === 'deletions' ? 'confirmed' : 'open']).toEqual([]);
+    });
+  });
 });

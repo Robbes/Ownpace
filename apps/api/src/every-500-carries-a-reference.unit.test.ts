@@ -151,7 +151,7 @@ describe('every 500 carries a reference', () => {
   });
 
   it('gives each operating queue its own code, not one shared operating_failed', () => {
-    // Owner decision, workplan 0081 T6. These twenty-six routes serve seven
+    // Owner decision, workplan 0081 T6. These twenty-eight routes serve seven
     // different queues; one shared code puts a caller back where this workplan
     // started — a fault it cannot tell apart from a different fault. Pinned
     // because the way this regresses is a copy-pasted catch block, which no
@@ -170,12 +170,15 @@ describe('every 500 carries a reference', () => {
     // 2026-09-19 — its own code beside the one-go press because the two are
     // different decisions about blast radius, and a fault in one says nothing
     // about the other: the folder press also runs a confirm-first gate the
-    // one-go press has never had.)
+    // one-go press has never had. Twenty-seventh and twenty-eighth: many left
+    // as they are with one press, 0164 T6, on Deletions and on Moves. They have
+    // codes of their own beside the row's *keep*, because a piece of five
+    // hundred that did not land is another question than one row.)
     const source = readFileSync(join(SRC, 'routes/migrations/operating-routes.ts'), 'utf8');
     const codes = [...source.matchAll(/serverError\(res, '([a-z_]+)',/g)].flatMap((m) =>
       m[1] ? [m[1]] : [],
     );
-    expect(codes.length).toBe(26);
+    expect(codes.length).toBe(28);
     // Named, not counted: a Set-size comparison would report "18 !== 19" and
     // leave the next person to find WHICH two collided.
     const seen = new Set<string>();

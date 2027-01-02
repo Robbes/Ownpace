@@ -60,12 +60,16 @@ import {
   cutTo,
   dataTypesPastCutover,
   decisionEffectFields,
+  deletionsKeptEffect,
   failureEffect,
   failureGroupEffect,
   isFailureCategory,
+  manyToKeep,
+  movesKeptEffect,
   sourceStillDecides,
   type DiscoveryDomain,
   type GroupDecisionAccepted,
+  type ManyKeptAccepted,
   withGranteesNewAddress,
 } from '@openmig/shared';
 import {
@@ -1217,6 +1221,65 @@ router.post(
     }
   },
 );
+
+/**
+ * MANY LEFT AS THEY ARE WITH ONE PRESS (workplan 0164 T6): *Keep all copies* on
+ * *Deleted in the old account*, and *Leave them all where they are* on *Moved
+ * in the old account*.
+ *
+ * `POST` beside the `GET` that lists the queue, as a group of failures is
+ * decided (below): three segments, so it can never be a row's own `keep`. The
+ * body names the rows by their keys, at most `KEPT_AT_ONCE` of them, and
+ * `manyToKeep` reads it for both editions.
+ *
+ * Whoever may press *keep* on a row may press this, and in the same states:
+ * it is the same decision, and it changes nothing on either side. A row that
+ * was decided already, or came back, is passed over, so `matched` may be less
+ * than what was sent, and a key of another migration is no row of this one.
+ */
+router.post('/:mappingId/deletions', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const asked = manyToKeep(req.body);
+    if (!asked.ok) return void writeRefusal(res, 400, asked.refusal);
+
+    const s = await scope(req, res);
+    if (!s) return;
+    const matched = await withLedger(s.tenantId, (l) =>
+      l.keepDeletions(s.tenantId as TenantId, s.mappingId as MappingId, asked.naturalKeyHashes),
+    );
+    const body: ManyKeptAccepted = {
+      status: 'ok',
+      action: 'keep',
+      matched,
+      ...decisionEffectFields(deletionsKeptEffect(matched)),
+    };
+    res.json(body);
+  } catch (error) {
+    serverError(res, 'deletions_keep_failed', 'recording the decision to keep these deletions', error);
+  }
+});
+
+router.post('/:mappingId/moves', authenticate, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const asked = manyToKeep(req.body);
+    if (!asked.ok) return void writeRefusal(res, 400, asked.refusal);
+
+    const s = await scope(req, res);
+    if (!s) return;
+    const matched = await withLedger(s.tenantId, (l) =>
+      l.keepMoves(s.tenantId as TenantId, s.mappingId as MappingId, asked.naturalKeyHashes),
+    );
+    const body: ManyKeptAccepted = {
+      status: 'ok',
+      action: 'keep',
+      matched,
+      ...decisionEffectFields(movesKeptEffect(matched)),
+    };
+    res.json(body);
+  } catch (error) {
+    serverError(res, 'moves_keep_failed', 'recording the decision to keep these moves', error);
+  }
+});
 
 /**
  * ONE DECISION OVER A WHOLE GROUP (2026-09-12, after the live MKCOL fix).

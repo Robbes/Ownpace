@@ -63,8 +63,11 @@ import {
   decisionEffectFields,
   decisionResolvedEffect,
   deletionRemovedEffect,
+  deletionsKeptEffect,
   failureEffect,
   failureGroupEffect,
+  manyToKeep,
+  movesKeptEffect,
   oldCopyRemovedEffect,
   MAPPING_LIFECYCLES,
   PASS_RUNNING_STATES,
@@ -96,6 +99,7 @@ import type {
   DiscoveryDomain,
   FailureAction,
   GroupDecisionAccepted,
+  ManyKeptAccepted,
   MappingLifecycle,
   FailuresQueue,
   MovesQueue,
@@ -3763,6 +3767,36 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           ...decisionEffectFields(QUEUE_EFFECTS.deletionKept),
         });
       }
+      /**
+       * MANY LEFT AS THEY ARE WITH ONE PRESS (workplan 0164 T6), as the managed
+       * API's `POST` beside the same `GET`: *Keep all copies* here, and *Leave
+       * them all where they are* for the moves below. `manyToKeep` reads the
+       * body for both editions. A row that was decided already, or came back,
+       * is passed over, and is not in `matched`.
+       */
+      const deletionsKeptMatch =
+        req.method === 'POST' && req.url ? /^\/mappings\/([^/]+)\/deletions$/.exec(req.url) : null;
+      if (deletionsKeptMatch) {
+        const asked = manyToKeep(await readJson(req).catch(unlessTooLarge({})));
+        const id = decodeURIComponent(deletionsKeptMatch[1]!);
+        const m = mappings.find((x) => x.config.mappingId === id);
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
+        if (!asked.ok) return writeRefusal(res, 400, asked.refusal);
+
+        const matched = await ledger.keepDeletions(
+          m.config.tenantId as TenantId,
+          m.mailboxMappingId as MappingId,
+          asked.naturalKeyHashes,
+        );
+        log.info(`[selfhost] ${m.config.mappingId}: operator chose 'keep' for ${matched} vanished item(s) at once`);
+        const kept: ManyKeptAccepted = {
+          status: 'ok',
+          action: 'keep',
+          matched,
+          ...decisionEffectFields(deletionsKeptEffect(matched)),
+        };
+        return sendJson(res, 200, kept);
+      }
       // THE ONE DESTRUCTIVE ROUTE IN THIS API. Everything above it in this file
       // — /failures, /moves, /deletions and their `keep` actions — changes
       // nothing on either side. This removes the target's copy, on an explicit
@@ -3932,6 +3966,30 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           naturalKeyHash: hash,
           ...decisionEffectFields(QUEUE_EFFECTS.moveKept),
         });
+      }
+      // And the moved items, all left where they are with one press (0164 T6).
+      const movesKeptMatch =
+        req.method === 'POST' && req.url ? /^\/mappings\/([^/]+)\/moves$/.exec(req.url) : null;
+      if (movesKeptMatch) {
+        const asked = manyToKeep(await readJson(req).catch(unlessTooLarge({})));
+        const id = decodeURIComponent(movesKeptMatch[1]!);
+        const m = mappings.find((x) => x.config.mappingId === id);
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
+        if (!asked.ok) return writeRefusal(res, 400, asked.refusal);
+
+        const matched = await ledger.keepMoves(
+          m.config.tenantId as TenantId,
+          m.mailboxMappingId as MappingId,
+          asked.naturalKeyHashes,
+        );
+        log.info(`[selfhost] ${m.config.mappingId}: operator chose 'keep' for ${matched} moved item(s) at once`);
+        const kept: ManyKeptAccepted = {
+          status: 'ok',
+          action: 'keep',
+          matched,
+          ...decisionEffectFields(movesKeptEffect(matched)),
+        };
+        return sendJson(res, 200, kept);
       }
       /**
        * THE SAME GROUP DECISION, IN THE EDITION WITH NOBODY TO PHONE.
