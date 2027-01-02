@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KINDS_OF_DATA } from './__testing__/two-accounts-that-live.ts';
-import { weeks } from './__testing__/weeks-and-a-start-over.ts';
+import { stoppedHalfway, weeks } from './__testing__/weeks-and-a-start-over.ts';
 
 const KINDS = KINDS_OF_DATA((fetch) => vi.stubGlobal('fetch', fetch));
 const [from, to] = (process.env.START_OVER_SEEDS ?? '1-6').split('-').map(Number) as [number, number];
@@ -22,9 +22,11 @@ afterEach(() => {
 });
 
 describe.each(KINDS)('%s', (_name, kind) => {
-  it(`nothing is lost, and nothing that is somebody else's goes (seeds ${from} to ${to})`, async () => {
+  const holds = async (story: typeof weeks | typeof stoppedHalfway): Promise<void> => {
     const wrong: string[] = [];
-    for (let seed = from; seed <= to; seed += 1) await weeks(seed, kind).catch((err: unknown) => void wrong.push(`seed ${seed}: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`));
+    for (let seed = from; seed <= to; seed += 1) await story(seed, kind).catch((err: unknown) => void wrong.push(`seed ${seed}: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`));
     expect(wrong.length, wrong.slice(0, 3).join('\n\n')).toBe(0);
-  }, 600_000);
+  };
+  it(`nothing is lost, and nothing that is somebody else's goes (seeds ${from} to ${to})`, () => holds(weeks), 600_000);
+  it(`and what went comes back where the order is cut off and stopped (seeds ${from} to ${to})`, () => holds(stoppedHalfway), 600_000);
 });

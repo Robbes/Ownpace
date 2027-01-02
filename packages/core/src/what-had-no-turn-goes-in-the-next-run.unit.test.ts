@@ -32,12 +32,12 @@ async function toItsEnd(all: All, run: () => Promise<unknown> = () => all.carryO
 describe('kinds that take long to read', () => {
   let minutes: Partial<Record<DiscoveryDomain, number>>;
   const minutesOf = (domain: DiscoveryDomain, many: number) => void (minutes[domain] = many);
-  /** Ten of each kind, in an old account that takes so many minutes to list each. */
-  async function ofKinds(toList: Readonly<Partial<Record<DiscoveryDomain, number>>>) {
+  /** Ten of each kind, or as many, in an old account that takes so many minutes to list each. */
+  async function ofKinds(toList: Readonly<Partial<Record<DiscoveryDomain, number>>>, many = 10) {
     minutes = { ...toList };
     const all = startingOver();
     const kinds = Object.keys(minutes) as DiscoveryDomain[];
-    for (const itemType of kinds) for (let n = 0; n < 10; n += 1) {
+    for (const itemType of kinds) for (let n = 0; n < many; n += 1) {
       const row = { tenantId: TENANT, mappingId: MAPPING, itemType, naturalKeyHash: `${itemType}${n}`, contentHash: 'c', targetId: `${itemType}-${n}`, targetVersion: 'v', createdAt: '2026-12-01T00:00:00Z', status: 'copied', collection: 'A' };
       await all.ledger.recordIfAbsent(row as LedgerRecord);
     }
@@ -48,6 +48,7 @@ describe('kinds that take long to read', () => {
       removeItem: async (id: string, { onlyLook }: { onlyLook?: boolean } = {}) => {
         if (!there.has(id)) return onlyLook ? { gone: true } : { kind: 'binned' };
         if (!onlyLook) {
+          takes(1 / 60);
           there.delete(id);
           events.push(`${id.split('-')[0]} goes`);
         }
@@ -72,7 +73,7 @@ describe('kinds that take long to read', () => {
       );
     await orderStartOver(all.of, { kinds }, all.now());
     await run();
-    expect(await all.told()).toMatchObject({ state: 'counted', counted: { goes: 10 * kinds.length } });
+    expect(await all.told()).toMatchObject({ state: 'counted', counted: { goes: many * kinds.length } });
     await all.confirm();
     return { all, there, events, run };
   }
@@ -99,6 +100,23 @@ describe('kinds that take long to read', () => {
     const inTurn = events.filter((event) => !event.endsWith('first')).filter((event, n, all_) => event !== all_[n - 1]);
     // The last one that was read is the first that goes, by that reading.
     expect(inTurn).toEqual(['file is read', 'calendar is read', 'email is read', 'email goes', 'calendar is read', 'calendar goes', 'file is read', 'file goes']);
+  });
+
+  it('and very many of one kind go over several runs, each of which takes out far more than it costs to read the old account and the books again', async () => {
+    const { all, there, run } = await ofKinds({ email: 25 }, 3_000);
+    const rowsAfter = all.ledger.rowsAfter.bind(all.ledger);
+    vi.spyOn(all.ledger, 'rowsAfter').mockImplementation(async (...asked) => {
+      takes(0.25);
+      return rowsAfter(...asked);
+    });
+    const went: number[] = [];
+    await toItsEnd(all, async () => {
+      const before = there.size;
+      await run();
+      went.push(before - there.size);
+    });
+    expect([(await all.told())!.because, there.size]).toEqual([undefined, 0]);
+    expect(went.slice(0, -1).every((n) => n > 1_000), went.join()).toBe(true);
   });
 });
 

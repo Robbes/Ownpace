@@ -252,11 +252,11 @@ export class Life {
     return (await this.told(which))!;
   }
 
-  /** What the old account holds has to be in the new one by now, or the books say why it is not (4). */
-  async isAllThere(which: 0 | 1 = 0): Promise<void> {
+  /** What the old account holds has to be in the new one by now, or the books say why it is not (4). Or so much of it as is asked about. */
+  async isAllThere(which: 0 | 1 = 0, asked: readonly string[] = this.olds[which].live()): Promise<void> {
     const there = new Map<string, number>();
     for (const word of this.anew.live()) there.set(word, (there.get(word) ?? 0) + 1);
-    const missing = this.olds[which].live().filter((word) => !there.has(word));
+    const missing = asked.filter((word) => !there.has(word));
     const told = (await this.rows(which)).filter((row) => row.status === 'failed' || row.status === 'tombstoned' || row.status === 'left_behind' || typeof row.nameTaken === 'string' || row.status === 'adopted');
     // Each that is missing has a word said of it: that it failed, that its name is taken, or that somebody has it there otherwise or threw it away.
     if (missing.length > told.length) this.fail(`after a new start ${missing.join(', ')} of the old account is not in the new one, and the books say nothing of that (${told.map((row) => `${row.naturalKey ?? row.naturalKeyHash.slice(0, 8)} ${row.status} ${String(row.nameTaken)}`).join('; ')})`);
@@ -321,5 +321,32 @@ export async function weeks(
     // One that was stopped keeps its rows, and what somebody threw away in the new account before is not copied again.
     if (end.because === undefined) await life.isAllThere(which);
   }
+  return life;
+}
+
+/**
+ * An order whose removal is cut off somewhere, and stopped, with nobody else at work. Then the migration runs on, and what went of what the old account still holds has to be in
+ * the new one again: also the one that was being removed just then, which the books still knew as copied.
+ */
+export async function stoppedHalfway(seed: number, kind: KindOfData): Promise<Life> {
+  const dice = new Dice(seed);
+  const life = new Life(kind, booksInMemory());
+  for (let n = 0; n < 8 + dice.below(20); n += 1) life.does('at the start, in old account 1, somebody', life.olds[0].acts, dice);
+  for (let day = 0; day < 3; day += 1) {
+    await life.pass();
+    for (let n = dice.below(5); n > 0; n -= 1) life.does('in old account 1 somebody', life.olds[0].acts, dice);
+  }
+  for (let n = 0; n < 2; n += 1) await life.pass();
+  const there = life.anew.live();
+  await life.order();
+  await life.run(0);
+  // Where its owner threw so much away there that nothing may go, there is nothing to cut off.
+  if ((await life.told())!.state !== 'counted') return life;
+  await life.confirm();
+  await life.run(0, { killedAfter: 20 + dice.below(200) });
+  const [left, old] = [new Set(life.anew.live()), new Set(life.olds[0].live())];
+  await life.stop();
+  for (let n = 0; n < 3; n += 1) await life.pass();
+  await life.isAllThere(0, there.filter((word) => !left.has(word) && old.has(word)));
   return life;
 }
