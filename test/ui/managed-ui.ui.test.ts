@@ -530,6 +530,10 @@ const FIXTURES: Record<string, unknown> = {
   // Its links, and the visit each opening of the page is (0157 T7).
   [`GET /api/migrations/${MAPPING}/links`]: { links: [] },
   [`POST /api/migrations/${MAPPING}/visit`]: { broughtBackFrom: null },
+  // Whether it can start over (workplan 0190). Here it cannot, and its page draws nothing of it. Its own cases say otherwise.
+  [`GET /api/migrations/${MAPPING}/start-over`]: { offered: { ok: false, why: 'nothing_copied' } },
+  // And of the migration that is made in these cases (`NEW`), which copied nothing either.
+  'GET /api/migrations/a0000000-0000-4000-8000-0000000000d9/start-over': { offered: { ok: false, why: 'nothing_copied' } },
   // The pace the organisation's migrations run at (0157 T5): a paid tier's, so
   // the person's page draws no Free line. Its own tests hold the line.
   'GET /api/migrations/pace': { leastMinutesBetweenPasses: 0, nextPassAt: {} },
@@ -9794,6 +9798,41 @@ describe('axe finds nothing serious, in Dutch, on a desktop and on a phone (0145
     // One guide, as 0148 T6 asked: Microsoft's, whose command lines are wider than any page.
     { path: '/docs/microsoft', signedOut: true, screens: [{ what: 'the Microsoft guide', there: (p) => p.locator('pre').first().waitFor() }] },
     {
+      title: 'a migration that can start over',
+      path: `/mappings/${MAPPING}`,
+      fixtures: () => ({ [`GET /api/migrations/${MAPPING}/start-over`]: { offered: { ok: true, kinds: ['email', 'file'] } } }),
+      screens: [
+        { what: 'a migration that can start over', there: (p) => p.getByRole('button', { name: 'Begin opnieuw', exact: true }).waitFor(), on: press('Begin opnieuw') },
+        { what: 'what goes when it starts over', there: (p) => p.getByRole('group', { name: 'Wat moet er weg uit het nieuwe account?' }).waitFor() },
+      ],
+    },
+    {
+      title: 'the count of a migration that starts over',
+      path: `/mappings/${MAPPING}`,
+      fixtures: () => ({
+        [`GET /api/migrations/${MAPPING}/start-over`]: {
+          offered: { ok: true, kinds: ['email', 'file'] },
+          startOver: {
+            state: 'counted',
+            orderedAt: '2027-01-02T10:00:00.000Z',
+            kinds: ['email', 'file'],
+            counted: {
+              at: '2027-01-02T10:05:00.000Z',
+              goes: 12,
+              kinds: [
+                { domain: 'email', goes: 12, alreadyGone: 1, stays: [{ why: 'only_copy', count: 2, names: ['Offerte dak', 'Verslag'] }] },
+                { domain: 'file', goes: 0, alreadyGone: 0, stays: [] },
+              ],
+            },
+          },
+        },
+      }),
+      screens: [
+        { what: 'the count of what goes', there: (p) => p.getByRole('button', { name: 'Verwijder 12 items', exact: true }).waitFor(), on: press('Verwijder 12 items') },
+        { what: 'the question before it goes', there: (p) => p.getByRole('alertdialog').waitFor() },
+      ],
+    },
+    {
       title: 'Migrations, and on a phone its menu',
       path: '/mappings',
       screens: [
@@ -12038,6 +12077,125 @@ describe('Deletions and Failures, rows first, on a phone, in Dutch (0189 T14, F1
       await page.close();
     } finally {
       for (const key of [QUEUE, `GET ${DOOR}`, `POST ${DOOR}`]) delete FIXTURES[key];
+    }
+  });
+
+  /**
+   * BEGIN OPNIEUW (workplan 0190 T7), the whole story on a phone and by the keyboard: the kinds, the count, the number that somebody confirms,
+   * how far it is, and what came of it with the folders it asks about. The unit tests hold what is sent and every reason in both languages.
+   * What only a browser shows is a table and long names at a phone's width, the focus that goes along at each step, and a real double click.
+   */
+  it('Begin opnieuw: counted first, confirmed with the number, and what came of it, with a keyboard (0190 T7)', async () => {
+    const HUB = `GET /api/migrations/${MAPPING}`;
+    const DOOR = `/api/migrations/${MAPPING}/start-over`;
+    const PROGRESS = 'GET /api/migrations/progress';
+    const was = { [HUB]: FIXTURES[HUB], [PROGRESS]: FIXTURES[PROGRESS], [`GET ${DOOR}`]: FIXTURES[`GET ${DOOR}`] };
+    const offered = { ok: true, kinds: ['email', 'calendar', 'file'] };
+    const ordered = { orderedAt: '2027-01-02T10:00:00.000Z', kinds: ['email', 'calendar', 'file'] };
+    const long = 'Notulen_van_de_vergadering_over_de_verbouwing_van_het_clubhuis_definitief_versie_3.odt';
+    const counted = {
+      at: '2027-01-02T10:05:00.000Z',
+      goes: 1204,
+      kinds: [
+        { domain: 'email', goes: 1180, alreadyGone: 2, stays: [{ why: 'only_copy', count: 102, names: ['Offerte dak', 'Foto’s van zaterdag'] }] },
+        { domain: 'calendar', goes: 20, alreadyGone: 0, stays: [{ why: 'guests', count: 3, names: ['Overleg bestuur'] }] },
+        { domain: 'file', goes: 4, alreadyGone: 0, stays: [{ why: 'changed_there', count: 1, names: [long] }] },
+      ],
+    };
+    const says = (startOver: object, more: object = {}) => ({ startOver: { ...ordered, ...startOver }, offered, ...more });
+    const now = (answer: object) => {
+      FIXTURES[`GET ${DOOR}`] = answer;
+      return answer;
+    };
+    const paused = { ...(was[HUB] as object), status: 'paused' };
+    now({ offered });
+    FIXTURES[`POST ${DOOR}`] = new FromBody(() => {
+      FIXTURES[HUB] = paused;
+      return new Answer(202, {}, now(says({ state: 'counting' })));
+    });
+    FIXTURES[`POST ${DOOR}/confirm`] = new FromBody(() => new Answer(202, {}, now(says({ state: 'removing', counted, removed: { goes: 0, places: 0, kinds: [] } }))));
+    const places = [{ domain: 'calendar', id: 'c-1', name: 'Werk' }, { domain: 'file', id: long, name: long }];
+    const gone = { goes: 1203, places: 1, kinds: counted.kinds };
+    FIXTURES[`POST ${DOOR}/places`] = new FromBody(() => new Answer(202, {}, now(says({ state: 'ended', counted, removed: gone, endedAt: '2027-01-02T11:00:00.000Z' }, { isADraft: true }))));
+    const [missesBefore, sentBefore] = [apiMisses.length, apiBodies.length];
+    try {
+      const l = await open(`/mappings/${MAPPING}`, { locale: 'nl', phone: true });
+      const { page } = l;
+      const panel = page.locator('#start-over');
+      const line = panel.locator('> div [role="status"]').first();
+      const hasTheFocus = (what: string, it: typeof line) =>
+        expect.poll(() => it.evaluate((el) => el === document.activeElement), { timeout: 5_000, message: `${what} has no focus` }).toBe(true);
+      const button = (name: string) => panel.getByRole('button', { name, exact: true });
+
+      await button('Begin opnieuw').waitFor({ timeout: 15_000 }); // startOver.open
+      await expectItFitsAPhone(page, 'a migration that can start over');
+      await button('Begin opnieuw').focus();
+      await page.keyboard.press('Enter');
+      const choose = panel.getByRole('group', { name: 'Wat moet er weg uit het nieuwe account?' }); // startOver.choose
+      await choose.waitFor({ timeout: 5_000 });
+      expect(await choose.getByRole('checkbox').evaluateAll((boxes) => boxes.map((box) => (box as HTMLInputElement).checked))).toEqual([true, true, true]);
+      await expectItFitsAPhone(page, 'what goes when a migration starts over');
+      expect(apiBodies.slice(sentBefore)).toEqual([]);
+      await button('Tel wat er weg kan').focus(); // startOver.choose.count
+      await page.keyboard.press('Enter');
+
+      await page.getByText('Ownpace leest het oude account en telt wat er weg kan.').waitFor({ timeout: 10_000 }); // startOver.counting
+      await hasTheFocus('the line that says it is counting', line);
+      // The page's own way to start went, and says why.
+      await page.getByText('Deze migratie begint opnieuw en kopieert nu niets.').waitFor({ timeout: 10_000 }); // startOver.stands
+      expect(await page.getByRole('link', { name: 'Controleer en start' }).count(), 'a start that is refused is offered').toBe(0);
+
+      now(says({ state: 'counted', counted, shared: { things: 2, people: 5 } }));
+      await panel.getByText('Er kunnen 1.204 items weg uit het nieuwe account.').waitFor({ timeout: 10_000 }); // startOver.counted.many
+      for (const fold of await panel.locator('summary').all()) await fold.click();
+      await panel.getByText('en nog 100').waitFor({ timeout: 5_000 }); // startOver.names.more
+      await expectItFitsAPhone(page, 'the count of a migration that starts over, with its names');
+      await button('Verwijder 1.204 items').focus(); // startOver.remove.many
+      await page.keyboard.press('Enter');
+      const question = page.getByRole('alertdialog', { name: '1.204 items verwijderen uit het nieuwe account?' }); // startOver.question.many
+      await question.waitFor({ timeout: 5_000 });
+      await hasTheFocus('Cancel', question.getByRole('button', { name: 'Annuleren' }));
+      await expectItFitsAPhone(page, 'the question before the copies are removed');
+      const yes = question.getByRole('button', { name: 'Verwijder 1.204 items' });
+      await yes.dblclick();
+      expect(await question.count(), 'a double click answered the question').toBe(1);
+      expect(apiBodies.slice(sentBefore).map(({ key }) => key)).toEqual([`POST ${DOOR}`]);
+      await page.waitForTimeout(CONFIRM_GUARD_MS + 100);
+      await yes.focus();
+      await page.keyboard.press('Enter');
+
+      await panel.getByText('Ownpace verwijdert de kopieën. U kunt deze pagina sluiten.').waitFor({ timeout: 10_000 }); // startOver.removing
+      await hasTheFocus('the line that says it is removing', line);
+      now(says({ state: 'removing', counted, removed: { goes: 310, places: 0, kinds: [] } }));
+      await panel.getByText('310 van 1.204 weg.').waitFor({ timeout: 10_000 }); // startOver.removing.soFar
+      await button('Stoppen').waitFor({ timeout: 5_000 });
+      await expectItFitsAPhone(page, 'a migration while its copies are removed');
+
+      now(says({ state: 'ended', counted, removed: gone, places, endedAt: '2027-01-02T11:00:00.000Z' }, { isADraft: true }));
+      await panel.getByText('Er zijn 1.203 items verwijderd uit het nieuwe account.').waitFor({ timeout: 10_000 }); // startOver.removed.many
+      expect(await line.innerText()).toContain('Deze migratie is weer een concept.'); // startOver.draft
+      const asked = panel.getByRole('group', { name: 'Mogen deze ook weg?' }); // startOver.places.question
+      expect(await asked.getByRole('checkbox').evaluateAll((boxes) => boxes.map((box) => (box as HTMLInputElement).checked))).toEqual([false, false]);
+      await expectItFitsAPhone(page, 'what came of starting over, and the folders it asks about');
+      await asked.getByRole('checkbox', { name: /^Werk/ }).focus();
+      await page.keyboard.press('Space');
+      await asked.getByRole('button', { name: 'Verwijder deze ene' }).focus(); // startOver.places.remove.one
+      await page.keyboard.press('Enter');
+      await asked.waitFor({ state: 'detached', timeout: 10_000 });
+      await hasTheFocus('the line that says what came of it', line);
+
+      expect(apiBodies.slice(sentBefore)).toEqual([
+        { key: `POST ${DOOR}`, body: { kinds: ['email', 'calendar', 'file'] } },
+        { key: `POST ${DOOR}/confirm`, body: { countedAt: counted.at, goes: 1204 } },
+        { key: `POST ${DOOR}/places`, body: { which: [{ domain: 'calendar', id: 'c-1' }] } },
+      ]);
+      await l.settled();
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'a migration that starts over, on a phone');
+      await page.close();
+    } finally {
+      for (const key of [`POST ${DOOR}`, `POST ${DOOR}/confirm`, `POST ${DOOR}/places`]) delete FIXTURES[key];
+      Object.assign(FIXTURES, was);
     }
   });
 

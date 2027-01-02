@@ -101,6 +101,11 @@ export interface MailItem {
    * field out: Graph's `isRead`, absent from a listed message.
    */
   readonly readStateUnknown?: true;
+  /**
+   * Its owner deleted it, and the server has not taken it away yet (IMAP `\\Deleted`, RFC 3501 §2.3.2). It goes at the next EXPUNGE, which any
+   * mail program can send. It is copied as it always was. But it is no proof that the old account still has this message (workplan 0190, 2027-01-02).
+   */
+  readonly deleted?: true;
   /** Original delivery/receipt time (IMAP INTERNALDATE), ISO 8601. */
   readonly receivedAt: string;
   /**

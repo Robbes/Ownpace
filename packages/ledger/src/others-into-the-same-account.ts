@@ -5,6 +5,9 @@
  *
  * The press that removes a copy asks it (`PgLedger.copiesOfOtherMigrations`), and so does the check before the switch (T41). An
  * appliance has its accounts in the operator's files and says it itself (`OthersInto`).
+ *
+ * Another migration of the same old account is none of them, for what is gone there is gone for both. Starting over asks for it as well
+ * (`sameOldAccountToo`, workplan 0190): it removes what the old account still has, and that migration can have found our copy and count on it.
  */
 
 import { and, eq, ne, or, sql, type AnyColumn } from 'drizzle-orm';
@@ -14,7 +17,7 @@ import type { OthersInto } from './a-copy-of-two-migrations.ts';
 import type { PgDatabase } from './db-types.ts';
 import * as schemaPg from './schema-pg.ts';
 
-export async function othersIntoTheSameAccount(db: PgDatabase, tenantId: TenantId, mappingId: MappingId): Promise<ReturnType<OthersInto>> {
+export async function othersIntoTheSameAccount(db: PgDatabase, tenantId: TenantId, mappingId: MappingId, sameOldAccountToo = false): Promise<ReturnType<OthersInto>> {
   // One account is one mailbox, or two of one address where somebody connected it twice. An old one can have
   // the address of another at another provider, so there the kind has to be the same as well. And one whose
   // address nobody wrote down has none (an empty one counted as one, until 2027-01-01): two of those are two.
@@ -38,7 +41,7 @@ export async function othersIntoTheSameAccount(db: PgDatabase, tenantId: TenantI
         eq(one.tenantId, tenantId),
         eq(one.id, mappingId),
         or(eq(otherTo.id, to.id), sql`lower(${otherTo.primaryAddress}) = lower(${to.primaryAddress})`),
-        sql`(${otherFrom.id} = ${from.id} OR (${written(otherFrom.primaryAddress)} = ${written(from.primaryAddress)} AND ${otherAt.kind} = ${at.kind})) IS NOT TRUE`,
+        sameOldAccountToo ? undefined : sql`(${otherFrom.id} = ${from.id} OR (${written(otherFrom.primaryAddress)} = ${written(from.primaryAddress)} AND ${otherAt.kind} = ${at.kind})) IS NOT TRUE`,
       ),
     );
   const others = found.map(({ id, intoFolder }) => ({ id, intoFolder: intoFolder ?? undefined }));

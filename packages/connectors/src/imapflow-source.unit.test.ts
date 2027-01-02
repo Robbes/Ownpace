@@ -575,6 +575,12 @@ describe('the known messages’ keywords (workplan 0171 §5.3)', () => {
     expect(calls.filter((c) => c.startsWith('fetchAll')), 'from the one listing fetch').toHaveLength(1);
   });
 
+  /** It is listed, and copied, as ever. But the next EXPUNGE takes it away, so nobody may count on it (workplan 0190). */
+  it('says of a message that is flagged as deleted that it is', async () => {
+    messages[0]!.flags = new Set(['\\Seen', '\\deleted']);
+    expect((await source().listSince(INBOX)).items.map(({ deleted }) => deleted)).toEqual([true, undefined, undefined]);
+  });
+
   /** With the Message-ID it says which email it is, where several have one (0092 T17). */
   it('says of each when it was sent, by the date in its envelope, and not of a draft', async () => {
     const sent = (uid: number, date: Date | string | undefined, ...flags: string[]) => ({

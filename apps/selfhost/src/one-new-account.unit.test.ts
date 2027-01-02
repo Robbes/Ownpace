@@ -83,6 +83,18 @@ describe('two migrations of the appliance', () => {
     expect(told(one, other, 'file')).toEqual([{ id: 'other', intoFolder: 'Work' }]);
   });
 
+  it('of one old account are told of each other where starting over asks, and nobody of another new one is (workplan 0190)', () => {
+    const mapping = (mailboxMappingId: string, config: Config) => ({ path: 'x', mailboxMappingId, config: { tenantId: TENANT, ...config } }) as unknown as LoadedMapping;
+    const files = [
+      mapping('one', { source: anna, target: newMailbox('anna@new.example') }),
+      mapping('same', { source: anna, target: newMailbox('anna@new.example'), targetFolderPrefix: 'Once more' }),
+      mapping('elsewhere', { source: anna, target: newMailbox('bram@new.example') }),
+    ];
+    const ask = (sameOldAccountToo?: boolean) => othersIntoOneNewAccount(files)(asMappingId('one'), 'email', sameOldAccountToo).others;
+    expect(ask(true)).toEqual([{ id: 'same', intoFolder: 'Once more' }]);
+    expect(ask()).toEqual([]);
+  });
+
   it('and one that is not in the files is told of nobody', () => {
     expect(othersIntoOneNewAccount([])(asMappingId('gone'), 'email')).toEqual({ mine: { id: 'gone' }, others: [] });
   });

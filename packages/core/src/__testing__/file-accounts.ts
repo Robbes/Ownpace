@@ -18,13 +18,23 @@ export function cirruxDrive() {
   const fake = new FakeCirrux({ refreshToken: 'rt-0', chunkSize: 64 });
   const sleep = async () => undefined;
   const tokens = new CirruxTokenProvider({ clientId: 'test-client', store: new MemoryRotatingGrantStore('rt-0'), fetchImpl: fake.fetch, sleep });
-  const api = new CirruxDriveApi({ tokens, fetchImpl: fake.fetch, partFetch: fake.partFetch, sleep });
+  /** What happens there just before it is asked something, and just after it did it (`around`). */
+  const how: { around?: (when: 'before' | 'after', asked: string) => void | Promise<void> } = {};
+  const asks = (async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const what = `${init?.method ?? 'GET'} ${input instanceof Request ? input.url : String(input)}`;
+    await how.around?.('before', what);
+    const answered = await fake.fetch(input, init);
+    await how.around?.('after', what);
+    return answered;
+  }) as typeof fetch;
+  const api = new CirruxDriveApi({ tokens, fetchImpl: asks, partFetch: fake.partFetch, sleep });
   const target = () => new CirruxDriveTarget({ api, simpleUploadMaxBytes: 1000 }) as unknown as FileTargetWriter;
   const pathOf = (uuid: string | null | undefined): string => {
     const folder = uuid ? fake.folders.get(uuid) : undefined;
     return folder ? `${pathOf(folder.parent_uuid)}${folder.name}/` : '';
   };
-  return {
+  return Object.assign(how, {
+    fake,
     target,
     /** Its owner throws a file away there, and empties the trash as well. */
     loses: (path: string): void => {
@@ -43,7 +53,7 @@ export function cirruxDrive() {
       Object.fromEntries(
         [...fake.files.values()].filter((file) => !file.trashed).map((file) => [`${pathOf(file.folder_uuid)}${file.name}`, new TextDecoder().decode(file.bytes)] as const).sort(([a], [b]) => (a < b ? -1 : 1)),
       ),
-  };
+  });
 }
 
 /** A WebDAV server. A Nextcloud keeps an accent in one way, whatever it is given; another one keeps what it is given. */
@@ -63,11 +73,15 @@ export function webdavFiles(
     readonly versionOfContent?: true;
     /** One that tells a file's version as it is written, and not when it is asked for it later. */
     readonly tellsNoVersionLater?: true;
+    /** What happens there just before it is asked something, and just after it did it: somebody works in it, or nobody hears the answer. */
+    readonly meanwhile?: (when: 'before' | 'after', asked: string) => void | Promise<void>;
   },
 ) {
   const ROOT = '/remote.php/dav/files/ana';
   const folders = new Set<string>([ROOT]);
   const files = new Map<string, { readonly text: string; readonly etag: string }>();
+  /** What went to its bin, which is not among its files. */
+  const binned: string[] = [];
   const asked: string[] = [];
   /** Folders that the server does not list, by their paths. What it is asked about one file it says. */
   const cannotList = new Set<string>();
@@ -77,7 +91,14 @@ export function webdavFiles(
   const say = (status: number, headers: Record<string, string> = {}, body = '') => ({ status, headers, body, bodyBytes: new Uint8Array() }) as HttpResponse;
   const entry = (at: string, collection: boolean) =>
     `<d:response><d:href>${encodeURI(at)}${collection ? '/' : ''}</d:href><d:propstat><d:prop><d:resourcetype>${collection ? '<d:collection/>' : ''}</d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`;
-  const request = async ({ method, url, body, headers = {} }: HttpRequestOptions): Promise<HttpResponse> => {
+  const request = async (options_: HttpRequestOptions): Promise<HttpResponse> => {
+    const what = `${options_.method} ${decodeURIComponent(new URL(options_.url).pathname).slice(ROOT.length + 1)}`;
+    await options.meanwhile?.('before', what);
+    const answered = answer(options_);
+    await options.meanwhile?.('after', what);
+    return answered;
+  };
+  const answer = ({ method, url, body, headers = {} }: HttpRequestOptions): HttpResponse => {
     const given = decodeURIComponent(new URL(url).pathname).replace(/\/$/, '');
     const sent = options.keepsAccents === 'in one way' ? given.normalize('NFC') : given;
     const onDisk = (path: string) => (options.onAWindowsDisk ? path.toUpperCase() : path).split('/').map((part) => withoutTrailing(part, '. ')).join('/');
@@ -96,6 +117,16 @@ export function webdavFiles(
     if (method === 'DELETE') {
       if (header('if-match') !== undefined && header('if-match') !== there?.etag) return say(412);
       for (const one of beneath) files.delete(one);
+      // A folder goes with all that is in it. It takes no `If-Match` for one (Sabre/DAV), which is the 412 above.
+      if (folders.has(at) && at !== ROOT) {
+        for (const one of [...files.keys()].filter((file) => file.startsWith(`${at}/`))) {
+          binned.push(files.get(one)!.text);
+          files.delete(one);
+        }
+        for (const one of [...folders]) if (one === at || one.startsWith(`${at}/`)) folders.delete(one);
+        return say(204);
+      }
+      if (there) binned.push(there.text);
       return say(files.delete(at) ? 204 : 404);
     }
     if (method === 'MKCOL') return folders.has(at) || there ? say(405) : folders.has(parent) ? (folders.add(at), say(201)) : say(409);
@@ -122,10 +153,15 @@ export function webdavFiles(
     answersNothing,
     /** Its owner throws a whole folder away there, with all that is in it. */
     throwsAway: (folder: string): void => {
-      const goes = (at: string) => at === `${ROOT}/${folder}` || at.startsWith(`${ROOT}/${folder}/`);
+      const goes = (at: string): boolean => at === `${ROOT}/${folder}` || at.startsWith(`${ROOT}/${folder}/`);
       for (const held of [files, folders]) for (const at of [...held.keys()]) if (goes(at)) held.delete(at);
     },
     has: (path: string, text: string) => files.set(`${ROOT}/${path}`, { text, etag: `"${(n += 1)}"` }),
+    binned,
+    /** Its owner makes a folder. */
+    makes: (folder: string) => void folders.add(`${ROOT}/${folder}`),
+    /** The version that a file is in, which another one has as soon as somebody writes there. */
+    versionOf: (path: string) => files.get(`${ROOT}/${path}`)?.etag,
     /** Its owner takes a file away there, or gives it another name. */
     loses: (path: string) => files.delete(`${ROOT}/${path}`),
     target: () =>

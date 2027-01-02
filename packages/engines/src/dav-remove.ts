@@ -24,10 +24,10 @@
  * gone would tell an operator their mistake is recoverable when it is not.
  */
 
-import { ifMatchFor } from './dav-target-version.ts';
+import { ifMatchFor, standsByVersion } from './dav-target-version.ts';
 import { requestWithDavRetry } from './dav-retry.ts';
 import { namesGuests } from '@openmig/shared';
-import type { RemovalResult, RemovalKind } from '@openmig/shared';
+import type { RemovalResult, RemovalKind, StandsAs } from '@openmig/shared';
 
 /**
  * The minimum an HTTP client must do for this helper.
@@ -97,6 +97,13 @@ export interface RemoveDavResourceDeps {
    * for such a target.
    */
   readonly keepIfItListsGuests?: boolean;
+  /**
+   * Go through all of it, answer what would come of it, and send no DELETE (workplan 0190). In the place of the DELETE goes a HEAD, and its version
+   * says what `If-Match` would have said. One that proves nothing now is `unversioned`: nobody is promised that such a copy goes.
+   */
+  readonly onlyLook?: boolean;
+  /** How the copy stands there, where the caller asked that a moment ago: then `onlyLook` does not ask it again. */
+  readonly stands?: StandsAs;
 }
 
 /**
@@ -151,7 +158,7 @@ export async function removeDavResource(deps: RemoveDavResourceDeps): Promise<Re
   // answer with no calendar object in it, throws, and nothing is removed.
   if (deps.keepIfItListsGuests) {
     const held = await send({ method: 'GET', url, headers: { Authorization: authorization } });
-    if (held.status === 404 || held.status === 410) return { kind: 'deleted' };
+    if (held.status === 404 || held.status === 410) return { kind: 'deleted', ...(deps.onlyLook ? { gone: true as const } : {}) };
     const answered = held.status >= 200 && held.status < 300;
     if (!answered || !/BEGIN:VCALENDAR/i.test(held.body)) {
       throw new Error(
@@ -161,6 +168,17 @@ export async function removeDavResource(deps: RemoveDavResourceDeps): Promise<Re
       );
     }
     if (namesGuests(held.body)) return { keptForGuests: true };
+  }
+
+  const kind = deps.kind ?? (davDeleteIsRecoverable(url) ? 'binned' : 'deleted');
+  if (deps.onlyLook) {
+    // `identity`, for an Apache in front marks the version of an answer that it compresses (0058 T31).
+    const stands =
+      deps.stands ??
+      standsByVersion(await send({ method: 'HEAD', url, headers: { 'Accept-Encoding': 'identity', Authorization: authorization } }), expectedTargetVersion, url);
+    if (stands === 'gone') return { kind: 'deleted', gone: true };
+    if (stands === 'changed') return { conflicted: true };
+    return stands === 'written' ? { kind } : { unversioned: true };
   }
 
   const response = await send({
@@ -206,5 +224,5 @@ export async function removeDavResource(deps: RemoveDavResourceDeps): Promise<Re
     );
   }
 
-  return { kind: deps.kind ?? (davDeleteIsRecoverable(url) ? 'binned' : 'deleted') };
+  return { kind };
 }

@@ -549,6 +549,7 @@ export class ImapFlowSource implements SourceConnector, HeaderLineReader {
       // FLAGS come with every message this source lists, so the read state is
       // always known: no `\Seen` is a message the person has not read.
       keywords: mapImapFlagsToKeywords([...(msg.flags ?? [])]),
+      ...(flaggedDeleted(msg) ? { deleted: true as const } : {}),
       receivedAt: toIsoDate(msg.internalDate),
       ...(sentAt !== undefined ? { sentAt } : {}),
       size: msg.size as number,

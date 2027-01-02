@@ -30,8 +30,9 @@
  */
 
 import type { Response } from 'express';
-import { faultOnOurSide, log, loggableError, newReference, recordAppEvent } from '@openmig/shared';
-import { writeFault } from './write-refusal.ts';
+import { StartingOver } from '@openmig/ledger';
+import { START_OVER_STANDS, faultOnOurSide, log, loggableError, newReference, recordAppEvent } from '@openmig/shared';
+import { writeFault, writeRefusal } from './write-refusal.ts';
 
 /**
  * Log a fault under a new reference, record it for the operator's log page,
@@ -81,6 +82,8 @@ export function faultSentence(
 
 /** Log the fault with a reference and answer a 500 with a safe sentence carrying it. */
 export function serverFault(res: Response, code: string, doing: string, error: unknown): void {
+  // No fault: somebody had the migration start over in the moment before this press (workplan 0190 T6). Nothing of it was kept.
+  if (error instanceof StartingOver) return void writeRefusal(res, 409, START_OVER_STANDS);
   writeFault(res, { error: code, message: faultSentence(res, code, doing, error) });
 }
 

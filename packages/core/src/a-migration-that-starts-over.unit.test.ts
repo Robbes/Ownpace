@@ -1,0 +1,589 @@
+// Copyright 2026 The Ownpace authors (Apache-2.0)
+/**
+ * STARTING OVER TAKES OUT WHAT THIS MIGRATION PUT THERE, AND NOTHING ELSE (workplan 0190; ADR-0024, amended 2027-01-02).
+ *
+ * The real pass copies, the real order is kept, and the real removal goes by it. The new account is one that writes down what it is asked.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { answerStartOverPlaces, bytesToCopyAgain, copiedAgain, fileNaturalKeyHash, START_OVER_COUNTED_KEY, START_OVER_REMOVED_KEY, STARTED_OVER_KEY, type StartOver } from '@openmig/shared';
+import { MAPPING, startingOver, TENANT } from './__testing__/start-over.ts';
+import { SILENT_IN_A_ROW_STARTING_OVER, TRIES_OF_A_START_OVER } from './start-over.ts';
+
+beforeEach(() => {
+  for (const said of ['log', 'info', 'warn', 'error'] as const) vi.spyOn(console, said).mockImplementation(() => undefined);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+const staysOf = (told: StartOver | undefined, step: 'counted' | 'removed' = 'counted') => Object.fromEntries((told?.[step]?.kinds[0]?.stays ?? []).map(({ why, count }) => [why, count]));
+
+/** Thirty files in two folders, copied. */
+async function copied(options?: Parameters<typeof startingOver>[0]) {
+  const all = startingOver(options);
+  for (let n = 0; n < 15; n += 1) for (const folder of ['Photos', 'Work/2024']) all.put(`${folder}/${n}.txt`);
+  await all.pass();
+  expect(all.there.size).toBe(30);
+  return all;
+}
+
+describe('what goes', () => {
+  it('is all that we copied, with the folders that we made, and then it is a draft that copies all of it again', async () => {
+    const all = await copied();
+    const told = await all.startsOver();
+    expect(told).toMatchObject({ state: 'ended', counted: { goes: 30 }, removed: { goes: 30, places: 3 } });
+    expect(told.because).toBeUndefined();
+    expect([all.there.size, all.folders.size, all.ledger.rows.size]).toEqual([0, 0, 0]);
+    expect(told.places).toBeUndefined();
+    await all.pass();
+    expect(all.there.size).toBe(30);
+  });
+
+  it('nothing goes, and nothing is sent that changes anything, before somebody confirmed it', async () => {
+    const all = await copied();
+    await all.press();
+    await all.carryOut();
+    expect(await all.told()).toMatchObject({ state: 'counted', counted: { goes: 30 } });
+    expect(await all.carryOut()).toBe('waits_for_its_owner');
+    expect(all.changes).toEqual([]);
+    expect(all.asked.some((one) => one.startsWith('remove'))).toBe(false);
+  });
+
+  it('is counted and removed by one question, so the two numbers are one', async () => {
+    const all = await copied();
+    all.writes('Photos/3.txt', 'theirs now');
+    all.old.delete('id:Photos/4.txt');
+    all.state.guests.add('Photos/5.txt');
+    const told = await all.startsOver();
+    expect(told.counted?.goes).toBe(27);
+    expect(told.removed?.goes).toBe(27);
+    expect(staysOf(told, 'removed')).toEqual(staysOf(told));
+    expect(staysOf(told)).toEqual({ changed_there: 1, only_copy: 1, guests: 1 });
+    expect([...all.there.keys()].sort()).toEqual(['Photos/3.txt', 'Photos/4.txt', 'Photos/5.txt']);
+    // With something in it, the folder stays, and the other ones went.
+    expect([...all.folders]).toEqual(['Photos']);
+  });
+});
+
+describe('what was counted as a first copy once (ADR-0014)', () => {
+  it('may be copied again without being counted: what went, and what somebody had thrown away there, over two starts', async () => {
+    const all = await copied();
+    const bytes = [...all.there.values()].reduce((sum, { text }) => sum + text.length, 0);
+    all.there.delete('Photos/2.txt');
+    expect((await all.startsOver()).removed).toMatchObject({ goes: 29, kinds: [{ alreadyGone: 1 }] });
+    expect(await bytesToCopyAgain(all.of)).toEqual({ file: bytes });
+
+    // All of it came back but for ten bytes, which are still owed when the next order takes it out again.
+    await all.pass();
+    expect(await copiedAgain(all.of, 'file', bytes - 10)).toBe(0);
+    await all.startsOver();
+    expect(await bytesToCopyAgain(all.of)).toEqual({ file: bytes + 10 });
+  });
+
+  it('is not lost where the next order gets no answer before anything of it went', async () => {
+    const all = await copied();
+    const bytes = [...all.there.values()].reduce((sum, { text }) => sum + text.length, 0);
+    await all.startsOver();
+    await all.pass();
+    await all.press();
+    await all.carryOut();
+    await all.confirm();
+    // It writes its own entry over the earlier one's, before any pass asked what there is to copy again.
+    expect(await all.carryOut({ open: async () => Promise.reject(new Error('away')) })).toMatchObject({ ended: 'goes_on', because: 'no_answer' });
+    expect(await bytesToCopyAgain(all.of)).toEqual({ file: bytes });
+  });
+
+  it('is nothing where nothing went, and it is kept that the migration started over only once something may go', async () => {
+    const all = await copied();
+    await all.press();
+    await all.carryOut();
+    expect(await all.cursors.get(TENANT, MAPPING, STARTED_OVER_KEY)).toBeUndefined();
+    await all.confirm();
+    await all.carryOut({}, Date.now() - 1);
+    expect(await all.cursors.get(TENANT, MAPPING, STARTED_OVER_KEY)).toBeUndefined();
+  });
+});
+
+describe('what stays', () => {
+  it('what was there before us, also in a folder that we copied to', async () => {
+    const all = startingOver();
+    all.put('Photos/mine.txt');
+    all.put('Photos/ours.txt');
+    all.folders.add('Photos');
+    all.writes('Photos/mine.txt', 'it was here');
+    all.writes('Photos/never heard of.txt', 'and so was this');
+    await all.pass();
+    const told = await all.startsOver();
+    expect(staysOf(told)).toEqual({ theirs: 1 });
+    expect([...all.there.keys()].sort()).toEqual(['Photos/mine.txt', 'Photos/never heard of.txt']);
+    expect([...all.folders]).toEqual(['Photos']);
+  });
+
+  it('the only copy left, by name', async () => {
+    const all = await copied();
+    all.old.delete('id:Photos/7.txt');
+    const told = await all.startsOver();
+    expect(told.counted?.kinds[0]?.stays).toEqual([{ why: 'only_copy', count: 1, names: ['Photos / 7.txt'] }]);
+    expect([...all.there.keys()]).toEqual(['Photos/7.txt']);
+    // From here on it is theirs: no row of ours says anything of it.
+    expect(all.ledger.rows.size).toBe(0);
+  });
+
+  it('a file whose name another file has by now in the old account: by its number it is gone there', async () => {
+    const all = await copied();
+    all.old.delete('id:Photos/7.txt');
+    all.old.set('id:another', { path: 'Photos/7.txt', text: 'another file' });
+    expect(staysOf(await all.startsOver())).toEqual({ only_copy: 1 });
+    expect(all.there.get('Photos/7.txt')?.text).toBe('Photos/7.txt');
+  });
+
+  it('and goes where the file only moved there, for it is there by its number', async () => {
+    const all = await copied();
+    all.old.get('id:Photos/7.txt')!.path = 'Elsewhere/7.txt';
+    expect((await all.startsOver()).removed?.goes).toBe(30);
+  });
+
+  it('a file with no number on its row, at an account that gives one', async () => {
+    const all = await copied();
+    const row = (await all.row('Photos/1.txt'))!;
+    const { sourceRef: _none, ...without } = row;
+    for (const [key, one] of all.ledger.rows) if (one.naturalKeyHash === row.naturalKeyHash) all.ledger.rows.set(key, without);
+    expect(staysOf(await all.startsOver())).toEqual({ cannot_tell: 1 });
+  });
+
+  it('what lies in a folder that could not be read, whatever was in it', async () => {
+    const all = await copied();
+    all.state.refuses.add('Photos');
+    const told = await all.startsOver();
+    expect(staysOf(told)).toEqual({ not_read: 15 });
+    expect(all.there.size).toBe(15);
+  });
+
+  it('and what was counted as staying stays, though it could go by the time of the removal', async () => {
+    const all = await copied();
+    all.state.refuses.add('Photos');
+    const told = await all.startsOver(() => all.state.refuses.clear());
+    expect(told.counted?.goes).toBe(15);
+    expect(told.removed?.goes).toBe(15);
+    expect([...all.there.keys()].every((path) => path.startsWith('Photos/'))).toBe(true);
+  });
+
+  it('a copy that another migration has as well, whatever its old account says', async () => {
+    const all = await copied();
+    const row = (await all.row('Photos/2.txt'))!;
+    all.ledger.copiesOfOtherMigrations = async (_t, _m, _d, of: { readonly targetId?: string; readonly sameOldAccountToo?: true }) =>
+      of.targetId === row.targetId && of.sameOldAccountToo ? [{ ...row, mappingId: 'another' as never, status: 'adopted', deletionReportedAt: '2027-01-01T00:00:00Z' }] : [];
+    expect(staysOf(await all.startsOver())).toEqual({ another_migrations_too: 1 });
+    expect([...all.there.keys()]).toEqual(['Photos/2.txt']);
+  });
+
+  it('a copy of which no version was written down, and one of which the last try failed', async () => {
+    const all = await copied();
+    for (const [key, row] of all.ledger.rows) {
+      const { targetVersion: _none, ...without } = row;
+      if (row.naturalKey === 'Photos/1.txt') all.ledger.rows.set(key, without);
+      if (row.naturalKey === 'Photos/2.txt') all.ledger.rows.set(key, { ...row, status: 'failed' });
+    }
+    expect(staysOf(await all.startsOver())).toEqual({ no_version: 2 });
+  });
+
+  it('what somebody changed between the look and the removal', async () => {
+    const all = await copied();
+    let once = true;
+    all.state.before = (what, path) => {
+      if (what === 'remove' && path === 'Photos/9.txt' && once) {
+        once = false;
+        all.writes(path, 'worked on a moment ago');
+      }
+    };
+    const told = await all.startsOver();
+    expect(staysOf(told, 'removed')).toEqual({ changed_there: 1 });
+    expect(all.there.get('Photos/9.txt')?.text).toBe('worked on a moment ago');
+  });
+
+  it('a copy that is gone already is no removal, and nothing that stays', async () => {
+    const all = await copied();
+    all.there.delete('Photos/9.txt');
+    const told = await all.startsOver();
+    expect(told.counted?.kinds[0]).toMatchObject({ goes: 29, alreadyGone: 1, stays: [] });
+    expect(told.removed?.kinds[0]).toMatchObject({ goes: 29, alreadyGone: 1, stays: [] });
+  });
+});
+
+it('with everything gone already, a confirmed nought makes it a draft that copies it all again', async () => {
+  const all = await copied();
+  all.there.clear();
+  const told = await all.startsOver();
+  expect(told).toMatchObject({ state: 'ended', counted: { goes: 0 }, removed: { goes: 0, kinds: [{ alreadyGone: 30 }] } });
+  expect(all.changes).toEqual([]);
+  await all.pass();
+  expect(all.there.size).toBe(30);
+});
+
+describe('an old account that is not itself', () => {
+  it('has far less than we copied: nothing is counted, and nothing goes', async () => {
+    const all = await copied();
+    for (let n = 0; n < 7; n += 1) all.old.delete(`id:Photos/${n}.txt`);
+    await all.press();
+    await all.carryOut();
+    expect(await all.told()).toMatchObject({ state: 'ended', because: 'old_account_has_less' });
+    expect(all.changes).toEqual([]);
+  });
+
+  it('has it at the removal alone: nothing goes either', async () => {
+    const all = await copied();
+    const told = await all.startsOver(() => {
+      for (const id of [...all.old.keys()]) if (id.startsWith('id:Photos')) all.old.delete(id);
+    });
+    expect(told).toMatchObject({ state: 'ended', because: 'old_account_has_less' });
+    expect(all.changes).toEqual([]);
+    expect(all.ledger.rows.size).toBe(30);
+  });
+
+  it('but what its owner said may stay is not missing', async () => {
+    const all = await copied();
+    for (let n = 0; n < 7; n += 1) {
+      all.old.delete(`id:Photos/${n}.txt`);
+      for (const [key, row] of all.ledger.rows) if (row.naturalKey === `Photos/${n}.txt`) all.ledger.rows.set(key, { ...row, deletionAcknowledgedAt: '2027-01-01T00:00:00Z' });
+    }
+    expect(staysOf(await all.startsOver())).toEqual({ only_copy: 7 });
+  });
+
+  it('refuses each folder: that is no answer, and after enough of them the order ends with nothing gone', async () => {
+    const all = await copied();
+    await all.press();
+    for (const folder of ['', 'Photos', 'Work/2024']) all.state.refuses.add(folder);
+    for (let n = 1; n < TRIES_OF_A_START_OVER; n += 1) expect(await all.carryOut()).toMatchObject({ ended: 'goes_on', because: 'no_answer' });
+    await all.carryOut();
+    expect(await all.told()).toMatchObject({ state: 'ended', because: 'no_answer' });
+    expect(all.changes).toEqual([]);
+  });
+});
+
+describe('an old account that somebody empties while the copies go', () => {
+  /** Each removal takes a minute, by the clock that the run goes by. */
+  const eachTakesAMinute = (all: ReturnType<typeof startingOver>, and: (removed: number) => void = () => undefined) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    let removed = 0;
+    all.state.before = (what) => {
+      if (what !== 'remove') return;
+      vi.setSystemTime(Date.now() + 60_000);
+      and((removed += 1));
+    };
+  };
+  const copied = async (many: number) => {
+    const all = startingOver();
+    for (let n = 0; n < many; n += 1) all.put(`${n}.txt`);
+    await all.pass();
+    return all;
+  };
+  it('is read again after five minutes: what is gone there by then stays here', async () => {
+    const all = await copied(18);
+    eachTakesAMinute(all, (removed) => {
+      if (removed === 2) all.old.clear();
+    });
+    const over = await all.startsOver();
+    // Those of the first five minutes went by the first reading.
+    expect([all.changes.length, all.there.size, over.removed!.kinds[0]!.stays]).toEqual([5, 13, [expect.objectContaining({ why: 'only_copy', count: 13 })]]);
+  });
+
+  it('and of more than a few, where far less is there than was counted, nothing more goes', async () => {
+    const all = await copied(40);
+    eachTakesAMinute(all, (removed) => {
+      if (removed === 2) for (let n = 0; n < 20; n += 1) all.old.delete(`id:${n}.txt`);
+    });
+    expect((await all.startsOver()).because).toBe('old_account_has_less');
+    expect(all.there.size).toBe(35);
+  });
+
+  it('a reading that took long holds for five times as long', async () => {
+    const all = await copied(18);
+    eachTakesAMinute(all);
+    const source = all.passDeps.source as { listFolders: typeof all.passDeps.source.listFolders };
+    const list = source.listFolders;
+    let readings = 0;
+    source.listFolders = async () => {
+      readings += 1;
+      vi.setSystemTime(Date.now() + 2 * 60_000);
+      return list();
+    };
+    expect((await all.startsOver()).because).toBeUndefined();
+    // For the count, for the removal, and once more after ten minutes.
+    expect([all.there.size, readings]).toEqual([0, 3]);
+  });
+});
+
+describe('two runs of one order at once, as where an appliance was started twice', () => {
+  it('each copy goes once, what is somebody else\'s stays, and after the next run it is a draft that copies all again', async () => {
+    const all = await copied();
+    all.writes('Photos/3.txt', 'theirs');
+    all.old.delete('id:Photos/4.txt');
+    await all.press();
+    await Promise.all([all.carryOut(), all.carryOut()]);
+    await all.confirm();
+    await Promise.all([all.carryOut(), all.carryOut()]);
+    expect([all.there.get('Photos/3.txt')?.text, all.there.has('Photos/4.txt'), new Set(all.changes).size === all.changes.length]).toEqual(['theirs', true, true]);
+    // The one that finds the other's row gone ends the order, and then somebody orders it once more.
+    if ((await all.told())!.because !== undefined) await all.startsOver();
+    await all.pass();
+    expect([...all.there.keys()].sort()).toEqual([...new Set([...[...all.old.values()].map(({ path }) => path), 'Photos/4.txt'])].sort());
+  });
+});
+
+describe('an end that is an end', () => {
+  it('a switch ends it, and undoing the switch does not bring it back', async () => {
+    const all = await copied();
+    await all.press();
+    await all.carryOut();
+    await all.confirm();
+    let asked = 0;
+    await all.carryOut({ beforeEverySwitch: async () => (asked += 1) < 12 });
+    const told = await all.told();
+    expect(told).toMatchObject({ state: 'ended', because: 'after_cutover' });
+    const left = all.there.size;
+    expect(left).toBeGreaterThan(0);
+    expect(left).toBeLessThan(30);
+    expect(await all.carryOut()).toBeUndefined();
+    expect(all.there.size).toBe(left);
+  });
+
+  it('Stop is heard between two, and what stayed is left with its row, so a start goes on from there', async () => {
+    const all = await copied();
+    await all.press();
+    await all.carryOut();
+    await all.confirm();
+    all.state.before = async (what) => {
+      if (what === 'remove' && all.changes.length === 9) await all.stop();
+    };
+    expect(await all.carryOut()).toMatchObject({ ended: 'by_hand', went: 10 });
+    expect([all.there.size, all.ledger.rows.size]).toEqual([20, 20]);
+    expect(await all.told()).toMatchObject({ state: 'ended', because: 'stopped_by_hand', removed: { goes: 10 } });
+    all.state.before = undefined;
+    await all.pass();
+    expect(all.there.size).toBe(30);
+  });
+
+  it('a count that is lost is nothing that somebody confirmed', async () => {
+    const all = await copied();
+    const told = await all.startsOver(async () => {
+      const confirm = all.confirm.bind(all);
+      all.confirm = async () => {
+        const order = await confirm();
+        await all.cursors.set(TENANT, MAPPING, START_OVER_COUNTED_KEY, { value: '{' });
+        return order;
+      };
+    });
+    expect(told).toMatchObject({ state: 'ended', because: 'count_lost' });
+    expect(all.changes).toEqual([]);
+  });
+
+  it('a permission that was taken back ends it, and a hold does not', async () => {
+    const all = await copied();
+    await all.press();
+    expect(await all.carryOut({ whyItStops: async () => 'organisation_held' })).toMatchObject({ ended: 'goes_on' });
+    expect((await all.told())?.state).toBe('counting');
+    await all.carryOut({ whyItStops: async () => 'grant_withdrawn' });
+    expect(await all.told()).toMatchObject({ state: 'ended', because: 'grant_withdrawn' });
+  });
+});
+
+describe('a run that is cut off', () => {
+  /** Killed at the n-th write of how far it is. */
+  async function killedAt(all: Awaited<ReturnType<typeof copied>>, write: number) {
+    const real = all.cursors.set.bind(all.cursors);
+    let n = 0;
+    const dies = vi.spyOn(all.cursors, 'set').mockImplementation(async (...args) => {
+      if (args[2] === START_OVER_REMOVED_KEY && (n += 1) === write) throw new Error('killed');
+      return real(...args);
+    });
+    await all.carryOut().catch(() => undefined);
+    dies.mockRestore();
+  }
+
+  it.each(Array.from({ length: 12 }, (_, n) => [n + 1]))('at write %i: the next one goes on, and the number is right', async (write) => {
+    const all = await copied();
+    await all.press();
+    await all.carryOut();
+    await all.confirm();
+    await killedAt(all, write);
+    await all.carryOut();
+    expect(await all.told()).toMatchObject({ state: 'ended', removed: { goes: 30 } });
+    expect([all.there.size, all.ledger.rows.size]).toEqual([0, 0]);
+  });
+
+  it('right after the removal: the copy that is gone is the one that we removed', async () => {
+    const all = await copied();
+    await all.press();
+    await all.carryOut();
+    await all.confirm();
+    const forget = vi.spyOn(all.ledger, 'forgetCopy').mockImplementation(() => new Promise(() => undefined));
+    void all.carryOut();
+    await vi.waitFor(() => expect(forget).toHaveBeenCalled());
+    forget.mockRestore();
+    expect([all.there.size, all.ledger.rows.size]).toEqual([29, 30]);
+    // And the file goes from the old account too, before the next run. It went, and nobody is told that it stayed.
+    all.old.delete(`id:${all.changes[0]!}`);
+    await all.carryOut();
+    expect(await all.told()).toMatchObject({ removed: { goes: 30, kinds: [{ alreadyGone: 0, stays: [] }] } });
+  });
+
+  it('a removal that cannot be written down ends the run', async () => {
+    const all = await copied();
+    await all.press();
+    await all.carryOut();
+    await all.confirm();
+    vi.spyOn(all.ledger, 'forgetCopy').mockRejectedValue(new Error('no write now'));
+    vi.useFakeTimers();
+    const run = all.carryOut();
+    await vi.advanceTimersByTimeAsync(60_000);
+    await run;
+    expect(await all.told()).toMatchObject({ state: 'ended', because: 'not_written_down' });
+    expect(all.changes).toHaveLength(1);
+  });
+
+  it('a count in two runs is the count of one', async () => {
+    const all = await copied();
+    all.writes('Photos/3.txt', 'theirs now');
+    await all.press();
+    expect(await all.carryOut({}, Date.now() - 1)).toMatchObject({ ended: 'goes_on' });
+    await all.carryOut();
+    expect((await all.told())?.counted?.goes).toBe(29);
+  });
+});
+
+describe('a new account that gives no answer', () => {
+  it('about one copy: that one stays, and the others go', async () => {
+    const all = await copied();
+    all.state.before = (_what, path) => {
+      if (path === 'Photos/5.txt') throw new Error('502');
+    };
+    const told = await all.startsOver();
+    expect(staysOf(told)).toEqual({ no_answer: 1 });
+    expect([...all.there.keys()]).toEqual(['Photos/5.txt']);
+  });
+
+  it('about many in a row: this run ends, and the next one asks the same ones again', async () => {
+    const all = await copied();
+    await all.press();
+    let n = 0;
+    all.state.before = () => {
+      if ((n += 1) <= SILENT_IN_A_ROW_STARTING_OVER + 5) throw new Error('502');
+    };
+    expect(await all.carryOut()).toMatchObject({ ended: 'goes_on', because: 'no_answer' });
+    all.state.before = undefined;
+    await all.carryOut();
+    expect((await all.told())?.counted?.goes).toBe(30);
+  });
+
+  it('to a removal that it did carry out: that one went', async () => {
+    const all = await copied();
+    const real = all.target as unknown as { removeItem: (path: string, options: { onlyLook?: boolean }) => Promise<unknown> };
+    const removeItem = real.removeItem;
+    real.removeItem = async (path, options) => {
+      const came = await removeItem(path, options);
+      if (!options.onlyLook && path === 'Photos/5.txt') throw new Error('the line went');
+      return came;
+    };
+    expect(await all.startsOver()).toMatchObject({ removed: { goes: 30, kinds: [{ stays: [] }] } });
+  });
+});
+
+describe('the places', () => {
+  /** It started over, with every folder from before anybody wrote that down. */
+  async function asked() {
+    const all = await copied();
+    await all.nobodyWroteItDown();
+    const { places } = await all.startsOver();
+    return { all, places: places! };
+  }
+
+  it('that somebody ticked go at the next run, and the others stay', async () => {
+    const { all, places } = await asked();
+    expect(await all.carryOut()).toBeUndefined();
+    await answerStartOverPlaces(all.of, places.filter(({ id }) => id !== 'Photos'), all.now());
+    expect(await all.told()).toMatchObject({ state: 'removing', placesGoing: 2 });
+    expect(await all.carryOut()).toMatchObject({ step: 'places', ended: 'done' });
+    expect([...all.folders]).toEqual(['Photos']);
+    expect(await all.told()).toMatchObject({ state: 'ended', removed: { goes: 30, places: 2 } });
+    expect((await all.told())?.places).toBeUndefined();
+    expect(await all.carryOut()).toBeUndefined();
+  });
+
+  it('with something in it by then, one that was ticked stays', async () => {
+    const { all, places } = await asked();
+    await answerStartOverPlaces(all.of, places, all.now());
+    all.writes('Photos/new.txt', 'put there just now');
+    await all.carryOut();
+    expect([...all.folders]).toEqual(['Photos']);
+    expect(all.there.get('Photos/new.txt')?.text).toBe('put there just now');
+  });
+
+  it('no place goes after a switch, nor after Stop, and neither comes back', async () => {
+    for (const end of ['switch', 'stop'] as const) {
+      const { all, places } = await asked();
+      await answerStartOverPlaces(all.of, places, all.now());
+      if (end === 'stop') await all.stop();
+      await all.carryOut({ beforeEverySwitch: async () => end !== 'switch' });
+      expect(await all.told()).toMatchObject({ state: 'ended', because: end === 'switch' ? 'after_cutover' : 'stopped_by_hand' });
+      expect(await all.carryOut()).toBeUndefined();
+      expect(all.folders.size).toBe(3);
+    }
+  });
+
+  it('a new account that gives no answer ends the asking, and what was removed before is told as it was', async () => {
+    const { all, places } = await asked();
+    await answerStartOverPlaces(all.of, places, all.now());
+    const open = async () => { throw new Error('502'); };
+    for (let n = 0; n < TRIES_OF_A_START_OVER; n += 1) await all.carryOut({ open });
+    expect(await all.told()).toMatchObject({ state: 'ended', removed: { goes: 30 } });
+    expect(await all.carryOut()).toBeUndefined();
+  });
+
+  it('one that we made is asked about with the one in it that nobody wrote down', async () => {
+    const all = await copied();
+    await all.ledger.forgetPlaceMade(TENANT, MAPPING, 'file', 'Work/2024');
+    const told = await all.startsOver();
+    expect(told.removed?.places).toBe(1);
+    expect(told.places?.map(({ id }) => id)).toEqual(['Work/2024', 'Work']);
+  });
+  it('with a folder in it that is not empty, one is not asked about', async () => {
+    const all = await copied();
+    await all.nobodyWroteItDown();
+    all.writes('Work/2024/theirs.txt', 'x');
+    expect((await all.startsOver()).places?.map(({ id }) => id)).toEqual(['Photos']);
+  });
+
+  it('that nobody wrote down who made are asked about while they are empty, the folder around them too', async () => {
+    const all = await copied();
+    await all.nobodyWroteItDown();
+    all.folders.add('Left alone');
+    const told = await all.startsOver();
+    expect(told.removed?.places).toBe(0);
+    expect(told.places?.map(({ id }) => id).sort()).toEqual(['Photos', 'Work', 'Work/2024']);
+    expect(all.folders.size).toBe(4);
+  });
+
+  it('one that we found is never ours to remove, and is asked about only when empty', async () => {
+    const all = startingOver();
+    all.folders.add('Photos');
+    all.put('Photos/a.txt');
+    await all.pass();
+    const told = await all.startsOver();
+    expect(told.places).toEqual([{ domain: 'file', id: 'Photos', name: 'Photos' }]);
+    expect([...all.folders]).toEqual(['Photos']);
+  });
+});
+
+it('a row that was removed on a press stays known as one, and is not copied again', async () => {
+  const all = await copied();
+  for (const [key, row] of all.ledger.rows) {
+    if (row.naturalKey === 'Photos/8.txt') all.ledger.rows.set(key, { ...row, status: 'tombstoned', deletionAppliedAt: '2027-01-01T00:00:00Z', deletionReportedAt: '2027-01-01T00:00:00Z', deletionAcknowledgedAt: '2027-01-01T00:00:00Z' });
+  }
+  all.there.delete('Photos/8.txt');
+  await all.startsOver();
+  expect([...all.ledger.rows.values()].map(({ naturalKeyHash }) => naturalKeyHash)).toEqual([fileNaturalKeyHash('Photos/8.txt')]);
+  await all.pass();
+  expect(all.there.has('Photos/8.txt')).toBe(false);
+  expect(all.there.size).toBe(29);
+});

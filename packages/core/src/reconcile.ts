@@ -24,6 +24,7 @@ import { applyTargetFolderPrefix,
   keywordVersion,
   mailFolderLeftOut,
   passClock,
+  STARTED_OVER_KEY,
   wasJustWrittenTo,
   type SyncCursor,
 } from '@openmig/shared';
@@ -74,6 +75,12 @@ export const runShadowPass: RunShadowPass = async (deps) => {
   /** Of those, the ones this pass reads. */
   let draftFoldersRead: ReadonlySet<string> = new Set();
   const began = (deps.now ?? Date.now)();
+  /**
+   * IT STARTED OVER ONCE, and then its own copies lie in the new account's bin (workplan 0190, 2027-01-02): over JMAP, where a writer looks
+   * for an email in the whole account. Found there, each counted as there already. The provider empties its bin by itself, and then the mail was
+   * in neither account as far as its owner could see. So from then on a copy that lies in the bin and nowhere else is not there.
+   */
+  const notFromTheBin = (await cursors?.get(tenantId, mappingId, STARTED_OVER_KEY)) !== undefined ? ({ notFromTheBin: true } as const) : {};
   /** Which emails share a Message-ID with another one, and the key that each of them has (0092 T17). */
   const letters = await LettersUnderOneId.of({
     tenantId,
@@ -189,6 +196,7 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     // A copy made from one of them, before it was left out, is no deletion:
     // the message was in the bin when it was copied (2026-12-23).
     leftOutCollection: (collection) => leftOut.has(collection),
+    isOnItsWayOut: (item) => item.deleted === true,
     // A window's `since` reaches the source only when there is one, so every
     // other pass asks exactly what it always asked (workplan 0170 §3.5).
     //
@@ -330,10 +338,12 @@ export const runShadowPass: RunShadowPass = async (deps) => {
         sizeBytes: ensured.rfc822.byteLength,
       };
     },
-    upsert: async (mailboxId, raw, item, options) =>
-      options?.ownCopyHere
-        ? target.upsertEmail(mailboxId, raw as RawMessage, (item as MailItem).keywords, { ownCopyHere: true })
-        : target.upsertEmail(mailboxId, raw as RawMessage, (item as MailItem).keywords),
+    upsert: async (mailboxId, raw, item, options) => {
+      const how = { ...(options?.ownCopyHere ? { ownCopyHere: true } : {}), ...notFromTheBin };
+      return Object.keys(how).length > 0
+        ? target.upsertEmail(mailboxId, raw as RawMessage, (item as MailItem).keywords, how)
+        : target.upsertEmail(mailboxId, raw as RawMessage, (item as MailItem).keywords);
+    },
     // Undefined for a message the source could not key: its natural key is a
     // hash of its own bytes, which are not available until the fetch.
     //
@@ -369,6 +379,9 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     // keeps an empty ledger from copying it again (ADR-0020). Asked of the
     // same `findByNaturalKey` the writers ask, which throws rather than answer
     // "not there" when it cannot tell.
+    //
+    // It finds a copy in the bin as well, which after starting over is one that we put there (`notFromTheBin`).
+    // That says under which id the email is written and no more: it is written all the same, and there the bin does not count.
     legacyCopyOnTarget: async (mailboxId, legacy) => {
       const id = readMessageId((legacy.raw as RawMessage).rfc822);
       return id !== undefined && (await target.findByNaturalKey(mailboxId, id)) !== undefined;

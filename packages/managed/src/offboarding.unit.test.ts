@@ -118,6 +118,10 @@ async function seed(tenantId: string, suffix: string): Promise<void> {
     [tenantId, map],
   );
   await conn.query(
+    `INSERT INTO place_made (tenant_id, mapping_id, domain, target_id, name, depth) VALUES ($1, $2, 'file', 'Trips', 'Trips', 0)`,
+    [tenantId, map],
+  );
+  await conn.query(
     `INSERT INTO audit_log (tenant_id, actor, action) VALUES ($1, 'someone', 'did.a.thing')`,
     [tenantId],
   );

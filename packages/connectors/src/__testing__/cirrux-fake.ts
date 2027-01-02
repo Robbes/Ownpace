@@ -508,6 +508,12 @@ export class FakeCirrux {
       this.files.delete(uuid!);
       return json(200, { object: 'upload', aborted: true });
     }
+    const folderTrash = /^\/drive\/folders\/([0-9a-f-]{36})\/trash$/.exec(path!);
+    if (method === 'POST' && folderTrash) {
+      if (!this.liveFolder(folderTrash[1]!)) return json(404, { error: 'folder_not_found' });
+      this.trashFolder(folderTrash[1]!);
+      return json(200, folderView(this.folders.get(folderTrash[1]!)!));
+    }
     const fileRoute = /^\/drive\/files\/([0-9a-f-]{36})(\/.*)?$/.exec(path!);
     if (fileRoute) {
       const file = this.files.get(fileRoute[1]!);

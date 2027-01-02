@@ -46,6 +46,7 @@ const EVERY_REASON: readonly PassStopReason[] = [
   'grant_withdrawn',
   'organisation_closed',
   'organisation_held',
+  'starting_over',
   'stopped_by_its_owner',
   'data_type_no_longer_runs',
 ];
@@ -56,6 +57,17 @@ describe('the decision, where both editions can reach it', () => {
     expect(haltFrom(migration('paused'))).toBe('no_longer_runs');
     expect(haltFrom(migration('active', {}, new Date()))).toBe('grant_withdrawn');
     expect(haltFrom(migration('active'))).toBeNull();
+  });
+
+  it('stops for an order to start over, whatever the status says', () => {
+    // The order pauses the migration. A status that says otherwise by now, a race or a hand in the
+    // database, must not have it copy into an account that is being emptied.
+    for (const status of ['active', 'continuous', 'paused', 'cutover']) {
+      const startsOver = { ...migration(status), startingOver: true };
+      expect(haltFrom(startsOver), status).toBe('starting_over');
+      expect(stepFrom(startsOver, 'file'), status).toEqual({ halt: 'starting_over' });
+    }
+    expect(haltFrom({ ...migration('active'), startingOver: false })).toBeNull();
   });
 
   it('moves past one data type while the migration runs, and says whether its owner stopped it', () => {

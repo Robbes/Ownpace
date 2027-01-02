@@ -49,6 +49,7 @@ import {
 } from '../services/stage-line.ts';
 import StateChip from './StateChip.tsx';
 import { SignInEnded } from './SignInEnded.tsx';
+import { StartingOverLine } from './StartingOverLine.tsx';
 import { StoppedUnconfirmed } from './StoppedUnconfirmed.tsx';
 import ProviderTile from './ProviderTile.tsx';
 import { DataTypeIcon, DataTypeLabel } from './icons/data-type-icons.tsx';
@@ -78,6 +79,7 @@ function factsOf(m: Pick<MigrationLineFacts, 'status'>, domain: string, progress
     // Only the last 90 days: the read says it, so the list, a person's page and
     // the migration's own page all say *Kept in step* (workplan 0170, D8).
     ...(progress.report.recentOnly === true ? { recentOnly: true } : {}),
+    ...(progress.report.startingOver !== undefined ? { startingOver: true } : {}),
   };
 }
 
@@ -252,6 +254,8 @@ export const PausedNote: React.FC<{ migration: MigrationLineFacts; progress?: Li
   const t = useT();
   // One that nobody confirmed for a year stopped by itself, and says so (`StoppedUnconfirmed`).
   if (migration.stoppedUnconfirmed !== undefined) return null;
+  // One that starts over says that instead: *until you start again* is not for it.
+  if (progress?.report.startingOver !== undefined) return <StartingOverLine mappingId={progress.report.mappingId} step={progress.report.startingOver} className={className} />;
   if (migration.status !== 'paused' || !lineStages(migration, progress).includes('paused')) return null;
   return (
     <p className={className} data-paused>
@@ -273,7 +277,7 @@ const DataTypeLines: React.FC<{ migration: MigrationLineFacts; progress?: LinesP
         const facts = progress ? factsOf(m, domain, progress) : undefined;
         const stage = facts ? lineStage(facts) : listStage(m);
         // What the chip says of it: the stage, or *Needs you* (workplan 0189 T2).
-        const chip = chipOf(stage, facts?.row?.lastErrorCategory);
+        const chip = chipOf(stage, facts?.row?.lastErrorCategory, facts?.startingOver);
         const said = facts ? sentenceOf(stage, facts) : undefined;
         const sentence = said?.text;
         // Calendars found and nothing read from them is not *none found*: it

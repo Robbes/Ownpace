@@ -4,6 +4,22 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- ***Start over*: take out of the new account what Ownpace put there, and nothing else** (0190). Did something go wrong, or do you want
+  another folder, another choice, or another provider? Until now you had to empty the new account by hand. Now there is a button low on the
+  migration's page. It first counts what can go and what stays, with the reason. You confirm with the number, and then the copies go one by one. At the
+  end the migration is a draft again. What was there before stays, and what you changed there. So does what the old account no longer
+  has, for ours can be the only copy left. Folders, calendars and lists that Ownpace made go when they are empty. About empty ones from before this version it asks.
+  Only an owner can do it, and not after the switch.
+- **After starting over, mail is copied again though its old copies lie in the bin** (0190). Over JMAP we look for each email in the whole account. We do
+  not count what lies in the bin after a new start, for your provider empties that by itself. Each email that goes to the bin this way gets the
+  keyword `ownpace-started-over`, so that another migration into that account does not count it either. A mail program may show that as a label.
+- **A removal looks whether the email is the one it means** (0190). We removed our copy by the number that the new account gave it. Once an account is set up
+  anew, that number can be another email's. Now the Message-ID and the date have to be the same too, or nothing is removed.
+- **What is copied again after starting over does not count for your plan** (0190). It was counted once.
+- **API** (0190): `GET` and `POST /api/migrations/{id}/start-over`, and `/confirm`, `/places` and `/stop` under it. While a migration is starting over, every
+  other request that would change it or have it run is refused with `starting_over`.
+- **Your own server** (0190): the same five doors under `/mappings/{id}/start-over`, and the same page.
+
 ## [0.2.0-alpha.62] - 2027-01-02
 
 This release is about double copies, and about what could not be copied.

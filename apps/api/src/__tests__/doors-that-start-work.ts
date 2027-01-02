@@ -14,7 +14,7 @@
  *
  * What is here:
  *
- *  - `enqueueDoors`, the eleven doors that enqueue a task on a person's press,
+ *  - `enqueueDoors`, the twelve doors that enqueue a task on a person's press,
  *    each with the rows it would write before it enqueues;
  *  - the sweep's reading of the source: every shipped file, and its code
  *    without comments;
@@ -26,7 +26,7 @@
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { OLD_COPIES_ORDERED_KEY } from '@openmig/shared';
+import { OLD_COPIES_ORDERED_KEY, START_OVER_ORDERED_KEY } from '@openmig/shared';
 import { parse } from 'yaml';
 
 /** One door, as a guard presses it. */
@@ -164,7 +164,7 @@ export const M = '/api/migrations/{mappingId}';
  * The doors that enqueue a task on a person's press: eight on 2026-09-27, four
  * in each of the two migration routers, and a ninth since workplan 0188, the
  * scan for the list of who writes. The eleventh is the press for all old copies
- * of files that moved (0058 T31). A door added later is one more here.
+ * of files that moved (0058 T31), and the twelfth *Start over* (0190 T6). A door added later is one more here.
  */
 export function enqueueDoors(f: EnqueueFixture): readonly Door[] {
   const auditRows = () => f.count('SELECT count(*) AS n FROM audit_log WHERE tenant_id = $1', [f.tenant]);
@@ -290,6 +290,26 @@ export function enqueueDoors(f: EnqueueFixture): readonly Door[] {
                   scan_ended_at = NULL, stopped_because = NULL WHERE connection_id = $1`,
           [THE_MEMBERS_ACCOUNT],
         ),
+    },
+    {
+      // The twelfth (workplan 0190 T6). One handler serves its three presses that ask for a pass. Of the kind whose rows are
+      // `seedTheOldCopiesDoor`'s.
+      name: 'a migration that starts over',
+      path: `/api/migrations/${f.active}/start-over`,
+      spec: `${M}/start-over`,
+      body: { kinds: ['file'] },
+      accepted: 202,
+      task: 'run-delta-sync',
+      wrote: async () =>
+        (await f.count(`SELECT count(*) AS n FROM cursor WHERE mapping_id = $1 AND folder_path = $2 AND cursor_value <> ''`, [f.active, START_OVER_ORDERED_KEY])) +
+        (await f.count(`SELECT count(*) AS n FROM mailbox_mapping WHERE id = $1 AND status = 'paused'`, [f.active])) +
+        (await auditRows()),
+      // A press that went through pauses the migration, and the next door of this list wants it running.
+      reset: async () => {
+        await f.run('DELETE FROM cursor WHERE mapping_id = $1 AND folder_path = $2', [f.active, START_OVER_ORDERED_KEY]);
+        await f.run(`UPDATE mailbox_mapping SET status = 'active' WHERE id = $1`, [f.active]);
+        await f.run(`UPDATE path_lifecycle SET state = 'active' WHERE mapping_id = $1 AND state = 'paused'`, [f.active]);
+      },
     },
   ];
 }

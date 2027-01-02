@@ -1385,6 +1385,10 @@ reading a file drops off its entry by itself.
 
 - [a-runbook-for-every-alert](../scripts/a-runbook-for-every-alert.unit.test.ts) — AN ALERT NOBODY KNOWS WHAT TO DO ABOUT IS THE NEXT THING TO BE IGNORED (workplan 0142 T6).
 
+### `apps/worker/src/jobs/orders-to-start-over.ts`
+
+- [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
+
 ### `apps/worker/src/jobs/refuse-internal-addresses.ts`
 
 - [a-rule-nothing-switched-on](../scripts/a-rule-nothing-switched-on.unit.test.ts) — A RULE THAT NOTHING SWITCHED ON REFUSED NOTHING (workplan 0136 T1 (a), third slice, with T2).
@@ -3397,6 +3401,10 @@ reading a file drops off its entry by itself.
 - [a-lost-connection-that-ended-the-process](../scripts/a-lost-connection-that-ended-the-process.unit.test.ts) — EVERY POOL SAYS A LOST CONNECTION, AND NONE ENDS ITS PROCESS OVER ONE (2026-12-24; workplan 0006 §AJ).
 - [a-zip-no-windows-had-started](../scripts/a-zip-no-windows-had-started.unit.test.ts) — A ZIP NO WINDOWS HAD STARTED: every release tag attached a Windows zip that no Windows machine had run, because the only Windows check was a person's, by hand, and it was owed (workplan 0119, Status 2026-11-02).
 - [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
+
+### `packages/ledger/src/pass-phases.ts`
+
+- [a-lane-one-edition-runs-and-the-other-does-not](../scripts/a-lane-one-edition-runs-and-the-other-does-not.unit.test.ts) — A LANE ONE EDITION RUNS AND THE OTHER DOES NOT (workplan 0117 T1 slice 2; owner decisions D6 and D4).
 
 ### `packages/ledger/src/pglite-carry-over-child.ts`
 
@@ -6281,6 +6289,7 @@ Reads:
 - `apps/worker/src/index.ts`
 - `apps/worker/src/jobs/managed-sync-tick.ts`
 - `packages/core/src/a-lane-that-runs-with-the-detector-present.unit.test.ts`
+- `packages/ledger/src/pass-phases.ts`
 - `packages/orchestration/src/build-deps-from-mapping.ts`
 - `packages/orchestration/src/orchestration.ts`
 
@@ -9467,6 +9476,7 @@ Reads:
 - `apps/api/src/scripts/secret-rotation.ts`
 - `apps/worker/src/cli/measure-google-sync.ts`
 - `apps/worker/src/jobs/managed-sync-tick.ts`
+- `apps/worker/src/jobs/orders-to-start-over.ts`
 - `apps/worker/src/jobs/the-slower-cadence-email.ts`
 - `packages/ledger/src/cutover-grace.ts`
 - `packages/ledger/src/db.ts`

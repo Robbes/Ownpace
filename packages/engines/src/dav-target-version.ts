@@ -16,6 +16,8 @@
  * when — the object does.
  */
 
+import type { StandsAs } from '@openmig/shared';
+
 /** Minimal shape shared by the three writers' HTTP responses. */
 interface HeadersLike {
   readonly status: number;
@@ -122,6 +124,20 @@ export function ownershipOf(
   if (expected === undefined || current === undefined) return 'ours';
   const bare = isWeakVersion(expected) ? expected.slice(WEAK.length) : expected;
   return bare === current ? 'ours' : 'changed';
+}
+
+/**
+ * How a copy stands there, by the answer to a HEAD of it: as it was `written`, `changed`, `gone`, or `unknown`. A weak version says that two are
+ * much the same, and not that they are the same, so it is no proof. An answer that is neither a yes nor a clear no throws.
+ */
+export function standsByVersion(answer: HeadersLike, recorded: string | undefined, what: string): StandsAs {
+  if (answer.status === 404 || answer.status === 410) return 'gone';
+  if (answer.status < 200 || answer.status >= 300) {
+    throw new Error(`The target could not say how ${what} stands there (HTTP ${answer.status}). Nothing was removed.`);
+  }
+  const now = readVersion(answer);
+  if (now === undefined || ifMatchFor(recorded) === undefined) return 'unknown';
+  return ownershipOf(recorded, readEtag(answer)) === 'changed' ? 'changed' : isWeakVersion(now) ? 'unknown' : 'written';
 }
 
 /**

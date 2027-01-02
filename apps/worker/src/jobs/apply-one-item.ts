@@ -27,10 +27,11 @@ import type { Pool } from 'pg';
 import type { ApplyDeletionDeps, ApplyDeletionOutcome } from '@openmig/core';
 import { withTenant } from '@openmig/ledger';
 import * as schemaPg from '@openmig/ledger/schema-pg';
-import { DISCOVERY_DOMAINS, log, loggableWords } from '@openmig/shared';
+import { DISCOVERY_DOMAINS, START_OVER_STANDS, log, loggableWords } from '@openmig/shared';
 import type { MappingId, RemovalKind, TenantId } from '@openmig/shared';
 import { buildDomainDepsFromMapping } from '@openmig/orchestration/build-deps-from-mapping';
 import { enabledDomains } from '@openmig/orchestration/enabled-domains';
+import { orderNow } from './an-order-in-the-way.ts';
 import { planeErrorFor, whatTheRowKeeps } from './what-a-run-leaves.ts';
 
 /** What an apply job is queued with: its `ApplyJobSchema`, which each job declares. */
@@ -186,6 +187,21 @@ export async function applyOneItem(job: ApplyJob, pool: Pool, payload: ApplyJobP
   let removed = false;
   try {
     removalWasSent = await sentBefore(pool, payload, job.action);
+
+    // Queued before somebody had this migration start over (workplan 0190): what
+    // it copied is counted or removed by that, and nothing beside it. Where an
+    // earlier try sent this removal already, the receipt keeps that it is not known.
+    if ((await orderNow(pool, tenantId, mappingId)).stands) {
+      const { error: code, message: reason } = START_OVER_STANDS;
+      await landReceipt(
+        pool,
+        tenantId,
+        receiptId,
+        removalWasSent ? { state: 'failed', error: reason, sentBefore: true } : { state: 'refused', code, reason },
+      );
+      log.info(`[${job.name}] ${mappingId}: refused ${naturalKeyHash.slice(0, 12)} (${code})`);
+      return { receiptId, applied: false, code };
+    }
 
     // Under a prefix the copy lives at prefix/collection while the ledger
     // records the SOURCE collection — the removal must open the mailbox the

@@ -11,6 +11,8 @@
  * An account is a name at a host, per data type, since a file can send each to a place of its own. Where a file names
  * nobody, as for a Google account, whose credentials are in the environment, two migrations count as two old accounts.
  * Then the press says so, and removes nothing.
+ *
+ * Starting over asks for a second migration of the same old account as well (workplan 0190): it can count on our copy too.
  */
 
 import { DOMAIN_CONFIG_KEY, type DiscoveryDomain } from '@openmig/shared';
@@ -33,7 +35,7 @@ const between = ({ config }: LoadedMapping, domain: DiscoveryDomain) => {
 /** The reader of it that the ledger is given, over the migrations of this appliance. */
 export const othersIntoOneNewAccount =
   (mappings: ReadonlyArray<LoadedMapping>): OthersInto =>
-  (mappingId, domain) => {
+  (mappingId, domain, sameOldAccountToo) => {
     const withFolder = ({ mailboxMappingId: id, config }: LoadedMapping) => ({ id, intoFolder: config.targetFolderPrefix });
     const mine = mappings.find((one) => one.mailboxMappingId === mappingId);
     if (!mine) return { mine: { id: mappingId }, others: [] };
@@ -42,7 +44,7 @@ export const othersIntoOneNewAccount =
       .filter((other) => other !== mine && other.config.tenantId === mine.config.tenantId)
       .filter((other) => {
         const its = between(other, domain);
-        return to !== undefined && its.to === to && (from === undefined || its.from !== from);
+        return to !== undefined && its.to === to && (sameOldAccountToo === true || from === undefined || its.from !== from);
       });
     return { mine: withFolder(mine), others: others.map(withFolder) };
   };

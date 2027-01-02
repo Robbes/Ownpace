@@ -25,6 +25,7 @@ import {
   mappingLifecyclePort,
   bindCutoverLedger,
   pathLifecyclePort,
+  isStartingOver,
   readPathStopFacts,
   withTenant,
   resilientPool,
@@ -405,6 +406,8 @@ async function main() {
     ...(reason ? { rollbackReason: reason } : {}),
     ...(kind !== undefined ? { kind } : {}),
     ...(testMarker !== undefined ? { testMarker } : {}),
+    // Nor one that is starting over (workplan 0190 T6).
+    isStartingOver: () => withTenant(pool, tenantId, (db) => isStartingOver(db, tenantId, mappingId)),
     // The real §20 gate, the one the preparation task runs (cutover-gate.ts):
     // the data types the migration has, each against its own target, or the
     // one this cutover is of. A closure so nothing connects to a target unless

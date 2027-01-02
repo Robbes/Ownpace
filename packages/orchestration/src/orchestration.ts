@@ -38,6 +38,7 @@ import {
   OLD_COPIES_IN_ONE_PASS_MS,
   removeOldCopiesAsOrdered,
   type ApplyDeletionOutcome,
+  type OpenedForStartingOver,
   failureSideOf,
   categoryOfAnAccountsFailure,
   copyingThe,
@@ -60,6 +61,7 @@ import {
 } from '@openmig/shared';
 import type { TargetReindexer } from '@openmig/shared';
 import { buildDeps, buildDomainDeps, withTheLedgersMarker, type LedgerOptions } from './build-deps.ts';
+import { openedAsItsPass } from './starting-over.ts';
 import { accountAddressesOf, addressChangesForPass } from './address-changes-for-pass.ts';
 import {
   GATE_NAME,
@@ -1670,6 +1672,40 @@ async function openSyncDomainDeps(
       const d = buildDomainDeps(config, 'file', builtWith);
       return { target: d.target, ledger: d.ledger, close: d.close };
     }
+  }
+}
+
+/**
+ * One kind, opened for an order to start over (workplan 0190 T5): by the builder that its pass has (`runAllDomains`), with what that pass puts
+ * beside it, the marker of a test migration and the setting of the shared calendars among them. Without a window: what is older than the
+ * last 90 days is still in the old account.
+ *
+ * Whether the source still decides is asked for every data type of a pass, and so it is here, though a reading concludes nothing from it.
+ */
+export async function openForStartingOver(config: MappingConfig, domain: DiscoveryDomain, ledgerOptions: LedgerOptions): Promise<OpenedForStartingOver> {
+  const phasesNow = () => readPathPhases(ledgerOptions.ledgerDb, config.tenantId, config.mappingId);
+  const phases = await phasesNow();
+  const builtWith = withTheLedgersMarker(ledgerOptions, phases);
+  const authority: SourceAuthority = {
+    sourceIsAuthorityOnExistence: sourceStillDecides(phases, domain),
+    stillTheAuthority: async () => sourceStillDecides(await phasesNow(), domain),
+  };
+  // By name, one for each, as every dispatcher here: a kind that is added does not compile until it has its line.
+  switch (domain) {
+    case 'email':
+      return openedAsItsPass('email', { ...(await buildDeps(config, builtWith)), ...authority });
+    case 'calendar':
+      return openedAsItsPass('calendar', { ...buildDomainDeps(config, 'calendar', builtWith), ...(config.calendars ? { calendars: config.calendars } : {}), ...authority });
+    case 'contact':
+      return openedAsItsPass('contact', { ...buildDomainDeps(config, 'contact', builtWith), ...authority });
+    case 'task':
+      return openedAsItsPass('task', { ...buildDomainDeps(config, 'task', builtWith), ...authority });
+    case 'file':
+      return openedAsItsPass('file', {
+        ...buildDomainDeps(config, 'file', builtWith),
+        ...(config.targetFolderPrefix !== undefined ? { targetFolderPrefix: config.targetFolderPrefix } : {}),
+        ...authority,
+      });
   }
 }
 

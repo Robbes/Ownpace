@@ -108,6 +108,7 @@ const MOUNTS: ReadonlyArray<{ prefix: string; files: string[]; mountedIn?: strin
       'src/routes/migrations/link-routes.ts',
       'src/routes/migrations/finish-checks-routes.ts',
       'src/routes/migrations/destination-space-route.ts',
+      'src/routes/migrations/start-over-routes.ts',
     ],
   },
   // The person a migration is for (ADR-0050, amended 2026-09-28).

@@ -75,6 +75,7 @@ const EVERY_REASON: readonly PassStopReason[] = [
   'grant_withdrawn',
   'organisation_closed',
   'organisation_held',
+  'starting_over',
   'stopped_by_its_owner',
   'data_type_no_longer_runs',
 ];

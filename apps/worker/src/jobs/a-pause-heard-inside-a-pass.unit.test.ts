@@ -191,8 +191,9 @@ describe('the runner hands every data type the question', () => {
   it('builds it per data type, beside the deadline, from the same answer as the between-types read', () => {
     expect(loop).toMatch(
       // And, on managed outside the alpha, the data ceiling's question (0109 T6).
-      /const passStops[^=]*=\s*\{\s*deadline: typeDeadline,\s*whyItStops: \(\) => whyThisDataTypeStops\(pool, tenantId, mappingId, domain\),?\s*(\.\.\.\(ceiling \? \{ firstCopyAllowed: firstCopyGate\(ceiling\) \} : \{\}\),?\s*)?\}/,
+      /const passStops[^=]*=\s*\{\s*deadline: typeDeadline,\s*whyItStops: \(\) => whyThisDataTypeStops\(pool, tenantId, mappingId, domain\),?\s*(\.\.\.\(allowed \? \{ firstCopyAllowed: \(bytes: number\) => allowed\(inTheEarlierPart \+ bytes\) \} : \{\}\),?\s*)?\}/,
     );
+    expect(loop).toContain('const allowed = ceiling ? firstCopyGate(ceiling, again) : undefined;');
   });
 
   it('a data type stopped mid-pass is a pause, not a completion', () => {

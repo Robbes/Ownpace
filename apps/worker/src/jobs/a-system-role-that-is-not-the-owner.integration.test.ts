@@ -233,7 +233,8 @@ const EXPECTED: Record<string, readonly string[]> = {
   billing_party: PURGED_ONLY('name,tenant_id'),
   item: PURGED_ONLY(),
   sync_checkpoint: PURGED_ONLY(),
-  cursor: PURGED_ONLY(),
+  // And which migration has an order to start over, which the tick reads by its key (workplan 0190 T5, managed 0085). It writes none.
+  cursor: PURGED_ONLY('cursor_value,folder_path,mapping_id,tenant_id'),
   collection_mapping: PURGED_ONLY(),
   verification_run: PURGED_ONLY(),
   verification: PURGED_ONLY(),
@@ -256,6 +257,8 @@ const EXPECTED: Record<string, readonly string[]> = {
   apply_receipt: PURGED_ONLY(),
   setup_step: PURGED_ONLY(),
   backup_target: PURGED_ONLY(),
+  // The folders a migration made in the new account (workplan 0190 T2, managed 0084): only the purge.
+  place_made: PURGED_ONLY(),
   mapping_link: PURGED_ONLY(),
   vat_consultation: PURGED_ONLY(),
   // The three a tier is read from: the tick reads the tier each month bills,

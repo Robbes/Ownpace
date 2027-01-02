@@ -1132,6 +1132,30 @@ export const shareGrant = pgTable(
 );
 
 /**
+ * The folders, calendars, address books and lists of tasks that a migration
+ * made in the new account (workplan 0190 T2; migration 0084): one row for each,
+ * written as it was made, and none for one that it found. `targetId` is what the
+ * writer knows it by, `depth` how many places it lies in.
+ */
+export const placeMade = pgTable(
+  'place_made',
+  {
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenant.id, { onDelete: 'cascade' }),
+    mappingId: uuid('mapping_id')
+      .notNull()
+      .references(() => mailboxMapping.id, { onDelete: 'cascade' }),
+    domain: text('domain', { enum: DISCOVERY_DOMAINS }).notNull(),
+    targetId: text('target_id').notNull(),
+    name: text('name').notNull(),
+    depth: integer('depth').notNull(),
+    madeAt: timestamp('made_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.mappingId, t.domain, t.targetId] }), index('place_made_tenant_idx').on(t.tenantId)],
+);
+
+/**
  * The organisation's addresses that change, old to new (ADR-0055; workplan
  * 0168 §4.2; migration 0071). One row per old address, by its matching key
  * (`addressKey`). Only `confirmed` rows reach a writer. `setBy` and
