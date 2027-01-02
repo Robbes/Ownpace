@@ -45,11 +45,12 @@ export async function copyIsAnotherMigrationsToo(
 ): Promise<boolean> {
   if (!ledger.copiesOfOtherMigrations || !hasACopy(row)) return false;
   const isMail = row.itemType === 'email';
-  const others = await ledger.copiesOfOtherMigrations(row.tenantId, row.mappingId, row.itemType, {
-    itemKey: row.placeOf ?? row.naturalKeyHash,
-    ...(whoeverHasIt ? { sameOldAccountToo: true as const } : {}),
-    ...(isMail ? { orKeys: keysThere(row) } : { targetId: row.targetId }),
-  });
+  const ask = (how: { readonly orKeys?: ReadonlyArray<string>; readonly targetId?: string }) =>
+    ledger.copiesOfOtherMigrations!(row.tenantId, row.mappingId, row.itemType, { itemKey: row.placeOf ?? row.naturalKeyHash, ...(whoeverHasIt ? { sameOldAccountToo: true as const } : {}), ...how });
+  // A file's id can be its path, and each migration writes that as its own old account does. A server that keeps an accent in one way has one
+  // file under both, and the books are asked for an id to the letter (2027-01-02). So they are asked for each way to write it.
+  const ids = [...new Set([row.targetId, row.targetId.normalize('NFC'), row.targetId.normalize('NFD')])];
+  const others = isMail ? await ask({ orKeys: keysThere(row) }) : (await Promise.all(ids.map((targetId) => ask({ targetId })))).flat();
   return others.some(
     (other) =>
       hasACopy(other) &&
