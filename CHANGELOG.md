@@ -4,6 +4,70 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.62] - 2027-01-02
+
+This release is about double copies, and about what could not be copied.
+
+Give a large folder in Dropbox, OneDrive, Google Drive or Box another name, and your new account
+has two copies of each file in it. *Remove all old copies* on *Moved in the old account* takes the
+old ones with one press, and only where we are sure that the two are the same file (0058 T31). A
+photo that you keep in two folders stays in both. It is for doubles of our own making as well:
+until 0.2.0-alpha.58 a file from Dropbox could go into a folder with other capitals than the
+folder's own name. And an old copy goes only while the new one is as we wrote it. If you worked on
+that one, the old copy stays, also when you remove just one.
+
+You can tell us to migrate without an item that could not be copied. We kept that by the name. So a
+new *big.zip* in the same folder stayed behind as well, and nobody told you. Now your answer is
+about the file that you saw, and the new one is copied like any other (0058 T28). The same goes for
+a file whose copy you threw away in the new account yourself: another one of that name is copied
+(0058 T30). We tell the two apart by the number that Dropbox, OneDrive, Google Drive and Box give
+each file. A Nextcloud gives us none, so there nothing changes.
+
+After you have switched over, a new file in your old account is still copied, and a changed one is
+not. Where another file had had its name and had moved, we took a new one for a changed one. So it
+stayed behind, and no list said so. Now it stands on *Could not be copied*, with the file whose
+copy has its name, and with what you can do (0058 T29).
+
+That list asks less of you now. Five failures are five in a row, so what fails once in a while does
+not wait for your answer any more (0125 T9). And *Migrate without all of these* arrives, however
+long the list is (0164 T6).
+
+The last screen before you start says a size only where it knows one, and no longer *0 B to copy*
+(0171 T14). For mail at Microsoft we now ask for it.
+
+The page *Sharing* keeps what the last reading said, with the day of it (0052 T8). What you have to
+note yourself before you switch over stays there until you need it. And if you share nothing, the
+steps before the switch do not go on asking for a list.
+
+This release adds no migration of the ledger and no managed one, and no job schema version (49),
+pg-boss version or identity provider version moved. A deploy of it over alpha.61, alpha.60,
+alpha.59 or alpha.58 is reversible. **A deploy over any release before alpha.58 is one-way**, by
+the migrations of the releases between: the way back is the copy the deploy takes before it.
+
+### Added
+- **The page *Sharing* keeps what the last reading said** (0052 T8). What you have to note yourself before you switch over stood there
+  until you left the page. Now it is there on every visit, with the day of the last reading.
+- **All old copies of moved files go with one press** (0058 T31). Give a large folder another name in Dropbox, OneDrive, Google
+  Drive or Box, and each file in it gets a new copy in the new account, beside the old one. You could remove the old ones one by
+  one, and not at all when there were very many. *Remove all old copies* on *Moved in the old account* takes them with one press.
+  It is only for files of which it is sure: Ownpace made both copies, the old account has one number for the file, and what is in
+  both is the same. So a photo that you keep in two folders stays in both. What somebody changed in the new account stays as well,
+  and you read why. The next syncs do the work. You can close the page, and you can stop it. Folders that are left empty stay.
+- **API** (0058 T31): `GET` and `POST /api/migrations/{mappingId}/moves/old-copies`, and `POST …/old-copies/stop`. A row of the list of
+  moves has `sameFile` where both its copies are of one file beyond doubt.
+
+### Changed
+- **API: the description says what ten doors take** (0178 T7). Of a new migration it had the data types and the schedule in a place
+  where the service passes over them, so a program that went by it had the mail copied and nothing else. They stand under
+  `syncConfig`, and `sourceType` and `targetType` are needed. An update, an account and the test of one, a count, an invitation,
+  the digest and the answer to a question say what they take as well.
+- **Five failures are five in a row now** (0125 T9). We counted them over all the time of your migration. So an appointment or a file that
+  had failed now and then, and was copied each time after that, came on *Could not be copied* at the fifth hiccup, and waited for you.
+- **The terms name the page *Moves* as well** (0139, 0058 T31). Section 2 says that nothing is removed in your new account unless
+  you approve it on the migration's *Deletions* page. The *Moves* page has such a press too, for the old copies of files that
+  moved. Now it says *on the migration's Deletions or Moves page*. The version stays 1.0.
+
+### Fixed
 - **Your own server no longer calls a wrong request its own fault** (0178 T7). An address that cannot be read, half an emoji in a
   text, or an id that is none got *this is a fault in the appliance*, and a line in its log. Now each is refused with what is wrong,
   in the same words as at ownpace.eu. No page sends such a thing, so nobody met it on a screen.
@@ -13,14 +77,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   pressed *Migrate without this item*. Later there is a new *big.zip* in the same folder. That one stayed behind as well, and nobody
   told you. Now it is copied as any new file. The one that you chose to do without still stays behind. We tell the two apart by the
   number that Dropbox, OneDrive, Google Drive and Box give each file. A Nextcloud gives us none, so there nothing changes.
-- **API: the description says what ten doors take** (0178 T7). Of a new migration it had the data types and the schedule in a place
-  where the service passes over them, so a program that went by it had the mail copied and nothing else. They stand under
-  `syncConfig`, and `sourceType` and `targetType` are needed. An update, an account and the test of one, a count, an invitation,
-  the digest and the answer to a question say what they take as well.
 - **API: a wrong setting of an account is refused with what is wrong** (0178 T7). Saving an account or testing one with an export
   format that there is not, or with a kind that there is not, could be answered as a fault on our side.
-- **The page *Sharing* keeps what the last reading said** (0052 T8). What you have to note yourself before you switch over stood there
-  until you left the page. Now it is there on every visit, with the day of the last reading.
 - **The steps before the switch ask for your list of shares only while nobody has read it** (0052 T8). If you share nothing, they went
   on saying *No list yet*, however often you read it.
 - **A Google migration without mail is told of no blind spot in Gmail** (0055 T6). *Finish* named *Gmail delegation and send-as* for a
@@ -28,8 +86,6 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - ***Migrate without all of these* arrives, however long the list** (0164 T6). On *Could not be copied* we sent a request for each row,
   all at the same moment. On a list of more than a thousand, some of them were refused. Now it is one answer for 500 rows at a time,
   and the page says so once if it stops on its way.
-- **Five failures are five in a row now** (0125 T9). We counted them over all the time of your migration. So an appointment or a file that
-  had failed now and then, and was copied each time after that, came on *Could not be copied* at the fifth hiccup, and waited for you.
 - **After the switch a new file in the place of one that had moved is not passed over** (0058 T29). Say you gave *cv.pdf* another
   name, switched over, and made a new *cv.pdf* in your old account. We took that one for a change of the first, and after the switch
   a change is not copied. So it stayed behind, and no list said so. Now it is on *Could not be copied*, with the file whose copy has
@@ -42,12 +98,6 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   told as *Name taken*. It was called *Yours already*. At Dropbox, OneDrive, Google Drive and Box, for those give each file a number.
 - **After you undo a switch, a file that is back under its old name keeps its copy** (0058 T30). Another file that got its name in
   between could be written over it.
-- **All old copies of moved files go with one press** (0058 T31). Give a large folder another name in Dropbox, OneDrive, Google
-  Drive or Box, and each file in it gets a new copy in the new account, beside the old one. You could remove the old ones one by
-  one, and not at all when there were very many. *Remove all old copies* on *Moved in the old account* takes them with one press.
-  It is only for files of which it is sure: Ownpace made both copies, the old account has one number for the file, and what is in
-  both is the same. So a photo that you keep in two folders stays in both. What somebody changed in the new account stays as well,
-  and you read why. The next syncs do the work. You can close the page, and you can stop it. Folders that are left empty stay.
 - **An old copy goes only while the new one is as we wrote it** (0058 T31). You moved a file, and worked on its new copy in the new
   account, or put another file in its place. *Remove the old copy* then removed the last one that held what came over. In a
   Nextcloud it went to the bin, and the file in your old account was never touched. Now the old copy stays, and you read why.
@@ -56,11 +106,6 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   said that somebody had moved the file. Now you see both places, and read that nobody needs to have moved it.
 - ***Sharing* says what a press shares** (0052 T9). For some items in a folder that is not shared itself it said *Share this folder in the
   new account*. It always shared those items, and never the folder. Now it says *Share these items in the new account*.
-- **API** (0058 T31): `GET` and `POST /api/migrations/{mappingId}/moves/old-copies`, and `POST …/old-copies/stop`. A row of the list of
-  moves has `sameFile` where both its copies are of one file beyond doubt.
-- **The terms name the page *Moves* as well** (0139, 0058 T31). Section 2 says that nothing is removed in your new account unless
-  you approve it on the migration's *Deletions* page. The *Moves* page has such a press too, for the old copies of files that
-  moved. Now it says *on the migration's Deletions or Moves page*. The version stays 1.0.
 - **The size of your Microsoft mail is on the last screen before a start** (0171 T14). In a list of emails Microsoft gives no size, so
   that screen had a dash there. Now we ask how large each folder is, and add that up. Where you copy the last 90 days alone there is
   still no size, for that is less than a folder holds. And where Microsoft does not say it, you read that.
