@@ -81,9 +81,9 @@ export function mapGrant(
       return {
         verdict: 'manual',
         target: say(
-          'decide whether this link should exist at all after the move — a sharing link is a ' +
-            'URL that works for whoever has it, so migrating it silently would carry that ' +
-            'access across without anybody choosing to',
+          'decide whether this link should still exist after the migration. A sharing link works ' +
+            'for everybody who has it. Taken along unnoticed it would keep that access, without ' +
+            'anybody choosing so',
           'beslis of deze link na de migratie nog moet bestaan. Een deellink werkt voor ' +
             'iedereen die hem heeft. Gaat hij ongemerkt mee, dan houdt iedereen met de link ' +
             'toegang, zonder dat iemand dat koos',
