@@ -5,7 +5,7 @@
  * The real pass copies, the real order is kept, and the real removal goes by it. The new account is one that writes down what it is asked.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fileNaturalKeyHash, START_OVER_COUNTED_KEY, START_OVER_REMOVED_KEY, type StartOver } from '@openmig/shared';
+import { bytesToCopyAgain, copiedAgain, fileNaturalKeyHash, START_OVER_COUNTED_KEY, START_OVER_REMOVED_KEY, STARTED_OVER_KEY, type StartOver } from '@openmig/shared';
 import { MAPPING, startingOver, TENANT } from './__testing__/start-over.ts';
 import { SILENT_IN_A_ROW_STARTING_OVER, TRIES_OF_A_START_OVER } from './start-over.ts';
 
@@ -63,6 +63,32 @@ describe('what goes', () => {
     expect([...all.there.keys()].sort()).toEqual(['Photos/3.txt', 'Photos/4.txt', 'Photos/5.txt']);
     // With something in it, the folder stays, and the other ones went.
     expect([...all.folders]).toEqual(['Photos']);
+  });
+});
+
+describe('what was counted as a first copy once (ADR-0014)', () => {
+  it('may be copied again without being counted: what went, and what somebody had thrown away there, over two starts', async () => {
+    const all = await copied();
+    const bytes = [...all.there.values()].reduce((sum, { text }) => sum + text.length, 0);
+    all.there.delete('Photos/2.txt');
+    expect((await all.startsOver()).removed).toMatchObject({ goes: 29, kinds: [{ alreadyGone: 1 }] });
+    expect(await bytesToCopyAgain(all.of)).toEqual({ file: bytes });
+
+    // All of it came back but for ten bytes, which are still owed when the next order takes it out again.
+    await all.pass();
+    expect(await copiedAgain(all.of, 'file', bytes - 10)).toBe(0);
+    await all.startsOver();
+    expect(await bytesToCopyAgain(all.of)).toEqual({ file: bytes + 10 });
+  });
+
+  it('is nothing where nothing went, and it is kept that the migration started over only once something may go', async () => {
+    const all = await copied();
+    await all.press();
+    await all.carryOut();
+    expect(await all.cursors.get(TENANT, MAPPING, STARTED_OVER_KEY)).toBeUndefined();
+    await all.confirm();
+    await all.carryOut({}, Date.now() - 1);
+    expect(await all.cursors.get(TENANT, MAPPING, STARTED_OVER_KEY)).toBeUndefined();
   });
 });
 
