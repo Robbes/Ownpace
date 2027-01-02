@@ -6,6 +6,9 @@
  * An order pauses its migration, and the appliance schedules running migrations alone. So an order that a restart cut off, or whose time
  * was up, stood still for good unless something has it go on. And while it stands nothing is copied, whatever the status says.
  *
+ * One more thing went wrong here (0190 T10). Its end took the count of the old account along, which the appliance makes as it starts. So
+ * *Review and start* said that it was counting until the next restart.
+ *
  * PGlite has one connection, so the rows are written while the appliance is stopped, as its other files do.
  *
  * UUID family: 0190a504-e29b-41d4-a716-44665544xxxx.
@@ -147,6 +150,42 @@ describe('an order that the last stop of the appliance cut off', () => {
   }, 120_000);
 });
 
+describe('*Review and start*, once it started over', () => {
+  it('has a count of the old account to read, as before the first start', async () => {
+    const [cfg, dataDir] = [configDir(), tempDir('ownpace-over-again-db-')];
+    await (await boot(cfg, dataDir)).stop();
+    await asTheDatabase(dataDir, `UPDATE mailbox_mapping SET status = 'paused' WHERE id = $1`, [ROW]);
+    await keep(dataDir, START_OVER_ORDERED_KEY, { at: AT, kinds: ['file'], confirmed: { at: CONFIRMED, countedAt: CONFIRMED, goes: 0 } });
+    await keep(dataDir, START_OVER_COUNTED_KEY, { of: AT, kinds: { file: { goes: 0, alreadyGone: 1, stays: {}, done: true } }, endedAt: CONFIRMED });
+    // The end of a removal, as core has it, once the appliance has counted as it started.
+    let [started, over] = [false, false];
+    stand.carry = (async ({ ledger, cursors, tenantId, mappingId }: StartOverDeps) => {
+      await until(() => started);
+      await ledger.draftAgain!(tenantId, mappingId, ['file']);
+      await cursors.set(tenantId, mappingId, START_OVER_REMOVED_KEY, { value: JSON.stringify({ of: CONFIRMED, kinds: { file: { goes: 0, alreadyGone: 1, stays: {}, done: true } }, endedAt: new Date().toISOString() }) });
+      over = true;
+      return { step: 'removal', went: 0, stayed: 0, ended: 'done' };
+    }) as never;
+    const handle = await boot(cfg, dataDir);
+    try {
+      const ask = async (path: string) => (await (await fetch(`http://localhost:${handle.port}${path}`)).json()) as Record<string, unknown>;
+      // Nobody is at home at this old account, and that is written down as well.
+      const counted = async () => ((await ask('/discovery'))[MAPPING] as Array<{ readonly lastDiscoveredAt?: string }>).length;
+      const counts = async (many: number) => {
+        for (let n = 0; n < 200 && (await counted()) !== many; n += 1) await new Promise((done) => setTimeout(done, 25));
+        return counted();
+      };
+      expect(await counts(1)).toBe(1);
+      started = true;
+      await until(() => over);
+      expect(await ask(`/mappings/${MAPPING}/start-over`)).toMatchObject({ isADraft: true });
+      expect(await counts(1), 'nobody counted the old account again').toBe(1);
+    } finally {
+      await handle.stop();
+    }
+  }, 120_000);
+});
+
 describe('what the appliance does of an order', () => {
   async function appliance(config: object = CONFIG, marker: string | null = null) {
     const made = await createPgliteDb({});
@@ -165,11 +204,13 @@ describe('what the appliance does of an order', () => {
     await query(`INSERT INTO mailbox (id, tenant_id, connection_id, external_id) VALUES ($1, $1, $1, 'x')`, [TENANT]);
     await query(`INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status, test_marker) VALUES ($2, $1, $1, 'paused', $3)`, [TENANT, ROW, marker]);
     const cursors = new PgCursorStore(made.db);
-    const orders = new OrdersToStartOver({ driver, ledger: new PgLedger(made.db), cursors, ledgerOptions: { ledgerDb: made.db } });
+    const counted: string[] = [];
+    const countTheOldAccount = ({ mailboxMappingId }: LoadedMapping) => void counted.push(mailboxMappingId);
+    const orders = new OrdersToStartOver({ driver, ledger: new PgLedger(made.db), cursors, ledgerOptions: { ledgerDb: made.db }, countTheOldAccount });
     const m = { config, mailboxMappingId: ROW } as unknown as LoadedMapping;
     const of = { cursors, tenantId: TENANT as TenantId, mappingId: ROW as MappingId };
     const ran = () => query('SELECT status, stats, (SELECT string_agg(message, $2) FROM run_event e WHERE e.run_id = r.id) AS said FROM run r WHERE mapping_id = $1 ORDER BY started_at', [ROW, '|']);
-    return { orders, m, of, query, ran, goesOn: async (now?: number) => {
+    return { orders, m, of, query, ran, counted, goesOn: async (now?: number) => {
       const which: string[] = [];
       await orders.goOn([m], ({ mailboxMappingId }) => void which.push(mailboxMappingId), now);
       return which.length;
@@ -240,6 +281,25 @@ describe('what the appliance does of an order', () => {
     expect(await here.goesOn()).toBe(0);
     await here.query(`UPDATE mailbox_mapping SET status = 'cutover' WHERE id = $1`, [ROW]);
     expect(await here.goesOn()).toBe(1);
+    await here.end();
+  }, 60_000);
+
+  it('has the old account counted again once its copies are gone, and at no other end of a run', async () => {
+    const here = await appliance();
+    await orderStartOver(here.of, { kinds: ['file'] }, new Date(AT));
+    const ends = async (step: string, ended: string) => {
+      stand.carry = async () => ({ step, went: 0, stayed: 0, ended });
+      await here.orders.cameInThePlaceOfAPass(here.m);
+      return here.counted.length;
+    };
+    expect([await ends('count', 'goes_on'), await ends('removal', 'goes_on'), await ends('removal', 'stopped')]).toEqual([0, 0, 0]);
+    // (Nothing was written down of it here, so the run fails, as it should. The order stands.)
+    stand.carry = async () => {
+      await stopStartOver(here.of, new Date(AT));
+      return { step: 'removal', went: 0, stayed: 0, ended: 'done' };
+    };
+    await here.orders.cameInThePlaceOfAPass(here.m);
+    expect(here.counted).toEqual([ROW]);
     await here.end();
   }, 60_000);
 

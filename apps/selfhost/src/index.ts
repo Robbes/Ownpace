@@ -722,8 +722,26 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
    */
   const ledgerOptions = { ledgerDb: db, othersInto };
   const scheduler = new InProcessScheduler();
+  /**
+   * WHAT THE OLD ACCOUNT HOLDS, COUNTED FOR *REVIEW AND START*: read-only, and nobody waits for it, for the counts come in as it is scanned. As the
+   * appliance starts, and once a migration started over, for what was counted went with the rest (workplan 0190 T10): its page said
+   * *Counting…* until the next restart. One after another for a migration, so the later one counts all of it.
+   */
+  const counts = new Map<string, Promise<void>>();
+  const countTheOldAccount = (m: LoadedMapping): void => {
+    const [tenantId, mappingId] = [m.config.tenantId as TenantId, m.mailboxMappingId as MappingId];
+    counts.set(
+      mappingId,
+      (counts.get(mappingId) ?? Promise.resolve())
+        .then(() => discoverAllDomains({ ...m.config, mappingId }, discoveryStore, tenantId, mappingId, ledgerOptions))
+        .then(
+          () => undefined,
+          (err: unknown) => log.error(`[selfhost] ${m.config.mappingId}: discovery failed:`, err instanceof Error ? err.message : err),
+        ),
+    );
+  };
   /** The orders to start over, which come in the place of a pass (workplan 0190). */
-  const ordersToStartOver = new OrdersToStartOver({ driver: persistenceBackend.driver, ledger, cursors: cursorStore, ledgerOptions });
+  const ordersToStartOver = new OrdersToStartOver({ driver: persistenceBackend.driver, ledger, cursors: cursorStore, ledgerOptions, countTheOldAccount });
   const handles: ScheduleHandle[] = [];
   // config mappingIds currently scheduled (only 'active' mappings run — 0013 T7).
   /** jobId -> its live schedule handle, so ONE mapping can be unscheduled.
@@ -1665,19 +1683,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
     await recordPathsFor(m);
 
     const configWithCorrectMappingId = { ...m.config, mappingId: m.mailboxMappingId };
-    // Best-effort, non-blocking: discovery counts populate as the source is scanned.
-    void discoverAllDomains(
-      configWithCorrectMappingId,
-      discoveryStore,
-      m.config.tenantId as TenantId,
-      m.mailboxMappingId as MappingId,
-      ledgerOptions,
-    ).catch((err) => {
-      log.error(
-        `[selfhost] ${m.config.mappingId}: discovery failed:`,
-        err instanceof Error ? err.message : err,
-      );
-    });
+    countTheOldAccount(m);
 
     const status = await mappingStatus(m);
 

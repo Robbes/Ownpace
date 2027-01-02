@@ -11,6 +11,8 @@
  *   the appliance starts, and each minute after that (`goOn`): one whose time was up, that was cut off by a restart, or whose
  *   places somebody answered about, goes on then. After a run that failed, or in which an account gave no answer, a quarter of an hour later.
  * - **While it waits for its owner nothing runs**, and the run history gets no line for it.
+ * - **Once its copies are gone the old account is counted again** (0190 T10), for *Review and start*: that count is made as the appliance starts, and
+ *   went with the rest.
  *
  * Nothing kills a run here, and each has its hour all the same, so that a *Stop* of the appliance never waits for longer than that, and the
  * run history says how far it is.
@@ -28,14 +30,23 @@ export class OrdersToStartOver {
   readonly #ledger: PgLedger;
   readonly #cursors: PgCursorStore;
   readonly #ledgerOptions: Parameters<typeof openForStartingOver>[2];
+  readonly #countTheOldAccount: (m: LoadedMapping) => void;
   /** Before when nothing is tried again for a migration, by the id of its row. Forgotten by a restart, which then tries at once. */
   readonly #notBefore = new Map<string, number>();
 
-  constructor(books: { readonly driver: LedgerDriver; readonly ledger: PgLedger; readonly cursors: PgCursorStore; readonly ledgerOptions: Parameters<typeof openForStartingOver>[2] }) {
+  constructor(books: {
+    readonly driver: LedgerDriver;
+    readonly ledger: PgLedger;
+    readonly cursors: PgCursorStore;
+    readonly ledgerOptions: Parameters<typeof openForStartingOver>[2];
+    /** Count what the old account holds, for *Review and start*. Not waited for. */
+    readonly countTheOldAccount: (m: LoadedMapping) => void;
+  }) {
     this.#driver = books.driver;
     this.#ledger = books.ledger;
     this.#cursors = books.cursors;
     this.#ledgerOptions = books.ledgerOptions;
+    this.#countTheOldAccount = books.countTheOldAccount;
   }
 
   #of(m: LoadedMapping): StartOverOf {
@@ -107,6 +118,7 @@ export class OrdersToStartOver {
       );
       if (ran?.did?.ended === 'goes_on' && ran.did.because === 'no_answer') this.#notBefore.set(m.mailboxMappingId, Date.now() + AFTER_NO_ANSWER_MS);
       else this.#notBefore.delete(m.mailboxMappingId);
+      if (ran?.did?.step === 'removal' && ran.did.ended === 'done') this.#countTheOldAccount(m);
       await ends('succeeded', ran?.line ?? 'starting over: it was stopped before this run got to it. Nothing was copied');
     } catch (err) {
       this.#notBefore.set(m.mailboxMappingId, Date.now() + AFTER_NO_ANSWER_MS);
