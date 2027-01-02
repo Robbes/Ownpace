@@ -2,9 +2,26 @@
 /**
  * STARTING OVER, CARRIED OUT (workplan 0190; ADR-0024, amended 2027-01-02). How an order is kept and told is in shared
  * (`start-over.ts`). This is the pass's half, which both editions call in the place of copying.
+ *
+ * - **One question for each copy** (`whatBecomesOf`), in the count and in the removal. The count writes down what it answers. The removal
+ *   asks it again, and only then removes (`removeForAStartOver`).
+ * - **What was counted as staying stays**, whatever is true by now.
+ * - **The old account is read whole, in the run that removes** (`readTheOldAccount`), of every kind before the first copy of any goes. Where
+ *   far less is there than was counted, nothing more goes.
+ * - **Written down before, and after.** Which one is about to go, and then, in one transaction, that its row is gone and how many went. A run
+ *   can be killed at any point. The next one finds the one that was being removed, and a copy that is gone then is that one.
+ * - **The places go last**, the deepest first and only while empty. What nobody wrote down who made is asked about.
+ * - **At its end the books are those of a draft** (`Ledger.draftAgain`). One that was stopped keeps its rows, and a start goes on from them.
  */
 
-import type { CursorStore, DiscoveryDomain, Ledger, LedgerRecord, MappingId, RemovalKind, TenantId, WhyItEnded } from '@openmig/shared';
+import {
+  folderOnRow, hasPlaces, inTheLog, log, loggableWords, nameOnRow, noteStartOverCounted, noteStartOverRemoved,
+  NAMES_TOLD, PASS_REREAD_EVERY_MS, readStartOver, SIGNS_OF_A_KEY, startOverCounted, startOverOrdered, startOverRemoved, START_OVER_REMOVED_KEY, STARTED_OVER_KEY,
+  stopStartOver, WHY_IT_STAYS,
+  type CollectionOfStartOver, type CursorStore, type DiscoveryDomain, type KindSoFar, type Ledger, type LedgerRecord, type MappingId, type PlaceMade, type RemovalKind,
+  type StartOverOf, type StartOverOrdered, type StartOverPlace, type StartOverSoFar, type TargetPlaces, type TenantId, type WhyItEnded, type WhyItStays,
+} from '@openmig/shared';
+import { forgetWhatWent, MASS_DELETION_FRACTION, MASS_DELETION_MIN_ITEMS, removeForAStartOver, whatBecomesOf, type CopyOfAStartOver, type GoesOrStays } from './apply-deletion.ts';
 
 /** Whether the old account still has the item of a row, from listings that came to their end in this run. */
 export type IsItThere = 'there' | 'not_there' | 'not_read' | 'cannot_tell';
@@ -12,14 +29,14 @@ export type IsItThere = 'there' | 'not_there' | 'not_read' | 'cannot_tell';
 /** What was read of one kind in the old account. */
 export interface WhatTheOldAccountHolds {
   readonly has: (row: LedgerRecord) => IsItThere;
-  /** Its collections, for the places that they have in the new account. */
-  readonly collections: ReadonlyArray<{ readonly path: string; readonly name?: string }>;
+  /** Its collections by their path there, each with what the new account is asked to make for it. */
+  readonly collections: ReadonlyArray<{ readonly path: string; readonly place: { readonly path: string; readonly name?: string } }>;
 }
 
 /** One kind, opened by the edition: the same dependencies that its pass would have. */
 export interface OpenedForStartingOver {
-  /** Read the old account whole. Throws where it did not let us in. */
-  readonly read: () => Promise<WhatTheOldAccountHolds>;
+  /** Read the old account whole, for so long at most (`readTheOldAccount`). Throws where it did not let us in. */
+  readonly read: (until: number) => Promise<WhatTheOldAccountHolds>;
   readonly target: unknown;
   readonly targetFolderPrefix?: string;
   readonly close: () => Promise<void>;
@@ -53,10 +70,443 @@ export interface StartOverInThisPass {
   readonly because?: WhyItEnded | string;
 }
 
+/** How much of a run the reading may take. What had no turn by then is not read, and stays. */
+const READING_TAKES_AT_MOST = 0.6;
+/** So many rows at once. */
+const ROWS_AT_ONCE = 500;
+/** And so many of them are looked at side by side. Removed they are one by one. */
+const LOOKS_AT_ONCE = 4;
+/** So many in a row without an answer, and it is the account, and not the copy. */
+export const SILENT_IN_A_ROW_STARTING_OVER = 25;
+/** So many runs in a row in which an account did not answer, and the order ends. The tick starts one each minute. */
+export const TRIES_OF_A_START_OVER = 10;
+/** How often a count is written down: nothing is lost with what was counted since but the time. */
+const NOTE_A_COUNT_EVERY_MS = 15_000;
+/** How many places are asked about at most. */
+const PLACES_ASKED_AT_MOST = 500;
+
+/** What ends a run before its step is through. */
+class Ends extends Error {
+  readonly how: Pick<StartOverInThisPass, 'ended' | 'because'>;
+  constructor(ended: StartOverInThisPass['ended'], because?: StartOverInThisPass['because']) {
+    super(`The run ends: ${ended}${because !== undefined ? ` (${because})` : ''}`);
+    this.how = { ended, ...(because !== undefined ? { because } : {}) };
+  }
+}
+
 /**
  * Carry out what was ordered, until `until` at most (milliseconds since 1970). Undefined where nothing stands, and then the caller's pass
  * copies. An order that stands and waits for its owner (`counted`) is an answer too: then there is nothing to do, and nothing is copied.
  */
-export async function carryOutStartOver(_deps: StartOverDeps, _until: number): Promise<StartOverInThisPass | 'waits_for_its_owner' | undefined> {
-  throw new Error('Starting over is not built yet (workplan 0190 T3).');
+export async function carryOutStartOver(deps: StartOverDeps, until: number): Promise<StartOverInThisPass | 'waits_for_its_owner' | undefined> {
+  const of: StartOverOf = { cursors: deps.cursors, tenantId: deps.tenantId, mappingId: deps.mappingId };
+  const [order, told] = [await startOverOrdered(of), await readStartOver(of)];
+  if (order === undefined || told === undefined || told.state === 'ended') return undefined;
+  const run = new Run(deps, of, order, until);
+  const step = order.confirmed === undefined ? 'count' : 'removal';
+  let how: Pick<StartOverInThisPass, 'ended' | 'because'> = { ended: 'done' };
+  try {
+    await run.mayGoOn(true);
+    if (told.state === 'counted') return 'waits_for_its_owner';
+    await (step === 'count' ? run.count() : run.remove());
+  } catch (err) {
+    if (!(err instanceof Ends)) throw err;
+    how = err.how;
+  }
+  const report: StartOverInThisPass = { step, went: run.went, stayed: run.stayed, ...how };
+  log.warn(
+    `[start-over] ${step === 'count' ? `counted ${report.went} that go` : `removed ${report.went}`} and ${report.stayed} that stay, by order of their owner: ` +
+      `${report.ended}${report.because !== undefined ? ` (${report.because})` : ''}`,
+  );
+  return report;
+}
+
+class Run {
+  went = 0;
+  stayed = 0;
+  readonly #deps: StartOverDeps;
+  readonly #of: StartOverOf;
+  readonly #order: StartOverOrdered;
+  readonly #until: number;
+  #soFar!: StartOverSoFar;
+  #heardAt = 0;
+  #silent = 0;
+
+  constructor(deps: StartOverDeps, of: StartOverOf, order: StartOverOrdered, until: number) {
+    this.#deps = deps;
+    this.#of = of;
+    this.#order = order;
+    this.#until = until;
+    const { ledger } = deps;
+    for (const needed of ['rowsAfter', 'aboutToStartOver', 'forgetCopy', 'draftAgain', 'notePlaceMade', 'placesMade', 'forgetPlaceMade'] as const) {
+      if (ledger[needed] === undefined) throw new Error(`These books cannot start over: they have no ${needed}. Nothing was removed.`);
+    }
+  }
+
+  /** Whether this goes on, asked before each copy. What ends it is thrown. */
+  async mayGoOn(first = false): Promise<void> {
+    const order = await startOverOrdered(this.#of);
+    // Stopped, or another order by now, or one that nobody can read.
+    if (order?.at !== this.#order.at || order.stoppedAt !== undefined || order.confirmed?.at !== this.#order.confirmed?.at) throw new Ends('by_hand');
+    if (!(await this.#deps.beforeEverySwitch())) {
+      await stopStartOver(this.#of, new Date(), 'after_cutover');
+      throw new Ends('stopped', 'after_cutover');
+    }
+    const now = Date.now();
+    if (this.#deps.whyItStops && (first || now - this.#heardAt >= PASS_REREAD_EVERY_MS)) {
+      this.#heardAt = now;
+      const why = await this.#deps.whyItStops();
+      if (why === 'grant_withdrawn') {
+        await stopStartOver(this.#of, new Date(), why);
+        throw new Ends('stopped', why);
+      }
+      if (why !== null) throw new Ends('goes_on', why);
+    }
+    if (now >= this.#until) throw new Ends('goes_on');
+  }
+
+  #kind(domain: DiscoveryDomain): KindSoFar {
+    return this.#soFar.kinds[domain] ?? { goes: 0, alreadyGone: 0, stays: {} };
+  }
+  #with(domain: DiscoveryDomain, kind: KindSoFar): StartOverSoFar {
+    return { ...this.#soFar, kinds: { ...this.#soFar.kinds, [domain]: kind } };
+  }
+  #note(): Promise<void> {
+    return (this.#order.confirmed === undefined ? noteStartOverCounted : noteStartOverRemoved)(this.#of, this.#soFar);
+  }
+  /** The order is over before its end, and the page says why. */
+  async #end(because: WhyItEnded): Promise<never> {
+    this.#soFar = { ...this.#soFar, endedAt: new Date().toISOString(), because };
+    await this.#note();
+    throw new Ends('stopped', because);
+  }
+  /** An account did not answer. The next run tries again, so many times. */
+  async #noAnswer(domain: DiscoveryDomain, err: unknown): Promise<never> {
+    log.error(`[start-over] ${domain}: no answer, so this run ends here:`, loggableWords(err));
+    const tries = (this.#soFar.tries ?? 0) + 1;
+    if (tries >= TRIES_OF_A_START_OVER) return this.#end('no_answer');
+    this.#soFar = { ...this.#soFar, tries };
+    await this.#note();
+    throw new Ends('goes_on', 'no_answer');
+  }
+  #answered(): void {
+    this.#silent = 0;
+    if (this.#soFar.tries !== undefined) {
+      const { tries: _over, ...rest } = this.#soFar;
+      this.#soFar = rest;
+    }
+  }
+
+  /** One kind, opened for as long as this takes. */
+  async #opened<T>(domain: DiscoveryDomain, use: (opened: OpenedForStartingOver) => Promise<T>): Promise<T> {
+    const opened = await this.#deps.open(domain).catch((err: unknown) => this.#noAnswer(domain, err));
+    try {
+      return await use(opened);
+    } finally {
+      await opened.close();
+    }
+  }
+  #readingEnds(): number {
+    const now = Date.now();
+    return now + Math.max(0, (this.#until - now) * READING_TAKES_AT_MOST);
+  }
+
+  async *#rowsOf(domain: DiscoveryDomain, from?: string): AsyncGenerator<ReadonlyArray<LedgerRecord>> {
+    const { ledger, tenantId, mappingId } = this.#deps;
+    for (let after = from; ; ) {
+      const rows = await ledger.rowsAfter!(tenantId, mappingId, domain, after, ROWS_AT_ONCE);
+      if (rows.length === 0) return;
+      yield rows;
+      after = rows.at(-1)!.naturalKeyHash;
+    }
+  }
+
+  /**
+   * THE BREAKER (ADR-0024, gate 6), over the old account. So much of what we copied is not there any more that it is as likely to be
+   * an account that was not read well. `counts` says which rows are asked about.
+   */
+  async #tooMuchIsMissing(domain: DiscoveryDomain, holds: WhatTheOldAccountHolds, counts: (row: LedgerRecord) => boolean): Promise<boolean> {
+    let [ours, missing] = [0, 0];
+    for await (const rows of this.#rowsOf(domain)) {
+      for (const row of rows) {
+        if ((row.status !== 'copied' && row.status !== 'updated') || row.targetId === '' || !counts(row)) continue;
+        ours += 1;
+        if (holds.has(row) === 'not_there') missing += 1;
+      }
+    }
+    return ours >= MASS_DELETION_MIN_ITEMS && missing / ours > MASS_DELETION_FRACTION;
+  }
+
+  /** STEP ONE: how many go, how many stay and why. Nothing is sent that changes anything. */
+  async count(): Promise<void> {
+    this.#soFar = (await startOverCounted(this.#of, this.#order)) ?? { of: this.#order.at, kinds: {} };
+    for (const domain of this.#order.kinds) {
+      if (this.#kind(domain).done) continue;
+      await this.#opened(domain, async (opened) => {
+        const holds = await opened.read(this.#readingEnds()).catch((err: unknown) => this.#noAnswer(domain, err));
+        // Whom they told before that it may stay is not missing.
+        if (await this.#tooMuchIsMissing(domain, holds, (row) => row.deletionAcknowledgedAt === undefined)) await this.#end('old_account_has_less');
+        const collections = await this.#collectionsOf(domain, holds);
+        await this.#countOne(domain, { ledger: this.#deps.ledger, target: opened.target, holds, ...(opened.targetFolderPrefix !== undefined ? { targetFolderPrefix: opened.targetFolderPrefix } : {}) });
+        this.#soFar = { ...this.#with(domain, { ...this.#kind(domain), done: true }), collections: { ...this.#soFar.collections, [domain]: collections } };
+        await this.#note();
+      });
+    }
+    await this.mayGoOn();
+    this.#soFar = { ...this.#soFar, endedAt: new Date().toISOString() };
+    await this.#note();
+  }
+
+  /** What the new account was asked to make, and where the copies were. Read now: at the end the rows are gone. */
+  async #collectionsOf(domain: DiscoveryDomain, { collections }: WhatTheOldAccountHolds): Promise<CollectionOfStartOver[]> {
+    const homes = await this.#deps.ledger.collectionHomes?.(this.#deps.tenantId, this.#deps.mappingId, domain);
+    return collections.map(({ path, place }) => ({ place, ...(homes?.get(path) ? { homes: homes.get(path)! } : {}) }));
+  }
+
+  async #countOne(domain: DiscoveryDomain, copy: CopyOfAStartOver): Promise<void> {
+    let notedAt = Date.now();
+    for await (const rows of this.#rowsOf(domain, this.#kind(domain).after)) {
+      await this.mayGoOn();
+      const became = await sideBySide(rows, LOOKS_AT_ONCE, async (row): Promise<GoesOrStays | { readonly unknown: unknown }> => whatBecomesOf(copy, row).catch((err: unknown) => ({ unknown: err })));
+      for (const [n, one] of became.entries()) {
+        if (one !== 'none' && 'unknown' in one) await this.#silence(domain, rows[n]!, one.unknown);
+        else if (one !== 'none' && !('stays' in one && one.stays === 'theirs')) this.#answered();
+      }
+      let kind = this.#kind(domain);
+      const staying: Partial<Record<WhyItStays, string>> = { ...this.#soFar.staying?.[domain] };
+      for (const [n, one] of became.entries()) {
+        const row = rows[n]!;
+        if (one === 'none') continue;
+        if ('gone' in one) kind = { ...kind, alreadyGone: kind.alreadyGone + 1 };
+        else if ('goes' in one) kind = { ...kind, goes: kind.goes + 1 };
+        else {
+          const why = 'unknown' in one ? 'no_answer' : one.stays;
+          kind = andStays(kind, why, row);
+          if (why !== 'theirs') staying[why] = `${staying[why] ?? ''}${row.naturalKeyHash.slice(0, SIGNS_OF_A_KEY)}`;
+          this.stayed += 1;
+        }
+        if ('goes' in one) this.went += 1;
+      }
+      this.#soFar = { ...this.#with(domain, { ...kind, after: rows.at(-1)!.naturalKeyHash }), staying: { ...this.#soFar.staying, [domain]: staying } };
+      if (Date.now() - notedAt >= NOTE_A_COUNT_EVERY_MS) {
+        await this.#note();
+        notedAt = Date.now();
+      }
+    }
+  }
+
+  async #silence(domain: DiscoveryDomain, row: LedgerRecord, err: unknown): Promise<void> {
+    log.error(`[start-over] ${domain}: no answer about the copy of ${row.naturalKeyHash.slice(0, 12)}:`, loggableWords(err));
+    this.#silent += 1;
+    if (this.#silent >= SILENT_IN_A_ROW_STARTING_OVER) await this.#noAnswer(domain, err);
+  }
+
+  /** STEP TWO: what was confirmed, removed. */
+  async remove(): Promise<void> {
+    const { ledger, tenantId, mappingId, cursors } = this.#deps;
+    this.#soFar = (await startOverRemoved(this.#of, this.#order)) ?? { of: this.#order.confirmed!.at, kinds: {} };
+    const counted = await startOverCounted(this.#of, this.#order);
+    if (counted?.endedAt === undefined || counted.endedAt !== this.#order.confirmed!.countedAt) return this.#end('count_lost');
+
+    // Every kind is read before the first copy of any goes: an old account that is not itself today is so for all of them.
+    const held = new Map<DiscoveryDomain, { readonly holds: WhatTheOldAccountHolds; readonly toldToStay: (row: LedgerRecord) => WhyItStays | undefined }>();
+    const readingEnds = this.#readingEnds();
+    for (const domain of this.#order.kinds) {
+      if (this.#kind(domain).done) continue;
+      const toldToStay = whoWasToldToStay(counted, domain);
+      await this.#opened(domain, async (opened) => {
+        const holds = await opened.read(readingEnds).catch((err: unknown) => this.#noAnswer(domain, err));
+        // Of those that were there when they were counted.
+        if (await this.#tooMuchIsMissing(domain, holds, (row) => toldToStay(row) === undefined)) await this.#end('old_account_has_less');
+        held.set(domain, { holds, toldToStay });
+      });
+      await this.mayGoOn();
+    }
+
+    // From here on the new account is not what the books say, and a pass that comes after this reads all from its beginning.
+    await ledger.aboutToStartOver!(tenantId, mappingId, this.#order.kinds);
+    if ((await cursors.get(tenantId, mappingId, STARTED_OVER_KEY)) === undefined) await cursors.set(tenantId, mappingId, STARTED_OVER_KEY, { value: '{}' });
+
+    for (const [domain, { holds, toldToStay }] of held) {
+      await this.#opened(domain, (opened) =>
+        this.#removeOne(domain, { ledger, target: opened.target, holds, toldToStay, ...(opened.targetFolderPrefix !== undefined ? { targetFolderPrefix: opened.targetFolderPrefix } : {}) }),
+      );
+    }
+    for (const domain of this.#order.kinds) await this.#opened(domain, ({ target }) => this.#removePlaces(domain, target, counted.collections?.[domain] ?? []));
+    await this.mayGoOn();
+    await ledger.draftAgain!(tenantId, mappingId, this.#order.kinds);
+    this.#soFar = { ...this.#soFar, endedAt: new Date().toISOString() };
+    await this.#note();
+  }
+
+  async #removeOne(domain: DiscoveryDomain, copy: CopyOfAStartOver): Promise<void> {
+    const { ledger, tenantId, mappingId } = this.#deps;
+    const unfinished = this.#soFar.sending?.domain === domain ? this.#soFar.sending.key : undefined;
+    if (unfinished !== undefined) {
+      const row = await ledger.find(tenantId, mappingId, domain, unfinished);
+      if (row !== undefined) await this.#removeCopy(domain, copy, row, true);
+      await this.#clearSending();
+    }
+    for await (const rows of this.#rowsOf(domain, this.#kind(domain).after)) {
+      for (const listed of rows) {
+        await this.mayGoOn();
+        // Read again: it can have gone along with another one that had the same copy.
+        const row = await ledger.find(tenantId, mappingId, domain, listed.naturalKeyHash);
+        if (row !== undefined) await this.#removeCopy(domain, copy, row, false);
+      }
+    }
+    this.#soFar = this.#with(domain, { ...this.#kind(domain), done: true });
+    await this.#note();
+  }
+
+  async #clearSending(): Promise<void> {
+    if (this.#soFar.sending === undefined) return;
+    const { sending: _sent, ...rest } = this.#soFar;
+    this.#soFar = rest;
+    await this.#note();
+  }
+
+  async #removeCopy(domain: DiscoveryDomain, copy: CopyOfAStartOver, row: LedgerRecord, wasSending: boolean): Promise<void> {
+    const key = row.naturalKeyHash;
+    let became: GoesOrStays;
+    try {
+      became = await whatBecomesOf(copy, row, { wasSending });
+      this.#answered();
+    } catch (err) {
+      await this.#silence(domain, row, err);
+      // Whether it went, the run before this one does not know and this one cannot say. So it is asked again.
+      if (wasSending) return this.#noAnswer(domain, err);
+      return this.#stays(domain, row, 'no_answer');
+    }
+    if (became === 'none') return;
+    // Those that were told to stay are on the page from the count.
+    if ('stays' in became) return copy.toldToStay?.(row) !== undefined || became.stays === 'theirs' ? undefined : this.#stays(domain, row, became.stays);
+    if ('gone' in became) return this.#forget(domain, row, wasSending ? 'went' : 'was_gone');
+
+    this.#soFar = { ...this.#soFar, sending: { domain, key } };
+    await this.#note();
+    const came = await removeForAStartOver(copy, row);
+    if ('stays' in came) return this.#stays(domain, row, came.stays);
+    if ('unknown' in came) {
+      // It was sent. A look says whether it went; where nothing does, the next run asks (`sending`).
+      const now = await whatBecomesOf(copy, row, { wasSending: true }).catch((err: unknown) => this.#noAnswer(domain, err));
+      if (now !== 'none' && 'gone' in now) return this.#went(domain, row, became, 'deleted');
+      await this.#silence(domain, row, came.unknown);
+      return this.#stays(domain, row, 'no_answer');
+    }
+    return this.#went(domain, row, became, came.removed);
+  }
+
+  async #went(domain: DiscoveryDomain, row: LedgerRecord, { with: others }: Extract<GoesOrStays, { readonly goes: RemovalKind }>, kind: RemovalKind): Promise<void> {
+    await this.#forget(domain, row, 'went');
+    for (const other of others) await this.#forget(domain, other, 'went');
+    await this.#deps.onRemoved?.({ domain, naturalKeyHash: row.naturalKeyHash, kind });
+  }
+
+  /** The row goes, and the count with it, in one transaction. */
+  async #forget(domain: DiscoveryDomain, row: LedgerRecord, as: 'went' | 'was_gone'): Promise<void> {
+    const kind = this.#kind(domain);
+    const counted: KindSoFar = as === 'went' ? { ...kind, goes: kind.goes + 1, bytes: (kind.bytes ?? 0) + (row.sizeBytes ?? 0) } : { ...kind, alreadyGone: kind.alreadyGone + 1 };
+    const { sending: _sent, ...rest } = this.#with(domain, counted);
+    const written = await forgetWhatWent(this.#deps.ledger, row, { key: START_OVER_REMOVED_KEY, value: JSON.stringify(rest) });
+    if (written !== 'recorded') {
+      log.error(`[start-over] ${domain}: the copy of ${row.naturalKeyHash.slice(0, 12)} is gone, and that could not be written down:`, typeof written === 'object' ? loggableWords(written.unwritten) : written);
+      return this.#end('not_written_down');
+    }
+    this.#soFar = rest;
+    if (as === 'went') this.went += 1;
+  }
+
+  async #stays(domain: DiscoveryDomain, row: LedgerRecord, why: WhyItStays): Promise<void> {
+    const { sending: _sent, ...rest } = this.#with(domain, { ...andStays(this.#kind(domain), why, row), after: this.#further(domain, row) });
+    this.#soFar = rest;
+    this.stayed += 1;
+    await this.#note();
+  }
+  /** One that was being removed when a run was killed comes before the others, and can lie past where that run was. */
+  #further(domain: DiscoveryDomain, { naturalKeyHash }: LedgerRecord): string {
+    const { after } = this.#kind(domain);
+    return after !== undefined && after > naturalKeyHash ? after : naturalKeyHash;
+  }
+
+  /** The folders, calendars, address books and lists: those that we made go while they are empty, and of the others that are, somebody is asked. */
+  async #removePlaces(domain: DiscoveryDomain, target: unknown, collections: readonly CollectionOfStartOver[]): Promise<void> {
+    if (!hasPlaces(target)) return;
+    const { ledger, tenantId, mappingId } = this.#deps;
+    const ours = await ledger.placesMade!(tenantId, mappingId, domain);
+    for (const place of ours) {
+      await this.mayGoOn();
+      await this.#removePlace(domain, target, place);
+    }
+    const known = new Set(ours.map(({ targetId }) => targetId));
+    const others = new Map<string, PlaceMade>();
+    for (const { place, homes } of collections) {
+      const there = await target.placesOf(place, homes).catch((err: unknown) => {
+        log.warn(`[start-over] ${domain}: a place could not be looked for, so nobody is asked about it: ${loggableWords(err)}`);
+        return [];
+      });
+      for (const one of there) if (!known.has(one.targetId)) others.set(one.targetId, one);
+    }
+    const asked: Array<Required<StartOverPlace>> = [];
+    for (const { targetId, name } of [...others.values()].sort((a, b) => b.depth - a.depth)) {
+      if (asked.length >= PLACES_ASKED_AT_MOST) break;
+      await this.mayGoOn();
+      const look = await target.removePlace(targetId, { onlyLook: true }).catch(() => undefined);
+      if (look === undefined) continue;
+      const isEmptyOnceThoseWent = 'stays' in look && look.stays === 'not_empty' && look.onlyPlaces !== undefined && look.onlyPlaces.every((id) => asked.some((one) => one.id === id));
+      if ('removed' in look || isEmptyOnceThoseWent) asked.push({ domain, id: targetId, name });
+    }
+    if (asked.length === 0) return;
+    const before = this.#soFar.places;
+    this.#soFar = { ...this.#soFar, places: { removed: before?.removed ?? 0, asked: [...(before?.asked ?? []).filter((one) => !asked.some(({ id }) => one.domain === domain && one.id === id)), ...asked] } };
+    await this.#note();
+  }
+
+  async #removePlace(domain: DiscoveryDomain, target: TargetPlaces, { targetId, name }: Pick<PlaceMade, 'targetId' | 'name'>): Promise<void> {
+    const { ledger, tenantId, mappingId } = this.#deps;
+    const came = await target.removePlace(targetId).catch((err: unknown) => {
+      log.warn(`[start-over] ${domain}: ${inTheLog(name)} could not be removed, so it stays: ${loggableWords(err)}`);
+      return undefined;
+    });
+    if (came === undefined || ('stays' in came && came.stays !== 'gone')) return;
+    await ledger.forgetPlaceMade!(tenantId, mappingId, domain, targetId);
+    if (!('removed' in came)) return;
+    this.#soFar = { ...this.#soFar, places: { ...this.#soFar.places, removed: (this.#soFar.places?.removed ?? 0) + 1 } };
+    await this.#note();
+  }
+}
+
+/** What a person calls it, for the page. */
+function nameOf(row: LedgerRecord): string {
+  const name = nameOnRow({ ...row, domain: row.itemType });
+  // Without a name of its own, the folder says at least where it is.
+  const folder = folderOnRow({ domain: row.itemType, collection: row.collection ?? '', naturalKey: row.naturalKey });
+  return [folder, name].filter((one) => one !== undefined && one !== '').join(' / ');
+}
+
+function andStays(kind: KindSoFar, why: WhyItStays, row: LedgerRecord): KindSoFar {
+  const before = kind.stays[why] ?? { count: 0, names: [] };
+  const name = before.names.length < NAMES_TOLD ? nameOf(row) : '';
+  return { ...kind, stays: { ...kind.stays, [why]: { count: before.count + 1, names: name === '' ? before.names : [...before.names, name] } } };
+}
+
+/** Which were counted as staying, and why, by the first signs of their keys. */
+function whoWasToldToStay(counted: StartOverSoFar, domain: DiscoveryDomain): (row: LedgerRecord) => WhyItStays | undefined {
+  const told = new Map<string, WhyItStays>();
+  for (const why of WHY_IT_STAYS) {
+    const signs = counted.staying?.[domain]?.[why] ?? '';
+    for (let at = 0; at < signs.length; at += SIGNS_OF_A_KEY) told.set(signs.slice(at, at + SIGNS_OF_A_KEY), why);
+  }
+  return ({ naturalKeyHash }) => told.get(naturalKeyHash.slice(0, SIGNS_OF_A_KEY));
+}
+
+async function sideBySide<One, Its>(all: ReadonlyArray<One>, atOnce: number, ask: (one: One) => Promise<Its>): Promise<Its[]> {
+  const answers: Its[] = [];
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(atOnce, all.length) }, async () => {
+      for (let n = next++; n < all.length; n = next++) answers[n] = await ask(all[n]!);
+    }),
+  );
+  return answers;
 }

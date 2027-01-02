@@ -1453,7 +1453,11 @@ export type PlaceRemoval =
   /** It is not there any more. */
   | { readonly stays: 'gone' }
   /** Something lies in it, which can be a folder as well. */
-  | { readonly stays: 'not_empty' }
+  | {
+      readonly stays: 'not_empty';
+      /** What lies in it, where all of that is a place, and nothing else is in it. Left out where it is not known. */
+      readonly onlyPlaces?: readonly string[];
+    }
   /** It is one that an account has by itself: its inbox, its bin, its own calendar. */
   | { readonly stays: 'the_accounts_own' }
   /** The server cannot be held to "only while it is empty", or said no. */
@@ -2738,12 +2742,13 @@ export interface Ledger {
    * the same old account is not among them: what is gone there is gone for both. Each has the `targetId` that
    * this migration would have for that copy, since a file's is its path in the folder its migration brings
    * everything into. What stands outside this one's folder is left out. `orKeys`: others that it can have there.
+   * With `sameOldAccountToo`, those of the same old account are among them (workplan 0190).
    */
   copiesOfOtherMigrations?(
     tenantId: TenantId,
     mappingId: MappingId,
     domain: DiscoveryDomain,
-    of: { readonly itemKey: string; readonly orKeys?: ReadonlyArray<string>; readonly targetId?: string },
+    of: { readonly itemKey: string; readonly orKeys?: ReadonlyArray<string>; readonly targetId?: string; readonly sameOldAccountToo?: true },
   ): Promise<ReadonlyArray<LedgerRecord>>;
   /**
    * Where the copies of each source collection were put, by its path at the source, the

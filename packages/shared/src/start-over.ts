@@ -189,6 +189,15 @@ export interface KindSoFar {
   readonly done?: true;
 }
 
+/** How much of a key says which one it is, in `staying`. */
+export const SIGNS_OF_A_KEY = 16;
+
+/** A collection of the old account, as the new one is asked for it. */
+export interface CollectionOfStartOver {
+  readonly place: { readonly path: string; readonly name?: string };
+  readonly homes?: readonly string[];
+}
+
 /** What a pass keeps of a step. Of the count it is the whole answer, and of the removal how far it is. */
 export interface StartOverSoFar {
   /** Of which step: the order's `at` for the count, its `confirmed.at` for the removal. */
@@ -196,9 +205,17 @@ export interface StartOverSoFar {
   readonly kinds: Readonly<Partial<Record<DiscoveryDomain, KindSoFar>>>;
   /**
    * The count alone: which copies stay, by the first sixteen signs of their keys. The removal leaves each of these where it is, for
-   * the reason that the page told, also where it would go by now.
+   * the reason that the page told, also where it would go by now. Not those that are its owner's (`theirs`): their rows say so, and
+   * there can be very many.
    */
   readonly staying?: Readonly<Partial<Record<DiscoveryDomain, Readonly<Partial<Record<WhyItStays, string>>>>>>;
+  /**
+   * The count alone: for each collection of the old account what the new one is asked to make for it, and where its copies were. At the
+   * end, when the rows are gone, nothing else says which places were this migration's.
+   */
+  readonly collections?: Readonly<Partial<Record<DiscoveryDomain, readonly CollectionOfStartOver[]>>>;
+  /** How many runs in a row got no answer. */
+  readonly tries?: number;
   /**
    * The removal alone: the one that is being removed. Written before it is sent, and gone once it was written down. Where a pass
    * finds it, an earlier one was killed in between. Then a copy that is not there is the one that we removed.
@@ -241,16 +258,18 @@ export async function startOverRemoved(of: StartOverOf, order: StartOverOrdered)
 export const noteStartOverCounted = (of: StartOverOf, counted: StartOverSoFar): Promise<void> => keep(of, START_OVER_COUNTED_KEY, counted);
 export const noteStartOverRemoved = (of: StartOverOf, removed: StartOverSoFar): Promise<void> => keep(of, START_OVER_REMOVED_KEY, removed);
 
-function kindsTold(soFar: StartOverSoFar, order: StartOverOrdered): StartOverKind[] {
+/** `andBefore` are those that the count left: the removal passes them by, and notes only what it finds beside them. */
+function kindsTold(soFar: StartOverSoFar, order: StartOverOrdered, andBefore?: StartOverSoFar): StartOverKind[] {
   return order.kinds.map((domain) => {
-    const kind = soFar.kinds[domain];
+    const [kind, before] = [soFar.kinds[domain], andBefore?.kinds[domain]];
     return {
       domain,
       goes: kind?.goes ?? 0,
       alreadyGone: kind?.alreadyGone ?? 0,
       stays: WHY_IT_STAYS.flatMap((why) => {
-        const some = kind?.stays[why];
-        return some === undefined || some.count === 0 ? [] : [{ why, count: some.count, names: some.names }];
+        const both = [before?.stays[why], kind?.stays[why]].flatMap((one) => (one === undefined ? [] : [one]));
+        const count = both.reduce((sum, one) => sum + one.count, 0);
+        return count === 0 ? [] : [{ why, count, names: both.flatMap(({ names }) => names).slice(0, NAMES_TOLD) }];
       }),
     };
   });
@@ -267,7 +286,7 @@ export async function readStartOver(of: StartOverOf): Promise<StartOver | undefi
   const ended = removed?.endedAt !== undefined ? removed : counted?.endedAt !== undefined && counted.because !== undefined ? counted : undefined;
   const endedAt = ended?.endedAt ?? order.stoppedAt;
   const because = ended !== undefined ? ended.because : order.stoppedAt !== undefined ? (order.because ?? 'stopped_by_hand') : undefined;
-  const [told, went] = [counted && countedWhole ? kindsTold(counted, order) : undefined, removed ? kindsTold(removed, order) : undefined];
+  const [told, went] = [counted && countedWhole ? kindsTold(counted, order) : undefined, removed ? kindsTold(removed, order, counted) : undefined];
   return {
     state: endedAt !== undefined ? 'ended' : order.confirmed !== undefined ? 'removing' : countedWhole ? 'counted' : 'counting',
     orderedAt: order.at,

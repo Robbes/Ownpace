@@ -34,11 +34,20 @@ export const keysThere = ({ naturalKey, sentAt }: LedgerRecord): string[] =>
  * The id of anything else counts in the whole account. Over JMAP a contact is one card, also where the two old
  * accounts have it in address books of different names, and a removal takes the whole card (2027-01-01).
  */
-export async function copyIsAnotherMigrationsToo(ledger: Pick<Ledger, 'copiesOfOtherMigrations'>, row: LedgerRecord): Promise<boolean> {
+export async function copyIsAnotherMigrationsToo(
+  ledger: Pick<Ledger, 'copiesOfOtherMigrations'>,
+  row: LedgerRecord,
+  /**
+   * For starting over (workplan 0190). There it is no matter what the other one's old account has: this migration takes back what it
+   * brought, and the other one counts on its own. So any other migration with this copy keeps it, one of the same old account too.
+   */
+  { whoeverHasIt = false }: { readonly whoeverHasIt?: boolean } = {},
+): Promise<boolean> {
   if (!ledger.copiesOfOtherMigrations || !hasACopy(row)) return false;
   const isMail = row.itemType === 'email';
   const others = await ledger.copiesOfOtherMigrations(row.tenantId, row.mappingId, row.itemType, {
     itemKey: row.placeOf ?? row.naturalKeyHash,
+    ...(whoeverHasIt ? { sameOldAccountToo: true as const } : {}),
     ...(isMail ? { orKeys: keysThere(row) } : { targetId: row.targetId }),
   });
   return others.some(
@@ -46,6 +55,6 @@ export async function copyIsAnotherMigrationsToo(ledger: Pick<Ledger, 'copiesOfO
       hasACopy(other) &&
       onePlace(other.targetId) === onePlace(row.targetId) &&
       (!isMail || (other.targetCollection ?? row.targetCollection) === (row.targetCollection ?? other.targetCollection)) &&
-      !goneThereToo(other),
+      (whoeverHasIt || !goneThereToo(other)),
   );
 }

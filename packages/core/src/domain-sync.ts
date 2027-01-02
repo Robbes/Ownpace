@@ -1638,9 +1638,21 @@ function withSides<Source, Target, Item, Folder extends FolderLike>(
   };
 }
 
+/** What a pass says that only looked (`PassClock.insteadOfCopying`). */
+const NOTHING_WAS_COPIED: DomainSyncResult = {
+  collectionsListed: 0, scanned: 0, created: 0, skipped: 0, adopted: 0, updated: 0, conflicted: 0, keptForGuests: 0, changedButAdopted: 0,
+  changedAfterCutover: 0, failed: 0, needsDecision: 0, leftBehind: 0, firstCopyBytes: 0, heldAtCeiling: 0, leftToTheirWriter: 0, failures: [],
+  moved: 0, moves: [], deletions: [], drift: 0, reappearedAfterRemoval: 0, superseded: 0, earlierExports: 0,
+};
+
 export async function runDomainSync<Source, Target, Item, Folder extends FolderLike>(
   deps: DomainSyncDeps<Source, Target, Item, Folder>
 ): Promise<DomainSyncResult> {
+  // Before anything else: this one only looks (workplan 0190), and nothing below happens.
+  if (deps.insteadOfCopying) {
+    await deps.insteadOfCopying(withSides(deps));
+    return NOTHING_WAS_COPIED;
+  }
   const {
     tenantId,
     mappingId,

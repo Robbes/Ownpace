@@ -242,6 +242,12 @@ export interface PassClock {
    * through `passClock` without being edited to.
    */
   readonly firstCopyAllowed?: (firstCopyBytesThisPass: number) => boolean;
+  /**
+   * LOOK, AND COPY NOTHING (workplan 0190). Handed what the loop would be handed for this data type: how its source is listed and
+   * how an item gets its key. So whoever asks what the old account still holds reads it exactly as a pass does, and the loop returns
+   * before it did anything. Here for the reason the two above are: each data type's runner forwards it without being edited to.
+   */
+  readonly insteadOfCopying?: (pass: object) => Promise<void>;
 }
 
 /**
@@ -265,6 +271,7 @@ export function passClock(clock: PassClock): PassClock {
     ...(clock.now ? { now: clock.now } : {}),
     ...(clock.whyItStops ? { whyItStops: clock.whyItStops } : {}),
     ...(clock.firstCopyAllowed ? { firstCopyAllowed: clock.firstCopyAllowed } : {}),
+    ...(clock.insteadOfCopying ? { insteadOfCopying: clock.insteadOfCopying } : {}),
   };
 }
 
