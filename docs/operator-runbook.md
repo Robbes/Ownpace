@@ -898,8 +898,10 @@ or recommendation, a password somebody removed on their link and a removed sign-
 come back. Privacy §9 and the Alpha conditions §6 and §10 promise those are gone. Steps 4, 6 and
 10 do each of them again; do not skip them. Somebody who took their access or their password back
 after the copy and then gave it again needs a new link: the copy holds the one they took back,
-and that goes. Everything else testers did after the copy, only the testers can put right, and
-nothing on their screens says so: step 12 tells them.
+and that goes. What a migration that started over after the copy took out of a new account, no
+rollback puts back, while the copy's books say that it is there
+([below](#a-migration-that-started-over-since-the-copy)). Everything else testers did after the
+copy, only the testers can put right, and nothing on their screens says so: step 12 tells them.
 
 1. **The hold on, the drain done.** Start the hold again if you lifted it, and wait for
    `0 pass(es) still in flight` in the tick's log. Anything else testers did since the update is
@@ -923,6 +925,10 @@ nothing on their screens says so: step 12 tells them.
    copy's directory as `since-the-copy-<stamp>.sql`: SQL that does again, in the restored
    database, what was erased, closed, reopened, deleted or withdrawn after the copy. It holds ids
    and dates, no name, address or credential, and goes with the copy.
+   **It names each migration that started over after the copy**, by its id, with how many copies its
+   owner confirmed. Read [what to do with each](#a-migration-that-started-over-since-the-copy)
+   now. Nothing is restored yet, and where they are many, mending the update may cost less than
+   going back.
    **And whom to tell**, for step 12: `./deploy/compose/operator.sh testers`. Keep the line of
    addresses it ends with: after the restore it no longer names who came in since the copy.
 5. **The app's database**, replaced by the copy's, as it was dumped, with its owner and grants:
@@ -947,9 +953,11 @@ nothing on their screens says so: step 12 tells them.
    migrations, people and memberships deleted after the copy are deleted again; a grant withdrawn
    after it loses its token again, and a link or a recommendation withdrawn after it is withdrawn
    again; a password a person removed after it is removed again, and the migrations into that
-   account wait until the person connects it on a new link. It prints how many organisations the
-   purge will erase again, and then one `./deploy/compose/idp-strays.sh --subject <sub> --remove`
-   line for each sign-in account to remove again: keep them for step 10.
+   account wait until the person connects it on a new link; a migration that started over after it
+   is paused. It prints how many organisations the purge will erase again, a line for each
+   migration that started over, and then one
+   `./deploy/compose/idp-strays.sh --subject <sub> --remove` line for each sign-in account to
+   remove again: keep them for step 10.
 
    **The file that a release before alpha.44 writes** goes through as well, and leaves out the
    links, the recommendations and the passwords: they are back. The mail in that release's
@@ -1019,19 +1027,50 @@ owner and `app_user`'s grants. The sign-in service's way back was rehearsed the 
 applied, the copy's and the one after it: an organisation closed, one reopened, one erased, a
 connection, a migration with its sharing list, a person and a membership deleted, a grant, a link
 and a recommendation withdrawn, and a password removed after the copy, each done again in a fresh
-copy of the first; and the erasure receipts, one completed before the copy, one opened before it
-and completed after, one completed after it and one still open, each as it was, however often the
-file is applied. The withdrawals are drilled on a real PostgreSQL as well, made by the product's
+copy of the first; a migration that started over after it, named and paused; and the erasure
+receipts, one completed before the copy, one opened before it and completed after, one completed
+after it and one still open, each as it was, however often the file is applied. The withdrawals are drilled on a real PostgreSQL as well, made by the product's
 own functions, and its doors are asked again afterwards
 (`apps/api/src/routes/what-was-withdrawn-stays-so-after-the-way-back.integration.test.ts`). The
 whole sequence was run once on live, before any tester, from the copy `deploy-live.sh` took before
 an update: steps 1 to 10, and step 11 as far as lifting the hold. It worked. Step 11's proof could
 not follow, since live had no migration and so no pass ran. That was before managed 0074.
 
+#### A migration that started over since the copy
+
+*Start over* (workplan 0190) takes the copies of one migration out of the new account when its owner
+asks for that, and puts the migration back at its beginning. After the way back its books are those
+of before. They say that everything is copied, while nothing of it is in the new account, or a
+part. A pass goes by the books, so it copies none of it again. Nothing is lost: only what the old
+account still had was taken out of the new one.
+
+So step 4 names each of them, and the file of step 6 pauses it. The id is the one in the address of
+the migration's page. With `0 copies` they were gone already when its owner confirmed, and the same
+holds for it. What is next depends on the release that you go back to:
+
+- **It is later than alpha.62, and has *Start over*.** Its owner presses it once more on the
+  migration's page. The count says that the copies were gone already, and the next press puts it
+  back at its beginning. Then it copies everything again. What was counted for the plan once is not
+  counted again.
+- **It is alpha.62 or older, and has no such button.** Leave the migration paused until a later
+  release runs, and do the same then. Until then its owner does not switch over, and keeps the old
+  account. Where the new account speaks JMAP, such a release counts the emails that lie in its bin
+  as emails that are there, in the check before the switch as well. So that check can say that all
+  is in order, and then the bin empties itself.
+- **It is alpha.62 or older, and the owner cannot wait.** They delete the migration and make it
+  again. The new one finds what is still there, and copies the rest. Tell them two things first.
+  What it copies counts for their plan once more. And where the new account speaks JMAP they empty
+  its bin first, or the new migration finds the emails there and copies none of them.
+
+All of this was tried with files, mail, calendars and address books: with this release in
+`packages/core/src/the-books-of-before-a-start-over-put-back.unit.test.ts`, and with alpha.62 by
+hand on 2027-01-02.
+
 #### The mail after a rollback
 
 From `support@ownpace.eu`, Dutch first. Fill in the two times and leave the rest: each line says
-what the restore does.
+what the restore does. Who had a migration start over is asked to answer, and the section above has
+what to say then.
 
 **In Dutch:**
 
@@ -1043,13 +1082,16 @@ what the restore does.
 > op [eerste tijd]. Wat u daarna in Ownpace hebt gedaan, tot [tweede tijd], is ongedaan gemaakt.
 >
 > **Bij uw oude en uw nieuwe aanbieder is daarbij niets verwijderd.** Wat al was gemigreerd, staat
-> er nog.
+> er nog, behalve wat u zelf met *Begin opnieuw* hebt laten weghalen.
 >
 > Hebt u tussen die twee tijden iets gedaan in Ownpace? Kijk dan dit na:
 >
 > - **Accounts** die u hebt toegevoegd of opnieuw verbonden: doe dat opnieuw.
 > - **Migraties** die u hebt gemaakt, gestart, gepauzeerd of afgerond, en instellingen die u hebt
 >   gewijzigd: doe dat opnieuw.
+> - **Een migratie die u opnieuw hebt laten beginnen**: Ownpace denkt weer dat alles in uw nieuwe
+>   account staat, ook wat daar weg is. Wij hebben die migratie gepauzeerd. Laat dat zo, stap nog
+>   niet over en houd uw oude account. Beantwoord deze e-mail, dan helpen wij u verder.
 > - **Beslissingen** die u hebt genomen, bij *Wacht op u* en over verwijderde of verplaatste
 >   items: kijk of ze er weer staan, en neem ze opnieuw.
 > - **Uitnodigingen en links** die u hebt verstuurd, werken niet meer: maak nieuwe.
@@ -1060,9 +1102,9 @@ what the restore does.
 > Twee uitzonderingen. Wat u hebt verwijderd, blijft verwijderd: accounts, migraties, personen en
 > leden. En wat is ingetrokken, blijft ingetrokken: links, aanbevelingen en toegang tot een account.
 >
-> Uw migraties gaan vanzelf verder. De eerste ronde herkent wat al bij uw nieuwe aanbieder staat, en
-> kopieert dat niet nog een keer. Let op bij alles wat wij tussen die twee tijden hebben gekopieerd
-> of bijgewerkt:
+> Uw migraties gaan vanzelf verder, behalve een migratie die u opnieuw hebt laten beginnen. De eerste
+> ronde herkent wat al bij uw nieuwe aanbieder staat, en kopieert dat niet nog een keer. Let op bij
+> alles wat wij tussen die twee tijden hebben gekopieerd of bijgewerkt:
 >
 > - Wijzigt u het later in uw oude account? Dan nemen wij die wijziging misschien niet meer over.
 > - Hebt u het bij uw nieuwe aanbieder verwijderd of verplaatst? Dan kopiëren wij het misschien
@@ -1084,12 +1126,15 @@ what the restore does.
 > time]. What you did in Ownpace after that, until [second time], has been undone.
 >
 > **Nothing was removed by this at your old provider or at your new one.** What had already been
-> copied is still there.
+> copied is still there, except what you had taken out yourself with *Start over*.
 >
 > Did you do anything in Ownpace between those two times? Then look at this:
 >
 > - **Accounts** you added or reconnected: do that again.
 > - **Migrations** you made, started, paused or finished, and settings you changed: do that again.
+> - **A migration that you had start over**: Ownpace thinks again that everything is in your new
+>   account, also what is gone there. We paused that migration. Leave it like that, do not switch
+>   over yet, and keep your old account. Reply to this email, and we will help you further.
 > - **Decisions** you made, under *Needs you* and about deleted or moved items: see whether they
 >   are back, and make them again.
 > - **Invitations and links** you sent no longer work: make new ones.
@@ -1100,9 +1145,9 @@ what the restore does.
 > Two exceptions. What you deleted stays deleted: accounts, migrations, people and members. And what
 > was withdrawn stays withdrawn: links, recommendations and access to an account.
 >
-> Your migrations carry on by themselves. The first pass recognises what is already at your new
-> provider and does not copy it a second time. Take care with everything we copied or updated
-> between those two times:
+> Your migrations carry on by themselves, except a migration that you had start over. The first pass
+> recognises what is already at your new provider and does not copy it a second time. Take care with
+> everything we copied or updated between those two times:
 >
 > - Do you change it in your old account later? Then we may no longer carry that change over.
 > - Did you delete or move it at your new provider? Then we may copy it again.
@@ -3525,7 +3570,9 @@ Two answers for every move, and a third that exists only for one kind:
 there, as far as the old account still has it, and makes the migration a draft. `POST …/start-over` with `kinds` pauses the migration and has it
 counted. `POST …/start-over/confirm` with `countedAt` and `goes`, as `GET …/start-over` told them, has it removed. `POST …/start-over/places` says
 which empty folders may go at the end, and `POST …/start-over/stop` ends it at any step. It runs in the place of a pass, so the run history has a
-row for each run, and its line says how many went. While it stands every other press on that migration gets `starting_over`. Where one of the accounts
+row for each run, and its line says how many went. While it stands every other press on that migration gets `starting_over`, and so does another
+address for one of its accounts (*Reconnect*). On managed an owner orders and confirms, and anybody of the organisation may stop it. A count that nobody
+has confirmed yet is under *Needs you*, in both editions, and in no mail. Where one of the accounts
 gives no answer it is tried again after a quarter of an hour, ten times, and then it ends with `no_answer` and nothing more goes.
 
 Three things worth knowing. For **files** the item is keyed by its path, so the

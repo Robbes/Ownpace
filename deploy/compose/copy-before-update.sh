@@ -136,6 +136,11 @@
 #       database, in one transaction, and prints the sign-in accounts to remove
 #       again. Every statement it sends is a SELECT; the file holds ids and
 #       dates, no name, address or credential.
+#       And it names each migration that started over after the copy, by its
+#       id, with how many copies its owner confirmed: those can be gone from
+#       the new account, and the copy's books say that they are there. The
+#       file pauses it. What to do with it is in docs/operator-runbook.md, "A
+#       migration that started over since the copy".
 #
 # LIVE ONLY. Each command refuses a .env without live's marker exactly
 # (stack_is_live, stack-kind.sh), and a project the reader refuses: the OTA
@@ -979,7 +984,7 @@ since_ts() {
 
 cmd_since() {
   local taken before answer has_person people='' request_withdrawn='NULL' has_withdrawn_at tenants erasures kept withdrawn stamp when out
-  local has_gift gifts='' revoked has_granted granted='' removed=''
+  local has_gift gifts='' revoked has_granted granted='' removed='' started_over id copies
   [ -f "${COPY_DIR}/${COPY_NOTE}" ] ||
     refuse "no copy's note in ${COPY_DIR}: there is no copy to roll back to, and so nothing to write down since. Nothing was written."
   taken="$(note_value taken)"
@@ -1025,6 +1030,12 @@ cmd_since() {
     granted="$(since_part 'the destinations people connected' "SELECT string_agg(format('  (%L::uuid, %L::uuid)', connection_id, person_id), E',\n' ORDER BY connection_id) FROM person_granted_connection;")"
     removed="$(since_part 'the passwords removed' "SELECT string_agg(format('  (%L::uuid, %L::timestamptz)', connection_id, $(since_ts at)), E',\n' ORDER BY connection_id) FROM (SELECT x.connection_id, max(a.at) AS at FROM audit_log a JOIN mailbox_mapping m ON m.tenant_id = a.tenant_id AND m.id::text = a.detail->>'mappingId' JOIN mailbox x ON x.id = m.target_mailbox_id WHERE a.action = 'mapping.grant_withdrawn' AND a.detail->>'role' = 'target' GROUP BY x.connection_id) r;")"
   fi
+  # A migration that started over (workplan 0190): its owner had its copies
+  # taken out of the new account, and the copy's books say that they are there.
+  # No pass puts them back. With how many copies were confirmed the first time
+  # since the copy, for those are the ones its books have. One that was made
+  # after the copy is not in it.
+  started_over="$(since_part 'the migrations that started over' "SELECT string_agg(format('  (%L::uuid, %L::bigint)', id, copies), E',\n' ORDER BY id) FROM (SELECT DISTINCT ON (m.id) m.id, coalesce((a.detail->>'count')::bigint, 0) AS copies FROM audit_log a JOIN mailbox_mapping m ON m.tenant_id = a.tenant_id AND m.id::text = a.detail->>'mappingId' WHERE a.action = 'start_over.confirmed' AND a.at >= '${taken}'::timestamptz AND m.created_at < '${taken}'::timestamptz ORDER BY m.id, a.at) o;")"
 
   stamp="$(date -u +%Y%m%dT%H%M%SZ)"
   when="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -1056,7 +1067,8 @@ cmd_since() {
 -- deleted since are deleted again; a grant withdrawn since loses its token
 -- again, a link or a recommendation withdrawn since is withdrawn again, and a
 -- password removed since from a destination a person had connected is removed
--- again. Everything else testers did after the copy is lost with the rollback.
+-- again. A migration that started over since is paused again. Everything else
+-- testers did after the copy is lost with the rollback.
 --
 -- It holds ids and dates: no name, address or credential. It is part of the
 -- copy, and goes with it.
@@ -1070,6 +1082,7 @@ CREATE TEMP TABLE since_withdrawn (id uuid PRIMARY KEY, at timestamptz NOT NULL)
 CREATE TEMP TABLE since_revoked (kind text NOT NULL, id uuid PRIMARY KEY, at timestamptz NOT NULL, by text) ON COMMIT DROP;
 CREATE TEMP TABLE since_granted (connection_id uuid PRIMARY KEY, person_id uuid NOT NULL) ON COMMIT DROP;
 CREATE TEMP TABLE since_removed (connection_id uuid PRIMARY KEY, at timestamptz NOT NULL) ON COMMIT DROP;
+CREATE TEMP TABLE since_started_over (id uuid PRIMARY KEY, copies bigint NOT NULL) ON COMMIT DROP;
 HEAD
     [ -z "$tenants" ] || printf '\n-- Every organisation when this was written.\nINSERT INTO since_tenant (id, status, closed_at, purge_after, closed_by) VALUES\n%s;\n' "$tenants"
     [ -z "$erasures" ] || printf '\n-- Every erasure record when this was written.\nINSERT INTO since_erasure (id, tenant_ref, requested_at, window_days, withdrawn_at, backup_retention_days, backups_expire_at, purged_at, retained_invoice_ids, invoice_numbers, revocations, purged_counts, created_at) VALUES\n%s;\n' "$erasures"
@@ -1078,6 +1091,7 @@ HEAD
     [ -z "$revoked" ] || printf '\n-- Every link and recommendation withdrawn, and when.\nINSERT INTO since_revoked (kind, id, at, by) VALUES\n%s;\n' "$revoked"
     [ -z "$granted" ] || printf '\n-- Every destination a person connected with their own password, and who.\nINSERT INTO since_granted (connection_id, person_id) VALUES\n%s;\n' "$granted"
     [ -z "$removed" ] || printf '\n-- When a password was last removed from one.\nINSERT INTO since_removed (connection_id, at) VALUES\n%s;\n' "$removed"
+    [ -z "$started_over" ] || printf '\n-- Every migration that started over, and how many copies its owner confirmed.\nINSERT INTO since_started_over (id, copies) VALUES\n%s;\n' "$started_over"
     cat <<'CHECK'
 
 -- The database this is applied to must be the one the copy was taken from.
@@ -1294,10 +1308,27 @@ BEGIN
 END
 $granted$;
 
+-- 8. A migration that started over since: its copies can be gone from the new
+--    account, and the books restored here say that they are there. No pass puts
+--    them back. So it is paused, as the press for it left it, and nothing of it
+--    runs on those books. docs/operator-runbook.md has what to do with it, in
+--    "A migration that started over since the copy".
+WITH paused AS (
+  UPDATE mailbox_mapping m SET status = 'paused', updated_at = now()
+    FROM since_started_over s WHERE s.id = m.id AND m.status = 'active'
+  RETURNING m.id, m.tenant_id
+)
+INSERT INTO audit_log (tenant_id, actor, action, entity, detail)
+  SELECT tenant_id, 'the rollback from the copy before an update', 'mapping.status', 'mapping',
+         jsonb_build_object('mappingId', id, 'from', 'active', 'to', 'paused', 'via', 'start_over')
+    FROM paused;
+
 -- What it did, and the sign-in accounts to remove again once the hourly purge
 -- has erased the organisations in 1 (idp-strays.sh refuses one that still
 -- belongs somewhere).
 SELECT format('since: %s organisation(s) erased after the copy are closed and due; the hourly purge erases them again.', count(*)) FROM since_erased;
+SELECT format('since: migration %s started over after the copy, and its owner confirmed %s copies. It is paused.', s.id, s.copies)
+  FROM since_started_over s JOIN mailbox_mapping m ON m.id = s.id ORDER BY s.id;
 SELECT './deploy/compose/idp-strays.sh --subject ' || user_id || ' --remove' FROM since_subjects ORDER BY 1;
 
 COMMIT;
@@ -1311,6 +1342,10 @@ TAIL
   say "It holds what was erased, closed, reopened, deleted or withdrawn after the copy taken ${taken}. Apply it to the app's database once that is restored from the copy, before the stack comes back:"
   say "  docker exec -i ${DB_CONTAINER} sh -c 'psql -X -q -At -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" -d ${DB_NAME}' < ${out}"
   say "(docs/operator-runbook.md, \"The copy before an update\"). It goes with the copy."
+  [ -n "$started_over" ] || return 0
+  say "$(wc -l <<<"$started_over") migration(s) started over after the copy. Their copies can be gone from the new account, while the copy's books say that they are there, and no pass puts them back. That file pauses each:"
+  while IFS="'" read -r _ id _ copies _; do say "  ${id}, ${copies} copies confirmed"; done <<<"$started_over"
+  say "What to do with each: docs/operator-runbook.md, \"A migration that started over since the copy\"."
 }
 
 case "$CMD" in

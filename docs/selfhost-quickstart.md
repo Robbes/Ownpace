@@ -827,6 +827,22 @@ docker run --rm -v ownpace-selfhost_appdata:/data -v "$PWD":/backup alpine \
 docker compose $COMPOSE start app
 ```
 
+**Did a migration start over since that backup?** (*Start over*, low on its
+page.) Then the restored books say again that everything was copied, while its
+copies are gone from the new account, and no pass puts them back. Press *Start
+over* there once more. The count says that the copies were gone already, and the
+next press puts the migration back at its beginning. Then it copies everything
+again. If you changed its mapping file after it started over, put the old values
+back before you start the appliance, which refuses a file that says something
+else than its books. Change them once more when the migration is back at its
+beginning.
+
+0.2.0-alpha.62 and older have no such button. If that is the release you went back
+to, upgrade again first. Until then, do not switch over to the new account, and
+keep the old one. Where the new account speaks JMAP, such a release counts the
+emails that lie in its bin as emails that are there, in the check before the
+switch as well.
+
 > **Recovery: ledger loss ≠ data loss.** The ledger records what was
 > migrated; the migrated data lives on the **target**. If you lose the ledger,
 > a reindex rebuilds it from the target and the next pass resumes correctly —
@@ -982,7 +998,8 @@ Rules of the road (§22.1):
   before the new one up (compose `up -d` recreates in place, which is fine).
 - **No downgrades.** If you start an app image **older** than the DB schema, the
   startup runner **refuses to start** (the downgrade guard) rather than risk the
-  data — roll forward, or restore the matching backup.
+  data — roll forward, or restore the matching backup. Did a migration start over
+  since that backup? Read what to do with it first (*Backup*, above).
 - **Channels.** `edge` is the rolling build from `main` (good for trying it),
   and every build is also tagged `sha-<commit>`. Each release is tagged
   `X.Y.Z`; `latest` appears only with the first release that is not a
