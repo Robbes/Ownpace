@@ -48,7 +48,8 @@ describe('a line of a start over names nobody and nothing', () => {
         httpClient: { request: async (asked: { method: string }) => (asked.method === 'DELETE' ? locked : account.client.request(asked as never)) } as never,
       },
     );
-    Object.assign(all.target, { removePlace: (path: string, options?: { readonly onlyLook?: boolean }): Promise<PlaceRemoval> => writer.removePlace(`/${path}`, options) });
+    // What the books say that the folder was made as is the other account's word for it, which this one does not know.
+    Object.assign(all.target, { removePlace: (path: string, options?: { readonly onlyLook?: boolean }): Promise<PlaceRemoval> => writer.removePlace(`/${path}`, options?.onlyLook ? { onlyLook: true } : {}) });
     await all.startsOver();
     expect(all.there.size).toBe(0);
     expect(lines('could not be removed, so it stays').length).toBeGreaterThan(0);

@@ -55,6 +55,12 @@ vi.mock('pg', async (importOriginal) => {
 });
 // It speaks node-postgres alone. Here one handle sends each statement by itself as well.
 vi.mock('@openmig/ledger', async (importOriginal) => ({ ...(await importOriginal<typeof import('@openmig/ledger')>()), tenantScopedDb: () => stand.db }));
+/** After the first copy of a kind went, a run asks the old account for it twice, half a minute apart. That is core's own business, and here it takes no time. */
+vi.mock('@openmig/core', async (importOriginal) => {
+  const core = await importOriginal<typeof import('@openmig/core')>();
+  const carryOutStartOver: typeof core.carryOutStartOver = (deps, until) => core.carryOutStartOver({ ...deps, wait: async () => undefined }, until);
+  return { ...core, carryOutStartOver };
+});
 vi.mock('@openmig/orchestration/build-deps-from-mapping', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@openmig/orchestration/build-deps-from-mapping')>()),
   buildDepsFromMapping: (_pool: unknown, _tenant: string, mappingId: string) => Promise.resolve(stand.opens(mappingId)),

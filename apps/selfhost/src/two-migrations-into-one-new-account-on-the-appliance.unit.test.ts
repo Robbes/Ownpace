@@ -62,6 +62,12 @@ vi.mock('@openmig/scheduler/in-process', async (importOriginal) => {
   }
   return { ...real, InProcessScheduler };
 });
+/** After the first copy of a kind went, a run asks the old account for it twice, half a minute apart. That is core's own business, and here it takes no time. */
+vi.mock('@openmig/core', async (importOriginal) => {
+  const core = await importOriginal<typeof import('@openmig/core')>();
+  const carryOutStartOver: typeof core.carryOutStartOver = (deps, until) => core.carryOutStartOver({ ...deps, wait: async () => undefined }, until);
+  return { ...core, carryOutStartOver };
+});
 vi.mock('@openmig/connectors', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@openmig/connectors')>()),
   WebdavFileSource: class {
