@@ -36,6 +36,7 @@ import {
   type NotRead,
   type NotReadLine,
   type ShareGrantRow,
+  type SharingReading,
 } from '@openmig/shared';
 
 const { fetchSharing, rescanSharing } = vi.hoisted(() => ({ fetchSharing: vi.fn(), rescanSharing: vi.fn() }));
@@ -72,6 +73,7 @@ const WORDS = {
     rest: 'Wat wel is gelezen, deelt u met niemand.',
     none: 'Van wat deze migratie kopieert, leest Ownpace niet met wie u het deelde.',
     reading: 'Het oude account wordt gelezen. Dat kan een paar minuten duren.',
+    lastRead: /^Laatst ingelezen: /,
     others: 'Wat iemand anders met u deelt, staat niet in deze lijst. Wie er nog meer bij kan, gaat niet mee naar het nieuwe account.',
     apart: 'In een map van iemand anders is een bestand apart gedeeld, misschien door u. Dat staat niet in deze lijst, dus kijk het na in het oude account.',
     wholeFolder: 'Dit deelt de hele map in het nieuwe account, met alles wat daar in staat.',
@@ -95,6 +97,7 @@ const WORDS = {
     rest: 'What was read, you share with nobody.',
     none: 'Ownpace does not read who you shared with for what this migration copies.',
     reading: 'The old account is being read. This can take a few minutes.',
+    lastRead: /^Last read: /,
     others: 'What somebody else shares with you is not on this list. The others who can open it do not come along to the new account.',
     apart: 'In a folder of somebody else, a file is shared separately, perhaps by you. That is not on this list, so look it up in the old account.',
     wholeFolder: 'This shares the whole folder in the new account, with everything that is in it there.',
@@ -247,6 +250,59 @@ describe.each(LOCALES)('what was not read, in %s', (locale) => {
   });
 });
 
+/** What to note by hand, and that an empty list was read, stood there until somebody left the page (workplan 0052 T8). */
+describe.each(LOCALES)('a later visit to the page, in %s', (locale) => {
+  const say = WORDS[locale];
+  const lastRead = (over: Partial<SharingReading> = {}): SharingReading => ({ at: '2027-01-02T10:00:00Z', kindsRead: 1, fromOthers: false, apartInTheirs: false, notRead: [], ...over });
+  const visit = (reading: SharingReading, grants: ReadonlyArray<Partial<ShareGrantRow>> = [], over: object = {}) => {
+    fetchSharing.mockResolvedValue(list(grants, { lastRead: reading, ...over }));
+    open(locale);
+  };
+
+  it('says when it was read, and that nothing is shared', async () => {
+    visit(lastRead());
+    expect(await screen.findByText(say.lastRead)).toHaveTextContent('2027');
+    expect(screen.getByText(say.nothing)).toBeInTheDocument();
+    expect(screen.queryByText(say.notYet)).not.toBeInTheDocument();
+    expect(rescanSharing).not.toHaveBeenCalled();
+  });
+
+  it('says what to note by hand, above the list, and what somebody else shares', async () => {
+    visit(lastRead({ kindsRead: 2, notRead: [line(sharingLinesOf('google').mailbox)], fromOthers: true }), [{}]);
+    await screen.findByText(say.before[0]);
+    expect(boxOf(say.before[0]).lines).toEqual([sharingLinesOf('google').mailbox[locale]]);
+    expect(screen.getByText(say.others)).toBeInTheDocument();
+    expect(screen.getByText('Plan.pdf')).toBeInTheDocument();
+    for (const title of [say.nothing, say.rest, say.none]) expect(screen.queryByText(title)).not.toBeInTheDocument();
+  });
+
+  it('of an account that is not read at all says what to note by hand, and not that it was read', async () => {
+    visit(lastRead({ kindsRead: 0, notRead: ofMicrosoft() }));
+    await screen.findByText(say.before[0]);
+    expect(boxOf(say.before[0]).lines).toEqual([...say.lines]);
+    for (const title of [say.lastRead, say.notYet, say.nothing, say.rest]) expect(screen.queryByText(title)).not.toBeInTheDocument();
+    // And of a finished migration what to look up now.
+    cleanup();
+    visit(lastRead({ kindsRead: 0, notRead: ofMicrosoft() }), [], { migrationStatus: 'done', reportingClosed: REPORTING_CLOSED });
+    await screen.findByText(say.after[0]);
+    expect(screen.queryByText(say.before[0])).not.toBeInTheDocument();
+  });
+
+  it('gives way to a new reading, and to what that one says', async () => {
+    visit(lastRead({ notRead: ofMicrosoft() }));
+    await screen.findByText(say.before[0]);
+    let answerIt: (said: object) => void = () => {};
+    rescanSharing.mockReturnValue(new Promise((resolve) => (answerIt = resolve)));
+    await refresh(locale);
+    await screen.findByText(say.reading);
+    for (const title of [say.before[0], say.lastRead]) expect(screen.queryByText(title)).not.toBeInTheDocument();
+    answerIt(answer([], { kindsRead: 1 }));
+    await screen.findByText(say.nothing);
+    expect(screen.getAllByText(say.nothing)).toHaveLength(1);
+    expect(screen.queryByText(say.before[0])).not.toBeInTheDocument();
+  });
+});
+
 describe.each(LOCALES)('a list that is empty, in %s', (locale) => {
   const say = WORDS[locale];
   const every = [say.notYet, say.nothing, say.rest, say.none];
@@ -256,9 +312,11 @@ describe.each(LOCALES)('a list that is empty, in %s', (locale) => {
     for (const other of every.filter((s) => s !== said)) expect(screen.queryByText(other)).not.toBeInTheDocument();
   };
 
+  // An older server does not say that it was read, and neither does one whose last reading could have brought more.
   it('was not read yet, in words that are as true after an earlier visit', async () => {
     open(locale);
     await only(say.notYet);
+    expect(screen.queryByText(say.lastRead)).not.toBeInTheDocument();
   });
 
   it('was read, and nothing is shared', async () => {

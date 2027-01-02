@@ -53,6 +53,7 @@ async function carriedByHand(): Promise<MemoryLedger> {
     tenantId: TENANT,
     mappingId: MAPPING,
     ledger,
+    readBy: 'somebody',
     delegationReason: 'not read',
     scans: [
       async () => ({

@@ -78,10 +78,10 @@ import type { Response } from 'express';
 import { eq } from 'drizzle-orm';
 import * as schema from '@openmig/ledger';
 import { PgLedger, PgDecisionStore, readFailingUntilSomebodyActs, readGraceEndedWithoutAChoice } from '@openmig/ledger';
+import { readSharingCount } from '@openmig/core';
 import {
   asTenantId,
   asMappingId,
-  countSharing,
   finishedAttention,
   summariseQueues,
   reportsToDigest,
@@ -241,7 +241,7 @@ export async function collectTenantAttention(
     const deletions = await guarded('the list of deletions', () => read.deletions(row.id), []);
     const moves = await guarded('the list of moves', () => read.moves(row.id), []);
     const failures = await guarded('the list of failures', () => read.failures(row.id), []);
-    const sharing = await guarded('the sharing checklist', () => read.sharing(row.id), { open: 0, listEmpty: false });
+    const sharing = await guarded('the sharing checklist', () => read.sharing(row.id), { open: 0, notRead: false });
     const graceEnded = read.graceEnded
       ? await guarded('the grace periods', () => read.graceEnded!(row.id), [] as readonly DiscoveryDomain[])
       : [];
@@ -273,7 +273,7 @@ export async function collectTenantAttention(
           // Not a queue — see this file's header.
           autoApplied: 0,
           sharingOpen: sharing.open,
-          sharingListEmpty: sharing.listEmpty,
+          sharingNotRead: sharing.notRead,
           graceEnded,
           failing,
           keepOrFinish,
@@ -353,7 +353,7 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
         deletions: (id) => ledger.listDeletions(tenant, asMappingId(id)),
         moves: (id) => ledger.listMoves(tenant, asMappingId(id)),
         failures: (id) => ledger.listFailures(tenant, asMappingId(id)),
-        sharing: async (id) => countSharing(await ledger.listShareGrants(tenant, asMappingId(id))),
+        sharing: (id) => readSharingCount(ledger, tenant, asMappingId(id)),
         graceEnded: async (id) => (await readGraceEndedWithoutAChoice(db, tenantId, id)).map((g) => g.domain),
         failing: async (id) => (await readFailingUntilSomebodyActs(db, tenantId, id)).map((f) => f.domain),
         keepOrFinish: async (id) => (await (questions ??= readQuestions())).get(id),

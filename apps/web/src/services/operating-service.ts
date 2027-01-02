@@ -49,6 +49,7 @@ import type {
   DestinationCapacity,
   DiscoveryDomain,
   NotRead,
+  SharingReading,
 } from '@openmig/shared';
 import { KEPT_AT_ONCE, MAPPING_LIFECYCLES } from '@openmig/shared';
 import { z } from 'zod';
@@ -610,6 +611,8 @@ export interface SharingSummary {
 
 export interface SharingResponse {
   readonly migrationStatus: MappingLifecycle;
+  /** What the last reading of the old account said; absent when somebody still has to ask for one, and from an older server. */
+  readonly lastRead?: SharingReading;
   readonly summary: SharingSummary;
   readonly grants: ReadonlyArray<ShareGrantRow>;
   readonly reportingClosed?: string;

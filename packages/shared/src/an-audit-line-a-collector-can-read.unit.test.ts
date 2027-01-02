@@ -139,6 +139,15 @@ describe('nobody is named', () => {
     expect((out.Attributes as Record<string, Record<string, unknown>>)['ownpace.audit.detail']).toEqual({ url: null });
   });
 
+  it('says of a reading of the sharing which kinds it could not read, and not in which words: those can name a calendar (0052 T8)', () => {
+    const read = { mappingId: EVENT.detail!.mappingId, kindsRead: 1, found: 3, fromOthers: true, apartInTheirs: false };
+    const notRead = [{ about: 'calendar', en: 'Who the calendar “Jan and Piet” is shared with was not read.', nl: 'Met wie de agenda “Jan and Piet” is gedeeld, is niet gelezen.' }];
+    const out = line({ ...EVENT, action: 'share.read', detail: { ...read, notRead } });
+
+    expect(JSON.stringify(out)).not.toContain('Piet');
+    expect((out.Attributes as Record<string, Record<string, unknown>>)['ownpace.audit.detail']).toEqual({ ...read, notRead: [{ about: 'calendar' }] });
+  });
+
   it('drops a field nobody has classified, rather than letting it leave', () => {
     const detail = (line().Attributes as Record<string, Record<string, unknown>>)['ownpace.audit.detail']!;
 

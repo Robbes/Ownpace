@@ -2320,6 +2320,15 @@ export interface Ledger {
     },
   ): Promise<string | undefined>;
   /**
+   * The newest audit row of one act on one mapping, with what it recorded
+   * (undefined = never): what the last reading of the sharing said is said
+   * again from it (workplan 0052 T8).
+   */
+  latestAuditEvent(
+    tenantId: TenantId,
+    filter: { readonly action: string; readonly mappingId: string },
+  ): Promise<{ readonly at: string; readonly detail: Readonly<Record<string, unknown>> } | undefined>;
+  /**
    * Upsert the sharing queue's rows from a fresh inventory scan (ADR-0032,
    * workplan 0052). Identity is `grantHash`; a known row refreshes only what
    * the source says, `scannedAt`, where the thing sits and `raw` (workplan

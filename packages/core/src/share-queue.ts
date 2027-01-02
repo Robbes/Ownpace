@@ -42,12 +42,15 @@ import type {
   ShareGrantRow,
   ShareLimit,
   ShareRefusalKind,
+  SharingCount,
+  SharingReading,
   TenantId,
 } from '@openmig/shared';
 import {
   DISCOVERY_DOMAINS,
   PRESS_REFUSAL,
   SHARE_REFUSAL,
+  countSharing,
   dataTypeOfShare,
   fileRole,
   fileShareIn,
@@ -196,7 +199,11 @@ const SUBJECTS: readonly PermissionSubject[] = ['mailbox', 'calendar', 'drive_it
 export interface RefreshShareGrantsDeps {
   readonly tenantId: TenantId;
   readonly mappingId: MappingId;
-  readonly ledger: Pick<Ledger, 'upsertShareGrants'>;
+  readonly ledger: Pick<Ledger, 'upsertShareGrants' | 'recordAuditEvent'>;
+  /** Who asked for the reading: it is recorded with their name to it (`lastSharingReading`). */
+  readonly readBy: string;
+  /** Called, not thrown, when the reading cannot be recorded. */
+  readonly onError?: (message: string, err: unknown) => void;
   /** Where this migration's calendars go (`mapGrant`). Not said, a calendar's row is a person's to do. */
   readonly calendars?: CalendarTarget;
   /**
@@ -305,15 +312,19 @@ export async function refreshShareGrants(
   const blindSpots: string[] = [];
   const blindSpotsNl: string[] = [];
   const notRead: NotRead[] = [];
+  /** Whether another reading can bring what this one did not: after a permission, a sign-in, or by itself. */
+  let anotherHelps = false;
   const say = ({ reason, reasonNl = reason, line, needs, connectionId }: NotReadListing): void => {
     blindSpots.push(reason);
     blindSpotsNl.push(reasonNl);
     const kind = line && dataTypeOfShare(line.about);
     if (kind !== undefined && deps.copies?.has(kind) === false) return;
+    const { mayPass, ...shown } = line ?? { en: reason, nl: reasonNl, mayPass: undefined };
+    if (needs !== undefined || mayPass === true) anotherHelps = true;
     notRead.push({
       // A reason that nobody made a line of is said as it came. It is long,
       // and a reading that failed must not go by in silence (hard rule 9).
-      ...(line ?? { en: reason, nl: reasonNl }),
+      ...shown,
       // For one that is about nothing in particular, the whole migration's.
       switched: deps.isCutOver?.(line?.about ?? '') === true,
       ...(needs === undefined ? {} : { needs }),
@@ -343,7 +354,66 @@ export async function refreshShareGrants(
     } else say(listing);
   }
   const open = await deps.ledger.upsertShareGrants(deps.tenantId, deps.mappingId, rows, replaced, notCopied);
+  // WHAT A READING SAID IS KEPT, ALSO OF ONE THAT FOUND NOTHING (`SharingReading`).
+  // Not where another one would bring more: then the list stays asked for.
+  if (!anotherHelps) {
+    const kept = notRead.map(({ about, en, nl }) => ({ ...(about === undefined ? {} : { about }), en, nl }));
+    try {
+      await deps.ledger.recordAuditEvent(deps.tenantId, {
+        actor: deps.readBy,
+        action: SHARE_READ,
+        entity: 'share_grant',
+        detail: { mappingId: deps.mappingId, kindsRead, found: rows.length, fromOthers, apartInTheirs, notRead: kept },
+      });
+    } catch (err) {
+      deps.onError?.('recording what the reading of the sharing said failed (the list itself stands)', err);
+    }
+  }
   return { open, blindSpots, blindSpotsNl, notRead, kindsRead, fromOthers, apartInTheirs };
+}
+
+/** What the record calls a reading of who has access in the old account. */
+const SHARE_READ = 'share.read';
+
+/**
+ * What the last reading of the old account's sharing said, or undefined where
+ * nobody asked for one yet, or another one would bring more. Every line in the
+ * tense of before the switch: `inTheTenseOfNow` is for a page.
+ */
+export async function lastSharingReading(
+  ledger: Pick<Ledger, 'latestAuditEvent'>,
+  tenantId: TenantId,
+  mappingId: MappingId,
+): Promise<SharingReading | undefined> {
+  const kept = await ledger.latestAuditEvent(tenantId, { action: SHARE_READ, mappingId });
+  if (kept === undefined) return undefined;
+  const said = kept.detail as unknown as Omit<SharingReading, 'at' | 'notRead'> & { readonly notRead: ReadonlyArray<Omit<NotRead, 'switched'>> };
+  return {
+    at: kept.at,
+    kindsRead: said.kindsRead,
+    fromOthers: said.fromOthers,
+    apartInTheirs: said.apartInTheirs,
+    notRead: said.notRead.map((line) => ({ ...line, switched: false })),
+  };
+}
+
+/** The same for a page that is opened now: what has switched since is looked up in the old account, and no longer noted beforehand. */
+export function inTheTenseOfNow(reading: SharingReading, isCutOver: (subject: string) => boolean): SharingReading {
+  return { ...reading, notRead: reading.notRead.map((line) => ({ ...line, switched: isCutOver(line.about ?? '') })) };
+}
+
+/** What the screens say of a migration's sharing: the open rows, and whether somebody still has to ask for the list. One read for both editions. */
+export async function readSharingCount(
+  ledger: Pick<Ledger, 'listShareGrants' | 'latestAuditEventAt'>,
+  tenantId: TenantId,
+  mappingId: MappingId,
+): Promise<SharingCount> {
+  const rows = await ledger.listShareGrants(tenantId, mappingId);
+  // The record is asked only where the rows cannot say it. Somebody who shares
+  // nothing has a list without a row, and the steps before a switch went on
+  // asking them for it (2027-01-02).
+  const readAt = rows.length === 0 ? await ledger.latestAuditEventAt(tenantId, { action: SHARE_READ, mappingId }) : undefined;
+  return countSharing(rows, readAt);
 }
 
 /** The checklist's progress line: what is settled, what still waits. */

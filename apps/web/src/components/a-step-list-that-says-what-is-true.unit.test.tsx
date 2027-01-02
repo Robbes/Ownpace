@@ -341,13 +341,13 @@ describe.each([
   });
 
   it('asks for the list where there is none, and never says it is done', () => {
-    draw({ sharingListEmpty: true }, false);
+    draw({ sharingNotRead: true }, false);
     expect(step('sharing').textContent).toContain(says.noList);
     expect(chip('sharing')!.textContent).toBe(says.needsYou);
   });
 
   it('names each migration that has no list yet, with no number', () => {
-    draw({ sharingListEmpty: true }, false, [one, { ...one, id: 'm2', label: 'Anna mail' }]);
+    draw({ sharingNotRead: true }, false, [one, { ...one, id: 'm2', label: 'Anna mail' }]);
     expect(within(step('sharing')).getAllByRole('link').map((a) => a.textContent)).toEqual(['Anna files', 'Anna mail']);
   });
 

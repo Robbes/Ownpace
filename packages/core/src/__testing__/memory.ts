@@ -1204,6 +1204,17 @@ export class MemoryLedger implements Ledger {
     return Promise.resolve(mine[mine.length - 1]);
   }
 
+  latestAuditEvent(
+    tenantId: LedgerRecord['tenantId'],
+    filter: { readonly action: string; readonly mappingId: string },
+  ): Promise<{ readonly at: string; readonly detail: Readonly<Record<string, unknown>> } | undefined> {
+    const mine = this.auditEvents
+      .filter((e) => e.tenantId === tenantId && e.action === filter.action && e.detail?.mappingId === filter.mappingId)
+      .sort((a, b) => a.at.localeCompare(b.at));
+    const last = mine[mine.length - 1];
+    return Promise.resolve(last && { at: last.at, detail: last.detail ?? {} });
+  }
+
   /**
    * The organisation's address changes (ADR-0055), set by tests. Only the
    * `confirmed` ones are read, as the Pg ledger reads them.

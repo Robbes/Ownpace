@@ -137,6 +137,8 @@ import {
   evaluateApplyDeletion,
   evaluateApplyRelocation,
   markShareGrant,
+  inTheTenseOfNow,
+  lastSharingReading,
   refreshShareGrants,
   summariseShareGrants,
   verdictTargetFor,
@@ -756,13 +758,17 @@ router.get('/:mappingId/sharing', authenticate, async (req: AuthenticatedRequest
   try {
     const s = await scope(req, res);
     if (!s) return;
-    const { grants, addressChanges } = await withLedger(s.tenantId, async (l) => ({
+    const { grants, addressChanges, lastRead } = await withLedger(s.tenantId, async (l) => ({
       grants: await l.listShareGrants(s.tenantId as TenantId, s.mappingId as MappingId),
       addressChanges: (await l.listConfirmedAddressChanges?.(s.tenantId as TenantId)) ?? [],
+      lastRead: await lastSharingReading(l, s.tenantId as TenantId, s.mappingId as MappingId),
     }));
     const calendars = await migrationCalendarTarget(s.tenantId, s.mappingId);
     res.json({
       migrationStatus: s.lifecycle,
+      // What the last reading said, so that the page says it on a later visit
+      // too: what to note by hand, and whether an empty list was read at all.
+      ...(lastRead === undefined ? {} : { lastRead: inTheTenseOfNow(lastRead, await shareGateOf(s)) }),
       summary: summariseShareGrants(grants, calendars),
       // Each row's line in Dutch beside the stored English (UX sweep,
       // 2026-10-17): said on every read, never stored, so the refusal that
@@ -821,7 +827,10 @@ router.post(
         ledger: {
           // All that it is given: a part left out here is no error anywhere.
           upsertShareGrants: (...list) => withLedger(s.tenantId, (l) => l.upsertShareGrants(...list)),
+          recordAuditEvent: (...event) => withLedger(s.tenantId, (l) => l.recordAuditEvent(...event)),
         },
+        readBy: req.userId ?? 'unknown',
+        onError: (m, err) => log.error(m, err),
         scans: [scans.scanCalendars, scans.scanDrive],
         calendars: await migrationCalendarTarget(s.tenantId, s.mappingId),
         // Always, and not one of `scans`: no connector emits a mailbox

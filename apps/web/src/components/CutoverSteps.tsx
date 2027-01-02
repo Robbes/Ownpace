@@ -191,7 +191,7 @@ export const CutoverSteps: React.FC<{
           if (!QUEUE_STEPS.has(step.key) || waiting) return true;
           const own = step.perMigration.find((p) => p.id === m.id);
           if (own?.closed) return false;
-          return own === undefined || own.count === undefined || own.count > 0 || own.listEmpty === true;
+          return own === undefined || own.count === undefined || own.count > 0 || own.notRead === true;
         });
         return (
           <li key={step.key} data-step={step.key} className="flex items-baseline gap-2 py-3">
@@ -237,7 +237,7 @@ export const CutoverSteps: React.FC<{
                           to={`/mappings/${encodeURIComponent(m.id)}/${screen.path}`}
                           className="text-blue-700 hover:underline"
                         >
-                          {own === undefined || own.listEmpty === true
+                          {own === undefined || own.notRead === true
                             ? m.label
                             : own.count === undefined
                               ? t('person.step.linkUnread', { name: m.label })

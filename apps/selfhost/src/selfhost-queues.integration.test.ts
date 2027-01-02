@@ -434,7 +434,7 @@ describe('the digest counts what the screens count', () => {
       listFailures: () =>
         ledger.listFailures(asTenantId(TENANT_ID), asMappingId(LEDGER_MAPPING_ID)),
       countAutoApplied: async () => 0,
-      countSharing: async () => ({ open: 0, listEmpty: false }),
+      countSharing: async () => ({ open: 0, notRead: false }),
       countPendingDecisions: async (tenantId) =>
         (await decisions.list(asTenantId(tenantId), { status: 'pending' })).length,
     });
@@ -850,7 +850,7 @@ describe('what the list of steps before a switch is told', () => {
   it('a sharing checklist nobody read yet', async () => {
     const said = (await (await fetch(`${base}/attention?all=true`)).json()) as { mappings: unknown[] };
     expect(said.mappings).toEqual([
-      expect.objectContaining({ mappingId: MAPPING_ID, sharingOpen: 0, sharingListEmpty: true }),
+      expect.objectContaining({ mappingId: MAPPING_ID, sharingOpen: 0, sharingNotRead: true }),
     ]);
   });
 });

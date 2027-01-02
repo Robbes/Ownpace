@@ -15,13 +15,14 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   calendarSharingLine,
   fileSharingLine,
   mailboxAccessLine,
   type DiscoveryDomain,
   type MappingId,
+  type NotReadLine,
   type PermissionGrant,
   type PermissionListing,
   type ShareGrantRow,
@@ -36,11 +37,15 @@ import {
   applyShareGrant,
   applyShareGrantsInFolder,
   asJudgedNow,
+  inTheTenseOfNow,
+  lastSharingReading,
   markShareGrant,
+  readSharingCount,
   refreshShareGrants,
   shareGrantHash,
   summariseShareGrants,
   verdictTargetFor,
+  type RefreshShareGrantsDeps,
 } from './share-queue.ts';
 
 const TENANT = 'tenant-1' as TenantId;
@@ -74,6 +79,7 @@ async function refreshed(ledger: MemoryLedger, grants: PermissionGrant[] = [PERS
     tenantId: TENANT,
     mappingId: MAPPING,
     ledger,
+    readBy: 'somebody',
     delegationReason: DELEGATION,
     scans: [async () => ({ kind: 'listed' as const, grants })],
   });
@@ -86,6 +92,7 @@ describe('refreshShareGrants', () => {
       tenantId: TENANT,
       mappingId: MAPPING,
       ledger,
+      readBy: 'somebody',
       delegationReason: DELEGATION,
       scans: [
         async () => ({ kind: 'listed' as const, grants: [PERSON_GRANT, LINK_GRANT] }),
@@ -114,6 +121,7 @@ describe('refreshShareGrants', () => {
       tenantId: TENANT,
       mappingId: MAPPING,
       ledger,
+      readBy: 'somebody',
       delegationReason: DELEGATION,
       delegationReasonNl: 'gemachtigden zijn niet gelezen',
       scans: [
@@ -136,6 +144,7 @@ describe('refreshShareGrants', () => {
       tenantId: TENANT,
       mappingId: MAPPING,
       ledger,
+      readBy: 'somebody',
       delegationReason: DELEGATION,
       scans: [async () => ({ kind: 'listed' as const, grants: [PERSON_GRANT] })],
     });
@@ -150,6 +159,7 @@ describe('refreshShareGrants', () => {
       tenantId: TENANT,
       mappingId: MAPPING,
       ledger,
+      readBy: 'somebody',
       delegationReason: DELEGATION,
       scans: [],
     });
@@ -173,6 +183,7 @@ describe('refreshShareGrants', () => {
         tenantId: TENANT,
         mappingId: MAPPING,
         ledger: new MemoryLedger(),
+        readBy: 'somebody',
         delegationReason: DELEGATION,
         delegationLine: mailboxAccessLine('outlook'),
         scans,
@@ -289,6 +300,7 @@ describe('a list that is read again', () => {
       tenantId: TENANT,
       mappingId: MAPPING,
       ledger,
+      readBy: 'somebody',
       delegationReason: DELEGATION,
       scans,
       ...(copies === undefined ? {} : { copies: new Set(copies) }),
@@ -308,6 +320,75 @@ describe('a list that is read again', () => {
     await reading([listed('calendar', 'Family'), listed('drive_item', 'Choir')]);
     await reading([failed, failed], ['calendar']);
     expect(await open()).toEqual(['Family']);
+  });
+});
+
+describe('what the last reading said, kept (workplan 0052 T8)', () => {
+  const nothing = async (): Promise<PermissionListing> => ({ kind: 'listed', grants: [], about: 'drive_item' });
+  const unread = (line: NotReadLine, more: object = {}) => async (): Promise<PermissionListing> => ({ kind: 'not_discoverable', reason: 'a whole paragraph', line, ...more });
+  const MAILBOX = mailboxAccessLine('outlook');
+  const read = (ledger: MemoryLedger, scans: Array<() => Promise<PermissionListing>>, more: Partial<RefreshShareGrantsDeps> = {}) =>
+    refreshShareGrants({ tenantId: TENANT, mappingId: MAPPING, ledger, readBy: 'ada', delegationReason: DELEGATION, delegationLine: MAILBOX, scans, ...more });
+  const kept = (ledger: MemoryLedger, mapping = MAPPING) => lastSharingReading(ledger, TENANT, mapping);
+  const counted = (ledger: MemoryLedger, mapping = MAPPING) => readSharingCount(ledger, TENANT, mapping);
+
+  it('of one that found nothing: somebody looked, so nobody is asked to look again', async () => {
+    const ledger = new MemoryLedger();
+    expect(await counted(ledger)).toEqual({ open: 0, notRead: true });
+    expect(await kept(ledger)).toBeUndefined();
+
+    await read(ledger, [nothing], { copies: new Set(['file']) });
+    expect(await counted(ledger)).toEqual({ open: 0, notRead: false });
+    expect(await kept(ledger)).toEqual({ at: expect.any(String), kindsRead: 1, fromOthers: false, apartInTheirs: false, notRead: [] });
+    // Who asked for it, and how much was read. No name of anybody, and no address.
+    expect(ledger.auditEvents).toMatchObject([{ actor: 'ada', action: 'share.read', detail: { mappingId: MAPPING, kindsRead: 1, found: 0 } }]);
+    // Of this migration alone.
+    const another = '0052f801-e29b-41d4-a716-446655440002' as MappingId;
+    expect([await counted(ledger, another), await kept(ledger, another)]).toEqual([{ open: 0, notRead: true }, undefined]);
+  });
+
+  it('with each thing that is not read there, which is to be noted by hand and was gone with the page', async () => {
+    const ledger = new MemoryLedger();
+    const files = fileSharingLine('OneDrive');
+    await read(ledger, [nothing, unread(files)]);
+    const reading = (await kept(ledger))!;
+    expect(reading.notRead).toEqual([{ ...MAILBOX, switched: false }, { ...files, switched: false }]);
+    expect(await counted(ledger)).toEqual({ open: 0, notRead: false });
+    // Once its own kind of data has switched it is looked up in the old account.
+    expect(inTheTenseOfNow(reading, (subject) => subject === 'mailbox').notRead.map(({ about, switched }) => [about, switched])).toEqual([['mailbox', true], ['drive_item', false]]);
+  });
+
+  it.each([
+    ['a permission', unread(fileSharingLine('Dropbox'), { needs: 'permission' })],
+    ['a new sign-in', unread(calendarSharingLine('googleCalendar'), { needs: 'signIn' })],
+    ['another moment', unread(fileSharingLine('Dropbox', 'again'))],
+    ['another moment, for the calendars', unread(calendarSharingLine('again'))],
+    ['somebody who reads what the old account answered', unread(fileSharingLine('Dropbox', { said: 'no_such_thing' }))],
+  ])('but not where another reading would bring more, after %s: then the list stays asked for', async (_what, scan) => {
+    const ledger = new MemoryLedger();
+    const answer = await read(ledger, [nothing, scan]);
+    expect([await kept(ledger), await counted(ledger)]).toEqual([undefined, { open: 0, notRead: true }]);
+    // The mark by which it knows is its own, and is not in the answer.
+    for (const line of answer.notRead) expect(line).not.toHaveProperty('mayPass');
+  });
+
+  it('with rows on it a list was read, whatever was kept', async () => {
+    const ledger = new MemoryLedger();
+    await read(ledger, [async () => ({ kind: 'listed', grants: [PERSON_GRANT] }), unread(calendarSharingLine('again'))]);
+    expect(await counted(ledger)).toEqual({ open: 1, notRead: false });
+  });
+
+  it('is the newest one, and a reading whose record fails is a reading all the same', async () => {
+    const ledger = new MemoryLedger();
+    await read(ledger, [unread(fileSharingLine('Box'))], { delegationLine: undefined, copies: new Set(['file']) });
+    for (const event of ledger.auditEvents) Object.assign(event, { at: '2027-01-01T10:00:00.000Z' });
+    await read(ledger, [nothing]);
+    expect(await kept(ledger)).toMatchObject({ kindsRead: 1, notRead: [MAILBOX] });
+
+    const said: string[] = [];
+    vi.spyOn(ledger, 'recordAuditEvent').mockRejectedValue(new Error('the log is full'));
+    expect(await read(ledger, [async () => ({ kind: 'listed', grants: [PERSON_GRANT] })], { onError: (message) => said.push(message) })).toMatchObject({ open: 1 });
+    expect(said).toEqual([expect.stringContaining('the list itself stands')]);
   });
 });
 
@@ -369,6 +450,7 @@ describe('applyShareGrant — every gate answers with its own sentence', () => {
       tenantId: TENANT,
       mappingId: MAPPING,
       ledger,
+      readBy: 'somebody',
       delegationReason: DELEGATION,
       scans: [
         async () => ({
@@ -470,7 +552,7 @@ describe('applyShareGrant — every gate answers with its own sentence', () => {
     });
     const still = (await ledger.listShareGrants(TENANT, MAPPING)).find((r) => r.id === row.id)!;
     expect(still.state).toBe('open');
-    expect(ledger.auditEvents).toHaveLength(0);
+    expect(ledger.auditEvents.filter((e) => e.action !== 'share.read')).toHaveLength(0);
   });
 });
 

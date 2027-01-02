@@ -192,6 +192,18 @@ export const AUDIT_DETAIL_FIELDS = {
   // count, or `all`.
   changed: 'keep',
   sharedCalendars: 'keep',
+  // What a reading of who has access in the old account said (workplan 0052
+  // T8): how many kinds were read, how many rows it found, and whether somebody
+  // else shares with them, and something apart in that. Counts and yes-or-nos.
+  // And what it could not read: of each line only which kind it is about. The
+  // sentences themselves (`en`, `nl`) can name a calendar, so they are not in
+  // this list, and stay here.
+  kindsRead: 'keep',
+  found: 'keep',
+  fromOthers: 'keep',
+  apartInTheirs: 'keep',
+  notRead: 'keep',
+  about: 'keep',
   // Names and addresses.
   on: 'pseudonym',
   folder: 'pseudonym',

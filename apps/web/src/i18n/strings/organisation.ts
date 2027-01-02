@@ -153,6 +153,7 @@ export const en = {
   // An empty list says why it is empty. Before a refresh, in words that are true
   // after an earlier visit too: whether it was ever read, nothing remembers.
   'sharing.empty': 'Nothing is listed here yet. Refresh from the old account to see who you shared things with.',
+  'sharing.lastRead': 'Last read: {at}',
   // After one: all of it was read; what was read, under a box with the rest; or
   // nothing of it can be, as of a migration of contacts alone.
   'sharing.empty.read': 'The old account has been read. You share nothing of what this migration copies.',
@@ -512,6 +513,7 @@ export const nl: Record<keyof typeof en, string> = {
   'sharing.notRead.after': 'Niet gelezen. Kijk dit zelf na in uw oude account:',
   'sharing.notRead.after.end': 'Wie daar toegang had, heeft die in het nieuwe account niet vanzelf.',
   'sharing.empty': 'Hier staat nog niets. Lees opnieuw in uit het oude account om te zien met wie u iets deelde.',
+  'sharing.lastRead': 'Laatst ingelezen: {at}',
   'sharing.empty.read': 'Het oude account is gelezen. U deelt niets van wat deze migratie kopieert.',
   'sharing.empty.rest': 'Wat wel is gelezen, deelt u met niemand.',
   'sharing.empty.none': 'Van wat deze migratie kopieert, leest Ownpace niet met wie u het deelde.',
