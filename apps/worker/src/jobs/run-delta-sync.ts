@@ -11,7 +11,7 @@
 // The rule for a host a tenant gives us, on before this run connects anywhere (0136 T1).
 import './refuse-internal-addresses.ts';
 import { z } from 'zod';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, gte } from 'drizzle-orm';
 import {
   autoApplyRelocations,
   runShadowPass,
@@ -30,7 +30,7 @@ import {
   removeOldCopiesAsOrdered,
   textToKeep,
 } from '@openmig/core';
-import { budgetPauseToReason, HALT_IN_WORDS, isWindowedDomain, loggableWords, leftOutInTheLog, oldCopiesUnderWay } from '@openmig/shared';
+import { budgetPauseToReason, HALT_IN_WORDS, isWindowedDomain, loggableWords, leftOutInTheLog, oldCopiesCutOff, oldCopiesUnderWay } from '@openmig/shared';
 import {
   aRunRowForAMigrationGone,
   migrationIsGone,
@@ -179,7 +179,8 @@ async function removeOrderedOldCopies(
 ): Promise<void> {
   if (!deps.cursors) return;
   const of = { cursors: deps.cursors, tenantId: tenantId as TenantId, mappingId: mappingId as MappingId };
-  if ((await oldCopiesUnderWay(of)) === undefined) return;
+  // Or one before this was cut off while it removed some: those are taken down, also where somebody stopped the order since.
+  if ((await oldCopiesUnderWay(of)) === undefined && (await oldCopiesCutOff(of)) === undefined) return;
   const [row] = await withTenant(pool, tenantId, (db) =>
     db.select({ prefix: schemaPg.mailboxMapping.targetFolderPrefix }).from(schemaPg.mailboxMapping).where(eq(schemaPg.mailboxMapping.id, mappingId)),
   );
@@ -193,9 +194,15 @@ async function removeOrderedOldCopies(
       stillTheAuthority: deps.stillTheAuthority,
       ...(row?.prefix ? { targetFolderPrefix: row.prefix } : {}),
       whyItStops: () => whyThisDataTypeStops(pool, of.tenantId, of.mappingId, 'file'),
-      onRemoved: async ({ naturalKeyHash, kind }) => {
-        await withTenant(pool, tenantId, (db) =>
-          db.insert(schemaPg.applyReceipt).values({
+      onRemoved: async ({ naturalKeyHash, kind, since }) => {
+        const receipt = schemaPg.applyReceipt;
+        await withTenant(pool, tenantId, async (db) => {
+          if (since !== undefined) {
+            const its = and(eq(receipt.mappingId, mappingId), eq(receipt.naturalKeyHash, naturalKeyHash), eq(receipt.action, 'relocation'), eq(receipt.state, 'applied'));
+            const written = await db.select({ id: receipt.id }).from(receipt).where(and(its, gte(receipt.finishedAt, new Date(since)))).limit(1);
+            if (written.length > 0) return;
+          }
+          await db.insert(receipt).values({
             tenantId,
             mappingId,
             naturalKeyHash,
@@ -204,8 +211,8 @@ async function removeOrderedOldCopies(
             finishedAt: new Date(),
             kind,
             reason: 'removed by one press of its owner for all old copies (workplan 0058 T31)',
-          }),
-        );
+          });
+        });
       },
     },
     Math.min(Date.now() + OLD_COPIES_IN_ONE_PASS_MS, passBegan + OLD_COPIES_UNTIL_IN_A_PASS_MS),

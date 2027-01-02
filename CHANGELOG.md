@@ -4,6 +4,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **Old copies go four at a time** (0058 T32). *Remove all old copies* took them one by one, and looks at both copies before it removes one. For a
+  long list that took hours. Two that have to do with each other never go side by side.
+- **An old copy never takes another file's copy with it** (0058 T32). Some new accounts stand on a disk that counts *Photos* and *photos* as one.
+  You gave *Photos* another name and made a new folder *photos*: then the old copy can be what the new file has there. Now it stays. We
+  know of no account where this happened.
 - **Before the switch, *Sharing* has no button that shares** (0052 T10). You could confirm each address and press twice, and only then
   read that it was too early. Now one line near the top says when Ownpace can share for you. Until then you can mark rows done or skip
   them. Where your calendars have switched and your files have not, only the files are without that button. In the API the list has
