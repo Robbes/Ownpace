@@ -147,6 +147,7 @@ import {
   evaluateApplyDeletion,
   evaluateApplyRelocation,
   pressForOldCopies,
+  wentByTheBooks,
   markShareGrant,
   inTheTenseOfNow,
   lastSharingReading,
@@ -386,10 +387,16 @@ router.get('/:mappingId/deletions', authenticate, async (req: AuthenticatedReque
   }
 });
 
+/** Where the order for old copies is kept, and what the books say went of it. */
+const orderedOf = (db: PgDatabase, s: Scoped) => {
+  const [tenantId, mappingId] = [s.tenantId as TenantId, s.mappingId as MappingId];
+  return { cursors: new PgCursorStore(db), tenantId, mappingId, wentOf: wentByTheBooks(new PgLedger(db), tenantId, mappingId) };
+};
+
 /** The last order for the old copies of this migration's files that moved, how far a pass is with it, and whether one still can be. */
 const oldCopiesOrderOf = (s: Scoped) =>
   withTenantDb(s.tenantId, pool(), async (db) => {
-    const of = { cursors: new PgCursorStore(db), tenantId: s.tenantId as TenantId, mappingId: s.mappingId as MappingId };
+    const of = orderedOf(db, s);
     const order = await readOldCopiesOrder(of);
     if (order?.state !== 'going') return order;
     const phases = await readPathPhases(db, s.tenantId, s.mappingId);
@@ -2228,9 +2235,7 @@ router.post('/:mappingId/moves/old-copies/stop', authenticate, async (req: Authe
   try {
     const s = await scope(req, res);
     if (!s) return;
-    const oldCopies = await withTenantDb(s.tenantId, pool(), (db) =>
-      stopOldCopies({ cursors: new PgCursorStore(db), tenantId: s.tenantId as TenantId, mappingId: s.mappingId as MappingId }, new Date()),
-    );
+    const oldCopies = await withTenantDb(s.tenantId, pool(), (db) => stopOldCopies(orderedOf(db, s), new Date()));
     const body: OldCopiesResponse = oldCopies ? { oldCopies } : {};
     res.json(body);
   } catch (error) {

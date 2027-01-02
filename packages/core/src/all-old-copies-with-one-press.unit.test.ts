@@ -13,10 +13,12 @@ import {
   asMappingId, asTenantId, fileNaturalKeyHash, oldCopiesOf, orderOldCopies, readOldCopiesOrder, stopOldCopies,
   NO_ANSWER, STOPPED_BY_HAND, type FileFolder, type FileSource, type RawFileItem,
 } from '@openmig/shared';
-import { applyRelocation } from './apply-deletion.ts';
+import { applyRelocation, autoApplyRelocations } from './apply-deletion.ts';
 import { runFileSync } from './dav-sync.ts';
-import { removeOldCopiesAsOrdered, SILENT_IN_A_ROW, type OldCopiesDeps } from './old-copies.ts';
+import { apartFromEachOther, OLD_COPIES_AT_ONCE, removeOldCopiesAsOrdered, SILENT_IN_A_ROW, wentByTheBooks, type OldCopiesDeps } from './old-copies.ts';
+import { CopiesOnADisk } from './two-names-in-one.ts';
 import { cirruxDrive, webdavFiles } from './__testing__/file-accounts.ts';
+import { killedAt, LOST } from './__testing__/killed-at.ts';
 import { MemoryCursorStore, MemoryLedger } from './__testing__/memory.ts';
 
 const TENANT = asTenantId('00580031-e29b-41d4-a716-446655440001');
@@ -74,6 +76,18 @@ function migration(options: Parameters<typeof webdavFiles>[1] = { keepsAccents: 
     /** How many copies stand in a folder there. */
     standIn: (folder: string) => Object.keys(there.holds()).filter((path) => dirOf(path) === folder).length,
   };
+}
+
+/** The same new account, whose removals go by way of `how`. */
+function withRemovals<T extends object>(target: T, how: (remove: () => Promise<unknown>) => Promise<unknown>): T {
+  return new Proxy(target, {
+    get(it, name) {
+      const value = Reflect.get(it, name, it) as unknown;
+      if (typeof value !== 'function') return value;
+      const call = (...args: unknown[]) => (value as (...given: unknown[]) => unknown).apply(it, args);
+      return name === 'removeItem' ? (...args: unknown[]) => how(() => call(...args) as Promise<unknown>) : call;
+    },
+  });
 }
 
 /** Forty files in a folder that got another name, and each has its new copy. */
@@ -353,18 +367,18 @@ describe('what it leaves where it is', () => {
 });
 
 describe('when it stops', () => {
-  it('between two of them, at the press of whoever ordered it', async () => {
+  it('after the few that were on their way, at the press of whoever ordered it', async () => {
     const one = await aRenamedFolder();
     await one.press();
     let removed = 0;
     const answer = await one.carryOut({ onRemoved: async () => void ((removed += 1) === 3 && (await stopOldCopies(one.of, new Date()))) });
-    expect(answer).toMatchObject({ removed: 3, ended: 'by_hand' });
-    expect(one.standIn('photos')).toBe(37);
-    expect(await one.order()).toMatchObject({ count: 40, removed: 3, state: 'stopped', stoppedBecause: STOPPED_BY_HAND });
+    expect(answer).toMatchObject({ removed: OLD_COPIES_AT_ONCE, ended: 'by_hand' });
+    expect(one.standIn('photos')).toBe(36);
+    expect(await one.order()).toMatchObject({ count: 40, removed: 4, state: 'stopped', stoppedBecause: STOPPED_BY_HAND });
     // It stays stopped, until somebody presses again.
     expect(await one.carryOut()).toBeUndefined();
-    expect(await one.press()).toMatchObject({ count: 37, removed: 0, state: 'going' });
-    expect(await one.carryOut()).toMatchObject({ removed: 37, ended: 'done' });
+    expect(await one.press()).toMatchObject({ count: 36, removed: 0, state: 'going' });
+    expect(await one.carryOut()).toMatchObject({ removed: 36, ended: 'done' });
   });
 
   it('also where it was pressed again since: that is another order, and the next pass begins with it', async () => {
@@ -372,14 +386,14 @@ describe('when it stops', () => {
     await one.press();
     let removed = 0;
     const again = async () => {
-      if ((removed += 1) !== 3) return;
+      if ((removed += 1) !== OLD_COPIES_AT_ONCE) return;
       await stopOldCopies(one.of, new Date());
-      expect(await one.press()).toMatchObject({ count: 37, state: 'going' });
+      expect(await one.press()).toMatchObject({ count: 36, state: 'going' });
     };
-    expect(await one.carryOut({ onRemoved: again })).toMatchObject({ removed: 3, ended: 'by_hand' });
-    expect(await one.order()).toMatchObject({ count: 37, removed: 0, state: 'going' });
-    expect(await one.carryOut()).toMatchObject({ removed: 37, ended: 'done' });
-    expect(await one.order()).toMatchObject({ count: 37, removed: 37, state: 'done' });
+    expect(await one.carryOut({ onRemoved: again })).toMatchObject({ removed: 4, ended: 'by_hand' });
+    expect(await one.order()).toMatchObject({ count: 36, removed: 0, state: 'going' });
+    expect(await one.carryOut()).toMatchObject({ removed: 36, ended: 'done' });
+    expect(await one.order()).toMatchObject({ count: 36, removed: 36, state: 'done' });
   });
 
   it('when its time in a pass is up, and the next pass goes on with the rest', async () => {
@@ -387,11 +401,11 @@ describe('when it stops', () => {
     const one = await aRenamedFolder();
     await one.press();
     const until = Date.now() + 10_000;
-    // A second for each, so ten of them, and one that was begun in time.
+    // A second for each, so three times four of them: the last four were begun in time.
     const answer = await one.carryOut({ onRemoved: async () => void vi.setSystemTime(Date.now() + 1_000) }, until);
-    expect(answer).toMatchObject({ removed: 10, ended: 'goes_on' });
-    expect(await one.order()).toMatchObject({ removed: 10, state: 'going' });
-    expect(await one.carryOut({}, Date.now() + 10_000)).toMatchObject({ removed: 30, ended: 'done' });
+    expect(answer).toMatchObject({ removed: 12, ended: 'goes_on' });
+    expect(await one.order()).toMatchObject({ removed: 12, state: 'going' });
+    expect(await one.carryOut({}, Date.now() + 10_000)).toMatchObject({ removed: 28, ended: 'done' });
     expect(await one.order()).toMatchObject({ count: 40, removed: 40, state: 'done' });
   });
 
@@ -418,7 +432,9 @@ describe('when it stops', () => {
     const one = await aRenamedFolder();
     await one.press();
     one.there.answersNothing.add('everything');
-    expect(await one.carryOut()).toMatchObject({ removed: 0, stayed: SILENT_IN_A_ROW, ended: 'stopped', because: NO_ANSWER });
+    // Five in a row, and those that were asked beside the last of them.
+    expect(SILENT_IN_A_ROW).toBe(5);
+    expect(await one.carryOut()).toMatchObject({ removed: 0, stayed: 2 * OLD_COPIES_AT_ONCE, ended: 'stopped', because: NO_ANSWER });
     expect(one.standIn('photos')).toBe(40);
     expect(await one.order()).toMatchObject({ state: 'stopped', stoppedBecause: NO_ANSWER });
     one.there.answersNothing.clear();
@@ -445,7 +461,366 @@ describe('when it stops', () => {
   });
 });
 
+describe('a few at a time (T32)', () => {
+  it('as many as a pass copies, and never more', async () => {
+    const one = await aRenamedFolder();
+    await one.press();
+    let [now, most] = [0, 0];
+    const target = withRemovals(one.deps.target, async (remove) => {
+      most = Math.max(most, (now += 1));
+      await new Promise((done) => setTimeout(done, 1));
+      return remove().finally(() => void (now -= 1));
+    });
+    expect(await one.carryOut({ target })).toMatchObject({ removed: 40, stayed: 0, ended: 'done' });
+    expect(most).toBe(OLD_COPIES_AT_ONCE);
+  });
+
+  it('one that the server says no to for the sake of another beside it is asked once more by itself', async () => {
+    const one = await aRenamedFolder();
+    await one.press();
+    let now = 0;
+    const target = withRemovals(one.deps.target, async (remove) => {
+      if ((now += 1) > 1) {
+        await new Promise((done) => setTimeout(done, 1));
+        now -= 1;
+        throw new Error('HTTP 423: the folder is locked');
+      }
+      await new Promise((done) => setTimeout(done, 5));
+      return remove().finally(() => void (now -= 1));
+    });
+    expect(await one.carryOut({ target })).toMatchObject({ removed: 40, stayed: 0, ended: 'done' });
+    expect([one.standIn('photos'), one.standIn('Photos')]).toEqual([0, 40]);
+  });
+
+  it('and no error is logged for it: it went', async () => {
+    const one = await aRenamedFolder();
+    await one.press();
+    let first = true;
+    const target = withRemovals(one.deps.target, async (remove) => {
+      if (!first) return remove();
+      first = false;
+      throw new Error('HTTP 423: the folder is locked');
+    });
+    vi.mocked(console.error).mockClear();
+    expect(await one.carryOut({ target })).toMatchObject({ removed: 40, stayed: 0 });
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  /** What was sent for each old copy, and who is asked before. A removal that fails takes `takes` of the clock. */
+  const nothingAnswers = (one: Awaited<ReturnType<typeof aRenamedFolder>>, sent: number[], takes: number) =>
+    withRemovals(one.deps.target, async () => {
+      const at = Date.now();
+      sent.push(at);
+      await new Promise((done) => setTimeout(done, 1));
+      vi.setSystemTime(Math.max(Date.now(), at + takes));
+      throw new Error('HTTP 504');
+    });
+
+  it('it is not asked once more after a Stop, after the migration was paused, or after its time was up', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-02T10:00:00Z') });
+    const began = Date.now();
+    const MINUTE = 60_000;
+    const stopped = await aRenamedFolder();
+    await stopped.press();
+    let sent: number[] = [];
+    const target = withRemovals(stopped.deps.target, async () => {
+      sent.push(Date.now());
+      if (sent.length === OLD_COPIES_AT_ONCE) await stopOldCopies(stopped.of, new Date());
+      throw new Error('HTTP 423: the folder is locked');
+    });
+    expect(await stopped.carryOut({ target })).toMatchObject({ removed: 0, ended: 'by_hand' });
+    expect([sent.length, stopped.standIn('photos')]).toEqual([OLD_COPIES_AT_ONCE, 40]);
+
+    const paused = await aRenamedFolder();
+    await paused.press();
+    sent = [];
+    const whyItStops = async () => (Date.now() - began > MINUTE / 2 ? 'no_longer_runs' : null);
+    expect(await paused.carryOut({ target: nothingAnswers(paused, sent, MINUTE), whyItStops })).toMatchObject({ ended: 'goes_on', because: 'no_longer_runs' });
+    expect(sent).toHaveLength(OLD_COPIES_AT_ONCE);
+
+    const late = await aRenamedFolder();
+    await late.press();
+    sent = [];
+    expect(await late.carryOut({ target: nothingAnswers(late, sent, 5 * MINUTE) }, Date.now() + 4 * MINUTE)).toMatchObject({ ended: 'goes_on' });
+    expect(sent).toHaveLength(OLD_COPIES_AT_ONCE);
+    // And it got further all the same, so that such an order has an end.
+    expect(await late.order()).toMatchObject({ removed: 0, stayed: [{ code: NO_ANSWER, count: OLD_COPIES_AT_ONCE }], state: 'going' });
+  });
+
+  it('nor after an answer that is about all of them', async () => {
+    const one = await aRenamedFolder();
+    await one.press();
+    // The first of the four goes and can not be written down. The three beside it got a no.
+    let [written, sent] = [0, 0];
+    const ledger = new Proxy(one.ledger, {
+      get(it, name) {
+        const value = Reflect.get(it, name, it) as unknown;
+        if (name === 'applyRelocation') return async (...args: Parameters<MemoryLedger['applyRelocation']>) => (written += 1) > 1 && it.applyRelocation(...args);
+        return typeof value === 'function' ? (value as (...given: unknown[]) => unknown).bind(it) : value;
+      },
+    });
+    const target = withRemovals(one.deps.target, async (remove) => {
+      if ((sent += 1) > 1) throw new Error('HTTP 423: the folder is locked');
+      return remove();
+    });
+    expect(await one.carryOut({ target, ledger })).toMatchObject({ ended: 'stopped', because: 'removed_not_recorded' });
+    expect([sent, one.standIn('photos')]).toEqual([OLD_COPIES_AT_ONCE, 39]);
+  });
+
+  /** Rows as the books have them: each old copy with the name of its new one, and where the two stand. */
+  const books = (...rows: ReadonlyArray<readonly [key: string, place: string, movedTo?: string]>) => ({
+    tenantId: TENANT, mappingId: MAPPING, domain: 'file' as const,
+    ledger: {
+      find: async (_tenant: unknown, _mapping: unknown, _domain: unknown, key: string) => {
+        const row = rows.find(([one]) => one === key);
+        return row && { naturalKeyHash: row[0], targetId: row[1], ...(row[2] !== undefined ? { movedToNaturalKeyHash: row[2] } : {}) };
+      },
+    } as never,
+  });
+
+  it.each([
+    ['four that have nothing to do with each other go together', [['a', 'x/1', 'A'], ['b', 'x/2', 'B'], ['c', 'x/3', 'C'], ['d', 'x/4', 'D'], ['A', 'X/1'], ['B', 'X/2'], ['C', 'X/3'], ['D', 'X/4']], 4],
+    ['a file that went on: the new copy of the one is the old copy of the other', [['a', 'x/1', 'b'], ['b', 'x/2', 'c'], ['c', 'x/3', 'C'], ['C', 'X/3'], ['d', 'x/4', 'D'], ['D', 'X/4']], 1],
+    ['two that changed places', [['a', 'x/1', 'b'], ['b', 'x/2', 'a'], ['c', 'x/3', 'C'], ['C', 'X/3'], ['d', 'x/4', 'D'], ['D', 'X/4']], 1],
+    ['two with one new copy', [['a', 'x/1', 'A'], ['A', 'X/1'], ['b', 'x/2', 'B'], ['B', 'X/2'], ['c', 'x/3', 'A'], ['d', 'x/4', 'D'], ['D', 'X/4']], 2],
+    ['two places that a disk can take for one', [['a', 'x/1', 'A'], ['A', 'y/Ärzte.pdf'], ['b', 'Y/a\u0308RZTE.pdf.', 'B'], ['B', 'z/2'], ['c', 'x/3', 'C'], ['C', 'X/3'], ['d', 'x/4', 'D'], ['D', 'X/4']], 1],
+    ['one whose new copy the books do not know goes by itself', [['a', 'x/1', 'A'], ['A', 'X/1'], ['b', 'x/2', 'B'], ['B', 'X/2'], ['c', 'x/3', 'nowhere'], ['d', 'x/4', 'D'], ['D', 'X/4']], 2],
+    ['also where it is the first', [['a', 'x/1'], ['b', 'x/2', 'B'], ['B', 'X/2'], ['c', 'x/3', 'C'], ['C', 'X/3'], ['d', 'x/4', 'D'], ['D', 'X/4']], 1],
+  ] as const)('%s', async (_what, rows, together) => {
+    const four = ['a', 'b', 'c', 'd'];
+    expect(await apartFromEachOther(books(...rows), four)).toEqual(four.slice(0, together));
+  });
+});
+
+/**
+ * NO OTHER FILE'S COPY GOES WITH ONE (T32). A server that has names of its own over a disk without capitals holds one file where
+ * *Photos/1.jpg* and *photos/1.jpg* stand in its list. So an old copy can be what another file has there by now, and its only copy.
+ */
+describe('where the copy of another file can be the same one on a disk', () => {
+  const OVER_A_DISK = { keepsAccents: 'as they come', overADiskWithoutCapitals: true } as const;
+  const theTextsThere = (one: ReturnType<typeof migration>) => new Set(Object.values(one.there.holds()));
+
+  it('a folder got another name, and a new one has nearly the name that it had', async () => {
+    const one = migration(OVER_A_DISK);
+    one.folder('Photos', 12);
+    one.folder('others', 60);
+    await one.pass();
+    one.renameTheFolder('Photos', 'Archive');
+    for (let n = 0; n < 12; n += 1) one.files.set(`id:new ${n}`, { path: `photos/${n}.jpg`, text: `new ${n}` });
+    await one.pass();
+    expect(theTextsThere(one)).toContain('new 7');
+    expect(await one.pressForOne('Photos/7.jpg')).toMatchObject({ ok: false, code: 'relocation_unconfirmed', reason: expect.stringContaining('Another file has a copy') });
+    expect(await one.press()).toMatchObject({ count: 12 });
+    expect(await one.carryOut()).toMatchObject({ removed: 0, stayed: 12, ended: 'done' });
+    for (let n = 0; n < 12; n += 1) expect(theTextsThere(one)).toContain(`new ${n}`);
+  });
+
+  it.each([['Photos', 'photos'], ['Straße', 'STRAẞE']])('two folders got another name, and the second has nearly the first name of the other: %s and %s', async (first, its) => {
+    const one = migration(OVER_A_DISK);
+    one.folder(first, 12);
+    one.folder('Camera', 12);
+    await one.pass();
+    one.renameTheFolder(first, 'Archive');
+    one.renameTheFolder('Camera', its);
+    await one.pass();
+    await one.press();
+    await one.carryOut();
+    for (let n = 0; n < 12; n += 1) expect(theTextsThere(one)).toContain(`Camera ${n}`);
+  });
+
+  it('a file that landed beside the NEW copy: each folder is asked about that has another one in it', async () => {
+    // The account keeps capitals apart. Beneath `usb/` is a disk that does not.
+    let at = '';
+    const one = migration({ keepsAccents: 'as they come', get overADiskWithoutCapitals() { return at.startsWith('usb/') ? true : undefined; } } as never);
+    const plain = one.there.target.bind(one.there);
+    one.there.target = () => {
+      const target = plain() as unknown as { httpClient: { request: (asked: { url: string }) => Promise<unknown> } };
+      const inner = target.httpClient.request;
+      target.httpClient = { request: (asked) => ((at = decodeURIComponent(new URL(asked.url).pathname).slice('/remote.php/dav/files/ana/'.length)), inner(asked)) };
+      return target as never;
+    };
+    one.folder('Camera', 12);
+    await one.pass();
+    one.renameTheFolder('Camera', 'usb/photos');
+    await one.pass();
+    for (let n = 0; n < 12; n += 1) one.files.set(`id:bob ${n}`, { path: `usb/Photos/${n}.jpg`, text: `Bob ${n}` });
+    await one.pass();
+    expect(theTextsThere(one), 'what came over is in the old copy alone').toContain('Camera 7');
+    expect(await one.press()).toMatchObject({ count: 12 });
+    await one.carryOut({ target: one.there.target() });
+    for (let n = 0; n < 12; n += 1) expect(theTextsThere(one)).toContain(`Camera ${n}`);
+  });
+
+  it('a name that differs in a dot at the end: what the server says of capitals says nothing of that', async () => {
+    const one = migration({ keepsAccents: 'as they come', dropsAnEnd: true, looksAtNoCondition: true, tellsNoVersionLater: true });
+    one.folder('others', 40);
+    one.files.set('id:a', { path: 'Work./cv.pdf', text: 'the cv of Ana' });
+    await one.pass();
+    one.files.get('id:a')!.path = 'Ana/cv.pdf';
+    one.files.set('id:b', { path: 'Work/cv.pdf', text: 'the cv of Bob' });
+    await one.pass();
+    expect(await one.pressForOne('Work./cv.pdf')).toMatchObject({ ok: false, code: 'relocation_unconfirmed' });
+    expect(theTextsThere(one)).toContain('the cv of Bob');
+  });
+
+  it('where the books can not be read for a moment the order goes on, and they are read again', async () => {
+    const one = await aRenamedFolder('photos', 'album');
+    await one.press();
+    let asked = 0;
+    const ledger = new Proxy(one.ledger, {
+      get(it, name) {
+        const value = Reflect.get(it, name, it) as unknown;
+        if (name === 'whereCopiesStand' && (asked += 1) === 1) return () => Promise.reject(new Error('Connection terminated unexpectedly'));
+        return typeof value === 'function' ? (value as (...given: unknown[]) => unknown).bind(it) : value;
+      },
+    });
+    expect(await one.carryOut({ ledger })).toMatchObject({ removed: 40, stayed: 0, ended: 'done' });
+    expect(asked).toBe(2);
+  });
+
+  it('where a target knows its files by an id, two ids are one where they are the same', async () => {
+    const stand = [['a', 'aB1'], ['b', 'Ab1'], ['c', 'aB1']].map(([naturalKeyHash, targetId]) => ({ naturalKeyHash: naturalKeyHash!, targetId: targetId! }));
+    const by = (path: boolean) => new CopiesOnADisk({ whereCopiesStand: async () => stand }, TENANT, MAPPING, 'file', path).besides(stand[0]!, { naturalKeyHash: 'x', targetId: 'x' });
+    expect([await by(false), await by(true)]).toEqual([['aB1'], ['Ab1', 'aB1']]);
+  });
+
+  it('unattended, where all copies stand is read once for a pass', async () => {
+    const one = migration();
+    one.folder('others', 200);
+    one.folder('photos', 30);
+    await one.pass();
+    one.renameTheFolder('photos', 'album');
+    await one.pass();
+    const reads = vi.spyOn(one.ledger, 'whereCopiesStand');
+    const of = { ...one.deps, target: one.there.target(), autoApplyRelocations: true } as const;
+    expect((await autoApplyRelocations(of, new Date(Date.now() + 60_000).toISOString())).applied).toHaveLength(30);
+    expect(reads).toHaveBeenCalledTimes(1);
+  });
+
+  it('at a server that keeps the two apart they all go', async () => {
+    const one = migration();
+    one.folder('Photos', 12);
+    await one.pass();
+    one.renameTheFolder('Photos', 'Archive');
+    for (let n = 0; n < 12; n += 1) one.files.set(`id:new ${n}`, { path: `photos/${n}.jpg`, text: `new ${n}` });
+    await one.pass();
+    await one.press();
+    expect(await one.carryOut()).toMatchObject({ removed: 12, stayed: 0, ended: 'done' });
+    expect([one.standIn('Photos'), one.standIn('photos'), one.standIn('Archive')]).toEqual([0, 12, 12]);
+  });
+
+  it('a copy that another row names as its own stays, whatever the server says of names', async () => {
+    const one = await aRenamedFolder('photos', 'album');
+    const [[key, row]] = [[...one.ledger.rows].find(([, { naturalKey }]) => naturalKey === 'photos/3.jpg')!];
+    const other = 'f'.repeat(64);
+    one.ledger.rows.set(key.replace(row.naturalKeyHash, other), { ...row, naturalKeyHash: other, naturalKey: 'else/3.jpg', movedToNaturalKeyHash: undefined } as never);
+    await one.press();
+    expect(await one.carryOut()).toMatchObject({ removed: 39, stayed: 1, ended: 'done' });
+    expect(one.there.holds()).toHaveProperty(['photos/3.jpg'], 'photos 3');
+  });
+});
+
+/** Eight files, a pass that is killed at each thing that it does outside itself, and then what somebody does. */
+describe('a pass that is killed, wherever that is', () => {
+  const MANY = 8;
+  const settle = async (): Promise<void> => {
+    for (let n = 0; n < 30; n += 1) await new Promise((done) => setImmediate(done));
+  };
+
+  it.each(['it goes on', 'somebody stops it', 'somebody stops it, and presses again'] as const)('the number is right, and each removal has its record once: %s', async (then) => {
+    const wrong: string[] = [];
+    let tried = 0;
+    for (const lost of LOST) {
+      for (let nth = 1, ended = false; !ended; nth += 1) {
+        const one = migration();
+        one.folder('photos', MANY);
+        await one.pass();
+        one.renameTheFolder('photos', 'Photos');
+        await one.pass();
+        await one.press();
+        const records: string[] = [];
+        // As the service keeps them: one that a pass was cut off at gets a record only where it has none.
+        const store = {
+          onRemoved: async ({ naturalKeyHash, since }: Parameters<NonNullable<OldCopiesDeps['onRemoved']>>[0]) =>
+            void (since !== undefined && records.includes(naturalKeyHash) ? undefined : records.push(naturalKeyHash)),
+        };
+        const death = killedAt(nth, lost);
+        const pass = one.carryOut({
+          cursors: death.through('cursors', one.of.cursors), ledger: death.through('ledger', one.ledger), target: death.through('target', one.there.target()),
+          onRemoved: (removed) => death.through('records', store).onRemoved(removed),
+        });
+        ended = await Promise.race([pass.then(() => true), death.isDead.then(() => false)]);
+        if (ended) break;
+        tried += 1;
+        await settle();
+        const asADoorTellsIt = { ...one.of, wentOf: wentByTheBooks(one.ledger, TENANT, MAPPING) };
+        const goneThen = MANY - one.standIn('photos');
+        /** For how many the order is that stands at the end: the first, or a second one for what was left. */
+        let its = MANY;
+        if (then !== 'it goes on' && (await one.order())?.state === 'going') {
+          const told = (await stopOldCopies(asADoorTellsIt, new Date()))!;
+          // One that went and could not be written down is counted once a pass asks about it again.
+          const written = (await one.list()).filter(({ decided }) => decided === 'applied').length;
+          if (told.removed !== written) wrong.push(`${death.did[nth - 1]}, ${lost}: ${written} went by the books, and it told ${told.removed}`);
+          if (then === 'somebody stops it, and presses again' && oldCopiesOf(await one.open()).length > 0) its = (await one.press()).count;
+        }
+        await one.carryOut(store);
+        const order = (await readOldCopiesOrder(asADoorTellsIt))!;
+        const gone = MANY - one.standIn('photos');
+        const applied = (await one.list()).filter(({ decided }) => decided === 'applied').map(({ naturalKeyHash }) => naturalKeyHash);
+        const at = `${death.did[nth - 1]}, ${lost}, ${goneThen} gone by then`;
+        if (then === 'it goes on' && (order.removed !== MANY || order.state !== 'done')) wrong.push(`${at}: at the end it tells ${JSON.stringify(order)}`);
+        if (then !== 'somebody stops it' && (order.count !== its || order.removed !== gone - (MANY - its))) wrong.push(`${at}: of ${its} it tells ${order.removed}`);
+        if (one.standIn('Photos') !== MANY) wrong.push(`${at}: a new copy went`);
+        if (records.length !== new Set(records).size) wrong.push(`${at}: a second record`);
+        if (applied.some((key) => !records.includes(key))) wrong.push(`${at}: one without a record`);
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(tried, 'it was killed somewhere at all').toBeGreaterThan(100);
+  }, 90_000);
+});
+
 describe('an order', () => {
+  it('that was stopped right after a pass was killed tells how many went, by the books', async () => {
+    const one = await aRenamedFolder();
+    await one.press();
+    // The worker dies once the first few are gone and written down, and before they are counted.
+    let noted = 0;
+    const cursors = new Proxy(one.of.cursors, {
+      get(it, name) {
+        const value = Reflect.get(it, name, it) as unknown;
+        if (typeof value !== 'function') return value;
+        return (...args: unknown[]) => (name === 'set' && (noted += 1) > 2 ? new Promise(() => undefined) : (value as (...given: unknown[]) => unknown).apply(it, args));
+      },
+    });
+    void one.carryOut({ cursors });
+    await vi.waitFor(() => expect(one.standIn('photos')).toBe(36));
+    await vi.waitFor(async () => expect((await one.list()).filter(({ decided }) => decided === 'applied')).toHaveLength(4));
+    const asADoorTellsIt = { ...one.of, wentOf: wentByTheBooks(one.ledger, TENANT, MAPPING) };
+    expect(await stopOldCopies(asADoorTellsIt, new Date())).toMatchObject({ removed: 4, state: 'stopped' });
+    expect(await readOldCopiesOrder(asADoorTellsIt)).toMatchObject({ count: 40, removed: 4, state: 'stopped' });
+  });
+
+  it('that is given while the last few of the one before are on their way counts them too, and each has its record', async () => {
+    const one = await aRenamedFolder();
+    await one.press();
+    const records: string[] = [];
+    const onRemoved: OldCopiesDeps['onRemoved'] = async ({ naturalKeyHash }) => void records.push(naturalKeyHash);
+    let sent = 0;
+    const target = withRemovals(one.deps.target, async (remove) => {
+      if ((sent += 1) === 1) {
+        await stopOldCopies(one.of, new Date());
+        expect(await one.press()).toMatchObject({ count: 40, state: 'going' });
+      } else await vi.waitFor(async () => expect((await one.order())?.state).toBe('going'));
+      return remove();
+    });
+    await one.carryOut({ target, onRemoved });
+    expect(await one.carryOut({ onRemoved })).toMatchObject({ ended: 'done' });
+    expect(await one.order()).toMatchObject({ count: 40, removed: 40, stayed: [], state: 'done' });
+    expect(new Set(records).size).toBe(40);
+  });
+
   it('is for the rows that the page showed: one that is beyond doubt since waits for the next press', async () => {
     const one = migration();
     one.folder('photos', 40);
@@ -473,9 +848,27 @@ describe('an order', () => {
       },
     });
     await expect(killed).rejects.toThrow('killed');
-    expect(await one.order()).toMatchObject({ removed: 10, state: 'going' });
-    expect(await one.carryOut()).toMatchObject({ removed: 30, ended: 'done' });
+    // Twelve are gone. The last four were on their way, and the next pass finds in the books what became of them.
+    expect(one.standIn('photos')).toBe(28);
+    expect(await one.order()).toMatchObject({ removed: 8, state: 'going' });
+    expect(await one.carryOut()).toMatchObject({ removed: 32, ended: 'done' });
     expect(await one.order()).toMatchObject({ count: 40, removed: 40, state: 'done' });
+  });
+
+  it('and where only some of the few were gone by then', async () => {
+    const one = await aRenamedFolder();
+    await one.press();
+    let asked = 0;
+    // It stands still while the second four are under way: two of them went, and of the two others nothing was ever heard.
+    void one.carryOut({ target: withRemovals(one.deps.target, async (remove) => ((asked += 1) > 6 ? new Promise(() => undefined) : remove())) });
+    await vi.waitFor(async () => expect(one.standIn('photos')).toBe(34));
+    await vi.waitFor(async () => expect((await one.list()).filter(({ decided }) => decided === 'applied')).toHaveLength(6));
+    expect(await one.order()).toMatchObject({ removed: 4, state: 'going' });
+    // Those that went without a record get it now.
+    const records: string[] = [];
+    expect(await one.carryOut({ onRemoved: async ({ naturalKeyHash }) => void records.push(naturalKeyHash) })).toMatchObject({ removed: 36, ended: 'done' });
+    expect(await one.order()).toMatchObject({ count: 40, removed: 40, stayed: [], state: 'done' });
+    expect(new Set(records).size).toBe(36);
   });
 
   it('removes nothing where it is not known any more for which rows it was', async () => {

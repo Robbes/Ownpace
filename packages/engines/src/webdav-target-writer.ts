@@ -160,6 +160,8 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
   private told: ((made: PlaceMade) => Promise<void>) | undefined;
   /** Whether names that differ in capitals alone are kept apart, by the folder it was asked in (`keepsNamesApart`). */
   private readonly namesApartIn = new Map<string, boolean>();
+  /** And the last of those that ask it of a folder right now, for files go a few at a time (0058 T32). */
+  private readonly askingIn = new Map<string, Promise<boolean | undefined>>();
   private readonly config: WebDAVTargetConfig;
   /** This writer, among those that take turns (`firstWriteTo`). */
   private readonly itsName = aNameForAWriter();
@@ -2002,7 +2004,27 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     const cut = path.lastIndexOf('/') + 1;
     const [folder, oddName] = [path.slice(0, cut), inOddCapitals(path.slice(cut))];
     const known = this.namesApartIn.get(folder);
-    if (known !== undefined || oddName === undefined) return known;
+    if (known !== undefined) return known;
+    if (oddName === undefined) {
+      // A name without a letter to turn goes by what its folder says, and another file of it can be asking that right now.
+      await this.askingIn.get(folder)?.catch(() => undefined);
+      return this.namesApartIn.get(folder);
+    }
+    // In turn for one folder, so that the next has the answer that the one before it got, and does not ask again.
+    const before = this.askingIn.get(folder);
+    const mine = (async () => {
+      await before?.catch(() => undefined);
+      return this.namesApartIn.get(folder) ?? this.asksNamesApart(folder, path, oddName);
+    })();
+    this.askingIn.set(folder, mine);
+    try {
+      return await mine;
+    } finally {
+      if (this.askingIn.get(folder) === mine) this.askingIn.delete(folder);
+    }
+  }
+
+  private async asksNamesApart(folder: string, path: string, oddName: string): Promise<boolean | undefined> {
     const isThere = async (at: string): Promise<boolean | undefined> => {
       const { status } = await this.headOf(at);
       return status >= 200 && status < 300 ? true : status === 404 || status === 410 ? false : undefined;

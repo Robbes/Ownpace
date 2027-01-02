@@ -949,6 +949,7 @@ export async function runAllDomains(
                   stillTheAuthority: deps.stillTheAuthority,
                   ...(whyItStops ? { whyItStops: () => whyItStops('file') } : {}),
                   ...(config.targetFolderPrefix !== undefined ? { targetFolderPrefix: config.targetFolderPrefix } : {}),
+                  ...(deps.concurrency !== undefined ? { concurrency: deps.concurrency } : {}),
                 },
                 Date.now() + OLD_COPIES_IN_ONE_PASS_MS,
               );

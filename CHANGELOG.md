@@ -4,6 +4,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+- **Old copies go four at a time** (0058 T32). *Remove all old copies* took them one by one, and looks at both copies before it removes one. For a
+  long list that took hours. Two that have to do with each other never go side by side.
+- **An old copy never takes another file's copy with it** (0058 T32). Some new accounts stand on a disk that counts *Photos* and *photos* as one.
+  You gave *Photos* another name and made a new folder *photos*: then the old copy can be what the new file has there. Now it stays. We
+  know of no account where this happened.
 - ***Start over*: take out of the new account what Ownpace put there, and nothing else** (0190). Did something go wrong, or do you want
   another folder, another choice, or another provider? Until now you had to empty the new account by hand. Now there is a button low on the
   migration's page. It first counts what can go and what stays, with the reason. You confirm with the number, and then the copies go one by one. At the
