@@ -17,6 +17,32 @@
 | T8 somebody who built none of it tries to lose a last copy | ✅ **Done 2027-01-02** | Eleven ways found, ten mended, one left (§5). Whole weeks thrown with dice and then a start over, for six kinds of accounts, over the real parts and over real books |
 | T9 guides, changelog, and the tests where it runs | 🟡 **Written 2027-01-02, to run in CI** | Both guides, the runbook and the changelog. The tests at real servers are written and did not run yet |
 
+**What ran.** Typecheck and lint of every changed file are clean. The whole test folders are being run once more on everything together; their numbers follow here.
+
+**What did not run, and why.**
+
+- The suites at real servers, for they need containers and run in CI only: `files-started-over-at-a-real-nextcloud`, `mail-started-over-at-a-real-stalwart`,
+  `folders-that-go-while-they-are-empty` and `folders-and-calendars-that-go-from-a-real-nextcloud`. Until they have, this is not proven at any real server.
+- `pnpm test:e2e`, WebKit, and the whole browser project in one go. Its cases for this page and the ones for accessibility ran.
+- Nobody tried it at a Cirrux drive, at Microsoft or Google as the new account, or with a mailbox of a real size.
+
+**What is not sure.**
+
+- **What a provider does with a condition.** A DAV server that ignores `If-Match`, and the answer of Nextcloud to one on a folder, are read and not tried.
+  So are the names of two JMAP options that keep a server from emptying a folder (`onDestroyRemoveContents`, `onDestroyRemoveChildren`), and the bin of a Cirrux drive for a folder.
+- **A migration that is ready for the switch** cannot start over, and in the managed edition its owner cannot undo that readiness alone.
+- **Stopped halfway,** a kind can read *Not started* on the page though copies of it remain. The mail *your first copy is in* is not sent a second time.
+- **The check before the switch over JMAP** can count copies in the bin where the server took no keyword.
+- **On the appliance** a check that reads the new account back and had begun already is not stopped by the press.
+- **The run history** shows these runs as ordinary ones with no items, and their lines in English.
+- **Mail without a Message-ID stays,** and so does an item in a folder that the old account did not let us read.
+- **An account that somebody granted access to** is not asked about folders that we have no name for. They stay.
+- **The credit of ADR-0014** is kept for each kind of data and not for each item.
+- **One commit subject** (*docs,test(worker,web): …*) has two types and the convention takes one. It was pushed already, and nothing pushed is rewritten.
+
+**Red before this work and not touched:** two cases in `packages/core/src/permission-map.unit.test.ts` (the sentence about sharing links), two in
+`what-a-failed-run-keeps.integration.test.ts`, one browser case about sharing with a group, and the one in `startup-hint.unit.test.ts` that only CI passes.
+
 ## 1. The plan
 
 The owner, 2027-01-02: *"One might then like to empty the target of only what one migrated there using Ownpace."*
