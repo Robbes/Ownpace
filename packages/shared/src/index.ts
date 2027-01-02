@@ -122,6 +122,8 @@ export * from './rate-budget.ts';
 // One unit for a size: 1,024 MB is 1 GB (the owner, 2026-12-29).
 export * from './gb.ts';
 export * from './whole-characters.ts';
+export * from './unstorable-text.ts';
+export * from './uuid.ts';
 export * from './pause-reason.ts';
 export * from './file-body.ts';
 export * from './credential-refusals.ts';
@@ -132,6 +134,7 @@ export * from './refusal-shape.ts';
 export * from './grant-withdrawal.ts';
 export * from './organisation-closed.ts';
 export * from './failure-category.ts';
+export * from './failure-group.ts';
 // Which causes only a person can end: the back-off, the mails and the screens ask it alike.
 export * from './needs-a-person.ts';
 export * from './needs-decision.ts';

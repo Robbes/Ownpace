@@ -14,7 +14,7 @@
  *  - an empty body is still `undefined`, and one that is not JSON still the
  *    parse's `SyntaxError`, the caller's 400; `readJsonOrNone` still reads it
  *    as no body, and passes the limit's refusal on;
- *  - `unlessTooLarge` lets a door keep its fallback for an unreadable body and
+ *  - `unlessRefused` lets a door keep its fallback for an unreadable body and
  *    still refuse one over the limit.
  * `a-body-over-the-limit-on-the-appliance.unit.test.ts` holds the answer, 413,
  * on the real appliance.
@@ -23,7 +23,7 @@
 import { describe, it, expect } from 'vitest';
 import { PassThrough } from 'node:stream';
 import type { IncomingMessage } from 'node:http';
-import { APPLIANCE_BODY_LIMIT_BYTES, BodyTooLarge, readJson, readJsonOrNone, unlessTooLarge } from './request-body.ts';
+import { APPLIANCE_BODY_LIMIT_BYTES, BodyTooLarge, readJson, readJsonOrNone, unlessRefused } from './request-body.ts';
 
 const LIMIT = APPLIANCE_BODY_LIMIT_BYTES;
 
@@ -129,9 +129,9 @@ describe('below the limit, as before', () => {
   });
 });
 
-describe('unlessTooLarge', () => {
+describe('unlessRefused', () => {
   it('keeps a door’s fallback for a body it cannot read, and refuses one over the limit', () => {
-    const fallback = unlessTooLarge({});
+    const fallback = unlessRefused({});
     expect(fallback(new SyntaxError('x'))).toEqual({});
     expect(fallback(new Error('aborted'))).toEqual({});
     expect(() => fallback(new BodyTooLarge(LIMIT))).toThrow(BodyTooLarge);

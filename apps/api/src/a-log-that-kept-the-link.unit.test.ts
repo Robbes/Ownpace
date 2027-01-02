@@ -39,7 +39,7 @@ import { connect, type AddressInfo } from 'node:net';
 import { inspect } from 'node:util';
 import express from 'express';
 import request from 'supertest';
-import { log } from '@openmig/shared';
+import { PATH_UNREADABLE, log } from '@openmig/shared';
 import { accessLog, loggableReferrer, loggableUrl, QUERY_MARK } from './access-log.ts';
 
 describe('what the log may keep of a URL', () => {
@@ -327,7 +327,7 @@ describe('through the API itself', () => {
     const cut = await request(app).get(`/api/view/${MARK}%E0%A4%A`);
     for (const res of [broken, cut]) {
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: 'path_unreadable', message: 'The request path could not be read.' });
+      expect(res.body).toEqual(PATH_UNREADABLE);
     }
 
     const access = await accessLines(2);

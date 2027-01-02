@@ -55,15 +55,14 @@ import {
 } from '@openmig/ledger';
 import {
   DISCOVERY_DOMAINS,
-  FAILURE_CATEGORIES,
   QUEUE_EFFECTS,
   cutTo,
   dataTypesPastCutover,
   decisionEffectFields,
   deletionsKeptEffect,
   failureEffect,
+  failureGroupAsked,
   failureGroupEffect,
-  isFailureCategory,
   manyToKeep,
   movesKeptEffect,
   shareDecisionAsked,
@@ -1295,63 +1294,12 @@ router.post('/:mappingId/moves', authenticate, async (req: AuthenticatedRequest,
  */
 router.post('/:mappingId/failures', authenticate, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const body = (req.body ?? {}) as {
-      action?: unknown;
-      domain?: unknown;
-      category?: unknown;
-      errorContains?: unknown;
-    };
-    const raw = String(body.action ?? '');
-    if (raw !== 'retry' && raw !== 'accept') {
-      return void writeRefusal(res, 400, {
-        error: 'unknown_action',
-        message: `Unknown action '${raw}'. A group of failed items can be retried or accepted.`,
-      });
-    }
-    const action: 'retry' | 'accept' = raw;
-
-    const domain = body.domain === undefined ? undefined : String(body.domain);
-    if (domain !== undefined && !(DISCOVERY_DOMAINS as readonly string[]).includes(domain)) {
-      return void writeRefusal(res, 400, {
-        error: 'unknown_domain',
-        message: `Unknown domain '${domain}'. One of ${DISCOVERY_DOMAINS.join(', ')}.`,
-      });
-    }
-    // THE PRODUCT'S OWN GROUPING VOCABULARY (the owner, 2026-09-17: *"why now
-    // detail groups that share sumilarities and offer those to pick from to do
-    // bulk actions?"*). Validated against the vocabulary rather than passed
-    // through — named, not counted, because this sentence said "the eight" and
-    // went on saying it when there were nine:
-    // an unknown word would match no row, and a press that silently changes
-    // nothing is how somebody concludes the screen is broken.
-    const category = body.category === undefined ? undefined : String(body.category);
-    if (category !== undefined && !isFailureCategory(category)) {
-      return void writeRefusal(res, 400, {
-        error: 'unknown_category',
-        message: `Unknown category '${category}'. One of ${FAILURE_CATEGORIES.join(', ')}.`,
-      });
-    }
-    const errorContains =
-      body.errorContains === undefined ? undefined : String(body.errorContains);
-
-    // IT MUST NARROW. Not because a retry is dangerous — it writes nothing to
-    // anybody's account — but because this queue also holds policy refusals,
-    // which re-park the moment they are seen again. An unnarrowed press costs
-    // a refetch per undecidable item and changes nothing about them, which is
-    // not what the person meant by it.
-    if (
-      domain === undefined &&
-      category === undefined &&
-      (errorContains === undefined || errorContains === '')
-    ) {
-      return void writeRefusal(res, 400, {
-        error: 'match_required',
-        message:
-          'A group decision has to say WHICH failures it is for. Send a domain, a category, an ' +
-          'errorContains substring, or any combination. The queue holds refusals that will not ' +
-          'change on a retry, so "all of them" is almost never the intent.',
-      });
-    }
+    // Read as the appliance reads it (`failure-group.ts`), the category and
+    // all: a field that only one of them read would widen the press there.
+    const asked = failureGroupAsked(req.body);
+    if (!asked.ok) return void writeRefusal(res, 400, asked.refusal);
+    const { action, match } = asked;
+    const { domain, category, errorContains } = match;
 
     const s = await scope(req, res);
     if (!s) return;
@@ -1368,11 +1316,6 @@ router.post('/:mappingId/failures', authenticate, async (req: AuthenticatedReque
       });
     }
 
-    const match = {
-      ...(domain !== undefined ? { domain: domain as DiscoveryDomain } : {}),
-      ...(category !== undefined ? { category } : {}),
-      ...(errorContains !== undefined ? { errorContains } : {}),
-    };
     // A SUBSTRING IS MATCHED AGAINST WHAT THE PAGE SHOWS (0136 T3, second
     // step). The queue answers in our words, and a match on the stored text
     // would read the bytes it left out one guess at a time, the hole the

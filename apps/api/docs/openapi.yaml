@@ -8530,11 +8530,15 @@ paths:
       - name: category
         in: path
         required: true
-        schema: { type: string }
+        schema:
+          type: string
+          enum: [new_mailbox, deleted_mailbox, quota, shared_address_pattern, offboarding, alias_removed, new_domain, rules_detected, target_drift, other]
     put:
       tags: [Decisions]
       summary: Set the standing answer for one category
-      description: Owner/admin only.
+      description: |
+        Owner/admin only. A kind of question that there is not is refused
+        (`unknown_category`).
       requestBody:
         required: true
         content:

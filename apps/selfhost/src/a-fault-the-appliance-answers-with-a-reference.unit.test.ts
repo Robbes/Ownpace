@@ -14,6 +14,11 @@
  * as the API's catch answers: `error` the code, `unhandled`, and the sentence
  * as `message`, where it was the `error`.
  *
+ * Since 2027-01-02 an id that is no id is refused before the database is asked
+ * (workplan 0178, `a-wrong-request-is-no-fault-of-ours`). So the store is
+ * handed the address here, in the place of the right id that was sent: the
+ * statement fails as it did, and for real.
+ *
  * The connectors name a host that cannot resolve, and the schedule never fires.
  */
 
@@ -23,12 +28,15 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { formatWithOptions } from 'node:util';
+import { PgDecisionStore } from '@openmig/ledger';
 import { start, type SelfhostHandle } from './index.ts';
 
 const TENANT = '00000000-0000-4000-8000-000000000681';
 const MAPPING = '68686868-6868-4686-8686-686868686868';
 /** Not a decision's id: an address, as somebody might paste one. */
 const ADDRESS = 'someone-s1@example.com';
+/** An id as a decision has one. */
+const DECISION = '68686868-6868-4686-8686-686868686869';
 
 const tempDirs: string[] = [];
 let handle: SelfhostHandle;
@@ -70,9 +78,13 @@ describe('a request the appliance fails on', () => {
     const printed = vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
       lines.push(formatWithOptions({ depth: Infinity }, ...args));
     });
+    const dismiss = PgDecisionStore.prototype.dismiss;
+    vi.spyOn(PgDecisionStore.prototype, 'dismiss').mockImplementationOnce(function (this: PgDecisionStore, tenantId, _id, by) {
+      return dismiss.call(this, tenantId, ADDRESS, by);
+    });
     let res: Response;
     try {
-      res = await fetch(`${base}/decisions/${encodeURIComponent(ADDRESS)}/dismiss`, {
+      res = await fetch(`${base}/decisions/${DECISION}/dismiss`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: '{}',
@@ -96,9 +108,9 @@ describe('a request the appliance fails on', () => {
     expect(error).not.toMatch(/Failed query|params|someone-s1/);
 
     // The line says which request and which statement failed, under the same
-    // reference; the address in it is the request's own path, as sent.
+    // reference.
     const line = lines.join('\n');
-    expect(line).toContain(`[selfhost] POST /decisions/someone-s1%40example.com/dismiss failed [ref ${ref}]:`);
+    expect(line).toContain(`[selfhost] POST /decisions/${DECISION}/dismiss failed [ref ${ref}]:`);
     expect(line).toContain('Failed query: update "decision"');
     expect(line).toContain('params: [redacted]');
     expect(line, 'the log printed the statement’s values').not.toContain(ADDRESS);

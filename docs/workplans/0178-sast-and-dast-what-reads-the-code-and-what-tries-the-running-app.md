@@ -4,6 +4,28 @@
 
 ## Status — 2027-01-02 (update this block at the end of every session)
 
+**2027-01-02, later: the appliance is asked the same questions (T7, A1).** The scan asks the hosted
+edition alone. The appliance has the same doors under addresses of its own (ADR-0026), and nobody had
+asked them. The search of the entry below was sent there as well, with something on every list, and
+seven kinds of request ended as *this is a fault in the appliance, not something your input caused*: `%`
+codes that are no text and a zero byte in the path, a zero byte or half an emoji in a body, a body that
+is no JSON at two doors, an id that is no id at *Decisions*, and a setup step sent without a body. One
+more is in both editions: a setup checklist for a provider named `constructor` or `__proto__`, a word that
+every object knows. No page sends any of these. **Built:** the rule for a text that nothing can store
+moved to `packages/shared/src/unstorable-text.ts` and the one for an id to `uuid.ts`, and both editions
+read them there. The appliance looks at the address before any route does (`request-path.ts`), and its
+body reader refuses what cannot be stored (`BodyUnstorable`), in the hosted edition's words. A door that
+reads a broken body as none still refuses such a one: what was typed would be left out, and the press
+done without it. `setupStepsFor` looks up the table's own names alone. **A reading by somebody else**
+found two more, in both editions. A decision over a group of failures made a text of whatever was sent,
+and an object need not have one. And a standing answer was kept for any word at all, until the word was
+too long for the database to look up by. Now both read such a decision with one reader
+(`failure-group.ts`), and a standing answer is for a kind of question that there is. **Held by**
+`a-wrong-request-is-no-fault-of-ours.unit.test.ts`, which asks every door of a real appliance, and fails
+by name for a method and an address in `index.ts` that are not on its list; and by
+`failure-group.unit.test.ts`, `a-small-door-refused-in-one-shape.unit.test.ts`,
+`an-answer-the-description-left-out.unit.test.ts`, `provider-setup.unit.test.ts` and `setup.unit.test.ts`.
+
 **2027-01-02, in the night: a name that is sent is asked whether it is text (T7).** The scan was red on
 #2758, which touches no route: one operation of 227 answered 500. Its report names none, on purpose, so
 every operation was asked again with input made up from the description, on a private stack set up as the

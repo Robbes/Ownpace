@@ -509,7 +509,9 @@ export function setupStepsFor(
   facts?: ProviderClientFacts,
 ): ReadonlyArray<SetupStep> {
   const table = side === 'source' ? SOURCE_PROFILE : TARGET_PROFILE;
-  const steps = table[provider] ?? [];
+  // Only the table's own: the provider is a part of an address, and `constructor`
+  // or `__proto__` there found what every object has, which is no list.
+  const steps = (Object.prototype.hasOwnProperty.call(table, provider) ? table[provider] : undefined) ?? [];
   if (!facts) return steps;
   return steps.filter((s) => s.ownAppOnly === undefined || facts[s.ownAppOnly] !== 'deployment');
 }

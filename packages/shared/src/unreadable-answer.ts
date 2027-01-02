@@ -18,6 +18,8 @@
  * So each field is read on its own, to a shape nothing personal fits, and a
  * field of any other shape is DROPPED, not refused, as the problem report's
  * browser facts are: what a page added wrongly is no reason to lose the report.
+ * (A text that nothing here can store, such as half an emoji, is refused before
+ * this, as in any body: `unstorable-text.ts`.)
  * Only the reference is required, since without it nobody can find the report.
  *
  * - the issue's CODE, as zod names one (`invalid_value`);

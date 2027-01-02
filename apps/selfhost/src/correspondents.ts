@@ -74,6 +74,7 @@ import {
   notYourMailbox,
   nothingToMove,
   noticeMissing,
+  isUuid,
   readsHeaderLines,
   scanMayStart,
   termOver,
@@ -126,7 +127,6 @@ export interface CorrespondentRouteContext {
 }
 
 const PATH = /^\/correspondents(?:\/([^/?]+)(?:\/(consent|scan|senders)(?:\/([^/?]+)(?:\/(actions))?)?)?)?(?:\?.*)?$/;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The id a scan runs under on the scheduler: never the migration's own, which a pass runs under. */
 export function scanJobId(mappingId: string): string {
@@ -271,7 +271,7 @@ export async function handleCorrespondents(
   const mappingId = m.mailboxMappingId;
   const by = CORRESPONDENT_OPERATOR;
   const correspondentId = rawSender === undefined ? '' : decodeURIComponent(rawSender);
-  if ((door === 'sender' || door === 'mark') && !UUID.test(correspondentId)) return refuse(senderNotFound());
+  if ((door === 'sender' || door === 'mark') && !isUuid(correspondentId)) return refuse(senderNotFound());
 
   if (door === 'GET') {
     const answer = await withTenant(ctx.driver, tenantId, async (db) => {

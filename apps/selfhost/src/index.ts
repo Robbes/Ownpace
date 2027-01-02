@@ -52,7 +52,7 @@ import {
   qualificationReportLines,
   qualifyAccount,
 } from '@openmig/orchestration/account-qualification';
-import { compareRevision, revisionSnapshotOf, type RevisionSnapshot, isCredentialRefusal, refusalText, SCOPE_MANIFEST, DELETION_CONFIRMATIONS, DISCOVERY_DOMAINS, FAILURE_CATEGORIES, isFailureCategory, carriesGoogleNativeFiles, buildCompletionReport, buildDomainStatusReports, foundByDomain, renderCompletionReportMarkdown, phasesOfTheMigration, pathRunsNow, stepFrom, stopReasonOf, dataTypesPastCutover, HALT_IN_WORDS, countFirstCopy, firstCopyOf, NAMED_PER_REASON, notCopiedStatuses, readWindowView, WINDOWED_DOMAINS, ignoredDeleteSwitchWarning, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_SWITCHED_OVER, type CountedFirstCopy, type FirstCopyFacts } from '@openmig/shared';
+import { compareRevision, revisionSnapshotOf, type RevisionSnapshot, isCredentialRefusal, refusalText, SCOPE_MANIFEST, DELETION_CONFIRMATIONS, DISCOVERY_DOMAINS, carriesGoogleNativeFiles, buildCompletionReport, buildDomainStatusReports, foundByDomain, renderCompletionReportMarkdown, phasesOfTheMigration, pathRunsNow, stepFrom, stopReasonOf, dataTypesPastCutover, HALT_IN_WORDS, countFirstCopy, firstCopyOf, NAMED_PER_REASON, notCopiedStatuses, readWindowView, WINDOWED_DOMAINS, ignoredDeleteSwitchWarning, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_FINISHED, ON_AN_APPLIANCE_RECENT_ONLY_IS_NOT_SWITCHED_OVER, type CountedFirstCopy, type FirstCopyFacts } from '@openmig/shared';
 // The operating contract (ADR-0026): the queue shapes and the operator-facing
 // prose that goes with them, shared with the UI and the managed edition so the
 // three cannot drift apart in the explanations that stop somebody destroying
@@ -65,6 +65,7 @@ import {
   deletionRemovedEffect,
   deletionsKeptEffect,
   failureEffect,
+  failureGroupAsked,
   failureGroupEffect,
   manyToKeep,
   movesKeptEffect,
@@ -119,7 +120,8 @@ import {
 } from './config-dir.ts';
 import { othersIntoOneNewAccount } from './one-new-account.ts';
 import { anchorRecentOnly } from './recent-only-anchor.ts';
-import { BodyTooLarge, readJson, readJsonOrNone, unlessTooLarge } from './request-body.ts';
+import { BodyNotJson, BodyTooLarge, BodyUnstorable, readJson, readJsonOrNone, unlessRefused } from './request-body.ts';
+import { unreadableAddress } from './request-path.ts';
 import { clearServingRolePassword } from './serving-role-password.ts';
 import { addressTableAtStart, handleAddressChanges, readAddressDoor, seedAddressChanges } from './address-changes.ts';
 import { handleCorrespondents } from './correspondents.ts';
@@ -167,10 +169,15 @@ import {
   notReadSaid,
   permissionsNotDiscoverable,
   reasonPair,
+  NOTHING_BY_THAT_ID,
+  UNKNOWN_DECISION_CATEGORY,
+  isDecisionCategory,
+  isUuid,
   shareDecisionAsked,
   shareLimitOf,
   shareRefusalKind,
   shareRefusalSaid,
+  unstorableRefusal,
   inItsOwnWordsNl,
   sharingLinesOf,
   whyNotRead,
@@ -2038,6 +2045,11 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         });
       }
 
+      // An address nobody can read names nothing, whichever route it was for
+      // (`request-path.ts`).
+      const unreadable = unreadableAddress(req.url);
+      if (unreadable !== null) return writeRefusal(res, 400, unreadable);
+
       // The operating UI (ADR-0026), under /ui so it cannot collide with the
       // JSON routes below — several of which share a name with one of its
       // screens. Returns false for anything outside the mount, so this can
@@ -2072,14 +2084,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       // reference the page showed, with the detail on one line of this output.
       // Behind the cross-site refusal above, like every write here.
       if (req.method === 'POST' && req.url === '/unreadable-answers') {
-        let body: unknown;
-        try {
-          body = await readJson(req);
-        } catch (err) {
-          if (err instanceof BodyTooLarge) throw err;
-          body = undefined;
-        }
-        const report = parseUnreadableAnswer(body);
+        const report = parseUnreadableAnswer(await readJson(req).catch(unlessRefused(undefined)));
         if (!report) {
           return writeRefusal(res, 400, {
             error: 'invalid_report',
@@ -2896,7 +2901,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       // A UI that let somebody edit them here would either lie (the file wins
       // on restart) or quietly rewrite a file the operator owns.
       const setupGetMatch =
-        req.method === 'GET' && req.url ? /^\/setup\/([^/]+)\/([^/]+)$/.exec(req.url) : null;
+        req.method === 'GET' && req.url ? /^\/setup\/([^/]+)\/([^/?]+)$/.exec(req.url) : null;
       if (setupGetMatch) {
         const side = setupGetMatch[1] === 'target' ? 'target' : 'source';
         const provider = decodeURIComponent(setupGetMatch[2]!);
@@ -2921,14 +2926,14 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       }
       const setupPutMatch =
         req.method === 'PUT' && req.url
-          ? /^\/setup\/([^/]+)\/([^/]+)\/([^/]+)$/.exec(req.url)
+          ? /^\/setup\/([^/]+)\/([^/]+)\/([^/?]+)$/.exec(req.url)
           : null;
       if (setupPutMatch) {
         const body = await readJson(req);
         const side = setupPutMatch[1] === 'target' ? 'target' : 'source';
         const provider = decodeURIComponent(setupPutMatch[2]!);
         const stepKey = decodeURIComponent(setupPutMatch[3]!);
-        const state = (body as { state?: string }).state;
+        const state = (body as { state?: unknown } | null | undefined)?.state;
         if (state !== 'open' && state !== 'done' && state !== 'skipped') {
           return writeRefusal(res, 400, {
             error: 'invalid_body',
@@ -3075,7 +3080,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const grantId = decodeURIComponent(sharingDecisionMatch[2]!);
         const m = mappings.find((x) => x.config.mappingId === id);
         if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
-        const asked = shareDecisionAsked(await readJson(req).catch(unlessTooLarge({})));
+        const asked = shareDecisionAsked(await readJson(req).catch(unlessRefused({})));
         if (!asked.ok) return writeRefusal(res, 400, asked.refusal);
         const deps = {
           tenantId: m.config.tenantId as TenantId,
@@ -3136,7 +3141,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const id = decodeURIComponent(sharingApplyAllMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
         if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
-        const body = ((await readJson(req).catch(unlessTooLarge({}))) ?? {}) as { note?: string };
+        const body = ((await readJson(req).catch(unlessRefused({}))) ?? {}) as { note?: string };
         const note =
           typeof body.note === 'string' && body.note.trim()
             ? body.note.trim().slice(0, 500)
@@ -3171,7 +3176,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const id = decodeURIComponent(sharingApplyFolderMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
         if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
-        const body = ((await readJson(req).catch(unlessTooLarge({}))) ?? {}) as {
+        const body = ((await readJson(req).catch(unlessRefused({}))) ?? {}) as {
           parentKey?: unknown;
           confirmed?: unknown;
           note?: unknown;
@@ -3241,7 +3246,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const id = decodeURIComponent(sharingAnnounceMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
         if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
-        const body = ((await readJson(req).catch(unlessTooLarge({}))) ?? {}) as {
+        const body = ((await readJson(req).catch(unlessRefused({}))) ?? {}) as {
           note?: string;
           locale?: string;
           confirmResend?: boolean;
@@ -3532,11 +3537,12 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       }
       const presetSetMatch =
         req.method === 'PUT' && req.url
-          ? /^\/decisions\/presets\/([^/]+)$/.exec(req.url)
+          ? /^\/decisions\/presets\/([^/?]+)$/.exec(req.url)
           : null;
       if (presetSetMatch) {
         const category = decodeURIComponent(presetSetMatch[1]!);
         const body = await readJsonOrNone(req);
+        if (!isDecisionCategory(category)) return writeRefusal(res, 400, UNKNOWN_DECISION_CATEGORY);
         const action = (body as { action?: unknown } | undefined)?.action;
         if (action !== 'auto' && action !== 'ask') {
           return writeRefusal(res, 400, {
@@ -3560,13 +3566,12 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       if (decisionActMatch) {
         const decisionId = decodeURIComponent(decisionActMatch[1]!);
         const action = decisionActMatch[2] as 'resolve' | 'dismiss';
-        let body: unknown;
-        try {
-          body = await readJson(req);
-        } catch (err) {
-          if (err instanceof BodyTooLarge) throw err;
-          return writeRefusal(res, 400, NOT_JSON);
+        // An id that is no id is a decision that is not there, as on the hosted edition.
+        if (!isUuid(decisionId)) {
+          await drain(req);
+          return writeRefusal(res, 404, { error: 'decision_not_found', message: NOTHING_BY_THAT_ID });
         }
+        const body = await readJson(req);
         const resolution =
           body && typeof body === 'object' && 'resolution' in body
             ? ((body as { resolution: unknown }).resolution as Record<string, unknown>)
@@ -3767,7 +3772,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       const deletionsKeptMatch =
         req.method === 'POST' && req.url ? /^\/mappings\/([^/]+)\/deletions$/.exec(req.url) : null;
       if (deletionsKeptMatch) {
-        const asked = manyToKeep(await readJson(req).catch(unlessTooLarge({})));
+        const asked = manyToKeep(await readJson(req).catch(unlessRefused({})));
         const id = decodeURIComponent(deletionsKeptMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
         if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
@@ -3961,7 +3966,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       const movesKeptMatch =
         req.method === 'POST' && req.url ? /^\/mappings\/([^/]+)\/moves$/.exec(req.url) : null;
       if (movesKeptMatch) {
-        const asked = manyToKeep(await readJson(req).catch(unlessTooLarge({})));
+        const asked = manyToKeep(await readJson(req).catch(unlessRefused({})));
         const id = decodeURIComponent(movesKeptMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
         if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
@@ -4002,63 +4007,15 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const m = mappings.find((x) => x.config.mappingId === id);
         if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
 
-        const body = ((await readJson(req).catch(unlessTooLarge({}))) ?? {}) as {
-          action?: unknown;
-          domain?: unknown;
-          category?: unknown;
-          errorContains?: unknown;
-        };
-        const raw = String(body.action ?? '');
-        if (raw !== 'retry' && raw !== 'accept') {
-          return writeRefusal(res, 400, {
-            error: 'unknown_action',
-            message: `Unknown action '${raw}'. A group of failed items can be retried or accepted.`,
-          });
-        }
-        const action: FailureAction = raw;
-        const domain = body.domain === undefined ? undefined : String(body.domain);
-        if (domain !== undefined && !(DISCOVERY_DOMAINS as readonly string[]).includes(domain)) {
-          return writeRefusal(res, 400, {
-            error: 'unknown_domain',
-            message: `Unknown domain '${domain}'. One of ${DISCOVERY_DOMAINS.join(', ')}.`,
-          });
-        }
-        // THE SAME THIRD FIELD THE MANAGED ROUTE TAKES. One web bundle serves
-        // both editions (ADR-0026), so a field only one of them reads is a
-        // button that does something different depending on who deployed it:
-        // the appliance would drop the category, widen the press to the whole
-        // domain, and change more rows than the count on screen promised.
-        const category = body.category === undefined ? undefined : String(body.category);
-        if (category !== undefined && !isFailureCategory(category)) {
-          return writeRefusal(res, 400, {
-            error: 'unknown_category',
-            message: `Unknown category '${category}'. One of ${FAILURE_CATEGORIES.join(', ')}.`,
-          });
-        }
-        const errorContains =
-          body.errorContains === undefined ? undefined : String(body.errorContains);
-        // Narrowing required, for the managed route's reason verbatim: this
-        // queue holds refusals that re-park on sight, so "all of them" costs a
-        // refetch each and changes nothing about them.
-        if (
-          domain === undefined &&
-          category === undefined &&
-          (errorContains === undefined || errorContains === '')
-        ) {
-          return writeRefusal(res, 400, {
-            error: 'match_required',
-            message:
-              'A group decision has to say WHICH failures it is for. Send a domain, a category, an ' +
-              'errorContains substring, or any combination. The queue holds refusals that will not ' +
-              'change on a retry, so "all of them" is almost never the intent.',
-          });
-        }
-
-        const match = {
-          ...(domain !== undefined ? { domain: domain as DiscoveryDomain } : {}),
-          ...(category !== undefined ? { category } : {}),
-          ...(errorContains !== undefined ? { errorContains } : {}),
-        };
+        // Read as the managed route reads it (`failure-group.ts`), the category
+        // and all. One web bundle serves both editions (ADR-0026), so a field
+        // only one of them reads is a button that does something different
+        // depending on who deployed it: the appliance would drop the category,
+        // widen the press to the whole domain, and change more rows than the
+        // count on screen promised.
+        const asked = failureGroupAsked(await readJson(req).catch(unlessRefused({})));
+        if (!asked.ok) return writeRefusal(res, 400, asked.refusal);
+        const { action, match } = asked;
         const matched = await ledger.resolveFailureGroup(
           m.config.tenantId as TenantId,
           m.mailboxMappingId as MappingId,
@@ -4320,7 +4277,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       // its paths and audit record. Only the lane is entered here: every other
       // move has its own door on this edition (Start, Finish, and the operator
       // CLI's cutover), and a status update must not become a second one.
-      const laneMatch = req.method === 'PUT' && req.url ? /^\/mappings\/([^/]+)$/.exec(req.url) : null;
+      const laneMatch = req.method === 'PUT' && req.url ? /^\/mappings\/([^/?]+)$/.exec(req.url) : null;
       if (laneMatch) {
         const body = (await readJsonOrNone(req)) as Record<string, unknown> | undefined;
         const id = decodeURIComponent(laneMatch[1]!);
@@ -4643,6 +4600,10 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           message: 'The request body is too large for this appliance.',
         });
       }
+      // So is a body that is not JSON, where its door has no answer of its own,
+      // and one with a text that nothing here can store (workplan 0178, A1).
+      if (err instanceof BodyNotJson) return writeRefusal(res, 400, NOT_JSON);
+      if (err instanceof BodyUnstorable) return writeRefusal(res, 400, unstorableRefusal(err.found));
       // Log it, with the stack, before answering. A failing request used to
       // leave NOTHING in the container logs: the message went into the response
       // body and nowhere else, so the diagnostics artifact — the only thing we

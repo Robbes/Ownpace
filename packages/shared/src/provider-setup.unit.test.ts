@@ -62,6 +62,18 @@ describe('the step definitions', () => {
     expect(setupStepsFor('source', 'webdav').map((s) => s.key)).toEqual(['server_address', 'app_password']);
   });
 
+  // The provider is a part of an address (0178 T7). Each of these words finds
+  // something in every object there is, and none of it is a list of steps.
+  it.each(['__proto__', 'constructor', 'toString', 'hasOwnProperty', 'valueOf'])(
+    'answers an empty list for %s, as for any provider it does not know',
+    (word) => {
+      for (const side of ['source', 'target'] as const) {
+        expect(setupStepsFor(side, word)).toEqual([]);
+        expect(setupStepsFor(side, word, { google: 'deployment', microsoft: 'deployment', dropbox: 'deployment' } as ProviderClientFacts)).toEqual([]);
+      }
+    },
+  );
+
   it('lists the providers each side can offer', () => {
     expect(providersWithSetup('source')).toContain('box');
     expect(providersWithSetup('target')).toContain('jmap');

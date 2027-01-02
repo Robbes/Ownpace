@@ -42,7 +42,7 @@
  */
 
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
-import { hasHalfACharacter, log } from '@openmig/shared';
+import { log, unstorableRefusal, unstorableText } from '@openmig/shared';
 import { loggableUrl } from './access-log.ts';
 import { writeRefusal } from './write-refusal.ts';
 
@@ -112,68 +112,16 @@ export function readingTheBody(parser: RequestHandler): RequestHandler {
       // walked: there a zero byte is ordinary. The path is read as it came
       // (`%00`): no route has decoded its parameters yet (2026-12-31).
       const found = req.path.includes('%00') ? 'nul' : (unstorableText(req.body) ?? unstorableText(req.query));
-      if (found === 'nul') {
-        // A code where `error` said `Bad request`, the status's name (0182 T3).
-        writeRefusal(res, 400, { error: 'nul_in_text', message: A_TEXT_WITH_A_NUL });
-        return;
-      }
-      // Nested past what the walk goes into (0006 §AD): a NUL below it would
-      // go on unseen, so the body is refused as one this service cannot read.
-      if (found === 'too_deep') {
-        writeRefusal(res, 400, { error: 'body_unreadable', message: A_BODY_NESTED_TOO_DEEP });
-        return;
-      }
-      if (found === 'half_a_character') {
-        writeRefusal(res, 400, { error: 'body_unreadable', message: A_TEXT_WITH_HALF_A_CHARACTER });
+      // Half a character is the caller's 400 as well, and so is a body nested
+      // past what the walk goes into (0006 §AD): a NUL below it would go on
+      // unseen. One rule for both editions (`unstorable-text.ts`).
+      if (found !== undefined) {
+        writeRefusal(res, 400, unstorableRefusal(found));
         return;
       }
       next();
     });
   };
-}
-
-/**
- * How many levels of objects and arrays a body may nest, the body's own object
- * or array being the first: how deep `unstorableText` walks (0006 §AD: an
- * outside, read-only check of 2026-12-20, RSK-01).
- *
- * No parser stops a deeper body first. Express 5's JSON parser is `JSON.parse`,
- * which sets no depth, and 100 kB of `[` is fifty thousand levels. The walk
- * once stopped here and said "no NUL", so a NUL nested deeper went on to its
- * handler and could end in the 500 this module answers for; a walk with no
- * bound would end in a RangeError instead. So a body nested deeper is the
- * caller's 400. The form parser (`extended: false`) and Express 5's query
- * parser give flat values: only a JSON body nests.
- */
-export const MAX_NESTING = 64;
-
-/** Why nothing here can store a text, or a body: what `unstorableText` found. */
-export type Unstorable = 'nul' | 'half_a_character' | 'too_deep';
-
-/** One text: a NUL in it, half a character in it, or neither. */
-function unstorable(text: string): Unstorable | undefined {
-  if (text.includes('\u0000')) return 'nul';
-  return hasHalfACharacter(text) ? 'half_a_character' : undefined;
-}
-
-/**
- * What a parsed body or query holds that nothing here can store: a NUL
- * (U+0000) in a string or a key (`nul`), half a character in one
- * (`half_a_character`), or objects and arrays nested past `MAX_NESTING`
- * (`too_deep`), whichever the walk meets first; or none of them.
- */
-export function unstorableText(value: unknown, depth = 0): Unstorable | undefined {
-  if (typeof value === 'string') return unstorable(value);
-  if (value === null || typeof value !== 'object' || Buffer.isBuffer(value) || ArrayBuffer.isView(value)) return undefined;
-  if (depth >= MAX_NESTING) return 'too_deep';
-  const entries: Iterable<readonly [string | undefined, unknown]> = Array.isArray(value)
-    ? value.map((v) => [undefined, v] as const)
-    : Object.entries(value);
-  for (const [key, v] of entries) {
-    const found = (key === undefined ? undefined : unstorable(key)) ?? unstorableText(v, depth + 1);
-    if (found !== undefined) return found;
-  }
-  return undefined;
 }
 
 /** Whether a body parser mounted through `readingTheBody` handed on `err`. */
@@ -238,14 +186,3 @@ export function unreadableBody(err: unknown, req: Request, res: Response, next: 
   log.info(`[api] ${req.method} ${path}: a body the parser could not read (${refusal.type}), answered ${refusal.status}`);
   writeRefusal(res, refusal.status, { error: refusal.error, message: refusal.message });
 }
-
-/** Said for a text with a NUL byte, which nothing here can store (`readingTheBody`). */
-export const A_TEXT_WITH_A_NUL = 'A text in this request holds a NUL character, which cannot be stored.';
-
-/** Said for a text with half a character in it, under `body_unreadable` (`readingTheBody`). */
-export const A_TEXT_WITH_HALF_A_CHARACTER =
-  'A text in this request holds half of a character, such as half of an emoji, which cannot be stored.';
-
-/** Said for a body nested past `MAX_NESTING`, under `body_unreadable` (`readingTheBody`). */
-export const A_BODY_NESTED_TOO_DEEP =
-  `The request body nests objects and arrays deeper than ${MAX_NESTING} levels, which this service does not read.`;

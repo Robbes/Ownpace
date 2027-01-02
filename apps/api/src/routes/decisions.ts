@@ -20,10 +20,12 @@ import type { AuthenticatedRequest } from '../types/api.ts';
 import { PgDecisionStore, PgPolicyPresetStore, PgGroupDefStore } from '@openmig/ledger';
 import {
   DECISION_EFFECTS,
+  UNKNOWN_DECISION_CATEGORY,
   asTenantId,
   asMappingId,
   decisionEffectFields,
   decisionResolvedEffect,
+  isDecisionCategory,
   log,
   type DecisionStatus,
 } from '@openmig/shared';
@@ -271,6 +273,10 @@ router.put(
       }
       if (!category || Array.isArray(category)) {
         writeRefusal(res, 400, { error: 'category_required', message: 'Category required' });
+        return;
+      }
+      if (!isDecisionCategory(category)) {
+        writeRefusal(res, 400, UNKNOWN_DECISION_CATEGORY);
         return;
       }
       const { action } = PresetSchema.parse(req.body);
