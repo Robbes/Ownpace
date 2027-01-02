@@ -25,6 +25,10 @@ import type {
   TargetEntry,
   TargetHashScheme,
   RemovalResult,
+  LooksBeforeItRemoves,
+  PlaceMade,
+  PlaceRemoval,
+  TargetPlaces,
 } from '@openmig/shared';
 import { aNameForAWriter, bySizeAndDate, dateForTheCopy, hashOfFile, whoHasTheName, type WhatStandsThere, fileNaturalKeyHash, containerContentHash, fileContentHash, streamingFileContentHash, isOnTarget, applyTargetFolderPrefix, TargetFolderMissingError, bodyOfBytes, markNeedsDecision, type FileBody, withoutEither } from '@openmig/shared';
 import { aboutOneFolder, aFileHasTheNameOf, aFolderHasTheNameOf, davRefusalBody, isAwayStatus, mayHaveLanded, STREAMED_REQUEST_INIT, withFailureCategory } from '@openmig/shared';
@@ -33,8 +37,9 @@ import { dateOf, firstElementText, parseMultiStatus, isCollection, hrefRelativeT
 import { firstWriteTo } from './dav-first-write.ts';
 import { collectionRefused, requestWithDavRetry, isTransientDavStatus } from './dav-retry.ts';
 import { heardBy, noneYet, orWhatLanded, type Tries } from './landed-unheard.ts';
-import { readEtag, readVersion, ifMatchFor, isWeakVersion, goneOrEdited, ownershipOf, rewritePrecondition, type RewritePrecondition } from './dav-target-version.ts';
-import { removeDavResource, assertRemovableTargetId } from './dav-remove.ts';
+import { readEtag, readVersion, ifMatchFor, standsByVersion, goneOrEdited, ownershipOf, rewritePrecondition, type RewritePrecondition } from './dav-target-version.ts';
+import { removeDavResource, assertRemovableTargetId, davDeleteIsRecoverable } from './dav-remove.ts';
+import { assertRemovablePlace, lookIntoFolder, removeWhileEmpty } from './dav-places.ts';
 import {
   ChunkSlicer,
   NEXTCLOUD_CHUNK_BYTES,
@@ -146,7 +151,10 @@ function inOddCapitals(name: string): string | undefined {
 /**
  * WebDAV target writer implementation
  */
-export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, TargetPresenceCheck, TargetStandsAs, TargetKeepsNamesApart {
+export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, TargetPresenceCheck, TargetStandsAs, TargetKeepsNamesApart, LooksBeforeItRemoves, TargetPlaces {
+  readonly looksBeforeItRemoves = true as const;
+  /** Who is told of each folder that this writer makes (`tellWhatYouMake`). */
+  private told: ((made: PlaceMade) => Promise<void>) | undefined;
   /** Whether names that differ in capitals alone are kept apart, by the folder it was asked in (`keepsNamesApart`). */
   private readonly namesApartIn = new Map<string, boolean>();
   private readonly config: WebDAVTargetConfig;
@@ -359,6 +367,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
           Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
         },
       });
+      if (response.status === 201) await this.tellOf(at);
       // 405 is "it is already there", which is the ordinary answer on every
       // pass after the first and is not a failure.
       if (response.status !== 201 && response.status !== 405 && !(await this.anotherOneMadeIt(response.status, at, url))) {
@@ -401,6 +410,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
       // needs asking about. Not so when the server said it was already there
       // (405), which is a directory this writer knows nothing about.
       if (created) this.listings.set(prefix, Promise.resolve({ files: new Map(), spelled: new Map(), dirs: new Set(), about: new Map() }));
+      if (created === 'made') await this.tellOf(applyTargetFolderPrefix(this.config.targetFolderPrefix, prefix));
     }
   }
 
@@ -1032,8 +1042,8 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     return there;
   }
 
-  /** `true` when this call made the directory (201), `false` when it was already there (405), or is by now. */
-  private async createDirectory(path: string): Promise<boolean> {
+  /** `made` when this call made the directory (201), and `taken` for another good answer. `false` when it was already there (405), or is by now. */
+  private async createDirectory(path: string): Promise<'made' | 'taken' | false> {
     const response = await this.requestWithRetry({
       method: 'MKCOL',
       url: this.buildUrl(path),
@@ -1048,7 +1058,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     // read-only share, a 401 — so the failure surfaced only later, on the
     // PUT of every file underneath, as a 404 naming this path.
     if (response.status === 405) return false;
-    if (response.status >= 200 && response.status < 300) return true;
+    if (response.status >= 200 && response.status < 300) return response.status === 201 ? 'made' : 'taken';
     if (await this.anotherOneMadeIt(response.status, path, this.buildUrl(path))) return false;
     throw collectionRefused(
       response.status,
@@ -1845,7 +1855,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
    */
   async removeItem(
     targetId: string,
-    options?: { readonly expectedTargetVersion?: string },
+    options?: { readonly expectedTargetVersion?: string; readonly onlyLook?: boolean },
   ): Promise<RemovalResult> {
     assertRemovableTargetId(targetId, 'this file');
     const path = this.normalizeRelativePath(targetId);
@@ -1854,9 +1864,10 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     // there, and on a disk that takes `photos` and `Photos` for one it removes a file's new copy by the name of its old one. What
     // changes after this look is the server's to refuse, where it does. So is all of it where the server tells no version now, or a front
     // server made it a weak one: nothing says that somebody changed it.
+    let stands: StandsAs | undefined;
     if (ifMatchFor(options?.expectedTargetVersion) !== undefined) {
-      const stands = await this.standsAs(targetId, options?.expectedTargetVersion);
-      if (stands === 'gone') return { kind: 'deleted' };
+      stands = await this.standsAs(targetId, options?.expectedTargetVersion);
+      if (stands === 'gone') return { kind: 'deleted', ...(options?.onlyLook ? { gone: true as const } : {}) };
       if (stands === 'changed') return { conflicted: true };
     }
     return removeDavResource({
@@ -1866,7 +1877,76 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
       ...(options?.expectedTargetVersion !== undefined
         ? { expectedTargetVersion: options.expectedTargetVersion }
         : {}),
+      ...(options?.onlyLook ? { onlyLook: true } : {}),
+      ...(stands !== undefined ? { stands } : {}),
     });
+  }
+
+  // THE FOLDERS THIS WRITER MAKES (`TargetPlaces`, workplan 0190). One is known by its path from the top of the account, `/Google/Trips`, and not
+  // from this migration's own folder as a file is: that folder is one of them, and its owner can have another one put there tomorrow.
+
+  tellWhatYouMake(tell: (made: PlaceMade) => Promise<void>): void {
+    this.told = tell;
+  }
+
+  /** A folder by its path from the top of the account. */
+  private placeAt(fromTheTop: string): PlaceMade {
+    const parts = this.normalizeRelativePath(fromTheTop).split('/').filter(Boolean);
+    return { targetId: `/${parts.join('/')}`, name: parts.at(-1) ?? '', depth: parts.length - 1 };
+  }
+
+  private async tellOf(fromTheTop: string): Promise<void> {
+    await this.told?.(this.placeAt(fromTheTop));
+  }
+
+  /** Remove a folder while it is empty. `dav-places.ts` says what the DELETE is held to, and where it stays. */
+  async removePlace(targetId: string, options?: { readonly onlyLook?: boolean }): Promise<PlaceRemoval> {
+    const at = {
+      url: `${this.buildUrlUnprefixed(assertRemovablePlace(targetId, 'this folder').join('/'))}/`,
+      authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
+      request: (asked: HttpRequestOptions & { body?: string }) => this.httpClient.request(asked),
+    };
+    const idOf = (href: string): string | undefined => {
+      const path = hrefRelativeTo(href, this.buildUrlUnprefixed(''));
+      // A `\\` in a name is read as a `/` here, and then it would be another folder's path.
+      return path === undefined || path.includes('\\') ? undefined : this.placeAt(path).targetId;
+    };
+    const keptInABin = davDeleteIsRecoverable(at.url);
+    const went = await removeWhileEmpty(at, {
+      look: () => lookIntoFolder(at, idOf),
+      kind: keptInABin ? 'binned' : 'deleted',
+      keptInABin,
+      ...(options?.onlyLook ? { onlyLook: true } : {}),
+    });
+    if ('removed' in went && !options?.onlyLook) {
+      // What this writer knows of folders holds this one.
+      this.listings.clear();
+      this.rootDirs.clear();
+      this.prefixRootReady = undefined;
+    }
+    return went;
+  }
+
+  /** The folder of this path under this migration's own one, and each that it lies in, as far as they are there. */
+  async placesOf(folder: { readonly path: string }): Promise<ReadonlyArray<PlaceMade>> {
+    const parts = this.normalizeRelativePath(applyTargetFolderPrefix(this.config.targetFolderPrefix, this.normalizeRelativePath(folder.path))).split('/').filter(Boolean);
+    // From below: where a folder is there, so are those that it lies in.
+    for (let depth = parts.length; depth > 0; depth -= 1) {
+      const path = parts.slice(0, depth).join('/');
+      if (await this.isAFolderNow(path)) return parts.slice(0, depth).map((_, at) => this.placeAt(parts.slice(0, at + 1).join('/')));
+    }
+    return [];
+  }
+
+  private async isAFolderNow(fromTheTop: string): Promise<boolean> {
+    const response = await this.requestWithRetry({
+      method: 'PROPFIND',
+      url: this.buildUrlUnprefixed(fromTheTop),
+      headers: { Depth: '0', Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}` },
+    });
+    if (response.status === 404 || response.status === 410) return false;
+    if (response.status !== 207) throw new Error(`PROPFIND on ${fromTheTop} failed with status ${response.status}: ${davRefusalBody(response.body)}`);
+    return isCollection(parseMultiStatus(response.body)[0]?.xml ?? '');
   }
 
   /**
@@ -1902,14 +1982,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
    */
   async standsAs(targetId: string, recordedVersion: string | undefined): Promise<StandsAs> {
     const path = this.normalizeRelativePath(targetId);
-    const answer = await this.headOf(path);
-    if (answer.status === 404 || answer.status === 410) return 'gone';
-    if (answer.status < 200 || answer.status >= 300) {
-      throw new Error(`The target could not say how ${path} stands there (HTTP ${answer.status}). Nothing was removed.`);
-    }
-    const now = readVersion(answer);
-    if (now === undefined || ifMatchFor(recordedVersion) === undefined) return 'unknown';
-    return ownershipOf(recordedVersion, readEtag(answer)) === 'changed' ? 'changed' : isWeakVersion(now) ? 'unknown' : 'written';
+    return standsByVersion(await this.headOf(path), recordedVersion, path);
   }
 
   /**

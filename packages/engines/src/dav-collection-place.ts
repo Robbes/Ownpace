@@ -91,8 +91,15 @@ const isUsable = (there: AtAddress): there is Exclude<AtAddress, string> => type
  * (`mustKnow`) alone 404 and 410 say that it is gone. A server that will not be asked this way of its
  * own calendar still has it, and one in trouble, or that refuses the sign-in, says nothing: that is
  * its answer, and nothing is made elsewhere meanwhile.
+ *
+ * `or throw` is for one that nobody filled, where nothing is made (`TargetPlaces.placesOf`): a server that
+ * refuses the question has nothing there, and one that gives no answer is no word on it.
  */
-export function unanswered(status: number, mustKnow: boolean, refused: () => Error): AtAddress {
+export function unanswered(status: number, mustKnow: boolean | 'or throw', refused: () => Error): AtAddress {
+  if (mustKnow === 'or throw') {
+    if (status === 401 || status === 429 || (status >= 500 && status !== 501)) throw refused();
+    return 'nothing';
+  }
   if (!mustKnow || status === 404 || status === 410) return 'nothing';
   if (status === 401 || (status >= 500 && status !== 501)) throw refused();
   return {};
