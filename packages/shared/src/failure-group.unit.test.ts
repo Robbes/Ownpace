@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { DISCOVERY_DOMAINS } from './discovery.ts';
 import { FAILURE_CATEGORIES } from './failure-category.ts';
 import { failureGroupAsked } from './failure-group.ts';
+import { KEPT_AT_ONCE } from './keep-many.ts';
 
 /** Everything that JSON can hold in the place of a text, an object without a text of its own among it. */
 const NO_TEXT: readonly unknown[] = [null, true, false, [], ['file'], {}, { a: 1 }, { toString: 1 }, { toString: null, valueOf: null }];
@@ -31,6 +32,15 @@ describe('what is sent to decide a whole group of failed items', () => {
   it('takes a number for a part of the error, and hands on an empty one beside another field', () => {
     expect(failureGroupAsked({ action: 'retry', errorContains: 404 })).toEqual({ ok: true, action: 'retry', match: { errorContains: '404' } });
     expect(failureGroupAsked({ action: 'retry', domain: 'file', errorContains: '' })).toEqual({ ok: true, action: 'retry', match: { domain: 'file', errorContains: '' } });
+  });
+
+  it('takes the rows by their keys, as many as one request holds, by themselves and beside another field (0164 T6)', () => {
+    const keys = Array.from({ length: KEPT_AT_ONCE + 1 }, (_, n) => n.toString(16).padStart(64, '0'));
+    const most = keys.slice(0, KEPT_AT_ONCE);
+    expect(failureGroupAsked({ action: 'accept', naturalKeyHashes: most })).toEqual({ ok: true, action: 'accept', match: { naturalKeyHashes: most } });
+    expect(failureGroupAsked({ action: 'accept', domain: 'file', naturalKeyHashes: [keys[0]] })).toEqual({ ok: true, action: 'accept', match: { domain: 'file', naturalKeyHashes: [keys[0]] } });
+    // Never left out where it is wrong: the group would be wider than the one that was asked for.
+    for (const odd of [...NO_TEXT, 'a', keys, ['h-1'], [1]]) expect(errorOf({ action: 'accept', domain: 'file', naturalKeyHashes: odd }), JSON.stringify(odd)?.slice(0, 60)).toBe('item_keys_required');
   });
 
   it.each([[{}], [null], [undefined], ['retry'], [[]], [{ action: 'retry', errorContains: '' }]])('refuses %j, which does not say which, or what to do', (body) => {

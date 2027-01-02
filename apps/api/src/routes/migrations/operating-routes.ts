@@ -1308,7 +1308,8 @@ router.post('/:mappingId/failures', authenticate, async (req: AuthenticatedReque
     const asked = failureGroupAsked(req.body);
     if (!asked.ok) return void writeRefusal(res, 400, asked.refusal);
     const { action, match } = asked;
-    const { domain, category, errorContains } = match;
+    const { naturalKeyHashes, ...said } = match;
+    const { domain, category, errorContains } = said;
 
     const s = await scope(req, res);
     if (!s) return;
@@ -1336,16 +1337,19 @@ router.post('/:mappingId/failures', authenticate, async (req: AuthenticatedReque
       errorContains !== undefined && errorContains !== ''
         ? await withTenantDb(s.tenantId, pool(), async (db) => {
             const ledger = new PgLedger(db);
-            const said = await readFailureAnswers(db, s.tenantId, s.mappingId);
+            const answers = await readFailureAnswers(db, s.tenantId, s.mappingId);
             const shown = (
               await ledger.listFailures(
                 s.tenantId as TenantId,
                 s.mappingId as MappingId,
                 domain as DiscoveryDomain | undefined,
               )
-            ).map(said.item);
+            ).map(answers.item);
             const reached = shown.filter(
-              (f) => (category === undefined || f.category === category) && f.lastError.includes(errorContains),
+              (f) =>
+                (category === undefined || f.category === category) &&
+                (naturalKeyHashes === undefined || naturalKeyHashes.includes(f.naturalKeyHash)) &&
+                f.lastError.includes(errorContains),
             );
             let changed = 0;
             for (const f of reached) {
@@ -1379,7 +1383,7 @@ router.post('/:mappingId/failures', authenticate, async (req: AuthenticatedReque
       status: 'ok',
       action,
       matched,
-      match,
+      match: said,
       ...decisionEffectFields(failureGroupEffect(action, matched)),
     };
     res.json(body_);

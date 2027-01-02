@@ -12058,6 +12058,7 @@ describe('Deletions and Failures, rows first, on a phone, in Dutch (0189 T14, F1
 
   it('Failures: the answer for all rows stands under them, says it cannot be undone, and asks a second press', async () => {
     const QUEUE = `GET /api/migrations/${MAPPING}/failures`;
+    const PRESS = `POST /api/migrations/${MAPPING}/failures`;
     const failed = (naturalKeyHash: string, displayName: string) => ({
       naturalKeyHash,
       domain: 'file',
@@ -12097,12 +12098,25 @@ describe('Deletions and Failures, rows first, on a phone, in Dutch (0189 T14, F1
       expect(apiAsked.slice(askedBefore).filter((k) => k.startsWith('POST') && k.includes('/failures')), 'the first press answered for a row').toEqual([]);
       await expectItFitsAPhone(page, 'Failures, with the answer for all rows armed');
 
+      // The second press answers for all of them in one request, however many they are (0164 T6), and the list is read again.
+      const sent: Array<Record<string, unknown>> = [];
+      FIXTURES[PRESS] = new FromBody((body) => {
+        sent.push(body as Record<string, unknown>);
+        FIXTURES[QUEUE] = { [MAPPING]: { migrationStatus: 'active', needsDecision: [], retrying: [], howToResolve: FAILURE_GUIDANCE } };
+        return { status: 'ok', action: 'accept', matched: 3, match: {}, effect: 'said in Dutch', effectNl: 'Ownpace migreert zonder deze 3 items.' };
+      });
+      await page.waitForTimeout(CONFIRM_GUARD_MS + 100);
+      await page.getByRole('button', { name: 'Bevestig voor alle 3', exact: true }).click();
+      await expect.poll(() => last.count(), { timeout: 10_000 }).toBe(0);
+      expect(sent).toEqual([{ action: 'accept', naturalKeyHashes: ['d', 'e', 'f'].map((letter) => letter.repeat(64)) }]);
+
       await l.settled();
       expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
       expectClean(l, 'Failures, rows first, on a phone');
       await page.close();
     } finally {
       delete FIXTURES[QUEUE];
+      delete FIXTURES[PRESS];
     }
   });
 });

@@ -228,7 +228,7 @@ export const QueueSection: React.FC<{
     ) : (
       <ul className="divide-y divide-gray-100 border border-gray-200 rounded-lg">{children}</ul>
     )}
-    {after !== undefined && <div className="mt-3">{after}</div>}
+    {after !== undefined && <div className="mt-3 empty:hidden">{after}</div>}
   </div>
 );
 

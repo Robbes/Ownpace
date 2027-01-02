@@ -5,7 +5,7 @@
  * T7).
  *
  * The action, and WHICH failures it is for: a data type, a category, a part of
- * the error, or any of them together. Each edition read this by itself, in the
+ * the error, the rows by their keys, or any of them together. Each edition read this by itself, in the
  * same lines and the same words, and both made a text of whatever was sent. An
  * object need not have one, so `{"action": {"toString": 1}}` ended as a fault
  * on our side.
@@ -19,6 +19,7 @@
 
 import { DISCOVERY_DOMAINS, type DiscoveryDomain } from './discovery.ts';
 import { FAILURE_CATEGORIES, isFailureCategory } from './failure-category.ts';
+import { ITEM_KEYS_REQUIRED, keysNamed } from './keep-many.ts';
 import type { FailureGroupMatch } from './operating-contract.ts';
 
 /** What was asked of a group, or the refusal it gets, in the one shape of refusals. */
@@ -27,7 +28,7 @@ export type FailureGroupAsked =
   | {
       readonly ok: false;
       readonly refusal: {
-        readonly error: 'unknown_action' | 'unknown_domain' | 'unknown_category' | 'invalid_body' | 'match_required';
+        readonly error: 'unknown_action' | 'unknown_domain' | 'unknown_category' | 'invalid_body' | 'item_keys_required' | 'match_required';
         readonly message: string;
       };
     };
@@ -47,6 +48,7 @@ export function failureGroupAsked(body: unknown): FailureGroupAsked {
     readonly domain?: unknown;
     readonly category?: unknown;
     readonly errorContains?: unknown;
+    readonly naturalKeyHashes?: unknown;
   };
   const { action, domain, category } = sent;
   if (action !== 'retry' && action !== 'accept') {
@@ -69,16 +71,19 @@ export function failureGroupAsked(body: unknown): FailureGroupAsked {
     return refused('invalid_body', 'Send `errorContains` as text, or leave it out. Nothing was changed.');
   }
 
+  const naturalKeyHashes = keysNamed(sent.naturalKeyHashes);
+  if (sent.naturalKeyHashes !== undefined && naturalKeyHashes === undefined) return { ok: false, refusal: ITEM_KEYS_REQUIRED };
+
   // IT MUST NARROW. Not because a retry is dangerous: it writes nothing to
   // anybody's account. But this queue also holds policy refusals, which
   // re-park the moment they are seen again. An unnarrowed press costs a
   // refetch per undecidable item and changes nothing about them, which is not
   // what the person meant by it.
-  if (domain === undefined && category === undefined && (errorContains === undefined || errorContains === '')) {
+  if (domain === undefined && category === undefined && naturalKeyHashes === undefined && (errorContains === undefined || errorContains === '')) {
     return refused(
       'match_required',
       'A group decision has to say WHICH failures it is for. Send a domain, a category, an ' +
-        'errorContains substring, or any combination. The queue holds refusals that will not ' +
+        'errorContains substring, the naturalKeyHashes of the items, or any combination. The queue holds refusals that will not ' +
         'change on a retry, so "all of them" is almost never the intent.',
     );
   }
@@ -89,6 +94,7 @@ export function failureGroupAsked(body: unknown): FailureGroupAsked {
       ...(domain !== undefined ? { domain: domain as DiscoveryDomain } : {}),
       ...(category !== undefined ? { category } : {}),
       ...(errorContains !== undefined ? { errorContains } : {}),
+      ...(naturalKeyHashes !== undefined ? { naturalKeyHashes } : {}),
     },
   };
 }

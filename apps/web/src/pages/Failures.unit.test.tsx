@@ -17,14 +17,15 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { FAILURE_GUIDANCE, decisionEffectFields, failureEffect, type FailuresResponse } from '@openmig/shared';
+import { FAILURE_GUIDANCE, decisionEffectFields, failureEffect, failureGroupEffect, type FailuresResponse } from '@openmig/shared';
 import { STRINGS } from '../i18n/strings.ts';
 import { LocaleProvider } from '../i18n/index.tsx';
 
-const { fetchFailuresMock, retryFailureMock, acceptFailureMock, decideFailureGroupMock } = vi.hoisted(() => ({
+const { fetchFailuresMock, retryFailureMock, acceptFailureMock, acceptFailuresMock, decideFailureGroupMock } = vi.hoisted(() => ({
   fetchFailuresMock: vi.fn(),
   retryFailureMock: vi.fn(),
   acceptFailureMock: vi.fn(),
+  acceptFailuresMock: vi.fn(),
   decideFailureGroupMock: vi.fn(),
 }));
 
@@ -32,6 +33,7 @@ vi.mock('../services/operating-service', () => ({
   fetchFailures: fetchFailuresMock,
   retryFailure: retryFailureMock,
   acceptFailure: acceptFailureMock,
+  acceptFailures: acceptFailuresMock,
   // The group press (2026-09-12). Listed here because the panel imports from
   // this same module, and a mock factory that omits an export hands the
   // component `undefined` — which reads as a render crash rather than as a
@@ -494,6 +496,7 @@ describe('the answer for all rows is under them, and takes two presses (0189 T14
 
   beforeEach(() => {
     acceptFailureMock.mockResolvedValue({ status: 'ok', action: 'accept', ...decisionEffectFields(failureEffect('accept')) });
+    acceptFailuresMock.mockResolvedValue(undefined);
   });
 
   it('stands under the last row, and says beside it that it cannot be undone', async () => {
@@ -528,8 +531,46 @@ describe('the answer for all rows is under them, and takes two presses (0189 T14
     await userEvent.click(all());
     await userEvent.click(screen.getByRole('button', { name: 'Confirm for all 3' }));
 
-    expect(acceptFailureMock).toHaveBeenCalledTimes(3);
-    for (const hash of ['h-1', 'h-2', 'h-3']) expect(acceptFailureMock).toHaveBeenCalledWith('acme-mail', hash);
+    // In one request, however many they are (workplan 0164 T6).
+    expect(acceptFailureMock).not.toHaveBeenCalled();
+    expect(acceptFailuresMock).toHaveBeenCalledTimes(1);
+    expect(acceptFailuresMock).toHaveBeenCalledWith('acme-mail', ['h-1', 'h-2', 'h-3'], expect.any(Function));
+  });
+
+  it('says of each row what became of it, and reads the list again once', async () => {
+    fetchFailuresMock.mockResolvedValue(three());
+    acceptFailuresMock.mockImplementation(async (_mapping: string, hashes: readonly string[], accepted: (piece: readonly string[], answer: object) => void) =>
+      accepted(hashes, { status: 'ok', action: 'accept', matched: 3, ...decisionEffectFields(failureGroupEffect('accept', 3)) }),
+    );
+    renderScreen();
+    await screen.findByText('Invoice May');
+    const readBefore = fetchFailuresMock.mock.calls.length;
+
+    await userEvent.click(all());
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm for all 3' }));
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Migrate without all of these \(/ })).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: en['failures.accept'] })).not.toBeInTheDocument();
+    expect(screen.queryByText(en['failures.acceptAll.final'])).not.toBeInTheDocument();
+    await waitFor(() => expect(fetchFailuresMock.mock.calls.length).toBe(readBefore + 1));
+  });
+
+  it('that stops on its way says so once, and gives the rest their buttons back', async () => {
+    fetchFailuresMock.mockResolvedValue(three());
+    acceptFailuresMock.mockImplementation(async (_mapping: string, _hashes: readonly string[], accepted: (piece: readonly string[], answer: object) => void) => {
+      accepted(['h-1'], { status: 'ok', action: 'accept', matched: 1, ...decisionEffectFields(failureGroupEffect('accept', 1)) });
+      throw new Error('Network Error');
+    });
+    renderScreen();
+    await screen.findByText('Invoice May');
+
+    await userEvent.click(all());
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm for all 3' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Recorded for 1 of 3. Then it stopped. Press again for the rest.');
+    // The press is for the two that are left, and asks a second time again.
+    expect(screen.getByRole('button', { name: 'Migrate without all of these (2)' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: en['failures.accept'] })).toHaveLength(2);
   });
 
   it('keeps one press for one row', async () => {

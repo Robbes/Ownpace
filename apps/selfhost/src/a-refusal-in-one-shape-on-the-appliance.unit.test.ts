@@ -289,8 +289,8 @@ describe('a refusal on the appliance, in the one shape (0182 T4)', () => {
       error: 'match_required',
       message:
         'A group decision has to say WHICH failures it is for. Send a domain, a category, an errorContains ' +
-        'substring, or any combination. The queue holds refusals that will not change on a retry, so "all of ' +
-        'them" is almost never the intent.',
+        'substring, the naturalKeyHashes of the items, or any combination. The queue holds refusals that will ' +
+        'not change on a retry, so "all of them" is almost never the intent.',
     });
   });
 
