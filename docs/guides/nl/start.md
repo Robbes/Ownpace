@@ -79,7 +79,7 @@ Is er iets misgegaan, of wilt u het anders doen? Onderaan de pagina van de migra
 4. Daarna kunt u de migratie starten, veranderen of verwijderen.
 
 - **Dit gaat weg:** wat Ownpace heeft gekopieerd, en de mappen, agenda's en lijsten die Ownpace heeft gemaakt, als ze leeg zijn. Kopieën van e-mails gaan ook weg als u ze daar hebt gelezen of beantwoord. Heeft uw aanbieder een prullenbak, dan komen ze daarin terecht.
-- **Dit blijft staan:** wat er al stond, en wat u daar hebt veranderd. Ook blijft wat niet meer in het oude account staat, want dat kan de enige kopie zijn. Hetzelfde geldt voor wat een andere migratie van u daar gebruikt, en voor een afspraak waarvan de genodigden een afzegging zouden krijgen.
+- **Dit blijft staan:** wat er al stond, en wat u daar hebt veranderd. Ook blijft wat niet meer in het oude account staat, want dat kan de enige kopie zijn. En ook wat Ownpace daar niet met zekerheid terugvindt. Hetzelfde geldt voor wat een andere migratie van u daar gebruikt, en voor een afspraak waarvan de genodigden een afzegging zouden krijgen.
 - **Deelt u daar een map of agenda**, dan raken de anderen die kwijt. U ziet het aantal mensen voordat u bevestigt.
 - **Lege mappen waarvan Ownpace niet weet wie ze heeft gemaakt**, staan aan het eind in een lijst. U vinkt aan welke weg mogen.
 - **Na de overstap kan het niet meer.** Dan is het nieuwe account in gebruik.

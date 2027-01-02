@@ -79,7 +79,7 @@ Did something go wrong, or do you want it done another way? At the bottom of the
 4. After that you can start the migration, change it or delete it.
 
 - **This goes:** what Ownpace copied, and the folders, calendars and lists that Ownpace made, if they are empty. Copies of emails go too when you read or answered them there. If your provider has a bin, they go there.
-- **This stays:** what was there already, and what you changed there. What the old account no longer has stays too, for that can be the only copy. The same goes for what another migration of yours uses there, and for an appointment whose guests would be mailed that it is off.
+- **This stays:** what was there already, and what you changed there. What the old account no longer has stays too, for that can be the only copy. So does anything that Ownpace cannot find there with certainty. The same goes for what another migration of yours uses there, and for an appointment whose guests would be mailed that it is off.
 - **If you share a folder or a calendar there**, the others lose it. You see the number of people before you confirm.
 - **Empty folders of which Ownpace does not know who made them** are listed at the end. You tick which may go.
 - **After the switch it is no longer possible.** Then the new account is in use.

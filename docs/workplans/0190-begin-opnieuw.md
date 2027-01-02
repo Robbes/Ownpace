@@ -8,14 +8,14 @@
 |---|---|---|
 | T0 the plan and the decision | ✅ **Done 2027-01-02** | §1 is the plan as the owner approved it. [ADR-0024](../adr/0024-explicit-owner-deletion-apply.md) is amended, for this is the second way in which the product removes anything |
 | T1 the contract | ✅ **Done 2027-01-02** | `packages/shared/src/start-over.ts`: the order, its steps, why a copy stays, what the doors answer. `packages/shared/src/ports.ts`: `onlyLook`, `TargetPlaces`, and what the ledger is asked |
-| T2 what we make is written down | ⬜ | Each writer says which folder, calendar, address book or list it makes. Ledger migration 0084 |
-| T3 the reading and the removal | ⬜ | `carryOutStartOver` in core, with one switch for counting and removing |
-| T4 the writers look before they remove | ⬜ | `onlyLook` in every `removeItem`, and `removePlace` |
-| T5 the passes of both editions | ⬜ | The same queue and lock as a pass. Nothing else copies while an order stands |
-| T6 the doors | ⬜ | `GET`, `POST`, confirm, places and stop, in the API and on the appliance |
-| T7 the page | ⬜ | On the migration's page, in both languages |
-| T8 somebody who built none of it tries to lose a last copy | ⬜ | |
-| T9 guides, changelog, and the tests where it runs | ⬜ | |
+| T2 what we make is written down | ✅ **Done 2027-01-02** | `place_made`, ledger migration 0084: every writer tells which folder, calendar, address book or list it made. An API that refuses to say is no reason to stop: that one is asked about by name |
+| T3 the reading and the removal | ✅ **Done 2027-01-02** | `packages/core/src/start-over.ts`, one class with one switch for counting and removing, and `what-the-old-account-holds.ts`, which reads the whole old account first. What is removed is written down before and after, and then forgotten |
+| T4 the writers look before they remove | ✅ **Done 2027-01-02, the servers themselves in CI** | `onlyLook` in every `removeItem`, and `removePlace`, which asks right before whether the folder is empty |
+| T5 the passes of both editions | ✅ **Done 2027-01-02** | `packages/orchestration/src/starting-over.ts`, in the place of a pass: on the same queue and lock in the managed edition, on the same scheduler in the appliance. An order that was cut off goes on by itself |
+| T6 the doors | ✅ **Done 2027-01-02** | `GET` and `POST /migrations/{id}/start-over`, `/confirm`, `/places` and `/stop`, and the same on the appliance. Every other door of the migration refuses meanwhile, and a test walks them all |
+| T7 the page | ✅ **Done 2027-01-02** | `StartOverPanel` on the migration's page, in both languages. Every sentence is in §7 |
+| T8 somebody who built none of it tries to lose a last copy | ✅ **Done 2027-01-02** | Eleven ways found, ten mended, one left (§5). Whole weeks thrown with dice and then a start over, for six kinds of accounts, over the real parts and over real books |
+| T9 guides, changelog, and the tests where it runs | 🟡 **Written 2027-01-02, to run in CI** | Both guides, the runbook and the changelog. The tests at real servers are written and did not run yet |
 
 ## 1. The plan
 
@@ -125,6 +125,34 @@ again. That is so today for a migration that is deleted.
   whole account, found it there, and called it there already. Then the bin is emptied by itself, and the mail is gone. So a
   migration that started over does not count what lies in the bin (`STARTED_OVER_KEY`, `notFromTheBin`).
 
+**What the attempt to lose a last copy found (T8, 2027-01-02).** Mended, each with a test:
+
+1. **The same bin, for another migration.** Somebody deletes the draft and makes a new one, or a second old account has the same mail. That one
+   does not know of the start over, and called every email in the bin there already. So did the check before the switch. Each email now gets a keyword as
+   it goes to the bin, and while one with that lies there, the bin does not count for anybody.
+2. **And for the same migration,** once the address of its old account was put right: that cleared the note that it had started over.
+3. **The old account emptied while the copies go.** It was read once, before the first removal, and a run can take most of an hour. It is read again
+   after five minutes, or after five times as long as the reading took, and the breaker runs again.
+4. **A number in the books that is another email's by now,** after an account was set up anew. The Message-ID and the date have to be the same.
+   This holds for the page *Deletions* as well.
+5. **An email marked as deleted at an IMAP server** and not taken away yet was taken for one that the old account has.
+6. **One key in two calendars or address books,** with something else in each: one that was thrown away was found in the other.
+7. **One Message-ID on emails of other dates,** or on a draft only: that was taken for ours.
+8. **Another file under the name of one that is gone,** where the provider gives files no number (WebDAV and Nextcloud). It has to be in the version
+   that was copied. So a file that changed in the old account since the last pass stays too, as one that cannot be told.
+9. **An item in two folders, whose first copy went with *Delete it here too*.** After a new start it came back in neither, and no list said so.
+10. **An accent that two migrations write in two ways:** the copy that the other one counts on was not known as the same file.
+
+**Left, and for the owner to know.** In all of these something can still go, or not come back:
+
+- **What lands in an empty folder in the moment between the last look and its removal.** At Nextcloud and the other drives it goes to the bin with the
+  folder. At an IMAP server it is gone, for removing a mailbox there has no condition.
+- **A mail server that takes no keyword of ours,** or mail that went to the bin over IMAP, and then a new migration into that account over JMAP: that one
+  finds those emails in the bin and calls them there already.
+- **Mail in the bin of the old account counts as there,** where its owner chose to have the bin copied.
+- **Something that changed in the old account** since we copied it, where it keeps its number: our older copy goes. A pass would have written over it.
+- **A server that makes its version from a date and a size** does not show a change within one second to the same size.
+
 ## 6. For the legal texts
 
 Nothing is changed under `site/legal/`. A next version needs a word in these places, for the owner and the lawyer:
@@ -203,7 +231,7 @@ Every new or changed sentence, for the owner to read.
 | `why.only_copy` | Het oude account heeft deze niet meer, dus dit kan de enige kopie zijn. Kijk of u zonder kunt voordat u haar verwijdert. | The old account no longer has these, so this copy may be the only one. Make sure you can do without it before you delete it. |
 | `why.not_read` | Waar deze in staan, was in het oude account niet helemaal te lezen. Sluit dit en probeer het later, anders blijven ze voorgoed staan. | What these lie in could not be read completely in the old account. Close this and try again later, or they stay there for good. |
 | `why.not_read.forGood` | Waar deze in staan, was in het oude account niet helemaal te lezen. Ze blijven dus staan. Verwijder ze daar zelf als u ze niet nodig hebt. | What these lie in could not be read completely in the old account. So they stay. Delete them there yourself if you do not need them. |
-| `why.cannot_tell` | Het oude account zegt niet welke items dit zijn. Kijk of ze daar nog staan voordat u zelf iets verwijdert. | The old account does not say which items these are. Look whether they are still there before you delete anything yourself. |
+| `why.cannot_tell` | Ownpace kan niet nagaan of dit dezelfde items zijn als in het oude account. Kijk of ze daar nog staan voordat u zelf iets verwijdert. | Ownpace cannot tell whether these are the same items as in the old account. Look whether they are still there before you delete anything yourself. |
 | `why.guests` | Dit zijn afspraken met genodigden. Gaat er een weg, dan krijgen die een afzegging. Verwijder ze zelf als dat mag. | These are appointments with guests. If one is deleted, the provider mails them that it is off. Delete them yourself if that may happen. |
 | `why.another_migrations_too` | Ook een andere migratie van u rekent op deze. Wilt u ze kwijt, sluit dit dan en laat eerst die migratie opnieuw beginnen. | Another migration of yours counts on these too. To be rid of them, close this and have that migration start over first. |
 | `why.another_migrations_too.forGood` | Ook een andere migratie van u rekent op deze. Ze blijven dus staan. Verwijder ze daar zelf als geen van beide ze nodig heeft. | Another migration of yours counts on these too. So they stay. Delete them there yourself if neither needs them. |
@@ -238,4 +266,6 @@ Every new or changed sentence, for the owner to read.
 | refusal `switch_under_way` | Voor deze migratie wordt een overstap voorbereid, dus opnieuw beginnen kan nu niet. Er is niets verwijderd. | A switch is being prepared for this migration, so it cannot start over now. Nothing was removed. |
 | stage of a migration | Begint opnieuw | Starting over |
 | Team, what an admin may not | …behalve de organisatie sluiten of heropenen, een migratie opnieuw laten beginnen, … | …except close or reopen the organisation, have a migration start over, … |
+| run history, English only as all of its lines | | starting over: it is counted, and waits for its owner to confirm it. Nothing was copied, and nothing was removed |
+| run history, English only | | starting over: there was nothing left to do for it. Nothing was copied, and nothing was removed |
 | guide *Hoe een migratie kopieert* | het deel *Opnieuw beginnen* in `docs/guides/nl/start.md` | the part *Starting over* in `docs/guides/en/start.md` |
