@@ -211,6 +211,16 @@ describe('what stays', () => {
   });
 });
 
+it('with everything gone already, a confirmed nought makes it a draft that copies it all again', async () => {
+  const all = await copied();
+  all.there.clear();
+  const told = await all.startsOver();
+  expect(told).toMatchObject({ state: 'ended', counted: { goes: 0 }, removed: { goes: 0, kinds: [{ alreadyGone: 30 }] } });
+  expect(all.changes).toEqual([]);
+  await all.pass();
+  expect(all.there.size).toBe(30);
+});
+
 describe('an old account that is not itself', () => {
   it('has far less than we copied: nothing is counted, and nothing goes', async () => {
     const all = await copied();
