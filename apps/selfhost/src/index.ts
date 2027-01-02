@@ -70,7 +70,7 @@ import {
   failureGroupEffect,
   manyToKeep,
   OLD_COPIES_NOT_RUNNING,
-  CHECKS_TAKEN_BACK_KEY, START_OVER_STANDS,
+  CHECKS_TAKEN_BACK_KEY, START_OVER_STANDS, answerStartOverPlaces, standsInTheWay,
   oldCopiesAsked,
   readOldCopiesOrder,
   sourceStillDecides,
@@ -128,6 +128,7 @@ import {
   loadConfigDir,
   uuidFromString,
   type LoadedMapping,
+  type TenantQuery,
 } from './config-dir.ts';
 import { othersIntoOneNewAccount } from './one-new-account.ts';
 import { anchorRecentOnly } from './recent-only-anchor.ts';
@@ -364,6 +365,20 @@ const OPEN_WHILE_STARTING_OVER: readonly string[] = ['/start-over', '/start-over
 const APPLIANCE_RESOURCE = { 'service.name': 'ownpace-appliance' } as const;
 
 /**
+ * The users of the mailbox rows a mapping hangs off. A mail account names its
+ * user; anything else gets a placeholder that is THIS mapping's. A bare
+ * 'unknown' made every non-mail mapping in a tenant the same pair, which
+ * `uk_mapping_source_target_prefix` (ledger 0022) rightly refuses — it exists
+ * to catch two mappings writing the same items into the same place, not a
+ * Takeout and an Apple export into two folders.
+ */
+const usersOf = ({ source, target, mappingId }: MappingConfig) => ({
+  source: source.type === 'imap-oauth2' ? source.user : `unknown:${mappingId}`,
+  target: target.type === 'jmap' ? target.user : `unknown:${mappingId}`,
+});
+const mailboxIdOf = (tenantId: string, side: 'source' | 'target', user: string): string => uuidFromString(`${tenantId}:mailbox:${side}:${user}`);
+
+/**
  * Ensure all necessary database records exist for a mapping.
  * Creates connection, mailbox, and mailbox_mapping records if they don't exist.
  * This is needed because migration_status has FK constraints on mailbox_mapping.
@@ -406,8 +421,8 @@ async function ensureMappingRecords(
     log.debug(`[selfhost] ensured target connection ${targetConnectionId}`);
 
     // 2. Ensure mailbox records exist (source and target)
-    const sourceMailboxId = uuidFromString(`${tenantId}:mailbox:source:${sourceUser}`);
-    const targetMailboxId = uuidFromString(`${tenantId}:mailbox:target:${targetUser}`);
+    const sourceMailboxId = mailboxIdOf(tenantId, 'source', sourceUser);
+    const targetMailboxId = mailboxIdOf(tenantId, 'target', targetUser);
 
     // Insert source mailbox (ignore if exists)
     await client.query(
@@ -955,29 +970,35 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         [m.config.tenantId, `Tenant ${m.config.tenantId.slice(0, 8)}`, 'active', '{}']
       );
       // Ensure all necessary database records exist (connection, mailbox, mailbox_mapping)
-      // The mailbox rows a mapping hangs off. A mail account names its user;
-      // anything else gets a placeholder that is THIS mapping's. A bare
-      // 'unknown' made every non-mail mapping in a tenant the same pair,
-      // which `uk_mapping_source_target_prefix` (ledger 0022) rightly refuses
-      // — it exists to catch two mappings writing the same items into the
-      // same place, not a Takeout and an Apple export into two folders.
-      const sourceUser =
-        m.config.source.type === 'imap-oauth2' ? m.config.source.user : `unknown:${m.config.mappingId}`;
-      const targetUser =
-        m.config.target.type === 'jmap' ? m.config.target.user : `unknown:${m.config.mappingId}`;
+      const users = usersOf(m.config);
       await ensureMappingRecords(
         client,
         m.config.tenantId as string,
         m.mailboxMappingId,
         m.config.mappingId,
-        sourceUser,
-        targetUser,
+        users.source,
+        users.target,
         // §14.1's pattern, from what the mapping declares or its source
         // implies (0027 T3). `mailbox_mapping.pattern` has been settable
         // since ledger v1 and written by nothing until now.
         resolveMappingPattern(m.config),
       );
     });
+  };
+
+  /**
+   * A DRAFT AGAIN HAS A FILE THAT NAMES ANOTHER ACCOUNT, OR ANOTHER SYSTEM (workplan 0190 T10). What the books still keep is about the ones that it
+   * named until now: how far a kind was read of which nothing was copied, and so nothing went, the two accounts on its row, and the empty
+   * folders that its page asks about, which are in the other new account. Done twice it is done once, so a start that is cut off here does
+   * it again. What was removed for good on its owner's word stays away, as it does for the same accounts.
+   */
+  const forgetWhatItsFileSaid = async (client: TenantQuery, m: LoadedMapping, asksAboutPlaces: boolean): Promise<void> => {
+    const [tenantId, mappingId, users] = [m.config.tenantId as TenantId, m.mailboxMappingId as MappingId, usersOf(m.config)];
+    if (asksAboutPlaces) await answerStartOverPlaces({ cursors: cursorStore, tenantId, mappingId }, [], new Date());
+    await ledger.draftAgain(tenantId, mappingId, DISCOVERY_DOMAINS);
+    await client.query(`UPDATE mailbox_mapping SET source_mailbox_id = $2, target_mailbox_id = $3 WHERE id = $1`, [
+      mappingId, mailboxIdOf(tenantId, 'source', users.source), mailboxIdOf(tenantId, 'target', users.target),
+    ]);
   };
 
   /**
@@ -1013,10 +1034,20 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
    * running migration and no snapshot; stranding it on a comparison that was
    * never made is precisely the hard-rule-9 confusion the column exists to
    * avoid.
+   *
+   * ## A DRAFT AGAIN MAY SAY ANYTHING (workplan 0190 T10)
+   *
+   * A migration that started over has no copy left that the old values say
+   * anything of, and its page tells its operator to change the file. So it is
+   * asked of the page's own reader, and what the page says is what happens
+   * here. Asked at every boot and not written down, for once it has copied
+   * with the new values they are what it is.
    */
   const assertMappingRevision = async (m: LoadedMapping): Promise<void> => {
     const current = revisionSnapshotOf(m.config);
-    await withTenantContext(m.config.tenantId as string, async (client) => {
+    const tenantId = m.config.tenantId as string;
+    const page = await withTenant(persistenceBackend.driver, tenantId, (tdb) => readStartOverPage(tdb, tenantId, m.mailboxMappingId, new Date()));
+    await withTenantContext(tenantId, async (client) => {
       const { rows } = await client.query(
         `SELECT revision_state FROM mailbox_mapping WHERE id = $1`,
         [m.mailboxMappingId],
@@ -1029,18 +1060,27 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         stored !== null && typeof stored === 'object' ? (stored as RevisionSnapshot) : undefined;
       const verdict = compareRevision(previous, current);
 
-      if (verdict.refusals.length > 0) {
+      if (verdict.refusals.length > 0 && page?.isADraft !== true) {
+        // Starting over, its copies go: then none of the reasons holds, for each says that they stay.
+        const goes = standsInTheWay(page?.startOver);
         throw new Error(
-          `[selfhost] ${m.config.mappingId}: this mapping file changes something a migration ` +
-            `that has already copied items may not change.\n` +
+          `[selfhost] ${m.config.mappingId}: this mapping file changes ` +
+            (goes ? `what this migration is, while it is starting over.\n` : `something a migration that has already copied items may not change.\n`) +
             verdict.refusals
-              .map((r) => `  - ${r.field}: ${r.from} -> ${r.to}\n      ${r.reason}`)
+              .map((r) => `  - ${r.field}: ${r.from} -> ${r.to}` + (goes ? '' : `\n      ${r.reason}`))
               .join('\n') +
-            `\n  Put those values back to start the appliance again, or give the new ones ` +
-            `their own mapping file with a new mappingId — what this migration has already ` +
-            `copied stays exactly where it is either way.`,
+            `\n  Put those values back to start the appliance again` +
+            (goes
+              ? `. It then goes on starting over, and once its page says that it is back at the beginning, its file may say anything.`
+              : `, or give the new ones their own mapping file with a new mappingId. ` +
+                `Nothing in the new account is moved or removed by either.` +
+                (page?.offered.ok === true
+                  ? ` To copy with the new values in this very migration, put the old ones back, choose Start over on its page, ` +
+                    `and change the file once the page says that it is back at the beginning.`
+                  : '')),
         );
       }
+      if (verdict.refusals.length > 0) await forgetWhatItsFileSaid(client, m, page?.startOver?.places !== undefined && verdict.refusals.some(({ field }) => field.startsWith('target.')));
       if (verdict.firstRecord) {
         log.info(
           `[selfhost] ${m.config.mappingId}: recording what this migration says it is — ` +
