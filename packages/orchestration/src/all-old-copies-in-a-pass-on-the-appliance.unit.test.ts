@@ -128,18 +128,23 @@ beforeEach(async () => {
 });
 
 describe("the appliance's pass and an order for all old copies", () => {
-  it('reads the files first and then removes them through its own writer, one after another', async () => {
+  it('reads the files first and then removes them through its own writer, each looked at before it goes', async () => {
     holds.set('photos/7.jpg', '"somebody changed it"');
     await press();
     await aPass();
     expect(read.with, 'all were there when the files were read').toEqual([2 * MANY]);
     expect([oldOnes(), holds.size]).toEqual([1, MANY + 1]);
     expect(await order()).toMatchObject({ count: MANY, removed: MANY - 1, stayed: [{ code: 'edited_on_target', count: 1 }], state: 'done' });
-    // Before an old copy goes both are looked at: each is there, and as it was written. And the first in its folder is asked for in
-    // capitals that nobody gives it, for on some disks two names are one file.
-    const first = asked.indexOf(asked.find((what) => what.startsWith('DELETE'))!);
-    const path = asked[first]!.slice('DELETE photos/'.length);
-    expect(asked.slice(0, first)).toEqual([`HEAD Photos/${path}`, `HEAD photos/${path}`, `HEAD photos/${path.replace('.jpg', '.jPg')}`, `HEAD photos/${path}`]);
+    // Before an old copy goes both are looked at: each is there, and as it was written. That goes for a few at a time (T32), for each of them.
+    const went = asked.filter((what) => what.startsWith('DELETE')).map((what) => what.slice('DELETE photos/'.length));
+    expect(went).toHaveLength(MANY - 1);
+    for (const path of went) {
+      const before = asked.slice(0, asked.indexOf(`DELETE photos/${path}`));
+      expect(before, path).toContain(`HEAD Photos/${path}`);
+      expect(before.lastIndexOf(`HEAD photos/${path}`), path).toBeGreaterThan(before.indexOf(`HEAD Photos/${path}`));
+    }
+    // And one file of its folder is asked for in capitals that nobody gives it, for on some disks two names are one file.
+    expect(asked.filter((what) => what.endsWith('.jPg'))).toHaveLength(1);
     // And an order is carried out once.
     asked.length = 0;
     await aPass();

@@ -115,6 +115,17 @@ describe('whether a server keeps two names apart that differ in capitals alone',
     expect(asked.slice(2)).toEqual(['cv.md', 'cV.mD']);
   });
 
+  it('and that is so where several ask at once, for files go a few at a time', async () => {
+    const { asked, made } = disk(FILES);
+    expect(await Promise.all(['Trip/photo.JPG', 'Trip/map.pdf', 'cv.md'].map((path) => made.keepsNamesApart(path)))).toEqual([true, true, true]);
+    expect([...asked].sort()).toEqual(['Trip/pHoTo.jPg', 'Trip/photo.JPG', 'cV.mD', 'cv.md']);
+
+    // What was heard for the first says nothing of the folder here, so the next asks for itself, and the third has its answer.
+    const other = disk(FILES, (name) => name.toUpperCase(), 'Trip/gone.jpg');
+    expect(await Promise.all(['Trip/gone.jpg', 'Trip/photo.JPG', 'Trip/map.pdf'].map((path) => other.made.keepsNamesApart(path)))).toEqual([undefined, false, false]);
+    expect(other.asked).toEqual(['Trip/gone.jpg', 'Trip/photo.JPG', 'Trip/pHoTo.jPg']);
+  });
+
   it('it does not where the file itself does', async () => {
     const { made } = disk(FILES, (name) => name.toUpperCase());
     expect(await made.keepsNamesApart('Trip/photo.JPG')).toBe(false);
