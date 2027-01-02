@@ -29,6 +29,7 @@ describe('what a card counts, kind by kind', () => {
     ['failures', { failuresWaiting: 3 }, 3, 0],
     ['data types whose grace period ended', { graceEnded: ['email', 'calendar'] }, 2, 0],
     ['a migration that stopped, once', { failing: ['email', 'calendar', 'contact'] }, 1, 0],
+    ['one that is starting over, whose count waits for an answer', { startOverWaits: true }, 1, 0],
     // Stops nothing.
     ['deletions', { deletionsWaiting: 4 }, 0, 4],
     ['moves', { movesWaiting: 5 }, 0, 5],
@@ -85,6 +86,7 @@ describe("the menu's two totals", () => {
 
 it('leads to the migrations where one has stopped, and to the steps otherwise', () => {
   expect(whereItWaits([quiet({ failing: ['email'] })])).toBe('#migrations');
+  expect(whereItWaits([quiet({ startOverWaits: true })])).toBe('#migrations');
   const question = { why: 'copied', since: '2026-11-28T10:00:00Z' } as const;
   expect(whereItWaits([quiet({ keepOrFinish: { ...question, stopsFrom: '2027-12-01' } })])).toBe('#migrations');
   expect(whereItWaits([quiet({ keepOrFinish: question })])).toBe('#before-you-switch');

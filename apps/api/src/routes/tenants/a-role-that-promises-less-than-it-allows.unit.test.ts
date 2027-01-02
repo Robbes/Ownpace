@@ -333,10 +333,10 @@ describe('what only an owner can do, as the admin line says', () => {
         'owner only: tenants/index.ts POST /:tenantId/reopen',
         // autoApplyRelocations, on and off alike (deleting by hand has no switch since alpha.21).
         'owner only: migrations/operating-routes.ts PATCH /:mappingId/apply-deletions',
-        // Starting over, each of its presses (workplan 0190 T6). Who only looks may be any member.
+        // Starting over, each press that has something removed (workplan 0190 T6). Anybody may look how far it is, and stop it:
+        // the line says *have a migration start over*, and a Stop has nothing start over.
         'owner only: migrations/start-over-routes.ts POST /:mappingId/start-over',
         'owner only: migrations/start-over-routes.ts POST /:mappingId/start-over/confirm',
-        'owner only: migrations/start-over-routes.ts POST /:mappingId/start-over/stop',
         'owner only: migrations/start-over-routes.ts POST /:mappingId/start-over/places',
         // Granting owner, by invitation or by a role change.
         "reads the caller's role: tenants/members.ts POST / (grantsOwnerWithoutPermission)",

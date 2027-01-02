@@ -22,6 +22,7 @@ import {
   START_OVER_KINDS_REQUIRED,
   START_OVER_PLACES_CHANGED,
   START_OVER_PLACES_REQUIRED,
+  START_OVER_STANDS,
   START_OVER_SWITCH_UNDER_WAY,
   noteStartOverCounted,
   noteStartOverRemoved,
@@ -72,10 +73,12 @@ vi.mock('@openmig/scheduler/pg-boss', async (importOriginal) =>
 );
 
 const { default: migrationRoutes } = await import('./index.ts');
+const { default: attentionRoutes } = await import('../attention.ts');
 
 const app = express();
 app.use(express.json());
 app.use('/api/migrations', migrationRoutes);
+app.use('/api/attention', attentionRoutes);
 
 async function sql(text: string, params: unknown[] = []): Promise<Array<Record<string, unknown>>> {
   const conn = await driver.acquire();
@@ -517,15 +520,20 @@ describe('the places at the end', () => {
 describe('who', () => {
   beforeEach(() => copies('email'));
 
-  it.each(['admin', 'member', 'viewer', ''])('a role "%s" presses nothing, and may read how far it is', async (role) => {
+  it.each(['admin', 'member', 'viewer', ''])('a role "%s" orders and confirms nothing, and may read how far it is and stop it', async (role) => {
     await press('', { kinds: ['email'] });
     await counted();
     signedIn.userRole = role;
-    for (const rest of ['', '/confirm', '/stop', '/places']) {
+    for (const rest of ['', '/confirm', '/places']) {
       const res = await press(rest, { kinds: ['email'], countedAt: COUNTED_AT, goes: 3, which: [] });
       expect([rest, res.status, res.body.error]).toEqual([rest, 403, 'not_permitted']);
     }
     expect((await read()).startOver?.state).toBe('counted');
+    // While it stands they can start, pause or delete nothing of it, and each of those says to press Stop.
+    expect((await request(app).post(`/api/migrations/${MAPPING}/start`).send({})).body).toEqual({ ...START_OVER_STANDS });
+    expect([START_OVER_STANDS.message, START_OVER_STANDS.messageNl]).toEqual([expect.stringMatching(/press Stop/i), expect.stringContaining('Stoppen')]);
+    const stopped = await press('/stop');
+    expect([stopped.status, stopped.body.startOver]).toEqual([200, expect.objectContaining({ state: 'ended', because: 'stopped_by_hand' })]);
   });
 
   it('another organisation finds no such migration, and changes nothing of it', async () => {
@@ -555,6 +563,36 @@ describe('who', () => {
     expect(body.startOver?.counted?.kinds[0]?.stays).toEqual([{ why: 'only_copy', count: 1 }]);
     const stopped = await press('/stop');
     expect(JSON.stringify(stopped.body)).not.toContain('Invoice 12');
+  });
+});
+
+// A count that nobody answers holds the migration for good, and nobody is mailed of it (2027-01-02).
+describe('Needs you', () => {
+  const needsYou = async (all = '') => (await request(app).get(`/api/attention${all}`)).body.mappings as Array<{ mappingId: string; startOverWaits?: true }>;
+
+  it('lists a count that waits for an answer, and no other step', async () => {
+    await copies('email');
+    await press('', { kinds: ['email'] });
+    expect(await needsYou(), 'while it is counted').toEqual([]);
+    await counted();
+    expect(await needsYou()).toEqual([expect.objectContaining({ mappingId: MAPPING, startOverWaits: true })]);
+    // To an admin as well, who can stop it.
+    signedIn.userRole = 'admin';
+    expect(await needsYou()).toHaveLength(1);
+    signedIn.userRole = 'owner';
+    await press('/confirm', { countedAt: COUNTED_AT, goes: 3 });
+    expect(await needsYou(), 'while it is removed').toEqual([]);
+    expect((await needsYou('?all=true'))[0]).not.toHaveProperty('startOverWaits');
+    await press('/stop');
+    expect(await needsYou(), 'once it was stopped').toEqual([]);
+  });
+
+  it('and not one that a switch has ended since', async () => {
+    await copies('email');
+    await press('', { kinds: ['email'] });
+    await counted();
+    await path('file', 'cutover');
+    expect(await needsYou()).toEqual([]);
   });
 });
 

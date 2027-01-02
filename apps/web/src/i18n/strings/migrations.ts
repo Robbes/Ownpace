@@ -649,6 +649,8 @@ export const en = {
   // A migration that stopped until somebody acts, as the digest says it, and
   // with the word on the data type's own card (`confirm.state.failed`).
   'attention.failing': 'failed, and does not go on without you: {kinds}',
+  // Its count waits for an owner's yes, or for somebody's Stop (0190). Said without *you*: an admin reads it too.
+  'attention.startOverWaits': 'starting over: the count is in, and waits for an answer',
   'attention.sharingOpen': 'rows open on the sharing checklist',
   'attention.sharingOpen.one': 'row open on the sharing checklist',
   'attention.couldNotRead': 'One queue could not be read, so these numbers may be low.',
@@ -1067,6 +1069,7 @@ export const nl: Record<keyof typeof en, string> = {
   'attention.readyForCutover': 'gecontroleerd en klaar om af te ronden',
   'attention.graceEnded': 'overgangsperiode voorbij en niets gekozen, migraties die uit staan: {kinds}',
   'attention.failing': 'mislukt, en gaat niet verder zonder u: {kinds}',
+  'attention.startOverWaits': 'begint opnieuw: de telling is klaar en wacht op antwoord',
   'attention.sharingOpen': 'regels open op de deel-checklist',
   'attention.sharingOpen.one': 'regel open op de deel-checklist',
   'attention.couldNotRead': 'Eén wachtrij kon niet gelezen worden; deze aantallen kunnen te laag zijn.',

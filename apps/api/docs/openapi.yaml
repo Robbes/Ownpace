@@ -7373,9 +7373,10 @@ paths:
       tags: [Operating]
       summary: Stop it
       description: |
-        An owner alone, at any step. Nothing more goes after the copy that is
-        being removed. What is gone stays gone, and the migration stays
-        paused. Where none stands, the last one is the answer.
+        Anybody of the organisation, as for a pause, and at any step. Nothing
+        more goes after the copy that is being removed. What is gone stays gone,
+        and the migration stays paused. Where none stands, the last one is the
+        answer.
       responses:
         '200':
           description: How far it came.
@@ -7383,7 +7384,6 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/StartOverResponse' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
   /api/migrations/{mappingId}/start-over/places:
     parameters:
@@ -8274,6 +8274,11 @@ paths:
         (`lastRead` of `GET …/sharing`). The checklist is read only when somebody
         asks for it (`…/sharing/rescan`), so this does not say that nothing was
         shared. It is no reason by itself to list a migration.
+
+        `startOverWaits` is there, and `true`, when a migration is starting over
+        and its count is in: an owner has to confirm it, or stop it (workplan
+        0190). Until then it copies nothing. It is listed for this alone, in both
+        editions. The summary by email leaves it out.
 
         The queues of a migration whose status is `done` are not read — a
         finished migration keeps its history and stops nagging. Its sharing

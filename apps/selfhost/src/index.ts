@@ -217,7 +217,7 @@ import {
   renderEvent,
   renderDigest,
   digestSchedule,
-  wantsAttention,
+  standsUnderNeedsYou,
   type Notifier,
   type NotificationEvent,
   type NotificationLocale,
@@ -3587,7 +3587,13 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       // already had the one that was right.
       if (req.method === 'GET' && req.url?.split('?')[0] === '/attention') {
         const all = new URL(req.url, 'http://x').searchParams.get('all') === 'true';
-        const collected = (await collectAttention()).map((m) => ({
+        // And whether one is starting over and its count waits for a yes (workplan 0190), which the digest does not ask.
+        const startOverWaits = async (c: { readonly mappingId: string }): Promise<boolean> => {
+          const m = byId(c);
+          const tenantId = m.config.tenantId as string;
+          return (await withTenant(persistenceBackend.driver, tenantId, (tdb) => startingOverStep(tdb, tenantId, m.mailboxMappingId))) === 'counted';
+        };
+        const collected = (await collectAttentionFrom({ ...collectDeps(), startOverWaits })).map((m) => ({
           // Zeroed on both editions, for the same reason (hard rule 5):
           // auto-applied removals are news the DIGEST bounds by the window
           // since the last one. A page has no window, so the number would sit
@@ -3612,7 +3618,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         return sendJson(
           res,
           200,
-          await attentionForScreen(collected, all ? listed : listed.filter(wantsAttention), () =>
+          await attentionForScreen(collected, all ? listed : listed.filter(standsUnderNeedsYou), () =>
             collectTenantAttention(collectDeps()),
           ),
         );

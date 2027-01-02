@@ -5,8 +5,9 @@
  * What a press is checked for and what it keeps is the ledger's, one for both editions (`a-migration-that-starts-over.ts` there). Here is
  * what only this edition has:
  *
- *  - WHO. An owner of the organisation, and no other role. A person's own link reaches none of these. Any member may read how far it is, for
- *    their page has to say why *Start* is not there.
+ *  - WHO. An owner of the organisation orders and confirms, and no other role: these remove people's copies. *Stop* is for anybody of the organisation,
+ *    as *Pause* and the *Stop* of old copies are. It only makes that less goes, and while an order stands each other door tells whoever presses to
+ *    press it first. Anybody of the organisation may read how far it is too. A person's own link reaches none of these.
  *  - THE PASS that carries it out is asked for in the press, on the migration's own partition, so it waits for one that runs. A hold or a closed
  *    organisation stops it as it stops every pass. Free's pace does not: nobody waits a day for what they asked to be rid of. Where it
  *    cannot be asked for, the press did nothing, and is taken back.
@@ -141,7 +142,6 @@ router.post(
 router.post(
   '/:mappingId/start-over/stop',
   authenticate,
-  requireRole('owner'),
   pressed({
     code: 'start_over_stop_failed',
     doing: 'stopping the removal',

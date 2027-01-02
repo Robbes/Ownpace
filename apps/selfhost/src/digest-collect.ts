@@ -66,6 +66,11 @@ export interface CollectDeps {
    * (2026-12-23). Optional, as the one above.
    */
   failingUntilSomebodyActs?(mapping: CollectMapping): Promise<readonly DiscoveryDomain[]>;
+  /**
+   * Whether it is starting over and its count waits for a yes (workplan 0190). The screen asks it, and
+   * the digest does not. Optional, as the two above.
+   */
+  startOverWaits?(mapping: CollectMapping): Promise<boolean>;
   countPendingDecisions(tenantId: string): Promise<number>;
 }
 
@@ -116,6 +121,9 @@ export async function collectAttention(deps: CollectDeps): Promise<MappingAttent
           [] as readonly DiscoveryDomain[],
         )
       : [];
+    const startOverWaits = deps.startOverWaits
+      ? await guarded('whether it is starting over', () => deps.startOverWaits!(mapping), false)
+      : false;
 
     // Once per tenant. The FIRST reportable mapping of a tenant carries the
     // count; the rest report zero rather than repeating it.
@@ -141,6 +149,7 @@ export async function collectAttention(deps: CollectDeps): Promise<MappingAttent
         sharingNotRead: sharing.notRead,
         graceEnded,
         failing,
+        startOverWaits,
         blindSpots,
       }),
     );

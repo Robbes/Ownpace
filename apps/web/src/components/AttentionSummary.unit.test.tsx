@@ -148,6 +148,28 @@ describe('a migration that failed until somebody acts (2026-12-23)', () => {
   });
 });
 
+describe('a migration that is starting over, whose count waits for an answer (workplan 0190)', () => {
+  it.each([
+    ['en', 'starting over: the count is in, and waits for an answer'],
+    ['nl', 'begint opnieuw: de telling is klaar en wacht op antwoord'],
+  ] as const)('is on the list by itself, and links the panel that asks (%s)', (locale, words) => {
+    localStorage.setItem('ownpace.locale', locale);
+    try {
+      render(
+        <MemoryRouter>
+          <LocaleProvider>
+            <AttentionSummary mappings={[mapping({ startOverWaits: true })]} />
+          </LocaleProvider>
+        </MemoryRouter>,
+      );
+      expect(screen.getByText(words).closest('a')?.getAttribute('href')).toBe(`/mappings/${UUID}#start-over`);
+      expect(screen.queryByText(/Nothing is waiting|Er wacht niets/)).not.toBeInTheDocument();
+    } finally {
+      localStorage.clear();
+    }
+  });
+});
+
 describe('what it does not say', () => {
   it('leaves out a migration with nothing waiting, and counts it instead', () => {
     show([mapping({ failuresWaiting: 1 }), mapping({ mappingId: 'quiet-1', name: 'Quiet' })]);

@@ -221,6 +221,14 @@ export interface MappingAttention {
    */
   readonly keepOrFinish?: KeepOrFinishQuestion;
   /**
+   * It is starting over, and the count of what goes from the new account is in
+   * (workplan 0190): an owner confirms it, or somebody stops it. Until then it
+   * copies nothing, and every other press on it is refused. For the screens
+   * alone, and absent otherwise: the summary leaves it out, for who pressed that
+   * button reads on its page that they decide once they see the number.
+   */
+  readonly startOverWaits?: true;
+  /**
    * Anything this summary could NOT read, in the server's own words.
    *
    * Present means the digest is INCOMPLETE, and rule 2 above makes that
@@ -305,6 +313,8 @@ export interface QueueReads {
   readonly failing?: readonly DiscoveryDomain[];
   /** The question whether to keep it, for the screens (0189 T21); absent = none, or nobody asked. */
   readonly keepOrFinish?: KeepOrFinishQuestion | undefined;
+  /** A count of what goes waits for a yes, for the screens (0190); absent = none, or nobody asked. */
+  readonly startOverWaits?: boolean;
   /** Whatever could not be read, in the server's own words. */
   readonly blindSpots: readonly string[];
 }
@@ -374,6 +384,7 @@ export function summariseQueues(mapping: MappingRef, reads: QueueReads): Mapping
     ...(reads.graceEnded !== undefined && reads.graceEnded.length > 0 ? { graceEnded: reads.graceEnded } : {}),
     ...(reads.failing !== undefined && reads.failing.length > 0 ? { failing: reads.failing } : {}),
     ...(reads.keepOrFinish !== undefined ? { keepOrFinish: reads.keepOrFinish } : {}),
+    ...(reads.startOverWaits === true ? { startOverWaits: true as const } : {}),
     ...(reads.blindSpots.length > 0 ? { blindSpots: reads.blindSpots } : {}),
   };
 }
@@ -413,6 +424,15 @@ export function wantsAttention(m: MappingAttention): boolean {
     (m.failing?.length ?? 0) > 0 ||
     (m.blindSpots?.length ?? 0) > 0
   );
+}
+
+/**
+ * Is it on the list of *Needs you*? What the summary has, and what stands on the
+ * screens alone. One rule for the two editions, whose lists leave the rest out
+ * unless they are asked for all of it.
+ */
+export function standsUnderNeedsYou(m: MappingAttention): boolean {
+  return wantsAttention(m) || m.keepOrFinish !== undefined || m.startOverWaits === true;
 }
 
 const DIGEST_SUBJECT: Record<NotificationLocale, Record<DigestCadence, string>> = {

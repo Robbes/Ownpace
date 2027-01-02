@@ -103,14 +103,20 @@ describe('starting over, as whoever signs in', () => {
     expect((await press(OWNER, '/stop')).body.startOver.state).toBe('ended');
   });
 
-  it('an admin presses nothing, whatever their token says, and reads how far it is', async () => {
+  it('an admin has nothing removed, whatever their token says, and reads how far it is, and may stop it', async () => {
     await press(OWNER, '', { kinds: ['email'] });
     await counted();
-    for (const [rest, body] of [['', { kinds: ['email'] }], ['/confirm', { countedAt: COUNTED_AT, goes: 1 }], ['/stop', {}], ['/places', { which: [] }]] as const) {
+    for (const [rest, body] of [['', { kinds: ['email'] }], ['/confirm', { countedAt: COUNTED_AT, goes: 1 }], ['/places', { which: [] }]] as const) {
       const res = await press(ADMIN, rest, body);
       expect([rest, res.status, res.body.error]).toEqual([rest, 403, 'not_permitted']);
     }
     expect((await request.get(at()).set(ADMIN)).body.startOver.state).toBe('counted');
+    // Until somebody answers it stands under Needs you, for an admin as well. And a Stop only makes that less goes.
+    const needsYou = async () => ((await request.get('/api/attention').set(ADMIN)).body.mappings as Array<{ mappingId: string; startOverWaits?: true }>).map(({ mappingId, startOverWaits }) => [mappingId, startOverWaits]);
+    expect(await needsYou()).toEqual([[MAPPING, true]]);
+    const stopped = await press(ADMIN, '/stop');
+    expect([stopped.status, stopped.body.startOver.state]).toEqual([200, 'ended']);
+    expect(await needsYou()).toEqual([]);
   });
 
   it('the owner of another organisation finds nothing, and nobody is let in', async () => {

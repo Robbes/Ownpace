@@ -156,7 +156,13 @@ describe('starting over, on the appliance', () => {
     await whileItRuns(async (ask) => {
       // The operator's own account: nothing is left out.
       expect((await ask('start-over')).body.startOver).toMatchObject({ state: 'counted', counted: { at: COUNTED_AT, goes: 1, kinds: [{ stays: [{ why: 'only_copy', count: 1, names: ['plan.odt'] }] }] } });
+      // It copies nothing until that is answered, so it stands under *Needs you*.
+      const needsYou = async () => ((await ask('/attention')).body as unknown as { mappings: object[] }).mappings;
+      expect(await needsYou()).toEqual([expect.objectContaining({ mappingId: MAPPING, startOverWaits: true })]);
       expect(await ask('start-over/confirm', { countedAt: COUNTED_AT, goes: 2 })).toEqual({ status: 409, body: { ...START_OVER_COUNT_CHANGED } });
+      expect(await ask('start-over/confirm', { countedAt: COUNTED_AT, goes: 1 })).toMatchObject({ status: 202, body: { startOver: { state: 'removing' } } });
+      expect(JSON.stringify(await needsYou())).not.toContain('startOverWaits');
+      // The same one once more is no refusal (2027-01-02).
       expect(await ask('start-over/confirm', { countedAt: COUNTED_AT, goes: 1 })).toMatchObject({ status: 202, body: { startOver: { state: 'removing' } } });
     });
 

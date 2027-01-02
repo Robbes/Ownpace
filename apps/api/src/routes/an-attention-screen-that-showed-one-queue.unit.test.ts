@@ -242,6 +242,20 @@ describe('the collector, on the rules a screen full of migrations depends on', (
     expect(out.mappings[1]!.blindSpots).toEqual([expect.stringMatching(unread('What the last passes failed on'))]);
   });
 
+  it('says that the count of one that is starting over waits for a yes, and a failed read of it as a blind spot (0190)', async () => {
+    const out = await collectTenantAttention(
+      [row('a'), row('b', 'paused'), row('c', 'paused')],
+      readers({
+        startOverWaits: async (id) => {
+          if (id === 'c') throw new Error('the ledger is locked');
+          return id === 'b';
+        },
+      }),
+    );
+    expect(out.mappings.map(({ startOverWaits }) => startOverWaits)).toEqual([undefined, true, undefined]);
+    expect(out.mappings[2]!.blindSpots).toEqual([expect.stringMatching(unread('Whether it is starting over'))]);
+  });
+
   it('asks the decision queue ONCE across three migrations', async () => {
     // The bug this forbids: three migrations, one drift decision, and a
     // screen that says three. Counted once, on the first that reports.

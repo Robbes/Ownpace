@@ -16,6 +16,8 @@
 
 import { describe, it, expect } from 'vitest';
 import {
+  renderDigest,
+  standsUnderNeedsYou,
   wantsAttention,
   summariseQueues,
   reportsToDigest,
@@ -30,6 +32,23 @@ const EMPTY: QueueReads = {
   status: 'shadow',
   blindSpots: [],
 };
+
+describe('what stands on the screens, and in no mail', () => {
+  it.each([
+    ['a count that waits for an answer, of a migration that is starting over (0190)', { startOverWaits: true }],
+    ['the question whether to keep it (0189 T21)', { keepOrFinish: { why: 'copied', since: '2026-11-28T10:00:00.000Z' } }],
+  ] satisfies [string, Partial<QueueReads>][])('%s', (_what, more) => {
+    const one = summariseQueues({ id: 'm', name: 'Gmail to Nextcloud' }, { ...EMPTY, ...more });
+    expect(one).toMatchObject(more);
+    expect([standsUnderNeedsYou(one), wantsAttention(one), renderDigest([one], 'nl', 'daily')]).toEqual([true, false, undefined]);
+  });
+
+  it('beside what the mail has, and not what is quiet', () => {
+    expect(standsUnderNeedsYou(summariseQueues({ id: 'm' }, { ...EMPTY, sharingOpen: 1 }))).toBe(true);
+    const quiet = summariseQueues({ id: 'm' }, { ...EMPTY, startOverWaits: false });
+    expect([standsUnderNeedsYou(quiet), 'startOverWaits' in quiet]).toEqual([false, false]);
+  });
+});
 
 describe('the mapping carries its own name to the digest', () => {
   it('passes the name through, so the email can use it', () => {

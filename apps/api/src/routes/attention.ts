@@ -60,6 +60,13 @@
  * confirmed it for a year, the question carries that day (`stopsFrom`), and
  * then it is one of the things *Needs you* counts.
  *
+ * ## A count that waits for a yes (workplan 0190)
+ *
+ * A migration that starts over was counted, and copies nothing until an owner
+ * confirmed the number, or somebody stopped it. Nobody is mailed of it, and the
+ * owner may have closed the page since. So it stands here too, in both editions
+ * (`startOverWaits`), by the same reading that its own page has.
+ *
  * ## A read that failed is not a zero
  *
  * Every queue is read under `guarded`, and a failure becomes a BLIND SPOT
@@ -77,7 +84,7 @@ import { idsThatAreNoUuid } from '../an-id-that-is-no-uuid.ts';
 import type { Response } from 'express';
 import { eq } from 'drizzle-orm';
 import * as schema from '@openmig/ledger';
-import { PgLedger, PgDecisionStore, readFailingUntilSomebodyActs, readGraceEndedWithoutAChoice } from '@openmig/ledger';
+import { PgLedger, PgDecisionStore, readFailingUntilSomebodyActs, readGraceEndedWithoutAChoice, startingOverStep } from '@openmig/ledger';
 import { readSharingCount } from '@openmig/core';
 import {
   asTenantId,
@@ -85,7 +92,7 @@ import {
   finishedAttention,
   summariseQueues,
   reportsToDigest,
-  wantsAttention,
+  standsUnderNeedsYou,
   type DeletionRow,
   type MappingAttention,
   type MoveRow,
@@ -162,6 +169,8 @@ export interface AttentionReaders {
    * 0189 T21). Optional, as the two above are.
    */
   keepOrFinish?(mappingId: string): Promise<KeepOrFinishQuestion | undefined>;
+  /** Whether its count of what goes waits for a yes (workplan 0190). Optional, as the three above are. */
+  startOverWaits?(mappingId: string): Promise<boolean>;
   /** Tenant-wide, and asked ONCE per answer whether or not a mapping reports. */
   pendingDecisions(): Promise<number>;
 }
@@ -251,6 +260,9 @@ export async function collectTenantAttention(
     const keepOrFinish = read.keepOrFinish
       ? await guarded('whether anything is left to do', () => read.keepOrFinish!(row.id), undefined)
       : undefined;
+    const startOverWaits = read.startOverWaits
+      ? await guarded('whether it is starting over', () => read.startOverWaits!(row.id), false)
+      : false;
 
     // A drift decision about a new mailbox belongs to no mapping yet, so every
     // mapping claiming it would multiply one decision by however many
@@ -277,6 +289,7 @@ export async function collectTenantAttention(
           graceEnded,
           failing,
           keepOrFinish,
+          startOverWaits,
           blindSpots,
         },
       ),
@@ -357,6 +370,7 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
         graceEnded: async (id) => (await readGraceEndedWithoutAChoice(db, tenantId, id)).map((g) => g.domain),
         failing: async (id) => (await readFailingUntilSomebodyActs(db, tenantId, id)).map((f) => f.domain),
         keepOrFinish: async (id) => (await (questions ??= readQuestions())).get(id),
+        startOverWaits: async (id) => (await startingOverStep(db, tenantId, id)) === 'counted',
         pendingDecisions: async () =>
           (await decisions.list(tenant, { status: 'pending' })).length,
       });
@@ -364,7 +378,7 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
 
     const mappings = [...attention.mappings, ...attention.finished];
     res.json({
-      mappings: includeQuiet ? mappings : mappings.filter((m) => wantsAttention(m) || m.keepOrFinish !== undefined),
+      mappings: includeQuiet ? mappings : mappings.filter(standsUnderNeedsYou),
       ...(attention.tenant ? { tenant: attention.tenant } : {}),
     });
   } catch (error) {
