@@ -441,7 +441,13 @@ export class CutoverStore implements CutoverStateStore {
     metadataOrReason?: string | Record<string, unknown>,
     domain?: DiscoveryDomain
   ): Promise<CutoverStatus> {
-    // Load current state
+    // Load current state, and hold the row until this is written. Starting over takes back a cutover that is being prepared
+    // (`start-over.ts`): read before that and written after it, this would say again that it is ready (workplan 0190, 2027-01-02).
+    await this.getDb()
+      .select({ id: schema.cutoverState.id })
+      .from(schema.cutoverState)
+      .where(and(eq(schema.cutoverState.tenantId, tenantId), eq(schema.cutoverState.mappingId, mappingId), this.ledgerOf(schema.cutoverState.domain, domain)))
+      .for('update');
     const current = await this.loadCutoverState(tenantId, mappingId, domain);
     if (!current) {
       throw new Error(`No cutover state found for mapping ${mappingId}`);

@@ -22,6 +22,7 @@ import type {
   KeywordsPatched,
   NotCopied,
   NotCopiedStatus,
+  PlaceMade,
   RawMessage,
   SetupStepRow,
   ShareGrantRow,
@@ -37,7 +38,13 @@ import type {
 import {
   beforeItStartedOverKey,
   hasABareName,
+  CHECKS_TAKEN_BACK_KEY,
+  dataTypeOfShare,
   isACollectionsCursor,
+  isKeptForOneOf,
+  OLD_COPIES_LISTED_KEY,
+  OLD_COPIES_ORDERED_KEY,
+  OLD_COPIES_REMOVED_KEY,
   STAYS_WHEN_ALL_STARTS_OVER,
   isOnTarget,
   readMessageId,
@@ -311,7 +318,7 @@ export class MemoryTarget implements TargetWriter, TargetReindexer {
     raw: RawMessage,
     keywords: ReadonlyArray<MailKeyword>,
     // Each mailbox is asked on its own here, as an IMAP writer does, so there is nothing to do for it.
-    _options?: { readonly ownCopyHere?: boolean },
+    _options?: { readonly ownCopyHere?: boolean; readonly notFromTheBin?: boolean },
   ): Promise<UpsertResult> {
     // Keyed off the RFC822 BYTES, exactly as the real writers do
     // (`JmapTargetWriter.extractMessageIdFromRfc822`). Reading
@@ -624,6 +631,108 @@ export class MemoryLedger implements Ledger {
         (r.movedToNaturalKeyHash === undefined || ((r.deletionAppliedAt === undefined || r.moveAcknowledgedAt !== r.deletionAppliedAt) && !isWhereItWent(r))),
     );
     return Promise.resolve(removed.map((r) => r.naturalKeyHash));
+  }
+
+  /** The cursors that stand beside these rows in one database. A test that has a store of its own puts it here. */
+  cursors: MemoryCursorStore = new MemoryCursorStore();
+  /** Test window: for which kinds a start was made, and a draft, in order. What a kind's state and its checks become is of other stores. */
+  readonly startedOver: Array<{ readonly was: 'about_to' | 'draft_again'; readonly domains: ReadonlyArray<LedgerRecord['itemType']> }> = [];
+  private readonly made = new Map<string, PlaceMade>();
+
+  /** Mirrors `PgLedger.rowsAfter`. */
+  rowsAfter(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+    domain: LedgerRecord['itemType'],
+    after: string | undefined,
+    most: number,
+  ): Promise<ReadonlyArray<LedgerRecord>> {
+    const rows = [...this.rows.values()]
+      .filter((r) => r.tenantId === tenantId && r.mappingId === mappingId && r.itemType === domain && (after === undefined || r.naturalKeyHash > after))
+      .sort((a, b) => (a.naturalKeyHash < b.naturalKeyHash ? -1 : 1));
+    return Promise.resolve(rows.slice(0, most).map((r) => ({ absentPasses: 0, ...r })));
+  }
+
+  /** Mirrors `PgLedger.aboutToStartOver`, for the cursors of these kinds. */
+  async aboutToStartOver(tenantId: LedgerRecord['tenantId'], mappingId: LedgerRecord['mappingId'], domains: ReadonlyArray<LedgerRecord['itemType']>): Promise<void> {
+    if (domains.length === 0) return;
+    this.startedOver.push({ was: 'about_to', domains });
+    await this.cursors.startOver(tenantId, mappingId, (key) => isKeptForOneOf(domains, key));
+    await this.cursors.set(tenantId, mappingId, CHECKS_TAKEN_BACK_KEY, { value: new Date().toISOString() });
+  }
+
+  /** Mirrors `PgLedger.forgetCopy`. The note goes first, so where that fails the row is still there. */
+  async forgetCopy(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+    domain: LedgerRecord['itemType'],
+    naturalKeyHash: string,
+    was: Pick<LedgerRecord, 'targetId' | 'targetVersion'>,
+    note: { readonly key: string; readonly value: string },
+  ): Promise<boolean> {
+    const k = this.key({ tenantId, mappingId, itemType: domain, naturalKeyHash });
+    const isThat = (row: LedgerRecord | undefined): row is LedgerRecord =>
+      (row?.status === 'copied' || row?.status === 'updated') && row.targetId === was.targetId && row.targetVersion === was.targetVersion;
+    if (!isThat(this.rows.get(k))) return false;
+    // What only moved stands on the word of this row, and goes along with it.
+    const removed = new Set(await this.removedKeys(tenantId, mappingId, domain));
+    await this.cursors.set(tenantId, mappingId, note.key, { value: note.value });
+    const row = this.rows.get(k);
+    if (!isThat(row)) return false;
+    this.rows.delete(k);
+    for (const [key, r] of this.rows) {
+      const isOfIt = r.tenantId === tenantId && r.mappingId === mappingId && r.itemType === domain && row.sourceRef !== undefined && r.sourceRef === row.sourceRef;
+      const byThePress = r.movedToNaturalKeyHash !== undefined && r.deletionAppliedAt !== undefined && r.moveAcknowledgedAt === r.deletionAppliedAt;
+      if (isOfIt && r.status === 'tombstoned' && !byThePress && !removed.has(r.naturalKeyHash)) this.rows.delete(key);
+    }
+    return true;
+  }
+
+  /** Mirrors `PgLedger.draftAgain`, for the rows, the cursors, the places and the checklist of these kinds. */
+  async draftAgain(tenantId: LedgerRecord['tenantId'], mappingId: LedgerRecord['mappingId'], domains: ReadonlyArray<LedgerRecord['itemType']>): Promise<void> {
+    if (domains.length === 0) return;
+    this.startedOver.push({ was: 'draft_again', domains });
+    const isOfThisOne = (r: Pick<LedgerRecord, 'tenantId' | 'mappingId'>): boolean => r.tenantId === tenantId && r.mappingId === mappingId;
+    const hasOtherKinds = [...this.rows.values()].some((r) => isOfThisOne(r) && !domains.includes(r.itemType));
+    for (const domain of domains) {
+      const removed = new Set(await this.removedKeys(tenantId, mappingId, domain));
+      for (const [key, r] of [...this.rows]) {
+        if (isOfThisOne(r) && r.itemType === domain && !(r.status === 'tombstoned' && removed.has(r.naturalKeyHash))) this.rows.delete(key);
+      }
+      for (const key of [...this.made.keys()]) if (key.startsWith(this.placeKey(tenantId, mappingId, domain, ''))) this.made.delete(key);
+    }
+    for (const r of [...this.shareGrants]) {
+      const of = dataTypeOfShare(r.subject);
+      const goes = r.tenantId === tenantId && r.mappingId === mappingId && (of === undefined ? !hasOtherKinds : domains.includes(of));
+      if (goes) this.shareGrants.splice(this.shareGrants.indexOf(r), 1);
+    }
+    await this.cursors.startOver(tenantId, mappingId, (key) => isKeptForOneOf(domains, key), { forGood: true });
+    if (domains.includes('file')) {
+      for (const key of [OLD_COPIES_ORDERED_KEY, OLD_COPIES_LISTED_KEY, OLD_COPIES_REMOVED_KEY]) await this.cursors.forget(tenantId, mappingId, key);
+    }
+    await this.cursors.set(tenantId, mappingId, CHECKS_TAKEN_BACK_KEY, { value: new Date().toISOString() });
+  }
+
+  private placeKey(tenantId: string, mappingId: string, domain: string, targetId: string): string {
+    return `${tenantId}\u0000${mappingId}\u0000${domain}\u0000${targetId}`;
+  }
+
+  /** Mirrors `PgLedger.notePlaceMade`. */
+  notePlaceMade(tenantId: LedgerRecord['tenantId'], mappingId: LedgerRecord['mappingId'], domain: LedgerRecord['itemType'], made: PlaceMade): Promise<void> {
+    this.made.set(this.placeKey(tenantId, mappingId, domain, made.targetId), { targetId: made.targetId, name: made.name, depth: made.depth });
+    return Promise.resolve();
+  }
+
+  /** Mirrors `PgLedger.placesMade`. */
+  placesMade(tenantId: LedgerRecord['tenantId'], mappingId: LedgerRecord['mappingId'], domain: LedgerRecord['itemType']): Promise<ReadonlyArray<PlaceMade>> {
+    const mine = [...this.made].filter(([key]) => key.startsWith(this.placeKey(tenantId, mappingId, domain, ''))).map(([, made]) => made);
+    return Promise.resolve(mine.sort((a, b) => b.depth - a.depth || (a.targetId < b.targetId ? -1 : 1)));
+  }
+
+  /** Mirrors `PgLedger.forgetPlaceMade`. */
+  forgetPlaceMade(tenantId: LedgerRecord['tenantId'], mappingId: LedgerRecord['mappingId'], domain: LedgerRecord['itemType'], targetId: string): Promise<void> {
+    this.made.delete(this.placeKey(tenantId, mappingId, domain, targetId));
+    return Promise.resolve();
   }
 
   /** Mirrors `PgLedger.leftBehindFiles`. */
@@ -2328,14 +2437,18 @@ export class MemoryCursorStore implements CursorStore {
     return Promise.resolve();
   }
 
-  /** Mirrors `PgCursorStore.startOver`: what *Try again* does. */
-  startOver(tenantId: string, mappingId: string): Promise<void> {
+  /**
+   * Mirrors `PgCursorStore.startOver`: what *Try again* does. And what the ledger does for some kinds alone (workplan 0190): `which` says of
+   * which keys, and `forGood` keeps nothing beside them.
+   */
+  startOver(tenantId: string, mappingId: string, which: (key: string) => boolean = () => true, { forGood = false } = {}): Promise<void> {
     const prefix = `${tenantId}\u0000${mappingId}\u0000`;
     for (const [k, cursor] of [...this.m]) {
       if (!k.startsWith(prefix)) continue;
       const key = k.slice(prefix.length);
-      if (key.startsWith(beforeItStartedOverKey('')) || STAYS_WHEN_ALL_STARTS_OVER.includes(key)) continue;
+      if ((key.startsWith(beforeItStartedOverKey('')) && !forGood) || STAYS_WHEN_ALL_STARTS_OVER.includes(key) || !which(key)) continue;
       this.m.delete(k);
+      if (forGood) continue;
       const beside = prefix + beforeItStartedOverKey(key);
       if (isACollectionsCursor(key) && !this.m.has(beside)) this.m.set(beside, cursor);
     }

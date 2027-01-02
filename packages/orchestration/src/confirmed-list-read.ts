@@ -36,6 +36,7 @@
 import type { Pool } from 'pg';
 import {
   ConfirmationStore,
+  PgCursorStore,
   PgLedger,
   RunStore,
   readAddressChangeWaitsFor,
@@ -47,6 +48,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import * as schema from '@openmig/ledger';
 import {
   addressTableDigest,
+  CHECKS_TAKEN_BACK_KEY,
   READ_BACK_NEXT_PART_WITHIN_MS,
   READ_BACK_PART_LIMIT_MS,
   budgetPauseToReason,
@@ -481,7 +483,7 @@ export async function readBackThatIsOver(scope: ConfirmedListScope): Promise<str
 /**
  * Has a read-back of this migration finished? What *Confirmed* says it is done
  * by, on the list of steps before a switch (workplan 0189 T1, F22; the owner,
- * 2026-12-29). For the reads those pages poll, so it reads one run row and
+ * 2026-12-29). For the reads those pages poll, so it reads a few run rows and
  * walks no item, inside the caller's own tenant transaction.
  *
  * Any read-back, not the newest: one that was cut off later takes nothing back
@@ -489,10 +491,17 @@ export async function readBackThatIsOver(scope: ConfirmedListScope): Promise<str
  * asked for no next part (`continues`), and that no spent budget stopped
  * half way. A run row goes after its retention, and the Confirmed page then
  * says too that nothing was read back (`latestConfirmationPass`).
+ *
+ * NOT ONE THAT BEGAN BEFORE THE MIGRATION STARTED OVER (workplan 0190, 2027-01-02).
+ * What it read is removed since, or is to be. Its row stays, for the bill counts
+ * it, so when that was stands with the cursors (`CHECKS_TAKEN_BACK_KEY`). A
+ * read-back that was under way then is from before it too, also in a part that
+ * began later: each part knows since when it reads.
  */
 export async function hasBeenReadBack(db: PgDatabase, tenantId: TenantId, mappingId: MappingId): Promise<boolean> {
+  const takenBack = await new PgCursorStore(db).get(tenantId, mappingId, CHECKS_TAKEN_BACK_KEY);
   const rows = await db
-    .select({ id: schema.run.id })
+    .select({ startedAt: schema.run.startedAt, stats: schema.run.stats })
     .from(schema.run)
     .where(
       and(
@@ -504,8 +513,14 @@ export async function hasBeenReadBack(db: PgDatabase, tenantId: TenantId, mappin
         sql`${schema.run.stats} ->> 'budgetPause' IS NULL`,
       ),
     )
-    .limit(1);
-  return rows.length > 0;
+    // Any will do where nothing was taken back. Else it is the newest that can be from after that.
+    .orderBy(desc(schema.run.startedAt))
+    .limit(takenBack === undefined ? 1 : 20);
+  return rows.some(({ startedAt, stats }) => {
+    if (takenBack === undefined) return true;
+    const began = readBackPartOf(stats)?.since ?? startedAt?.toISOString();
+    return began !== undefined && Date.parse(began) > Date.parse(takenBack.value);
+  });
 }
 
 /** Re-exported so a caller needs one import for the whole read. */

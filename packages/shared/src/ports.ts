@@ -151,6 +151,14 @@ export const START_OVER_REMOVED_KEY = '\u0001start-over-removed';
  */
 export const STARTED_OVER_KEY = '\u0001started-over';
 
+/**
+ * Under which a migration keeps when its checks were last taken back (workplan 0190, 2027-01-02): what the new account holds is not what
+ * they were run on any more. A check or a read-back that began before then says nothing, also where it came to its end since. The hosted
+ * edition's check goes by its row, which is deleted. This is for what has no row that may go: the runs of a read-back, which the bill
+ * counts, and an appliance's check, which is in its memory.
+ */
+export const CHECKS_TAKEN_BACK_KEY = '\u0001checks-taken-back';
+
 /** What stands with the cursors and is no place that was reached, so it stays when all is listed from the beginning (`CursorStore.startOver`). */
 export const STAYS_WHEN_ALL_STARTS_OVER: ReadonlyArray<string> = [
   MESSAGE_IDS_OF_SEVERAL_KEY,
@@ -163,6 +171,7 @@ export const STAYS_WHEN_ALL_STARTS_OVER: ReadonlyArray<string> = [
   START_OVER_COUNTED_KEY,
   START_OVER_REMOVED_KEY,
   STARTED_OVER_KEY,
+  CHECKS_TAKEN_BACK_KEY,
 ];
 
 /**
@@ -181,6 +190,38 @@ export function namesAskedUntilKey(domain: string): string {
  */
 export function beforeItStartedOverKey(cursorKey: string): string {
   return `\u0001before-it-started-over\u0001${cursorKey}`;
+}
+
+/**
+ * Whether what is kept under this key with the cursors is of one of these data types, or can be (workplan 0190). For a migration of which
+ * some kinds start over and the others stay as they are. Mail, calendars and address books keep their place under the path alone, so of a
+ * path nobody can say which of the three it is of. Then it counts as theirs: a cursor that is dropped costs a listing and nothing else.
+ */
+export function isKeptForOneOf(domains: ReadonlyArray<string>, key: string): boolean {
+  const of = (rest: string): boolean => isKeptForOneOf(domains, rest);
+  if (!key.startsWith('\u0001')) return ['email', 'calendar', 'contact'].some((domain) => domains.includes(domain));
+  const ends = key.indexOf('\u0001', 1);
+  const [what, rest] = ends < 0 ? [key.slice(1), ''] : [key.slice(1, ends), key.slice(ends + 1)];
+  switch (what) {
+    // Each of these stands beside a cursor, under that one's own key.
+    case 'before-it-started-over':
+    case 'window':
+    case 'keywords':
+      return of(rest);
+    case 'discarded':
+      return domains.includes('email');
+    // And these have the name of their data type in them.
+    case 'read':
+    case 'old-moves-asked':
+    case 'names-asked-until':
+    case 'since-the-switch':
+    case 'shared-place':
+    case 'window-record':
+    case 'slow-files':
+      return domains.includes(rest.split('\u0001')[0]!);
+    default:
+      return true;
+  }
 }
 
 /**
