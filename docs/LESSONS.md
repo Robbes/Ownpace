@@ -2921,6 +2921,7 @@ reading a file drops off its entry by itself.
 - [a-mapping-the-appliance-never-saw](../scripts/a-mapping-the-appliance-never-saw.unit.test.ts) — A MAPPING THE APPLIANCE NEVER SAW (workplan 0010, Status of 2026-12-19; found on 2026-12-18, item 12 of the list the owner answered on 2026-12-19).
 - [a-month-of-container-output](../scripts/a-month-of-container-output.unit.test.ts) — A MONTH OF CONTAINER OUTPUT (workplan 0129 T3; the owner's decision, D2: application and container logs are kept for a month).
 - [an-appliance-with-nothing-to-exec](../scripts/an-appliance-with-nothing-to-exec.unit.test.ts) — AN APPLIANCE WITH NOTHING TO EXEC (workplan 0119 §3 item 12; the owner's decision of 2026-11-03: the shell goes, the image and the compose healthcheck together, in alpha.5).
+- [one-copy-before-each-update](../scripts/one-copy-before-each-update.unit.test.ts) — ONE COPY BEFORE EACH UPDATE, AND IT GOES ONCE THE UPDATE IS PROVEN (workplan 0139, *the copy before an update*; the owner's answers rec-copies (a) and rec-drill (a), 2026-09-28; 0132 T6 step 4 and T7).
 - [pasteable-hints](../scripts/pasteable-hints.unit.test.ts) — A command a script prints for a human to paste is part of its interface, and it is expanded by the OPERATOR'S shell before it ever reaches a container.
 
 ### `docs/shared-mailboxes.md`
@@ -3292,6 +3293,10 @@ reading a file drops off its entry by itself.
 
 - [a-deploy-from-a-named-tag](../scripts/a-deploy-from-a-named-tag.unit.test.ts) — A DEPLOY FROM A NAMED TAG (workplan 0132 T6 (a), with 0146 T5 (a)).
 
+### `packages/core/src/the-books-of-before-a-start-over-put-back.unit.test.ts`
+
+- [one-copy-before-each-update](../scripts/one-copy-before-each-update.unit.test.ts) — ONE COPY BEFORE EACH UPDATE, AND IT GOES ONCE THE UPDATE IS PROVEN (workplan 0139, *the copy before an update*; the owner's answers rec-copies (a) and rec-drill (a), 2026-09-28; 0132 T6 step 4 and T7).
+
 ### `packages/core/src/verification.ts`
 
 - [a-hash-compared-against-a-different-scheme](../scripts/a-hash-compared-against-a-different-scheme.unit.test.ts) — TWO HASHES MADE DIFFERENT WAYS, COMPARED AS IF THEY WERE THE SAME KIND OF THING (ADR-0046 rule (d), workplan 0042 T7 (d)).
@@ -3363,6 +3368,10 @@ reading a file drops off its entry by itself.
 ### `packages/ledger/src/a-list-that-goes-with-its-yes.integration.test.ts`
 
 - [a-list-kept-past-its-ninety-days](../scripts/a-list-kept-past-its-ninety-days.unit.test.ts) — A LIST OF WHO WRITES KEPT PAST ITS NINETY DAYS (workplan 0188 §10 D7; ADR-0056).
+
+### `packages/ledger/src/a-migration-that-starts-over.ts`
+
+- [one-copy-before-each-update](../scripts/one-copy-before-each-update.unit.test.ts) — ONE COPY BEFORE EACH UPDATE, AND IT GOES ONCE THE UPDATE IS PROVEN (workplan 0139, *the copy before an update*; the owner's answers rec-copies (a) and rec-drill (a), 2026-09-28; 0132 T6 step 4 and T7).
 
 ### `packages/ledger/src/cutover-grace.ts`
 
@@ -9163,6 +9172,9 @@ Reads:
 - `docs/managed-bring-up.md`
 - `docs/operator-runbook.md`
 - `docs/security-fix-fast-path.md`
+- `docs/selfhost-quickstart.md`
+- `packages/core/src/the-books-of-before-a-start-over-put-back.unit.test.ts`
+- `packages/ledger/src/a-migration-that-starts-over.ts`
 - `scripts/fixtures/since-the-copy/written-by-alpha-42.sql`
 
 ### [one-look-from-the-site-to-the-app](../scripts/one-look-from-the-site-to-the-app.unit.test.ts)
