@@ -65,6 +65,21 @@ describe('the moment, pressed — the gate presses the real announcement', () =>
     ).toMatch(/UPDATE mailbox_mapping SET status='\$\{prior_status\}'/);
   });
 
+  // The page offers a press by what the list says, and by nothing else (workplan 0052 T10).
+  it('the list is asked what waits on both sides of the switch, before any press', () => {
+    const smoke = strip('smoke-managed.sh');
+    const at = (words: string): number => smoke.indexOf(words);
+    const flip = at(`UPDATE mailbox_mapping SET status='done' WHERE id='$APPLY_MAPPING'`);
+    const before = at('== *,drive_item,* ]]');
+    const after = at('[ "$waits" = "none" ]');
+    expect(before, 'nothing asks whether the list names the files before their switch').toBeGreaterThan(-1);
+    expect(before, 'asked after the flip, when nothing waits any more').toBeLessThan(flip);
+    expect(after, 'nothing asks whether the list lets go of them after it: the page would be without its press').toBeGreaterThan(flip);
+    expect(after, 'asked once a press has settled the rows, when there is nothing left to press').toBeLessThan(at('sharing/apply-folder'));
+    const helper = smoke.slice(at('list_waits() {'), smoke.indexOf('\n  }\n', at('list_waits() {')));
+    expect(helper, 'it prints more than the kinds: a row carries the share verbatim, and this log is public').not.toMatch(/echo[^\n]*\$\{?body|\.grants/);
+  });
+
   it('the queue is drained BEFORE the final silence is believed', () => {
     const smoke = strip('smoke-managed.sh');
     const drain = smoke.indexOf('php -f /var/www/html/cron.php');

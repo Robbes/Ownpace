@@ -372,7 +372,10 @@ describe('a share made again from a Dropbox row, on the appliance', () => {
     box.holds = { ...box.holds, folderMembers: HOLDS.folderMembers! };
     await rescan(ROOTED);
     expect((await rowsOf(ROOTED)).map((r) => r.grantee)).not.toContain('gerda@example.org');
+    /** What the list says waits, so that the page offers no such press (workplan 0052 T10). */
+    const waiting = async () => (await ask(`/mappings/${ROOTED}/sharing`)).body['beforeCutover'];
     // And a press before it is refused in both languages, whichever press it is.
+    expect(await waiting()).toEqual(['drive_item']);
     const [early] = await rowsOf(ROOTED);
     for (const [door, body, code] of [
       [`${early!.id}/decision`, { action: 'apply' }, 'not_cut_over'],
@@ -410,6 +413,7 @@ describe('a share made again from a Dropbox row, on the appliance', () => {
     }
     await boot();
 
+    expect(await waiting()).toEqual([]);
     const rows = await rowsOf(ROOTED);
     expect(rows.map((r) => r.onLabel).sort()).toEqual(['Clients/Ada', 'Clients/Ada/CV.pdf', 'Clients/Ada/Plan.pdf', 'Clients/Ada/Will.pdf']);
     const press = (on: string) => ask(`/mappings/${ROOTED}/sharing/${rows.find((r) => r.onLabel === on)!.id}/decision`, { action: 'apply' });

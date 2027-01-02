@@ -9,6 +9,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **An old copy never takes another file's copy with it** (0058 T32). Some new accounts stand on a disk that counts *Photos* and *photos* as one.
   You gave *Photos* another name and made a new folder *photos*: then the old copy can be what the new file has there. Now it stays. We
   know of no account where this happened.
+- **Before the switch, *Sharing* has no button that shares** (0052 T10). You could confirm each address and press twice, and only then
+  read that it was too early. Now one line near the top says when Ownpace can share for you. Until then you can mark rows done or skip
+  them. Where your calendars have switched and your files have not, only the files are without that button. In the API the list has
+  `beforeCutover`, with the kinds of share that wait.
+- **Three lines on *Sharing* say what they are about** (0052 T10). A refresh that got no answer said *The request did not complete.* on
+  top of the page until the next one, and that looked like the answer to a button that you pressed later. Now it says that it was the
+  reading of the old account. A folder with nothing but links in it says that Ownpace cannot share them for you. And where one of the
+  items that you share is a folder, the page says that it is that one, and no longer *the whole folder*.
+- **A reading of the old account on *Sharing* ends well when your phone cuts the connection** (0052 T10). It does so when you look at
+  another app for a moment. We read on, and the page said that there was no answer. Now it looks by itself until the reading has ended.
 
 ## [0.2.0-alpha.62] - 2027-01-02
 

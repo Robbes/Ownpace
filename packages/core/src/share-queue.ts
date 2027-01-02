@@ -42,6 +42,7 @@ import type {
   ShareGrantRow,
   ShareLimit,
   ShareRefusalKind,
+  SharesBeforeCutover,
   SharingCount,
   SharingReading,
   TenantId,
@@ -510,6 +511,20 @@ export interface ApplyShareDeps extends ShareQueueDeps {
    * where each share went.
    */
   readonly addressChanges?: ReadonlyArray<ConfirmedAddressChange>;
+}
+
+/**
+ * WHICH KINDS OF SHARE ON A LIST WAIT FOR THE SWITCH, for the page (workplan 0052
+ * T10). It let somebody confirm each address of a folder and press twice, and only
+ * then said that it was too early. So the list says it beforehand, and asks the
+ * gate that every press is held to, with what each row is on: the page and the
+ * door cannot answer differently. One read for both editions.
+ */
+export function sharesBeforeCutover(
+  rows: ReadonlyArray<Pick<ShareGrantRow, 'subject'>>,
+  isCutOver: ApplyShareDeps['isCutOver'],
+): SharesBeforeCutover {
+  return { beforeCutover: [...new Set(rows.map((row) => row.subject))].filter((subject) => !isCutOver(subject)).sort() };
 }
 
 /** One share asked of the target: what came of it, in the edition's words when it was refused. */

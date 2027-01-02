@@ -16,7 +16,8 @@
  *    a permission to give, or a sign-in that has ended;
  *  - what somebody else shares with the account is copied and not on the list,
  *    and the page says so;
- *  - a press on a folder says that it shares all of it;
+ *  - a press on a folder says that it shares all of it, and which one it is where the folder is one of the items;
+ *  - a folder with nothing in it that we can share says so, and where to look;
  *  - a reading that was refused stands by itself, under no title;
  *  - an empty list says which empty it is;
  *  - and a finished migration says that it is, in the reader's language.
@@ -77,6 +78,9 @@ const WORDS = {
     others: 'Wat iemand anders met u deelt, staat niet in deze lijst. Wie er nog meer bij kan, gaat niet mee naar het nieuwe account.',
     apart: 'In een map van iemand anders is een bestand apart gedeeld, misschien door u. Dat staat niet in deze lijst, dus kijk het na in het oude account.',
     wholeFolder: 'Dit deelt de hele map in het nieuwe account, met alles wat daar in staat.',
+    wholeItem: 'Een item dat zelf een map is, wordt in het nieuwe account gedeeld met alles wat daar in staat.',
+    byHand: 'Ownpace kan deze niet voor u delen. Open de map om te zien wat u kunt doen.',
+    byHandOne: 'Ownpace kan dit niet voor u delen. Open de map om te zien wat u kunt doen.',
     share: 'Delen in het nieuwe account',
     shareFolder: 'Deze map delen in het nieuwe account',
     shareItems: 'Deze items delen in het nieuwe account',
@@ -104,6 +108,9 @@ const WORDS = {
     others: 'What somebody else shares with you is not on this list. The others who can open it do not come along to the new account.',
     apart: 'In a folder of somebody else, a file is shared separately, perhaps by you. That is not on this list, so look it up in the old account.',
     wholeFolder: 'This shares the whole folder in the new account, with everything that is in it there.',
+    wholeItem: 'An item that is itself a folder is shared in the new account with everything that is in it there.',
+    byHand: 'Ownpace cannot share these for you. Open the folder to see what you can do.',
+    byHandOne: 'Ownpace cannot share this for you. Open the folder to see what you can do.',
     share: 'Share in the new account',
     shareFolder: 'Share this folder in the new account',
     shareItems: 'Share these items in the new account',
@@ -115,8 +122,10 @@ const WORDS = {
 } as const satisfies Record<Locale, object>;
 const LOCALES: readonly Locale[] = ['nl', 'en'];
 
+/** Of a migration that still runs. Its files have switched, so that what is said of the presses is said of ones that are there. */
 const list = (grants: ReadonlyArray<Partial<ShareGrantRow>> = [], over: object = {}) => ({
   migrationStatus: 'active',
+  beforeCutover: [],
   summary: { total: grants.length, open: grants.length, applied: 0, doneManual: 0, skipped: 0, openManual: 0 },
   grants: grants.map((g, i) => ({
     id: `g-${i}`,
@@ -517,6 +526,47 @@ describe.each(LOCALES)('a press that shares a folder, in %s', (locale) => {
     open(locale);
     expect(await screen.findByRole('button', { name: say.shareItems })).toBeInTheDocument();
     expect(screen.queryByText(new RegExp(say.shareFolder))).not.toBeInTheDocument();
+  });
+
+  // *The whole folder* was read as the one in the title, which the card calls not shared itself (workplan 0052 T10).
+  it('says of the items which of them is shared with all that is in it: the one that is a folder itself', async () => {
+    const plays = { onLabel: 'Choir/Plays', itemKey: '/choir/plays', parentKey: '/choir', isContainer: true };
+    fetchSharing.mockResolvedValue(list([songs, plays]));
+    open(locale);
+    fireEvent.click(await screen.findByRole('button', { name: say.shareItems }));
+    expect(screen.getByText(say.wholeItem)).toBeInTheDocument();
+    expect(screen.queryByText(say.wholeFolder)).not.toBeInTheDocument();
+    cleanup();
+    // Where the folder in the title is shared, all of it is, and that is said of it alone.
+    fetchSharing.mockResolvedValue(list([choir, songs, plays]));
+    open(locale);
+    fireEvent.click(await screen.findByRole('button', { name: say.shareFolder }));
+    expect(screen.getByText(say.wholeFolder)).toBeInTheDocument();
+    expect(screen.queryByText(say.wholeItem)).not.toBeInTheDocument();
+  });
+
+  // It said *Open the folder to share items in the new account*, and in it no row had a press (workplan 0052 T10).
+  it('is not promised where there is none: a folder of links, or of what somebody has to share themselves', async () => {
+    const link = { viaLink: true, grantee: undefined, verdict: 'manual' } as const;
+    for (const beforeCutover of [[], ['drive_item']]) {
+      fetchSharing.mockResolvedValue(list([{ ...songs, ...link }, { ...dates, ...link }], { beforeCutover }));
+      open(locale);
+      await screen.findByText(say.byHand);
+      fireEvent.click(screen.getByRole('button', { name: /not itself shared|zelf niet gedeeld/ }));
+      expect(screen.getByText('Choir/Songs.pdf')).toBeInTheDocument();
+      expect(screen.queryAllByRole('button', { name: say.share })).toEqual([]);
+      cleanup();
+    }
+    // One that is left is one.
+    fetchSharing.mockResolvedValue(list([{ ...songs, verdict: 'manual' }, { ...dates, verdict: 'manual', state: 'done_manual' }]));
+    open(locale);
+    await screen.findByText(say.byHandOne);
+    cleanup();
+    // And where one of them can be shared, the press for that one is there, and nothing says that it cannot.
+    fetchSharing.mockResolvedValue(list([songs, { ...dates, verdict: 'manual' }]));
+    open(locale);
+    await screen.findByRole('button', { name: say.shareItem });
+    for (const line of [say.byHand, say.byHandOne]) expect(screen.queryByText(line)).not.toBeInTheDocument();
   });
 });
 
